@@ -40,9 +40,11 @@ As designed:
 - *Runs from the page*: one when a widget is placed, one when the page shows old content, and
   =refresh= while the card can be seen. They share one queue per script with the pinned line's
   refresh.
-- *Kinds*: all 14. A script can use 13 of them; =media= is Kolahal's own.
+- *Kinds*: all 14 of the design. A script can use 13 of them; =media= is Kolahal's own. A 15th,
+  =table=, is for a plugin's page alone (0.5.38, below).
 - *Taps*: ~{ args }~ runs the script again, ~{ url }~ opens a link, ~page = "log"~ turns home
-  to the log, and a card with no =tap= refreshes. Each item starts at most one run in 2 seconds.
+  to the log, ~page = "plugin"~ (0.5.38, on a tap or a menu entry) opens the plugin's page, and a
+  card with no =tap= refreshes. Each item starts at most one run in 2 seconds.
 - *Built-in widgets*: all 7 (Battery and network, Shortcuts, Now playing, Todos, Agenda, Reminders,
   Notes).
 - *Ready-made widgets*: the table below. Live score is two scripts, =cricket.js= and
@@ -130,8 +132,17 @@ Built, and not in the design:
 - *More library widgets*: Daily counter (=counter.lua=, =buttons=), Screen time (=screen-time.lua=,
   =chart=), Screen time by month (=screen-time-months.lua=, =chart=), Data this month
   (=data-month.lua=, =progress=), Unused apps (=unused-apps.lua=, =list=), Sun (=sun.js=, =sky=),
-  and four templates (=template-widget=, =template-widget-list=, and each in JavaScript). With the
-  ones in the table below, 24 library scripts and 4 templates have a widget.
+  and templates (=template-widget=, =template-widget-list=, =template-widget-form=, =template-page=,
+  each also in JavaScript). With the ones in the table below, 24 library scripts and 8 templates
+  have a widget.
+- *Plugin pages* (0.5.38). A plugin's page (=page.show=) draws widget cards at a page's width in
+  the pages' window, with a frame of Kolahal's: a title and the plugin's name under it, Refresh,
+  previous and next, views and up to 3 buttons. On a page a list keeps 60 rows and is as tall as
+  they are; a text, a stat and an agenda show all they hold; a card is named by its own title
+  alone; a large chart names its points and answers a finger; a month's dots have their days; a
+  picture that shows whole takes its own shape; and a =table= card, which no widget has, lines up
+  rows of cells. The widgets page has none of these. The code's path is in
+  [[file:codebase-guide.org::*Plugin pages][the codebase guide]], and the plugin's side in the guide's Pages section.
 - *Example cards in the script editor.* The editor's API reference draws a card of every kind from
   its example code ([[src:ui/reference/ReferenceExamplesWidgets.kt::internal object ReferenceExamplesWidgets][ReferenceExamplesWidgets]]).
 - *A Widget chip* in the library screen of Scripts
