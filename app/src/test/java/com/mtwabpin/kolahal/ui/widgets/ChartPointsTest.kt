@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:41]
+// LAST_UPDATED: [2026-12-12 Sat 08:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -15,6 +15,15 @@ import java.time.ZoneId
 class ChartPointsTest {
     private fun chart(points: List<Float>, style: String = "line", empty: String? = "No days yet", series: List<WidgetSpec.ChartSeries> = emptyList()) =
         WidgetSpec.Chart(WidgetBase(), points, style = style, series = series, empty = empty)
+
+    /** A chart on a page names itself by its title where its label says something else. */
+    @Test
+    fun aLabelOfItsOwnLeavesRoomForTheTitle() {
+        assertTrue(ChartPoints.titled("BTC", "In 24 hours"))
+        assertFalse(ChartPoints.titled("By hour", "by hour "))
+        assertFalse(ChartPoints.titled("BTC", null))
+        assertFalse(ChartPoints.titled(null, "In 24 hours"))
+    }
 
     /** A line or bars need two points to draw, dots one; with fewer, the chart's own words show. */
     @Test

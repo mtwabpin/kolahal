@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:44]
+// LAST_UPDATED: [2026-12-12 Sat 08:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -33,6 +33,7 @@ import com.mtwabpin.kolahal.ui.widgets.CHART_PLOT_TAG
 import com.mtwabpin.kolahal.waitUntil
 import org.junit.After
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -149,6 +150,17 @@ class PluginPageChartsTest {
             compose.onNodeWithTag(CHART_PLOT_TAG).performTouchInput { up() }
             waitUntil("letting go gives the chart's own back") { shows("3h 41m") && shows("Today") }
             stays("a touch on the plot runs nothing") { subtitle(vm) == "none" }
+        }
+    }
+
+    /** A chart with a label of its own ("Today") has its title over its value, as its name. */
+    @Test
+    fun aChartWithALabelHasItsTitleOverIt() {
+        script("pptitle", week.replace("{ kind = \"chart\",", "{ kind = \"chart\", title = \"Screen time\","))
+        home { vm ->
+            openPage(vm, "pptitle")
+            waitUntil("the title names the chart") { shows("Screen time") }
+            assertTrue("the label stays", shows("Today"))
         }
     }
 

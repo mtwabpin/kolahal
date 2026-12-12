@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:42]
+// LAST_UPDATED: [2026-12-12 Sat 08:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -13,6 +13,13 @@ import kotlin.math.roundToInt
  * JVM tests cover it.
  */
 internal object ChartPoints {
+    /**
+     * Whether a large chart on a page has its [title] over it as its name: it has a [label] of its
+     * own that is another text. Without a label the title is the label already.
+     */
+    fun titled(title: String?, label: String?): Boolean =
+        !title.isNullOrBlank() && !label.isNullOrBlank() && !title.trim().equals(label.trim(), ignoreCase = true)
+
     /** The slots of [spec]'s plot: one a point of its longest series, or one a point ([ChartLines.slots]). */
     fun slots(spec: WidgetSpec.Chart): Int =
         if (spec.series.isEmpty()) spec.points.size else ChartLines.slots(spec.series.map { it.points })

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:42]
+// LAST_UPDATED: [2026-12-12 Sat 08:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -90,6 +90,9 @@ internal const val POINTS = "Points"
  *   4×2), in the label's place under it (a 2×2); a wide one has no room for it.
  * - While the plot has nothing to draw, the chart's `empty` words take its place ([EmptyPlot]), and
  *   a large card leaves out the labels under it. Every look does so ([ChartPoints.emptyWords]).
+ * - On a plugin's page ([LocalOnPage]), a large card has its title over the value as its name
+ *   ([CardName]) where its label is another text ([ChartPoints.titled]): three charts that each say
+ *   "In 24 hours" still say whose they are.
  * - On a plugin's page ([LocalOnPage]), a large card of a chart with a name for each point writes
  *   as many of them along the bottom as fit ([ChartPoints.bottomNames]), and one whose points have
  *   names or words calls out its highest and its lowest point with their words, as marks, where the
@@ -132,6 +135,8 @@ internal fun ChartBody(spec: WidgetSpec.Chart, box: WidgetSizes.Box) {
     val empty = ChartPoints.emptyWords(spec)
     // On a plugin's page a large chart with a name for each point writes them along the bottom.
     val page = LocalOnPage.current
+    // There its title names it where its label says something else ("In 24 hours" under a coin's price).
+    val titled = page && box == WidgetSizes.Box.LARGE && ChartPoints.titled(LocalUntitled.current, spec.label)
     val names = spec.labels.takeIf { page && box == WidgetSizes.Box.LARGE && ChartPoints.named(spec) }
     // There a finger picks a point of a chart with names or words, and the head says it in the
     // value's and the label's place; a screen reader steps through the points. Nothing runs.
@@ -157,6 +162,8 @@ internal fun ChartBody(spec: WidgetSpec.Chart, box: WidgetSizes.Box) {
                 )
             }
             Column(Modifier.fillMaxSize()) {
+                // On a page a chart with a label of its own has its title over it, as a list has: its name.
+                if (titled) CardName(Modifier.padding(bottom = 4.dp))
                 // The value on its own line with its label under it, as a stat has them.
                 if (headValue != null) BadgedLine(badge, color, Modifier.fillMaxWidth()) { BigText(headValue, valueStyle(box)) }
                 when (legend) {
