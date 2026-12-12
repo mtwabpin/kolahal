@@ -1,9 +1,9 @@
 -- unlock-chart.lua — how often you unlocked the phone: today's count, over a bar for each of the last 7 days, and a page of 30. No network.
 -- @title Unlocks
 -- @icon unlock
--- @desc Today's unlocks, over a bar for each of the last 7 days: a widget. Its page shows 30 days, each named, and the last 7 days against the 7 before
+-- @desc Today's unlocks, over a bar for each of the last 7 days: a widget. Its page shows 30 days, each named, and the last 7 days' average
 -- @author Kolahal
--- @version 1.7
+-- @version 1.8
 -- @widget chart 2x2
 -- @page days
 -- @on unlock
@@ -17,8 +17,8 @@
 -- one for each day, the oldest first. It runs when you unlock the phone, so the count is right
 -- when you arrive. With a daily limit for unlocks (config set usage.unlock-limit 40), the limit
 -- shows as a dashed line across the bars, so the days over it stand above it.
--- A tap on it opens its page: today's count with the average day and the days over the limit, the
--- last 7 days' average beside the 7 days before them, and a bar for each of the last 30 days that
+-- A tap on it opens its page: today's count with the last 7 days' average and the days over the
+-- limit (without a limit, the 7 days before them), and a bar for each of the last 30 days that
 -- Kolahal has a count for, each named, with the busiest and the quietest called out and those over
 -- the limit in the warning color. A drag down at the top counts again. With its page switched off
 -- on its sheet, a tap logs the seven days and turns home to the log, as a run by hand (plugin run
@@ -80,55 +80,50 @@ if widget then
   }
 end
 
--- The page: today's count with the average day and the days over your limit; the last 7 days'
--- average beside the 7 days before them; and a bar for each of the last 30 days, each named, with
--- the busiest and the quietest called out and those over your limit in the warning color. The days
--- are the last ones Kolahal has a count for, today the last of them. Returns false where no page
--- can open.
+-- The page: today's count with the last 7 days' average and the days over your limit (without a
+-- limit, the 7 days before them), and a bar for each of the last 30 days, each named, with the
+-- busiest and the quietest called out and those over your limit in the warning color. The limit is
+-- the bars' dashed line. The days are the last ones Kolahal has a count for, today the last of
+-- them. With today alone there is nothing to set it against: the count, and no bars. Returns false
+-- where no page can open.
 local function showPage()
   local month = device.unlocks(30)
   local n = #month
-  local sum, over, names = 0, 0, {}
+  local over, names = 0, {}
   for i, c in ipairs(month) do
-    sum = sum + c
     if limit and c >= limit then over = over + 1 end
     names[i] = fmt.day(noon(n - i))
   end
-  local more = { { value = tostring(n > 0 and math.floor(sum / n + 0.5) or 0), label = "A day" } }
-  if limit then
-    more[#more + 1] = { value = tostring(limit), label = "Limit" }
-    more[#more + 1] = { value = tostring(over), label = over == 1 and "Day over it" or "Days over it" }
-  end
-  local cards = {
-    { kind = "stat", size = "4x1", value = today, label = today == 1 and "Unlock today" or "Unlocks today", more = more },
-  }
   -- The average of the counts from the `first`th to the `last`th, rounded; nil for none.
   local function average(first, last)
     local s, k = 0, 0
     for i = math.max(1, first), last do s, k = s + month[i], k + 1 end
     return k > 0 and math.floor(s / k + 0.5) or nil
   end
-  -- The 7 whole days before today, beside the 7 before them: today isn't over yet.
+  -- The 7 whole days before today, and the 7 before them: today isn't over yet.
   local week, before = average(n - 7, n - 1), average(n - 14, n - 8)
-  if week and before then
-    local change = week - before
-    cards[#cards + 1] = {
-      kind = "stat", size = "4x1", value = week, label = "A day over the last 7 days",
-      delta = change > 0 and ("+" .. change) or tostring(change),
-      trend = change > 0 and "up" or change < 0 and "down" or "flat",
-      more = { { value = tostring(before), label = "The 7 days before" } },
+  local more = {}
+  if week then more[1] = { value = tostring(week), label = n > 7 and "7-day average" or "daily average" } end
+  if limit and n > 1 then
+    more[#more + 1] = { value = over == 1 and "1 day" or over .. " days", label = "over the limit" }
+  elseif before then
+    more[#more + 1] = { value = tostring(before), label = "the week before" }
+  end
+  local cards = {
+    { kind = "stat", size = "4x1", value = today, label = today == 1 and "Unlock today" or "Unlocks today",
+      more = #more > 0 and more or nil },
+  }
+  if n > 1 then
+    cards[2] = {
+      kind = "chart", size = "4x4", style = "bars", points = month, min = 0,
+      labels = names,
+      goal = limit and { value = limit, label = "Limit" } or nil,
+      zones = limit and { { from = limit, color = "warn" } } or nil,
     }
   end
-  cards[#cards + 1] = {
-    kind = "chart", size = "4x4", style = "bars", points = month, min = 0,
-    labels = names,
-    goal = limit and { value = limit, label = "Limit" } or nil,
-    zones = limit and { { from = limit, color = "warn" } } or nil,
-    empty = "The bars start tomorrow",
-  }
   return page.show{
     title = "Unlocks",
-    subtitle = "The last " .. n .. (n == 1 and " day" or " days"),
+    subtitle = n > 1 and ("The last " .. n .. " days") or "Today",
     refresh = { args = "days" },
     -- Each unlock changes the count: the page is old after 5 minutes.
     staleAfter = 300,
