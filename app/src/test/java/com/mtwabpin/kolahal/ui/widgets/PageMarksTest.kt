@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 19:20]
+// LAST_UPDATED: [2026-12-12 Sat 19:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -49,7 +49,7 @@ class PageMarksTest {
         assertEquals("[W] L W", marks(o, o.placeOf(1)))
     }
 
-    /** Without the Assistant (a build without it, or assistant.page off) it never shows, even when listed. */
+    /** Without the Assistant (the Play build, or assistant.page off) it never shows, even when listed. */
     @Test
     fun noAssistant() {
         val o = order("assistant,log,widgets,widgets:2", two, assistant = false)

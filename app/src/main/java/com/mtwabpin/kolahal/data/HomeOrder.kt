@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 19:20]
+// LAST_UPDATED: [2026-12-12 Sat 19:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -24,7 +24,7 @@ sealed interface HomeEntry {
         override val id get() = HomeOrder.idOf(page.location)
     }
 
-    /** The Assistant's page (`assistant.page`, in a build with BuildConfig.ASSISTANT). */
+    /** The Assistant's page (`assistant.page`, full build only). */
     data object Assistant : HomeEntry {
         override val id = "assistant"
     }
@@ -85,7 +85,7 @@ class HomeOrder(val entries: List<HomeEntry>) {
          * the side away from the log (left of the log for page 1 or the Assistant alone; the log
          * itself, unlisted, on the right).
          * - [pages] are the widgets pages; empty when `widgets.show` is off.
-         * - [assistant]: the Assistant's page is on (never in a build without BuildConfig.ASSISTANT).
+         * - [assistant]: the Assistant's page is on (never in the Play build).
          */
         fun of(order: List<String>, pages: List<WidgetPage>, assistant: Boolean): HomeOrder {
             // From the log outward, as the default order lays them out.
@@ -145,7 +145,7 @@ class HomeOrder(val entries: List<HomeEntry>) {
 
         /**
          * The order home shows with [c]'s settings: `home.pages`, the widgets [pages] while `widgets.show` is on,
-         * and the Assistant's page while `assistant.page` is (BuildConfig.ASSISTANT). [pages] are the widgets pages
+         * and the Assistant's page while `assistant.page` is (full build only). [pages] are the widgets pages
          * there are (WidgetHost.pages), whether they show or not.
          */
         fun of(c: Config, pages: List<WidgetPage>): HomeOrder = of(

@@ -11,7 +11,7 @@ publishing.
 ./gradlew :app:assembleDebug              # debug APK ("Kolahal debug", package suffix .debug)
 ./gradlew :app:assembleFast               # the debug app at release speed (R8, debug key): adb install -r over it
 ./gradlew :app:assembleRelease            # R8-optimized; signed with keystore.properties or the debug key
-./gradlew :app:bundlePlay                 # Google Play: release without the call log, reading contacts and update
+./gradlew :app:bundlePlay                 # Google Play: release without the call log, reading contacts, update and the Assistant
 ./gradlew -PplayApk :app:assemblePlay     # the same as an APK, signed with the release key (GitHub releases)
 ./gradlew :app:testDebugUnitTest          # JVM tests
 ./gradlew :app:connectedDebugAndroidTest  # on-device: engines, sandbox, :script process, commands, screens

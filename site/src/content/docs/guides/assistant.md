@@ -4,8 +4,7 @@ description: A page beside home where you chat with Claude, Gemini or ChatGPT, w
 ---
 
 The Assistant is a page beside the terminal where you ask Claude, Gemini or ChatGPT a question and read the answer.
-It uses your own API key from the service you choose, and it's in both builds: the one on Google Play and the full
-build on GitHub. It's off until you turn it on.
+It uses your own API key from the service you choose, and it's in the full build only.
 
 ## Turning it on
 

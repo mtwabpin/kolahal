@@ -569,7 +569,7 @@ adding one back), the pages' window's for the widget picker.
 | Feeds tab, Widgets, setup, … | =FeedsScreen.kt=, =WidgetsScreen.kt=, =WidgetPickerScreen.kt=, =SetupScreen.kt=, =OnboardingScreen.kt= |                                                                          |
 | A card's settings page    | =ui/widgets/WidgetSettingsScreen.kt= | =Screen.WIDGET_SETTINGS=, from Settings in Arrange widgets; a card's color, shape, hidden parts, scene and Last updated, and Now playing's album art (None, Play button or Background), and the Agenda's days, are kept in its stored line (=PlacedWidget.color=, =shape=, =hidden=, =scene=, =shown=, =art=, =days=) |
 | Widget corners            | =widgets/CardCorners.kt=, =ui/widgets/WidgetsPagePreview.kt= | =widgets.corners=, one setting for every card ([[src:ui/widgets/ScriptWidgets.kt::internal fun rememberCardCorners][rememberCardCorners]]), Split's tiles too (=SplitCorners=, through =LocalCardCorners=); a card that is one shape in Shape keeps it (=CardCorners.ONE_SHAPE=); Settings → Widgets shows widgets page 1 under it |
-| Assistant                 | [[src:ui/assistant/AssistantPage.kt::fun AssistantPage(][ui/assistant/AssistantPage.kt]] | beside home, placed by =home.pages= (=HomePager=), both builds; see [[*The Assistant][The Assistant]] |
+| Assistant                 | [[src:ui/assistant/AssistantPage.kt::fun AssistantPage(][ui/assistant/AssistantPage.kt]] | beside home, placed by =home.pages= (=HomePager=), full build only; see [[*The Assistant][The Assistant]] |
 
 *** The text editor: a second window
 
@@ -1037,7 +1037,7 @@ shows while Lab is off.
 
 ** The Assistant
 
-A page beside home, placed by =home.pages=, outermost by default (=assistant.page=, both builds: =BuildConfig.ASSISTANT=), where the
+A page beside home, placed by =home.pages=, outermost by default (=assistant.page=, full build only: =BuildConfig.ASSISTANT=), where the
 user chats with Claude, Gemini or ChatGPT with their own API key. It is split as the layers are:
 
 - =assistant/= (Model, no Compose): [[src:assistant/Services.kt::object Services][Services.ALL]], the one list of services, each a [[src:assistant/Service.kt::abstract class Service(][Service]]
@@ -1375,7 +1375,7 @@ differs between the build types:
 | =debug=    | =.debug=       | no       | installs beside a release build; =-Pcoverage= turns on test coverage                                                                                                                                                      |
 | =fast=     | =.debug=       | yes      | the debug app (name, key, =DEV_BUILD=) built as release, to try the UI at full speed: installs over the debug build; =SELF_UPDATE= is false; device tests stay on =debug= |
 | =release=  | none           | yes      | =isMinifyEnabled= and =isShrinkResources=                                                                                                                                                                                 |
-| =play=     | none           | yes      | release for Google Play, signed with the upload key: =BuildConfig.CALL_LOG=, =CONTACTS= and =SELF_UPDATE= are false (=LOCK_SERVICE=, =SHADER_OVER_APPS= and =ASSISTANT= stay true); the manifest drops the call log, contacts and the updater |
+| =play=     | none           | yes      | release for Google Play, signed with the upload key: =BuildConfig.CALL_LOG=, =CONTACTS=, =SELF_UPDATE= and =ASSISTANT= are false (=LOCK_SERVICE= and =SHADER_OVER_APPS= stay true); the manifest drops the call log, contacts and the updater |
 
 Code checks =BuildConfig.LOCK_SERVICE= / =CALL_LOG= / =CONTACTS= / =SELF_UPDATE= wherever
 behavior differs in =play=. Without =CONTACTS=, =ContactsRepository.picker= is on: names come from
@@ -1385,12 +1385,10 @@ Without =SELF_UPDATE=, =update= is never built, so R8 drops the updater
 Play build can drop the feature if Google refuses it (=app/build.gradle.kts= says how). Without it, a
 word's one-off never reaches =ShaderOverApps= and home never sets its window, so R8 drops =ShaderOverlay=
 (the script checks that its window's name and =SYSTEM_ALERT_WINDOW= come together); the setting isn't in
-=Keys.ALL=, and =allow overlay= isn't offered. =ASSISTANT= is true in both builds since 0.5.40; it stays so the
-Play build can drop the Assistant if Google refuses it. Without it, R8 drops =assistant/=, =ui/assistant/= and A2UI
+=Keys.ALL=, and =allow overlay= isn't offered. Without =ASSISTANT=, R8 drops =assistant/=, =ui/assistant/= and A2UI
 only if nothing that always runs names them: each entry point reads the switch first, and its settings are built
-on first read (=AssistantConfig=, the Settings page by a function), never by =Keys= itself. Taking it out again
-would bring back the check in =tools/check-play-build.sh= (its services' hosts, their models and A2UI in the APK),
-which went when the Assistant came in.
+on first read (=AssistantConfig=, the Settings page by a function), never by =Keys= itself.
+=tools/check-play-build.sh= proves it: the Play APK fails if it holds a service's host, one of its models or A2UI.
 
 ** How the tests are organized
 
@@ -1514,4 +1512,4 @@ functions is the quickest way to learn what they promise.
 | =:script=, =:wallpaper= | the processes where scripts and the live wallpaper run                                                    |
 | fresh screen            | =log.fresh=: home hides old output after a while away (hidden, not deleted); Fresh from here: from a line |
 | instant run             | =launch.instant=: run without Enter once the input can only mean one thing                                |
-| Play build              | the build for Google Play, without the call log, reading contacts and =update=                            |
+| Play build              | the build for Google Play, without the call log, reading contacts, =update= and the Assistant |
