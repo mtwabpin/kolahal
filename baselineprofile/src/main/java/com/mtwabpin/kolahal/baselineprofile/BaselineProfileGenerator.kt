@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-27 Fri 17:03]
+// LAST_UPDATED: [2026-12-12 Sat 17:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal.baselineprofile
 
@@ -14,8 +14,8 @@ import org.junit.runner.RunWith
 
 /**
  * Records the hot paths of a normal session: cold start, typing into the prompt (suggestions),
- * running commands, scrolling the log, the settings screen, the Shaders tab, the script editor, the
- * app selector on the edge and the widgets page.
+ * running commands, scrolling the log, Settings and the Shaders tab in their window, the plugin editor,
+ * a plugin's page, the app selector on the edge and the widgets page.
  */
 @RunWith(AndroidJUnit4::class)
 class BaselineProfileGenerator {
@@ -78,7 +78,7 @@ class BaselineProfileGenerator {
         val h = device.displayHeight
         device.swipe(w, h / 3, w, h * 2 / 3, 20)
         device.swipe(w, h * 2 / 3, w, h / 3, 20)
-        // Settings screen (Compose Material 3) and back.
+        // Settings, in the window of its own (PagesActivity), and back.
         type("settings"); enter()
         device.waitForIdle()
         device.swipe(w, h * 2 / 3, w, h / 4, 20)
@@ -90,12 +90,20 @@ class BaselineProfileGenerator {
         device.pressBack()
         device.waitForIdle()
 
-        // The script editor. The first round makes the script and opens it; each round opens it with edit.
+        // The plugin editor. The first round makes the plugin and opens it; each round opens it with edit.
         // (%s is a space for `input text`.)
-        command("script%snew%sbp")
+        command("plugin%snew%sbp")
         device.pressBack()
         device.waitForIdle()
-        command("script%sedit%sbp")
+        command("plugin%sedit%sbp")
+        device.waitForIdle()
+        device.swipe(w, h * 2 / 3, w, h / 3, 20)
+        device.pressBack()
+        device.waitForIdle()
+
+        // A plugin's page: Habit streak from the library, which needs no network, opened as gui opens it.
+        command("plugin%sinstall%shabit")
+        command("gui%shabit")
         device.waitForIdle()
         device.swipe(w, h * 2 / 3, w, h / 3, 20)
         device.pressBack()
