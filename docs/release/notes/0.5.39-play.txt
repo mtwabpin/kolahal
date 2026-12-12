@@ -1,0 +1,7 @@
+What's new:
+• Books this year: a long-press on its widget takes a book back.
+• Unread by feed: a tap on a title opens the article.
+• Settings and plugin pages open faster the first time.
+• Time spans read the same everywhere: 6h 7m.
+• Live scores pages: tidier match cards, and LIVE in one color.
+• The Assistant stays at the end when the keyboard goes down.
