@@ -128,7 +128,7 @@ Some plugins keep a status line (weather, countdown, cricket and others). To sho
 pin the plugin: run `plugin pin weather`, or long-press the line.
 
 Twenty-four plugins have a [widget](#widgets) for the widgets page (weather, hn, countdown and others),
-and three [templates](#templates), each in Lua and in JavaScript, show how to make your own. Twenty
+and four [templates](#templates), each in Lua and in JavaScript, show how to make your own. Twenty-one
 have a [page](#pages) of their own, with more than their widget holds; template-page shows how to make one.
 
 None of the network plugins need an API key.
@@ -279,8 +279,9 @@ open one:
 - Run `gui <name>`: `gui weather`. Words after the name pick what the page shows:
   `gui weather today Paris`. `gui` alone lists the pages with Kolahal's screens.
 
-A tap on a page's button, card or row runs the plugin again, and the page changes in place. Back
-closes it. A typed command writes to the log: `weather today` writes what the page shows there.
+A tap on a page's button, card or row runs the plugin again, and the page changes in place; a
+repository or a match opens its own page over it. Back returns to the page under it, or closes the
+page. A typed command writes to the log: `weather today` writes what the page shows there.
 
 | Plugin | Its page shows | On its card |
 | --- | --- | --- |
@@ -288,23 +289,23 @@ closes it. A typed command writes to the log: `weather today` writes what the pa
 | [lobsters](#lobsters) | the whole front page, 25 stories, each with its score, its comments, how old it is and its tags | (no widget) |
 | [releases](#releases) | each watched repository with its newest release; a tap opens a repository's releases, and Back returns | a tap beside the repositories |
 | [headlines](#headlines) | the feed's items, up to 60, each with its picture, its author and how old it is | a tap beside the items |
-| [weather](#weather) | the weather now, today every three hours, and three days with their sky, temperatures and chance of rain | a tap |
-| [forecast](#forecast) | 7 days: the highs and lows as two lines, the chance of rain as bars, and a row a day | a tap |
+| [weather](#weather) | the weather now, today every three hours, three days in a table with their sky, temperatures and chance of rain, and sunrise and sunset; **City** picks another city | a tap |
+| [forecast](#forecast) | 7 days: a row a day with its sky, its chance of rain, and its low and high with a bar between them, then the chance of rain as bars; **City** picks another city | a tap |
 | [aqi](#aqi) | the gauge, the index hour by hour over 24 hours, and a row for each pollutant | a tap |
-| [sun](#sun) | the sun's path, the day's length and its change since yesterday, and the day length through the year | a tap |
-| [crypto](#crypto) | its coins with their prices and the day's change, and a line for each of the first 3, over 24 hours or 7 days | a tap beside the coins, or **Charts** in its menu |
+| [sun](#sun) | the day's length and its change since yesterday, the sun's path, the week ahead in a table, and the day length through the year; **Place** saves another place | a tap |
+| [crypto](#crypto) | its coins with their prices and the day's change, and a line for each of the first 3, over 24 hours or 7 days | a tap beside the coins |
 | [webnumber](#webnumber) | the number now with its change, the lowest, highest and average of its last 60 readings, and a line of them | a tap |
 | [xkcd](#xkcd) | the comic whole, with its title text; the comic before and after, and a random one | a tap |
-| [countdown](#countdown) | the nearest countdown, and every saved one with its date; **Add** saves one | a tap |
-| [cricket](#cricket) | the followed match large, and every match ESPN's score panel has | a tap |
-| [football](#football) | the followed match large, and every match of the league's day; the day before and after | a tap |
+| [countdown](#countdown) | the countdowns to come and the past ones, in two lists, each with its day and the days to it or since it, and which comes next; **Add** saves one | a tap |
+| [cricket](#cricket) | the followed match large, and every match ESPN's score panel has, in lists of live matches, results and matches to come; a tap on a match opens its own page | a tap |
+| [football](#football) | the followed match large, and every match of the league's day; a tap on a match opens its own page, with its goals; the day before and after | a tap |
 | [unlock-chart](#unlock-chart) | today's unlocks with the average day, the last 7 days beside the 7 before, and a bar for each of the last 30 days, each named | a tap |
 | [screen-time](#screen-time) | **Today**: today's screen time, today's apps with their icons, and a bar for each day Android keeps; **Weeks**: a bar for each of Android's weeks, the apps used most, and a table of the weeks | a tap |
 | [screen-time-months](#screen-time-months) | **Months** or **Years**: the average day of each as a bar, the apps used most with their icons, and a table of them | a tap |
-| [data-month](#data-month) | the plan month: your mobile data toward your plan with the pace, a bar for each day, and the Wi-Fi data | a tap |
+| [data-month](#data-month) | the plan month: your mobile data toward your plan with the pace, a bar for each day, and the days left with the Wi-Fi data; the plan months before and after | a tap |
 | [unused-apps](#unused-apps) | every app you haven't opened for 30 days, up to 50, each with its icon, its size and the days | a tap |
-| [habit](#habit) | a month: a dot a day, the current and the longest streak; **Set a day** marks any day | **Month** in its menu |
-| [counter](#counter) | a month: a bar for each day's count, with the target as a dashed line; **Add one** | **Month** in its menu |
+| [habit](#habit) | a month: a dot a day with its date under it, the current and the longest streak; the month before and after; **Set a day** marks any day | **Month** in its menu |
+| [counter](#counter) | a month: a bar for each day's count, with the target as a dashed line; the month before and after; **Add one** on this month | **Month** in its menu |
 
 To make a page of your own, start from **template-page** ([Templates](#templates)).
 
