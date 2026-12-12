@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 08:33]
+// LAST_UPDATED: [2026-12-12 Sat 08:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -6,12 +6,15 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -30,6 +33,7 @@ import com.mtwabpin.kolahal.stays
 import com.mtwabpin.kolahal.terminal.SharedTerminal
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.widgets.CHART_PLOT_TAG
+import com.mtwabpin.kolahal.ui.widgets.pageCardTag
 import com.mtwabpin.kolahal.waitUntil
 import org.junit.After
 import org.junit.Assert.assertFalse
@@ -161,6 +165,25 @@ class PluginPageChartsTest {
             openPage(vm, "pptitle")
             waitUntil("the title names the chart") { shows("Screen time") }
             assertTrue("the label stays", shows("Today"))
+        }
+    }
+
+    /**
+     * A chart without a value has its label at the top of its card, with no empty line over it, and a
+     * finger on its plot says the point's words there, before the point's name.
+     */
+    @Test
+    fun aChartWithoutAValueHasItsLabelAtTheTop() {
+        script("pplabel", week.replace("value = \"3h 41m\", ", ""))
+        home { vm ->
+            openPage(vm, "pplabel")
+            val card = compose.onNodeWithTag(pageCardTag(0)).getUnclippedBoundsInRoot()
+            val label = compose.onNodeWithText("Today", useUnmergedTree = true).getUnclippedBoundsInRoot()
+            assertTrue("the label is ${label.top - card.top} under the card's top", label.top - card.top < 24.dp)
+            compose.onNodeWithTag(CHART_PLOT_TAG).performTouchInput { down(center) }
+            waitUntil("the label's line says the point") { shows("5h 12m  Thu") }
+            compose.onNodeWithTag(CHART_PLOT_TAG).performTouchInput { up() }
+            waitUntil("letting go gives the label back") { shows("Today") }
         }
     }
 

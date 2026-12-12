@@ -1,7 +1,8 @@
-// LAST_UPDATED: [2026-12-12 Sat 08:33]
+// LAST_UPDATED: [2026-12-12 Sat 08:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
+import androidx.compose.ui.graphics.Color
 import com.mtwabpin.kolahal.widgets.WidgetBase
 import com.mtwabpin.kolahal.widgets.WidgetSpec
 import org.junit.Assert.assertEquals
@@ -15,6 +16,15 @@ import java.time.ZoneId
 class ChartPointsTest {
     private fun chart(points: List<Float>, style: String = "line", empty: String? = "No days yet", series: List<WidgetSpec.ChartSeries> = emptyList()) =
         WidgetSpec.Chart(WidgetBase(), points, style = style, series = series, empty = empty)
+
+    /** A chart without a value says a pick in its label's place: the words in bold, then the name. */
+    @Test
+    fun aPickWithoutAValueIsOneLine() {
+        val line = ChartPoints.pickedLine(ChartPoints.Picked("5h 12m", "Thu"), Color.White)
+        assertEquals("5h 12m  Thu", line.text)
+        assertEquals(0 until 6, line.spanStyles.single().let { it.start until it.end })
+        assertEquals("1h", ChartPoints.pickedLine(ChartPoints.Picked("1h", null), Color.White).text)
+    }
 
     /** A chart on a page names itself by its title where its label says something else. */
     @Test

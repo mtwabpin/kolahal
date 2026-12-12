@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 08:33]
+// LAST_UPDATED: [2026-12-12 Sat 08:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -52,6 +52,7 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -99,8 +100,10 @@ internal const val POINTS = "Points"
  *   plugin gave none of its own ([ChartMarks.shown]). There too a finger on the plot of a chart with
  *   names or words picks the point under it ([Plot]): while the finger is on the plot, the head says
  *   the point's words in the value's place and its name in the label's ([ChartPoints.picked]), and
- *   the head keeps both lines so a pick moves nothing. It runs nothing. For a screen reader the plot
- *   is an adjustable item that steps through the points. The widgets page has none of this.
+ *   the head keeps its lines so a pick moves nothing. A chart without a value has no value's line,
+ *   so its label is at the top of the card: a pick says its words there, before its name
+ *   ([ChartPoints.pickedLine]). It runs nothing. For a screen reader the plot is an adjustable item
+ *   that steps through the points. The widgets page has none of this.
  * The plot has no words of its own but the labels of its marks and its goal. The card's
  * description says the chart for a screen reader.
  */
@@ -149,12 +152,17 @@ internal fun ChartBody(spec: WidgetSpec.Chart, box: WidgetSizes.Box) {
         WidgetSizes.Box.LARGE -> BoxWithConstraints(Modifier.fillMaxSize()) {
             val width = maxWidth
             val legend = ChartLines.legend(spec, box, width.value, CHART_SIDE_FROM.value)
-            // A chart that can be picked keeps both lines of its head, so a pick moves nothing.
-            val headValue = pick?.value ?: value ?: "".takeIf { pickable }
-            val headLabel = pick?.name ?: label ?: "".takeIf { pickable }
+            // A chart that can be picked keeps the lines of its head, so a pick moves nothing. Without a
+            // value it has no value's line: the label is at the top, and a pick says its words there, before
+            // the point's name ([ChartPoints.pickedLine]).
+            val headValue = if (value == null) null else pick?.value ?: value
+            val headLabel: AnnotatedString? = when {
+                pick != null && value == null -> ChartPoints.pickedLine(pick, ink = MaterialTheme.colorScheme.onSurface)
+                else -> (pick?.name ?: label ?: "".takeIf { pickable })?.let { AnnotatedString(it) }
+            }
             val labelText: @Composable () -> Unit = {
                 Text(
-                    headLabel.orEmpty(),
+                    headLabel ?: AnnotatedString(""),
                     style = type.bodyMedium,
                     color = muted,
                     maxLines = 1,

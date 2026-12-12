@@ -1,7 +1,13 @@
-// LAST_UPDATED: [2026-12-12 Sat 08:33]
+// LAST_UPDATED: [2026-12-12 Sat 08:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import com.mtwabpin.kolahal.data.TimeFormats
 import com.mtwabpin.kolahal.widgets.WidgetSpec
 import java.time.LocalDate
@@ -124,6 +130,15 @@ internal object ChartPoints {
 
     /** What the head of a chart says while a point is picked: [value] in the value's place, [name] in the label's. */
     data class Picked(val value: String, val name: String?)
+
+    /**
+     * The line a large chart without a value says a [pick] on, in its label's place: the point's
+     * words in bold in [ink], then its name, two spaces after: "1h 49m  Wed 18 Nov".
+     */
+    fun pickedLine(pick: Picked, ink: Color): AnnotatedString = buildAnnotatedString {
+        withStyle(SpanStyle(color = ink, fontWeight = FontWeight.Bold)) { append(pick.value) }
+        pick.name?.takeIf { it.isNotEmpty() }?.let { append("  $it") }
+    }
 
     /**
      * What [spec]'s head says while [slot] is picked ([Picked]): the point's words ([wordOf]), and its
