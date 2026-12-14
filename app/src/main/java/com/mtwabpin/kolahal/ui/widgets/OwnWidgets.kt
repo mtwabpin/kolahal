@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-14 Mon 12:41]
+// LAST_UPDATED: [2026-12-14 Mon 12:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -29,6 +29,7 @@ import com.mtwabpin.kolahal.productivity.Note
 import com.mtwabpin.kolahal.productivity.Reminder
 import com.mtwabpin.kolahal.productivity.Repeat
 import com.mtwabpin.kolahal.productivity.Todo
+import com.mtwabpin.kolahal.productivity.TodoDue
 import com.mtwabpin.kolahal.terminal.AgendaRead
 import com.mtwabpin.kolahal.terminal.OwnData
 import com.mtwabpin.kolahal.terminal.OwnFeed
@@ -50,6 +51,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -274,24 +276,33 @@ internal object OwnCards {
     // ---- todos ------------------------------------------------------------------------------
 
     /**
-     * The todos a card shows, in the order they were added: the open ones, and the ones in [kept].
-     * [kept] are the todos that were ticked on this card since it came into view. Such a todo keeps
-     * its place, shown as done, so that a second tap can undo a slip of the finger. It leaves the
-     * card when the page is turned away.
+     * The todos a card shows, in the list's order ([com.mtwabpin.kolahal.productivity.TodoOrder]:
+     * the pinned ones first, then your order or by due day, as the Todo window's Sort says): the open
+     * ones, and the ones in [kept]. [kept] are the todos that were ticked on this card since it came
+     * into view. Such a todo keeps its place ([Todo.rank]), shown as done, so that a second tap can
+     * undo a slip of the finger. It leaves the card when the page is turned away.
      */
     fun todosShown(list: List<Todo>, kept: Set<Long>): List<Todo> =
-        list.filter { !it.done || it.id in kept }.sortedBy { it.id }
+        list.filter { !it.done || it.id in kept }.sortedWith(compareBy({ it.rank }, { it.id }))
 
     /**
-     * The Todos card: a row for each of [todosShown], at most [MAX_TODOS], with its checkbox. A tap
-     * on a row marks its todo done, and a tap on a done row opens it again. The row names the todo
-     * by its id, which stays the same when the list changes.
+     * The Todos card: a row for each of [todosShown], at most [MAX_TODOS], with its checkbox, and an
+     * open todo's due day at its end where there is room ("Tomorrow", "Today 18:30", [TodoDue.words]
+     * from [today], the clock as [clock24] says). Only its text: no description. A tap on a row marks
+     * its todo done, and a tap on a done row opens it again. The row names the todo by its id, which
+     * stays the same when the list changes.
      */
-    fun todos(list: List<Todo>, kept: Set<Long> = emptySet()): WidgetSpec.Rows = WidgetSpec.Rows(
+    fun todos(
+        list: List<Todo>,
+        kept: Set<Long> = emptySet(),
+        today: LocalDate = LocalDate.now(),
+        clock24: Boolean = false,
+    ): WidgetSpec.Rows = WidgetSpec.Rows(
         base = WidgetBase(title = WidgetSource.builtinTitle(WidgetSource.TODOS)),
         items = todosShown(list, kept).take(MAX_TODOS).map { t ->
             WidgetSpec.Row(
                 title = t.text,
+                trailing = if (t.done) null else TodoDue.words(t, today, clock24),
                 tap = if (t.done) WidgetTap(
                     args = OwnTaps.undo(t.id),
                     label = "mark as not done"
@@ -692,7 +703,8 @@ private fun TodosWidget(height: Dp, actions: WidgetCardActions?, own: OwnFeed?) 
             last = null
         }
     }
-    val spec = remember(list, kept) { list?.let { OwnCards.todos(it, kept) } }
+    val clock24 = rememberClock24()
+    val spec = remember(list, kept, clock24) { list?.let { OwnCards.todos(it, kept, LocalDate.now(), clock24) } }
     val next = LocalWidgetLook.current.drawnFor(WidgetKind.LIST, WidgetSource.TODOS) == WidgetLook.NEXT
     // With no todos at all the card says so, in any look.
     val design = remember(list, last, next) {

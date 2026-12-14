@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 16:45]
+// LAST_UPDATED: [2026-12-14 Mon 12:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -42,8 +42,9 @@ internal object OwnDesigns {
 
     /**
      * The Todos card in the Next look.
-     * - [done] of [total] are ticked: the ring. [open] are the open ones in the order they were
-     *   added, at most [OwnCards.MAX_TODOS]: the first is [next], the large one with its check.
+     * - [done] of [total] are ticked: the ring. [open] are the open ones in the list's order (the
+     *   pinned ones first, [Todo.rank]), at most [OwnCards.MAX_TODOS]: the first is [next], the large
+     *   one with its check.
      * - [undo] is the todo ticked last on this card, while it is still done: a tap on Undo opens it
      *   again, as a second tap on a ticked row does in the other looks.
      */
@@ -65,7 +66,7 @@ internal object OwnDesigns {
     fun nextTodos(list: List<Todo>, last: Long? = null): NextTodos = NextTodos(
         done = list.count { it.done },
         total = list.size,
-        open = list.filter { !it.done }.sortedBy { it.id }.take(OwnCards.MAX_TODOS),
+        open = list.filter { !it.done }.sortedWith(compareBy({ it.rank }, { it.id })).take(OwnCards.MAX_TODOS),
         undo = last?.let { id -> list.firstOrNull { it.id == id && it.done } },
     )
 

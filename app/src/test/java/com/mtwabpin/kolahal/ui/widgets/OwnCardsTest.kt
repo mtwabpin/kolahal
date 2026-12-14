@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 18:00]
+// LAST_UPDATED: [2026-12-14 Mon 12:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -785,6 +785,33 @@ class OwnCardsTest {
         assertEquals(
             listOf("done #1", "done #4", "done #6"),
             OwnCards.todos(todos, kept = setOf(4)).items.map { it.tap?.args })
+    }
+
+    /**
+     * The card has the list's order ([Todo.rank]: the pinned first, then your order or by due day),
+     * a ticked one kept in its place, and an open one's due day at its row's end; no description.
+     */
+    @Test
+    fun theCardFollowsTheListsOrderWithDueDays() {
+        val today = LocalDate.of(2026, 12, 14)
+        val list = listOf(
+            Todo(5, "Pinned", false, pinned = true, rank = 0),
+            Todo(2, "Pay rent", false, dueDay = today.plusDays(1), rank = 1, description = "Flat 4"),
+            Todo(9, "Call the bank", false, dueDay = today, dueTime = java.time.LocalTime.of(18, 30), rank = 3),
+            Todo(1, "Water the plants", false, rank = 4),
+            Todo(7, "Book tickets", true, dueDay = today, rank = 2),
+        )
+        val spec = OwnCards.todos(list, kept = setOf(7), today = today, clock24 = true)
+        assertEquals(
+            listOf("Pinned", "Pay rent", "Book tickets", "Call the bank", "Water the plants"),
+            spec.items.map { it.title },
+        )
+        assertEquals(listOf(null, "Tomorrow", null, "Today 18:30", null), spec.items.map { it.trailing })
+        assertTrue(spec.items.all { it.detail == null })
+        assertEquals(
+            listOf(5L, 2L, 9L, 1L),
+            OwnDesigns.nextTodos(list).open.map { it.id },
+        )
     }
 
     @Test

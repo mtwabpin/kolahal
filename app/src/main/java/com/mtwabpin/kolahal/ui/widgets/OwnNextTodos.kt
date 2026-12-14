@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:37]
+// LAST_UPDATED: [2026-12-14 Mon 12:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.productivity.Todo
+import com.mtwabpin.kolahal.productivity.TodoDue
 import com.mtwabpin.kolahal.ui.lastShown
 import com.mtwabpin.kolahal.ui.narrowOut
 import com.mtwabpin.kolahal.ui.widenIn
@@ -55,6 +56,7 @@ import com.mtwabpin.kolahal.widgets.WidgetSizes
 import com.mtwabpin.kolahal.widgets.WidgetSource
 import com.mtwabpin.kolahal.widgets.WidgetSpec
 import com.mtwabpin.kolahal.widgets.WidgetTap
+import java.time.LocalDate
 
 /** The Todos card's Next look of [t], as a card draws it in place of its list ([WidgetCard]'s `body`). */
 internal fun nextTodosBody(t: OwnDesigns.NextTodos): OwnBody = { box, onTap -> NextTodosBody(t, box, onTap) }
@@ -323,7 +325,10 @@ private fun CheckShape(
     }
 }
 
-/** A todo after the next one, in a row as the Plain card has them: its checkbox, and a tap marks it done. */
+/**
+ * A todo after the next one, in a row as the Plain card has them: its checkbox, its due day at the
+ * end where there is room ([TodoDue.words]), and a tap marks it done.
+ */
 @Composable
 private fun FollowRow(
     todo: Todo,
@@ -332,6 +337,8 @@ private fun FollowRow(
     role: Color,
     onTap: ((WidgetTap) -> Unit)?
 ) {
+    val clock24 = rememberClock24()
+    val due = remember(todo, clock24) { TodoDue.words(todo, LocalDate.now(), clock24) }
     val row = remember(todo.id, todo.text) {
         WidgetSpec.Row(todo.text, tap = OwnDesigns.doneTap(todo), done = false)
     }
@@ -351,7 +358,18 @@ private fun FollowRow(
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        if (due != null) Text(
+            due,
+            style = MaterialTheme.typography.labelLarge,
+            color = lookColors().muted,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .trailingShare(titleWidth(rowText(todo.text), MaterialTheme.typography.bodyMedium))
+                .padding(start = 8.dp),
         )
     }
 }
