@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-14 Mon 14:23]
+// LAST_UPDATED: [2026-12-14 Mon 14:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -175,12 +175,12 @@ class HomeSession(
 
     companion object {
         /**
-         * Whether Android may keep a picture of home (its task snapshot) as home goes away. With
-         * log.fresh-on-lock on and the screen going off ([interactive] false at onPause or onStop), no:
-         * Android takes the picture as home stops, before the lock is known, and shows it as the keyguard
-         * goes away, then fades it into the live window, which is already clean. The old lines would be
-         * seen going. Any other time home goes away, the picture is kept for Android's transitions.
+         * Whether home hides its content as it goes away (MainActivity's onPause and onStop): with
+         * log.fresh-on-lock on and the screen going off ([interactive] false). The lock isn't known yet,
+         * but the frames drawn as the keyguard comes in, and the picture of home the phone keeps for the
+         * unlock (taken before home hears of the lock), would show the old lines, which then fade into the
+         * clean window. Any other time home goes away (an app opened), it stays as it is.
          */
-        fun keepsSnapshot(freshOnLock: Boolean, interactive: Boolean): Boolean = !freshOnLock || interactive
+        fun hidesAsScreenGoesOff(freshOnLock: Boolean, interactive: Boolean): Boolean = freshOnLock && !interactive
     }
 }

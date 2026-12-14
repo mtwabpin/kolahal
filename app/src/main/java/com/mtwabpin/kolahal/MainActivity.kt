@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-14 Mon 14:23]
+// LAST_UPDATED: [2026-12-14 Mon 14:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -101,10 +101,12 @@ class MainActivity : ComponentActivity(), HidesBars {
         // may be showing another one here before it is kept, so home applies that one again.
         if (vm.previewed != null) applyTheme()
         vm.onStarted(true)
+        // After the clean screen is applied (at the lock, or just above), so the first frame shows it.
+        showContent()
     }
 
     override fun onStop() {
-        dropSnapshotIfScreenGoesOff()
+        hideIfScreenGoesOff()
         super.onStop()
         stoppedSinceResume = true
         WidgetHost.get(this).stopListening()
@@ -290,7 +292,7 @@ class MainActivity : ComponentActivity(), HidesBars {
     override fun onResume() {
         super.onResume()
         stoppedSinceResume = false
-        keepSnapshot()
+        showContent()
         vm.onResume()
         if (hasWindowFocus()) vm.onWindowFocused()
         PackageEvents.get(this).recheck()
@@ -298,7 +300,7 @@ class MainActivity : ComponentActivity(), HidesBars {
     }
 
     override fun onPause() {
-        dropSnapshotIfScreenGoesOff()
+        hideIfScreenGoesOff()
         super.onPause()
         vm.onPause()
     }
@@ -327,32 +329,31 @@ class MainActivity : ComponentActivity(), HidesBars {
         }
     }
 
-    /** Whether home asked Android not to keep a picture of it ([dropSnapshotIfScreenGoesOff]). */
-    private var snapshotOff = false
+    /** Whether home's content is hidden as the screen goes off ([hideIfScreenGoesOff]). */
+    private var contentHidden = false
 
     /**
-     * log.fresh-on-lock: as the screen goes off, Android takes a picture of home when it stops and shows it
-     * as the keyguard goes away, fading it into the live window. Home is clean by then
-     * ([com.mtwabpin.kolahal.terminal.HomeSession.onLocked]), so the picture's old lines would be seen
-     * going. Home asks for no real picture then ([com.mtwabpin.kolahal.terminal.HomeSession.keepsSnapshot]): the
-     * unlock shows at most a plain one in the theme's colors, then the window as it draws. Called first in onPause
-     * and onStop, before Android stops home. Android 13 and later; earlier ones keep the picture.
+     * log.fresh-on-lock: as the screen goes off, home's content (the log, the header, the prompt) is hidden
+     * at once, so the frames drawn while the keyguard comes in, and the picture of home Android (or the
+     * phone's own lock screen) keeps to show as the keyguard goes away, show home empty: its page color,
+     * or the wallpaper when home shows it. Hidden at the View level, so the next frame draws it, with no
+     * recomposition. Called first in onPause and onStop
+     * ([com.mtwabpin.kolahal.terminal.HomeSession.hidesAsScreenGoesOff]).
+     * [showContent] undoes it as home comes back, after the clean screen is applied.
      */
-    private fun dropSnapshotIfScreenGoesOff() {
-        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU) return
-        if (snapshotOff) return
+    private fun hideIfScreenGoesOff() {
+        if (contentHidden) return
         val interactive = getSystemService(android.os.PowerManager::class.java)?.isInteractive != false
-        if (com.mtwabpin.kolahal.terminal.HomeSession.keepsSnapshot(vm.config[Keys.LOG_FRESH_ON_LOCK], interactive)) return
-        setRecentsScreenshotEnabled(false)
-        snapshotOff = true
+        if (!com.mtwabpin.kolahal.terminal.HomeSession.hidesAsScreenGoesOff(vm.config[Keys.LOG_FRESH_ON_LOCK], interactive)) return
+        findViewById<android.view.View>(android.R.id.content)?.alpha = 0f
+        contentHidden = true
     }
 
-    /** Back on screen: Android may keep pictures of home again for its other transitions. */
-    private fun keepSnapshot() {
-        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU) return
-        if (!snapshotOff) return
-        setRecentsScreenshotEnabled(true)
-        snapshotOff = false
+    /** Home shows again (onStart, or onResume after a pause alone): its content comes back, clean if it was locked. */
+    private fun showContent() {
+        if (!contentHidden) return
+        findViewById<android.view.View>(android.R.id.content)?.alpha = 1f
+        contentHidden = false
     }
 
     /** Whether home was stopped since it was last resumed: another app or Recents covered it. */

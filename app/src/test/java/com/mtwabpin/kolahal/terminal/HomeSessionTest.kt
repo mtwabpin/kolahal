@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-14 Mon 14:23]
+// LAST_UPDATED: [2026-12-14 Mon 14:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -323,14 +323,14 @@ class HomeSessionTest {
     }
 
     /**
-     * With log.fresh-on-lock on, home keeps no picture of itself as the screen goes off: Android would show
-     * it, with the old lines, as the keyguard goes away. Any other time it does.
+     * With log.fresh-on-lock on, home hides its content as the screen goes off: the frames as the keyguard comes
+     * in and the phone's picture of home for the unlock would show the old lines. Any other time it doesn't.
      */
     @Test
-    fun noSnapshotOfHomeAsTheScreenGoesOffWithFreshOnLock() {
-        assertFalse(HomeSession.keepsSnapshot(freshOnLock = true, interactive = false))
-        assertTrue("leaving for an app", HomeSession.keepsSnapshot(freshOnLock = true, interactive = true))
-        assertTrue("setting off", HomeSession.keepsSnapshot(freshOnLock = false, interactive = false))
-        assertTrue(HomeSession.keepsSnapshot(freshOnLock = false, interactive = true))
+    fun homeHidesItsContentAsTheScreenGoesOffWithFreshOnLock() {
+        assertTrue(HomeSession.hidesAsScreenGoesOff(freshOnLock = true, interactive = false))
+        assertFalse("leaving for an app", HomeSession.hidesAsScreenGoesOff(freshOnLock = true, interactive = true))
+        assertFalse("setting off", HomeSession.hidesAsScreenGoesOff(freshOnLock = false, interactive = false))
+        assertFalse(HomeSession.hidesAsScreenGoesOff(freshOnLock = false, interactive = true))
     }
 }
