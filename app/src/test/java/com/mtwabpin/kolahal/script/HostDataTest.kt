@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 14:11]
+// LAST_UPDATED: [2026-12-14 Mon 12:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -192,7 +192,7 @@ class HostDataTest {
     @Test
     fun aNotesRow() {
         assertEquals(
-            mapOf("id" to 3L, "text" to "Wifi\nguest / 1234", "created" to 1_800_000_000L),
+            mapOf("id" to 3L, "text" to "Wifi\nguest / 1234", "created" to 1_800_000_000L, "pinned" to false),
             noteRow(Note(3, "Wifi\nguest / 1234", 1_800_000_000_999)),
         )
     }
@@ -426,6 +426,7 @@ class HostDataTest {
                 "text",
                 "done",
                 "created",
+                "pinned",
                 "at",
                 "repeats",
                 "title",

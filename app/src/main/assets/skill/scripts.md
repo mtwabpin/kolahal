@@ -11,7 +11,7 @@ return "hello, " .. (argline ~= "" and argline or "world")
 
 Saved as `hello`, `hello Asha` prints the line. What a run returns is printed (tables and objects as JSON). An error stops the run with a red line; a tap on it opens the editor at the failing line.
 
-Lua and JavaScript have the same API. In Lua every call blocks. In JavaScript the code runs in an async function, so top-level `await` and `return` work, and `Promise.all` runs requests side by side. No `require`, file, process or network access but the API below.
+Lua and JavaScript have the same API. In Lua every call blocks. In JavaScript the code runs in an async function, so top-level `await` and `return` work, and `Promise.all` runs requests at once. No `require`, file, process or network access but the API below.
 
 ### Plugin header
 
@@ -82,7 +82,7 @@ For its second or later widget, `event.instance` is that widget's number as text
 | `status(text, opts?)` | Sets its status line (first line, 80 characters): on its card, in `status`, and at the top of home once pinned. `opts.progress` (0 to 1) adds a bar, `opts.color` is its role, `opts.refresh` (10 to 3600 s) runs it again while shown. `status(nil)` clears it. 20 changes a run. |
 | `allowed(what)` | → bool: may it use `what`: `"internet"`, `"header"` (pinned), `"widget"` (placed), an `@uses` item or an `@on` event. |
 
-`ctx` (a table / object): `url` (a tap opens this web link), `copy` (what Copy text copies: part of what the line shows, or its url), `image` (a picture's http(s) link, shown under the line), `mono = "1"` (terminal font, for columns), `gap = true` (a small space above: a new item of a list), `actions` (up to 3 buttons, each `{ "Snooze", "snooze 30" }`: label, then the words this plugin runs with on a tap; or `{ label, args, form }`). Other keys are dropped.
+`ctx` (a table): `url` (a tap opens it), `copy` (what Copy text copies: part of what the line shows, or its url), `image` (a picture's http(s) link, shown under the line), `mono = "1"` (terminal font, for columns), `gap = true` (a small space above: a new item of a list), `actions` (up to 3 buttons, each `{ "Snooze", "snooze 30" }`: label, then the words this plugin runs with on a tap; or `{ label, args, form }`). Other keys are dropped.
 
 A run logs at most 500 lines and 256K characters. `line.set` works 300 times a run.
 
@@ -151,7 +151,7 @@ Times are seconds since 1970 (`os.time()` in Lua, `Date.now() / 1000` in JS). No
 | --- | --- |
 | `todos.list()` | → `[{ id, text, done }]`, open ones first, up to 200. |
 | `todos.setDone(id, done)` | Marks a todo done (true) or open (false); `id` may be text; → true when it changed. 20 a run. |
-| `notes.list(n?)` | → `[{ id, text, created, pinned }]`, pinned first, then newest first, 10 (up to 50). |
+| `notes.list(n?)` | → `[{ id, text, created, pinned }]`, pinned, then newest first, 10 (up to 50). |
 | `reminders.list()` | → `[{ id, text, at, repeats }]`, soonest first; `repeats` is words, or nil. |
 | `calendar.events(days?)` | → `[{ id, title, starts, ends, allDay }]` for 3 days (1 to 30), up to 100; fits an agenda widget's `events`. |
 | `feeds.unread(n?)` | → unread feed items as `rss.fetch`'s, plus `feed`, 10 (up to 50); no request. |
