@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-14 Mon 12:10]
+// LAST_UPDATED: [2026-12-14 Mon 12:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -812,11 +812,12 @@ class WidgetsScreenTest {
     @Test
     fun theLowestWidgetResizesAgainWhileTheSnackbarShows() {
         val (w, label) = placeBuiltin(WidgetSource.BATTERY)
-        // Far down: chosen, the page scrolls until it is at the foot of the frame.
+        // Far down, below the frame: chosen as it was just placed, the page scrolls until it is at the
+        // foot of the frame. A tap could not reach it there.
         widgets.moveTo(w.key, 0, 1600)
-        show()
-        choose(label)
+        show(fresh = true)
         compose.waitForIdle()
+        compose.onNodeWithTag(TOOLBAR_DONE_TAG).assertExists()
         val s = scale()
         // Its bottom handle, on the middle of its bottom edge: just under the card.
         fun drag() = card(label).performTouchInput {
