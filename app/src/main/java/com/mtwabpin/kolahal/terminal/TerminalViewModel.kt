@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 07:48]
+// LAST_UPDATED: [2026-12-14 Mon 12:13]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -1270,6 +1270,12 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
         }
 
         override fun runScriptNamed(name: String) = this@TerminalViewModel.runScriptNamed(name)
+        override fun fillPrompt(line: String) {
+            this@TerminalViewModel.setText(line)
+            askTurn { _logTurns.tryEmit(Unit) }
+            _events.tryEmit(UiEvent.FocusPrompt)
+        }
+
         override fun expandNotifications() {
             this@TerminalViewModel.expandNotifications()
         }

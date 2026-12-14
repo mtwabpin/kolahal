@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 20:20]
+// LAST_UPDATED: [2026-12-14 Mon 12:14]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -45,6 +45,12 @@ class HeaderActions(private val taps: TapGate, private val host: Host) {
          */
         fun runTyped(cmd: String)
         fun runScriptNamed(name: String)
+
+        /**
+         * Puts [line] in the prompt, the cursor at its end, turns home to the log and opens the
+         * keyboard. Nothing runs: you type the rest and press Enter.
+         */
+        fun fillPrompt(line: String)
         fun expandNotifications()
 
         /** Logs an info line, off the main thread. */
@@ -128,6 +134,8 @@ class HeaderActions(private val taps: TapGate, private val host: Host) {
                 "Widgets",
                 icon = icon(R.drawable.ic_widgets)
             ) { host.openScreen(Screen.WIDGETS) })
+        // Puts `remind ` in the prompt for you to finish (`remind 5m tea`); nothing runs yet.
+        add(LogAction("Remind…", icon = icon(R.drawable.ic_notifications)) { host.fillPrompt("remind ") })
         add(LogAction("Apps", icon = icon(R.drawable.ic_apps)) { host.runCommand("apps") })
         host.profiles.filter { (it.kind == ProfileKind.WORK || it.kind == ProfileKind.PRIVATE) && com.mtwabpin.kolahal.apps.PrivateSpace.shows(it) }
             .forEach { p ->

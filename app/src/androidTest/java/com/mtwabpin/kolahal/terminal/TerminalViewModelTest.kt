@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 01:45]
+// LAST_UPDATED: [2026-12-14 Mon 12:13]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -208,6 +208,7 @@ class TerminalViewModelTest {
                 "Feeds",
                 "Widgets page",
                 "Widgets",
+                "Remind…",
                 "Apps",
                 "Unlocks this week",
                 "Network",
@@ -254,6 +255,26 @@ class TerminalViewModelTest {
             added().filter { it.kind == LogKind.COMMAND }.map { it.text }
                 .containsAll(listOf("unlocks 7", "apps"))
         }
+    }
+
+    /**
+     * Remind… puts `remind ` in the prompt, the cursor at its end, turns home to the log and brings up
+     * the keyboard. Nothing runs: no command is logged.
+     */
+    @Test
+    fun quickRemindFillsThePrompt() {
+        val vm = home()
+        val turned = CompletableFuture<Unit>()
+        collectors.launch(start = CoroutineStart.UNDISPATCHED) { vm.logTurns.collect { turned.complete(Unit) } }
+        val seen = events(vm)
+        main { vm.quickActions().single { it.label == "Remind…" }.run() }
+        assertEquals("remind ", vm.input.text)
+        assertEquals("remind ".length, vm.input.selection.start)
+        assertEquals("remind ".length, vm.input.selection.end)
+        turned.get(5, TimeUnit.SECONDS)
+        waitUntil("the keyboard asked for") { UiEvent.FocusPrompt in seen }
+        assertEquals(Screen.TERMINAL, vm.screen.value)
+        assertTrue(added().none { it.kind == LogKind.COMMAND && it.text.startsWith("remind") })
     }
 
     /**

@@ -100,6 +100,8 @@ reminders                 # pending, soonest first
 remind rm 1               # cancel
 ```
 
+**Remind…** in the quick actions (tap `$` on the prompt) puts `remind ` in the prompt for you to finish.
+
 How Kolahal reads dates and times:
 
 - If a date has no year and has already passed this year, it means next year.
