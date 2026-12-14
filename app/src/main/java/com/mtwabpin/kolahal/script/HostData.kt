@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 02:30]
+// LAST_UPDATED: [2026-12-14 Mon 12:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -29,7 +29,7 @@ import kotlin.math.floor
  *
  *   todos.list()               -> [{ id, text, done }]
  *   todos.setDone(id, done)    -> true when that todo changed
- *   notes.list(n?)             -> [{ id, text, created }]
+ *   notes.list(n?)             -> [{ id, text, created, pinned }]
  *   reminders.list()           -> [{ id, text, at, repeats }]
  *   calendar.events(days?)     -> [{ id, title, starts, ends, allDay }]
  *   feeds.unread(n?)           -> [{ id, feed, title, link, date, summary }]
@@ -95,7 +95,7 @@ internal class HostData(
         return changed
     }
 
-    /** `notes.list(n?)`: the newest [n] notes, the newest first ([listCount]). */
+    /** `notes.list(n?)`: [n] notes ([listCount]), the pinned ones first, then the newest made. */
     fun notesList(n: Any?): List<Map<String, Any?>> {
         if (!may(NOTES, "notes.list")) return emptyList()
         val count = listCount("notes.list", "n", n, MAX_NOTES, DEFAULT_NOTES)
@@ -466,9 +466,9 @@ internal fun rowText(text: String): String {
 internal fun todoRow(t: Todo): Map<String, Any?> =
     mapOf("id" to t.id, "text" to rowText(t.text), "done" to t.done)
 
-/** A note as `notes.list()` gives it. `created` is in seconds. */
+/** A note as `notes.list()` gives it. `created` is in seconds; `pinned` is whether it is pinned to the top of Notes. */
 internal fun noteRow(n: Note): Map<String, Any?> =
-    mapOf("id" to n.id, "text" to rowText(n.text), "created" to n.created / 1000)
+    mapOf("id" to n.id, "text" to rowText(n.text), "created" to n.created / 1000, "pinned" to n.pinned)
 
 /**
  * A reminder as `reminders.list()` gives it. `at` is when it is next due, in seconds.

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-06 Sun 14:47]
+// LAST_UPDATED: [2026-12-14 Mon 12:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -215,7 +215,8 @@ class ProductivityCommands(context: Context, private val ui: TerminalUi) : Comma
                     n.id,
                     n.text
                 ) + mapOf(
-                    LogContext.DESC to fmt.format(
+                    // A pinned note is listed first ([NoteStore.all]), and says so.
+                    LogContext.DESC to (if (n.pinned) "pinned, " else "") + fmt.format(
                         Instant.ofEpochMilli(n.updated).atZone(zone)
                     )
                 ) + LogContext.ALIGNED + LogContext.ITEM,

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:01]
+// LAST_UPDATED: [2026-12-14 Mon 12:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -84,7 +84,7 @@ internal object OwnCards {
     /** A reminder's text in the lead's label, which is at most 60 characters with its time. */
     private const val MAX_LEAD_TEXT = 36
 
-    /** A large Notes card shows the newest three notes. */
+    /** A large Notes card shows the first three notes: the pinned ones, then the newest. */
     const val MAX_NOTES = 3
     private const val MAX_NOTE = 500
     private const val MAX_NOTE_LINE = 120
@@ -400,10 +400,10 @@ internal object OwnCards {
     // ---- notes ------------------------------------------------------------------------------
 
     /**
-     * The Notes card for [list], which is the most recently edited first. Null with no notes: the card then says so ([quiet]).
-     * - With [count] 1 it is the newest note, with its line breaks.
-     * - With more, it is the newest [count] notes, each on one line of its own.
-     * - The caption is when the newest note was last edited, then a count of the notes that are not
+     * The Notes card for [list], which is the pinned notes first, then the most recently edited ([com.mtwabpin.kolahal.productivity.NoteStore.all]). Null with no notes: the card then says so ([quiet]).
+     * - With [count] 1 it is the first note, with its line breaks.
+     * - With more, it is the first [count] notes, each on one line of its own.
+     * - The caption is when the first note was last edited, then a count of the notes that are not
      *   shown: "Fri 13 Nov 18:05 · +2 more". The date is always written out, never "today", so the
      *   caption is still right after midnight with no new read.
      */
@@ -766,7 +766,7 @@ private fun RemindersWidget(height: Dp, actions: WidgetCardActions?, own: OwnFee
 }
 
 /**
- * The built-in Notes card: the newest note, or the newest three in a large card. A tap opens the
+ * The built-in Notes card: the first note, or the first three in a large card, pinned ones first. A tap opens the
  * Notes window ([com.mtwabpin.kolahal.terminal.GuiWindow.NOTES]), as `gui notes` does. In the Stack
  * look the newest note is on a stack of sheets, with + for a new note ([OwnDesigns.stack]).
  */

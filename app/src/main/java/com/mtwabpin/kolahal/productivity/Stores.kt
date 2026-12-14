@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-02 Wed 01:07]
+// LAST_UPDATED: [2026-12-14 Mon 12:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -12,8 +12,17 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
 data class Todo(val id: Long, val text: String, val done: Boolean)
-/** A note: [text] (its first line is the title), when it was made ([created]) and last edited ([updated]). */
-data class Note(val id: Long, val text: String, val created: Long, val updated: Long = created)
+/**
+ * A note: [text] (its first line is the title), when it was made ([created]) and last edited
+ * ([updated]), and whether it is pinned to the top of the list ([pinned]).
+ */
+data class Note(
+    val id: Long,
+    val text: String,
+    val created: Long,
+    val updated: Long = created,
+    val pinned: Boolean = false,
+)
 
 /**
  * - [repeat]: a [Repeat] rule, or null for a reminder that fires once.
@@ -204,8 +213,8 @@ class TodoStore private constructor(context: Context) {
 }
 
 /**
- * Notes, the most recently edited first. A note is one text: its first line is its title, the rest
- * its body ([NoteText]).
+ * Notes, the pinned ones first, then the most recently edited ([NoteText.order]). A note is one
+ * text: its first line is its title, the rest its body ([NoteText]).
  */
 class NoteStore private constructor(context: Context) {
     private val db = Db.get(context)
@@ -215,27 +224,21 @@ class NoteStore private constructor(context: Context) {
     val changes: StateFlow<Int> get() = written.flow
 
     /**
-     * Every note, the most recently edited first. [byCreated]: the newest made first instead, as
-     * scripts' `notes.list` has them.
+     * Every note, the pinned ones first, then the most recently edited. [byCreated]: the pinned ones
+     * first, then the newest made, as scripts' `notes.list` has them.
      */
     fun all(byCreated: Boolean = false): List<Note> {
         val out = ArrayList<Note>()
-        val order = if (byCreated) "created DESC, id DESC" else "COALESCE(updated, created) DESC, id DESC"
-        db.readableDatabase.rawQuery(
-            "SELECT id, text, created, COALESCE(updated, created) FROM notes ORDER BY $order",
-            null
-        ).use { c ->
-            while (c.moveToNext()) out += Note(c.getLong(0), c.getString(1), c.getLong(2), c.getLong(3))
+        db.readableDatabase.rawQuery("SELECT $COLUMNS FROM notes", null).use { c ->
+            while (c.moveToNext()) out += note(c)
         }
-        return out
+        return NoteText.order(out, byCreated)
     }
 
     /** The note [id], or null when there is none. */
     fun byId(id: Long): Note? =
-        db.readableDatabase.rawQuery(
-            "SELECT id, text, created, COALESCE(updated, created) FROM notes WHERE id = ?",
-            arrayOf(id.toString())
-        ).use { c -> if (c.moveToFirst()) Note(c.getLong(0), c.getString(1), c.getLong(2), c.getLong(3)) else null }
+        db.readableDatabase.rawQuery("SELECT $COLUMNS FROM notes WHERE id = ?", arrayOf(id.toString()))
+            .use { c -> if (c.moveToFirst()) note(c) else null }
 
     fun add(text: String, at: Long = System.currentTimeMillis()): Long =
         written.after(db.writableDatabase.insert("notes", null, ContentValues().apply {
@@ -258,13 +261,28 @@ class NoteStore private constructor(context: Context) {
             put("text", note.text)
             put("created", note.created)
             put("updated", note.updated)
+            put("pinned", if (note.pinned) 1 else 0)
         }, android.database.sqlite.SQLiteDatabase.CONFLICT_REPLACE))
     }
+
+    /**
+     * Pins note [id] to the top of the list, or unpins it ([pinned] false): it goes back to its place
+     * by its last edit. Its edit time stays as it was. Whether there was such a note.
+     */
+    fun setPinned(id: Long, pinned: Boolean): Boolean =
+        written.after(db.writableDatabase.update("notes", ContentValues().apply {
+            put("pinned", if (pinned) 1 else 0)
+        }, "id = ?", arrayOf(id.toString()))) > 0
 
     fun remove(id: Long): Int =
         written.after(db.writableDatabase.delete("notes", "id = ?", arrayOf(id.toString())))
 
-    companion object : Singleton<NoteStore>(::NoteStore)
+    companion object : Singleton<NoteStore>(::NoteStore) {
+        private const val COLUMNS = "id, text, created, COALESCE(updated, created), pinned"
+
+        private fun note(c: android.database.Cursor) =
+            Note(c.getLong(0), c.getString(1), c.getLong(2), c.getLong(3), c.getInt(4) != 0)
+    }
 }
 
 /**

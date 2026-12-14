@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:43]
+// LAST_UPDATED: [2026-12-14 Mon 12:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.notes
 
@@ -80,6 +80,7 @@ import com.mtwabpin.kolahal.terminal.NoteActions
 import com.mtwabpin.kolahal.terminal.NotesViewModel
 import com.mtwabpin.kolahal.ui.CommandScreen
 import com.mtwabpin.kolahal.ui.EmptyNote
+import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.NoMatchNote
 import com.mtwabpin.kolahal.ui.PageWay
@@ -99,8 +100,8 @@ import com.mtwabpin.kolahal.ui.widgets.rememberClock24
 import kotlinx.coroutines.launch
 
 /**
- * Notes (`gui notes`), in its window of its own ([NotesActivity]): the list of notes, the most
- * recently edited first, with a search, and the editor of one note ([NoteActions]). Back goes from
+ * Notes (`gui notes`), in its window of its own ([NotesActivity]): the list of notes, the pinned ones
+ * first, then the most recently edited, with a search, and the editor of one note ([NoteActions]). Back goes from
  * the editor to the list, and from the list it closes the window ([onClose]). The two move as
  * Settings' pages do ([rememberPageMotion]): a note comes in from the side, and Back takes it out.
  */
@@ -139,7 +140,8 @@ private val FAB_ROOM = 80.dp
 
 /**
  * The list: plain rows of the note's title, a few lines of the rest ([NotePreview]), and when it was edited
- * ([NoteText.date]). A tap opens one. The search, docked at the bottom, keeps the notes that have
+ * ([NoteText.date]). A tap opens one; a long press pins it to the top, or unpins it. With a note
+ * pinned, the list is two groups: Pinned, then Others. The search, docked at the bottom, keeps the notes that have
  * every word typed, listed upward from it: the latest nearest the field. New note floats above the
  * search at its end, within reach of a thumb. [query] is the search's words; [onQuery] hears them
  * typed.
@@ -217,17 +219,34 @@ private fun NotesList(
                 notes!!.isEmpty() -> item(key = "empty") { EmptyNote("No notes yet") }
                 shown.isNullOrEmpty() -> item(key = "none") { NoMatchNote("No notes match “$query”") }
                 // Laid out from the bottom while searching: the first is the lowest, its shape the last's.
+                // The pinned ones come first ([NoteStore.all]): nearest the field.
                 searching -> itemsIndexed(shown, key = { _, n -> n.id }) { i, note ->
-                    NoteRow(note, shown.size - 1 - i, shown.size, now, clock24, Modifier.animateItem()) { actions.open(note) }
+                    NoteRow(note, shown.size - 1 - i, shown.size, now, clock24, Modifier.animateItem(), actions)
+                }
+                // With a note pinned: the Pinned group, then Others, each a group of its own.
+                shown.any { it.pinned } -> {
+                    val (pinned, others) = shown.partition { it.pinned }
+                    item(key = "h:pinned") { GroupHeader("Pinned") }
+                    itemsIndexed(pinned, key = { _, n -> n.id }) { i, note ->
+                        NoteRow(note, i, pinned.size, now, clock24, Modifier.animateItem(), actions)
+                    }
+                    if (others.isNotEmpty()) item(key = "h:others") { GroupHeader("Others") }
+                    itemsIndexed(others, key = { _, n -> n.id }) { i, note ->
+                        NoteRow(note, i, others.size, now, clock24, Modifier.animateItem(), actions)
+                    }
                 }
                 else -> itemsIndexed(shown, key = { _, n -> n.id }) { i, note ->
-                    NoteRow(note, i, shown.size, now, clock24, Modifier.animateItem()) { actions.open(note) }
+                    NoteRow(note, i, shown.size, now, clock24, Modifier.animateItem(), actions)
                 }
             }
         }
     }
 }
 
+/**
+ * A note's row. A tap opens it; a long press opens a menu with Pin to top, or Unpin for a pinned
+ * note. A pinned note has a small pin before its date.
+ */
 @Composable
 private fun NoteRow(
     note: Note,
@@ -236,26 +255,59 @@ private fun NoteRow(
     now: Long,
     clock24: Boolean,
     modifier: Modifier,
-    onClick: () -> Unit,
+    actions: NoteActions,
 ) {
     // A checklist item as its title: ☐ and ☑.
     val title = NoteText.rowTitle(NoteLists.withBoxes(note.text))
     val preview = remember(note.text) { NoteText.preview(note.text) }
-    SegmentedListItem(
-        onClick = onClick,
-        shapes = segShapes(index, count),
-        colors = segColors(),
-        supportingContent = if (preview.lines.isEmpty()) null else {
-            { NotePreview(preview) }
-        },
-        trailingContent = {
-            Text(
-                NoteText.date(note.updated, now, clock24 = clock24),
-                style = MaterialTheme.typography.labelMedium,
-            )
-        },
-        modifier = modifier.testTag("note-${note.id}"),
-    ) { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+    var menu by remember { mutableStateOf(false) }
+    Box(modifier) {
+        SegmentedListItem(
+            onClick = { actions.open(note) },
+            shapes = segShapes(index, count),
+            colors = segColors(),
+            supportingContent = if (preview.lines.isEmpty()) null else {
+                { NotePreview(preview) }
+            },
+            trailingContent = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (note.pinned) {
+                        Icon(
+                            painterResource(R.drawable.ic_push_pin),
+                            "Pinned",
+                            Modifier
+                                .size(16.dp)
+                                .testTag("note-pinned"),
+                        )
+                        Spacer(Modifier.width(4.dp))
+                    }
+                    Text(
+                        NoteText.date(note.updated, now, clock24 = clock24),
+                        style = MaterialTheme.typography.labelMedium,
+                    )
+                }
+            },
+            onLongClick = { menu = true },
+            onLongClickLabel = if (note.pinned) "Unpin" else "Pin to top",
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("note-${note.id}"),
+        ) { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        DropdownMenuPopup(expanded = menu, onDismissRequest = { menu = false }) {
+            DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
+                DropdownMenuItem(
+                    text = { Text(if (note.pinned) "Unpin" else "Pin to top") },
+                    leadingIcon = { Icon(painterResource(R.drawable.ic_vertical_align_top), null) },
+                    shape = MenuDefaults.standaloneItemShape,
+                    onClick = {
+                        menu = false
+                        actions.pin(note, !note.pinned)
+                    },
+                    modifier = Modifier.testTag("note-pin"),
+                )
+            }
+        }
+    }
 }
 
 /**

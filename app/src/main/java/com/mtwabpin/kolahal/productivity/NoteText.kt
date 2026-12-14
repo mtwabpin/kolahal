@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 15:44]
+// LAST_UPDATED: [2026-12-14 Mon 12:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -91,12 +91,33 @@ object NoteText {
     }
 
     /**
-     * A note's row from a backup, as this version stores it. One from a backup made before 0.5.29
-     * has no edit time (`updated`): it was never edited, so its edit time is when it was made.
+     * The notes' order: the pinned ones first, then the most recently edited, the later made first
+     * at the same time. Unpinned, a note goes back to its place by its last edit. [byCreated]: the
+     * pinned ones first, then the newest made, as scripts' `notes.list` has them.
      */
-    fun withUpdated(row: Map<*, *>): Map<*, *> =
-        if (row["updated"] != null || row["created"] == null) row
-        else row.toMutableMap().apply { put("updated", row["created"]) }
+    fun order(notes: List<Note>, byCreated: Boolean = false): List<Note> =
+        notes.sortedWith(
+            compareByDescending<Note> { it.pinned }
+                .thenByDescending { if (byCreated) it.created else it.updated }
+                .thenByDescending { it.id }
+        )
+
+    /**
+     * A note's row from a backup, as this version stores it.
+     * - One from a backup made before 0.5.29 has no edit time (`updated`): it was never edited, so
+     *   its edit time is when it was made.
+     * - One from a backup made before 1.2.0 has no `pinned`: it isn't pinned (the column's default).
+     */
+    fun withUpdated(row: Map<*, *>): Map<*, *> {
+        val noUpdated = row["updated"] == null && row["created"] != null
+        val emptyPinned = "pinned" in row && row["pinned"] == null
+        if (!noUpdated && !emptyPinned) return row
+        val out = row.toMutableMap()
+        if (noUpdated) out["updated"] = row["created"]
+        // An empty value would fail the insert: the column's default stands in for it.
+        if (emptyPinned) out.remove("pinned")
+        return out
+    }
 
     /** The editor's top bar: "Edited 10:51", "Edited yesterday", "Edited 28 Nov". */
     fun edited(

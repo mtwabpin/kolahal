@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 15:44]
+// LAST_UPDATED: [2026-12-14 Mon 12:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -131,5 +131,61 @@ class NoteTextTest {
         // A row without a made time is left for the import to judge.
         val odd = mapOf("id" to 3L, "text" to "x")
         assertSame(odd, NoteText.withUpdated(odd))
+    }
+
+    /** A backup made before pins has no `pinned`: the column's default stands in. An empty one is left out too. */
+    @Test
+    fun aBackupsNoteWithoutAPinIsntPinned() {
+        val old = mapOf("id" to 3L, "text" to "gate code", "created" to 1L, "updated" to 2L)
+        assertSame(old, NoteText.withUpdated(old))
+        val pinned = old + ("pinned" to 1L)
+        assertSame(pinned, NoteText.withUpdated(pinned))
+        assertEquals(old, NoteText.withUpdated(old + ("pinned" to null)))
+    }
+
+    private fun note(id: Long, updated: Long, pinned: Boolean = false, created: Long = id) =
+        Note(id, "note $id", created, updated, pinned)
+
+    /** Pinned notes come first, the most recently edited of them first; then the others by their last edit. */
+    @Test
+    fun pinnedNotesComeFirstThenByLastEdit() {
+        val a = note(1, updated = 100)
+        val b = note(2, updated = 300)
+        val c = note(3, updated = 200, pinned = true)
+        val d = note(4, updated = 50, pinned = true)
+        assertEquals(listOf(3L, 4L, 2L, 1L), NoteText.order(listOf(a, b, c, d)).map { it.id })
+        // At the same time, the later made first.
+        val e = note(5, updated = 300)
+        assertEquals(listOf(5L, 2L), NoteText.order(listOf(b, e)).map { it.id })
+        // Without pins: by last edit alone.
+        assertEquals(listOf(2L, 1L), NoteText.order(listOf(a, b)).map { it.id })
+    }
+
+    /** Editing a pinned note keeps it in the Pinned group: an older pinned note doesn't fall below a newer edit. */
+    @Test
+    fun anEditedPinnedNoteStaysOnTop() {
+        val pinned = note(1, updated = 100, pinned = true)
+        val fresh = note(2, updated = 500)
+        assertEquals(listOf(1L, 2L), NoteText.order(listOf(fresh, pinned)).map { it.id })
+        val edited = pinned.copy(updated = 900)
+        assertEquals(listOf(1L, 2L), NoteText.order(listOf(fresh, edited)).map { it.id })
+    }
+
+    /** Unpinned, a note goes back to its place by its last edit, not to the top. */
+    @Test
+    fun anUnpinnedNoteGoesBackToItsPlaceByDate() {
+        val notes = listOf(note(1, updated = 300), note(2, updated = 100, pinned = true), note(3, updated = 200))
+        assertEquals(listOf(2L, 1L, 3L), NoteText.order(notes).map { it.id })
+        val unpinned = notes.map { if (it.id == 2L) it.copy(pinned = false) else it }
+        assertEquals(listOf(1L, 3L, 2L), NoteText.order(unpinned).map { it.id })
+    }
+
+    /** Scripts' order: the pinned ones first, then the newest made, whatever was edited last. */
+    @Test
+    fun byCreatedPutsPinnedFirstThenTheNewestMade() {
+        val old = note(1, updated = 900, created = 10)
+        val new = note(2, updated = 20, created = 20)
+        val pinned = note(3, updated = 5, created = 5, pinned = true)
+        assertEquals(listOf(3L, 2L, 1L), NoteText.order(listOf(old, new, pinned), byCreated = true).map { it.id })
     }
 }

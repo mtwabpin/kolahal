@@ -151,7 +151,7 @@ Times are seconds since 1970 (`os.time()` in Lua, `Date.now() / 1000` in JS). No
 | --- | --- |
 | `todos.list()` | → `[{ id, text, done }]`, open ones first, up to 200. |
 | `todos.setDone(id, done)` | Marks a todo done (true) or open (false); `id` may be text; → true when it changed. 20 a run. |
-| `notes.list(n?)` | → `[{ id, text, created }]`, newest first, 10 (up to 50). |
+| `notes.list(n?)` | → `[{ id, text, created, pinned }]`, pinned first, then newest first, 10 (up to 50). |
 | `reminders.list()` | → `[{ id, text, at, repeats }]`, soonest first; `repeats` is words, or nil. |
 | `calendar.events(days?)` | → `[{ id, title, starts, ends, allDay }]` for 3 days (1 to 30), up to 100; fits an agenda widget's `events`. |
 | `feeds.unread(n?)` | → unread feed items as `rss.fetch`'s, plus `feed`, 10 (up to 50); no request. |

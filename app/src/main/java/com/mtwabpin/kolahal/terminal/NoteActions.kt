@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-02 Wed 14:08]
+// LAST_UPDATED: [2026-12-14 Mon 12:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -151,6 +151,14 @@ class NoteActions(context: Context, private val scope: CoroutineScope, private v
         }
     }
 
+    /**
+     * Pin to top or Unpin in a note's long-press menu on the list: [pinned] true puts [note] in the
+     * Pinned group, false back to its place by its last edit. The list reads the notes again.
+     */
+    fun pin(note: Note, pinned: Boolean) {
+        scope.launch(writes) { store.setPinned(note.id, pinned) }
+    }
+
     private fun putBack(note: Note) {
         scope.launch(writes) { store.restore(note) }
     }
@@ -165,6 +173,7 @@ class NoteActions(context: Context, private val scope: CoroutineScope, private v
         val note = if (id == null) Note(store.add(text, now), text, now, now)
         else {
             val was = d.saved ?: Note(id, text, now, now)
+            // A pinned note stays pinned: an edit sets only the text and the time.
             val note = was.copy(text = text, updated = now)
             // Deleted meanwhile (`notes rm`): the editor still has it, so it comes back.
             if (!store.edit(id, text, now)) store.restore(note)

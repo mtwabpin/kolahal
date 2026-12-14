@@ -105,7 +105,7 @@ In the descriptions below, a Lua table and a JS object mean the same thing. For 
 | [`notifications.recent(n?)`](#notificationsrecentn) | `[{ pkg, app, title, text, time }]` |
 | [`todos.list()`](#todoslist) | `[{ id, text, done }]` |
 | [`todos.setDone(id, done)`](#todossetdoneid-done) | `true` if that todo changed |
-| [`notes.list(n?)`](#noteslistn) | `[{ id, text, created }]` |
+| [`notes.list(n?)`](#noteslistn) | `[{ id, text, created, pinned }]` |
 | [`reminders.list()`](#reminderslist) | `[{ id, text, at, repeats }]` |
 | [`calendar.events(days?)`](#calendareventsdays) | `[{ id, title, starts, ends, allDay }]` |
 | [`feeds.unread(n?)`](#feedsunreadn) | `[{ id, feed, title, link, date, summary, image, author, duration, comments, time }]` |
@@ -4763,7 +4763,7 @@ calendar, and the unread items of your feeds. Its [widget](#widgets) can then sh
 | --- | --- | --- |
 | [`todos.list()`](#todoslist) | `@uses todos` | `[{ id, text, done }]` |
 | [`todos.setDone(id, done)`](#todossetdoneid-done) | `@uses todos` | `true` if that todo changed |
-| [`notes.list(n?)`](#noteslistn) | `@uses notes` | `[{ id, text, created }]` |
+| [`notes.list(n?)`](#noteslistn) | `@uses notes` | `[{ id, text, created, pinned }]` |
 | [`reminders.list()`](#reminderslist) | `@uses reminders` | `[{ id, text, at, repeats }]` |
 | [`calendar.events(days?)`](#calendareventsdays) | `@uses calendar` | `[{ id, title, starts, ends, allDay }]` |
 | [`feeds.unread(n?)`](#feedsunreadn) | `@uses feeds` | `[{ id, feed, title, link, date, summary }]` |
@@ -4870,11 +4870,12 @@ widget.show({ kind: "list", items: rows, empty: "Nothing open" });
 
 ### notes.list(n?)
 
-Needs `@uses notes`. Returns your newest [notes](/guides/productivity/#notes), the newest first:
-`[{ id, text, created }]`.
+Needs `@uses notes`. Returns your [notes](/guides/productivity/#notes), the pinned ones first,
+then the newest first: `[{ id, text, created, pinned }]`.
 
 - `text` keeps its line breaks.
 - `created` is when you wrote the note, in seconds.
+- `pinned` is `true` for a note pinned to the top of the Notes screen.
 - `n` is how many: 10 without it, 50 at most.
 
 ```lua

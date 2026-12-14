@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 13:19]
+// LAST_UPDATED: [2026-12-14 Mon 12:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -71,7 +71,7 @@ class Db internal constructor(context: Context, name: String) :
         createProductivityTables(db)
     }
 
-    /** `todo`, `note` and `remind` (schema version 3), with a note's time of its last edit (version 10). */
+    /** `todo`, `note` and `remind` (schema version 3), with a note's time of its last edit (version 10) and its pin (version 12). */
     private fun createProductivityTables(db: SQLiteDatabase) {
         db.execSQL(
             """
@@ -90,7 +90,8 @@ class Db internal constructor(context: Context, name: String) :
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 text TEXT NOT NULL,
                 created INTEGER NOT NULL,
-                updated INTEGER
+                updated INTEGER,
+                pinned INTEGER NOT NULL DEFAULT 0
             )
             """.trimIndent()
         )
@@ -174,6 +175,14 @@ class Db internal constructor(context: Context, name: String) :
                 "service_seen"
             )
         ) db.execSQL("ALTER TABLE scripts ADD COLUMN service_seen TEXT")
+        // Pinned notes (version 12), on top of the Notes screen. Older notes aren't pinned.
+        if (oldVersion < 12) addNotePinned(db)
+    }
+
+    /** The `pinned` column of `notes` (version 12), 0 for every note. A database without notes (a test's) has nothing to change. */
+    private fun addNotePinned(db: SQLiteDatabase) {
+        if (!hasTable(db, "notes")) return
+        if (!hasColumn(db, "notes", "pinned")) db.execSQL("ALTER TABLE notes ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0")
     }
 
     /** The `updated` column of `notes` (version 10), set to `created` where it is empty. A database without notes (a test's) has nothing to change. */
@@ -213,7 +222,7 @@ class Db internal constructor(context: Context, name: String) :
 
     companion object : Singleton<Db>(::Db) {
         private const val NAME = "kolahal.db"
-        private const val VERSION = 11
+        private const val VERSION = 12
 
         /** An index of only the starred lines, by kind. A trim counts them with it instead of reading every line. */
         private const val STARRED_INDEX =

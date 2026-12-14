@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 07:50]
+// LAST_UPDATED: [2026-12-14 Mon 12:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -472,8 +472,8 @@ object ApiDocs {
         ApiDoc("notes", "notes", "Your notes: list", kind = NS),
         ApiDoc(
             "notes.list",
-            "notes.list(n?=10) -> [{ id, text, created }]",
-            "Your notes, newest first, up to 50; created is a time in seconds (needs @uses notes)"
+            "notes.list(n?=10) -> [{ id, text, created, pinned }]",
+            "Your notes, pinned ones first, then newest first, up to 50; created is a time in seconds; pinned is whether it is pinned to the top of Notes (needs @uses notes)"
         ),
         ApiDoc("reminders", "reminders", "Your reminders: list", kind = NS),
         ApiDoc(

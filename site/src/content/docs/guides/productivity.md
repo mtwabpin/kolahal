@@ -45,7 +45,7 @@ app's would be. Going home leaves it open: switch back to it from Recents, or wi
 
 ```sh
 note gate code 4821       # save a note
-notes                     # newest first
+notes                     # pinned first, then newest first
 notes grep gate           # search
 notes rm 2                # delete
 ```
@@ -60,9 +60,13 @@ it open, the note you were writing too: switch back to it from Recents, or with 
 can share the screen with home or another app in split screen.
 
 - The list shows each note's first line, up to four lines of the rest, a line each, and when it was
-  last edited. List items show with their bullet, number or box. The most recently edited note is on top.
+  last edited. List items show with their bullet, number or box. The most recently edited note is on top, after any pinned ones.
+- Long-press a note for **Pin to top**. Pinned notes stay in a **Pinned** group at the top, above
+  **Others**, with a pin by their date, even when another note is edited later. Long-press a pinned
+  note for **Unpin**: it goes back to its place by its last edit. Pinned notes come first in `notes`
+  and on the Notes card too.
 - **Search notes** is at the bottom. It keeps the notes with every word you type, listed upward from
-  the field: the most recently edited one nearest it. **New note** floats above it, at the end.
+  the field: pinned ones nearest it, then the most recently edited. **New note** floats above it, at the end.
 - Tap a note to edit it, or **New note** to write one. The first line is the title, in large type;
   the rest is the note. It saves as you type, and when you leave.
 - Web addresses in a note are underlined, and the note keeps them as typed. Put the cursor in one

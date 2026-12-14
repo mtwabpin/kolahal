@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:43]
+// LAST_UPDATED: [2026-12-14 Mon 12:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.notes
 
@@ -55,7 +55,7 @@ import org.junit.runner.RunWith
 
 /**
  * Notes (`gui notes`): the list and its search, the editor's saves as you type and when you leave,
- * an empty note, Delete with Undo, a note opened by its id, and Back closing the window. Notes of
+ * an empty note, Delete with Undo, a note opened by its id, Pin to top and Unpin, and Back closing the window. Notes of
  * the test hold [MARK]. A link the cursor is in opens from a button at the bottom. Lists: the bar's
  * list buttons, Enter in a list, checklist boxes and Reset checklist.
  */
@@ -608,6 +608,46 @@ class NotesScreenTest {
         box("buy milk").performClick()
         compose.waitFor("Reset checklist stays dimmed") {
             compose.onAllNodes(hasTestTag("note-reset-checklist") and isEnabled()).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    /**
+     * A long press offers Pin to top: the note goes to the Pinned group, above a newer one, with a
+     * pin by its date. Unpin in the same menu puts it back in its place by date.
+     */
+    @Test
+    fun aLongPressPinsANoteToTheTopAndUnpinsIt() {
+        val now = System.currentTimeMillis()
+        val old = store.add("$MARK old", now - 60_000)
+        store.add("$MARK new", now)
+        show()
+        compose.waitForText("$MARK old")
+        fun top(words: String) = compose.onNodeWithText(words).fetchSemanticsNode().boundsInRoot.top
+        fun pinMark() = compose.onAllNodes(
+            hasTestTag("note-pinned") and androidx.compose.ui.test.hasAnyAncestor(hasTestTag("note-$old")),
+            useUnmergedTree = true,
+        ).fetchSemanticsNodes().size
+        assertTrue("the newer note is first", top("$MARK new") < top("$MARK old"))
+        assertEquals(0, pinMark())
+
+        compose.onNodeWithTag("note-$old").performSemanticsAction(SemanticsActions.OnLongClick)
+        compose.waitForText("Pin to top")
+        compose.onNodeWithText("Pin to top").performClick()
+        waitUntil("pinned") { store.byId(old)?.pinned == true }
+        compose.waitForText("Pinned")
+        compose.onNodeWithText("Others").assertExists()
+        compose.waitFor("the pinned note goes first") { top("$MARK old") < top("$MARK new") }
+        assertEquals(1, pinMark())
+
+        compose.onNodeWithTag("note-$old").performSemanticsAction(SemanticsActions.OnLongClick)
+        compose.waitForText("Unpin")
+        compose.onNodeWithText("Unpin").performClick()
+        waitUntil("unpinned") { store.byId(old)?.pinned == false }
+        compose.waitFor("it goes back to its place by date") { top("$MARK new") < top("$MARK old") }
+        assertEquals(0, pinMark())
+        // With no other note pinned, the groups go with the pin.
+        if (store.all().none { it.pinned }) compose.waitFor("the Pinned group goes") {
+            compose.onAllNodesWithTextCount("Pinned") == 0
         }
     }
 

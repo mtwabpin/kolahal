@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 17:09]
+// LAST_UPDATED: [2026-12-14 Mon 12:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -282,7 +282,7 @@ class ScriptListsTest {
         )
     }
 
-    /** Notes come newest first, with the time in seconds. Reminders come soonest first, and say how one repeats. */
+    /** Notes come pinned first, then newest first, with the time in seconds. Reminders come soonest first, and say how one repeats. */
     @Test
     fun aScriptReadsYourNotesAndReminders() {
         note("first")
@@ -295,6 +295,15 @@ class ScriptListsTest {
             lua("local n = notes.list(1)[1]; return math.abs(os.time() - n.created) < 300 and math.type(n.id) == 'integer'")
         )
         assertEquals("1", lua("#notes.list(1)"))
+        // A pinned note comes first, and says so.
+        val pinned = note("pinned")
+        notes.setPinned(pinned, true)
+        assertEquals(
+            "$mark pinned|true;$mark second\nline two|false;$mark first|false",
+            js("notes.list(50).filter(n => n.text.includes('$mark')).map(n => n.text + '|' + n.pinned).join(';')"),
+        )
+        assertEquals("true", lua("return notes.list(1)[1].pinned"))
+        notes.setPinned(pinned, false)
 
         val soon = System.currentTimeMillis() + 3_600_000
         reminder("later", soon + 60_000, repeat = "day")
