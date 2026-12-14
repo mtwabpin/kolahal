@@ -45,9 +45,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CopyOnWriteArrayList
-import java.util.concurrent.TimeUnit
 
 /** Home's view model: permission answers, the quick menu and header, gestures, the prompt's keys and suggestions, log line taps and swipes, script runs. */
 @RunWith(AndroidJUnit4::class)
@@ -206,7 +204,6 @@ class TerminalViewModelTest {
             listOf(
                 "Plugins",
                 "Feeds",
-                "Widgets page",
                 "Widgets",
                 "Apps",
                 "Unlocks this week",
@@ -226,28 +223,13 @@ class TerminalViewModelTest {
         tap("Widgets")
         assertEquals(Screen.WIDGETS, vm.screen.value)
         main { vm.openScreen(Screen.TERMINAL) }
-        // Widgets page turns home to it, and hides the keyboard; it opens no screen and logs no command.
-        val turned = CompletableFuture<Unit>()
-        collectors.launch(start = CoroutineStart.UNDISPATCHED) {
-            vm.widgetsTurns.collect {
-                turned.complete(
-                    Unit
-                )
-            }
-        }
         val seen = events(vm)
         // Feeds opens the Feeds window, every feed's items, beside home.
         tap("Feeds")
         waitUntil("the Feeds window") { UiEvent.OpenWindow(GuiWindow.FEEDS) in seen }
         assertEquals(Screen.TERMINAL, vm.screen.value)
-        tap("Widgets page")
-        turned.get(5, TimeUnit.SECONDS)
-        waitUntil("the keyboard hidden") { UiEvent.HideKeyboard in seen }
-        assertEquals(Screen.TERMINAL, vm.screen.value)
-        assertTrue(added().none { it.kind == LogKind.COMMAND && it.text.startsWith("widgets") })
-        // With the page off, the quick actions don't offer it.
-        config.set(Keys.WIDGETS_SHOW, "off")
-        assertFalse("Widgets page" in vm.quickActions().map { it.label })
+        // Widgets page isn't a quick action: a swipe turns home to it.
+        assertFalse("Widgets page" in labels)
         tap("Unlocks this week")
         tap("Apps")
         waitUntil("both commands run") {

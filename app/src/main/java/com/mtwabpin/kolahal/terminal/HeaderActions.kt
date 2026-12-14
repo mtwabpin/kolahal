@@ -51,12 +51,6 @@ class HeaderActions(private val taps: TapGate, private val host: Host) {
         fun logInfo(text: String, ctx: LogContext)
         val status: Status
         val profiles: List<Profile>
-
-        /** Whether home has a widgets page (`widgets.show` is on). */
-        val widgetsPage: Boolean
-
-        /** Turns home to the widgets page. */
-        fun showWidgetsPage()
     }
 
     fun onHeaderTap(target: HeaderTarget) {
@@ -117,12 +111,6 @@ class HeaderActions(private val taps: TapGate, private val host: Host) {
             ) { host.openScreen(Screen.SCRIPTS) })
         // Every feed's items, as `gui feeds` shows them; the subscriptions are in its Settings.
         add(LogAction("Feeds", icon = icon(R.drawable.ic_rss)) { host.openWindow(GuiWindow.FEEDS) })
-        // Turns home to the widgets page itself, as `widgets page` does; Widgets below arranges them.
-        if (host.widgetsPage) add(
-            LogAction(
-                "Widgets page",
-                icon = icon(R.drawable.ic_widgets)
-            ) { host.showWidgetsPage() })
         add(
             LogAction(
                 "Widgets",
