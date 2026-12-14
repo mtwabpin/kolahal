@@ -1,0 +1,9 @@
+What's new:
+• Todos have due dates with an optional time and a reminder, descriptions, pins and your own order.
+• Notes can be pinned to the top.
+• A Reminders window: gui reminders, or tap the Reminders widget.
+• Start fresh after a lock: home is clean when you unlock. Off by default.
+• The Feeds page can show one feed, read items too.
+Fixed:
+• Add widget: a tap on a card's buttons adds it.
+• Arrange widgets: the Undo bar no longer covers the lowest widget's handle.
