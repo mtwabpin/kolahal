@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 14:27]
+// LAST_UPDATED: [2026-12-14 Mon 12:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -84,10 +84,10 @@ internal sealed interface OwnTap {
     /** Marks the todo with this [id] done, or open again. */
     data class SetTodo(val id: Long, val done: Boolean) : OwnTap
 
-    /** Runs [command] as if it was typed, and turns home to the log: `reminders`, `agenda`. */
+    /** Runs [command] as if it was typed, and turns home to the log: `agenda`. */
     data class Typed(val command: String) : OwnTap
 
-    /** Opens [window] beside home, as `gui todo` and `gui notes` do. Home stays on the widgets page. */
+    /** Opens [window] beside home, as `gui todo`, `gui reminders` and `gui notes` do. Home stays on the widgets page. */
     data class OpenWindow(val window: GuiWindow) : OwnTap
 
     /** Puts [line] in the prompt, turns home to the log and opens the keyboard. Nothing runs: `note `, for a new note. */
@@ -190,8 +190,7 @@ internal object OwnTaps {
                 else -> null
             }
 
-            // Reminders and the agenda have no window of their own, so their `open` runs the command.
-            WidgetSource.REMINDERS -> if (verb == OPEN) alone(OwnTap.Typed("reminders")) else null
+            WidgetSource.REMINDERS -> if (verb == OPEN) alone(OwnTap.OpenWindow(GuiWindow.REMINDERS)) else null
             WidgetSource.NOTES -> when (verb) {
                 OPEN -> alone(OwnTap.OpenWindow(GuiWindow.NOTES))
                 // A new note is typed after `note `, as in the terminal.
@@ -210,6 +209,7 @@ internal object OwnTaps {
                 else -> null
             }
 
+            // The agenda has no window of its own, so its `open` runs the command.
             WidgetSource.AGENDA -> when (verb) {
                 "event" -> {
                     val event = arg?.toLongOrNull()?.takeIf { it >= 0 } ?: return null

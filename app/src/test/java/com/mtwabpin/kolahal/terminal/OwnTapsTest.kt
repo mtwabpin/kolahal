@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 14:27]
+// LAST_UPDATED: [2026-12-14 Mon 12:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -35,11 +35,11 @@ class OwnTapsTest {
         assertNull(OwnTaps.parse("todos", "torch"))
         assertNull(OwnTaps.parse("notes", "open ; torch"))
         assertNull(OwnTaps.parse("agenda", "event 5 6 torch"))
-        // What `open` does is fixed for each widget: Todos and Notes open their window, the others run a command.
+        // What `open` does is fixed for each widget: Todos, Reminders and Notes open their window, the agenda runs a command.
         assertEquals(OwnTap.OpenWindow(GuiWindow.TODO), OwnTaps.parse("todos", "open"))
         assertEquals(OwnTap.OpenWindow(GuiWindow.NOTES), OwnTaps.parse("notes", "open"))
-        val typed = listOf("reminders", "agenda").map { (OwnTaps.parse(it, "open") as OwnTap.Typed).command }
-        assertEquals(listOf("reminders", "agenda"), typed)
+        assertEquals(OwnTap.OpenWindow(GuiWindow.REMINDERS), OwnTaps.parse("reminders", "open"))
+        assertEquals(OwnTap.Typed("agenda"), OwnTaps.parse("agenda", "open"))
     }
 
     @Test

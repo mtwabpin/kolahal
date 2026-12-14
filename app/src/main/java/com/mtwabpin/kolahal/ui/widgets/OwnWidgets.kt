@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-14 Mon 12:26]
+// LAST_UPDATED: [2026-12-14 Mon 12:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -726,9 +726,10 @@ private fun TodosWidget(height: Dp, actions: WidgetCardActions?, own: OwnFeed?) 
 
 /**
  * The built-in Reminders card: the next reminder and the two after it, with the time to each.
- * The header's minute tick makes the card again, so the time counts down with no run. A tap runs
- * `reminders` and turns home to the log. In the Next look the next one is a pill that empties as
- * its time comes, and the later ones are points on a line ([OwnDesigns.timeline]).
+ * The header's minute tick makes the card again, so the time counts down with no run. A tap opens
+ * the Reminders window ([com.mtwabpin.kolahal.terminal.GuiWindow.REMINDERS]), as `gui reminders` does.
+ * In the Next look the next one is a pill that empties as its time comes, and the later ones are
+ * points on a line ([OwnDesigns.timeline]).
  */
 @Composable
 private fun RemindersWidget(height: Dp, actions: WidgetCardActions?, own: OwnFeed?) {

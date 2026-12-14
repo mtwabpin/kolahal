@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:54]
+// LAST_UPDATED: [2026-12-14 Mon 12:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -24,12 +24,14 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.hasClickLabel
 import com.mtwabpin.kolahal.productivity.NoteStore
+import com.mtwabpin.kolahal.productivity.ReminderStore
 import com.mtwabpin.kolahal.productivity.TodoStore
 import com.mtwabpin.kolahal.terminal.GuiWindow
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.terminal.UiEvent
 import com.mtwabpin.kolahal.ui.GuiWindows
 import com.mtwabpin.kolahal.ui.notes.NotesActivity
+import com.mtwabpin.kolahal.ui.reminders.RemindersActivity
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.theme.KolahalTheme
 import com.mtwabpin.kolahal.ui.todo.TodoActivity
@@ -53,7 +55,7 @@ import org.junit.runner.RunWith
 import java.util.concurrent.CopyOnWriteArrayList
 
 /**
- * A tap on the Todos or Notes card opens its window, as `gui todo` and `gui notes` do: home asks for
+ * A tap on the Todos, Reminders or Notes card opens its window, as `gui todo`, `gui reminders` and `gui notes` do: home asks for
  * it ([UiEvent.OpenWindow]) and the window's activity starts. A tap on a todo's row still ticks it,
  * and opens nothing. The cards are drawn with home's own view model, its actions and its data.
  */
@@ -69,6 +71,7 @@ class OwnCardWindowsTest {
     private val app = instrumentation.targetContext.applicationContext as Application
     private val todos = TodoStore.get(app)
     private val notes = NoteStore.get(app)
+    private val reminders = ReminderStore.get(app)
     private val token = "cardwin${System.nanoTime() % 1_000_000}"
     private val collectors = CoroutineScope(Dispatchers.Default + Job())
     private val monitors = mutableListOf<Instrumentation.ActivityMonitor>()
@@ -91,6 +94,7 @@ class OwnCardWindowsTest {
         todos.all().filter { token in it.text }.forEach { todos.remove(it.id) }
         todos.restore(kept)
         notes.all().filter { token in it.text }.forEach { notes.remove(it.id) }
+        reminders.all().filter { token in it.text }.forEach { reminders.remove(it.id) }
     }
 
     /** Draws the built-in card [id] with [vm]'s actions and data, as the widgets page does. */
@@ -157,5 +161,19 @@ class OwnCardWindowsTest {
         compose.onNode(inCard(WidgetSource.NOTES) and hasClickLabel("open notes")).performClick()
         assertNotNull("the Notes window started", opened.waitForActivityWithTimeout(10_000))
         waitUntil("Notes asked for") { UiEvent.OpenWindow(GuiWindow.NOTES) in events }
+    }
+
+    @Test
+    fun aTapOnTheRemindersCardOpensTheRemindersWindow() {
+        // Not scheduled: no alarm goes off for it. The phone's own may come first on the card.
+        reminders.add(System.currentTimeMillis() + 3_600_000L, "Call the bank $token")
+        val vm = vms.terminal(app)
+        val events = asked(vm)
+        val opened = watch(RemindersActivity::class.java)
+        show(WidgetSource.REMINDERS, vm)
+        compose.waitForNode(inCard(WidgetSource.REMINDERS) and hasClickLabel("open reminders"))
+        compose.onNode(inCard(WidgetSource.REMINDERS) and hasClickLabel("open reminders")).performClick()
+        assertNotNull("the Reminders window started", opened.waitForActivityWithTimeout(10_000))
+        waitUntil("Reminders asked for") { UiEvent.OpenWindow(GuiWindow.REMINDERS) in events }
     }
 }
