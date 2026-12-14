@@ -1,9 +1,13 @@
-// LAST_UPDATED: [2026-12-11 Fri 16:04]
+// LAST_UPDATED: [2026-12-14 Mon 12:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.todo
 
 import android.app.Application
+import androidx.compose.ui.test.and
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -14,12 +18,16 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.data.LogRepository
+import com.mtwabpin.kolahal.productivity.ReminderScheduler
+import com.mtwabpin.kolahal.productivity.ReminderStore
+import com.mtwabpin.kolahal.productivity.TodoSort
 import com.mtwabpin.kolahal.productivity.TodoStore
 import com.mtwabpin.kolahal.terminal.TodoViewModel
 import com.mtwabpin.kolahal.waitFor
@@ -32,10 +40,14 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.time.LocalDate
+import java.time.LocalTime
 
 /**
- * Todo (`gui todo`): adding with Enter, a tap that ticks and unticks, Edit, Delete with Undo,
- * Delete finished with Undo, the search, and the list following a write made elsewhere. Todos of the test hold [MARK].
+ * Todo (`gui todo`): adding with Enter or Add, a long todo that wraps, a tap that ticks and unticks,
+ * the folded Done group, the edit sheet (a day, a time and Remind me), Pin to top, Move down, Set
+ * date…, Sort by due date, Delete with Undo, Delete finished with Undo, the search, and the list
+ * following a write made elsewhere. Todos of the test hold [MARK].
  */
 @RunWith(AndroidJUnit4::class)
 class TodoScreenTest {
@@ -47,23 +59,34 @@ class TodoScreenTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val app = instrumentation.targetContext.applicationContext as Application
     private val store = TodoStore.get(app)
+    private val reminders = ReminderStore.get(app)
     private val logs = LogRepository.get(app)
     private var logStart = 0L
+    private var sortBefore = TodoSort.CUSTOM
     private lateinit var vm: TodoViewModel
 
     @Before
     fun setUp() {
         logStart = logs.maxId()
+        sortBefore = store.sort()
+        store.setSort(TodoSort.CUSTOM)
         clean()
     }
 
     @After
     fun tearDown() {
         clean()
+        store.setSort(sortBefore)
         logs.recent(200).filter { it.id > logStart }.forEach { logs.delete(it.id) }
     }
 
-    private fun clean() = store.all().filter { MARK in it.text }.forEach { store.remove(it.id) }
+    private fun clean() {
+        store.all().filter { MARK in it.text }.forEach { store.remove(it.id) }
+        reminders.all().filter { MARK in it.text }.forEach {
+            ReminderScheduler.cancel(app, it.id)
+            reminders.remove(it.id)
+        }
+    }
 
     private fun mine() = store.all().filter { MARK in it.text }
 
@@ -79,6 +102,16 @@ class TodoScreenTest {
         compose.onNodeWithText(text).performTouchInput { longClick() }
         compose.waitForText(item)
         compose.onNodeWithText(item).performClick()
+    }
+
+    private fun top(text: String) = compose.onNodeWithText(text).fetchSemanticsNode().boundsInRoot.top
+
+    /** Opens the folded Done group. */
+    private fun openDone() {
+        compose.waitFor("the Done group") {
+            compose.onAllNodes(hasTestTag("todo-done-head")).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("todo-done-head").performScrollTo().performClick()
     }
 
     @Test
@@ -101,7 +134,7 @@ class TodoScreenTest {
     }
 
     /**
-     * The add field is docked at the bottom, under the list, with More at its end; after Enter it is
+     * The add field is docked at the bottom, under the list, with Add at its end; after Enter it is
      * still there, under the new item, and keeps the focus.
      */
     @Test
@@ -115,9 +148,9 @@ class TodoScreenTest {
         val first = compose.onNodeWithText("$MARK first").fetchSemanticsNode().boundsInRoot
         assertTrue("the field is at ${box().top}, the first row ends at ${first.bottom}", box().top >= first.bottom)
         assertTrue("the field ends at ${box().bottom} of ${root.bottom}", box().bottom > root.bottom * 3 / 4)
-        val more = compose.onNodeWithContentDescription("More options").fetchSemanticsNode().boundsInRoot
-        assertTrue("More is at ${more.left}, the field ends at ${box().right}", more.left >= box().right)
-        assertTrue("More isn't beside the field", more.center.y in box().top..box().bottom)
+        val add = compose.onNodeWithTag("todo-add-button").fetchSemanticsNode().boundsInRoot
+        assertTrue("Add is at ${add.left}, the field ends at ${box().right}", add.left >= box().right)
+        assertTrue("Add isn't beside the field", add.center.y in box().top..box().bottom)
 
         field.performClick()
         field.performTextInput("$MARK second")
@@ -129,6 +162,30 @@ class TodoScreenTest {
         assertTrue("the field is at ${box().top}, the new row ends at ${second.bottom}", box().top >= second.bottom)
     }
 
+    /**
+     * A long todo wraps in the field as it is typed and on its row; a line break in it is a space,
+     * as a todo is one paragraph. The Add button adds it, as Enter does.
+     */
+    @Test
+    fun aLongTodoWrapsAndAddAddsIt() {
+        store.add("$MARK short")
+        show()
+        compose.waitForText("$MARK short")
+        val field = compose.onNodeWithTag("todo-add")
+        val oneLine = field.fetchSemanticsNode().boundsInRoot.height
+        val long = "$MARK renew the passport before the trip, with two photos, the old passport and the form filled in"
+        field.performClick()
+        field.performTextInput(long.replaceFirst(", with", ",\nwith"))
+        compose.waitFor("the field grows") { field.fetchSemanticsNode().boundsInRoot.height > oneLine * 1.3f }
+        compose.onNodeWithTag("todo-add-button").performClick()
+        waitUntil("the long one is added") { mine().any { it.text == long } }
+        compose.waitForText(long)
+        val short = compose.onNodeWithText("$MARK short", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.height
+        val wrapped = compose.onNodeWithText(long, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.height
+        assertTrue("the long todo is $wrapped high, a short one $short", wrapped > short * 1.5f)
+    }
+
+    /** A tap ticks a todo, and it goes to the folded Done group; a tap there unticks it. */
     @Test
     fun aTapTicksAndUnticks() {
         val id = store.add("$MARK call the plumber")
@@ -136,7 +193,10 @@ class TodoScreenTest {
         compose.waitForText("$MARK call the plumber")
         compose.onNodeWithText("$MARK call the plumber").performClick()
         waitUntil("ticked") { store.all().single { it.id == id }.done }
-        compose.onNodeWithText("$MARK call the plumber").performClick()
+        compose.waitFor("it goes under the fold") { gone("$MARK call the plumber") }
+        openDone()
+        compose.waitForText("$MARK call the plumber")
+        compose.onNodeWithText("$MARK call the plumber").performScrollTo().performClick()
         waitUntil("unticked") { !store.all().single { it.id == id }.done }
     }
 
@@ -146,13 +206,122 @@ class TodoScreenTest {
         show()
         compose.waitForText("$MARK old words")
         rowMenu("$MARK old words", "Edit")
-        compose.waitFor("the edit box") {
+        compose.waitFor("the edit sheet") {
             compose.onAllNodes(hasText("Edit todo")).fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithTag("todo-edit").performTextReplacement("$MARK new words")
+        compose.onNodeWithTag(TodoSheetTags.TEXT).performTextReplacement("$MARK new words")
         compose.onNodeWithText("Save").performClick()
         waitUntil("edited") { store.all().singleOrNull { it.id == id }?.text == "$MARK new words" }
         compose.waitForText("$MARK new words")
+    }
+
+    /**
+     * The edit sheet: a description, Tomorrow, a time from the picker and Remind me make a todo due
+     * tomorrow at 9:00 with a reminder then; its row shows the description and the chip with a bell.
+     */
+    @Test
+    fun theEditSheetSetsADayATimeAndAReminder() {
+        val id = store.add("$MARK call the bank")
+        show()
+        compose.waitForText("$MARK call the bank")
+        rowMenu("$MARK call the bank", "Edit")
+        compose.waitForText("Edit todo")
+        compose.onNodeWithTag(TodoSheetTags.DESCRIPTION).performTextInput("About the card\nAsk for a new one")
+        compose.onNodeWithTag("${TodoSheetTags.DAYS}-tomorrow").performScrollTo().performClick()
+        compose.onNodeWithTag(TodoSheetTags.TIME).performScrollTo().performClick()
+        compose.waitFor("the time picker") {
+            compose.onAllNodes(hasTestTag("todo-time-ok")).fetchSemanticsNodes().isNotEmpty()
+        }
+        // It opens on 9:00.
+        compose.onNodeWithTag("todo-time-ok").performClick()
+        compose.onNodeWithTag(TodoSheetTags.REMIND).performScrollTo().performClick()
+        compose.onNodeWithTag(TodoSheetTags.SAVE).performClick()
+        val tomorrow = LocalDate.now().plusDays(1)
+        waitUntil("saved") { store.all().single { it.id == id }.remind }
+        val todo = store.all().single { it.id == id }
+        assertEquals(tomorrow, todo.dueDay)
+        assertEquals(LocalTime.of(9, 0), todo.dueTime)
+        assertEquals("About the card\nAsk for a new one", todo.description)
+        assertEquals(1, reminders.all().count { it.text == "$MARK call the bank" })
+        compose.waitFor("the chip with its bell") {
+            compose.onAllNodes(
+                hasTestTag("todo-due-$id") and hasAnyDescendant(hasContentDescription("Reminder")),
+                useUnmergedTree = true,
+            ).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.waitForText("About the card", substring = true)
+    }
+
+    /** Pin to top puts a todo first, with a pin and no handle; Unpin puts it back in its place. */
+    @Test
+    fun pinAndUnpin() {
+        store.add("$MARK first")
+        val id = store.add("$MARK second")
+        show()
+        compose.waitForText("$MARK second")
+        assertTrue(top("$MARK first") < top("$MARK second"))
+        rowMenu("$MARK second", "Pin to top")
+        waitUntil("pinned") { store.all().single { it.id == id }.pinned }
+        compose.waitFor("the pin") {
+            compose.onAllNodes(hasTestTag("todo-pinned-$id"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.waitFor("first in the list") { top("$MARK second") < top("$MARK first") }
+        assertTrue(compose.onAllNodes(hasTestTag("drag-todo-$id"), useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
+        rowMenu("$MARK second", "Unpin")
+        waitUntil("unpinned") { !store.all().single { it.id == id }.pinned }
+        compose.waitFor("back in its place") { top("$MARK first") < top("$MARK second") }
+    }
+
+    /** Move down, in a row's menu, moves it one place down in your order; each row has its handle. */
+    @Test
+    fun moveDownMovesATodo() {
+        val a = store.add("$MARK a")
+        val b = store.add("$MARK b")
+        show()
+        compose.waitForText("$MARK b")
+        compose.onNodeWithTag("drag-todo-$a", useUnmergedTree = true).assertExists()
+        rowMenu("$MARK a", "Move down")
+        waitUntil("moved") { mine().map { it.id } == listOf(b, a) }
+        compose.waitFor("shown moved") { top("$MARK b") < top("$MARK a") }
+    }
+
+    /** Set date… opens the calendar; a day and OK give the todo that day, and its row the chip. */
+    @Test
+    fun setDateFromTheMenu() {
+        val id = store.add("$MARK pay rent")
+        show()
+        compose.waitForText("$MARK pay rent")
+        rowMenu("$MARK pay rent", "Set date…")
+        compose.waitForText("Due date")
+        // Today's day in the calendar says so first.
+        compose.onNode(hasText("Today, ", substring = true) and hasClickAction()).performClick()
+        compose.onNodeWithTag("todo-day-ok").performClick()
+        waitUntil("dated") { store.all().single { it.id == id }.dueDay == LocalDate.now() }
+        compose.waitFor("the chip") {
+            compose.onAllNodes(hasTestTag("todo-due-$id"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    /** Sort, By due date: the dated todos come first, the soonest first; Custom puts your order back. */
+    @Test
+    fun sortByDueDate() {
+        val today = LocalDate.now()
+        store.add("$MARK plain")
+        store.add("$MARK later", dueDay = today.plusDays(5))
+        store.add("$MARK soon", dueDay = today.plusDays(1))
+        show()
+        compose.waitForText("$MARK soon")
+        assertTrue(top("$MARK plain") < top("$MARK soon"))
+        compose.onNodeWithContentDescription("Sort").performClick()
+        compose.onNodeWithTag("todo-sort-due").performClick()
+        waitUntil("sorted") { store.sort() == TodoSort.DUE }
+        compose.waitFor("the soonest first") { top("$MARK soon") < top("$MARK later") && top("$MARK later") < top("$MARK plain") }
+        // No handles: a drag needs your order.
+        assertTrue(compose.onAllNodes(hasTestTag("drag-todo-${mine().first().id}"), useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
+        compose.onNodeWithContentDescription("Sort").performClick()
+        compose.onNodeWithTag("todo-sort-custom").performClick()
+        waitUntil("your order") { store.sort() == TodoSort.CUSTOM }
+        compose.waitFor("your order shown") { top("$MARK plain") < top("$MARK later") && top("$MARK later") < top("$MARK soon") }
     }
 
     @Test
@@ -180,6 +349,8 @@ class TodoScreenTest {
         store.setDone(done, true)
         val before = mine()
         show()
+        compose.waitForText("$MARK still open")
+        openDone()
         compose.waitForText("$MARK finished")
         compose.onNodeWithContentDescription("More options").performClick()
         compose.waitForText("Delete finished")
@@ -195,9 +366,9 @@ class TodoScreenTest {
     }
 
     /**
-     * Search, beside the add field, turns it into a search at the bottom: typing keeps the todos with
-     * every word, open and finished in their places, and a line says when none has them. × closes
-     * the search: every todo shows again, and the add field is back.
+     * Search, in the title row, turns the add field into a search at the bottom: typing keeps the
+     * todos with every word, the finished ones shown too, after the open ones, and a line says when
+     * none has them. × closes the search: every todo shows again, and the add field is back.
      */
     @Test
     fun theSearchFiltersTheTodosAndClosingItShowsThemAll() {
@@ -219,6 +390,7 @@ class TodoScreenTest {
         search.performTextInput("MILK $MARK")
         compose.waitFor("only the todos with milk") { gone("$MARK call the plumber") }
         val open = compose.onNodeWithText("$MARK buy oat milk").fetchSemanticsNode().boundsInRoot
+        compose.waitForText("$MARK buy milk powder")
         val finished = compose.onNodeWithText("$MARK buy milk powder").fetchSemanticsNode().boundsInRoot
         assertTrue("the finished one isn't after the open one", finished.top >= open.bottom)
 
