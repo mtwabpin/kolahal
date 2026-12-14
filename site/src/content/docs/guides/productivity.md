@@ -12,9 +12,12 @@ Enter. This is true even when [instant launch](/guides/apps/) is set to `all`.
 
 ```sh
 todo buy milk             # add (same as: todo add buy milk)
+todo pay rent due fri     # add one due on Friday
 todo                      # open items, numbered
 todo done 2               # tick item 2 (todo undo 2 unticks it)
 todo edit 1 buy oat milk  # change the text
+todo due 2 19 dec 18:30   # set its date and time (todo due 2 none takes it away)
+todo pin 2                # pin it to the top (todo unpin 1 unpins it)
 todo rm 3                 # delete
 todo all                  # include finished items
 todo clear                # delete all finished items
@@ -22,9 +25,13 @@ todo clear                # delete all finished items
 
 - Tap an item in the log to tick or untick it. Long-press it for **Done**, **Edit** (in the prompt) and
   **Delete**, under **Todo**.
-- `<n>` is the number that `todo` shows. After you type `todo done `, the suggestion strip lists the open items.
-  So you rarely need to remember numbers.
-- If your todo starts with a subcommand word (`all`, `done`, `clear`, …), use `todo add …`.
+- `<n>` is the number that `todo` shows, in the list's order: pinned todos first. After you type
+  `todo done `, the suggestion strip lists the open items. So you rarely need to remember numbers.
+- A due date is a day, with a time if you like: `today`, `tomorrow`, `fri`, `19 dec`, `2027-01-05`,
+  `fri 18:30`, `tomorrow at 9`. A weekday is the next one, today included. A date without a year is
+  the next one to come. `due` counts only at the end of the text: `todo pay the dues` is just a todo.
+- An item with a date shows it after its text: `[ ] pay rent · Tomorrow`.
+- If your todo starts with a subcommand word (`all`, `done`, `clear`, `due`, `pin`, …), use `todo add …`.
 - The header can have a `todo` module. By default it is on the header's right side (`header.right`).
   It shows how many todos are open. Tap it to list them.
 
@@ -33,13 +40,45 @@ todo clear                # delete all finished items
 `gui todo` opens your todo list in a window of its own, with its own card in Recents, as a separate
 app's would be. Going home leaves it open: switch back to it from Recents, or with `gui todo` again.
 
-- **Add a todo** is at the bottom, under the list. Type in it and press Enter to add an item. The keyboard stays up, with the field right above it, so you can add several in a row.
-- Open items come first, finished ones after them, struck through.
-- Tap an item to tick or untick it. Long-press it for **Edit** and **Delete**. Delete shows **Undo** for a while.
-- **Search todos** (the search icon), beside **Add a todo**, turns it into a search: it keeps the todos with every word you type, open and finished ones in their places. × or Back closes it.
-- The menu (⋮), at the end of **Add a todo**, has **Delete finished**, as `todo clear` does, with Undo too.
+- **Add a todo** is at the bottom, under the list, with **Add** beside it. Type in it and press Enter
+  or **Add** to add an item. A long todo wraps over up to four lines as you type; a todo is one
+  paragraph, so Enter adds it rather than starting a new line. The keyboard stays up, with the field
+  right above it, so you can add several in a row.
+- Pinned todos come first, each with a pin. Then the others, in your own order: drag one by its
+  handle at the row's end to move it. Then **Done** with the count of finished ones, folded: tap it
+  to show them, struck through.
+- A todo's text wraps. Its date shows as a chip at the end of it: **Today**, **Tomorrow**, **Fri 19 Dec**,
+  with the time if it has one (**Today 18:30**) and a bell if it has a reminder. From **Yesterday**
+  back, the chip is in the error color. The first two lines of its description show under it, dimmed.
+- Tap an item to tick or untick it. Long-press it for its menu:
+  - **Pin to top**, or **Unpin**.
+  - **Set date…** opens the calendar. **Clear** takes the date away.
+  - **Edit** opens the edit sheet, below.
+  - **Move up** and **Move down** move it one place, as a drag does. With TalkBack, each row has them
+    as actions too.
+  - **Delete** shows **Undo** for a while. Undo brings the todo back in its place, with its reminder.
+- **Sort** (in the title row) has **Custom**, your own order, and **By due date**: todos with a date
+  first, the soonest first, so overdue ones are at the top; then those without one, in your order.
+  Pinned todos stay on top in both. Your choice is remembered, and the Todos widget, the `todo`
+  command's numbers and plugins follow it. While it is **By due date**, rows have no handle.
+- **Search todos** (the search icon, in the title row) turns **Add a todo** into a search: it keeps
+  the todos with every word you type in their text or description, finished ones too. × or Back closes it.
+- The menu (⋮), in the title row, has **Delete finished**, as `todo clear` does, with Undo too.
 - The list follows changes made from the prompt, the widget or a plugin.
 - Back closes the window.
+
+#### The edit sheet
+
+- The todo's text. It wraps; Enter saves.
+- **Description** (optional): more text, shown dimmed under the todo. It can have several lines.
+- **Due date**: **Today**, **Tomorrow**, **Pick a day…** (the calendar) or **None**.
+- **Time** (optional), once there is a date. The clock follows the phone's 12- or 24-hour setting.
+- **Remind me**, once there is a time: a [reminder](#reminders) at that time, with the todo's text,
+  as `remind` sets one. It moves when you change the time. Removing the time, turning **Remind me**
+  off, ticking the todo or deleting it cancels the reminder; unticking it or **Undo** of a delete sets
+  it again while its time is still ahead.
+- **Pin to top**.
+- **Cancel** and **Save** at the bottom.
 
 ## Notes
 
