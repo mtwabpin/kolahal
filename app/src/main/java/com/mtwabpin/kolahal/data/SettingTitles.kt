@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 20:27]
+// LAST_UPDATED: [2026-12-14 Mon 12:14]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -97,6 +97,7 @@ object SettingTitles {
         "log.wallpaper" to "Transparency (%)",
         "log.keep-days" to "Keep log for (days)",
         "log.fresh" to "Clean screen after (minutes away)",
+        "log.fresh-on-lock" to "Start fresh after a lock",
         "log.swipe-left" to "Swipe a log line left",
         "log.swipe-right" to "Swipe a log line right",
         "suggestions.auto" to "Only while typing",

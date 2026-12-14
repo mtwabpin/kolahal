@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-23 Mon 01:26]
+// LAST_UPDATED: [2026-12-14 Mon 12:14]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -11,12 +11,14 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Home's coming and going: when the log's page is read, what arrived while away, and log.fresh's clean screen. */
+/** Home's coming and going: when the log's page is read, what arrived while away, and log.fresh's and log.fresh-on-lock's clean screen. */
 class HomeSessionTest {
     private class FakeHost : HomeSession.Host {
         override var newest: Long? = null
         override var storedSeenUpTo: Long = Long.MAX_VALUE
         override var freshMinutes: Long = 10
+        override var freshOnLock: Boolean = false
+        override var lockedAt: Long = 0
         var max = 0L
         var maxFails = false
         var hidden: Long? = null
@@ -48,9 +50,10 @@ class HomeSessionTest {
     private val session = HomeSession(host, Dispatchers.Unconfined) { now }
     private val scope = CoroutineScope(Dispatchers.Unconfined)
 
-    private fun away(minutes: Long) {
+    private fun away(minutes: Long, lock: Boolean = false) {
         session.onPause()
         session.onStarted(false)
+        if (lock) host.lockedAt = now + 1
         now += minutes * 60_000L
         session.onStarted(true)
         session.onResume(scope)
@@ -172,5 +175,51 @@ class HomeSessionTest {
         host.maxFails = true
         away(1)
         assertEquals(50L, session.unreadUntil)
+    }
+
+    @Test
+    fun aLockSincePauseStartsFresh() {
+        host.newest = 42
+        host.freshOnLock = true
+        away(1, lock = true)
+        assertEquals(42L, host.hidden)
+    }
+
+    @Test
+    fun noLockAndInsideTheTimeKeepsTheScreen() {
+        host.newest = 42
+        host.freshOnLock = true
+        away(1)
+        assertNull(host.hidden)
+    }
+
+    /** A lock home was already shown after doesn't count at the next return. */
+    @Test
+    fun aLockBeforeThePauseDoesntCount() {
+        host.newest = 42
+        host.freshOnLock = true
+        away(1, lock = true)
+        host.hidden = null
+        away(1)
+        assertNull(host.hidden)
+    }
+
+    @Test
+    fun withFreshOnLockOffOnlyTheTimeCounts() {
+        host.newest = 42
+        away(1, lock = true)
+        assertNull(host.hidden)
+        away(10, lock = true)
+        assertEquals(42L, host.hidden)
+    }
+
+    /** With log.fresh at 0, a lock still starts fresh. */
+    @Test
+    fun aLockStartsFreshWithTheTimeOff() {
+        host.newest = 42
+        host.freshMinutes = 0
+        host.freshOnLock = true
+        away(1, lock = true)
+        assertEquals(42L, host.hidden)
     }
 }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 20:27]
+// LAST_UPDATED: [2026-12-14 Mon 12:14]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -264,6 +264,7 @@ private val CATEGORIES = listOf(
             ),
             "History" to listOf(
                 Keys.LOG_FRESH,
+                Keys.LOG_FRESH_ON_LOCK,
                 Keys.LOG_KEEP_DAYS,
             ),
             "Tips" to listOf(Keys.LOG_TIPS),

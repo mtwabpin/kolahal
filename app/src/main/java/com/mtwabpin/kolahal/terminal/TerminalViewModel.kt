@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-14 Mon 12:13]
+// LAST_UPDATED: [2026-12-14 Mon 12:14]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -115,6 +115,8 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
                 logs.seenUpTo = value
             }
         override val freshMinutes: Long get() = config[Keys.LOG_FRESH].toLong()
+        override val freshOnLock: Boolean get() = config[Keys.LOG_FRESH_ON_LOCK]
+        override val lockedAt: Long get() = this@TerminalViewModel.lockedAt
         override fun dropScreen(seen: Long) {
             // The "earlier lines" row comes back with the reload, with the new count.
             if (pager.dropUpTo(seen)) _hiddenLines.value = 0
@@ -612,8 +614,29 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
     /** A script's own screen (`tty.screen`): shown over home as the other screens are. */
     private val scriptScreens = ScriptScreenRequests(app) { showTtyScreen(it) }
 
+    /**
+     * When the keyguard was last seen, for `log.fresh-on-lock` ([HomeSession.Host.lockedAt]): the screen
+     * came on with the keyguard up, or the user unlocked it. A screen that went off and on inside
+     * Android's lock delay is neither, so it doesn't count.
+     */
+    @Volatile
+    private var lockedAt = 0L
+
+    /**
+     * SCREEN_ON with the keyguard up: the phone was locked. It comes as the screen turns on, before the
+     * unlock, so before home resumes. ACTION_USER_PRESENT ([UnlockCounter.unlocked]) alone may come just
+     * after home's onResume, as SystemUI sends it.
+     */
+    private val screenOnReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(c: Context, intent: android.content.Intent) {
+            val keyguard = c.getSystemService(android.app.KeyguardManager::class.java)
+            if (keyguard?.isKeyguardLocked == true) lockedAt = System.currentTimeMillis()
+        }
+    }
+
     override fun onCleared() {
         runCatching { context.unregisterReceiver(runCommandReceiver) }
+        runCatching { context.unregisterReceiver(screenOnReceiver) }
         scriptScreens.stop()
     }
 
@@ -629,6 +652,14 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
             androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
         )
         scriptScreens.start()
+        // log.fresh-on-lock: when the keyguard was last seen. SCREEN_ON is a system broadcast, so an
+        // unexported receiver gets it.
+        androidx.core.content.ContextCompat.registerReceiver(
+            context, screenOnReceiver,
+            android.content.IntentFilter(android.content.Intent.ACTION_SCREEN_ON),
+            androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+        viewModelScope.launch { unlockCounter.unlocked.collect { lockedAt = System.currentTimeMillis() } }
         viewModelScope.launch {
             // Bursts of changes (a script logging many lines, another process) collapse into one reload.
             // Locking or unlocking the private space shows or hides its lines.

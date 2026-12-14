@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 20:27]
+// LAST_UPDATED: [2026-12-14 Mon 12:14]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -796,6 +796,11 @@ object Keys {
         0..240,
         "Home starts clean when you come back after this many minutes away. One tap shows the earlier lines again.\n0 turns it off"
     )
+    val LOG_FRESH_ON_LOCK = ConfigKey.Bool(
+        "log.fresh-on-lock",
+        false,
+        "Home also starts clean after the phone was locked, however short the time away. A screen that turned off without locking doesn't count"
+    )
     /** What a swipe on a log line can do: terminal/LineSwipes has one action for each. */
     private val LINE_SWIPES = listOf("copy", "delete", "star", "fresh", "run", "none")
     private val LINE_SWIPE_NOTES = mapOf(
@@ -1092,6 +1097,7 @@ object Keys {
         LOG_KEEP_DAYS,
         LOG_KEEP_LINES,
         LOG_FRESH,
+        LOG_FRESH_ON_LOCK,
         LOG_SWIPE_LEFT,
         LOG_SWIPE_RIGHT,
         LOG_TIPS,
