@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-14 Mon 13:27]
+// LAST_UPDATED: [2026-12-14 Mon 13:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -116,10 +116,11 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
             }
         override val freshMinutes: Long get() = config[Keys.LOG_FRESH].toLong()
         override val freshOnLock: Boolean get() = config[Keys.LOG_FRESH_ON_LOCK]
-        override val lockedAt: Long get() = this@TerminalViewModel.lockedAt
         override fun dropScreen(seen: Long) {
             // The "earlier lines" row comes back with the reload, with the new count.
             if (pager.dropUpTo(seen)) _hiddenLines.value = 0
+            // The list takes the change at once, with no item motion ([com.mtwabpin.kolahal.ui.home.LineMotion.seeFresh]).
+            _freshScreens.update { it + 1 }
         }
 
         override val rowsMarks: Pair<Long, Long>? get() = pager.rowsMarks
@@ -146,11 +147,15 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
     /**
      * Called on MainActivity's onStart (true) and onStop (false). While stopped, the log page and a
      * `/` search aren't read, and contacts wait to reload. On return, [onResume] starts them again.
+     * A clean screen that is due is applied before the window shows ([HomeSession.onStarted]).
      */
     fun onStarted(on: Boolean) {
         homeStarted = on
+        // log.fresh-on-lock: the keyguard still up as home starts is an unlock under way, which a
+        // broadcast may not have told yet.
+        if (on && config[Keys.LOG_FRESH_ON_LOCK] && keyguardUp()) onPhoneLocked()
         // On return, [onResume] starts reading again.
-        session.onStarted(on)
+        session.onStarted(on, viewModelScope)
         com.mtwabpin.kolahal.contacts.ContactsRepository.get(context).setActive(on)
     }
 
@@ -614,29 +619,50 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
     /** A script's own screen (`tty.screen`): shown over home as the other screens are. */
     private val scriptScreens = ScriptScreenRequests(app) { showTtyScreen(it) }
 
-    /**
-     * When the keyguard was last seen, for `log.fresh-on-lock` ([HomeSession.Host.lockedAt]): the screen
-     * came on with the keyguard up, or the user unlocked it. A screen that went off and on inside
-     * Android's lock delay is neither, so it doesn't count.
-     */
-    @Volatile
-    private var lockedAt = 0L
+    /** Whether the keyguard is up: the phone is locked, or its unlock is still under way. */
+    private fun keyguardUp(): Boolean =
+        context.getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked == true
 
     /**
-     * SCREEN_ON with the keyguard up: the phone was locked. It comes as the screen turns on, before the
-     * unlock, so before home resumes. ACTION_USER_PRESENT ([UnlockCounter.unlocked]) alone may come just
-     * after home's onResume, as SystemUI sends it.
+     * The phone is locked, or was until a moment ago, for `log.fresh-on-lock` ([HomeSession.onLocked]).
+     * While the keyguard hides home, home is made clean then, so the unlock shows it clean.
      */
-    private val screenOnReceiver = object : android.content.BroadcastReceiver() {
+    internal fun onPhoneLocked() {
+        if (config[Keys.LOG_FRESH_ON_LOCK]) session.onLocked(viewModelScope)
+    }
+
+    /** The keyguard looked for after the screen went off ([screenReceiver]). */
+    private var lockWatch: kotlinx.coroutines.Job? = null
+
+    /**
+     * Where `log.fresh-on-lock` learns of a lock as early as it can, while home is hidden:
+     * - the screen going off: the power button, and a lock delay of 0, lock then, and the keyguard comes a
+     *   moment after the broadcast, so it is looked for a few times over the next seconds. Each time, as
+     *   home's own pause may come after the first: a lock seen before it isn't kept ([HomeSession.onPause]);
+     * - the screen coming on with the keyguard up, before the unlock.
+     * MainActivity's onStart looks too ([onStarted]), and an unlock of a secure phone says it was locked
+     * ([UnlockCounter.unlocked]). A screen that goes off and on inside Android's lock delay shows no
+     * keyguard, so it doesn't count.
+     */
+    private val screenReceiver = object : android.content.BroadcastReceiver() {
         override fun onReceive(c: Context, intent: android.content.Intent) {
-            val keyguard = c.getSystemService(android.app.KeyguardManager::class.java)
-            if (keyguard?.isKeyguardLocked == true) lockedAt = System.currentTimeMillis()
+            lockWatch?.cancel()
+            lockWatch = null
+            if (!config[Keys.LOG_FRESH_ON_LOCK]) return
+            if (intent.action == android.content.Intent.ACTION_SCREEN_ON) {
+                if (keyguardUp()) onPhoneLocked()
+            } else lockWatch = viewModelScope.launch {
+                for (wait in listOf(0L, 250L, 750L, 2_000L)) {
+                    kotlinx.coroutines.delay(wait.milliseconds)
+                    if (keyguardUp()) onPhoneLocked()
+                }
+            }
         }
     }
 
     override fun onCleared() {
         runCatching { context.unregisterReceiver(runCommandReceiver) }
-        runCatching { context.unregisterReceiver(screenOnReceiver) }
+        runCatching { context.unregisterReceiver(screenReceiver) }
         scriptScreens.stop()
     }
 
@@ -652,14 +678,23 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
             androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
         )
         scriptScreens.start()
-        // log.fresh-on-lock: when the keyguard was last seen. SCREEN_ON is a system broadcast, so an
-        // unexported receiver gets it.
+        // log.fresh-on-lock: the screen going off and coming on. They are system broadcasts, so an
+        // unexported receiver gets them.
         androidx.core.content.ContextCompat.registerReceiver(
-            context, screenOnReceiver,
-            android.content.IntentFilter(android.content.Intent.ACTION_SCREEN_ON),
+            context, screenReceiver,
+            android.content.IntentFilter(android.content.Intent.ACTION_SCREEN_ON).apply {
+                addAction(android.content.Intent.ACTION_SCREEN_OFF)
+            },
             androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
         )
-        viewModelScope.launch { unlockCounter.unlocked.collect { lockedAt = System.currentTimeMillis() } }
+        // An unlock (USER_PRESENT) says the phone was locked only if it has a secure lock: with none, Android
+        // sends it at every screen on.
+        viewModelScope.launch {
+            unlockCounter.unlocked.collect {
+                val secure = context.getSystemService(android.app.KeyguardManager::class.java)?.isDeviceSecure == true
+                if (secure) onPhoneLocked()
+            }
+        }
         viewModelScope.launch {
             // Bursts of changes (a script logging many lines, another process) collapse into one reload.
             // Locking or unlocking the private space shows or hides its lines.
@@ -798,6 +833,11 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
 
     /** Lines hidden by a fresh screen. The log shows a tap-to-restore line for them. */
     val hiddenLines: StateFlow<Int> = _hiddenLines.asStateFlow()
+
+    private val _freshScreens = MutableStateFlow(0)
+
+    /** How many clean screens home came back to (log.fresh, log.fresh-on-lock: [HomeSession]); the log shows each at once. */
+    val freshScreens: StateFlow<Int> = _freshScreens.asStateFlow()
 
     fun showHidden() = io { logs.unhide() }
 

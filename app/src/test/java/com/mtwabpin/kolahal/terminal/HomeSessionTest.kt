@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-14 Mon 12:14]
+// LAST_UPDATED: [2026-12-14 Mon 13:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -11,14 +11,13 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Home's coming and going: when the log's page is read, what arrived while away, and log.fresh's and log.fresh-on-lock's clean screen. */
+/** Home's coming and going: when the log's page is read, what arrived while away, and log.fresh's and log.fresh-on-lock's clean screen, applied before home is seen again. */
 class HomeSessionTest {
     private class FakeHost : HomeSession.Host {
         override var newest: Long? = null
         override var storedSeenUpTo: Long = Long.MAX_VALUE
         override var freshMinutes: Long = 10
         override var freshOnLock: Boolean = false
-        override var lockedAt: Long = 0
         var max = 0L
         var maxFails = false
         var hidden: Long? = null
@@ -52,18 +51,18 @@ class HomeSessionTest {
 
     private fun away(minutes: Long, lock: Boolean = false) {
         session.onPause()
-        session.onStarted(false)
-        if (lock) host.lockedAt = now + 1
+        session.onStarted(false, scope)
+        if (lock) session.onLocked(scope)
         now += minutes * 60_000L
-        session.onStarted(true)
+        session.onStarted(true, scope)
         session.onResume(scope)
     }
 
     @Test
     fun backAfterAStopTheLogIsReadOnceAtOnce() {
-        session.onStarted(false)
+        session.onStarted(false, scope)
         assertFalse(session.reading.value)
-        session.onStarted(true)
+        session.onStarted(true, scope)
         session.onResume(scope)
         assertTrue(session.reading.value)
         assertTrue(session.back)
@@ -93,7 +92,7 @@ class HomeSessionTest {
 
     @Test
     fun aResumeWhileStoppedReadsNothing() {
-        session.onStarted(false)
+        session.onStarted(false, scope)
         session.onResume(scope)
         assertFalse(session.reading.value)
         assertEquals(0, host.reloads)
@@ -116,26 +115,47 @@ class HomeSessionTest {
         assertEquals(42L, host.hidden)
     }
 
+    /** Runs what is launched in it only when told ([run]). */
+    private class Later {
+        val queued = ArrayList<Runnable>()
+        val scope = CoroutineScope(java.util.concurrent.Executor { queued += it }.asCoroutineDispatcher())
+        fun run() {
+            while (queued.isNotEmpty()) queued.removeAt(0).run()
+        }
+    }
+
     /**
-     * The seen lines leave the screen before onResume returns, so no frame of the return shows them.
-     * The hide is written and the page read after, on another thread.
+     * After a stop, the seen lines leave the screen at onStart, before the window shows: Android may show it
+     * before onResume. The hide is written after, on another thread, and the page is read only once it is.
      */
     @Test
-    fun theSeenLinesLeaveTheScreenBeforeTheHideIsWritten() {
+    fun theSeenLinesLeaveTheScreenAtStartBeforeTheHideIsWritten() {
         host.newest = 42
         host.max = 50
-        val queued = ArrayList<Runnable>()
-        val later = CoroutineScope(java.util.concurrent.Executor { queued += it }.asCoroutineDispatcher())
+        val later = Later()
         session.onPause()
-        session.onStarted(false)
+        session.onStarted(false, scope)
         now += 10 * 60_000L
-        session.onStarted(true)
-        session.onResume(later)
+        session.onStarted(true, later.scope)
+        assertEquals(listOf("drop 42"), host.events)
+        session.onResume(later.scope)
         assertEquals(listOf("drop 42"), host.events)
         assertNull(host.hidden)
-        while (queued.isNotEmpty()) queued.removeAt(0).run()
+        assertFalse(session.reading.value)
+        later.run()
         assertEquals(listOf("drop 42", "hide 42"), host.events)
         assertTrue(session.reading.value)
+    }
+
+    /** A pause with no stop (the shade pulled down) leaves home shown: the clean screen comes at onResume. */
+    @Test
+    fun withoutAStopTheSeenLinesLeaveAtResume() {
+        host.newest = 42
+        session.onPause()
+        now += 10 * 60_000L
+        assertTrue(host.events.isEmpty())
+        session.onResume(scope)
+        assertEquals(listOf("drop 42", "hide 42"), host.events)
     }
 
     @Test
@@ -220,6 +240,85 @@ class HomeSessionTest {
         host.freshMinutes = 0
         host.freshOnLock = true
         away(1, lock = true)
+        assertEquals(42L, host.hidden)
+    }
+
+    /**
+     * A lock while home is stopped (the keyguard over it) makes it clean at once, so the unlock shows it
+     * clean: the start and the resume after it change nothing more.
+     */
+    @Test
+    fun aLockWhileStoppedStartsFreshAtTheLock() {
+        host.newest = 42
+        host.freshOnLock = true
+        session.onPause()
+        session.onStarted(false, scope)
+        session.onLocked(scope)
+        assertEquals(listOf("drop 42", "hide 42"), host.events)
+        session.onStarted(true, scope)
+        session.onResume(scope)
+        assertEquals(listOf("drop 42", "hide 42"), host.events)
+        assertTrue(session.reading.value)
+    }
+
+    /** Seen again before the unlock (the screen coming on with the keyguard up), the lock changes nothing more. */
+    @Test
+    fun aLockSeenTwiceStartsFreshOnce() {
+        host.newest = 42
+        host.freshOnLock = true
+        session.onPause()
+        session.onStarted(false, scope)
+        session.onLocked(scope)
+        session.onLocked(scope)
+        session.onStarted(true, scope)
+        session.onResume(scope)
+        assertEquals(listOf("drop 42", "hide 42"), host.events)
+    }
+
+    /** Paused but still shown, home waits for its resume: it isn't cleaned in front of you. */
+    @Test
+    fun aLockWhilePausedButShownWaitsForTheResume() {
+        host.newest = 42
+        host.freshOnLock = true
+        session.onPause()
+        session.onLocked(scope)
+        assertTrue(host.events.isEmpty())
+        session.onResume(scope)
+        assertEquals(42L, host.hidden)
+    }
+
+    /** An unlock seen just after the resume is the one home came back from: it doesn't count for the next time away. */
+    @Test
+    fun aLockSeenWhileShownDoesntCount() {
+        host.newest = 42
+        host.freshOnLock = true
+        session.onResume(scope)
+        session.onLocked(scope)
+        away(1)
+        assertNull(host.hidden)
+    }
+
+    /** With log.fresh-on-lock off, a lock while stopped hides nothing, and the time still counts at the start. */
+    @Test
+    fun withFreshOnLockOffALockWhileStoppedHidesNothing() {
+        host.newest = 42
+        session.onPause()
+        session.onStarted(false, scope)
+        session.onLocked(scope)
+        assertTrue(host.events.isEmpty())
+        now += 10 * 60_000L
+        session.onStarted(true, scope)
+        assertEquals(listOf("drop 42", "hide 42"), host.events)
+    }
+
+    /** Long enough away, a lock seen while stopped makes home clean then too. */
+    @Test
+    fun aLockWhileStoppedAfterTheTimeStartsFreshThen() {
+        host.newest = 42
+        session.onPause()
+        session.onStarted(false, scope)
+        now += 10 * 60_000L
+        session.onLocked(scope)
         assertEquals(42L, host.hidden)
     }
 }

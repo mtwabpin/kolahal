@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 02:06]
+// LAST_UPDATED: [2026-12-14 Mon 13:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -425,7 +425,8 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
     val hiddenLines by vm.hiddenLines.collectAsStateWithLifecycle()
     val rowsLoaded by vm.rowsLoaded.collectAsStateWithLifecycle()
     val undoOffer by vm.undo.collectAsStateWithLifecycle()
-    state.motion.Follow(undoOffer)
+    val freshScreens by vm.freshScreens.collectAsStateWithLifecycle()
+    state.motion.Follow(undoOffer, freshScreens)
     val isHome by vm.isHome.collectAsStateWithLifecycle()
     val canBeHome by vm.canBeHome.collectAsStateWithLifecycle()
     val asksForHome = showsHomeBand(isHome, canBeHome)

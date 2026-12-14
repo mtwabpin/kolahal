@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-28 Sat 17:45]
+// LAST_UPDATED: [2026-12-14 Mon 13:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -58,6 +58,25 @@ class LineMotionTest {
         assertTrue(motion.on)
         // Its offer keeps them moving.
         motion.see(line())
+        assertTrue(motion.on)
+    }
+
+    /**
+     * Home back to a clean screen (log.fresh, log.fresh-on-lock): its lines go at once, even when an offer that
+     * timed out while home was away turns the motion on in the same frame.
+     */
+    @Test
+    fun aCleanScreenOnReturnStopsTheMotion() {
+        val motion = LineMotion()
+        motion.see(line())
+        motion.seeFresh(0)
+        assertTrue(motion.on)
+        motion.see(null)
+        motion.seeFresh(1)
+        assertFalse(motion.on)
+        // The same count again changes nothing: a delete after it moves the lines.
+        motion.see(line())
+        motion.seeFresh(1)
         assertTrue(motion.on)
     }
 }

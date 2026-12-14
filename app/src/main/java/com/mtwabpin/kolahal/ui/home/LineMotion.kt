@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-01 Tue 10:54]
+// LAST_UPDATED: [2026-12-14 Mon 13:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -18,7 +18,8 @@ import kotlin.time.Duration.Companion.milliseconds
  * Whether the log's lines move now: for a moment after a line is deleted and after its Undo offer ends (Undo, or
  * the offer timed out), the deleted line fades out while the lines around it close the gap, and on Undo it fades
  * in again while they open it ([lineMotion]). Everything else the log does stays at once: new lines, a command's
- * output growing, scrolling, the log filling from storage, a clear and its Undo, a filter, search.
+ * output growing, scrolling, the log filling from storage, a clear and its Undo, a filter, search, and the clean
+ * screen home comes back to (`log.fresh`, `log.fresh-on-lock`: [seeFresh]).
  */
 @Stable
 internal class LineMotion {
@@ -27,6 +28,8 @@ internal class LineMotion {
         private set
 
     private var last: UndoOffer? = null
+
+    private var lastFresh = 0
 
     /**
      * Takes the Undo offer [now]: the lines move from now on when it changed as [moves] says, and stop when it
@@ -50,6 +53,17 @@ internal class LineMotion {
         on = false
     }
 
+    /**
+     * Takes the count of clean screens home came back to ([com.mtwabpin.kolahal.terminal.TerminalViewModel.freshScreens]).
+     * A new one stops the motion in the frame its rows come: an Undo offer that timed out while home was away
+     * would otherwise turn it on as home shows again, and the lines that went would be seen fading out.
+     */
+    internal fun seeFresh(count: Int) {
+        if (count == lastFresh) return
+        lastFresh = count
+        on = false
+    }
+
     companion object {
         /**
          * How long the lines move after the offer changes. The line goes or comes back after the log is written,
@@ -70,12 +84,16 @@ internal class LineMotion {
     }
 }
 
-/** Turns the lines' motion on for [LineMotion.WINDOW] once [undoOffer] changes as [LineMotion.moves] says. */
+/**
+ * Turns the lines' motion on for [LineMotion.WINDOW] once [undoOffer] changes as [LineMotion.moves] says, and off
+ * when home comes back to a clean screen ([freshScreens], [LineMotion.seeFresh]).
+ */
 @Composable
-internal fun LineMotion.Follow(undoOffer: UndoOffer?) {
+internal fun LineMotion.Follow(undoOffer: UndoOffer?, freshScreens: Int) {
     // Seen while composing, not in an effect: the line may go in the same frame the offer comes, and the lines
-    // must have their motion by the time the list lays them out.
+    // must have their motion by the time the list lays them out. A clean screen comes after, so it wins.
     see(undoOffer)
+    seeFresh(freshScreens)
     LaunchedEffect(undoOffer) {
         if (on) {
             kotlinx.coroutines.delay(LineMotion.WINDOW)

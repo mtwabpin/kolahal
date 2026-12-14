@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-21 Sat 14:05]
+// LAST_UPDATED: [2026-12-14 Mon 13:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -23,7 +23,8 @@ import org.junit.runner.RunWith
 
 /**
  * Home away from the screen reads nothing: the log page and a `/` search left in the prompt wait,
- * and catch up once it's back. A second home that stays shown says when the lines have been read.
+ * and catch up once it's back. A second home that stays shown says when the lines have been read. A lock
+ * while home is away (log.fresh-on-lock) cleans its screen before it is back.
  */
 @RunWith(AndroidJUnit4::class)
 class HomeAwayTest {
@@ -54,6 +55,7 @@ class HomeAwayTest {
         // [back] started contacts' reloads; as a process with no home started has them.
         com.mtwabpin.kolahal.contacts.ContactsRepository.get(app).setActive(false)
         config.reset(Keys.LOG_TIPS)
+        config.reset(Keys.LOG_FRESH_ON_LOCK)
     }
 
     private fun home() = vms.terminal(app)
@@ -118,5 +120,57 @@ class HomeAwayTest {
         assertEquals("searched while away", 1, vm.search.value?.total)
         back(vm)
         waitUntil("searched again on return") { vm.search.value?.total == 2 }
+    }
+
+    /**
+     * log.fresh-on-lock: a lock seen while home is stopped (the keyguard over it) takes the seen lines off the
+     * page at once, before home starts again, so the unlock shows it clean. The return keeps them hidden.
+     */
+    @Test
+    fun aLockWhileAwayCleansTheScreenBeforeTheReturn() {
+        config.set(Keys.LOG_FRESH_ON_LOCK, "on")
+        val vm = home()
+        val seen = add("seen before the lock")
+        waitUntil("the line") { vm.entries.value.any { it.id == seen } }
+        away(vm)
+        val before = vm.freshScreens.value
+        instrumentation.runOnMainSync { vm.onPhoneLocked() }
+        assertTrue("on the page after the lock", vm.entries.value.none { it.id == seen })
+        assertEquals("the list told to take it at once", before + 1, vm.freshScreens.value)
+        back(vm)
+        waitUntil("read on return") { vm.rowsLoaded.value }
+        Thread.sleep(300)
+        assertTrue("back on return", vm.entries.value.none { it.id == seen })
+        assertEquals("cleaned twice", before + 1, vm.freshScreens.value)
+    }
+
+    /** With log.fresh-on-lock off, a lock changes nothing. */
+    @Test
+    fun withFreshOnLockOffALockKeepsTheLines() {
+        val vm = home()
+        val seen = add("seen before the lock")
+        waitUntil("the line") { vm.entries.value.any { it.id == seen } }
+        away(vm)
+        instrumentation.runOnMainSync { vm.onPhoneLocked() }
+        back(vm)
+        Thread.sleep(300)
+        assertTrue("hidden on return", vm.entries.value.any { it.id == seen })
+    }
+
+    /** A lock seen while home is shown (an unlock told just after the return) doesn't clean the next return. */
+    @Test
+    fun aLockSeenWhileShownDoesntCount() {
+        config.set(Keys.LOG_FRESH_ON_LOCK, "on")
+        val vm = home()
+        val seen = add("seen")
+        waitUntil("the line") { vm.entries.value.any { it.id == seen } }
+        instrumentation.runOnMainSync {
+            vm.onResume()
+            vm.onPhoneLocked()
+        }
+        away(vm)
+        back(vm)
+        Thread.sleep(300)
+        assertTrue("hidden on return", vm.entries.value.any { it.id == seen })
     }
 }
