@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:43]
+// LAST_UPDATED: [2026-12-14 Mon 12:10]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -59,6 +59,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
@@ -74,7 +75,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.offset
 import com.mtwabpin.kolahal.Haptic
 import com.mtwabpin.kolahal.apps.ProfileKind
 import com.mtwabpin.kolahal.currentHaptics
@@ -91,6 +94,7 @@ import com.mtwabpin.kolahal.widgets.WidgetSizes
 import com.mtwabpin.kolahal.widgets.WidgetSource
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 /**
  * A widget held after a long-press, and moved by the finger [pointer]. It is drawn above the pager
@@ -167,6 +171,9 @@ private data class Drop(val w: PlacedWidget, val column: Int, val topDp: Int)
  *   where it shows, and a handle keeps a touch target 48 dp wide on the screen. Before home has laid
  *   the page out, a widget lands down to [footDp]. While one is held, the column guides go [guideBelow]
  *   pixels further down than the page.
+ * - While a snackbar shows over the foot of the frame, [covered] pixels high on the screen, the page
+ *   reaches [snackRoom] pixels further down (the page's own pixels, animated by the screen), and the
+ *   chosen widget is kept in view above the snackbar: the lowest widget's bottom handle is not under it.
  */
 @Composable
 internal fun ArrangedPage(
@@ -196,6 +203,8 @@ internal fun ArrangedPage(
     onArranged: (change: ArrangeUndo.Change, key: String, before: List<PlacedWidget>) -> Unit = { _, _, _ -> },
     settling: String?,
     leaving: LeavingWidgets,
+    covered: Int = 0,
+    snackRoom: () -> Float = { 0f },
 ) {
     val density = LocalDensity.current
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
@@ -419,12 +428,18 @@ internal fun ArrangedPage(
                 }
             },
     ) {
-        // Room under the lowest widget, for the lower half of its bottom handle. While a widget is held,
-        // the page reaches down to where it may land at the lowest, so the page scrolls that far.
+        // Room under the lowest widget, for the lower half of its bottom handle, and for the snackbar
+        // while one shows ([snackRoom], read while laying out). While a widget is held, the page reaches
+        // down to where it may land at the lowest, so the page scrolls that far.
         WidgetGrid(
             WidgetLayout.GAP_DP.dp, Modifier
                 .fillMaxWidth()
                 .padding(bottom = 24.dp)
+                .layout { measurable, constraints ->
+                    val extra = snackRoom().roundToInt().coerceAtLeast(0)
+                    val placeable = measurable.measure(constraints.offset(vertical = -extra))
+                    layout(placeable.width, constraints.constrainHeight(placeable.height + extra)) { placeable.place(0, 0) }
+                }
                 .heightIn(min = held?.let { (lowest + it.heightDp).dp } ?: 0.dp)
         ) {
             // Room above and below it, for its outline and handles.
@@ -445,12 +460,14 @@ internal fun ArrangedPage(
                     // the toolbar are laid out first. Not while a handle is held: the page would move
                     // under the finger. The page alone scrolls, not by asking to bring the card into
                     // view: that request reaches the pager too, which then turns a page (Compose's pager
-                    // lines a page up with its start, and the frame has pages beside it).
+                    // lines a page up with its start, and the frame has pages beside it). Again when a
+                    // snackbar comes over the frame's foot or goes: the card is kept above it ([covered]).
                     if (!going && selected == w.key && dragged == null && resizing == null) LaunchedEffect(
                         w.column,
                         w.topDp,
                         w.span,
-                        w.heightDp
+                        w.heightDp,
+                        covered,
                     ) {
                         withFrameNanos { }
                         val card = placed?.takeIf { it.isAttached } ?: return@LaunchedEffect
@@ -461,7 +478,7 @@ internal fun ArrangedPage(
                             top,
                             top + (card.size.height + 2 * room) * scale,
                             frame.top,
-                            frame.bottom,
+                            frame.bottom - covered,
                         )
                         if (by != 0f) page.animateScrollBy(ArrangeFrame.pagePx(by, scale))
                     }

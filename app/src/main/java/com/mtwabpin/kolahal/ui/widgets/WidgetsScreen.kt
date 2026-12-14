@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:37]
+// LAST_UPDATED: [2026-12-14 Mon 12:10]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -68,6 +68,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -98,6 +99,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -437,6 +439,13 @@ fun WidgetsScreen(
     // Undo after Close gaps, a drop that moved a widget, and a resize ([ArrangeUndo]): in the page's
     // snackbar, for as long as Settings offers it after a reset. Only the last change goes back.
     val undo = remember { ArrangeUndo() }
+    // How high the snackbar over the frame's foot is on the screen, in pixels: 0 while none shows.
+    // Any snackbar (Undo, a widget's message): the page makes room under its widgets for it, so the
+    // lowest widget's bottom handle is never under it.
+    var snackHeight by remember { mutableIntStateOf(0) }
+    // That room, in the page's own pixels (the frame draws the page smaller). It comes at once, as
+    // it is only space under the widgets; it goes with the screen's motion, so the page never jumps.
+    val snackRoom = remember { Animatable(0f) }
 
     // A change that can't be taken back: an Undo still showing would take it back too, so it goes.
     fun noUndo() {
@@ -755,6 +764,11 @@ fun WidgetsScreen(
                 side,
             )
             val frame = remember(pageWidth, pageHeight, scale) { FrameSize(pageWidth, pageHeight, scale) }
+            val snackRoomTo = ArrangeFrame.pagePx(snackHeight.toFloat(), frame.scale)
+            LaunchedEffect(snackRoomTo) {
+                if (snackRoomTo >= snackRoom.value || !ValueAnimator.areAnimatorsEnabled()) snackRoom.snapTo(snackRoomTo)
+                else snackRoom.animateTo(snackRoomTo, motion.defaultSpatialSpec())
+            }
             val insets = rememberPageInsets()
             // The page's foot as home shows it, until home has measured it: under the strip, above the navigation bar.
             val footDp = with(density) { (pageHeight - insets.top - insets.bottom).toDp().value.toInt() } - 2 * 4
@@ -886,6 +900,8 @@ fun WidgetsScreen(
                             onArranged = { change, key, before -> arranged(change, key, before) },
                             settling = settling?.takeIf { it.settleAt != null }?.key,
                             leaving = goneWidgets,
+                            covered = snackHeight,
+                            snackRoom = { snackRoom.value },
                         )
                     }
                     // Home's strip, while home's page zooms into the frame or back: it fades as the frame comes.
@@ -1061,12 +1077,15 @@ fun WidgetsScreen(
                     }
                 }
             }
-            // Over the foot of the frame: it never covers the toolbar or the bar.
+            // Over the foot of the frame: it never covers the toolbar or the bar. Its height makes room
+            // under the page's widgets ([snackHeight]): empty, it is 0 high.
             SnackbarHost(
                 snackbar,
                 Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(bottom = with(density) { (constraints.maxHeight - frameBottom).coerceAtLeast(0).toDp() }),
+                    .padding(bottom = with(density) { (constraints.maxHeight - frameBottom).coerceAtLeast(0).toDp() })
+                    .onSizeChanged { snackHeight = it.height }
+                    .testTag(ARRANGE_SNACKBAR_TAG),
             )
             // The held widget, above the pager and the bars: it stays under the finger while the pages turn.
             // Let go, it settles there too.
@@ -1233,6 +1252,9 @@ internal const val PAGE_OPTIONS_TAG = "page-options"
 
 /** The tag of Done in the bottom bar, which closes Arrange widgets. */
 internal const val ARRANGE_DONE_TAG = "arrange-done"
+
+/** The tag of the snackbar's place over the foot of the frame, which offers Undo. */
+internal const val ARRANGE_SNACKBAR_TAG = "arrange-snackbar"
 
 /**
  * Where a held widget can be dropped to remove it, in place of the bottom bar and as tall as it:

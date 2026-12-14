@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:54]
+// LAST_UPDATED: [2026-12-14 Mon 12:10]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -803,6 +803,42 @@ class WidgetsScreenTest {
         // 40 dp down, to the nearest 8 dp step.
         assertEquals((h + 40).toFloat(), t.get(w.key)!!.heightDp.toFloat(), 4f)
         compose.onNode(isChosen()).assertExists()
+    }
+
+    /**
+     * The lowest widget of a full page, resized: the page makes room for the snackbar that offers
+     * Undo, and the widget's bottom handle stays above it, so a second resize works while it shows.
+     */
+    @Test
+    fun theLowestWidgetResizesAgainWhileTheSnackbarShows() {
+        val (w, label) = placeBuiltin(WidgetSource.BATTERY)
+        // Far down: chosen, the page scrolls until it is at the foot of the frame.
+        widgets.moveTo(w.key, 0, 1600)
+        show()
+        choose(label)
+        compose.waitForIdle()
+        val s = scale()
+        // Its bottom handle, on the middle of its bottom edge: just under the card.
+        fun drag() = card(label).performTouchInput {
+            down(Offset(width / 2f, height + 2.dp.toPx()))
+            repeat(4) { moveBy(Offset(0f, 4.dp.toPx() * s)) }
+            up()
+        }
+        val h = t.get(w.key)!!.heightDp
+        drag()
+        compose.waitForText("Widget resized")
+        compose.waitForIdle()
+        val resized = t.get(w.key)!!.heightDp
+        assertTrue("taller: $h to $resized", resized > h)
+        val snack = compose.onNodeWithTag(ARRANGE_SNACKBAR_TAG).getUnclippedBoundsInRoot()
+        assertTrue("the snackbar shows: $snack", snack.height > 0.dp)
+        val at = onScreen(card(label).getUnclippedBoundsInRoot(), s)
+        assertTrue("the bottom handle of $at is under the snackbar $snack", at.bottom + 2.dp <= snack.top)
+        // Again, while the snackbar shows: the handle takes the touch.
+        drag()
+        compose.waitForIdle()
+        compose.onNodeWithText("Widget resized").assertExists()
+        assertTrue("taller again: $resized to ${t.get(w.key)!!.heightDp}", t.get(w.key)!!.heightDp > resized)
     }
 
     /**
