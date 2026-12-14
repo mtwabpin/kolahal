@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-14 Mon 13:48]
+// LAST_UPDATED: [2026-12-14 Mon 14:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -320,5 +320,17 @@ class HomeSessionTest {
         now += 10 * 60_000L
         session.onLocked(scope)
         assertEquals(42L, host.hidden)
+    }
+
+    /**
+     * With log.fresh-on-lock on, home keeps no picture of itself as the screen goes off: Android would show
+     * it, with the old lines, as the keyguard goes away. Any other time it does.
+     */
+    @Test
+    fun noSnapshotOfHomeAsTheScreenGoesOffWithFreshOnLock() {
+        assertFalse(HomeSession.keepsSnapshot(freshOnLock = true, interactive = false))
+        assertTrue("leaving for an app", HomeSession.keepsSnapshot(freshOnLock = true, interactive = true))
+        assertTrue("setting off", HomeSession.keepsSnapshot(freshOnLock = false, interactive = false))
+        assertTrue(HomeSession.keepsSnapshot(freshOnLock = false, interactive = true))
     }
 }

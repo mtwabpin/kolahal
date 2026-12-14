@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 19:30]
+// LAST_UPDATED: [2026-12-14 Mon 14:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -104,6 +104,7 @@ class MainActivity : ComponentActivity(), HidesBars {
     }
 
     override fun onStop() {
+        dropSnapshotIfScreenGoesOff()
         super.onStop()
         stoppedSinceResume = true
         WidgetHost.get(this).stopListening()
@@ -289,6 +290,7 @@ class MainActivity : ComponentActivity(), HidesBars {
     override fun onResume() {
         super.onResume()
         stoppedSinceResume = false
+        keepSnapshot()
         vm.onResume()
         if (hasWindowFocus()) vm.onWindowFocused()
         PackageEvents.get(this).recheck()
@@ -296,6 +298,7 @@ class MainActivity : ComponentActivity(), HidesBars {
     }
 
     override fun onPause() {
+        dropSnapshotIfScreenGoesOff()
         super.onPause()
         vm.onPause()
     }
@@ -322,6 +325,34 @@ class MainActivity : ComponentActivity(), HidesBars {
             vm.closeSheets()
             if (press) vm.onHomePressed()
         }
+    }
+
+    /** Whether home asked Android not to keep a picture of it ([dropSnapshotIfScreenGoesOff]). */
+    private var snapshotOff = false
+
+    /**
+     * log.fresh-on-lock: as the screen goes off, Android takes a picture of home when it stops and shows it
+     * as the keyguard goes away, fading it into the live window. Home is clean by then
+     * ([com.mtwabpin.kolahal.terminal.HomeSession.onLocked]), so the picture's old lines would be seen
+     * going. Home asks for no real picture then ([com.mtwabpin.kolahal.terminal.HomeSession.keepsSnapshot]): the
+     * unlock shows at most a plain one in the theme's colors, then the window as it draws. Called first in onPause
+     * and onStop, before Android stops home. Android 13 and later; earlier ones keep the picture.
+     */
+    private fun dropSnapshotIfScreenGoesOff() {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU) return
+        if (snapshotOff) return
+        val interactive = getSystemService(android.os.PowerManager::class.java)?.isInteractive != false
+        if (com.mtwabpin.kolahal.terminal.HomeSession.keepsSnapshot(vm.config[Keys.LOG_FRESH_ON_LOCK], interactive)) return
+        setRecentsScreenshotEnabled(false)
+        snapshotOff = true
+    }
+
+    /** Back on screen: Android may keep pictures of home again for its other transitions. */
+    private fun keepSnapshot() {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU) return
+        if (!snapshotOff) return
+        setRecentsScreenshotEnabled(true)
+        snapshotOff = false
     }
 
     /** Whether home was stopped since it was last resumed: another app or Recents covered it. */

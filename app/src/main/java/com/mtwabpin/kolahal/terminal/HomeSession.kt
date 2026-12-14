@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-14 Mon 13:48]
+// LAST_UPDATED: [2026-12-14 Mon 14:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -171,5 +171,16 @@ class HomeSession(
         seenUpTo = seen
         host.dropScreen(seen)
         hiding = scope.launch { withContext(io) { runCatching { host.hideScreen(seen) } } }
+    }
+
+    companion object {
+        /**
+         * Whether Android may keep a picture of home (its task snapshot) as home goes away. With
+         * log.fresh-on-lock on and the screen going off ([interactive] false at onPause or onStop), no:
+         * Android takes the picture as home stops, before the lock is known, and shows it as the keyguard
+         * goes away, then fades it into the live window, which is already clean. The old lines would be
+         * seen going. Any other time home goes away, the picture is kept for Android's transitions.
+         */
+        fun keepsSnapshot(freshOnLock: Boolean, interactive: Boolean): Boolean = !freshOnLock || interactive
     }
 }
