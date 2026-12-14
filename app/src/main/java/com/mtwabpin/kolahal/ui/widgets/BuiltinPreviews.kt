@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-01 Tue 10:54]
+// LAST_UPDATED: [2026-12-14 Mon 12:09]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -168,13 +169,15 @@ internal object BuiltinNeeds {
 internal fun builtinPreviewTag(id: String) = "picker preview ${WidgetSource.builtin(id)}"
 
 /** The room around the card in the preview box. */
-private const val PREVIEW_PAD_DP = 8
+internal const val PREVIEW_PAD_DP = 8
 
 /**
  * The built-in widget [id] as it is placed at [size], with sample data ([BuiltinSamples]), made
- * smaller to fit the preview box. It is the real card, drawn as the Widgets screen draws it: it
- * takes no touches and reads nothing, so a tap goes to the row around it. A screen reader skips
- * it: the row says what it is.
+ * smaller to fit the preview box. It is the real card, drawn as the Widgets screen draws it, and it
+ * reads nothing. It takes no touch: an empty layer over it catches each one and keeps nothing, so a
+ * tap anywhere on it goes to the row around it. Drawn with no actions, a button, a switch or a
+ * slider is off, but an off control still takes the press: without the layer, a tap on one of
+ * them would add nothing. A screen reader skips it: the row says what it is.
  */
 @Composable
 internal fun BuiltinPreview(id: String, size: WidgetSize, modifier: Modifier = Modifier) {
@@ -233,5 +236,7 @@ internal fun BuiltinPreview(id: String, size: WidgetSize, modifier: Modifier = M
                 }
             }
         }
+        // Over the card, so its buttons, switches and sliders never get the press.
+        Box(Modifier.matchParentSize().pointerInput(Unit) {})
     }
 }

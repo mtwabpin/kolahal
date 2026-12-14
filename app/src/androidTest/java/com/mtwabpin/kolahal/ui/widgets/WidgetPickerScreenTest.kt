@@ -1,9 +1,10 @@
-// LAST_UPDATED: [2026-12-11 Fri 13:01]
+// LAST_UPDATED: [2026-12-14 Mon 12:09]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
 import android.app.Application
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
@@ -24,6 +25,9 @@ import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.click
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.data.Config
@@ -33,6 +37,7 @@ import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.widgets.ProviderEntry
 import com.mtwabpin.kolahal.widgets.TestWidgets
+import com.mtwabpin.kolahal.widgets.WidgetLayout
 import com.mtwabpin.kolahal.widgets.WidgetSource
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -229,6 +234,40 @@ class WidgetPickerScreenTest {
         assumeTrue("${b.title} is on the page already", t.host.widgets.value.none { it.source == b.source })
         val vm = show()
         compose.onNode(hasTestTag(builtinPreviewTag(b.id)), useUnmergedTree = true).performClick()
+        compose.waitUntil(5_000) { t.host.widgets.value.any { it.source == b.source } }
+        compose.runOnIdle { assertEquals(Screen.WIDGETS, vm.screen.value) }
+    }
+
+    /**
+     * A tap on one of the Shortcuts preview's buttons places the widget, as a tap beside them does.
+     * The preview's buttons are drawn off, and an off button still takes the press, so the preview
+     * has a layer over it that hands each tap to the row.
+     */
+    @Test
+    fun aTapOnAPreviewsButtonPlacesTheWidget() {
+        val b = pickerBuiltinRows.first { it.id == WidgetSource.SHORTCUTS }
+        assumeTrue("${b.title} is on the page already", t.host.widgets.value.none { it.source == b.source })
+        val vm = show()
+        compose.waitUntil(10_000) {
+            runCatching {
+                compose.onNode(hasScrollToKeyAction()).performScrollToKey("s:${b.source}")
+            }.isSuccess
+        }
+        // Where the card sits in the preview box, as BuiltinPreview lays it out.
+        val pageDp = compose.activity.resources.configuration.screenWidthDp - 2 * WidgetLayout.GAP_DP
+        val (cardW, cardH) = BuiltinSamples.cardDp(b.size, pageDp)
+        compose.onNode(hasTestTag(builtinPreviewTag(b.id)), useUnmergedTree = true).performTouchInput {
+            val room = 2 * PREVIEW_PAD_DP
+            val scale = BuiltinSamples.scale(
+                cardW.toFloat(),
+                cardH.toFloat(),
+                width.toDp().value - room,
+                height.toDp().value - room,
+            )
+            // The three sample shortcuts are one row of buttons across the card's body, so the
+            // middle one is in the middle of the card, its center a little below the card's.
+            click(Offset(centerX, centerY + 0.12f * (cardH * scale).dp.toPx()))
+        }
         compose.waitUntil(5_000) { t.host.widgets.value.any { it.source == b.source } }
         compose.runOnIdle { assertEquals(Screen.WIDGETS, vm.screen.value) }
     }
