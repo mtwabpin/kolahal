@@ -103,7 +103,7 @@ In the descriptions below, a Lua table and a JS object mean the same thing. For 
 | [`device.dnd()` / `device.setDnd(mode)`](#devicednd--devicesetdndmode) | Do Not Disturb |
 | [`apps.list()`](#appslist) | `[{ label, pkg, profile }]` |
 | [`notifications.recent(n?)`](#notificationsrecentn) | `[{ pkg, app, title, text, time }]` |
-| [`todos.list()`](#todoslist) | `[{ id, text, done }]` |
+| [`todos.list()`](#todoslist) | `[{ id, text, done, pinned, description, due, allDay }]` |
 | [`todos.setDone(id, done)`](#todossetdoneid-done) | `true` if that todo changed |
 | [`notes.list(n?)`](#noteslistn) | `[{ id, text, created, pinned }]` |
 | [`reminders.list()`](#reminderslist) | `[{ id, text, at, repeats }]` |
@@ -4761,7 +4761,7 @@ calendar, and the unread items of your feeds. Its [widget](#widgets) can then sh
 
 | Call | Needs | Returns |
 | --- | --- | --- |
-| [`todos.list()`](#todoslist) | `@uses todos` | `[{ id, text, done }]` |
+| [`todos.list()`](#todoslist) | `@uses todos` | `[{ id, text, done, pinned, description, due, allDay }]` |
 | [`todos.setDone(id, done)`](#todossetdoneid-done) | `@uses todos` | `true` if that todo changed |
 | [`notes.list(n?)`](#noteslistn) | `@uses notes` | `[{ id, text, created, pinned }]` |
 | [`reminders.list()`](#reminderslist) | `@uses reminders` | `[{ id, text, at, repeats }]` |
@@ -4791,13 +4791,21 @@ code of a plugin from someone else before you allow it a list
 
 ### todos.list()
 
-Needs `@uses todos`. Returns your [todos](/guides/productivity/#todos): `[{ id, text, done }]`.
+Needs `@uses todos`. Returns your [todos](/guides/productivity/#todos):
+`[{ id, text, done, pinned, description, due, allDay }]`.
 
-- The open todos come first, the oldest first. Then the done ones, the last one done first. This
-  is the order of the `todo` command.
+- They come in the Todo list's order: the open ones first, the pinned ones before the others, then
+  in your own order or by due date, as the list's **Sort** says. Then the done ones, the last one
+  done first. This is the order of the `todo` command's numbers.
 - `id` is a number. It stays the same when the list changes, so
   [`todos.setDone`](#todossetdoneid-done) takes it.
-- `done` is `true` or `false`.
+- `done` is `true` or `false`, and so is `pinned`: `true` for a todo pinned to the top.
+- `description` is the todo's description, line breaks and all. A todo without one has none.
+- `due` is when the todo is due, in seconds. For a day alone it is midnight on the phone, as an
+  all-day event's `starts` is, and `allDay` is `true`; for a day with a time, it is that time, and
+  `allDay` is `false`. A todo without a date has neither. [`fmt.day(t.due)`](#times) says the day
+  as the list does (`Tomorrow`), and `fmt.clock(t.due)` its time.
+- `pinned`, `description`, `due` and `allDay` need Kolahal 1.2. An older one leaves them out.
 - It returns 200 todos at most.
 
 ```lua

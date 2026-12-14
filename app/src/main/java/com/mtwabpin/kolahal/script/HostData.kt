@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-14 Mon 12:26]
+// LAST_UPDATED: [2026-12-14 Mon 12:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -17,6 +17,7 @@ import com.mtwabpin.kolahal.productivity.ReminderStore
 import com.mtwabpin.kolahal.productivity.Repeat
 import com.mtwabpin.kolahal.productivity.ShownEvent
 import com.mtwabpin.kolahal.productivity.Todo
+import com.mtwabpin.kolahal.productivity.TodoDue
 import com.mtwabpin.kolahal.productivity.TodoStore
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.time.Instant
@@ -27,7 +28,7 @@ import kotlin.math.floor
  * What a script reads of your own lists: `todos`, `notes`, `reminders`, `calendar` and `feeds`;
  * and of your app usage: the `usage.*` calls, described where they start below.
  *
- *   todos.list()               -> [{ id, text, done }]
+ *   todos.list()               -> [{ id, text, done, pinned, description, due, allDay }]
  *   todos.setDone(id, done)    -> true when that todo changed
  *   notes.list(n?)             -> [{ id, text, created, pinned }]
  *   reminders.list()           -> [{ id, text, at, repeats }]
@@ -58,10 +59,10 @@ internal class HostData(
     /** [HostApi.logError]: an error line in the run's log. */
     private val logError: (String) -> Unit = {},
 ) {
-    /** `todos.list()`: the open todos, oldest first, then the done ones, as the `todo` command lists them. */
+    /** `todos.list()`: the todos in the list's order, the open ones (pinned first) then the done ones, as the `todo` command lists them. */
     fun todosList(): List<Map<String, Any?>> {
         if (!may(TODOS, "todos.list")) return emptyList()
-        return TodoStore.get(context).all().take(MAX_TODOS).map(::todoRow)
+        return TodoStore.get(context).all().take(MAX_TODOS).map { todoRow(it) }
     }
 
     /** `todos.setDone` calls in this run that were allowed and well formed. */
@@ -462,9 +463,23 @@ internal fun rowText(text: String): String {
     return if (plain.length <= HostData.MAX_TEXT) plain else plain.takeWhole(HostData.MAX_TEXT - 1) + "…"
 }
 
-/** A todo as `todos.list()` gives it. */
-internal fun todoRow(t: Todo): Map<String, Any?> =
-    mapOf("id" to t.id, "text" to rowText(t.text), "done" to t.done)
+/**
+ * A todo as `todos.list()` gives it. `pinned` is always there; the others only when the todo has them:
+ * - `description`: its more text, line breaks and all;
+ * - `due`: when it is due, in seconds: midnight on the phone ([zone]) for a day alone, as an all-day
+ *   event's `starts` is, or that day's time; `allDay` says which (true for a day alone).
+ */
+internal fun todoRow(t: Todo, zone: ZoneId = ZoneId.systemDefault()): Map<String, Any?> = buildMap {
+    put("id", t.id)
+    put("text", rowText(t.text))
+    put("done", t.done)
+    put("pinned", t.pinned)
+    t.description?.let { put("description", rowText(it)) }
+    t.dueDay?.let { day ->
+        put("due", TodoDue.seconds(day, t.dueTime, zone))
+        put("allDay", t.dueTime == null)
+    }
+}
 
 /** A note as `notes.list()` gives it. `created` is in seconds; `pinned` is whether it is pinned to the top of Notes. */
 internal fun noteRow(n: Note): Map<String, Any?> =

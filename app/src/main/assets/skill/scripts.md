@@ -145,12 +145,12 @@ A network failure raises an error (JS: rejects); an HTTP error status doesn't, s
 
 #### Your lists and app usage
 
-Times are seconds since 1970 (`os.time()` in Lua, `Date.now() / 1000` in JS). No `await` needed. Each needs `@uses` with its table's name (`@uses todos` for `todos.list`).
+Times are seconds since 1970 (`os.time()` in Lua, `Date.now() / 1000` in JS). No `await` needed. Each needs `@uses` with its table's name: `@uses todos`.
 
 | Call | What it does |
 | --- | --- |
-| `todos.list()` | → `[{ id, text, done }]`, open ones first, up to 200. |
-| `todos.setDone(id, done)` | Marks a todo done (true) or open (false); `id` may be text; → true when it changed. 20 a run. |
+| `todos.list()` | → `[{ id, text, done, pinned, description, due, allDay }]`, up to 200. |
+| `todos.setDone(id, done)` | Marks it done (true) or open (false); `id` may be text; → true if changed. 20 a run. |
 | `notes.list(n?)` | → `[{ id, text, created, pinned }]`, pinned, then newest first, 10 (up to 50). |
 | `reminders.list()` | → `[{ id, text, at, repeats }]`, soonest first; `repeats` is words, or nil. |
 | `calendar.events(days?)` | → `[{ id, title, starts, ends, allDay }]` for 3 days (1 to 30), up to 100; fits an agenda widget's `events`. |

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-14 Mon 12:26]
+// LAST_UPDATED: [2026-12-14 Mon 12:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -461,8 +461,8 @@ object ApiDocs {
         ApiDoc("todos", "todos", "Your to-do list: list, setDone", kind = NS),
         ApiDoc(
             "todos.list",
-            "todos.list() -> [{ id, text, done }]",
-            "Your todos, the open ones first, as the todo command lists them; up to 200 (needs @uses todos)"
+            "todos.list() -> [{ id, text, done, pinned, description, due, allDay }]",
+            "Your todos in the list's order, pinned and open ones first, as the todo command lists them; due in seconds, allDay for a day alone; up to 200 (needs @uses todos)"
         ),
         ApiDoc(
             "todos.setDone",

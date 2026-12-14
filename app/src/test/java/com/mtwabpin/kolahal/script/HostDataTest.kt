@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-14 Mon 12:41]
+// LAST_UPDATED: [2026-12-14 Mon 12:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -176,16 +176,30 @@ class HostDataTest {
 
     // ---- rows ---------------------------------------------------------------------------
 
+    /** `pinned` is always there; `description`, `due` and `allDay` only for a todo that has them. */
     @Test
     fun aTodosRow() {
         assertEquals(
-            mapOf("id" to 7L, "text" to "Buy milk", "done" to false),
+            mapOf("id" to 7L, "text" to "Buy milk", "done" to false, "pinned" to false),
             todoRow(Todo(7, "Buy milk", false))
         )
         assertEquals(
-            mapOf("id" to 8L, "text" to "Call home", "done" to true),
+            mapOf("id" to 8L, "text" to "Call home", "done" to true, "pinned" to false),
             todoRow(Todo(8, "Call home", true))
         )
+        val zone = ZoneId.of("Asia/Kolkata")
+        val day = LocalDate.of(2026, 12, 19)
+        assertEquals(
+            mapOf(
+                "id" to 9L, "text" to "Pay rent", "done" to false, "pinned" to true,
+                "description" to "Flat 4\nBy transfer",
+                "due" to day.atStartOfDay(zone).toEpochSecond(), "allDay" to true,
+            ),
+            todoRow(Todo(9, "Pay rent", false, description = "Flat 4\nBy transfer", dueDay = day, pinned = true), zone),
+        )
+        val timed = todoRow(Todo(10, "Call the bank", false, dueDay = day, dueTime = java.time.LocalTime.of(18, 30)), zone)
+        assertEquals(day.atTime(18, 30).atZone(zone).toEpochSecond(), timed["due"])
+        assertEquals(false, timed["allDay"])
     }
 
     /** A note keeps its line breaks. Its time is in seconds. */
