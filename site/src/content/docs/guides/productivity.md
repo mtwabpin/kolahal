@@ -144,8 +144,6 @@ reminders                 # pending, soonest first
 remind rm 1               # cancel
 ```
 
-**Remind…** in the quick actions (tap `$` on the prompt) puts `remind ` in the prompt for you to finish.
-
 How Kolahal reads dates and times:
 
 - After `in`, a number and its unit can be two words: `in 20 min`, `in 2 hours`, `in 3 days`.
