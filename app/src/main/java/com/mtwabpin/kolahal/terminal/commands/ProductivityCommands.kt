@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-14 Mon 12:41]
+// LAST_UPDATED: [2026-12-14 Mon 12:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -20,6 +20,7 @@ import com.mtwabpin.kolahal.productivity.ReminderStore
 import com.mtwabpin.kolahal.productivity.Repeat
 import com.mtwabpin.kolahal.productivity.TimeSpec
 import com.mtwabpin.kolahal.productivity.Todo
+import com.mtwabpin.kolahal.productivity.TodoDue
 import com.mtwabpin.kolahal.productivity.TodoStore
 import com.mtwabpin.kolahal.productivity.pickRef
 import com.mtwabpin.kolahal.terminal.TerminalUi
@@ -113,6 +114,28 @@ class ProductivityCommands(context: Context, private val ui: TerminalUi) : Comma
                 todoLine(t.copy(text = text), null, info = true)
             }
 
+            "due" -> {
+                if (w.size < 3) return error(DUE_USAGE)
+                val t = pick() ?: return
+                val spec = w.drop(2)
+                if (spec.size == 1 && spec[0].lowercase() == "none") {
+                    todos.setDue(t.id, null, null)
+                    return todoLine(t.copy(dueDay = null, dueTime = null, remind = false), null, info = true)
+                }
+                val due = TimeSpec.parseDue(spec, LocalDateTime.now())?.takeIf { it.consumed == spec.size }
+                    ?: return error(DUE_USAGE)
+                todos.setDue(t.id, due.day, due.time)
+                todoLine(t.copy(dueDay = due.day, dueTime = due.time, remind = t.remind && due.time != null), null, info = true)
+            }
+
+            "pin", "unpin" -> {
+                if (w.size < 2) return error("Usage: todo $sub <n>")
+                val t = pick() ?: return
+                val pin = sub == "pin"
+                todos.setPinned(t.id, pin)
+                info((if (pin) "Pinned to the top: " else "Unpinned: ") + t.text)
+            }
+
             "clear" -> if (w.size > 1) addTodo(rest.trim()) else {
                 val n = todos.clearDone()
                 info(if (n == 0) "No finished todos to clear" else "Cleared $n finished todo${if (n == 1) "" else "s"}")
@@ -122,13 +145,15 @@ class ProductivityCommands(context: Context, private val ui: TerminalUi) : Comma
         }
     }
 
-    private fun addTodo(text: String) {
-        if (text.isBlank()) return error("Usage: todo add <text>")
-        val id = todos.add(text)
-        val open = todos.open()
-        val pos = open.indexOfFirst { it.id == id } + 1
-        todoLine(Todo(id, text, false), pos, info = true)
-        info("${open.size} open")
+    /** Adds the todo [typed]: its text, and its due day when it ends with `due <when>` ([TodoDue.split]). */
+    private fun addTodo(typed: String) {
+        val (text, due) = TodoDue.split(typed, LocalDateTime.now())
+        if (text.isBlank()) return error("Usage: todo add <text> [due <when>]")
+        val id = todos.add(text, dueDay = due?.day, dueTime = due?.time)
+        val all = todos.all()
+        val pos = all.indexOfFirst { it.id == id } + 1
+        todoLine(all.firstOrNull { it.id == id } ?: Todo(id, text, false, dueDay = due?.day, dueTime = due?.time), pos, info = true)
+        info("${all.count { !it.done }} open")
     }
 
     private fun listTodos(all: List<Todo>, includeDone: Boolean) {
@@ -148,11 +173,15 @@ class ProductivityCommands(context: Context, private val ui: TerminalUi) : Comma
         )
     }
 
-    /** Prints one todo. A tap toggles it. The tap uses the id, so the line stays correct after the list changes. */
+    /**
+     * Prints one todo. A tap toggles it. The tap uses the id, so the line stays correct after the list
+     * changes. An open todo with a due day has its chip's words after it: "[ ] Pay rent · Tomorrow".
+     */
     private fun todoLine(t: Todo, pos: Int?, info: Boolean = false) {
+        val due = if (t.done) null else TodoDue.words(t, LocalDate.now(), conf[Keys.CLOCK_24H])
         val text = (if (pos != null) "${
             pos.toString().padStart(2)
-        }. " else "") + (if (t.done) "[x] " else "[ ] ") + t.text
+        }. " else "") + (if (t.done) "[x] " else "[ ] ") + t.text + due?.let { " · $it" }.orEmpty()
         val ctx = LogContext.of(
             LogContext.RUN to "todo toggle #${t.id}",
             LogContext.TODO to t.id.toString(),
@@ -465,7 +494,11 @@ class ProductivityCommands(context: Context, private val ui: TerminalUi) : Comma
             }
         }
 
-        val TODO_SUBCOMMANDS = listOf("add", "done", "undo", "edit", "rm", "all", "clear")
+        val TODO_SUBCOMMANDS = listOf("add", "done", "undo", "edit", "due", "pin", "unpin", "rm", "all", "clear")
+
+        /** What `todo due` says when its words are not a todo and a day. */
+        private const val DUE_USAGE =
+            "Usage: todo due <n> <when|none>\nWhen: today, tomorrow, fri, 19 dec or 19 dec 18:30\n'none' takes the date away"
         val NOTES_SUBCOMMANDS = listOf("grep", "rm")
     }
 }

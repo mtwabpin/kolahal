@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-14 Mon 12:23]
+// LAST_UPDATED: [2026-12-14 Mon 12:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -8,7 +8,7 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.Month
 
-/** Pure parsing of the times and durations that the user types after `remind`, `timer` and `alarm`. */
+/** Pure parsing of the times and durations that the user types after `remind`, `timer`, `alarm` and a todo's `due`. */
 object TimeSpec {
     private val DURATION = Regex("^(?:(\\d+)d)?(?:(\\d+)h)?(?:(\\d+)m(?:in)?)?(?:(\\d+)s)?$")
     private val CLOCK = Regex("^(\\d{1,2})(?:[:.](\\d{2}))?\\s*(am|pm|a|p)?$")
@@ -238,6 +238,70 @@ object TimeSpec {
         var at = now.toLocalDate().atTime(time)
         if (!at.isAfter(now)) at = at.plusDays(1)
         return Parsed(at, i + 1)
+    }
+
+    /** A todo's due day, its time of day when one was given, and how many leading tokens described them. */
+    data class Due(val day: LocalDate, val time: LocalTime?, val consumed: Int)
+
+    /**
+     * Parses a todo's due day at the start of [tokens] (`todo add … due <when>`, `todo due <n> <when>`):
+     * `today`, `tomorrow`, `fri`, `dec 19`, `19 dec 2027`, `2027-12-19`, each with a time after it if
+     * you like (`fri 18:30`, `tomorrow at 9`, `19 dec 6pm`); `on` may come first. A time alone
+     * (`18:30`, `at 9`) is today's, or tomorrow's once it has passed; a span (`3d`, `in 2h`) counts from now,
+     * and has a time unless it is whole days.
+     * Unlike [parseWhen], a day alone has no time, and a day is never refused for being past:
+     * - a weekday is the next one, today's included;
+     * - a date without a year is this year's, or next year's once it has passed;
+     * - a date with a year may be past: the todo is overdue.
+     * Returns null when the tokens don't start with a day or a time.
+     */
+    fun parseDue(tokens: List<String>, now: LocalDateTime): Due? {
+        var i = 0
+        val first = tokens.getOrNull(0)?.lowercase() ?: return null
+        if (first == "in" || first == "at" || first == "on") i = 1
+        val head = tokens.getOrNull(i)?.lowercase() ?: return null
+        val today = now.toLocalDate()
+
+        if (first != "at" && first != "on") parseDuration(head)?.let { seconds ->
+            val at = now.plusSeconds(seconds)
+            return Due(at.toLocalDate(), if (seconds % 86_400 == 0L) null else at.toLocalTime().withSecond(0).withNano(0), i + 1)
+        }
+        if (first == "in") return null
+
+        // A time after the day, `at` before it if you like. A bare hour only after `at`, or after a day's name.
+        fun timeAfter(j0: Int, bareHour: Boolean): Pair<LocalTime?, Int> {
+            var j = j0
+            val at = tokens.getOrNull(j)?.lowercase() == "at"
+            if (at) j++
+            val time = tokens.getOrNull(j)?.let { parseClock(it, allowBareHour = at || bareHour) }
+            return if (time != null) time to j + 1 else null to j0
+        }
+
+        parseDate(tokens, i, today)?.let { day ->
+            var date = day.date
+            if (!day.yearGiven && date.isBefore(today)) date = nextWith(date.year + 1, date.month, date.dayOfMonth) ?: return null
+            val (time, end) = timeAfter(i + day.used, bareHour = false)
+            return Due(date, time, end)
+        }
+
+        val weekday = weekday(head)
+        val named: LocalDate? = when (head) {
+            "today" -> today
+            "tomorrow", "tmrw", "tmr" -> today.plusDays(1)
+            else -> weekday?.let { dow ->
+                var d = today
+                while (d.dayOfWeek != dow) d = d.plusDays(1)
+                d
+            }
+        }
+        if (named != null) {
+            val (time, end) = timeAfter(i + 1, bareHour = true)
+            return Due(named, time, end)
+        }
+
+        val time = parseClock(head, allowBareHour = first == "at") ?: return null
+        val day = if (now.toLocalTime().isBefore(time)) today else today.plusDays(1)
+        return Due(day, time, i + 1)
     }
 
     /** A repeating reminder: its [Repeat] rule, its first time, and how many leading tokens described it. */

@@ -1,26 +1,48 @@
-// LAST_UPDATED: [2026-12-02 Wed 01:07]
+// LAST_UPDATED: [2026-12-14 Mon 12:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
+import android.database.sqlite.SQLiteDatabase
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.mtwabpin.kolahal.data.Db
+import com.mtwabpin.kolahal.data.FullBackup
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.ZoneId
 
-/** Undo of a delete: a todo taken out comes back with its id, its state and its place in the list. */
+/**
+ * The todo store: Undo of a delete puts a todo back with its id, its state and its place; your own
+ * order, pins and the sort; a todo's reminder following it; the update to version 13; a backup.
+ */
 @RunWith(AndroidJUnit4::class)
 class TodoStoreTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val store = TodoStore.get(context)
+    private val reminders = ReminderStore.get(context)
+    private val sortBefore = store.sort()
 
     @After
-    fun tearDown() = store.all().filter { MARK in it.text }.forEach { store.remove(it.id) }
+    fun tearDown() {
+        store.all().filter { MARK in it.text }.forEach { store.remove(it.id) }
+        reminders.all().filter { MARK in it.text }.forEach {
+            ReminderScheduler.cancel(context, it.id)
+            reminders.remove(it.id)
+        }
+        store.setSort(sortBefore)
+    }
 
     private fun mine() = store.all().filter { MARK in it.text }
+
+    private fun reminderOf(text: String) = reminders.all().filter { it.text == text }
 
     @Test
     fun aTakenTodoComesBackInItsPlace() {
@@ -58,6 +80,166 @@ class TodoStoreTest {
         // The finished ones are back after the open one, the most recently finished first.
         assertEquals(before, mine())
         assertEquals(listOf(open, second, first), mine().map { it.id })
+    }
+
+    /** A new todo goes last; Move up, Move down and a drag's new order move it among the open ones; a pin puts it first. */
+    @Test
+    fun yourOrderPinsAndMoves() {
+        store.setSort(TodoSort.CUSTOM)
+        val a = store.add("$MARK a")
+        val b = store.add("$MARK b")
+        val c = store.add("$MARK c")
+        assertEquals(listOf(a, b, c), mine().map { it.id })
+        assertTrue(store.move(c, -1))
+        assertEquals(listOf(a, c, b), mine().map { it.id })
+        // The last open todo can't go further down.
+        assertFalse(store.move(b, 1))
+        store.reorder(listOf(b, a, c))
+        assertEquals(listOf(b, a, c), mine().map { it.id })
+        assertTrue(store.setPinned(c, true))
+        assertEquals(c, mine().first().id)
+        assertTrue(mine().first().pinned)
+        // Unpinned, it is back in its place in your order.
+        store.setPinned(c, false)
+        assertEquals(listOf(b, a, c), mine().map { it.id })
+    }
+
+    /** By due date: the dated ones first, the earliest first; the others after, in your order. The sort is remembered. */
+    @Test
+    fun theSortByDueDate() {
+        store.setSort(TodoSort.CUSTOM)
+        val today = LocalDate.now()
+        val plain = store.add("$MARK plain")
+        val later = store.add("$MARK later", dueDay = today.plusDays(3))
+        val overdue = store.add("$MARK overdue", dueDay = today.minusDays(1))
+        val soon = store.add("$MARK soon", dueDay = today, dueTime = LocalTime.of(23, 59))
+        assertEquals(listOf(plain, later, overdue, soon), mine().map { it.id })
+        store.setSort(TodoSort.DUE)
+        assertEquals(TodoSort.DUE, store.sort())
+        assertEquals(listOf(overdue, soon, later, plain), mine().map { it.id })
+        store.setSort(TodoSort.CUSTOM)
+        assertEquals(listOf(plain, later, overdue, soon), mine().map { it.id })
+    }
+
+    /**
+     * Remind me makes a reminder at the due time, with the todo's text. A new time moves it; done,
+     * deleted, no time or Remind me off cancels it; open again, or Undo of a delete, makes it again.
+     */
+    @Test
+    fun aTodosReminderFollowsIt() {
+        val zone = ZoneId.systemDefault()
+        val day = LocalDate.now().plusDays(2)
+        val text = "$MARK call the bank"
+        val id = store.add(text, dueDay = day, dueTime = LocalTime.of(10, 0), remind = true)
+        assertEquals(
+            LocalDateTime.of(day, LocalTime.of(10, 0)).atZone(zone).toInstant().toEpochMilli(),
+            reminderOf(text).single().at,
+        )
+
+        // Its time moves the reminder; its text goes with it.
+        store.update(id, TodoStore.Fields("$text, again", dueDay = day, dueTime = LocalTime.of(11, 30), remind = true))
+        assertTrue(reminderOf(text).isEmpty())
+        assertEquals(
+            LocalDateTime.of(day, LocalTime.of(11, 30)).atZone(zone).toInstant().toEpochMilli(),
+            reminderOf("$text, again").single().at,
+        )
+        store.edit(id, text)
+        assertEquals(1, reminderOf(text).size)
+        assertTrue(reminderOf("$text, again").isEmpty())
+
+        // Done cancels it; open again makes it again.
+        assertTrue(store.mark(id, true))
+        assertTrue(reminderOf(text).isEmpty())
+        store.setDone(id, false)
+        assertEquals(1, reminderOf(text).size)
+
+        // A delete cancels it; Undo makes it again.
+        val kept = store.take(id)!!
+        assertTrue(reminderOf(text).isEmpty())
+        store.restore(listOf(kept))
+        assertEquals(1, reminderOf(text).size)
+        assertTrue(mine().single().remind)
+
+        // A day without a time has no reminder, and no Remind me.
+        store.setDue(id, day, null)
+        assertTrue(reminderOf(text).isEmpty())
+        assertFalse(mine().single().remind)
+
+        // A time already past makes none.
+        store.update(id, TodoStore.Fields(text, dueDay = LocalDate.now().minusDays(1), dueTime = LocalTime.of(10, 0), remind = true))
+        assertTrue(reminderOf(text).isEmpty())
+    }
+
+    /**
+     * Updating from version 11 (or 12): the todo columns come, and each todo takes its place in the
+     * order they were made, whatever their ids. Safe to run twice.
+     */
+    @Test
+    fun theUpdateGivesEachTodoItsPlaceInTheOrderMade() {
+        for (from in listOf(11, 12)) {
+            val db = SQLiteDatabase.create(null)
+            try {
+                db.execSQL("CREATE TABLE todos (id INTEGER PRIMARY KEY AUTOINCREMENT, text TEXT NOT NULL, done INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL, done_at INTEGER)")
+                db.execSQL("CREATE TABLE notes (id INTEGER PRIMARY KEY AUTOINCREMENT, text TEXT NOT NULL, created INTEGER NOT NULL, updated INTEGER)")
+                db.execSQL("INSERT INTO todos (id, text, created) VALUES (1, 'second', 2000), (2, 'first', 1000), (3, 'third', 3000)")
+                Db.get(context).upgrade(db, from)
+                Db.get(context).upgrade(db, from)
+                db.rawQuery(
+                    "SELECT text, position, due_day, due_time, remind, reminder, description, pinned FROM todos ORDER BY position",
+                    null,
+                ).use { c ->
+                    val rows = buildList {
+                        while (c.moveToNext()) {
+                            assertTrue(c.isNull(2) && c.isNull(3) && c.isNull(5) && c.isNull(6))
+                            assertEquals(0, c.getInt(4))
+                            assertEquals(0, c.getInt(7))
+                            add(c.getString(0) to c.getLong(1))
+                        }
+                    }
+                    assertEquals("from $from", listOf("first" to 0L, "second" to 1L, "third" to 2L), rows)
+                }
+            } finally {
+                db.close()
+            }
+        }
+    }
+
+    /** A backup keeps the todos' new fields; one made before them restores its todos in the order they were made. */
+    @Test
+    fun aBackupKeepsTheFieldsAndAnOlderOneGetsPlaces() {
+        store.setSort(TodoSort.CUSTOM)
+        val day = LocalDate.now().plusDays(4)
+        val first = store.add("$MARK first")
+        val second = store.add(
+            "$MARK second",
+            description = "Line one\nLine two",
+            dueDay = day,
+            dueTime = LocalTime.of(8, 15),
+            pinned = true,
+        )
+        store.setPinned(second, false)
+        store.reorder(listOf(second, first))
+        store.setPinned(second, true)
+        val before = mine()
+        FullBackup.importRaw(context, FullBackup.export(context))
+        assertEquals(before, mine())
+        val back = mine().single { it.id == second }
+        assertEquals("Line one\nLine two", back.description)
+        assertEquals(day, back.dueDay)
+        assertEquals(LocalTime.of(8, 15), back.dueTime)
+        assertTrue(back.pinned)
+
+        // As a backup made before 1.2 has them: no place, no pin, no day.
+        @Suppress("UNCHECKED_CAST") val data = FullBackup.export(context).toMutableMap()
+        @Suppress("UNCHECKED_CAST") val tables = (data["tables"] as Map<String, Any?>).toMutableMap()
+        @Suppress("UNCHECKED_CAST") val rows = tables["todos"] as List<Map<String, Any?>>
+        val old = setOf("id", "text", "done", "created", "done_at")
+        tables["todos"] = rows.map { row -> row.filterKeys { it in old } }
+        data["tables"] = tables
+        FullBackup.importRaw(context, data)
+        val restored = mine()
+        assertEquals(listOf(first, second), restored.map { it.id })
+        assertTrue(restored.none { it.pinned || it.dueDay != null || it.description != null })
     }
 
     companion object {

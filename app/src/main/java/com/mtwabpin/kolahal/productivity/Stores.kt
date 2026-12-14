@@ -1,17 +1,50 @@
-// LAST_UPDATED: [2026-12-14 Mon 12:41]
+// LAST_UPDATED: [2026-12-14 Mon 12:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
 import android.content.ContentValues
 import android.content.Context
+import android.database.Cursor
+import android.database.sqlite.SQLiteDatabase
+import androidx.core.database.getIntOrNull
+import androidx.core.database.getLongOrNull
+import androidx.core.database.getStringOrNull
 import com.mtwabpin.kolahal.data.Db
+import com.mtwabpin.kolahal.data.KvStore
 import com.mtwabpin.kolahal.data.Singleton
+import com.mtwabpin.kolahal.data.Stores
+import com.mtwabpin.kolahal.data.number
+import com.mtwabpin.kolahal.notify.Notifier
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
 
-data class Todo(val id: Long, val text: String, val done: Boolean)
+/**
+ * A todo: its [text], and whether it is [done].
+ * - [description]: more text under it, newlines and all; null for none.
+ * - [dueDay] and [dueTime]: when it is due, the day alone or the day at a time ([TodoDue]).
+ *   [remind]: a reminder at that time ([TodoStore]); only with a time.
+ * - [pinned]: it stays on top of the list.
+ * - [position]: its place in your order ([TodoOrder]); [rank]: its place in the list's order as
+ *   the store gave it, a done one's as if it were open ([TodoOrder.arrange]).
+ */
+data class Todo(
+    val id: Long,
+    val text: String,
+    val done: Boolean,
+    val description: String? = null,
+    val dueDay: LocalDate? = null,
+    val dueTime: LocalTime? = null,
+    val remind: Boolean = false,
+    val pinned: Boolean = false,
+    val position: Long = 0,
+    val rank: Int = 0,
+)
+
 /**
  * A note: [text] (its first line is the title), when it was made ([created]) and last edited
  * ([updated]), and whether it is pinned to the top of the list ([pinned]).
@@ -64,9 +97,21 @@ private class Changes {
     fun <T> after(result: T): T = result.also { count.update { it + 1 } }
 }
 
-/** To-do items: open items oldest first, then done items, most recently finished first. */
+/**
+ * The todos, in the list's order ([TodoOrder]): the open ones, pinned first, then in your order or
+ * by due day ([sort]); then the done ones, the last one done first.
+ * - A todo goes last in your order when it is added. A drag or Move up and Move down move it among
+ *   the open ones pinned as it is ([move], [reorder]).
+ * - A todo with a due time and Remind me has a reminder of its own ([ReminderStore]), set with
+ *   the app's reminders, so its notification and log line come as a reminder's do and name the
+ *   todo. The store keeps it in step with the todo: a new time moves it; no time, Remind me off,
+ *   done or deleted cancels it; open again, or back with Undo, makes it again while its time is ahead.
+ */
 class TodoStore private constructor(context: Context) {
+    private val app = context.applicationContext
     private val db = Db.get(context)
+    private val kv = KvStore(context, Stores.TODO_LIST)
+    private val reminders = ReminderStore.get(context)
     private val written = Changes()
 
     /**
@@ -83,32 +128,175 @@ class TodoStore private constructor(context: Context) {
         written.after(Unit)
     }
 
+    /** The order of the open todos: the Todo window's Sort. Custom when none was chosen, or it can't be read. */
+    fun sort(): TodoSort = TodoSort.of(runCatching { kv.get(SORT) }.getOrNull())
+
+    /** Sets the order of the open todos ([sort]). The list, the card, `todo` and `todos.list()` follow it. */
+    fun setSort(sort: TodoSort) {
+        kv.set(SORT, if (sort == TodoSort.CUSTOM) null else sort.key)
+        written.after(Unit)
+    }
+
+    /** Every todo, in the list's order ([TodoOrder.arrange]). */
     fun all(): List<Todo> {
         val out = ArrayList<Todo>()
         db.readableDatabase.rawQuery(
-            "SELECT id, text, done FROM todos ORDER BY done, CASE WHEN done = 0 THEN created ELSE -done_at END, id",
+            "SELECT $COLUMNS FROM todos ORDER BY done, CASE WHEN done = 0 THEN 0 ELSE -done_at END, id",
             null,
-        ).use { c ->
-            while (c.moveToNext()) {
-                out += Todo(c.getLong(0), c.getString(1), c.getInt(2) != 0)
-            }
-        }
-        return out
+        ).use { c -> while (c.moveToNext()) out += todoOf(c) }
+        return TodoOrder.arrange(out, sort())
     }
 
     fun open(): List<Todo> = all().filter { !it.done }
 
-    fun add(text: String): Long =
-        written.after(db.writableDatabase.insert("todos", null, ContentValues().apply {
-            put("text", text)
-            put("created", System.currentTimeMillis())
-        }))
+    /** A todo from a row of [COLUMNS]. */
+    private fun todoOf(c: Cursor) = Todo(
+        id = c.getLong(0),
+        text = c.getString(1),
+        done = c.getInt(2) != 0,
+        description = c.getStringOrNull(3)?.takeIf { it.isNotBlank() },
+        dueDay = TodoDue.day(c.getStringOrNull(4)),
+        dueTime = TodoDue.time(c.getIntOrNull(5)),
+        remind = c.getInt(6) != 0,
+        pinned = c.getInt(7) != 0,
+        position = c.getLongOrNull(8) ?: Long.MAX_VALUE,
+    )
+
+    /**
+     * Adds an open todo, last in your order, and returns its id. A [dueTime] needs a [dueDay], and
+     * [remind] a [dueTime]: without them they are dropped.
+     */
+    fun add(
+        text: String,
+        description: String? = null,
+        dueDay: LocalDate? = null,
+        dueTime: LocalTime? = null,
+        remind: Boolean = false,
+        pinned: Boolean = false,
+    ): Long {
+        val w = db.writableDatabase
+        w.beginTransaction()
+        val id = try {
+            val next = w.number("SELECT COALESCE(MAX(position) + 1, 0) FROM todos")
+            w.insert("todos", null, ContentValues().apply {
+                put("text", text)
+                put("created", System.currentTimeMillis())
+                put("position", next)
+                putFields(Fields(text, description, dueDay, dueTime, remind, pinned))
+            }).also { w.setTransactionSuccessful() }
+        } finally {
+            w.endTransaction()
+        }
+        if (id > 0) syncReminder(id)
+        return written.after(id)
+    }
+
+    /**
+     * What the edit sheet sets of a todo: all but whether it is done and its place. A [dueTime]
+     * needs a [dueDay], and [remind] a [dueTime]: the store drops them without.
+     */
+    data class Fields(
+        val text: String,
+        val description: String? = null,
+        val dueDay: LocalDate? = null,
+        val dueTime: LocalTime? = null,
+        val remind: Boolean = false,
+        val pinned: Boolean = false,
+    )
+
+    /** [fields] as the table's columns, the text aside: a time only with a day, Remind me only with a time. */
+    private fun ContentValues.putFields(fields: Fields) {
+        val time = fields.dueTime.takeIf { fields.dueDay != null }
+        put("description", fields.description?.trim()?.takeIf { it.isNotEmpty() })
+        put("due_day", fields.dueDay?.toString())
+        put("due_time", time?.let(TodoDue::minutes))
+        put("remind", if (fields.remind && time != null) 1 else 0)
+        put("pinned", if (fields.pinned) 1 else 0)
+    }
+
+    /** Sets todo [id]'s text and [fields], and moves or cancels its reminder to match. Whether there was such a todo. */
+    fun update(id: Long, fields: Fields): Boolean {
+        val rows = db.writableDatabase.update("todos", ContentValues().apply {
+            put("text", fields.text)
+            putFields(fields)
+        }, "id = ?", arrayOf(id.toString()))
+        if (rows > 0) syncReminder(id)
+        return written.after(rows) > 0
+    }
+
+    /**
+     * Sets todo [id]'s due [day] and [time], or takes them away with a null [day]. Remind me stays
+     * while there is a time, and its reminder moves with it. Whether there was such a todo.
+     */
+    fun setDue(id: Long, day: LocalDate?, time: LocalTime?): Boolean {
+        val keep = if (day != null) time else null
+        val rows = db.writableDatabase.update("todos", ContentValues().apply {
+            put("due_day", day?.toString())
+            put("due_time", keep?.let(TodoDue::minutes))
+            if (keep == null) put("remind", 0)
+        }, "id = ?", arrayOf(id.toString()))
+        if (rows > 0) syncReminder(id)
+        return written.after(rows) > 0
+    }
+
+    /** Pins todo [id] to the top of the list, or unpins it. It keeps its place in your order. */
+    fun setPinned(id: Long, pinned: Boolean): Boolean =
+        written.after(
+            db.writableDatabase.update(
+                "todos",
+                ContentValues().apply { put("pinned", if (pinned) 1 else 0) },
+                "id = ?",
+                arrayOf(id.toString()),
+            )
+        ) > 0
+
+    /**
+     * Moves todo [id] [by] places (−1 up, 1 down) among the open todos pinned as it is, in your
+     * order ([TodoOrder.group]). Whether it moved: not past the first or the last.
+     */
+    fun move(id: Long, by: Int): Boolean {
+        val all = all()
+        val todo = all.firstOrNull { it.id == id } ?: return false
+        val ids = TodoOrder.moved(TodoOrder.group(all, todo).map { it.id }, id, by) ?: return false
+        reorder(ids)
+        return true
+    }
+
+    /**
+     * Puts the todos [ids] in this order: they take the places they hold between them, so the
+     * others keep theirs. A drag gives the open todos that are not pinned, in their new order.
+     */
+    fun reorder(ids: List<Long>) {
+        if (ids.size < 2) return
+        val w = db.writableDatabase
+        w.beginTransaction()
+        try {
+            val held = ids.associateWith { id ->
+                w.rawQuery("SELECT position FROM todos WHERE id = ?", arrayOf(id.toString()))
+                    .use { c -> if (c.moveToFirst() && !c.isNull(0)) c.getLong(0) else null }
+            }
+            var next = w.number("SELECT COALESCE(MAX(position) + 1, 0) FROM todos")
+            val places = held.values.map { it ?: next++ }.sorted()
+            val place = w.compileStatement("UPDATE todos SET position = ? WHERE id = ?")
+            ids.forEachIndexed { i, id ->
+                place.bindLong(1, places[i])
+                place.bindLong(2, id)
+                place.executeUpdateDelete()
+            }
+            w.setTransactionSuccessful()
+        } finally {
+            w.endTransaction()
+        }
+        written.after(Unit)
+    }
 
     fun setDone(id: Long, done: Boolean) {
-        written.after(db.writableDatabase.update("todos", ContentValues().apply {
+        db.writableDatabase.update("todos", ContentValues().apply {
             put("done", if (done) 1 else 0)
             if (done) put("done_at", System.currentTimeMillis()) else putNull("done_at")
-        }, "id = ?", arrayOf(id.toString())))
+        }, "id = ?", arrayOf(id.toString()))
+        syncReminder(id)
+        written.after(Unit)
     }
 
     /**
@@ -125,32 +313,49 @@ class TodoStore private constructor(context: Context) {
             put("done", if (done) 1 else 0)
             if (done) put("done_at", System.currentTimeMillis()) else putNull("done_at")
         }, "id = ? AND done != ?", arrayOf(id.toString(), if (done) "1" else "0"))
-        if (rows > 0) written.after(Unit)
+        if (rows > 0) {
+            syncReminder(id)
+            written.after(Unit)
+        }
         return rows > 0
     }
 
+    /** Sets todo [id]'s text. Its reminder, if it has one, takes the new text. */
     fun edit(id: Long, text: String) {
-        written.after(
-            db.writableDatabase.update(
-                "todos",
-                ContentValues().apply { put("text", text) },
-                "id = ?",
-                arrayOf(id.toString())
-            )
+        val rows = db.writableDatabase.update(
+            "todos",
+            ContentValues().apply { put("text", text) },
+            "id = ?",
+            arrayOf(id.toString())
         )
+        if (rows > 0) syncReminder(id)
+        written.after(rows)
     }
 
-    fun remove(id: Long): Int =
-        written.after(db.writableDatabase.delete("todos", "id = ?", arrayOf(id.toString())))
+    /** Deletes todo [id], and cancels its reminder. */
+    fun remove(id: Long): Int = take(id)?.let { 1 } ?: 0
 
     /** Deletes finished items and returns how many it deleted. */
-    fun clearDone(): Int = written.after(db.writableDatabase.delete("todos", "done = 1", null))
+    fun clearDone(): Int = takeDone().size
 
     /**
      * A todo as the table holds it, with when it was made and finished ([doneAt], null while open):
-     * what [take] and [takeDone] hand back, and [restore] puts back in its place in the list.
+     * what [take] and [takeDone] hand back, and [restore] puts back in its place in the list. Its
+     * day is kept as the table keeps it (`2026-12-19`), its time in minutes from midnight.
      */
-    data class Kept(val id: Long, val text: String, val done: Boolean, val created: Long, val doneAt: Long?)
+    data class Kept(
+        val id: Long,
+        val text: String,
+        val done: Boolean,
+        val created: Long,
+        val doneAt: Long?,
+        val description: String? = null,
+        val dueDay: String? = null,
+        val dueTime: Int? = null,
+        val remind: Boolean = false,
+        val pinned: Boolean = false,
+        val position: Long? = null,
+    )
 
     /** Deletes todo [id] and hands it back, for Undo ([restore]). Null when there is no such todo. */
     fun take(id: Long): Kept? = takeWhere("id = ?", arrayOf(id.toString())).firstOrNull()
@@ -158,31 +363,51 @@ class TodoStore private constructor(context: Context) {
     /** Deletes the finished todos, as [clearDone] does, and hands them back for Undo ([restore]). */
     fun takeDone(): List<Kept> = takeWhere("done = 1", null)
 
-    /** Reads the rows [where] selects and deletes them, in one transaction. One write, when there were any. */
+    /**
+     * Reads the rows [where] selects and deletes them, in one transaction, and cancels their
+     * reminders. One write, when there were any.
+     */
     private fun takeWhere(where: String, args: Array<String>?): List<Kept> {
         val w = db.writableDatabase
         val out = ArrayList<Kept>()
+        val made = ArrayList<Long>()
         w.beginTransaction()
         try {
-            w.rawQuery("SELECT id, text, done, created, done_at FROM todos WHERE $where", args).use { c ->
-                while (c.moveToNext()) out += Kept(
-                    c.getLong(0),
-                    c.getString(1),
-                    c.getInt(2) != 0,
-                    c.getLong(3),
-                    if (c.isNull(4)) null else c.getLong(4),
-                )
+            w.rawQuery(
+                "SELECT id, text, done, created, done_at, description, due_day, due_time, remind, pinned, position, reminder FROM todos WHERE $where",
+                args,
+            ).use { c ->
+                while (c.moveToNext()) {
+                    out += Kept(
+                        c.getLong(0),
+                        c.getString(1),
+                        c.getInt(2) != 0,
+                        c.getLong(3),
+                        c.getLongOrNull(4),
+                        c.getStringOrNull(5),
+                        c.getStringOrNull(6),
+                        c.getIntOrNull(7),
+                        c.getInt(8) != 0,
+                        c.getInt(9) != 0,
+                        c.getLongOrNull(10),
+                    )
+                    c.getLongOrNull(11)?.let { made += it }
+                }
             }
             if (out.isNotEmpty()) w.delete("todos", where, args)
             w.setTransactionSuccessful()
         } finally {
             w.endTransaction()
         }
+        made.forEach(::cancelReminder)
         if (out.isNotEmpty()) written.after(Unit)
         return out
     }
 
-    /** Puts [todos] back as they were, ids and times too, so each takes its old place: Undo of a delete. */
+    /**
+     * Puts [todos] back as they were, ids, times and places too, so each takes its old place: Undo
+     * of a delete. An open one with Remind me gets its reminder again while its time is ahead.
+     */
     fun restore(todos: List<Kept>) {
         if (todos.isEmpty()) return
         val w = db.writableDatabase
@@ -194,12 +419,76 @@ class TodoStore private constructor(context: Context) {
                 put("done", if (t.done) 1 else 0)
                 put("created", t.created)
                 if (t.doneAt != null) put("done_at", t.doneAt) else putNull("done_at")
-            }, android.database.sqlite.SQLiteDatabase.CONFLICT_REPLACE)
+                put("description", t.description)
+                put("due_day", t.dueDay)
+                put("due_time", t.dueTime)
+                put("remind", if (t.remind) 1 else 0)
+                put("pinned", if (t.pinned) 1 else 0)
+                put("position", t.position)
+            }, SQLiteDatabase.CONFLICT_REPLACE)
+            Db.placeTodos(w)
             w.setTransactionSuccessful()
         } finally {
             w.endTransaction()
         }
+        todos.forEach { syncReminder(it.id) }
         written.after(Unit)
+    }
+
+    /**
+     * Makes todo [id]'s reminder match it: one at its due day and time while it is open, has Remind me
+     * and the time is ahead, with its text; else none. A reminder it had that no longer matches is
+     * canceled. The table's `reminder` holds the one it has now. Not counted as a write: its caller
+     * counts one.
+     */
+    private fun syncReminder(id: Long) {
+        val w = db.writableDatabase
+        val row = w.rawQuery(
+            "SELECT text, done, due_day, due_time, remind, reminder FROM todos WHERE id = ?",
+            arrayOf(id.toString()),
+        ).use { c ->
+            if (!c.moveToFirst()) null
+            else Pending(
+                c.getString(0),
+                c.getInt(1) != 0,
+                TodoDue.day(c.getStringOrNull(2)),
+                TodoDue.time(c.getIntOrNull(3)),
+                c.getInt(4) != 0,
+                c.getLongOrNull(5),
+            )
+        } ?: return
+        val wanted = row.time?.takeIf { !row.done && row.remind }
+            ?.let { time -> row.day?.let { TodoDue.at(it, time, ZoneId.systemDefault()) } }
+            ?.takeIf { it > System.currentTimeMillis() }
+        if (row.reminder == null && wanted == null) return
+        val had = row.reminder?.let { runCatching { reminders.byId(it) }.getOrNull() }
+        if (had != null && had.at == wanted && had.text == row.text) return
+        row.reminder?.let(::cancelReminder)
+        val made = wanted?.let { at ->
+            runCatching {
+                reminders.add(at, row.text).also { ReminderScheduler.schedule(app, it) }.id
+            }.getOrNull()
+        }
+        w.update("todos", ContentValues().apply {
+            if (made != null) put("reminder", made) else putNull("reminder")
+        }, "id = ?", arrayOf(id.toString()))
+    }
+
+    /** What [syncReminder] reads of a todo. */
+    private class Pending(
+        val text: String,
+        val done: Boolean,
+        val day: LocalDate?,
+        val time: LocalTime?,
+        val remind: Boolean,
+        val reminder: Long?,
+    )
+
+    /** Cancels reminder [id]: its alarm, its row, and its notification if it is showing. */
+    private fun cancelReminder(id: Long) {
+        runCatching { ReminderScheduler.cancel(app, id) }
+        runCatching { reminders.remove(id) }
+        runCatching { Notifier.cancelReminder(app, id) }
     }
 
     companion object : Singleton<TodoStore>(::TodoStore) {
@@ -209,6 +498,12 @@ class TodoStore private constructor(context: Context) {
          * receives it and calls [changedElsewhere]. It carries nothing: home reads the list again.
          */
         const val ACTION_CHANGED = "com.mtwabpin.kolahal.TODOS_CHANGED"
+
+        /** The columns [todoOf] reads, in its order. */
+        private const val COLUMNS = "id, text, done, description, due_day, due_time, remind, pinned, position"
+
+        /** The key of [sort] in the store's scope ([Stores.TODO_LIST]). */
+        private const val SORT = "sort"
     }
 }
 

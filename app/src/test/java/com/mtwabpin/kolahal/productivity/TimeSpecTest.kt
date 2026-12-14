@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-14 Mon 12:23]
+// LAST_UPDATED: [2026-12-14 Mon 12:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -354,5 +354,40 @@ class TimeSpecTest {
         // With a year that has none: no date.
         assertNull(parse("feb 29 2027 x"))
         assertNull(parse("feb 30 x"))
+    }
+
+    /**
+     * A todo's due day (`todo … due <when>`): a day alone has no time, a weekday may be today, a
+     * date without a year is the next one, and a date with a year may be past (the todo is overdue).
+     */
+    @Test
+    fun aDueDayWithOrWithoutATime() {
+        // Saturday 17 Oct 2026, 14:20.
+        fun due(s: String) = TimeSpec.parseDue(s.split(" "), now)
+        fun day(m: Int, d: Int, y: Int = 2026) = java.time.LocalDate.of(y, m, d)
+        assertEquals(TimeSpec.Due(day(10, 17), null, 1), due("today"))
+        assertEquals(TimeSpec.Due(day(10, 18), LocalTime.of(9, 0), 2), due("tomorrow 9:00"))
+        assertEquals(TimeSpec.Due(day(10, 23), null, 1), due("fri"))
+        // Today's weekday is today, whatever the time.
+        assertEquals(TimeSpec.Due(day(10, 17), null, 1), due("sat"))
+        assertEquals(TimeSpec.Due(day(10, 23), LocalTime.of(18, 0), 3), due("fri at 6pm"))
+        assertEquals(TimeSpec.Due(day(12, 19), null, 2), due("dec 19"))
+        assertEquals(TimeSpec.Due(day(12, 19), null, 3), due("on dec 19"))
+        assertEquals(TimeSpec.Due(day(12, 19), LocalTime.of(18, 30), 3), due("19 dec 18:30"))
+        // A date gone by this year is next year's; with its year it stays, overdue.
+        assertEquals(TimeSpec.Due(day(10, 1, 2027), null, 2), due("oct 1"))
+        assertEquals(TimeSpec.Due(day(10, 1), null, 1), due("2026-10-01"))
+        // A time alone: today's while it is ahead, else tomorrow's.
+        assertEquals(TimeSpec.Due(day(10, 17), LocalTime.of(18, 30), 1), due("18:30"))
+        assertEquals(TimeSpec.Due(day(10, 18), LocalTime.of(9, 0), 2), due("at 9"))
+        // A span: whole days give a day alone.
+        assertEquals(TimeSpec.Due(day(10, 20), null, 1), due("3d"))
+        assertEquals(TimeSpec.Due(day(10, 17), LocalTime.of(16, 20), 2), due("in 2h"))
+        // Words that are no day.
+        assertNull(due("milk"))
+        assertNull(due("2 tickets"))
+        assertNull(due("in fri"))
+        // A bare hour after a date is no time: the words after it are left over.
+        assertEquals(TimeSpec.Due(day(12, 19), null, 2), due("dec 19 2"))
     }
 }

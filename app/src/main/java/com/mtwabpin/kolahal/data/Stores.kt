@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-26 Thu 17:49]
+// LAST_UPDATED: [2026-12-14 Mon 12:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -211,6 +211,9 @@ object Stores {
     /** The log's marks ([LogMarks]): line ids that go with the lines, in a backup and to a new phone. */
     const val LOG_MARKS = "log-marks"
 
+    /** The Todo list's choices that go with the todos: its sort ([com.mtwabpin.kolahal.productivity.TodoStore.sort]). In a backup. */
+    const val TODO_LIST = "todos"
+
     /** Pinned status lines, from before they moved to [LAUNCHER]: emptied at start. */
     const val OLD_PINS = "pin"
 
@@ -246,5 +249,5 @@ object Stores {
         ASSISTANT,
     )
 
-    val SCOPES = THIS_PHONE + listOf(STATUS, STATUS_EXTRAS, FX, UNLOCKS, LOG_MARKS, OLD_PINS)
+    val SCOPES = THIS_PHONE + listOf(STATUS, STATUS_EXTRAS, FX, UNLOCKS, LOG_MARKS, TODO_LIST, OLD_PINS)
 }

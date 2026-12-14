@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-14 Mon 12:41]
+// LAST_UPDATED: [2026-12-14 Mon 12:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -859,16 +859,20 @@ object CommandCatalog {
         ),
         CommandSpec(
             "todo",
-            "todo [<text>|add|done|undo|edit|rm <n>|all|clear]",
+            "todo [<text> [due <when>]|add|done|undo|edit|due|pin|unpin|rm <n>|all|clear]",
             "Todo list (tap an item to tick it)",
             short = "Your todo list",
-            args = "<text> · add · done · undo · edit · rm <n> · all · clear",
+            args = "<text> · add · done · undo · edit · due · pin · unpin · rm <n> · all · clear",
             uses = listOf(
                 "todo" to "the list",
                 "todo <text>" to "add an item",
+                "todo <text> due <when>" to "add one due on a day",
                 "todo done <n>" to "tick one",
                 "todo undo <n>" to "untick one",
                 "todo edit <n> <text>" to "change one",
+                "todo due <n> <when|none>" to "set or clear its date",
+                "todo pin <n>" to "pin one to the top",
+                "todo unpin <n>" to "unpin one",
                 "todo rm <n>" to "remove one",
                 "todo all" to "with the ticked ones",
                 "todo clear" to "remove the ticked ones",

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-14 Mon 12:26]
+// LAST_UPDATED: [2026-12-14 Mon 12:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -71,7 +71,10 @@ class Db internal constructor(context: Context, name: String) :
         createProductivityTables(db)
     }
 
-    /** `todo`, `note` and `remind` (schema version 3), with a note's time of its last edit (version 10) and its pin (version 12). */
+    /**
+     * `todo`, `note` and `remind` (schema version 3), with a note's time of its last edit (version 10) and its
+     * pin (version 12), and a todo's due day, reminder, description, pin and place (version 13, [TODO_COLUMNS]).
+     */
     private fun createProductivityTables(db: SQLiteDatabase) {
         db.execSQL(
             """
@@ -80,7 +83,8 @@ class Db internal constructor(context: Context, name: String) :
                 text TEXT NOT NULL,
                 done INTEGER NOT NULL DEFAULT 0,
                 created INTEGER NOT NULL,
-                done_at INTEGER
+                done_at INTEGER,
+                ${TODO_COLUMNS.joinToString(",\n                ") { (name, type) -> "$name $type" }}
             )
             """.trimIndent()
         )
@@ -177,12 +181,23 @@ class Db internal constructor(context: Context, name: String) :
         ) db.execSQL("ALTER TABLE scripts ADD COLUMN service_seen TEXT")
         // Pinned notes (version 12), on top of the Notes screen. Older notes aren't pinned.
         if (oldVersion < 12) addNotePinned(db)
+        // A todo's due day and time, its reminder, description, pin and place in the list (version 13).
+        // Older todos take their places in the order they were made. A database without todos (a test's) has nothing to change.
+        if (oldVersion < 13 && hasTable(db, "todos")) addTodoFields(db)
     }
 
     /** The `pinned` column of `notes` (version 12), 0 for every note. A database without notes (a test's) has nothing to change. */
     private fun addNotePinned(db: SQLiteDatabase) {
         if (!hasTable(db, "notes")) return
         if (!hasColumn(db, "notes", "pinned")) db.execSQL("ALTER TABLE notes ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0")
+    }
+
+    /** The todo columns of version 13 ([TODO_COLUMNS]), and a place for each todo ([placeTodos]). */
+    private fun addTodoFields(db: SQLiteDatabase) {
+        for ((name, type) in TODO_COLUMNS) {
+            if (!hasColumn(db, "todos", name)) db.execSQL("ALTER TABLE todos ADD COLUMN $name $type")
+        }
+        placeTodos(db)
     }
 
     /** The `updated` column of `notes` (version 10), set to `created` where it is empty. A database without notes (a test's) has nothing to change. */
@@ -222,7 +237,48 @@ class Db internal constructor(context: Context, name: String) :
 
     companion object : Singleton<Db>(::Db) {
         private const val NAME = "kolahal.db"
-        private const val VERSION = 12
+        private const val VERSION = 13
+
+        /**
+         * A todo's columns since version 13:
+         * - `due_day`: the day it is due, as text (`2026-12-19`), or null. A day is no moment: as
+         *   text it stays the same day in any time zone, sorts in order, and reads as it is in a backup.
+         * - `due_time`: the time of day it is due, in minutes from midnight, or null for the day alone.
+         * - `remind`: 1 to be reminded at the due time; `reminder`: the id of the reminder made for
+         *   it ([com.mtwabpin.kolahal.productivity.ReminderStore]), while there is one.
+         * - `description`: more text, under the todo's own; null for none.
+         * - `pinned`: 1 for a todo pinned to the top of the list.
+         * - `position`: its place in your order. Null only for a todo an older Kolahal added, until
+         *   [placeTodos] gives it one.
+         */
+        internal val TODO_COLUMNS = listOf(
+            "due_day" to "TEXT",
+            "due_time" to "INTEGER",
+            "remind" to "INTEGER NOT NULL DEFAULT 0",
+            "reminder" to "INTEGER",
+            "description" to "TEXT",
+            "pinned" to "INTEGER NOT NULL DEFAULT 0",
+            "position" to "INTEGER",
+        )
+
+        /**
+         * Gives each todo without a place (`position`) one after the last, in the order they were
+         * made: every todo at the update to version 13, one that an older Kolahal added after a
+         * downgrade, and those of a backup made before 1.2. The others keep theirs. Safe to run twice.
+         */
+        internal fun placeTodos(db: SQLiteDatabase) {
+            val unplaced = db.rawQuery("SELECT id FROM todos WHERE position IS NULL ORDER BY created, id", null).use { c ->
+                buildList { while (c.moveToNext()) add(c.getLong(0)) }
+            }
+            if (unplaced.isEmpty()) return
+            var next = db.number("SELECT COALESCE(MAX(position) + 1, 0) FROM todos")
+            val place = db.compileStatement("UPDATE todos SET position = ? WHERE id = ?")
+            for (id in unplaced) {
+                place.bindLong(1, next++)
+                place.bindLong(2, id)
+                place.executeUpdateDelete()
+            }
+        }
 
         /** An index of only the starred lines, by kind. A trim counts them with it instead of reading every line. */
         private const val STARRED_INDEX =

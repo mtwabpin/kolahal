@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-24 Tue 13:43]
+// LAST_UPDATED: [2026-12-14 Mon 12:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -30,6 +30,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -172,6 +173,35 @@ class CommandFamiliesTest {
         }
         assertTrue(todoStore.all().none { it.text == "cptest milk" })
         assertTrue(run("todo all").none { it.endsWith("cptest milk") })
+    }
+
+    /**
+     * `todo <text> due <when>` adds a todo with its day, `todo due` sets or clears it, and the lines
+     * say the chip's words; `todo pin` puts one first in the list's numbers, `todo unpin` lets it go.
+     */
+    @Test
+    fun todoDueAndPin() {
+        val today = java.time.LocalDate.now()
+        assertTrue(run("todo cptest rent due tomorrow").any { it.endsWith("[ ] cptest rent · Tomorrow") })
+        assertEquals(today.plusDays(1), todoStore.all().single { it.text == "cptest rent" }.dueDay)
+        fun number() = numberOf(todoStore.all()) { it.text == "cptest rent" }
+        val timed = run("todo due ${number()} today 18:30")
+        assertTrue(timed.toString(), timed.any { "[ ] cptest rent · Today " in it })
+        val dated = todoStore.all().single { it.text == "cptest rent" }
+        assertEquals(today, dated.dueDay)
+        assertEquals(java.time.LocalTime.of(18, 30), dated.dueTime)
+        assertTrue(run("todo due ${number()} someday").first().startsWith("Usage: todo due"))
+        assertTrue(run("todo due ${number()} none").any { it.endsWith("[ ] cptest rent") })
+        assertNull(todoStore.all().single { it.text == "cptest rent" }.dueDay)
+        // "due" in the middle of a todo is its text.
+        run("todo cptest pay the dues")
+        assertNull(todoStore.all().single { it.text == "cptest pay the dues" }.dueDay)
+
+        assertEquals(listOf("Pinned to the top: cptest rent"), run("todo pin ${number()}"))
+        assertTrue(todoStore.all().single { it.text == "cptest rent" }.pinned)
+        assertEquals(1, number())
+        assertEquals(listOf("Unpinned: cptest rent"), run("todo unpin 1"))
+        assertFalse(todoStore.all().single { it.text == "cptest rent" }.pinned)
     }
 
     @Test

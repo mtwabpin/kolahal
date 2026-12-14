@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:04]
+// LAST_UPDATED: [2026-12-14 Mon 12:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -54,7 +54,7 @@ class HelpTest {
         }
         val todo = rows.single { it.text == "todo" }
         assertEquals(
-            "<text> · add · done · undo · edit · rm <n> · all · clear",
+            "<text> · add · done · undo · edit · due · pin · unpin · rm <n> · all · clear",
             todo.ctx.values[LogContext.ARGS]
         )
     }
@@ -138,14 +138,18 @@ class HelpTest {
         assertEquals(
             todo.uses.map { it.second },
             uses.map { StyledText.plain(it.ctx.values.getValue(LogContext.DESC)) })
-        assertEquals("todo edit <n> <text>", uses.first().ctx.values[LogContext.NAME_COL])
+        assertEquals("todo due <n> <when|none>", uses.first().ctx.values[LogContext.NAME_COL])
         assertEquals(
             listOf(
+                "todo ",
                 "todo ",
                 "todo ",
                 "todo done ",
                 "todo undo ",
                 "todo edit ",
+                "todo due ",
+                "todo pin ",
+                "todo unpin ",
                 "todo rm ",
                 "todo all ",
                 "todo clear "

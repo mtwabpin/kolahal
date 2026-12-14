@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-08 Tue 10:48]
+// LAST_UPDATED: [2026-12-14 Mon 12:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -149,6 +149,8 @@ object FullBackup {
                         ) != -1L
                     ) rows++
                 }
+                // A backup made before todos had places (1.2) puts them in the order they were made.
+                if (t.name == "todos") Db.placeTodos(db)
             }
         }
         (data["prefs"] as? Map<*, *>)?.forEach { (file, entries) ->
