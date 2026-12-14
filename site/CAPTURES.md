@@ -59,7 +59,12 @@ in `Asia/Dhaka` (`shots/home/quick-actions.png` in `Asia/Riyadh`, at dusk), afte
 plugins in the app. Arrange widgets' `arrange.png` and `arrange-all.png` were taken again on 12
 December 2026 with the debug build of 0.5.40 (the version branch's start), in `Asia/Dhaka`, after
 the Add page card came to show its + alone at the side (0.5.37); a long-press on a card now opens its
-menu, and `arrange_widgets` goes on through its Arrange widgets.
+menu, and `arrange_widgets` goes on through its Arrange widgets. `parts/quick-actions.png`,
+`shots/home/quick-actions.png`, `parts/settings.png`, `shots/themes/settings.png`,
+`parts/scripts-tab.png` and `shots/access/cards.png` were taken again on 14 December 2026 with the
+debug build of 1.2.0 (`shots/home/quick-actions.png` in `Asia/Singapore`, at dusk), after the
+puzzle-piece icon came to stand for plugins and quick actions lost Widgets page; the windows now
+start at the screen's top with the status bar hidden, so the script's taps there moved up.
 
 ## The hero's phone (home page)
 

@@ -113,18 +113,19 @@ tap_ui() {
 }
 
 # agree "<command>": after `plugin install`, I understand on About this service, which a plugin
-# that uses a web service (weather: wttr.in) shows before it turns the plugin on.
+# that uses a web service (weather: wttr.in) shows before it turns the plugin on. The keyboard goes
+# down with the sheet: kbup brings it back, or the next command is typed into nothing.
 agree() {
-  case $1 in "plugin install "*) sleep 1; tap_ui "I understand" 2> /dev/null && sleep 2 || true ;; esac
+  case $1 in "plugin install "*) sleep 1; tap_ui "I understand" 2> /dev/null && { sleep 2; kbup; } || true ;; esac
 }
 
 # w_search <name>: on Arrange widgets, + and a search for name (the picker keeps the last search:
 # ✕ clears it first).
-w_search() { tap_ui "Add widget"; sleep 3; tap 975 621; sleep 1; tap 540 621; sleep 1.5; ty "$1"; sleep 2.5; kbdown; }
+w_search() { tap_ui "Add widget"; sleep 3; tap 975 492; sleep 1; tap 540 492; sleep 1.5; ty "$1"; sleep 2.5; kbdown; }
 # w_look <look>: the chosen card's look in the toolbar's Look row, then ✓ (Done).
 w_look() { sleep 2.5; tap_ui "${1^}" last; sleep 1; tap_ui Done; sleep 1.5; }
 # w_add <name> <look>: the first row the search finds, placed, in that look.
-w_add() { w_search "$1"; tap 540 953; sleep 3; w_look "$2"; }
+w_add() { w_search "$1"; tap 540 825; sleep 3; w_look "$2"; }
 
 # gboard_chip <on|off>: Gboard's "Show recently copied text and images in suggestions bar". The
 # emulator takes in the host's clipboard, so with it on a clipboard chip takes the number row's
@@ -198,11 +199,11 @@ setup() {
     t "plugin new $c" 3
     tap 540 900; sleep 0.5; sh_ input keycombination 113 29; sleep 0.5; key 67; sleep 0.5   # select all, delete
     edtype "$TMP/$c.lua"; kbdown
-    tap 1017 191; sleep 2; kbup
+    tap_ui Close; sleep 2; kbup   # ✕ saves (by what it says: the bar sits higher with the status bar hidden)
   done
   # The widgets, each in an expressive look (Bold, Split, Shape; never Plain or Tonal).
   t "widget add" 3
-  tap 540 621; sleep 1; ty Weather; sleep 1.5; kbdown; tap 540 953; w_look split
+  tap 540 492; sleep 1; ty Weather; sleep 1.5; kbdown; tap 540 825; w_look split
   w_add Battery bold
   w_add "World clocks" bold
   w_add Forecast split
@@ -251,7 +252,7 @@ restore() {
 # shots/widgets/add.png: the picker of widgets to add, each with its kind and size.
 widgets_add() {
   home; kbup; t "widget add" 3
-  tap 975 621; sleep 1   # ✕: the picker keeps the last search
+  tap 975 492; sleep 1   # ✕: the picker keeps the last search
   key KEYCODE_BACK 2>/dev/null; sleep 1   # the search box takes the keyboard: Back closes it
   cap widgets-add-picker; site_shot widgets-add-picker shots/widgets/add.png
   key KEYCODE_BACK; sleep 1; home
@@ -395,8 +396,8 @@ widget_looks() {
   home; kbup; t "widgets" 2.5   # Arrange widgets
   # A placed World clocks card opens its Options sheet: Back closes it. The new cards go at the
   # end of the page, Split beside Water and Shape under it.
-  w_search "World clocks"; tap 540 953; sleep 4; key KEYCODE_BACK; sleep 1.5; w_look split
-  w_search "World clocks"; tap 540 953; sleep 4; key KEYCODE_BACK; sleep 1.5; w_look shape
+  w_search "World clocks"; tap 540 825; sleep 4; key KEYCODE_BACK; sleep 1.5; w_look split
+  w_search "World clocks"; tap 540 825; sleep 4; key KEYCODE_BACK; sleep 1.5; w_look shape
   tap_ui Done; sleep 2.5; home; kbup; t "widget page" 3   # Done leaves to home
   sh_ input swipe 540 600 540 1800 300; sleep 2; cap widget-looks-top
   sh_ input swipe 540 1800 540 400 300; sleep 2; cap widget-looks-bottom
@@ -419,8 +420,8 @@ widget_looks() {
 widget_options() {
   home; kbup
   t "widget add" 2.5   # the picker (typed at home: the widgets page has no prompt)
-  tap 975 621; sleep 0.5; tap 540 621; sleep 0.8; ty Weather; sleep 1.5; kbdown
-  tap 540 953; sleep 4   # placed; its own page opens
+  tap 975 492; sleep 0.5; tap 540 492; sleep 0.8; ty Weather; sleep 1.5; kbdown
+  tap 540 825; sleep 4   # placed; its own page opens
   tap_ui city; sleep 2
   tap 540 1232; sleep 1; sh_ input keycombination 113 29; sleep 0.5; ty Paris; sleep 1
   tap_ui Save; sleep 4   # the card at the top runs again for Paris
@@ -575,7 +576,7 @@ parts_action_sheet() {
 # parts/quick-actions.png: a tap on the $, from the sheet's top.
 parts_quick_actions() {
   tap 42 2283; sleep 2
-  cap quick-actions; site_crop quick-actions 1080x1800+0+600 parts/quick-actions.png
+  cap quick-actions; site_crop quick-actions 1080x1669+0+731 parts/quick-actions.png   # the sheet starts at y 731
   key KEYCODE_BACK; sleep 1.5
 }
 
@@ -603,11 +604,11 @@ parts_settings() {
 parts_scripts() {
   tap 404 2250; sleep 2.5       # Scripts, the second of four in the navigation bar
   cap scripts-list; site_shot scripts-list shots/access/cards.png
-  tap 936 1168; sleep 1.5       # Focus's switch: off
-  tap 806 926; sleep 2          # Countdowns' details arrow
+  tap 936 798; sleep 1.5        # Focus's switch: off
+  tap 806 558; sleep 2          # Countdowns' details arrow
   cap parts-scripts; site_shot parts-scripts parts/scripts-tab.png
-  tap 806 926; sleep 1.5
-  tap 936 1168; sleep 1.5       # Focus on again
+  tap 806 558; sleep 1.5
+  tap 936 798; sleep 1.5        # Focus on again
   key KEYCODE_BACK; sleep 1; home
 }
 
@@ -626,7 +627,7 @@ parts_editor() {
   home; kbup; t "plugin edit unlock-chart" 3
   tap 700 1000; sleep 2; sh_ input text x; sleep 0.5; key 67; sleep 1.5
   cap parts-editor; site_crop parts-editor 1080x1440+0+80 parts/editor.png
-  kbdown; tap 1017 191; sleep 2; home
+  kbdown; tap_ui Close; sleep 2; home
 }
 
 # setup.png: the `setup` checklist.
@@ -846,13 +847,13 @@ typing_styles() {
 # style set to TTY: the table drawn with box lines, as on the grid.
 reference_tty() {
   home; kbup; t "plugin edit unlock-chart" 3; kbdown
-  tap 639 191; sleep 2.5     # ?: the reference
+  tap_ui "API reference"; sleep 2.5   # ?: the reference
   tap 848 527; sleep 2       # the Log lines tab
   tap 1017 1740; sleep 2.5   # fmt.table
   tap 789 848; sleep 2       # Home style: TTY
   cap reference-table-tty
   key KEYCODE_BACK; sleep 1.5; key KEYCODE_BACK; sleep 1.5
-  tap 1017 191; sleep 2; home   # ✕ closes the editor
+  tap_ui Close; sleep 2; home   # ✕ closes the editor
 }
 
 # burst <name> <wait> [first command]: Enter (with the command typed first, if given), then after
