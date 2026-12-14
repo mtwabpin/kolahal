@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 15:56]
+// LAST_UPDATED: [2026-12-14 Mon 12:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
@@ -22,9 +22,10 @@ import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsFocused
-import androidx.compose.ui.test.assertIsNotSelected
-import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.longClick
@@ -37,6 +38,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -73,11 +75,11 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * The Feeds window (`gui feeds`): every feed's items together, the feed chips, Mark all read with
- * Undo, the chips at the bottom and the actions in the title row, and the rows a feed's page had. Feeds here point at this phone
- * itself (127.0.0.1, a port nothing listens on), and their items are stored directly, so nothing is
- * fetched from the internet. Mark all read and Refresh are tried on a test feed's chip only, so the
- * phone's own feeds are left as they are.
+ * The Feeds window (`gui feeds`): every feed's items together, the feed picker and Unread, All and
+ * Saved in the row at the bottom, Mark all read with Undo and the actions in the title row, and the
+ * rows a feed's page had. Feeds here point at this phone itself (127.0.0.1, a port nothing listens
+ * on), and their items are stored directly, so nothing is fetched from the internet. Mark all read
+ * and Refresh are tried on a test feed picked alone, so the phone's own feeds are left as they are.
  */
 @RunWith(AndroidJUnit4::class)
 class FeedReaderScreenTest {
@@ -125,9 +127,28 @@ class FeedReaderScreenTest {
         compose.setContent { FeedReaderScreen(asked, onClose = {}, onSettings = { settings++ }) }
     }
 
-    /** The chip that says [text], in the row of chips at the bottom. */
-    private fun chip(text: String, substring: Boolean = false) =
-        compose.onNode(hasText(text, substring = substring) and hasClickAction() and hasAnyAncestor(hasTestTag("feed-chips")))
+    /** Unread, All or Saved: the connected button that says [text], in the row at the bottom. */
+    private fun filter(text: String) =
+        compose.onNode(hasText(text) and hasClickAction() and hasAnyAncestor(hasTestTag(FEED_BAR_TAG)))
+
+    /** The feed picker, at the start of the row at the bottom. */
+    private fun picker() = compose.onNodeWithTag(FEED_PICKER_TAG)
+
+    /** The line of the feed picker's menu that names [title]. */
+    private fun menuItem(title: String) = hasTestTag(FEED_MENU_ITEM_TAG) and hasText(title)
+
+    /** Opens the feed picker's menu and picks [title] ([ALL_FEEDS] for every feed); the menu closes. */
+    private fun pickFeed(title: String) {
+        picker().performClick()
+        compose.waitForNode(menuItem(title))
+        compose.onNode(menuItem(title)).performClick()
+        compose.waitFor("the menu closed") { compose.onAllNodes(hasTestTag(FEED_MENU_ITEM_TAG)).fetchSemanticsNodes().isEmpty() }
+    }
+
+    /** The feed picker says [title], and a screen reader reads it as "Feed: [title]". */
+    private fun assertPicked(title: String) {
+        picker().assert(hasText(title)).assert(hasContentDescription("Feed: $title"))
+    }
 
     /** The item row titled [title], in the list. */
     private fun row(title: String) =
@@ -152,39 +173,64 @@ class FeedReaderScreenTest {
     }
 
     /**
-     * A feed's chip shows its items alone, on top of Unread or All; tapped again, every feed's show
-     * again. One feed is picked at a time.
+     * A feed picked in the feed picker's menu shows its items alone, with Unread kept; All feeds
+     * shows every feed's again. The menu lists All feeds and each feed with its unread count.
      */
     @Test
-    fun aChipShowsOneFeedAlone() {
+    fun theFeedPickerShowsOneFeedAlone() {
         feed("KR Alpha", unread = 2)
         feed("KR Bravo", unread = 1)
         show()
         compose.waitForText("KR Alpha 1")
-        chip("KR Bravo").assertIsNotSelected()
-        chip("KR Bravo").performClick()
+        assertPicked(ALL_FEEDS)
+        picker().performClick()
+        compose.waitForNode(menuItem(ALL_FEEDS))
+        compose.onNode(menuItem("KR Alpha")).assert(hasText("2"))
+        compose.onNode(menuItem("KR Bravo")).assert(hasText("1")).performClick()
         compose.waitFor("Alpha's items gone") {
             compose.onAllNodes(hasText("KR Alpha 1")).fetchSemanticsNodes().isEmpty()
         }
         row("KR Bravo 1").assertIsDisplayed()
-        chip("KR Bravo").assertIsSelected()
-        chip("KR Alpha").assertIsNotSelected()
-        chip("Unread", substring = true).assertIsSelected()
-        chip("KR Bravo").performClick()
+        assertPicked("KR Bravo")
+        filter("Unread").assertIsOn()
+        pickFeed(ALL_FEEDS)
         compose.waitForText("KR Alpha 1")
         row("KR Bravo 1").assertIsDisplayed()
-        chip("KR Bravo").assertIsNotSelected()
+        assertPicked(ALL_FEEDS)
     }
 
-    /** Unread is picked at each open and says how many items are unread in every feed that is on; All is beside it. */
+    /** Unread is on at each open, All and Saved beside it; a screen reader reads each as "Show: Unread". */
     @Test
-    fun unreadSaysWhatIsUnread() {
+    fun unreadIsOnAtEachOpen() {
         feed("KR Alpha", unread = 2, read = 1)
         show()
         compose.waitForText("KR Alpha 1")
-        val unread = repo.all().filter { it.enabled }.sumOf { it.unread }
-        chip("Unread · $unread").assertIsSelected()
-        chip("All").assertIsNotSelected()
+        filter("Unread").assertIsOn().assert(hasContentDescription("Show: Unread"))
+        filter("All").assertIsOff().assert(hasContentDescription("Show: All"))
+        filter("Saved").assertIsOff().assert(hasContentDescription("Show: Saved"))
+    }
+
+    /**
+     * The feed and Unread, All or Saved pick independently: one feed with All shows its read and
+     * unread items, and nobody else's; Unread then hides its read ones, and the feed stays picked.
+     */
+    @Test
+    fun oneFeedWithAllShowsItsReadItems() {
+        feed("KR Alpha", unread = 1, read = 1)
+        feed("KR Bravo", unread = 1, read = 1)
+        show()
+        compose.waitForText("KR Alpha 1")
+        pickFeed("KR Bravo")
+        filter("All").performClick()
+        compose.waitForText("KR Bravo 2")
+        row("KR Bravo 1").assertIsDisplayed()
+        compose.onAllNodes(hasText("KR Alpha 1")).assertCountEquals(0)
+        compose.onAllNodes(hasText("KR Alpha 2")).assertCountEquals(0)
+        assertPicked("KR Bravo")
+        filter("All").assertIsOn()
+        filter("Unread").performClick()
+        gone("KR Bravo 2")
+        assertPicked("KR Bravo")
     }
 
     /** Unread hides read items and says at the end how many; All shows them. */
@@ -195,9 +241,9 @@ class FeedReaderScreenTest {
         compose.waitForText("KR Alpha 2")
         compose.onAllNodes(hasText("KR Alpha 3")).assertCountEquals(0)
         compose.waitForText("All caught up · 1 read hidden")
-        chip("All").performClick()
+        filter("All").performClick()
         compose.waitForText("KR Alpha 3")
-        chip("All").assertIsSelected()
+        filter("All").assertIsOn()
         compose.onAllNodes(hasText("All caught up", substring = true)).assertCountEquals(0)
     }
 
@@ -208,10 +254,10 @@ class FeedReaderScreenTest {
         show(FeedPick(f.id))
         compose.waitForText("KR Alpha 2")
         compose.mainClock.autoAdvance = false
-        chip("Saved").performClick()
+        filter("Saved").performClick()
         compose.mainClock.advanceTimeByFrame()
         // The tap's own frame: Saved is still being read, so Unread's rows are on the page.
-        chip("Saved").assertIsSelected()
+        filter("Saved").assertIsOn()
         row("KR Alpha 1").assertExists()
         row("KR Alpha 2").assertExists()
         compose.mainClock.autoAdvance = true
@@ -245,8 +291,8 @@ class FeedReaderScreenTest {
         Thread.sleep(500)
         row("KR Alpha 1").assertIsDisplayed()
         assertEquals("in its place", first, top("KR Alpha 1"))
-        chip("All").performClick()
-        chip("Unread", substring = true).performClick()
+        filter("All").performClick()
+        filter("Unread").performClick()
         compose.waitFor("gone once the filter changed") {
             compose.onAllNodes(hasText("KR Alpha 1")).fetchSemanticsNodes().isEmpty()
         }
@@ -276,23 +322,25 @@ class FeedReaderScreenTest {
         compose.runOnIdle { action!!.action() }
     }
 
-    /** Opened on a feed (a feed's row on the Feeds tab), its chip is picked and only its items show. */
+    /** Opened on a feed (a feed's row on the Feeds tab), it is picked, Unread is kept, and only its items show. */
     @Test
     fun aFeedAskedForIsPicked() {
         feed("KR Alpha", unread = 1)
         val b = feed("KR Bravo", unread = 1)
         show(FeedPick(b.id))
         compose.waitForText("KR Bravo 1")
-        chip("KR Bravo").assertIsSelected()
+        assertPicked("KR Bravo")
+        filter("Unread").assertIsOn()
         compose.onAllNodes(hasText("KR Alpha 1")).assertCountEquals(0)
     }
 
     /**
-     * The feeds' chips come in the order given on the Feeds tab ([FeedRepository.move]), not the
-     * order the feeds were added in, and follow it when it changes.
+     * The feed picker's menu lists the feeds in the order given on the Feeds tab
+     * ([FeedRepository.move]), after All feeds, not the order the feeds were added in, and follows it
+     * when it changes.
      */
     @Test
-    fun theChipsFollowTheFeedsOrder() {
+    fun theMenuFollowsTheFeedsOrder() {
         val a = feed("KR Alpha", unread = 1)
         val b = feed("KR Bravo", unread = 1)
         val c = feed("KR Charlie", unread = 1)
@@ -300,25 +348,23 @@ class FeedReaderScreenTest {
         repo.move(c.id, 0)
         repo.move(a.id, 1)
         repo.move(b.id, 2)
-        // Opened on Charlie, the chips scroll to it, with the two after it in view.
-        show(FeedPick(c.id))
+        show()
         compose.waitForText("KR Charlie 1")
 
-        /** Where the chip of [title] starts; NaN while it isn't in the row's view. */
-        fun left(title: String): Float =
-            compose.onAllNodes(hasText(title) and hasClickAction() and hasAnyAncestor(hasTestTag("feed-chips")))
-                .fetchSemanticsNodes().firstOrNull()?.boundsInRoot?.left ?: Float.NaN
-        compose.waitFor("Charlie, Alpha, Bravo") { left("KR Charlie") < left("KR Alpha") && left("KR Alpha") < left("KR Bravo") }
-        chip("KR Charlie").assertIsSelected()
-        // Alpha moved first: its chip goes before Charlie's (the row keeps Charlie in view), Bravo's follows Charlie's.
+        /** Where the menu's line of [title] starts, down the menu. */
+        fun at(title: String): Float = compose.onNode(menuItem(title)).fetchSemanticsNode().boundsInRoot.top
+
+        /** Whether the menu's lines come in the order of [titles], down the menu. */
+        fun inOrder(vararg titles: String) = titles.map { at(it) }.zipWithNext().all { (a, b) -> a < b }
+        picker().performClick()
+        compose.waitForNode(menuItem("KR Bravo"))
+        assertTrue("All feeds, Charlie, Alpha, Bravo", inOrder(ALL_FEEDS, "KR Charlie", "KR Alpha", "KR Bravo"))
+        // Alpha moved first: the open menu follows.
         repo.move(a.id, 0)
-        compose.waitFor("Alpha, Charlie, Bravo") {
-            val alpha = left("KR Alpha")
-            left("KR Charlie") < left("KR Bravo") && (alpha.isNaN() || alpha < left("KR Charlie"))
-        }
+        compose.waitFor("All feeds, Alpha, Charlie, Bravo") { inOrder(ALL_FEEDS, "KR Alpha", "KR Charlie", "KR Bravo") }
     }
 
-    /** A feed turned off isn't shown: no chip, no items. */
+    /** A feed turned off isn't shown: not in the feed picker's menu, no items. */
     @Test
     fun aFeedTurnedOffIsNotShown() {
         feed("KR Alpha", unread = 1)
@@ -327,7 +373,9 @@ class FeedReaderScreenTest {
         show()
         compose.waitForText("KR Alpha 1")
         compose.onAllNodes(hasText("KR Bravo 1")).assertCountEquals(0)
-        compose.onAllNodes(hasText("KR Bravo") and hasAnyAncestor(hasTestTag("feed-chips"))).assertCountEquals(0)
+        picker().performClick()
+        compose.waitForNode(menuItem("KR Alpha"))
+        compose.onAllNodes(menuItem("KR Bravo")).assertCountEquals(0)
     }
 
     /** Mark all read marks what is shown at once and says how many; Undo makes just those unread again. */
@@ -337,7 +385,7 @@ class FeedReaderScreenTest {
         val b = feed("KR Bravo", unread = 1)
         show()
         compose.waitForText("KR Alpha 1")
-        chip("KR Alpha").performClick()
+        pickFeed("KR Alpha")
         compose.waitFor("Alpha alone") { compose.onAllNodes(hasText("KR Bravo 1")).fetchSemanticsNodes().isEmpty() }
         compose.onNodeWithContentDescription("Mark all read").assertIsEnabled().performClick()
         compose.waitForText("Marked 2 read")
@@ -366,20 +414,28 @@ class FeedReaderScreenTest {
     }
 
     /**
-     * The bottom is one line, the chips; Refresh, Mark all read and Settings are in the title row,
-     * after the title, in that order. The list's last row scrolls clear of the chips.
+     * The bottom is one row: the feed picker, then Unread, All and Saved, as tall as each other, filling
+     * the row. Refresh, Mark all read and Settings are in the title row, after the title, in that
+     * order. The list's last row scrolls clear of the bottom row.
      */
     @Test
-    fun theChipsAreTheOneLineAtTheBottom() {
+    fun theBottomIsOneRow() {
         feed("KR Alpha", unread = 1)
         show()
         compose.waitForText("KR Alpha 1")
         val height = compose.onRoot().fetchSemanticsNode().boundsInRoot.height
-        val chips = compose.onNode(hasTestTag("feed-chips")).fetchSemanticsNode().boundsInRoot
-        assertTrue("the chips in the lower part: $chips of $height", chips.top > height / 2)
-        // Nothing under the chips but the navigation bar: at most 48 dp of it.
+        val chips = compose.onNode(hasTestTag(FEED_BAR_TAG)).fetchSemanticsNode().boundsInRoot
+        assertTrue("the row in the lower part: $chips of $height", chips.top > height / 2)
+        // Nothing under the row but the navigation bar: at most 48 dp of it.
         val navigation = with(compose.density) { 48.dp.toPx() }
         assertTrue("$chips at the bottom of $height", height - chips.bottom <= navigation)
+        // The picker, then Unread, All and Saved: one line, one height, from the row's start to its end.
+        val parts = listOf(picker().fetchSemanticsNode().boundsInRoot) +
+            listOf("Unread", "All", "Saved").map { filter(it).fetchSemanticsNode().boundsInRoot }
+        assertTrue("in order: $parts", parts.zipWithNext().all { (a, b) -> a.right <= b.left })
+        assertTrue("one height: $parts", parts.all { kotlin.math.abs(it.height - parts[0].height) <= 1f })
+        val side = with(compose.density) { 24.dp.toPx() }
+        assertTrue("the row filled: $parts in $chips", parts.first().left - chips.left <= side && chips.right - parts.last().right <= side)
         val back = compose.onNodeWithContentDescription("Back").fetchSemanticsNode().boundsInRoot
         assertTrue(back.top < height / 4)
         val buttons = listOf("Refresh", "Mark all read", "Settings").map {
@@ -400,16 +456,18 @@ class FeedReaderScreenTest {
         assertTrue("$hint clear of $chips", hint.bottom <= chips.top)
     }
 
-    /** A feed with a long name has a chip no wider than the screen: its name ends in "…". */
+    /** A feed with a long name keeps the feed picker within its part of the row: its name ends in "…". */
     @Test
-    fun aLongFeedNameFitsInItsChip() {
+    fun aLongFeedNameFitsInThePicker() {
         val title = "KR " + "A long feed name ".repeat(10).trim()
         val f = feed(title, unread = 1)
         show(FeedPick(f.id))
         compose.waitForText("$title 1")
         val width = compose.onRoot().fetchSemanticsNode().boundsInRoot.width
-        val bounds = chip(title).fetchSemanticsNode().boundsInRoot
-        assertTrue("$bounds within $width", bounds.width < width)
+        val bounds = picker().fetchSemanticsNode().boundsInRoot
+        assertTrue("$bounds within half of $width", bounds.width < width / 2)
+        // Unread, All and Saved stay on the screen beside it.
+        assertTrue(filter("Saved").fetchSemanticsNode().boundsInRoot.right <= width)
     }
 
     /** Settings opens the Feeds tab ([FeedReaderScreen]'s onSettings), at once. */
@@ -448,7 +506,7 @@ class FeedReaderScreenTest {
     /**
      * Drags the list by [dy] pixels, down when more than 0, slowly, and holds still before lifting so
      * nothing flings. The touch slop is added: the list is dragged by [dy]. A drag down starts in the
-     * room above the first item, one up low in the list, clear of the chips.
+     * room above the first item, one up low in the list, clear of the bottom row.
      */
     private fun dragList(dy: Float) {
         compose.onNode(hasTestTag("feed-items")).performTouchInput {
@@ -465,7 +523,7 @@ class FeedReaderScreenTest {
     /**
      * The list rests with its first item at the top. A drag down at the top brings it down with the
      * finger until the first item's top is at the middle of the list's area, and no further; it
-     * stays there. A drag up takes it back to the top. A chip puts it back at the top too.
+     * stays there. A drag up takes it back to the top. Unread, All or Saved puts it back at the top too.
      */
     @Test
     fun aDragDownBringsTheListToTheMiddle() {
@@ -486,12 +544,12 @@ class FeedReaderScreenTest {
         assertTrue("the order kept", top("KR India 1") < top("KR India 2"))
         dragList(-(middle - rest))
         assertEquals("back at the top", rest, top("KR India 1"), 2f)
-        // Down again, then a chip: the first item is at the top.
+        // Down again, then All: the first item is at the top.
         dragList(middle - rest)
         assertEquals("at the middle again", middle, top("KR India 1"), 2f)
-        chip("All").performClick()
-        compose.waitFor("at the top after a chip") { kotlin.math.abs(top("KR India 1") - rest) <= 2f }
-        chip("All").assertIsSelected()
+        filter("All").performClick()
+        compose.waitFor("at the top after All") { kotlin.math.abs(top("KR India 1") - rest) <= 2f }
+        filter("All").assertIsOn()
     }
 
     /**
@@ -601,7 +659,7 @@ class FeedReaderScreenTest {
 
     /**
      * A swipe to the left saves an item: a strip says so while the row moves, the row gets its star,
-     * and Saved counts and lists it. Another swipe to the left, or the screen reader's action, unsaves it.
+     * and Saved lists it. Another swipe to the left, or the screen reader's action, unsaves it.
      */
     @Test
     fun aSwipeLeftSavesAnItem() {
@@ -624,8 +682,7 @@ class FeedReaderScreenTest {
         compose.waitFor("saved") { repo.items(feedId = f.id).first { it.title == "KR Alpha 1" }.saved }
         assertTrue("still unread", !repo.items(feedId = f.id).first { it.title == "KR Alpha 1" }.read)
         compose.waitFor("its star") { count(SAVED_MARK_TAG) == 1 }
-        compose.waitForNode(hasText("Saved · 1") and hasAnyAncestor(hasTestTag("feed-chips")))
-        chip("Saved · 1").performClick()
+        filter("Saved").performClick()
         compose.waitFor("only the saved one") {
             compose.onAllNodes(hasText("KR Alpha 2")).fetchSemanticsNodes().isEmpty()
         }
@@ -634,10 +691,10 @@ class FeedReaderScreenTest {
         row("KR Alpha 1").performTouchInput { swipeLeft() }
         compose.waitFor("unsaved") { !repo.items(feedId = f.id).first { it.title == "KR Alpha 1" }.saved }
         row("KR Alpha 1").assertIsDisplayed()
-        chip("All").performClick()
-        chip("Saved").performClick()
+        filter("All").performClick()
+        filter("Saved").performClick()
         compose.waitForText("Nothing saved. Swipe an item to the left to save it.")
-        chip("All").performClick()
+        filter("All").performClick()
         compose.waitForText("KR Alpha 2")
         action("KR Alpha 2", "Save")
         compose.waitFor("saved by its action") { repo.items(feedId = f.id).first { it.title == "KR Alpha 2" }.saved }
@@ -676,7 +733,7 @@ class FeedReaderScreenTest {
 
     /**
      * Saved lists every saved item: also those of a feed turned off and of a feed removed, which
-     * still names its feed; the chip counts them all. The removed feed has no chip. Unsaving its item
+     * still names its feed. The removed feed isn't in the feed picker's menu. Unsaving its item
      * deletes it, and the feed with it.
      */
     @Test
@@ -689,11 +746,13 @@ class FeedReaderScreenTest {
         }
         repo.setEnabled(off.id, false)
         assertEquals(1, repo.remove(gone.id))
-        val saved = repo.all(withRemoved = true).sumOf { it.saved }
         show()
         compose.waitForText("KR Alpha 1")
-        compose.onAllNodes(hasText("KR Charlie") and hasAnyAncestor(hasTestTag("feed-chips"))).assertCountEquals(0)
-        chip("Saved · $saved").performClick()
+        picker().performClick()
+        compose.waitForNode(menuItem("KR Alpha"))
+        compose.onAllNodes(menuItem("KR Charlie")).assertCountEquals(0)
+        compose.onNode(menuItem(ALL_FEEDS)).performClick()
+        filter("Saved").performClick()
         compose.waitForText("KR Bravo 1")
         compose.waitForText("KR Charlie 1")
         row("KR Alpha 1").assertIsDisplayed()
@@ -703,7 +762,7 @@ class FeedReaderScreenTest {
         assertTrue(texts.toString(), "KR Charlie" in texts)
         action("KR Charlie 1", "Unsave")
         compose.waitFor("deleted, with its feed") { repo.all(withRemoved = true).none { it.id == gone.id } }
-        compose.waitForNode(hasText("Saved · ${saved - 1}") and hasAnyAncestor(hasTestTag("feed-chips")))
+        compose.waitFor("gone from Saved") { compose.onAllNodes(hasText("KR Charlie 1")).fetchSemanticsNodes().isEmpty() }
     }
 
     /**
@@ -764,7 +823,7 @@ class FeedReaderScreenTest {
     fun anUnreadRowHasABarOnItsEdge() {
         feed("KR Golf", unread = 1, read = 1)
         show()
-        chip("All").performClick()
+        filter("All").performClick()
         compose.waitForText("KR Golf 2")
         val dp = app.resources.displayMetrics.density
         // A row's color 1 dp from its start edge, and well inside its card before the text.
@@ -858,8 +917,9 @@ class FeedReaderScreenTest {
         }
     }
 
-    private fun chipSays(text: String) =
-        compose.onAllNodes(hasText(text) and hasAnyAncestor(hasTestTag("feed-chips"))).fetchSemanticsNodes().isNotEmpty()
+    /** Whether Mark all read, in the title row, can be tapped: not once what is shown has nothing unread. */
+    private fun markAllReadEnabled() =
+        SemanticsProperties.Disabled !in compose.onNodeWithContentDescription("Mark all read").fetchSemanticsNode().config
 
     private fun stripSays(text: String) =
         compose.onAllNodes(hasText(text) and hasAnyAncestor(hasTestTag(SWIPE_STRIP_TAG)), useUnmergedTree = true)
@@ -878,7 +938,7 @@ class FeedReaderScreenTest {
         swipeAndLetGo("KR India 1", right = true)
         // The clock stands still: the row is away from its place all this time.
         compose.waitFor("read as the finger lifted") { repo.unreadCount(f.id) == 0 }
-        framesUntil("the page has it read: its chip counts none") { chipSays("Unread") }
+        framesUntil("the page has it read: Mark all read is off") { !markAllReadEnabled() }
         assertEquals("the row still moving back", 1, count(SWIPE_STRIP_TAG))
         assertTrue("the strip still says Read", stripSays("Read"))
         assertTrue("the row still shows it unread", "Mark read" in actions("KR India 1"))
@@ -899,7 +959,9 @@ class FeedReaderScreenTest {
         compose.waitForText("KR Juliett 1")
         swipeAndLetGo("KR Juliett 1", right = false)
         compose.waitFor("saved as the finger lifted") { stored(f.id, "KR Juliett 1").saved }
-        framesUntil("the page has it saved: its chip counts it") { chipSays("Saved · 1") }
+        // Nothing on the page counts saved items: some frames, with time for the reads between.
+        var frames = 0
+        framesUntil("the page has had time to read it saved") { ++frames > 10 }
         assertEquals("the row still moving back", 1, count(SWIPE_STRIP_TAG))
         assertTrue("the strip still says Saved", stripSays("Saved"))
         assertTrue("the row still shows it not saved", "Save" in actions("KR Juliett 1"))
@@ -978,12 +1040,12 @@ class FeedReaderScreenTest {
     }
 
     /**
-     * The page shows no feed's icon, also for a feed that has one: not on a row, not on its chip, not
+     * The page shows no feed's icon, also for a feed that has one: not on a row, not in the feed picker, not
      * in the preview. A feed's icon is its first letter until its picture is read, and for good when
      * it has none: both are counted, so an icon put back shows from the first frame.
      */
     @Test
-    fun noFeedIconOnARowOrAChip() {
+    fun noFeedIconOnARowOrInThePicker() {
         val icon = "https://example.com/kr-icon-${System.nanoTime()}.png"
         val file = picture(icon, 32, 32)
         try {
@@ -992,7 +1054,11 @@ class FeedReaderScreenTest {
             feed("KR Foxtrot", unread = 1)
             show()
             compose.waitForText("KR Echo 1")
-            chip("KR Echo", substring = true).assertExists()
+            picker().performClick()
+            compose.waitForNode(menuItem("KR Echo"))
+            assertEquals(0, count("feed-icon") + count("feed-letter"))
+            compose.onNode(menuItem("KR Echo")).performClick()
+            compose.waitForText("KR Echo 1")
             assertEquals(0, count("feed-icon") + count("feed-letter"))
             row("KR Echo 1").performTouchInput { longClick() }
             compose.waitForNode(inPreview("KR Echo 1"))
@@ -1168,7 +1234,7 @@ class FeedReaderScreenTest {
         repo.setSaved(stored(gone.id, "KR Tango 1").id, true)
         assertEquals(1, repo.remove(gone.id))
         show()
-        val saved = hasText("Saved", substring = true) and hasClickAction() and hasAnyAncestor(hasTestTag("feed-chips"))
+        val saved = hasText("Saved") and hasClickAction() and hasAnyAncestor(hasTestTag(FEED_BAR_TAG))
         compose.waitForNode(saved)
         compose.onNode(saved).performClick()
         compose.waitForText("KR Tango 1")
@@ -1248,7 +1314,7 @@ class FeedReaderScreenTest {
         assertTrue("its row off the screen", rows("KR Lima 20").isEmpty())
         device.pressBack()
         closed()
-        val chips = compose.onNode(hasTestTag("feed-chips")).fetchSemanticsNode().boundsInRoot.top
+        val chips = compose.onNode(hasTestTag(FEED_BAR_TAG)).fetchSemanticsNode().boundsInRoot.top
         compose.waitFor("its row on the screen") {
             rows("KR Lima 20").singleOrNull()?.boundsInRoot?.let { it.top >= area().top && it.bottom <= chips } == true
         }
@@ -1302,7 +1368,7 @@ class FeedReaderScreenTest {
             repo.markRead(repo.items(feedId = f.id).filter { it.guid != "d1" }.map { it.id })
             show(FeedPick(f.id))
             compose.waitForText("KR talked")
-            chip("All").performClick()
+            filter("All").performClick()
             compose.waitForText("KR pictured")
             compose.onNodeWithText("KR Alpha · Jane Doe", useUnmergedTree = true).assertExists()
             compose.onNodeWithText("214 comments", substring = true, useUnmergedTree = true).assertExists()
@@ -1488,12 +1554,12 @@ class FeedReaderScreenTest {
         gone("KR other")
         row("KR zqapple pie").assertIsDisplayed()
         row("KR plain title").assertIsDisplayed()
-        compose.waitForNode(hasTestTag(MATCH_COUNT_TAG) and hasText("2 items match"))
+        compose.waitForNode(hasTestTag(MATCH_COUNT_TAG) and hasText("2 items match in $ALL_FEEDS, Unread"))
         searchField().performTextClearance()
         searchField().performTextInput("pie zqapple")
         gone("KR plain title")
         row("KR zqapple pie").assertIsDisplayed()
-        compose.waitForNode(hasTestTag(MATCH_COUNT_TAG) and hasText("1 item matches"))
+        compose.waitForNode(hasTestTag(MATCH_COUNT_TAG) and hasText("1 item matches in $ALL_FEEDS, Unread"))
     }
 
     /** The words found are marked in the titles, whatever their case. */
@@ -1515,11 +1581,11 @@ class FeedReaderScreenTest {
     }
 
     /**
-     * The search stays within what the chips show, and the chips still work while it is open: an
+     * The search stays within what the bottom row picks, and it still works while the search is open: an
      * item only under Saved isn't found under Unread, which then says nothing matches.
      */
     @Test
-    fun theSearchFollowsTheChips() {
+    fun theSearchFollowsTheBottomRow() {
         val f = searchFeed("KR zqpear saved" to null, "KR other" to null)
         val saved = repo.items(feedId = f.id).single { it.title == "KR zqpear saved" }
         repo.markRead(saved.id)
@@ -1530,12 +1596,36 @@ class FeedReaderScreenTest {
         searchField().performTextInput("zqpear")
         compose.waitForText("No item matches “zqpear”")
         compose.onAllNodes(hasText("KR zqpear saved")).assertCountEquals(0)
-        chip("Saved", substring = true).performClick()
+        filter("Saved").performClick()
         compose.waitForNode(hasText("KR zqpear saved") and hasClickAction())
-        compose.waitForNode(hasTestTag(MATCH_COUNT_TAG) and hasText("1 item matches"))
+        compose.waitForNode(hasTestTag(MATCH_COUNT_TAG) and hasText("1 item matches in $ALL_FEEDS, Saved"))
         searchField().assertExists()
-        chip("Unread", substring = true).performClick()
+        filter("Unread").performClick()
         compose.waitForText("No item matches “zqpear”")
+    }
+
+    /**
+     * One feed and All search that feed's read items too, and only that feed's: a word only a read
+     * item of it has is found, and the line names where the search looked.
+     */
+    @Test
+    fun theSearchFindsAReadItemOfOneFeed() {
+        val f = searchFeed("KR zqquince read" to null, "KR other" to null)
+        repo.markRead(repo.items(feedId = f.id).single { it.title == "KR zqquince read" }.id)
+        // Another feed's item with the word, unread: not found once the one feed is picked.
+        val elsewhere = feed("KR Elsewhere")
+        repo.insertItems(elsewhere.id, listOf(FeedRepository.NewItem("e1", "KR zqquince elsewhere", null, null, null)))
+        show()
+        compose.waitForText("KR other")
+        pickFeed("KR Search")
+        filter("All").performClick()
+        compose.waitForText("KR zqquince read")
+        openSearch()
+        searchField().performTextInput("zqquince")
+        gone("KR other")
+        row("KR zqquince read").assertIsDisplayed()
+        compose.onAllNodes(hasText("KR zqquince elsewhere")).assertCountEquals(0)
+        compose.waitForNode(hasTestTag(MATCH_COUNT_TAG) and hasText("1 item matches in KR Search, All"))
     }
 
     /** The preview, from a result, pages through the results only. */

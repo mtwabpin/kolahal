@@ -1,10 +1,13 @@
-// LAST_UPDATED: [2026-12-11 Fri 15:56]
+// LAST_UPDATED: [2026-12-14 Mon 12:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,25 +16,30 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.BottomAppBarDefaults
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.DropdownMenuGroup
+import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuDefaults
+import androidx.compose.material3.SelectableDropdownMenuItem
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
@@ -54,6 +62,9 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -94,17 +105,26 @@ private const val LOAD_AHEAD = 20
 /** How long the refresh indicator waits for a fetch, at most: a fetch waiting for a network waits on. */
 private const val REFRESH_WAIT_MS = 30_000L
 
-/** The chips before the feeds' own: Unread, All and Saved. */
-private const val FIXED_CHIPS = 3
-
-/** The height of the row of feed chips: a chip's touch target. */
-private val CHIPS_HEIGHT = 48.dp
+/** The height of the row at the bottom: its buttons and the room around them. */
+private val BAR_HEIGHT = 56.dp
 
 /** The room above the list's first item at rest. */
 private val LIST_TOP = 8.dp
 
-/** Which items the page shows, by the pair of chips at the head of the chip line. */
-internal enum class Show { UNREAD, ALL, SAVED }
+/** Which items the page shows, by the connected buttons at the bottom; [label] is a button's word. */
+internal enum class Show(val label: String) { UNREAD("Unread"), ALL("All"), SAVED("Saved") }
+
+/** What the feed picker says with no feed picked: every feed that is on. */
+internal const val ALL_FEEDS = "All feeds"
+
+/** The test tag of the row at the bottom: the feed picker and Unread, All and Saved. */
+internal const val FEED_BAR_TAG = "feed-bar"
+
+/** The test tag of the feed picker, the button that opens the menu of feeds. */
+internal const val FEED_PICKER_TAG = "feed-picker"
+
+/** The test tag of each line in the feed picker's menu. */
+internal const val FEED_MENU_ITEM_TAG = "feed-menu-item"
 
 /**
  * What was read for [pick] (null: every feed that is on), [show] and the search's [words]: its [items],
@@ -130,11 +150,12 @@ private const val SEARCH_WAIT_MS = 150L
  * - A drag down at the top of the list brings the list down until its first item is at the middle,
  *   within a thumb's reach, and it stays there ([ListReach]). A drag down from there, or one that
  *   goes on past the middle, refreshes what is shown: every feed, or the picked one. Opening the
- *   page, a feed asked for and a change of the chips put the first item back at the top.
- * - At the bottom, within reach of a thumb, the one line of chips: Unread ("Unread · 12", on at each
- *   open) and All as a pair, then each feed that is on. A feed's chip shows that feed alone, on top
- *   of either; tapped again, every feed shows again. Saved ("Saved · 3"), after All, shows the items
- *   saved for later, also those of feeds turned off or removed ([FeedRepository.remove]). After a
+ *   page, a feed asked for and a change in the bottom row put the first item back at the top.
+ * - At the bottom, within reach of a thumb, one row ([FeedBar]): the feed picker ("All feeds", or the
+ *   feed picked), whose menu lists All feeds and each feed that is on with its unread count, and
+ *   beside it Unread (on at each open), All and Saved as connected buttons. The two are independent:
+ *   a feed and All shows that feed's read and unread items. Saved shows the items saved for later,
+ *   with All feeds also those of feeds turned off or removed ([FeedRepository.remove]). After a
  *   tap on Unread, All or Saved, the list on the page stays until the other is read, then the rows
  *   that differ fade out and in; rows that come, go or move (a fetch, a filter) do so with motion.
  * - With Unread, an item read on the page (opened, swiped, Mark all read) stays where it is until the
@@ -144,12 +165,13 @@ private const val SEARCH_WAIT_MS = 150L
  *   ([onSettings]: the Feeds tab in home), as the Settings tabs have their actions.
  * - Search puts a field in the title row's place ([SearchTopBar]), focused, with the keyboard up;
  *   the row's actions are hidden. The list shows the items whose title or summary has every word
- *   typed, in any order, ignoring case, within what the chips show, which still work. It searches
- *   as the typing pauses ([SEARCH_WAIT_MS]). A line over the results says how many items match
- *   ([matchCount]); the words are marked in the titles. Back, the bar's or the phone's, closes the
- *   search and empties it before it closes the window. The query isn't kept from one open to the next.
- * - [asked]: a feed to show alone, its chip picked (a feed's row on the Feeds tab). A feed turned off
- *   or removed since isn't shown: All is.
+ *   typed, in any order, ignoring case, within what the bottom row picks, which still works. It
+ *   searches as the typing pauses ([SEARCH_WAIT_MS]). A line over the results says how many items
+ *   match and where ([matchCount]: "3 items match in BBC News, All"); the words are marked in the
+ *   titles. Back, the bar's or the phone's, closes the search and empties it before it closes the
+ *   window. The query isn't kept from one open to the next.
+ * - [asked]: a feed to show alone, picked in the feed picker (a feed's row on the Feeds tab); Unread,
+ *   All or Saved stays as it is. A feed turned off or removed since isn't shown: All feeds is.
  * - Items are read [PAGE] at a time, and more as the list nears its end, so a long list of feeds
  *   isn't read at once.
  *
@@ -286,8 +308,10 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
     }
     SideEffect { drawnLead[0] = lead?.id }
     if (fresh && words.isEmpty() && items != null && lead?.id != heldLead) heldLead = lead?.id
-    // How many items the search finds, in what the chips show: on a line over the results.
+    // How many items the search finds, in what the bottom row picks: on a line over the results,
+    // which names the feed and the filter the count is of.
     val matches = current?.matches?.takeIf { words.isNotEmpty() && !items.isNullOrEmpty() }
+    val matchedIn = current?.let { l -> (l.pick?.let { byId[it]?.displayTitle() } ?: ALL_FEEDS) + ", " + l.show.label }.orEmpty()
     // The list's rows start after that line.
     val firstRow = if (matches != null) 1 else 0
     // The list comes down only over items: a note (no feeds, all off, nothing unread or saved) stays
@@ -457,12 +481,11 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
             LabeledIconButton(R.drawable.ic_settings, "Settings", onClick = onSettings)
         },
         bottomBar = {
-            FeedChips(
+            FeedBar(
                 feeds = on.orEmpty(),
-                pick = pick,
+                feed = feed,
                 show = show,
-                unread = feed?.unread ?: allUnread,
-                saved = feed?.saved ?: listed.orEmpty().sumOf { it.saved },
+                allUnread = allUnread,
                 onShow = {
                     show = it
                     reach.reset()
@@ -517,7 +540,7 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
                 .fillMaxSize()
                 .padding(top = padding.calculateTopPadding()),
         ) {
-            // The last row scrolls clear of the chips.
+            // The last row scrolls clear of the bottom row.
             val bottom = padding.calculateBottomPadding() + 16.dp
             LazyColumn(
                 state = listState,
@@ -562,7 +585,7 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
                     else -> {
                         // Over the results: how many the search finds in all, also those not read yet.
                         if (matches != null) animatedItem(key = "matches") {
-                            PageHint(matchCount(matches), Modifier.padding(bottom = 8.dp).testTag(MATCH_COUNT_TAG), top = 0.dp)
+                            PageHint(matchCount(matches, matchedIn), Modifier.padding(bottom = 8.dp).testTag(MATCH_COUNT_TAG), top = 0.dp)
                         }
                         val rows = listRows.orEmpty()
                         animatedItemsIndexed(rows, key = { _, it -> it.id }) { i, item ->
@@ -609,7 +632,7 @@ private fun NoFeeds(text: String, action: String, onSettings: () -> Unit) {
 
 /**
  * Whether the row keyed [key] is whole on the list's screen: laid out, below the list's top, and
- * above its bottom padding, where the chips are.
+ * above its bottom padding, where the bottom row is.
  */
 private fun LazyListState.showsWhole(key: Any): Boolean {
     val info = layoutInfo
@@ -626,96 +649,126 @@ internal const val SEARCH_FIELD_TAG = "feed-search"
 /** The test tag of the line over the search results that says how many items match. */
 internal const val MATCH_COUNT_TAG = "feed-match-count"
 
-/** The line over the search results: "4 items match", "1 item matches". */
-internal fun matchCount(n: Int) = if (n == 1) "1 item matches" else "$n items match"
+/**
+ * The line over the search results, with where the search looked, [where] (the feed and Unread, All
+ * or Saved): "4 items match in BBC News, All", "1 item matches in All feeds, Unread".
+ */
+internal fun matchCount(n: Int, where: String) = (if (n == 1) "1 item matches" else "$n items match") + " in $where"
 
 /** The line at the end of the unread items, or the page's note when none is unread: [hidden] read items aren't shown. */
 private fun caughtUp(hidden: Int) = if (hidden > 0) "All caught up · $hidden read hidden" else "All caught up"
 
 /**
- * The one line at the bottom, docked over the navigation bar: a row of chips that scrolls sideways.
- * - Unread, with the [unread] count of what is shown, All, and Saved with the [saved] count: one of
- *   them is picked, [show].
- * - Each of [feeds] by its name, in the order given on the Feeds tab ([FeedRepository.move]), [pick]
- *   picked. A tap on the picked one shows every feed again.
+ * The one row at the bottom, docked over the navigation bar, [BAR_HEIGHT] high. Two parts fill it,
+ * and pick independently of each other:
+ * - The feed picker, saying [feed]'s name or "All feeds". Its menu lists All feeds and each of
+ *   [feeds], in the order given on the Feeds tab ([FeedRepository.move]), each with its unread count
+ *   ([allUnread] for All feeds), the one shown marked.
+ * - Unread, All and Saved as connected buttons, [show] on.
  *
- * [CHIPS_HEIGHT] high.
+ * A screen reader reads them as "Feed: BBC News" and "Show: Unread".
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun FeedChips(
+private fun FeedBar(
     feeds: List<FeedInfo>,
-    pick: Long?,
+    feed: FeedInfo?,
     show: Show,
-    unread: Int,
-    saved: Int,
+    allUnread: Int,
     onShow: (Show) -> Unit,
     onPick: (Long?) -> Unit,
 ) {
-    val chips = rememberLazyListState()
-    // A feed picked from elsewhere (its row on the Feeds tab) has its chip brought into view.
-    LaunchedEffect(pick, feeds.size) {
-        val i = feeds.indexOfFirst { it.id == pick }
-        if (i >= 0) chips.animateScrollToItem(i + FIXED_CHIPS)
-    }
-    Column {
-        // With three-button navigation the page's color is behind the buttons, as under PageBar.
-        Surface(color = BottomAppBarDefaults.containerColor, modifier = Modifier.navigationBarScrim()) {
-            LazyRow(
-                state = chips,
-                contentPadding = PaddingValues(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .windowInsetsPadding(
-                        WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
-                    )
-                    .height(CHIPS_HEIGHT)
-                    .testTag("feed-chips"),
+    // With three-button navigation the page's color is behind the buttons, as under PageBar.
+    Surface(color = BottomAppBarDefaults.containerColor, modifier = Modifier.navigationBarScrim()) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .windowInsetsPadding(
+                    WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
+                )
+                .height(BAR_HEIGHT)
+                .padding(horizontal = 16.dp)
+                .testTag(FEED_BAR_TAG),
+        ) {
+            FeedPicker(feeds, feed, allUnread, onPick, Modifier.weight(1f))
+            // Unread, All and Saved: a connected group, as ConnectedChoices draws one, with less room
+            // at the sides of each word so the three fit beside the picker.
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+                modifier = Modifier.weight(1.5f),
             ) {
-                item(key = "unread") {
-                    FilterChip(
-                        selected = show == Show.UNREAD,
-                        onClick = { onShow(Show.UNREAD) },
-                        label = { Text(if (unread > 0) "Unread · $unread" else "Unread") },
-                        shapes = FilterChipDefaults.shapes(),
-                        colors = FilterChipDefaults.filterChipColors(),
-                    )
-                }
-                item(key = "all") {
-                    FilterChip(
-                        selected = show == Show.ALL,
-                        onClick = { onShow(Show.ALL) },
-                        label = { Text("All") },
-                        shapes = FilterChipDefaults.shapes(),
-                        colors = FilterChipDefaults.filterChipColors(),
-                    )
-                }
-                item(key = "saved") {
-                    FilterChip(
-                        selected = show == Show.SAVED,
-                        onClick = { onShow(Show.SAVED) },
-                        label = { Text(if (saved > 0) "Saved · $saved" else "Saved") },
-                        shapes = FilterChipDefaults.shapes(),
-                        colors = FilterChipDefaults.filterChipColors(),
-                    )
-                }
-                items(feeds, key = { it.id }) { f ->
-                    FilterChip(
-                        selected = pick == f.id,
-                        onClick = { onPick(if (pick == f.id) null else f.id) },
-                        // A lazy row doesn't limit its items' width: the label has its own limit, so a
-                        // long name ends in "…" and the chip fits on the screen.
-                        label = {
-                            Text(
-                                f.displayTitle(),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.widthIn(max = 200.dp),
-                            )
+                val choices = Show.entries
+                choices.forEachIndexed { i, choice ->
+                    ToggleButton(
+                        checked = choice == show,
+                        onCheckedChange = { onShow(choice) },
+                        shapes = when (i) {
+                            0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                            choices.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                            else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                         },
-                        shapes = FilterChipDefaults.shapes(),
-                        colors = FilterChipDefaults.filterChipColors(),
+                        contentPadding = PaddingValues(horizontal = 4.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .semantics { contentDescription = "Show: ${choice.label}" },
+                    ) {
+                        Text(choice.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The button that says which feed the page shows, [feed]'s name or All feeds, and opens the menu of
+ * [feeds] to pick another ([onPick]; null: All feeds). Colored as the unpicked buttons beside it.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun FeedPicker(feeds: List<FeedInfo>, feed: FeedInfo?, allUnread: Int, onPick: (Long?) -> Unit, modifier: Modifier) {
+    var open by remember { mutableStateOf(false) }
+    val name = feed?.displayTitle() ?: ALL_FEEDS
+    Box(modifier) {
+        val toggle = ToggleButtonDefaults.colors()
+        Button(
+            onClick = { open = true },
+            shapes = ButtonDefaults.shapes(),
+            colors = ButtonDefaults.buttonColors(containerColor = toggle.containerColor, contentColor = toggle.contentColor),
+            contentPadding = PaddingValues(start = 16.dp, end = 12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag(FEED_PICKER_TAG)
+                .semantics { contentDescription = "Feed: $name" },
+        ) {
+            // A long name ends in "…": the arrow stays at the end.
+            Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Icon(painterResource(R.drawable.ic_expand_more), null, Modifier.size(ButtonDefaults.IconSize))
+        }
+        DropdownMenuPopup(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
+                // The theme's accent, as in the shader editor's Follow menu.
+                val colors = MenuDefaults.selectableItemColors(
+                    selectedContainerColor = MaterialTheme.colorScheme.primary,
+                    selectedTextColor = MaterialTheme.colorScheme.onPrimary,
+                )
+                val rows = listOf(Triple(null as Long?, ALL_FEEDS, allUnread)) + feeds.map { Triple(it.id, it.displayTitle(), it.unread) }
+                rows.forEachIndexed { i, (id, title, unread) ->
+                    SelectableDropdownMenuItem(
+                        selected = id == feed?.id,
+                        onClick = {
+                            open = false
+                            onPick(id)
+                        },
+                        text = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        trailingContent = if (unread > 0) {
+                            { Text("$unread") }
+                        } else null,
+                        shapes = MenuDefaults.itemShape(i, rows.size),
+                        colors = colors,
+                        modifier = Modifier.testTag(FEED_MENU_ITEM_TAG),
                     )
                 }
             }

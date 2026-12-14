@@ -81,7 +81,7 @@ window of its own, with its own card in Recents, so going home doesn't close it.
 - An item shows its picture on the right, and under its title its feed's name, its author,
   its age and its comment count. A podcast episode or a video shows its length on the picture.
 - The newest unread item with a picture leads the list, with a larger picture. Once you read it, it
-  stays first until you change the chips or close the window.
+  stays first until you change the row at the bottom or close the window.
 - Tap an item to open it and mark it read.
 - Touch and hold an item to preview it: a sheet shows its picture, its feed and age, its title and
   the summary the feed gives. Its buttons, at the bottom, are **Open**, **Share**, **Mark read** (or
@@ -96,17 +96,22 @@ window of its own, with its own card in Recents, so going home doesn't close it.
 - Drag the list down at its top and it comes down to the middle of the screen, where a thumb
   reaches it. It stays there until you drag it back up. Drag down again to refresh.
 
-The chips at the bottom, within reach of your thumb, choose what the list shows:
+The row at the bottom, within reach of your thumb, chooses what the list shows. It has two parts,
+and each works on its own:
 
-- **Unread**, with the number of unread items, shows only unread items. It's on each time the
-  window opens. At the end, the list says "All caught up" and how many read items it hides.
-- **All** shows read items too.
-- **Saved**, with the number of saved items, shows the items you saved, also those of a feed that
-  is turned off or removed.
-- A feed's chip shows that feed alone, with Unread or All. Tap it again to see every feed. Scroll
-  the chips sideways to see every feed.
+- **All feeds**, at the start, picks the feed. Tap it for a menu of **All feeds** and each feed,
+  with its number of unread items. Pick a feed to see it alone; pick **All feeds** to see every
+  feed again.
+- **Unread**, **All** and **Saved**, beside it, pick which items:
+  - **Unread** shows only unread items. It's on each time the window opens. At the end, the list
+    says "All caught up" and how many read items it hides.
+  - **All** shows read items too.
+  - **Saved** shows the items you saved. With All feeds, that includes those of a feed that is
+    turned off or removed.
 
-With Unread on, an item you read stays where it is until you change the chips or close the window,
+So a feed with **All** shows that feed's read and unread items, and nothing from other feeds.
+
+With Unread on, an item you read stays where it is until you change the row or close the window,
 so the list doesn't move under your thumb. That goes for **Mark all read** too, and for an item you
 unsave with Saved on.
 
@@ -121,9 +126,10 @@ Touch and hold a button to see its name.
 
 Tap **Search** and type to find items. The list shows the items whose title or summary has every
 word you typed, in any order, and the matching words are highlighted in the titles. A line at the
-top says how many items match. The search stays within what the chips show, and the chips still
-work while you search. Tap, swipe and preview the results as usual. Back, or the arrow at the
-start of the field, closes the search.
+top says how many items match, and where: "3 items match in BBC News, All". The search stays
+within what the row at the bottom picks, and the row still works while you search. To find an item
+you already read in one feed, pick that feed and **All**. Tap, swipe and preview the results as
+usual. Back, or the arrow at the start of the field, closes the search.
 
 ### Feeds tab
 
@@ -134,7 +140,7 @@ opens it.
 - Each feed shows its icon, or its first letter when it has none, its name, and how often it is
   fetched, with "notifications on" when they are.
 - The switch at the end of a feed's row turns it on or off.
-- Drag a feed by the handle at the start of its row to change the order. The feed chips in the Feeds
+- Drag a feed by the handle at the start of its row to change the order. The feed menu in the Feeds
   window, `feed ls` and **Export OPML** follow it. A new feed goes last.
 - Tap a feed to open its settings: refresh it, mark it read, turn notifications on, change how often
   it is fetched, or remove it. **Show items** opens the Feeds window on that feed. Use
