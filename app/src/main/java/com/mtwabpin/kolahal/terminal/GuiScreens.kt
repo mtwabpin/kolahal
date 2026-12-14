@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 20:20]
+// LAST_UPDATED: [2026-12-14 Mon 12:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -7,7 +7,7 @@ import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.script.ScriptMeta
 
 /**
- * The screens that open in a window of their own, as a separate app would: Notes, Todo, Usage,
+ * The screens that open in a window of their own, as a separate app would: Notes, Todo, Reminders, Usage,
  * Feeds (every feed's items on one page) and 2FA codes.
  * - Each window is a task of its own, with its own card in Recents named after it. Going home closes
  *   nothing: Recents, the quick switch and split screen go between home and these windows.
@@ -20,14 +20,14 @@ import com.mtwabpin.kolahal.script.ScriptMeta
  *
  * The view layer opens them (`ui/GuiWindows.kt`): the terminal asks for one by [UiEvent.OpenWindow].
  */
-enum class GuiWindow { NOTES, TODO, USAGE, FEEDS, TOTP }
+enum class GuiWindow { NOTES, TODO, REMINDERS, USAGE, FEEDS, TOTP }
 
 /**
  * The screens `gui <name>` opens, in both home styles. `gui` alone lists them.
- * - `notes`, `todo`, `usage`, `feeds` and `totp` (also `2fa`) each open in a window of their own ([GuiWindow]), drawn
+ * - `notes`, `todo`, `reminders`, `usage`, `feeds` and `totp` (also `2fa`) each open in a window of their own ([GuiWindow]), drawn
  *   with the same frame ([com.mtwabpin.kolahal.ui.CommandScreen]): a top bar with Back and the
  *   title, and no tab bar. They have no tab beside Settings and no row in it. Only `gui` opens them:
- *   the plain words `notes`, `todo` and `usage` write in the log instead, and `feeds` opens the
+ *   the plain words `notes`, `todo`, `reminders` and `usage` write in the log instead, and `feeds` opens the
  *   Feeds tab, with the subscriptions and their settings.
  * - `config` is a page of the pages' window, as Settings is ([screen]): every setting with its controls. Only
  *   `gui` opens it; the plain word `config` opens Settings.
@@ -66,6 +66,7 @@ object GuiScreens {
     val ALL: List<Entry> = listOf(
         Entry("notes", "Your notes, to read, search and edit", R.drawable.ic_edit, GuiWindow.NOTES),
         Entry("todo", "Your todo list, to tick, add and edit", R.drawable.ic_done_all, GuiWindow.TODO),
+        Entry("reminders", "Your reminders, to add, edit and snooze", R.drawable.ic_alarm, GuiWindow.REMINDERS),
         Entry("usage", "Android's usage buckets, as Android keeps them", R.drawable.ic_schedule, GuiWindow.USAGE),
         Entry("feeds", "Every feed's items, newest first", R.drawable.ic_rss, GuiWindow.FEEDS),
         Entry("totp", "2FA codes, behind the phone's unlock", R.drawable.ic_key, GuiWindow.TOTP, aka = listOf("2fa")),

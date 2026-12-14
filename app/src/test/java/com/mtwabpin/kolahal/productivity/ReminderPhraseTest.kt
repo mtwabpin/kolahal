@@ -1,0 +1,137 @@
+// LAST_UPDATED: [2026-12-14 Mon 12:41]
+// REVIEWED: no
+package com.mtwabpin.kolahal.productivity
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.ZoneId
+import java.util.Locale
+
+/**
+ * The words after `remind`, as the command and the Reminders window's fields read them, and the
+ * words the Edit sheet's When field starts with.
+ */
+class ReminderPhraseTest {
+    private val zone = ZoneId.of("UTC")
+
+    // Monday 14 Dec 2026, 10:00
+    private val now = LocalDateTime.of(2026, 12, 14, 10, 0)
+    private val nowMs = ms(now)
+
+    private fun ms(t: LocalDateTime) = t.atZone(zone).toInstant().toEpochMilli()
+    private fun read(s: String) = ReminderPhrase.read(ReminderPhrase.words(s), now, nowMs, zone)
+    private fun good(s: String) = read(s) as ReminderPhrase.Good
+    private fun readWhen(s: String) = ReminderPhrase.readWhen(ReminderPhrase.words(s), now, nowMs, zone)
+
+    @Test
+    fun aReminderIsATimeAndItsText() {
+        val soon = good("in 20 min call mom")
+        assertEquals("call mom", soon.text)
+        assertEquals(nowMs + 20 * 60_000L, soon.due.at)
+        assertTrue(soon.due.relative)
+        assertNull(soon.due.rule)
+
+        val morning = good("  tomorrow   9:00 call  mom ")
+        assertEquals("call mom", morning.text)
+        assertEquals(ms(LocalDateTime.of(2026, 12, 15, 9, 0)), morning.due.at)
+        assertFalse(morning.due.relative)
+
+        val bins = good("every mon 19:00 bins")
+        assertEquals("bins", bins.text)
+        assertEquals("mon", bins.due.rule)
+        assertEquals("19:00", bins.due.time)
+        assertEquals(ms(LocalDateTime.of(2026, 12, 14, 19, 0)), bins.due.at)
+    }
+
+    @Test
+    fun wordsThatArentAReminderSayWhy() {
+        assertEquals(ReminderPhrase.Bad(ReminderPhrase.USAGE), read("call mom"))
+        assertEquals(ReminderPhrase.Bad(ReminderPhrase.USAGE_EVERY), read("every blue moon call mom"))
+        val missing = read("in 20 min") as ReminderPhrase.Bad
+        assertEquals("Reminder text missing\nType it after the time: remind in 20 min <text>", missing.message)
+    }
+
+    /** A time the user typed before 6:00 is asked about first; a duration never is. */
+    @Test
+    fun theSmallHoursAreAskedAbout() {
+        assertTrue(good("tomorrow 2:00 tickets").due.askFirst)
+        assertFalse(good("tomorrow 9:00 tickets").due.askFirst)
+        val late = LocalDateTime.of(2026, 12, 14, 23, 50)
+        val nap = ReminderPhrase.read(ReminderPhrase.words("in 20 min x"), late, ms(late), zone) as ReminderPhrase.Good
+        assertFalse(nap.due.askFirst)
+    }
+
+    /** The Edit sheet's When field holds a time alone: every word must be part of it. */
+    @Test
+    fun whenAloneTakesEveryWord() {
+        assertEquals(ms(LocalDateTime.of(2026, 12, 15, 9, 0)), readWhen("tomorrow 9:00")?.at)
+        assertEquals(nowMs + 20 * 60_000L, readWhen("in 20 min")?.at)
+        assertEquals("weekdays", readWhen("every weekday 7:30")?.rule)
+        assertNull(readWhen("tomorrow 9:00 call"))
+        assertNull(readWhen("whenever"))
+        assertNull(readWhen(""))
+        assertNull(readWhen("every blue moon"))
+    }
+
+    @Test
+    fun whatItUnderstood() {
+        val clock24 = true
+        assertEquals(
+            "Tomorrow 09:00, in 23h",
+            ReminderPhrase.said(good("tomorrow 9:00 x").due, nowMs, zone, clock24, Locale.ENGLISH),
+        )
+        assertEquals("10:20 AM, in 20m", ReminderPhrase.said(good("in 20 min x").due, nowMs, zone, false, Locale.ENGLISH))
+        assertEquals(
+            "19:00, in 9h, then every Mon",
+            ReminderPhrase.said(good("every mon 19:00 bins").due, nowMs, zone, clock24, Locale.ENGLISH),
+        )
+    }
+
+    /** The When field starts with words that read as the reminder's own time, in either clock. */
+    @Test
+    fun theWhenWordsReadAsTheReminder() {
+        val once = listOf(
+            LocalDateTime.of(2026, 12, 14, 18, 30) to "today 18:30",
+            LocalDateTime.of(2026, 12, 15, 9, 0) to "tomorrow 09:00",
+            LocalDateTime.of(2026, 12, 24, 7, 5) to "24 dec 07:05",
+            LocalDateTime.of(2027, 3, 1, 21, 0) to "1 mar 2027 21:00",
+        )
+        for ((at, words) in once) {
+            val r = Reminder(1, ms(at), "x")
+            assertEquals(words, ReminderPhrase.whenWords(r, nowMs, zone, clock24 = true))
+            for (clock24 in listOf(true, false)) {
+                val back = readWhen(ReminderPhrase.whenWords(r, nowMs, zone, clock24))
+                assertEquals("$words, clock24 $clock24", ms(at), back?.at)
+                assertNull(back?.rule)
+            }
+        }
+        assertEquals("today 6:30pm", ReminderPhrase.whenWords(Reminder(1, ms(LocalDateTime.of(2026, 12, 14, 18, 30)), "x"), nowMs, zone, false))
+
+        val rules = listOf(
+            "day" to "every day 19:00",
+            "weekdays" to "every weekday 19:00",
+            "weekend" to "every weekend 19:00",
+            "mon,thu" to "every mon,thu 19:00",
+            "month:15" to "every month 15 19:00",
+            "year:03-14" to "every year mar 14 19:00",
+        )
+        val time = LocalTime.of(19, 0)
+        for ((rule, words) in rules) {
+            val r = Reminder(2, ms(Repeat.next(rule, time, now)), "x", rule, "19:00")
+            assertEquals(words, ReminderPhrase.whenWords(r, nowMs, zone, clock24 = true))
+            for (clock24 in listOf(true, false)) {
+                val back = readWhen(ReminderPhrase.whenWords(r, nowMs, zone, clock24))
+                assertNotNull("$words, clock24 $clock24", back)
+                assertEquals(words, rule, back!!.rule)
+                assertEquals(words, "19:00", back.time)
+                assertEquals(words, r.at, back.at)
+            }
+        }
+    }
+}

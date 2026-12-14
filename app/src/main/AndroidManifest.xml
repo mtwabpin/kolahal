@@ -129,7 +129,7 @@
             </intent-filter>
         </activity>
 
-        <!-- Notes, Todo, Usage and Feeds (`gui notes`, `gui todo`, `gui usage`, `gui feeds`): each in a window of its own,
+        <!-- Notes, Todo, Reminders, Usage and Feeds (`gui notes`, `gui todo`, `gui reminders`, `gui usage`, `gui feeds`): each in a window of its own,
              as a separate app's would be, not a page of the launcher's task, which is cleared on Home
              and kept out of Recents (ui/WindowActivity.kt).
              - taskAffinity: a task of its own, with its own card in Recents, named by the label.
@@ -149,6 +149,14 @@
             android:exported="false"
             android:label="@string/todo_window"
             android:taskAffinity="${applicationId}.todo"
+            android:launchMode="singleTask"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode|density|assetsPaths"
+            android:windowSoftInputMode="adjustResize|stateAlwaysHidden" />
+        <activity
+            android:name=".ui.reminders.RemindersActivity"
+            android:exported="false"
+            android:label="@string/reminders_window"
+            android:taskAffinity="${applicationId}.reminders"
             android:launchMode="singleTask"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode|density|assetsPaths"
             android:windowSoftInputMode="adjustResize|stateAlwaysHidden" />

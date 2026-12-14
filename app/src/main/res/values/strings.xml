@@ -5,6 +5,7 @@
     <!-- The names of the windows `gui` opens, on their cards in Recents. -->
     <string name="notes_window">Notes</string>
     <string name="todo_window">Todo</string>
+    <string name="reminders_window">Reminders</string>
     <string name="usage_window">Usage</string>
     <string name="feeds_window">Feeds</string>
     <string name="totp_window">2FA codes</string>

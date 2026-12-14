@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-14 Mon 12:26]
+// LAST_UPDATED: [2026-12-14 Mon 12:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -350,8 +350,48 @@ class ReminderStore private constructor(context: Context) {
         )
     }
 
+    /**
+     * Changes reminder [id]'s time, text and how it repeats, as the Reminders window's Edit does:
+     * [repeat] and [time] null make it fire once. Returns it as it is now, or null when it is gone.
+     */
+    fun edit(id: Long, at: Long, text: String, repeat: String?, time: String?): Reminder? {
+        val n = written.after(
+            db.writableDatabase.update(
+                "reminders",
+                ContentValues().apply {
+                    put("at", at)
+                    put("text", text)
+                    put("repeat_rule", repeat)
+                    put("repeat_time", time)
+                },
+                "id = ?",
+                arrayOf(id.toString())
+            )
+        )
+        return if (n > 0) Reminder(id, at, text, repeat, time) else null
+    }
+
     fun remove(id: Long): Int =
         written.after(db.writableDatabase.delete("reminders", "id = ?", arrayOf(id.toString())))
+
+    /** Puts [r] back as it was, its id too: Undo of a cancel in the Reminders window. */
+    fun restore(r: Reminder) {
+        written.after(
+            db.writableDatabase.insertWithOnConflict(
+                "reminders",
+                null,
+                ContentValues().apply {
+                    put("id", r.id)
+                    put("at", r.at)
+                    put("text", r.text)
+                    put("created", System.currentTimeMillis())
+                    put("repeat_rule", r.repeat)
+                    put("repeat_time", r.time)
+                },
+                android.database.sqlite.SQLiteDatabase.CONFLICT_REPLACE
+            )
+        )
+    }
 
     companion object : Singleton<ReminderStore>(::ReminderStore)
 }

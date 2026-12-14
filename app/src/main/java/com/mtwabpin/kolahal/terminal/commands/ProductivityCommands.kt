@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-14 Mon 12:26]
+// LAST_UPDATED: [2026-12-14 Mon 12:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -14,6 +14,7 @@ import com.mtwabpin.kolahal.notify.Notifier
 import com.mtwabpin.kolahal.productivity.Agenda
 import com.mtwabpin.kolahal.productivity.NoteStore
 import com.mtwabpin.kolahal.productivity.Reminder
+import com.mtwabpin.kolahal.productivity.ReminderPhrase
 import com.mtwabpin.kolahal.productivity.ReminderScheduler
 import com.mtwabpin.kolahal.productivity.ReminderStore
 import com.mtwabpin.kolahal.productivity.Repeat
@@ -252,42 +253,23 @@ class ProductivityCommands(context: Context, private val ui: TerminalUi) : Comma
             }
         }
         val zone = ZoneId.systemDefault()
-        val now = LocalDateTime.now(zone)
-        val repeating = TimeSpec.parseRepeat(w, now)
-        if (w.firstOrNull()?.lowercase() == "every" && repeating == null) {
-            return error("Usage: remind every <when> [time] <text>\nWhen: day, weekday, weekend, mon,thu, month 1st or year dec 3\n'at' may come before the time")
-        }
-        val parsed =
-            repeating?.let { TimeSpec.Parsed(it.at, it.consumed) } ?: TimeSpec.parseWhen(w, now)
-            ?: return error("Usage: remind <when> <text>\nWhen: 10m, 2h, 18:30, tomorrow 9:00, fri 8am, dec 3 10:00 or every mon 19:00")
-        val text = w.drop(parsed.consumed).joinToString(" ")
-        if (text.isBlank()) return error(
-            "Reminder text missing\nType it after the time: remind ${
-                w.take(parsed.consumed).joinToString(" ")
-            } <text>"
-        )
-        val relative = if (repeating == null) TimeSpec.relativeSeconds(w) else null
+        val nowMs = System.currentTimeMillis()
+        val now = LocalDateTime.ofInstant(Instant.ofEpochMilli(nowMs), zone)
+        // The Reminders window (`gui reminders`) reads its field the same way.
+        val read = ReminderPhrase.read(w, now, nowMs, zone)
+        if (read is ReminderPhrase.Bad) return error(read.message)
+        val (due, text) = read as ReminderPhrase.Good
         // For a time in the small hours, ask first. A duration (like 10m) is clearly meant, so don't ask.
-        if (!confirmed && relative == null && TimeSpec.inTheSmallHours(parsed.at)) return askAboutTheSmallHours(
-            w,
-            parsed,
-            repeating,
-            text,
-            now
-        )
-        val at = relative?.let { System.currentTimeMillis() + it * 1000 } ?: parsed.at.atZone(zone)
-            .toInstant().toEpochMilli()
+        if (!confirmed && due.askFirst) return askAboutTheSmallHours(w, due, text, now)
+        val at = due.at
         // The user can tap the question twice, so don't add the same reminder again.
         if (confirmed && reminders.all()
-                .any { it.at == at && it.text == text && it.repeat == repeating?.rule }
+                .any { it.at == at && it.text == text && it.repeat == due.rule }
         ) return info("Already set: $text")
-        val r = reminders.add(at, text, repeating?.rule, repeating?.at?.toLocalTime()?.toString())
+        val r = reminders.add(at, text, due.rule, due.time)
         ReminderScheduler.schedule(context, r)
-        val then = repeating?.let { ", then ${Repeat.label(it.rule)}" }.orEmpty()
         info(
-            "Reminder set: $text\n${whenLabel(at).replaceFirstChar { it.uppercase() }}, in ${
-                TimeSpec.formatDuration((at - System.currentTimeMillis() + 999) / 1000)
-            }$then",
+            "Reminder set: $text\n${ReminderPhrase.said(due, System.currentTimeMillis(), zone, conf[Keys.CLOCK_24H])}",
             reminderCtx(r),
         )
         if (!Notifier.canPost(context, Notifier.CHANNEL_REMINDERS)) {
@@ -310,23 +292,22 @@ class ProductivityCommands(context: Context, private val ui: TerminalUi) : Comma
      */
     private fun askAboutTheSmallHours(
         w: List<String>,
-        parsed: TimeSpec.Parsed,
-        repeating: TimeSpec.Repeating?,
+        due: ReminderPhrase.When,
         text: String,
         now: LocalDateTime
     ) {
         fun label(at: LocalDateTime) =
             whenLabel(at.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())
 
-        val then = repeating?.let { ", then ${Repeat.label(it.rule)}" }.orEmpty()
-        info("Not set yet: $text\n${label(parsed.at).replaceFirstChar { it.uppercase() }} is before 6 AM")
+        val then = due.rule?.let { ", then ${Repeat.label(it)}" }.orEmpty()
+        info("Not set yet: $text\n${label(due.local).replaceFirstChar { it.uppercase() }} is before 6 AM")
         val words =
-            if (repeating != null) w.joinToString(" ") else TimeSpec.exactWords(parsed.at, text)
+            if (due.rule != null) w.joinToString(" ") else TimeSpec.exactWords(due.local, text)
         info(
-            "Tap to set it for ${label(parsed.at)}$then",
+            "Tap to set it for ${label(due.local)}$then",
             LogContext.of(LogContext.RUN to "remind --yes $words")
         )
-        TimeSpec.otherReading(w, parsed.consumed, now)?.let {
+        TimeSpec.otherReading(w, due.consumed, now)?.let {
             info(
                 "Or tap to set it for ${label(it.at)}: ${it.text}",
                 LogContext.of(

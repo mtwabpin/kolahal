@@ -1,0 +1,139 @@
+// LAST_UPDATED: [2026-12-14 Mon 12:41]
+// REVIEWED: no
+package com.mtwabpin.kolahal.productivity
+
+import com.mtwabpin.kolahal.data.TimeFormats
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.Month
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.TextStyle
+import java.util.Locale
+
+/**
+ * The words after `remind`, read: when the reminder is due, how it repeats, and its text
+ * ([TimeSpec]). The `remind` command and the Reminders window (`gui reminders`) read them here, so
+ * they read the same words the same way and say the same when they can't. Pure.
+ */
+object ReminderPhrase {
+    /** What the command says for words that don't start with a time. */
+    const val USAGE =
+        "Usage: remind <when> <text>\nWhen: 10m, in 20 min, 2h, 18:30, tomorrow 9:00, fri 8am, dec 3 10:00 or every mon 19:00"
+
+    /** What it says for `every` and words that aren't a rule. */
+    const val USAGE_EVERY =
+        "Usage: remind every <when> [time] <text>\nWhen: day, weekday, weekend, mon,thu, month 1st or year dec 3\n'at' may come before the time"
+
+    /** What the Reminders window's When field says for words that aren't a time. */
+    const val NOT_A_TIME =
+        "Can't read this time\nFor example: in 20 min, 18:30, tomorrow 9:00, fri 8am, dec 3 10:00 or every mon 19:00"
+
+    /** [line] in words, as the prompt splits them. */
+    fun words(line: String): List<String> = line.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+
+    /**
+     * When a reminder is due, read from the start of the words.
+     * - [at]: in milliseconds. A duration (`10m`, `in 20 min`) is added to the real clock.
+     * - [local]: the same on the wall clock, as read.
+     * - [consumed]: how many words it took.
+     * - [rule] and [time]: how it repeats ([Repeat]) and the time of day it repeats at (`19:00`),
+     *   or both null for once.
+     * - [relative]: it was a duration.
+     */
+    data class When(
+        val at: Long,
+        val local: LocalDateTime,
+        val consumed: Int,
+        val rule: String?,
+        val time: String?,
+        val relative: Boolean,
+    ) {
+        /**
+         * A time before 6:00 that was typed, not a duration: `remind tomorrow 2 tickets` more likely
+         * means two tickets. The command asks first.
+         */
+        val askFirst: Boolean get() = !relative && TimeSpec.inTheSmallHours(local)
+    }
+
+    /** Words read as a reminder ([Good]), or what is wrong with them ([Bad]). */
+    sealed interface Read
+
+    /** A reminder: when it is due, and its [text]. */
+    data class Good(val due: When, val text: String) : Read
+
+    /** Words that aren't a reminder, and the [message] that says why, as the command logs it. */
+    data class Bad(val message: String) : Read
+
+    /** Reads [w], the words after `remind`, at [now] ([nowMs] in milliseconds) in [zone]. */
+    fun read(w: List<String>, now: LocalDateTime, nowMs: Long, zone: ZoneId): Read {
+        val due = start(w, now, nowMs, zone)
+            ?: return Bad(if (w.firstOrNull()?.lowercase() == "every") USAGE_EVERY else USAGE)
+        val text = w.drop(due.consumed).joinToString(" ")
+        if (text.isBlank()) return Bad(
+            "Reminder text missing\nType it after the time: remind ${w.take(due.consumed).joinToString(" ")} <text>"
+        )
+        return Good(due, text)
+    }
+
+    /** Reads [w] as a time alone, as the Edit sheet's When field holds it: every word is part of it. Null when they aren't a time. */
+    fun readWhen(w: List<String>, now: LocalDateTime, nowMs: Long, zone: ZoneId): When? =
+        start(w, now, nowMs, zone)?.takeIf { it.consumed == w.size }
+
+    /** The time at the start of [w], or null. `every` must be followed by a rule. */
+    private fun start(w: List<String>, now: LocalDateTime, nowMs: Long, zone: ZoneId): When? {
+        val repeating = TimeSpec.parseRepeat(w, now)
+        if (w.firstOrNull()?.lowercase() == "every" && repeating == null) return null
+        val parsed = repeating?.let { TimeSpec.Parsed(it.at, it.consumed) } ?: TimeSpec.parseWhen(w, now) ?: return null
+        val relative = if (repeating == null) TimeSpec.relativeSeconds(w) else null
+        val at = relative?.let { nowMs + it * 1000 } ?: parsed.at.atZone(zone).toInstant().toEpochMilli()
+        return When(at, parsed.at, parsed.consumed, repeating?.rule, repeating?.at?.toLocalTime()?.toString(), relative != null)
+    }
+
+    /**
+     * What [due] is, in a line, as the command says it once it is set: "Tomorrow 09:00, in 14h 2m",
+     * then how it repeats (", then every Mon").
+     */
+    fun said(due: When, nowMs: Long, zone: ZoneId, clock24: Boolean, locale: Locale = Locale.getDefault()): String {
+        val then = due.rule?.let { ", then ${Repeat.label(it)}" }.orEmpty()
+        val label = TimeFormats.whenLabel(due.at, nowMs, zone, clock24, locale, capital = true)
+        return "$label, in ${TimeSpec.formatDuration((due.at - nowMs + 999) / 1000)}$then"
+    }
+
+    /**
+     * Words that [read] as [r]'s time, for the Edit sheet's When field: `today 18:30`,
+     * `tomorrow 9:00am`, `15 dec 09:00`, `5 jan 2028 09:00`, or `every mon,thu 19:00` for a repeating
+     * one. The clock is written as the phone's ([clock24]), in a form [TimeSpec.parseClock] reads.
+     */
+    fun whenWords(r: Reminder, nowMs: Long, zone: ZoneId, clock24: Boolean): String {
+        val t = Instant.ofEpochMilli(r.at).atZone(zone).toLocalDateTime()
+        val clock = DateTimeFormatter.ofPattern(if (clock24) "HH:mm" else "h:mma", Locale.ENGLISH)
+        fun clock(time: LocalTime) = time.format(clock).lowercase(Locale.ROOT)
+        val rule = r.repeat?.takeIf { Repeat.isValid(it) }
+        if (rule != null) {
+            val time = r.time?.let { runCatching { LocalTime.parse(it) }.getOrNull() } ?: t.toLocalTime()
+            val days = when {
+                rule == "day" -> "day"
+                rule == "weekdays" -> "weekday"
+                rule == "weekend" -> "weekend"
+                rule.startsWith("month:") -> "month ${rule.removePrefix("month:")}"
+                rule.startsWith("year:") -> rule.removePrefix("year:").split('-').map { it.toInt() }
+                    .let { (m, d) -> "year ${monthWord(Month.of(m))} $d" }
+                else -> rule
+            }
+            return "every $days ${clock(time)}"
+        }
+        val today = Instant.ofEpochMilli(nowMs).atZone(zone).toLocalDate()
+        val date = t.toLocalDate()
+        val day = when (date) {
+            today -> "today"
+            today.plusDays(1) -> "tomorrow"
+            else -> "${date.dayOfMonth} ${monthWord(date.month)}" + if (date.year != today.year) " ${date.year}" else ""
+        }
+        return "$day ${clock(t.toLocalTime())}"
+    }
+
+    /** `dec`, as [TimeSpec] reads a month, whatever the phone's language. */
+    private fun monthWord(m: Month): String = m.getDisplayName(TextStyle.SHORT, Locale.ENGLISH).lowercase(Locale.ROOT)
+}

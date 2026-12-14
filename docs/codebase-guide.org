@@ -113,9 +113,9 @@ Model. Things to know:
 - The text editor's window is the screen's, so its activity and its small ViewModel are in =ui/=
   (=TextEditorActivity=, =TextEditorViewModel=). What it does with files is in the Model
   (=documents/=).
-- Notes, Todo and Usage are windows of their own too: their activities are in =ui/= (=NotesActivity=,
-  =TodoActivity=, =UsageActivity=, on =WindowActivity=), their ViewModels in =terminal/=
-  (=NotesViewModel=, =TodoViewModel=), and =TerminalViewModel= has no part in them.
+- Notes, Todo, Reminders and Usage are windows of their own too: their activities are in =ui/= (=NotesActivity=,
+  =TodoActivity=, =RemindersActivity=, =UsageActivity=, on =WindowActivity=), their ViewModels in =terminal/=
+  (=NotesViewModel=, =TodoViewModel=, =RemindersViewModel=), and =TerminalViewModel= has no part in them.
 - The script editor and the shader editor are windows of their own as well: their activities are in
   =ui/editor/= (=ScriptEditorActivity=, =ShaderEditorActivity=), their ViewModels and the save and
   run actions in =terminal/= (=ScriptEditorViewModel=, =ShaderEditorViewModel=, =CodeEdits.kt=).
@@ -661,8 +661,8 @@ tab keeps the subscriptions and their settings.
   the pages' window on the Feeds tab (=GuiWindows.openFeedSettings=).
 - *Shared.* [[src:ui/WindowActivity.kt::abstract class WindowActivity][WindowActivity]] applies the theme, the font and the bars as home does, while the window
   shows; Back on a window's first page closes it (=close()=: the task and its card).
-- *One copy of the data.* =NotesViewModel= and =TodoViewModel= (in =terminal/=) work on the same
-  stores as the commands and the widgets (=NoteStore=, =TodoStore=), and their messages
+- *One copy of the data.* =NotesViewModel=, =TodoViewModel= and =RemindersViewModel= (in =terminal/=) work on the same
+  stores as the commands and the widgets (=NoteStore=, =TodoStore=, =ReminderStore=), and their messages
   ([[src:terminal/Notices.kt::class Notices][Notices]]) are written in the log, which home shows. The Feeds window reads
   =FeedRepository= itself, as the Feeds tab does, and says what it did in a snackbar.
 - *2FA codes.* =TotpActivity= keeps no ViewModel: it holds the opened =TotpVault= itself and draws

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:53]
+// LAST_UPDATED: [2026-12-14 Mon 12:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -22,7 +22,7 @@ class GuiScreensTest {
     @Test
     fun theListingIsInItsOrder() {
         assertEquals(
-            listOf("notes", "todo", "usage", "feeds", "totp", "config", "alias", "settings", "plugins", "shaders", "widgets", "setup", "tour"),
+            listOf("notes", "todo", "reminders", "usage", "feeds", "totp", "config", "alias", "settings", "plugins", "shaders", "widgets", "setup", "tour"),
             GuiScreens.names
         )
         assertTrue(GuiScreens.ALL.all { it.what.isNotBlank() })
@@ -113,7 +113,7 @@ class GuiScreensTest {
         assertEquals(GuiScreens.names, GuiScreens.offered(emptySet()).map { it.name })
         val offered = GuiScreens.offered(setOf("plugins", "tour")).map { it.name }
         assertEquals(GuiScreens.names - setOf("plugins", "tour"), offered)
-        assertTrue(GuiScreens.offered(setOf("notes", "todo", "usage", "feeds")).map { it.name }.containsAll(listOf("notes", "todo", "usage", "feeds")))
+        assertTrue(GuiScreens.offered(setOf("notes", "todo", "reminders", "usage", "feeds")).map { it.name }.containsAll(listOf("notes", "todo", "reminders", "usage", "feeds")))
     }
 
     /** Each page runs without Enter as a whole `gui <page>` line: no page's name starts another's. */
@@ -151,6 +151,8 @@ class GuiScreensTest {
         assertEquals(GuiWindow.NOTES, GuiScreens.named("Notes")?.window)
         assertEquals(GuiWindow.TODO, GuiScreens.named("todo")?.window)
         assertEquals(GuiWindow.TODO, GuiScreens.named("TODO")?.window)
+        assertEquals(GuiWindow.REMINDERS, GuiScreens.named("reminders")?.window)
+        assertEquals(GuiWindow.REMINDERS, GuiScreens.named("Reminders")?.window)
         assertEquals(GuiWindow.USAGE, GuiScreens.named("usage")?.window)
         assertEquals(GuiWindow.USAGE, GuiScreens.named("Usage")?.window)
         assertEquals(GuiWindow.FEEDS, GuiScreens.named("feeds")?.window)

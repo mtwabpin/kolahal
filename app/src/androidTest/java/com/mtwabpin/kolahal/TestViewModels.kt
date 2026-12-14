@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 17:38]
+// LAST_UPDATED: [2026-12-14 Mon 12:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -48,6 +48,9 @@ class TestViewModels : ExternalResource() {
 
     /** The same, for the Todo window. */
     fun todo(app: Application) = of { com.mtwabpin.kolahal.terminal.TodoViewModel(app) }
+
+    /** The same, for the Reminders window. */
+    fun reminders(app: Application) = of { com.mtwabpin.kolahal.terminal.RemindersViewModel(app) }
 
     /** The same, for a script editor's window. */
     fun scriptEditor(app: Application) = of { com.mtwabpin.kolahal.terminal.ScriptEditorViewModel(app) }
