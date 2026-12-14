@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-21 Sat 14:05]
+// LAST_UPDATED: [2026-12-14 Mon 12:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -60,16 +60,34 @@ object TimeSpec {
     data class Parsed(val at: LocalDateTime, val consumed: Int)
 
     /**
-     * Returns the duration in seconds when [tokens] start with one (`2h`, `in 10m`), else null.
-     * Callers add it to the real clock, because across a DST change, wall-clock math on [Parsed.at]
-     * is one hour off.
+     * Returns the duration in seconds when [tokens] start with one (`2h`, `in 10m`, `in 20 min`), else
+     * null. Callers add it to the real clock, because across a DST change, wall-clock math on
+     * [Parsed.at] is one hour off.
      */
     fun relativeSeconds(tokens: List<String>): Long? {
         val first = tokens.getOrNull(0)?.lowercase() ?: return null
         if (first == "at") return null
-        return parseDuration(
-            (if (first == "in") tokens.getOrNull(1) else first)?.lowercase() ?: return null
-        )
+        if (first == "in") return parseDuration(tokens.getOrNull(1)?.lowercase() ?: return null)
+            ?: spelledDuration(tokens.getOrNull(1), tokens.getOrNull(2))
+        return parseDuration(first)
+    }
+
+    /** A unit's words and its length in seconds, for [spelledDuration]. */
+    private val UNIT_WORDS: Map<String, Long> = buildMap {
+        for (w in listOf("s", "sec", "secs", "second", "seconds")) put(w, 1L)
+        for (w in listOf("m", "min", "mins", "minute", "minutes")) put(w, 60L)
+        for (w in listOf("h", "hr", "hrs", "hour", "hours")) put(w, 3_600L)
+        for (w in listOf("d", "day", "days")) put(w, 86_400L)
+    }
+
+    /**
+     * A number and its unit as two words (`20 min`, `2 hours`, `1 day`), in seconds, or null. Read only
+     * after `in` ([parseWhen]): `remind 2 days off` is about two days off, `remind in 2 days …` is in two days.
+     */
+    private fun spelledDuration(number: String?, unit: String?): Long? {
+        val n = number?.takeIf { it.isNotEmpty() && it.all(Char::isDigit) }?.toLongOrNull() ?: return null
+        val seconds = UNIT_WORDS[unit?.lowercase() ?: return null] ?: return null
+        return n.takeIf { it in 1..MAX_DURATION_S / seconds }?.times(seconds)
     }
 
     /** Parses a weekday: "fri", "friday" (at least three letters). */
@@ -148,7 +166,7 @@ object TimeSpec {
     val DEFAULT_TIME: LocalTime = LocalTime.of(9, 0)
 
     /**
-     * Parses the start of [tokens]: `10m`, `in 2h`, `1h30m`, `18:30`, `at 6pm`, `tomorrow 9:00`,
+     * Parses the start of [tokens]: `10m`, `in 2h`, `in 20 min`, `1h30m`, `18:30`, `at 6pm`, `tomorrow 9:00`,
      * `today 17:00`, `fri 8am`, `dec 3`, `on 3 dec 2027 at 10:00`, `2027-12-03`.
      * If the time has already passed:
      * - a clock time means tomorrow
@@ -170,7 +188,9 @@ object TimeSpec {
                 ).withNano(0), i + 1
             )
         }
-        if (first == "in") return null
+        // `in 20 min`: the number and its unit as two words.
+        if (first == "in") return spelledDuration(head, tokens.getOrNull(2))
+            ?.let { Parsed(now.plusSeconds(it).withNano(0), 3) }
 
         parseDate(tokens, i, now.toLocalDate())?.let { day ->
             var j = i + day.used

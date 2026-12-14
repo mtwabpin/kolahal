@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-21 Sat 14:05]
+// LAST_UPDATED: [2026-12-14 Mon 12:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -69,6 +69,26 @@ class TimeSpecTest {
     fun combined() = assertEquals(TimeSpec.Parsed(now.plusMinutes(90), 1), parse("1h30m stretch"))
     @Test
     fun inPrefix() = assertEquals(TimeSpec.Parsed(now.plusMinutes(5), 2), parse("in 5m x"))
+
+    /** After `in`, a number and its unit may be two words: `in 20 min call mom`. Without `in`, the number is text. */
+    @Test
+    fun inANumberAndItsUnit() {
+        assertEquals(TimeSpec.Parsed(now.plusMinutes(20), 3), parse("in 20 min call mom"))
+        assertEquals(TimeSpec.Parsed(now.plusMinutes(1), 3), parse("in 1 minute x"))
+        assertEquals(TimeSpec.Parsed(now.plusHours(2), 3), parse("in 2 hours x"))
+        assertEquals(TimeSpec.Parsed(now.plusHours(1), 3), parse("in 1 HR x"))
+        assertEquals(TimeSpec.Parsed(now.plusDays(3), 3), parse("in 3 days x"))
+        assertEquals(TimeSpec.Parsed(now.plusSeconds(30), 3), parse("in 30 sec x"))
+        assertEquals(1_200L, TimeSpec.relativeSeconds("in 20 min call mom".split(" ")))
+        assertEquals(7_200L, TimeSpec.relativeSeconds("in 2 hours".split(" ")))
+        // No unit, an unknown one, zero, or no `in`: no time.
+        assertNull(parse("in 20 call mom"))
+        assertNull(parse("in 20 weeks x"))
+        assertNull(parse("in 0 min x"))
+        assertNull(parse("in 99999999999999 days x"))
+        assertNull(parse("2 days off"))
+        assertNull(TimeSpec.relativeSeconds("2 days off".split(" ")))
+    }
     @Test
     fun clockLaterToday() =
         assertEquals(TimeSpec.Parsed(LocalDateTime.of(2026, 10, 17, 18, 30), 1), parse("18:30 gym"))
