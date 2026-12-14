@@ -93,6 +93,7 @@ can share the screen with home or another app in split screen.
 
 ```sh
 remind 10m tea            # in ten minutes
+remind in 20 min call mom # also: in 2 hours, in 3 days
 remind 1h30m stretch
 remind 18:30 gym          # today, or tomorrow if 18:30 has passed
 remind 6pm call home
@@ -108,6 +109,7 @@ remind rm 1               # cancel
 
 How Kolahal reads dates and times:
 
+- After `in`, a number and its unit can be two words: `in 20 min`, `in 2 hours`, `in 3 days`.
 - If a date has no year and has already passed this year, it means next year.
 - After a date, a number is an hour only if it comes after `at`, as in `dec 3 at 10`.
   So `remind dec 3 2 tickets` is a reminder about two tickets.
@@ -150,6 +152,29 @@ More about reminders:
   them.
 - In a reminder list, tap a line to put `remind rm …` in the prompt. Long-press it for
   **Cancel**, under **Reminder**.
+
+### Reminders screen
+
+`gui reminders` opens your reminders in a window of its own, with its own card in Recents. A tap on
+the **Reminders** widget opens it too. Going home leaves it open: switch back to it from Recents, or
+with `gui reminders` again. Typed alone, `reminders` still lists them in the log.
+
+- Reminders are listed soonest first, under **Today**, **Tomorrow** and **Later**. Repeating
+  reminders are under **Repeating**, at their next time. Each shows its text, and under it its time
+  and how it repeats ("Every Mon").
+- The field at the bottom takes what you would type after `remind`, such as `in 20 min call mom` or
+  `every mon 19:00 bins`, and shows under it when the reminder goes off. Press **Add**, or Enter, to
+  set it. If it can't read the time, it says so under the field, as `remind` does in the log. It
+  doesn't ask about a time before 6 AM: the line under the field already shows it.
+- Tap a reminder to edit it. Long-press it for **Edit**, **Snooze 10 min**, **Snooze 1 hour** and
+  **Cancel**.
+  - **Edit** changes the text and **When**, which reads a time as `remind` does (`tomorrow 9:00`,
+    `in 20 min`, `every mon 19:00`) and shows what it understood.
+  - Snooze moves the reminder later than its time. For a repeating reminder it moves this time
+    only, and the next ones stay as they were.
+  - **Cancel** shows **Undo** for a while.
+- The list follows changes made from the prompt, the widget or a plugin, and reminders that go off.
+- Back closes the window.
 
 ## Timers and alarms
 
