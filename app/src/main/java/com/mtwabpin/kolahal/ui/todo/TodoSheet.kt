@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 10:41]
+// LAST_UPDATED: [2026-12-17 Thu 17:10]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.todo
 
@@ -65,6 +65,7 @@ import com.mtwabpin.kolahal.ui.GuiSheet
 import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.ui.forms.FormDays
 import com.mtwabpin.kolahal.ui.noAutofill
+import com.mtwabpin.kolahal.ui.rememberKeyboardDown
 import com.mtwabpin.kolahal.ui.rememberSheetCloser
 import java.time.LocalDate
 import java.time.LocalTime
@@ -156,6 +157,8 @@ internal fun EditTodoSheet(
             }
         },
     ) {
+        // The day and time pickers put the keyboard down: it would come back over Remind me after OK.
+        val keyboardDown = rememberKeyboardDown()
         Text("Edit todo", style = MaterialTheme.typography.titleLarge)
         Spacer(Modifier.height(16.dp))
         TextField(
@@ -206,7 +209,10 @@ internal fun EditTodoSheet(
             DayChip("Today", day == today, "today") { day = today }
             DayChip("Tomorrow", day == tomorrow, "tomorrow") { day = tomorrow }
             val other = day?.takeIf { it != today && it != tomorrow }
-            DayChip(other?.let { TimeFormats.dayName(it, today) } ?: FormDays.PICK, other != null, "pick") { pickingDay = true }
+            DayChip(other?.let { TimeFormats.dayName(it, today) } ?: FormDays.PICK, other != null, "pick") {
+                keyboardDown()
+                pickingDay = true
+            }
             DayChip("None", day == null, "none") {
                 day = null
                 time = null
@@ -217,7 +223,10 @@ internal fun EditTodoSheet(
         SheetLabel("Time")
         FilterChip(
             selected = hasTime,
-            onClick = { pickingTime = true },
+            onClick = {
+                keyboardDown()
+                pickingTime = true
+            },
             label = { Text(time?.let { TimeFormats.clockFormat(clock24).format(it) } ?: "Pick a time…") },
             shapes = FilterChipDefaults.shapes(),
             colors = FilterChipDefaults.filterChipColors(),

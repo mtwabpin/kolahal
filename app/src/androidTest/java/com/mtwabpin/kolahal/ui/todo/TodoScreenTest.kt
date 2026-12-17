@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 15:38]
+// LAST_UPDATED: [2026-12-17 Thu 17:10]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.todo
 
@@ -10,6 +10,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
@@ -249,6 +250,8 @@ class TodoScreenTest {
         }
         // It opens on 9:00.
         compose.onNodeWithTag("todo-time-ok").performClick()
+        // The keyboard stays down after the picker, so Remind me is still where it was.
+        compose.onNodeWithTag(TodoSheetTags.DESCRIPTION).assertIsNotFocused()
         compose.onNodeWithTag(TodoSheetTags.REMIND).performScrollTo().performClick()
         compose.onNodeWithTag(TodoSheetTags.SAVE).performClick()
         val tomorrow = LocalDate.now().plusDays(1)
@@ -257,7 +260,8 @@ class TodoScreenTest {
         assertEquals(tomorrow, todo.dueDay)
         assertEquals(LocalTime.of(9, 0), todo.dueTime)
         assertEquals("About the card\nAsk for a new one", todo.description)
-        assertEquals(1, reminders.all().count { it.text == "$MARK call the bank" })
+        // The store writes Remind me first and sets its reminder after it.
+        waitUntil("its reminder") { reminders.all().count { it.text == "$MARK call the bank" } == 1 }
         compose.waitFor("the chip with its bell") {
             compose.onAllNodes(
                 hasTestTag("todo-due-$id") and hasAnyDescendant(hasContentDescription("Reminder")),

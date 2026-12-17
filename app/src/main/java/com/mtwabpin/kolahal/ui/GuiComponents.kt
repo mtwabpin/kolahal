@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 13:44]
+// LAST_UPDATED: [2026-12-17 Thu 17:10]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -99,6 +99,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
@@ -639,6 +640,18 @@ internal class SheetCloser(
             then()
         }
     }
+}
+
+/**
+ * Takes the focus from a sheet's text field, and so puts its keyboard down, for a picker dialog
+ * opened from the sheet: call it as the dialog opens, inside the sheet's content (its window has
+ * its own focus). The dialog hides the keyboard; without this it comes back a moment after OK and
+ * covers the rows under the chip, under a finger already on its way to them (Remind me).
+ */
+@Composable
+internal fun rememberKeyboardDown(): () -> Unit {
+    val focus = LocalFocusManager.current
+    return remember(focus) { { focus.clearFocus() } }
 }
 
 /** A [SheetCloser] for a sheet that [onDismiss] takes away, fully open or closed ([rememberExpandedSheetState]). */

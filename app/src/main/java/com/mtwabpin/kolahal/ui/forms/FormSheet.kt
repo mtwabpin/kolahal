@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:41]
+// LAST_UPDATED: [2026-12-17 Thu 17:10]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.forms
 
@@ -89,6 +89,7 @@ import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.ui.home.AppIcon
 import com.mtwabpin.kolahal.ui.home.SheetShown
 import com.mtwabpin.kolahal.ui.noAutofill
+import com.mtwabpin.kolahal.ui.rememberKeyboardDown
 import com.mtwabpin.kolahal.ui.rememberSheetCloser
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.widgets.PluginOwner
@@ -416,6 +417,7 @@ private fun DateField(
     onChange: (String?) -> Unit,
 ) {
     var picking by remember { mutableStateOf(false) }
+    val keyboardDown = rememberKeyboardDown()
     val day = FormDays.day(raw, today)
     val picked = FormDays.picked(field, raw, today)
     Column(Modifier.fillMaxWidth()) {
@@ -441,7 +443,10 @@ private fun DateField(
             }
             FilterChip(
                 selected = picked != null,
-                onClick = { picking = true },
+                onClick = {
+                    keyboardDown()
+                    picking = true
+                },
                 label = { Text(picked?.let { FormDays.short(it, today) } ?: FormDays.PICK) },
                 shapes = FilterChipDefaults.shapes(),
                 colors = FilterChipDefaults.filterChipColors(),
@@ -532,12 +537,16 @@ private fun TimeField(
     onChange: (String?) -> Unit,
 ) {
     var picking by remember { mutableStateOf(false) }
+    val keyboardDown = rememberKeyboardDown()
     val shown = FormTimes.shown(raw, clock24)
     Column(Modifier.fillMaxWidth()) {
         FieldLabel(label)
         FilterChip(
             selected = shown != null,
-            onClick = { picking = true },
+            onClick = {
+                keyboardDown()
+                picking = true
+            },
             label = { Text(shown ?: FormTimes.PICK) },
             shapes = FilterChipDefaults.shapes(),
             colors = FilterChipDefaults.filterChipColors(),
@@ -665,11 +674,15 @@ private fun AppField(
     onChange: (String?) -> Unit,
 ) {
     var picking by remember { mutableStateOf(false) }
+    val keyboardDown = rememberKeyboardDown()
     val app = remember(raw, apps) { raw?.let { pkg -> apps.firstOrNull { it.pkg == pkg } } }
     Column(Modifier.fillMaxWidth()) {
         FieldLabel(label)
         Surface(
-            onClick = { picking = true },
+            onClick = {
+                keyboardDown()
+                picking = true
+            },
             enabled = enabled,
             shape = TextFieldDefaults.roundedShape,
             color = MaterialTheme.colorScheme.surfaceContainerHighest,
