@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 10:41]
+// LAST_UPDATED: [2026-12-17 Thu 10:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.todo
 
@@ -381,8 +381,10 @@ class TodoScreenTest {
         store.add("$MARK call the plumber")
         show()
         compose.waitForText("$MARK call the plumber")
-        // The search takes the add field's place, at the bottom, and has the focus.
-        val add = compose.onNodeWithTag("todo-add").fetchSemanticsNode().boundsInRoot
+        // The search takes the add field's place, at the bottom, and has the focus. It starts where the
+        // row does: at the tag picker when the phone's own todos have tags.
+        val add = (compose.onAllNodes(hasTestTag("todo-tag-picker")).fetchSemanticsNodes().firstOrNull()
+            ?: compose.onNodeWithTag("todo-add").fetchSemanticsNode()).boundsInRoot
         compose.onNodeWithContentDescription("Search todos").performClick()
         val search = compose.onNodeWithTag("todo-search")
         search.assertIsFocused()
