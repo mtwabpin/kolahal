@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-14 Mon 12:14]
+// LAST_UPDATED: [2026-12-17 Thu 17:15]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -652,6 +652,7 @@ object Keys {
             "woods" to "Tall trunks in mist, with fireflies at night or motes in the sun",
             "trails" to "Fireflies as a long exposure shows them: looping trails of dashes",
             "starry" to "A still sky of countless faint stars, or ink dots on a light theme",
+            "mandala" to "A temple mandala of lotus rings and a yantra, turning slowly",
             "contour" to "A map's contour lines, slowly changing, and a touch raises a hill",
             "ink" to "A touch drops a faint cloud of ink that spreads and fades",
             "aura" to "Soft light around the edges of the screen",
