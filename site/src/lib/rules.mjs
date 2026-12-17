@@ -1,4 +1,4 @@
-// Copied from mtwabpin/kolahal-scripts (1.3.0, 2d113399ef83), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
+// Copied from mtwabpin/kolahal-scripts (1.4.0, 386747c5bfb7), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
 // The rules a Kolahal script (Lua or JavaScript) or shader (AGSL) is checked by, as plain functions of its
 // text: no file system, no compiler, no dependencies. It runs in Node and in a browser.
 //
@@ -240,7 +240,7 @@ export const SHADER_BUNDLED = [
   'mountains', 'pond', 'dunes', 'blossom', 'rain', 'snowfall', 'flurries', 'leaf-fall', 'cherry-fall', 'aurora', 'night', 'fireflies', 'meadow', 'woods', 'trails', 'starry', 'mandala',
   'contour', 'ink', 'aura', 'day-ring', 'lanterns', 'kintsugi', 'record', 'candle', 'hourglass', 'windows',
   'seismograph', 'hearts', 'hearts-fountain', 'hearts-falling', 'hearts-stream', 'hearts-poppers', 'hearts-fireworks',
-  'hearts-bounce', 'pulse', 'comet', 'breath', 'scan-line', 'spill', 'trace', 'northern-lights',
+  'hearts-bounce', 'pulse', 'comet', 'breath', 'scan-line', 'spill', 'trace', 'northern-lights', 'photo-frame',
 ];
 const SHADERS_SINCE = '0.5.17';
 // As Kolahal's ShaderMeta: how many numbers each type holds, and the uniforms Kolahal sets (KNOWN), with theirs.
@@ -281,6 +281,10 @@ const VALUE_ID = /[a-z0-9_][a-z0-9_-]*\.[a-z][a-z0-9_-]*|[a-z][a-z0-9_]*/g;
 const FPS_MAX = 30;
 const SETTLES = [0.5, 60];
 const STILL_MAX = 120;
+// As Kolahal's ShaderMeta.Image: `// @image photo Photo`, a photo the person picks, drawn through `uniform shader photo;`
+// with its size in `uniform float2 photoSize;`. One per shader; Kolahal reads it since 1.4.0.
+const IMAGE_LINE = /^([A-Za-z_]\w*)(?:\s+(.*))?$/;
+const IMAGE_SINCE = '1.4.0';
 
 // ---- helpers ------------------------------------------------------------------------------------------
 
@@ -1031,6 +1035,29 @@ function followProblem(text) {
   return null;
 }
 
+/** The header's `@image` lines, in order: their line and what follows `@image`. */
+function imageLines(code) {
+  const lines = [];
+  linesOf(code).forEach((l, i) => {
+    const m = /^\s*\/\/\s*@([A-Za-z]+)\b[ \t]*(.*)$/.exec(l);
+    if (m && m[1].toLowerCase() === 'image') lines.push({ line: i + 1, text: m[2].trim() });
+  });
+  return lines;
+}
+
+/** As ShaderMeta.image: the photo an `@image` line says ({ name, label, size }), or null when it can't be read. */
+function readImage(text) {
+  const m = IMAGE_LINE.exec(text.trim());
+  if (!m) return null;
+  const name = m[1];
+  if (name === 'content' || name in UNIFORMS || `${name}Size` in UNIFORMS) return null;
+  const label = (m[2] ?? '').trim() || name[0].toUpperCase() + name.slice(1);
+  return { name, label, size: `${name}Size` };
+}
+
+/** The photo [code]'s first `@image` line says, or null. */
+const imageOf = (code) => { const first = imageLines(code)[0]; return first ? readImage(first.text) : null; };
+
 /** As ShaderMeta: what a shader's header says, and what Kolahal makes of it (ShaderCommands.checkLines). */
 export function shaderHeader(code) {
   const tags = shaderTags(code);
@@ -1059,6 +1086,8 @@ export function shaderHeader(code) {
     onlyAfterTouch: animated && uses('touchAge') && !uses('time') && !uses('progress') && settlesRead !== null,
   };
   const seconds = String(pace.settles);
+  const image = imageOf(code);
+  const isImage = (n) => image !== null && (n === image.name || n === image.size);
   return {
     title: said('name', 'title'),
     desc: said('description', 'desc'),
@@ -1071,8 +1100,9 @@ export function shaderHeader(code) {
     once,
     params,
     uniforms,
-    sets: uniforms.map((u) => u.name).filter((n) => n in UNIFORMS),
-    unset: uniforms.map((u) => u.name).filter((n) => n !== 'content' && !(n in UNIFORMS) && !params.some((p) => p.name === n)),
+    image,
+    sets: uniforms.map((u) => u.name).filter((n) => n in UNIFORMS || isImage(n)),
+    unset: uniforms.map((u) => u.name).filter((n) => n !== 'content' && !(n in UNIFORMS) && !isImage(n) && !params.some((p) => p.name === n)),
     tilt: uses('tilt'),
     redrawn: !animated ? null
       : pace.onlyAfterTouch ? `redrawn ${FPS_MAX} times a second for ${seconds} s after a touch`
@@ -1098,11 +1128,20 @@ function shaderAppIssues(code) {
   if (sizeOf(code) > MAX_BYTES) add(1, `the file is larger than ${MAX_BYTES / 1024} KB`);
   const all = uniformsOf(code);
   if (!all.some((u) => u.name === 'content' && u.type === 'shader' && !u.array)) add(1, 'it needs \'uniform shader content;\', the surface it draws over');
+  const image = imageOf(code);
   for (const u of all) {
     if (u.name === 'content') continue;
     const count = UNIFORMS[u.name];
-    if (u.type === 'shader') add(u.line, `'${u.name}': the only shader input is content`);
+    const declared = `${u.type}${u.array ? '[]' : ''}`;
+    if (image && u.name === image.name) { if (u.type !== 'shader' || u.array) add(u.line, `'${u.name}' must be a shader, not ${declared}`); }
+    else if (image && u.name === image.size) { if (floatsOf(u) !== 2) add(u.line, `'${u.name}' must be a float2, not ${declared}`); }
+    else if (u.type === 'shader') add(u.line, `'${u.name}': the only shader inputs are content and a photo's ('// @image ${u.name} Photo')`);
     else if (count !== undefined && floatsOf(u) !== count) add(u.line, `'${u.name}' must be a ${count === 1 ? 'float' : `float${count}`}, not ${u.type}${u.array ? '[]' : ''}`);
+  }
+  if (image) {
+    const at = imageLines(code)[0].line;
+    if (!all.some((u) => u.name === image.name)) add(at, `'@image ${image.name}' needs 'uniform shader ${image.name};', the photo`);
+    if (!all.some((u) => u.name === image.size)) add(at, `'@image ${image.name}' needs 'uniform float2 ${image.size};', its size`);
   }
   const lines = paramLines(code);
   if (lines.length > PARAMS_MAX) add(lines[PARAMS_MAX].line, `it has ${lines.length} parameters, and can have ${PARAMS_MAX}`);
@@ -1110,7 +1149,7 @@ function shaderAppIssues(code) {
   for (const { line, text } of lines) {
     const p = readParam(text);
     if (!p) { add(line, `'@param ${text}' can't be read: write '@param amount 0.0..2.0 = 1.0 Title' or '@param shape a|b = a Title'`); continue; }
-    if (p.name in UNIFORMS || p.name === 'content') add(line, `'${p.name}' can't be a parameter: Kolahal sets it`);
+    if (p.name in UNIFORMS || p.name === 'content' || (image && (p.name === image.name || p.name === image.size))) add(line, `'${p.name}' can't be a parameter: Kolahal sets it`);
     else if (seen.has(p.name)) add(line, `the parameter '${p.name}' is there twice`);
     else if (!all.some((u) => u.name === p.name && floatsOf(u) === 1)) add(line, `the parameter '${p.name}' needs 'uniform float ${p.name};'`);
     seen.add(p.name);
@@ -1126,6 +1165,9 @@ function shaderAppIssues(code) {
   const still = tags.get('still');
   const t = still && toFloat(still.value);
   if (still && !(t !== null && t >= 0 && t <= STILL_MAX)) add(still.line, `${quoted('still', still.value)}: write the seconds, from 0 to ${STILL_MAX}`, 'warning');
+  const images = imageLines(code);
+  if (images.length && !image) add(images[0].line, `${quoted('image', images[0].text)}: write '@image photo Photo', a name that Kolahal doesn't set, then a label`, 'warning');
+  for (const { line, text } of images.slice(1)) add(line, `${quoted('image', text)}: a shader takes one photo, so this line is left out`, 'warning');
   return out.sort((a, b) => a.line - b.line);
 }
 
@@ -1152,6 +1194,10 @@ function shaderLibraryIssues(name, code) {
   if (params > PARAMS_OLD_MAX && requires && VERSION.test(requires) && older(requires, PARAMS_SINCE)) {
     add(tags.get('requires').line, `It has ${params} parameters, so it needs \`// @requires ${PARAMS_SINCE}\` or newer\nKolahal before ${PARAMS_SINCE} takes up to ${PARAMS_OLD_MAX}, and refuses a shader with more`);
   }
+  const image = imageOf(code);
+  if (image && requires && VERSION.test(requires) && older(requires, IMAGE_SINCE)) {
+    add(tags.get('requires').line, `It has an @image line, so it needs \`// @requires ${IMAGE_SINCE}\` or newer\nKolahal before ${IMAGE_SINCE} refuses its photo's uniform`);
+  }
   const header = shaderHeader(code);
   linesOf(code).forEach((l, i) => {
     const m = /^\s*\/\/\s*@([A-Za-z]+)\b[ \t]*(.*)$/.exec(l);
@@ -1161,6 +1207,7 @@ function shaderLibraryIssues(name, code) {
   });
   for (const u of header.uniforms) {
     if (u.name === 'content' || header.params.some((p) => p.name === u.name)) continue;
+    if (image && (u.name === image.name || u.name === image.size)) continue;
     if (!(u.name in UNIFORMS) && u.type !== 'shader') add(u.line, `uniform ${u.name}: Kolahal doesn't set it, so it stays 0\nMake it a const, or a @param`);
     if (u.color && floatsOf(u) < 3) add(u.line, `uniform ${u.name}: layout(color) needs three or four numbers`);
   }
