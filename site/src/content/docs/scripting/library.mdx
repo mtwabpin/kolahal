@@ -128,7 +128,7 @@ Some plugins keep a status line (weather, countdown, cricket and others). To sho
 pin the plugin: run `plugin pin weather`, or long-press the line.
 
 Twenty-four plugins have a [widget](#widgets) for the widgets page (weather, hn, countdown and others),
-and four [templates](#templates), each in Lua and in JavaScript, show how to make your own. Twenty-two
+and four [templates](#templates), each in Lua and in JavaScript, show how to make your own. Twenty-three
 have a [page](#pages) of their own, with more than their widget holds; template-page shows how to make one.
 
 None of the network plugins need an API key.
@@ -212,7 +212,7 @@ Twenty-four plugins have a [widget](/scripting/overview/#widgets): a card on the
 | [aqi](#aqi) | the air quality figure on a gauge, with the band's name in its color | opens its [page](#pages) |
 | [sun](#sun) | the sun on its path from sunrise to sunset, which Kolahal moves through the day | opens its [page](#pages) |
 | [crypto](#crypto) | its coins, each with its price and the day's change | on a coin: opens it on CoinGecko; elsewhere: opens its [page](#pages) |
-| [exchange](#exchange) | one unit of your currency in each of the others you chose | runs `exchange`, and home turns to the log |
+| [exchange](#exchange) | one unit of your currency in each of the others you chose | opens its [page](#pages) |
 | [hn](#hn) | the first 8 stories of the front page, with their points | on a row: opens the story; elsewhere: opens its [page](#pages) |
 | [headlines](#headlines) | the newest items of a feed you choose | on a row: opens the item; elsewhere: opens its [page](#pages) |
 | [releases](#releases) | each watched repository, with its newest release and how old it is | on a row: opens the release; elsewhere: opens its [page](#pages) |
@@ -270,7 +270,7 @@ turns to the log.
 
 ## Pages
 
-Twenty-two plugins have a [page](/scripting/api/#pages): a page of their own in Kolahal's pages
+Twenty-three plugins have a [page](/scripting/api/#pages): a page of their own in Kolahal's pages
 window, with more than their widget holds, such as a month of a habit or the whole front page. To
 open one:
 
@@ -294,6 +294,7 @@ page. A typed command writes to the log: `weather today` writes what the page sh
 | [aqi](#aqi) | the gauge, the index hour by hour over 24 hours, and a row for each pollutant | a tap |
 | [sun](#sun) | the day's length and its change since yesterday, the sun's path, the week ahead in a table, and the day length through the year; **Place** saves another place | a tap |
 | [crypto](#crypto) | its coins with their prices and the day's change, and a line for each of the first 3, over 24 hours or 7 days | a tap beside the coins |
+| [exchange](#exchange) | each of your currencies with what the amount is in it, the amount in the line under the title, and the day of the rates; **Change** converts another amount or other currencies | a tap |
 | [webnumber](#webnumber) | the number now with its change and the average of its last 60 readings, and a line of them that calls out the lowest and the highest | a tap |
 | [xkcd](#xkcd) | the comic whole, with its title text; the comic before and after, and a random one | a tap |
 | [quote](#quote) | the whole quote, which the card may cut, and who said it; **New quote** fetches another, and the card shows it too | a tap |
@@ -455,7 +456,10 @@ exchange 50 eur              # in USD
 ```
 
 Its [widget](#widgets) lists what one unit of its `from` option is in each of its `to` options. Its
-timer fills it every 6 hours; the rates change once a day.
+timer fills it every 6 hours; the rates change once a day. A tap on the card opens its
+[page](#pages), as does `gui exchange`: each currency with what the amount is in it, and
+**Change** to convert another amount or other currencies; the card keeps its options. It works in
+Kolahal 0.5.38 and later.
 
 ## ip
 
