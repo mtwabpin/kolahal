@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:04]
+// LAST_UPDATED: [2026-12-17 Thu 14:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -579,7 +579,8 @@ class ShadersScreenTest {
             assertTrue(compose.onAllNodesWithTag("formula camels", useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
             compose.onNodeWithTag("follow camels", useUnmergedTree = true).performScrollTo().performClick()
             compose.waitForNode(hasTestTag("add-formula camels"))
-            compose.onNodeWithTag("add-formula camels").performClick()
+            // Add formula comes after every value to follow: in a menu taller than its room, a scroll away.
+            compose.onNodeWithTag("add-formula camels").performScrollTo().performClick()
             val field = compose.onNodeWithTag("formula camels", useUnmergedTree = true)
             field.performScrollTo().performTextInput("battery /")
             compose.waitForText("Can't be worked out", substring = true)
@@ -909,7 +910,7 @@ class ShadersScreenTest {
             assertEquals(0, sliders())
             compose.onNodeWithTag("follow amount", useUnmergedTree = true).performClick()
             compose.waitForText("Nothing")
-            compose.onNodeWithText("Nothing").performClick()
+            compose.onNodeWithText("Nothing").performScrollTo().performClick()
             compose.waitFor("no slider") { sliders() == 1 }
             assertNull(ShaderParams.follow("snowfall", param))
         } finally {
