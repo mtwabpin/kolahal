@@ -1,9 +1,8 @@
-// LAST_UPDATED: [2026-12-17 Thu 10:41]
+// LAST_UPDATED: [2026-12-17 Thu 12:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.todo
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
@@ -824,19 +823,21 @@ private fun todoColors() = ListItemDefaults.segmentedColors(
 )
 
 /**
- * A todo's tag as a small chip after its text: the tag in the accent's second color, outlined in it,
- * as the due chip is drawn ([DueChip]); dimmed on a finished todo ([dimmed]).
+ * A todo's tag as a small chip after its text, filled as the due chip is ([DueChip]), so the row's chips
+ * share one look: `#work` in the accent's second color, which tells a tag from a date; dimmed on a
+ * finished todo ([dimmed]).
  */
 @Composable
 internal fun TagChip(tag: String, dimmed: Boolean = false, modifier: Modifier = Modifier) {
     val color = if (dimmed) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.secondary
     Text(
-        tag,
+        "#$tag",
         style = MaterialTheme.typography.labelMedium,
         color = color,
         maxLines = 1,
         modifier = modifier
-            .border(1.dp, color.copy(alpha = 0.6f), MaterialTheme.shapes.small)
+            .clip(MaterialTheme.shapes.small)
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
             .padding(horizontal = 8.dp, vertical = 2.dp)
             .semantics { contentDescription = "Tag $tag" },
     )
