@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 10:40]
+// LAST_UPDATED: [2026-12-17 Thu 10:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.todo
 
@@ -491,6 +491,40 @@ class TodoScreenTest {
         waitUntil("all") { store.tag() == null }
         compose.waitForText("$MARK plain")
         assertTrue(mine().any { it.id == work })
+    }
+
+    /**
+     * The edit sheet's Tags: a tap on a tag's chip takes it away; Add tag offers the tags that start
+     * with what is typed, and New tag for a word that is none yet; a `#tag` typed in the text is added
+     * on Save, and leaves the text.
+     */
+    @Test
+    fun theEditSheetsTagsRow() {
+        val id = store.add("$MARK call", tags = listOf("tdtestwork"))
+        store.add("$MARK seed", tags = listOf("tdtesthome"))
+        show()
+        compose.waitForText("$MARK call")
+        rowMenu("$MARK call", "Edit")
+        compose.waitForText("Edit todo")
+        compose.onNodeWithTag("${TodoSheetTags.TAGS}-tdtestwork").performScrollTo().performClick()
+        compose.waitFor("the tag taken away") {
+            compose.onAllNodes(hasTestTag("${TodoSheetTags.TAGS}-tdtestwork")).fetchSemanticsNodes().isEmpty()
+        }
+
+        compose.onNodeWithTag(TodoSheetTags.ADD_TAG).performScrollTo().performClick()
+        compose.onNodeWithTag(TodoSheetTags.NEW_TAG).performScrollTo().performTextInput("tdtestho")
+        compose.onNodeWithTag("${TodoSheetTags.NEW_TAG}-tdtesthome").performScrollTo().performClick()
+        compose.onNodeWithTag("${TodoSheetTags.TAGS}-tdtesthome").performScrollTo().assertExists()
+
+        compose.onNodeWithTag(TodoSheetTags.ADD_TAG).performScrollTo().performClick()
+        compose.onNodeWithTag(TodoSheetTags.NEW_TAG).performScrollTo().performTextInput("#TdTestNew")
+        compose.onNodeWithTag("${TodoSheetTags.NEW_TAG}-new").performScrollTo().performClick()
+        compose.onNodeWithTag("${TodoSheetTags.TAGS}-tdtestnew").performScrollTo().assertExists()
+
+        compose.onNodeWithTag(TodoSheetTags.TEXT).performScrollTo().performTextReplacement("$MARK call #tdtestextra")
+        compose.onNodeWithTag(TodoSheetTags.SAVE).performClick()
+        waitUntil("saved") { store.all().single { it.id == id }.tags == listOf("tdtesthome", "tdtestnew", "tdtestextra") }
+        assertEquals("$MARK call", store.all().single { it.id == id }.text)
     }
 
     companion object {

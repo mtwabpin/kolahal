@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 10:40]
+// LAST_UPDATED: [2026-12-17 Thu 10:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.todo
 
@@ -506,6 +506,7 @@ internal fun TodoScreen(vm: TodoViewModel, onClose: () -> Unit) {
                 todo,
                 today,
                 clock24,
+                known = known,
                 onDismiss = { editing = null },
                 onSave = { fields -> actions.save(todo, fields) },
             )

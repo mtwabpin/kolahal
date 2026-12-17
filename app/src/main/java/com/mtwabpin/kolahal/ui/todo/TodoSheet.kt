@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 10:37]
+// LAST_UPDATED: [2026-12-17 Thu 10:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.todo
 
@@ -22,6 +22,8 @@ import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.InputChip
+import androidx.compose.material3.InputChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
@@ -57,6 +59,7 @@ import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.data.TimeFormats
 import com.mtwabpin.kolahal.productivity.Todo
 import com.mtwabpin.kolahal.productivity.TodoStore
+import com.mtwabpin.kolahal.productivity.TodoTags
 import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.GuiSheet
 import com.mtwabpin.kolahal.ui.fieldColors
@@ -65,6 +68,7 @@ import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.rememberSheetCloser
 import java.time.LocalDate
 import java.time.LocalTime
+import java.util.Locale
 
 /** The test tags of the edit sheet's parts. */
 internal object TodoSheetTags {
@@ -74,21 +78,28 @@ internal object TodoSheetTags {
     const val TIME = "todo-edit-time"
     const val REMIND = "todo-edit-remind"
     const val PIN = "todo-edit-pin"
+    const val TAGS = "todo-edit-tags"
+    const val ADD_TAG = "todo-edit-add-tag"
+    const val NEW_TAG = "todo-edit-new-tag"
     const val SAVE = "todo-edit-save"
 }
 
 /**
  * A todo's edit sheet, over the list: its text, which wraps but keeps no line break; its
- * Description (optional), line breaks and all; its Due date (Today · Tomorrow · Pick a day… · None,
- * as a form's date field has them); its Time (optional), in the phone's 12- or 24-hour form; Remind
+ * Description (optional), line breaks and all; its Tags, a chip for each with × to take it away
+ * and Add tag ([TagsRow]); its Due date (Today · Tomorrow · Pick a day… · None, as a form's date
+ * field has them); its Time (optional), in the phone's 12- or 24-hour form; Remind
  * me, which makes a reminder at that time ([TodoStore]), only with a time; and Pin to top. Cancel and
  * Save are at its foot. Save, or Enter in the text, keeps it ([onSave]); empty text can't be saved.
+ * A `#tag` typed in its text is added to its tags on Save ([com.mtwabpin.kolahal.terminal.TodoActions.save]).
+ * [known]: the tags of every todo, most used first, which Add tag offers.
  */
 @Composable
 internal fun EditTodoSheet(
     todo: Todo,
     today: LocalDate,
     clock24: Boolean,
+    known: List<String>,
     onDismiss: () -> Unit,
     onSave: (TodoStore.Fields) -> Unit,
 ) {
@@ -98,6 +109,7 @@ internal fun EditTodoSheet(
     var time by remember(todo.id) { mutableStateOf(todo.dueTime) }
     var remind by remember(todo.id) { mutableStateOf(todo.remind) }
     var pinned by remember(todo.id) { mutableStateOf(todo.pinned) }
+    var tags by remember(todo.id) { mutableStateOf(todo.tags) }
     var pickingDay by remember { mutableStateOf(false) }
     var pickingTime by remember { mutableStateOf(false) }
     val ok = text.text.isNotBlank()
@@ -113,7 +125,7 @@ internal fun EditTodoSheet(
                 dueTime = time.takeIf { day != null },
                 remind = remind && hasTime,
                 pinned = pinned,
-                tags = todo.tags,
+                tags = tags,
             )
             closer.close { onSave(fields) }
         }
@@ -181,6 +193,9 @@ internal fun EditTodoSheet(
                 .testTag(TodoSheetTags.DESCRIPTION),
         )
         Spacer(Modifier.height(16.dp))
+        SheetLabel("Tags")
+        TagsRow(tags, known) { tags = it }
+        Spacer(Modifier.height(16.dp))
         SheetLabel("Due date")
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -247,6 +262,118 @@ private fun SheetLabel(label: String) {
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
     )
+}
+
+/**
+ * The sheet's Tags: a chip for each of [tags], outlined in the accent, whose tap (or its ×) takes it
+ * away, and Add tag while there is room ([TodoTags.MAX]). Add tag opens a small field under them:
+ * the tags of [known] that start with what is typed, a tap adding one, and New tag “…” for a word
+ * that is none of them yet; Enter adds what is typed. The field keeps only what a tag may hold,
+ * in lower case ([TodoTags.of]). Each change goes to [onChange].
+ */
+@Composable
+private fun TagsRow(tags: List<String>, known: List<String>, onChange: (List<String>) -> Unit) {
+    var adding by remember { mutableStateOf(false) }
+    var typed by remember { mutableStateOf("") }
+    val focus = remember { FocusRequester() }
+    val add: (String) -> Unit = { tag ->
+        onChange(TodoTags.merged(tags, listOf(tag)))
+        typed = ""
+        adding = false
+    }
+    val accent = MaterialTheme.colorScheme.secondary
+    val tagColors = InputChipDefaults.inputChipColors(
+        labelColor = accent,
+        trailingIconColor = accent,
+    )
+    val tagBorder = InputChipDefaults.inputChipBorder(enabled = true, selected = false, borderColor = accent.copy(alpha = 0.6f))
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.testTag(TodoSheetTags.TAGS),
+    ) {
+        tags.forEach { tag ->
+            InputChip(
+                selected = false,
+                onClick = { onChange(tags - tag) },
+                label = { Text(tag) },
+                trailingIcon = {
+                    Icon(
+                        painterResource(R.drawable.ic_close),
+                        contentDescription = "Remove $tag",
+                        modifier = Modifier.size(InputChipDefaults.IconSize),
+                    )
+                },
+                shapes = InputChipDefaults.shapes(),
+                colors = tagColors,
+                border = tagBorder,
+                modifier = Modifier.testTag("${TodoSheetTags.TAGS}-$tag"),
+            )
+        }
+        InputChip(
+            selected = adding,
+            onClick = { adding = !adding },
+            label = { Text("Add tag") },
+            leadingIcon = {
+                Icon(painterResource(R.drawable.ic_add), null, Modifier.size(InputChipDefaults.IconSize))
+            },
+            enabled = tags.size < TodoTags.MAX,
+            shapes = InputChipDefaults.shapes(),
+            modifier = Modifier.testTag(TodoSheetTags.ADD_TAG),
+        )
+    }
+    if (!adding) return
+    val wanted = TodoTags.of(typed)
+    val offered = known.filter { it !in tags && it.startsWith(typed) }.take(8)
+    Spacer(Modifier.height(8.dp))
+    TextField(
+        shape = TextFieldDefaults.roundedShape,
+        colors = fieldColors(),
+        value = typed,
+        // Only what a tag may hold, in lower case: a `#` typed first goes.
+        onValueChange = { v ->
+            typed = v.lowercase(Locale.ROOT).filter { it.isLetterOrDigit() || it == '-' || it == '_' }.take(TodoTags.MAX_LENGTH)
+        },
+        label = { Text("Tag") },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = { wanted?.let(add) }),
+        modifier = Modifier.noAutofill()
+            .fillMaxWidth()
+            .focusRequester(focus)
+            .testTag(TodoSheetTags.NEW_TAG),
+    )
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    if (offered.isEmpty() && (wanted == null || wanted in tags)) return
+    Spacer(Modifier.height(8.dp))
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        offered.forEach { tag ->
+            InputChip(
+                selected = false,
+                onClick = { add(tag) },
+                label = { Text(tag) },
+                shapes = InputChipDefaults.shapes(),
+                modifier = Modifier.testTag("${TodoSheetTags.NEW_TAG}-$tag"),
+            )
+        }
+        if (wanted != null && wanted !in tags && wanted !in known) InputChip(
+            selected = false,
+            onClick = { add(wanted) },
+            label = { Text("New tag “$wanted”") },
+            leadingIcon = {
+                Icon(painterResource(R.drawable.ic_add), null, Modifier.size(InputChipDefaults.IconSize))
+            },
+            shapes = InputChipDefaults.shapes(),
+            colors = InputChipDefaults.inputChipColors(
+                labelColor = MaterialTheme.colorScheme.primary,
+                leadingIconColor = MaterialTheme.colorScheme.primary,
+            ),
+            modifier = Modifier.testTag("${TodoSheetTags.NEW_TAG}-new"),
+        )
+    }
 }
 
 /** A day's chip, tagged [TodoSheetTags.DAYS] and [tag]: its check while it is the picked one, as a form's date field has them. */
