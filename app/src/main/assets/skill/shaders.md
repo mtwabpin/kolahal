@@ -1,6 +1,6 @@
 ## Shaders
 
-A shader is an AGSL program run for every pixel of home (or of the live wallpaper). It gets what is on the screen as `content` and returns each pixel's color. It has no other input.
+A shader is an AGSL program run for every pixel of home (or of the live wallpaper). It gets what is on the screen as `content` and returns each pixel's color.
 
 ### The smallest shader
 
@@ -17,7 +17,7 @@ half4 main(float2 xy) {
 }
 ```
 
-`xy` is the pixel, in pixels from the top left corner. `content.eval(xy)` gives the color there. Colors are **premultiplied**: red, green and blue are already multiplied by alpha, so mix a color in as `color * alpha`. Over a wallpaper the page can be transparent: check `a`.
+`xy` is the pixel from the top left corner. `content.eval(xy)` gives the color there. Colors are **premultiplied** (red, green and blue times alpha): mix a color in as `color * alpha`. Over a wallpaper the page can be transparent: check `a`.
 
 ### Shader header
 
@@ -39,6 +39,7 @@ Comments at the top, all optional:
 | `// @license MIT` | Its license. |
 | `// @tags glow, rain` | Search words. |
 | `// @requires 0.5.17` | The oldest Kolahal it works with. |
+| `// @image photo Photo` | A photo the user picks: `uniform shader photo;`, `uniform float2 photoSize;` (0, 0: none); `@requires 1.4.0`. |
 
 ### Uniforms
 
@@ -46,7 +47,7 @@ Declare only those you use; Kolahal sets them. A uniform of another name stays 0
 
 | Uniform | Type | What it is |
 | --- | --- | --- |
-| `content` | `shader` | what is on the screen. Required, and the only shader input |
+| `content` | `shader` | what is on the screen. Required |
 | `resolution` | `float2` | the surface's size in pixels |
 | `cell` | `float2` | one character cell's size in pixels, to size things like the text |
 | `grid` | `float2` | columns and rows of cells that fit |
@@ -80,7 +81,7 @@ uniform float shape;
 - `@param <name> <min>..<max> = <default> <title>`: a slider; with no decimal point in it (`1..8 = 3`), whole numbers. The default must be in the range.
 - `@param <name> a|b|c = a <title>`: 2 to 8 words (letters, digits, `-`), shown as buttons; the uniform gets the word's place, 0 for the first.
 - Each needs `uniform float <name>;`. Up to 24 parameters (over 8: `@requires 1.3.0`); a name can't be a uniform Kolahal sets.
-- People change them in the shader's details or with `shader set <name> <param> <value>`.
+- People change them in its details or with `shader set <name> <param> <value>`.
 - **Following a value**: end the line with `@follow <value>` (or a formula such as `@follow battery / 20`), and the parameter follows it until the user picks another. A number from Kolahal is spread over the range (a full battery is `max`); a formula's result is the value itself, kept in the range.
 
 | Value | What it is |
@@ -103,7 +104,7 @@ Screen time and `away` need usage access (`allow usage`).
 
 ### Writing AGSL that compiles
 
-Write it as Kolahal's own shaders are; they use only these forms:
+Write it as Kolahal's own shaders are:
 
 - The entry point is exactly `half4 main(float2 xy)`. Helper functions and `const` values come before it.
 - Every number in float math has a decimal point: `2.0`, `0.5`, never `2`.

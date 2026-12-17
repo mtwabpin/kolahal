@@ -403,7 +403,7 @@ Good to know:
 
 - The shader's result and what `content.eval` gives are premultiplied: red, green and blue are already
   multiplied by the alpha. `c.rgb` of a half-transparent pixel is darker than its color.
-- `uniform shader content;` is required, and it is the only shader input. A shader has no other
+- `uniform shader content;` is required, and it is the only shader input besides a [photo](#a-photo). A shader has no other
   images, files or network.
 - Look at a few pixels around each one, not hundreds. A shader that does too much work makes home slow.
 - An `@animated` shader runs over every pixel of the screen at each frame. A scene that moves slowly costs a
@@ -438,6 +438,7 @@ Comments at the top say what the shader is. All are optional:
 | `// @license MIT` | its license |
 | `// @tags glow, retro` | words that find it in Get more shaders |
 | `// @requires 0.5.17` | the oldest Kolahal it works with |
+| `// @image photo Photo` | a photo the person picks, drawn through `uniform shader photo;`. See [A photo](#a-photo) |
 
 ### Parameters
 
@@ -566,3 +567,38 @@ table it isn't drawn at all.
   phone is hard to read, and a tap misses it.
 - Use `tilt` as a place, such as an offset. `time * tilt` jumps when the phone moves.
 - A shader with `tilt` must look right at `0, 0`.
+
+### A photo
+
+A shader can show one photo that the person picks, as `photo-frame` does. One header line asks for it, and two
+uniforms take it:
+
+```glsl
+// @requires 1.4.0
+// @image photo Photo
+
+uniform shader content;
+uniform float2 resolution;
+uniform shader photo;      // the photo, in its own pixels
+uniform float2 photoSize;  // its width and height in pixels, 0, 0 while none is chosen
+
+half4 main(float2 p) {
+    if (photoSize.x <= 0.0) return content.eval(p);   // no photo yet: draw something worth seeing
+    float2 uv = p / resolution;                       // 0 to 1 over the surface
+    return photo.eval(uv * photoSize);
+}
+```
+
+The line is `// @image <uniform> <label>`: the uniform the photo is drawn through, and the label of its row in the
+shader's details, where **Choose…** opens Android's photo picker and **Remove** takes it away (`shader set <name>
+<uniform> none` does too). The size is the uniform's name with `Size` after it. Sample the photo at `u, v` from 0 to 1
+with `photo.eval(float2(u, v) * photoSize)`.
+
+- With no photo chosen, Kolahal still gives the shader one, clear, and a size of `0, 0`: draw an empty state then.
+- A shader takes one photo. A second `@image` line is left out, and `shader check` says so.
+- `shader check` says what is missing: `'@image photo' needs 'uniform shader photo;'` and the same for the size. A
+  second `uniform shader` without the line is refused.
+- A shader with `@image` says `// @requires 1.4.0`: an older Kolahal refuses its photo's uniform.
+- The photo is kept in Kolahal's own files, no larger than the screen, and the [backup file](/guides/backup/) carries
+  it. It is drawn on home, as the live wallpaper and in Lab's pictures; a widget card draws no scene that takes one.
+- Resetting the shader's parameters keeps the photo. Removing your own shader removes its photo.

@@ -27,13 +27,18 @@
 - A choice word starts with a letter or digit and has at most 20 characters; no two are the same in any case; the default is one of them written exactly.
 - A `@follow` that can't be read is left out without a word. A formula can say `value` for the value it follows; its result is whole for a whole-number slider. A followed parameter glides to a new value over 2 seconds.
 
+### A photo
+
+`// @image photo Photo` (one per shader) gives it a photo the user picks in its settings. `photo` is in the photo's own pixels: sample `photo.eval(float2(u, v) * photoSize)` for `u`, `v` from 0 to 1. With none chosen, `photoSize` is `0, 0` and `photo` is clear: draw an empty state. A card draws no scene with a photo.
+
 ### What Kolahal refuses, and what it says
 
 Before the compiler, `problems` stop a shader. The editor shows **Saved · can't be used:** and the problem, with its line; home logs "Shader <name> can't be used" once. The texts:
 
 - `the file is larger than 64 KB`
 - `it needs 'uniform shader content;', the surface it draws over`
-- `'img': the only shader input is content` (another `uniform shader`)
+- `'img': the only shader inputs are content and a photo's ('// @image img Photo')` (another `uniform shader`)
+- `'@image photo' needs 'uniform shader photo;', the photo` (and `needs 'uniform float2 photoSize;', its size`)
 - `'resolution' must be a float2, not float` (a known uniform of another type, or an array)
 - `it has 25 parameters, and can have 24` (Kolahal before 1.3.0: `it has 9 parameters, and can have 8`)
 - `'@param …' can't be read: write '@param amount 0.0..2.0 = 1.0 Title' or '@param shape a|b = a Title'`
@@ -41,7 +46,7 @@ Before the compiler, `problems` stop a shader. The editor shows **Saved · can't
 - `the parameter 'amount' is there twice`
 - `the parameter 'amount' needs 'uniform float amount;'`
 
-These lines are left out, and the shader still works: `@fps` that isn't a whole number from 1 to 30, `@settles` that isn't 0.5 to 60. A `@once` that isn't a number makes no one-off; one outside 1 to 10 is brought into that range. `@once` makes it animated by itself. Words in `@suits` it can't read are left out.
+These lines are left out, and the shader still works: `@fps` that isn't a whole number from 1 to 30, `@settles` that isn't 0.5 to 60. A `@once` that isn't a number makes no one-off; one outside 1 to 10 is brought into that range. `@once` makes it animated by itself. Words in `@suits` it can't read are left out. So is an `@image` that names a uniform Kolahal sets, and a second `@image`.
 
 Kolahal turns a shader off at the next start if Kolahal stopped or hung while it was on in its first 10 seconds, and after three such times turns `screen.shader` off. Two fingers held still for a second turn a shader off.
 
