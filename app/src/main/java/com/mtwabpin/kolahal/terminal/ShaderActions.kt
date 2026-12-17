@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 21:24]
+// LAST_UPDATED: [2026-12-17 Thu 22:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -335,13 +335,17 @@ class ShaderActions(
         host.fileOp("Saving the photo") { ShaderImages.pick(context, name, image.name, uri) }
     }
 
-    /** Removes shader [name]'s photo [image]. Undo puts it back. */
+    /**
+     * Removes shader [name]'s photo [image]. Undo puts it back. One whose photo is optional draws in the theme's colors
+     * again, and the line says so.
+     */
     fun removePhoto(name: String, image: ShaderMeta.Image) {
         host.fileOp("Removing the photo") {
             val bytes = ShaderImages.bytes(context, name)[image.name] ?: return@fileOp
             if (!ShaderImages.remove(context, name, image.name)) return@fileOp
             host.notice(
-                "Removed the ${image.label.lowercase()} of $name",
+                "Removed the ${image.label.lowercase()} of $name" +
+                    if (image.required) "" else "\n${ShaderCommands.THEME_COLORS_AGAIN}",
                 undo = { host.io { ShaderImages.restore(context, name, image.name, bytes) } },
             )
         }

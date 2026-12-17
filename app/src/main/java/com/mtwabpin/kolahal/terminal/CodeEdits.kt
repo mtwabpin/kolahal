@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-03 Thu 23:22]
+// LAST_UPDATED: [2026-12-17 Thu 22:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -214,7 +214,7 @@ class ShaderEdits(context: Context) {
             val check = Shaders.check(app, name)
             CodeSave.Done(
                 check = if (check == null || inFolder == null) check
-                else with(check) { Shaders.Check(problem, sets, unset, animated, params, pace, listOf(inFolder) + warnings, line) },
+                else with(check) { Shaders.Check(problem, sets, unset, animated, params, pace, listOf(inFolder) + warnings, line, image) },
             )
         } catch (e: Exception) {
             CodeSave.Failed(e.message ?: e.javaClass.simpleName)

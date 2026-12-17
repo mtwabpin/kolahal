@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 21:24]
+// LAST_UPDATED: [2026-12-17 Thu 22:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -208,8 +208,9 @@ class ShaderCommands(
         when (value?.lowercase()) {
             null -> info(CHOOSE_PHOTO, LogContext.of(LogContext.RUN to "gui shaders $name"))
             NO_PHOTO ->
-                if (ShaderImages.remove(context, name, image.name)) info("$name: ${image.name} $NO_PHOTO")
-                else info("$name has no ${image.label.lowercase()}")
+                if (ShaderImages.remove(context, name, image.name)) {
+                    info("$name: ${image.name} $NO_PHOTO" + if (image.required) "" else "\n$THEME_COLORS_AGAIN")
+                } else info("$name has no ${image.label.lowercase()}")
             else -> error(
                 "${image.name} is a photo\nChoose it in the shader's settings\n'shader set $name ${image.name} $NO_PHOTO' removes it",
                 LogContext.of(LogContext.RUN to "gui shaders $name"),
@@ -217,12 +218,15 @@ class ShaderCommands(
         }
     }
 
-    /** The line of [name]'s photo, as `shader set <name>` lists it with the parameters: set or none. */
+    /**
+     * The line of [name]'s photo, as `shader set <name>` lists it with the parameters: set or none, and under it
+     * whether it is optional (the theme colors without one) or required.
+     */
     private fun photoLine(name: String, image: ShaderMeta.Image) = out(
         "${image.name} ${if (ShaderImages.has(context, name, image.name)) "set" else NO_PHOTO}",
         LogContext.of(
             LogContext.RUN to "gui shaders $name",
-            LogContext.DESC to "${image.label} · a photo",
+            LogContext.DESC to "${image.label} · ${photoKind(image)}",
         ) + LogContext.ITEM,
     )
 
@@ -495,6 +499,18 @@ class ShaderCommands(
         /** The word for no photo: `shader set <name> <image> none` removes it. */
         const val NO_PHOTO = "none"
 
+        /** What an optional photo's shader draws without one, and the hint after one is removed. */
+        const val THEME_COLORS = "Theme colors"
+        const val THEME_COLORS_AGAIN = "Back to the theme colors"
+
+        /** What a shader's photo is, for `shader set <name>`: optional, drawn in the theme colors without one, or required. */
+        internal fun photoKind(image: ShaderMeta.Image): String =
+            if (image.required) "a photo, required" else "a photo, optional: ${THEME_COLORS.lowercase()} without one"
+
+        /** How `shader check` read the header's `@image` line: the uniform, the label and whether it is required. */
+        internal fun photoRead(image: ShaderMeta.Image): String =
+            "Photo: ${image.name}, label \"${image.label}\", ${if (image.required) ShaderMeta.REQUIRED else "optional"}"
+
         val SUBCOMMANDS =
             listOf("ls", "use", "on", "off", "set", "reset", "follow", "values", "play", "words", "get", "check", "reload", "edit", "save", "rm")
 
@@ -558,6 +574,7 @@ class ShaderCommands(
             if (Shaders.supported) "compiles" else "$NO_PROBLEMS · $toCompile",
             check.sets.takeIf { it.isNotEmpty() }?.let { "Kolahal sets: ${it.joinToString()}" },
             check.unset.takeIf { it.isNotEmpty() }?.let { "Not set by Kolahal, so 0: ${it.joinToString()}" },
+            check.image?.let(::photoRead),
             check.params.takeIf { it.isNotEmpty() }
                 ?.let { all -> "Parameters: ${all.joinToString { "${it.name} ${it.range}" }}" },
             if (check.animated) "Animated: ${redrawn(check.pace)}" else null,

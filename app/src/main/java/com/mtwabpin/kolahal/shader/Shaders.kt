@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 21:24]
+// LAST_UPDATED: [2026-12-17 Thu 22:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -222,7 +222,8 @@ object Shaders {
     /**
      * What checking a shader found: its [problem] (null: none), the uniforms Kolahal [sets], those left [unset],
      * its [params], how often it is drawn while it moves ([pace]), and the header's lines that were left out ([warnings]).
-     * [line]: the line of the problem, counted from 1, when the compiler names one.
+     * [line]: the line of the problem, counted from 1, when the compiler names one. [image]: its photo, as the header's
+     * `@image` line was read (optional or required).
      */
     class Check(
         val problem: String?,
@@ -233,6 +234,7 @@ object Shaders {
         val pace: ShaderClock.Pace = ShaderClock.Pace.DEFAULT,
         val warnings: List<String> = emptyList(),
         val line: Int? = null,
+        val image: ShaderMeta.Image? = null,
     )
 
     /** Compiles shader [name] and reads its uniforms. Null when it can't be read. Not on the main thread. */
@@ -249,6 +251,7 @@ object Shaders {
             ShaderClock.Pace.of(meta),
             ShaderMeta.warnings(source),
             fault?.line,
+            meta.image,
         )
     }
 

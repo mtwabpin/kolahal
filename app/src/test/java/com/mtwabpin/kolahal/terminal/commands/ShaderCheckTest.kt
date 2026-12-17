@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-24 Tue 13:43]
+// LAST_UPDATED: [2026-12-17 Thu 22:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -62,6 +62,23 @@ class ShaderCheckTest {
         val check = Shaders.Check(null, meta.uniforms.map { it.name }.filter { it in ShaderMeta.KNOWN }, meta.unset(), meta.animated)
         val lines = ShaderCommands.checkLines(check)
         assertTrue(lines.toString(), "Kolahal sets: corner, cutout" in lines)
+    }
+
+    /** How the `@image` line was read: its uniform, its label, and optional or required; nothing without one. */
+    @Test
+    fun itSaysHowThePhotoWasRead() {
+        fun lines(line: String): List<String> {
+            val meta = ShaderMeta.parse("$line\nuniform shader content; uniform shader photo; uniform float2 photoSize;")
+            return ShaderCommands.checkLines(Shaders.Check(null, meta.sets(), meta.unset(), meta.animated, image = meta.image))
+        }
+        assertTrue(lines("// @image photo Photo").toString(), "Photo: photo, label \"Photo\", optional" in lines("// @image photo Photo"))
+        assertTrue(
+            lines("// @image photo Your photo required").toString(),
+            "Photo: photo, label \"Your photo\", required" in lines("// @image photo Your photo required"),
+        )
+        assertTrue(lines("").none { it.startsWith("Photo:") })
+        assertEquals("a photo, optional: theme colors without one", ShaderCommands.photoKind(ShaderMeta.Image("photo", "Photo")))
+        assertEquals("a photo, required", ShaderCommands.photoKind(ShaderMeta.Image("photo", "Photo", required = true)))
     }
 
     /** `shader values`: a value on each line, and a row of days or blocks on one. */
