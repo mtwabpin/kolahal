@@ -127,22 +127,25 @@ version bump + notes/X.Y.Z.md ── commit, tag vX.Y.Z ── push branch, mast
      change to the build file, the manifests or what the Play build leaves out.
 4. Commit =Version X.Y.Z (versionCode N)= with the notes and the coverage figure. First check that
    GitHub's master is in the branch (=git fetch origin master && git merge-base --is-ancestor
-   FETCH_HEAD HEAD=): a commit made on master since the branch left it makes the push of step 5
+   FETCH_HEAD HEAD=): a commit made on master since the branch left it makes the push of step 6
    fail as a whole. Merge master into the branch then, never force the push.
-5. Tag it and push the branch, master and the tag together:
+5. The plugin repositories (=kolahal-scripts= and =kolahal-scripts-template=), first: move each
+   one's =main= up to its =X.Y.Z= branch and push it (=git push origin origin/X.Y.Z:main=, a
+   fast-forward: =main= has no commits of its own). Kolahal X.Y.Z reads the site's =X.Y.Z/= folder,
+   built from that branch; =main= is the root, which every Kolahal up to 0.5.16 reads, and which a
+   newer one reads when a source has no folder for its version. Pushing them before the app is
+   safe: a plugin says the Kolahal it needs in its =@requires=, so an older Kolahal leaves alone
+   what it can't run. The branch stays, for fixes to that version's plugins.
+6. Tag it and push the branch, master and the tag together:
    =git tag -s vX.Y.Z -m "Version X.Y.Z"= and =git push --atomic origin X.Y.Z X.Y.Z:master vX.Y.Z=.
    One push lets the Build workflow see the Release run and skip the same build. Watch the run:
    =gh run watch=. It publishes the GitHub release by itself.
-6. Google Play: when the upload is set up (=PLAY_WIF_PROVIDER=, =PLAY_SERVICE_ACCOUNT=), the run puts
+7. Google Play: when the upload is set up (=PLAY_WIF_PROVIDER=, =PLAY_SERVICE_ACCOUNT=), the run puts
    the bundle on the testing track, with =notes/X.Y.Z-play.txt= as its notes, sent for review
    (=PLAY_SEND_FOR_REVIEW=) or as a draft to roll out in Play Console.
    By hand, when the upload isn't set up or failed: download the bundle (=gh run download <run
    id> -n kolahal-X.Y.Z-play=), upload it in Play Console, and paste the notes.
-7. Check the website deployed (the Website workflow) and its install button works.
-8. The shared scripts (the =kolahal-scripts= repository): merge its =X.Y.Z= branch into =main= and push
-   =main=. Kolahal X.Y.Z reads the site's =X.Y.Z/= folder, built from that branch; =main= is the root,
-   which every Kolahal up to 0.5.16 reads, and which a newer one reads when a source has no folder
-   for its version. The branch stays, for fixes to that version's scripts.
+8. Check the website deployed (the Website workflow) and its install button works.
 9. The post, when there is one: a page of the website, =site/src/content/docs/blog/X-Y-Z.mdx= (dashes:
    the site drops dots from addresses), with a =date= in its front matter, its pictures under
    =site/src/assets/blog/X-Y-Z/= shown with =Shots=, and =prev: false= in its front matter. Its line
