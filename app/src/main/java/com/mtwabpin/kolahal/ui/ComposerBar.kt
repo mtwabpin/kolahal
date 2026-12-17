@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 15:22]
+// LAST_UPDATED: [2026-12-17 Thu 15:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -126,10 +126,13 @@ internal fun ComposerAdd(
 ) {
     val dimContainer = MaterialTheme.colorScheme.surfaceContainerHighest
     val dimContent = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-    val colors = if (ready) IconButtonDefaults.filledIconButtonColors(
+    // From the theme's colors with only the dimmed ones changed: filledIconButtonColors(…) with
+    // arguments takes the + from the text around (contentColorFor of no color), not onPrimary.
+    val theme = IconButtonDefaults.filledIconButtonColors()
+    val colors = if (ready) theme.copy(
         disabledContainerColor = dimContainer,
         disabledContentColor = dimContent,
-    ) else IconButtonDefaults.filledIconButtonColors(
+    ) else theme.copy(
         containerColor = dimContainer,
         contentColor = dimContent,
         disabledContainerColor = dimContainer,

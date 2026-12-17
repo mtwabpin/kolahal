@@ -1,13 +1,16 @@
-// LAST_UPDATED: [2026-12-17 Thu 14:39]
+// LAST_UPDATED: [2026-12-17 Thu 15:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.todo
 
 import android.app.Application
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -34,6 +37,8 @@ import com.mtwabpin.kolahal.productivity.ReminderStore
 import com.mtwabpin.kolahal.productivity.TodoSort
 import com.mtwabpin.kolahal.productivity.TodoStore
 import com.mtwabpin.kolahal.terminal.TodoViewModel
+import com.mtwabpin.kolahal.ui.theme.Term
+import com.mtwabpin.kolahal.ui.theme.schemeFrom
 import com.mtwabpin.kolahal.waitFor
 import com.mtwabpin.kolahal.waitForText
 import com.mtwabpin.kolahal.waitUntil
@@ -46,6 +51,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.time.LocalDate
 import java.time.LocalTime
+import kotlin.math.abs
 
 /**
  * Todo (`gui todo`): adding with Enter or Add, a long todo that wraps, a tap that ticks and unticks,
@@ -472,6 +478,36 @@ class TodoScreenTest {
         add.assertIsNotEnabled()
         field.assertIsFocused()
     }
+
+    /**
+     * Add, on with text, draws its + in the theme's on-color for the accent (`onPrimary`: Rosé Pine's
+     * dark background on its rose), not in the text color around it, which a colors call given only the
+     * dimmed colors had put there.
+     */
+    @Test
+    fun addDrawsItsPlusInTheAccentsOnColor() {
+        show()
+        compose.waitForText("Add a todo")
+        val field = compose.onNodeWithTag("todo-add")
+        field.performClick()
+        field.performTextInput("$MARK contrast")
+        val add = compose.onNodeWithTag("todo-add-button")
+        add.assertIsEnabled()
+        compose.waitForIdle()
+        val scheme = schemeFrom(Term.palette)
+        val image = add.captureToImage().toPixelMap()
+        fun count(color: Color) = (0 until image.height).sumOf { y ->
+            (0 until image.width).count { x -> near(image[x, y], color) }
+        }
+        val plus = count(scheme.onPrimary)
+        assertTrue("no + pixels in onPrimary ${scheme.onPrimary}", plus > 20)
+        if (!near(scheme.onPrimary, Term.palette.fg)) {
+            assertEquals("+ pixels in the text color", 0, count(Term.palette.fg))
+        }
+    }
+
+    private fun near(a: Color, b: Color) =
+        abs(a.red - b.red) < 0.03f && abs(a.green - b.green) < 0.03f && abs(a.blue - b.blue) < 0.03f
 
     /** A write from the prompt, the widget or a script shows at once. */
     @Test
