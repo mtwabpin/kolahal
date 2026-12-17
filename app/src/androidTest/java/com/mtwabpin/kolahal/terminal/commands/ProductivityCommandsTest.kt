@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-14 Mon 16:01]
+// LAST_UPDATED: [2026-12-17 Thu 11:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -129,7 +129,7 @@ class ProductivityCommandsTest {
     fun todoUsageErrors() {
         run("todo add pctest bread")
         val t = todo("pctest bread")
-        assertEquals(listOf("Usage: todo add <text> [due <when>]"), run("todo add"))
+        assertEquals(listOf("Usage: todo add <text> [#tag] [due <when>]"), run("todo add"))
         assertEquals(listOf("Usage: todo done <n>"), run("todo done"))
         assertEquals(listOf("Usage: todo rm <n>"), run("todo rm"))
         assertEquals(listOf("Usage: todo edit <n> <new text>"), run("todo edit #${t.id}"))

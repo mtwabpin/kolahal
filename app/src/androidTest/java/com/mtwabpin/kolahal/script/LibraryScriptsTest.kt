@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 08:28]
+// LAST_UPDATED: [2026-12-17 Thu 11:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -953,7 +953,7 @@ class LibraryScriptsTest {
         fun row(code: String, rate: String) = mapOf("title" to code, "trailing" to rate)
         fun card(title: String, vararg rows: Map<String, String>) = mapOf(
             "title" to title, "icon" to "money", "items" to rows.toList(), "empty" to "No rates",
-            "tap" to mapOf("args" to "", "page" to "log"), "staleAfter" to 43_200.0,
+            "tap" to mapOf("args" to "rates", "page" to "plugin", "label" to "Show the rates"), "staleAfter" to 43_200.0,
         )
         run("exchange.js", event = forWidget, before = rates)
         assertEquals(emptyList<LogEntry>(), lines())

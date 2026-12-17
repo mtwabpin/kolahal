@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 10:37]
+// LAST_UPDATED: [2026-12-17 Thu 11:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -54,7 +54,7 @@ class HelpTest {
         }
         val todo = rows.single { it.text == "todo" }
         assertEquals(
-            "<text> · add · done · undo · edit · due · pin · unpin · rm <n> · all · clear",
+            "<text> · #tag · add · done · undo · edit · due · pin · unpin · tag · untag · rm <n> · all · clear",
             todo.ctx.values[LogContext.ARGS]
         )
     }
