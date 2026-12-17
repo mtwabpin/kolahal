@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 16:34]
+// LAST_UPDATED: [2026-12-17 Thu 13:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -24,7 +24,6 @@ import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenuGroup
-import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChipDefaults
@@ -57,6 +56,8 @@ import com.mtwabpin.kolahal.ui.CountChip
 import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.Labeled
 import com.mtwabpin.kolahal.ui.LabeledIconButton
+import com.mtwabpin.kolahal.ui.MenuPopup
+import com.mtwabpin.kolahal.ui.inViewAtOpen
 import com.mtwabpin.kolahal.ui.rememberSheetCloser
 
 /*
@@ -93,7 +94,7 @@ internal fun FilterAndSort(
         }
         Box {
             LabeledIconButton(R.drawable.ic_sort, "Sort", onClick = { sorting = true })
-            DropdownMenuPopup(expanded = sorting, onDismissRequest = { sorting = false }) {
+            MenuPopup(expanded = sorting, onDismissRequest = { sorting = false }) {
                 DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
                     // The theme's accent, as in IntervalSelector.
                     val colors = MenuDefaults.selectableItemColors(
@@ -107,6 +108,7 @@ internal fun FilterAndSort(
                             text = { Text(s.label) },
                             shapes = MenuDefaults.itemShape(i, ScriptSort.entries.size),
                             colors = colors,
+                            modifier = Modifier.inViewAtOpen(s == sort),
                         )
                     }
                 }

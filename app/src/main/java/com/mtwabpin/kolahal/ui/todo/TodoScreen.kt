@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 12:01]
+// LAST_UPDATED: [2026-12-17 Thu 13:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.todo
 
@@ -35,7 +35,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.InputChip
@@ -107,10 +106,12 @@ import com.mtwabpin.kolahal.terminal.TodoViewModel
 import com.mtwabpin.kolahal.ui.CommandScreen
 import com.mtwabpin.kolahal.ui.EmptyNote
 import com.mtwabpin.kolahal.ui.LabeledIconButton
+import com.mtwabpin.kolahal.ui.MenuPopup
 import com.mtwabpin.kolahal.ui.NoMatchNote
 import com.mtwabpin.kolahal.ui.SearchField
 import com.mtwabpin.kolahal.ui.animatedItem
 import com.mtwabpin.kolahal.ui.fieldColors
+import com.mtwabpin.kolahal.ui.inViewAtOpen
 import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.produceIo
 import com.mtwabpin.kolahal.ui.rememberNoticeSnackbar
@@ -263,7 +264,7 @@ internal fun TodoScreen(vm: TodoViewModel, onClose: () -> Unit) {
             if (!searching) LabeledIconButton(R.drawable.ic_search, "Search todos", onClick = { searching = true })
             Box {
                 LabeledIconButton(R.drawable.ic_sort, "Sort", onClick = { sorting = true })
-                DropdownMenuPopup(expanded = sorting, onDismissRequest = { sorting = false }) {
+                MenuPopup(expanded = sorting, onDismissRequest = { sorting = false }) {
                     DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
                         // The theme's accent, as the Plugins tab's Sort has it.
                         val colors = MenuDefaults.selectableItemColors(
@@ -280,7 +281,7 @@ internal fun TodoScreen(vm: TodoViewModel, onClose: () -> Unit) {
                                 text = { Text(s.label) },
                                 shapes = MenuDefaults.itemShape(i, TodoSort.entries.size),
                                 colors = colors,
-                                modifier = Modifier.testTag("todo-sort-${s.key}"),
+                                modifier = Modifier.inViewAtOpen(s == sort).testTag("todo-sort-${s.key}"),
                             )
                         }
                     }
@@ -288,7 +289,7 @@ internal fun TodoScreen(vm: TodoViewModel, onClose: () -> Unit) {
             }
             Box {
                 LabeledIconButton(R.drawable.ic_more_vert, "More options", onClick = { menu = true })
-                DropdownMenuPopup(expanded = menu, onDismissRequest = { menu = false }) {
+                MenuPopup(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
                         DropdownMenuItem(
                             text = { Text("Delete finished") },
@@ -698,7 +699,7 @@ private fun TodoMenu(
     val open = !todo.done
     val moves = open && showMoves
     val count = (if (open) 2 else 0) + 1 + (if (moves) 2 else 0) + 1
-    DropdownMenuPopup(expanded = expanded, onDismissRequest = onDismiss) {
+    MenuPopup(expanded = expanded, onDismissRequest = onDismiss) {
         DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
             var i = 0
             if (open) {
@@ -871,7 +872,7 @@ private fun TagPicker(tag: String?, counts: List<Pair<String, Int>>, open: Int, 
                     .size(18.dp),
             )
         }
-        DropdownMenuPopup(expanded = expanded, onDismissRequest = { expanded = false }) {
+        MenuPopup(expanded = expanded, onDismissRequest = { expanded = false }) {
             DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
                 // The theme's accent, as Sort has it.
                 val colors = MenuDefaults.selectableItemColors(
@@ -890,7 +891,7 @@ private fun TagPicker(tag: String?, counts: List<Pair<String, Int>>, open: Int, 
                         trailingContent = { Text(count.toString(), style = MaterialTheme.typography.labelMedium) },
                         shapes = MenuDefaults.itemShape(i, choices.size),
                         colors = colors,
-                        modifier = Modifier.testTag("todo-tag-menu-" + (choice ?: "all")),
+                        modifier = Modifier.inViewAtOpen(choice == tag).testTag("todo-tag-menu-" + (choice ?: "all")),
                     )
                 }
             }

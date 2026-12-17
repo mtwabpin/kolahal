@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:37]
+// LAST_UPDATED: [2026-12-17 Thu 13:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reference
 
@@ -33,7 +33,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenuGroup
-import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalToggleButton
 import androidx.compose.material3.HorizontalDivider
@@ -89,6 +88,8 @@ import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.terminal.TimeMode
 import com.mtwabpin.kolahal.ui.BackButton
+import com.mtwabpin.kolahal.ui.MenuPopup
+import com.mtwabpin.kolahal.ui.inViewAtOpen
 import com.mtwabpin.kolahal.ui.rememberTurn
 import com.mtwabpin.kolahal.ui.home.LogLine
 import com.mtwabpin.kolahal.ui.home.rememberLineIndents
@@ -560,7 +561,7 @@ private fun ExampleDropdown(
                     .rotate(turn)
             )
         }
-        DropdownMenuPopup(expanded = open, onDismissRequest = { open = false }) {
+        MenuPopup(expanded = open, onDismissRequest = { open = false }) {
             DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
                 // The theme's accent, as in the app's other menus (Material's default is the work profile's color here).
                 val colors = MenuDefaults.selectableItemColors(
@@ -577,7 +578,7 @@ private fun ExampleDropdown(
                         text = { Text(name) },
                         shapes = MenuDefaults.itemShape(i, choices.size),
                         colors = colors,
-                        modifier = Modifier.testTag("$tag $name"),
+                        modifier = Modifier.inViewAtOpen(i == selected).testTag("$tag $name"),
                     )
                 }
             }

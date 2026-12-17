@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-14 Mon 12:25]
+// LAST_UPDATED: [2026-12-17 Thu 13:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
@@ -25,7 +25,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenuGroup
-import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -75,6 +74,7 @@ import com.mtwabpin.kolahal.feeds.FeedItem
 import com.mtwabpin.kolahal.feeds.FeedRepository
 import com.mtwabpin.kolahal.feeds.FeedScheduler
 import com.mtwabpin.kolahal.feeds.feedSearchWords
+import com.mtwabpin.kolahal.ui.MenuPopup
 import com.mtwabpin.kolahal.ui.animatedItem
 import com.mtwabpin.kolahal.ui.animatedItemsIndexed
 import com.mtwabpin.kolahal.ui.CommandScreen
@@ -83,6 +83,7 @@ import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.ListReach
 import com.mtwabpin.kolahal.ui.PageHint
 import com.mtwabpin.kolahal.ui.SearchTopBar
+import com.mtwabpin.kolahal.ui.inViewAtOpen
 import com.mtwabpin.kolahal.ui.produceIo
 import com.mtwabpin.kolahal.ui.theme.navigationBarScrim
 import kotlinx.coroutines.CancellationException
@@ -747,7 +748,7 @@ private fun FeedPicker(feeds: List<FeedInfo>, feed: FeedInfo?, allUnread: Int, o
             Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             Icon(painterResource(R.drawable.ic_expand_more), null, Modifier.size(ButtonDefaults.IconSize))
         }
-        DropdownMenuPopup(expanded = open, onDismissRequest = { open = false }) {
+        MenuPopup(expanded = open, onDismissRequest = { open = false }) {
             DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
                 // The theme's accent, as in the shader editor's Follow menu.
                 val colors = MenuDefaults.selectableItemColors(
@@ -768,7 +769,7 @@ private fun FeedPicker(feeds: List<FeedInfo>, feed: FeedInfo?, allUnread: Int, o
                         } else null,
                         shapes = MenuDefaults.itemShape(i, rows.size),
                         colors = colors,
-                        modifier = Modifier.testTag(FEED_MENU_ITEM_TAG),
+                        modifier = Modifier.inViewAtOpen(id == feed?.id).testTag(FEED_MENU_ITEM_TAG),
                     )
                 }
             }

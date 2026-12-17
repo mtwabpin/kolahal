@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:37]
+// LAST_UPDATED: [2026-12-17 Thu 13:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -40,7 +40,6 @@ import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenuGroup
-import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalToggleButton
 import androidx.compose.material3.FilterChip
@@ -1043,7 +1042,7 @@ internal fun IntervalSelector(
                             .rotate(turn)
                     )
                 }
-                DropdownMenuPopup(expanded = open, onDismissRequest = { open = false }) {
+                MenuPopup(expanded = open, onDismissRequest = { open = false }) {
                     DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
                         // Use the theme's accent, like switches and tabs. Material's default is tertiaryContainer, which is the work profile's color here.
                         val colors = MenuDefaults.selectableItemColors(
@@ -1060,6 +1059,7 @@ internal fun IntervalSelector(
                                 text = { Text(name) },
                                 shapes = MenuDefaults.itemShape(i, choices.size),
                                 colors = colors,
+                                modifier = Modifier.inViewAtOpen(minutes == selected),
                             )
                         }
                     }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:36]
+// LAST_UPDATED: [2026-12-17 Thu 13:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.totp
 
@@ -30,7 +30,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -78,6 +77,7 @@ import com.mtwabpin.kolahal.totp.TotpListStyle
 import com.mtwabpin.kolahal.ui.CommandScreen
 import com.mtwabpin.kolahal.ui.EmptyNote
 import com.mtwabpin.kolahal.ui.LabeledIconButton
+import com.mtwabpin.kolahal.ui.MenuPopup
 import com.mtwabpin.kolahal.ui.NoMatchNote
 import com.mtwabpin.kolahal.ui.PageWay
 import com.mtwabpin.kolahal.ui.SearchField
@@ -719,7 +719,7 @@ private fun AccountMenu(
     onMove: (Int) -> Unit,
     onRemove: () -> Unit,
 ) {
-    DropdownMenuPopup(expanded = expanded, onDismissRequest = onDismiss) {
+    MenuPopup(expanded = expanded, onDismissRequest = onDismiss) {
         DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
             DropdownMenuItem(
                 text = { Text("Rename") },

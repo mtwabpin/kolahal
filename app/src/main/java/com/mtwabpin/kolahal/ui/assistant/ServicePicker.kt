@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:37]
+// LAST_UPDATED: [2026-12-17 Thu 13:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.assistant
 
@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenuGroup
-import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
@@ -50,6 +49,8 @@ import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.assistant.Service
 import com.mtwabpin.kolahal.assistant.Services
 import com.mtwabpin.kolahal.ui.ConnectedChoices
+import com.mtwabpin.kolahal.ui.MenuPopup
+import com.mtwabpin.kolahal.ui.inViewAtOpen
 import com.mtwabpin.kolahal.ui.rememberTurn
 
 /** What a screen reader says the picker's button does; the service and model in use follow it. */
@@ -186,7 +187,7 @@ private fun ModelItem(s: Service, id: String, i: Int, count: Int, service: Servi
             selectedContainerColor = MaterialTheme.colorScheme.primary,
             selectedTextColor = MaterialTheme.colorScheme.onPrimary,
         ),
-        modifier = Modifier.testTag("model ${s.id} $id"),
+        modifier = Modifier.inViewAtOpen(s === service && id == model).testTag("model ${s.id} $id"),
     )
 }
 
@@ -200,7 +201,7 @@ private fun ServiceGrid(
     onDismiss: () -> Unit,
     onPick: (Service, String) -> Unit,
 ) {
-    DropdownMenuPopup(expanded = open, onDismissRequest = onDismiss, modifier = Modifier.width(width)) {
+    MenuPopup(expanded = open, onDismissRequest = onDismiss, modifier = Modifier.width(width)) {
         DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1), modifier = Modifier.testTag("assistant-models")) {
             Row(Modifier.fillMaxWidth()) {
                 for (s in Services.ALL) Column(Modifier.weight(1f)) {
@@ -227,7 +228,7 @@ private fun ServiceMenu(
     onPick: (Service, String) -> Unit,
 ) {
     var shown by remember(open, service) { mutableStateOf(service) }
-    DropdownMenuPopup(expanded = open, onDismissRequest = onDismiss, modifier = Modifier.widthIn(max = width)) {
+    MenuPopup(expanded = open, onDismissRequest = onDismiss, modifier = Modifier.widthIn(max = width)) {
         DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 2), modifier = Modifier.testTag("assistant-services")) {
             Box(Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
                 ConnectedChoices(Services.ALL.map { it.id }, shown.id, tagPrefix = "service ", label = { Services.byId(it).name }) {

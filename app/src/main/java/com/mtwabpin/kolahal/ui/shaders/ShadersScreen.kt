@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:20]
+// LAST_UPDATED: [2026-12-17 Thu 13:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -24,7 +24,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenuGroup
-import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -80,6 +79,8 @@ import com.mtwabpin.kolahal.terminal.ShaderRow
 import com.mtwabpin.kolahal.terminal.Notice
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.terminal.commands.ShaderCommands
+import com.mtwabpin.kolahal.ui.MenuPopup
+import com.mtwabpin.kolahal.ui.inViewAtOpen
 import com.mtwabpin.kolahal.ui.rememberReveal
 import com.mtwabpin.kolahal.ui.AccessNeeded
 import com.mtwabpin.kolahal.ui.AccessNeeds
@@ -511,7 +512,7 @@ private fun SortBy(sort: ShaderPage.Sort, onSort: (ShaderPage.Sort) -> Unit) {
             Spacer(Modifier.width(ButtonDefaults.iconSpacingFor(size)))
             Icon(painterResource(R.drawable.ic_expand_more), null, Modifier.size(ButtonDefaults.iconSizeFor(size)))
         }
-        DropdownMenuPopup(expanded = open, onDismissRequest = { open = false }) {
+        MenuPopup(expanded = open, onDismissRequest = { open = false }) {
             DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
                 // The theme's accent, as in IntervalSelector.
                 val colors = MenuDefaults.selectableItemColors(
@@ -525,7 +526,7 @@ private fun SortBy(sort: ShaderPage.Sort, onSort: (ShaderPage.Sort) -> Unit) {
                         text = { Text(s.label) },
                         shapes = MenuDefaults.itemShape(i, ShaderPage.Sort.entries.size),
                         colors = colors,
-                        modifier = Modifier.testTag("shader-sort ${s.name}"),
+                        modifier = Modifier.inViewAtOpen(s == sort).testTag("shader-sort ${s.name}"),
                     )
                 }
             }

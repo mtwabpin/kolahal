@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-14 Mon 12:25]
+// LAST_UPDATED: [2026-12-17 Thu 13:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsFocused
@@ -42,6 +43,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
@@ -197,6 +199,35 @@ class FeedReaderScreenTest {
         compose.waitForText("KR Alpha 1")
         row("KR Bravo 1").assertIsDisplayed()
         assertPicked(ALL_FEEDS)
+    }
+
+    /**
+     * With more feeds than the room above the row at the bottom, the feed picker's menu stays on the
+     * screen and scrolls: the last feed can be reached and picked, and it is in view when the menu
+     * opens again.
+     */
+    @Test
+    fun aLongMenuOfFeedsScrollsToTheLast() {
+        val titles = (1..30).map { "KR Many %02d".format(it) }
+        titles.forEach { feed(it, unread = 1) }
+        val last = titles.last()
+        show()
+        compose.waitForText("$last 1")
+        picker().performClick()
+        compose.waitForNode(menuItem(titles.first()))
+        compose.onNode(menuItem(last)).assertIsNotDisplayed()
+        compose.onNode(menuItem(last)).performScrollTo().assertIsDisplayed()
+        compose.onNode(menuItem(last)).performClick()
+        compose.waitFor("the menu closed") { compose.onAllNodes(hasTestTag(FEED_MENU_ITEM_TAG)).fetchSemanticsNodes().isEmpty() }
+        assertPicked(last)
+        compose.waitFor("only its items") { compose.onAllNodes(hasText("${titles.first()} 1")).fetchSemanticsNodes().isEmpty() }
+        row("$last 1").assertIsDisplayed()
+        // Opened again, the picked feed is in view without a scroll.
+        picker().performClick()
+        compose.waitForNode(menuItem(last))
+        compose.waitFor("the picked feed in view") {
+            runCatching { compose.onNode(menuItem(last)).assertIsDisplayed() }.isSuccess
+        }
     }
 
     /** Unread is on at each open, All and Saved beside it; a screen reader reads each as "Show: Unread". */

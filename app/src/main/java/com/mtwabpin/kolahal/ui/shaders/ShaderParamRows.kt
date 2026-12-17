@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:37]
+// LAST_UPDATED: [2026-12-17 Thu 13:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -27,7 +27,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.FilledTonalIconToggleButton
 import androidx.compose.material3.FilledTonalToggleButton
 import androidx.compose.material3.Icon
@@ -89,12 +88,14 @@ import com.mtwabpin.kolahal.shader.ParamTarget
 import com.mtwabpin.kolahal.ui.AccessNeeds
 import com.mtwabpin.kolahal.ui.ConnectedChoices
 import com.mtwabpin.kolahal.ui.HOLD_TO_TYPE
+import com.mtwabpin.kolahal.ui.MenuPopup
 import com.mtwabpin.kolahal.ui.OpenIn
 import com.mtwabpin.kolahal.ui.Labeled
 import com.mtwabpin.kolahal.ui.TypeValueDialog
 import com.mtwabpin.kolahal.ui.TypedNumber
 import com.mtwabpin.kolahal.ui.closeOut
 import com.mtwabpin.kolahal.ui.fieldColors
+import com.mtwabpin.kolahal.ui.inViewAtOpen
 import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.openIn
 import com.mtwabpin.kolahal.ui.rememberHoldToType
@@ -596,7 +597,7 @@ private fun FollowButton(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        DropdownMenuPopup(expanded = open && sources.isNotEmpty(), onDismissRequest = { open = false }) {
+        MenuPopup(expanded = open && sources.isNotEmpty(), onDismissRequest = { open = false }) {
             val groups = if (onFormula != null) 2 else 1
             DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, groups)) {
                 // The theme's accent, as in IntervalSelector.
@@ -617,6 +618,7 @@ private fun FollowButton(
                         text = { Text(label) },
                         shapes = MenuDefaults.itemShape(i, rows.size),
                         colors = colors,
+                        modifier = Modifier.inViewAtOpen(id == follow),
                     )
                 }
             }

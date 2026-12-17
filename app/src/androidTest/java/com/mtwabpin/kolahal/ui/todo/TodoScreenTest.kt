@@ -1,9 +1,11 @@
-// LAST_UPDATED: [2026-12-17 Thu 10:48]
+// LAST_UPDATED: [2026-12-17 Thu 13:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.todo
 
 import android.app.Application
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -493,6 +495,34 @@ class TodoScreenTest {
         waitUntil("all") { store.tag() == null }
         compose.waitForText("$MARK plain")
         assertTrue(mine().any { it.id == work })
+    }
+
+    /**
+     * With more tags than the room above the add field, the tag picker's menu stays on the screen and
+     * scrolls: the last tag can be reached and picked, and it is in view when the menu opens again.
+     */
+    @Test
+    fun aLongMenuOfTagsScrollsToTheLast() {
+        val tags = (1..30).map { "tdtestmany%02d".format(it) }
+        tags.forEach { store.add("$MARK $it", tags = listOf(it)) }
+        val last = tags.last()
+        show()
+        compose.waitFor("the tag picker") { compose.onAllNodes(hasTestTag("todo-tag-picker")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("todo-tag-picker").performClick()
+        compose.waitFor("the menu") {
+            compose.onAllNodes(hasTestTag("todo-tag-menu-${tags.first()}")).fetchSemanticsNodes().isNotEmpty()
+        }
+        val item = compose.onNodeWithTag("todo-tag-menu-$last")
+        item.assertIsNotDisplayed()
+        item.performScrollTo().assertIsDisplayed().performClick()
+        waitUntil("picked") { store.tag() == last }
+        compose.waitFor("only its todo") { gone("$MARK ${tags.first()}") }
+        compose.onNodeWithContentDescription("Tag: $last").assertExists()
+        // Opened again, the picked tag is in view without a scroll.
+        compose.onNodeWithTag("todo-tag-picker").performClick()
+        compose.waitFor("the picked tag in view") {
+            runCatching { compose.onNodeWithTag("todo-tag-menu-$last").assertIsDisplayed() }.isSuccess
+        }
     }
 
     /**
