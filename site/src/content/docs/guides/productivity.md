@@ -232,20 +232,42 @@ with `gui reminders` again. Typed alone, `reminders` still lists them in the log
 - Reminders are listed soonest first, under **Today**, **Tomorrow** and **Later**. Repeating
   reminders are under **Repeating**, at their next time. Each shows its text, and under it its time
   and how it repeats ("Every Mon").
-- The field at the bottom takes what you would type after `remind`, such as `in 20 min call mom` or
-  `every mon 19:00 bins`, and shows under it when the reminder goes off. Press **Add**, or Enter, to
-  set it. If it can't read the time when you press **Add**, it says why under the field, as `remind`
-  does in the log. It doesn't ask about a time before 6 AM: the line under the field already shows it.
-- Tap a reminder to edit it. Long-press it for **Edit**, **Snooze 10 min**, **Snooze 1 hour** and
-  **Cancel**.
-  - **Edit** changes the text and **When**, which reads a time as `remind` does (`tomorrow 9:00`,
-    `in 20 min`, `every mon 19:00`) and shows what it understood. If it can't read the time when you
-    press **Save**, it says so under **When**.
-  - Snooze moves the reminder later than its time. For a repeating reminder it moves this time
-    only, and the next ones stay as they were.
-  - **Cancel** shows **Undo** for a while.
-- The list follows changes made from the prompt, the widget or a plugin, and reminders that go off.
-- Back closes the window.
+- The **?** beside the title shows what you can type, each example with what it means right now.
+
+To add a reminder, use the bottom of the window:
+
+- Type what to be reminded of in **Remind me to…**, tap a time, and press **Add**. The times are
+  **In 15 min**, **In 1 h**, **This evening** at 19:00 (until then), **Tomorrow** at 9:00, and
+  **Pick…** for any day and time. Under them, how it repeats: **Once**, **Every day**,
+  **Weekdays**, **Every week** (on the day of its time), and **More…**.
+- The line above the chips says what will be set, such as "In 20 min (16:52) · once".
+- You can also type the time with the words, first or last, as `remind` takes it:
+  `call mom in 20 min`, `fri 8am gym`, `bins every mon 19:00`. The time's words are highlighted, the
+  line above says what they mean, and that time's chip is chosen. A time that no chip has shows as a
+  chip of its own at the start of the row, such as **In 20 min ×**. Only the other words are kept
+  as the reminder's text.
+- A chip tapped after you typed a time replaces it, and the time's words leave the field. Tap a
+  chosen chip again, or the chip with ×, to take the time away.
+- Press **Add**, or Enter. With no time, or a time that has passed, the line under the field says
+  so and nothing is set. It doesn't ask about a time before 6 AM: the line above already shows it.
+- **Pick…** opens a calendar, with **Today**, **Tomorrow** and the day after above it, the hour and
+  the minutes with − and + (5 minutes a step), and the repeat chips. **Done** stays off while the
+  time has passed.
+- **More…** repeats a reminder on the days of the week you choose, every month on the day of its
+  time, or every year on its date.
+
+To change a reminder:
+
+- Swipe it right to snooze it 10 minutes. Swipe it left, past a third of its width, to delete it.
+  **Undo** brings it back.
+- Long-press it for **Snooze 10 min**, **Snooze 1 h**, **Edit** and **Delete**.
+- Tap it to edit it. The edit sheet has the same field and chips, open on the reminder's time and
+  how it repeats. **Save** keeps the changes, and **Delete** deletes it, with **Undo**.
+- Snooze moves the reminder later than its time. For a repeating reminder it moves this time
+  only, and the next ones stay as they were.
+
+The list follows changes made from the prompt, the widget or a plugin, and reminders that go off.
+Back closes the window.
 
 ## Timers and alarms
 
