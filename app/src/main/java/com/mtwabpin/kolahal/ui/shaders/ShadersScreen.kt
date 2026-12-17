@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 13:44]
+// LAST_UPDATED: [2026-12-17 Thu 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -42,6 +42,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -76,6 +77,7 @@ import com.mtwabpin.kolahal.terminal.PictureRequest
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.ShaderActions
 import com.mtwabpin.kolahal.terminal.ShaderRow
+import com.mtwabpin.kolahal.terminal.ShaderSheetRequest
 import com.mtwabpin.kolahal.terminal.Notice
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.terminal.commands.ShaderCommands
@@ -201,6 +203,15 @@ fun ShadersScreen(
     var templates by rememberSaveable { mutableStateOf(false) }
     // The shader whose sheet is open, by name. It survives rotation.
     var details by rememberSaveable { mutableStateOf<String?>(null) }
+    // `gui shaders <name>` opens the tab with that shader's sheet, over the whole list.
+    val asked by ShaderSheetRequest.shader.collectAsStateWithLifecycle()
+    LaunchedEffect(asked) {
+        val name = asked ?: return@LaunchedEffect
+        query = ""
+        chips = emptyList()
+        details = name
+        ShaderSheetRequest.take()
+    }
     // Many file managers don't know .agsl. So accept any file and check its name.
     val importFiles =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) {

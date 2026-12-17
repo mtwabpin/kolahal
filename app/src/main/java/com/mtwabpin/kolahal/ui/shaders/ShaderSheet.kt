@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:36]
+// LAST_UPDATED: [2026-12-17 Thu 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -122,6 +122,7 @@ import kotlinx.coroutines.launch
  *   use or not ([onPeek]). Full screen, beside the eye, shows the shader alone over the whole window ([ShaderFullScreen]),
  *   where left and right swipe to the others that can be drawn, in the same order. The sheet stays under it as it was,
  *   and shows the one full screen ends on.
+ * - Its photo, for one that takes one (`@image`): Choose… and Remove ([ShaderPhotoRow]).
  * - Its parameters, under the preview, which follows them ([ShaderParamRows]).
  * - Set as wallpaper, for one that can be ([WallpaperChoice]). Under it, with Lab's pictures on ([onPicture] not null),
  *   Make a picture: a still picture of it, to save or set as the wallpaper.
@@ -415,6 +416,11 @@ private fun ShaderDetails(
         row.meta.description?.let {
             if (drawable && !fixed) Spacer(Modifier.height(12.dp))
             Text(it, style = MaterialTheme.typography.bodyLarge)
+        }
+        // Its photo, chosen with Android's photo picker, over its parameters.
+        row.meta.image?.let { image ->
+            Spacer(Modifier.height(16.dp))
+            ShaderPhotoRow(row.name, image, actions)
         }
         if (row.meta.params.isNotEmpty()) {
             Spacer(Modifier.height(16.dp))

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:04]
+// LAST_UPDATED: [2026-12-17 Thu 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -16,6 +16,7 @@ import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.shader.ParamTarget
 import com.mtwabpin.kolahal.shader.ShaderCatalog
 import com.mtwabpin.kolahal.shader.ShaderFit
+import com.mtwabpin.kolahal.shader.ShaderImages
 import com.mtwabpin.kolahal.shader.ShaderMeta
 import com.mtwabpin.kolahal.shader.ShaderOverApps
 import com.mtwabpin.kolahal.shader.ShaderParam
@@ -327,27 +328,48 @@ class ShaderActions(
         host.emit(UiEvent.PickScriptFolder)
     }
 
-    /** Removes the user's shader [name]. Undo puts it back, with where it came from, and on if it was. */
+    // ---- a shader's photo ------------------------------------------------------------------
+
+    /** Saves the photo at [uri], from Android's photo picker, as shader [name]'s [image], over the one before. */
+    fun pickPhoto(name: String, image: ShaderMeta.Image, uri: android.net.Uri) {
+        host.fileOp("Saving the photo") { ShaderImages.pick(context, name, image.name, uri) }
+    }
+
+    /** Removes shader [name]'s photo [image]. Undo puts it back. */
+    fun removePhoto(name: String, image: ShaderMeta.Image) {
+        host.fileOp("Removing the photo") {
+            val bytes = ShaderImages.bytes(context, name)[image.name] ?: return@fileOp
+            if (!ShaderImages.remove(context, name, image.name)) return@fileOp
+            host.notice(
+                "Removed the ${image.label.lowercase()} of $name",
+                undo = { host.io { ShaderImages.restore(context, name, image.name, bytes) } },
+            )
+        }
+    }
+
+    /** Removes the user's shader [name]. Undo puts it back, with where it came from, its photos, and on if it was. */
     fun remove(name: String) {
         host.fileOp("remove") {
             val code = Shaders.own(context, name) ?: return@fileOp
             val from = store.recorded(name)
+            val photos = ShaderImages.bytes(context, name)
             val was = inUse() == name
             if (!Shaders.remove(context, name)) throw IllegalStateException("$name can't be removed")
             forgetProblems(listOf(name))
             host.notice(
                 "Removed $name" + if (name in ShaderCatalog.BUNDLED) "\nThe one that comes with Kolahal is used again" else "",
                 undo = {
-                    putBack(name, code, from)
+                    putBack(name, code, from, photos)
                     if (was) host.io { config.set(Keys.SCREEN_SHADER, name) }
                 },
             )
         }
     }
 
-    /** Undo: the user's shader [name] gets the code [code] and the record [from] again. */
-    private fun putBack(name: String, code: String, from: String?) = host.io {
+    /** Undo: the user's shader [name] gets the code [code], the record [from] and its [photos] again. */
+    private fun putBack(name: String, code: String, from: String?, photos: Map<String, ByteArray> = emptyMap()) = host.io {
         store.record(name, from)
+        photos.forEach { (image, bytes) -> ShaderImages.restore(context, name, image, bytes) }
         Shaders.save(context, name, code)
         forgetProblems(listOf(name))
     }

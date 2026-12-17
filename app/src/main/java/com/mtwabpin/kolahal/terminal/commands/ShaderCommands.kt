@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:04]
+// LAST_UPDATED: [2026-12-17 Thu 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -14,6 +14,7 @@ import com.mtwabpin.kolahal.script.ScriptFolder
 import com.mtwabpin.kolahal.script.ScriptSources
 import com.mtwabpin.kolahal.shader.ShaderCatalog
 import com.mtwabpin.kolahal.shader.ShaderClock
+import com.mtwabpin.kolahal.shader.ShaderImages
 import com.mtwabpin.kolahal.shader.ShaderMeta
 import com.mtwabpin.kolahal.shader.ShaderParam
 import com.mtwabpin.kolahal.shader.ShaderParams
@@ -178,9 +179,18 @@ class ShaderCommands(
         info("Shader off\n'shader on' turns $was on again", copy("shader on"))
     }
 
-    /** `shader set <name> <parameter> <value>`; without a value it says what it is, without a parameter it lists them. */
+    /**
+     * `shader set <name> <parameter> <value>`; without a value it says what it is, without a parameter it lists them.
+     * `shader set <name> <image>` is the shader's photo ([photo]).
+     */
     private fun set(args: List<String>) {
         val name = args.firstOrNull()?.lowercase() ?: return usage("shader")
+        val image = if (Shaders.exists(name)) Shaders.source(context, name)?.let(ShaderMeta::parse)?.image else null
+        if (image != null && args.size >= 2 && args[1].equals(image.name, ignoreCase = true)) return photo(name, image, args.getOrNull(2))
+        if (image != null && args.size == 1) {
+            photoLine(name, image)
+            if (Shaders.params(context, name).isEmpty()) return
+        }
         val params = paramsOf(name) ?: return
         if (args.size == 1) return params.forEach { line(name, it) }
         val param = params.find(args[1]) ?: return error("$name has no parameter '${args[1]}'\nIt has ${params.joinToString { it.name }}")
@@ -189,6 +199,32 @@ class ShaderCommands(
         ShaderParams.set(context, name, param, value)
         info("$name: ${param.name} ${param.text(value)}")
     }
+
+    /**
+     * `shader set <name> <image>`: the photo is chosen in the shader's settings, which a tap on the line opens (a typed
+     * command opens no page itself). `shader set <name> <image> none` removes it.
+     */
+    private fun photo(name: String, image: ShaderMeta.Image, value: String?) {
+        when (value?.lowercase()) {
+            null -> info(CHOOSE_PHOTO, LogContext.of(LogContext.RUN to "gui shaders $name"))
+            NO_PHOTO ->
+                if (ShaderImages.remove(context, name, image.name)) info("$name: ${image.name} $NO_PHOTO")
+                else info("$name has no ${image.label.lowercase()}")
+            else -> error(
+                "${image.name} is a photo\nChoose it in the shader's settings\n'shader set $name ${image.name} $NO_PHOTO' removes it",
+                LogContext.of(LogContext.RUN to "gui shaders $name"),
+            )
+        }
+    }
+
+    /** The line of [name]'s photo, as `shader set <name>` lists it with the parameters: set or none. */
+    private fun photoLine(name: String, image: ShaderMeta.Image) = out(
+        "${image.name} ${if (ShaderImages.has(context, name, image.name)) "set" else NO_PHOTO}",
+        LogContext.of(
+            LogContext.RUN to "gui shaders $name",
+            LogContext.DESC to "${image.label} · a photo",
+        ) + LogContext.ITEM,
+    )
 
     /** `shader reset <name> [<parameter>]`. */
     private fun reset(args: List<String>) {
@@ -452,6 +488,12 @@ class ShaderCommands(
         /** What [checkLines] and `shader check` say of a shader without problems on a phone that can't compile it. */
         private const val NO_PROBLEMS = "has no problems"
         private val toCompile get() = "${Shaders.NEEDS} to compile it"
+
+        /** What `shader set <name> <image>` says: a photo is chosen in the shader's settings, which a tap opens. */
+        const val CHOOSE_PHOTO = "Choose the photo in the shader's settings"
+
+        /** The word for no photo: `shader set <name> <image> none` removes it. */
+        const val NO_PHOTO = "none"
 
         val SUBCOMMANDS =
             listOf("ls", "use", "on", "off", "set", "reset", "follow", "values", "play", "words", "get", "check", "reload", "edit", "save", "rm")

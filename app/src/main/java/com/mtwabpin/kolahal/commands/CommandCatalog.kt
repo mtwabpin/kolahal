@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 10:37]
+// LAST_UPDATED: [2026-12-17 Thu 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -770,6 +770,7 @@ object CommandCatalog {
                 "shader off" to "no shader; this always works, even when the screen can't be read",
                 "shader on" to "the last one again, also after it was turned off for being slow",
                 "shader set <name> <parameter> <value>" to "change a shader, such as the amount of snow; without a value, what it can be",
+                "shader set <name> <image> none" to "remove a shader's photo; without none, where to choose it",
                 "shader reset <name>" to "reset its parameters to their defaults",
                 "shader follow <name> <parameter> <value>" to "make a parameter follow a value, such as battery or one a plugin gives, or a formula, such as battery / 20; off ends it",
                 "shader values" to "the values there are to follow",

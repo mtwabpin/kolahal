@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:33]
+// LAST_UPDATED: [2026-12-17 Thu 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -286,6 +286,7 @@ class SystemCommands(
      * - One with a plain word (`settings`, `scripts`, …) goes through [run] with that word alone, the
      *   same path as typing it. A word in [off] (commands.off) isn't offered and doesn't open.
      * - A screen's other name (`2fa` for `totp`) opens it as its name does.
+     * - `gui shaders <name>` opens the Shaders tab with that shader's sheet ([com.mtwabpin.kolahal.terminal.ShaderSheetRequest]).
      * - A plugin's name that is no screen's opens its page
      *   ([GuiScreens.pagePlugins]): it runs with the words after its name, or with its `@page` line's.
      *   With no words, a page whose run ended while Kolahal wasn't in front shows as it is
@@ -318,6 +319,11 @@ class SystemCommands(
         val screens = offered.map { it.name to it.what } + pages.map { it.name to GuiScreens.PAGE_WHAT }
         val name = screenName("gui", "GUI", screens, if (other != null) listOf(other) else args) ?: return
         val entry = offered.first { it.name == name }
+        // `gui shaders <name>`: the tab opens with that shader's sheet.
+        if (entry.name == "shaders") args.getOrNull(1)?.lowercase()?.let { shader ->
+            if (!com.mtwabpin.kolahal.shader.Shaders.exists(shader)) return error("No shader '$shader'\n'shader' lists them")
+            com.mtwabpin.kolahal.terminal.ShaderSheetRequest.ask(shader)
+        }
         val window = entry.window
         val screen = entry.screen
         if (window != null) ui.openWindow(window) else if (screen != null) ui.openScreen(screen) else run(entry.name)
