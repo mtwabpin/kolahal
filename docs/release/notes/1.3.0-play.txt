@@ -1,0 +1,10 @@
+What's new:
+• Tags in Todo: type #errands in a todo, and pick a tag to show at the bottom.
+• A new Reminders window: When and Repeat chips, a calendar, swipes.
+• One bar at the bottom in Todo, Reminders and the Assistant.
+• Two new shaders: Mandala and Cherry fall.
+• Widget cards such as Quote of the day open a page.
+Fixed:
+• Long menus scroll, so the last item can be picked.
+• Long widget text gets smaller before it is cut.
+• Picking a time in a todo no longer brings the keyboard back.
