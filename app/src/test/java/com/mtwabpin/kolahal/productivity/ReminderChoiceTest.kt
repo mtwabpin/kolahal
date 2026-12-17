@@ -1,0 +1,175 @@
+// LAST_UPDATED: [2026-12-17 Thu 11:48]
+// REVIEWED: no
+package com.mtwabpin.kolahal.productivity
+
+import com.mtwabpin.kolahal.productivity.ReminderChoice.Repeats
+import com.mtwabpin.kolahal.productivity.ReminderChoice.RepeatChip
+import com.mtwabpin.kolahal.productivity.ReminderChoice.Time
+import com.mtwabpin.kolahal.productivity.ReminderChoice.TimeChip
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Test
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.util.Locale
+
+/** The Reminders window's chips: which chip a time is, what a choice sets, and a time typed among the words. */
+class ReminderChoiceTest {
+    private val zone = ZoneId.of("UTC")
+
+    // Monday 14 Dec 2026, 16:32
+    private val now = LocalDateTime.of(2026, 12, 14, 16, 32)
+    private val nowMs = ms(now)
+
+    private fun ms(t: LocalDateTime) = t.atZone(zone).toInstant().toEpochMilli()
+    private fun typed(line: String) = ReminderChoice.typed(line, now, nowMs, zone)
+    private fun due(time: Time, repeats: Repeats = Repeats.Once) = ReminderChoice.due(time, repeats, now, nowMs, zone)
+
+    @Test
+    fun eachChipChoosesItsTime() {
+        assertEquals(Time.In(900), ReminderChoice.time(TimeChip.IN_15_MIN, now))
+        assertEquals(Time.In(3600), ReminderChoice.time(TimeChip.IN_1_HOUR, now))
+        assertEquals(Time.At(LocalDateTime.of(2026, 12, 14, 19, 0)), ReminderChoice.time(TimeChip.THIS_EVENING, now))
+        assertEquals(Time.At(LocalDateTime.of(2026, 12, 15, 9, 0)), ReminderChoice.time(TimeChip.TOMORROW, now))
+        // This evening is gone once its time has come.
+        val late = LocalDateTime.of(2026, 12, 14, 19, 0)
+        assertNull(ReminderChoice.time(TimeChip.THIS_EVENING, late))
+        assertEquals(listOf(TimeChip.IN_15_MIN, TimeChip.IN_1_HOUR, TimeChip.TOMORROW), ReminderChoice.chips(late))
+    }
+
+    @Test
+    fun aTimeShowsOnItsChip() {
+        assertEquals(TimeChip.IN_15_MIN, ReminderChoice.chipOf(Time.In(900), now))
+        assertEquals(TimeChip.IN_1_HOUR, ReminderChoice.chipOf(Time.In(3600), now))
+        assertEquals(TimeChip.TOMORROW, ReminderChoice.chipOf(Time.At(LocalDateTime.of(2026, 12, 15, 9, 0)), now))
+        assertEquals(TimeChip.THIS_EVENING, ReminderChoice.chipOf(Time.At(LocalDateTime.of(2026, 12, 14, 19, 0)), now))
+        assertNull(ReminderChoice.chipOf(Time.In(1200), now))
+        assertNull(ReminderChoice.chipOf(Time.At(LocalDateTime.of(2026, 12, 15, 9, 30)), now))
+
+        assertEquals(RepeatChip.ONCE, ReminderChoice.repeatChipOf(Repeats.Once))
+        assertEquals(RepeatChip.EVERY_DAY, ReminderChoice.repeatChipOf(Repeats.Rule("day")))
+        assertEquals(RepeatChip.WEEKDAYS, ReminderChoice.repeatChipOf(Repeats.Rule("weekdays")))
+        assertEquals(RepeatChip.EVERY_WEEK, ReminderChoice.repeatChipOf(Repeats.Weekly))
+        assertNull(ReminderChoice.repeatChipOf(Repeats.Rule("mon,thu")))
+    }
+
+    @Test
+    fun theWordsOnTheChips() {
+        assertEquals("In 15 min", ReminderChoice.label(TimeChip.IN_15_MIN, clock24 = true, Locale.ENGLISH))
+        assertEquals("In 1 h", ReminderChoice.label(TimeChip.IN_1_HOUR, clock24 = true, Locale.ENGLISH))
+        assertEquals("This evening 19:00", ReminderChoice.label(TimeChip.THIS_EVENING, clock24 = true, Locale.ENGLISH))
+        assertEquals("Tomorrow 9:00 AM", ReminderChoice.label(TimeChip.TOMORROW, clock24 = false, Locale.ENGLISH))
+        assertEquals("In 20 min", ReminderChoice.inLabel(1200))
+        assertEquals("In 2 h 30 min", ReminderChoice.inLabel(9000))
+        assertEquals("In 2d", ReminderChoice.inLabel(2 * 86_400L))
+    }
+
+    /** A choice is set as `remind` reads its words, and a reminder set so shows on the same chips again. */
+    @Test
+    fun aChoiceIsSetAsRemindReadsIt() {
+        val soon = due(Time.In(900))!!
+        assertEquals(nowMs + 900_000L, soon.at)
+        assertNull(soon.rule)
+
+        val tomorrow = Time.At(LocalDateTime.of(2026, 12, 15, 9, 0))
+        assertEquals(ms(LocalDateTime.of(2026, 12, 15, 9, 0)), due(tomorrow)!!.at)
+        // Every day at its clock: the first after now, which is tomorrow's here.
+        val daily = due(tomorrow, Repeats.Rule("day"))!!
+        assertEquals("day", daily.rule)
+        assertEquals("09:00", daily.time)
+        // Every week on its time's day: Tuesday.
+        val weekly = due(tomorrow, Repeats.Weekly)!!
+        assertEquals("tue", weekly.rule)
+        assertEquals(ms(LocalDateTime.of(2026, 12, 15, 9, 0)), weekly.at)
+        assertEquals("month:15", due(tomorrow, Repeats.Rule("month:15"))!!.rule)
+        assertEquals("year:12-15", due(tomorrow, Repeats.Rule("year:12-15"))!!.rule)
+        assertEquals("mon,thu", due(tomorrow, Repeats.Rule("mon,thu"))!!.rule)
+        // A time that has passed sets nothing.
+        assertNull(due(Time.At(LocalDateTime.of(2026, 12, 14, 9, 0))))
+
+        // Set, then read back for the edit sheet: the same chips.
+        val r = Reminder(1, weekly.at, "bins", weekly.rule, weekly.time)
+        val (time, repeats) = ReminderChoice.of(r, zone)
+        assertEquals(TimeChip.TOMORROW, ReminderChoice.chipOf(time, now))
+        assertEquals(Repeats.Weekly, repeats)
+        val once = Reminder(2, ms(LocalDateTime.of(2026, 12, 14, 19, 0)), "x")
+        assertEquals(TimeChip.THIS_EVENING, ReminderChoice.chipOf(ReminderChoice.of(once, zone).first, now))
+        assertEquals(Repeats.Once, ReminderChoice.of(once, zone).second)
+        assertEquals(Repeats.Rule("day"), ReminderChoice.of(Reminder(3, daily.at, "x", "day", "09:00"), zone).second)
+    }
+
+    /** A time typed among the words: where it is, the words left, and the chips it shows on. */
+    @Test
+    fun aTypedTime() {
+        val first = typed("in 20 min call mom")!!
+        assertEquals("in 20 min", first.words("in 20 min call mom"))
+        assertEquals("call mom", first.rest)
+        assertEquals(Time.In(1200), first.time)
+        assertEquals(Repeats.Once, first.repeats)
+        assertNull(ReminderChoice.chipOf(first.time, now))
+
+        val line = "Call mom  in 15 min"
+        val last = typed(line)!!
+        assertEquals("in 15 min", last.words(line))
+        assertEquals("Call mom", last.rest)
+        assertEquals(TimeChip.IN_15_MIN, ReminderChoice.chipOf(last.time, now))
+        assertEquals("Call mom", ReminderChoice.without(line, last.start, last.end))
+
+        val bins = typed("every mon 19:00 bins")!!
+        assertEquals("bins", bins.rest)
+        assertEquals(Repeats.Weekly, bins.repeats)
+        // Today is Monday, and 19:00 is still ahead.
+        assertEquals(Time.At(LocalDateTime.of(2026, 12, 14, 19, 0)), bins.time)
+        assertEquals(Repeats.Rule("mon,thu"), typed("every mon,thu 19:00 bins")!!.repeats)
+
+        assertEquals(TimeChip.TOMORROW, ReminderChoice.chipOf(typed("dentist tomorrow 9am")!!.time, now))
+        assertNull(typed("call mom"))
+        assertNull(typed(""))
+        // A time alone has no text yet.
+        assertEquals("", typed("in 20 min")!!.rest)
+    }
+
+    @Test
+    fun withoutTheTimeWords() {
+        assertEquals("call mom", ReminderChoice.without("in 20 min call mom", 0, 9))
+        assertEquals("call mom", ReminderChoice.without("call mom in 20 min", 9, 18))
+        assertEquals("buy milk", ReminderChoice.without("buy tomorrow milk", 4, 12))
+    }
+
+    @Test
+    fun whatWillBeSet() {
+        val soon = due(Time.In(1200))!!
+        assertEquals("In 20 min (16:52) · once", ReminderChoice.summary(Time.In(1200), soon, nowMs, zone, true, Locale.ENGLISH))
+        val tomorrow = Time.At(LocalDateTime.of(2026, 12, 15, 9, 0))
+        assertEquals(
+            "Tomorrow 09:00 · every day",
+            ReminderChoice.summary(tomorrow, due(tomorrow, Repeats.Rule("day"))!!, nowMs, zone, true, Locale.ENGLISH),
+        )
+        assertEquals(
+            "Tomorrow 09:00 · every Tue",
+            ReminderChoice.summary(tomorrow, due(tomorrow, Repeats.Weekly)!!, nowMs, zone, true, Locale.ENGLISH),
+        )
+    }
+
+    @Test
+    fun theDaysOfMore() {
+        assertNull(ReminderChoice.daysRule(emptySet()))
+        assertEquals("day", ReminderChoice.daysRule(DayOfWeek.entries.toSet()))
+        assertEquals("weekdays", ReminderChoice.daysRule(DayOfWeek.entries.take(5).toSet()))
+        assertEquals("weekend", ReminderChoice.daysRule(setOf(DayOfWeek.SUNDAY, DayOfWeek.SATURDAY)))
+        assertEquals("mon,thu", ReminderChoice.daysRule(setOf(DayOfWeek.THURSDAY, DayOfWeek.MONDAY)))
+        assertEquals(setOf(DayOfWeek.MONDAY, DayOfWeek.THURSDAY), ReminderChoice.daysOf("mon,thu"))
+        assertEquals(5, ReminderChoice.daysOf("weekdays").size)
+        assertEquals(emptySet<DayOfWeek>(), ReminderChoice.daysOf("month:15"))
+        val day = LocalDate.of(2026, 12, 19)
+        assertEquals("month:19", ReminderChoice.monthlyRule(day))
+        assertEquals("year:12-19", ReminderChoice.yearlyRule(day))
+        // Each is a rule `remind` reads back.
+        for (rule in listOf("month:19", "year:12-19", "mon,thu", "weekend")) {
+            assertNotNull(rule, due(Time.At(day.atTime(8, 30)), Repeats.Rule(rule)))
+        }
+    }
+}

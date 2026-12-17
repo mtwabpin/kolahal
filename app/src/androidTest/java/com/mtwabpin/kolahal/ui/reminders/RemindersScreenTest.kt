@@ -1,18 +1,22 @@
-// LAST_UPDATED: [2026-12-17 Thu 10:54]
+// LAST_UPDATED: [2026-12-17 Thu 11:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reminders
 
 import android.app.Application
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.assert
-import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
@@ -23,6 +27,7 @@ import com.mtwabpin.kolahal.productivity.ReminderScheduler
 import com.mtwabpin.kolahal.productivity.ReminderStore
 import com.mtwabpin.kolahal.terminal.RemindersViewModel
 import com.mtwabpin.kolahal.waitFor
+import com.mtwabpin.kolahal.waitForNode
 import com.mtwabpin.kolahal.waitForText
 import com.mtwabpin.kolahal.waitUntil
 import org.junit.After
@@ -92,83 +97,132 @@ class RemindersScreenTest {
         compose.onNodeWithText(item).performClick()
     }
 
-    /** Typed in the field and added, it is set as `remind` would set it, and shows under Today. */
+    /** The words in the composer's field, as typed. */
+    private fun fieldText(tag: String = "reminder-add") =
+        compose.onNodeWithTag(tag).fetchSemanticsNode().config[SemanticsProperties.EditableText].text
+
+    /** Today's or tomorrow's [hour]:00 on the wall clock, in milliseconds. */
+    private fun clockMs(day: LocalDate, hour: Int): Long {
+        val zone = ZoneId.systemDefault()
+        return day.atTime(hour, 0).atZone(zone).toInstant().toEpochMilli()
+    }
+
+    /** By touch alone: the words, a When chip, Add. It is set, shows under Today, and the composer empties. */
     @Test
-    fun addFromTheFieldShowsUnderToday() {
-        // Twenty minutes from now must still be today.
+    fun addByTouchOnly() {
+        // Fifteen minutes from now must still be today.
         assumeTrue("too near midnight", LocalTime.now().isBefore(LocalTime.of(23, 30)))
         show()
-        compose.waitForText("in 20 min call mom")
+        compose.waitForText(EXAMPLES)
         val field = compose.onNodeWithTag("reminder-add")
         field.performClick()
-        field.performTextInput("in 20 min $MARK tea")
-        // What it understood, under the field, before Add.
-        compose.waitForText(", in ", substring = true)
+        field.performTextInput("$MARK tea")
+        compose.onNodeWithTag("reminder-add-when-in15").performClick()
+        compose.onNodeWithTag("reminder-add-when-in15").assertIsSelected()
+        compose.waitForText("In 15 min (", substring = true)
         val before = System.currentTimeMillis()
         compose.onNodeWithTag("reminder-add-button").performClick()
         waitUntil("it is set") { mine().map { it.text } == listOf("$MARK tea") }
         val r = mine().single()
-        assertTrue("due at ${r.at}", r.at in before + 19 * 60_000L..System.currentTimeMillis() + 20 * 60_000L)
+        assertTrue("due at ${r.at}", r.at in before + 14 * 60_000L..System.currentTimeMillis() + 15 * 60_000L)
         assertEquals(null, r.repeat)
         compose.waitForText("$MARK tea")
         // Under Today: the heading is above it, and its row is before Tomorrow's, if there is one.
         val today = compose.onNodeWithText("Today").fetchSemanticsNode().boundsInRoot
         val row = compose.onNodeWithText("$MARK tea").fetchSemanticsNode().boundsInRoot
         assertTrue("Today at ${today.bottom}, the row at ${row.top}", row.top >= today.bottom)
-        compose.onAllNodes(hasText("Tomorrow")).fetchSemanticsNodes().firstOrNull()?.let {
-            assertTrue("Tomorrow at ${it.boundsInRoot.top}, the row at ${row.bottom}", it.boundsInRoot.top >= row.bottom)
-        }
-        // The field is empty again for the next one.
-        compose.waitForText("in 20 min call mom")
+        // Empty again for the next one: the words, and the chips.
+        compose.waitForText(EXAMPLES)
+        compose.onNodeWithTag("reminder-add-when-in15").assertIsNotSelected()
+        compose.onNodeWithTag("reminder-add-repeat-once").assertIsSelected()
     }
 
-    /** Words that aren't a reminder set nothing, and the field says why, as `remind` does in the log. */
+    /** A Repeat chip with a When chip: Tomorrow 9:00, every day. */
     @Test
-    fun wordsItCantReadAreSaidUnderTheField() {
+    fun addARepeatingOneByTouch() {
         show()
-        compose.waitForText("in 20 min call mom")
         val field = compose.onNodeWithTag("reminder-add")
         field.performClick()
-        field.performTextInput("$MARK whenever")
+        field.performTextInput("$MARK pills")
+        compose.onNodeWithTag("reminder-add-when-tomorrow").performClick()
+        compose.onNodeWithTag("reminder-add-repeat-day").performClick()
+        compose.waitForText("every day", substring = true)
         compose.onNodeWithTag("reminder-add-button").performClick()
-        compose.waitForText("Can't read this time", substring = true)
-        assertEquals(emptyList<Any>(), mine())
-        // Changing the words takes it away.
-        field.performTextInput(" later")
-        compose.waitFor("the message goes") { gone("Can't read this time") }
+        waitUntil("it is set") { mine().map { it.text } == listOf("$MARK pills") }
+        val r = mine().single()
+        assertEquals("day", r.repeat)
+        assertEquals("09:00", r.time)
     }
 
     /**
-     * Typing words that aren't a time yet ("hello") shows no error and keeps the field's height, as
-     * does a time it reads; only Add says what is wrong, on the same one line.
+     * By keyboard: the time typed among the words is highlighted, its own chip is chosen and the
+     * summary says it; Enter adds, with the words without the time as the text.
      */
     @Test
-    fun typingShowsNoErrorAndKeepsTheHeight() {
+    fun addByKeyboard() {
         show()
-        compose.waitForText("in 20 min call mom")
         val field = compose.onNodeWithTag("reminder-add")
         field.performClick()
-        compose.waitForIdle()
-        fun height() = field.fetchSemanticsNode().boundsInRoot.height
-        val empty = height()
-        field.performTextInput("hello")
-        compose.waitForIdle()
-        assertTrue("no message while typing", gone("Can't read this time", substring = true))
-        field.assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Error))
-        compose.onNodeWithTag("reminder-add-said", useUnmergedTree = true).assertTextEquals("")
-        assertEquals("height with hello", empty, height())
-        // A time it reads: the line says it, in the same room.
-        field.performTextReplacement("in 20 min $MARK tea")
-        compose.waitForText(", in ", substring = true)
-        assertEquals("height with a time", empty, height())
-        // Add on words it can't read says why.
-        field.performTextReplacement("hello")
-        compose.waitForIdle()
+        field.performTextInput("in 20 min $MARK call mom")
+        compose.waitForNode(hasTestTag("reminder-add") and SemanticsMatcher.expectValue(TimeWords, "in 20 min"))
+        compose.onNodeWithTag("reminder-add-when-own").assertIsSelected().assertTextContains("In 20 min")
+        compose.onNodeWithTag("reminder-add-summary").assertTextContains("In 20 min (", substring = true)
+        val before = System.currentTimeMillis()
+        field.performImeAction()
+        waitUntil("it is set") { mine().map { it.text } == listOf("$MARK call mom") }
+        val r = mine().single()
+        assertTrue("due at ${r.at}", r.at in before + 19 * 60_000L..System.currentTimeMillis() + 20 * 60_000L)
+        compose.waitFor("the own chip goes") { gone("In 20 min") }
+    }
+
+    /** A typed time that is a chip's shows on that chip; a time typed last works as one typed first. */
+    @Test
+    fun aTypedTimeChoosesItsChip() {
+        show()
+        val field = compose.onNodeWithTag("reminder-add")
+        field.performClick()
+        field.performTextInput("$MARK call mom in 15 min")
+        compose.waitForNode(hasTestTag("reminder-add") and SemanticsMatcher.expectValue(TimeWords, "in 15 min"))
+        compose.onNodeWithTag("reminder-add-when-in15").assertIsSelected()
+        assertTrue("no chip of its own", compose.onAllNodesWithTag("reminder-add-when-own").fetchSemanticsNodes().isEmpty())
+    }
+
+    /** A chip tapped after a typed time takes its place: the time's words leave the field. */
+    @Test
+    fun aChipReplacesATypedTime() {
+        show()
+        val field = compose.onNodeWithTag("reminder-add")
+        field.performClick()
+        field.performTextInput("$MARK call mom in 20 min")
+        compose.waitForNode(hasTestTag("reminder-add-when-own"))
+        compose.onNodeWithTag("reminder-add-when-tomorrow").performClick()
+        compose.waitFor("the time's words leave the field") { fieldText() == "$MARK call mom" }
+        compose.onNodeWithTag("reminder-add-when-tomorrow").assertIsSelected()
+        assertTrue("no chip of its own", compose.onAllNodesWithTag("reminder-add-when-own").fetchSemanticsNodes().isEmpty())
         compose.onNodeWithTag("reminder-add-button").performClick()
-        compose.waitForText("Can't read this time", substring = true)
-        assertTrue("one line only", gone("When: 10m", substring = true))
-        assertEquals("height after Add", empty, height())
+        waitUntil("it is set") { mine().map { it.text } == listOf("$MARK call mom") }
+        assertEquals(clockMs(LocalDate.now().plusDays(1), 9), mine().single().at)
+    }
+
+    /** Add with no time sets nothing and says so on the line under the field, the composer's height kept. */
+    @Test
+    fun addWithoutATimeSaysSo() {
+        show()
+        compose.waitForText(EXAMPLES)
+        fun height() = compose.onNodeWithTag("reminder-composer").fetchSemanticsNode().boundsInRoot.height
+        val empty = height()
+        val field = compose.onNodeWithTag("reminder-add")
+        field.performClick()
+        field.performTextInput("$MARK whenever")
+        compose.waitForIdle()
+        assertEquals("height while typing", empty, height())
+        compose.onNodeWithTag("reminder-add-button").performClick()
+        compose.waitForText(NO_TIME)
+        assertEquals("height with the message", empty, height())
         assertEquals(emptyList<Any>(), mine())
+        // A chip takes the message away.
+        compose.onNodeWithTag("reminder-add-when-in1h").performClick()
+        compose.waitFor("the message goes") { gone(NO_TIME) }
     }
 
     /** The Edit sheet's When field: nothing said while typing words it can't read, the message on Save. */

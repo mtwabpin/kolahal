@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 11:42]
+// LAST_UPDATED: [2026-12-17 Thu 11:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -133,16 +133,7 @@ object ReminderPhrase {
         val rule = r.repeat?.takeIf { Repeat.isValid(it) }
         if (rule != null) {
             val time = r.time?.let { runCatching { LocalTime.parse(it) }.getOrNull() } ?: t.toLocalTime()
-            val days = when {
-                rule == "day" -> "day"
-                rule == "weekdays" -> "weekday"
-                rule == "weekend" -> "weekend"
-                rule.startsWith("month:") -> "month ${rule.removePrefix("month:")}"
-                rule.startsWith("year:") -> rule.removePrefix("year:").split('-').map { it.toInt() }
-                    .let { (m, d) -> "year ${monthWord(Month.of(m))} $d" }
-                else -> rule
-            }
-            return "every $days ${clock(time)}"
+            return "every ${ruleWords(rule)} ${clock(time)}"
         }
         val today = Instant.ofEpochMilli(nowMs).atZone(zone).toLocalDate()
         val date = t.toLocalDate()
@@ -152,6 +143,20 @@ object ReminderPhrase {
             else -> "${date.dayOfMonth} ${monthWord(date.month)}" + if (date.year != today.year) " ${date.year}" else ""
         }
         return "$day ${clock(t.toLocalTime())}"
+    }
+
+    /**
+     * A [Repeat] rule ([Repeat.isValid]) as the words after `every` that read as it, without the
+     * time: `day`, `weekday`, `weekend`, `mon,thu`, `month 15`, `year mar 14`.
+     */
+    fun ruleWords(rule: String): String = when {
+        rule == "day" -> "day"
+        rule == "weekdays" -> "weekday"
+        rule == "weekend" -> "weekend"
+        rule.startsWith("month:") -> "month ${rule.removePrefix("month:")}"
+        rule.startsWith("year:") -> rule.removePrefix("year:").split('-').map { it.toInt() }
+            .let { (m, d) -> "year ${monthWord(Month.of(m))} $d" }
+        else -> rule
     }
 
     /** `dec`, as [TimeSpec] reads a month, whatever the phone's language. */

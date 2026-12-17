@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 10:26]
+// LAST_UPDATED: [2026-12-17 Thu 11:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reminders
 
@@ -14,8 +14,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.foundation.text.input.clearText
-import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenuGroup
@@ -44,7 +42,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -82,10 +79,9 @@ import java.time.ZoneId
  * Reminders (`gui reminders`), in its window of its own ([RemindersActivity]): the reminders,
  * soonest first, under Today, Tomorrow, Later and Repeating ([ReminderGroups]), with a field to add
  * one docked at the bottom. Back closes the window ([onClose]).
- * - The field reads its words as `remind` does ([ReminderPhrase]): `in 20 min call mom`. Under it,
- *   what it understood once the words are a reminder ([UnderField]). Words that aren't one yet show
- *   nothing while typing ("hello", "in 2"); only Add (or Enter) on them says what is wrong, in the
- *   first line of the command's message, until they change.
+ * - The composer ([ReminderComposer]): the words, When and Repeat chips, and Add. A time typed
+ *   among the words is read as `remind` reads it ([ReminderPhrase]), first or last: `in 20 min call
+ *   mom`, `call mom in 20 min`.
  * - Each row has the reminder's text, and its time and how it repeats under it. A tap opens Edit; a
  *   long press offers Edit, Snooze 10 min, Snooze 1 hour and Cancel. Cancel shows Undo
  *   ([ReminderActions]).
@@ -105,34 +101,9 @@ internal fun RemindersScreen(vm: RemindersViewModel, onClose: () -> Unit) {
     val zone = remember(zoneChanges) { ZoneId.systemDefault() }
     val nowMs = minute.time
     val groups = remember(reminders, nowMs, zone) { reminders?.let { ReminderGroups.of(it, nowMs, zone) } }
-    val field = rememberTextFieldState()
-    // What Add said was wrong, and the words it said it of: it shows until they change.
-    var problem by remember { mutableStateOf<Pair<String, String>?>(null) }
+    val draft = rememberAddDraft()
+    val at = rememberMoment()
     var editing by remember { mutableStateOf<Reminder?>(null) }
-
-    val typed = field.text.toString()
-    val reading = remember(typed, nowMs, zone, clock24) {
-        val w = ReminderPhrase.words(typed)
-        if (w.isEmpty()) null else (read(w, zone) as? ReminderPhrase.Good)?.let {
-            ReminderPhrase.said(it.due, System.currentTimeMillis(), zone, clock24)
-        }
-    }
-    val error = problem?.takeIf { it.first == typed }?.second
-
-    fun add() {
-        val w = ReminderPhrase.words(field.text.toString())
-        if (w.isEmpty()) return
-        when (val r = read(w, ZoneId.systemDefault())) {
-            // The command's usage line reads as a command; the window says it as the When field does.
-            is ReminderPhrase.Bad -> problem = field.text.toString() to
-                    (if (r.message.startsWith("Usage:")) ReminderPhrase.NOT_A_TIME else r.message)
-            is ReminderPhrase.Good -> {
-                actions.add(r)
-                problem = null
-                field.clearText()
-            }
-        }
-    }
 
     CommandScreen(
         title = { Text("Reminders") },
@@ -140,32 +111,7 @@ internal fun RemindersScreen(vm: RemindersViewModel, onClose: () -> Unit) {
         snackbar = snackbar,
         // Docked at the bottom like a chat box: Enter or Add sets the reminder and keeps the keyboard
         // up, with the field right on it, for the next one.
-        field = {
-            TextField(
-                state = field,
-                placeholder = { Text("in 20 min call mom") },
-                leadingIcon = { Icon(painterResource(R.drawable.ic_alarm), null) },
-                lineLimits = TextFieldLineLimits.SingleLine,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                onKeyboardAction = { add() },
-                isError = error != null,
-                supportingText = { UnderField(error, reading, "reminder-add-said") },
-                shape = TextFieldDefaults.roundedShape,
-                colors = fieldColors(),
-                modifier = Modifier.noAutofill()
-                    .weight(1f)
-                    .semantics { contentDescription = "Remind…" }
-                    .testTag("reminder-add"),
-            )
-        },
-        actions = {
-            Button(
-                shapes = ButtonDefaults.shapes(),
-                onClick = { add() },
-                enabled = typed.isNotBlank(),
-                modifier = Modifier.testTag("reminder-add-button"),
-            ) { Text("Add") }
-        },
+        bottomBar = { ReminderComposer(draft, at, clock24, onAdd = actions::add) },
     ) { padding ->
         LazyColumn(
             contentPadding = PaddingValues(
@@ -184,7 +130,7 @@ internal fun RemindersScreen(vm: RemindersViewModel, onClose: () -> Unit) {
                 groups == null -> Unit // the first read; the rows come within a frame or two
                 // It fades out as the first reminder comes.
                 groups.isEmpty() -> animatedItem(key = "empty") {
-                    EmptyNote("No reminders\nType one below, such as “tomorrow 9:00 call mom”")
+                    EmptyNote("No reminders\nAdd one below: what, then when")
                 }
                 else -> groups.forEach { (group, list) ->
                     item(key = "group-${group.name}") { Box(Modifier.animateItem()) { GroupHeader(group.title) } }
@@ -230,12 +176,6 @@ private fun UnderField(error: String?, said: String?, tag: String) {
         modifier = (if (error != null) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier)
             .testTag(tag),
     )
-}
-
-/** [w] read as `remind` reads it, at this moment in [zone]. */
-private fun read(w: List<String>, zone: ZoneId): ReminderPhrase.Read {
-    val nowMs = System.currentTimeMillis()
-    return ReminderPhrase.read(w, LocalDateTime.ofInstant(Instant.ofEpochMilli(nowMs), zone), nowMs, zone)
 }
 
 /** [w] read as a time alone, as the Edit sheet's When field holds it, at this moment in [zone]. */
