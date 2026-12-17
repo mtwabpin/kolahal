@@ -1,7 +1,8 @@
-// LAST_UPDATED: [2026-12-10 Thu 22:18]
+// LAST_UPDATED: [2026-12-17 Thu 19:59]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
+import com.mtwabpin.kolahal.data.Keys
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -19,5 +20,14 @@ class ShowsHomeBandTest {
     fun aProfileIsNeverAsked() {
         assertFalse(showsHomeBand(isHome = false, canBeHome = false))
         assertFalse(showsHomeBand(isHome = true, canBeHome = false))
+    }
+
+    /** With `home.ask-default` off, home never asks, though Kolahal isn't the home app. */
+    @Test
+    fun itNeverAsksWithTheSettingOff() {
+        assertFalse(showsHomeBand(isHome = false, canBeHome = true, ask = false))
+        assertTrue(Keys.HOME_ASK_DEFAULT.default)
+        assertTrue(Keys.HOME_ASK_DEFAULT in Keys.ALL)
+        assertTrue(Keys.HOME_ASK_DEFAULT in Keys.CONFIG_ONLY)
     }
 }

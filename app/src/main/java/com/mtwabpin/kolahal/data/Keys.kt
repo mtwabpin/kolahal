@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 18:38]
+// LAST_UPDATED: [2026-12-17 Thu 19:59]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -551,6 +551,17 @@ object Keys {
     val LOG_DIM = ConfigKey.Bool("log.dim", false, "Dim output older than the latest command")
 
     /**
+     * Whether home shows the band above the prompt that asks to make Kolahal the home app while it
+     * isn't ([com.mtwabpin.kolahal.ui.home.showsHomeBand]). Only `config` sets it, and on purpose it is
+     * in no guide or page: the maintainer's choice (17 Dec 2026), "autosuggest like other stuff".
+     */
+    val HOME_ASK_DEFAULT = ConfigKey.Bool(
+        "home.ask-default",
+        true,
+        "Show the band above the prompt that asks to make Kolahal the home app while it isn't",
+    )
+
+    /**
      * Only `config` sets it: TTY is opt-in, and never a switch in Settings (docs/tty-architecture.md,
      * the maintainer's decisions).
      */
@@ -1079,6 +1090,7 @@ object Keys {
         SHOW_TIMESTAMPS,
         LOG_DIM,
         HOME_STYLE,
+        HOME_ASK_DEFAULT,
         SCREEN_SHADER,
         SHADER_TOUCH,
         // A build without drawing over other apps (BuildConfig.SHADER_OVER_APPS) has no setting for it.
@@ -1172,6 +1184,7 @@ object Keys {
         *HEADER_TAPS.values.toTypedArray(),
         COMMANDS_OFF,
         HOME_STYLE,
+        HOME_ASK_DEFAULT,
         TTY_SUGGESTIONS,
         TTY_SELECTOR,
         TTY_KEYBAR,
