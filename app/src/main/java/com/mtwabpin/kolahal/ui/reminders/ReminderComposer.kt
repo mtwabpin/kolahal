@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 11:48]
+// LAST_UPDATED: [2026-12-17 Thu 11:51]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reminders
 
@@ -72,6 +72,7 @@ import com.mtwabpin.kolahal.ui.home.rememberNow
 import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.theme.navigationBarScrim
 import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 
@@ -155,7 +156,10 @@ internal data class DraftLook(
     val repeats: Repeats,
     val due: ReminderPhrase.When?,
     val text: String,
-)
+) {
+    /** The day of its time at [at], or today without one: the day Every week and More… go by. */
+    fun day(at: Moment): LocalDate = (time?.let { ReminderChoice.local(it, at.local) } ?: at.local).toLocalDate()
+}
 
 /** [draft] at [at], read again when its words, its chips or the minute change. */
 @Composable
@@ -287,13 +291,13 @@ internal fun WhenChips(
 
 /**
  * The Repeat row: Once, Every day, Weekdays, Every week, and More… when [onMore] is given. A rule
- * none of them is shows on More…, chosen ("Every Mon and Thu"). A tap on the chosen one goes back to
- * Once. Tags start with [tag]: `<tag>-repeat-day`.
+ * none of them is shows on More…, chosen ("Every Mon and Thu"), for a time on [day]. A tap on the
+ * chosen one goes back to Once. Tags start with [tag]: `<tag>-repeat-day`.
  */
 @Composable
 internal fun RepeatChips(
-    look: DraftLook,
-    at: Moment,
+    repeats: Repeats,
+    day: LocalDate,
     tag: String,
     sides: PaddingValues,
     onRepeats: (Repeats) -> Unit,
@@ -301,11 +305,10 @@ internal fun RepeatChips(
 ) {
     ChipRow(R.drawable.ic_repeat, sides, "$tag-repeat") {
         for (chip in RepeatChip.entries) {
-            val on = look.repeats == chip.repeats
+            val on = repeats == chip.repeats
             ChoiceChip(chip.label, on, "$tag-repeat-${chip.tag}", onClick = { onRepeats(if (on) Repeats.Once else chip.repeats) })
         }
-        val other = look.repeats.takeIf { ReminderChoice.repeatChipOf(it) == null }
-        val day = (look.time?.let { ReminderChoice.local(it, at.local) } ?: at.local).toLocalDate()
+        val other = repeats.takeIf { ReminderChoice.repeatChipOf(it) == null }
         val otherLabel = other?.let { ReminderChoice.rule(it, day) }
             ?.let { runCatching { Repeat.label(it) }.getOrNull() }
             ?.replaceFirstChar { it.uppercase() }
@@ -337,7 +340,7 @@ internal const val EXAMPLES = "Try: in 20 min tea · fri 8am gym · every mon 19
  * - The line under the field shows examples while it is empty; when Add can't set it (no time, a
  *   time that has passed, no words), why, until something changes. Always one line: the composer
  *   never changes height.
- * - [onPick] and [onMore] open the Pick… and More… sheets; without them those chips aren't there.
+ * - Pick… and More… open their sheets ([DraftSheets]).
  */
 @Composable
 internal fun ReminderComposer(
@@ -345,10 +348,9 @@ internal fun ReminderComposer(
     at: Moment,
     clock24: Boolean,
     onAdd: (ReminderPhrase.Good) -> Unit,
-    onPick: (() -> Unit)? = null,
-    onMore: (() -> Unit)? = null,
 ) {
     val look = rememberLook(draft, at)
+    var sheet by remember { mutableStateOf<DraftSheet?>(null) }
     // What Add was refused on, and why: it shows until the words or the chips change.
     var problem by remember { mutableStateOf<Pair<Any, String>?>(null) }
     val error = problem?.takeIf { it.first == draft.key() }?.second
@@ -387,11 +389,11 @@ internal fun ReminderComposer(
             WhenChips(look, at, clock24, "reminder-add", sides, onTime = {
                 draft.lift(at)
                 draft.time = it
-            }, onPick = onPick)
-            RepeatChips(look, at, "reminder-add", sides, onRepeats = {
+            }, onPick = { sheet = DraftSheet.PICK })
+            RepeatChips(look.repeats, look.day(at), "reminder-add", sides, onRepeats = {
                 draft.lift(at)
                 draft.repeats = it
-            }, onMore = onMore)
+            }, onMore = { sheet = DraftSheet.MORE })
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -424,6 +426,7 @@ internal fun ReminderComposer(
             )
         }
     }
+    DraftSheets(sheet, draft, at, clock24, tag = "reminder-add", onClose = { sheet = null })
 }
 
 /**

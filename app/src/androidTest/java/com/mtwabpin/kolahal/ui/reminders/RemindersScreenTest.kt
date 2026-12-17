@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 11:48]
+// LAST_UPDATED: [2026-12-17 Thu 11:51]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reminders
 
@@ -223,6 +223,51 @@ class RemindersScreenTest {
         // A chip takes the message away.
         compose.onNodeWithTag("reminder-add-when-in1h").performClick()
         compose.waitFor("the message goes") { gone(NO_TIME) }
+    }
+
+    /** Pick…: a day by its chip, the time by its steppers, Done; the picked time is its own chip, and Add sets it. */
+    @Test
+    fun pickMakesAReminderForAChosenDayAndTime() {
+        show()
+        val field = compose.onNodeWithTag("reminder-add")
+        field.performClick()
+        field.performTextInput("$MARK dentist")
+        compose.onNodeWithTag("reminder-add-when-pick").performClick()
+        compose.waitForText("Pick a time")
+        // The day after tomorrow, at 10:10: it starts at 9:00.
+        compose.onNodeWithTag("reminder-add-pick-day-2").performClick()
+        compose.onNodeWithTag("reminder-add-pick-hour-more").performClick()
+        compose.onNodeWithTag("reminder-add-pick-minute-more").performClick()
+        compose.onNodeWithTag("reminder-add-pick-minute-more").performClick()
+        compose.onNodeWithTag("reminder-add-pick-done").performClick()
+        compose.waitFor("the sheet closes") { gone("Pick a time") }
+        compose.onNodeWithTag("reminder-add-when-own").assertIsSelected()
+        compose.onNodeWithTag("reminder-add-button").performClick()
+        waitUntil("it is set") { mine().map { it.text } == listOf("$MARK dentist") }
+        val zone = ZoneId.systemDefault()
+        val at = LocalDate.now(zone).plusDays(2).atTime(10, 10).atZone(zone).toInstant().toEpochMilli()
+        assertEquals(at, mine().single().at)
+    }
+
+    /** More…: days of the week; the Repeat row shows them on More…. */
+    @Test
+    fun moreSetsDaysOfTheWeek() {
+        show()
+        val field = compose.onNodeWithTag("reminder-add")
+        field.performClick()
+        field.performTextInput("$MARK bins")
+        compose.onNodeWithTag("reminder-add-when-tomorrow").performClick()
+        compose.onNodeWithTag("reminder-add-repeat-more").performClick()
+        compose.waitForText("On these days")
+        compose.onNodeWithTag("reminder-add-more-mon").performClick()
+        compose.onNodeWithTag("reminder-add-more-thu").performClick()
+        compose.onNodeWithTag("reminder-add-more-done").performClick()
+        compose.waitFor("the sheet closes") { gone("On these days") }
+        compose.onNodeWithTag("reminder-add-repeat-more").assertIsSelected().assertTextContains("Every Mon and Thu")
+        compose.onNodeWithTag("reminder-add-button").performClick()
+        waitUntil("it is set") { mine().map { it.text } == listOf("$MARK bins") }
+        assertEquals("mon,thu", mine().single().repeat)
+        assertEquals("09:00", mine().single().time)
     }
 
     /** The Edit sheet's When field: nothing said while typing words it can't read, the message on Save. */
