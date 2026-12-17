@@ -1,8 +1,11 @@
-// LAST_UPDATED: [2026-12-14 Mon 12:41]
+// LAST_UPDATED: [2026-12-17 Thu 10:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reminders
 
 import android.app.Application
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
@@ -35,7 +38,9 @@ import java.time.ZoneId
 
 /**
  * Reminders (`gui reminders`): adding one from the field, which shows under Today; words it can't
- * read, said under the field; Edit; and Cancel with Undo. Reminders of the test hold [MARK].
+ * read, said under the field only once Add is pressed, with the field's height kept while typing;
+ * Edit, and its When field's message only on Save; and Cancel with Undo. Reminders of the test
+ * hold [MARK].
  */
 @RunWith(AndroidJUnit4::class)
 class RemindersScreenTest {
@@ -76,7 +81,8 @@ class RemindersScreenTest {
         compose.setContent { RemindersScreen(vm, onClose = {}) }
     }
 
-    private fun gone(text: String) = compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isEmpty()
+    private fun gone(text: String, substring: Boolean = false) =
+        compose.onAllNodes(hasText(text, substring = substring)).fetchSemanticsNodes().isEmpty()
 
     /** Holds the row that shows [text] and picks [item] in its menu. */
     private fun rowMenu(text: String, item: String) {
@@ -129,6 +135,56 @@ class RemindersScreenTest {
         // Changing the words takes it away.
         field.performTextInput(" later")
         compose.waitFor("the message goes") { gone("Usage: remind <when> <text>") }
+    }
+
+    /**
+     * Typing words that aren't a time yet ("hello") shows no error and keeps the field's height, as
+     * does a time it reads; only Add says what is wrong.
+     */
+    @Test
+    fun typingShowsNoErrorAndKeepsTheHeight() {
+        show()
+        compose.waitForText("in 20 min call mom")
+        val field = compose.onNodeWithTag("reminder-add")
+        field.performClick()
+        compose.waitForIdle()
+        fun height() = field.fetchSemanticsNode().boundsInRoot.height
+        val empty = height()
+        field.performTextInput("hello")
+        compose.waitForIdle()
+        assertTrue("no message while typing", gone("Usage: remind <when> <text>", substring = true))
+        field.assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Error))
+        compose.onNodeWithTag("reminder-add-said", useUnmergedTree = true).assertTextEquals("")
+        assertEquals("height with hello", empty, height())
+        // A time it reads: the line says it, in the same room.
+        field.performTextReplacement("in 20 min $MARK tea")
+        compose.waitForText(", in ", substring = true)
+        assertEquals("height with a time", empty, height())
+        // Add on words it can't read says why.
+        field.performTextReplacement("hello")
+        compose.waitForIdle()
+        compose.onNodeWithTag("reminder-add-button").performClick()
+        compose.waitForText("Usage: remind <when> <text>", substring = true)
+        assertEquals(emptyList<Any>(), mine())
+    }
+
+    /** The Edit sheet's When field: nothing said while typing words it can't read, the message on Save. */
+    @Test
+    fun editWhenSaysItCantReadOnlyOnSave() {
+        val r = store.add(System.currentTimeMillis() + 2 * 3_600_000L, "$MARK keep me")
+        show()
+        compose.waitForText("$MARK keep me")
+        rowMenu("$MARK keep me", "Edit")
+        compose.waitForText("Edit reminder")
+        compose.onNodeWithTag("reminder-edit-when").performTextReplacement("whenever")
+        compose.waitForIdle()
+        assertTrue("no message while typing", gone("Can't read this time", substring = true))
+        compose.onNodeWithTag("reminder-edit-save").performClick()
+        compose.waitForText("Can't read this time", substring = true)
+        assertEquals(r, store.byId(r.id))
+        // Changing the words takes it away.
+        compose.onNodeWithTag("reminder-edit-when").performTextReplacement("whenever later")
+        compose.waitFor("the message goes") { gone("Can't read this time", substring = true) }
     }
 
     @Test

@@ -201,12 +201,13 @@ with `gui reminders` again. Typed alone, `reminders` still lists them in the log
   and how it repeats ("Every Mon").
 - The field at the bottom takes what you would type after `remind`, such as `in 20 min call mom` or
   `every mon 19:00 bins`, and shows under it when the reminder goes off. Press **Add**, or Enter, to
-  set it. If it can't read the time, it says so under the field, as `remind` does in the log. It
-  doesn't ask about a time before 6 AM: the line under the field already shows it.
+  set it. If it can't read the time when you press **Add**, it says why under the field, as `remind`
+  does in the log. It doesn't ask about a time before 6 AM: the line under the field already shows it.
 - Tap a reminder to edit it. Long-press it for **Edit**, **Snooze 10 min**, **Snooze 1 hour** and
   **Cancel**.
   - **Edit** changes the text and **When**, which reads a time as `remind` does (`tomorrow 9:00`,
-    `in 20 min`, `every mon 19:00`) and shows what it understood.
+    `in 20 min`, `every mon 19:00`) and shows what it understood. If it can't read the time when you
+    press **Save**, it says so under **When**.
   - Snooze moves the reminder later than its time. For a repeating reminder it moves this time
     only, and the next ones stay as they were.
   - **Cancel** shows **Undo** for a while.

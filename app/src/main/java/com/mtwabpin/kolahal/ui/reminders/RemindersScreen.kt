@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-14 Mon 12:41]
+// LAST_UPDATED: [2026-12-17 Thu 10:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reminders
 
@@ -43,7 +43,9 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -81,8 +83,9 @@ import java.time.ZoneId
  * soonest first, under Today, Tomorrow, Later and Repeating ([ReminderGroups]), with a field to add
  * one docked at the bottom. Back closes the window ([onClose]).
  * - The field reads its words as `remind` does ([ReminderPhrase]): `in 20 min call mom`. Under it,
- *   what it understood once the words are a reminder, and what is wrong with them when Add can't set
- *   one, in the command's words.
+ *   what it understood once the words are a reminder ([UnderField]). Words that aren't one yet show
+ *   nothing while typing ("hello", "in 2"); only Add (or Enter) on them says what is wrong, in the
+ *   command's words, until they change.
  * - Each row has the reminder's text, and its time and how it repeats under it. A tap opens Edit; a
  *   long press offers Edit, Snooze 10 min, Snooze 1 hour and Cancel. Cancel shows Undo
  *   ([ReminderActions]).
@@ -115,8 +118,6 @@ internal fun RemindersScreen(vm: RemindersViewModel, onClose: () -> Unit) {
         }
     }
     val error = problem?.takeIf { it.first == typed }?.second
-    // Under the field: what is wrong, else what the words say.
-    val under = error ?: reading
 
     fun add() {
         val w = ReminderPhrase.words(field.text.toString())
@@ -146,9 +147,7 @@ internal fun RemindersScreen(vm: RemindersViewModel, onClose: () -> Unit) {
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 onKeyboardAction = { add() },
                 isError = error != null,
-                supportingText = if (under == null) null else {
-                    { Text(under, modifier = Modifier.testTag("reminder-add-said")) }
-                },
+                supportingText = { UnderField(error, reading, "reminder-add-said") },
                 shape = TextFieldDefaults.roundedShape,
                 colors = fieldColors(),
                 modifier = Modifier.noAutofill()
@@ -211,6 +210,20 @@ internal fun RemindersScreen(vm: RemindersViewModel, onClose: () -> Unit) {
             onDismiss = { editing = null },
             onSave = { due, text -> actions.edit(r, due, text) },
         )
+    }
+}
+
+/**
+ * The line under a field that reads a time: [error] in the error color once Add or Save was pressed
+ * on words it can't read (read out by TalkBack as it comes), else what the words say ([said]) in the
+ * muted color, else an empty line. The line is always there, so typing never moves the field.
+ */
+@Composable
+private fun UnderField(error: String?, said: String?, tag: String) {
+    if (error != null) {
+        Text(error, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag(tag))
+    } else {
+        Text(said.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag(tag))
     }
 }
 
@@ -296,9 +309,9 @@ private fun ReminderRow(
 
 /**
  * The sheet that changes a reminder: its text, and When, read as `remind` reads a time ("tomorrow
- * 9:00", "in 20 min", "every mon 19:00"), with what it understood under it, or that it can't read
- * it. Save keeps both; it waits for text and a time it can read. When starts as the reminder's time
- * in words ([ReminderPhrase.whenWords]).
+ * 9:00", "in 20 min", "every mon 19:00"), with what it understood under it. Save keeps both; on a
+ * time it can't read it says so under When instead, until the words change. When starts as the
+ * reminder's time in words ([ReminderPhrase.whenWords]).
  */
 @Composable
 private fun EditReminderSheet(
@@ -317,13 +330,20 @@ private fun EditReminderSheet(
     val whenTyped = whenField.text.toString()
     val due = remember(whenTyped, minute) { readWhen(ReminderPhrase.words(whenTyped), zone) }
     val said = due?.let { ReminderPhrase.said(it, System.currentTimeMillis(), zone, clock24) }
-    val ok = due != null && text.text.isNotBlank()
+    val ok = whenTyped.isNotBlank() && text.text.isNotBlank()
     val focus = remember { FocusRequester() }
+    // The words Save couldn't read: the message shows until they change.
+    var unread by remember(r.id) { mutableStateOf<String?>(null) }
+    val error = if (unread == whenTyped) ReminderPhrase.NOT_A_TIME else null
 
     fun save() {
+        if (!ok) return
         // Read again as it is saved: `in 20 min` counts from now.
-        val now = readWhen(ReminderPhrase.words(whenField.text.toString()), zone) ?: return
-        if (text.text.isBlank()) return
+        val now = readWhen(ReminderPhrase.words(whenField.text.toString()), zone)
+        if (now == null) {
+            unread = whenField.text.toString()
+            return
+        }
         closer.close { onSave(now, text.text.toString()) }
     }
 
@@ -362,11 +382,9 @@ private fun EditReminderSheet(
                 label = { Text("When") },
                 lineLimits = TextFieldLineLimits.SingleLine,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                onKeyboardAction = { if (ok) save() },
-                isError = due == null,
-                supportingText = {
-                    Text(said ?: ReminderPhrase.NOT_A_TIME, modifier = Modifier.testTag("reminder-edit-said"))
-                },
+                onKeyboardAction = { save() },
+                isError = error != null,
+                supportingText = { UnderField(error, said, "reminder-edit-said") },
                 shape = TextFieldDefaults.roundedShape,
                 colors = fieldColors(),
                 modifier = Modifier.noAutofill()
