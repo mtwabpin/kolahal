@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 11:53]
+// LAST_UPDATED: [2026-12-17 Thu 13:17]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reminders
 
@@ -96,7 +96,7 @@ internal fun ReminderHelpSheet(at: Moment, clock24: Boolean, onDismiss: () -> Un
             val code = SpanStyle(fontFamily = FontFamily.Monospace)
             Text(
                 buildAnnotatedString {
-                    append("The time can also come last: ")
+                    append("The time can also come last, starting with in, at, on or every, or with a clock time: ")
                     withStyle(code) { append("call mom in 20 min") }
                     append(". The same words work at the prompt: ")
                     withStyle(code) { append("remind in 20 min tea") }

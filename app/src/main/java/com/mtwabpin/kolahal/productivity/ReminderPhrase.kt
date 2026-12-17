@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 11:48]
+// LAST_UPDATED: [2026-12-17 Thu 13:17]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -92,10 +92,27 @@ object ReminderPhrase {
         start(w, now, nowMs, zone)?.let { return it }
         for (k in 1 until w.size) {
             val tail = w.subList(k, w.size)
+            if (!endsWithATime(tail)) continue
             start(tail, now, nowMs, zone)?.takeIf { it.consumed == tail.size }?.let { return it.copy(from = k) }
         }
         return null
     }
+
+    /**
+     * Whether the last words [tail] may be a time after the text: they start with in, at, on or every,
+     * or are today, tomorrow or tonight, or hold a clock time (8am, 18:30). So "call mom in 20 min",
+     * "gym on fri", "gym fri 8am" and "bins every mon 19:00" end in a time, but "dry clothes in the sun"
+     * and "pack for sat" stay text: a day's name alone at the end is too often a word.
+     */
+    internal fun endsWithATime(tail: List<String>): Boolean {
+        val first = tail.firstOrNull()?.lowercase(Locale.ROOT) ?: return false
+        return first in END_STARTS || tail.any { CLOCK_WORD.matches(it.lowercase(Locale.ROOT)) }
+    }
+
+    private val END_STARTS = setOf("in", "at", "on", "every", "today", "tomorrow", "tonight")
+
+    /** A clock time written as one: 8am, 8:30pm, 18:30, 7.15. A bare number isn't one. */
+    private val CLOCK_WORD = Regex("^\\d{1,2}(?:[:.]\\d{2})?(?:am|pm|a|p)$|^\\d{1,2}[:.]\\d{2}$")
 
     /** Reads [w] as a time alone: every word is part of it. Null when they aren't a time. */
     fun readWhen(w: List<String>, now: LocalDateTime, nowMs: Long, zone: ZoneId): When? =

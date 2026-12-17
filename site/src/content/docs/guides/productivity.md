@@ -163,7 +163,7 @@ can share the screen with home or another app in split screen.
 ```sh
 remind 10m tea            # in ten minutes
 remind in 20 min call mom # also: in 2 hours, in 3 days
-remind call mom in 20 min # the time may also come last
+remind call mom in 20 min # the time may also come last (below)
 remind 1h30m stretch
 remind 18:30 gym          # today, or tomorrow if 18:30 has passed
 remind 6pm call home
@@ -174,6 +174,10 @@ remind on dec 3 2027 at 10 renew passport
 reminders                 # pending, soonest first
 remind rm 1               # cancel
 ```
+
+A time can also come after the text, when it starts with in, at, on or every (`call mom in 20 min`, `gym on fri`,
+`bins every mon 19:00`), is today, tomorrow or tonight, or holds a clock time (`gym fri 8am`). A day's name alone at
+the end stays part of the text, so `dry clothes in the sun` is no reminder for Sunday.
 
 How Kolahal reads dates and times:
 

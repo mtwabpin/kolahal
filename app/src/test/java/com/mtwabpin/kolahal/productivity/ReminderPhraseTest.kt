@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 11:42]
+// LAST_UPDATED: [2026-12-17 Thu 13:17]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -78,6 +78,24 @@ class ReminderPhraseTest {
         // Words that only look like a time at the end aren't one.
         assertEquals(ReminderPhrase.Bad(ReminderPhrase.USAGE), read("buy 2 tickets"))
         assertEquals(ReminderPhrase.Bad(ReminderPhrase.USAGE), read("call mom in 2"))
+    }
+
+    /**
+     * At the end, a time starts with in, at, on or every, is today, tomorrow or tonight, or holds a
+     * clock time: a day's name alone at the end stays text.
+     */
+    @Test
+    fun aDayAloneAtTheEndStaysText() {
+        assertEquals(ReminderPhrase.Bad(ReminderPhrase.USAGE), read("dry clothes in the sun"))
+        assertEquals(ReminderPhrase.Bad(ReminderPhrase.USAGE), read("pack for sat"))
+        val onFri = good("gym on fri")
+        assertEquals("gym", onFri.text)
+        assertEquals(1, onFri.due.from)
+        assertEquals("call mom", good("call mom tomorrow").text)
+        assertTrue(ReminderPhrase.endsWithATime(listOf("fri", "8am")))
+        assertTrue(ReminderPhrase.endsWithATime(listOf("dec", "3", "18:30")))
+        assertFalse(ReminderPhrase.endsWithATime(listOf("sun")))
+        assertFalse(ReminderPhrase.endsWithATime(listOf("page", "5")))
     }
 
     @Test
