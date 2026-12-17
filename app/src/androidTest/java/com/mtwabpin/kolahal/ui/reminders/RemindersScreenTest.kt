@@ -139,7 +139,7 @@ class RemindersScreenTest {
 
     /**
      * Typing words that aren't a time yet ("hello") shows no error and keeps the field's height, as
-     * does a time it reads; only Add says what is wrong.
+     * does a time it reads; only Add says what is wrong, on the same one line.
      */
     @Test
     fun typingShowsNoErrorAndKeepsTheHeight() {
@@ -165,6 +165,8 @@ class RemindersScreenTest {
         compose.waitForIdle()
         compose.onNodeWithTag("reminder-add-button").performClick()
         compose.waitForText("Usage: remind <when> <text>", substring = true)
+        assertTrue("one line only", gone("When: 10m", substring = true))
+        assertEquals("height after Add", empty, height())
         assertEquals(emptyList<Any>(), mine())
     }
 

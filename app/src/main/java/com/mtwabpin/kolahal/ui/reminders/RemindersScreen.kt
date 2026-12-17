@@ -85,7 +85,7 @@ import java.time.ZoneId
  * - The field reads its words as `remind` does ([ReminderPhrase]): `in 20 min call mom`. Under it,
  *   what it understood once the words are a reminder ([UnderField]). Words that aren't one yet show
  *   nothing while typing ("hello", "in 2"); only Add (or Enter) on them says what is wrong, in the
- *   command's words, until they change.
+ *   first line of the command's message, until they change.
  * - Each row has the reminder's text, and its time and how it repeats under it. A tap opens Edit; a
  *   long press offers Edit, Snooze 10 min, Snooze 1 hour and Cancel. Cancel shows Undo
  *   ([ReminderActions]).
@@ -214,17 +214,20 @@ internal fun RemindersScreen(vm: RemindersViewModel, onClose: () -> Unit) {
 }
 
 /**
- * The line under a field that reads a time: [error] in the error color once Add or Save was pressed
- * on words it can't read (read out by TalkBack as it comes), else what the words say ([said]) in the
- * muted color, else an empty line. The line is always there, so typing never moves the field.
+ * The line under a field that reads a time, always one line, so neither typing nor a failed Add or
+ * Save moves the field: the first line of [error] in the error color once Add or Save was pressed on
+ * words it can't read ("Usage: remind <when> <text>", read out by TalkBack as it comes), else what
+ * the words say ([said]) in the muted color, else an empty line.
  */
 @Composable
 private fun UnderField(error: String?, said: String?, tag: String) {
-    if (error != null) {
-        Text(error, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag(tag))
-    } else {
-        Text(said.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag(tag))
-    }
+    Text(
+        error?.lineSequence()?.first() ?: said.orEmpty(),
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = (if (error != null) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier)
+            .testTag(tag),
+    )
 }
 
 /** [w] read as `remind` reads it, at this moment in [zone]. */
