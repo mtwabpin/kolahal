@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 19:59]
+// LAST_UPDATED: [2026-12-17 Thu 21:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -690,6 +690,7 @@ object Keys {
             "spill" to "A one-off: light runs down both sides from the top, once",
             "trace" to "A one-off: a heartbeat line runs across the bottom once",
             "northern-lights" to "A one-off: a curtain of colored light falls from the top, once",
+            "photo-frame" to "A photo of yours in a frame on the wall behind the text",
         ),
     )
     /**

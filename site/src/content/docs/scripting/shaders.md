@@ -117,6 +117,7 @@ nothing while the screen is still.
 | `spill` | a [one-off](#one-off-shaders): light gathers at the top middle, where notifications come from, runs down both sides and drains away at the bottom. Its colors can be changed. It can play [over other apps](#over-other-apps) |
 | `trace` | a [one-off](#one-off-shaders): a heartbeat line runs across the bottom of the screen once, two beats behind a bright head, and fades after it. Its colors can be changed. It can play [over other apps](#over-other-apps) |
 | `northern-lights` | a [one-off](#one-off-shaders): a curtain of soft color falls from the top edge, its folds drifting slowly, and fades like northern lights. Its colors can be changed. It can play [over other apps](#over-other-apps) |
+| `photo-frame` | a photo you pick, in a frame on the wall behind the text: walnut, gilt, white, black or the theme's card color, with a mat around the photo, glass with a faint sheen over it, and a soft shadow on the wall. The photo fills the opening, cropped from the middle. The frame, the opening's shape, its size, its place from top to bottom, the mat, how much the photo fades and a slight tilt can be changed. It stands still |
 
 On the **Shaders** tab, a tap turns one on. Its details (ⓘ) have a preview: swipe left or right for the
 others, and hold the eye to see your own home with it, without turning it on.

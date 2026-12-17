@@ -642,15 +642,16 @@ Screens, is the reference).
   `ShaderSafety` are there, and the Android side is `shader/Shaders.kt` (compiling, the user's
   files, turning one on and off, the log lines). The user's files are in `files/shaders/`, kept in
   step with the script folder by `script import` / `script export` and `shader reload` /
-  `shader save`, so a shader is found by name without the folder. Bundled: the 52 of
+  `shader save`, so a shader is found by name without the folder. Bundled: the 53 of
   `ShaderCatalog.BUNDLED`, in `assets/shaders/`: `crt`, `lcd`, `eink`, `paper`, `riso`, `graph`,
   `foil`, `lamp`, `dusk`, `frost`, `mountains`, `pond`, `dunes`, `blossom`, `rain`, `snowfall`,
   `flurries`, `leaf-fall`, `cherry-fall`, `aurora`, `night`, `fireflies`, `meadow`, `woods`,
   `trails`, `starry`, `mandala`, `contour`, `ink`, `aura`, `day-ring`, `lanterns`, `kintsugi`,
   `record`, `candle`, `hourglass`, `windows`, `seismograph`, `hearts`, `hearts-fountain`,
   `hearts-falling`, `hearts-stream`, `hearts-poppers`, `hearts-fireworks`, `hearts-bounce`, `pulse`,
-  `comet`, `breath`, `scan-line`, `spill`, `trace` and `northern-lights` (`crt` has scanlines and a
-  color fringe). A file of the user's with a bundled name is used instead of the bundled one.
+  `comet`, `breath`, `scan-line`, `spill`, `trace`, `northern-lights` and `photo-frame` (`crt` has
+  scanlines and a color fringe). A file of the user's with a bundled name is used instead of the
+  bundled one.
 - *Commands* (`terminal/commands/ShaderCommands.kt`): `shader` or `shader ls`, `shader <name>`
   or `use <name>`, `on`, `off`, `set`, `reset`, `follow`, `values`, `play`, `words`,
   `get` (`get --update` updates every installed one), `check`, `reload`, `edit`, `save`, `rm` (or `delete`).

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 18:38]
+// LAST_UPDATED: [2026-12-17 Thu 21:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -19,7 +19,7 @@ object ShaderCatalog {
         "mountains", "pond", "dunes", "blossom", "rain", "snowfall", "flurries", "leaf-fall", "cherry-fall", "aurora", "night", "fireflies", "meadow", "woods", "trails", "starry", "mandala",
         "contour", "ink", "aura", "day-ring", "lanterns", "kintsugi", "record", "candle", "hourglass", "windows",
         "seismograph", "hearts", "hearts-fountain", "hearts-falling", "hearts-stream", "hearts-poppers", "hearts-fireworks",
-        "hearts-bounce", "pulse", "comet", "breath", "scan-line", "spill", "trace", "northern-lights",
+        "hearts-bounce", "pulse", "comet", "breath", "scan-line", "spill", "trace", "northern-lights", "photo-frame",
     )
 
     /**
