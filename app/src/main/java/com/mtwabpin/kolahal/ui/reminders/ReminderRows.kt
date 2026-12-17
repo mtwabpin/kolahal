@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 11:53]
+// LAST_UPDATED: [2026-12-17 Thu 13:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reminders
 
@@ -150,9 +150,12 @@ internal fun ReminderRow(
                                     !acts(p) -> pull.animateTo(0f)
                                     p < 0f -> {
                                         haptics.play(Haptic.DONE)
-                                        // The row slides out of sight the way it was swiped.
-                                        pull.animateTo(-rowWidth.toFloat())
+                                        // Asked for as the finger lifts, not once the row is out of sight: the
+                                        // slide waits for frames, which don't come while the window is stopped
+                                        // (the screen off, another app on top), and a window closed first would
+                                        // lose it. Then the row slides out the way it was swiped.
                                         delete()
+                                        pull.animateTo(-rowWidth.toFloat())
                                     }
 
                                     else -> {
