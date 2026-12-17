@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-14 Mon 12:56]
+// LAST_UPDATED: [2026-12-17 Thu 10:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -29,6 +29,7 @@ import java.time.ZoneId
  * - [dueDay] and [dueTime]: when it is due, the day alone or the day at a time ([TodoDue]).
  *   [remind]: a reminder at that time ([TodoStore]); only with a time.
  * - [pinned]: it stays on top of the list.
+ * - [tags]: its tags, such as `work` ([TodoTags]), in the order they were given.
  * - [position]: its place in your order ([TodoOrder]); [rank]: its place in the list's order as
  *   the store gave it, a done one's as if it were open ([TodoOrder.arrange]).
  */
@@ -43,6 +44,7 @@ data class Todo(
     val pinned: Boolean = false,
     val position: Long = 0,
     val rank: Int = 0,
+    val tags: List<String> = emptyList(),
 )
 
 /**
@@ -137,6 +139,18 @@ class TodoStore private constructor(context: Context) {
         written.after(Unit)
     }
 
+    /**
+     * The tag the Todo window shows the todos of, its tag picker: null for all of them, or when it
+     * can't be read. A tag no todo has any more is still given: the window shows all then ([TodoTags.shown]).
+     */
+    fun tag(): String? = runCatching { kv.get(TAG) }.getOrNull()?.let(TodoTags::of)
+
+    /** Sets the tag the Todo window shows the todos of ([tag]); null for all of them. */
+    fun setTag(tag: String?) {
+        kv.set(TAG, tag?.let(TodoTags::of))
+        written.after(Unit)
+    }
+
     /** Every todo, in the list's order ([TodoOrder.arrange]). */
     fun all(): List<Todo> {
         val out = ArrayList<Todo>()
@@ -160,6 +174,7 @@ class TodoStore private constructor(context: Context) {
         remind = c.getInt(6) != 0,
         pinned = c.getInt(7) != 0,
         position = c.getLongOrNull(8) ?: Long.MAX_VALUE,
+        tags = TodoTags.read(c.getStringOrNull(9)),
     )
 
     /**
@@ -173,6 +188,7 @@ class TodoStore private constructor(context: Context) {
         dueTime: LocalTime? = null,
         remind: Boolean = false,
         pinned: Boolean = false,
+        tags: List<String> = emptyList(),
     ): Long {
         val w = db.writableDatabase
         w.beginTransaction()
@@ -182,7 +198,7 @@ class TodoStore private constructor(context: Context) {
                 put("text", text)
                 put("created", System.currentTimeMillis())
                 put("position", next)
-                putFields(Fields(text, description, dueDay, dueTime, remind, pinned))
+                putFields(Fields(text, description, dueDay, dueTime, remind, pinned, tags))
             }).also { w.setTransactionSuccessful() }
         } finally {
             w.endTransaction()
@@ -202,6 +218,7 @@ class TodoStore private constructor(context: Context) {
         val dueTime: LocalTime? = null,
         val remind: Boolean = false,
         val pinned: Boolean = false,
+        val tags: List<String> = emptyList(),
     )
 
     /** [fields] as the table's columns, the text aside: a time only with a day, Remind me only with a time. */
@@ -212,6 +229,7 @@ class TodoStore private constructor(context: Context) {
         put("due_time", time?.let(TodoDue::minutes))
         put("remind", if (fields.remind && time != null) 1 else 0)
         put("pinned", if (fields.pinned) 1 else 0)
+        put("tags", TodoTags.write(fields.tags))
     }
 
     /** Sets todo [id]'s text and [fields], and moves or cancels its reminder to match. Whether there was such a todo. */
@@ -245,6 +263,20 @@ class TodoStore private constructor(context: Context) {
             db.writableDatabase.update(
                 "todos",
                 ContentValues().apply { put("pinned", if (pinned) 1 else 0) },
+                "id = ?",
+                arrayOf(id.toString()),
+            )
+        ) > 0
+
+    /**
+     * Sets todo [id]'s [tags] ([TodoTags.write]): each once, at most [TodoTags.MAX]; none takes them
+     * all away. Whether there was such a todo.
+     */
+    fun setTags(id: Long, tags: List<String>): Boolean =
+        written.after(
+            db.writableDatabase.update(
+                "todos",
+                ContentValues().apply { put("tags", TodoTags.write(tags)) },
                 "id = ?",
                 arrayOf(id.toString()),
             )
@@ -341,7 +373,7 @@ class TodoStore private constructor(context: Context) {
     /**
      * A todo as the table holds it, with when it was made and finished ([doneAt], null while open):
      * what [take] and [takeDone] hand back, and [restore] puts back in its place in the list. Its
-     * day is kept as the table keeps it (`2026-12-19`), its time in minutes from midnight.
+     * day is kept as the table keeps it (`2026-12-19`), its time in minutes from midnight, its tags as one text ([TodoTags.write]).
      */
     data class Kept(
         val id: Long,
@@ -355,6 +387,7 @@ class TodoStore private constructor(context: Context) {
         val remind: Boolean = false,
         val pinned: Boolean = false,
         val position: Long? = null,
+        val tags: String? = null,
     )
 
     /** Deletes todo [id] and hands it back, for Undo ([restore]). Null when there is no such todo. */
@@ -374,7 +407,7 @@ class TodoStore private constructor(context: Context) {
         w.beginTransaction()
         try {
             w.rawQuery(
-                "SELECT id, text, done, created, done_at, description, due_day, due_time, remind, pinned, position, reminder FROM todos WHERE $where",
+                "SELECT id, text, done, created, done_at, description, due_day, due_time, remind, pinned, position, reminder, tags FROM todos WHERE $where",
                 args,
             ).use { c ->
                 while (c.moveToNext()) {
@@ -390,6 +423,7 @@ class TodoStore private constructor(context: Context) {
                         c.getInt(8) != 0,
                         c.getInt(9) != 0,
                         c.getLongOrNull(10),
+                        c.getStringOrNull(12),
                     )
                     c.getLongOrNull(11)?.let { made += it }
                 }
@@ -425,6 +459,7 @@ class TodoStore private constructor(context: Context) {
                 put("remind", if (t.remind) 1 else 0)
                 put("pinned", if (t.pinned) 1 else 0)
                 put("position", t.position)
+                put("tags", t.tags)
             }, SQLiteDatabase.CONFLICT_REPLACE)
             Db.placeTodos(w)
             w.setTransactionSuccessful()
@@ -500,10 +535,13 @@ class TodoStore private constructor(context: Context) {
         const val ACTION_CHANGED = "com.mtwabpin.kolahal.TODOS_CHANGED"
 
         /** The columns [todoOf] reads, in its order. */
-        private const val COLUMNS = "id, text, done, description, due_day, due_time, remind, pinned, position"
+        private const val COLUMNS = "id, text, done, description, due_day, due_time, remind, pinned, position, tags"
 
         /** The key of [sort] in the store's scope ([Stores.TODO_LIST]). */
         private const val SORT = "sort"
+
+        /** The key of [tag] in the store's scope ([Stores.TODO_LIST]). */
+        private const val TAG = "tag"
     }
 }
 

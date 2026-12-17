@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-14 Mon 12:56]
+// LAST_UPDATED: [2026-12-17 Thu 10:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -144,12 +144,16 @@ class HelpTest {
                 "todo ",
                 "todo ",
                 "todo ",
+                "todo ",
+                "todo ",
                 "todo done ",
                 "todo undo ",
                 "todo edit ",
                 "todo due ",
                 "todo pin ",
                 "todo unpin ",
+                "todo tag ",
+                "todo untag ",
                 "todo rm ",
                 "todo all ",
                 "todo clear "

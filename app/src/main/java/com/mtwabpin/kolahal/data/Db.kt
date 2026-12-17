@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-14 Mon 12:56]
+// LAST_UPDATED: [2026-12-17 Thu 10:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -73,7 +73,8 @@ class Db internal constructor(context: Context, name: String) :
 
     /**
      * `todo`, `note` and `remind` (schema version 3), with a note's time of its last edit (version 10) and its
-     * pin (version 12), and a todo's due day, reminder, description, pin and place (version 13, [TODO_COLUMNS]).
+     * pin (version 12), a todo's due day, reminder, description, pin and place (version 13, [TODO_COLUMNS]),
+     * and its tags (version 14, [TODO_TAGS]).
      */
     private fun createProductivityTables(db: SQLiteDatabase) {
         db.execSQL(
@@ -84,7 +85,8 @@ class Db internal constructor(context: Context, name: String) :
                 done INTEGER NOT NULL DEFAULT 0,
                 created INTEGER NOT NULL,
                 done_at INTEGER,
-                ${TODO_COLUMNS.joinToString(",\n                ") { (name, type) -> "$name $type" }}
+                ${TODO_COLUMNS.joinToString(",\n                ") { (name, type) -> "$name $type" }},
+                ${TODO_TAGS.first} ${TODO_TAGS.second}
             )
             """.trimIndent()
         )
@@ -184,6 +186,10 @@ class Db internal constructor(context: Context, name: String) :
         // A todo's due day and time, its reminder, description, pin and place in the list (version 13).
         // Older todos take their places in the order they were made. A database without todos (a test's) has nothing to change.
         if (oldVersion < 13 && hasTable(db, "todos")) addTodoFields(db)
+        // A todo's tags (version 14). Older todos have none. A database without todos (a test's) has nothing to change.
+        if (oldVersion < 14 && hasTable(db, "todos") && !hasColumn(db, "todos", TODO_TAGS.first)) {
+            db.execSQL("ALTER TABLE todos ADD COLUMN ${TODO_TAGS.first} ${TODO_TAGS.second}")
+        }
     }
 
     /** The `pinned` column of `notes` (version 12), 0 for every note. A database without notes (a test's) has nothing to change. */
@@ -237,7 +243,7 @@ class Db internal constructor(context: Context, name: String) :
 
     companion object : Singleton<Db>(::Db) {
         private const val NAME = "kolahal.db"
-        private const val VERSION = 13
+        private const val VERSION = 14
 
         /**
          * A todo's columns since version 13:
@@ -260,6 +266,15 @@ class Db internal constructor(context: Context, name: String) :
             "pinned" to "INTEGER NOT NULL DEFAULT 0",
             "position" to "INTEGER",
         )
+
+        /**
+         * A todo's tags since version 14 ([com.mtwabpin.kolahal.productivity.TodoTags]): its tags as one
+         * text, with a space between (`errands work`), or null for none. A column, not a table of their
+         * own: a todo has a few short tags, the lists are read whole and filtered in memory, and a column
+         * goes with the row everywhere the row goes: Undo of a delete, a backup and its restore. A backup
+         * made before 1.3 has none, and restores its todos without tags.
+         */
+        internal val TODO_TAGS = "tags" to "TEXT"
 
         /**
          * Gives each todo without a place (`position`) one after the last, in the order they were

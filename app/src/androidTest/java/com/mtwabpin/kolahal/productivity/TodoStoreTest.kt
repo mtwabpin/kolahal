@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-14 Mon 12:56]
+// LAST_UPDATED: [2026-12-17 Thu 10:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -29,6 +29,7 @@ class TodoStoreTest {
     private val store = TodoStore.get(context)
     private val reminders = ReminderStore.get(context)
     private val sortBefore = store.sort()
+    private val tagBefore = store.tag()
 
     @After
     fun tearDown() {
@@ -38,6 +39,7 @@ class TodoStoreTest {
             reminders.remove(it.id)
         }
         store.setSort(sortBefore)
+        store.setTag(tagBefore)
     }
 
     private fun mine() = store.all().filter { MARK in it.text }
@@ -240,6 +242,69 @@ class TodoStoreTest {
         val restored = mine()
         assertEquals(listOf(first, second), restored.map { it.id })
         assertTrue(restored.none { it.pinned || it.dueDay != null || it.description != null })
+    }
+
+    /**
+     * Tags: given when added, set, kept by the edit sheet's fields, back with Undo of a delete and
+     * through a backup; a backup made before 1.3 restores its todos without them. The tag the window
+     * shows is remembered.
+     */
+    @Test
+    fun tagsAreKeptEverywhereTheTodoGoes() {
+        val id = store.add("$MARK milk", tags = listOf("errands", "home"))
+        assertEquals(listOf("errands", "home"), mine().single().tags)
+        assertTrue(store.setTags(id, listOf("work", "work", "errands")))
+        assertEquals(listOf("work", "errands"), mine().single().tags)
+        val kept = store.take(id)!!
+        store.restore(listOf(kept))
+        assertEquals(listOf("work", "errands"), mine().single().tags)
+        store.update(id, TodoStore.Fields("$MARK milk", tags = listOf("home")))
+        assertEquals(listOf("home"), mine().single().tags)
+
+        store.setTag("Home")
+        assertEquals("home", store.tag())
+        store.setTag(null)
+        assertNull(store.tag())
+
+        val before = mine()
+        FullBackup.importRaw(context, FullBackup.export(context))
+        assertEquals(before, mine())
+        @Suppress("UNCHECKED_CAST") val data = FullBackup.export(context).toMutableMap()
+        @Suppress("UNCHECKED_CAST") val tables = (data["tables"] as Map<String, Any?>).toMutableMap()
+        @Suppress("UNCHECKED_CAST") val rows = tables["todos"] as List<Map<String, Any?>>
+        tables["todos"] = rows.map { row -> row - "tags" }
+        data["tables"] = tables
+        FullBackup.importRaw(context, data)
+        assertEquals(emptyList<String>(), mine().single().tags)
+        assertTrue(store.setTags(id, emptyList()))
+    }
+
+    /** Updating from version 13: the `tags` column comes, empty for every todo. Safe to run twice. */
+    @Test
+    fun theUpdateFrom13AddsTags() {
+        val db = SQLiteDatabase.create(null)
+        try {
+            db.execSQL(
+                "CREATE TABLE todos (id INTEGER PRIMARY KEY AUTOINCREMENT, text TEXT NOT NULL, done INTEGER NOT NULL DEFAULT 0, " +
+                    "created INTEGER NOT NULL, done_at INTEGER, " +
+                    Db.TODO_COLUMNS.joinToString(", ") { (name, type) -> "$name $type" } + ")"
+            )
+            db.execSQL("INSERT INTO todos (id, text, created, position) VALUES (1, 'a', 1000, 0), (2, 'b', 2000, 1)")
+            Db.get(context).upgrade(db, 13)
+            Db.get(context).upgrade(db, 13)
+            db.rawQuery("SELECT text, tags, position FROM todos ORDER BY position", null).use { c ->
+                val rows = buildList {
+                    while (c.moveToNext()) {
+                        assertTrue(c.isNull(1))
+                        add(c.getString(0) to c.getLong(2))
+                    }
+                }
+                assertEquals(listOf("a" to 0L, "b" to 1L), rows)
+            }
+            db.execSQL("UPDATE todos SET tags = 'work' WHERE id = 1")
+        } finally {
+            db.close()
+        }
     }
 
     companion object {

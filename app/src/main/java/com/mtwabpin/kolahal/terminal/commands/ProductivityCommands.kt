@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-14 Mon 12:56]
+// LAST_UPDATED: [2026-12-17 Thu 10:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -22,6 +22,7 @@ import com.mtwabpin.kolahal.productivity.TimeSpec
 import com.mtwabpin.kolahal.productivity.Todo
 import com.mtwabpin.kolahal.productivity.TodoDue
 import com.mtwabpin.kolahal.productivity.TodoStore
+import com.mtwabpin.kolahal.productivity.TodoTags
 import com.mtwabpin.kolahal.productivity.pickRef
 import com.mtwabpin.kolahal.terminal.TerminalUi
 import java.time.Instant
@@ -78,6 +79,8 @@ class ProductivityCommands(context: Context, private val ui: TerminalUi) : Comma
             )
         }
         // A word alone is a subcommand. With more words after it, it is the todo text (`todo clear out the garage`).
+        // A tag alone (`todo #work`) lists the todos tagged so.
+        if (w.size == 1 && sub != null && TodoTags.isTyped(sub)) return listTodos(all, includeDone = false, tag = TodoTags.of(sub))
         when (sub) {
             null -> listTodos(all, includeDone = false)
             "ls", "list" -> if (w.size == 1) listTodos(
@@ -109,9 +112,13 @@ class ProductivityCommands(context: Context, private val ui: TerminalUi) : Comma
             "edit" -> {
                 if (w.size < 3) return error("Usage: todo edit <n> <new text>")
                 val t = pick() ?: return
-                val text = rest.trim().substringAfter(' ').trim().substringAfter(' ').trim()
-                todos.edit(t.id, text)
-                todoLine(t.copy(text = text), null, info = true)
+                // A tag typed in the new text is added to the todo's.
+                val typed = TodoTags.split(rest.trim().substringAfter(' ').trim().substringAfter(' ').trim())
+                if (typed.text.isBlank()) return error("Usage: todo edit <n> <new text>")
+                val tags = TodoTags.merged(t.tags, typed.tags)
+                todos.edit(t.id, typed.text)
+                if (tags != t.tags) todos.setTags(t.id, tags)
+                todoLine(t.copy(text = typed.text, tags = tags), null, info = true)
             }
 
             "due" -> {
@@ -136,6 +143,22 @@ class ProductivityCommands(context: Context, private val ui: TerminalUi) : Comma
                 info((if (pin) "Pinned to the top: " else "Unpinned: ") + t.text)
             }
 
+            "tag", "untag" -> {
+                if (w.size < 3) return error("Usage: todo $sub <n> <tag>")
+                val t = pick() ?: return
+                val named = w.drop(2).map { it to TodoTags.of(it) }
+                named.firstOrNull { it.second == null }?.let { (word, _) ->
+                    return error("Not a tag: '$word'\n$TAG_RULE")
+                }
+                val given = named.mapNotNull { it.second }.distinct()
+                val tags = if (sub == "tag") TodoTags.merged(t.tags, given) else t.tags - given.toSet()
+                if (sub == "tag" && t.tags.size + given.count { it !in t.tags } > TodoTags.MAX) {
+                    return error("A todo has at most ${TodoTags.MAX} tags\n'todo untag ${w[1]} <tag>' takes one away")
+                }
+                todos.setTags(t.id, tags)
+                todoLine(t.copy(tags = tags), null, info = true)
+            }
+
             "clear" -> if (w.size > 1) addTodo(rest.trim()) else {
                 val n = todos.clearDone()
                 info(if (n == 0) "No finished todos to clear" else "Cleared $n finished todo${if (n == 1) "" else "s"}")
@@ -145,18 +168,32 @@ class ProductivityCommands(context: Context, private val ui: TerminalUi) : Comma
         }
     }
 
-    /** Adds the todo [typed]: its text, and its due day when it ends with `due <when>` ([TodoDue.split]). */
+    /**
+     * Adds the todo [typed]: its text, its tags typed in it (`#home`, [TodoTags.split]), and its due day
+     * when it ends with `due <when>` ([TodoDue.split]): `todo add Pay rent #home due fri`.
+     */
     private fun addTodo(typed: String) {
-        val (text, due) = TodoDue.split(typed, LocalDateTime.now())
-        if (text.isBlank()) return error("Usage: todo add <text> [due <when>]")
-        val id = todos.add(text, dueDay = due?.day, dueTime = due?.time)
+        val tagged = TodoTags.split(typed)
+        val (text, due) = TodoDue.split(tagged.text, LocalDateTime.now())
+        if (text.isBlank()) return error("Usage: todo add <text> [#tag] [due <when>]")
+        val id = todos.add(text, dueDay = due?.day, dueTime = due?.time, tags = tagged.tags)
         val all = todos.all()
         val pos = all.indexOfFirst { it.id == id } + 1
-        todoLine(all.firstOrNull { it.id == id } ?: Todo(id, text, false, dueDay = due?.day, dueTime = due?.time), pos, info = true)
+        todoLine(
+            all.firstOrNull { it.id == id } ?: Todo(id, text, false, dueDay = due?.day, dueTime = due?.time, tags = tagged.tags),
+            pos,
+            info = true,
+        )
         info("${all.count { !it.done }} open")
     }
 
-    private fun listTodos(all: List<Todo>, includeDone: Boolean) {
+    /**
+     * Lists the open todos, with [includeDone] the done ones too, each numbered by its place in the
+     * whole list, so `todo done 3` ticks the one shown as 3. With a [tag] (`todo #work`), only those
+     * tagged so, and the count under them is theirs.
+     */
+    private fun listTodos(all: List<Todo>, includeDone: Boolean, tag: String? = null) {
+        if (tag != null) return listTagged(all, tag)
         val shown = if (includeDone) all else all.filter { !it.done }
         val doneCount = all.count { it.done }
         if (shown.isEmpty()) {
@@ -173,15 +210,31 @@ class ProductivityCommands(context: Context, private val ui: TerminalUi) : Comma
         )
     }
 
+    /** `todo #work`: the open todos tagged [tag], numbered by their places in the whole list, and how many there are. */
+    private fun listTagged(all: List<Todo>, tag: String) {
+        val tagged = TodoTags.filter(all, tag)
+        val shown = tagged.filter { !it.done }
+        if (shown.isEmpty()) {
+            return info(
+                if (tagged.isEmpty()) "No todos tagged #$tag\n'todo <text> #$tag' adds one"
+                else "Nothing open tagged #$tag, ${tagged.size} done"
+            )
+        }
+        shown.forEach { t -> todoLine(t, all.indexOf(t) + 1) }
+        info("${shown.size} open tagged #$tag")
+    }
+
     /**
      * Prints one todo. A tap toggles it. The tap uses the id, so the line stays correct after the list
-     * changes. An open todo with a due day has its chip's words after it: "[ ] Pay rent · Tomorrow".
+     * changes. An open todo with a due day has its chip's words after it, and its tags before them:
+     * "[ ] Pay rent #home · Tomorrow".
      */
     private fun todoLine(t: Todo, pos: Int?, info: Boolean = false) {
         val due = if (t.done) null else TodoDue.words(t, LocalDate.now(), conf[Keys.CLOCK_24H])
         val text = (if (pos != null) "${
             pos.toString().padStart(2)
-        }. " else "") + (if (t.done) "[x] " else "[ ] ") + t.text + due?.let { " · $it" }.orEmpty()
+        }. " else "") + (if (t.done) "[x] " else "[ ] ") + t.text +
+                (if (t.tags.isEmpty()) "" else " " + TodoTags.words(t.tags)) + due?.let { " · $it" }.orEmpty()
         val ctx = LogContext.of(
             LogContext.RUN to "todo toggle #${t.id}",
             LogContext.TODO to t.id.toString(),
@@ -494,7 +547,10 @@ class ProductivityCommands(context: Context, private val ui: TerminalUi) : Comma
             }
         }
 
-        val TODO_SUBCOMMANDS = listOf("add", "done", "undo", "edit", "due", "pin", "unpin", "rm", "all", "clear")
+        val TODO_SUBCOMMANDS = listOf("add", "done", "undo", "edit", "due", "pin", "unpin", "tag", "untag", "rm", "all", "clear")
+
+        /** What makes a tag, said under a word that is none. */
+        private const val TAG_RULE = "A tag starts with a letter: letters, digits, - and _, up to 24"
 
         /** What `todo due` says when its words are not a todo and a day. */
         private const val DUE_USAGE =

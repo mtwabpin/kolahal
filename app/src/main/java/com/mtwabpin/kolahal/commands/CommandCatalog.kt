@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-14 Mon 12:56]
+// LAST_UPDATED: [2026-12-17 Thu 10:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -859,20 +859,24 @@ object CommandCatalog {
         ),
         CommandSpec(
             "todo",
-            "todo [<text> [due <when>]|add|done|undo|edit|due|pin|unpin|rm <n>|all|clear]",
+            "todo [<text> [#tag] [due <when>]|#tag|add|done|undo|edit|due|pin|unpin|tag|untag|rm <n>|all|clear]",
             "Todo list (tap an item to tick it)",
             short = "Your todo list",
-            args = "<text> · add · done · undo · edit · due · pin · unpin · rm <n> · all · clear",
+            args = "<text> · #tag · add · done · undo · edit · due · pin · unpin · tag · untag · rm <n> · all · clear",
             uses = listOf(
                 "todo" to "the list",
                 "todo <text>" to "add an item",
                 "todo <text> due <when>" to "add one due on a day",
+                "todo <text> #<tag>" to "add one with a tag",
+                "todo #<tag>" to "the ones with that tag",
                 "todo done <n>" to "tick one",
                 "todo undo <n>" to "untick one",
                 "todo edit <n> <text>" to "change one",
                 "todo due <n> <when|none>" to "set or clear its date",
                 "todo pin <n>" to "pin one to the top",
                 "todo unpin <n>" to "unpin one",
+                "todo tag <n> <tag>" to "tag one",
+                "todo untag <n> <tag>" to "take a tag away",
                 "todo rm <n>" to "remove one",
                 "todo all" to "with the ticked ones",
                 "todo clear" to "remove the ticked ones",

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-14 Mon 12:56]
+// LAST_UPDATED: [2026-12-17 Thu 10:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -202,6 +202,38 @@ class CommandFamiliesTest {
         assertEquals(1, number())
         assertEquals(listOf("Unpinned: cptest rent"), run("todo unpin 1"))
         assertFalse(todoStore.all().single { it.text == "cptest rent" }.pinned)
+    }
+
+    /**
+     * A `#tag` typed in a todo makes it a tag and leaves the text; the line shows it after the text.
+     * `todo #tag` lists that tag's todos by their numbers in the whole list; `todo tag` and `todo untag`
+     * add and take away tags; a word that is no tag says what one is.
+     */
+    @Test
+    fun todoTags() {
+        val added = run("todo add cptest rent #CpTestHome due tomorrow")
+        assertTrue(added.toString(), added.any { it.endsWith("[ ] cptest rent #cptesthome · Tomorrow") })
+        val rent = todoStore.all().single { it.text == "cptest rent" }
+        assertEquals(listOf("cptesthome"), rent.tags)
+        run("todo cptest milk")
+        // "Room #4" stays text.
+        run("todo cptest room #4")
+        assertTrue(todoStore.all().single { it.text == "cptest room #4" }.tags.isEmpty())
+
+        fun number() = numberOf(todoStore.all()) { it.text == "cptest rent" }
+        val listed = run("todo #cptesthome")
+        assertEquals(listed.toString(), 2, listed.size)
+        assertTrue(listed.toString(), listed[0].trimStart().startsWith("${number()}. [ ] cptest rent #cptesthome"))
+        assertEquals("1 open tagged #cptesthome", listed[1])
+
+        val milk = numberOf(todoStore.all()) { it.text == "cptest milk" }
+        assertTrue(run("todo tag $milk cptesthome #CpTestShop").any { it.endsWith("[ ] cptest milk #cptesthome #cptestshop") })
+        assertEquals(listOf("cptesthome", "cptestshop"), todoStore.all().single { it.text == "cptest milk" }.tags)
+        assertEquals(2, run("todo #cptesthome").size - 1)
+        assertTrue(run("todo untag $milk cptesthome").any { it.endsWith("[ ] cptest milk #cptestshop") })
+        assertEquals(listOf("cptestshop"), todoStore.all().single { it.text == "cptest milk" }.tags)
+        assertTrue(run("todo tag $milk 4th").first().startsWith("Not a tag: '4th'"))
+        assertEquals(listOf("No todos tagged #cptestnone\n'todo <text> #cptestnone' adds one"), run("todo #cptestnone"))
     }
 
     @Test

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-14 Mon 12:57]
+// LAST_UPDATED: [2026-12-17 Thu 10:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -6,6 +6,7 @@ import android.content.Context
 import com.mtwabpin.kolahal.productivity.Todo
 import com.mtwabpin.kolahal.productivity.TodoSort
 import com.mtwabpin.kolahal.productivity.TodoStore
+import com.mtwabpin.kolahal.productivity.TodoTags
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -34,11 +35,14 @@ class TodoActions(context: Context, private val scope: CoroutineScope, private v
         scope.launch(writes) { runCatching { block() } }
     }
 
-    /** Adds [text] as an open todo, last in your order. Blank text adds nothing; a line break is a space. */
+    /**
+     * Adds [text] as an open todo, last in your order, tagged with the tags typed in it (`Buy milk
+     * #errands`, [TodoTags.split]). Text that is blank, or only tags, adds nothing; a line break is a space.
+     */
     fun add(text: String) {
-        val t = oneLine(text)
-        if (t.isEmpty()) return
-        write { store.add(t) }
+        val typed = TodoTags.split(oneLine(text))
+        if (typed.text.isEmpty()) return
+        write { store.add(typed.text, tags = typed.tags) }
     }
 
     /** Ticks [todo], or unticks it when it is ticked. */
@@ -53,14 +57,16 @@ class TodoActions(context: Context, private val scope: CoroutineScope, private v
 
     /**
      * Saves the edit sheet's [fields] for [todo]: its text, description, due day and time, Remind me
-     * and pin. Blank text changes nothing.
+     * and pin, and its tags, with those typed in its text added ([TodoTags.split]). Blank text
+     * changes nothing.
      */
     fun save(todo: Todo, fields: TodoStore.Fields) {
-        val t = oneLine(fields.text)
+        val typed = TodoTags.split(oneLine(fields.text))
+        val t = typed.text
         if (t.isEmpty()) return
         val description = fields.description?.trim()?.takeIf { it.isNotEmpty() }
-        val clean = fields.copy(text = t, description = description)
-        val now = TodoStore.Fields(todo.text, todo.description, todo.dueDay, todo.dueTime, todo.remind, todo.pinned)
+        val clean = fields.copy(text = t, description = description, tags = TodoTags.merged(fields.tags, typed.tags))
+        val now = TodoStore.Fields(todo.text, todo.description, todo.dueDay, todo.dueTime, todo.remind, todo.pinned, todo.tags)
         if (clean == now) return
         write { store.update(todo.id, clean) }
     }
@@ -82,6 +88,9 @@ class TodoActions(context: Context, private val scope: CoroutineScope, private v
 
     /** Sets the order of the open todos: Custom or By due date. */
     fun sort(sort: TodoSort) = write { store.setSort(sort) }
+
+    /** Shows the todos tagged [tag] in the window, or all of them for null. It is remembered. */
+    fun showTag(tag: String?) = write { store.setTag(tag) }
 
     /** Deletes [todo], with Undo. */
     fun delete(todo: Todo) {

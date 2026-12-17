@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-14 Mon 12:57]
+// LAST_UPDATED: [2026-12-17 Thu 10:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.todo
 
@@ -113,6 +113,7 @@ internal fun EditTodoSheet(
                 dueTime = time.takeIf { day != null },
                 remind = remind && hasTime,
                 pinned = pinned,
+                tags = todo.tags,
             )
             closer.close { onSave(fields) }
         }
