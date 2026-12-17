@@ -1,9 +1,8 @@
-// LAST_UPDATED: [2026-12-17 Thu 14:39]
+// LAST_UPDATED: [2026-12-17 Thu 15:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.todo
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
@@ -17,30 +16,24 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.material3.BottomAppBarDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.InputChipDefaults
 import androidx.compose.material3.ListItemDefaults
@@ -52,7 +45,6 @@ import androidx.compose.material3.SelectableDropdownMenuItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldColors
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -69,9 +61,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -110,13 +100,17 @@ import com.mtwabpin.kolahal.productivity.TodoStore
 import com.mtwabpin.kolahal.productivity.TodoTags
 import com.mtwabpin.kolahal.terminal.TodoViewModel
 import com.mtwabpin.kolahal.ui.CommandScreen
+import com.mtwabpin.kolahal.ui.ComposerAdd
+import com.mtwabpin.kolahal.ui.ComposerSearch
+import com.mtwabpin.kolahal.ui.DockedComposerBar
+import com.mtwabpin.kolahal.ui.composerTextPadding
 import com.mtwabpin.kolahal.ui.EmptyNote
-import com.mtwabpin.kolahal.ui.Labeled
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.MenuPopup
 import com.mtwabpin.kolahal.ui.NoMatchNote
 import com.mtwabpin.kolahal.ui.animatedItem
 import com.mtwabpin.kolahal.ui.fieldColors
+import com.mtwabpin.kolahal.ui.inComposer
 import com.mtwabpin.kolahal.ui.inViewAtOpen
 import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.produceIo
@@ -132,7 +126,7 @@ private data class TodoRead(val todos: List<Todo>, val sort: TodoSort, val tag: 
 
 /**
  * Todo (`gui todo`), in its window of its own ([TodoActivity]): the todo list in the list's order
- * ([com.mtwabpin.kolahal.productivity.TodoOrder]), with one composer docked at the bottom ([Composer]:
+ * ([com.mtwabpin.kolahal.productivity.TodoOrder]), with one composer docked at the bottom ([DockedComposerBar]:
  * the tag filter, the text and a round Add in one rounded container), and Search, Sort and the menu in
  * the title row. Back closes the window ([onClose]).
  * - The pinned todos come first, each with a pin; then the others, each with a handle to drag it
@@ -302,35 +296,15 @@ internal fun TodoScreen(vm: TodoViewModel, onClose: () -> Unit) {
                 }
             }
         },
-        // One composer at the bottom, docked like a chat box ([Composer]): the tag filter, the text and
-        // Add in one rounded container. Enter or Add adds the item and keeps the keyboard up, with the
-        // field right on it, for the next one. It wraps a long todo over up to 4 lines, the container
-        // growing with it; a todo has no line breaks, so Enter adds rather than starting a line. While
-        // the search is open, the same container holds it.
+        // One composer at the bottom, docked like a chat box ([DockedComposerBar]): the tag filter, the
+        // text and Add in one rounded container. Enter or Add adds the item and keeps the keyboard up,
+        // with the field right on it, for the next one. It wraps a long todo over up to 4 lines, the
+        // container growing with it; a todo has no line breaks, so Enter adds rather than starting a
+        // line. While the search is open, the same container holds it.
         bottomBar = {
-            Composer {
+            DockedComposerBar("todo-composer") {
                 if (searching) {
-                    TextField(
-                        state = search,
-                        placeholder = { Text("Search todos", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        leadingIcon = { Icon(painterResource(R.drawable.ic_search), null) },
-                        lineLimits = TextFieldLineLimits.SingleLine,
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        shape = TextFieldDefaults.roundedShape,
-                        colors = fieldColors().inComposer(),
-                        modifier = Modifier.noAutofill()
-                            .weight(1f)
-                            .focusRequester(searchFocus)
-                            .testTag("todo-search"),
-                    )
-                    LabeledIconButton(
-                        R.drawable.ic_close,
-                        "Close search",
-                        onClick = closeSearch,
-                        modifier = Modifier
-                            .padding(end = 4.dp)
-                            .testTag("todo-search-close"),
-                    )
+                    ComposerSearch(search, "Search todos", onClose = closeSearch, tag = "todo-search", focus = searchFocus)
                 } else {
                     if (tagCounts.isNotEmpty()) TagPicker(
                         tag,
@@ -352,10 +326,7 @@ internal fun TodoScreen(vm: TodoViewModel, onClose: () -> Unit) {
                         shape = TextFieldDefaults.roundedShape,
                         colors = fieldColors().inComposer(),
                         // The text starts at the container's left when there is no filter.
-                        contentPadding = TextFieldDefaults.contentPaddingWithoutLabel(
-                            start = if (tagCounts.isEmpty()) 20.dp else 8.dp,
-                            end = 8.dp,
-                        ),
+                        contentPadding = composerTextPadding(chip = tagCounts.isNotEmpty()),
                         modifier = Modifier.noAutofill()
                             .weight(1f)
                             // Enter on a keyboard that sends keys rather than Done.
@@ -369,21 +340,8 @@ internal fun TodoScreen(vm: TodoViewModel, onClose: () -> Unit) {
                             .semantics { contentDescription = "Add a todo" }
                             .testTag("todo-add"),
                     )
-                    // Add, as Enter does: round and filled, dimmed while there is nothing to add.
-                    Labeled("Add todo", Modifier.padding(end = 4.dp)) {
-                        FilledIconButton(
-                            onClick = { addTodo() },
-                            shapes = IconButtonDefaults.shapes(),
-                            enabled = canAdd,
-                            colors = IconButtonDefaults.filledIconButtonColors(
-                                disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                                disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                            ),
-                            modifier = Modifier
-                                .size(48.dp)
-                                .testTag("todo-add-button"),
-                        ) { Icon(painterResource(R.drawable.ic_add), contentDescription = "Add todo") }
-                    }
+                    // Add, as Enter does: dimmed and off while there is nothing to add.
+                    ComposerAdd("Add todo", onClick = { addTodo() }, tag = "todo-add-button", enabled = canAdd)
                 }
             }
         },
@@ -873,45 +831,6 @@ internal fun TagChip(tag: String, dimmed: Boolean = false, modifier: Modifier = 
             .semantics { contentDescription = "Tag $tag" },
     )
 }
-
-/** The composer's shape: fully rounded ends at its one-line height (56 dp), kept as it grows. */
-private val ComposerShape = RoundedCornerShape(28.dp)
-
-/**
- * Todo's bar at the bottom: one rounded container on the page's color, at least a field's height
- * (56 dp), holding [content] in a row: the tag filter, the text and Add, or the open search with its
- * ×. The text in it has no box of its own ([inComposer]); the container is the box.
- */
-@Composable
-private fun Composer(content: @Composable RowScope.() -> Unit) {
-    Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .windowInsetsPadding(BottomAppBarDefaults.windowInsets)
-                .padding(horizontal = 16.dp, vertical = 8.dp)
-                .fillMaxWidth()
-                .heightIn(min = TextFieldDefaults.MinHeight)
-                .clip(ComposerShape)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                .border(1.dp, MaterialTheme.colorScheme.surfaceContainerHighest, ComposerShape)
-                .testTag("todo-composer"),
-            content = content,
-        )
-    }
-}
-
-/** A field's colors inside the [Composer]: no container and no underline of its own. */
-private fun TextFieldColors.inComposer() = copy(
-    focusedContainerColor = Color.Transparent,
-    unfocusedContainerColor = Color.Transparent,
-    disabledContainerColor = Color.Transparent,
-    errorContainerColor = Color.Transparent,
-    focusedIndicatorColor = Color.Transparent,
-    unfocusedIndicatorColor = Color.Transparent,
-    disabledIndicatorColor = Color.Transparent,
-    errorIndicatorColor = Color.Transparent,
-)
 
 /**
  * The tag filter, at the composer's left: a compact chip with the tag picked ([tag]) as `#work`, or
