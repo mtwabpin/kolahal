@@ -1,8 +1,9 @@
-// LAST_UPDATED: [2026-12-17 Thu 13:44]
+// LAST_UPDATED: [2026-12-17 Thu 14:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.todo
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
@@ -20,10 +21,12 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
@@ -35,8 +38,9 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.InputChipDefaults
 import androidx.compose.material3.ListItemDefaults
@@ -48,6 +52,7 @@ import androidx.compose.material3.SelectableDropdownMenuItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldColors
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -66,6 +71,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -105,10 +111,10 @@ import com.mtwabpin.kolahal.productivity.TodoTags
 import com.mtwabpin.kolahal.terminal.TodoViewModel
 import com.mtwabpin.kolahal.ui.CommandScreen
 import com.mtwabpin.kolahal.ui.EmptyNote
+import com.mtwabpin.kolahal.ui.Labeled
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.MenuPopup
 import com.mtwabpin.kolahal.ui.NoMatchNote
-import com.mtwabpin.kolahal.ui.SearchField
 import com.mtwabpin.kolahal.ui.animatedItem
 import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.ui.inViewAtOpen
@@ -126,25 +132,26 @@ private data class TodoRead(val todos: List<Todo>, val sort: TodoSort, val tag: 
 
 /**
  * Todo (`gui todo`), in its window of its own ([TodoActivity]): the todo list in the list's order
- * ([com.mtwabpin.kolahal.productivity.TodoOrder]), with a field to add one docked at the bottom and
- * its Add button, and Search, Sort and the menu in the title row. Back closes the window ([onClose]).
+ * ([com.mtwabpin.kolahal.productivity.TodoOrder]), with one composer docked at the bottom ([Composer]:
+ * the tag filter, the text and a round Add in one rounded container), and Search, Sort and the menu in
+ * the title row. Back closes the window ([onClose]).
  * - The pinned todos come first, each with a pin; then the others, each with a handle to drag it
  *   to its place (with Sort on Custom); then Done · 3, folded until a tap opens it.
  * - A row wraps its text, shows its due day as a chip at its end ("Tomorrow", "Today 18:30", in
  *   the error color from Yesterday back, with a bell when it has a reminder), then its tags as
  *   small chips outlined in the accent ([TagChip]), and two lines of its description under it, dimmed.
  * - Tags: a word typed as `#errands` in the field tags the todo and leaves its text ([TodoTags.split]).
- *   While one is typed, the tags that start so show in a row over the field ([TagSuggestions]); a tap
- *   completes it. Left of the field, the tag picker ([TagPicker]): All tags, or one tag, each with its
+ *   While one is typed, the tags that start so show in a row just above the composer ([TagSuggestions]);
+ *   a tap completes it. At the composer's left, the tag filter ([TagPicker]): All, or one tag, each with its
  *   open todos; the list then has only that tag's todos, the pinned ones on top, Done after. A todo
  *   added while a tag is picked gets that tag. The pick is remembered ([TodoStore.tag]). With no tags
- *   at all there is no picker.
+ *   at all there is no filter, and the text starts at the composer's left.
  * - Sort: Custom, your order, or By due date: the dated ones first, the overdue at the top, then
  *   the others in your order. The pinned ones stay on top in both. It is remembered ([TodoStore.sort]).
- * - Search turns the field into a search, as Notes' list has ([SearchField]): it keeps the todos that
+ * - Search, in the title row, turns the composer into a search in the same container: it keeps the todos that
  *   have every word typed in their text, description or tags ([SearchWords]), the finished ones shown
  *   too, whatever tag is picked.
- *   Its × closes it, and so does Back, and the add field comes back.
+ *   Its × closes it, and so does Back, and the composer comes back.
  * - A tap on a row ticks it or unticks it, as the widget and the log do.
  * - A long press on a row opens its menu: Pin to top or Unpin, Set date…, Edit (the sheet,
  *   [EditTodoSheet]), Move up, Move down, and Delete. The menu beside Sort has Delete finished.
@@ -173,7 +180,9 @@ internal fun TodoScreen(vm: TodoViewModel, onClose: () -> Unit) {
     var editing by remember { mutableStateOf<Todo?>(null) }
     var dating by remember { mutableStateOf<Todo?>(null) }
     var searching by rememberSaveable { mutableStateOf(false) }
-    var query by rememberSaveable { mutableStateOf("") }
+    // The search, typed in the composer while it is open.
+    val search = rememberTextFieldState()
+    val query = search.text.toString()
     var doneOpen by rememberSaveable { mutableStateOf(false) }
     val words = SearchWords.of(query)
     // A search looks through every todo; else the list has the tag's, or all of them.
@@ -181,7 +190,7 @@ internal fun TodoScreen(vm: TodoViewModel, onClose: () -> Unit) {
     else todos?.let { TodoTags.filter(it, tag) }
     val closeSearch = {
         searching = false
-        query = ""
+        search.clearText()
     }
     val searchFocus = remember { FocusRequester() }
     LaunchedEffect(searching) { if (searching) runCatching { searchFocus.requestFocus() } }
@@ -244,17 +253,6 @@ internal fun TodoScreen(vm: TodoViewModel, onClose: () -> Unit) {
     }
 
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    // Beside the add field: Add, as Enter does. The search has none.
-    val addButton: @Composable RowScope.() -> Unit = {
-        if (!searching) Button(
-            onClick = { addTodo() },
-            shapes = ButtonDefaults.shapes(),
-            enabled = canAdd,
-            modifier = Modifier
-                .heightIn(min = 48.dp)
-                .testTag("todo-add-button"),
-        ) { Text("Add") }
-    }
 
     CommandScreen(
         title = { Text("Todo") },
@@ -304,57 +302,90 @@ internal fun TodoScreen(vm: TodoViewModel, onClose: () -> Unit) {
                 }
             }
         },
-        // Docked at the bottom like a chat box: Enter or Add adds the item and keeps the keyboard up,
-        // with the field right on it, for the next one. It wraps a long todo over up to 4 lines; a
-        // todo has no line breaks, so Enter adds rather than starting a line. The search takes its
-        // place while it is open. The tag picker is left of the field, while there are tags.
-        field = {
-            if (!searching && tagCounts.isNotEmpty()) TagPicker(
-                tag,
-                tagCounts,
-                open = todos.orEmpty().count { !it.done },
-                onPick = actions::showTag,
-            )
-            if (searching) SearchField(
-                query = query,
-                onQuery = { query = it },
-                placeholder = "Search todos",
-                clear = "Close the search",
-                onClear = closeSearch,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                modifier = Modifier
-                    .weight(1f)
-                    .focusRequester(searchFocus)
-                    .testTag("todo-search"),
-            ) else TextField(
-                state = field,
-                placeholder = { Text("Add a todo", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                // Its room goes to the picker when there is one.
-                leadingIcon = if (tagCounts.isEmpty()) {
-                    { Icon(painterResource(R.drawable.ic_add), null) }
-                } else null,
-                inputTransformation = OneLine,
-                lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 1, maxHeightInLines = 4),
-                keyboardOptions = KeyboardOptions(
-                    capitalization = KeyboardCapitalization.Sentences,
-                    imeAction = ImeAction.Done,
-                ),
-                onKeyboardAction = { addTodo() },
-                shape = TextFieldDefaults.roundedShape,
-                colors = fieldColors(),
-                modifier = Modifier.noAutofill()
-                    .weight(1f)
-                    // Enter on a keyboard that sends keys rather than Done.
-                    .onPreviewKeyEvent { e ->
-                        if (e.type == KeyEventType.KeyDown && (e.key == Key.Enter || e.key == Key.NumPadEnter)) {
-                            addTodo()
-                            true
-                        } else false
+        // One composer at the bottom, docked like a chat box ([Composer]): the tag filter, the text and
+        // Add in one rounded container. Enter or Add adds the item and keeps the keyboard up, with the
+        // field right on it, for the next one. It wraps a long todo over up to 4 lines, the container
+        // growing with it; a todo has no line breaks, so Enter adds rather than starting a line. While
+        // the search is open, the same container holds it.
+        bottomBar = {
+            Composer {
+                if (searching) {
+                    TextField(
+                        state = search,
+                        placeholder = { Text("Search todos", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        leadingIcon = { Icon(painterResource(R.drawable.ic_search), null) },
+                        lineLimits = TextFieldLineLimits.SingleLine,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        shape = TextFieldDefaults.roundedShape,
+                        colors = fieldColors().inComposer(),
+                        modifier = Modifier.noAutofill()
+                            .weight(1f)
+                            .focusRequester(searchFocus)
+                            .testTag("todo-search"),
+                    )
+                    LabeledIconButton(
+                        R.drawable.ic_close,
+                        "Close search",
+                        onClick = closeSearch,
+                        modifier = Modifier
+                            .padding(end = 4.dp)
+                            .testTag("todo-search-close"),
+                    )
+                } else {
+                    if (tagCounts.isNotEmpty()) TagPicker(
+                        tag,
+                        tagCounts,
+                        open = todos.orEmpty().count { !it.done },
+                        onPick = actions::showTag,
+                        modifier = Modifier.padding(start = 8.dp),
+                    )
+                    TextField(
+                        state = field,
+                        placeholder = { Text("Add a todo", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        inputTransformation = OneLine,
+                        lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 1, maxHeightInLines = 4),
+                        keyboardOptions = KeyboardOptions(
+                            capitalization = KeyboardCapitalization.Sentences,
+                            imeAction = ImeAction.Done,
+                        ),
+                        onKeyboardAction = { addTodo() },
+                        shape = TextFieldDefaults.roundedShape,
+                        colors = fieldColors().inComposer(),
+                        // The text starts at the container's left when there is no filter.
+                        contentPadding = TextFieldDefaults.contentPaddingWithoutLabel(
+                            start = if (tagCounts.isEmpty()) 20.dp else 8.dp,
+                            end = 8.dp,
+                        ),
+                        modifier = Modifier.noAutofill()
+                            .weight(1f)
+                            // Enter on a keyboard that sends keys rather than Done.
+                            .onPreviewKeyEvent { e ->
+                                if (e.type == KeyEventType.KeyDown && (e.key == Key.Enter || e.key == Key.NumPadEnter)) {
+                                    addTodo()
+                                    true
+                                } else false
+                            }
+                            .onFocusChanged { fieldFocused = it.isFocused }
+                            .semantics { contentDescription = "Add a todo" }
+                            .testTag("todo-add"),
+                    )
+                    // Add, as Enter does: round and filled, dimmed while there is nothing to add.
+                    Labeled("Add todo", Modifier.padding(end = 4.dp)) {
+                        FilledIconButton(
+                            onClick = { addTodo() },
+                            shapes = IconButtonDefaults.shapes(),
+                            enabled = canAdd,
+                            colors = IconButtonDefaults.filledIconButtonColors(
+                                disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                            ),
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("todo-add-button"),
+                        ) { Icon(painterResource(R.drawable.ic_add), contentDescription = "Add todo") }
                     }
-                    .onFocusChanged { fieldFocused = it.isFocused }
-                    .semantics { contentDescription = "Add a todo" }
-                    .testTag("todo-add"),
-            )
+                }
+            }
         },
         // Over the field, while a tag is typed: the tags it may be.
         aboveBar = if (suggestions.isEmpty()) null else {
@@ -370,7 +401,6 @@ internal fun TodoScreen(vm: TodoViewModel, onClose: () -> Unit) {
                 }
             }
         },
-        actions = addButton,
     ) { padding ->
         LazyColumn(
             state = list,
@@ -844,31 +874,84 @@ internal fun TagChip(tag: String, dimmed: Boolean = false, modifier: Modifier = 
     )
 }
 
+/** The composer's shape: fully rounded ends at its one-line height (56 dp), kept as it grows. */
+private val ComposerShape = RoundedCornerShape(28.dp)
+
 /**
- * The tag picker, left of the add field: the tag picked ([tag]), or All tags, with a chevron. A tap
- * opens its menu: All tags with the [open] todos, then each tag of [counts] with its open todos. A
- * pick shows only that tag's todos ([onPick]; null for all of them).
+ * Todo's bar at the bottom: one rounded container on the page's color, at least a field's height
+ * (56 dp), holding [content] in a row: the tag filter, the text and Add, or the open search with its
+ * ×. The text in it has no box of its own ([inComposer]); the container is the box.
  */
 @Composable
-private fun TagPicker(tag: String?, counts: List<Pair<String, Int>>, open: Int, onPick: (String?) -> Unit) {
+private fun Composer(content: @Composable RowScope.() -> Unit) {
+    Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .windowInsetsPadding(BottomAppBarDefaults.windowInsets)
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+                .fillMaxWidth()
+                .heightIn(min = TextFieldDefaults.MinHeight)
+                .clip(ComposerShape)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                .border(1.dp, MaterialTheme.colorScheme.surfaceContainerHighest, ComposerShape)
+                .testTag("todo-composer"),
+            content = content,
+        )
+    }
+}
+
+/** A field's colors inside the [Composer]: no container and no underline of its own. */
+private fun TextFieldColors.inComposer() = copy(
+    focusedContainerColor = Color.Transparent,
+    unfocusedContainerColor = Color.Transparent,
+    disabledContainerColor = Color.Transparent,
+    errorContainerColor = Color.Transparent,
+    focusedIndicatorColor = Color.Transparent,
+    unfocusedIndicatorColor = Color.Transparent,
+    disabledIndicatorColor = Color.Transparent,
+    errorIndicatorColor = Color.Transparent,
+)
+
+/**
+ * The tag filter, at the composer's left: a compact chip with the tag picked ([tag]) as `#work`, or
+ * All, and a chevron. A tap opens its menu: All tags with the [open] todos, then each tag of [counts]
+ * with its open todos. A pick shows only that tag's todos ([onPick]; null for all of them).
+ */
+@Composable
+private fun TagPicker(
+    tag: String?,
+    counts: List<Pair<String, Int>>,
+    open: Int,
+    onPick: (String?) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     var expanded by remember { mutableStateOf(false) }
-    Box {
-        FilledTonalButton(
+    Box(modifier) {
+        Button(
             onClick = { expanded = true },
             shapes = ButtonDefaults.shapes(),
-            contentPadding = ButtonDefaults.contentPaddingFor(ButtonDefaults.MinHeight, hasEndIcon = true),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+            ),
+            contentPadding = PaddingValues(start = 12.dp, end = 8.dp),
             modifier = Modifier
-                .heightIn(min = 48.dp)
                 .widthIn(max = 144.dp)
-                .semantics { contentDescription = "Tag: " + (tag ?: "all tags") }
+                .semantics { contentDescription = "Tag filter: " + (tag ?: "All") }
                 .testTag("todo-tag-picker"),
         ) {
-            Text(tag ?: "All tags", maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            Text(
+                tag?.let { "#$it" } ?: "All",
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
             Icon(
                 painterResource(R.drawable.ic_expand_more),
                 contentDescription = null,
                 modifier = Modifier
-                    .padding(start = 4.dp)
+                    .padding(start = 2.dp)
                     .size(18.dp),
             )
         }
@@ -900,18 +983,19 @@ private fun TagPicker(tag: String?, counts: List<Pair<String, Int>>, open: Int, 
 }
 
 /**
- * Over the add field while a tag is typed: the tags it may be ([TodoTags.suggested]), as chips in a
- * row that scrolls sideways. A tap completes the word to the tag ([onPick]), and the keyboard stays.
+ * Just above the composer while a tag is typed: the tags it may be ([TodoTags.suggested]), as chips in a
+ * row that scrolls sideways, on the page's color and filled as the filter chip is, so they sit with the
+ * composer. A tap completes the word to the tag ([onPick]), and the keyboard stays.
  */
 @Composable
 private fun TagSuggestions(tags: List<String>, onPick: (String) -> Unit) {
-    Surface(color = BottomAppBarDefaults.containerColor, modifier = Modifier.fillMaxWidth()) {
+    Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 4.dp)
+                .padding(start = 16.dp, end = 16.dp, top = 4.dp)
                 .testTag("todo-tag-suggestions"),
         ) {
             tags.forEach { t ->
@@ -920,12 +1004,11 @@ private fun TagSuggestions(tags: List<String>, onPick: (String) -> Unit) {
                     onClick = { onPick(t) },
                     label = { Text("#$t") },
                     shapes = InputChipDefaults.shapes(),
-                    colors = InputChipDefaults.inputChipColors(labelColor = MaterialTheme.colorScheme.secondary),
-                    border = InputChipDefaults.inputChipBorder(
-                        enabled = true,
-                        selected = false,
-                        borderColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.6f),
+                    colors = InputChipDefaults.inputChipColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        labelColor = MaterialTheme.colorScheme.secondary,
                     ),
+                    border = null,
                     modifier = Modifier.testTag("todo-tag-suggestion-$t"),
                 )
             }

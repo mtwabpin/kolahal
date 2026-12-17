@@ -1,11 +1,13 @@
-// LAST_UPDATED: [2026-12-17 Thu 13:44]
+// LAST_UPDATED: [2026-12-17 Thu 14:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.todo
 
 import android.app.Application
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -23,6 +25,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.data.LogRepository
@@ -47,8 +50,9 @@ import java.time.LocalTime
 /**
  * Todo (`gui todo`): adding with Enter or Add, a long todo that wraps, a tap that ticks and unticks,
  * the folded Done group, the edit sheet (a day, a time and Remind me), Pin to top, Move down, Set
- * date…, Sort by due date, Delete with Undo, Delete finished with Undo, the search, tags typed as `#tag` and
- * the tag picker, and the list following a write made elsewhere. Todos of the test hold [MARK].
+ * date…, Sort by due date, Delete with Undo, Delete finished with Undo, the search in the composer,
+ * the composer as one container with Add off while empty, tags typed as `#tag` and the tag filter,
+ * and the list following a write made elsewhere. Todos of the test hold [MARK].
  */
 @RunWith(AndroidJUnit4::class)
 class TodoScreenTest {
@@ -371,9 +375,9 @@ class TodoScreenTest {
     }
 
     /**
-     * Search, in the title row, turns the add field into a search at the bottom: typing keeps the
-     * todos with every word, the finished ones shown too, after the open ones, and a line says when
-     * none has them. × closes the search: every todo shows again, and the add field is back.
+     * Search, in the title row, turns the composer into a search in the same container: typing keeps
+     * the todos with every word, the finished ones shown too, after the open ones, and a line says when
+     * none has them. × closes the search: every todo shows again, and the composer is back.
      */
     @Test
     fun theSearchFiltersTheTodosAndClosingItShowsThemAll() {
@@ -383,16 +387,24 @@ class TodoScreenTest {
         store.add("$MARK call the plumber")
         show()
         compose.waitForText("$MARK call the plumber")
-        // The search takes the add field's place, at the bottom, and has the focus. It starts where the
-        // row does: at the tag picker when the phone's own todos have tags.
-        val add = (compose.onAllNodes(hasTestTag("todo-tag-picker")).fetchSemanticsNodes().firstOrNull()
-            ?: compose.onNodeWithTag("todo-add").fetchSemanticsNode()).boundsInRoot
+        val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
+        val composer = compose.onNodeWithTag("todo-composer").fetchSemanticsNode().boundsInRoot
+        // The search button is in the title row, at the top.
+        val button = compose.onNodeWithContentDescription("Search todos").fetchSemanticsNode().boundsInRoot
+        assertTrue("Search is at ${button.top} of ${root.bottom}", button.bottom < root.bottom / 4)
         compose.onNodeWithContentDescription("Search todos").performClick()
         val search = compose.onNodeWithTag("todo-search")
         search.assertIsFocused()
         assertTrue("the add field is still shown", compose.onAllNodes(hasTestTag("todo-add")).fetchSemanticsNodes().isEmpty())
+        assertTrue("the filter is still shown", compose.onAllNodes(hasTestTag("todo-tag-picker")).fetchSemanticsNodes().isEmpty())
+        // The same container holds the search, from edge to edge as before (the keyboard may lift it).
+        val now = compose.onNodeWithTag("todo-composer").fetchSemanticsNode().boundsInRoot
+        assertEquals("the search isn't where the composer was", composer.left, now.left, 1f)
+        assertEquals("the search isn't as wide as the composer", composer.right, now.right, 1f)
         val field = search.fetchSemanticsNode().boundsInRoot
-        assertEquals("the search isn't where the add field was", add.left, field.left, 1f)
+        val close = compose.onNodeWithContentDescription("Close search").fetchSemanticsNode().boundsInRoot
+        assertTrue("the search isn't in the composer", field.left >= now.left - 1f && field.right <= now.right + 1f)
+        assertTrue("× isn't at the composer's end, after the search", close.left >= field.right - 1f && close.right <= now.right + 1f)
 
         search.performTextInput("MILK $MARK")
         compose.waitFor("only the todos with milk") { gone("$MARK call the plumber") }
@@ -404,10 +416,61 @@ class TodoScreenTest {
         search.performTextReplacement("$MARK nowhere-to-be-found")
         compose.waitForText("No todos match “$MARK nowhere-to-be-found”")
 
-        compose.onNodeWithContentDescription("Close the search").performClick()
+        compose.onNodeWithContentDescription("Close search").performClick()
         compose.waitForText("$MARK call the plumber")
         compose.onNodeWithText("$MARK buy oat milk").assertExists()
         compose.onNodeWithTag("todo-add").assertExists()
+        compose.onNodeWithTag("todo-add-button").assertExists()
+        assertTrue("the search is still open", compose.onAllNodes(hasTestTag("todo-search")).fetchSemanticsNodes().isEmpty())
+    }
+
+    /**
+     * The composer is one container of one height: the tag filter at its left, the text, and the round
+     * Add at its right end, all inside it, the text as high as the container. With no filter picked
+     * it says All.
+     */
+    @Test
+    fun theFilterTheTextAndAddAreOneContainer() {
+        store.add("$MARK seed", tags = listOf("tdtestwork"))
+        show()
+        compose.waitForText("$MARK seed")
+        compose.onNodeWithContentDescription("Tag filter: All").assertExists()
+        val box = compose.onNodeWithTag("todo-composer").fetchSemanticsNode().boundsInRoot
+        val chip = compose.onNodeWithTag("todo-tag-picker").fetchSemanticsNode().boundsInRoot
+        val field = compose.onNodeWithTag("todo-add").fetchSemanticsNode().boundsInRoot
+        val add = compose.onNodeWithTag("todo-add-button").fetchSemanticsNode().boundsInRoot
+        val min = with(compose.density) { 56.dp.toPx() }
+        assertTrue("the composer is ${box.height} high, under 56 dp", box.height >= min - 1f)
+        listOf("the filter" to chip, "the text" to field, "Add" to add).forEach { (what, b) ->
+            assertTrue(
+                "$what ($b) isn't inside the composer ($box)",
+                b.left >= box.left - 1f && b.right <= box.right + 1f && b.top >= box.top - 1f && b.bottom <= box.bottom + 1f,
+            )
+        }
+        assertEquals("the text isn't the composer's height", box.height, field.height, 1f)
+        assertTrue("the filter isn't left of the text", chip.right <= field.left + 1f)
+        assertTrue("Add isn't right of the text", add.left >= field.right - 1f)
+        assertEquals("Add isn't round", add.width, add.height, 1f)
+        assertEquals("the parts aren't on one line", box.center.y, chip.center.y, 2f)
+        assertEquals("the parts aren't on one line", box.center.y, add.center.y, 2f)
+    }
+
+    /** Add is off while there is nothing to add, on once there is text, and off again after adding. */
+    @Test
+    fun addIsOffWhileTheTextIsEmpty() {
+        show()
+        compose.waitForText("Add a todo")
+        val add = compose.onNodeWithTag("todo-add-button")
+        add.assertIsNotEnabled()
+        compose.onNodeWithContentDescription("Add todo").assertExists()
+        val field = compose.onNodeWithTag("todo-add")
+        field.performClick()
+        field.performTextInput("$MARK stamps")
+        add.assertIsEnabled()
+        add.performClick()
+        waitUntil("added") { mine().any { it.text == "$MARK stamps" } }
+        add.assertIsNotEnabled()
+        field.assertIsFocused()
     }
 
     /** A write from the prompt, the widget or a script shows at once. */
@@ -456,7 +519,7 @@ class TodoScreenTest {
     }
 
     /**
-     * The tag picker, left of the add field: a tag shows only its todos, Done too; a todo added then
+     * The tag filter, at the composer's left: a tag shows only its todos, Done too; a todo added then
      * gets that tag; the pick is remembered; All tags shows them all again.
      */
     @Test
@@ -476,7 +539,7 @@ class TodoScreenTest {
         waitUntil("remembered") { store.tag() == "tdtestwork" }
         compose.waitFor("only its todos") { gone("$MARK plain") && gone("$MARK garden") }
         compose.onNodeWithText("$MARK report").assertExists()
-        compose.onNodeWithContentDescription("Tag: tdtestwork").assertExists()
+        compose.onNodeWithContentDescription("Tag filter: tdtestwork").assertExists()
         openDone()
         compose.waitForText("$MARK slides")
 
@@ -517,7 +580,7 @@ class TodoScreenTest {
         item.performScrollTo().assertIsDisplayed().performClick()
         waitUntil("picked") { store.tag() == last }
         compose.waitFor("only its todo") { gone("$MARK ${tags.first()}") }
-        compose.onNodeWithContentDescription("Tag: $last").assertExists()
+        compose.onNodeWithContentDescription("Tag filter: $last").assertExists()
         // Opened again, the picked tag is in view without a scroll.
         compose.onNodeWithTag("todo-tag-picker").performClick()
         compose.waitFor("the picked tag in view") {
