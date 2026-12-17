@@ -273,6 +273,18 @@ class RemindersScreenTest {
         assertEquals("09:00", mine().single().time)
     }
 
+    /** The ? beside the title opens What you can type, with each example and what it becomes; Close closes it. */
+    @Test
+    fun theHelpSheetOpens() {
+        show()
+        compose.onNodeWithTag("reminder-help").performClick()
+        compose.waitForText("What you can type")
+        compose.waitForText("every mon 19:00 bins")
+        compose.waitForText("→ every Mon at", substring = true)
+        compose.onNodeWithText("Close").performClick()
+        compose.waitFor("the sheet closes") { gone("What you can type") }
+    }
+
     /** The Edit sheet's When field: nothing said while typing words it can't read, the message on Save. */
     @Test
     fun editWhenSaysItCantReadOnlyOnSave() {

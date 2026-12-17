@@ -42,6 +42,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.data.TimeFormats
 import com.mtwabpin.kolahal.productivity.Reminder
 import com.mtwabpin.kolahal.productivity.ReminderGroups
@@ -54,6 +55,7 @@ import com.mtwabpin.kolahal.ui.CommandScreen
 import com.mtwabpin.kolahal.ui.EmptyNote
 import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.GuiSheet
+import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.animatedItem
 import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.ui.home.rememberNow
@@ -77,6 +79,7 @@ import java.time.ZoneId
  * - Each row has the reminder's text, and its time and how it repeats under it ([ReminderRow]). A
  *   tap opens Edit; a swipe snoozes it or deletes it; a long press offers Snooze 10 min, Snooze 1 h,
  *   Edit and Delete ([ReminderActionsSheet]). Delete shows Undo ([ReminderActions]).
+ * - The ? beside the title shows what you can type ([ReminderHelpSheet]).
  * - The list follows writes made anywhere: the prompt, a reminder that fires, a plugin
  *   ([ReminderStore.changes]), and the groups move on with the clock.
  */
@@ -97,11 +100,15 @@ internal fun RemindersScreen(vm: RemindersViewModel, onClose: () -> Unit) {
     val at = rememberMoment()
     var editing by remember { mutableStateOf<Reminder?>(null) }
     var holding by remember { mutableStateOf<Reminder?>(null) }
+    var help by remember { mutableStateOf(false) }
 
     CommandScreen(
         title = { Text("Reminders") },
         onBack = onClose,
         snackbar = snackbar,
+        titleActions = {
+            LabeledIconButton(R.drawable.ic_help, "What you can type", onClick = { help = true }, modifier = Modifier.testTag("reminder-help"))
+        },
         // Docked at the bottom like a chat box: Enter or Add sets the reminder and keeps the keyboard
         // up, with the field right on it, for the next one.
         bottomBar = { ReminderComposer(draft, at, clock24, onAdd = actions::add) },
@@ -145,6 +152,7 @@ internal fun RemindersScreen(vm: RemindersViewModel, onClose: () -> Unit) {
         }
     }
 
+    if (help) ReminderHelpSheet(at, clock24, onDismiss = { help = false })
     holding?.let { r ->
         val repeat = r.repeat?.let { runCatching { Repeat.label(it) }.getOrNull() } ?: "once"
         ReminderActionsSheet(
