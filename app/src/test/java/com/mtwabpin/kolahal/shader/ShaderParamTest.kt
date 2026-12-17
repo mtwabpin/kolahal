@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 10:27]
+// LAST_UPDATED: [2026-12-17 Thu 18:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -136,6 +136,6 @@ class ShaderParamTest {
             }
             params.isNotEmpty()
         }
-        assertTrue(with.toString(), with.containsAll(listOf("snowfall", "grove-snow", "grove-autumn", "rain", "fireflies")))
+        assertTrue(with.toString(), with.containsAll(listOf("snowfall", "flurries", "leaf-fall", "cherry-fall", "rain", "fireflies")))
     }
 }

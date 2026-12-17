@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:04]
+// LAST_UPDATED: [2026-12-17 Thu 18:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -27,7 +27,7 @@ class CardScenesTest {
         StatScenes.NOT_SCENES.forEach { assertFalse(it, it in CardScenes.names) }
         // None is stored as a word no shader may have.
         assertFalse(CardScenes.NONE in ShaderCatalog.BUNDLED)
-        assertEquals("Grove snow", CardScenes.label("grove-snow"))
+        assertEquals("Day ring", CardScenes.label("day-ring"))
     }
 
     /** The card's own first: None, or the script's own and then None. */

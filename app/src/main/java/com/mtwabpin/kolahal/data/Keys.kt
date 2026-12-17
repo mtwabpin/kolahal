@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 17:29]
+// LAST_UPDATED: [2026-12-17 Thu 18:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -643,9 +643,9 @@ object Keys {
             "blossom" to "A branch of cherry blossom, under the hour's sky",
             "rain" to "A calm rain out of the window: short, slow streaks, and mist",
             "snowfall" to "Snow falls behind the text and drifts as the phone leans",
-            "grove-snow" to "A few crisp flakes that fall and wander slowly",
-            "grove-autumn" to "A few autumn leaves that turn as they drift down",
-            "grove-cherry" to "Cherry petals drift down, and fallen ones gather at the bottom",
+            "flurries" to "A few crisp flakes that fall and wander slowly",
+            "leaf-fall" to "A few autumn leaves that turn as they drift down",
+            "cherry-fall" to "Cherry petals drift down, and fallen ones gather at the bottom",
             "aurora" to "Northern lights in the top of the screen, behind the text",
             "night" to "Stars that twinkle and a meteor, or a star chart on a light theme",
             "fireflies" to "Small lights wander behind the text, or soft motes on a light theme",

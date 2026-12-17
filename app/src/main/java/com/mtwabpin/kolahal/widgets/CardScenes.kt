@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:04]
+// LAST_UPDATED: [2026-12-17 Thu 18:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -39,7 +39,7 @@ object CardScenes {
     /** The scenes offered, in the order Kolahal's shaders are listed: the set a stat's `scene` accepts ([StatScenes.drawn]). */
     val names: List<String> = ShaderCatalog.BUNDLED.filter(StatScenes::drawn)
 
-    /** A scene's name as the list says it: "grove-snow" is "Grove snow". */
+    /** A scene's name as the list says it: "day-ring" is "Day ring". */
     fun label(name: String): String = name.replace('-', ' ').replaceFirstChar(Char::titlecase)
 
     /**

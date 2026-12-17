@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 02:07]
+// LAST_UPDATED: [2026-12-17 Thu 18:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -61,7 +61,7 @@ class PictureMathTest {
     fun theFileIsNamedForTheShaderAndTheMoment() {
         val at = LocalDateTime.of(2026, 11, 27, 19, 30, 5)
         assertEquals("kolahal-pond-20261127-193005.png", PictureMath.fileName("pond", at))
-        assertEquals("kolahal-grove-autumn-20261127-193005.png", PictureMath.fileName("grove-autumn", at))
+        assertEquals("kolahal-northern-lights-20261127-193005.png", PictureMath.fileName("northern-lights", at))
         assertEquals("kolahal-a-b-20261127-193005.png", PictureMath.fileName("a/b", at))
     }
 

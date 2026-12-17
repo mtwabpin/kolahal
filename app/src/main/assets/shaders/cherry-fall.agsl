@@ -1,13 +1,13 @@
-// @name Grove cherry
-// @description Cherry blossom petals and a few whole flowers turn and drift down behind the text, as in Grove, and fallen ones lie gathered at the bottom. They dim with the hour
+// @name Cherry fall
+// @description Cherry blossom petals and a few whole flowers turn and drift down behind the text, and fallen ones lie gathered at the bottom. They dim with the hour
 // @suits dark good, light good, wallpaper good
 // @animated
 // @param amount 0.25..3.0 = 1.0 Number of petals
 // @param pile 0.0..2.0 = 1.0 Height of the fallen petals
 //
-// Two sets of columns over each other, as in Grove autumn. Each column falls at its own speed, and each
-// of its cells has one petal, anywhere in it, with its own color, sway and turn; one in eight is a whole
-// five-petal flower. The petals tip as they fall, so they look thinner now and then. Sparse on purpose.
+// Two sets of columns over each other. Each column falls at its own speed, and each of its cells has
+// one petal, anywhere in it, with its own color, sway and turn; one in eight is a whole five-petal
+// flower. The petals tip as they fall, so they look thinner now and then. Sparse on purpose.
 //
 // At the bottom lie the fallen ones: four layers of small cells, each with one petal or flower lying
 // still where a slow curve along the bottom edge says the drift is deep enough, thicker in a few places,

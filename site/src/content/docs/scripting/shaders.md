@@ -81,9 +81,9 @@ nothing while the screen is still.
 | `blossom` | a branch of cherry blossom reaching in from the top, over far hills in haze, with petals drifting down. It follows the hour. It moves |
 | `rain` | a calm rain seen out of a window, all of it some way off: short, faint streaks that fall slowly, nearly straight down, and mist; a touch holds it off. Its amount and speed can be changed. It moves |
 | `snowfall` | snow falls behind the text and drifts as the phone leans; a touch blows it away. Its amount and size can be changed. It moves |
-| `grove-snow` | small, crisp flakes fall and wander slowly behind the text, and dim with the hour. It moves |
-| `grove-autumn` | a few orange, gold and rust leaves turn as they drift down, and dim with the hour. It moves |
-| `grove-cherry` | cherry blossom petals and a few whole flowers turn as they drift down, fallen ones lie gathered along the bottom, and they dim with the hour. It moves |
+| `flurries` | small, crisp flakes fall and wander slowly behind the text, and dim with the hour. It moves |
+| `leaf-fall` | a few orange, gold and rust leaves turn as they drift down, and dim with the hour. It moves |
+| `cherry-fall` | cherry blossom petals and a few whole flowers turn as they drift down, fallen ones lie gathered along the bottom, and they dim with the hour. It moves |
 | `aurora` | curtains of northern lights in the top of the screen, behind the text. It moves |
 | `night` | stars that twinkle slowly and shift a little as the phone leans, and a meteor now and then; on a light theme, an engraved star chart. Their number can be changed. It moves |
 | `fireflies` | small lights wander behind the text, and a touch draws them near; on a light theme, soft motes in the sun. It moves |
