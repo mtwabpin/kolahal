@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 08:31]
+// LAST_UPDATED: [2026-12-17 Thu 10:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -61,6 +61,8 @@ import com.mtwabpin.kolahal.widgets.cardBadge
  *   width, on up to two lines, with the bar under both; a stat that would leave a value out there is
  *   given the large layout's height ([pageStatDp]).
  * - Large: the value and its label at the top. The smaller values and the bar are at the bottom.
+ *   Without `points`, a long label takes the lines of the room between them, smaller to fit
+ *   ([FittedLines]).
  * - With no label, the card's name ([LocalUntitled]) is its label: there is no title line.
  * - With `points`, a wide or large card has them as a soft line under the value, from edge to edge
  *   ([Sparkline]): a wide card's value goes to the top, a large card's line takes the room between
@@ -163,9 +165,24 @@ internal fun StatBody(spec: WidgetSpec.Stat, box: WidgetSizes.Box) {
         Column(Modifier.fillMaxSize()) {
             BadgedLine(badge, color, Modifier.fillMaxWidth()) { value(Modifier, after) }
             val line = targetAndLabel(target.takeIf { !after }, label)
-            if (line != null || hasChange) Row(verticalAlignment = Alignment.CenterVertically) {
+            // Without a line behind, the label's line takes the room down to the smaller values: a long
+            // label wraps there, smaller where it must ([FittedLines]), as "Hydrogen · The most common
+            // element in the universe". A short one is one line, as the change beside it.
+            val roomy = !spark
+            if (line != null || hasChange) Row(
+                if (roomy) Modifier
+                    .weight(1f)
+                    .fillMaxWidth() else Modifier,
+                verticalAlignment = if (roomy) Alignment.Top else Alignment.CenterVertically
+            ) {
                 line?.let {
-                    Text(
+                    if (roomy) FittedLines(
+                        it,
+                        type.bodyMedium,
+                        muted,
+                        Modifier.weight(1f, fill = false)
+                    )
+                    else Text(
                         it,
                         style = type.bodyMedium,
                         color = muted,
@@ -193,7 +210,8 @@ internal fun StatBody(spec: WidgetSpec.Stat, box: WidgetSizes.Box) {
                     .padding(top = 8.dp),
                 side = SPARK_SIDE
             )
-            else Spacer(Modifier.weight(1f))
+            // The label's line has the room ([roomy]); without one, the room is empty.
+            else if (line == null && !hasChange) Spacer(Modifier.weight(1f))
             if (spec.more.isNotEmpty()) {
                 if (look == WidgetLook.TONAL) {
                     // Tonal has the smaller values in chips of a lighter tint, as the mockup has them.

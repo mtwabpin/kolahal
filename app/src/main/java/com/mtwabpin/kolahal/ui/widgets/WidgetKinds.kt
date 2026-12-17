@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:51]
+// LAST_UPDATED: [2026-12-17 Thu 10:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -325,6 +325,49 @@ internal fun BoldText(
         onTextLayout = onTextLayout
     )
 }
+
+/** The smallest a text gets to fit its room ([FittedLines]): a little under bodySmall's 12 sp. */
+private val LINES_FLOOR = 11.sp
+
+/**
+ * A text that takes the lines its room has, as many as [maxLines]: in [style] while it fits, smaller
+ * down to 11 sp when it doesn't, and cut with "…" only when it is too long even then. A short text
+ * is one line in [style], as before. Its line height goes down with its size, so a smaller size has
+ * room for more lines. A large stat's label ("Hydrogen · The most common element in the universe").
+ */
+@Composable
+internal fun FittedLines(
+    text: AnnotatedString,
+    style: TextStyle,
+    color: Color,
+    modifier: Modifier = Modifier,
+    maxLines: Int = Int.MAX_VALUE,
+    textAlign: TextAlign = TextAlign.Unspecified,
+) {
+    val auto = remember(style) {
+        val largest = style.fontSize.value.let { if (it.isNaN()) 14f else maxOf(it, LINES_FLOOR.value) }
+        TextAutoSize.StepBased(minFontSize = LINES_FLOOR, maxFontSize = largest.sp, stepSize = 1.sp)
+    }
+    val scaled = remember(style) { style.lineHeightInEm() }
+    Text(
+        text,
+        modifier = modifier,
+        color = color,
+        style = scaled,
+        autoSize = auto,
+        maxLines = maxLines,
+        overflow = TextOverflow.Ellipsis,
+        textAlign = textAlign,
+    )
+}
+
+/**
+ * [this] with its line height as a share of its size: a text made smaller to fit ([TextAutoSize])
+ * keeps a line height in sp, so it would gain no lines.
+ */
+internal fun TextStyle.lineHeightInEm(): TextStyle =
+    if (lineHeight.isSp && fontSize.isSp && fontSize.value > 0f) copy(lineHeight = (lineHeight.value / fontSize.value).em)
+    else this
 
 /**
  * [inner]'s size for a text, kept while only the text's digits change. Fitting a text lays it out

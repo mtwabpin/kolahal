@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-28 Sat 13:13]
+// LAST_UPDATED: [2026-12-17 Thu 10:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -37,6 +37,12 @@ import com.mtwabpin.kolahal.widgets.cardBadge
 
 // ---- stat ------------------------------------------------------------------------------------
 
+/**
+ * The most lines a large card's label takes in Bold and Shape, where the value shares the room with
+ * it: a 60-character label fits them in a 2x2 card, and the value keeps most of the card.
+ */
+private const val LARGE_LABEL_LINES = 3
+
 /** `stat` in Bold, Split, Shape or Poster ([StatBody] draws Plain and Tonal). */
 @Composable
 internal fun StatLook(spec: WidgetSpec.Stat, box: WidgetSizes.Box, look: WidgetLook) {
@@ -59,6 +65,7 @@ internal fun StatLook(spec: WidgetSpec.Stat, box: WidgetSizes.Box, look: WidgetL
  * - A badge is at the top end, before the icon's cookie; a wide card has it at the top of its end
  *   column, over the label.
  * - A small card has neither.
+ * - A large card's long label wraps, up to [LARGE_LABEL_LINES] lines, smaller to fit ([FittedLines]).
  */
 @Composable
 private fun BoldStat(spec: WidgetSpec.Stat, box: WidgetSizes.Box) {
@@ -111,14 +118,14 @@ private fun BoldStat(spec: WidgetSpec.Stat, box: WidgetSizes.Box) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 // The label takes all the room the change leaves: a spacer beside it would take half of it.
+                // A long one takes up to three lines, smaller to fit, and the value gets smaller for them.
                 val label = targetAndLabel(target, spec.label)
-                if (label != null) Text(
+                if (label != null) FittedLines(
                     label,
-                    style = type.titleSmallEmphasized,
-                    color = c.content,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
+                    type.titleSmallEmphasized,
+                    c.content,
+                    Modifier.weight(1f),
+                    maxLines = LARGE_LABEL_LINES
                 )
                 else Spacer(Modifier.weight(1f))
                 Box(Modifier.padding(start = 8.dp)) { end() }
@@ -521,15 +528,18 @@ private fun ShapedStat(spec: WidgetSpec.Stat, box: WidgetSizes.Box) {
             WidgetWords.joined(spec.value, spec.unit),
             if (small) type.titleLarge else type.displayMedium.copy(fontSize = 46.sp)
         )
+        val ink = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f)
         line?.let {
-            Text(
+            // In a large shape a long line takes the room left under the value, smaller to fit.
+            if (small) Text(
                 it,
                 style = type.labelMedium,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
+                color = ink,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center
             )
+            else FittedLines(it, type.labelMedium, ink, maxLines = LARGE_LABEL_LINES, textAlign = TextAlign.Center)
         }
     }
 }
@@ -557,11 +567,13 @@ private fun ShapeBesideStat(spec: WidgetSpec.Stat, box: WidgetSizes.Box) {
         )
     }) {
         head?.let {
-            Text(
+            // A large card's long line wraps, smaller to fit.
+            if (large) FittedLines(it, type.titleSmallEmphasized, c.content, maxLines = LARGE_LABEL_LINES)
+            else Text(
                 it,
                 style = type.titleSmallEmphasized,
                 color = c.content,
-                maxLines = if (large || more.isEmpty()) 2 else 1,
+                maxLines = if (more.isEmpty()) 2 else 1,
                 overflow = TextOverflow.Ellipsis
             )
         }
