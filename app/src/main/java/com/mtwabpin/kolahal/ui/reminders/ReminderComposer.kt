@@ -1,16 +1,13 @@
-// LAST_UPDATED: [2026-12-17 Thu 11:55]
+// LAST_UPDATED: [2026-12-17 Thu 15:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reminders
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -22,8 +19,6 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.BottomAppBarDefaults
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -67,8 +62,12 @@ import com.mtwabpin.kolahal.productivity.ReminderChoice.Repeats
 import com.mtwabpin.kolahal.productivity.ReminderChoice.RepeatChip
 import com.mtwabpin.kolahal.productivity.ReminderChoice.Time
 import com.mtwabpin.kolahal.productivity.ReminderPhrase
+import com.mtwabpin.kolahal.ui.ComposerAdd
+import com.mtwabpin.kolahal.ui.ComposerBar
+import com.mtwabpin.kolahal.ui.composerTextPadding
 import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.ui.home.rememberNow
+import com.mtwabpin.kolahal.ui.inComposer
 import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.theme.navigationBarScrim
 import java.time.Instant
@@ -343,13 +342,14 @@ internal const val NO_TEXT = "Reminder text missing"
 internal const val EXAMPLES = "Try: in 20 min tea · fri 8am gym · every mon 19:00 bins"
 
 /**
- * The Reminders window's composer, docked at the bottom like a chat box: what will be set
- * ([SummaryLine]), the When and Repeat chips, a "Remind me to…" field with Add as tall as it, and
- * one line under them. Touch alone makes a reminder: the words, a chip, Add. Typing the time among
- * the words does the same ([ReminderDraft]): its words are highlighted, the summary says what it
- * read, and its chip is chosen.
+ * The Reminders window's composer, docked at the bottom like a chat box on the page's color: what
+ * will be set ([SummaryLine]), the When and Repeat chips, the bar Todo has too ([ComposerBar]: the
+ * "Remind me to…" text and a round Add at its right end), and one line under it. Touch alone makes
+ * a reminder: the words, a chip, Add. Typing the time among the words does the same
+ * ([ReminderDraft]): its words are highlighted, the summary says what it read, and its chip is chosen.
  * - Add (or Enter) sets it as `remind` would ([onAdd]) and empties the composer for the next one,
- *   the keyboard staying up.
+ *   the keyboard staying up. Add is dimmed until the words and the chips make a reminder it can
+ *   set, and on once there are words, so a tap says why it can't yet.
  * - The line under the field shows examples while it is empty; when Add can't set it (no time, a
  *   time that has passed, no words), why, until something changes. Always one line: the composer
  *   never changes height.
@@ -386,7 +386,7 @@ internal fun ReminderComposer(
 
     val sides = PaddingValues(horizontal = 16.dp)
     Surface(
-        color = BottomAppBarDefaults.containerColor,
+        color = MaterialTheme.colorScheme.surface,
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarScrim(),
@@ -407,23 +407,32 @@ internal fun ReminderComposer(
                 draft.lift(at)
                 draft.repeats = it
             }, onMore = { sheet = DraftSheet.MORE })
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
+            ComposerBar(
+                "reminder-add-bar",
+                Modifier
                     .padding(sides)
-                    .padding(top = 4.dp)
-                    .height(IntrinsicSize.Min),
+                    .padding(top = 4.dp),
+                error = error != null,
             ) {
-                ReminderField(draft, look, at, "Remind me to…", "reminder-add", onDone = ::add, isError = error != null, modifier = Modifier.weight(1f))
-                Button(
-                    shapes = ButtonDefaults.shapes(),
+                ReminderField(
+                    draft,
+                    look,
+                    at,
+                    "Remind me to…",
+                    "reminder-add",
+                    onDone = ::add,
+                    isError = error != null,
+                    inComposer = true,
+                    modifier = Modifier.weight(1f),
+                )
+                // On while there are words, so a tap can say why it can't set them; dimmed until it can.
+                ComposerAdd(
+                    "Add reminder",
                     onClick = ::add,
+                    tag = "reminder-add-button",
                     enabled = look.line.isNotBlank(),
-                    modifier = Modifier
-                        .fillMaxHeight()
-                        .testTag("reminder-add-button"),
-                ) { Text("Add") }
+                    ready = look.due != null && look.text.isNotBlank(),
+                )
             }
             val colors = MaterialTheme.colorScheme
             Text(
@@ -445,7 +454,8 @@ internal fun ReminderComposer(
 /**
  * A reminder's words, one line: the time's words among them highlighted ([rememberTimeHighlight])
  * and named for a screen reader ([TimeWords]). Enter or the keyboard's Done calls [onDone]. Without
- * [placeholder] it has the label Text.
+ * [placeholder] it has the label Text. [inComposer]: it is the text of a [ComposerBar], with no box
+ * of its own.
  */
 @Composable
 internal fun ReminderField(
@@ -457,6 +467,7 @@ internal fun ReminderField(
     onDone: () -> Unit,
     isError: Boolean,
     modifier: Modifier = Modifier,
+    inComposer: Boolean = false,
 ) {
     val words = look.typed?.words(look.line)
     TextField(
@@ -473,7 +484,12 @@ internal fun ReminderField(
         onKeyboardAction = { onDone() },
         isError = isError,
         shape = TextFieldDefaults.roundedShape,
-        colors = fieldColors(),
+        colors = if (inComposer) fieldColors().inComposer() else fieldColors(),
+        contentPadding = when {
+            inComposer -> composerTextPadding(chip = false)
+            placeholder == null -> TextFieldDefaults.contentPaddingWithLabel()
+            else -> TextFieldDefaults.contentPaddingWithoutLabel()
+        },
         modifier = modifier
             .noAutofill()
             // Enter on a keyboard that sends keys rather than Done.

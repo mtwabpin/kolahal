@@ -1,10 +1,12 @@
-// LAST_UPDATED: [2026-12-17 Thu 13:30]
+// LAST_UPDATED: [2026-12-17 Thu 15:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reminders
 
 import android.app.Application
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
@@ -23,6 +25,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.data.LogRepository
@@ -49,9 +52,9 @@ import java.time.ZoneId
 /**
  * Reminders (`gui reminders`): adding one by touch alone (the words, a chip, Add) and by keyboard
  * (the time typed among the words, highlighted, on its chip); a chip that replaces a typed time;
- * Add without a time; Pick… and More…; the ? sheet; the edit sheet on the reminder's own chips;
- * and the actions: swipes to snooze and to delete with Undo, and the long-press sheet. Reminders of
- * the test hold [MARK].
+ * Add without a time; the bar as one container with a round Add; Pick… and More…; the ? sheet; the
+ * edit sheet on the reminder's own chips; and the actions: swipes to snooze and to delete with
+ * Undo, and the long-press sheet. Reminders of the test hold [MARK].
  */
 @RunWith(AndroidJUnit4::class)
 class RemindersScreenTest {
@@ -236,6 +239,40 @@ class RemindersScreenTest {
         // A chip takes the message away.
         tap("reminder-add-when-in1h")
         compose.waitFor("the message goes") { gone(NO_TIME) }
+    }
+
+    /**
+     * The bar under the chips is one container of one height, as Todo's: the text, and the round Add
+     * at its right end, on one line. Add is off while there are no words, and on once there are.
+     */
+    @Test
+    fun theTextAndAddAreOneContainer() {
+        show()
+        compose.waitForText(EXAMPLES)
+        fun bounds(tag: String) = compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+        val box = bounds("reminder-add-bar")
+        val field = bounds("reminder-add")
+        val add = bounds("reminder-add-button")
+        val min = with(compose.density) { 56.dp.toPx() }
+        assertTrue("the bar is ${box.height} high, under 56 dp", box.height >= min - 1f)
+        listOf("the text" to field, "Add" to add).forEach { (what, b) ->
+            assertTrue(
+                "$what ($b) isn't inside the bar ($box)",
+                b.left >= box.left - 1f && b.right <= box.right + 1f && b.top >= box.top - 1f && b.bottom <= box.bottom + 1f,
+            )
+        }
+        assertEquals("the text isn't the bar's height", box.height, field.height, 1f)
+        assertTrue("Add isn't right of the text", add.left >= field.right - 1f)
+        assertEquals("Add isn't at the bar's right end", box.right, add.right, with(compose.density) { 8.dp.toPx() })
+        assertEquals("Add isn't round", add.width, add.height, 1f)
+        assertEquals("the parts aren't on one line", box.center.y, add.center.y, 2f)
+        assertTrue("the bar isn't under the chips", bounds("reminder-add-repeat").bottom <= box.top + 1f)
+        assertTrue("the bar isn't in the composer", bounds("reminder-composer").let { box.top >= it.top && box.bottom <= it.bottom })
+        compose.onNodeWithTag("reminder-add-button").assertIsNotEnabled()
+        val text = compose.onNodeWithTag("reminder-add")
+        text.performClick()
+        text.performTextInput("$MARK whenever")
+        compose.onNodeWithTag("reminder-add-button").assertIsEnabled()
     }
 
     /** Pick…: a day by its chip, the time by its steppers, Done; the picked time is its own chip, and Add sets it. */
