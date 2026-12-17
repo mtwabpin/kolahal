@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-14 Mon 12:41]
+// LAST_UPDATED: [2026-12-17 Thu 11:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -23,7 +23,8 @@ import java.time.ZoneId
 /**
  * What the Reminders window (`gui reminders`) does to the reminders. [RemindersViewModel] holds one.
  * - Add and Edit take words read as `remind` reads them ([ReminderPhrase]), and set the alarm.
- * - Snooze moves a reminder later; Cancel deletes it and its alarm, with Undo, which puts it back.
+ * - Snooze moves a reminder later; Delete ([cancel]) removes it and its alarm, with Undo, which puts
+ *   it back.
  * - Writes run one at a time on their own thread, in the order they were asked for. The screen
  *   reads the list again on [ReminderStore.changes].
  */
@@ -91,7 +92,7 @@ class ReminderActions(context: Context, private val scope: CoroutineScope, priva
         host.notice("Snoozed until $label: ${r.text}", undo = null)
     }
 
-    /** Cancels [r], as `remind rm` does, with Undo. */
+    /** Deletes [r] and its alarm, as `remind rm` does, with Undo. */
     fun cancel(r: Reminder) {
         scope.launch {
             val gone = withContext(writes) {
@@ -100,7 +101,7 @@ class ReminderActions(context: Context, private val scope: CoroutineScope, priva
                     store.byId(r.id)?.also { store.remove(it.id) }
                 }.getOrNull()
             } ?: return@launch
-            host.notice("Canceled reminder: ${gone.text}", undo = {
+            host.notice("Deleted reminder: ${gone.text}", undo = {
                 write {
                     store.restore(gone)
                     ReminderScheduler.schedule(app, gone)

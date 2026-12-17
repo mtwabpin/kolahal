@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 11:51]
+// LAST_UPDATED: [2026-12-17 Thu 11:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reminders
 
@@ -20,11 +20,14 @@ import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.productivity.ReminderScheduler
 import com.mtwabpin.kolahal.productivity.ReminderStore
+import com.mtwabpin.kolahal.stays
 import com.mtwabpin.kolahal.terminal.RemindersViewModel
 import com.mtwabpin.kolahal.waitFor
 import com.mtwabpin.kolahal.waitForNode
@@ -306,19 +309,72 @@ class RemindersScreenTest {
         compose.waitForText("$MARK new words")
     }
 
+    /** A long press opens the actions sheet: Delete removes it, and Undo puts it back. */
     @Test
-    fun cancelRemovesItAndUndoPutsItBack() {
-        val r = store.add(System.currentTimeMillis() + 2 * 3_600_000L, "$MARK to cancel")
+    fun deleteFromTheSheetAndUndo() {
+        val r = store.add(System.currentTimeMillis() + 2 * 3_600_000L, "$MARK to delete")
         show()
-        compose.waitForText("$MARK to cancel")
-        rowMenu("$MARK to cancel", "Cancel")
-        waitUntil("canceled") { store.byId(r.id) == null }
-        compose.waitFor("the row goes") { gone("$MARK to cancel") }
-        compose.waitForText("Canceled reminder: $MARK to cancel")
+        compose.waitForText("$MARK to delete")
+        rowMenu("$MARK to delete", "Delete")
+        waitUntil("deleted") { store.byId(r.id) == null }
+        compose.waitFor("the row goes") { gone("$MARK to delete") }
+        compose.waitForText("Deleted reminder: $MARK to delete")
         compose.onNodeWithText("Undo").performClick()
         // Back with its id and its time.
         waitUntil("back after Undo") { store.byId(r.id) == r }
-        compose.waitForText("$MARK to cancel")
+        compose.waitForText("$MARK to delete")
+    }
+
+    /** The actions sheet's Snooze 1 h moves it an hour later. */
+    @Test
+    fun snoozeAnHourFromTheSheet() {
+        val at = System.currentTimeMillis() + 2 * 3_600_000L
+        val r = store.add(at, "$MARK later")
+        show()
+        compose.waitForText("$MARK later")
+        rowMenu("$MARK later", "Snooze 1 h")
+        waitUntil("snoozed") { store.byId(r.id)?.at == at + 60 * 60_000L }
+    }
+
+    /** A short swipe to the right snoozes it 10 minutes, and the row stays. */
+    @Test
+    fun swipeRightSnoozes() {
+        val at = System.currentTimeMillis() + 2 * 3_600_000L
+        val r = store.add(at, "$MARK swipe snooze")
+        show()
+        compose.waitForText("$MARK swipe snooze")
+        compose.onNodeWithTag("reminder-${r.id}").performTouchInput {
+            swipeRight(startX = centerX - width / 8f, endX = centerX + width / 8f)
+        }
+        waitUntil("snoozed") { store.byId(r.id)?.at == at + 10 * 60_000L }
+        compose.waitForText("$MARK swipe snooze")
+    }
+
+    /** A long swipe to the left deletes it, with Undo. */
+    @Test
+    fun swipeLeftDeletesAndUndoPutsItBack() {
+        val r = store.add(System.currentTimeMillis() + 2 * 3_600_000L, "$MARK swipe delete")
+        show()
+        compose.waitForText("$MARK swipe delete")
+        compose.onNodeWithTag("reminder-${r.id}").performTouchInput { swipeLeft(startX = right - 10f, endX = left + 10f) }
+        waitUntil("deleted") { store.byId(r.id) == null }
+        compose.waitForText("Deleted reminder: $MARK swipe delete")
+        compose.onNodeWithText("Undo").performClick()
+        waitUntil("back after Undo") { store.byId(r.id) == r }
+        compose.waitForText("$MARK swipe delete")
+    }
+
+    /** A swipe to the left that stops short of a third deletes nothing. */
+    @Test
+    fun aShortSwipeLeftDeletesNothing() {
+        val r = store.add(System.currentTimeMillis() + 2 * 3_600_000L, "$MARK keep")
+        show()
+        compose.waitForText("$MARK keep")
+        compose.onNodeWithTag("reminder-${r.id}").performTouchInput {
+            swipeLeft(startX = centerX + width / 10f, endX = centerX - width / 10f)
+        }
+        compose.waitForIdle()
+        stays("still there") { store.byId(r.id) == r }
     }
 
     companion object {

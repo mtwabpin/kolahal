@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 11:48]
+// LAST_UPDATED: [2026-12-17 Thu 11:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reminders
 
@@ -16,14 +16,8 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenuGroup
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.DropdownMenuPopup
-import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MenuDefaults
-import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -40,7 +34,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -49,11 +42,12 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.mtwabpin.kolahal.R
+import com.mtwabpin.kolahal.data.TimeFormats
 import com.mtwabpin.kolahal.productivity.Reminder
 import com.mtwabpin.kolahal.productivity.ReminderGroups
 import com.mtwabpin.kolahal.productivity.ReminderPhrase
 import com.mtwabpin.kolahal.productivity.ReminderStore
+import com.mtwabpin.kolahal.productivity.Repeat
 import com.mtwabpin.kolahal.terminal.ReminderActions
 import com.mtwabpin.kolahal.terminal.RemindersViewModel
 import com.mtwabpin.kolahal.ui.CommandScreen
@@ -68,8 +62,6 @@ import com.mtwabpin.kolahal.ui.produceIo
 import com.mtwabpin.kolahal.ui.rememberNoticeSnackbar
 import com.mtwabpin.kolahal.ui.rememberSheetCloser
 import com.mtwabpin.kolahal.ui.theme.navigationBarScrim
-import com.mtwabpin.kolahal.ui.theme.segColors
-import com.mtwabpin.kolahal.ui.theme.segShapes
 import com.mtwabpin.kolahal.ui.widgets.rememberClock24
 import java.time.Instant
 import java.time.LocalDateTime
@@ -82,9 +74,9 @@ import java.time.ZoneId
  * - The composer ([ReminderComposer]): the words, When and Repeat chips, and Add. A time typed
  *   among the words is read as `remind` reads it ([ReminderPhrase]), first or last: `in 20 min call
  *   mom`, `call mom in 20 min`.
- * - Each row has the reminder's text, and its time and how it repeats under it. A tap opens Edit; a
- *   long press offers Edit, Snooze 10 min, Snooze 1 hour and Cancel. Cancel shows Undo
- *   ([ReminderActions]).
+ * - Each row has the reminder's text, and its time and how it repeats under it ([ReminderRow]). A
+ *   tap opens Edit; a swipe snoozes it or deletes it; a long press offers Snooze 10 min, Snooze 1 h,
+ *   Edit and Delete ([ReminderActionsSheet]). Delete shows Undo ([ReminderActions]).
  * - The list follows writes made anywhere: the prompt, a reminder that fires, a plugin
  *   ([ReminderStore.changes]), and the groups move on with the clock.
  */
@@ -104,6 +96,7 @@ internal fun RemindersScreen(vm: RemindersViewModel, onClose: () -> Unit) {
     val draft = rememberAddDraft()
     val at = rememberMoment()
     var editing by remember { mutableStateOf<Reminder?>(null) }
+    var holding by remember { mutableStateOf<Reminder?>(null) }
 
     CommandScreen(
         title = { Text("Reminders") },
@@ -142,8 +135,9 @@ internal fun RemindersScreen(vm: RemindersViewModel, onClose: () -> Unit) {
                             list.size,
                             Modifier.animateItem(),
                             onEdit = { editing = r },
-                            onSnooze = { minutes -> actions.snooze(r, minutes) },
-                            onCancel = { actions.cancel(r) },
+                            onHold = { holding = r },
+                            onSnooze = { actions.snooze(r, 10) },
+                            onDelete = { actions.cancel(r) },
                         )
                     }
                 }
@@ -151,6 +145,17 @@ internal fun RemindersScreen(vm: RemindersViewModel, onClose: () -> Unit) {
         }
     }
 
+    holding?.let { r ->
+        val repeat = r.repeat?.let { runCatching { Repeat.label(it) }.getOrNull() } ?: "once"
+        ReminderActionsSheet(
+            r,
+            "${TimeFormats.whenLabel(r.at, System.currentTimeMillis(), zone, clock24, capital = true)} · $repeat",
+            onDismiss = { holding = null },
+            onSnooze = { minutes -> actions.snooze(r, minutes) },
+            onEdit = { editing = r },
+            onDelete = { actions.cancel(r) },
+        )
+    }
     editing?.let { r ->
         EditReminderSheet(
             r,
@@ -182,74 +187,6 @@ private fun UnderField(error: String?, said: String?, tag: String) {
 private fun readWhen(w: List<String>, zone: ZoneId): ReminderPhrase.When? {
     val nowMs = System.currentTimeMillis()
     return ReminderPhrase.readWhen(w, LocalDateTime.ofInstant(Instant.ofEpochMilli(nowMs), zone), nowMs, zone)
-}
-
-/**
- * One reminder: its text, and under it its time ([time]) and how it repeats ("18:30 · Every Mon").
- * A tap opens Edit; a long press opens a menu with Edit, Snooze 10 min, Snooze 1 hour and Cancel.
- */
-@Composable
-private fun ReminderRow(
-    r: Reminder,
-    time: String,
-    index: Int,
-    count: Int,
-    modifier: Modifier,
-    onEdit: () -> Unit,
-    onSnooze: (minutes: Int) -> Unit,
-    onCancel: () -> Unit,
-) {
-    var menu by remember { mutableStateOf(false) }
-    val repeat = ReminderGroups.repeatLabel(r)
-    Box(modifier) {
-        SegmentedListItem(
-            onClick = onEdit,
-            onLongClick = { menu = true },
-            onLongClickLabel = "Edit, snooze or cancel",
-            shapes = segShapes(index, count),
-            colors = segColors(),
-            supportingContent = { Text(if (repeat != null) "$time · $repeat" else time) },
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("reminder-${r.id}"),
-        ) { Text(r.text, maxLines = 2, overflow = TextOverflow.Ellipsis) }
-        DropdownMenuPopup(expanded = menu, onDismissRequest = { menu = false }) {
-            DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
-                fun pick(then: () -> Unit) {
-                    menu = false
-                    then()
-                }
-                DropdownMenuItem(
-                    text = { Text("Edit") },
-                    leadingIcon = { Icon(painterResource(R.drawable.ic_edit), null) },
-                    shape = MenuDefaults.itemShape(0, 4).shape,
-                    onClick = { pick(onEdit) },
-                )
-                DropdownMenuItem(
-                    text = { Text("Snooze 10 min") },
-                    leadingIcon = { Icon(painterResource(R.drawable.ic_schedule), null) },
-                    shape = MenuDefaults.itemShape(1, 4).shape,
-                    onClick = { pick { onSnooze(10) } },
-                )
-                DropdownMenuItem(
-                    text = { Text("Snooze 1 hour") },
-                    leadingIcon = { Icon(painterResource(R.drawable.ic_schedule), null) },
-                    shape = MenuDefaults.itemShape(2, 4).shape,
-                    onClick = { pick { onSnooze(60) } },
-                )
-                DropdownMenuItem(
-                    text = { Text("Cancel") },
-                    leadingIcon = { Icon(painterResource(R.drawable.ic_close), null) },
-                    shape = MenuDefaults.itemShape(3, 4).shape,
-                    colors = MenuDefaults.itemColors(
-                        textColor = MaterialTheme.colorScheme.error,
-                        leadingIconColor = MaterialTheme.colorScheme.error,
-                    ),
-                    onClick = { pick(onCancel) },
-                )
-            }
-        }
-    }
 }
 
 /**
