@@ -3,7 +3,7 @@
 -- @icon hourglass_bottom
 -- @desc Your screen time a day, a bar for each month Android keeps: a widget. Its page shows each month's dates, unlocks and top apps, and Android's years
 -- @author Kolahal
--- @version 1.9
+-- @version 1.10
 -- @widget chart 2x2
 -- @page months
 -- @uses usage
@@ -27,7 +27,8 @@
 -- over them, each with its icon, and a table of them with their dates, totals and unlocks a day.
 -- A drag down at the top shows it again. With its page switched off on its sheet, a tap logs the
 -- same, as a run by hand (plugin run screen-time-months) does.
--- It needs usage access for Kolahal (allow usage) and its own "Your app usage" switch.
+-- It needs usage access for Kolahal (allow usage) and its own "Your app usage" switch. Without
+-- them the card says so, and a tap opens the page, which says what to do.
 
 -- What started this run: the widgets page ("widget"), a tap ("action"), a tap on its page ("page"),
 -- or you (nil).
@@ -55,14 +56,26 @@ end
 local tap = { args = "months", page = "plugin", label = "Show the months" }
 local s = usage.summary("month")
 
--- Nil without usage access or the switch: the card says so, and a tap says what to do.
+-- Nil without usage access or the switch: the card says so, and a tap opens the page, which says
+-- what to do; where no page opens, the log does. The page is old after a minute, so it looks again
+-- once you come back with access on.
 if s == nil then
   if widget then
     widget.show{ kind = "stat", title = "Screen time by month", icon = "timer", value = "–", label = "Needs usage access",
-      tap = { args = "months", page = "log", label = "Show what to do" } }
+      tap = { args = "months", page = "plugin", label = "Show what to do" } }
   end
   if asked then
-    log("Screen time by month needs usage access", "Run allow usage, and turn on \"Your app usage\" on this plugin's sheet")
+    local shown = page.show{
+      title = "Screen time",
+      subtitle = "Needs usage access",
+      refresh = { args = word == "years" and "years" or "months" },
+      staleAfter = 60,
+      cards = { { kind = "text", text = "Run " .. fmt.bold("allow usage") .. ", and turn on \"Your app usage\" on this plugin's sheet",
+        caption = "Then pull down here to look again" } },
+    }
+    if not shown then
+      log("Screen time by month needs usage access", "Run allow usage, and turn on \"Your app usage\" on this plugin's sheet")
+    end
   end
   return
 end
