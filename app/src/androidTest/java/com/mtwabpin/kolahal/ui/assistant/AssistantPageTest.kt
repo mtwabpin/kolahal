@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 19:25]
+// LAST_UPDATED: [2026-12-17 Thu 16:15]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.assistant
 
@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,6 +30,7 @@ import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -67,6 +70,8 @@ import com.mtwabpin.kolahal.assistant.Shelf
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.ui.theme.KolahalTheme
+import com.mtwabpin.kolahal.ui.theme.Term
+import com.mtwabpin.kolahal.ui.theme.schemeFrom
 import com.mtwabpin.kolahal.waitFor
 import com.mtwabpin.kolahal.waitForNode
 import com.mtwabpin.kolahal.waitForText
@@ -82,6 +87,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import kotlin.math.abs
 
 /** The Assistant's page with a fake service: the thread, rich and plain answers, rejected ones, history and keys. */
 @RunWith(AndroidJUnit4::class)
@@ -440,6 +446,74 @@ class AssistantPageTest {
         assertEquals(listOf(Anthropic.host), keys.saved(Anthropic)?.hosts)
         compose.waitFor("Ask waits still") { runCatching { compose.onNodeWithTag("assistant-send").assertIsEnabled() }.isSuccess }
     }
+
+    /**
+     * The keyboard down and the title row back: while the keyboard comes up the title row closes and the bar
+     * moves, in the keyboard's own time, so a measure or a picture then is of a bar in motion.
+     */
+    private fun keyboardDown() {
+        compose.runOnUiThread { focusManager.clearFocus() }
+        compose.waitFor("the title row isn't back", ms = 10_000) {
+            compose.onAllNodesWithContentDescription("New conversation").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.waitForIdle()
+    }
+
+    /**
+     * The Ask bar is one container, as Todo's composer is: the text and the round Ask at its right end
+     * inside it, the text as high as the container at one line, the two on one center line.
+     */
+    @Test
+    fun theTextAndAskAreOneContainer() {
+        show(FakeAsker())
+        compose.waitForNode(hasTestTag("assistant-ask-bar"))
+        compose.onNodeWithTag("assistant-ask").performTextInput("Train or car?")
+        keyboardDown()
+        val box =compose.onNodeWithTag("assistant-ask-bar").fetchSemanticsNode().boundsInRoot
+        val field = compose.onNodeWithTag("assistant-ask").fetchSemanticsNode().boundsInRoot
+        val ask = compose.onNodeWithTag("assistant-send").fetchSemanticsNode().boundsInRoot
+        val min = with(compose.density) { 56.dp.toPx() }
+        assertTrue("the bar is ${box.height} high, under 56 dp", box.height >= min - 1f)
+        listOf("the text" to field, "Ask" to ask).forEach { (what, b) ->
+            assertTrue(
+                "$what ($b) isn't inside the bar ($box)",
+                b.left >= box.left - 1f && b.right <= box.right + 1f && b.top >= box.top - 1f && b.bottom <= box.bottom + 1f,
+            )
+        }
+        assertEquals("the text isn't the bar's height", box.height, field.height, 1f)
+        assertTrue("Ask isn't right of the text", ask.left >= field.right - 1f)
+        assertTrue("Ask isn't at the bar's right end", box.right - ask.right < with(compose.density) { 8.dp.toPx() })
+        assertEquals("Ask isn't round", ask.width, ask.height, 1f)
+        assertEquals("the parts aren't on one line", box.center.y, field.center.y, 2f)
+        assertEquals("the parts aren't on one line", box.center.y, ask.center.y, 2f)
+    }
+
+    /**
+     * Ask, ready (words and a key), draws its send icon in the theme's on-color for the accent
+     * (`onPrimary`), not in the text color around it.
+     */
+    @Test
+    fun askDrawsItsIconInTheAccentsOnColor() {
+        show(FakeAsker())
+        compose.waitForNode(hasTestTag("assistant-ask-bar"))
+        compose.onNodeWithTag("assistant-ask").performTextInput("Train or car?")
+        keyboardDown()
+        val ask = compose.onNodeWithTag("assistant-send")
+        ask.assertIsEnabled()
+        val scheme = schemeFrom(Term.palette)
+        val image = ask.captureToImage().toPixelMap()
+        fun count(color: Color) = (0 until image.height).sumOf { y ->
+            (0 until image.width).count { x -> near(image[x, y], color) }
+        }
+        val icon = count(scheme.onPrimary)
+        assertTrue("no icon pixels in onPrimary ${scheme.onPrimary}", icon > 20)
+        if (!near(scheme.onPrimary, Term.palette.fg)) {
+            assertEquals("icon pixels in the text color", 0, count(Term.palette.fg))
+        }
+    }
+
+    private fun near(a: Color, b: Color) =
+        abs(a.red - b.red) < 0.03f && abs(a.green - b.green) < 0.03f && abs(a.blue - b.blue) < 0.03f
 
     /** The title row's button names the service and model in use, in full where there is room. */
     @Test

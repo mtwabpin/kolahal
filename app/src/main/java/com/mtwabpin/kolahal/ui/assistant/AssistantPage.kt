@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 13:44]
+// LAST_UPDATED: [2026-12-17 Thu 16:15]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.assistant
 
@@ -37,6 +37,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -45,10 +48,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
@@ -116,6 +116,8 @@ import com.mtwabpin.kolahal.assistant.Services
 import com.mtwabpin.kolahal.assistant.Summary
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
+import com.mtwabpin.kolahal.ui.ComposerAdd
+import com.mtwabpin.kolahal.ui.ComposerBar
 import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.GuiSheet
 import com.mtwabpin.kolahal.ui.Labeled
@@ -125,9 +127,11 @@ import com.mtwabpin.kolahal.ui.SwitchRow
 import com.mtwabpin.kolahal.ui.EmptyNote
 import com.mtwabpin.kolahal.ui.animatedItemsIndexed
 import com.mtwabpin.kolahal.ui.closeOut
+import com.mtwabpin.kolahal.ui.composerTextPadding
 import com.mtwabpin.kolahal.ui.fadeSwap
 import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.ui.growIn
+import com.mtwabpin.kolahal.ui.inComposer
 import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.openIn
 import com.mtwabpin.kolahal.ui.produceIo
@@ -686,50 +690,38 @@ private fun KeyEntry(service: Service, onSave: (String) -> Unit) {
 }
 
 /**
- * The Ask field and its button. Ask needs words in the field and a key for the service ([keyed]); while a
- * question waits ([busy]), the button is Stop. Ask shows the send icon, Stop a square. The button is a round
- * icon button as tall as the field's one line, so the two read as one row; with more lines it stays by the
- * last. [onFocus] says whether the field has the focus.
+ * The Ask bar, as Todo's composer is ([ComposerBar]): one rounded container holding the "Ask" text, which
+ * has no box of its own and wraps over up to 4 lines, the bar growing with it, and at its right end the
+ * round Ask button with the send icon. Ask needs words in the text and a key for the service ([keyed]):
+ * dimmed and off until then. While a question waits ([busy]), Stop (tonal, a square) cross-fades into its
+ * place. Send on the keyboard asks too. [onFocus] says whether the text has the focus.
  */
 @Composable
 private fun AskBar(busy: Boolean, keyed: Boolean, onStop: () -> Unit, onFocus: (Boolean) -> Unit, onAsk: (String) -> Unit) {
-    var text by remember { mutableStateOf("") }
-    val ready = !busy && keyed && text.isNotBlank()
+    val field = rememberTextFieldState()
+    val ready = !busy && keyed && field.text.isNotBlank()
     fun ask() {
         if (ready) {
-            onAsk(text.trim())
-            text = ""
+            onAsk(field.text.toString().trim())
+            field.clearText()
         }
     }
-    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    ComposerBar("assistant-ask-bar") {
         TextField(
-            shape = TextFieldDefaults.roundedShape,
-            colors = fieldColors(),
-            value = text,
-            onValueChange = { text = it },
-            placeholder = { Text("Ask") },
+            state = field,
+            placeholder = { Text("Ask", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 1, maxHeightInLines = 4),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-            keyboardActions = KeyboardActions(onSend = { ask() }),
-            maxLines = 4,
+            onKeyboardAction = { ask() },
+            shape = TextFieldDefaults.roundedShape,
+            colors = fieldColors().inComposer(),
+            contentPadding = composerTextPadding(chip = false),
             modifier = Modifier.noAutofill().weight(1f).onFocusChanged { onFocus(it.isFocused) }.testTag("assistant-ask"),
         )
         // Ask and Stop cross-fade in one place.
         AnimatedContent(targetState = busy, transitionSpec = fadeSwap(), label = "ask or stop") { waiting ->
-            val size = Modifier.size(TextFieldDefaults.MinHeight)
-            if (waiting) Labeled("Stop") {
-                FilledTonalIconButton(
-                    shapes = IconButtonDefaults.shapes(),
-                    onClick = onStop,
-                    modifier = size.testTag("assistant-stop"),
-                ) { Icon(painterResource(R.drawable.ic_stop), contentDescription = "Stop") }
-            } else Labeled("Ask") {
-                FilledIconButton(
-                    shapes = IconButtonDefaults.shapes(),
-                    enabled = ready,
-                    onClick = { ask() },
-                    modifier = size.testTag("assistant-send"),
-                ) { Icon(painterResource(R.drawable.ic_send), contentDescription = "Ask") }
-            }
+            if (waiting) ComposerAdd("Stop", onClick = onStop, tag = "assistant-stop", icon = R.drawable.ic_stop, tonal = true)
+            else ComposerAdd("Ask", onClick = { ask() }, tag = "assistant-send", enabled = ready, icon = R.drawable.ic_send)
         }
     }
 }

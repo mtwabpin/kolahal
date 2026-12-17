@@ -1,7 +1,8 @@
-// LAST_UPDATED: [2026-12-17 Thu 15:38]
+// LAST_UPDATED: [2026-12-17 Thu 16:15]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.PaddingValues
@@ -18,6 +19,7 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.BottomAppBarDefaults
 import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -115,6 +117,9 @@ internal fun composerTextPadding(chip: Boolean): PaddingValues =
  * - [enabled]: it takes a tap.
  * - [ready]: it looks ready; dimmed while not, as while it is off. Reminders' stays on while it is
  *   dimmed, so a tap can say why it can't set the reminder yet.
+ * - [icon]: what it shows in place of the + (the Assistant's Ask: the send icon).
+ * - [tonal]: filled in the tonal container and its on-color rather than the accent, for a second
+ *   action in the same place (the Assistant's Stop while an answer comes).
  */
 @Composable
 internal fun ComposerAdd(
@@ -123,12 +128,15 @@ internal fun ComposerAdd(
     tag: String,
     enabled: Boolean = true,
     ready: Boolean = enabled,
+    @DrawableRes icon: Int = R.drawable.ic_add,
+    tonal: Boolean = false,
 ) {
     val dimContainer = MaterialTheme.colorScheme.surfaceContainerHighest
     val dimContent = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-    // From the theme's colors with only the dimmed ones changed: filledIconButtonColors(…) with
-    // arguments takes the + from the text around (contentColorFor of no color), not onPrimary.
-    val theme = IconButtonDefaults.filledIconButtonColors()
+    // From the theme's colors with only the dimmed ones changed: filledIconButtonColors(…) or
+    // filledTonalIconButtonColors(…) given only some arguments takes the icon's color from the text
+    // around (contentColorFor of no color), not the fill's on-color.
+    val theme = if (tonal) IconButtonDefaults.filledTonalIconButtonColors() else IconButtonDefaults.filledIconButtonColors()
     val colors = if (ready) theme.copy(
         disabledContainerColor = dimContainer,
         disabledContentColor = dimContent,
@@ -138,16 +146,29 @@ internal fun ComposerAdd(
         disabledContainerColor = dimContainer,
         disabledContentColor = dimContent,
     )
-    Labeled(label, Modifier.padding(end = 4.dp)) {
+    val modifier = Modifier
+        .size(48.dp)
+        .testTag(tag)
+    val content: @Composable () -> Unit = { Icon(painterResource(icon), contentDescription = label) }
+    val end = Modifier.padding(end = 4.dp)
+    if (tonal) Labeled(label, end) {
+        FilledTonalIconButton(
+            onClick = onClick,
+            shapes = IconButtonDefaults.shapes(),
+            enabled = enabled,
+            colors = colors,
+            modifier = modifier,
+            content = content,
+        )
+    } else Labeled(label, end) {
         FilledIconButton(
             onClick = onClick,
             shapes = IconButtonDefaults.shapes(),
             enabled = enabled,
             colors = colors,
-            modifier = Modifier
-                .size(48.dp)
-                .testTag(tag),
-        ) { Icon(painterResource(R.drawable.ic_add), contentDescription = label) }
+            modifier = modifier,
+            content = content,
+        )
     }
 }
 
