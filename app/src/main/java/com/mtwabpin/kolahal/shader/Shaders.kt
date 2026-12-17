@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:40]
+// LAST_UPDATED: [2026-12-17 Thu 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -168,7 +168,8 @@ object Shaders {
     /**
      * Deletes the user's shader [name], and where it came from ([ShaderStore]). False when there is none.
      * One that was on is off then, unless Kolahal has one of its name: a file of the same name that
-     * comes later doesn't turn itself on.
+     * comes later doesn't turn itself on. Its photos ([ShaderImages]) go too, unless Kolahal has one of its name,
+     * which takes them.
      */
     fun remove(context: Context, name: String): Boolean {
         val conf = Config.get(context)
@@ -177,6 +178,7 @@ object Shaders {
         if (gone) {
             if (on) conf.reset(Keys.SCREEN_SHADER)
             ShaderStore(context).forget(name)
+            if (name !in ShaderCatalog.BUNDLED) ShaderImages.removeAll(context, name)
         }
         load(context)
         return gone
@@ -240,7 +242,7 @@ object Shaders {
         val fault = fault(context, name)
         return Check(
             fault?.toString(),
-            meta.uniforms.map { it.name }.filter { it in ShaderMeta.KNOWN },
+            meta.sets(),
             meta.unset(),
             meta.animated,
             meta.params,

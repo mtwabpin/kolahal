@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-03 Thu 23:22]
+// LAST_UPDATED: [2026-12-17 Thu 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -295,7 +295,9 @@ private class OverlayWindow(
             frame.charging = if (phone.charging) 1f else 0f
             val values = ShaderValues.Phone(frame.battery, phone.charging, LocalTime.now())
             params = FloatArray(ready.meta.params.size) { ShaderParams.now(ready.name, ready.meta.params[it], values) }
-            return ShaderUniforms(ready.meta, ready.runtime, cellW, cellH, colors, dark, once = ready.seconds).also { uniforms = it }
+            return ShaderUniforms(ready.meta, ready.runtime, cellW, cellH, colors, dark, once = ready.seconds)
+                .also { it.photo(ready.photo) }
+                .also { uniforms = it }
         }
 
         /** The screen's rounded corner (the largest) and the camera's cutout at the top, in px, as on home: the window is the screen. */

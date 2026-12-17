@@ -1,7 +1,8 @@
-// LAST_UPDATED: [2026-12-05 Sat 02:07]
+// LAST_UPDATED: [2026-12-17 Thu 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
+import android.graphics.Bitmap
 import com.mtwabpin.kolahal.shader.ShaderDate
 import com.mtwabpin.kolahal.shader.ShaderFrame
 import com.mtwabpin.kolahal.shader.ShaderMeta
@@ -26,7 +27,7 @@ data class PictureSize(val id: String, val label: String, val width: Int, val he
  * and whether they are the [dark] ones, the value of each parameter in its header's order ([params]), the moment
  * ([time], in seconds of `time`), the hour ([date], [ShaderDate]; null for now), the arrangement ([seed]), and the
  * screen it is a copy of: its width in pixels ([screenW]) and the text cell's size there ([cellW], [cellH]). The phone's
- * battery as it was when the picture was made ([battery], [charging]).
+ * battery as it was when the picture was made ([battery], [charging]), and the scene's [photo].
  */
 data class PictureLook(
     val colors: Map<String, Int>,
@@ -40,14 +41,16 @@ data class PictureLook(
     val cellH: Float,
     val battery: Float = 1f,
     val charging: Boolean = false,
+    /** The photo of a scene that takes one ([ShaderMeta.image]); null for none. Compared as the same picture, not by its pixels. */
+    val photo: Bitmap? = null,
 ) {
     // A FloatArray compares by its values here, so a look made again with the same choices is equal.
     override fun equals(other: Any?): Boolean = other is PictureLook && colors == other.colors && dark == other.dark &&
         params == other.params && time == other.time && date.contentEquals(other.date) && seed == other.seed &&
         screenW == other.screenW && cellW == other.cellW && cellH == other.cellH && battery == other.battery &&
-        charging == other.charging
+        charging == other.charging && photo === other.photo
 
-    override fun hashCode(): Int = listOf(colors, dark, params, time, date?.toList(), seed, screenW, cellW, cellH, battery, charging).hashCode()
+    override fun hashCode(): Int = listOf(colors, dark, params, time, date?.toList(), seed, screenW, cellW, cellH, battery, charging, photo?.let(System::identityHashCode)).hashCode()
 }
 
 /** What Lab's pictures work out without Android: the sizes, the file's name, the uniforms of a frame and which controls show. */

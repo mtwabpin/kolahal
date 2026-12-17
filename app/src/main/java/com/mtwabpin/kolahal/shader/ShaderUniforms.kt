@@ -1,8 +1,13 @@
-// LAST_UPDATED: [2026-12-05 Sat 02:07]
+// LAST_UPDATED: [2026-12-17 Thu 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
+import android.graphics.Bitmap
+import android.graphics.BitmapShader
+import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.RuntimeShader
+import android.graphics.Shader
 import android.os.Build
 import androidx.annotation.RequiresApi
 import java.time.LocalDateTime
@@ -77,6 +82,8 @@ class ShaderFrame {
 /**
  * Sets the uniforms of a compiled shader: those it declares, with the types Kolahal knows ([ShaderMeta.KNOWN]).
  * Home and the live wallpaper draw shaders with it. [colors]: the theme's, by role ([ShaderMeta.COLORS]).
+ * A shader that takes a photo ([ShaderMeta.image]) always has one bound: the one given ([photo]), else a clear one
+ * with a size of 0, 0, so it draws wherever it is drawn, with or without one.
  */
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 class ShaderUniforms(
@@ -108,8 +115,42 @@ class ShaderUniforms(
     /** The cutout changes only with the window's size (a rotation), which draws it again anyway. */
     val usesCutout = ShaderMeta.CUTOUT in declared
 
+    /** It takes a photo ([ShaderMeta.image]) and declares its uniform: [photo] gives it one. */
+    val usesPhoto: Boolean = bind(meta, null) != null
+
+    /** The photo given last ([photo]), and the child shader that draws it: a clear one while there is none. */
+    private var photo: Bitmap? = null
+    private var child: Shader = noPhoto()
+
+    init {
+        // Bound from the start: a shader whose child isn't bound can't be drawn. One that Android refuses throws at [set].
+        runCatching { bindPhoto() }
+    }
+
+    /**
+     * Gives the shader its photo, [bitmap], or none (null): then it gets a clear child and a size of 0, 0, and draws as
+     * it does without one. The same again changes nothing. Set before [set], which binds it.
+     */
+    fun photo(bitmap: Bitmap?) {
+        if (bitmap === photo) return
+        photo = bitmap
+        child = bitmap?.let { BitmapShader(it, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP) } ?: noPhoto()
+        bindPhoto()
+    }
+
+    /**
+     * Binds the photo's uniforms ([bind]). Also at each [set]: a compiled shader can be drawn by several surfaces, and
+     * another's photo, or none, may have been bound to it since.
+     */
+    private fun bindPhoto() {
+        val b = bind(meta, photo?.let { it.width to it.height }) ?: return
+        runtime.setInputShader(b.uniform, child)
+        b.size?.let { runtime.setFloatUniform(it, b.width, b.height) }
+    }
+
     /** Sets them all for [f]; [param] is the value of the header's parameter at a place. Throws when Android refuses one. */
     fun set(f: ShaderFrame, param: (Int) -> Float) {
+        bindPhoto()
         float1("time", f.seconds)
         if (once != null) float1(ShaderMeta.PROGRESS, ((f.seconds % (once + 1f)) / once).coerceAtMost(1f))
         float2("resolution", f.width, f.height)
@@ -156,5 +197,29 @@ class ShaderUniforms(
             name,
             ((argb shr 16) and 0xFF) / 255f, ((argb shr 8) and 0xFF) / 255f, (argb and 0xFF) / 255f, (argb ushr 24) / 255f,
         )
+    }
+
+    /**
+     * How a shader's photo is bound: the child shader's [uniform], its size's uniform ([size], null when the shader
+     * doesn't declare it as a float2) and the size, in px: 0, 0 with no photo.
+     */
+    data class Bind(val uniform: String, val size: String?, val width: Float, val height: Float)
+
+    companion object {
+        /**
+         * How [meta]'s photo is bound with one of [photo] px (width, height), or none (null): null when it takes no
+         * photo, or doesn't declare `uniform shader <name>;`. Pure: [ShaderUniforms] binds what it says.
+         */
+        fun bind(meta: ShaderMeta, photo: Pair<Int, Int>?): Bind? {
+            val image = meta.image ?: return null
+            val declared = meta.uniforms.firstOrNull { it.name == image.name } ?: return null
+            if (declared.type != "shader" || declared.array) return null
+            val size = image.size.takeIf { name -> meta.uniforms.any { it.name == name && it.floats == 2 } }
+            val (w, h) = photo ?: (0 to 0)
+            return Bind(image.name, size, w.toFloat(), h.toFloat())
+        }
+
+        /** The child of a shader with no photo: clear everywhere. */
+        private fun noPhoto(): Shader = LinearGradient(0f, 0f, 0f, 1f, Color.TRANSPARENT, Color.TRANSPARENT, Shader.TileMode.CLAMP)
     }
 }

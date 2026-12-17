@@ -1,25 +1,36 @@
-// LAST_UPDATED: [2026-11-25 Wed 15:24]
+// LAST_UPDATED: [2026-12-17 Thu 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
 import com.mtwabpin.kolahal.shader.ShaderCatalog
+import com.mtwabpin.kolahal.shader.ShaderMeta
+import com.mtwabpin.kolahal.shader.WallpaperChoice
 
 /**
  * The shaders a stat may name as its `scene`: a picture behind the text, as a wallpaper is. The card
  * draws one still frame of it as its ground, with the figures over it on a scrim.
  * - A shader that works on the text itself (`crt`, `lcd` …) or plays once (`hearts`, `pulse`) is no
- *   scene: those are the ones that can't be a wallpaper ([com.mtwabpin.kolahal.shader.WallpaperChoice.suits]).
+ *   scene: those are the ones that can't be a wallpaper ([WallpaperChoice.suits]). Nor is one that shows a
+ *   photo (`@image`, `photo-frame`), though it can be a wallpaper: a card has no photo, and an empty frame says nothing.
+ *   The rule is read from the header ([isScene]).
  * - `widget.show` refuses the bundled ones of them by name ([NOT_SCENES]).
  * - Only Kolahal's own shaders are drawn on a card, as they come with it. For a user's own shader the
  *   card draws the plain stat: a card's shader can't be turned off after a crash as home's can.
  * Pure: the parser and the stored form ask here.
  */
 object StatScenes {
-    /** The bundled shaders that are no scene: they work on text, or play once. A test reads their headers. */
+    /**
+     * The bundled shaders that are no scene ([isScene]): they work on text, play once, or show a photo. A test reads
+     * their headers. Only those that come with this build are in it.
+     */
     val NOT_SCENES = listOf(
         "crt", "lcd", "eink", "riso", "foil", "hearts", "hearts-fountain", "hearts-falling", "hearts-stream", "hearts-poppers",
         "hearts-fireworks", "hearts-bounce", "pulse", "comet", "breath", "scan-line", "spill", "trace", "northern-lights",
-    )
+        "photo-frame",
+    ).filter { it in ShaderCatalog.BUNDLED }
+
+    /** Whether a shader with [meta] can be a card's scene: it can be a wallpaper, and takes no photo ([ShaderMeta.image]). */
+    fun isScene(meta: ShaderMeta): Boolean = WallpaperChoice.suits(meta) && meta.image == null
 
     /** The scenes the guide names for a weather card, as the words for what the sky does. */
     val WEATHER = listOf("pond", "rain", "snowfall", "dunes", "mountains")
@@ -36,7 +47,7 @@ object StatScenes {
      */
     fun problem(name: String): String? = when {
         !ShaderCatalog.valid(name) -> "must be a shader's name, such as ${WEATHER.first()}, not '${name.take(24)}'"
-        name in NOT_SCENES -> "$name is no scene: it works on the text or plays once; use a scene such as ${suggested()}"
+        name in NOT_SCENES -> "$name is no scene: it works on the text, plays once or shows a photo; use a scene such as ${suggested()}"
         else -> null
     }
 

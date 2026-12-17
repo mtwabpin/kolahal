@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 02:07]
+// LAST_UPDATED: [2026-12-17 Thu 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -27,12 +27,18 @@ data class WallpaperState(
     val cellH: Float,
     /** A touch reaches the shader (`screen.shader-touch`). A file written before there was the setting has none: on. */
     val touch: Boolean = true,
+    /**
+     * What tells the shader's photo from another ([com.mtwabpin.kolahal.shader.ShaderImages.stamp]): 0 for none. The
+     * wallpaper reads the photo's file itself, again when this changes.
+     */
+    val photo: Long = 0L,
 ) {
     fun encode(): String = Json.stringify(
         mapOf(
             "name" to name, "code" to code, "set" to set, "follows" to follows, "formulas" to formulas, "given" to given,
             "dark" to dark.mapValues { it.value.toString() }, "light" to light.mapValues { it.value.toString() },
             "alwaysDark" to alwaysDark, "cellW" to cellW.toDouble(), "cellH" to cellH.toDouble(), "touch" to touch,
+            "photo" to photo.toString(),
         )
     )
 
@@ -48,6 +54,7 @@ data class WallpaperState(
                 dark = colors("dark"), light = colors("light"), alwaysDark = all["alwaysDark"] == true,
                 cellW = (all["cellW"] as Number).toFloat(), cellH = (all["cellH"] as Number).toFloat(),
                 touch = all["touch"] != false,
+                photo = all["photo"]?.toString()?.toLongOrNull() ?: 0L,
             )
         }.getOrNull()
 

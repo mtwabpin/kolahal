@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 03:06]
+// LAST_UPDATED: [2026-12-17 Thu 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -33,6 +33,7 @@ import androidx.annotation.RequiresApi
 import com.mtwabpin.kolahal.shader.ShaderClock
 import com.mtwabpin.kolahal.shader.ShaderDate
 import com.mtwabpin.kolahal.shader.ShaderFrame
+import com.mtwabpin.kolahal.shader.ShaderImages
 import com.mtwabpin.kolahal.shader.ShaderMeta
 import com.mtwabpin.kolahal.shader.ShaderParams
 import com.mtwabpin.kolahal.shader.ShaderPhone
@@ -104,6 +105,10 @@ class ShaderWallpaper : WallpaperService() {
         private var meta: ShaderMeta? = null
         private var runtime: RuntimeShader? = null
         private var uniforms: ShaderUniforms? = null
+
+        /** The shader's photo, read from its file ([ShaderImages]), and what told it apart ([WallpaperState.photo]). */
+        private var photo: Bitmap? = null
+        private var photoStamp = -1L
         private var dark = true
         private val frame = ShaderFrame()
         private val paint = Paint()
@@ -218,6 +223,7 @@ class ShaderWallpaper : WallpaperService() {
                 ShaderParams.restore(next.name, next.set, next.follows, next.formulas)
                 ShaderValues.restore(next.given)
                 if (compiled) compile(next)
+                if (compiled || next.photo != photoStamp) readPhoto(next)
                 prepare(next)
                 // The setting may change without the code: how often it is drawn goes with it.
                 pace = meta?.let { ShaderClock.Pace.of(it, next.touch) } ?: ShaderClock.Pace.DEFAULT
@@ -252,6 +258,12 @@ class ShaderWallpaper : WallpaperService() {
 
         private val proven = Runnable { guard.proven() }
 
+        /** Reads the photo of [next]'s shader, when it takes one; null while none is picked, and the shader draws without one. */
+        private fun readPhoto(next: WallpaperState) {
+            photoStamp = next.photo
+            photo = meta?.let { m -> if (next.photo == 0L) null else ShaderImages.read(this@ShaderWallpaper, next.name, m) }
+        }
+
         /** As if there was no touch: no place, no age and no finger down. When the last touch came, for [allowed], stays. */
         private fun forgetTouch() {
             lastTouch = -1L
@@ -277,7 +289,7 @@ class ShaderWallpaper : WallpaperService() {
             val shader = runtime ?: return
             val colors = if (dark) next.dark else next.light
             givePage(shader, colors["bg"] ?: 0xFF000000.toInt())
-            uniforms = ShaderUniforms(meta!!, shader, next.cellW, next.cellH, colors, dark, wallpaper = true)
+            uniforms = ShaderUniforms(meta!!, shader, next.cellW, next.cellH, colors, dark, wallpaper = true).also { it.photo(photo) }
             paint.shader = shader
         }
 

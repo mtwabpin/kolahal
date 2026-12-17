@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-25 Wed 16:15]
+// LAST_UPDATED: [2026-12-17 Thu 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -127,7 +127,11 @@ object ShaderOverApps {
 
     /** A one-off shader ready to play over an app: compiled and marked ([ShaderSafety.overBegin]). It plays for [seconds]. */
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-    class Ready(val id: String, val name: String, val meta: ShaderMeta, val runtime: RuntimeShader, val seconds: Float)
+    class Ready(
+        val id: String, val name: String, val meta: ShaderMeta, val runtime: RuntimeShader, val seconds: Float,
+        /** Its photo, when it takes one ([ShaderImages]); null for none. */
+        val photo: android.graphics.Bitmap? = null,
+    )
 
     /** The window that draws it, which the screen's code has ([stage]). Main thread. */
     interface Stage {
@@ -250,7 +254,7 @@ object ShaderOverApps {
             safety.overEnd(id)
             return null
         }
-        return Ready(id, name, meta, runtime, seconds)
+        return Ready(id, name, meta, runtime, seconds, ShaderImages.read(context, name, meta))
     }
 
     @Volatile

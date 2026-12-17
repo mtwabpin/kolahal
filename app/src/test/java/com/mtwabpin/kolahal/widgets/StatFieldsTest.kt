@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-24 Tue 22:58]
+// LAST_UPDATED: [2026-12-17 Thu 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -43,11 +43,11 @@ class StatFieldsTest {
         assertEquals("my-sky", parse(mapOf("scene" to "my-sky")).scene)
         assertNull(parse(emptyMap()).scene)
         assertEquals(
-            "widget: scene crt is no scene: it works on the text or plays once; use a scene such as pond, rain, snowfall, dunes or mountains",
+            "widget: scene crt is no scene: it works on the text, plays once or shows a photo; use a scene such as pond, rain, snowfall, dunes or mountains",
             refused(mapOf("scene" to "crt"))
         )
         assertEquals(
-            "widget: scene hearts is no scene: it works on the text or plays once; use a scene such as pond, rain, snowfall, dunes or mountains",
+            "widget: scene hearts is no scene: it works on the text, plays once or shows a photo; use a scene such as pond, rain, snowfall, dunes or mountains",
             refused(mapOf("scene" to "hearts"))
         )
         assertEquals(
@@ -69,14 +69,15 @@ class StatFieldsTest {
     }
 
     /**
-     * The bundled shaders `widget.show` refuses as a scene are those that can't be a wallpaper either:
-     * they work on the text, or they play once. Read from their headers.
+     * The bundled shaders `widget.show` refuses as a scene are those that can't be a wallpaper (they work on the
+     * text, or they play once) and those that show a photo (`@image`): a card has none. Read from their headers.
      */
     @Test
-    fun theShadersThatAreNoSceneAreTheOnesOnTextOrPlayedOnce() {
+    fun theShadersThatAreNoSceneAreTheOnesOnTextPlayedOnceOrWithAPhoto() {
         val notScenes = ShaderCatalog.BUNDLED.filter { name ->
             val meta = ShaderMeta.parse(sourceFile("src/main/assets/shaders/$name.agsl").readText())
-            meta.text || meta.once != null
+            assertEquals(name, meta.text || meta.once != null || meta.image != null, !StatScenes.isScene(meta))
+            !StatScenes.isScene(meta)
         }
         assertEquals(notScenes.sorted(), StatScenes.NOT_SCENES.sorted())
         StatScenes.WEATHER.forEach { assertTrue(it, it in ShaderCatalog.BUNDLED && StatScenes.problem(it) == null) }

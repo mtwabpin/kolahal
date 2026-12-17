@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 02:07]
+// LAST_UPDATED: [2026-12-17 Thu 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -8,6 +8,8 @@ import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.Quietly
 import com.mtwabpin.kolahal.shader.ShaderCatalog
+import com.mtwabpin.kolahal.shader.ShaderImages
+import com.mtwabpin.kolahal.shader.ShaderMeta
 import com.mtwabpin.kolahal.shader.ShaderParams
 import com.mtwabpin.kolahal.shader.ShaderValues
 import com.mtwabpin.kolahal.shader.Shaders
@@ -35,8 +37,8 @@ object WallpaperWriter {
         combine(
             WallpaperChoice.name,
             merge(ShaderParams.values, ShaderParams.follows, ShaderParams.formulas, ShaderValues.given),
-            Shaders.version, config.version,
-        ) { name, _, _, _ -> name }
+            Shaders.version, config.version, ShaderImages.version,
+        ) { name, _, _, _, _ -> name }
             .debounce(TOGETHER_MS)
             .collect { name ->
                 withContext(Dispatchers.IO) { Quietly.run(context, "Writing the live wallpaper") { write(context, config, name) } }
@@ -66,6 +68,8 @@ object WallpaperWriter {
             cellW = cellW,
             cellH = cellH,
             touch = config[Keys.SHADER_TOUCH],
+            // The wallpaper reads the photo's file itself: this tells it when it is another.
+            photo = ShaderMeta.parse(code).image?.let { ShaderImages.stamp(context, name, it.name) } ?: 0L,
         )
         if (state == last) return
         // In a new process: the file may hold it already, and then it isn't written and synced again.

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-27 Fri 23:39]
+// LAST_UPDATED: [2026-12-17 Thu 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -15,6 +15,8 @@ package com.mtwabpin.kolahal.shader
  *   seconds a touch changes it ([ShaderClock.Pace]). A line that can't be read is left out ([warnings]);
  * - `// @still 41.5`: the moment, in seconds of `time`, where a picture of it starts (Lab's pictures). A line that
  *   can't be read is left out too;
+ * - `// @image photo Photo`: a photo the user picks for it ([Image]), drawn through `uniform shader photo;` with
+ *   its size in `uniform float2 photoSize;`. One for now: a second line is left out ([warnings]);
  * - the uniforms it declares. The host sets the ones it knows ([KNOWN]); it skips the rest.
  *
  * Pure: the compiler runs in [Shaders.compile], on Android 13 and newer.
@@ -46,7 +48,20 @@ class ShaderMeta private constructor(
     val settles: Float?,
     /** Where a picture of it starts, in seconds of `time`; null without a line that can be read: 0. */
     val still: Float?,
+    /** The photo it takes ([Image]); null without an `@image` line that can be read. */
+    val image: Image?,
 ) {
+    /**
+     * A photo the user picks for a shader (`// @image photo Photo`): the uniform it is drawn through, [name]
+     * (`uniform shader photo;`, sampled in the photo's own pixels), and the [label] its row shows in the
+     * shader's settings. Its width and height in px are in [size] (`uniform float2 photoSize;`): 0, 0 while
+     * none is chosen, and the shader draws without one ([ShaderImages]).
+     */
+    data class Image(val name: String, val label: String) {
+        /** The uniform of its width and height: the name and `Size`. */
+        val size: String get() = name + SIZE
+    }
+
     /** One declared uniform. [color]: declared with `layout(color)`. */
     data class Uniform(val name: String, val type: String, val color: Boolean, val array: Boolean) {
         /** How many numbers it holds, or 0 for another kind (a shader, an integer, an array). */
@@ -74,7 +89,13 @@ class ShaderMeta private constructor(
 
     /** The uniforms it declares that nothing sets: each stays 0. */
     fun unset(): List<String> =
-        uniforms.map { it.name }.filter { name -> name != INPUT && name !in KNOWN && params.none { it.name == name } }
+        uniforms.map { it.name }.filter { name -> name != INPUT && name !in KNOWN && !isImage(name) && params.none { it.name == name } }
+
+    /** The uniforms it declares that Kolahal sets: those it knows ([KNOWN]) and its photo's ([image]). */
+    fun sets(): List<String> = uniforms.map { it.name }.filter { it in KNOWN || isImage(it) }
+
+    /** Whether [name] is its photo's uniform or its size's. */
+    private fun isImage(name: String): Boolean = image != null && (name == image.name || name == image.size)
 
     companion object {
         /** The shader's input: the surface it is drawn over. */
@@ -134,6 +155,10 @@ class ShaderMeta private constructor(
         const val MIN_SETTLES = 0.5f
         const val MAX_SETTLES = ShaderClock.IDLE_MS / 1000f
 
+        /** The header's word for a photo ([Image]), and what its size's uniform adds to its name. */
+        const val IMAGE = "image"
+        const val SIZE = "Size"
+
         /** The most a file may have, in bytes: far more than any shader needs. */
         const val MAX_BYTES = 64 * 1024
 
@@ -174,6 +199,7 @@ class ShaderMeta private constructor(
             Regex("""(layout\s*\(\s*color\s*\)\s*)?\buniform\s+([A-Za-z_]\w*)\s+([^;]+);""")
         private val DIRECTIVE = Regex("""^\s*//\s*@([A-Za-z]+)\b[ \t]*(.*)$""")
         private val ERROR = Regex("""error:\s*(\d+):\s*([^\n]*)""")
+        private val IMAGE_LINE = Regex("""^([A-Za-z_]\w*)(?:\s+(.*))?$""")
 
         fun parse(source: String): ShaderMeta {
             val tags = directives(source)
@@ -199,8 +225,28 @@ class ShaderMeta private constructor(
                 fps = tags[FPS]?.let(::fps),
                 settles = tags[SETTLES]?.let(::settles),
                 still = said("still")?.let(::still),
+                image = imageLines(source).firstOrNull()?.let(::image),
             )
         }
+
+        /**
+         * The photo an `@image` line says ([Image]): its uniform's name, then the words of its label (the name with a
+         * capital without any). Null when it can't be read: no name, or one that Kolahal sets itself.
+         */
+        internal fun image(said: String): Image? {
+            val m = IMAGE_LINE.find(said.trim()) ?: return null
+            val name = m.groupValues[1]
+            if (name == INPUT || name in KNOWN || (name + SIZE) in KNOWN) return null
+            val label = m.groupValues[2].trim().ifEmpty { name.replaceFirstChar(Char::titlecase) }
+            return Image(name, label)
+        }
+
+        /** What follows each `@image` in the header, in order. */
+        private fun imageLines(source: String): List<String> = source.lineSequence()
+            .mapNotNull { DIRECTIVE.find(it) }
+            .filter { it.groupValues[1].lowercase() == IMAGE }
+            .map { it.groupValues[2].trim() }
+            .toList()
 
         /** Each directive in [source] and what follows it, by its name in lower case: the first of two wins. */
         private fun directives(source: String): Map<String, String> {
@@ -232,7 +278,9 @@ class ShaderMeta private constructor(
                     ?.let { "${quoted(SETTLES, it)}: write the seconds, from ${number(MIN_SETTLES)} to ${number(MAX_SETTLES)}" },
                 tags[STILL]?.takeIf { still(it) == null }
                     ?.let { "${quoted(STILL, it)}: write the seconds, from 0 to ${number(MAX_STILL)}" },
-            )
+                imageLines(source).firstOrNull()?.takeIf { image(it) == null }
+                    ?.let { "${quoted(IMAGE, it)}: write '@$IMAGE photo Photo', a name that Kolahal doesn't set, then a label" },
+            ) + imageLines(source).drop(1).map { "${quoted(IMAGE, it)}: a shader takes one photo, so this line is left out" }
         }
 
         /** [x] as people write it: 60, not 60.0. */
@@ -270,15 +318,26 @@ class ShaderMeta private constructor(
             if (all.none { it.name == INPUT && it.type == "shader" && !it.array }) {
                 add("it needs 'uniform shader $INPUT;', the surface it draws over")
             }
+            val image = imageLines(source).firstOrNull()?.let(::image)
             for (u in all) {
                 if (u.name == INPUT) continue
                 val counts = KNOWN[u.name]
+                val declared = "${u.type}${if (u.array) "[]" else ""}"
                 when {
-                    u.type == "shader" -> add("'${u.name}': the only shader input is $INPUT")
+                    image != null && u.name == image.name ->
+                        if (u.type != "shader" || u.array) add("'${u.name}' must be a shader, not $declared")
+                    image != null && u.name == image.size ->
+                        if (u.floats != 2) add("'${u.name}' must be a float2, not $declared")
+                    u.type == "shader" ->
+                        add("'${u.name}': the only shader inputs are $INPUT and a photo's ('// @$IMAGE ${u.name} Photo')")
                     counts == null -> Unit
                     u.floats !in counts ->
                         add("'${u.name}' must be a ${typeNames(counts)}, not ${u.type}${if (u.array) "[]" else ""}")
                 }
+            }
+            if (image != null) {
+                if (all.none { it.name == image.name }) add("'@$IMAGE ${image.name}' needs 'uniform shader ${image.name};', the photo")
+                if (all.none { it.name == image.size }) add("'@$IMAGE ${image.name}' needs 'uniform float2 ${image.size};', its size")
             }
             val lines = paramLines(source)
             if (lines.size > ShaderParam.MAX) add("it has ${lines.size} parameters, and can have ${ShaderParam.MAX}")
@@ -291,7 +350,8 @@ class ShaderMeta private constructor(
                 }
                 val name = param.name
                 when {
-                    name in KNOWN || name == INPUT -> add("'$name' can't be a parameter: Kolahal sets it")
+                    name in KNOWN || name == INPUT || (image != null && (name == image.name || name == image.size)) ->
+                        add("'$name' can't be a parameter: Kolahal sets it")
                     !seen.add(name) -> add("the parameter '$name' is there twice")
                     all.none { it.name == name && it.floats == 1 } -> add("the parameter '$name' needs 'uniform float $name;'")
                 }

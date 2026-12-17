@@ -1,8 +1,9 @@
-// LAST_UPDATED: [2026-12-10 Thu 17:15]
+// LAST_UPDATED: [2026-12-17 Thu 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.Rect
 import android.graphics.RenderEffect
 import android.graphics.RuntimeShader
@@ -52,6 +53,7 @@ import com.mtwabpin.kolahal.shader.ShaderCatalog
 import com.mtwabpin.kolahal.shader.ShaderClock
 import com.mtwabpin.kolahal.shader.ShaderDate
 import com.mtwabpin.kolahal.shader.ShaderFrame
+import com.mtwabpin.kolahal.shader.ShaderImages
 import com.mtwabpin.kolahal.shader.ShaderMeta
 import com.mtwabpin.kolahal.shader.ShaderParams
 import com.mtwabpin.kolahal.shader.ShaderPhone
@@ -60,7 +62,6 @@ import com.mtwabpin.kolahal.shader.ShaderSafety
 import com.mtwabpin.kolahal.shader.ShaderUniforms
 import com.mtwabpin.kolahal.shader.ShaderValues
 import com.mtwabpin.kolahal.shader.Shaders
-import com.mtwabpin.kolahal.shader.WallpaperChoice
 import com.mtwabpin.kolahal.status.DeviceStatus
 import com.mtwabpin.kolahal.status.Status
 import com.mtwabpin.kolahal.terminal.Ink
@@ -236,6 +237,7 @@ private fun shaderLayer(name: String, grid: TtyGrid, cols: Int, left: Int, home:
     val inputs = remember(shader, grid, cols, left) {
         ShaderInputs(shader, grid, cols, left, params, shader.meta.once) { Shaders.report(context, shader.name, shader.id, it) }
     }
+    BindPhoto(shader, inputs)
     if (over != null) DrawOverShader(over, shader.meta)
     return (over?.surface ?: Modifier)
         .shaderEffect(inputs, clock, touch, battery, corner, day, hidden, touchOn)
@@ -393,6 +395,7 @@ private fun previewParts(
     // The sample in a shader's details is smaller than the window: its corner is 0. Settings' preview of home is the whole window.
     val corner = rememberWindowCorner()
     val inputs = remember(shader, grid, cols, left) { ShaderInputs(shader, grid, cols, left, params, shader.meta.once) { } }
+    BindPhoto(shader, inputs)
     // A still that follows the day reads the minute as it draws ([ShaderInputs.effect]): a new minute draws it again.
     val day = remember(shader) { ShaderDay() }
     if (minute != null) SideEffect { day.minute = minute.toInt() }
@@ -416,7 +419,7 @@ private val stillShaders = ShaderCache<LoadedShader>(max = 4)
  * A still of Kolahal's own shader [name], as a card's ground on home's widgets pages
  * ([com.mtwabpin.kolahal.ui.widgets.CardScene]): drawn as [rememberTtyShader] draws it, with its clock at 0.
  * Null until it is compiled, and when it can't be drawn: it isn't one of Kolahal's own ([ShaderCatalog.BUNDLED]),
- * it is no scene ([WallpaperChoice.suits]), it was turned off ([ShaderSafety.isTripped]), a screen reader is
+ * it is no scene ([StatScenes.isScene]), it was turned off ([ShaderSafety.isTripped]), a screen reader is
  * on, or Android is older than 13.
  *
  * Only Kolahal's own, as they come with it (a shader of the user's with the same name isn't read): those are
@@ -451,6 +454,7 @@ private fun stillLayer(name: String, grid: TtyGrid, minute: Long): Modifier? {
     val battery = rememberShaderBattery(shader)
     val params = rememberLiveParams(shader)
     val corner = rememberWindowCorner()
+    // No photo here: a shader that takes one is no scene ([StatScenes.isScene]).
     val inputs = remember(shader, grid) { ShaderInputs(shader, grid, 0, 0, params, shader.meta.once) { } }
     // A still that follows the day reads the minute as it draws ([ShaderInputs.effect]): a new minute draws it again.
     val day = remember(shader) { ShaderDay() }
@@ -541,7 +545,24 @@ private fun playedLayer(playing: ShaderPlay.Playing, grid: TtyGrid, cols: Int, l
     val inputs = remember(shader, grid, cols, left, seconds, playing) {
         ShaderInputs(shader, grid, cols, left, params, seconds) { ShaderPlay.done(playing) }
     }
+    BindPhoto(shader, inputs)
     return Modifier.shaderEffect(inputs, clock, touch, battery, corner)
+}
+
+/**
+ * Gives [inputs] the photo picked for [shader] ([ShaderImages]), read off the main thread, and again when one is
+ * picked or removed: the shader is drawn again with it. Until it is read, and with none, it draws as without one.
+ * Nothing for a shader that takes no photo.
+ */
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
+@Composable
+private fun BindPhoto(shader: LoadedShader, inputs: ShaderInputs) {
+    if (!inputs.usesPhoto) return
+    val context = LocalContext.current.applicationContext
+    val photos by ShaderImages.version.collectAsStateWithLifecycle()
+    LaunchedEffect(inputs, photos) {
+        inputs.photo = withContext(Dispatchers.IO) { ShaderImages.read(context, shader.name, shader.meta) }
+    }
 }
 
 /** Says in [ActiveShaders] that [name] is drawn. */
@@ -1063,8 +1084,8 @@ private class LoadedShader(val id: String, val name: String, val meta: ShaderMet
             if (ShaderSafety.get(context).isTripped(id)) return null
             val kept = loadedShaders.get(name, files, trips)?.takeIf { it.id == id }
                 ?: stillShaders.get(name, files, trips)
-            if (kept != null) return kept.takeIf { WallpaperChoice.suits(it.meta) }
-            if (!WallpaperChoice.suits(ShaderMeta.parse(code))) return null
+            if (kept != null) return kept.takeIf { StatScenes.isScene(it.meta) }
+            if (!StatScenes.isScene(ShaderMeta.parse(code))) return null
             return compile(name, code)?.also { stillShaders.put(name, files, trips, it) }
         }
     }
@@ -1100,6 +1121,15 @@ private class ShaderInputs(
     }
     private var failed = false
 
+    /** Whether the shader takes a photo ([ShaderMeta.image]) and declares its uniform: [BindPhoto] reads it then. */
+    val usesPhoto: Boolean get() = uniforms.usesPhoto
+
+    /**
+     * The shader's photo; null for none. Read as the effect is made, so a new one draws it again ([BindPhoto]). It starts
+     * as the one read last ([ShaderImages.peek]), so a surface made again shows it in its first frame.
+     */
+    var photo by mutableStateOf<Bitmap?>(ShaderImages.peek(shader.name, shader.meta))
+
     /**
      * The effect for a surface [w] × [h] px. Null when a uniform can't be set. Only a shader that declares the
      * clock or the touch reads them, so a frame or a touch that can't change a still shader doesn't draw it again.
@@ -1134,6 +1164,7 @@ private class ShaderInputs(
             }
             // Read, so the minute's change draws a still shader again.
             if (uniforms.usesDate) day?.minute
+            uniforms.photo(photo)
             uniforms.set(frame) { params[it] }
             RenderEffect.createRuntimeShaderEffect(runtime, ShaderMeta.INPUT).asComposeRenderEffect()
         } catch (e: RuntimeException) {

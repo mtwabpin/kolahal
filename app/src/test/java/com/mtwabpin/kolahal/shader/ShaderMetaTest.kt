@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 18:38]
+// LAST_UPDATED: [2026-12-17 Thu 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -196,7 +196,7 @@ class ShaderMetaTest {
         assertEquals(1, noContent.size)
         assertTrue(noContent.single(), "uniform shader content" in noContent.single())
         assertEquals(
-            listOf("'noise': the only shader input is content"),
+            listOf("'noise': the only shader inputs are content and a photo's ('// @image noise Photo')"),
             ShaderMeta.problems("uniform shader content; uniform shader noise;"),
         )
         // The input is a shader, so a name like it isn't enough.
