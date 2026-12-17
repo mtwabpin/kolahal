@@ -83,6 +83,7 @@ nothing while the screen is still.
 | `snowfall` | snow falls behind the text and drifts as the phone leans; a touch blows it away. Its amount and size can be changed. It moves |
 | `grove-snow` | small, crisp flakes fall and wander slowly behind the text, and dim with the hour. It moves |
 | `grove-autumn` | a few orange, gold and rust leaves turn as they drift down, and dim with the hour. It moves |
+| `grove-cherry` | cherry blossom petals and a few whole flowers turn as they drift down, fallen ones lie gathered along the bottom, and they dim with the hour. It moves |
 | `aurora` | curtains of northern lights in the top of the screen, behind the text. It moves |
 | `night` | stars that twinkle slowly and shift a little as the phone leans, and a meteor now and then; on a light theme, an engraved star chart. Their number can be changed. It moves |
 | `fireflies` | small lights wander behind the text, and a touch draws them near; on a light theme, soft motes in the sun. It moves |
