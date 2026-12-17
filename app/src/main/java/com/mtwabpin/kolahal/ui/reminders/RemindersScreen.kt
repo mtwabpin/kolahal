@@ -1,45 +1,23 @@
-// LAST_UPDATED: [2026-12-17 Thu 11:53]
+// LAST_UPDATED: [2026-12-17 Thu 11:55]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reminders
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mtwabpin.kolahal.R
@@ -54,19 +32,13 @@ import com.mtwabpin.kolahal.terminal.RemindersViewModel
 import com.mtwabpin.kolahal.ui.CommandScreen
 import com.mtwabpin.kolahal.ui.EmptyNote
 import com.mtwabpin.kolahal.ui.GroupHeader
-import com.mtwabpin.kolahal.ui.GuiSheet
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.animatedItem
-import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.ui.home.rememberNow
-import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.produceIo
 import com.mtwabpin.kolahal.ui.rememberNoticeSnackbar
-import com.mtwabpin.kolahal.ui.rememberSheetCloser
 import com.mtwabpin.kolahal.ui.theme.navigationBarScrim
 import com.mtwabpin.kolahal.ui.widgets.rememberClock24
-import java.time.Instant
-import java.time.LocalDateTime
 import java.time.ZoneId
 
 /**
@@ -167,121 +139,11 @@ internal fun RemindersScreen(vm: RemindersViewModel, onClose: () -> Unit) {
     editing?.let { r ->
         EditReminderSheet(
             r,
+            at,
             clock24,
             onDismiss = { editing = null },
             onSave = { due, text -> actions.edit(r, due, text) },
+            onDelete = { actions.cancel(r) },
         )
-    }
-}
-
-/**
- * The line under a field that reads a time, always one line, so neither typing nor a failed Add or
- * Save moves the field: the first line of [error] in the error color once Add or Save was pressed on
- * words it can't read ("Usage: remind <when> <text>", read out by TalkBack as it comes), else what
- * the words say ([said]) in the muted color, else an empty line.
- */
-@Composable
-private fun UnderField(error: String?, said: String?, tag: String) {
-    Text(
-        error?.lineSequence()?.first() ?: said.orEmpty(),
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        modifier = (if (error != null) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier)
-            .testTag(tag),
-    )
-}
-
-/** [w] read as a time alone, as the Edit sheet's When field holds it, at this moment in [zone]. */
-private fun readWhen(w: List<String>, zone: ZoneId): ReminderPhrase.When? {
-    val nowMs = System.currentTimeMillis()
-    return ReminderPhrase.readWhen(w, LocalDateTime.ofInstant(Instant.ofEpochMilli(nowMs), zone), nowMs, zone)
-}
-
-/**
- * The sheet that changes a reminder: its text, and When, read as `remind` reads a time ("tomorrow
- * 9:00", "in 20 min", "every mon 19:00"), with what it understood under it. Save keeps both; on a
- * time it can't read it says so under When instead, until the words change. When starts as the
- * reminder's time in words ([ReminderPhrase.whenWords]).
- */
-@Composable
-private fun EditReminderSheet(
-    r: Reminder,
-    clock24: Boolean,
-    onDismiss: () -> Unit,
-    onSave: (ReminderPhrase.When, String) -> Unit,
-) {
-    val zone = remember { ZoneId.systemDefault() }
-    val text = remember(r.id) { TextFieldState(r.text) }
-    val whenField = remember(r.id) {
-        TextFieldState(ReminderPhrase.whenWords(r, System.currentTimeMillis(), zone, clock24))
-    }
-    val closer = rememberSheetCloser(onDismiss)
-    val (minute, _) = rememberNow()
-    val whenTyped = whenField.text.toString()
-    val due = remember(whenTyped, minute) { readWhen(ReminderPhrase.words(whenTyped), zone) }
-    val said = due?.let { ReminderPhrase.said(it, System.currentTimeMillis(), zone, clock24) }
-    val ok = whenTyped.isNotBlank() && text.text.isNotBlank()
-    val focus = remember { FocusRequester() }
-    // The words Save couldn't read: the message shows until they change.
-    var unread by remember(r.id) { mutableStateOf<String?>(null) }
-    val error = if (unread == whenTyped) ReminderPhrase.NOT_A_TIME else null
-
-    fun save() {
-        if (!ok) return
-        // Read again as it is saved: `in 20 min` counts from now.
-        val now = readWhen(ReminderPhrase.words(whenField.text.toString()), zone)
-        if (now == null) {
-            unread = whenField.text.toString()
-            return
-        }
-        closer.close { onSave(now, text.text.toString()) }
-    }
-
-    GuiSheet(
-        onDismiss = onDismiss,
-        scroll = true,
-        closer = closer,
-        foot = {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-                TextButton(shapes = ButtonDefaults.shapes(), onClick = { closer.close() }) { Text("Cancel") }
-                Button(
-                    shapes = ButtonDefaults.shapes(),
-                    enabled = ok,
-                    onClick = ::save,
-                    modifier = Modifier.testTag("reminder-edit-save"),
-                ) { Text("Save") }
-            }
-        },
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Edit reminder", style = MaterialTheme.typography.titleLarge)
-            TextField(
-                state = text,
-                label = { Text("Text") },
-                lineLimits = TextFieldLineLimits.SingleLine,
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
-                shape = TextFieldDefaults.roundedShape,
-                colors = fieldColors(),
-                modifier = Modifier.noAutofill()
-                    .fillMaxWidth()
-                    .focusRequester(focus)
-                    .testTag("reminder-edit-text"),
-            )
-            TextField(
-                state = whenField,
-                label = { Text("When") },
-                lineLimits = TextFieldLineLimits.SingleLine,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                onKeyboardAction = { save() },
-                isError = error != null,
-                supportingText = { UnderField(error, said, "reminder-edit-said") },
-                shape = TextFieldDefaults.roundedShape,
-                colors = fieldColors(),
-                modifier = Modifier.noAutofill()
-                    .fillMaxWidth()
-                    .testTag("reminder-edit-when"),
-            )
-            LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
-        }
     }
 }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 11:53]
+// LAST_UPDATED: [2026-12-17 Thu 11:55]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reminders
 
@@ -46,10 +46,11 @@ import java.time.LocalTime
 import java.time.ZoneId
 
 /**
- * Reminders (`gui reminders`): adding one from the field, which shows under Today; words it can't
- * read, said under the field only once Add is pressed, with the field's height kept while typing;
- * Edit, and its When field's message only on Save; and Cancel with Undo. Reminders of the test
- * hold [MARK].
+ * Reminders (`gui reminders`): adding one by touch alone (the words, a chip, Add) and by keyboard
+ * (the time typed among the words, highlighted, on its chip); a chip that replaces a typed time;
+ * Add without a time; Pick… and More…; the ? sheet; the edit sheet on the reminder's own chips;
+ * and the actions: swipes to snooze and to delete with Undo, and the long-press sheet. Reminders of
+ * the test hold [MARK].
  */
 @RunWith(AndroidJUnit4::class)
 class RemindersScreenTest {
@@ -285,25 +286,36 @@ class RemindersScreenTest {
         compose.waitFor("the sheet closes") { gone("What you can type") }
     }
 
-    /** The Edit sheet's When field: nothing said while typing words it can't read, the message on Save. */
+    /** The edit sheet opens on the reminder's own chips: Tomorrow 9:00, every week on its day. */
     @Test
-    fun editWhenSaysItCantReadOnlyOnSave() {
-        val r = store.add(System.currentTimeMillis() + 2 * 3_600_000L, "$MARK keep me")
+    fun theEditSheetKeepsTheReminderTimeChip() {
+        val zone = ZoneId.systemDefault()
+        val tomorrow = LocalDate.now(zone).plusDays(1)
+        val day = tomorrow.dayOfWeek.name.lowercase().take(3)
+        val r = store.add(clockMs(tomorrow, 9), "$MARK weekly", day, "09:00")
+        val once = store.add(clockMs(tomorrow, 9), "$MARK once")
         show()
-        compose.waitForText("$MARK keep me")
-        rowMenu("$MARK keep me", "Edit")
+        compose.waitForText("$MARK weekly")
+        compose.onNodeWithText("$MARK weekly").performClick()
         compose.waitForText("Edit reminder")
-        compose.onNodeWithTag("reminder-edit-when").performTextReplacement("whenever")
-        compose.waitForIdle()
-        assertTrue("no message while typing", gone("Can't read this time", substring = true))
+        compose.onNodeWithTag("reminder-edit-when-tomorrow").assertIsSelected()
+        compose.onNodeWithTag("reminder-edit-repeat-week").assertIsSelected()
+        compose.onNodeWithTag("reminder-edit-summary").assertTextContains("Tomorrow", substring = true)
+        assertEquals("$MARK weekly", fieldText("reminder-edit-text"))
+        // Saved as it is, it stays as it was.
         compose.onNodeWithTag("reminder-edit-save").performClick()
-        compose.waitForText("Can't read this time", substring = true)
-        assertEquals(r, store.byId(r.id))
-        // Changing the words takes it away.
-        compose.onNodeWithTag("reminder-edit-when").performTextReplacement("whenever later")
-        compose.waitFor("the message goes") { gone("Can't read this time", substring = true) }
+        compose.waitFor("the sheet closes") { gone("Edit reminder") }
+        waitUntil("saved as it was") { store.byId(r.id)?.let { it.at == r.at && it.repeat == day && it.time == "09:00" } == true }
+
+        compose.onNodeWithText("$MARK once").performClick()
+        compose.waitForText("Edit reminder")
+        compose.onNodeWithTag("reminder-edit-when-tomorrow").assertIsSelected()
+        compose.onNodeWithTag("reminder-edit-repeat-once").assertIsSelected()
+        assertTrue("no chip of its own", compose.onAllNodesWithTag("reminder-edit-when-own").fetchSemanticsNodes().isEmpty())
+        assertEquals(once, store.byId(once.id))
     }
 
+    /** The edit sheet changes the words and, by a chip, the time. */
     @Test
     fun editChangesTheTextAndTheTime() {
         val r = store.add(System.currentTimeMillis() + 2 * 3_600_000L, "$MARK old words")
@@ -312,13 +324,30 @@ class RemindersScreenTest {
         rowMenu("$MARK old words", "Edit")
         compose.waitForText("Edit reminder")
         compose.onNodeWithTag("reminder-edit-text").performTextReplacement("$MARK new words")
-        compose.onNodeWithTag("reminder-edit-when").performTextReplacement("tomorrow 9:00")
-        compose.waitForText("Tomorrow", substring = true)
+        compose.onNodeWithTag("reminder-edit-when-in1h").performClick()
+        compose.onNodeWithTag("reminder-edit-summary").assertTextContains("In 1 h (", substring = true)
+        val before = System.currentTimeMillis()
         compose.onNodeWithTag("reminder-edit-save").performClick()
-        val zone = ZoneId.systemDefault()
-        val nine = LocalDate.now(zone).plusDays(1).atTime(9, 0).atZone(zone).toInstant().toEpochMilli()
-        waitUntil("edited") { store.byId(r.id)?.let { it.text == "$MARK new words" && it.at == nine } == true }
+        waitUntil("edited") {
+            store.byId(r.id)?.let { it.text == "$MARK new words" && it.at in before + 59 * 60_000L..System.currentTimeMillis() + 60 * 60_000L } == true
+        }
         compose.waitForText("$MARK new words")
+    }
+
+    /** A time typed in the edit sheet's words is read as in the composer: it leaves the text that is saved. */
+    @Test
+    fun editReadsATypedTime() {
+        val r = store.add(System.currentTimeMillis() + 2 * 3_600_000L, "$MARK typed")
+        show()
+        compose.waitForText("$MARK typed")
+        compose.onNodeWithText("$MARK typed").performClick()
+        compose.waitForText("Edit reminder")
+        compose.onNodeWithTag("reminder-edit-text").performTextReplacement("$MARK typed tomorrow 9:00")
+        compose.waitForNode(hasTestTag("reminder-edit-text") and SemanticsMatcher.expectValue(TimeWords, "tomorrow 9:00"))
+        compose.onNodeWithTag("reminder-edit-when-tomorrow").assertIsSelected()
+        compose.onNodeWithTag("reminder-edit-save").performClick()
+        val nine = clockMs(LocalDate.now().plusDays(1), 9)
+        waitUntil("edited") { store.byId(r.id)?.let { it.text == "$MARK typed" && it.at == nine } == true }
     }
 
     /** A long press opens the actions sheet: Delete removes it, and Undo puts it back. */

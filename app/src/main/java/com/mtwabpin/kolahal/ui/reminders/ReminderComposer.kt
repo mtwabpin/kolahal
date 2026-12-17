@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 11:51]
+// LAST_UPDATED: [2026-12-17 Thu 11:55]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reminders
 
@@ -188,11 +188,22 @@ internal fun rememberTimeHighlight(at: Moment): OutputTransformation {
     }
 }
 
-/** What will be set, in the accent color ("In 20 min (16:52) · once"), else why nothing will. One line. */
+/**
+ * What will be set, in the accent color ("In 20 min (16:52) · once"), else why nothing will. One
+ * line. With [error], that instead, in the error color, read out by a screen reader as it comes.
+ */
 @Composable
-internal fun SummaryLine(look: DraftLook, at: Moment, clock24: Boolean, tag: String, modifier: Modifier = Modifier) {
+internal fun SummaryLine(
+    look: DraftLook,
+    at: Moment,
+    clock24: Boolean,
+    tag: String,
+    modifier: Modifier = Modifier,
+    error: String? = null,
+) {
     val colors = MaterialTheme.colorScheme
     val (text, color) = when {
+        error != null -> error to colors.error
         look.time == null -> "No time set" to colors.onSurfaceVariant
         look.due == null -> PASSED to colors.error
         else -> ReminderChoice.summary(look.time, look.due, at.ms, at.zone, clock24) to colors.primary
@@ -203,7 +214,9 @@ internal fun SummaryLine(look: DraftLook, at: Moment, clock24: Boolean, tag: Str
         color = color,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
-        modifier = modifier.testTag(tag),
+        modifier = modifier
+            .then(if (error != null) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier)
+            .testTag(tag),
     )
 }
 
