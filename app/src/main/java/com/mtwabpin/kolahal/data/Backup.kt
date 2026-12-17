@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:41]
+// LAST_UPDATED: [2026-12-17 Thu 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -17,6 +17,7 @@ import com.mtwabpin.kolahal.script.ScriptImport
 import com.mtwabpin.kolahal.script.ScriptScheduler
 import com.mtwabpin.kolahal.script.ScriptSources
 import com.mtwabpin.kolahal.shader.ShaderCatalog
+import com.mtwabpin.kolahal.shader.ShaderImages
 import com.mtwabpin.kolahal.shader.ShaderParams
 import com.mtwabpin.kolahal.shader.ShaderWords
 import com.mtwabpin.kolahal.shader.Shaders
@@ -44,7 +45,8 @@ import com.mtwabpin.kolahal.widgets.Shortcuts
  *   "widgetIds": { "habit": 3 },                                       // the highest further widget id each script had
  *   "themes":  { "mine": { "background": "#0B0D0B", ... } },    // made in the theme builder
  *   "scriptSources": [ "https://owner.github.io/name/index.json" ],    // added to Get more scripts
- *   "shaders": [ { "name": "glow", "code": "..." } ] }                 // the user's own .agsl files
+ *   "shaders": [ { "name": "glow", "code": "..." } ],                 // the user's own .agsl files
+ *   "shaderImages": [ { "shader": "photo-frame", "image": "photo", "base64": "..." } ] }   // photos picked for shaders
  * ```
  */
 class Backup(private val context: Context) {
@@ -126,6 +128,15 @@ class Backup(private val context: Context) {
             "shaders" to Shaders.userNames.mapNotNull { name ->
                 Shaders.own(context, name)?.let { mapOf("name" to name, "code" to it) }
             },
+            // The photos picked for shaders ([ShaderImages]), as their files hold them.
+            "shaderImages" to ShaderImages.all(context).mapNotNull { saved ->
+                runCatching { saved.file.readBytes() }.getOrNull()?.let {
+                    mapOf(
+                        "shader" to saved.shader, "image" to saved.image,
+                        "base64" to android.util.Base64.encodeToString(it, android.util.Base64.NO_WRAP),
+                    )
+                }
+            },
         )
         val text = Json.stringify(data)
         val mb = utf8Size(text) / (1024 * 1024)
@@ -201,6 +212,13 @@ class Backup(private val context: Context) {
             val code = m["code"] as? String
             if (code != null && runCatching { Shaders.save(context, name, code) }.isSuccess) shaders++
             else skipped += "shader $name"
+        }
+        // Their photos, after them. One that isn't a picture, or whose names can't be a photo's, is skipped.
+        (root["shaderImages"] as? List<*>)?.filterIsInstance<Map<*, *>>()?.forEach { m ->
+            val shader = m["shader"]?.toString().orEmpty()
+            val image = m["image"]?.toString().orEmpty()
+            val bytes = (m["base64"] as? String)?.let { runCatching { android.util.Base64.decode(it, android.util.Base64.NO_WRAP) }.getOrNull() }
+            if (bytes == null || !ShaderImages.restore(context, shader, image, bytes)) skipped += "photo $image of shader $shader"
         }
 
         var settings = 0

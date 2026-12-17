@@ -45,6 +45,9 @@
         <exclude domain="sharedpref" path="scramble.xml" />
         <!-- What the live wallpaper is handed (its shader, colors, and the values it follows, your screen
              time and unlocks among them): this phone's, and home writes it again at start. -->
+        <!-- The photos picked for shaders: your own pictures, not for the cloud. Kolahal's own backup carries them,
+             and a transfer to a new phone does too. -->
+        <exclude domain="file" path="shader-images/" />
         <exclude domain="file" path="wallpaper/" />
     </cloud-backup>
     <device-transfer>
