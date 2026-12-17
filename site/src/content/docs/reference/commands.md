@@ -124,13 +124,15 @@ See [Productivity](/guides/productivity/), and [Text editor](/guides/text-editor
 
 | Usage | Aliases | Description |
 | --- | --- | --- |
-| `todo [<text>\|add <text>] [due <when>]` | | list open todos, or add one (`todo buy milk`, `todo pay rent due fri`); tap an item to tick it |
+| `todo [<text>\|add <text>] [#<tag>] [due <when>]` | | list open todos, or add one (`todo buy milk`, `todo buy milk #errands`, `todo pay rent due fri`); tap an item to tick it |
+| `todo #<tag>` | | list the open todos with that [tag](/guides/productivity/#tags) |
 | `todo done\|undo\|rm <n>` | | tick, untick or delete an item |
 | `todo edit <n> <text>` | | change an item's text |
 | `todo due <n> <when\|none>` | | set an item's [due date](/guides/productivity/#todos), with a time if you like (`todo due 2 fri 18:30`), or take it away |
 | `todo pin\|unpin <n>` | | pin an item to the top of the list, or unpin it |
+| `todo tag\|untag <n> <tag>` | | add a [tag](/guides/productivity/#tags) to an item, or take one away |
 | `todo all` / `todo clear` | | show finished items too / delete finished items |
-| `gui todo` | | open the [Todo screen](/guides/productivity/#todo-screen): add, tick, edit, date, pin, reorder and delete items |
+| `gui todo` | | open the [Todo screen](/guides/productivity/#todo-screen): add, tick, edit, date, pin, tag, reorder and delete items |
 | `gui totp` | `gui 2fa` | open the [2FA codes](/guides/two-factor-codes/) behind the phone's unlock: copy a code, add, import from Aegis and export |
 | `note <text>` | | save a quick note |
 | `notes [grep <text>\|rm <n>]` | | show notes, newest first (tap one to copy it) |

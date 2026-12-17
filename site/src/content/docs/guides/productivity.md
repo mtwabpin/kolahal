@@ -13,11 +13,14 @@ Enter. This is true even when [instant launch](/guides/apps/) is set to `all`.
 ```sh
 todo buy milk             # add (same as: todo add buy milk)
 todo pay rent due fri     # add one due on Friday
+todo buy milk #errands    # add one tagged errands
+todo #errands             # the open items tagged errands
 todo                      # open items, numbered
 todo done 2               # tick item 2 (todo undo 2 unticks it)
 todo edit 1 buy oat milk  # change the text
 todo due 2 19 dec 18:30   # set its date and time (todo due 2 none takes it away)
 todo pin 2                # pin it to the top (todo unpin 1 unpins it)
+todo tag 2 work           # tag it (todo untag 2 work takes the tag away)
 todo rm 3                 # delete
 todo all                  # include finished items
 todo clear                # delete all finished items
@@ -35,6 +38,22 @@ todo clear                # delete all finished items
 - The header can have a `todo` module. By default it is on the header's right side (`header.right`).
   It shows how many todos are open. Tap it to list them.
 
+### Tags
+
+- A word that is `#` and a tag tags the todo: `todo buy milk #errands` adds "buy milk", tagged
+  `errands`. The word leaves the text, wherever it is. Only a whole word counts: "Room #4", "C#",
+  "#1 priority" and "#work," stay as they are.
+- A tag starts with a letter and has letters, digits, `-` and `_`, up to 24 characters. It is kept in
+  lower case: `#Work` is `work`. A todo has up to 8 tags.
+- `todo #errands` lists the open todos with that tag, with the numbers `todo` gives them, so
+  `todo done 3` ticks the one shown as 3.
+- `todo tag 2 work` adds a tag to item 2, `todo untag 2 work` takes it away. Name several to add or
+  take away several. `todo edit 2 …` adds the tags typed in the new text.
+- An item's tags show after its text: `[ ] buy milk #errands · Tomorrow`.
+- The [Todo screen](#todo-screen) shows them as chips and can show one tag's todos, and so can the
+  [Todos widget](/guides/widgets/#todos). Plugins read them in
+  [`todos.list()`](/scripting/api/#todoslist).
+
 ### Todo screen
 
 `gui todo` opens your todo list in a window of its own, with its own card in Recents, as a separate
@@ -44,12 +63,19 @@ app's would be. Going home leaves it open: switch back to it from Recents, or wi
   or **Add** to add an item. A long todo wraps over up to four lines as you type; a todo is one
   paragraph, so Enter adds it rather than starting a new line. The keyboard stays up, with the field
   right above it, so you can add several in a row.
+- A `#tag` typed in the field [tags](#tags) the todo. As you type `#`, the tags you have that start
+  with what follows show in a row above the field: tap one to finish the word.
+- Once you have tags, **All tags** is left of the field. Tap it for a menu of **All tags** and each
+  tag, with its count of open todos. Pick one and the list shows only that tag's todos: pinned ones
+  first, **Done** after. A todo you add then gets that tag. Your choice is remembered; **All tags**
+  shows every todo again.
 - Pinned todos come first, each with a pin. Then the others, in your own order: drag one by its
   handle at the row's end to move it. Then **Done** with the count of finished ones, folded: tap it
   to show them, struck through.
 - A todo's text wraps. Its date shows as a chip at the end of it: **Today**, **Tomorrow**, **Fri 19 Dec**,
   with the time if it has one (**Today 18:30**) and a bell if it has a reminder. From **Yesterday**
-  back, the chip is in the error color. The first two lines of its description show under it, dimmed.
+  back, the chip is in the error color. Its tags follow as small chips outlined in the
+  theme's color. The first two lines of its description show under it, dimmed.
 - Tap an item to tick or untick it. Long-press it for its menu:
   - **Pin to top**, or **Unpin**.
   - **Set date…** opens the calendar. **Clear** takes the date away.
@@ -62,7 +88,8 @@ app's would be. Going home leaves it open: switch back to it from Recents, or wi
   Pinned todos stay on top in both. Your choice is remembered, and the Todos widget, the `todo`
   command's numbers and plugins follow it. While it is **By due date**, rows have no handle.
 - **Search todos** (the search icon, in the title row) turns **Add a todo** into a search: it keeps
-  the todos with every word you type in their text or description, finished ones too. × or Back closes it.
+  the todos with every word you type in their text, description or tags, finished ones too, whatever
+  tag is picked. × or Back closes it.
 - The menu (⋮), in the title row, has **Delete finished**, as `todo clear` does, with Undo too.
 - The list follows changes made from the prompt, the widget or a plugin.
 - Back closes the window.
@@ -71,6 +98,9 @@ app's would be. Going home leaves it open: switch back to it from Recents, or wi
 
 - The todo's text. It wraps; Enter saves.
 - **Description** (optional): more text, shown dimmed under the todo. It can have several lines.
+- **Tags**: a chip for each tag; tap one to take it away. **Add tag** opens a field: tap one of your
+  tags that start with what you type, or **New tag “…”** for a new one. A `#tag` typed in the todo's
+  text is added too when you save.
 - **Due date**: **Today**, **Tomorrow**, **Pick a day…** (the calendar) or **None**.
 - **Time** (optional), once there is a date. The clock follows the phone's 12- or 24-hour setting.
 - **Remind me**, once there is a time: a [reminder](#reminders) at that time, with the todo's text,
