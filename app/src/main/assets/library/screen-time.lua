@@ -3,7 +3,7 @@
 -- @icon hourglass_bottom
 -- @desc Today's screen time, over a bar for each of the last 7 days: a widget. Its page shows today's apps, 30 days and Android's weeks
 -- @author Kolahal
--- @version 1.11
+-- @version 1.12
 -- @widget chart 2x2
 -- @page today
 -- @uses usage
@@ -32,7 +32,8 @@
 -- table of the weeks with their totals and unlocks. A drag down at the top shows it again. With its
 -- page switched off on its sheet, a tap logs the apps you used most today, as a run by hand (plugin
 -- run screen-time) does; plugin run screen-time weeks logs the weeks.
--- It needs usage access for Kolahal (allow usage) and its own "Your app usage" switch.
+-- It needs usage access for Kolahal (allow usage) and its own "Your app usage" switch. Without
+-- them the card says so, and a tap opens the page, which says what to do.
 
 -- What started this run: the widgets page ("widget"), a tap ("action"), a tap on its page ("page"),
 -- or you (nil).
@@ -54,15 +55,30 @@ local month = usage.days(forPage and 30 or 7)
 local days = month
 if month and #month > 7 then days = { table.unpack(month, #month - 6) } end
 
--- Nil without usage access or the switch: the card says so, and a tap says what to do.
+-- Without usage access or the switch: the page says what to do; where no page opens, the log. It
+-- is old after a minute, so it looks again once you come back with access on.
+local function needsAccess(which)
+  local shown = page.show{
+    title = "Screen time",
+    subtitle = "Needs usage access",
+    refresh = { args = which },
+    staleAfter = 60,
+    cards = { { kind = "text", text = "Run " .. fmt.bold("allow usage") .. ", and turn on \"Your app usage\" on this plugin's sheet",
+      caption = "Then pull down here to look again" } },
+  }
+  if not shown then
+    log("Screen time needs usage access", "Run allow usage, and turn on \"Your app usage\" on this plugin's sheet")
+  end
+end
+
+-- Nil without usage access or the switch: the card says so, and a tap opens the page that says
+-- what to do.
 if today == nil or days == nil then
   if widget then
     widget.show{ kind = "stat", title = "Screen time", icon = "timer", value = "–", label = "Needs usage access",
-      tap = { args = "today", page = "log", label = "Show what to do" } }
+      tap = { args = "today", page = "plugin", label = "Show what to do" } }
   end
-  if wantsToday or wantsWeeks then
-    log("Screen time needs usage access", "Run allow usage, and turn on \"Your app usage\" on this plugin's sheet")
-  end
+  if wantsToday or wantsWeeks then needsAccess(wantsWeeks and "weeks" or "today") end
   return
 end
 
@@ -265,9 +281,7 @@ end
 -- weeks) in the log. A run by hand (plugin run screen-time) writes to the log: it gets no page.
 if wantsWeeks then
   local s = usage.summary("week")
-  if not s then
-    return log("Screen time needs usage access", "Run allow usage, and turn on \"Your app usage\" on this plugin's sheet")
-  end
+  if not s then return needsAccess("weeks") end
   local p = weeksPage(s)
   if not page.show(p) then page.log(p) end
 elseif wantsToday then
