@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 09:26]
+// LAST_UPDATED: [2026-12-17 Thu 10:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -17,8 +17,9 @@ import com.mtwabpin.kolahal.widgets.WidgetSizes
 import com.mtwabpin.kolahal.widgets.WidgetSpec
 
 /**
- * `text`: a few lines, cut with "…" where the box ends, and a caption under them. A small box has no
- * caption. A large box has the text in bold, as the mockup has it: there it is the card's main thing.
+ * `text`: a few lines, and a caption under them. Lines that don't fit get smaller, down to 11 sp, and
+ * only then are cut with "…" where the box ends ([FittedLines]), as the other looks' texts do. A
+ * small box has no caption. A large box has the text in bold, as the mockup has it: there it is the card's main thing.
  * A large box has the card's name over the text ([CardName]): "Word of the day", with the card's
  * button at the end of that line ([NameLine]).
  * The card's badge ([shownBadge]) is at the end of the name line; a wide box, with no name line,
@@ -47,15 +48,9 @@ internal fun TextBody(spec: WidgetSpec.Text, box: WidgetSizes.Box) {
         if (box == WidgetSizes.Box.LARGE) {
             NameLine(badge, role, Modifier.padding(bottom = 4.dp))
         }
-        // The text gets the height that is left, and its last line that fits ends in "…".
+        // The text gets the height that is left: smaller to fit it, and only then its last line that fits ends in "…".
         val text: @Composable (Modifier) -> Unit = { modifier ->
-            Text(
-                cardText(spec.text),
-                style = style,
-                color = MaterialTheme.colorScheme.onSurface,
-                overflow = TextOverflow.Ellipsis,
-                modifier = modifier
-            )
+            FittedLines(cardText(spec.text), style, MaterialTheme.colorScheme.onSurface, modifier)
         }
         if (badge != null && box == WidgetSizes.Box.WIDE) BadgedBlock(
             badge,
