@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-25 Wed 14:07]
+// LAST_UPDATED: [2026-12-17 Thu 10:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -97,8 +97,17 @@ class ShaderParamTest {
         assertTrue("uniform float amount" in problems("// @param amount 0.0..2.0 = 1.0", "uniform float2 amount;").single())
         assertTrue("Kolahal sets it" in problems("// @param time 0.0..2.0 = 1.0", "uniform float time;").single())
         assertTrue("twice" in problems("// @param amount 0.0..2.0 = 1.0\n// @param amount 0.0..3.0 = 1.0").single())
-        val many = (1..9).joinToString("\n") { "// @param p$it 0.0..1.0 = 0.5" }
-        assertTrue("9 parameters" in problems(many, (1..9).joinToString("\n") { "uniform float p$it;" }).single())
+        fun many(n: Int) = (1..n).joinToString("\n") { "// @param p$it 0.0..1.0 = 0.5" }
+        fun floats(n: Int) = (1..n).joinToString("\n") { "uniform float p$it;" }
+        assertEquals(emptyList<String>(), problems(many(24), floats(24)))
+        assertEquals("it has 25 parameters, and can have 24", problems(many(25), floats(25)).single())
+    }
+
+    /** Up to 24 are read; past them, none: such a shader isn't drawn ([whatIsWrongWithThemIsSaid]). */
+    @Test
+    fun aShaderHasUpTo24() {
+        val meta = ShaderMeta.parse(shader((1..25).joinToString("\n") { "// @param p$it 0.0..1.0 = 0.5" }, (1..25).joinToString("\n") { "uniform float p$it;" }))
+        assertEquals((1..24).map { "p$it" }, meta.params.map { it.name })
     }
 
     /** What is set counts as long as the parameter can have it; else its default. */

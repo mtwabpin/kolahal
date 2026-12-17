@@ -453,7 +453,10 @@ uniform float shape;
 - **A range** is a slider. If nothing in it has a decimal point (`1..8 = 3`), it goes in whole numbers.
 - **Words**, two to eight of them, are buttons: up to four in one row, more in two. The uniform gets the word's place: 0
   for the first, 1 for the second.
-- A shader can have up to 8. Their names can't be those of the uniforms below.
+- A shader can have up to 24. Their names can't be those of the uniforms below.
+- Kolahal before 1.3.0 takes up to 8, and refuses a shader with more: it says `it has 9 parameters, and can have 8`,
+  and doesn't draw it. A shader with more than 8 says `// @requires 1.3.0`, so an older Kolahal shows it needs
+  Kolahal 1.3.0 in **Get more shaders** and doesn't install it.
 - Values are kept for each shader, in the [backup file](/guides/backup/) too, and when the shader is updated. One that
   the new version can't have becomes the default again.
 - A shader that isn't `@animated` is drawn again when one changes.

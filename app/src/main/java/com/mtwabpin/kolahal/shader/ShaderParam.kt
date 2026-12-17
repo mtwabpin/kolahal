@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-25 Wed 14:07]
+// LAST_UPDATED: [2026-12-17 Thu 10:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -65,8 +65,8 @@ class ShaderParam private constructor(
         /** The header's word for it. */
         const val DIRECTIVE = "param"
 
-        /** The most a shader can have. */
-        const val MAX = 8
+        /** The most a shader can have: 24 since 1.3.0, 8 before (an older Kolahal refuses a shader with more). */
+        const val MAX = 24
 
         /** The most words to choose from: up to four share one row of buttons, more are in two rows. */
         const val MAX_CHOICES = 8

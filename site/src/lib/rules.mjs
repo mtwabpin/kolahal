@@ -1,4 +1,4 @@
-// Copied from mtwabpin/kolahal-scripts (0.5.38, e8daf42dc8d6), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
+// Copied from mtwabpin/kolahal-scripts (1.3.0, 6bb2a73bf29f), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
 // The rules a Kolahal script (Lua or JavaScript) or shader (AGSL) is checked by, as plain functions of its
 // text: no file system, no compiler, no dependencies. It runs in Node and in a browser.
 //
@@ -255,7 +255,10 @@ export const UNIFORMS = {
 };
 const SHADER_REQUIRED = [['name', 'title'], ['description', 'desc'], ['author'], ['version'], ['license'], ['requires']];
 // As Kolahal's ShaderParam: `// @param amount 0.0..2.0 = 1.0 Title [@follow value]` or `shape a|b = a Title`.
-export const PARAMS_MAX = 8;
+export const PARAMS_MAX = 24;
+// Kolahal before 1.3.0 takes up to 8 and refuses a shader with more: one with more needs @requires 1.3.0.
+const PARAMS_OLD_MAX = 8;
+const PARAMS_SINCE = '1.3.0';
 const PARAM_CHOICES_MAX = 8;
 const PARAM_LINE = /^([A-Za-z_]\w{0,39})\s+(\S+)\s*=\s*(\S+)\s*(.*)$/;
 const PARAM_FOLLOW = /(?:^|\s+)@follow\s+(\S.*?)\s*$/;
@@ -1078,6 +1081,16 @@ export function shaderHeader(code) {
   };
 }
 
+/** The header's `@param` lines, read or not: their line and what follows `@param`. */
+function paramLines(code) {
+  const lines = [];
+  linesOf(code).forEach((l, i) => {
+    const m = /^\s*\/\/\s*@([A-Za-z]+)\b[ \t]*(.*)$/.exec(l);
+    if (m && m[1].toLowerCase() === 'param') lines.push({ line: i + 1, text: m[2].trim() });
+  });
+  return lines;
+}
+
 /** What keeps a shader from being used (ShaderMeta.problems), and the header lines it leaves out (.warnings), in Kolahal's words. */
 function shaderAppIssues(code) {
   const out = [];
@@ -1091,11 +1104,7 @@ function shaderAppIssues(code) {
     if (u.type === 'shader') add(u.line, `'${u.name}': the only shader input is content`);
     else if (count !== undefined && floatsOf(u) !== count) add(u.line, `'${u.name}' must be a ${count === 1 ? 'float' : `float${count}`}, not ${u.type}${u.array ? '[]' : ''}`);
   }
-  const lines = [];
-  linesOf(code).forEach((l, i) => {
-    const m = /^\s*\/\/\s*@([A-Za-z]+)\b[ \t]*(.*)$/.exec(l);
-    if (m && m[1].toLowerCase() === 'param') lines.push({ line: i + 1, text: m[2].trim() });
-  });
+  const lines = paramLines(code);
   if (lines.length > PARAMS_MAX) add(lines[PARAMS_MAX].line, `it has ${lines.length} parameters, and can have ${PARAMS_MAX}`);
   const seen = new Set();
   for (const { line, text } of lines) {
@@ -1139,6 +1148,10 @@ function shaderLibraryIssues(name, code) {
   if (version && !VERSION.test(version)) add(tags.get('version').line, `@version ${version} isn't a version: numbers like 1.2`);
   const requires = said('requires');
   if (requires && (!VERSION.test(requires) || older(requires, SHADERS_SINCE))) add(tags.get('requires').line, `@requires ${requires}: ${SHADERS_SINCE} or newer\nThe first Kolahal with shaders`);
+  const params = paramLines(code).length;
+  if (params > PARAMS_OLD_MAX && requires && VERSION.test(requires) && older(requires, PARAMS_SINCE)) {
+    add(tags.get('requires').line, `It has ${params} parameters, so it needs \`// @requires ${PARAMS_SINCE}\` or newer\nKolahal before ${PARAMS_SINCE} takes up to ${PARAMS_OLD_MAX}, and refuses a shader with more`);
+  }
   const header = shaderHeader(code);
   linesOf(code).forEach((l, i) => {
     const m = /^\s*\/\/\s*@([A-Za-z]+)\b[ \t]*(.*)$/.exec(l);

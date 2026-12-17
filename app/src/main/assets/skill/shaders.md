@@ -77,9 +77,9 @@ uniform float amount;
 uniform float shape;
 ```
 
-- `@param <name> <min>..<max> = <default> <title>`: a slider; with no decimal point anywhere in it (`1..8 = 3`), whole numbers. The default must be in the range.
+- `@param <name> <min>..<max> = <default> <title>`: a slider; with no decimal point in it (`1..8 = 3`), whole numbers. The default must be in the range.
 - `@param <name> a|b|c = a <title>`: 2 to 8 words (letters, digits, `-`), shown as buttons; the uniform gets the word's place, 0 for the first.
-- Each needs `uniform float <name>;`. Up to 8 parameters; a name can't be a uniform Kolahal sets.
+- Each needs `uniform float <name>;`. Up to 24 parameters (over 8: `@requires 1.3.0`); a name can't be a uniform Kolahal sets.
 - People change them in the shader's details or with `shader set <name> <param> <value>`.
 - **Following a value**: end the line with `@follow <value>` (or a formula such as `@follow battery / 20`), and the parameter follows it until the user picks another. A number from Kolahal is spread over the range (a full battery is `max`); a formula's result is the value itself, kept in the range.
 
@@ -103,14 +103,14 @@ Screen time and `away` need usage access (`allow usage`).
 
 ### Writing AGSL that compiles
 
-Write it the way Kolahal's own shaders are written; they use only these forms:
+Write it as Kolahal's own shaders are; they use only these forms:
 
 - The entry point is exactly `half4 main(float2 xy)`. Helper functions and `const` values come before it.
 - Every number in float math has a decimal point: `2.0`, `0.5`, never `2`.
 - Convert types explicitly: `float4 here = float4(content.eval(xy));`, `half4(here)`, `float3(accent.rgb)`, `float(i)`.
 - Loops are `for (int i = 0; i < 5; i++)` with a fixed number as the bound; `break` may leave early. No `while`, `switch`, arrays or `%`; use `mod()` for remainders.
 - Built-ins used: `mix`, `smoothstep`, `clamp`, `min`, `max`, `abs`, `fract`, `floor`, `mod`, `length`, `dot`, `normalize`, `sin`, `cos`, `atan`, `exp`, `exp2`, `pow`, `sqrt`, `step`. For noise, Kolahal's shaders use this hash: `float hash(float2 p) { float3 q = fract(float3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }`.
-- Before the compiler, Kolahal refuses a file without `uniform shader content;`, another `uniform shader`, a known uniform of the wrong type or as an array, a `@param` without its `uniform float`, more than 8 parameters, and a file over 64 KB.
+- Before the compiler, Kolahal refuses a file without `uniform shader content;`, another `uniform shader`, a known uniform of the wrong type or as an array, a `@param` without its `uniform float`, more than 24 parameters, and a file over 64 KB.
 - A compile error reads `line 12: unknown identifier 'x'`: fix that line.
 
 ### Behind the text, and cost

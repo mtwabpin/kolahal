@@ -35,7 +35,7 @@ Before the compiler, `problems` stop a shader. The editor shows **Saved · can't
 - `it needs 'uniform shader content;', the surface it draws over`
 - `'img': the only shader input is content` (another `uniform shader`)
 - `'resolution' must be a float2, not float` (a known uniform of another type, or an array)
-- `it has 9 parameters, and can have 8`
+- `it has 25 parameters, and can have 24` (Kolahal before 1.3.0: `it has 9 parameters, and can have 8`)
 - `'@param …' can't be read: write '@param amount 0.0..2.0 = 1.0 Title' or '@param shape a|b = a Title'`
 - `'time' can't be a parameter: Kolahal sets it`
 - `the parameter 'amount' is there twice`

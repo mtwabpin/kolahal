@@ -24,7 +24,7 @@ const MIN_SETTLES = 0.5;
 const MAX_SETTLES = IDLE_MS / 1000;
 const MAX_STILL = 120;
 /** The most parameters a shader can have, and the most words one can choose from. */
-export const MAX_PARAMS = 8;
+export const MAX_PARAMS = 24;
 const MAX_CHOICES = 8;
 
 const FLOATS = {

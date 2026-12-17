@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:22]
+// LAST_UPDATED: [2026-12-17 Thu 10:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -382,7 +382,7 @@ class SkillTextTest {
             "half4 main(float2 xy) { return half4(0.0); }\n",
             head + "uniform shader img;" + main,
             head + "uniform float resolution;" + main,
-            params(9) + main,
+            params(25) + main,
             "// @param amount 0.0..2.0 = 1.0 Amount\n// @param amount 0.0..2.0 = 1.0 Amount\n" + head + "uniform float amount;" + main,
             "// @param amount 0.0..2.0 = 1.0 Amount\n" + head + main,
             "// @param time 0.0..2.0 = 1.0 Time\n" + head + "uniform float time;" + main,
