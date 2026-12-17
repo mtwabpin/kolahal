@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 10:25]
+// LAST_UPDATED: [2026-12-17 Thu 10:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reminders
 
@@ -130,11 +130,11 @@ class RemindersScreenTest {
         field.performClick()
         field.performTextInput("$MARK whenever")
         compose.onNodeWithTag("reminder-add-button").performClick()
-        compose.waitForText("Usage: remind <when> <text>", substring = true)
+        compose.waitForText("Can't read this time", substring = true)
         assertEquals(emptyList<Any>(), mine())
         // Changing the words takes it away.
         field.performTextInput(" later")
-        compose.waitFor("the message goes") { gone("Usage: remind <when> <text>") }
+        compose.waitFor("the message goes") { gone("Can't read this time") }
     }
 
     /**
@@ -152,7 +152,7 @@ class RemindersScreenTest {
         val empty = height()
         field.performTextInput("hello")
         compose.waitForIdle()
-        assertTrue("no message while typing", gone("Usage: remind <when> <text>", substring = true))
+        assertTrue("no message while typing", gone("Can't read this time", substring = true))
         field.assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Error))
         compose.onNodeWithTag("reminder-add-said", useUnmergedTree = true).assertTextEquals("")
         assertEquals("height with hello", empty, height())
@@ -164,7 +164,7 @@ class RemindersScreenTest {
         field.performTextReplacement("hello")
         compose.waitForIdle()
         compose.onNodeWithTag("reminder-add-button").performClick()
-        compose.waitForText("Usage: remind <when> <text>", substring = true)
+        compose.waitForText("Can't read this time", substring = true)
         assertTrue("one line only", gone("When: 10m", substring = true))
         assertEquals("height after Add", empty, height())
         assertEquals(emptyList<Any>(), mine())

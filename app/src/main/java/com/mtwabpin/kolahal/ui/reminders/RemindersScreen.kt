@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 10:25]
+// LAST_UPDATED: [2026-12-17 Thu 10:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reminders
 
@@ -123,7 +123,9 @@ internal fun RemindersScreen(vm: RemindersViewModel, onClose: () -> Unit) {
         val w = ReminderPhrase.words(field.text.toString())
         if (w.isEmpty()) return
         when (val r = read(w, ZoneId.systemDefault())) {
-            is ReminderPhrase.Bad -> problem = field.text.toString() to r.message
+            // The command's usage line reads as a command; the window says it as the When field does.
+            is ReminderPhrase.Bad -> problem = field.text.toString() to
+                    (if (r.message.startsWith("Usage:")) ReminderPhrase.NOT_A_TIME else r.message)
             is ReminderPhrase.Good -> {
                 actions.add(r)
                 problem = null
