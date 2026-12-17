@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-14 Mon 12:41]
+// LAST_UPDATED: [2026-12-17 Thu 11:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -47,6 +47,37 @@ class ReminderPhraseTest {
         assertEquals("mon", bins.due.rule)
         assertEquals("19:00", bins.due.time)
         assertEquals(ms(LocalDateTime.of(2026, 12, 14, 19, 0)), bins.due.at)
+    }
+
+    /** The time may come last, after the text: only when the last words are a time and nothing else. */
+    @Test
+    fun aTimeMayComeAfterTheText() {
+        val soon = good("call mom in 20 min")
+        assertEquals("call mom", soon.text)
+        assertEquals(nowMs + 20 * 60_000L, soon.due.at)
+        assertTrue(soon.due.relative)
+        assertEquals(2, soon.due.from)
+        assertEquals(3, soon.due.consumed)
+
+        val gym = good("gym fri 8am")
+        assertEquals("gym", gym.text)
+        assertEquals(ms(LocalDateTime.of(2026, 12, 18, 8, 0)), gym.due.at)
+
+        val bins = good("put the bins out every mon 19:00")
+        assertEquals("put the bins out", bins.text)
+        assertEquals("mon", bins.due.rule)
+        assertEquals(4, bins.due.from)
+
+        // The longest end that is a time: `tomorrow 9:00`, not `9:00` alone.
+        val bank = good("call the bank tomorrow 9:00")
+        assertEquals("call the bank", bank.text)
+        assertEquals(ms(LocalDateTime.of(2026, 12, 15, 9, 0)), bank.due.at)
+
+        // A time at the start still comes first, and its words are never read again at the end.
+        assertEquals(0, good("in 20 min call mom at 5").due.from)
+        // Words that only look like a time at the end aren't one.
+        assertEquals(ReminderPhrase.Bad(ReminderPhrase.USAGE), read("buy 2 tickets"))
+        assertEquals(ReminderPhrase.Bad(ReminderPhrase.USAGE), read("call mom in 2"))
     }
 
     @Test

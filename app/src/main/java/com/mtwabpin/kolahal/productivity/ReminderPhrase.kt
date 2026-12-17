@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-14 Mon 12:41]
+// LAST_UPDATED: [2026-12-17 Thu 11:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -41,6 +41,8 @@ object ReminderPhrase {
      * - [rule] and [time]: how it repeats ([Repeat]) and the time of day it repeats at (`19:00`),
      *   or both null for once.
      * - [relative]: it was a duration.
+     * - [from]: the word it starts at: 0 when it comes first (`in 20 min call mom`), more when it
+     *   comes after the text (`call mom in 20 min`).
      */
     data class When(
         val at: Long,
@@ -49,6 +51,7 @@ object ReminderPhrase {
         val rule: String?,
         val time: String?,
         val relative: Boolean,
+        val from: Int = 0,
     ) {
         /**
          * A time before 6:00 that was typed, not a duration: `remind tomorrow 2 tickets` more likely
@@ -66,18 +69,35 @@ object ReminderPhrase {
     /** Words that aren't a reminder, and the [message] that says why, as the command logs it. */
     data class Bad(val message: String) : Read
 
-    /** Reads [w], the words after `remind`, at [now] ([nowMs] in milliseconds) in [zone]. */
+    /**
+     * Reads [w], the words after `remind`, at [now] ([nowMs] in milliseconds) in [zone]. The time
+     * comes first, or else last, after the text ([find]); the text is the other words.
+     */
     fun read(w: List<String>, now: LocalDateTime, nowMs: Long, zone: ZoneId): Read {
-        val due = start(w, now, nowMs, zone)
+        val due = find(w, now, nowMs, zone)
             ?: return Bad(if (w.firstOrNull()?.lowercase() == "every") USAGE_EVERY else USAGE)
-        val text = w.drop(due.consumed).joinToString(" ")
+        val text = (w.take(due.from) + w.drop(due.from + due.consumed)).joinToString(" ")
         if (text.isBlank()) return Bad(
             "Reminder text missing\nType it after the time: remind ${w.take(due.consumed).joinToString(" ")} <text>"
         )
         return Good(due, text)
     }
 
-    /** Reads [w] as a time alone, as the Edit sheet's When field holds it: every word is part of it. Null when they aren't a time. */
+    /**
+     * The time in [w]: at the start (`in 20 min call mom`), or else the last words, when they are a
+     * time and nothing else (`call mom in 20 min`, `bins every mon 19:00`); the longest such end
+     * wins. Null when neither is a time. The text may be empty: `in 20 min` alone is a time.
+     */
+    fun find(w: List<String>, now: LocalDateTime, nowMs: Long, zone: ZoneId): When? {
+        start(w, now, nowMs, zone)?.let { return it }
+        for (k in 1 until w.size) {
+            val tail = w.subList(k, w.size)
+            start(tail, now, nowMs, zone)?.takeIf { it.consumed == tail.size }?.let { return it.copy(from = k) }
+        }
+        return null
+    }
+
+    /** Reads [w] as a time alone: every word is part of it. Null when they aren't a time. */
     fun readWhen(w: List<String>, now: LocalDateTime, nowMs: Long, zone: ZoneId): When? =
         start(w, now, nowMs, zone)?.takeIf { it.consumed == w.size }
 

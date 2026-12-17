@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 10:37]
+// LAST_UPDATED: [2026-12-17 Thu 11:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -389,7 +389,8 @@ class ProductivityCommands(context: Context, private val ui: TerminalUi) : Comma
             "Tap to set it for ${label(due.local)}$then",
             LogContext.of(LogContext.RUN to "remind --yes $words")
         )
-        TimeSpec.otherReading(w, due.consumed, now)?.let {
+        // Only for a time that comes first: the other reading moves its last word to the start of the text.
+        if (due.from == 0) TimeSpec.otherReading(w, due.consumed, now)?.let {
             info(
                 "Or tap to set it for ${label(it.at)}: ${it.text}",
                 LogContext.of(

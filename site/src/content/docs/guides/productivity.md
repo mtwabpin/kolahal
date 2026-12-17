@@ -163,6 +163,7 @@ can share the screen with home or another app in split screen.
 ```sh
 remind 10m tea            # in ten minutes
 remind in 20 min call mom # also: in 2 hours, in 3 days
+remind call mom in 20 min # the time may also come last
 remind 1h30m stretch
 remind 18:30 gym          # today, or tomorrow if 18:30 has passed
 remind 6pm call home
@@ -177,6 +178,8 @@ remind rm 1               # cancel
 How Kolahal reads dates and times:
 
 - After `in`, a number and its unit can be two words: `in 20 min`, `in 2 hours`, `in 3 days`.
+- The time comes first, or last, after the text: `remind gym fri 8am`, `remind bins every mon 19:00`.
+  Only the last words that are a time and nothing else count, so `remind buy 2 tickets` has no time.
 - If a date has no year and has already passed this year, it means next year.
 - After a date, a number is an hour only if it comes after `at`, as in `dec 3 at 10`.
   So `remind dec 3 2 tickets` is a reminder about two tickets.
