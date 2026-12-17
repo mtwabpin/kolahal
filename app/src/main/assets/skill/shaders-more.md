@@ -29,7 +29,10 @@
 
 ### A photo
 
-`// @image photo Photo` (one per shader) gives it a photo the user picks in its settings. `photo` is in the photo's own pixels: sample `photo.eval(float2(u, v) * photoSize)` for `u`, `v` from 0 to 1. With none chosen, `photoSize` is `0, 0` and `photo` is clear: draw an empty state. A card draws no scene with a photo.
+`// @image photo Photo` (one per shader) gives it a photo the user picks in its settings. `photo` is in the photo's own pixels: sample `photo.eval(float2(u, v) * photoSize)` for `u`, `v` from 0 to 1. With none chosen, `photoSize` is `0, 0` and `photo` is clear.
+
+- Optional (the default): without a photo, draw the shader's own look in the theme's colors. A widget card draws it so, as a scene.
+- `// @image photo Photo required` (a last word `required`, not part of the label): it means little without one, as a frame. Draw an empty state; it is no card scene.
 
 ### What Kolahal refuses, and what it says
 

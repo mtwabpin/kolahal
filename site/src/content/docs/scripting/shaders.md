@@ -439,7 +439,7 @@ Comments at the top say what the shader is. All are optional:
 | `// @license MIT` | its license |
 | `// @tags glow, retro` | words that find it in Get more shaders |
 | `// @requires 0.5.17` | the oldest Kolahal it works with |
-| `// @image photo Photo` | a photo the person picks, drawn through `uniform shader photo;`. See [A photo](#a-photo) |
+| `// @image photo Photo` | a photo the person picks, drawn through `uniform shader photo;`; optional, or `required` at the end. See [A photo](#a-photo) |
 
 ### Parameters
 
@@ -571,8 +571,9 @@ table it isn't drawn at all.
 
 ### A photo
 
-A shader can show one photo that the person picks, as `photo-frame` does. One header line asks for it, and two
-uniforms take it:
+A shader can show one photo that the person picks. One header line asks for it, and two uniforms take it. The
+photo is optional: without one, the shader draws its own look in the theme's colors. This one washes the page in
+the accent color, and with a photo shows the photo there instead:
 
 ```glsl
 // @requires 1.4.0
@@ -582,11 +583,14 @@ uniform shader content;
 uniform float2 resolution;
 uniform shader photo;      // the photo, in its own pixels
 uniform float2 photoSize;  // its width and height in pixels, 0, 0 while none is chosen
+layout(color) uniform half4 accent;
 
 half4 main(float2 p) {
-    if (photoSize.x <= 0.0) return content.eval(p);   // no photo yet: draw something worth seeing
-    float2 uv = p / resolution;                       // 0 to 1 over the surface
-    return photo.eval(uv * photoSize);
+    half4 c = content.eval(p);
+    float2 uv = p / resolution;                                          // 0 to 1 over the surface
+    half3 ground = photoSize.x > 0.0 ? photo.eval(uv * photoSize).rgb    // the photo
+                                     : accent.rgb;                       // none: the theme's color
+    return half4(mix(c.rgb, ground * c.a, 0.2), c.a);
 }
 ```
 
@@ -595,11 +599,26 @@ shader's details, where **Choose…** opens Android's photo picker and **Remove*
 <uniform> none` does too). The size is the uniform's name with `Size` after it. Sample the photo at `u, v` from 0 to 1
 with `photo.eval(float2(u, v) * photoSize)`.
 
-- With no photo chosen, Kolahal still gives the shader one, clear, and a size of `0, 0`: draw an empty state then.
+A shader that means little without a photo, as `photo-frame` (an empty frame), ends the line with `required`:
+
+```glsl
+// @image photo Photo required
+```
+
+| | Optional (`// @image photo Photo`) | Required (`// @image photo Photo required`) |
+| --- | --- | --- |
+| Without a photo | it draws its own look in the theme's colors | it draws its empty state, such as an empty frame |
+| Its row, while none is chosen | **Theme colors**, and Choose… | **No photo yet**, and Choose… |
+| On a [widget card](/guides/widgets/) | a scene, drawn without the photo | no scene |
+
+- With no photo chosen, Kolahal still gives the shader one, clear, and a size of `0, 0`: draw the theme's look, or
+  the empty state, then.
+- Every word after the uniform is the label, except a last word `required`. `shader check` says how it read the
+  line: `Photo: photo, label "Photo", optional`.
 - A shader takes one photo. A second `@image` line is left out, and `shader check` says so.
 - `shader check` says what is missing: `'@image photo' needs 'uniform shader photo;'` and the same for the size. A
   second `uniform shader` without the line is refused.
 - A shader with `@image` says `// @requires 1.4.0`: an older Kolahal refuses its photo's uniform.
 - The photo is kept in Kolahal's own files, no larger than the screen, and the [backup file](/guides/backup/) carries
-  it. It is drawn on home, as the live wallpaper and in Lab's pictures; a widget card draws no scene that takes one.
+  it. It is drawn on home, as the live wallpaper and in Lab's pictures. A widget card draws a scene without it.
 - Resetting the shader's parameters keeps the photo. Removing your own shader removes its photo.

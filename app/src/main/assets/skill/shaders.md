@@ -25,8 +25,8 @@ Comments at the top, all optional:
 
 | Line | What it does |
 | --- | --- |
-| `// @name Tint` | Its name for people (`@title` also works). |
-| `// @description …` | What it looks like (`@desc` also works). |
+| `// @name Tint` | Its name for people (or `@title`). |
+| `// @description …` | What it looks like (or `@desc`). |
 | `// @param amount 0.0..2.0 = 1.0 Amount` | Something people change: see "Parameters". |
 | `// @suits dark good, light fair, wallpaper poor` | How it looks over a dark theme, a light theme and a wallpaper behind the log: `good`, `fair` or `poor`. A one-off adds `apps good` to play over other apps, on a clear `content`. |
 | `// @text` | It works on text, so it can't be a live wallpaper. |
@@ -39,7 +39,7 @@ Comments at the top, all optional:
 | `// @license MIT` | Its license. |
 | `// @tags glow, rain` | Search words. |
 | `// @requires 0.5.17` | The oldest Kolahal it works with. |
-| `// @image photo Photo` | A photo the user picks: `uniform shader photo;`, `uniform float2 photoSize;` (0, 0: none); `@requires 1.4.0`. |
+| `// @image photo Photo` | An optional photo (a last word `required`: it must have one): `uniform shader photo;`, `uniform float2 photoSize;` (0, 0: none); `@requires 1.4.0`. |
 
 ### Uniforms
 
@@ -103,8 +103,6 @@ uniform float shape;
 Screen time and `away` need usage access (`allow usage`).
 
 ### Writing AGSL that compiles
-
-Write it as Kolahal's own shaders are:
 
 - The entry point is exactly `half4 main(float2 xy)`. Helper functions and `const` values come before it.
 - Every number in float math has a decimal point: `2.0`, `0.5`, never `2`.
