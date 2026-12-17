@@ -1,10 +1,11 @@
-// LAST_UPDATED: [2026-12-17 Thu 10:26]
+// LAST_UPDATED: [2026-12-17 Thu 10:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reminders
 
 import android.app.Application
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
