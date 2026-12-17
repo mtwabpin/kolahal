@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-14 Mon 12:56]
+// LAST_UPDATED: [2026-12-17 Thu 10:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -176,22 +176,23 @@ class HostDataTest {
 
     // ---- rows ---------------------------------------------------------------------------
 
-    /** `pinned` is always there; `description`, `due` and `allDay` only for a todo that has them. */
+    /** `pinned` and `tags` are always there; `description`, `due` and `allDay` only for a todo that has them. */
     @Test
     fun aTodosRow() {
         assertEquals(
-            mapOf("id" to 7L, "text" to "Buy milk", "done" to false, "pinned" to false),
+            mapOf("id" to 7L, "text" to "Buy milk", "done" to false, "pinned" to false, "tags" to emptyList<String>()),
             todoRow(Todo(7, "Buy milk", false))
         )
         assertEquals(
-            mapOf("id" to 8L, "text" to "Call home", "done" to true, "pinned" to false),
-            todoRow(Todo(8, "Call home", true))
+            mapOf("id" to 8L, "text" to "Call home", "done" to true, "pinned" to false, "tags" to listOf("home", "calls")),
+            todoRow(Todo(8, "Call home", true, tags = listOf("home", "calls")))
         )
         val zone = ZoneId.of("Asia/Kolkata")
         val day = LocalDate.of(2026, 12, 19)
         assertEquals(
             mapOf(
                 "id" to 9L, "text" to "Pay rent", "done" to false, "pinned" to true,
+                "tags" to emptyList<String>(),
                 "description" to "Flat 4\nBy transfer",
                 "due" to day.atStartOfDay(zone).toEpochSecond(), "allDay" to true,
             ),
@@ -405,7 +406,8 @@ class HostDataTest {
 
     /**
      * A row reaches Lua and JavaScript as a plain table or object only when it holds text, whole
-     * numbers and true or false. Anything else would arrive as a Java object in Lua.
+     * numbers and true or false, and lists of text (a todo's tags), which reach them as tables and
+     * arrays. Anything else would arrive as a Java object in Lua.
      */
     @Test
     fun aRowHoldsOnlyTextWholeNumbersAndTrueOrFalse() {
@@ -420,7 +422,8 @@ class HostDataTest {
             for ((key, value) in row) {
                 assertTrue(
                     "$key is a ${value?.javaClass?.simpleName}: $row",
-                    value == null || value is String || value is Long || value is Boolean
+                    value == null || value is String || value is Long || value is Boolean ||
+                        (value is List<*> && value.all { it is String }),
                 )
             }
         }
@@ -441,6 +444,7 @@ class HostDataTest {
                 "done",
                 "created",
                 "pinned",
+                "tags",
                 "at",
                 "repeats",
                 "title",

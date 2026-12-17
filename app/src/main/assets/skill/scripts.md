@@ -77,7 +77,7 @@ For its second or later widget, `event.instance` is that widget's number as text
 | `print(...)`, `console.log(...values)` | Logs the values, joined by tabs (Lua) or spaces (JavaScript). |
 | `console.error(...values)` | JavaScript only: logs them as an error line. |
 | `md.log(title, body?, ctx?)` | Like `log`, reading Markdown: `**bold**`, `*italic*`, `~~strike~~`, `++underline++`, `` `code` ``, `[text](https://…)`; `- ` and `1. ` lists in the body. `log` never reads Markdown. |
-| `md.escape(text)` | → string: text with Markdown marks escaped, to put web text in `md.log`. |
+| `md.escape(text)` | → the text with Markdown marks escaped, for web text in `md.log`. |
 | `notify(title, body, ctx?)` | → bool. Posts one if this plugin's notifications are on; `ctx.url` opens on a tap. At most 10 a run. |
 | `status(text, opts?)` | Sets its status line (first line, 80 characters): on its card, in `status`, and at the top of home once pinned. `opts.progress` (0 to 1) adds a bar, `opts.color` is its role, `opts.refresh` (10 to 3600 s) runs it again while shown. `status(nil)` clears it. 20 changes a run. |
 | `allowed(what)` | → bool: may it use `what`: `"internet"`, `"header"` (pinned), `"widget"` (placed), an `@uses` item or an `@on` event. |
@@ -118,7 +118,7 @@ Each returns styled text to join with other text in a title or body. Roles: `acc
 | `rss.parse(xml)` | Parses feed XML you have (no `await`). |
 | `store.get(key)` | → string or nil/null. This plugin's own store, kept between runs. |
 | `store.set(key, value)` | Stores a string; nil/null deletes it. Up to 1 MB a value, 1,000 keys and 16 MB a plugin. |
-| `secrets.get(name)` | → a placeholder for the key named on an `@secret` line, or nil/null until set. Put it in a URL, header or body; Kolahal fills in the value only in https requests to that site. |
+| `secrets.get(name)` | → a placeholder for the key named on an `@secret` line, or nil/null until set. Put it in a URL, header or body; Kolahal fills it in only in https requests to that site. |
 | `json.encode(value)`, `json.decode(text)` | Lua only (JavaScript has `JSON`): a table to JSON text, and back (arrays start at 1; bad JSON is an error, so `pcall` web text). |
 | `sleep(ms)` | Waits, up to 5000 ms a call. |
 
@@ -138,18 +138,18 @@ A network failure raises an error (JS: rejects); an HTTP error status doesn't, s
 | `clipboard.set(text)` | Copies text, up to 100,000 characters. `@uses clipboard`. |
 | `apps.list()` | → `[{ label, pkg, profile }]`, the launchable apps; `profile` is `"personal"` or `"other"`. `@uses apps`. |
 | `notifications.recent(n?)` | → `[{ pkg, app, title, text, time }]`, newest first, 20 (up to 50); `time` in ms. `@uses notifications`. |
-| `launcher.run(command)` | → bool. Runs a built-in or another plugin's command, as typed. Only in a run started from the prompt (a command, `plugin run`), at most 10 a run; commands that change things (`clear`, `uninstall`, `work`, `plugin`…) are refused. `@uses commands`. |
+| `launcher.run(command)` | → bool. Runs a command as typed, built-in or a plugin's. Only in a run started from the prompt (a command, `plugin run`), at most 10 a run; commands that change things (`clear`, `uninstall`, `work`, `plugin`…) are refused. `@uses commands`. |
 | `web.open(url)` | → bool. Opens an http(s) link in a user-started run; 3 a run, no secret |
 | `device.work()` | → `"on"`, `"paused"`, or nil without a work profile. `@uses work`. |
-| `device.setWork(on)` | Resumes (true) or pauses (false) the work profile; → false when Android refuses (only in the foreground). `@uses work`. |
+| `device.setWork(on)` | Resumes (true) or pauses (false) the work profile; → false if Android refuses (only in the foreground). `@uses work`. |
 
 #### Your lists and app usage
 
-Times are seconds since 1970 (`os.time()` in Lua, `Date.now() / 1000` in JS). No `await` needed. Each needs `@uses` with its table's name: `@uses todos`.
+Times are seconds since 1970 (`os.time()` in Lua, `Date.now() / 1000` in JS). No `await` needed. Each needs `@uses <table>`: `@uses todos`.
 
 | Call | What it does |
 | --- | --- |
-| `todos.list()` | → `[{ id, text, done, pinned, description, due, allDay }]`, up to 200. |
+| `todos.list()` | → `[{ id, text, done, pinned, tags, description, due, allDay }]`, up to 200; `tags`: a list of words. |
 | `todos.setDone(id, done)` | Marks it done (true) or open (false); `id` may be text; → true if changed. 20 a run. |
 | `notes.list(n?)` | → `[{ id, text, created, pinned }]`, pinned, then newest first, 10 (up to 50). |
 | `reminders.list()` | → `[{ id, text, at, repeats }]`, soonest first; `repeats` is words, or nil. |
@@ -172,7 +172,7 @@ Without usage access the usage calls return nil; with an `@uses` switch off the 
 | `widget.show{ kind, title, … }` | Fills this plugin's widget (JS: `widget.show({ … })`); → true when placed, false when only checked. See "Widgets". |
 | `widget.clear()` | Empties its widget. |
 | `form.error(message, field?)` | In a form's run: the sheet stays open, the message under that field. Elsewhere: an error line. |
-| `tty.screen{ fps, title, start, frame, key, tap, resize, stop }` | A full-screen screen of its own (JS: `tty.screen({ … })`). `@uses tty`. See "Screens". |
+| `tty.screen{ fps, title, start, frame, key, tap, resize, stop }` | A full screen of its own (JS: `tty.screen({ … })`). `@uses tty`. See "Screens". |
 | `args` | The words after the command's name: a table in Lua, an array in JS. Empty in timer runs. |
 | `argline` | The same words joined by spaces. |
 | `event` | What started the run: see "Runs". |

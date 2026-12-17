@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-14 Mon 12:56]
+// LAST_UPDATED: [2026-12-17 Thu 10:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -28,7 +28,7 @@ import kotlin.math.floor
  * What a script reads of your own lists: `todos`, `notes`, `reminders`, `calendar` and `feeds`;
  * and of your app usage: the `usage.*` calls, described where they start below.
  *
- *   todos.list()               -> [{ id, text, done, pinned, description, due, allDay }]
+ *   todos.list()               -> [{ id, text, done, pinned, tags, description, due, allDay }]
  *   todos.setDone(id, done)    -> true when that todo changed
  *   notes.list(n?)             -> [{ id, text, created, pinned }]
  *   reminders.list()           -> [{ id, text, at, repeats }]
@@ -44,7 +44,8 @@ import kotlin.math.floor
  * What a row holds:
  * - Times are in seconds since 1970, as a widget takes them.
  * - Every text has its style marks removed ([StyledText.strip]) and is at most [MAX_TEXT] characters.
- * - Only text, numbers and true or false, so a row reaches Lua and JavaScript as a plain table or object.
+ * - Only text, numbers and true or false, and a todo's `tags`, a list of texts, so a row reaches Lua
+ *   and JavaScript as a plain table or object, and its tags as a plain table or array.
  *
  * The engines make one for each run: `HostData(host.context, host::may, host::live, host::logError)`.
  * The argument checks and the rows are functions outside the class, below. They need no Android,
@@ -464,7 +465,9 @@ internal fun rowText(text: String): String {
 }
 
 /**
- * A todo as `todos.list()` gives it. `pinned` is always there; the others only when the todo has them:
+ * A todo as `todos.list()` gives it. `pinned` and `tags` are always there; the others only when the todo has them:
+ * - `tags`: its tags ([com.mtwabpin.kolahal.productivity.TodoTags]), lower case and without `#`, in the
+ *   order they were given; an empty list for none;
  * - `description`: its more text, line breaks and all;
  * - `due`: when it is due, in seconds: midnight on the phone ([zone]) for a day alone, as an all-day
  *   event's `starts` is, or that day's time; `allDay` says which (true for a day alone).
@@ -474,6 +477,7 @@ internal fun todoRow(t: Todo, zone: ZoneId = ZoneId.systemDefault()): Map<String
     put("text", rowText(t.text))
     put("done", t.done)
     put("pinned", t.pinned)
+    put("tags", t.tags.toList())
     t.description?.let { put("description", rowText(it)) }
     t.dueDay?.let { day ->
         put("due", TodoDue.seconds(day, t.dueTime, zone))

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-14 Mon 12:26]
+// LAST_UPDATED: [2026-12-17 Thu 10:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -279,6 +279,25 @@ class ScriptListsTest {
         assertEquals(
             expected,
             lua(luaCode, HostApi(context, "repl", scriptId = null, notifyEnabled = false))
+        )
+    }
+
+    /** A todo's tags reach both languages as a list of texts: a table in Lua, an array in JavaScript; empty for none. */
+    @Test
+    fun aScriptReadsATodosTags() {
+        todos.add("$mark tagged", tags = listOf("work", "calls")).also { madeTodos += it }
+        todo("plain")
+        val luaCode = """
+            local out = {}
+            for _, t in ipairs(todos.list()) do
+              if t.text:find("$mark", 1, true) then out[#out + 1] = t.text .. "=" .. table.concat(t.tags, ",") .. "#" .. #t.tags end
+            end
+            return table.concat(out, ";")
+        """.trimIndent()
+        assertEquals("$mark tagged=work,calls#2;$mark plain=#0", lua(luaCode))
+        assertEquals(
+            "$mark tagged=work,calls true;$mark plain= true",
+            js("todos.list().filter(t => t.text.includes('$mark')).map(t => t.text + '=' + t.tags.join(',') + ' ' + Array.isArray(t.tags)).join(';')"),
         )
     }
 
