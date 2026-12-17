@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 11:55]
+// LAST_UPDATED: [2026-12-17 Thu 13:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reminders
 
@@ -17,6 +17,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
@@ -101,6 +102,14 @@ class RemindersScreenTest {
         compose.onNodeWithText(item).performClick()
     }
 
+    /**
+     * Taps the chip or button tagged [tag], scrolled into view first: a row of chips scrolls sideways,
+     * and a chip past the screen's edge takes no tap.
+     */
+    private fun tap(tag: String) {
+        compose.onNodeWithTag(tag).performScrollTo().performClick()
+    }
+
     /** The words in the composer's field, as typed. */
     private fun fieldText(tag: String = "reminder-add") =
         compose.onNodeWithTag(tag).fetchSemanticsNode().config[SemanticsProperties.EditableText].text
@@ -121,7 +130,7 @@ class RemindersScreenTest {
         val field = compose.onNodeWithTag("reminder-add")
         field.performClick()
         field.performTextInput("$MARK tea")
-        compose.onNodeWithTag("reminder-add-when-in15").performClick()
+        tap("reminder-add-when-in15")
         compose.onNodeWithTag("reminder-add-when-in15").assertIsSelected()
         compose.waitForText("In 15 min (", substring = true)
         val before = System.currentTimeMillis()
@@ -148,8 +157,8 @@ class RemindersScreenTest {
         val field = compose.onNodeWithTag("reminder-add")
         field.performClick()
         field.performTextInput("$MARK pills")
-        compose.onNodeWithTag("reminder-add-when-tomorrow").performClick()
-        compose.onNodeWithTag("reminder-add-repeat-day").performClick()
+        tap("reminder-add-when-tomorrow")
+        tap("reminder-add-repeat-day")
         compose.waitForText("every day", substring = true)
         compose.onNodeWithTag("reminder-add-button").performClick()
         waitUntil("it is set") { mine().map { it.text } == listOf("$MARK pills") }
@@ -199,7 +208,7 @@ class RemindersScreenTest {
         field.performClick()
         field.performTextInput("$MARK call mom in 20 min")
         compose.waitForNode(hasTestTag("reminder-add-when-own"))
-        compose.onNodeWithTag("reminder-add-when-tomorrow").performClick()
+        tap("reminder-add-when-tomorrow")
         compose.waitFor("the time's words leave the field") { fieldText() == "$MARK call mom" }
         compose.onNodeWithTag("reminder-add-when-tomorrow").assertIsSelected()
         assertTrue("no chip of its own", compose.onAllNodesWithTag("reminder-add-when-own").fetchSemanticsNodes().isEmpty())
@@ -225,7 +234,7 @@ class RemindersScreenTest {
         assertEquals("height with the message", empty, height())
         assertEquals(emptyList<Any>(), mine())
         // A chip takes the message away.
-        compose.onNodeWithTag("reminder-add-when-in1h").performClick()
+        tap("reminder-add-when-in1h")
         compose.waitFor("the message goes") { gone(NO_TIME) }
     }
 
@@ -236,13 +245,13 @@ class RemindersScreenTest {
         val field = compose.onNodeWithTag("reminder-add")
         field.performClick()
         field.performTextInput("$MARK dentist")
-        compose.onNodeWithTag("reminder-add-when-pick").performClick()
+        tap("reminder-add-when-pick")
         compose.waitForText("Pick a time")
         // The day after tomorrow, at 10:10: it starts at 9:00.
-        compose.onNodeWithTag("reminder-add-pick-day-2").performClick()
-        compose.onNodeWithTag("reminder-add-pick-hour-more").performClick()
-        compose.onNodeWithTag("reminder-add-pick-minute-more").performClick()
-        compose.onNodeWithTag("reminder-add-pick-minute-more").performClick()
+        tap("reminder-add-pick-day-2")
+        tap("reminder-add-pick-hour-more")
+        tap("reminder-add-pick-minute-more")
+        tap("reminder-add-pick-minute-more")
         compose.onNodeWithTag("reminder-add-pick-done").performClick()
         compose.waitFor("the sheet closes") { gone("Pick a time") }
         compose.onNodeWithTag("reminder-add-when-own").assertIsSelected()
@@ -260,11 +269,11 @@ class RemindersScreenTest {
         val field = compose.onNodeWithTag("reminder-add")
         field.performClick()
         field.performTextInput("$MARK bins")
-        compose.onNodeWithTag("reminder-add-when-tomorrow").performClick()
-        compose.onNodeWithTag("reminder-add-repeat-more").performClick()
+        tap("reminder-add-when-tomorrow")
+        tap("reminder-add-repeat-more")
         compose.waitForText("On these days")
-        compose.onNodeWithTag("reminder-add-more-mon").performClick()
-        compose.onNodeWithTag("reminder-add-more-thu").performClick()
+        tap("reminder-add-more-mon")
+        tap("reminder-add-more-thu")
         compose.onNodeWithTag("reminder-add-more-done").performClick()
         compose.waitFor("the sheet closes") { gone("On these days") }
         compose.onNodeWithTag("reminder-add-repeat-more").assertIsSelected().assertTextContains("Every Mon and Thu")
@@ -324,7 +333,7 @@ class RemindersScreenTest {
         rowMenu("$MARK old words", "Edit")
         compose.waitForText("Edit reminder")
         compose.onNodeWithTag("reminder-edit-text").performTextReplacement("$MARK new words")
-        compose.onNodeWithTag("reminder-edit-when-in1h").performClick()
+        tap("reminder-edit-when-in1h")
         compose.onNodeWithTag("reminder-edit-summary").assertTextContains("In 1 h (", substring = true)
         val before = System.currentTimeMillis()
         compose.onNodeWithTag("reminder-edit-save").performClick()
