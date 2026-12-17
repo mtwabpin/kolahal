@@ -3,7 +3,7 @@
 -- @icon apps
 -- @desc The apps you haven't opened for a month, to tidy up: a widget. Its page lists every one
 -- @author Kolahal
--- @version 1.3
+-- @version 1.5
 -- @widget list 4x2
 -- @page list
 -- @uses usage
@@ -20,7 +20,8 @@
 -- the top looks again. With its page switched off on its sheet, a tap logs the whole list, as a run
 -- by hand (plugin run unused-apps) does. The `storage` command lists them too: there a long-press
 -- on one offers its info and uninstall.
--- It needs usage access for Kolahal (allow usage) and its own "Your app usage" switch.
+-- It needs usage access for Kolahal (allow usage) and its own "Your app usage" switch. Without
+-- them the card says so, and a tap opens the page, which says what to do.
 
 -- What started this run: the widgets page ("widget"), a tap ("action"), a tap on its page ("page"),
 -- or you (nil).
@@ -30,13 +31,25 @@ local asked = started == nil or (args or {})[1] == "list"
 local days = math.max(7, math.min(365, math.floor(tonumber(options.days) or 30)))
 local apps = usage.unused(days)
 
--- Nil without usage access or the switch: the card says so, and a tap says what to do.
+-- Nil without usage access or the switch: the card says so, and a tap opens the page, which says
+-- what to do; where no page opens, the log does. The page is old after a minute, so it looks again
+-- once you come back with access on.
 if apps == nil then
   if widget then
-    widget.show{ icon = "moon", items = {}, empty = "Needs usage access", tap = { args = "list", page = "log", label = "Show what to do" } }
+    widget.show{ icon = "moon", items = {}, empty = "Needs usage access", tap = { args = "list", page = "plugin", label = "Show what to do" } }
   end
   if asked then
-    log("Unused apps needs usage access", "Run allow usage, and turn on \"Your app usage\" on this plugin's sheet")
+    local shown = page.show{
+      title = "Unused apps",
+      subtitle = "Needs usage access",
+      refresh = { args = "list" },
+      staleAfter = 60,
+      cards = { { kind = "text", text = "Run " .. fmt.bold("allow usage") .. ", and turn on \"Your app usage\" on this plugin's sheet",
+        caption = "Then pull down here to look again" } },
+    }
+    if not shown then
+      log("Unused apps needs usage access", "Run allow usage, and turn on \"Your app usage\" on this plugin's sheet")
+    end
   end
   return
 end
