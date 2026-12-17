@@ -1,19 +1,31 @@
 // @name Flurries
 // @description Slow, crisp flakes fall and wander behind the text. They dim with the hour
 // @suits dark good, light fair, wallpaper good
+// @requires 1.4.0
+// @image photo Photo
 // @animated
 // @param amount 0.25..3.0 = 1.0 Amount of snow
+// @param fade 0.0..1.0 = 0.4 Photo fade
 //
 // Four sets of columns over each other. Each column falls at its own speed, and each of its cells has one
 // flake, anywhere in it, with its own size and sway. Nothing moves in step, and nothing is wide.
+//
+// With a photo chosen, the flakes fall over it. It fills the screen, cropped from the middle, and shows only
+// where the page does, never over text, pictures or cards. Fade gives it back to the page, so text over it
+// reads; a light theme takes half as much again. Over the photo a flake's color follows what is behind it, not
+// the theme: white over a dark part, a deeper blue grey over a light one, and each stands on a soft shadow, so
+// it still reads on a busy photo. Without a photo it draws as it always has; with one it costs a lookup a pixel.
 
 uniform shader content;
+uniform shader photo;
+uniform float2 photoSize;
 uniform float2 resolution;
 uniform float time;
 uniform float4 date;
 uniform float dark;
 layout(color) uniform half4 bg;
 uniform float amount;
+uniform float fade;
 
 // A number from 0 to 1 that looks random for each p (Dave Hoskins' hash without sine).
 float hash(float2 p) {
@@ -44,7 +56,27 @@ half4 main(float2 xy) {
     float dp = min(resolution.x, resolution.y) / 400.0;
     float2 at = xy / dp;
     float soft = 1.0 / dp;
+
+    // The photo, when one is chosen, is the ground where the page shows: one scale for both sides, the
+    // smaller, so it covers the screen and is cropped from the middle. Without one the ground is the page.
+    bool hasPhoto = photoSize.x > 0.5 && photoSize.y > 0.5;
+    float4 ground = here;
+    // How light the photo is here after its fade, from 0 (dark enough for white flakes) to 1.
+    float light = 0.0;
+    if (hasPhoto) {
+        float k = min(photoSize.x / resolution.x, photoSize.y / resolution.y);
+        float2 pt = clamp(0.5 * photoSize + (xy - 0.5 * resolution) * k, float2(0.5), photoSize - 0.5);
+        float4 shot = float4(photo.eval(pt));
+        // Where the photo is see-through the page shows. Fade gives it back to the page, more on a light theme.
+        float3 pic = mix(shot.rgb + float3(bg.rgb) * (1.0 - shot.a), float3(bg.rgb), clamp(fade * mix(1.5, 1.0, dark), 0.0, 1.0));
+        ground = mix(here, float4(pic, 1.0), open);
+        light = smoothstep(0.4, 0.8, dot(pic, float3(0.299, 0.587, 0.114)));
+    }
+    // How far a flake's shadow reaches past its edge, in dp: over a photo only.
+    float grow = hasPhoto ? 1.8 : 0.0;
+
     float flake = 0.0;
+    float shade = 0.0;
     for (int i = 0; i < 4; i++) {
         float n = float(i);
         float2 cell = float2(52.0 + 5.0 * n, (292.0 - 25.0 * n) / amount);
@@ -52,8 +84,9 @@ half4 main(float2 xy) {
         float column = floor(x);
         float part = (x - column) * cell.x;
 
-        // A flake sways at most 8 dp and is at most 2.2 wide: the next column matters only near its edge.
-        float side = part < 10.4 ? -1.0 : (part > cell.x - 10.4 ? 1.0 : 0.0);
+        // A flake sways at most 8 dp and is at most 2.2 wide, and its shadow reaches grow farther: the next
+        // column matters only near its edge.
+        float side = part < 10.4 + grow ? -1.0 : (part > cell.x - 10.4 - grow ? 1.0 : 0.0);
         for (int j = 0; j < 2; j++) {
             if (j == 1 && side == 0.0) break;
             float c = column + (j == 1 ? side : 0.0);
@@ -64,26 +97,34 @@ half4 main(float2 xy) {
             float r1 = hash(id);
             float r2 = hash(id + 19.7);
             // The flake's height in its cell first: a pixel above or below it, by more than the
-            // widest flake and its soft edge, is not on it.
+            // widest flake, its soft edge and its shadow, is not on it.
             float below = (y - row) * cell.y - (3.0 + fract(r2 * 7.0 + r1) * (cell.y - 6.0));
-            if (abs(below) > 2.3 + 0.5 * soft) continue;
+            if (abs(below) > 2.3 + 0.5 * soft + grow) continue;
             float radius = 1.0 + 1.2 * hash(id + 43.1);
             float across = at.x - ((c - 0.37 * n + r1) * cell.x + 8.0 * sin(0.8 * time + 6.2832 * r2));
             float d = length(float2(across, below));
             flake = max(flake, 1.0 - smoothstep(radius - 0.5 * soft, radius + 0.5 * soft, d));
+            if (hasPhoto) shade = max(shade, 1.0 - smoothstep(radius, radius + grow, d));
         }
     }
 
-    // A pixel without a flake is left as it is.
-    if (flake <= 0.0) return half4(here);
+    // A pixel without a flake or a shadow is left as it is, or shows the photo.
+    if (flake <= 0.0 && shade <= 0.0) return half4(ground);
 
     float h = date.w / 3600.0;
     float night = nightAt(h);
     float3 warm = mix(float3(1.0), float3(1.0, 0.843, 0.659), warmthAt(h));
 
     // White by day and a moonlit blue grey by night; on a light theme a blue grey always, as white won't show.
-    float3 color = mix(warm, float3(0.663, 0.725, 0.824), 0.85 * night);
-    color = mix(float3(0.48, 0.58, 0.74) * mix(float3(1.0), warm, 0.5), color, dark);
+    float3 white = mix(warm, float3(0.663, 0.725, 0.824), 0.85 * night);
+    float3 color = mix(float3(0.48, 0.58, 0.74) * mix(float3(1.0), warm, 0.5), white, dark);
+    if (hasPhoto) {
+        // Over a photo: white over a dark part and a deeper blue grey over a light one, on a soft shadow that
+        // is darker the lighter the photo is.
+        color = mix(white, float3(0.38, 0.47, 0.62) * mix(float3(1.0), warm, 0.5), light);
+        float s = shade * mix(0.18, 0.42, light) * open;
+        ground = ground * (1.0 - s) + float4(float3(0.04, 0.06, 0.10) * s, s);
+    }
     float cover = flake * mix(0.80, 0.85, dark) * open;
-    return half4(here * (1.0 - cover) + float4(color * cover, cover));
+    return half4(ground * (1.0 - cover) + float4(color * cover, cover));
 }

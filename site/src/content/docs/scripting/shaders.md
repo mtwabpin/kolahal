@@ -79,11 +79,11 @@ nothing while the screen is still.
 | `pond` | a still pond under far hills, after woodblock prints, with rings of rain and a path of light. It follows the hour. The number of birds can be changed. It moves |
 | `dunes` | a long dune after woodblock prints, with ranges of dunes and far mesas behind it, and a caravan that climbs it once an hour. It follows the hour, and a wider screen shows more of the desert. The number of camels can be changed. It stands still, drawn again once a minute |
 | `blossom` | a branch of cherry blossom reaching in from the top, over far hills in haze, with petals drifting down. It follows the hour. It moves |
-| `rain` | a calm rain seen out of a window, all of it some way off: short, faint streaks that fall slowly, nearly straight down, and mist; a touch holds it off. Its amount and speed can be changed. It moves |
-| `snowfall` | snow falls behind the text and drifts as the phone leans; a touch blows it away. Its amount and size can be changed. It moves |
-| `flurries` | small, crisp flakes fall and wander slowly behind the text, and dim with the hour. It moves |
-| `leaf-fall` | a few orange, gold and rust leaves turn as they drift down, and dim with the hour. It moves |
-| `cherry-fall` | cherry blossom petals and a few whole flowers turn as they drift down, fallen ones lie gathered along the bottom, and they dim with the hour. It moves |
+| `rain` | a calm rain seen out of a window, all of it some way off: short, faint streaks that fall slowly, nearly straight down, and mist; a touch holds it off. With a photo you pick, it rains in front of it. Its amount and speed, and how much the photo fades, can be changed. It moves |
+| `snowfall` | snow falls behind the text and drifts as the phone leans; a touch blows it away. With a photo you pick, it falls over the photo. Its amount and size, and how much the photo fades, can be changed. It moves |
+| `flurries` | small, crisp flakes fall and wander slowly behind the text, and dim with the hour. With a photo you pick, they fall over the photo, and how much it fades can be changed. It moves |
+| `leaf-fall` | a few orange, gold and rust leaves turn as they drift down, and dim with the hour. With a photo you pick, they fall over the photo, and how much it fades can be changed. It moves |
+| `cherry-fall` | cherry blossom petals and a few whole flowers turn as they drift down, fallen ones lie gathered along the bottom, and they dim with the hour. With a photo you pick, they fall over the photo, and how much it fades can be changed. It moves |
 | `aurora` | curtains of northern lights in the top of the screen, behind the text. It moves |
 | `night` | stars that twinkle slowly and shift a little as the phone leans, and a meteor now and then; on a light theme, an engraved star chart. Their number can be changed. It moves |
 | `fireflies` | small lights wander behind the text, and a touch draws them near; on a light theme, soft motes in the sun. It moves |
@@ -91,7 +91,7 @@ nothing while the screen is still.
 | `woods` | tall trunks at a wood's edge in mist, with leaves in the top corners and grass below. At night fireflies drift between the trunks and glow on and off; on a light theme it is morning, and motes drift in shafts of sun. It moves |
 | `trails` | fireflies over a dark hill and tall grass as a long exposure shows them: looping trails of soft dashes that travel slowly along their paths; on a light theme, a pale morning with seeds drifting over the land. It moves |
 | `starry` | a still night sky as a long look up shows it: hundreds of faint stars, a few bright ones with a small glow, and a small cluster; on a light theme, the same sky as a photographic negative in ink dots. The number of stars can be changed, and so can how much it fades toward the newest lines (not at all at first). With sky set to black, a dark theme's sky is pure black, for AMOLED screens. It stands still |
-| `mandala` | a temple mandala, turning slowly behind the text: a red bindu, a yantra of nine triangles loosely after the Sri Yantra, a small lotus, a ring of beads, a large lotus of two layers and filigree, each ring turning its own way, before a larger silhouette of itself. The speed, its place from top to bottom, the glow, the detail, how much color the petals have and the silhouette's size can be changed; its colors follow the theme or are one of four fixed sets (`temple`, `rangoli`, `diya`, `haldi`). |
+| `mandala` | a temple mandala, turning slowly behind the text: a red bindu, a yantra of nine triangles loosely after the Sri Yantra, a small lotus, a ring of beads, a large lotus of two layers and filigree, each ring turning its own way, before a larger silhouette of itself. The speed, its place from top to bottom, the glow, the detail, how much color the petals have and the silhouette's size can be changed; its colors follow the theme or are one of four fixed sets (`temple`, `rangoli`, `diya`, `haldi`), or come from a photo you pick, which wins over both. |
 | `contour` | the contour lines of a map, slowly changing; a touch raises a hill. It moves |
 | `hearts` | a [one-off](#one-off-shaders): hearts rise from the bottom of the screen, sway and fade. Their number and the [style of the heart](#the-hearts-style) can be changed. It can play [over other apps](#over-other-apps) |
 | `hearts-fountain` | a [one-off](#one-off-shaders): hearts burst from one point at the bottom, fan up and out, slow under gravity and fade near the top of their arcs. Their number and the [style of the heart](#the-hearts-style) can be changed. It can play [over other apps](#over-other-apps) |
@@ -571,9 +571,10 @@ table it isn't drawn at all.
 
 ### A photo
 
-A shader can show one photo that the person picks. One header line asks for it, and two uniforms take it. The
-photo is optional: without one, the shader draws its own look in the theme's colors. This one washes the page in
-the accent color, and with a photo shows the photo there instead:
+A shader can show one photo that the person picks, as `photo-frame` does. `rain`, `snowfall`, `flurries`,
+`leaf-fall` and `cherry-fall` can fall over one, and `mandala` can take its colors from one. The photo is
+optional: without one, the shader draws its own look in the theme's colors. This one washes the page in the
+accent color, and with a photo shows the photo there instead:
 
 ```glsl
 // @requires 1.4.0

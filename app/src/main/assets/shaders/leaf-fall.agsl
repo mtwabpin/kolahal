@@ -1,19 +1,31 @@
 // @name Leaf fall
 // @description A few leaves turn and drift down behind the text: orange, gold and rust. They dim with the hour
 // @suits dark good, light good, wallpaper good
+// @requires 1.4.0
+// @image photo Photo
 // @animated
 // @param amount 0.25..3.0 = 1.0 Number of leaves
+// @param fade 0.0..1.0 = 0.4 Photo fade
 //
 // Two sets of columns over each other. Each column falls at its own speed, and each of its cells has one
 // leaf, anywhere in it, with its own color, sway and turn. Sparse on purpose.
+//
+// With a photo chosen, the leaves fall over it. It fills the screen, cropped from the middle, and shows only
+// where the page does, never over text, pictures or cards. Fade gives it back to the page, so text over it
+// reads; a light theme takes half as much again. Over the photo each leaf has a soft dark edge, stronger and the
+// leaf a little deeper where the photo is light, so it still reads among other leaves or on a bright sky.
+// Without a photo it draws as it always has; with one it costs a lookup a pixel.
 
 uniform shader content;
+uniform shader photo;
+uniform float2 photoSize;
 uniform float2 resolution;
 uniform float time;
 uniform float4 date;
 uniform float dark;
 layout(color) uniform half4 bg;
 uniform float amount;
+uniform float fade;
 
 // A number from 0 to 1 that looks random for each p (Dave Hoskins' hash without sine).
 float hash(float2 p) {
@@ -45,8 +57,27 @@ half4 main(float2 xy) {
     float2 at = xy / dp;
     float soft = 1.0 / dp;
 
+    // The photo, when one is chosen, is the ground where the page shows: one scale for both sides, the
+    // smaller, so it covers the screen and is cropped from the middle. Without one the ground is the page.
+    bool hasPhoto = photoSize.x > 0.5 && photoSize.y > 0.5;
+    float4 ground = here;
+    // How light the photo is here after its fade, from 0 to 1.
+    float light = 0.0;
+    if (hasPhoto) {
+        float k = min(photoSize.x / resolution.x, photoSize.y / resolution.y);
+        float2 pt = clamp(0.5 * photoSize + (xy - 0.5 * resolution) * k, float2(0.5), photoSize - 0.5);
+        float4 shot = float4(photo.eval(pt));
+        // Where the photo is see-through the page shows. Fade gives it back to the page, more on a light theme.
+        float3 pic = mix(shot.rgb + float3(bg.rgb) * (1.0 - shot.a), float3(bg.rgb), clamp(fade * mix(1.5, 1.0, dark), 0.0, 1.0));
+        ground = mix(here, float4(pic, 1.0), open);
+        light = smoothstep(0.4, 0.8, dot(pic, float3(0.299, 0.587, 0.114)));
+    }
+    // How far a leaf's dark edge reaches past it, in dp: over a photo only.
+    float grow = hasPhoto ? 1.5 : 0.0;
+
     float3 color = float3(0.0);
     float leaf = 0.0;
+    float rim = 0.0;
     for (int i = 0; i < 2; i++) {
         float n = float(i);
         float2 cell = float2(101.0 + 18.0 * n, (420.0 - 62.0 * n) / amount);
@@ -54,8 +85,9 @@ half4 main(float2 xy) {
         float column = floor(x);
         float part = (x - column) * cell.x;
 
-        // A leaf sways at most 18 dp and reaches 3 from its middle: the next column matters only near its edge.
-        float side = part < 21.5 ? -1.0 : (part > cell.x - 21.5 ? 1.0 : 0.0);
+        // A leaf sways at most 18 dp and reaches 3 from its middle, and its edge grow more: the next column
+        // matters only near its edge.
+        float side = part < 21.5 + grow ? -1.0 : (part > cell.x - 21.5 - grow ? 1.0 : 0.0);
         for (int j = 0; j < 2; j++) {
             if (j == 1 && side == 0.0) break;
             float c = column + (j == 1 ? side : 0.0);
@@ -66,12 +98,12 @@ half4 main(float2 xy) {
             // How far the leaf's middle is, up and down first: most pixels are above or below it.
             float r3 = hash(id + 57.9);
             float dy = (y - row) * cell.y - (4.0 + r3 * (cell.y - 8.0));
-            if (abs(dy) > 4.0) continue;
+            if (abs(dy) > 4.0 + grow) continue;
             float r1 = hash(id);
             float r2 = hash(id + 29.3);
             float across = (c - 0.43 * n + r1) * cell.x + 18.0 * sin(0.9 * time + 6.2832 * r2);
             float2 off = float2(at.x - across, dy);
-            if (dot(off, off) > 16.0) continue;
+            if (dot(off, off) > (4.0 + grow) * (4.0 + grow)) continue;
 
             // Turned in the plane, always one way, then the distance to a 6 by 3 ellipse.
             float turn = -mod(1.5 * time, 6.2832) - 6.2832 * fract(r2 * 5.0 + r3);
@@ -80,6 +112,7 @@ half4 main(float2 xy) {
             float k = length(q / half1);
             float d = k * (k - 1.0) / max(length(q / (half1 * half1)), 0.001);
             float cover = 1.0 - smoothstep(-0.5 * soft, 0.5 * soft, d);
+            if (hasPhoto) rim = max(rim, 1.0 - smoothstep(0.0, grow, d));
             if (cover > leaf) {
                 leaf = cover;
                 float which = fract(r1 * 13.0 + r3) * 3.0;
@@ -88,14 +121,20 @@ half4 main(float2 xy) {
         }
     }
 
-    // Where no leaf is, the page stays as it is.
-    if (leaf <= 0.0) return half4(here);
+    // Where no leaf or its edge is, the page stays as it is, or shows the photo.
+    if (leaf <= 0.0 && rim <= 0.0) return half4(ground);
 
     // Warmer at sunrise and sunset and dimmer at night, but never so dark that it sinks into a dark theme.
     float h = date.w / 3600.0;
     float night = nightAt(h);
     float3 warm = mix(float3(1.0), float3(1.0, 0.843, 0.659), warmthAt(h));
     color *= warm * mix(float3(1.0), mix(float3(0.72, 0.75, 0.82), float3(0.60, 0.63, 0.74), dark), night);
+    if (hasPhoto) {
+        // Over a photo: a soft dark edge under the leaf, and over a light part a deeper leaf and a darker edge.
+        color *= mix(1.0, 0.8, light);
+        float s = rim * mix(0.22, 0.45, light) * open;
+        ground = ground * (1.0 - s) + float4(float3(0.10, 0.05, 0.02) * s, s);
+    }
     float shown = leaf * open;
-    return half4(here * (1.0 - shown) + float4(color * shown, shown));
+    return half4(ground * (1.0 - shown) + float4(color * shown, shown));
 }

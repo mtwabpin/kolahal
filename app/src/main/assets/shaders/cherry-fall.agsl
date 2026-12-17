@@ -1,9 +1,12 @@
 // @name Cherry fall
 // @description Cherry blossom petals and a few whole flowers turn and drift down behind the text, and fallen ones lie gathered at the bottom. They dim with the hour
 // @suits dark good, light good, wallpaper good
+// @requires 1.4.0
+// @image photo Photo
 // @animated
 // @param amount 0.25..3.0 = 1.0 Number of petals
 // @param pile 0.0..2.0 = 1.0 Height of the fallen petals
+// @param fade 0.0..1.0 = 0.4 Photo fade
 //
 // Two sets of columns over each other. Each column falls at its own speed, and each of its cells has
 // one petal, anywhere in it, with its own color, sway and turn; one in eight is a whole five-petal
@@ -13,8 +16,17 @@
 // still where a slow curve along the bottom edge says the drift is deep enough, thicker in a few places,
 // and a few lying alone just above it. The drift is fixed: it doesn't catch the petals that fall. A
 // pixel well above it skips it, so it costs only the bottom of the screen.
+//
+// With a photo chosen, the petals fall over it and the drift lies on it. It fills the screen, cropped
+// from the middle, and shows only where the page does, never over text, pictures or cards. Fade gives it
+// back to the page, so text over it reads; a light theme takes half as much again. Pale petals vanish on
+// a bright photo, so over a light part they are deeper, as on a light theme, and each falling one has a
+// soft dark edge, stronger the lighter the photo is. Without a photo it draws as it always has; with one
+// it costs a lookup a pixel.
 
 uniform shader content;
+uniform shader photo;
+uniform float2 photoSize;
 uniform float2 resolution;
 uniform float time;
 uniform float4 date;
@@ -22,6 +34,7 @@ uniform float dark;
 layout(color) uniform half4 bg;
 uniform float amount;
 uniform float pile;
+uniform float fade;
 
 // A number from 0 to 1 that looks random for each p (Dave Hoskins' hash without sine).
 float hash(float2 p) {
@@ -43,26 +56,28 @@ float depthAt(float x) {
     return pile * (5.0 + 22.0 * heap * heap * heap + 5.0 * wave(x / 21.0 + 3.0, 8.1));
 }
 
-// One petal around 0, its base to the left: how much of the pixel it covers, and how far it is from the
-// base (0) to the tip (1). An egg narrower at the base, with a small round notch cut at the tip.
-float2 petal(float2 q, float2 ax, float soft) {
+// One petal around 0, its base to the left: how much of the pixel it covers, how far it is from the
+// base (0) to the tip (1), and how far outside its edge (below 0 inside), for the dark edge over a photo.
+// An egg narrower at the base, with a small round notch cut at the tip.
+float3 petal(float2 q, float2 ax, float soft) {
     float2 e = float2(q.x, q.y / (0.68 + 0.32 * clamp(q.x / ax.x * 0.5 + 0.5, 0.0, 1.0)));
     float k = length(e / ax);
     float d = k * (k - 1.0) / max(length(e / (ax * ax)), 0.001);
     float notch = ax.y * 0.5 - length(q - float2(ax.x * 1.04, 0.0));
     d = max(d, notch);
-    return float2(1.0 - smoothstep(-0.5 * soft, 0.5 * soft, d), smoothstep(-ax.x, 0.35 * ax.x, q.x));
+    return float3(1.0 - smoothstep(-0.5 * soft, 0.5 * soft, d), smoothstep(-ax.x, 0.35 * ax.x, q.x), d);
 }
 
 // One flower of five notched petals around 0, reaching r from it: how much it covers, how far from the deeper
-// middle (0) to the petals' edge (1), and the small pale gold of its stamens.
-float3 flower(float2 q, float r, float soft) {
+// middle (0) to the petals' edge (1), the small pale gold of its stamens, and how far outside its edge. A
+// pixel farther than reach past r is on none of it.
+float4 flower(float2 q, float r, float soft, float reach) {
     float away = length(q);
-    if (away > r + soft) return float3(0.0);
+    if (away > r + soft + reach) return float4(0.0, 0.0, 0.0, reach + soft);
     float f = fract(atan(q.y, q.x) * 0.7958 + 0.5) - 0.5;
     float edge = r * (1.0 - 1.5 * f * f - 0.16 * (1.0 - smoothstep(0.0, 0.07, abs(f))));
     float cover = 1.0 - smoothstep(-0.5 * soft, 0.5 * soft, away - edge);
-    return float3(cover, smoothstep(0.1 * r, 0.75 * r, away), 1.0 - smoothstep(0.1 * r, 0.2 * r, away));
+    return float4(cover, smoothstep(0.1 * r, 0.75 * r, away), 1.0 - smoothstep(0.1 * r, 0.2 * r, away), away - edge);
 }
 
 // A petal's color: pale pink, white or soft pink by pick, deeper rose toward the base. On a light theme
@@ -90,6 +105,24 @@ half4 main(float2 xy) {
     float2 at = xy / dp;
     float soft = 1.0 / dp;
     float3 gold = mix(float3(0.85, 0.62, 0.25), float3(0.98, 0.85, 0.55), dark);
+
+    // The photo, when one is chosen, is the ground where the page shows: one scale for both sides, the
+    // smaller, so it covers the screen and is cropped from the middle. Without one the ground is the page.
+    bool hasPhoto = photoSize.x > 0.5 && photoSize.y > 0.5;
+    float4 ground = here;
+    // How light the photo is here after its fade, from 0 (dark enough for pale petals) to 1.
+    float light = 0.0;
+    if (hasPhoto) {
+        float k = min(photoSize.x / resolution.x, photoSize.y / resolution.y);
+        float2 pt = clamp(0.5 * photoSize + (xy - 0.5 * resolution) * k, float2(0.5), photoSize - 0.5);
+        float4 shot = float4(photo.eval(pt));
+        // Where the photo is see-through the page shows. Fade gives it back to the page, more on a light theme.
+        float3 pic = mix(shot.rgb + float3(bg.rgb) * (1.0 - shot.a), float3(bg.rgb), clamp(fade * mix(1.5, 1.0, dark), 0.0, 1.0));
+        ground = mix(here, float4(pic, 1.0), open);
+        light = smoothstep(0.4, 0.8, dot(pic, float3(0.299, 0.587, 0.114)));
+    }
+    // How far a falling petal's dark edge reaches past it, in dp: over a photo only.
+    float grow = hasPhoto ? 1.6 : 0.0;
 
     // What is drawn, premultiplied: the drift first, the falling petals over it.
     float4 paint = float4(0.0);
@@ -127,15 +160,17 @@ half4 main(float2 xy) {
                     float3 color;
                     if (fract(r4 * 7.0 + r1) < 0.1) {
                         // A whole flower, seen a little from the side as it lies.
-                        float3 fl = flower(float2(q.x, q.y / (0.65 + 0.35 * r2)), 3.6, soft);
+                        float4 fl = flower(float2(q.x, q.y / (0.65 + 0.35 * r2)), 3.6, soft, 0.0);
                         cover = fl.x;
                         color = mix(tint(fract(r1 * 13.0 + r3), fl.y), gold, 0.8 * fl.z);
                     } else {
-                        float2 pe = petal(q, float2(3.4, 2.2) * (0.85 + 0.25 * r2), soft);
+                        float3 pe = petal(q, float2(3.4, 2.2) * (0.85 + 0.25 * r2), soft);
                         cover = pe.x;
                         color = tint(fract(r1 * 13.0 + r3), pe.y);
                     }
                     if (cover <= 0.0) continue;
+                    // Over a light part of a photo, deeper, as pale pink won't show on it.
+                    if (hasPhoto) color = mix(color, color * color * 0.85, light);
                     // The layers under lie a little in the shade of those on top, and so does the drift's foot.
                     color *= (0.84 + 0.05 * n) * mix(0.86, 1.0, smoothstep(-2.0, deep, mid.y));
                     paint = paint * (1.0 - cover) + float4(color * cover, cover);
@@ -151,8 +186,10 @@ half4 main(float2 xy) {
         float column = floor(x);
         float part = (x - column) * cell.x;
 
-        // A petal sways at most 18 dp and reaches 5 from its middle: the next column matters only near its edge.
-        float side = part < 23.5 ? -1.0 : (part > cell.x - 23.5 ? 1.0 : 0.0);
+        // A petal sways at most 18 dp and reaches 5 from its middle, and its dark edge grow more: the next
+        // column matters only near its edge.
+        float reach = 5.0 + grow;
+        float side = part < 18.5 + reach ? -1.0 : (part > cell.x - 18.5 - reach ? 1.0 : 0.0);
         for (int j = 0; j < 2; j++) {
             if (j == 1 && side == 0.0) break;
             float c = column + (j == 1 ? side : 0.0);
@@ -164,12 +201,12 @@ half4 main(float2 xy) {
             // How far the petal's middle is, up and down first: most pixels are above or below it.
             float r3 = hash(id + 57.9);
             float dy = (y - row) * cell.y - (5.0 + r3 * (cell.y - 10.0));
-            if (abs(dy) > 5.0) continue;
+            if (abs(dy) > reach) continue;
             float r1 = hash(id);
             float r2 = hash(id + 29.3);
             float across = (c - 0.43 * n + r1) * cell.x + 18.0 * sin(0.9 * time + 6.2832 * r2);
             float2 off = float2(at.x - across, dy);
-            if (dot(off, off) > 25.0) continue;
+            if (dot(off, off) > reach * reach) continue;
 
             // Turned in the plane, always one way, and tipped: squeezed across now and then, as a petal
             // turning over looks thinner.
@@ -178,22 +215,33 @@ half4 main(float2 xy) {
             q.y /= max(0.3, abs(cos((1.3 + 0.8 * r1) * time + 6.2832 * r3)));
             float cover;
             float3 color;
+            // How far outside the petal's edge the pixel is, for its dark edge over a photo.
+            float edge;
             if (fract(r1 * 7.0 + r2) < 0.125) {
-                float3 fl = flower(q, 4.6, soft);
+                float4 fl = flower(q, 4.6, soft, grow);
                 cover = fl.x;
                 color = mix(tint(fract(r1 * 13.0 + r3), fl.y), gold, 0.8 * fl.z);
+                edge = fl.w;
             } else {
-                float2 pe = petal(q, float2(3.4, 2.1) * (0.9 + 0.25 * r2), soft);
+                float3 pe = petal(q, float2(3.4, 2.1) * (0.9 + 0.25 * r2), soft);
                 cover = pe.x;
                 color = tint(fract(r1 * 13.0 + r3), pe.y);
+                edge = pe.z;
+            }
+            if (hasPhoto) {
+                // Over a photo: a soft dark edge under the petal, darker over a light part, and there the
+                // petal deeper, as pale pink won't show on it.
+                float s = (1.0 - smoothstep(0.0, grow, edge)) * mix(0.2, 0.45, light);
+                if (s > 0.0) paint = paint * (1.0 - s) + float4(float3(0.16, 0.05, 0.09) * s, s);
+                color = mix(color, color * color * 0.85, light);
             }
             cover *= 0.95;
             if (cover > 0.0) paint = paint * (1.0 - cover) + float4(color * cover, cover);
         }
     }
 
-    // Where nothing is drawn, the page stays as it is.
-    if (paint.a <= 0.0) return half4(here);
+    // Where nothing is drawn, the page stays as it is, or shows the photo.
+    if (paint.a <= 0.0) return half4(ground);
 
     // Warmer at sunrise and sunset and dimmer at night, but never so dark that it sinks into a dark theme.
     float h = date.w / 3600.0;
@@ -202,5 +250,5 @@ half4 main(float2 xy) {
     float3 warm = mix(float3(1.0), float3(1.0, 0.843, 0.659), warmth);
     float3 rgb = paint.rgb * warm * mix(float3(1.0), mix(float3(0.72, 0.75, 0.82), float3(0.60, 0.63, 0.74), dark), night);
     float shown = paint.a * open;
-    return half4(here * (1.0 - shown) + float4(rgb * open, shown));
+    return half4(ground * (1.0 - shown) + float4(rgb * open, shown));
 }

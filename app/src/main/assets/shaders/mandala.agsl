@@ -1,6 +1,8 @@
 // @name Mandala
 // @description A temple mandala of lotus rings and a yantra, turning slowly before a larger silhouette of itself
 // @suits dark good, light good, wallpaper good
+// @requires 1.4.0
+// @image photo Photo
 // @animated
 // @fps 10
 // @param speed 0.0..1.0 = 0.1 Speed
@@ -32,16 +34,27 @@
 // - Two things are set in the code below, not as parameters: PETALS (24) and SILHOUETTE, how
 //   strong the large shape behind is (0.2; 0 turns it off).
 // - colors: theme takes the theme's colors: warn for the lines, error to accent for the petals,
-//   info for the dots, surface for the silhouette. The other words are fixed colors.
+//   info for the dots, surface for the silhouette. The other words are fixed colors. A photo, when
+//   one is chosen, wins over this choice.
+//
+// With a photo chosen, the mandala keeps its shapes and takes its colors from the photo: its
+// lightest color for the lines and beads, its two strongest for the petals and the bindu, the
+// third strongest for the dots, and its darkest for the silhouette. The photo itself isn't shown.
+// Each color keeps its hue but is made light or dark enough to read on the page, as the theme's
+// are: the lines light on a dark theme and dark on a light one. It looks at nine points of the
+// photo, in a grid of three by three.
 //
 // It draws only where the page shows, as the scenes do, so text and pictures stay as they are.
 // Change STRENGTH first if the text is hard to read over it.
 //
 // What it costs: pixels on text, and pixels outside the silhouette, return at once. Every other
 // pixel works out only the rings at its own distance from the middle. It is drawn 10 times a
-// second (@fps 10), which is plenty for a slow turn.
+// second (@fps 10), which is plenty for a slow turn. A photo adds the same nine lookups to each of
+// those pixels; without one there are none.
 
 uniform shader content;
+uniform shader photo;
+uniform float2 photoSize;
 uniform float2 resolution;
 uniform float time;
 uniform float dark;
@@ -153,6 +166,15 @@ void pick(float which, inout float3 gold, inout float3 red, inout float3 saff, i
     }
 }
 
+// c with its lightness brought between lo and hi, its hue kept: lifted toward white, or scaled toward
+// black. So a color from a photo reads on the page.
+float3 within(float3 c, float lo, float hi) {
+    float l = dot(c, float3(0.299, 0.587, 0.114));
+    if (l < lo) return 1.0 - (1.0 - c) * (1.0 - lo) / max(1.0 - l, 0.001);
+    if (l > hi) return c * hi / max(l, 0.001);
+    return c;
+}
+
 half4 main(float2 xy) {
     float4 here = float4(content.eval(xy));
 
@@ -185,6 +207,45 @@ half4 main(float2 xy) {
     float3 saff = float3(accent.rgb);
     float3 acc = float3(info.rgb);
     pick(colors, gold, red, saff, acc);
+    float3 shade = float3(surface.rgb);
+
+    // A photo, when one is chosen, gives the colors instead, from nine points in a grid of three by
+    // three: the lightest for the lines and beads, the strongest (the farthest from grey) for the petals,
+    // the third strongest for the dots, and the darkest for the silhouette.
+    if (photoSize.x > 0.5 && photoSize.y > 0.5) {
+        float3 lightest = float3(0.0);
+        float3 darkest = float3(1.0);
+        float most = -1.0;
+        float least = 2.0;
+        float3 c1 = float3(0.5);
+        float3 c2 = float3(0.5);
+        float3 c3 = float3(0.5);
+        float s1 = -1.0;
+        float s2 = -1.0;
+        float s3 = -1.0;
+        for (int i = 0; i < 9; i++) {
+            float f = float(i);
+            float row = floor((f + 0.5) / 3.0);
+            float2 uv = float2(0.2 + 0.3 * (f - 3.0 * row), 0.2 + 0.3 * row);
+            float4 shot = float4(photo.eval(uv * photoSize));
+            // Where the photo is see-through the page shows.
+            float3 c = shot.rgb + float3(bg.rgb) * (1.0 - shot.a);
+            float l = dot(c, float3(0.299, 0.587, 0.114));
+            float s = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b));
+            if (l > most) { most = l; lightest = c; }
+            if (l < least) { least = l; darkest = c; }
+            if (s > s1) { s3 = s2; c3 = c2; s2 = s1; c2 = c1; s1 = s; c1 = c; }
+            else if (s > s2) { s3 = s2; c3 = c2; s2 = s; c2 = c; }
+            else if (s > s3) { s3 = s; c3 = c; }
+        }
+        // Made readable on the page, as the theme's colors are: the lines light on a dark theme and dark
+        // on a light one, the petals and dots in the middle, the silhouette a step off the page.
+        gold = within(lightest, mix(0.0, 0.62, dark), mix(0.36, 1.0, dark));
+        red = within(c1, mix(0.25, 0.35, dark), mix(0.6, 0.8, dark));
+        saff = within(c2, mix(0.25, 0.35, dark), mix(0.6, 0.8, dark));
+        acc = within(c3, mix(0.25, 0.35, dark), mix(0.6, 0.8, dark));
+        shade = within(darkest, mix(0.3, 0.16, dark), mix(0.75, 0.36, dark));
+    }
 
     float3 col = float3(0.0);
     float cov = 0.0;
@@ -210,7 +271,7 @@ half4 main(float2 xy) {
             m = max(m, 0.8 * solid(bead(sr, fold(sa, n2), 0.395, 0.011), qpx));
             m = max(m, 0.7 * solid(abs(sr - 1.01) - 0.005, qpx));
             m = max(m, 0.45 * solid(bead(sr, fold(sa, n2), 1.01, min(PI * 1.01 / n2, 0.05)), qpx));
-            float3 tone = mix(float3(surface.rgb), gold, 0.25);
+            float3 tone = mix(shade, gold, 0.25);
             put(col, cov, tone, m * SILHOUETTE * smoothstep(0.9, 0.99, r));
         }
     }

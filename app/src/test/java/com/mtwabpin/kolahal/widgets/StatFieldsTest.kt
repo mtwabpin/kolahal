@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 22:01]
+// LAST_UPDATED: [2026-12-17 Thu 22:09]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -6,6 +6,8 @@ import com.mtwabpin.kolahal.shader.ShaderCatalog
 import com.mtwabpin.kolahal.shader.ShaderMeta
 import com.mtwabpin.kolahal.sourceFile
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -83,6 +85,13 @@ class StatFieldsTest {
         assertEquals(notScenes.sorted(), StatScenes.NOT_SCENES.sorted())
         assertTrue("photo-frame needs its photo", "photo-frame" in StatScenes.NOT_SCENES)
         StatScenes.WEATHER.forEach { assertTrue(it, it in ShaderCatalog.BUNDLED && StatScenes.problem(it) == null) }
+        // Those that may take a photo are scenes, all but the frame.
+        for (name in listOf("rain", "snowfall", "flurries", "leaf-fall", "cherry-fall", "mandala")) {
+            val meta = ShaderMeta.parse(sourceFile("src/main/assets/shaders/$name.agsl").readText())
+            assertNotNull(name, meta.image)
+            assertTrue(name, StatScenes.drawn(name))
+        }
+        assertFalse(StatScenes.drawn("photo-frame"))
     }
 
     /** Only a required photo keeps a shader off the cards: an optional one draws in the theme's colors there. */

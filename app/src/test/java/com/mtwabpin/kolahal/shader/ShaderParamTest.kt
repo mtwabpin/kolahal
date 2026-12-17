@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 18:38]
+// LAST_UPDATED: [2026-12-17 Thu 22:09]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -137,5 +137,41 @@ class ShaderParamTest {
             params.isNotEmpty()
         }
         assertTrue(with.toString(), with.containsAll(listOf("snowfall", "flurries", "leaf-fall", "cherry-fall", "rain", "fireflies")))
+    }
+
+    /**
+     * The bundled shaders that may take a photo: the falling ones fall over it and have one more parameter, last, for
+     * how much it fades; mandala takes its colors from it and keeps its parameters as they were.
+     */
+    @Test
+    fun theBundledOnesWithAPhoto() {
+        val metas = ShaderCatalog.BUNDLED.associateWith { ShaderMeta.parse(sourceFile("src/main/assets/shaders/$it.agsl").readText()) }
+        assertEquals(
+            setOf("rain", "snowfall", "flurries", "leaf-fall", "cherry-fall", "mandala", "photo-frame"),
+            metas.filterValues { it.image != null }.keys,
+        )
+        for (name in listOf("rain", "snowfall", "flurries", "leaf-fall", "cherry-fall", "mandala")) {
+            val meta = metas.getValue(name)
+            assertEquals(name, "1.4.0", meta.requires)
+            assertEquals(name, ShaderMeta.Image("photo", "Photo"), meta.image)
+        }
+        val before = mapOf(
+            "rain" to listOf("amount", "speed"),
+            "snowfall" to listOf("amount", "size"),
+            "flurries" to listOf("amount"),
+            "leaf-fall" to listOf("amount"),
+            "cherry-fall" to listOf("amount", "pile"),
+        )
+        for ((name, kept) in before) {
+            val params = metas.getValue(name).params
+            assertEquals(name, kept + "fade", params.map { it.name })
+            val fade = params.last()
+            assertEquals(name, listOf("Photo fade", "0..1"), listOf(fade.title, fade.range))
+            assertEquals(name, 0.4f, fade.default)
+        }
+        assertEquals(
+            listOf("speed", "position", "glow", "detail", "fill", "size", "colors"),
+            metas.getValue("mandala").params.map { it.name },
+        )
     }
 }
