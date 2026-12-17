@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:20]
+// LAST_UPDATED: [2026-12-17 Thu 10:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -78,12 +78,15 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mtwabpin.kolahal.data.StyledText.ColorRole
+import com.mtwabpin.kolahal.productivity.TodoStore
+import com.mtwabpin.kolahal.productivity.TodoTags
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.BackButton
 import com.mtwabpin.kolahal.ui.ConnectedChoices
 import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.GroupHeader
+import com.mtwabpin.kolahal.ui.produceIo
 import com.mtwabpin.kolahal.ui.PageBack
 import com.mtwabpin.kolahal.ui.home.colorOf
 import com.mtwabpin.kolahal.ui.scripts.OptionDialog
@@ -93,6 +96,7 @@ import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
 import com.mtwabpin.kolahal.widgets.AgendaDays
+import com.mtwabpin.kolahal.widgets.TodoCardTag
 import com.mtwabpin.kolahal.widgets.CardScenes
 import com.mtwabpin.kolahal.widgets.AlbumArt
 import com.mtwabpin.kolahal.widgets.ArrangeUndo
@@ -156,9 +160,16 @@ internal object WidgetSettingsWords {
     /** What the snackbar says after Reset, with Undo: as Settings says it of a setting. */
     fun resetDone(title: String): String = "Reset “$title”"
 
-    /** The line under Reset: what it clears (with [days], on the Agenda card, its days too), and, for a script with options, what it leaves. */
-    fun resetLine(options: Boolean, days: Boolean = false): String =
-        (if (days) "Days, color, shape and what shows." else "Color, shape and what shows.") +
+    /**
+     * The line under Reset: what it clears (with [days], on the Agenda card, its days too; with [tag],
+     * on the Todos card, its tag), and, for a script with options, what it leaves.
+     */
+    fun resetLine(options: Boolean, days: Boolean = false, tag: Boolean = false): String =
+        (when {
+            days -> "Days, color, shape and what shows."
+            tag -> "Tag, color, shape and what shows."
+            else -> "Color, shape and what shows."
+        }) +
             (if (options) " The plugin's options keep their values." else "")
 
     const val BATTERY = "Low and charging keep their own color: bad and good."
@@ -171,6 +182,12 @@ internal object WidgetSettingsWords {
 
     /** The heading of the Agenda card's days ([DaysGroup]). */
     const val DAYS = "Days"
+
+    /** The heading of the Todos card's tag ([TodoTagGroup]). */
+    const val TAG = "Tag"
+
+    /** The choice of every todo, the first under Tag. */
+    const val ALL_TAGS = "All"
 
     /** A choice of days as its cell shows it, large: "7". */
     fun daysMark(choice: String): String = choice.replaceFirstChar(Char::titlecase)
@@ -237,6 +254,7 @@ internal object PreviewFit {
  * - This card: a script's options (a value saved runs the card again at once), or the Shortcuts
  *   card's commands.
  * - Days: on the Agenda card, how many days it shows ([DaysGroup]).
+ * - Tag: on the Todos card, All or the tag whose todos it shows ([TodoTagGroup]).
  * - Color: the card's own first (a ring), then each of the theme's roles whose color is not the
  *   twin of one before it ([WidgetColors.offered]).
  * - Shape: in the Shape look, for a card with a choice of shape ([hasShapeChoice]), its own first,
@@ -246,8 +264,8 @@ internal object PreviewFit {
  *   it, a line under it says so ([UpdatedLine.why]).
  *   The Now playing card has one more: Album art, where the track's cover shows ([MediaArt]).
  *   Last, Scene: a still of one of Kolahal's scenes behind the card ([CardScenes], [SceneDialog]).
- * - Reset to default: color, shape and what shows, and on the Agenda card its days. A script's
- *   options and the card's size keep their values.
+ * - Reset to default: color, shape and what shows, on the Agenda card its days and on the Todos
+ *   card its tag. A script's options and the card's size keep their values.
  *   The snackbar offers Undo, as Settings does after a reset.
  * An app's widget has no page: its button opens the app's own setup.
  */
@@ -348,6 +366,7 @@ fun WidgetSettingsScreen(vm: TerminalViewModel) {
                         Column(Modifier.padding(horizontal = 16.dp)) {
                             ThisCard(vm, w, ref, title) { shortcutsEditor = true }
                             if (AgendaDays.offered(builtin)) DaysGroup(widgets, w)
+                            if (TodoCardTag.offered(builtin)) TodoTagGroup(widgets, w)
                             ColorGroup(widgets, w, spec, battery = builtin == WidgetSource.BATTERY)
                             if (look == WidgetLook.SHAPE) {
                                 shapeChoicesFor(w, kind, spec, pageDp)?.let { ShapeGroup(widgets, w, it) }
@@ -868,6 +887,41 @@ private fun DaysGroup(widgets: WidgetHost, w: PlacedWidget) {
 }
 
 /**
+ * Tag, on the Todos card's page: All, or the tag whose todos the card [w] shows ([TodoCardTag]), one
+ * tap each. The tags are those on a todo ([TodoTags.all]), read again as the todos change; one chosen
+ * that no todo has any more stays in the list while it is chosen. It is kept with the card
+ * ([PlacedWidget.tag]), as the Agenda card's days are.
+ */
+@Composable
+private fun TodoTagGroup(widgets: WidgetHost, w: PlacedWidget) {
+    val context = LocalContext.current
+    val store = remember { TodoStore.get(context) }
+    val changes by store.changes.collectAsStateWithLifecycle()
+    val known by produceIo(emptyList<String>(), changes, what = "Todo tags") { TodoTags.all(store.all()) }
+    val choices = listOf<String?>(null) + (known + listOfNotNull(w.tag)).distinct().sorted()
+    GroupHeader(WidgetSettingsWords.TAG)
+    Column(
+        Modifier
+            .selectableGroup()
+            .testTag("todo-tags")
+    ) {
+        choices.forEachIndexed { i, tag ->
+            val selected = w.tag == tag
+            Box(Modifier.padding(bottom = ListItemDefaults.SegmentedGap)) {
+                SegmentedListItem(
+                    selected = selected,
+                    onClick = { widgets.setTodoTag(w.key, tag) },
+                    shapes = segShapes(i, choices.size),
+                    colors = segColors(),
+                    leadingContent = { RadioButton(selected = selected, onClick = null) },
+                    modifier = Modifier.testTag("todo-tag " + (tag ?: "all")),
+                ) { Text(tag ?: WidgetSettingsWords.ALL_TAGS) }
+            }
+        }
+    }
+}
+
+/**
  * Size: the six preset sizes ([WidgetSize]), one tap each, each drawn as a small block of its
  * proportions over its name. The one the card [w] has is chosen; none is when its handles gave it
  * another size. A tap resizes it at once, widgets in the way moving down, and [snackbar] shows "Widget
@@ -935,7 +989,7 @@ private fun SizeGroup(widgets: WidgetHost, w: PlacedWidget, snackbar: SnackbarHo
 }
 
 /**
- * Reset to default: its color, its shape and what shows, album art (None), the scene and the days (14) too. Only
+ * Reset to default: its color, its shape and what shows, album art (None), the scene, the days (14) and the tag (All) too. Only
  * when one of them is set. Then [undo] shows "Reset “[title]”" with Undo, which puts them back as
  * they were.
  */
@@ -950,14 +1004,18 @@ private fun ResetOwn(widgets: WidgetHost, w: PlacedWidget, hasOptions: Boolean, 
             undo(WidgetSettingsWords.resetDone(title)) { widgets.restoreOwn(before) }
         },
         enabled = w.color != null || w.shape != null || w.hidden.isNotEmpty() || w.art != AlbumArt.NONE || w.scene != null ||
-                w.shown.isNotEmpty() || w.days != null,
+                w.shown.isNotEmpty() || w.days != null || w.tag != null,
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
             .testTag("reset-own"),
     ) { Text(WidgetSettingsWords.RESET) }
     Text(
-        WidgetSettingsWords.resetLine(hasOptions, days = AgendaDays.offered(WidgetSource.builtinId(w.source))),
+        WidgetSettingsWords.resetLine(
+            hasOptions,
+            days = AgendaDays.offered(WidgetSource.builtinId(w.source)),
+            tag = TodoCardTag.offered(WidgetSource.builtinId(w.source)),
+        ),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         textAlign = TextAlign.Center,

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:43]
+// LAST_UPDATED: [2026-12-17 Thu 10:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -860,9 +860,18 @@ class WidgetHost private constructor(context: Context) {
         all.map { if (it.key == key && it.source != null && it.days != kept) it.copy(days = kept) else it }
     }
 
-    /** Gives the widget [key] its own color, shape and parts again, album art None, its own scene and 14 days: what its settings page's Reset does. Its look and size stay. */
+    /** Sets the tag whose todos the Todos card [key] shows ([TodoCardTag]); null for all of them. Only a widget Kolahal draws has one. */
+    fun setTodoTag(key: String, tag: String?) = update { all ->
+        val kept = tag?.let(TodoCardTag::read)
+        all.map { if (it.key == key && it.source != null && it.tag != kept) it.copy(tag = kept) else it }
+    }
+
+    /** Gives the widget [key] its own color, shape and parts again, album art None, its own scene, 14 days and all tags: what its settings page's Reset does. Its look and size stay. */
     fun resetOwn(key: String) = update { all ->
-        all.map { if (it.key == key) it.copy(shape = null, color = null, hidden = emptySet(), art = AlbumArt.NONE, scene = null, shown = emptySet(), days = null) else it }
+        all.map {
+            if (it.key == key) it.copy(shape = null, color = null, hidden = emptySet(), art = AlbumArt.NONE, scene = null, shown = emptySet(), days = null, tag = null)
+            else it
+        }
     }
 
     /** Gives the widget [before] its options back as [before] had them ([PlacedWidget.withOptionsOf]): Undo after [resetOwn]. */

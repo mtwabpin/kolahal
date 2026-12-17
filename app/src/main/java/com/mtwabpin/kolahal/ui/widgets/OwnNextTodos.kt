@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-14 Mon 12:57]
+// LAST_UPDATED: [2026-12-17 Thu 10:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -52,8 +52,8 @@ import com.mtwabpin.kolahal.productivity.TodoDue
 import com.mtwabpin.kolahal.ui.lastShown
 import com.mtwabpin.kolahal.ui.narrowOut
 import com.mtwabpin.kolahal.ui.widenIn
+import com.mtwabpin.kolahal.widgets.TodoCardTag
 import com.mtwabpin.kolahal.widgets.WidgetSizes
-import com.mtwabpin.kolahal.widgets.WidgetSource
 import com.mtwabpin.kolahal.widgets.WidgetSpec
 import com.mtwabpin.kolahal.widgets.WidgetTap
 import java.time.LocalDate
@@ -116,7 +116,7 @@ private fun NextSquare(t: OwnDesigns.NextTodos, role: Color, onTap: ((WidgetTap)
                     .weight(1f)
             ) {
                 Text(
-                    WidgetSource.builtinTitle(WidgetSource.TODOS).orEmpty(),
+                    TodoCardTag.title(t.tag),
                     style = type.titleSmall,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,

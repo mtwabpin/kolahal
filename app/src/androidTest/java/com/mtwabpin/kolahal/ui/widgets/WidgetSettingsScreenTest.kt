@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:54]
+// LAST_UPDATED: [2026-12-17 Thu 10:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -578,6 +578,37 @@ class WidgetSettingsScreenTest {
         compose.onNodeWithTag("days 14").performScrollTo().assertIsSelected()
         compose.onNodeWithText("Undo").performClick()
         compose.waitFor("Undo didn't put the days back") { days() == 7 }
+    }
+
+    /**
+     * The Todos card's page has Tag: All at first, then each tag on a todo; a tap keeps one with the
+     * card. Reset gives it All again, and Undo puts the tag back.
+     */
+    @Test
+    fun theTodosCardHasItsTagOnItsPage() {
+        assumeTrue(
+            "the Todos card was on the widgets page before the test",
+            t.host.placeBuiltin(WidgetSource.TODOS, WidgetSize.S4X2)
+        )
+        val store = com.mtwabpin.kolahal.productivity.TodoStore.get(app)
+        val id = store.add("wtagtest report", tags = listOf("wtagtest"))
+        try {
+            val todos = WidgetSource.builtin(WidgetSource.TODOS)
+            fun tag() = t.host.widgets.value.firstOrNull { it.source == todos }?.tag
+            val vm = show()
+            open(vm, WidgetSource.builtinTitle(WidgetSource.TODOS)!!)
+            compose.onNodeWithTag("todo-tag all").performScrollTo().assertIsSelected()
+            compose.onNodeWithTag("todo-tag wtagtest").performScrollTo().performClick()
+            compose.waitFor("the tag isn't kept with the card") { tag() == "wtagtest" }
+            compose.onNodeWithTag("todo-tag wtagtest").assertIsSelected()
+
+            compose.onNodeWithTag("reset-own").performScrollTo().assertIsEnabled().performClick()
+            compose.waitFor("Reset didn't give the card all tags") { tag() == null }
+            compose.onNodeWithText("Undo").performClick()
+            compose.waitFor("Undo didn't put the tag back") { tag() == "wtagtest" }
+        } finally {
+            store.remove(id)
+        }
     }
 
     /**

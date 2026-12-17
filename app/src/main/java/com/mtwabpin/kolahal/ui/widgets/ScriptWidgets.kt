@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 19:00]
+// LAST_UPDATED: [2026-12-17 Thu 10:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -1196,7 +1196,7 @@ internal fun SourceWidget(
             } else if (builtin == WidgetSource.BATTERY) {
                 BatteryWidget(height, actions, battery)
             } else if (builtin != null && OwnCards.draws(builtin)) {
-                OwnWidget(builtin, height, actions, feed.own, AgendaDays.of(w))
+                OwnWidget(builtin, height, actions, feed.own, AgendaDays.of(w), todoTag = w.tag)
             } else {
                 val what = w.source?.let(WidgetSource::label).orEmpty()
                 // Nothing to tap here, so a tap opens the screen where the widget can be removed.

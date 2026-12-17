@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-14 Mon 12:57]
+// LAST_UPDATED: [2026-12-17 Thu 10:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -12,6 +12,7 @@ import com.mtwabpin.kolahal.productivity.Reminder
 import com.mtwabpin.kolahal.productivity.Repeat
 import com.mtwabpin.kolahal.productivity.Todo
 import com.mtwabpin.kolahal.terminal.OwnTaps
+import com.mtwabpin.kolahal.widgets.TodoCardTag
 import com.mtwabpin.kolahal.widgets.WidgetSizes
 import com.mtwabpin.kolahal.widgets.WidgetTap
 import java.time.Instant
@@ -47,9 +48,10 @@ internal object OwnDesigns {
      *   one with its check.
      * - [undo] is the todo ticked last on this card, while it is still done: a tap on Undo opens it
      *   again, as a second tap on a ticked row does in the other looks.
+     * - [tag]: the card's own tag ([TodoCardTag]), whose todos these are; null for all. The title says it.
      */
     @Immutable
-    data class NextTodos(val done: Int, val total: Int, val open: List<Todo>, val undo: Todo?) {
+    data class NextTodos(val done: Int, val total: Int, val open: List<Todo>, val undo: Todo?, val tag: String? = null) {
         /** How many are open, also those past [OwnCards.MAX_TODOS]. */
         val left: Int get() = total - done
 
@@ -62,12 +64,16 @@ internal object OwnDesigns {
         val count: String get() = "$done/$total"
     }
 
-    /** The Next look of [list], all todos as the store gives them. [last] is the todo ticked last on the card, or null. */
-    fun nextTodos(list: List<Todo>, last: Long? = null): NextTodos = NextTodos(
+    /**
+     * The Next look of [list], all todos as the store gives them, or those of the card's [tag]. [last]
+     * is the todo ticked last on the card, or null.
+     */
+    fun nextTodos(list: List<Todo>, last: Long? = null, tag: String? = null): NextTodos = NextTodos(
         done = list.count { it.done },
         total = list.size,
         open = list.filter { !it.done }.sortedWith(compareBy({ it.rank }, { it.id })).take(OwnCards.MAX_TODOS),
         undo = last?.let { id -> list.firstOrNull { it.id == id && it.done } },
+        tag = tag,
     )
 
     /** "4 left", or "All done" when none is open. */
@@ -130,7 +136,7 @@ internal object OwnDesigns {
     fun nextSaid(t: NextTodos): String {
         val open = if (t.left > 0) "${t.left} open" else "nothing open"
         val next = t.next?.let { ". Next: ${it.text}" }.orEmpty()
-        return "Todos: $open, ${t.done} of ${t.total} done$next"
+        return "${TodoCardTag.title(t.tag)}: $open, ${t.done} of ${t.total} done$next"
     }
 
     /** The check's tap, and a row's: mark [todo] done. The words are the Plain card's ([OwnCards.todos]). */

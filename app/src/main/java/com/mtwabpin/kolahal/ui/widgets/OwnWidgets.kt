@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-14 Mon 12:57]
+// LAST_UPDATED: [2026-12-17 Thu 10:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -30,6 +30,7 @@ import com.mtwabpin.kolahal.productivity.Reminder
 import com.mtwabpin.kolahal.productivity.Repeat
 import com.mtwabpin.kolahal.productivity.Todo
 import com.mtwabpin.kolahal.productivity.TodoDue
+import com.mtwabpin.kolahal.productivity.TodoTags
 import com.mtwabpin.kolahal.terminal.AgendaRead
 import com.mtwabpin.kolahal.terminal.OwnData
 import com.mtwabpin.kolahal.terminal.OwnFeed
@@ -40,6 +41,7 @@ import com.mtwabpin.kolahal.ui.home.rememberNow
 import com.mtwabpin.kolahal.widgets.AgendaDays
 import com.mtwabpin.kolahal.widgets.Shortcut
 import com.mtwabpin.kolahal.widgets.Shortcuts
+import com.mtwabpin.kolahal.widgets.TodoCardTag
 import com.mtwabpin.kolahal.widgets.WidgetBase
 import com.mtwabpin.kolahal.widgets.WidgetJson
 import com.mtwabpin.kolahal.widgets.WidgetKind
@@ -290,15 +292,17 @@ internal object OwnCards {
      * open todo's due day at its end where there is room ("Tomorrow", "Today 18:30", [TodoDue.words]
      * from [today], the clock as [clock24] says). Only its text: no description. A tap on a row marks
      * its todo done, and a tap on a done row opens it again. The row names the todo by its id, which
-     * stays the same when the list changes.
+     * stays the same when the list changes. With a [tag] of its own ([TodoCardTag]), [list] is that tag's
+     * todos, and its title says it: "Todos · work".
      */
     fun todos(
         list: List<Todo>,
         kept: Set<Long> = emptySet(),
         today: LocalDate = LocalDate.now(),
         clock24: Boolean = false,
+        tag: String? = null,
     ): WidgetSpec.Rows = WidgetSpec.Rows(
-        base = WidgetBase(title = WidgetSource.builtinTitle(WidgetSource.TODOS)),
+        base = WidgetBase(title = TodoCardTag.title(tag)),
         items = todosShown(list, kept).take(MAX_TODOS).map { t ->
             WidgetSpec.Row(
                 title = t.text,
@@ -310,13 +314,20 @@ internal object OwnCards {
                 done = t.done,
             )
         },
-        empty = if (list.isEmpty()) "No todos yet" else "Nothing open",
+        empty = when {
+            list.isNotEmpty() -> "Nothing open"
+            tag != null -> "No todos tagged $tag"
+            else -> "No todos yet"
+        },
     )
 
-    /** The Todos card for a screen reader. Each row is an item of its own, so this only counts them. */
-    fun todosSaid(list: List<Todo>): String = when (val open = list.count { !it.done }) {
-        0 -> if (list.isEmpty()) "Todos: no todos yet" else "Todos: nothing open"
-        else -> "Todos: $open open"
+    /** The Todos card for a screen reader, with its [tag] when it has one. Each row is an item of its own, so this only counts them. */
+    fun todosSaid(list: List<Todo>, tag: String? = null): String {
+        val title = TodoCardTag.title(tag)
+        return when (val open = list.count { !it.done }) {
+            0 -> if (list.isEmpty()) "$title: no todos yet" else "$title: nothing open"
+            else -> "$title: $open open"
+        }
     }
 
     // ---- reminders --------------------------------------------------------------------------
@@ -465,11 +476,19 @@ private val LARGE = 150.dp
  * - [actions] takes the taps and the long-press. With null the card takes no touches: this is the
  *   Widgets screen.
  * - [agendaDays] are the days the Agenda card shows, its own ([AgendaDays.of]).
+ * - [todoTag] is the tag whose todos the Todos card shows, its own ([com.mtwabpin.kolahal.widgets.TodoCardTag]); null for all.
  */
 @Composable
-internal fun OwnWidget(id: String, height: Dp, actions: WidgetCardActions?, own: OwnFeed?, agendaDays: Int = AgendaDays.DEFAULT) {
+internal fun OwnWidget(
+    id: String,
+    height: Dp,
+    actions: WidgetCardActions?,
+    own: OwnFeed?,
+    agendaDays: Int = AgendaDays.DEFAULT,
+    todoTag: String? = null,
+) {
     when (id) {
-        WidgetSource.TODOS -> TodosWidget(height, actions, own)
+        WidgetSource.TODOS -> TodosWidget(height, actions, own, todoTag)
         WidgetSource.REMINDERS -> RemindersWidget(height, actions, own)
         WidgetSource.NOTES -> NotesWidget(height, actions, own)
         WidgetSource.SHORTCUTS -> ShortcutsWidget(height, actions, own)
@@ -690,8 +709,10 @@ private fun AgendaWidget(height: Dp, actions: WidgetCardActions?, own: OwnFeed?,
  *   ([OwnDesigns.nextTodos]). Undo opens the todo ticked last again, until the page is turned away.
  */
 @Composable
-private fun TodosWidget(height: Dp, actions: WidgetCardActions?, own: OwnFeed?) {
-    val list by (own?.todos ?: NOT_READ).collectAsStateWithLifecycle()
+private fun TodosWidget(height: Dp, actions: WidgetCardActions?, own: OwnFeed?, tag: String?) {
+    val all by (own?.todos ?: NOT_READ).collectAsStateWithLifecycle()
+    // With a tag of its own, only that tag's todos ([TodoTags.filter]).
+    val list = remember(all, tag) { all?.let { TodoTags.filter(it, tag) } }
     // The todos ticked here since the page came into view. They are forgotten when it is turned away.
     var kept by remember { mutableStateOf(emptySet<Long>()) }
     // The todo ticked last here, for the Next look's Undo. It is forgotten with [kept].
@@ -704,14 +725,14 @@ private fun TodosWidget(height: Dp, actions: WidgetCardActions?, own: OwnFeed?) 
         }
     }
     val clock24 = rememberClock24()
-    val spec = remember(list, kept, clock24) { list?.let { OwnCards.todos(it, kept, LocalDate.now(), clock24) } }
+    val spec = remember(list, kept, clock24, tag) { list?.let { OwnCards.todos(it, kept, LocalDate.now(), clock24, tag) } }
     val next = LocalWidgetLook.current.drawnFor(WidgetKind.LIST, WidgetSource.TODOS) == WidgetLook.NEXT
     // With no todos at all the card says so, in any look.
-    val design = remember(list, last, next) {
-        list?.takeIf { next && it.isNotEmpty() }?.let { OwnDesigns.nextTodos(it, last) }
+    val design = remember(list, last, next, tag) {
+        list?.takeIf { next && it.isNotEmpty() }?.let { OwnDesigns.nextTodos(it, last, tag) }
     }
     val description = remember(list, design) {
-        design?.let(OwnDesigns::nextSaid) ?: list?.let(OwnCards::todosSaid) ?: "Todos"
+        design?.let(OwnDesigns::nextSaid) ?: list?.let { OwnCards.todosSaid(it, tag) } ?: TodoCardTag.title(tag)
     }
     val body = remember(design) { design?.let(::nextTodosBody) }
     val onRowTap: (String) -> Unit = remember {
