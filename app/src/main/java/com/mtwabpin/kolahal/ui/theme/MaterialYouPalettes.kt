@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-22 Sun 23:10]
+// LAST_UPDATED: [2026-12-17 Thu 15:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.theme
 
@@ -134,14 +134,9 @@ fun paletteFrom(scheme: ColorScheme, variant: String = MaterialYou.NAME): Palett
  * always on the lighter background of `material-you-soft` or `material-you-tinted`.
  */
 internal fun legible(color: Color, toward: Color, on: Color): Color {
-    fun contrast(a: Color, b: Color): Float {
-        val (hi, lo) = listOf(a.luminance(), b.luminance()).sortedDescending()
-        return (hi + 0.05f) / (lo + 0.05f)
-    }
-
     var c = color
     var t = 0f
-    while (contrast(c, on) < 4f && t < 1f) {
+    while (contrastRatio(c, on) < 4f && t < 1f) {
         t += 0.1f
         c = lerp(color, toward, t)
     }

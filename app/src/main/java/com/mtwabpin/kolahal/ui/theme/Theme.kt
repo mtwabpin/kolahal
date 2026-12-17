@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-25 Wed 02:07]
+// LAST_UPDATED: [2026-12-17 Thu 15:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.theme
 
@@ -647,7 +647,9 @@ fun KolahalTheme(content: @Composable () -> Unit) {
             onSurface = p.fg,
             onBackground = p.fg,
             primary = p.prompt,
+            onPrimary = onColor(p.prompt, p),
             error = p.error,
+            onError = onColor(p.error, p),
         ),
         content = content,
     )

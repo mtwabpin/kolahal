@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-26 Thu 23:12]
+// LAST_UPDATED: [2026-12-17 Thu 15:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -19,7 +19,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -32,6 +31,7 @@ import androidx.compose.ui.unit.sp
 import androidx.graphics.shapes.CornerRounding
 import androidx.graphics.shapes.RoundedPolygon
 import com.mtwabpin.kolahal.status.Status
+import com.mtwabpin.kolahal.ui.theme.contrastRatio
 import com.mtwabpin.kolahal.ui.home.rememberNow
 import com.mtwabpin.kolahal.ui.home.rememberToday
 import com.mtwabpin.kolahal.widgets.WidgetLook
@@ -153,10 +153,7 @@ internal fun batteryPolygon(spec: WidgetSpec): RoundedPolygon? {
 // ---- reading on a fill -------------------------------------------------------------------------
 
 /** The contrast of two colors, from 1 to 21, as WCAG counts it. */
-internal fun inkContrast(a: Color, b: Color): Float {
-    val (hi, lo) = listOf(a.luminance(), b.luminance()).sortedDescending()
-    return (hi + 0.05f) / (lo + 0.05f)
-}
+internal fun inkContrast(a: Color, b: Color): Float = contrastRatio(a, b)
 
 /** The least contrast of a big number with what is behind it: WCAG's for large text. */
 internal const val INK_MIN = 3f

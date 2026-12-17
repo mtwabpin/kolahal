@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-24 Tue 19:16]
+// LAST_UPDATED: [2026-12-17 Thu 15:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.theme
 
@@ -14,10 +14,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** How far apart two colors are in brightness, from 1 (the same) to 21 (black on white). Text needs more than its background. */
-internal fun contrast(a: Color, b: Color): Float {
-    val (hi, lo) = listOf(a.luminance(), b.luminance()).sortedDescending()
-    return (hi + 0.05f) / (lo + 0.05f)
-}
+internal fun contrast(a: Color, b: Color): Float = contrastRatio(a, b)
 
 /** A palette's colored roles by name: every role but the background, the surface, the text and the muted text. */
 internal fun accents(p: Palette) = listOf(

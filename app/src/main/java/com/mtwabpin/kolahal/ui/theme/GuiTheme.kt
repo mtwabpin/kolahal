@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-22 Sun 23:10]
+// LAST_UPDATED: [2026-12-17 Thu 15:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.theme
 
@@ -49,25 +49,34 @@ private fun schemeOf(palette: Palette): ColorScheme =
         lastScheme = palette to it
     }
 
-/** Maps a terminal palette to a full Material color scheme (dark). */
+/**
+ * Maps a terminal palette to a full Material color scheme (dark).
+ * - Each on-color (the icon and text on a filled button, a FAB, a chip or a badge) is whichever of
+ *   the palette's background and text has the more contrast with its color ([onColor]): the
+ *   background on a light accent, the text on a dark one, as a light theme or a dark accent has.
+ */
 fun schemeFrom(p: Palette): ColorScheme {
+    val primaryContainer = lerp(p.bg, p.prompt, 0.30f)
+    val secondaryContainer = lerp(p.bg, p.info, 0.25f)
+    val tertiaryContainer = lerp(p.bg, p.work, 0.25f)
+    val errorContainer = lerp(p.bg, p.error, 0.25f)
     return darkColorScheme(
         primary = p.prompt,
-        onPrimary = p.bg,
-        primaryContainer = lerp(p.bg, p.prompt, 0.30f),
-        onPrimaryContainer = p.fg,
+        onPrimary = onColor(p.prompt, p),
+        primaryContainer = primaryContainer,
+        onPrimaryContainer = onColor(primaryContainer, p, container = true),
         secondary = p.info,
-        onSecondary = p.bg,
-        secondaryContainer = lerp(p.bg, p.info, 0.25f),
-        onSecondaryContainer = p.fg,
+        onSecondary = onColor(p.info, p),
+        secondaryContainer = secondaryContainer,
+        onSecondaryContainer = onColor(secondaryContainer, p, container = true),
         tertiary = p.work,
-        onTertiary = p.bg,
-        tertiaryContainer = lerp(p.bg, p.work, 0.25f),
-        onTertiaryContainer = p.fg,
+        onTertiary = onColor(p.work, p),
+        tertiaryContainer = tertiaryContainer,
+        onTertiaryContainer = onColor(tertiaryContainer, p, container = true),
         error = p.error,
-        onError = p.bg,
-        errorContainer = lerp(p.bg, p.error, 0.25f),
-        onErrorContainer = p.fg,
+        onError = onColor(p.error, p),
+        errorContainer = errorContainer,
+        onErrorContainer = onColor(errorContainer, p, container = true),
         background = p.bg,
         onBackground = p.fg,
         surface = p.bg,
@@ -90,6 +99,14 @@ fun schemeFrom(p: Palette): ColorScheme {
         scrim = Color.Black,
     )
 }
+
+/**
+ * What goes on [color] in palette [p]: its background or its text, whichever has the more contrast
+ * with it ([readableOn]). On a tie, the background on an accent and the text on a [container]: what
+ * each had before.
+ */
+internal fun onColor(color: Color, p: Palette, container: Boolean = false): Color =
+    if (container) readableOn(color, p.fg, p.bg) else readableOn(color, p.bg, p.fg)
 
 /** Segmented list rows use a raised container color, so each group looks like a set of rounded cards. */
 @Composable
