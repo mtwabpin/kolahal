@@ -85,6 +85,33 @@ function paramLines(source) {
 	return out;
 }
 
+/** What follows each `@image` in the header, in order. */
+function imageLines(source) {
+	const out = [];
+	for (const line of source.split(/\r\n|\r|\n/)) {
+		const m = DIRECTIVE.exec(line);
+		if (m && m[1].toLowerCase() === 'image') out.push(m[2].trim());
+	}
+	return out;
+}
+
+const IMAGE_LINE = /^([A-Za-z_]\w*)(?:\s+(.*))?$/;
+
+/**
+ * The photo an `@image` line says (ShaderMeta.Image): { name, label, size }, the uniform of its width and height
+ * being the name and `Size`. Null when it can't be read: no name, or one that Kolahal sets itself.
+ */
+export function readImage(said) {
+	const m = IMAGE_LINE.exec(said.trim());
+	if (!m) return null;
+	const name = m[1];
+	if (name === INPUT || name in KNOWN || `${name}Size` in KNOWN) return null;
+	const label = (m[2] ?? '').trim() || name[0].toUpperCase() + name.slice(1);
+	return { name, label, size: `${name}Size` };
+}
+
+const imageOf = (source) => { const first = imageLines(source)[0]; return first === undefined ? null : readImage(first); };
+
 const fps = (said) => { const n = int(said); return n !== null && n >= 1 && n <= FPS ? n : null; };
 const settles = (said) => { const n = float(said); return n !== null && n >= MIN_SETTLES && n <= MAX_SETTLES ? n : null; };
 const still = (said) => { const n = float(said); return n !== null && n >= 0 && n <= MAX_STILL ? n : null; };
@@ -184,13 +211,15 @@ export function parse(source) {
 		fps: tags.has('fps') ? fps(tags.get('fps')) : null,
 		settles: tags.has('settles') ? settles(tags.get('settles')) : null,
 		still: said('still') === null ? null : still(said('still')),
+		image: imageOf(source),
 	};
+	const isImage = (n) => meta.image !== null && (n === meta.image.name || n === meta.image.size);
 	meta.uses = (name) => all.some((u) => u.name === name);
 	meta.declared = (name) => all.find((u) => u.name === name);
 	/** The uniforms Kolahal sets for it, in its order. */
-	meta.sets = all.map((u) => u.name).filter((n) => n in KNOWN);
+	meta.sets = all.map((u) => u.name).filter((n) => n in KNOWN || isImage(n));
 	/** The uniforms it declares that nothing sets: each stays 0. */
-	meta.unset = all.map((u) => u.name).filter((n) => n !== INPUT && !(n in KNOWN) && !params.some((p) => p.name === n));
+	meta.unset = all.map((u) => u.name).filter((n) => n !== INPUT && !(n in KNOWN) && !isImage(n) && !params.some((p) => p.name === n));
 	meta.pace = pace(meta);
 	return meta;
 }
@@ -204,6 +233,9 @@ export function warnings(source) {
 	if (tags.has('settles') && settles(tags.get('settles')) === null)
 		out.push(`${quoted('settles', tags.get('settles'))}: write the seconds, from ${number(MIN_SETTLES)} to ${number(MAX_SETTLES)}`);
 	if (tags.has('still') && still(tags.get('still')) === null) out.push(`${quoted('still', tags.get('still'))}: write the seconds, from 0 to ${number(MAX_STILL)}`);
+	const images = imageLines(source);
+	if (images.length && readImage(images[0]) === null) out.push(`${quoted('image', images[0])}: write '@image photo Photo', a name that Kolahal doesn't set, then a label`);
+	for (const line of images.slice(1)) out.push(`${quoted('image', line)}: a shader takes one photo, so this line is left out`);
 	return out;
 }
 
@@ -215,11 +247,19 @@ export function problems(source) {
 	if (new TextEncoder().encode(source).length > MAX_BYTES) out.push(`the file is larger than ${MAX_BYTES / 1024} KB`);
 	const all = uniforms(source);
 	if (!all.some((u) => u.name === INPUT && u.type === 'shader' && !u.array)) out.push(`it needs 'uniform shader ${INPUT};', the surface it draws over`);
+	const image = imageOf(source);
 	for (const u of all) {
 		if (u.name === INPUT) continue;
 		const counts = KNOWN[u.name];
-		if (u.type === 'shader') out.push(`'${u.name}': the only shader input is ${INPUT}`);
+		const declared = `${u.type}${u.array ? '[]' : ''}`;
+		if (image && u.name === image.name) { if (u.type !== 'shader' || u.array) out.push(`'${u.name}' must be a shader, not ${declared}`); }
+		else if (image && u.name === image.size) { if (u.floats !== 2) out.push(`'${u.name}' must be a float2, not ${declared}`); }
+		else if (u.type === 'shader') out.push(`'${u.name}': the only shader inputs are ${INPUT} and a photo's ('// @image ${u.name} Photo')`);
 		else if (counts && !counts.includes(u.floats)) out.push(`'${u.name}' must be a ${typeNames(counts)}, not ${u.type}${u.array ? '[]' : ''}`);
+	}
+	if (image) {
+		if (!all.some((u) => u.name === image.name)) out.push(`'@image ${image.name}' needs 'uniform shader ${image.name};', the photo`);
+		if (!all.some((u) => u.name === image.size)) out.push(`'@image ${image.name}' needs 'uniform float2 ${image.size};', its size`);
 	}
 	const lines = paramLines(source);
 	if (lines.length > MAX_PARAMS) out.push(`it has ${lines.length} parameters, and can have ${MAX_PARAMS}`);
@@ -230,7 +270,7 @@ export function problems(source) {
 			out.push(`'@param ${line}' can't be read: write '@param amount 0.0..2.0 = 1.0 Title' or '@param shape a|b = a Title'`);
 			continue;
 		}
-		if (p.name in KNOWN || p.name === INPUT) out.push(`'${p.name}' can't be a parameter: Kolahal sets it`);
+		if (p.name in KNOWN || p.name === INPUT || (image && (p.name === image.name || p.name === image.size))) out.push(`'${p.name}' can't be a parameter: Kolahal sets it`);
 		else if (seen.has(p.name)) out.push(`the parameter '${p.name}' is there twice`);
 		else if (!all.some((u) => u.name === p.name && u.floats === 1)) out.push(`the parameter '${p.name}' needs 'uniform float ${p.name};'`);
 		seen.add(p.name);

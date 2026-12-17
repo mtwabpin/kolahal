@@ -852,6 +852,8 @@ const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 		let software = false;
 		let image: any = null;
 		let content: any = null;
+		// A photo's child (`@image`): the page has none to give, so it is clear, and the shader draws its empty state.
+		let noPhoto: any = null;
 		let dirty = true;
 		let contentDirty = true;
 		let lastDraw = 0;
@@ -1469,7 +1471,10 @@ const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 			}
 			let shader: any = null;
 			try {
-				shader = good.effect.makeShaderWithChildren(uniforms(good.meta, good.slots, good.effect.getUniformFloatCount()), [content]);
+				noPhoto ??= ck.Shader.MakeColor(ck.TRANSPARENT, ck.ColorSpace.SRGB);
+				// Each child in the order the shader declares them: the page, and a clear one for a photo.
+				const children = good.meta.uniforms.filter((u: any) => u.type === 'shader').map((u: any) => (u.name === 'content' ? content : noPhoto));
+				shader = good.effect.makeShaderWithChildren(uniforms(good.meta, good.slots, good.effect.getUniformFloatCount()), children);
 				paint.p.setShader(shader);
 				sk.drawRect(ck.LTRBRect(0, 0, size.w, size.h), paint.p);
 			} catch {
