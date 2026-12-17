@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 21:24]
+// LAST_UPDATED: [2026-12-17 Thu 22:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -30,6 +30,31 @@ class ShaderPhotoTest {
         assertNull(ShaderMeta.parse("uniform shader content;").image)
         assertTrue(ShaderMeta.problems(frame).isEmpty())
         assertTrue(ShaderMeta.warnings(frame).isEmpty())
+    }
+
+    /**
+     * A photo is optional unless the line's last word is `required`, which isn't part of the label. Any other word,
+     * `optional` too, is.
+     */
+    @Test
+    fun aLastWordRequiredMakesThePhotoRequired() {
+        fun image(line: String) = ShaderMeta.parse("$line\nuniform shader content;").image
+        assertEquals(false, ShaderMeta.parse(frame).image?.required)
+        assertEquals(ShaderMeta.Image("photo", "Photo", required = false), image("// @image photo Photo"))
+        assertEquals(ShaderMeta.Image("photo", "Photo", required = true), image("// @image photo Photo required"))
+        assertEquals(ShaderMeta.Image("photo", "Your photo", required = true), image("// @image photo Your photo required"))
+        assertEquals(ShaderMeta.Image("photo", "Your photo", required = true), image("// @image photo Your photo  REQUIRED "))
+        // Alone, it leaves the label to the name.
+        assertEquals(ShaderMeta.Image("photo", "Photo", required = true), image("// @image photo required"))
+        // Only the last word, and only the whole word.
+        assertEquals(ShaderMeta.Image("photo", "Required photo", required = false), image("// @image photo Required photo"))
+        assertEquals(ShaderMeta.Image("photo", "Photo notrequired", required = false), image("// @image photo Photo notrequired"))
+        assertEquals(ShaderMeta.Image("photo", "Photo optional", required = false), image("// @image photo Photo optional"))
+        // A uniform named so is still a name, not the word.
+        assertEquals(ShaderMeta.Image("required", "Required", required = false), image("// @image required"))
+        val required = frame.replace("// @image photo Your photo", "// @image photo Your photo required")
+        assertTrue(ShaderMeta.problems(required).isEmpty())
+        assertTrue(ShaderMeta.warnings(required).isEmpty())
     }
 
     /** Kolahal sets the photo and its size, so neither is left unset; Check lists them with the rest it sets. */

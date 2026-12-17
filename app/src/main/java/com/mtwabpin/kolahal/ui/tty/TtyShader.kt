@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 21:24]
+// LAST_UPDATED: [2026-12-17 Thu 22:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
@@ -454,8 +454,9 @@ private fun stillLayer(name: String, grid: TtyGrid, minute: Long): Modifier? {
     val battery = rememberShaderBattery(shader)
     val params = rememberLiveParams(shader)
     val corner = rememberWindowCorner()
-    // No photo here: a shader that takes one is no scene ([StatScenes.isScene]).
-    val inputs = remember(shader, grid) { ShaderInputs(shader, grid, 0, 0, params, shader.meta.once) { } }
+    // No photo on a card: one whose photo is optional draws as it does without one, in the theme's colors (a clear
+    // child, 0, 0), even when home has one; one that needs a photo is no scene ([StatScenes.isScene]).
+    val inputs = remember(shader, grid) { ShaderInputs(shader, grid, 0, 0, params, shader.meta.once) { }.apply { photo = null } }
     // A still that follows the day reads the minute as it draws ([ShaderInputs.effect]): a new minute draws it again.
     val day = remember(shader) { ShaderDay() }
     SideEffect { day.minute = minute.toInt() }

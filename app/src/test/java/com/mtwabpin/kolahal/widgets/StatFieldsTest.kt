@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 21:24]
+// LAST_UPDATED: [2026-12-17 Thu 22:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -43,11 +43,11 @@ class StatFieldsTest {
         assertEquals("my-sky", parse(mapOf("scene" to "my-sky")).scene)
         assertNull(parse(emptyMap()).scene)
         assertEquals(
-            "widget: scene crt is no scene: it works on the text, plays once or shows a photo; use a scene such as pond, rain, snowfall, dunes or mountains",
+            "widget: scene crt is no scene: it works on the text, plays once or needs a photo; use a scene such as pond, rain, snowfall, dunes or mountains",
             refused(mapOf("scene" to "crt"))
         )
         assertEquals(
-            "widget: scene hearts is no scene: it works on the text, plays once or shows a photo; use a scene such as pond, rain, snowfall, dunes or mountains",
+            "widget: scene hearts is no scene: it works on the text, plays once or needs a photo; use a scene such as pond, rain, snowfall, dunes or mountains",
             refused(mapOf("scene" to "hearts"))
         )
         assertEquals(
@@ -70,17 +70,35 @@ class StatFieldsTest {
 
     /**
      * The bundled shaders `widget.show` refuses as a scene are those that can't be a wallpaper (they work on the
-     * text, or they play once) and those that show a photo (`@image`): a card has none. Read from their headers.
+     * text, or they play once) and those that need a photo (`@image … required`): a card has none. Read from their
+     * headers. One whose photo is optional is a scene, drawn without it.
      */
     @Test
-    fun theShadersThatAreNoSceneAreTheOnesOnTextPlayedOnceOrWithAPhoto() {
+    fun theShadersThatAreNoSceneAreTheOnesOnTextPlayedOnceOrNeedingAPhoto() {
         val notScenes = ShaderCatalog.BUNDLED.filter { name ->
             val meta = ShaderMeta.parse(sourceFile("src/main/assets/shaders/$name.agsl").readText())
-            assertEquals(name, meta.text || meta.once != null || meta.image != null, !StatScenes.isScene(meta))
+            assertEquals(name, meta.text || meta.once != null || meta.image?.required == true, !StatScenes.isScene(meta))
             !StatScenes.isScene(meta)
         }
         assertEquals(notScenes.sorted(), StatScenes.NOT_SCENES.sorted())
+        assertTrue("photo-frame needs its photo", "photo-frame" in StatScenes.NOT_SCENES)
         StatScenes.WEATHER.forEach { assertTrue(it, it in ShaderCatalog.BUNDLED && StatScenes.problem(it) == null) }
+    }
+
+    /** Only a required photo keeps a shader off the cards: an optional one draws in the theme's colors there. */
+    @Test
+    fun anOptionalPhotoIsAScene() {
+        fun meta(line: String) = ShaderMeta.parse(
+            "// @requires 1.4.0\n$line\nuniform shader content;\nuniform shader photo;\nuniform float2 photoSize;\n" +
+                "half4 main(float2 p) { return content.eval(p); }",
+        )
+        assertTrue(StatScenes.isScene(meta("// @image photo Photo")))
+        assertTrue(StatScenes.isScene(meta("// @image photo Your photo")))
+        assertTrue(StatScenes.isScene(meta("")))
+        assertTrue(!StatScenes.isScene(meta("// @image photo Photo required")))
+        assertTrue(!StatScenes.isScene(meta("// @image photo required")))
+        // It works on the text: no scene, with or without a photo.
+        assertTrue(!StatScenes.isScene(meta("// @text\n// @image photo Photo")))
     }
 
     /** Poster is offered for the kinds with one value to make large, and for a widget whose kind isn't known yet. */

@@ -2,7 +2,7 @@
 // @description A photo of yours in a frame on the wall behind the text, with a mat around it and glass over it
 // @suits dark good, light good, wallpaper good
 // @requires 1.4.0
-// @image photo Photo
+// @image photo Photo required
 // @param frame wood|gilt|white|black|theme = wood Frame
 // @param shape photo|portrait|square|landscape = photo Shape
 // @param size 0.3..1.0 = 0.75 Size

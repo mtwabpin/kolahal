@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 21:24]
+// LAST_UPDATED: [2026-12-17 Thu 22:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -16,7 +16,9 @@ package com.mtwabpin.kolahal.shader
  * - `// @still 41.5`: the moment, in seconds of `time`, where a picture of it starts (Lab's pictures). A line that
  *   can't be read is left out too;
  * - `// @image photo Photo`: a photo the user picks for it ([Image]), drawn through `uniform shader photo;` with
- *   its size in `uniform float2 photoSize;`. One for now: a second line is left out ([warnings]);
+ *   its size in `uniform float2 photoSize;`. Optional: without one it draws in the theme's colors; a last word
+ *   `required` (`// @image photo Photo required`) says it means little without one. One for now: a second line is
+ *   left out ([warnings]);
  * - the uniforms it declares. The host sets the ones it knows ([KNOWN]); it skips the rest.
  *
  * Pure: the compiler runs in [Shaders.compile], on Android 13 and newer.
@@ -56,8 +58,11 @@ class ShaderMeta private constructor(
      * (`uniform shader photo;`, sampled in the photo's own pixels), and the [label] its row shows in the
      * shader's settings. Its width and height in px are in [size] (`uniform float2 photoSize;`): 0, 0 while
      * none is chosen, and the shader draws without one ([ShaderImages]).
+     * - Optional (the default): without one it draws its own look in the theme's colors, so a widget card can draw it.
+     * - [required] (`// @image photo Photo required`): it means little without one, as a frame with nothing in it.
+     *   It is no card scene ([com.mtwabpin.kolahal.widgets.StatScenes.isScene]).
      */
-    data class Image(val name: String, val label: String) {
+    data class Image(val name: String, val label: String, val required: Boolean = false) {
         /** The uniform of its width and height: the name and `Size`. */
         val size: String get() = name + SIZE
     }
@@ -159,6 +164,9 @@ class ShaderMeta private constructor(
         const val IMAGE = "image"
         const val SIZE = "Size"
 
+        /** The last word of an `@image` line that makes its photo required ([Image.required]). */
+        const val REQUIRED = "required"
+
         /** The most a file may have, in bytes: far more than any shader needs. */
         const val MAX_BYTES = 64 * 1024
 
@@ -200,6 +208,7 @@ class ShaderMeta private constructor(
         private val DIRECTIVE = Regex("""^\s*//\s*@([A-Za-z]+)\b[ \t]*(.*)$""")
         private val ERROR = Regex("""error:\s*(\d+):\s*([^\n]*)""")
         private val IMAGE_LINE = Regex("""^([A-Za-z_]\w*)(?:\s+(.*))?$""")
+        private val REQUIRED_WORD = Regex("""(?:^|\s)$REQUIRED$""", RegexOption.IGNORE_CASE)
 
         fun parse(source: String): ShaderMeta {
             val tags = directives(source)
@@ -231,14 +240,18 @@ class ShaderMeta private constructor(
 
         /**
          * The photo an `@image` line says ([Image]): its uniform's name, then the words of its label (the name with a
-         * capital without any). Null when it can't be read: no name, or one that Kolahal sets itself.
+         * capital without any), and a last word `required` ([Image.required]), which isn't part of the label. Null when
+         * it can't be read: no name, or one that Kolahal sets itself.
          */
         internal fun image(said: String): Image? {
             val m = IMAGE_LINE.find(said.trim()) ?: return null
             val name = m.groupValues[1]
             if (name == INPUT || name in KNOWN || (name + SIZE) in KNOWN) return null
-            val label = m.groupValues[2].trim().ifEmpty { name.replaceFirstChar(Char::titlecase) }
-            return Image(name, label)
+            val words = m.groupValues[2].trim()
+            val required = REQUIRED_WORD.containsMatchIn(words)
+            val label = (if (required) words.replace(REQUIRED_WORD, "") else words).trim()
+                .ifEmpty { name.replaceFirstChar(Char::titlecase) }
+            return Image(name, label, required)
         }
 
         /** What follows each `@image` in the header, in order. */
