@@ -128,7 +128,7 @@ Some plugins keep a status line (weather, countdown, cricket and others). To sho
 pin the plugin: run `plugin pin weather`, or long-press the line.
 
 Twenty-four plugins have a [widget](#widgets) for the widgets page (weather, hn, countdown and others),
-and four [templates](#templates), each in Lua and in JavaScript, show how to make your own. Twenty-one
+and four [templates](#templates), each in Lua and in JavaScript, show how to make your own. Twenty-two
 have a [page](#pages) of their own, with more than their widget holds; template-page shows how to make one.
 
 None of the network plugins need an API key.
@@ -216,7 +216,7 @@ Twenty-four plugins have a [widget](/scripting/overview/#widgets): a card on the
 | [hn](#hn) | the first 8 stories of the front page, with their points | on a row: opens the story; elsewhere: opens its [page](#pages) |
 | [headlines](#headlines) | the newest items of a feed you choose | on a row: opens the item; elsewhere: opens its [page](#pages) |
 | [releases](#releases) | each watched repository, with its newest release and how old it is | on a row: opens the release; elsewhere: opens its [page](#pages) |
-| [quote](#quote) | the last quote, and who said it | fetches a new quote |
+| [quote](#quote) | the last quote, and who said it | opens its [page](#pages); **New quote** in its menu fetches another |
 | [xkcd](#xkcd) | the latest comic, with its number and title under it | opens its [page](#pages) |
 | [countdown](#countdown) | the days to your nearest saved date | opens its [page](#pages) |
 | [cricket](#cricket) | the followed match: a row for each side with its score and overs, how it stands, and in a chase the runs against the target as a bar | opens its [page](#pages) |
@@ -270,7 +270,7 @@ turns to the log.
 
 ## Pages
 
-Twenty-one plugins have a [page](/scripting/api/#pages): a page of their own in Kolahal's pages
+Twenty-two plugins have a [page](/scripting/api/#pages): a page of their own in Kolahal's pages
 window, with more than their widget holds, such as a month of a habit or the whole front page. To
 open one:
 
@@ -296,6 +296,7 @@ page. A typed command writes to the log: `weather today` writes what the page sh
 | [crypto](#crypto) | its coins with their prices and the day's change, and a line for each of the first 3, over 24 hours or 7 days | a tap beside the coins |
 | [webnumber](#webnumber) | the number now with its change and the average of its last 60 readings, and a line of them that calls out the lowest and the highest | a tap |
 | [xkcd](#xkcd) | the comic whole, with its title text; the comic before and after, and a random one | a tap |
+| [quote](#quote) | the whole quote, which the card may cut, and who said it; **New quote** fetches another, and the card shows it too | a tap |
 | [countdown](#countdown) | the countdowns to come and the past ones, in two lists, each with its day and the days to it or since it, and which comes next; **Add** saves one | a tap |
 | [cricket](#cricket) | the followed match large, and the other matches ESPN's score panel has, in lists of live matches, results and matches to come; a tap on a match opens its own page | a tap |
 | [football](#football) | the followed match large, and the league's other matches of the day, those on now first; a tap on a match opens its own page, with its goals; the day before and after | a tap |
@@ -522,7 +523,9 @@ there.
 ## quote
 
 **Quote of the day** from ZenQuotes. Long-press to copy it. At its daily time, it also sends the
-quote as a notification.
+quote as a notification. A tap on its card opens its [page](#pages) with the whole quote, which
+the card may cut, and **New quote** there or in the card's menu (a long-press) fetches another.
+`gui quote` opens the page too.
 
 ## countdown
 
