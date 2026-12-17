@@ -280,9 +280,9 @@ half4 main(float2 xy) {
             float3 pic;
             float share = clamp(0.5 - hole, 0.0, 1.0);
             if (hasPhoto) {
-                // Cover: one scale for both sides, the larger, so the photo fills the opening and is cropped
+                // Cover: one scale for both sides, the smaller, so the photo fills the opening and is cropped
                 // from the middle. Four lookups a quarter pixel apart.
-                float k = max(photoSize.x / (2.0 * holeHalf.x), photoSize.y / (2.0 * holeHalf.y));
+                float k = min(photoSize.x / (2.0 * holeHalf.x), photoSize.y / (2.0 * holeHalf.y));
                 float2 at = 0.5 * photoSize + h * k;
                 float t = 0.25 * k;
                 float2 lo = float2(0.5);
