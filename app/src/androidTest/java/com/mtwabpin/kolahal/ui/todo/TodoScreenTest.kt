@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-14 Mon 13:00]
+// LAST_UPDATED: [2026-12-17 Thu 10:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.todo
 
@@ -45,8 +45,8 @@ import java.time.LocalTime
 /**
  * Todo (`gui todo`): adding with Enter or Add, a long todo that wraps, a tap that ticks and unticks,
  * the folded Done group, the edit sheet (a day, a time and Remind me), Pin to top, Move down, Set
- * date…, Sort by due date, Delete with Undo, Delete finished with Undo, the search, and the list
- * following a write made elsewhere. Todos of the test hold [MARK].
+ * date…, Sort by due date, Delete with Undo, Delete finished with Undo, the search, tags typed as `#tag` and
+ * the tag picker, and the list following a write made elsewhere. Todos of the test hold [MARK].
  */
 @RunWith(AndroidJUnit4::class)
 class TodoScreenTest {
@@ -62,6 +62,7 @@ class TodoScreenTest {
     private val logs = LogRepository.get(app)
     private var logStart = 0L
     private var sortBefore = TodoSort.CUSTOM
+    private var tagBefore: String? = null
     private lateinit var vm: TodoViewModel
 
     @Before
@@ -69,6 +70,8 @@ class TodoScreenTest {
         logStart = logs.maxId()
         sortBefore = store.sort()
         store.setSort(TodoSort.CUSTOM)
+        tagBefore = store.tag()
+        store.setTag(null)
         clean()
     }
 
@@ -76,6 +79,7 @@ class TodoScreenTest {
     fun tearDown() {
         clean()
         store.setSort(sortBefore)
+        store.setTag(tagBefore)
         logs.recent(200).filter { it.id > logStart }.forEach { logs.delete(it.id) }
     }
 
@@ -413,6 +417,80 @@ class TodoScreenTest {
         compose.waitForText("$MARK edited elsewhere")
         store.remove(id)
         compose.waitFor("removed elsewhere") { gone("$MARK edited elsewhere") }
+    }
+
+    /**
+     * `#` typed in the add field shows the tags that start so over it; a tap completes the word, and
+     * Enter adds the todo with that tag, the word out of its text. Its row shows the tag as a chip.
+     */
+    @Test
+    fun aHashTagTypedTagsTheTodoAndTheRowSuggestsIt() {
+        store.add("$MARK seed", tags = listOf("tdtesterrands"))
+        show()
+        compose.waitForText("$MARK seed")
+        val field = compose.onNodeWithTag("todo-add")
+        field.performClick()
+        field.performTextInput("$MARK milk #tdtesterr")
+        compose.waitFor("the suggestion") {
+            compose.onAllNodes(hasTestTag("todo-tag-suggestion-tdtesterrands")).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("todo-tag-suggestion-tdtesterrands").performClick()
+        compose.waitFor("the word completed") {
+            compose.onAllNodes(hasTestTag("todo-tag-suggestions")).fetchSemanticsNodes().isEmpty()
+        }
+        field.assertIsFocused()
+        field.performImeAction()
+        waitUntil("added with its tag") { mine().any { it.text == "$MARK milk" && it.tags == listOf("tdtesterrands") } }
+        val id = mine().single { it.text == "$MARK milk" }.id
+        compose.waitFor("its chip") {
+            compose.onAllNodes(hasTestTag("todo-tag-$id-tdtesterrands"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        // "Room #4" is text.
+        field.performTextInput("$MARK room #4")
+        field.performImeAction()
+        waitUntil("added as typed") { mine().any { it.text == "$MARK room #4" && it.tags.isEmpty() } }
+    }
+
+    /**
+     * The tag picker, left of the add field: a tag shows only its todos, Done too; a todo added then
+     * gets that tag; the pick is remembered; All tags shows them all again.
+     */
+    @Test
+    fun theTagPickerShowsOneTagsTodos() {
+        val work = store.add("$MARK report", tags = listOf("tdtestwork"))
+        val done = store.add("$MARK slides", tags = listOf("tdtestwork"))
+        store.setDone(done, true)
+        store.add("$MARK garden", tags = listOf("tdtesthome"))
+        store.add("$MARK plain")
+        show()
+        compose.waitForText("$MARK plain")
+        compose.onNodeWithTag("todo-tag-picker").performClick()
+        compose.waitFor("the menu") {
+            compose.onAllNodes(hasTestTag("todo-tag-menu-tdtestwork")).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("todo-tag-menu-tdtestwork").performClick()
+        waitUntil("remembered") { store.tag() == "tdtestwork" }
+        compose.waitFor("only its todos") { gone("$MARK plain") && gone("$MARK garden") }
+        compose.onNodeWithText("$MARK report").assertExists()
+        compose.onNodeWithContentDescription("Tag: tdtestwork").assertExists()
+        openDone()
+        compose.waitForText("$MARK slides")
+
+        val field = compose.onNodeWithTag("todo-add")
+        field.performClick()
+        field.performTextInput("$MARK call")
+        field.performImeAction()
+        waitUntil("added with the tag") { mine().any { it.text == "$MARK call" && it.tags == listOf("tdtestwork") } }
+        compose.waitForText("$MARK call")
+
+        compose.onNodeWithTag("todo-tag-picker").performClick()
+        compose.waitFor("the menu") {
+            compose.onAllNodes(hasTestTag("todo-tag-menu-all")).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("todo-tag-menu-all").performClick()
+        waitUntil("all") { store.tag() == null }
+        compose.waitForText("$MARK plain")
+        assertTrue(mine().any { it.id == work })
     }
 
     companion object {

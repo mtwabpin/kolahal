@@ -1,10 +1,12 @@
-// LAST_UPDATED: [2026-12-14 Mon 12:57]
+// LAST_UPDATED: [2026-12-17 Thu 10:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.todo
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.FlowRow
@@ -18,27 +20,34 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.material3.BottomAppBarDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenuPopup
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.InputChip
+import androidx.compose.material3.InputChipDefaults
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.SelectableDropdownMenuItem
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
@@ -58,6 +67,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -75,6 +85,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextDecoration
@@ -89,8 +100,10 @@ import com.mtwabpin.kolahal.currentHaptics
 import com.mtwabpin.kolahal.data.SearchWords
 import com.mtwabpin.kolahal.productivity.Todo
 import com.mtwabpin.kolahal.productivity.TodoDue
+import com.mtwabpin.kolahal.productivity.TodoOrder
 import com.mtwabpin.kolahal.productivity.TodoSort
 import com.mtwabpin.kolahal.productivity.TodoStore
+import com.mtwabpin.kolahal.productivity.TodoTags
 import com.mtwabpin.kolahal.terminal.TodoViewModel
 import com.mtwabpin.kolahal.ui.CommandScreen
 import com.mtwabpin.kolahal.ui.EmptyNote
@@ -108,8 +121,8 @@ import com.mtwabpin.kolahal.ui.theme.segShapes
 import com.mtwabpin.kolahal.ui.widgets.rememberClock24
 import java.time.LocalDate
 
-/** What the window reads of the store at once: the todos in the list's order, and the sort that made it. */
-private data class TodoRead(val todos: List<Todo>, val sort: TodoSort)
+/** What the window reads of the store at once: the todos in the list's order, the sort that made it, and the tag picked ([TodoStore.tag]). */
+private data class TodoRead(val todos: List<Todo>, val sort: TodoSort, val tag: String?)
 
 /**
  * Todo (`gui todo`), in its window of its own ([TodoActivity]): the todo list in the list's order
@@ -118,12 +131,19 @@ private data class TodoRead(val todos: List<Todo>, val sort: TodoSort)
  * - The pinned todos come first, each with a pin; then the others, each with a handle to drag it
  *   to its place (with Sort on Custom); then Done · 3, folded until a tap opens it.
  * - A row wraps its text, shows its due day as a chip at its end ("Tomorrow", "Today 18:30", in
- *   the error color from Yesterday back, with a bell when it has a reminder), and two lines of its
- *   description under it, dimmed.
+ *   the error color from Yesterday back, with a bell when it has a reminder), then its tags as
+ *   small chips outlined in the accent ([TagChip]), and two lines of its description under it, dimmed.
+ * - Tags: a word typed as `#errands` in the field tags the todo and leaves its text ([TodoTags.split]).
+ *   While one is typed, the tags that start so show in a row over the field ([TagSuggestions]); a tap
+ *   completes it. Left of the field, the tag picker ([TagPicker]): All tags, or one tag, each with its
+ *   open todos; the list then has only that tag's todos, the pinned ones on top, Done after. A todo
+ *   added while a tag is picked gets that tag. The pick is remembered ([TodoStore.tag]). With no tags
+ *   at all there is no picker.
  * - Sort: Custom, your order, or By due date: the dated ones first, the overdue at the top, then
  *   the others in your order. The pinned ones stay on top in both. It is remembered ([TodoStore.sort]).
  * - Search turns the field into a search, as Notes' list has ([SearchField]): it keeps the todos that
- *   have every word typed in their text or description ([SearchWords]), the finished ones shown too.
+ *   have every word typed in their text, description or tags ([SearchWords]), the finished ones shown
+ *   too, whatever tag is picked.
  *   Its × closes it, and so does Back, and the add field comes back.
  * - A tap on a row ticks it or unticks it, as the widget and the log do.
  * - A long press on a row opens its menu: Pin to top or Unpin, Set date…, Edit (the sheet,
@@ -137,9 +157,13 @@ internal fun TodoScreen(vm: TodoViewModel, onClose: () -> Unit) {
     val context = LocalContext.current
     val store = remember { TodoStore.get(context) }
     val changes by store.changes.collectAsStateWithLifecycle()
-    val read by produceIo<TodoRead?>(null, changes, what = "Todos") { TodoRead(store.all(), store.sort()) }
+    val read by produceIo<TodoRead?>(null, changes, what = "Todos") { TodoRead(store.all(), store.sort(), store.tag()) }
     val todos = read?.todos
     val sort = read?.sort ?: TodoSort.CUSTOM
+    // The tag picked, while a todo has it; the tags for the picker, each with its open todos; the tags, most used first, to complete one typed.
+    val tag = todos?.let { TodoTags.shown(it, read?.tag) }
+    val tagCounts = remember(todos) { todos?.let(TodoTags::openCounts).orEmpty() }
+    val known = remember(todos) { todos?.let(TodoTags::byUse).orEmpty() }
     val clock24 = rememberClock24()
     val today = remember(read) { LocalDate.now() }
     val snackbar = rememberNoticeSnackbar(vm.notices.current)
@@ -152,17 +176,27 @@ internal fun TodoScreen(vm: TodoViewModel, onClose: () -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     var doneOpen by rememberSaveable { mutableStateOf(false) }
     val words = SearchWords.of(query)
-    val shown = todos?.filter { SearchWords.allIn(words, listOfNotNull(it.text, it.description)) }
+    // A search looks through every todo; else the list has the tag's, or all of them.
+    val shown = if (searching) todos?.filter { SearchWords.allIn(words, listOfNotNull(it.text, it.description) + it.tags) }
+    else todos?.let { TodoTags.filter(it, tag) }
     val closeSearch = {
         searching = false
         query = ""
     }
     val searchFocus = remember { FocusRequester() }
     LaunchedEffect(searching) { if (searching) runCatching { searchFocus.requestFocus() } }
+    val canAdd = TodoTags.split(field.text.toString()).text.isNotBlank()
     val addTodo = {
-        actions.add(field.text.toString())
-        field.clearText()
+        if (canAdd) {
+            actions.add(field.text.toString(), tag)
+            field.clearText()
+        }
     }
+    // The tag being typed at the cursor, while the field has the focus, and the tags it may be.
+    var fieldFocused by remember { mutableStateOf(false) }
+    val typing = if (searching || !fieldFocused || !field.selection.collapsed) null
+    else TodoTags.typing(field.text.toString(), field.selection.end)
+    val suggestions = typing?.let { TodoTags.suggested(known, field.text.toString(), it) }.orEmpty()
 
     // A drag moves the open todos that are not pinned, with Sort on Custom and no search.
     val canDrag = sort == TodoSort.CUSTOM && !searching
@@ -215,7 +249,7 @@ internal fun TodoScreen(vm: TodoViewModel, onClose: () -> Unit) {
         if (!searching) Button(
             onClick = { addTodo() },
             shapes = ButtonDefaults.shapes(),
-            enabled = field.text.isNotBlank(),
+            enabled = canAdd,
             modifier = Modifier
                 .heightIn(min = 48.dp)
                 .testTag("todo-add-button"),
@@ -273,8 +307,14 @@ internal fun TodoScreen(vm: TodoViewModel, onClose: () -> Unit) {
         // Docked at the bottom like a chat box: Enter or Add adds the item and keeps the keyboard up,
         // with the field right on it, for the next one. It wraps a long todo over up to 4 lines; a
         // todo has no line breaks, so Enter adds rather than starting a line. The search takes its
-        // place while it is open.
+        // place while it is open. The tag picker is left of the field, while there are tags.
         field = {
+            if (!searching && tagCounts.isNotEmpty()) TagPicker(
+                tag,
+                tagCounts,
+                open = todos.orEmpty().count { !it.done },
+                onPick = actions::showTag,
+            )
             if (searching) SearchField(
                 query = query,
                 onQuery = { query = it },
@@ -288,8 +328,11 @@ internal fun TodoScreen(vm: TodoViewModel, onClose: () -> Unit) {
                     .testTag("todo-search"),
             ) else TextField(
                 state = field,
-                placeholder = { Text("Add a todo") },
-                leadingIcon = { Icon(painterResource(R.drawable.ic_add), null) },
+                placeholder = { Text("Add a todo", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                // Its room goes to the picker when there is one.
+                leadingIcon = if (tagCounts.isEmpty()) {
+                    { Icon(painterResource(R.drawable.ic_add), null) }
+                } else null,
                 inputTransformation = OneLine,
                 lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 1, maxHeightInLines = 4),
                 keyboardOptions = KeyboardOptions(
@@ -308,9 +351,24 @@ internal fun TodoScreen(vm: TodoViewModel, onClose: () -> Unit) {
                             true
                         } else false
                     }
+                    .onFocusChanged { fieldFocused = it.isFocused }
                     .semantics { contentDescription = "Add a todo" }
                     .testTag("todo-add"),
             )
+        },
+        // Over the field, while a tag is typed: the tags it may be.
+        aboveBar = if (suggestions.isEmpty()) null else {
+            {
+                TagSuggestions(suggestions) { picked ->
+                    val now = field.text.toString()
+                    val at = TodoTags.typing(now, field.selection.end) ?: return@TagSuggestions
+                    val (text, cursor) = TodoTags.complete(now, at, picked)
+                    field.edit {
+                        replace(0, length, text)
+                        selection = TextRange(cursor)
+                    }
+                }
+            }
         },
         actions = addButton,
     ) { padding ->
@@ -387,7 +445,11 @@ internal fun TodoScreen(vm: TodoViewModel, onClose: () -> Unit) {
                     onPin = { actions.setPinned(todo, it) },
                     onSetDate = { dating = todo },
                     onEdit = { editing = todo },
-                    onMove = { by -> actions.move(todo, by) },
+                    onMove = { by ->
+                        // With a tag picked, among the todos shown: the others keep their places.
+                        if (tag == null) actions.move(todo, by)
+                        else TodoOrder.moved((if (todo.pinned) pinned else others).map { it.id }, todo.id, by)?.let(actions::reorder)
+                    },
                     onDelete = { actions.delete(todo) },
                 )
             }
@@ -474,8 +536,8 @@ internal val OneLine = InputTransformation {
 }
 
 /**
- * One todo: a checkbox, its text, wrapped, with its due chip at its end ([DueChip]), and its
- * description under it, two lines at most, dimmed; struck through and dimmed once it is finished.
+ * One todo: a checkbox, its text, wrapped, with its due chip at its end ([DueChip]) and its tags after it
+ * ([TagChip]), and its description under it, two lines at most, dimmed; struck through and dimmed once it is finished.
  * At its end, the handle to drag it ([handle]), or a pin when it is pinned. A tap ticks or
  * unticks it; a long press opens its menu ([TodoMenu]). A screen reader has Move up and Move down
  * on it too, where it can move.
@@ -556,7 +618,7 @@ private fun TodoRow(
                 .semantics { customActions = moves }
                 .testTag("todo-${todo.id}"),
         ) {
-            // The chip follows the text on its last line when there is room, else on a line of its own.
+            // The chips follow the text on its last line when there is room, else on a line of their own.
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -573,6 +635,15 @@ private fun TodoRow(
                         .align(Alignment.CenterVertically)
                         .testTag("todo-due-${todo.id}"),
                 )
+                todo.tags.forEach { t ->
+                    TagChip(
+                        t,
+                        dimmed = todo.done,
+                        modifier = Modifier
+                            .align(Alignment.CenterVertically)
+                            .testTag("todo-tag-${todo.id}-$t"),
+                    )
+                }
             }
         }
         TodoMenu(
@@ -750,3 +821,111 @@ private fun todoColors() = ListItemDefaults.segmentedColors(
     selectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
     selectedLeadingContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
 )
+
+/**
+ * A todo's tag as a small chip after its text: the tag in the accent's second color, outlined in it,
+ * as the due chip is drawn ([DueChip]); dimmed on a finished todo ([dimmed]).
+ */
+@Composable
+internal fun TagChip(tag: String, dimmed: Boolean = false, modifier: Modifier = Modifier) {
+    val color = if (dimmed) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.secondary
+    Text(
+        tag,
+        style = MaterialTheme.typography.labelMedium,
+        color = color,
+        maxLines = 1,
+        modifier = modifier
+            .border(1.dp, color.copy(alpha = 0.6f), MaterialTheme.shapes.small)
+            .padding(horizontal = 8.dp, vertical = 2.dp)
+            .semantics { contentDescription = "Tag $tag" },
+    )
+}
+
+/**
+ * The tag picker, left of the add field: the tag picked ([tag]), or All tags, with a chevron. A tap
+ * opens its menu: All tags with the [open] todos, then each tag of [counts] with its open todos. A
+ * pick shows only that tag's todos ([onPick]; null for all of them).
+ */
+@Composable
+private fun TagPicker(tag: String?, counts: List<Pair<String, Int>>, open: Int, onPick: (String?) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        FilledTonalButton(
+            onClick = { expanded = true },
+            shapes = ButtonDefaults.shapes(),
+            contentPadding = ButtonDefaults.contentPaddingFor(ButtonDefaults.MinHeight, hasEndIcon = true),
+            modifier = Modifier
+                .heightIn(min = 48.dp)
+                .widthIn(max = 144.dp)
+                .semantics { contentDescription = "Tag: " + (tag ?: "all tags") }
+                .testTag("todo-tag-picker"),
+        ) {
+            Text(tag ?: "All tags", maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            Icon(
+                painterResource(R.drawable.ic_expand_more),
+                contentDescription = null,
+                modifier = Modifier
+                    .padding(start = 4.dp)
+                    .size(18.dp),
+            )
+        }
+        DropdownMenuPopup(expanded = expanded, onDismissRequest = { expanded = false }) {
+            DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
+                // The theme's accent, as Sort has it.
+                val colors = MenuDefaults.selectableItemColors(
+                    selectedContainerColor = MaterialTheme.colorScheme.primary,
+                    selectedTextColor = MaterialTheme.colorScheme.onPrimary,
+                )
+                val choices = listOf<Pair<String?, Int>>(null to open) + counts
+                choices.forEachIndexed { i, (choice, count) ->
+                    SelectableDropdownMenuItem(
+                        selected = choice == tag,
+                        onClick = {
+                            expanded = false
+                            if (choice != tag) onPick(choice)
+                        },
+                        text = { Text(choice ?: "All tags", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        trailingContent = { Text(count.toString(), style = MaterialTheme.typography.labelMedium) },
+                        shapes = MenuDefaults.itemShape(i, choices.size),
+                        colors = colors,
+                        modifier = Modifier.testTag("todo-tag-menu-" + (choice ?: "all")),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Over the add field while a tag is typed: the tags it may be ([TodoTags.suggested]), as chips in a
+ * row that scrolls sideways. A tap completes the word to the tag ([onPick]), and the keyboard stays.
+ */
+@Composable
+private fun TagSuggestions(tags: List<String>, onPick: (String) -> Unit) {
+    Surface(color = BottomAppBarDefaults.containerColor, modifier = Modifier.fillMaxWidth()) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 4.dp)
+                .testTag("todo-tag-suggestions"),
+        ) {
+            tags.forEach { t ->
+                InputChip(
+                    selected = false,
+                    onClick = { onPick(t) },
+                    label = { Text("#$t") },
+                    shapes = InputChipDefaults.shapes(),
+                    colors = InputChipDefaults.inputChipColors(labelColor = MaterialTheme.colorScheme.secondary),
+                    border = InputChipDefaults.inputChipBorder(
+                        enabled = true,
+                        selected = false,
+                        borderColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.6f),
+                    ),
+                    modifier = Modifier.testTag("todo-tag-suggestion-$t"),
+                )
+            }
+        }
+    }
+}

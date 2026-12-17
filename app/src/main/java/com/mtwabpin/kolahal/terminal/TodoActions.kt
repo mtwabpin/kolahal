@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 10:37]
+// LAST_UPDATED: [2026-12-17 Thu 10:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -37,12 +37,14 @@ class TodoActions(context: Context, private val scope: CoroutineScope, private v
 
     /**
      * Adds [text] as an open todo, last in your order, tagged with the tags typed in it (`Buy milk
-     * #errands`, [TodoTags.split]). Text that is blank, or only tags, adds nothing; a line break is a space.
+     * #errands`, [TodoTags.split]), and with [tag] (the one the window shows) too. Text that is blank,
+     * or only tags, adds nothing; a line break is a space.
      */
-    fun add(text: String) {
+    fun add(text: String, tag: String? = null) {
         val typed = TodoTags.split(oneLine(text))
         if (typed.text.isEmpty()) return
-        write { store.add(typed.text, tags = typed.tags) }
+        val tags = TodoTags.merged(typed.tags, listOfNotNull(tag))
+        write { store.add(typed.text, tags = tags) }
     }
 
     /** Ticks [todo], or unticks it when it is ticked. */

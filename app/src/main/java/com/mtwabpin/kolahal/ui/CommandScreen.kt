@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:37]
+// LAST_UPDATED: [2026-12-17 Thu 10:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -37,6 +37,8 @@ import com.mtwabpin.kolahal.ui.theme.GuiTheme
  *   [fabFloats] it floats above the bar instead.
  * - [titleActions]: actions that stay in the top bar, beside the title. For an editor's page.
  * - [bottomBar]: other controls at the bottom, as the Feeds window has. A snackbar shows above them.
+ * - [aboveBar]: a row over the bar, while it is given: Todo's tags to complete the one being typed.
+ *   It comes and goes with the bar's motion, the list making room for it.
  * - [searchBar]: while it is given, it takes the top bar's place: an open search, as the Feeds
  *   window has ([SearchTopBar]). Back still calls [onBack]: the page closes its search there.
  * - The page makes room for the keyboard: the bars at the bottom sit on it. [content] gets the bars'
@@ -58,6 +60,7 @@ internal fun CommandScreen(
     floatingActionButton: (@Composable () -> Unit)? = null,
     fabFloats: Boolean = false,
     bottomBar: (@Composable () -> Unit)? = null,
+    aboveBar: (@Composable () -> Unit)? = null,
     searchBar: (@Composable () -> Unit)? = null,
     content: @Composable (PaddingValues) -> Unit,
 ) {
@@ -72,6 +75,7 @@ internal fun CommandScreen(
     val shownBottom = lastShown(bottom)
     val shownFloating = lastShown<@Composable () -> Unit>(floating)
     val shownSearch = lastShown<@Composable () -> Unit>(searchBar)
+    val shownAbove = lastShown<@Composable () -> Unit>(aboveBar)
     GuiTheme {
         val scroll = if (large) TopAppBarDefaults.exitUntilCollapsedScrollBehavior() else {
             // A medium bar kept collapsed, at a small bar's height, as the reference page's.
@@ -117,6 +121,9 @@ internal fun CommandScreen(
                 AnimatedVisibility(visible = bottom != null, enter = openIn(), exit = closeOut(), label = "bottom bars") {
                     val shown = shownBottom ?: return@AnimatedVisibility
                     Column {
+                        AnimatedVisibility(visible = aboveBar != null, enter = openIn(), exit = closeOut(), label = "above the bar") {
+                            shownAbove?.invoke()
+                        }
                         if (shown.bar) PageBar(field = shown.field, actions = shown.actions, end = shown.end)
                         shown.other?.invoke()
                     }
