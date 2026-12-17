@@ -3,7 +3,7 @@
 -- @icon data_usage
 -- @desc Mobile data since your plan's day, as a bar toward your plan: a widget. Its page shows the plan month day by day, with Wi-Fi, and the months before
 -- @author Kolahal
--- @version 1.9
+-- @version 1.10
 -- @widget progress 2x1
 -- @page month
 -- @uses usage
@@ -27,7 +27,8 @@
 -- plan months back: Android keeps about three months of data use. With its page switched off on
 -- its sheet, a tap writes the same to the log, as a run by hand (plugin run data-month) does: that
 -- one always writes to the log.
--- It needs usage access for Kolahal (allow usage) and its own "Your app usage" switch.
+-- It needs usage access for Kolahal (allow usage) and its own "Your app usage" switch. Without
+-- them the card says so, and a tap opens the page, which says what to do.
 -- On Android 9, which doesn't tell the mobile data, it shows the Wi-Fi data.
 
 -- What started this run: the widgets page ("widget"), a tap ("action"), a page's button ("page"),
@@ -54,13 +55,26 @@ local function dated(t)
   return dayMonth(t) .. " " .. os.date("%Y", t)
 end
 
+-- Nil without usage access or the switch: the card says so, and a tap opens the page, which says
+-- what to do; where no page opens, the log does. The page is old after a minute, so it looks again
+-- once you come back with access on.
 if month == nil then
   if widget then
     widget.show{ kind = "stat", title = "Data this month", icon = "wifi", value = "–",
-      label = "Needs usage access", tap = { args = "month", page = "log", label = "Show what to do" } }
+      label = "Needs usage access", tap = { args = "month", page = "plugin", label = "Show what to do" } }
   end
   if asked then
-    log("Data use needs usage access", "Run allow usage, and turn on \"Your app usage\" on this plugin's sheet")
+    local shown = page.show{
+      title = "Data",
+      subtitle = "Needs usage access",
+      refresh = { args = "month" },
+      staleAfter = 60,
+      cards = { { kind = "text", text = "Run " .. fmt.bold("allow usage") .. ", and turn on \"Your app usage\" on this plugin's sheet",
+        caption = "Then pull down here to look again" } },
+    }
+    if not shown then
+      log("Data use needs usage access", "Run allow usage, and turn on \"Your app usage\" on this plugin's sheet")
+    end
   end
   return
 end
