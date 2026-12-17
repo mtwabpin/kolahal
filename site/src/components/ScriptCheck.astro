@@ -559,6 +559,8 @@
 				if (h.once !== null) out.push(item(`A one-off: it plays for ${h.once} s`));
 				if (h.sets.length) out.push(item(`Kolahal sets: ${h.sets.join(', ')}`));
 				if (h.unset.length) out.push(item(`Not set by Kolahal, so 0: ${h.unset.join(', ')}`));
+				// As ShaderCommands.photoRead: how the @image line was read.
+				if (h.image) out.push(item(`Photo: ${h.image.name}, label "${h.image.label}", ${h.image.required ? 'required' : 'optional'}`));
 				if (h.params.length) out.push(item(`Parameters: ${h.params.map((p: any) => `${p.name} ${paramRange(p)}`).join(', ')}`));
 				if (h.redrawn) out.push(item(`Animated: ${h.redrawn}`));
 				else out.push(item('Still: drawn again only when the page changes'));

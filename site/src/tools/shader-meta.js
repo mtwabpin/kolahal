@@ -96,18 +96,23 @@ function imageLines(source) {
 }
 
 const IMAGE_LINE = /^([A-Za-z_]\w*)(?:\s+(.*))?$/;
+// A last word `required` (ShaderMeta.REQUIRED): the shader means little without a photo. It isn't part of the label.
+const REQUIRED_WORD = /(?:^|\s)required$/i;
 
 /**
- * The photo an `@image` line says (ShaderMeta.Image): { name, label, size }, the uniform of its width and height
- * being the name and `Size`. Null when it can't be read: no name, or one that Kolahal sets itself.
+ * The photo an `@image` line says (ShaderMeta.Image): { name, label, size, required }, the uniform of its width and
+ * height being the name and `Size`. Optional unless the last word is `required`. Null when it can't be read: no name,
+ * or one that Kolahal sets itself.
  */
 export function readImage(said) {
 	const m = IMAGE_LINE.exec(said.trim());
 	if (!m) return null;
 	const name = m[1];
 	if (name === INPUT || name in KNOWN || `${name}Size` in KNOWN) return null;
-	const label = (m[2] ?? '').trim() || name[0].toUpperCase() + name.slice(1);
-	return { name, label, size: `${name}Size` };
+	const words = (m[2] ?? '').trim();
+	const required = REQUIRED_WORD.test(words);
+	const label = (required ? words.replace(REQUIRED_WORD, '') : words).trim() || name[0].toUpperCase() + name.slice(1);
+	return { name, label, size: `${name}Size`, required };
 }
 
 const imageOf = (source) => { const first = imageLines(source)[0]; return first === undefined ? null : readImage(first); };
