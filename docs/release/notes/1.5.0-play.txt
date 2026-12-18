@@ -1,0 +1,6 @@
+What's new:
+• Share text or a web page from any app to Kolahal, or select text and tap Add to Notes, to save it as a note.
+• Long-press a note in Notes to delete it.
+• The Todos widget has no checkboxes: tap a todo to mark it done.
+Fixed:
+• Very tall pictures, such as long comics, are shown at full width instead of as a thin strip.
