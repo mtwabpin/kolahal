@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 10:46]
+// LAST_UPDATED: [2026-12-18 Fri 10:06]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -33,7 +33,7 @@ import kotlin.math.floor
  *   notes.list(n?)             -> [{ id, text, created, pinned }]
  *   reminders.list()           -> [{ id, text, at, repeats }]
  *   calendar.events(days?)     -> [{ id, title, starts, ends, allDay }]
- *   feeds.unread(n?)           -> [{ id, feed, title, link, date, summary }]
+ *   feeds.unread(n?)           -> [{ id, feed, title, link, date, summary, image, author, duration, comments, time }]
  *
  * Each list is private data, behind the `@uses` item of its name ([ScriptMeta.USES]). [may] decides:
  * - The script does not declare the item: [may] throws an error that names the `@uses` line.

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 02:31]
+// LAST_UPDATED: [2026-12-18 Fri 10:06]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -14,8 +14,7 @@ import com.mtwabpin.kolahal.widgets.WidgetSize
  * - a name the API doesn't have (`http.gte`),
  * - a call that needs a `@uses` line the script lacks,
  * - `@` lines Kolahal doesn't know or can't read (`@evrey 1h`, `@at 25:00`, `@on unlok`,
- *   `@on notification com.example/chat`, `@widget graph`, `@icon sunn`, `@connects https://x.com/`),
- * - a script that makes requests without a `@connects` line.
+ *   `@on notification com.example/chat`, `@widget graph`, `@icon sunn`, `@connects https://x.com/`).
  * These are hints, not errors. The script is saved either way.
  */
 object ScriptCheck {
