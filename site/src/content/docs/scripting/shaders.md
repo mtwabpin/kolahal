@@ -626,5 +626,5 @@ A shader that means little without a photo, as `photo-frame` (an empty frame), e
   second `uniform shader` without the line is refused.
 - A shader with `@image` says `// @requires 1.4.0`: an older Kolahal refuses its photo's uniform.
 - The photo is kept in Kolahal's own files, no larger than the screen, and the [backup file](/guides/backup/) carries
-  it. It is drawn on home, as the live wallpaper and in Lab's pictures. A widget card draws a scene without it.
+  it. It is drawn on home and as the live wallpaper. A widget card draws a scene without it.
 - Resetting the shader's parameters keeps the photo. Removing your own shader removes its photo, except for your copy of one that comes with Kolahal: Kolahal's keeps it.
