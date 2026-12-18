@@ -191,6 +191,10 @@ Instead of reading your contacts, the Play build opens Android's contact picker.
 Kolahal keeps that person's name and numbers on the phone, not in Android's cloud backup, until you run `contacts --forget`
 ([People](/guides/people/#in-the-play-build)).
 
+A photo for a shader ([A photo](/scripting/shaders/#a-photo)) comes from Android's photo picker, which shows Kolahal only
+the photo you pick: Kolahal has no permission to your photos. It keeps a copy, the size of your screen, in its own storage on
+the phone, in your backup file and not in Android's cloud backup, until you remove it.
+
 Permissions declared in the manifest:
 
 | Permission | Why |

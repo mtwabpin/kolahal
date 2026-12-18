@@ -726,7 +726,8 @@ One layer per surface (the top of §7), each with
 ### 7.2 Uniforms
 
 The uniforms the host sets are `ShaderMeta.KNOWN`, set by `ShaderUniforms` only when the shader
-declares them with a type of the right size; `content` is the only `shader` input and is required.
+declares them with a type of the right size; `content` is the one `shader` input every shader has, and
+is required; the only other is the photo an `@image` line names (below).
 Another name stays 0 (`shader check` lists those).
 
 | Uniform | Type | Value |
@@ -749,10 +750,22 @@ Another name stays 0 (`shader check` lists those).
 | `dark` | `float` | 1 for a dark theme |
 | `date` | `float4` | year, month, day, seconds since midnight, local time (`ShaderDate`) |
 | `bg` `surface` `fg` `dim` `accent` `error` `warn` `good` `info` `link` | `half4` | the theme's colors; with `layout(color)` through `setColorUniform`, else as four floats with alpha |
+| `<image>` | `shader` | the photo an `@image <image> <label>` line asks for, in its own pixels; a transparent shader while none is chosen |
+| `<image>Size` | `float2` | that photo's width and height, px; `0, 0` while none is chosen |
 
 A parameter's uniform (§7.6) is a `float` of its own name. `half` and `float` types are both
 accepted; one of these names declared as an array or with the wrong size, a second `shader` input,
 or a file over 64 KB is refused before compiling (`ShaderMeta.problems`).
+
+A shader's photo (since 1.4.0, `@requires 1.4.0`): one `@image` line per shader. It is optional unless
+the line's last word is `required` (`ShaderMeta.Image.required`): an optional one draws the shader's own
+look without it and stays a widget card scene; a required one (the bundled `photo-frame`) is no card scene
+(`StatScenes.isScene`). The user picks it with Android's photo picker in the shader's settings sheet
+(`ShaderPhotoRow`); `ShaderImages` keeps one copy per shader and image in `files/shader-images/<shader>/<image>.png`,
+its long side at most the screen's or 2048 px, which home and the TTY home (`TtyShader`), the live wallpaper (a
+process of its own, through `WallpaperWriter` and `ShaderWallpaper`), Lab's pictures and one-offs over other apps
+(`ShaderOverApps`) bind; a card's still binds none. The backup file carries the photos (`Backup`, `shaderImages`);
+Android's cloud backup leaves the folder out. `shader rm` removes a user shader's photos; `shader reset` keeps them.
 
 The user-facing page, `site/src/content/docs/scripting/shaders.md`, lists the same uniforms and
 types.
