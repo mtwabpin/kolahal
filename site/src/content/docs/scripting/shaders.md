@@ -32,6 +32,8 @@ or with an update. Tap ⓘ for its details: a preview, its version and author, a
 The preview stays at the top while the rest scrolls under it, where the screen is tall enough. **Use** (or **Turn
 off**, or **Play** for a [one-off](#one-off-shaders)) and **Edit** are at the bottom of the details and stay in view.
 
+- Some take a [photo](#a-photo) you pick: its row, over the parameters, has **Choose…**, which opens Android's photo
+  picker, and **Remove**. Until you choose one it says **Theme colors**, or **No photo yet** for `photo-frame`.
 - Some shaders have **parameters**, such as the amount of snow: sliders under the preview, which follows them as you
   drag. To type a number instead, tap and hold the parameter's name or its value. **Reset** sets them to their defaults.
 - A parameter that [follows a value](#values-to-follow) is one line: what it follows, its value and a thin bar for it.
@@ -54,8 +56,9 @@ Or type:
 | `shader play <name>` | plays a [one-off shader](#one-off-shaders) once |
 | `shader words <name> <words>` | plays it when a notification has one of the words. `off` ends it |
 | `shader on` | turns the last one on again |
-| `shader set <name>` | a shader's parameters, and what they can be |
+| `shader set <name>` | a shader's parameters and what they can be, and its photo when it takes one |
 | `shader set <name> <parameter> <value>` | changes one: `shader set snowfall amount 1.5` |
+| `shader set <name> photo none` | removes the shader's [photo](#a-photo). Choose one in its details |
 | `shader follow <name> <parameter> <value>` | makes one [follow a value](#values-to-follow): `shader follow rain amount weather.rain`, or a formula: `shader follow dunes camels battery / 20`. `off` ends it |
 | `shader values` | the values there are to follow |
 | `shader reset <name>` | resets its parameters to their defaults |
@@ -81,17 +84,17 @@ nothing while the screen is still.
 | `blossom` | a branch of cherry blossom reaching in from the top, over far hills in haze, with petals drifting down. It follows the hour. It moves |
 | `rain` | a calm rain seen out of a window, all of it some way off: short, faint streaks that fall slowly, nearly straight down, and mist; a touch holds it off. With a photo you pick, it rains in front of it. Its amount and speed, and how much the photo fades, can be changed. It moves |
 | `snowfall` | snow falls behind the text and drifts as the phone leans; a touch blows it away. With a photo you pick, it falls over the photo. Its amount and size, and how much the photo fades, can be changed. It moves |
-| `flurries` | small, crisp flakes fall and wander slowly behind the text, and dim with the hour. With a photo you pick, they fall over the photo, and how much it fades can be changed. It moves |
-| `leaf-fall` | a few orange, gold and rust leaves turn as they drift down, and dim with the hour. With a photo you pick, they fall over the photo, and how much it fades can be changed. It moves |
-| `cherry-fall` | cherry blossom petals and a few whole flowers turn as they drift down, fallen ones lie gathered along the bottom, and they dim with the hour. With a photo you pick, they fall over the photo, and how much it fades can be changed. It moves |
+| `flurries` | small, crisp flakes fall and wander slowly behind the text, and dim with the hour. With a photo you pick, they fall over the photo. Their amount, and how much the photo fades, can be changed. It moves |
+| `leaf-fall` | a few orange, gold and rust leaves turn as they drift down, and dim with the hour. With a photo you pick, they fall over the photo. Their number, and how much the photo fades, can be changed. It moves |
+| `cherry-fall` | cherry blossom petals and a few whole flowers turn as they drift down, fallen ones lie gathered along the bottom, and they dim with the hour. With a photo you pick, they fall over the photo. The number of petals, the height of the fallen ones and how much the photo fades can be changed. It moves |
 | `aurora` | curtains of northern lights in the top of the screen, behind the text. It moves |
 | `night` | stars that twinkle slowly and shift a little as the phone leans, and a meteor now and then; on a light theme, an engraved star chart. Their number can be changed. It moves |
-| `fireflies` | small lights wander behind the text, and a touch draws them near; on a light theme, soft motes in the sun. It moves |
+| `fireflies` | small lights wander behind the text, and a touch draws them near; on a light theme, soft motes in the sun. Their number can be changed. It moves |
 | `meadow` | a meadow of tall grass under low hills and a line of trees, at dusk, with fireflies that rise from the grass and glow on and off; on a light theme it is morning, and seeds drift in the sun. It moves |
 | `woods` | tall trunks at a wood's edge in mist, with leaves in the top corners and grass below. At night fireflies drift between the trunks and glow on and off; on a light theme it is morning, and motes drift in shafts of sun. It moves |
 | `trails` | fireflies over a dark hill and tall grass as a long exposure shows them: looping trails of soft dashes that travel slowly along their paths; on a light theme, a pale morning with seeds drifting over the land. It moves |
 | `starry` | a still night sky as a long look up shows it: hundreds of faint stars, a few bright ones with a small glow, and a small cluster; on a light theme, the same sky as a photographic negative in ink dots. The number of stars can be changed, and so can how much it fades toward the newest lines (not at all at first). With sky set to black, a dark theme's sky is pure black, for AMOLED screens. It stands still |
-| `mandala` | a temple mandala, turning slowly behind the text: a red bindu, a yantra of nine triangles loosely after the Sri Yantra, a small lotus, a ring of beads, a large lotus of two layers and filigree, each ring turning its own way, before a larger silhouette of itself. The speed, its place from top to bottom, the glow, the detail, how much color the petals have and the silhouette's size can be changed; its colors follow the theme or are one of four fixed sets (`temple`, `rangoli`, `diya`, `haldi`), or come from a photo you pick, which wins over both. |
+| `mandala` | a temple mandala, turning slowly behind the text: a red bindu, a yantra of nine triangles loosely after the Sri Yantra, a small lotus, a ring of beads, a large lotus of two layers and filigree, each ring turning its own way, before a larger silhouette of itself. The speed, its place from top to bottom, the glow, the detail, how much color the petals have and the silhouette's size can be changed; its colors follow the theme or are one of four fixed sets (`temple`, `rangoli`, `diya`, `haldi`), or come from a photo you pick, which wins over both. It moves |
 | `contour` | the contour lines of a map, slowly changing; a touch raises a hill. It moves |
 | `hearts` | a [one-off](#one-off-shaders): hearts rise from the bottom of the screen, sway and fade. Their number and the [style of the heart](#the-hearts-style) can be changed. It can play [over other apps](#over-other-apps) |
 | `hearts-fountain` | a [one-off](#one-off-shaders): hearts burst from one point at the bottom, fan up and out, slow under gravity and fade near the top of their arcs. Their number and the [style of the heart](#the-hearts-style) can be changed. It can play [over other apps](#over-other-apps) |
@@ -438,7 +441,7 @@ Comments at the top say what the shader is. All are optional:
 | `// @version 1.0` | its version |
 | `// @license MIT` | its license |
 | `// @tags glow, retro` | words that find it in Get more shaders |
-| `// @requires 0.5.17` | the oldest Kolahal it works with |
+| `// @requires 0.5.17` | the oldest Kolahal it works with: 1.3.0 for more than 8 [parameters](#parameters), 1.4.0 for a [photo](#a-photo) |
 | `// @image photo Photo` | a photo the person picks, drawn through `uniform shader photo;`; optional, or `required` at the end. See [A photo](#a-photo) |
 
 ### Parameters
@@ -539,6 +542,7 @@ of another name stays 0. `shader check` lists both.
 | `dark` | `float` | 1 in a dark theme, 0 in a light one |
 | `date` | `float4` | the phone's date and time: the year, the month (1 to 12), the day of the month, and the seconds since midnight, in local time. A shader that isn't `@animated` is drawn again once a minute when it declares it |
 | `bg` `surface` `fg` `dim` `accent` `error` `warn` `good` `info` `link` | `half4` | the theme's colors. Declare them with `layout(color)`, so they match the screen's colors |
+| `photo`, `photoSize` | `shader`, `float2` | a photo the person picks and its width and height in pixels, with an `@image photo` line. See [A photo](#a-photo) |
 
 `half` and `float` are both fine for the numbers; `half2` and `float2` as well. The types have to match:
 a `time` declared as `float2` is an error, and so is an array.
@@ -572,7 +576,8 @@ table it isn't drawn at all.
 ### A photo
 
 A shader can show one photo that the person picks, as `photo-frame` does. `rain`, `snowfall`, `flurries`,
-`leaf-fall` and `cherry-fall` can fall over one, and `mandala` can take its colors from one. The photo is
+`leaf-fall` and `cherry-fall` can fall over one, with a `fade` parameter for how much it fades, and `mandala` can take
+its colors from one. The photo is
 optional: without one, the shader draws its own look in the theme's colors. This one washes the page in the
 accent color, and with a photo shows the photo there instead:
 
@@ -595,9 +600,9 @@ half4 main(float2 p) {
 }
 ```
 
-The line is `// @image <uniform> <label>`: the uniform the photo is drawn through, and the label of its row in the
-shader's details, where **Choose…** opens Android's photo picker and **Remove** takes it away (`shader set <name>
-<uniform> none` does too). The size is the uniform's name with `Size` after it. Sample the photo at `u, v` from 0 to 1
+The line is `// @image <uniform> <label>`: the uniform the photo is drawn through (a name Kolahal doesn't set), and
+the label of its row in the shader's details, where **Choose…** opens Android's photo picker and **Remove** takes it
+away (**Undo** brings it back; `shader set <name> <uniform> none` removes it too). The size is the uniform's name with `Size` after it. Sample the photo at `u, v` from 0 to 1
 with `photo.eval(float2(u, v) * photoSize)`.
 
 A shader that means little without a photo, as `photo-frame` (an empty frame), ends the line with `required`:
@@ -622,4 +627,4 @@ A shader that means little without a photo, as `photo-frame` (an empty frame), e
 - A shader with `@image` says `// @requires 1.4.0`: an older Kolahal refuses its photo's uniform.
 - The photo is kept in Kolahal's own files, no larger than the screen, and the [backup file](/guides/backup/) carries
   it. It is drawn on home, as the live wallpaper and in Lab's pictures. A widget card draws a scene without it.
-- Resetting the shader's parameters keeps the photo. Removing your own shader removes its photo.
+- Resetting the shader's parameters keeps the photo. Removing your own shader removes its photo, except for your copy of one that comes with Kolahal: Kolahal's keeps it.
