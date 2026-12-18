@@ -187,6 +187,34 @@
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode|density|assetsPaths"
             android:windowSoftInputMode="adjustResize|stateAlwaysHidden" />
 
+        <!-- Add to Notes: text another app shares (its share menu) or text selected in it (the menu over
+             the selection) becomes a new note at once, and a bar over that app says so, with Open
+             (ui/notes/ShareToNotesActivity.kt).
+             - Theme.Kolahal.Share: a floating, see-through window at the bottom; the app stays in front under it.
+             - taskAffinity "": never home's task, so home isn't brought forward: it opens over the other app.
+             - excludeFromRecents and noHistory: no card in Recents, and gone once you leave it.
+             - configChanges as home's: a rotation doesn't save the text twice. -->
+        <activity
+            android:name=".ui.notes.ShareToNotesActivity"
+            android:exported="true"
+            android:label="@string/add_to_notes"
+            android:theme="@style/Theme.Kolahal.Share"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode|density|assetsPaths">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.PROCESS_TEXT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
         <!-- The pages' window: Settings, Plugins, Shaders, Feeds, `gui config`, the tour, Setup and the other
              pages that aren't home's (ui/PagesActivity.kt). Home keeps the log, the widgets pages, the
              Assistant and Arrange widgets.

@@ -9,6 +9,8 @@
     <string name="usage_window">Usage</string>
     <string name="feeds_window">Feeds</string>
     <string name="totp_window">2FA codes</string>
+    <!-- Text from another app, saved as a note: its name in the share menu and in the menu over selected text. -->
+    <string name="add_to_notes">Add to Notes</string>
     <!-- The script and shader editors, on their cards in Recents until the file's name replaces it. -->
     <string name="script_editor_window">Plugin editor</string>
     <string name="shader_editor_window">Shader editor</string>

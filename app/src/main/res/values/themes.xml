@@ -8,4 +8,17 @@
         <item name="android:windowLightNavigationBar">@bool/start_light_bars</item>
         <item name="android:windowShowWallpaper">false</item>
     </style>
+
+    <!-- Add to Notes (ui/notes/ShareToNotesActivity.kt): a small floating window with nothing around
+         its bar, so the app that shared stays in sight, undimmed. It slides in and out as a see-through
+         window does. -->
+    <style name="Theme.Kolahal.Share" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowIsFloating">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:windowAnimationStyle">@android:style/Animation.Translucent</item>
+    </style>
 </resources>
