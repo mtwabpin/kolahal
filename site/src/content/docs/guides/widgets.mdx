@@ -153,7 +153,8 @@ A tap applies at once, and the page shows it behind its widgets while the option
 
 - Each page has its own background, or none. The log keeps the shader you turn on in the **Shaders**
   tab, so the log and each page can show a different one.
-- Your own settings for the shader (its parameters, and what they follow) apply, as on the log.
+- Your own settings for the shader (its parameters, what they follow, and its
+  [photo](/scripting/shaders/#a-photo)) apply, as on the log.
 - A moving shader moves only while its page is on screen. In battery saver, with **Remove animations**
   on, and after a minute without a touch unless the phone charges, it stands still. A still shader is
   drawn once.
@@ -225,7 +226,9 @@ open them: home stays on the widgets page.
 
 ### Todos
 
-The card lists your open [todos](/guides/productivity/#todos), the oldest first.
+The card lists your open [todos](/guides/productivity/#todos) in the list's order: pinned ones
+first, then as the Todo screen's **Sort** says. An open todo's date shows at the end of its row
+where there is room.
 
 - Tap a row to mark its todo done. The row stays where it is, ticked, until you leave the widgets
   page. So a tap by mistake is easy to undo: tap the row again.
@@ -362,7 +365,11 @@ plugin tells it. For example the weather, a feed's headlines, or your unlocks of
 - The card is drawn in the theme's colors.
 - The card's labels start with a capital, whatever the plugin wrote. Units, versions and names
   such as "iOS" stay as written ([Capitals in a widget](/scripting/api/#capitals-in-a-widget)).
-- A tap does what the plugin chose: it runs the plugin again, opens a link, or refreshes the card.
+- A tap does what the plugin chose: it runs the plugin again, opens a link, refreshes the card, or
+  opens a [page](/scripting/api/#pages) of the plugin's own, such as Quote of the day's whole
+  quote with **New quote**.
+- Long text gets smaller to fit before it is cut: a text card's text in **Plain** and **Tonal**,
+  and a large number's label, which wraps under its value.
 - A card can ask for values first: a tap opens a sheet with fields, such as a name and a day, and
   **Save** (or the action's own word, such as **Add**) runs the plugin with them. Back, or a tap
   above the sheet, closes it and runs nothing. See [Forms](/scripting/forms/).
@@ -526,7 +533,9 @@ away with it, to leave room for the rest. Back returns to Arrange widgets, with 
   costs nothing while the card sits there. On Now playing with album art on Background, the cover
   shows while there is one, and the scene when there isn't. A plugin's number card that names its
   own scene has **As the plugin sets** first; your choice, **None** too, takes its place. Without it
-  the card is plain: on Android 12 and older, and with TalkBack on.
+  the card is plain: on Android 12 and older, and with TalkBack on. A scene that can take a
+  [photo](/scripting/shaders/#a-photo), such as snowfall, is drawn on a card without it, in the
+  theme's colors; Photo frame, which needs one, is no scene.
 - **Reset to default**: its own color, shape, name and icon again, Last updated off, album
   art None, its own scene, on the Agenda card 14 days, and on the Todos card **All**. A
   plugin's options keep their values; its look and size stay. **Undo** in the message that follows
@@ -613,7 +622,7 @@ from the page.
 
 ## Backups
 
-A [backup](/guides/backup/) records which widgets you placed, with their page, size, place, look, shape, color, what shows and the Agenda's days, your pages with their names, and the numbers your plugins' cards have had. But other apps'
+A [backup](/guides/backup/) records which widgets you placed, with their page, size, place, look, shape, color, what shows, the Agenda's days and the Todos card's tag, your pages with their names, and the numbers your plugins' cards have had. But other apps'
 widgets themselves can't move between installs. So after an import:
 
 1. Open **Settings → Widgets → Arrange widgets**. The widgets that aren't on the page already are

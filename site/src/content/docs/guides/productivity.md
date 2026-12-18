@@ -59,16 +59,16 @@ todo clear                # delete all finished items
 `gui todo` opens your todo list in a window of its own, with its own card in Recents, as a separate
 app's would be. Going home leaves it open: switch back to it from Recents, or with `gui todo` again.
 
-- **Add a todo** is at the bottom, under the list, with **Add** beside it. Type in it and press Enter
-  or **Add** to add an item. A long todo wraps over up to four lines as you type; a todo is one
+- **Add a todo** is in the bar at the bottom, under the list, with a round **Add** at its end. Type in
+  it and press Enter or **Add** to add an item. A long todo wraps over up to four lines as you type; a todo is one
   paragraph, so Enter adds it rather than starting a new line. The keyboard stays up, with the field
   right above it, so you can add several in a row.
 - A `#tag` typed in the field [tags](#tags) the todo. As you type `#`, the tags you have that start
   with what follows show in a row above the field: tap one to finish the word.
-- Once you have tags, **All tags** is left of the field. Tap it for a menu of **All tags** and each
-  tag, with its count of open todos. Pick one and the list shows only that tag's todos: pinned ones
-  first, **Done** after. A todo you add then gets that tag. Your choice is remembered; **All tags**
-  shows every todo again.
+- Once you have tags, the tag filter is at the left of the bar: **All**, or the tag picked, as
+  **#work**. Tap it for a menu of **All tags** and each tag, with its count of open todos. Pick one
+  and the list shows only that tag's todos: pinned ones first, **Done** after. A todo you add then
+  gets that tag. Your choice is remembered; **All tags** shows every todo again.
 - Pinned todos come first, each with a pin. Then the others, in your own order: drag one by its
   handle at the row's end to move it. Then **Done** with the count of finished ones, folded: tap it
   to show them, struck through.
@@ -87,7 +87,7 @@ app's would be. Going home leaves it open: switch back to it from Recents, or wi
   first, the soonest first, so overdue ones are at the top; then those without one, in your order.
   Pinned todos stay on top in both. Your choice is remembered, and the Todos widget, the `todo`
   command's numbers and plugins follow it. While it is **By due date**, rows have no handle.
-- **Search todos** (the search icon, in the title row) turns **Add a todo** into a search: it keeps
+- **Search todos** (the search icon, in the title row) turns the bar at the bottom into a search: it keeps
   the todos with every word you type in their text, description or tags, finished ones too, whatever
   tag is picked. × or Back closes it.
 - The menu (⋮), in the title row, has **Delete finished**, as `todo clear` does, with Undo too.
@@ -252,8 +252,9 @@ To add a reminder, use the bottom of the window:
   as the reminder's text.
 - A chip tapped after you typed a time replaces it, and the time's words leave the field. Tap a
   chosen chip again, or the chip with ×, to take the time away.
-- Press **Add**, or Enter. With no time, or a time that has passed, the line under the field says
-  so and nothing is set. It doesn't ask about a time before 6 AM: the line above already shows it.
+- While the field is empty, the line under it shows a few examples.
+- Press **Add**, or Enter. With no time, no text, or a time that has passed, the line under the
+  field says so and nothing is set. It doesn't ask about a time before 6 AM: the line above already shows it.
 - **Pick…** opens a calendar, with **Today**, **Tomorrow** and the day after above it, the hour and
   the minutes with − and + (5 minutes a step), and the repeat chips. **Done** stays off while the
   time has passed.

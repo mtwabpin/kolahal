@@ -18,10 +18,10 @@ the system file picker. The file contains:
 - every plugin with its code, timers, notification flag and on/off state
 - your own [shaders](/scripting/shaders/), and where the installed ones came from
 - the photos you chose for shaders ([A photo](/scripting/shaders/#a-photo))
-- the widgets you placed, with their pages, sizes, looks, colors and shapes ([Backups](/guides/widgets/#backups))
+- the widgets you placed, with their pages, sizes, looks, colors and shapes, and the Todos card's tag ([Backups](/guides/widgets/#backups))
 - the [sources you added](/scripting/overview/#your-own-plugins-repository) to Get more plugins (their addresses only)
 - **everything else** under `data`:
-  - todos, notes and reminders
+  - todos with their tags, notes and reminders
   - feed subscriptions, with their items and read state
   - each plugin's `store` values
   - the whole log and ↑ history
