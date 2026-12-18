@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 16:47]
+// LAST_UPDATED: [2026-12-18 Fri 16:06]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -100,6 +99,8 @@ private const val MORE_DP = 20
  * - The card's badge ([shownBadge]): at the end of the name line in a large box, else at the end
  *   of the first line: the lead's value, or the first row's words, before its trailing text.
  * - Rows' pictures ([RowPictures]) in a large box only, in the icon's place.
+ * - The Todos card's Undo ([LocalListUndo]): at the end of the name line, or in the bottom end
+ *   corner of a list without one ([UndoCorner]).
  */
 @Composable
 internal fun RowsBody(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((WidgetTap) -> Unit)?) {
@@ -124,7 +125,10 @@ internal fun RowsBody(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widg
             }
         }
 
-        lead == null && spec.items.isEmpty() -> QuietLine(spec.empty ?: WidgetWords.NOTHING, small = box == WidgetSizes.Box.SMALL)
+        // A small or a wide list has no name line: the Todos card's Undo is in its corner ([UndoCorner]).
+        lead == null && spec.items.isEmpty() -> UndoCorner(role) {
+            QuietLine(spec.empty ?: WidgetWords.NOTHING, small = box == WidgetSizes.Box.SMALL)
+        }
         look.untitled() -> RowsLook(spec, box, onTap, look)
         lead == null && box == WidgetSizes.Box.LARGE -> Column(Modifier.fillMaxSize()) {
             NameLine(badge, role, Modifier.padding(bottom = 8.dp))
@@ -142,7 +146,7 @@ internal fun RowsBody(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widg
             }
         }
 
-        lead == null -> RowList(spec.items, onTap, roleColor(spec.base), badge = badge)
+        lead == null -> UndoCorner(role) { RowList(spec.items, onTap, roleColor(spec.base), badge = badge) }
         box != WidgetSizes.Box.LARGE -> {
             Box(
                 Modifier.fillMaxSize(),
@@ -288,7 +292,7 @@ private fun RowList(
             ?.let { RowPictureAt(RowPictures.plainDp(rowHeight.value, maxWidth.value).dp, it) }
         val (bars, ends) = listBars(rows, maxWidth, details, picture?.side)
         // The room in front of the titles, so they line up ([rowLeadDp]).
-        val lead = rowLeadDp(rows, picture?.side?.value, iconWidth(rows, MaterialTheme.typography.titleMedium).value).dp
+        val lead = rowLeadDp(rows, picture?.side?.value, iconWidth(rows, MaterialTheme.typography.titleMedium).value, LocalDoneMark.current).dp
         // On a page a title may take two lines, and its row grows with them ([pageRows]).
         val paged = if (all) pageRows(rows, maxWidth.value.toInt(), details, rowDp, picture?.side?.value?.toInt()) else null
         // Each row by its words, so rows that come, go or move slide to their places.
@@ -411,16 +415,17 @@ internal fun rowsDp(rowDps: List<Int>): Int = if (rowDps.isEmpty()) 0 else rowDp
  * The room in front of the titles of a Plain or Tonal list's [rows] that have no checkbox, in dp, so
  * that their titles line up ([ListRow]): the widest of their marks with the gap after it. A picture
  * is [pictureDp] (null where the list draws none) and [RowPictures.GAP_DP], an icon [iconDp]
- * ([iconWidth]) and 10, a color's dot 8 and 10. A row without a mark keeps the same room, so a dot
+ * ([iconWidth]) and 10, a dot ([dotted]) 8 and 10. A row without a mark keeps the same room, so a dot
  * on some rows indents no title. 0 when none of them has a mark. A row with a checkbox keeps its
- * own: its color is on the box, and the checkboxes line up. Pure.
+ * own: its color is on the box, and the checkboxes line up. In the Todos card ([DoneMark.DOT]) a
+ * row with `done` has no checkbox but a dot, so its title lines up with the others'. Pure.
  */
-internal fun rowLeadDp(rows: List<WidgetSpec.Row>, pictureDp: Float?, iconDp: Float): Float =
-    rows.filter { it.done == null }.maxOfOrNull { r ->
+internal fun rowLeadDp(rows: List<WidgetSpec.Row>, pictureDp: Float?, iconDp: Float, mark: DoneMark = DoneMark.CHECK): Float =
+    rows.filter { !checked(it, mark) }.maxOfOrNull { r ->
         when {
             pictureDp != null && r.hasPicture -> pictureDp + RowPictures.GAP_DP
             r.icon != null -> iconDp + 10f
-            r.color != null -> 18f
+            dotted(r, mark) -> DoneDots.LEAD_DP
             else -> 0f
         }
     } ?: 0f
@@ -481,24 +486,25 @@ private fun pageRows(rows: List<WidgetSpec.Row>, widthDp: Int, details: Boolean,
     val trailingStyle = type.labelLarge
     val detailDp = linesDp(type.bodySmall)
     val iconDp = iconWidth(rows, type.titleMedium).value
+    val doneMark = LocalDoneMark.current
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    return remember(rows, widthDp, details, rowDp, pictureDp, titleStyle, trailingStyle, detailDp, iconDp, measurer, density) {
+    return remember(rows, widthDp, details, rowDp, pictureDp, titleStyle, trailingStyle, detailDp, iconDp, doneMark, measurer, density) {
         if (rows.any { it.range != null }) return@remember rows.map { PageRow(1, rowDp) }
         fun dpOf(px: Int): Float = with(density) { px.toDp().value }
         fun oneLine(text: AnnotatedString, style: TextStyle): Float =
             dpOf(measurer.measure(text, style, softWrap = false, maxLines = 1).size.width)
-        val lead = rowLeadDp(rows, pictureDp?.toFloat(), iconDp)
+        val lead = rowLeadDp(rows, pictureDp?.toFloat(), iconDp, doneMark)
         rows.map { row ->
             val title = widgetText(row.title, tags = true)
             // A row without a checkbox has the list's room in front of its title; one with a checkbox, its own mark's.
             val mark = when {
-                row.done == null -> lead
+                !checked(row, doneMark) -> lead
                 pictureDp != null && row.hasPicture -> (pictureDp + RowPictures.GAP_DP).toFloat()
                 row.icon != null -> iconDp + 10f
                 else -> 0f
             }
-            val room = widthDp - (if (row.done != null) CHECK_DP else ROW_PAD.value) - ROW_PAD.value - mark
+            val room = widthDp - (if (checked(row, doneMark)) CHECK_DP else ROW_PAD.value) - ROW_PAD.value - mark
             // The trailing text with the 8 dp before it, as wide as it is where it fits ([trailingShare]).
             val trailing = row.trailing?.let { oneLine(widgetText(it, tags = true), trailingStyle) + 8f } ?: 0f
             val taken = if (trailing <= room) trailing else room - minOf(oneLine(title, titleStyle), room / 2f)
@@ -561,8 +567,11 @@ internal fun segmentColor(): Color = MaterialTheme.colorScheme.onSurface.copy(al
  * A row with `done` has a checkbox at its start, in the row's color.
  * - The box takes no tap of its own. A tap anywhere on the row is the row's tap, and the row is
  *   the checkbox for a screen reader.
- * - The box shows what the description says. Kolahal does not tick it on a tap: the script (or the
- *   built-in widget) shows the new state.
+ * - The box shows what the description says. Kolahal does not tick it on a tap: the script shows
+ *   the new state.
+ * - In the Todos card ([DoneMark.DOT]) it has a dot in the room in front of the titles, as a row's
+ *   color has, and no box. A tap marks the todo done: its row is struck through and dimmed, then
+ *   fades out ([struck]).
  *
  * With [bars], the row has its range's bar before its trailing text ([RangeSlot]). Without
  * [RangeBars.marks], its icon or its color's dot gives way to the bar. [ends] is the room at the
@@ -602,6 +611,11 @@ private fun ListRow(
     val type = MaterialTheme.typography
     val scheme = MaterialTheme.colorScheme
     val done = row.done
+    // A checkbox at the start, but in the Todos card, whose rows have a dot ([DoneMark.DOT]).
+    val doneMark = LocalDoneMark.current
+    val boxed = checked(row, doneMark)
+    // A todo ticked in the Todos card: struck through and dimmed, until it fades out ([struck]).
+    val struck = isStruck(done)
     val color = row.color?.let { colorOf(it) }
     val look = LocalWidgetLook.current
     // Tonal has its rows in a lighter tint of its card, and its quiet text a little brighter.
@@ -614,16 +628,17 @@ private fun ListRow(
         Modifier
             .fillMaxWidth()
             .height(height)
+            .struck(done)
             .clip(shape)
             .background(tint)
             .then(press)
-            .padding(start = if (done != null) 0.dp else ends, end = ends),
+            .padding(start = if (boxed) 0.dp else ends, end = ends),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val pictured = picture?.takeIf { row.hasPicture && marks }
         val icon = row.icon.takeIf { marks }
-        if (done != null) RowCheck(
-            done,
+        if (boxed) RowCheck(
+            done == true,
             color ?: scheme.primary,
             Modifier.padding(start = 8.dp, end = 8.dp)
         )
@@ -645,18 +660,13 @@ private fun ListRow(
                     size = 18.dp,
                     modifier = Modifier.padding(end = 10.dp)
                 )
-            } else if (done == null && color != null && marks) {
-                Box(
-                    Modifier
-                        .padding(end = 10.dp)
-                        .size(8.dp)
-                        .clip(CircleShape)
-                        .background(color)
-                )
+            } else if (dotted(row, doneMark) && marks) {
+                // Its color's dot, or a todo's in the quiet text color.
+                RowDot(color ?: muted, Modifier.padding(end = DoneDots.GAP_DP.dp))
             }
         }
         // The list's room in front of its titles, with the row's own mark at its start.
-        if (done == null && marks && lead > 0.dp) {
+        if (!boxed && marks && lead > 0.dp) {
             Box(Modifier.width(lead), contentAlignment = Alignment.CenterStart) { mark() }
         } else {
             mark()
@@ -665,8 +675,8 @@ private fun ListRow(
             Column(Modifier.weight(1f)) {
                 RowText(
                     rowText(row.title),
-                    type.bodyMedium,
-                    scheme.onSurface,
+                    type.bodyMedium.struck(struck),
+                    if (struck) muted else scheme.onSurface,
                     maxLines = titleLines
                 )
                 if (details) row.detail?.let {
@@ -814,15 +824,16 @@ private fun listBars(
         widestText(if (details) rows.mapNotNull { it.detail } else emptyList(), type.bodySmall)
     val words = maxOf(titles, seconds)
     val trailing = widestText(rows.mapNotNull { it.trailing }, type.labelLarge)
+    val doneMark = LocalDoneMark.current
     fun mark(r: WidgetSpec.Row) = when {
         picture != null && r.hasPicture -> picture + RowPictures.GAP_DP.dp
         r.icon != null -> icon
-        r.done == null && r.color != null -> 18.dp
+        dotted(r, doneMark) -> DoneDots.LEAD_DP.dp
         else -> 0.dp
     }
 
     fun fit(ends: Dp): RangeBars? {
-        fun start(r: WidgetSpec.Row) = if (r.done != null) 34.dp else ends
+        fun start(r: WidgetSpec.Row) = if (checked(r, doneMark)) CHECK_DP.dp else ends
         val bare = rows.maxOf { start(it) }
         return rangeBars(
             rows,
@@ -1002,15 +1013,18 @@ internal fun RangeBar(
 /**
  * The press of a list's [row] with a tap or a menu ([partPress]): its own tap, and a long-press
  * that opens its menu, or else is the card's, handed on ([LocalCardLongPress]). A row with `done`
- * is a checkbox for a screen reader, with its state. A row whose range has no trailing text beside
- * it says the range in words ([WidgetWords.rowRange]). No press for a row with neither, or where
- * nothing takes taps. On a plugin's page ([LocalOnPage]) such a row is still an item of its own for a
- * screen reader, with its state, not part of the card's one item: a page shows every row.
+ * is a checkbox for a screen reader, with its state; in the Todos card ([DoneMark.DOT]) it is a
+ * button, its tap's label says what it does ("mark as done"), and a ticked one says "done". A row
+ * whose range has no trailing text beside it says the range in words ([WidgetWords.rowRange]). No
+ * press for a row with neither, or where nothing takes taps. On a plugin's page ([LocalOnPage]) such
+ * a row is still an item of its own for a screen reader, with its state, not part of the card's one
+ * item: a page shows every row.
  */
 @Composable
 internal fun rowPress(row: WidgetSpec.Row, onTap: ((WidgetTap) -> Unit)?): Modifier {
     val tap = row.tap
     val done = row.done
+    val boxed = checked(row, LocalDoneMark.current)
     val range = WidgetWords.rowRange(row)
     // The menu's title and detail are the row's words, without their styles.
     val menu = if (row.menu.isEmpty()) null else CardMenu(
@@ -1018,16 +1032,21 @@ internal fun rowPress(row: WidgetSpec.Row, onTap: ((WidgetTap) -> Unit)?): Modif
         row.detail?.let { cardText(it).text },
         row.menu,
     )
+    // Said after the row's words: with a range, the range and a checkbox's state; a todo ticked in the
+    // Todos card, "done". A checkbox without a range says its state as a checkbox does.
+    val words = when {
+        range != null -> listOfNotNull(range, WidgetWords.doneWord(done)).joinToString(", ")
+        !boxed && done == true -> WidgetWords.doneWord(true)
+        else -> null
+    }
     val states: SemanticsPropertyReceiver.() -> Unit = {
-        if (done != null) toggleableState = ToggleableState(done)
-        // Said after the row's words. A checkbox then says its state in words too.
-        if (range != null) stateDescription =
-            listOfNotNull(range, WidgetWords.doneWord(done)).joinToString(", ")
+        if (boxed && done != null) toggleableState = ToggleableState(done)
+        if (words != null) stateDescription = words
     }
     return if ((tap != null || menu != null) && onTap != null) {
         Modifier
-            .partPress(tap, menu, onTap, role = if (done != null) Role.Checkbox else Role.Button)
-            .then(if (done == null && range == null) Modifier else Modifier.semantics(properties = states))
+            .partPress(tap, menu, onTap, role = if (boxed) Role.Checkbox else Role.Button)
+            .then(if (!boxed && words == null) Modifier else Modifier.semantics(properties = states))
     } else if (LocalOnPage.current) {
         Modifier.semantics(mergeDescendants = true, properties = states)
     } else {

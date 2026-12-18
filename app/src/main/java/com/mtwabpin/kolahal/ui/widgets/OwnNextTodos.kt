@@ -1,22 +1,19 @@
-// LAST_UPDATED: [2026-12-17 Thu 10:44]
+// LAST_UPDATED: [2026-12-18 Fri 16:06]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -30,6 +27,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -49,9 +47,6 @@ import androidx.compose.ui.unit.min
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.productivity.Todo
 import com.mtwabpin.kolahal.productivity.TodoDue
-import com.mtwabpin.kolahal.ui.lastShown
-import com.mtwabpin.kolahal.ui.narrowOut
-import com.mtwabpin.kolahal.ui.widenIn
 import com.mtwabpin.kolahal.widgets.TodoCardTag
 import com.mtwabpin.kolahal.widgets.WidgetSizes
 import com.mtwabpin.kolahal.widgets.WidgetSpec
@@ -59,7 +54,10 @@ import com.mtwabpin.kolahal.widgets.WidgetTap
 import java.time.LocalDate
 
 /** The Todos card's Next look of [t], as a card draws it in place of its list ([WidgetCard]'s `body`). */
-internal fun nextTodosBody(t: OwnDesigns.NextTodos): OwnBody = { box, onTap -> NextTodosBody(t, box, onTap) }
+internal fun nextTodosBody(t: OwnDesigns.NextTodos): OwnBody = { box, onTap ->
+    // Its rows have the Todos card's dots, wherever it is drawn ([DoneMark.DOT]).
+    CompositionLocalProvider(LocalDoneMark provides DoneMark.DOT) { NextTodosBody(t, box, onTap) }
+}
 
 /**
  * The Todos card in the Next look ([com.mtwabpin.kolahal.widgets.WidgetLook.NEXT]): it does the job,
@@ -69,7 +67,7 @@ internal fun nextTodosBody(t: OwnDesigns.NextTodos): OwnBody = { box, onTap -> N
  * - 2×2: a ring of the ticked ones with "3/7", "Todos" and "4 left" beside it, then "Next" and the
  *   todo in two lines with its check, then Undo and "+3 more".
  * - 4×2 and taller: the 4×1 row on top, its line without the count, then the todos after the two it
- *   names as rows with checkboxes, as many as fit, then "+3 more". No todo is there twice.
+ *   names as rows with dots, as many as fit, then "+3 more". No todo is there twice.
  * - 4×1: the check, the todo with "then Renew the passport · +2" under it, and the ring.
  * - 2×1: the check, and the todo in two lines with "+3 more" under it. No ring: no room.
  * - 1×1: the ring with "3/7" alone.
@@ -181,7 +179,7 @@ private fun NextSquare(t: OwnDesigns.NextTodos, role: Color, onTap: ((WidgetTap)
 
 /**
  * A 4×2 or taller card: the 4×1's row at the top ([NextRow]), whose line names the todo after the next
- * one without a count, then the todos after those two as rows with checkboxes ([OwnDesigns.followRows]),
+ * one without a count, then the todos after those two as rows with dots ([OwnDesigns.followRows]),
  * as many as fit in the room under the top row as it is drawn, then "+3 more" for the ones left out.
  * No todo is on the card twice, and Undo is on the top row's line.
  */
@@ -252,7 +250,7 @@ private fun NextRow(
                 NextFoot(t.undo, more = t.left - 1, role, onTap)
             } else if (then != null || t.undo != null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    FadingUndo(t.undo, role, onTap)
+                    FadingUndo(nextUndo(t.undo, onTap), role, modifier = Modifier.padding(end = 12.dp))
                     if (then != null) Text(
                         cardText(then),
                         style = type.bodyMedium,
@@ -326,8 +324,9 @@ private fun CheckShape(
 }
 
 /**
- * A todo after the next one, in a row as the Plain card has them: its checkbox, its due day at the
- * end where there is room ([TodoDue.words]), and a tap marks it done.
+ * A todo after the next one, in a row as the Plain card has them: its dot ([RowDone]), its due day at
+ * the end where there is room ([TodoDue.words]), and a tap marks it done. A ticked one is struck
+ * through until it leaves ([struck]); a tap on it opens it again.
  */
 @Composable
 private fun FollowRow(
@@ -338,25 +337,32 @@ private fun FollowRow(
     onTap: ((WidgetTap) -> Unit)?
 ) {
     val clock24 = rememberClock24()
-    val due = remember(todo, clock24) { TodoDue.words(todo, LocalDate.now(), clock24) }
-    val row = remember(todo.id, todo.text) {
-        WidgetSpec.Row(todo.text, tap = OwnDesigns.doneTap(todo), done = false)
+    val due = remember(todo, clock24) { if (todo.done) null else TodoDue.words(todo, LocalDate.now(), clock24) }
+    val row = remember(todo.id, todo.text, todo.done) {
+        WidgetSpec.Row(
+            todo.text,
+            tap = if (todo.done) OwnDesigns.undoTap(todo) else OwnDesigns.doneTap(todo),
+            done = todo.done
+        )
     }
+    val struck = isStruck(todo.done)
+    val muted = lookColors().muted
     Row(
         Modifier
             .fillMaxWidth()
             .height(height)
+            .struck(todo.done)
             .clip(shape)
             .background(segmentColor())
             .then(rowPress(row, onTap))
-            .padding(end = 12.dp),
+            .padding(start = 12.dp, end = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        RowCheck(false, role, Modifier.padding(horizontal = 8.dp))
+        RowDone(todo.done, null, role, Modifier.padding(end = DoneDots.GAP_DP.dp))
         Text(
             cardText(todo.text),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurface,
+            style = MaterialTheme.typography.bodyMedium.struck(struck),
+            color = if (struck) muted else MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
@@ -364,7 +370,7 @@ private fun FollowRow(
         if (due != null) Text(
             due,
             style = MaterialTheme.typography.labelLarge,
-            color = lookColors().muted,
+            color = muted,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier
@@ -385,7 +391,7 @@ private fun NextFoot(
 ) {
     if (undo == null && more <= 0) return
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        FadingUndo(undo, role, onTap)
+        FadingUndo(nextUndo(undo, onTap), role, modifier = Modifier.padding(end = 12.dp))
         if (more > 0) Text(
             "+$more more",
             style = MaterialTheme.typography.labelMedium,
@@ -416,38 +422,10 @@ private fun NextChange(next: Todo?, modifier: Modifier = Modifier, content: @Com
     ) { content(it) }
 }
 
-/** Undo for [undo] ([UndoText]), which fades in as it comes and out as it goes, the line making room. */
-@Composable
-private fun RowScope.FadingUndo(undo: Todo?, role: Color, onTap: ((WidgetTap) -> Unit)?) {
-    // The todo Undo was for, kept while it fades out.
-    val last = lastShown(undo)
-    AnimatedVisibility(
-        undo != null,
-        enter = widenIn(),
-        exit = narrowOut(quickFade = true),
-    ) {
-        last?.let { UndoText(it, role, onTap, Modifier.padding(end = 12.dp)) }
-    }
-}
-
 /**
- * Undo, in the role's color: a tap opens [todo] again. A screen reader hears which todo. Its
- * touches reach 48 dp (Compose's minimum), more than its line is tall, as [opensList]'s do.
+ * Undo for [todo], the one ticked last ([OwnDesigns.NextTodos.undo]), as the card's other looks have
+ * it ([ListUndo]): a tap opens it again. Null while there is none.
  */
 @Composable
-private fun UndoText(todo: Todo, role: Color, onTap: ((WidgetTap) -> Unit)?, modifier: Modifier = Modifier) {
-    val tap = remember(todo.id) { OwnDesigns.undoTap(todo) }
-    Text(
-        "Undo",
-        style = MaterialTheme.typography.labelLargeEmphasized,
-        color = role,
-        maxLines = 1,
-        modifier = modifier
-            .then(
-                if (onTap == null) Modifier
-                else Modifier.clickable(onClickLabel = tap.label) { onTap(tap) }
-            )
-            .semantics { contentDescription = "Undo: ${todo.text}" }
-            .testTag("todo-undo")
-    )
-}
+private fun nextUndo(todo: Todo?, onTap: ((WidgetTap) -> Unit)?): ListUndo? =
+    remember(todo, onTap) { todo?.let { ListUndo(it.text, OwnDesigns.undoTap(it), onTap) } }

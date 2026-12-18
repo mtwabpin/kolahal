@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 16:45]
+// LAST_UPDATED: [2026-12-18 Fri 16:06]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -107,6 +107,29 @@ class OwnDesignsTest {
         // A long list counts every open one, also those the card doesn't hold.
         val many = OwnDesigns.nextTodos((1..80L).map { Todo(it, "Todo $it", false) })
         assertEquals(80 - 2 - 5, OwnDesigns.followMore(many, 5))
+    }
+
+    /**
+     * A todo ticked on a tall card's rows stays among them, done, in its place, until the card forgets
+     * it: struck through, then gone. It is not counted as open, nor named in the top row.
+     */
+    @Test
+    fun aRowTickedUnderTheNextStaysUntilItLeaves() {
+        val ticked = todos.map { if (it.id == 6L) it.copy(done = true) else it }
+        val t = OwnDesigns.nextTodos(ticked, last = 6, kept = setOf(6))
+        // The top row still names the same two.
+        assertEquals("Book the dentist", t.next?.text)
+        assertEquals("then Renew the passport", OwnDesigns.thenWords(t, rest = false))
+        // The ticked one keeps its place among the rows, before the open one after it.
+        assertEquals(listOf("Water the plants", "Call the plumber"), OwnDesigns.followRows(t).map { it.text })
+        assertEquals(listOf(true, false), OwnDesigns.followRows(t).map { it.done })
+        // It is no open todo: with it alone shown, the plumber is the one left out.
+        assertEquals(1, OwnDesigns.followMore(t, 1))
+        assertEquals(0, OwnDesigns.followMore(t, 2))
+        // Forgotten: it leaves, and the rows go on with the open ones.
+        assertEquals(listOf("Call the plumber"), OwnDesigns.followRows(OwnDesigns.nextTodos(ticked, last = 6)).map { it.text })
+        // A todo done before is no row, kept or not by another card.
+        assertTrue(OwnDesigns.followRows(t).none { it.id == 1L })
     }
 
     /** The rows share the room they have, up to a list's tallest row; the line for "+3 more" is kept first. */

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:41]
+// LAST_UPDATED: [2026-12-18 Fri 16:06]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -7,6 +7,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.FilledTonalIconButton
@@ -214,12 +215,15 @@ internal fun CardButton(slot: CardButtonSlot, modifier: Modifier = Modifier) {
 /**
  * The card's name over a large list or text ([CardName]), with the card's [badge] ([BadgedLine],
  * in [role]) and, at the line's end, the card's button ([CardButton]) when it has one. With the
- * button the badge follows the name, and the line is as tall as the button.
+ * button the badge follows the name, and the line is as tall as the button. In the Todos card
+ * ([DoneMark.DOT]) the line's end has Undo for a few seconds after a tick ([LocalListUndo]), in the
+ * name's line height, so the rows under it stay where they are.
  */
 @Composable
 internal fun NameLine(badge: String?, role: Color, modifier: Modifier = Modifier) {
     val button = LocalCardButton.current
-    if (button == null) {
+    val undoes = LocalDoneMark.current == DoneMark.DOT
+    if (button == null && !undoes) {
         if (badge != null) BadgedLine(badge, role, modifier) { CardName() } else CardName(modifier)
         return
     }
@@ -227,6 +231,12 @@ internal fun NameLine(badge: String?, role: Color, modifier: Modifier = Modifier
         Box(Modifier.weight(1f)) {
             if (badge != null) BadgedLine(badge, role, end = false) { CardName() } else CardName()
         }
-        CardButton(button)
+        if (undoes) FadingUndo(
+            LocalListUndo.current,
+            role,
+            MaterialTheme.typography.labelMediumEmphasized,
+            Modifier.padding(start = 12.dp)
+        )
+        if (button != null) CardButton(button)
     }
 }

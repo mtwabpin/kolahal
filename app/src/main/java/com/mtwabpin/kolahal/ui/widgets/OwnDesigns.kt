@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 10:44]
+// LAST_UPDATED: [2026-12-18 Fri 16:06]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -49,9 +49,18 @@ internal object OwnDesigns {
      * - [undo] is the todo ticked last on this card, while it is still done: a tap on Undo opens it
      *   again, as a second tap on a ticked row does in the other looks.
      * - [tag]: the card's own tag ([TodoCardTag]), whose todos these are; null for all. The title says it.
+     * - [follow]: a tall card's rows under its top row, in the list's order ([followRows]): the open
+     *   ones after the two that row names, and those ticked on a row that wait to leave, struck through.
      */
     @Immutable
-    data class NextTodos(val done: Int, val total: Int, val open: List<Todo>, val undo: Todo?, val tag: String? = null) {
+    data class NextTodos(
+        val done: Int,
+        val total: Int,
+        val open: List<Todo>,
+        val undo: Todo?,
+        val tag: String? = null,
+        val follow: List<Todo> = open.drop(2),
+    ) {
         /** How many are open, also those past [OwnCards.MAX_TODOS]. */
         val left: Int get() = total - done
 
@@ -66,15 +75,22 @@ internal object OwnDesigns {
 
     /**
      * The Next look of [list], all todos as the store gives them, or those of the card's [tag]. [last]
-     * is the todo ticked last on the card, or null.
+     * is the todo ticked last on the card, or null. [kept] are the todos ticked on a tall card's rows
+     * that wait to leave, struck through ([OwnCards.todosShown]): they stay among its rows
+     * ([NextTodos.follow]), in their place, and leave when the card forgets them.
      */
-    fun nextTodos(list: List<Todo>, last: Long? = null, tag: String? = null): NextTodos = NextTodos(
-        done = list.count { it.done },
-        total = list.size,
-        open = list.filter { !it.done }.sortedWith(compareBy({ it.rank }, { it.id })).take(OwnCards.MAX_TODOS),
-        undo = last?.let { id -> list.firstOrNull { it.id == id && it.done } },
-        tag = tag,
-    )
+    fun nextTodos(list: List<Todo>, last: Long? = null, tag: String? = null, kept: Set<Long> = emptySet()): NextTodos {
+        val open = list.filter { !it.done }.sortedWith(compareBy({ it.rank }, { it.id })).take(OwnCards.MAX_TODOS)
+        val top = open.take(2).map { it.id }.toSet()
+        return NextTodos(
+            done = list.count { it.done },
+            total = list.size,
+            open = open,
+            undo = last?.let { id -> list.firstOrNull { it.id == id && it.done } },
+            tag = tag,
+            follow = OwnCards.todosShown(list, kept).filter { it.id !in top }.take(OwnCards.MAX_TODOS - top.size),
+        )
+    }
 
     /** "4 left", or "All done" when none is open. */
     fun leftWords(t: NextTodos): String = if (t.left > 0) "${t.left} left" else "All done"
@@ -92,12 +108,14 @@ internal object OwnDesigns {
 
     /**
      * The todos a tall card lists as rows under its top row: those after the two that row names, the
-     * next one and the "then" one. So no todo is on the card twice.
+     * next one and the "then" one ([NextTodos.follow]), and those ticked there that wait to leave. So
+     * no todo is on the card twice.
      */
-    fun followRows(t: NextTodos): List<Todo> = t.open.drop(2)
+    fun followRows(t: NextTodos): List<Todo> = t.follow
 
-    /** How many open todos a tall card leaves out with [shown] rows under its top row: its "+3 more". */
-    fun followMore(t: NextTodos, shown: Int): Int = (t.left - minOf(2, t.open.size) - shown).coerceAtLeast(0)
+    /** How many open todos a tall card leaves out with the first [shown] of its rows under its top row: its "+3 more". A ticked row there is no open todo. */
+    fun followMore(t: NextTodos, shown: Int): Int =
+        (t.left - minOf(2, t.open.size) - t.follow.take(shown).count { !it.done }).coerceAtLeast(0)
 
     /** The height of the line with Undo and "+3 more" under the todos, in dp. */
     const val FOOT_DP = 20

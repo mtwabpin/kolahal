@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:19]
+// LAST_UPDATED: [2026-12-18 Fri 16:06]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -163,6 +163,8 @@ class WidgetGalleryTest {
         val battery: Status? = null,
         val body: OwnBody? = null,
         val color: ColorRole? = null,
+        /** The Todos card's rows have dots ([DoneMark.DOT]); a plugin's list has checkboxes. */
+        val doneMark: DoneMark = DoneMark.CHECK,
     ) {
         val file get() = "$prefix-$name-${size.id}.png"
     }
@@ -342,6 +344,7 @@ class WidgetGalleryTest {
                             LocalWidgetLook provides shot.look,
                             LocalBattery provides shot.battery,
                             LocalChosenColor provides shot.color,
+                            LocalDoneMark provides shot.doneMark,
                             // A shot with a cover shows it on play or pause, not the default None.
                             LocalAlbumArt provides AlbumArt.BUTTON
                         ) {
@@ -1299,7 +1302,8 @@ class WidgetGalleryTest {
                 "todos",
                 WidgetSize.S2X2,
                 "Todos",
-                OwnCards.todos(todos.mapIndexed { i, text -> Todo(i + 1L, text, done = false) })
+                OwnCards.todos(todos.mapIndexed { i, text -> Todo(i + 1L, text, done = false) }),
+                doneMark = DoneMark.DOT,
             ),
             Shot("todos-next", WidgetSize.S2X2, "Todos", OwnCards.todos(nextList), body = nextTodosBody(nextTodos)),
             Shot("todos-next", WidgetSize.S4X1, "Todos", OwnCards.todos(nextList), body = nextTodosBody(nextTodos)),

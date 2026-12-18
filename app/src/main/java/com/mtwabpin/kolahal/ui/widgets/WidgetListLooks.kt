@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:52]
+// LAST_UPDATED: [2026-12-18 Fri 16:06]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -49,7 +49,12 @@ import com.mtwabpin.kolahal.widgets.WidgetTap
 
 // ---- list ------------------------------------------------------------------------------------
 
-/** `list` in Bold, Split or Shape ([RowsBody] draws Plain and Tonal, and an empty list). A list's card is never one shape. */
+/**
+ * `list` in Bold, Split or Shape ([RowsBody] draws Plain and Tonal, and an empty list). A list's card
+ * is never one shape. In the Todos card a row's checkbox is a dot, a ticked row is struck through
+ * until it leaves ([DoneMark.DOT]), and Undo is at the end of the title, or in the corner of a small
+ * card with none ([UndoCorner]).
+ */
 @Composable
 internal fun RowsLook(
     spec: WidgetSpec.Rows,
@@ -94,7 +99,7 @@ private fun BoldRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widge
             if (box == WidgetSizes.Box.LARGE) ((maxHeight - 16.dp - 82.dp) / BOLD_LINE).toInt()
                 .coerceIn(0, rest.size) else 0
         val more = rest.size - lines
-        if (box == WidgetSizes.Box.SMALL) {
+        if (box == WidgetSizes.Box.SMALL) UndoCorner(role) {
             Column(
                 Modifier.fillMaxSize(),
                 verticalArrangement = Arrangement.Center,
@@ -107,11 +112,12 @@ private fun BoldRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widge
                             lineHeight = 1.05.em,
                             textAlign = TextAlign.Center,
                             fontFeatureSettings = null
-                        ),
+                        ).struck(isStruck(first.done)),
                         18.sp,
                         c.content,
                         Modifier
                             .weight(1f, fill = false)
+                            .struck(first.done)
                             .then(rowPress(first, onTap))
                     )
                 } else if (lead != null) {
@@ -125,8 +131,8 @@ private fun BoldRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widge
                     modifier = Modifier.opensList()
                 )
             }
-            return@BoxWithConstraints
         }
+        if (box == WidgetSizes.Box.SMALL) return@BoxWithConstraints
         val shown = rest.take(lines)
         // The first row's second line: its detail and its end text.
         val second =
@@ -147,6 +153,8 @@ private fun BoldRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widge
                         modifier = Modifier.weight(1f)
                     )
                 }
+                // The Todos card's Undo, for a few seconds after a tick, in the title's line height.
+                FadingUndo(LocalListUndo.current, role, type.labelMediumEmphasized, Modifier.padding(start = 8.dp))
                 if (more > 0) Text(
                     "+$more more",
                     style = type.labelMedium,
@@ -159,6 +167,7 @@ private fun BoldRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widge
             }
             if (first != null) {
                 val firstColor = first.color?.let { k -> colorOf(k) } ?: role
+                val firstStruck = isStruck(first.done)
                 // At least a line's height inside its own bounds: Compose widens a tap target under 48 dp
                 // by half the rest on each side, and from a short row at 2×1 that reached over the title,
                 // so a tap on "Todos" ticked the first todo. The room is the Spacer's below, so nothing moves.
@@ -166,14 +175,16 @@ private fun BoldRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widge
                     .fillMaxWidth()
                     .padding(top = if (large) 8.dp else 2.dp)
                     .heightIn(min = BOLD_LINE)
+                    .struck(first.done)
                     .then(rowPress(first, onTap))
                 // With its picture, the row's checkbox comes before the picture, not before its title.
                 val words: @Composable (Modifier) -> Unit = { modifier -> Column(modifier) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (!pictured) first.done?.let {
-                            RowCheck(
+                            RowDone(
                                 it,
-                                firstColor,
+                                first.color?.let { k -> colorOf(k) },
+                                role,
                                 Modifier.padding(end = 8.dp))
                         }
                         RowText(
@@ -181,8 +192,8 @@ private fun BoldRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widge
                             style = boldValueStyle(
                                 if (large) 26.sp else 20.sp,
                                 FontWeight.ExtraBold
-                            ).copy(lineHeight = 1.05.em, fontFeatureSettings = null),
-                            color = c.content,
+                            ).copy(lineHeight = 1.05.em, fontFeatureSettings = null).struck(firstStruck),
+                            color = if (firstStruck) c.muted else c.content,
                             maxLines = if (large) 2 else 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -221,7 +232,7 @@ private fun BoldRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widge
                     }
                 } }
                 if (pictured) Row(press, verticalAlignment = Alignment.CenterVertically) {
-                    first.done?.let { RowCheck(it, firstColor, Modifier.padding(end = 8.dp)) }
+                    first.done?.let { RowDone(it, first.color?.let { k -> colorOf(k) }, role, Modifier.padding(end = 8.dp)) }
                     RowPicture(
                         first,
                         RowPictures.BOLD_DP.dp,
@@ -254,11 +265,13 @@ private fun BoldRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widge
             val keys = rowKeys(shown.map { it.title })
             shown.forEachIndexed { i, row ->
                 key(keys[i]) {
+                    val struck = isStruck(row.done)
                     Row(
                         Modifier
                             .moving()
                             .fillMaxWidth()
                             .height(BOLD_LINE)
+                            .struck(row.done)
                             .drawBehind {
                                 drawLine(
                                     divider,
@@ -271,15 +284,16 @@ private fun BoldRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widge
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         row.done?.let {
-                            RowCheck(
+                            RowDone(
                                 it,
-                                row.color?.let { k -> colorOf(k) } ?: role,
+                                row.color?.let { k -> colorOf(k) },
+                                role,
                                 Modifier.padding(end = 8.dp))
                         }
                         RowText(
                             rowText(row.title),
-                            style = lineStyle,
-                            color = c.content,
+                            style = lineStyle.struck(struck),
+                            color = if (struck) c.muted else c.content,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f)
@@ -323,7 +337,7 @@ private data class BoldBars(val bars: RangeBars?, val first: Boolean, val pictur
  * The bars of Bold's list ([RangeBars]), [width] wide: its [lines] under the [first] row, and that
  * row itself, which has its bar at the end of its [second] line.
  * - All the bars are in one column. So the first row's second line counts as words, as the lines'
- *   titles do: a checkbox takes 26 dp before a line's title.
+ *   titles do: a checkbox takes 26 dp before a line's title, a dot 16.
  * - When the second line leaves no room, only the lines have bars. Bold's lines have no icons.
  * - The first row's picture takes [picture] before its second line (0 for none). It gives way
  *   first: the row has its bar without its picture where both don't fit.
@@ -341,7 +355,9 @@ private fun boldBars(
     val pictured = picture > 0.dp
     val rows = listOfNotNull(first) + lines
     if (rows.none { it.range != null }) return BoldBars(null, false, pictured)
-    val check = if (lines.any { it.done != null }) 26.dp else 0.dp
+    // A checkbox is 18 dp and 8 after it; the Todos card's dot ([DoneMark.DOT]) 8 and 8.
+    val mark = if (LocalDoneMark.current == DoneMark.DOT) DoneDots.DOT_DP.dp else 18.dp
+    val check = if (lines.any { it.done != null }) mark + 8.dp else 0.dp
     val titles =
         if (lines.isEmpty()) 0.dp else widestText(lines.map { it.title }, lineStyle) + check
     val trailing = widestText(lines.mapNotNull { it.trailing }, endStyle)
@@ -376,7 +392,7 @@ private fun RowMark(
     val done = row.done
     val icon = row.icon
     when {
-        done != null -> RowCheck(done, color ?: role)
+        done != null -> RowDone(done, color, role)
         icon != null && !inShape -> WidgetIconText(
             icon,
             type.titleMedium,
@@ -418,7 +434,7 @@ private fun RowMark(
  */
 @Composable
 private fun PicturedMark(row: WidgetSpec.Row, role: Color, shape: Shape, side: Dp, gap: Dp) {
-    row.done?.let { RowCheck(it, row.color?.let { k -> colorOf(k) } ?: role, Modifier.padding(end = gap)) }
+    row.done?.let { RowDone(it, row.color?.let { k -> colorOf(k) }, role, Modifier.padding(end = gap)) }
     RowPicture(row, side, shape, role)
 }
 
@@ -441,12 +457,14 @@ private fun RowWords(
 ) {
     val type = MaterialTheme.typography
     val end = type.labelMediumEmphasized
+    // A todo ticked in the Todos card: struck through, in the quiet color, until it leaves ([struck]).
+    val struck = isStruck(row.done)
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             RowText(
                 rowText(row.title),
-                style = style,
-                color = content,
+                style = style.struck(struck),
+                color = if (struck) muted else content,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -509,14 +527,16 @@ private fun lookBars(
     if (rows.none { it.range != null }) return null
     val type = MaterialTheme.typography
     val icon = if (inShape) side else iconWidth(rows, type.titleMedium)
+    // Where the words of a row with `done` start: after its checkbox, or after the Todos card's dot ([DoneMark.DOT]).
+    val doneAt = if (LocalDoneMark.current == DoneMark.DOT) start + DoneDots.DOT_DP.dp + gap else checked
     fun marked(r: WidgetSpec.Row) = when {
-        picture > 0.dp && r.hasPicture -> (if (r.done != null) checked else start) + picture + gap
-        r.done != null -> checked
+        picture > 0.dp && r.hasPicture -> (if (r.done != null) doneAt else start) + picture + gap
+        r.done != null -> doneAt
         r.icon != null -> start + icon + gap
         else -> start + side + gap
     }
 
-    val bare = rows.maxOf { if (it.done != null) checked else start }
+    val bare = rows.maxOf { if (it.done != null) doneAt else start }
     return rangeBars(
         rows,
         room = width - bare,
@@ -623,6 +643,7 @@ private fun SplitRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widg
                                     modifier = Modifier.weight(1f)
                                 )
                             }
+                            FadingUndo(LocalListUndo.current, role, type.labelLargeEmphasized, Modifier.padding(start = 8.dp))
                             if (more > 0) Text(
                                 "+$more more",
                                 style = type.labelMedium,
@@ -659,6 +680,7 @@ private fun SplitRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widg
                                 c.tile,
                                 Modifier
                                     .moving()
+                                    .struck(row.done)
                                     .fillMaxWidth()
                                     .weight(1f),
                                 press = rowPress(row, onTap)
@@ -667,7 +689,7 @@ private fun SplitRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widg
                                     Modifier
                                         .fillMaxSize()
                                         .padding(
-                                            start = if (row.done != null) 6.dp else 10.dp,
+                                            start = if (checked(row, LocalDoneMark.current)) 6.dp else 10.dp,
                                             end = 16.dp
                                         ), verticalAlignment = Alignment.CenterVertically
                                 ) {
@@ -741,12 +763,16 @@ private fun SplitRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widg
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
-                            if (more > 0) Text(
-                                "+$more more",
-                                style = type.labelSmall,
-                                color = c.muted,
-                                maxLines = 1
-                            )
+                            // The Todos card's Undo, for a few seconds after a tick, before "+3 more".
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                FadingUndo(LocalListUndo.current, role, type.labelMediumEmphasized, Modifier.padding(end = 8.dp))
+                                if (more > 0) Text(
+                                    "+$more more",
+                                    style = type.labelSmall,
+                                    color = c.muted,
+                                    maxLines = 1
+                                )
+                            }
                         }
                     }
                     if (lead != null) {
@@ -781,6 +807,7 @@ private fun SplitRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widg
                                         c.tile,
                                         Modifier
                                             .moving()
+                                            .struck(row.done)
                                             .fillMaxWidth()
                                             .weight(1f),
                                         press = rowPress(row, onTap)
@@ -833,7 +860,7 @@ private fun SplitRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widg
                     }
                 } else {
                     val fit = ((maxHeight + gap) / (32.dp + gap)).toInt().coerceIn(1, items.size)
-                    Column(
+                    UndoCorner(role) { Column(
                         Modifier.fillMaxSize(),
                         verticalArrangement = Arrangement.spacedBy(gap)
                     ) {
@@ -845,14 +872,15 @@ private fun SplitRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widg
                                     c.tile,
                                     Modifier
                                         .moving()
+                                        .struck(row.done)
                                         .fillMaxWidth()
                                         .weight(1f),
                                     press = rowPress(row, onTap)
                                 ) {
                                     RowText(
                                         rowText(row.title),
-                                        style = type.bodySmall.copy(fontWeight = FontWeight.SemiBold),
-                                        color = c.content,
+                                        style = type.bodySmall.copy(fontWeight = FontWeight.SemiBold).struck(isStruck(row.done)),
+                                        color = if (isStruck(row.done)) c.muted else c.content,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier
@@ -862,7 +890,7 @@ private fun SplitRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widg
                                 }
                             }
                         }
-                    }
+                    } }
                 }
             }
         }
@@ -1010,6 +1038,7 @@ private fun ShapeRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widg
                         Row(
                             Modifier
                                 .moving()
+                                .struck(row.done)
                                 .fillMaxWidth()
                                 .height(slot)
                                 .then(rowPress(row, onTap)),

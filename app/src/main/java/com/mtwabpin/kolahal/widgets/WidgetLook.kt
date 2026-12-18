@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-24 Tue 23:42]
+// LAST_UPDATED: [2026-12-18 Fri 16:06]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -81,7 +81,7 @@ enum class WidgetLook(val id: String, val label: String) {
 
         /**
          * [looks] with those that only the built-in widget [builtin] has, last in the row.
-         * - Todos: Next takes Shape's place. Each of its rows has a checkbox, which Shape draws where
+         * - Todos: Next takes Shape's place. Each of its rows has a dot, which Shape draws where
          *   other lists have a shape, so on Todos it was Plain without the rows' tints.
          * - Reminders: Next. Notes: Stack.
          */

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:52]
+// LAST_UPDATED: [2026-12-18 Fri 16:06]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -1866,7 +1866,8 @@ class ScriptWidgetCardTest {
 
     /**
      * A row with `done` has a checkbox, ticked or not, as the description says. A tap on the row is
-     * the row's tap. Kolahal doesn't tick the box itself: the script shows the new state.
+     * the row's tap. Kolahal doesn't tick the box itself: the script shows the new state. Only the
+     * Todos card draws dots in the boxes' place (OwnWidgetsTest).
      */
     @Test
     fun aRowWithDoneHasACheckbox() {
@@ -1895,6 +1896,8 @@ class ScriptWidgetCardTest {
         // A row without `done` is no checkbox.
         compose.onAllNodes(inCard(todo) and SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState))
             .assertCountEquals(2)
+        // A plugin's list keeps its checkboxes: only the Todos card has dots in their place (OwnWidgetsTest).
+        compose.onAllNodes(inCard(todo) and hasTestTag(ROW_DOT_TAG), useUnmergedTree = true).assertCountEquals(0)
         // The card says each box's state.
         compose.onNode(cardOf(todo))
             .assertContentDescriptionEquals("Todo: Buy milk, not done, Call mum, done, No box")

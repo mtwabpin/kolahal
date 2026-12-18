@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 10:44]
+// LAST_UPDATED: [2026-12-18 Fri 16:06]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -8,6 +8,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -49,9 +51,11 @@ import com.mtwabpin.kolahal.widgets.WidgetLook
 import com.mtwabpin.kolahal.widgets.WidgetSource
 import com.mtwabpin.kolahal.widgets.WidgetSpec
 import com.mtwabpin.kolahal.widgets.WidgetTap
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -280,18 +284,20 @@ internal object OwnCards {
     /**
      * The todos a card shows, in the list's order ([com.mtwabpin.kolahal.productivity.TodoOrder]:
      * the pinned ones first, then your order or by due day, as the Todo window's Sort says): the open
-     * ones, and the ones in [kept]. [kept] are the todos that were ticked on this card since it came
-     * into view. Such a todo keeps its place ([Todo.rank]), shown as done, so that a second tap can
-     * undo a slip of the finger. It leaves the card when the page is turned away.
+     * ones, and the ones in [kept]. [kept] are the todos ticked on this card a moment ago. Such a todo
+     * keeps its place ([Todo.rank]), shown as done and struck through, so that a second tap can undo a
+     * slip of the finger. It leaves the card a moment later ([DoneDots.GONE_MS]), or when the page is
+     * turned away.
      */
     fun todosShown(list: List<Todo>, kept: Set<Long>): List<Todo> =
         list.filter { !it.done || it.id in kept }.sortedWith(compareBy({ it.rank }, { it.id }))
 
     /**
-     * The Todos card: a row for each of [todosShown], at most [MAX_TODOS], with its checkbox, and an
-     * open todo's due day at its end where there is room ("Tomorrow", "Today 18:30", [TodoDue.words]
-     * from [today], the clock as [clock24] says). Only its text: no description. A tap on a row marks
-     * its todo done, and a tap on a done row opens it again. The row names the todo by its id, which
+     * The Todos card: a row for each of [todosShown], at most [MAX_TODOS], with its `done` (drawn as a
+     * dot, [DoneMark.DOT]), and an open todo's due day at its end where there is room ("Tomorrow",
+     * "Today 18:30", [TodoDue.words] from [today], the clock as [clock24] says). Only its text: no
+     * description. A tap on a row marks its todo done, and a tap on a done row opens it again. The
+     * row names the todo by its id, which
      * stays the same when the list changes. With a [tag] of its own ([TodoCardTag]), [list] is that tag's
      * todos, and its title says it: "Todos · work".
      */
@@ -700,61 +706,118 @@ private fun AgendaWidget(height: Dp, actions: WidgetCardActions?, own: OwnFeed?,
 }
 
 /**
- * The built-in Todos card: the open todos, each with a checkbox.
- * - A tap on a row marks its todo done. The row stays, ticked, until the page is turned away, and
- *   a tap on it opens the todo again.
+ * The built-in Todos card: the open todos, each with a dot at its start ([DoneMark.DOT]).
+ * - A tap on a row marks its todo done. The row is struck through and dimmed at once, and after
+ *   [DoneDots.STRUCK_MS] it fades out and the rows under it move up ([DoneDots.GONE_MS]). A tap on it
+ *   before then opens the todo again.
+ * - For [DoneDots.UNDO_MS] after a tick the card has Undo ([LocalListUndo]), which opens the todo
+ *   ticked last again, back in its place.
  * - A tap anywhere else on the card, "+3 more" and the name over a large card's rows among it,
- *   opens the Todo window ([com.mtwabpin.kolahal.terminal.GuiWindow.TODO]), as `gui todo` does.
+ *   opens the Todo window ([com.mtwabpin.kolahal.terminal.GuiWindow.TODO]), as `gui todo` does: there
+ *   a todo opens, and its text and due day change.
  * - In the Next look the next todo is large, with a check, and a ring counts the ticked ones
  *   ([OwnDesigns.nextTodos]). Undo opens the todo ticked last again, until the page is turned away.
+ *   A todo ticked on a tall card's rows under it is struck through and leaves as in the other looks.
+ * - Turning the page away forgets the ticks: a struck row leaves, and Undo goes.
  */
 @Composable
 private fun TodosWidget(height: Dp, actions: WidgetCardActions?, own: OwnFeed?, tag: String?) {
     val all by (own?.todos ?: NOT_READ).collectAsStateWithLifecycle()
     // With a tag of its own, only that tag's todos ([TodoTags.filter]).
     val list = remember(all, tag) { all?.let { TodoTags.filter(it, tag) } }
-    // The todos ticked here since the page came into view. They are forgotten when it is turned away.
+    // The todos ticked on a row here that wait to leave, struck through. Each leaves [DoneDots.GONE_MS] after its tick.
     var kept by remember { mutableStateOf(emptySet<Long>()) }
     // The todo ticked last here, for the Next look's Undo. It is forgotten with [kept].
     var last by remember { mutableStateOf<Long?>(null) }
+    // The todo the other looks' Undo brings back, for [DoneDots.UNDO_MS] after its tick.
+    var undoing by remember { mutableStateOf<Long?>(null) }
+    // The waits for those, so a new tick of the same todo starts its own.
+    val leaving = remember { HashMap<Long, Job>() }
+    val undoWait = remember { arrayOfNulls<Job>(1) }
+    val scope = rememberCoroutineScope()
     val inView = LocalWidgetsShown.current
     LaunchedEffect(inView) {
         if (!inView) {
+            leaving.values.forEach { it.cancel() }
+            leaving.clear()
+            undoWait[0]?.cancel()
             kept = emptySet()
             last = null
+            undoing = null
         }
     }
     val clock24 = rememberClock24()
     val spec = remember(list, kept, clock24, tag) { list?.let { OwnCards.todos(it, kept, LocalDate.now(), clock24, tag) } }
     val next = LocalWidgetLook.current.drawnFor(WidgetKind.LIST, WidgetSource.TODOS) == WidgetLook.NEXT
     // With no todos at all the card says so, in any look.
-    val design = remember(list, last, next, tag) {
-        list?.takeIf { next && it.isNotEmpty() }?.let { OwnDesigns.nextTodos(it, last, tag) }
+    val design = remember(list, last, next, tag, kept) {
+        list?.takeIf { next && it.isNotEmpty() }?.let { OwnDesigns.nextTodos(it, last, tag, kept) }
     }
     val description = remember(list, design) {
         design?.let(OwnDesigns::nextSaid) ?: list?.let { OwnCards.todosSaid(it, tag) } ?: TodoCardTag.title(tag)
     }
     val body = remember(design) { design?.let(::nextTodosBody) }
+    // The Next look's large todo, which a tap on its check marks done: it leaves at once, the next one in its place.
+    val nextShown by rememberUpdatedState(design?.next?.id)
     val onRowTap: (String) -> Unit = remember {
         { words ->
             (OwnTaps.parse(WidgetSource.TODOS, words) as? OwnTap.SetTodo)?.let {
-                kept = if (it.done) kept + it.id else kept - it.id
-                last = if (it.done) it.id else null
+                val id = it.id
+                leaving.remove(id)?.cancel()
+                if (it.done) {
+                    if (id != nextShown) {
+                        kept = kept + id
+                        leaving[id] = scope.launch {
+                            delay(DoneDots.GONE_MS)
+                            leaving.remove(id)
+                            kept = kept - id
+                        }
+                    }
+                    last = id
+                    undoing = id
+                    undoWait[0]?.cancel()
+                    undoWait[0] = scope.launch {
+                        delay(DoneDots.UNDO_MS)
+                        if (undoing == id) undoing = null
+                    }
+                } else {
+                    kept = kept - id
+                    last = null
+                    if (undoing == id) undoing = null
+                }
             }
         }
     }
-    OwnCard(
-        WidgetSource.TODOS,
-        height,
-        spec,
-        description,
-        actions,
-        cardTap = OwnTaps.OPEN,
-        cardTapLabel = "open todos",
-        onRowTap = onRowTap,
-        listOpens = true,
-        body = body,
-    )
+    // Undo in the other looks: the todo ticked last, while it is still done and the wait lasts.
+    val undoTodo = remember(list, undoing) { undoing?.let { id -> list?.firstOrNull { it.id == id && it.done } } }
+    val undo = remember(undoTodo, actions, next) {
+        undoTodo?.takeIf { !next }?.let { t ->
+            val tap = OwnDesigns.undoTap(t)
+            ListUndo(t.text, tap, actions?.let { a ->
+                { u: WidgetTap ->
+                    u.args?.let { words ->
+                        onRowTap(words)
+                        a.own(WidgetSource.TODOS, words)
+                    }
+                    Unit
+                }
+            })
+        }
+    }
+    CompositionLocalProvider(LocalDoneMark provides DoneMark.DOT, LocalListUndo provides undo) {
+        OwnCard(
+            WidgetSource.TODOS,
+            height,
+            spec,
+            description,
+            actions,
+            cardTap = OwnTaps.OPEN,
+            cardTapLabel = "open todos",
+            onRowTap = onRowTap,
+            listOpens = true,
+            body = body,
+        )
+    }
 }
 
 /**
