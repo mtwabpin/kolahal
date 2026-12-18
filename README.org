@@ -14,11 +14,13 @@ shaders behind the log or as the wallpaper, controls media and the device, runs 
 Kolahal is developed with AI assistance. The developers review every change except the tests.
 #+end_quote
 
-* Status: under review
+* Status: version 1, under review
 
-Kolahal's code is still under review. It is young (0.5), parts of it were written with AI
-assistance, and the review of the codebase as a whole isn't finished. Expect rough edges and changes
-between versions, keep a [[https://mtwabpin.github.io/kolahal/guides/backup/][backup]], and report what you find.
+Kolahal is at version 1: a release with fixes only is 1.x.y, one with new features 1.x. Each installs
+over the last and keeps your data and settings; what a release renames or removes is in its notes,
+under Changed. Parts of it were written with AI assistance, and the review of the codebase as a whole
+isn't finished yet. Keep a
+[[https://mtwabpin.github.io/kolahal/guides/backup/][backup]], and report what you find.
 
 * Get it
 
