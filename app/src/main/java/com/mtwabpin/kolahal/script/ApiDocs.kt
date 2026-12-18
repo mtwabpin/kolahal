@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 10:46]
+// LAST_UPDATED: [2026-12-18 Fri 09:59]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -82,7 +82,7 @@ object ApiDocs {
     private val PAGE_SHOW =
         "Open this plugin's page in the pages' window once the run ends, only in a run you started; true when it opens, " +
                 "false where none can (its page switched off on its sheet, a typed command or a line's button, a run another plugin started): " +
-                "then write to the log with page.log; gui <name> opens the page. Not on a timer or an event. " +
+                "then write to the log with page.log; gui <name> opens the page. On a timer or an event it is an error. " +
                 "title (needed, ${WidgetParser.MAX_TITLE}), subtitle (${PageParser.MAX_SUBTITLE}: under the title, after the plugin's title), " +
                 "cards (1 to ${PageParser.MAX_CARDS}, top to bottom, each a widget's description with its kind, as widget.show takes it, " +
                 "and size: ${PageParser.SIZES.joinToString { it.id }}; or kind \"table\", which only a page has: title, and rows, header and align " +
@@ -215,7 +215,7 @@ object ApiDocs {
         ApiDoc(
             "fmt.clock",
             "fmt.clock(t) -> string",
-            "A time of day as Kolahal writes it: 15:00, or 3:00 PM with clock.24h off. t is in seconds since 1970, as every time in the API"
+            "A time of day as Kolahal writes it: 15:00, or 3:00 PM with clock.24h off. t is in seconds since 1970, as the API gives times (a notification's time is in milliseconds)"
         ),
         ApiDoc(
             "fmt.day",
@@ -235,12 +235,12 @@ object ApiDocs {
         ApiDoc(
             "notify",
             "notify(title, body, ctx?) -> bool",
-            "Post a notification if enabled for the plugin; ctx.url opens on tap"
+            "Post a notification if this plugin's notifications are on; true when it was posted. ctx.url opens on tap; at most 10 a run"
         ),
         ApiDoc(
             "status",
             "status(text, opts?)",
-            "This plugin's status line, in its card and status, and at the top of home once you pin the plugin; opts.progress (0 to 1) adds a bar there, opts.color (a role: good, warn, bad…) is the bar's color, opts.refresh (seconds, 10 at the fastest) runs it again that often while it shows; status(nil) or status(null) clears it"
+            "This plugin's status line (the first line of text, up to 80 characters), in its card and status, and at the top of home once you pin the plugin; opts.progress (0 to 1) adds a bar there, opts.color (a role: good, warn, bad…) is the bar's color, opts.refresh (seconds, 10 at the fastest) runs it again that often while it shows; status(nil) or status(null) clears it; 20 changes a run"
         ),
         // Every `@uses` item is named, from the list itself: a new item can't be left out here.
         ApiDoc(
@@ -283,7 +283,7 @@ object ApiDocs {
         ApiDoc(
             "shader.play",
             "shader.play(name, seconds?)",
-            "Play a one-off shader, such as hearts, over home once (needs @uses effects)"
+            "Play a one-off shader, such as hearts, over home once, for seconds (1 to 10) or its own time; one a run (needs @uses effects)"
         ),
         ApiDoc("tty", "tty", "A full-screen screen of its own over home, drawn on the character grid: screen", kind = NS),
         ApiDoc("tty.screen", "tty.screen{ fps, title, start, frame, key, tap, resize, stop }", TTY_SCREEN, LUA),
@@ -291,12 +291,12 @@ object ApiDocs {
         ApiDoc("sleep", "sleep(ms)", "Pause up to 5000 ms", LUA),
         ApiDoc("sleep", "await sleep(ms)", "Pause up to 5000 ms (async)", JS),
         ApiDoc("print", "print(...)", "Log the values joined by tabs", LUA),
-        ApiDoc("args", "args", "Arguments when run as a command (list of strings)", kind = VALUE),
+        ApiDoc("args", "args", "Arguments when run as a command, or a tap's or button's args (list of strings)", kind = VALUE),
         ApiDoc("argline", "argline", "Arguments joined by spaces", kind = VALUE),
         ApiDoc(
             "event",
             "event",
-            "What started this run, an @on event, its timer (every), an @at time, a button under its line or a tap on its widget (action), a tap on its page (page), a pinned status line's refresh or the widgets page asking for new content (widget) (event.name, time, label, widget, instance, values, app, title, text, level…); a form's run has its values by field name in event.values (text, numbers, true/false; an empty optional field is left out, or gets its default); nil/null otherwise",
+            "What started this run, an @on event, its timer (every), an @at time (at), a button under its line or a tap on its widget (action), a tap on its page (page), a pinned status line's refresh (refresh) or the widgets page asking for new content (widget) (event.name, time, label, widget, instance, values, app, title, text, level…); a form's run has its values by field name in event.values (text, numbers, true/false; an empty optional field is left out, or gets its default); nil/null otherwise",
             kind = VALUE
         ),
         ApiDoc(
@@ -310,13 +310,13 @@ object ApiDocs {
         ApiDoc(
             "http.get",
             "http.get(url, headers?) -> { status, ok, body, headers }",
-            "HTTP GET",
+            "HTTP GET; ok is true for 2xx, header names are lowercase, and up to 4 MB of the body is read",
             LUA
         ),
         ApiDoc(
             "http.get",
             "await http.get(url, headers?) -> { status, ok, body, headers }",
-            "HTTP GET (async)",
+            "HTTP GET (async); ok is true for 2xx, header names are lowercase, and up to 4 MB of the body is read",
             JS
         ),
         ApiDoc(
@@ -389,12 +389,12 @@ object ApiDocs {
         ApiDoc(
             "clipboard.get",
             "clipboard.get() -> string?",
-            "Clipboard text; usually nil/null in timers (needs @uses clipboard)"
+            "Clipboard text; usually nil/null in timers, and always for a copy marked sensitive, such as a password (needs @uses clipboard)"
         ),
         ApiDoc(
             "clipboard.set",
             "clipboard.set(text)",
-            "Copy text to the clipboard (needs @uses clipboard)"
+            "Copy text to the clipboard, up to 100,000 characters (needs @uses clipboard)"
         ),
 
         ApiDoc(
@@ -406,7 +406,7 @@ object ApiDocs {
         ApiDoc(
             "device.battery",
             "device.battery() -> { level, charging }",
-            "Battery percent and charging state"
+            "Battery percent (nil/null when unknown) and charging state"
         ),
         ApiDoc(
             "device.network",
@@ -448,21 +448,21 @@ object ApiDocs {
         ApiDoc(
             "apps.list",
             "apps.list() -> [{ label, pkg, profile }]",
-            "Launchable apps across profiles (needs @uses apps)"
+            "Launchable apps across profiles, by label; profile is \"personal\" or \"other\"; a paused profile and the private space are left out (needs @uses apps)"
         ),
 
         ApiDoc("notifications", "notifications", "Recent notifications: recent", kind = NS),
         ApiDoc(
             "notifications.recent",
             "notifications.recent(n?=20) -> [{ pkg, app, title, text, time }]",
-            "Newest first, up to 50 (needs @uses notifications and notification access)"
+            "Newest first, up to 50, dismissed ones too; time is in milliseconds (needs @uses notifications and notification access)"
         ),
 
         ApiDoc("todos", "todos", "Your to-do list: list, setDone", kind = NS),
         ApiDoc(
             "todos.list",
             "todos.list() -> [{ id, text, done, pinned, tags, description, due, allDay }]",
-            "Your todos in the list's order, pinned and open ones first, as the todo command lists them; tags a list of words (work, not #work); due in seconds, allDay for a day alone; up to 200 (needs @uses todos)"
+            "Your todos in the list's order, the open ones first (pinned on top), then the done ones, as the todo command lists them; tags a list of words (work, not #work); due in seconds, allDay for a day alone; up to 200 (needs @uses todos)"
         ),
         ApiDoc(
             "todos.setDone",
@@ -479,13 +479,13 @@ object ApiDocs {
         ApiDoc(
             "reminders.list",
             "reminders.list() -> [{ id, text, at, repeats }]",
-            "The reminders that are set, soonest first; at is a time in seconds; repeats says how one repeats, and is nil/null for one that doesn't (needs @uses reminders)"
+            "The reminders that are set, soonest first, up to 200; at is a time in seconds; repeats says how one repeats, and is nil/null for one that doesn't (needs @uses reminders)"
         ),
         ApiDoc("calendar", "calendar", "The phone's calendar: events", kind = NS),
         ApiDoc(
             "calendar.events",
             "calendar.events(days?=3) -> [{ id, title, starts, ends, allDay }]",
-            "The events of the next days (1 to 30), up to 100, with times in seconds as an agenda widget takes them; empty without the calendar permission (needs @uses calendar)"
+            "The events of the next days (1 to 30), up to 100, with times in seconds as an agenda widget takes them; an event that has ended is left out; empty without the calendar permission (needs @uses calendar)"
         ),
         ApiDoc("feeds", "feeds", "The feeds you follow: unread", kind = NS),
         ApiDoc(
@@ -494,7 +494,12 @@ object ApiDocs {
             "The unread items of your feeds, newest first, up to 50, as Kolahal fetched them: no request is made, and nothing is marked read (needs @uses feeds)"
         ),
 
-        ApiDoc("usage", "usage", "Your screen time, data use and unused apps", kind = NS),
+        ApiDoc(
+            "usage",
+            "usage",
+            "Your screen time, data use and unused apps: today, days, data, unused, summary; each gives nil/null without usage access or with its switch off",
+            kind = NS
+        ),
         ApiDoc(
             "usage.today",
             "usage.today(n?=10) -> { total, limit, color, apps = [{ app, pkg, minutes }] }",
@@ -513,12 +518,12 @@ object ApiDocs {
         ApiDoc(
             "usage.unused",
             "usage.unused(days?=30) -> [{ app, pkg, days, bytes }]",
-            "The apps not opened for days days or more (7 to 365), up to 50; days is nil when no use is recorded (needs @uses usage)"
+            "The apps not opened for days days or more (7 to 365), up to 50; days is nil when no use is recorded, bytes the app's size, nil when Android doesn't tell (needs @uses usage)"
         ),
         ApiDoc(
             "usage.summary",
             "usage.summary(period, app?) -> { perDay, rows = [{ from, to, minutes, perDay, unlocks, current }], top }",
-            "Screen time over Android's weeks, months or years (\"week\", \"month\", \"year\"), all apps or one package, oldest first, as usage week, month and year show it (needs @uses usage)"
+            "Screen time over Android's weeks, months or years (\"week\", \"month\", \"year\"), all apps or one package, oldest first, as usage week, month and year show it; times in seconds; top is the 5 apps with the most time, { app, pkg, minutes }, nil/null for one package (needs @uses usage)"
         ),
 
         ApiDoc("launcher", "launcher", "Drive the launcher: run", kind = NS),
@@ -674,7 +679,7 @@ object ApiDocs {
         Directive("terms", "<https URL>", "The service's terms or privacy page, linked in About this service"),
         Directive("content", "ai|people|data", "What the service's answers are: written by an AI, by people on the web, or facts (data, the default)"),
         Directive("gives", "<name>, …", "The values it gives with shader.give, for shaders' parameters to follow"),
-        Directive("every", "<15m|1h|1d>", "The timer it suggests, set when it is added"),
+        Directive("every", "<15m|1h|1d>", "The timer it suggests, set when it is added: 15m at the shortest, a week at most, or off"),
         Directive("at", "<HH:mm>, …", "The daily times it suggests"),
         Directive("notify", "", "Suggests allowing notifications"),
         Directive("title", "<text>", "Display name, shown in Plugins"),

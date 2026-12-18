@@ -112,7 +112,7 @@ Each returns styled text to join with other text in a title or body. Roles: `acc
 | --- | --- |
 | `http.get(url, headers?)` | → `{ status, ok, body, headers }`. `ok` is true for 2xx; header names are lowercase; up to 4 MB of body is read. |
 | `http.cached(url, seconds?)` | A GET that reuses this plugin's stored response while younger than `seconds` (600); adds `cached`. Only successful bodies are kept. |
-| `http.request{ url, method, body, contentType, headers }` | Any method (JS: `http.request({ … })`). A string body is sent as text, a table / object as JSON. |
+| `http.request{ url, method, body, contentType, headers, timeout }` | Any method (JS: `http.request({ … })`). A string body goes as text, a table / object as JSON. `timeout`: up to 60 s. |
 | `rss.fetch(url)` | → `{ title, link, icon, items }`, each item `{ title, link, id, date, summary, image, author, duration, comments, time }`. |
 | `rss.fresh(url)` | Like `rss.fetch`, only items this plugin hasn't had; marked seen when the run succeeds. |
 | `rss.parse(xml)` | Parses feed XML you have (no `await`). |
@@ -122,7 +122,7 @@ Each returns styled text to join with other text in a title or body. Roles: `acc
 | `json.encode(value)`, `json.decode(text)` | Lua only (JavaScript has `JSON`): a table to JSON text, and back (arrays start at 1; bad JSON is an error, so `pcall` web text). |
 | `sleep(ms)` | Waits, up to 5000 ms a call. |
 
-A network failure raises an error (JS: rejects); an HTTP error status doesn't, so check `ok`. A request can go to any address, `http://` too. A JavaScript run makes 4 requests at a time.
+A network failure raises an error (JS: rejects); an HTTP error status doesn't, so check `ok`. `http://` works too. A JavaScript run makes 4 requests at a time.
 
 #### The phone
 
@@ -134,7 +134,7 @@ A network failure raises an error (JS: rejects); an HTTP error status doesn't, s
 | `device.unlockLimit()` | → the limit or nil. |
 | `device.dnd()` | → `"off"`, `"priority"`, `"alarms"` or `"none"`. `@uses dnd`. |
 | `device.setDnd(mode)` | `"off"`, `"on"` (priority), `"alarms"` or `"none"`; → false without Do Not Disturb access. `@uses dnd`. |
-| `clipboard.get()` | → text or nil; usually nil in timer runs (only the app in front may read it), always for a copy marked sensitive (a 2FA code, a password). `@uses clipboard`. |
+| `clipboard.get()` | → text or nil; usually nil in timer runs (only the app in front reads it), always for a copy marked sensitive (a 2FA code, a password). `@uses clipboard`. |
 | `clipboard.set(text)` | Copies text, up to 100,000 characters. `@uses clipboard`. |
 | `apps.list()` | → `[{ label, pkg, profile }]`, the launchable apps; `profile` is `"personal"` or `"other"`. `@uses apps`. |
 | `notifications.recent(n?)` | → `[{ pkg, app, title, text, time }]`, newest first, 20 (up to 50); `time` in ms. `@uses notifications`. |
