@@ -105,6 +105,7 @@ to find; the matches are marked in the code.
 | `Shift+Tab` | insert two spaces |
 | `Esc`, Back | save and close |
 | `Ctrl+F` | find |
+| `F3`, `Shift+F3` | the next and the previous match; opens find when it is closed |
 | `Ctrl+H` | find and replace |
 | `Ctrl+G` | go to line |
 
@@ -133,14 +134,18 @@ At the top is one search field, then a tab for each part:
   keywords are at the end.
 - **Widgets** has a row for each kind of [widget](/scripting/api/#widgets) card, with a small
   picture of it.
+- **Forms** lists what a [form](/scripting/forms/) is made of, in groups: the action that carries
+  it, the form, a card's button and menus, what every field has, the field kinds, and the run that
+  Save starts. An example in the plugin's language comes last.
 - **Log lines** has a row for each example of the lines that
   [`log`, `md.log` and `fmt`](/scripting/api/#output) make.
 - **Icons** shows every [widget icon](/scripting/api/#icons) with its name: Kolahal's own in groups,
   then every Material Symbols Rounded name from A to Z.
 
 Tap a function to insert it at the cursor, ready for its arguments. An `@` line goes in as a whole
-comment line, above the cursor's line. An icon's name goes in quotes, unless the cursor is already
-after a quote. Long-press a Material Symbols icon to insert its filled form, such as `"rocket_launch.fill"`.
+comment line, above the cursor's line. A line of **Forms** goes in as its code, such as
+`danger = true`. An icon's name goes in quotes, unless the cursor is already after a quote.
+Long-press a Material Symbols icon to insert its filled form, such as `"rocket_launch.fill"`.
 
 Tap a widget or log example to open it. Its view shows the card or the lines as Kolahal draws
 them, then its code in the plugin's language: the same examples as the plugins guide.

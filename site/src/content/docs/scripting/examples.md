@@ -125,8 +125,8 @@ if (d.description) log(d.description);
 
 ## Morning briefing (Lua, daily time)
 
-Runs at 07:30. It sends one notification with the weather and the number of waiting
-notifications.
+Runs at 07:30. It sends one notification with the weather, the number of recent notifications
+and the battery level.
 
 ```lua
 -- morning.lua — plugin at morning 07:30 · plugin notify morning on
@@ -138,8 +138,8 @@ local parts = {}
 local ok, r = pcall(http.get, "https://wttr.in/?format=%C+%t")
 if ok and r.ok then table.insert(parts, (r.body:gsub("%s+$", ""))) end
 
-local waiting = #notifications.recent(50)
-if waiting > 0 then table.insert(parts, waiting .. " notifications") end
+local recent = #notifications.recent(50)
+if recent > 0 then table.insert(parts, recent .. " recent notifications") end
 
 local b = device.battery()
 if b.level then table.insert(parts, "battery " .. b.level .. "%") end
