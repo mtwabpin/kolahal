@@ -97,6 +97,39 @@ class TallPicturesTest {
     }
 
     @Test
+    fun onAPageATallPictureIsDrawnInSlices() {
+        val page = TallPictures.pagePlace(935)
+        assertEquals(PicturePlace(935, 935, cover = false), page)
+        assertTrue(TallPictures.isTall(comicW, comicH, page))
+        // At 935 pixels wide, the comic is read at its own width, 1024 rows a slice: 13 slices.
+        val slices = TallPictures.slices(comicW, comicH, 935)
+        assertEquals(13, slices.size)
+        assertEquals(PicturePart(0, 0, 740, 1024), slices.first())
+        assertEquals(PicturePart(0, 12 * 1024, 740, comicH - 12 * 1024), slices.last())
+        // They cover the whole picture, one under the other.
+        assertEquals(comicH, slices.sumOf { it.height })
+        slices.zipWithNext { a, b -> assertEquals(a.top + a.height, b.top) }
+        // Drawn at 935 pixels, each slice's rows start where the one above ends: no gap, no overlap.
+        val rows = slices.map { TallPictures.sliceRows(it, comicW, 935) }
+        rows.zipWithNext { a, b -> assertEquals(a.last + 1, b.first) }
+        assertEquals(0, rows.first().first)
+        assertEquals(TallPictures.drawnHeight(comicW, comicH, 935), rows.last().last + 1)
+        // Every slice is under 4 MB at its decoded size.
+        slices.forEach { assertTrue(it.width.toLong() * it.height * 4 <= 4L * 1024 * 1024) }
+    }
+
+    @Test
+    fun aVeryWidePictureIsSlicedNoWiderThanATextureAllows() {
+        // 20,000 wide drawn 1080 wide: read at a sixteenth, 1250 wide, 16,384 of its rows a slice.
+        assertEquals(16, TallPictures.sliceSample(20_000, 1080))
+        assertEquals(1, TallPictures.slices(20_000, 2000, 1080).size)
+        // Even for a very wide place, a slice is never wider than SLICE_WIDTH_PX.
+        val s = TallPictures.sliceSample(20_000, 10_000)
+        assertTrue(20_000 / s <= TallPictures.SLICE_WIDTH_PX)
+        assertTrue(TallPictures.slices(0, 10, 100).isEmpty())
+    }
+
+    @Test
     fun placesOfAnotherShapeHaveAnotherKey() {
         assertEquals(PicturePlace(100, 100, false).key, PicturePlace(200, 200, false).key)
         assertNotEquals(PicturePlace(100, 100, false).key, PicturePlace(100, 100, true).key)

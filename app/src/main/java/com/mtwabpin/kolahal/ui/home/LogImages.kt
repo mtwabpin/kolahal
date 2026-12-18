@@ -111,6 +111,9 @@ object LogImages {
     private val logMemory = Pictures(16 * 1024 * 1024)
     private val cardMemory = Pictures(16 * 1024 * 1024)
     private fun memoryFor(maxPixels: Float) = if (maxPixels == MAX_PIXELS) logMemory else cardMemory
+
+    /** The slices of tall pictures a page draws whole ([loadSlice]): room of their own, so they never push the cards' pictures out. */
+    private val sliceMemory = Pictures(16 * 1024 * 1024)
     private fun inMemory(key: String): ImageBitmap? = logMemory.get(key) ?: cardMemory.get(key)
 
     /** For each link, the memory key of the picture decoded last ([cachedAny]). It holds keys only, and never many. */
@@ -149,6 +152,7 @@ object LogImages {
     fun trim() {
         logMemory.evictAll()
         cardMemory.evictAll()
+        sliceMemory.evictAll()
     }
 
     /**
@@ -322,6 +326,40 @@ object LogImages {
                 .also { if (it !== cut) cut.recycle() }
         }
     }.getOrNull()
+
+    /** The memory key of slice [index] of [url]'s picture drawn [widthPx] wide. */
+    private fun sliceKey(url: String, widthPx: Int, index: Int) = "$url#$widthPx/$index"
+
+    /** Slice [index] of [url]'s picture drawn [widthPx] wide ([TallPictures.slices]), when it is in memory. */
+    fun cachedSlice(url: String, widthPx: Int, index: Int): ImageBitmap? = sliceMemory.get(sliceKey(url, widthPx, index))
+
+    /**
+     * Slice [index] of [url]'s picture, for drawing it whole [widthPx] wide ([TallPictures.slices]):
+     * at most [TallPictures.SLICE_PX] rows, read from that part of the picture alone, so no slice is
+     * too large to draw. Null when it can't be read, or while the picture's size is not known
+     * ([sizeOf]: a [load] of it at any size tells it). [httpsOnly], [maxBytes] and [script]: as [load].
+     *
+     * This blocks. Call it off the main thread, on [loader].
+     */
+    fun loadSlice(
+        context: Context,
+        url: String,
+        widthPx: Int,
+        index: Int,
+        httpsOnly: Boolean = false,
+        maxBytes: Long = MAX_BYTES,
+        script: String? = null,
+    ): ImageBitmap? {
+        cachedSlice(url, widthPx, index)?.let { return it }
+        val source = sizeOf(url) ?: return null
+        val part = TallPictures.slices(source.width, source.height, widthPx).getOrNull(index) ?: return null
+        if (notPicture(url) || (script != null && notPicture(refusedFor(script, url)))) return null
+        val file = file(context, url, httpsOnly, maxBytes, script) ?: return null
+        val sample = TallPictures.sliceSample(source.width, widthPx)
+        val most = part.width.toLong() * part.height / (sample.toLong() * sample)
+        val slice = decodePart(file, source, part, widthPx, most) ?: return null
+        return slice.asImageBitmap().also { sliceMemory.put(sliceKey(url, widthPx, index), it) }
+    }
 
     /** A link whose download was no picture is tried again after this long, in milliseconds. */
     private const val NOT_PICTURE_MS = 10 * 60_000L

@@ -2740,8 +2740,9 @@ picture.
   [`ctx.image`](#logtitle-body-ctx) still takes one.
 - The link is never cut. One over 2000 characters is an error.
 - On a plugin's [page](#pages), a picture with `fit = "fit"` makes its card as tall as its own shape
-  needs at the page's width, up to three times that width, once it has loaded; until then the card
-  is its `size`'s height, with the `alt` words. Its caption shows there at any height.
+  needs at the page's width, once it has loaded; until then the card is its `size`'s height, with
+  the `alt` words. A long comic shows whole there, at the page's width, as tall as it is. Its
+  caption shows there at any height.
 - On the widgets page, a picture far taller than its card (more than three times as tall as it is
   wide, and more than three times the card's shape, as a long comic in a `4x2`) shows its top at
   the card's width, with either `fit`, rather than shrink to a sliver. A picture far wider than its
@@ -4020,9 +4021,9 @@ with these differences:
 - A large calendar of `dots` writes the day of the month under each dot, and a finger on a dot
   shows its day and its words, as a chart's point does. Without a `value` or a `label` it takes the
   card's whole width.
-- An `image` with `fit = "fit"` is as tall as its picture's shape needs, up to three times its
-  width: a strip is low and a tall comic is tall. Until the picture has loaded, the card is its
-  `size`'s height.
+- An `image` with `fit = "fit"` is as tall as its picture's shape needs at the page's width: a
+  strip is low, a tall comic is tall, and a long one (xkcd's longest are 17 times as tall as wide)
+  shows whole, as you scroll. Until the picture has loaded, the card is its `size`'s height.
 - At a larger font a `chart` is taller by as much as its lines of words grow, so its plot keeps its
   room. A `list`'s rows keep their icons and pictures: where the rows have no room for both, the
   `range` bars give way, not the icons as on the widgets page.

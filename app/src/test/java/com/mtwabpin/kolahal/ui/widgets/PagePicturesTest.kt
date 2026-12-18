@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:42]
+// LAST_UPDATED: [2026-12-18 Fri 16:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -13,15 +13,18 @@ import org.junit.Test
 class PagePicturesTest {
     private val comic = WidgetSpec.Image(WidgetBase(), image = "https://example.com/c.png", alt = "A comic", fit = "fit")
 
-    /** Its own shape at the card's width, up to three times that width. */
+    /** Its own shape at the card's width, a long comic too, up to [PagePictures.MAX_DP]. */
     @Test
     fun aPictureWantsItsOwnShape() {
         // A strip of 740 by 250 at 296 dp wide.
         assertEquals(100, PagePictures.wantDp(296, 740, 250))
         // A tall comic of 500 by 1200.
         assertEquals(710, PagePictures.wantDp(296, 500, 1200))
-        // Taller than three widths: three widths.
-        assertEquals(888, PagePictures.wantDp(296, 100, 1000))
+        // A long comic, as xkcd 3338 (740 by 12,433): as tall as its shape, drawn in slices.
+        assertEquals(4973, PagePictures.wantDp(296, 740, 12_433))
+        assertEquals(2960, PagePictures.wantDp(296, 100, 1000))
+        // Longer than a layout can measure: up to MAX_DP.
+        assertEquals(PagePictures.MAX_DP, PagePictures.wantDp(296, 100, 1_000_000))
         assertNull(PagePictures.wantDp(296, 0, 10))
     }
 

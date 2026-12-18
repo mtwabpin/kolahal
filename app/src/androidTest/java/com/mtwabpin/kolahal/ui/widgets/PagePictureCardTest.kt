@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:42]
+// LAST_UPDATED: [2026-12-18 Fri 16:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -31,7 +31,7 @@ import kotlin.math.abs
 
 /**
  * On a plugin's page, a picture with `fit = "fit"` makes its card as tall as the picture's shape
- * ([PagePictures]), up to three times its width. The card is drawn as the page draws it, with the
+ * ([PagePictures]), a tall one too (TallPictureTest). The card is drawn as the page draws it, with the
  * page's [LocalPagePictures]. No test here asks the web for anything: the picture's file is put where
  * [LogImages] keeps its downloads, as ImageWidgetCardTest does.
  */
@@ -102,11 +102,11 @@ class PagePictureCardTest {
         compose.waitFor("the picture's place takes its shape") { shaped(0.5f) }
     }
 
-    /** A picture taller than three widths stops at three. */
+    /** A picture five widths tall makes its card five widths tall: it shows whole, in slices. */
     @Test
-    fun aTallPictureStopsAtThreeWidths() {
+    fun aTallPictureTakesItsWholeShape() {
         downloaded(200, 1000)
         show()
-        compose.waitFor("the picture's place is three widths tall") { shaped(3f) }
+        compose.waitFor("the picture's place is five widths tall") { shaped(5f) }
     }
 }

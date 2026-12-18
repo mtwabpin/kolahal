@@ -5,6 +5,7 @@ package com.mtwabpin.kolahal.ui.widgets
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -29,6 +30,8 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.mtwabpin.kolahal.ui.home.LogImages
 import com.mtwabpin.kolahal.ui.home.PicturePlace
+import com.mtwabpin.kolahal.ui.home.SlicedPicture
+import com.mtwabpin.kolahal.ui.home.TallPictures
 import com.mtwabpin.kolahal.ui.home.pictureBackdrop
 import com.mtwabpin.kolahal.ui.home.pictureDraw
 import com.mtwabpin.kolahal.ui.home.rememberWebImage
@@ -44,8 +47,9 @@ private val PICTURE_SHAPE = RoundedCornerShape(12.dp)
 /**
  * On a plugin's page (PluginPageScreen), the heights of the cards of pictures that show whole
  * (`fit = "fit"`): each is as tall as its picture's shape needs at the card's width, up to
- * [MAX_TALL] times that width, once the picture has loaded ([ImageBody] tells it, [tell]); until then,
- * and for every other card, its size's height. Null elsewhere: the widgets page keeps its boxes.
+ * [MAX_DP], once the picture has loaded ([ImageBody] tells it, [tell]); until then, and for every
+ * other card, its size's height. A tall picture draws in slices there ([SlicedPicture]). Null
+ * elsewhere: the widgets page keeps its boxes.
  */
 internal val LocalPagePictures = compositionLocalOf<PagePictures?> { null }
 
@@ -78,8 +82,11 @@ internal class PagePictures {
     }
 
     companion object {
-        /** A picture is at most this many times as tall as it is wide: a taller one is shrunk to fit. */
-        const val MAX_TALL = 3
+        /**
+         * The tallest a picture is on a page, in dp: about 90 widths of a phone's card. A longer one
+         * shows its first [MAX_DP]. So the card stays within what a layout can measure.
+         */
+        const val MAX_DP = 30_000
 
         /**
          * The lowest a picture's card goes, in dp: the least a large card is ([WidgetSizes.box]), so the
@@ -90,11 +97,11 @@ internal class PagePictures {
 
         /**
          * The height a picture of [widthPx] by [heightPx] wants at [widthDp] wide, in dp: its own
-         * shape, up to [MAX_TALL] times the width. Null for a picture of no size.
+         * shape, a long comic too, up to [MAX_DP]. Null for a picture of no size.
          */
         fun wantDp(widthDp: Int, widthPx: Int, heightPx: Int): Int? {
             if (widthPx <= 0 || heightPx <= 0 || widthDp <= 0) return null
-            return minOf((widthDp.toLong() * heightPx / widthPx).toInt(), widthDp * MAX_TALL)
+            return minOf(widthDp.toLong() * heightPx / widthPx, MAX_DP.toLong()).toInt()
         }
     }
 }
@@ -117,7 +124,8 @@ internal class PagePictures {
  *   the caption.
  * - On a plugin's page ([LocalPagePictures]), a picture with `fit = "fit"` tells the page its shape once
  *   it has loaded, and its card becomes as tall as the shape needs ([PagePictures]); its caption shows
- *   at any height there.
+ *   at any height there. A tall picture there shows whole, as tall as its shape, at the card's
+ *   width, in slices ([SlicedPicture]), so no bitmap is too large to draw.
  *
  * Home fetches the picture, not the script ([rememberWebImage], [LogImages]):
  * - Only while the widgets page is in view ([LocalWidgetsShown]). The page is composed beside the
@@ -146,8 +154,11 @@ internal fun ImageBody(spec: WidgetSpec.Image, box: WidgetSizes.Box, bleed: Bool
                 .then(if (bleed) Modifier else Modifier.clip(PICTURE_SHAPE))
         ) {
             val size = WidgetWords.pictureSize(constraints.maxWidth, constraints.maxHeight)
-            // A very tall picture shows its top at the card's width ([pictureDraw]), and only that part is read.
-            val place = PicturePlace(constraints.maxWidth, constraints.maxHeight, cover = spec.fit != "fit")
+            // On a page, a picture that shows whole is first read in a square at the card's width:
+            // a very tall one gives its top, and then draws whole in slices. Elsewhere the place is
+            // the card's: a very tall picture shows its top there ([pictureDraw]).
+            val place = if (pictures != null) TallPictures.pagePlace(constraints.maxWidth)
+            else PicturePlace(constraints.maxWidth, constraints.maxHeight, cover = spec.fit != "fit")
             val state = rememberWebImage(
                 spec.image,
                 size.widthPx,
@@ -165,27 +176,44 @@ internal fun ImageBody(spec: WidgetSpec.Image, box: WidgetSizes.Box, bleed: Bool
                 val wantDp = PagePictures.wantDp(maxWidth.value.toInt(), source.width, source.height)
                 if (wantDp != null) LaunchedEffect(placeDp, wantDp) { pictures.tell(spec, placeDp, wantDp) }
             }
-            if (picture != null) {
+            if (picture != null && source != null) {
                 // A see-through picture whose lines barely show on the card: on a backdrop (pictureBackdrop).
                 val backdrop = pictureBackdrop(
                     LogImages.inkOf(spec.image),
                     MaterialTheme.colorScheme.surfaceContainerHigh
                 )
-                val draw = pictureDraw(spec.image, place)
-                Image(
-                    picture,
-                    contentDescription = null,
-                    contentScale = draw.scale,
-                    alignment = draw.alignment,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .then(
-                            if (backdrop == null) Modifier else Modifier
-                                .background(backdrop)
-                                .padding(6.dp)
+                val ground = Modifier
+                    .fillMaxSize()
+                    .then(
+                        if (backdrop == null) Modifier else Modifier
+                            .background(backdrop)
+                            .padding(6.dp)
+                    )
+                    .testTag("widget-picture")
+                if (pictures != null && TallPictures.isTall(source.width, source.height, place)) {
+                    // On a page, a tall picture shows whole at the card's width, in slices; its top,
+                    // read already, shows until the first slice is read.
+                    Box(ground) {
+                        Image(
+                            picture,
+                            contentDescription = null,
+                            contentScale = ContentScale.FillBounds,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .aspectRatio(picture.width.toFloat() / picture.height),
                         )
-                        .testTag("widget-picture"),
-                )
+                        SlicedPicture(spec.image, source, httpsOnly = true, script = LocalPictureScript.current)
+                    }
+                } else {
+                    val draw = pictureDraw(spec.image, place)
+                    Image(
+                        picture,
+                        contentDescription = null,
+                        contentScale = draw.scale,
+                        alignment = draw.alignment,
+                        modifier = ground,
+                    )
+                }
             } else {
                 val note = WidgetWords.pictureNote(
                     failed = state?.isFailure == true,
