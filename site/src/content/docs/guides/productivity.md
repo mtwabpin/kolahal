@@ -130,7 +130,7 @@ can share the screen with home or another app in split screen.
 
 - The list shows each note's first line, up to four lines of the rest, a line each, and when it was
   last edited. List items show with their bullet, number or box. The most recently edited note is on top, after any pinned ones.
-- Long-press a note for **Pin to top**. Pinned notes stay in a **Pinned** group at the top, above
+- Long-press a note for **Pin to top** or **Delete** (with Undo). Pinned notes stay in a **Pinned** group at the top, above
   **Others**, with a pin by their date, even when another note is edited later. Long-press a pinned
   note for **Unpin**: it goes back to its place by its last edit. Pinned notes come first in `notes`
   and on the Notes card too.

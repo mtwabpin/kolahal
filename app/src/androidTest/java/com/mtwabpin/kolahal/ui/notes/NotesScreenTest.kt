@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-14 Mon 12:26]
+// LAST_UPDATED: [2026-12-18 Fri 16:59]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.notes
 
@@ -649,6 +649,25 @@ class NotesScreenTest {
         if (store.all().none { it.pinned }) compose.waitFor("the Pinned group goes") {
             compose.onAllNodesWithTextCount("Pinned") == 0
         }
+    }
+
+    /** A long press offers Delete too: the note goes, Undo on the page puts it back as it was, pin and all. */
+    @Test
+    fun aLongPressDeletesANoteWithUndo() {
+        val id = store.add("$MARK to delete", System.currentTimeMillis())
+        store.setPinned(id, true)
+        show()
+        compose.waitForText("$MARK to delete")
+        compose.onNodeWithTag("note-$id").performSemanticsAction(SemanticsActions.OnLongClick)
+        compose.waitForText("Delete")
+        compose.onNodeWithTag("note-delete").performClick()
+        waitUntil("deleted") { store.byId(id) == null }
+        compose.waitFor("gone from the list") { compose.onAllNodesWithTextCount("$MARK to delete") == 0 }
+        compose.waitForText("Undo")
+        compose.onNodeWithText("Undo").performClick()
+        waitUntil("back") { store.byId(id) != null }
+        assertEquals(true, store.byId(id)?.pinned)
+        compose.waitForText("$MARK to delete")
     }
 
     /** Back on the list closes the window. */

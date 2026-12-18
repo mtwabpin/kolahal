@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-14 Mon 12:26]
+// LAST_UPDATED: [2026-12-18 Fri 16:59]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -148,6 +148,14 @@ class NoteActions(context: Context, private val scope: CoroutineScope, private v
                 else saved.copy(text = NoteText.join(title, body), updated = System.currentTimeMillis())
             } ?: return@launch
             host.notice("Deleted note") { putBack(gone) }
+        }
+    }
+
+    /** Delete in a note's long-press menu on the list: deletes [note], with Undo, which puts it back as it was. */
+    fun remove(note: Note) {
+        scope.launch {
+            withContext(writes) { store.remove(note.id) }
+            host.notice("Deleted note") { putBack(note) }
         }
     }
 

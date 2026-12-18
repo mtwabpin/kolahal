@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 13:44]
+// LAST_UPDATED: [2026-12-18 Fri 16:59]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.notes
 
@@ -244,8 +244,8 @@ private fun NotesList(
 }
 
 /**
- * A note's row. A tap opens it; a long press opens a menu with Pin to top, or Unpin for a pinned
- * note. A pinned note has a small pin before its date.
+ * A note's row. A tap opens it; a long press opens a menu with Pin to top (Unpin for a pinned
+ * note) and Delete, with Undo. A pinned note has a small pin before its date.
  */
 @Composable
 private fun NoteRow(
@@ -288,7 +288,7 @@ private fun NoteRow(
                 }
             },
             onLongClick = { menu = true },
-            onLongClickLabel = if (note.pinned) "Unpin" else "Pin to top",
+            onLongClickLabel = "Show the menu",
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("note-${note.id}"),
@@ -297,13 +297,23 @@ private fun NoteRow(
             DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
                 DropdownMenuItem(
                     text = { Text(if (note.pinned) "Unpin" else "Pin to top") },
-                    leadingIcon = { Icon(painterResource(R.drawable.ic_vertical_align_top), null) },
-                    shape = MenuDefaults.standaloneItemShape,
+                    leadingIcon = { Icon(painterResource(R.drawable.ic_push_pin), null) },
+                    shape = MenuDefaults.leadingItemShape,
                     onClick = {
                         menu = false
                         actions.pin(note, !note.pinned)
                     },
                     modifier = Modifier.testTag("note-pin"),
+                )
+                DropdownMenuItem(
+                    text = { Text("Delete") },
+                    leadingIcon = { Icon(painterResource(R.drawable.ic_delete), null) },
+                    shape = MenuDefaults.trailingItemShape,
+                    onClick = {
+                        menu = false
+                        actions.remove(note)
+                    },
+                    modifier = Modifier.testTag("note-delete"),
                 )
             }
         }
