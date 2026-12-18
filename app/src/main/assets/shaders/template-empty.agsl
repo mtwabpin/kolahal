@@ -12,6 +12,8 @@ uniform float2 resolution;
 //   layout(color) uniform half4 accent;      a theme color, as bg, fg or accent
 //   uniform float amount;                    a slider, with // @param amount 0.0..1.0 = 0.5 Amount
 //   uniform float2 touch;                    where the last touch was, in pixels
+//   uniform shader photo;                    a photo the person picks, with // @image photo Photo
+//   uniform float2 photoSize;                its width and height, 0, 0 while none is chosen
 
 // main runs once for every pixel. xy is the pixel, in pixels from the top left corner.
 half4 main(float2 xy) {

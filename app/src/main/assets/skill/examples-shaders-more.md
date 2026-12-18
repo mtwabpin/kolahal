@@ -137,3 +137,39 @@ half4 main(float2 xy) {
     return half4(here * (1.0 - amount) + float4(float3(accent.rgb) * amount, amount));
 }
 ```
+
+### Shader: a photo behind the text
+
+The photo is optional: without one it draws the theme's colors, so a widget card can show it too. The photo covers the screen, cropped from the middle.
+
+```glsl
+// @name Photo wash
+// @description The photo you pick behind the text, faded toward the page, or a tint of the accent color without one
+// @suits dark good, light good, wallpaper good
+// @requires 1.4.0
+// @image photo Photo
+// @param fade 0.0..1.0 = 0.4 Photo fade
+
+uniform shader content;
+uniform float2 resolution;
+uniform shader photo;
+uniform float2 photoSize;
+uniform float fade;
+layout(color) uniform half4 bg;
+layout(color) uniform half4 surface;
+layout(color) uniform half4 accent;
+
+half4 main(float2 xy) {
+    float4 here = float4(content.eval(xy));
+    float d = min(length(here.rgb - float3(bg.rgb) * here.a), length(here.rgb - float3(surface.rgb) * here.a));
+    float open = (1.0 - clamp(d * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, here.a));
+    if (open <= 0.0) return half4(here);
+    float3 ground = mix(float3(bg.rgb), float3(accent.rgb), 0.15);   // no photo: the theme's colors
+    if (photoSize.x > 0.0) {
+        float s = max(resolution.x / photoSize.x, resolution.y / photoSize.y);
+        float2 at = (xy - 0.5 * resolution) / s + 0.5 * photoSize;     // covers the screen
+        ground = mix(float3(photo.eval(at).rgb), float3(bg.rgb), fade);
+    }
+    return half4(mix(here.rgb, ground * here.a, open), here.a);
+}
+```
