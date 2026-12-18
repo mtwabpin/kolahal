@@ -135,12 +135,12 @@ See [Productivity](/guides/productivity/), and [Text editor](/guides/text-editor
 | `gui todo` | | open the [Todo screen](/guides/productivity/#todo-screen): add, tick, edit, date, pin, tag, reorder and delete items |
 | `gui totp` | `gui 2fa` | open the [2FA codes](/guides/two-factor-codes/) behind the phone's unlock: copy a code, add, import from Aegis and export |
 | `note <text>` | | save a quick note |
-| `notes [grep <text>\|rm <n>]` | | show notes, newest first (tap one to copy it) |
+| `notes [grep <text>\|rm <n>]` | | show notes, pinned first, then newest (tap one to copy it) |
 | `edit` | | pick any file with Android's file picker, and open it in the text editor: a window of its own, which stays open when you go home |
 | `edit new [<name>]` | | make a new file (the picker asks where), and open it |
 | `edit recent` | | list the files opened lately, and those with unsaved text; tap one to open it |
 | `edit <file>` | | open one of those by its name, or by the start of its name |
-| `remind <when> <text>` | | set a reminder: `10m`, `in 20 min`, `2h`, `1h30m`, `18:30`, `6pm`, `tomorrow 9:00`, `fri 8am`, `dec 3 10:00`. Repeating: `every day 8:00`, `every weekday`, `every mon,thu 19:00`, `every month 1st`, `every year mar 14`. A time before 6 AM asks you to confirm; `remind --yes <when> <text>` doesn't ask |
+| `remind <when> <text>` | | set a reminder: `10m`, `in 20 min`, `2h`, `1h30m`, `18:30`, `6pm`, `tomorrow 9:00`, `fri 8am`, `dec 3 10:00`. Repeating: `every day 8:00`, `every weekday`, `every mon,thu 19:00`, `every month 1st`, `every year mar 14`. The time may also come after the text when it starts with `in`, `at`, `on` or `every`, is `today`, `tomorrow` or `tonight`, or has a clock time (`remind call mom in 20 min`, `remind gym fri 8am`). A time before 6 AM asks you to confirm; `remind --yes <when> <text>` doesn't ask |
 | `reminders` / `remind rm <n>` | | list pending reminders / cancel one |
 | `gui reminders` | | open the [Reminders screen](/guides/productivity/#reminders-screen): add, edit, snooze and cancel reminders |
 | `timer <5m\|1h30m\|25> [<label>]` | | start a timer in the clock app (with no arguments, show timers) |
@@ -160,6 +160,7 @@ See [Productivity](/guides/productivity/), and [Text editor](/guides/text-editor
 | `api [lua\|js]` | open the [plugin reference](/scripting/editor/#reference) the editor shows, for Lua or, with `js`, JavaScript; a tap copies an entry |
 | `= <expr>` | calculator: `= 5 km in mi`, `= 72 f to c`, `= 100 usd in eur` |
 | `status [clear <name\|all>]` | show plugins' status lines, with the pinned ones marked; `clear` removes them |
+| `skill.md [shaders\|widgets]` | copy a [guide for an AI assistant](/scripting/overview/#writing-one-with-an-assistant) on writing plugins and shaders; with `shaders` or `widgets`, a shorter guide for just that. It isn't suggested or listed: type it in full |
 
 `plugin` subcommands:
 
@@ -228,13 +229,13 @@ How home looks: its colors, its font, what is drawn over it and what is behind i
 | --- | --- | --- |
 | `theme <name>` | | `rose-pine` (the default) `green` `amber` `mono` `dracula` `solarized` `gruvbox` `gruvbox-material` `nord` `material-you`; each has a [dark and a light version](/guides/themes-and-settings/#light-and-dark). `material-you` takes its colors from [your wallpaper](/guides/themes-and-settings/#material-you), on Android 12 and newer |
 | `font [<name>\|import\|sans [off\|prompt\|all]]` | | terminal font: `system` `jetbrains-mono` `fira-code` `ibm-plex-mono` `source-code-pro` `iosevka` `custom`. With no arguments, lists them (tap one to use it). `import` picks a .ttf/.otf file. `sans prompt` uses the system font for the prompt, and `sans all` for everything (`font.sans`) |
-| `shader [<name>\|ls\|on\|off]` | | a [shader](/scripting/shaders/) over home and the screens, on Android 13 and newer: `crt`, `paper`, `aurora` and others, or one of yours. Alone, it lists them. `off` always works |
+| `shader [<name>\|use <name>\|ls\|on\|off]` | | a [shader](/scripting/shaders/) over home and the screens, on Android 13 and newer: `crt`, `paper`, `aurora` and others, or one of yours (`shader use <name>` does the same as `shader <name>`). Alone, or with `ls`, it lists them. `on` brings back the last one, also after it was turned off for being slow; `off` always works |
 | `shader set <name> <parameter> <value>` · `shader reset <name>` | | change a shader's [parameters](/scripting/shaders/#parameters), such as the amount of snow, and reset them |
 | `shader set <name> <image> none` | | remove a shader's [photo](/scripting/shaders/#a-photo); without `none`, a tap opens its settings, where you choose it. Resetting its parameters keeps the photo |
 | `shader follow <name> <parameter> <value>` · `shader values` | | let a parameter [follow a value](/scripting/shaders/#values-to-follow), such as `battery` or one a plugin gives; `values` lists them |
 | `shader play <name>` · `shader words <name> <words>` | | play a [one-off shader](/scripting/shaders/#one-off-shaders), such as `hearts`, once over home; `words` plays it when a notification has one of them, also [over the app in front](/scripting/shaders/#over-other-apps) |
 | `shader get [<name>]` · `shader get --update` | | [shared shaders](/scripting/shaders/#getting-shaders-from-others): `get` lists them and marks those with a newer version, or installs or updates one; `--update` updates every one you installed |
-| `shader check\|save\|rm <name>` · `shader reload` | | work with the shaders of [your own](/scripting/shaders/#adding-your-own) |
+| `shader check\|save\|rm <name>` · `shader reload` | | work with the shaders of [your own](/scripting/shaders/#adding-your-own): `check` says whether one compiles and what Kolahal sets for it, `save` writes its file to the plugin folder (`shader save template-tint` makes one of yours from a template), `rm` (or `delete`) removes it, `reload` reads the folder again |
 | `shader edit <name>` | | open a shader's code in the [editor](/scripting/shaders/#editing-one), a window of its own with its own card in Recents; one that comes with Kolahal becomes yours when you save it |
 | `wallpaper` | | says what the home screen wallpaper is: yours, the theme's color or a shader, and the lock screen's when it differs. Then it lists what the wallpaper can become, each as a line to tap |
 | `wallpaper theme` | | a plain wallpaper in your theme's color, so your wallpaper doesn't flash when you swipe home. It follows the theme until you set another wallpaper. Kolahal asks you to confirm first, because the old wallpaper can't be restored. The lock screen wallpaper doesn't change. **Settings → Look & feel → Wallpaper** has it too, with a shader and Android's list beside it. See the [FAQ](/reference/faq/#what-wallpaper-theme-does) |
@@ -261,7 +262,7 @@ See [Widgets](/guides/widgets/).
 | Usage | Aliases | Description |
 | --- | --- | --- |
 | `settings` | `prefs` | Kolahal settings screen (with backup import and export) |
-| `gui [<name>]` | | open one of Kolahal's screens, in either home style. `gui notes` opens [Notes](/guides/productivity/#notes-screen), `gui todo` the [Todo list](/guides/productivity/#todo-screen), `gui reminders` the [Reminders screen](/guides/productivity/#reminders-screen), `gui usage` the [Usage screen](/guides/apps/#usage-screen), `gui feeds` the [Feeds window](/guides/feeds/#feeds-window) with every feed's items; these five open only this way, each in a window of its own with its own card in Recents. `gui config` opens every [configuration key](/reference/config/) with its controls, and `gui alias` your [aliases](/guides/apps/#aliases-screen), to add and edit, also only this way. `gui settings`, `gui plugins`, `gui shaders`, `gui widgets`, `gui setup` and `gui tour` do the same as the command of that name, which still works. A command turned off in `commands.off` isn't listed or opened. `gui <plugin>` opens a plugin's [page](/scripting/api/#pages). Alone, it lists them; tap one to open it |
+| `gui [<name>]` | | open one of Kolahal's screens, in either home style. `gui notes` opens [Notes](/guides/productivity/#notes-screen), `gui todo` the [Todo list](/guides/productivity/#todo-screen), `gui reminders` the [Reminders screen](/guides/productivity/#reminders-screen), `gui usage` the [Usage screen](/guides/apps/#usage-screen), `gui feeds` the [Feeds window](/guides/feeds/#feeds-window) with every feed's items, `gui totp` (or `gui 2fa`) the [2FA codes](/guides/two-factor-codes/); these six open only this way, each in a window of its own with its own card in Recents. `gui config` opens every [configuration key](/reference/config/) with its controls, and `gui alias` your [aliases](/guides/apps/#aliases-screen), to add and edit, also only this way. `gui settings`, `gui plugins`, `gui shaders`, `gui widgets`, `gui setup` and `gui tour` do the same as the command of that name, which still works. A command turned off in `commands.off` isn't listed or opened. `gui <plugin>` opens a plugin's [page](/scripting/api/#pages). Alone, it lists them; tap one to open it |
 | `setup [text]` | | setup checklist page (`text`: print it in the log) |
 | `tour` | | a page-by-page tour of how Kolahal works, with a few first settings |
 | `source` | | Kolahal's source code on GitHub |
