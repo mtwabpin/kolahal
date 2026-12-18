@@ -28,7 +28,12 @@ They must make sense to someone who has never opened Kolahal, with no other cont
   Shaders tab", "long-press a todo".
 - **Explain a Kolahal word the first time** if a new reader wouldn't know it, in a few words:
   "shaders, the pictures and effects Kolahal draws behind your home screen".
-- **One idea per line**, a short sentence or two. A feature's name may be bold on Discord.
+- **No lists of names a new reader doesn't know.** Say what they have in common, as simply as it
+  goes: "some shaders can now use your photo as their background", not "Cherry fall, Flurries, Leaf
+  fall, Snowfall and Rain can fall over your photo". Name one thing only when it is the change itself
+  ("Photo frame, a new shader, shows your photo in a frame").
+- **One idea per line**, a short sentence or two, the simplest words that are still true. A
+  feature's name may be bold on Discord.
 - **Groups:** What's new, Changed (only what an existing user would notice, such as a renamed
   setting they must set again), Fixed (what went wrong, as the person saw it). Leave out a group
   with nothing in it.
