@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-18 Fri 16:51]
+// LAST_UPDATED: [2026-12-18 Fri 19:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.notes
 
@@ -80,7 +80,8 @@ class ShareToNotesTest {
             assertEquals("selected $MARK", note.text)
             compose.waitForText(ShareToNotesActivity.SAVED)
             compose.onNodeWithText("Open").assertExists()
-            // The bar goes by itself; nothing comes back for the selection.
+            // The bar goes by itself (its timer runs on the test's clock); nothing comes back for the selection.
+            compose.mainClock.advanceTimeBy(10_000)
             val result = scenario.result
             assertEquals(Activity.RESULT_CANCELED, result.resultCode)
             assertNull(result.resultData?.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT))
@@ -104,6 +105,8 @@ class ShareToNotesTest {
         val intent = share(Intent.ACTION_SEND).putExtra(Intent.EXTRA_TEXT, "gone $MARK")
         ActivityScenario.launch<ShareToNotesActivity>(intent).use { scenario ->
             compose.waitForText(ShareToNotesActivity.SAVED)
+            // The bar's timer is a delay in the composition, which runs on the test's clock: move it on.
+            compose.mainClock.advanceTimeBy(10_000)
             waitUntil("the window is closed", ms = 15_000) {
                 scenario.state == androidx.lifecycle.Lifecycle.State.DESTROYED
             }
