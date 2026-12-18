@@ -205,7 +205,7 @@ reminders, what is playing. Kolahal draws them as cards, in the theme's colors.
 | **Battery and network** | the battery's level in a ring, and the network | opens Android's battery screen |
 | **Shortcuts** | up to 8 buttons, for commands you pick | on a button: runs its command |
 | **Now playing** | the track, the artist and the app, with previous, play or pause, and next | on a button: does that. On the bar: moves in the track. On the card: opens the player |
-| **Todos** | your open todos, each with a checkbox | on a row: marks the todo done. Elsewhere: opens the [Todo screen](/guides/productivity/#todo-screen) |
+| **Todos** | your open todos, each with a small dot | on a row: marks the todo done. Elsewhere: opens the [Todo screen](/guides/productivity/#todo-screen) |
 | **Agenda** | your calendar's events for today and the next days | on an event: opens it in your calendar app. On the card: runs `agenda` |
 | **Reminders** | the time to the next reminder, with its text, and the reminders after it | opens the [Reminders screen](/guides/productivity/#reminders-screen) |
 | **Notes** | your newest note, or the newest three in a taller card | opens the [Notes screen](/guides/productivity/#notes-screen). In the **Stack** look, on +: starts a new note |
@@ -215,7 +215,7 @@ reminders, what is playing. Kolahal draws them as cards, in the theme's colors.
   { src: notes, alt: "The Notes card: the newest note and when it was written", size: "2x1", caption: "Notes" },
   { src: shortcuts, alt: "The Shortcuts card: four buttons, torch, dnd, todo and maps", size: "4x1", caption: "Shortcuts" },
   { src: nowplaying, alt: "The Now playing card: the track, the artist and the app, a bar for the position, and previous, pause and next", size: "4x2", caption: "Now playing" },
-  { src: todos, alt: "The Todos card: three open todos, each with an empty checkbox, and +2 more", size: "2x2", caption: "Todos" },
+  { src: todos, alt: "The Todos card: three open todos, each with a small dot, and +2 more", size: "2x2", caption: "Todos" },
   { src: reminders, alt: "The Reminders card: 42 min to the next one, Call the bank, then Water plants on Wednesday and +1 more", size: "2x2", caption: "Reminders" },
   { src: agenda, alt: "The Agenda card: two events today and one all-day event tomorrow", size: "4x2", caption: "Agenda" },
 ]} />
@@ -230,8 +230,10 @@ The card lists your open [todos](/guides/productivity/#todos) in the list's orde
 first, then as the Todo screen's **Sort** says. An open todo's date shows at the end of its row
 where there is room.
 
-- Tap a row to mark its todo done. The row stays where it is, ticked, until you leave the widgets
-  page. So a tap by mistake is easy to undo: tap the row again.
+- Each row starts with a small dot. Tap a row to mark its todo done: the row is struck through at
+  once, and after two seconds it fades out and the rows under it move up. For a few seconds the card
+  shows **Undo**, which brings the todo back where it was. While the row is still struck through,
+  tapping it again does the same.
 - A todo that you add with `todo buy milk` shows on the card at once.
 - A card with more todos than fit says how many more there are ("+2 more"). Tap that line, or
   anywhere on the card but a row, for the whole list in the
@@ -589,7 +591,7 @@ it in the toolbar's **Look** row.
 
 The **Look** row shows only the looks that change the card. Buttons, switches and Now playing
 have no **Bold**, a picture has only **Plain**, **Tonal** and **Shape**, and a match's score
-(`versus`) has no **Shape**. Todos has no **Shape** either: its rows have checkboxes where Shape
+(`versus`) has no **Shape**. Todos has no **Shape** either: its rows have dots where Shape
 draws its shapes. It has **Next** instead. If a plugin shows another kind of card later, a look you
 chose for it comes back when the kind has it.
 
