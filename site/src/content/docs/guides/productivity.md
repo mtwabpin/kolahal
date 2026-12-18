@@ -158,6 +158,21 @@ can share the screen with home or another app in split screen.
   deleted when you leave, with Undo too, and a new note left empty isn't kept.
 - Back goes from a note to the list, and from the list it closes the window.
 
+### From other apps
+
+Text from any app can go straight into your notes:
+
+- **Share** it and pick **Add to Notes**. A shared web page becomes its title, then its link.
+- Or select text and tap **Add to Notes** in the menu over it, next to Copy and Share (it may be
+  under ⋮).
+
+It is saved as a new note at once, and you stay in the app. **Saved to Notes** shows at the bottom
+for a few seconds: tap **Open** to see the note in the Notes window, or anywhere else to carry on. A
+very long text keeps its first 150,000 characters, and the message says so.
+
+In a work profile or a private space, the Kolahal there has its own Add to Notes, which saves to
+its own notes.
+
 ## Reminders
 
 ```sh
