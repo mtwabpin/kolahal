@@ -1,17 +1,26 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:43]
+// LAST_UPDATED: [2026-12-18 Fri 16:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
 import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.BitmapRegionDecoder
 import android.graphics.ImageDecoder
+import android.graphics.Rect
+import android.os.Build
 import android.util.LruCache
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -23,7 +32,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -32,7 +43,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import com.mtwabpin.kolahal.script.Net
 import com.mtwabpin.kolahal.script.PictureReach
 import com.mtwabpin.kolahal.ui.home.LogImages.MAX_BYTES
@@ -55,6 +69,7 @@ import kotlin.math.sqrt
  * - A saved script's picture comes only from the hosts its `@connects` lists, redirects included
  *   ([PictureReach]).
  * - It is decoded off the main thread, no larger than the log shows it, or than its card needs.
+ *   A very tall or very wide picture is decoded only in the part its place shows ([TallPictures]).
  * - It is kept in a small memory cache, so scrolling back does not decode it again.
  *
  * Android may clear the cache directory. The picture is then downloaded again when it shows.
@@ -105,9 +120,20 @@ object LogImages {
         url: String,
         widthPx: Int,
         maxPixels: Float = MAX_PIXELS,
-        maxHeightPx: Int = Int.MAX_VALUE
+        maxHeightPx: Int = Int.MAX_VALUE,
+        place: PicturePlace? = null,
     ): ImageBitmap? =
-        memoryFor(maxPixels).get(pictureKey(url, widthPx, maxPixels, maxHeightPx))
+        memoryFor(maxPixels).get(pictureKey(url, widthPx, maxPixels, maxHeightPx, place))
+
+    /** The size of each link's picture, in its own pixels, as its file says: read at its first decode. */
+    private val sizes = LruCache<String, IntSize>(256)
+
+    /**
+     * The size of [url]'s picture, in its own pixels, once it has been decoded at any size; null
+     * before. A place asks here whether the picture is very tall for it ([TallPictures.isTall]),
+     * and a page how tall to draw it.
+     */
+    fun sizeOf(url: String): IntSize? = sizes.get(url)
 
     /**
      * The picture of [url] that is in memory, at the size it was decoded last. Null when none is.
@@ -129,6 +155,9 @@ object LogImages {
      * Returns the image at [url], or null if it cannot be loaded. Smaller images are not scaled up here.
      * - It is at most [widthPx] wide and [maxHeightPx] tall, and it has at most [maxPixels] pixels
      *   (never more than [MAX_PIXELS]) ([pictureScale]).
+     * - With [place], a picture very tall (or, in a place it covers, very wide) for it is decoded
+     *   only in its top (or its start), at the place's shape ([TallPictures.part]): at least
+     *   [widthPx] wide where the picture has the pixels, and with at most [maxPixels] pixels.
      * - With [httpsOnly] it is fetched over https only. A link that isn't https gives null, and so
      *   does a redirect to plain http. A widget's picture is fetched so.
      * - A download of more than [maxBytes] gives null: by its Content-Length before it starts, else
@@ -149,16 +178,17 @@ object LogImages {
         maxHeightPx: Int = Int.MAX_VALUE,
         maxBytes: Long = MAX_BYTES,
         script: String? = null,
+        place: PicturePlace? = null,
     ): ImageBitmap? {
-        cached(url, widthPx, maxPixels, maxHeightPx)?.let { return it }
+        cached(url, widthPx, maxPixels, maxHeightPx, place)?.let { return it }
         // A link that gave no picture a short while ago is not downloaded again yet; nor one refused for this script.
         if (notPicture(url) || (script != null && notPicture(refusedFor(script, url)))) return null
         // When several lines show the same image, only one download and one decode happen. The others wait for it.
-        val key = pictureKey(url, widthPx, maxPixels, maxHeightPx)
+        val key = pictureKey(url, widthPx, maxPixels, maxHeightPx, place)
         val lock = locks.getOrPut(key) { Any() }
         try {
             synchronized(lock) {
-                return cached(url, widthPx, maxPixels, maxHeightPx) ?: decode(
+                return cached(url, widthPx, maxPixels, maxHeightPx, place) ?: decode(
                     context,
                     url,
                     widthPx,
@@ -167,6 +197,7 @@ object LogImages {
                     httpsOnly,
                     maxBytes,
                     script,
+                    place,
                 )
             }
         } finally {
@@ -183,9 +214,15 @@ object LogImages {
         httpsOnly: Boolean,
         maxBytes: Long,
         script: String?,
+        place: PicturePlace?,
     ): ImageBitmap? {
         val file = file(context, url, httpsOnly, maxBytes, script) ?: return null
-        val bitmap = runCatching {
+        val source = sourceSize(file)?.also { sizes.put(url, it) }
+        // A very tall picture (or a very wide one in a place it covers): only the part its place shows.
+        val part = if (place != null && source != null) TallPictures.part(source.width, source.height, place) else null
+        val bitmap = if (part != null && source != null) {
+            decodePart(file, source, part, widthPx, maxPixels.coerceIn(1f, MAX_PIXELS).toLong())
+        } else runCatching {
             ImageDecoder.decodeBitmap(ImageDecoder.createSource(file)) { decoder, info, _ ->
                 val w = info.size.width.toFloat()
                 val h = info.size.height.toFloat()
@@ -212,11 +249,79 @@ object LogImages {
             url,
             Ink(if (bitmap.hasAlpha()) measure(file) else null)
         )
-        val key = pictureKey(url, widthPx, maxPixels, maxHeightPx)
+        val key = pictureKey(url, widthPx, maxPixels, maxHeightPx, place)
         memoryFor(maxPixels).put(key, image)
         latest.put(url, key)
         return image
     }
+
+    /** The size of the picture in [file], from its header alone; null when the header doesn't say. */
+    private fun sourceSize(file: File): IntSize? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.path, bounds)
+        return if (bounds.outWidth > 0 && bounds.outHeight > 0) IntSize(bounds.outWidth, bounds.outHeight) else null
+    }
+
+    /**
+     * [part] of the picture in [file] ([source] by its header), at least [widthPx] wide where it has
+     * the pixels and with at most [maxPixels] pixels ([TallPictures.sampleSize]). Only that part is
+     * read: a picture 12,000 pixels tall takes what its place shows. A kind of picture that can't be
+     * read in parts (a GIF) is decoded whole, small, and the part cut from it. Null when the picture
+     * can't be read, or claims more than [MAX_SOURCE_PIXELS] pixels.
+     */
+    private fun decodePart(file: File, source: IntSize, part: PicturePart, widthPx: Int, maxPixels: Long): Bitmap? {
+        // A small file can claim huge dimensions. Such an image is not worth decoding at any scale.
+        if (source.width.toFloat() * source.height > MAX_SOURCE_PIXELS) return null
+        val sample = TallPictures.sampleSize(part.width, part.height, widthPx, maxPixels)
+        return runCatching {
+            val decoder = regionDecoder(file) ?: return@runCatching null
+            try {
+                decoder.decodeRegion(
+                    Rect(part.left, part.top, part.left + part.width, part.top + part.height),
+                    BitmapFactory.Options().apply {
+                        inSampleSize = sample
+                        inPreferredConfig = Bitmap.Config.ARGB_8888
+                    },
+                )
+            } finally {
+                decoder.recycle()
+            }
+        }.getOrNull() ?: cutFromWhole(file, source, part, maxPixels)
+    }
+
+    /** A reader of parts of the picture in [file]; null for a kind it can't read (a GIF). */
+    @Suppress("DEPRECATION")
+    private fun regionDecoder(file: File): BitmapRegionDecoder? = runCatching {
+        if (Build.VERSION.SDK_INT >= 31) BitmapRegionDecoder.newInstance(file.path)
+        else BitmapRegionDecoder.newInstance(file.path, false)
+    }.getOrNull()
+
+    /**
+     * [part] of the picture in [file], cut from the whole picture decoded with at most
+     * [MAX_PIXELS] pixels, then shrunk to at most [maxPixels]. For a kind of picture that can't be
+     * read in parts.
+     */
+    private fun cutFromWhole(file: File, source: IntSize, part: PicturePart, maxPixels: Long): Bitmap? = runCatching {
+        val w = source.width.toFloat()
+        val h = source.height.toFloat()
+        val scale = pictureScale(w, h, source.width, Int.MAX_VALUE, MAX_PIXELS)
+        val whole = ImageDecoder.decodeBitmap(ImageDecoder.createSource(file)) { decoder, _, _ ->
+            decoder.setTargetSize((w * scale).roundToInt().coerceAtLeast(1), (h * scale).roundToInt().coerceAtLeast(1))
+            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+        }
+        val x = (part.left * scale).roundToInt().coerceIn(0, whole.width - 1)
+        val y = (part.top * scale).roundToInt().coerceIn(0, whole.height - 1)
+        val pw = (part.width * scale).roundToInt().coerceIn(1, whole.width - x)
+        val ph = (part.height * scale).roundToInt().coerceIn(1, whole.height - y)
+        val cut = Bitmap.createBitmap(whole, x, y, pw, ph)
+        if (cut !== whole) whole.recycle()
+        val pixels = pw.toFloat() * ph
+        if (pixels <= maxPixels) cut else {
+            val k = sqrt(maxPixels / pixels)
+            Bitmap.createScaledBitmap(cut, (pw * k).roundToInt().coerceAtLeast(1), (ph * k).roundToInt().coerceAtLeast(1), true)
+                .also { if (it !== cut) cut.recycle() }
+        }
+    }.getOrNull()
 
     /** A link whose download was no picture is tried again after this long, in milliseconds. */
     private const val NOT_PICTURE_MS = 10 * 60_000L
@@ -357,11 +462,13 @@ object LogImages {
 /**
  * The memory key of one decode of [url] ([LogImages.load]). A decode for the log
  * ([LogImages.MAX_PIXELS]) and a decode for a card (fewer pixels) never share a key, also at the
- * same width. Nor do two decodes for different greatest heights.
+ * same width. Nor do two decodes for different greatest heights, or for places of another shape
+ * ([PicturePlace.key]): a tall picture's top for one is not the whole picture for another.
  */
-internal fun pictureKey(url: String, widthPx: Int, maxPixels: Float, maxHeightPx: Int): String {
+internal fun pictureKey(url: String, widthPx: Int, maxPixels: Float, maxHeightPx: Int, place: PicturePlace? = null): String {
     val size = if (maxPixels == LogImages.MAX_PIXELS) "$url@$widthPx" else "$url@$widthPx/${maxPixels.toInt()}"
-    return if (maxHeightPx == Int.MAX_VALUE) size else "$size^$maxHeightPx"
+    val tall = if (maxHeightPx == Int.MAX_VALUE) size else "$size^$maxHeightPx"
+    return if (place == null) tall else "$tall~${place.key}"
 }
 
 /**
@@ -396,15 +503,16 @@ internal fun rememberWebImage(
     maxHeightPx: Int = Int.MAX_VALUE,
     maxBytes: Long = LogImages.MAX_BYTES,
     script: String? = null,
+    place: PicturePlace? = null,
 ): Result<ImageBitmap>? {
     val context = LocalContext.current
     var state by remember(url) {
         mutableStateOf(
-            (LogImages.cached(url, widthPx, maxPixels, maxHeightPx)
+            (LogImages.cached(url, widthPx, maxPixels, maxHeightPx, place)
                 ?: if (enabled) null else LogImages.cachedAny(url))?.let { Result.success(it) })
     }
-    if (enabled) LaunchedEffect(url, widthPx, maxPixels, httpsOnly, maxHeightPx, script) {
-        val image = LogImages.cached(url, widthPx, maxPixels, maxHeightPx)
+    if (enabled) LaunchedEffect(url, widthPx, maxPixels, httpsOnly, maxHeightPx, script, place) {
+        val image = LogImages.cached(url, widthPx, maxPixels, maxHeightPx, place)
             ?: withContext(LogImages.loader) {
                 LogImages.load(
                     context.applicationContext,
@@ -415,6 +523,7 @@ internal fun rememberWebImage(
                     maxHeightPx,
                     maxBytes,
                     script,
+                    place,
                 )
             }
         state =
@@ -425,10 +534,39 @@ internal fun rememberWebImage(
     return state
 }
 
+/** How a picture is drawn in its place: scaled by [scale], at [alignment] ([pictureDraw]). */
+internal data class PictureDraw(val scale: ContentScale, val alignment: Alignment)
+
+/**
+ * How the picture at [url] is drawn in [place], by the picture's size ([LogImages.sizeOf]):
+ * - Very tall for it ([TallPictures.isTall]): its top, at the place's width (cropped from the top).
+ * - Very wide for a place it covers ([TallPictures.isWide]): its start, at the place's height.
+ * - Else cropped to cover the place, or whole in it, as [PicturePlace.cover] says.
+ * Every place that shows a plugin's or a feed's picture draws it so, also from a picture decoded
+ * for another place ([LogImages.cachedAny]).
+ */
+internal fun pictureDraw(url: String, place: PicturePlace): PictureDraw {
+    val size = LogImages.sizeOf(url)
+    return when {
+        size != null && TallPictures.isTall(size.width, size.height, place) -> PictureDraw(ContentScale.Crop, Alignment.TopCenter)
+        size != null && TallPictures.isWide(size.width, size.height, place) -> PictureDraw(ContentScale.Crop, Alignment.CenterStart)
+        place.cover -> PictureDraw(ContentScale.Crop, Alignment.Center)
+        else -> PictureDraw(ContentScale.Fit, Alignment.Center)
+    }
+}
+
+/** The words over the faded bottom edge of a picture that shows its top. */
+internal const val WHOLE_PICTURE_HINT = "Tap to see the whole image"
+
 /**
  * A script's image under its log line.
  * - It is as wide as the log, but at most twice its own size, so an icon does not become blurry.
  * - It is never taller than 75% of the screen.
+ * - A very tall picture (more than three times as tall as wide, as a long comic) shows its top, as
+ *   wide as the log and as tall as the log is wide ([TallPictures.logPlace]), with its bottom edge
+ *   fading out and [WHOLE_PICTURE_HINT] over it. A tap opens the picture in the browser, as Open
+ *   image in the line's menu does, where it shows whole at full width. A long-press is the line's
+ *   ([onLongPress]).
  * - A dim note shows while it loads, or if it cannot be loaded.
  * - A see-through picture whose lines barely show on the log gets a light or a dark backdrop ([pictureBackdrop]).
  * - While home is scrambled, a plain block stands in ([ScrambledPicture]), and nothing is fetched.
@@ -436,12 +574,16 @@ internal fun rememberWebImage(
  *   that script's `@connects` lists ([LogImages.load]). Null for a line typed code logged, which may show any.
  */
 @Composable
-fun LogImage(url: String, modifier: Modifier = Modifier, script: String? = null) {
+fun LogImage(url: String, modifier: Modifier = Modifier, script: String? = null, onLongPress: (() -> Unit)? = null) {
     if (com.mtwabpin.kolahal.terminal.Scramble.isPicture(url)) return ScrambledPicture(modifier)
     val density = LocalDensity.current
+    val context = LocalContext.current
     val maxHeightPx = LocalWindowInfo.current.containerSize.height * 0.75f
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val widthPx = constraints.maxWidth.coerceAtLeast(1)
+        val maxHeight = ceil(maxHeightPx).toInt().coerceAtLeast(1)
+        // A very tall picture shows its top in this place, and only that part is decoded.
+        val place = TallPictures.logPlace(widthPx, maxHeight)
         // null while loading; a failure if it cannot be loaded. On a new width (the phone was
         // rotated), the image for the old width stays until the new one is decoded. A new URL starts over.
         // A tall picture is decoded no taller than it shows, so it isn't held at a size nobody sees.
@@ -450,8 +592,9 @@ fun LogImage(url: String, modifier: Modifier = Modifier, script: String? = null)
             widthPx,
             LogImages.MAX_PIXELS,
             enabled = true,
-            maxHeightPx = ceil(maxHeightPx).toInt().coerceAtLeast(1),
+            maxHeightPx = maxHeight,
             script = script,
+            place = place,
         )
         val image = state?.getOrNull()
         // A picture ready at once (from the cache) shows at once. One that loads grows from its note to its size
@@ -461,11 +604,63 @@ fun LogImage(url: String, modifier: Modifier = Modifier, script: String? = null)
         val fade = remember(url) { Animatable(if (atOnce) 1f else 0f) }
         if (image != null) LaunchedEffect(url) { fade.animateTo(1f, motion.defaultEffectsSpec()) }
         Box(if (atOnce) Modifier else Modifier.animateContentSize(motion.defaultSpatialSpec())) {
+            val source = LogImages.sizeOf(url)
             if (image == null) {
                 Text(
                     if (state == null) "Loading image…" else "Image unavailable",
                     style = Term.text.copy(color = Term.dim),
                 )
+            } else if (source != null && TallPictures.isTall(source.width, source.height, place)) {
+                // Its top, as wide as the log (at most twice its own width), at the place's shape.
+                val w = min(widthPx.toFloat(), source.width * 2f)
+                val h = w * place.heightPx / place.widthPx
+                val backdrop = pictureBackdrop(LogImages.inkOf(url), Term.bg)
+                val edge = backdrop ?: Term.bg
+                with(density) {
+                    Box(
+                        Modifier
+                            .graphicsLayer { alpha = fade.value }
+                            .size(w.toDp(), h.toDp())
+                            .then(
+                                if (backdrop == null) Modifier
+                                else Modifier
+                                    .background(backdrop, RoundedCornerShape(8.dp))
+                                    .padding(6.dp)
+                                    .testTag("picture-backdrop"),
+                            )
+                            .combinedClickable(
+                                onClickLabel = "open image",
+                                onLongClick = onLongPress,
+                                onClick = { openPicture(context, url) },
+                            )
+                            .testTag(TOP_OF_PICTURE_TAG),
+                    ) {
+                        Image(
+                            image,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            alignment = Alignment.TopCenter,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                        // The bottom edge fades out: there is more below.
+                        Box(
+                            Modifier
+                                .align(Alignment.BottomCenter)
+                                .fillMaxWidth()
+                                .height(56.dp)
+                                .background(Brush.verticalGradient(listOf(edge.copy(alpha = 0f), edge)))
+                        )
+                        Text(
+                            WHOLE_PICTURE_HINT,
+                            style = Term.text.copy(color = Term.dim),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .padding(bottom = 4.dp),
+                        )
+                    }
+                }
             } else {
                 var w = min(widthPx.toFloat(), image.width * 2f)
                 var h = w * image.height / image.width
@@ -494,5 +689,16 @@ fun LogImage(url: String, modifier: Modifier = Modifier, script: String? = null)
                 }
             }
         }
+    }
+}
+
+/** The test tag of a log picture that shows its top ([LogImage]). */
+const val TOP_OF_PICTURE_TAG = "picture-top"
+
+/** Opens the picture at [url] in the browser, as Open image in a line's menu does: only a web link. */
+private fun openPicture(context: Context, url: String) {
+    val web = Net.webUrl(url) ?: return
+    runCatching {
+        context.startActivity(Intent(Intent.ACTION_VIEW, web.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 }

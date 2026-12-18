@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:52]
+// LAST_UPDATED: [2026-12-18 Fri 16:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -30,7 +30,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.ui.home.LogImages
+import com.mtwabpin.kolahal.ui.home.PicturePlace
 import com.mtwabpin.kolahal.ui.home.colorOf
+import com.mtwabpin.kolahal.ui.home.pictureDraw
 import com.mtwabpin.kolahal.ui.home.rememberWebImage
 import com.mtwabpin.kolahal.ui.usage.installedIcon
 import com.mtwabpin.kolahal.widgets.WidgetSpec
@@ -141,16 +143,19 @@ internal fun RowPicture(
     }
     val px = with(LocalDensity.current) { side.roundToPx() }.coerceAtLeast(1)
     val size = WidgetWords.pictureSize(px, px)
+    // A very tall picture shows its top, a very wide one its start ([pictureDraw]).
+    val place = PicturePlace(px, px, cover = true)
     val state = rememberWebImage(
         url,
         size.widthPx,
         size.maxPixels,
         enabled = LocalWidgetsShown.current,
         httpsOnly = true,
-        script = LocalPictureScript.current
+        script = LocalPictureScript.current,
+        place = place,
     )
     val picture = state?.getOrNull()
-    RowPictureBox(row, side, shape, role, picture, modifier)
+    RowPictureBox(row, side, shape, role, picture, modifier, pictureDraw(url, place).alignment)
 }
 
 /**
@@ -165,7 +170,8 @@ private fun RowPictureBox(
     shape: Shape,
     role: Color,
     picture: ImageBitmap?,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    alignment: Alignment = Alignment.Center,
 ) {
     val color = row.color?.let { colorOf(it) } ?: role
     Box(
@@ -183,6 +189,7 @@ private fun RowPictureBox(
                 picture,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
+                alignment = alignment,
                 modifier = Modifier.fillMaxSize(),
             )
 

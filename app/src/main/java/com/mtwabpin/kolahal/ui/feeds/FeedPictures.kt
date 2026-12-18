@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 19:32]
+// LAST_UPDATED: [2026-12-18 Fri 16:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import com.mtwabpin.kolahal.feeds.FeedWords
 import com.mtwabpin.kolahal.ui.arrival
 import com.mtwabpin.kolahal.ui.home.LogImages
+import com.mtwabpin.kolahal.ui.home.PicturePlace
 import com.mtwabpin.kolahal.ui.home.rememberWebImage
 
 /** The size of an item's thumbnail. */
@@ -39,7 +40,8 @@ internal val THUMBNAIL = 56.dp
 /**
  * The picture at [url] for a place [width] by [height], to be cropped to it: decoded so its
  * shorter side still fills the place, for pictures up to three times as wide as tall (or tall as
- * wide). Null while it loads, a failure when it can't be loaded.
+ * wide). A picture far taller than that shows its top, and one far wider its start: only that
+ * part is read ([TallPictures]). Null while it loads, a failure when it can't be loaded.
  * - It is fetched over https only, at most [LogImages.SMALL_BYTES], and only
  *   while it is on screen: a row that isn't composed fetches nothing.
  */
@@ -56,6 +58,7 @@ internal fun rememberFeedPicture(url: String, width: Dp, height: Dp = width): Re
         enabled = true,
         httpsOnly = true,
         maxBytes = LogImages.SMALL_BYTES,
+        place = PicturePlace(w, h, cover = true),
     )
 }
 

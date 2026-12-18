@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 11:21]
+// LAST_UPDATED: [2026-12-18 Fri 16:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -29,7 +29,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.mtwabpin.kolahal.ui.home.LogImages
+import com.mtwabpin.kolahal.ui.home.PicturePlace
 import com.mtwabpin.kolahal.ui.home.pictureBackdrop
+import com.mtwabpin.kolahal.ui.home.pictureDraw
 import com.mtwabpin.kolahal.ui.home.rememberWebImage
 import com.mtwabpin.kolahal.widgets.WidgetLook
 import com.mtwabpin.kolahal.widgets.WidgetSizes
@@ -170,13 +172,16 @@ private fun PictureInShape(
         contentAlignment = Alignment.Center
     ) {
         val size = WidgetWords.pictureSize(constraints.maxWidth, constraints.maxHeight)
+        // A very tall picture shows its top in the shape, a very wide one its start ([pictureDraw]).
+        val place = PicturePlace(constraints.maxWidth, constraints.maxHeight, cover = true)
         val state = rememberWebImage(
             spec.image,
             size.widthPx,
             size.maxPixels,
             enabled = inView,
             httpsOnly = true,
-            script = LocalPictureScript.current
+            script = LocalPictureScript.current,
+            place = place,
         )
         val picture = state?.getOrNull()
         val icon = spec.base.icon
@@ -188,6 +193,7 @@ private fun PictureInShape(
                     picture,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
+                    alignment = pictureDraw(spec.image, place).alignment,
                     modifier = Modifier
                         .fillMaxSize()
                         .then(if (backdrop == null) Modifier else Modifier.background(backdrop))

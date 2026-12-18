@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:01]
+// LAST_UPDATED: [2026-12-18 Fri 16:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -665,7 +665,13 @@ fun LogLine(
                                     }
                                 }
                                 // The picture stays in sight under a folded line.
-                                model.image?.let { LogImage(it, Modifier.padding(vertical = 4.dp), script = model.entry.ctx.script) }
+                                // A tall picture shows its top, and a tap on it opens the whole picture; a long-press is the line's.
+                                model.image?.let {
+                                    LogImage(it, Modifier.padding(vertical = 4.dp), script = model.entry.ctx.script) {
+                                        haptics.play(Haptic.PRESS)
+                                        onLongPress(entry)
+                                    }
+                                }
                                 if (buttons.isNotEmpty()) ActionPills(entry, buttons, onAction)
                             }
                         }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:42]
+// LAST_UPDATED: [2026-12-18 Fri 16:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -25,9 +25,12 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.mtwabpin.kolahal.ui.home.LogImages
+import com.mtwabpin.kolahal.ui.home.PicturePlace
 import com.mtwabpin.kolahal.ui.home.pictureBackdrop
+import com.mtwabpin.kolahal.ui.home.pictureDraw
 import com.mtwabpin.kolahal.ui.home.rememberWebImage
 import com.mtwabpin.kolahal.widgets.WidgetLook
 import com.mtwabpin.kolahal.widgets.WidgetSizes
@@ -100,6 +103,10 @@ internal class PagePictures {
  * `image`: a picture from the web, with its caption under it.
  * - The picture fills its place. With `fit = "crop"` (the default) it covers the place and loses
  *   its edges. With `fit = "fit"` the whole picture shows, with room around it.
+ * - A picture far taller than its place (more than three times as tall as wide, and more than
+ *   three times the place's shape, as a long comic in a 4x2) shows its top at the place's width,
+ *   with either `fit`, and only that part is read ([TallPictures], [pictureDraw]). A picture far
+ *   wider than a place it covers shows its start. A wide picture with `fit = "fit"` keeps fitting the width.
  * - Only a large card has the caption: a small or a low one gives all its room to the picture.
  *   A screen reader still hears it.
  * - With [bleed], the picture covers the whole card, to its edges, and the card puts the caption on
@@ -139,18 +146,23 @@ internal fun ImageBody(spec: WidgetSpec.Image, box: WidgetSizes.Box, bleed: Bool
                 .then(if (bleed) Modifier else Modifier.clip(PICTURE_SHAPE))
         ) {
             val size = WidgetWords.pictureSize(constraints.maxWidth, constraints.maxHeight)
+            // A very tall picture shows its top at the card's width ([pictureDraw]), and only that part is read.
+            val place = PicturePlace(constraints.maxWidth, constraints.maxHeight, cover = spec.fit != "fit")
             val state = rememberWebImage(
                 spec.image,
                 size.widthPx,
                 size.maxPixels,
                 enabled = inView,
                 httpsOnly = true,
-                script = LocalPictureScript.current
+                script = LocalPictureScript.current,
+                place = place,
             )
             val picture = state?.getOrNull()
-            if (picture != null && pictures != null) {
+            // The picture's own size: a part of it may be what was read.
+            val source = picture?.let { LogImages.sizeOf(spec.image) ?: IntSize(it.width, it.height) }
+            if (source != null && pictures != null) {
                 val placeDp = maxHeight.value.toInt()
-                val wantDp = PagePictures.wantDp(maxWidth.value.toInt(), picture.width, picture.height)
+                val wantDp = PagePictures.wantDp(maxWidth.value.toInt(), source.width, source.height)
                 if (wantDp != null) LaunchedEffect(placeDp, wantDp) { pictures.tell(spec, placeDp, wantDp) }
             }
             if (picture != null) {
@@ -159,10 +171,12 @@ internal fun ImageBody(spec: WidgetSpec.Image, box: WidgetSizes.Box, bleed: Bool
                     LogImages.inkOf(spec.image),
                     MaterialTheme.colorScheme.surfaceContainerHigh
                 )
+                val draw = pictureDraw(spec.image, place)
                 Image(
                     picture,
                     contentDescription = null,
-                    contentScale = if (spec.fit == "fit") ContentScale.Fit else ContentScale.Crop,
+                    contentScale = draw.scale,
+                    alignment = draw.alignment,
                     modifier = Modifier
                         .fillMaxSize()
                         .then(
