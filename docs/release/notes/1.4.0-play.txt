@@ -1,0 +1,4 @@
+What's new:
+• Some shaders, the pictures and effects behind your home screen, can now use your photo as their background.
+• Photo frame, a new shader, shows your photo in a frame.
+• Mandala can take its colors from your photo.
