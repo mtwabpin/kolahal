@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:22]
+// LAST_UPDATED: [2026-12-19 Sat 20:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -51,6 +51,8 @@ class LuaEngine : ScriptEngine {
                 } else 0
             })
             lua.setGlobal("__kolahal_check")
+            lua.push(lockedDate())
+            lua.setGlobal("__kolahal_date")
             bindHost(lua, host)
             lua.push(code)
             lua.setGlobal("__kolahal_src")
@@ -130,6 +132,36 @@ class LuaEngine : ScriptEngine {
             } catch (_: Throwable) {
                 // No room for the message: the error carries whatever is on top, never a Java object.
             }
+            -1
+        }
+    }
+
+    /**
+     * The sandbox's `os.date`. This Lua is built without localtime_r: the real os.date fills the C
+     * library's one `struct tm`, which every plugin running at the same time in the process shares. Another
+     * plugin's os.date could change it half-way through, so one call gave part of another time (on an
+     * unlock, unlock-times got two days for one). So the real os.date, which the prelude keeps in the
+     * registry, runs under [DATE_LOCK]. No Lua code runs under it.
+     *
+     * Called from here, os.date knows neither the line that called it nor the name it was called by. On an
+     * error the prelude's `dateerror` puts them back, so the error reads as os.date's own.
+     */
+    private fun lockedDate() = guarded("os.date failed", { e -> (e as? LuaException)?.message ?: "os.date failed" }) { l ->
+        val registry = l.luaNatives.registryIndex
+        val args = l.top
+        l.getField(registry, "kolahal.date")
+        l.insert(1)
+        val error = try {
+            synchronized(DATE_LOCK) { l.pCall(args, 1) }
+            null
+        } catch (e: LuaException) {
+            e.message.orEmpty()
+        }
+        if (error == null) 1 else {
+            l.getField(registry, "kolahal.dateerror")
+            l.push(error)
+            // The hook may stop the run in there: that error leaves through guarded, as it is.
+            l.pCall(1, 1)
             -1
         }
     }
@@ -457,6 +489,9 @@ class LuaEngine : ScriptEngine {
         /** Native memory a run may add before the watchdog stops it: twice the Lua cap (64 MB). */
         const val NATIVE_LIMIT_MB = 128L
 
+        /** Held around every plugin's call of the real os.date, in every Lua state of the process ([lockedDate]). */
+        val DATE_LOCK = Any()
+
         val PRELUDE = """
             local check = __kolahal_check
             local sethook = debug.sethook
@@ -526,12 +561,29 @@ class LuaEngine : ScriptEngine {
               return rawrep(s, n, sep)
             end
 
+            -- os.date's error, raised again as os.date raises it ([LuaEngine.lockedDate]). Levels: 1 is this
+            -- function, 2 os.date as the plugin called it, 3 the caller, whose line the error starts with.
+            local getinfo, smatch, sformat, tonumber = debug.getinfo, string.match, string.format, tonumber
+            local function dateerror(e)
+              local called, caller = getinfo(2, "n"), getinfo(3, "Sl")
+              local arg, why = smatch(e, "^bad argument #(%d+) to 'os%.date' (%(.*%))$")
+              if arg and called.name then
+                arg = tonumber(arg)
+                if called.namewhat == "method" then arg = arg - 1 end
+                if arg == 0 then e = sformat("calling '%s' on bad self %s", called.name, why)
+                else e = sformat("bad argument #%d to '%s' %s", arg, called.name, why) end
+              end
+              if caller and caller.currentline > 0 then e = sformat("%s:%d: ", caller.short_src, caller.currentline) .. e end
+              return e
+            end
+
             -- Sandbox
             -- A Java object that ever reached the script (none should) can do nothing: its metatables
             -- keep only what frees it (__gc), and can't be read. The host functions are C closures
             -- and don't use them.
             do
               local registry = debug.getregistry()
+              registry["kolahal.date"], registry["kolahal.dateerror"] = os.date, dateerror
               for _, kind in ipairs({ "__jobject__", "__jclass__", "__jarray__" }) do
                 local mt = registry[kind]
                 if type(mt) == "table" then
@@ -544,7 +596,8 @@ class LuaEngine : ScriptEngine {
             java, debug, io, package, require, dofile, loadfile = nil, nil, nil, nil, nil, nil, nil
             -- LuaJava keeps a thrown Java exception (a reflective object) here; none should get this far.
             __jthrowable__ = nil
-            os = { time = os.time, date = os.date, clock = os.clock, difftime = os.difftime }
+            os = { time = os.time, date = __kolahal_date, clock = os.clock, difftime = os.difftime }
+            __kolahal_date = nil
             -- Text chunks only. Passing env explicitly (even nil) would replace _ENV, so forward it only if given.
             load = function(chunk, name, _, ...)
               if select("#", ...) > 0 then return realload(chunk, name, "t", ...) end
