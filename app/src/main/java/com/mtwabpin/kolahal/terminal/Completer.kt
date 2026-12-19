@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 10:37]
+// LAST_UPDATED: [2026-12-19 Sat 18:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -444,7 +444,7 @@ class Completer(private val context: Context, private val data: Data) {
      * - `shader` 1 (the subcommands but `reset`, and the shaders), 2 after `use`, `set`, `follow`, `words`,
      *   `check`, `edit`;
      * - `wallpaper` 1 (and Lab's `picture`); `allow` 1 (the accesses, by any part of the word, as offered);
-     * - `feed` 1, `feed notify <id>` 3, `feed every <id>` 3; `notifs` 1, `notifs log` 2; `log` 1; `notes` 1;
+     * - `feed` 1, `feed notify|history <id>` 3, `feed every <id>` 3; `notifs` 1, `notifs log` 2; `log` 1; `notes` 1;
      *   `crashes` 1; `data` 1; `unlocks` 1 (words; days are numbers);
      * - the usage-line words of commands that take only those there: `apps`, `api`, `backup`, `private`,
      *   `work`, `restart`, `scramble`, `setup`, `skill.md`, `widget`, and the device controls (`media`,
@@ -517,7 +517,7 @@ class Completer(private val context: Context, private val data: Data) {
 
             "feed" -> when {
                 place == 1 -> usageChoice(cmd, parts, also = listOf("list", "remove", "refresh"))
-                place == 3 && sub == "notify" -> FixedList(listOf("on", "off"))
+                place == 3 && (sub == "notify" || sub == "history") -> FixedList(listOf("on", "off"))
                 place == 3 && sub == "every" -> FixedList(INTERVALS - "off")
                 else -> null
             }
@@ -990,7 +990,7 @@ class Completer(private val context: Context, private val data: Data) {
                         )
                     }
 
-                4 if parts[1] == "notify" -> words(listOf("on", "off"))
+                4 if (parts[1] == "notify" || parts[1] == "history") -> words(listOf("on", "off"))
                 // `feed off` switches a feed off, so `every` takes only an interval.
                 4 if parts[1] == "every" -> words(INTERVALS - "off")
                 else -> emptyList()
@@ -1745,6 +1745,7 @@ class Completer(private val context: Context, private val data: Data) {
             "all",
             "open",
             "notify",
+            "history",
             "every",
             "fetch",
             "refresh",

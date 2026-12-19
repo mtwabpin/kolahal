@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 21:24]
+// LAST_UPDATED: [2026-12-19 Sat 18:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -234,10 +234,10 @@ object CommandCatalog {
         ),
         CommandSpec(
             "feed",
-            "feed [add <url> [<interval>]|url <id> <url>|ls|rm|fetch|read|all|open|notify|every|on|off] [<id>]",
+            "feed [add <url> [<interval>]|url <id> <url>|ls|rm|fetch|read|all|open|notify|history|every|on|off] [<id>]",
             "RSS/Atom subscriptions with unread counts (no args: text list)",
             short = "Your feeds, with unread",
-            args = "add <url> [<interval>] · ls · rm · fetch · read · all · open · notify · every · on · off · url <id> <url>",
+            args = "add <url> [<interval>] · ls · rm · fetch · read · all · open · notify · history · every · on · off · url <id> <url>",
             uses = listOf(
                 "feed" to "your feeds, in the Feeds tab's order, with unread counts",
                 "feed add <url> [<2h>]" to "subscribe, and fetch it now (then every hour, or as given)",
@@ -248,6 +248,7 @@ object CommandCatalog {
                 "feed all [<id>]" to "the newest items, read or not",
                 "feed open [<id>]" to "open up to 5 unread items in the browser",
                 "feed notify <id> on|off" to "notify you of new items, or not",
+                "feed history <id> on|off" to "keep new items in Feeds, or only log them",
                 "feed every <id> <2h>" to "how often to check (15m at least)",
                 "feed on|off <id>" to "turn a feed on, or pause it",
             ),

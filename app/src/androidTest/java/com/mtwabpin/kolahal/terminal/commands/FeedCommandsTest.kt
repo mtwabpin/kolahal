@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-08 Tue 10:48]
+// LAST_UPDATED: [2026-12-19 Sat 18:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -396,7 +396,7 @@ class FeedCommandsTest {
         assertEquals(6, opened.size)
     }
 
-    /** `feed notify`, `every`, `off` and `on` change one feed and say so; a wrong id or a missing one says how. */
+    /** `feed notify`, `history`, `every`, `off` and `on` change one feed and say so; a wrong id or a missing one says how. */
     @Test
     fun feedSettingsChangeOneFeed() {
         val f = feed("set")
@@ -422,6 +422,24 @@ class FeedCommandsTest {
         assertEquals(listOf("Feed #${f.id} on"), run("feed on ${f.id}"))
         assertTrue(feeds.byId(f.id)!!.enabled)
 
+        // History: on by default; off only logs new items, and `feed ls` says so.
+        assertTrue(feeds.byId(f.id)!!.history)
+        assertEquals(
+            listOf("Feed #${f.id} logs new items only\nThey don't show in Feeds or count as unread"),
+            run("feed history ${f.id} off")
+        )
+        assertFalse(feeds.byId(f.id)!!.history)
+        assertTrue(
+            lines("feed ls").single { it.text.startsWith("#${f.id} ") }.ctx.values[LogContext.DESC]!!.contains("log only")
+        )
+        assertEquals(listOf("Feed #${f.id} keeps new items in Feeds"), run("feed history ${f.id} on"))
+        assertTrue(feeds.byId(f.id)!!.history)
+        val history = listOf("Usage: feed history <id> on|off")
+        assertEquals(history, run("feed history ${f.id}"))
+        assertEquals(history, run("feed history ${f.id} maybe"))
+        assertEquals(history, run("feed history"))
+        assertTrue(feeds.byId(f.id)!!.history)
+
         assertEquals(listOf("Usage: feed off <id>"), run("feed off"))
         assertEquals(listOf("Usage: feed notify <id> on|off"), run("feed notify"))
         val none = lines("feed on 999999").single()
@@ -441,7 +459,7 @@ class FeedCommandsTest {
         assertEquals(listOf("Usage: feed rm <id>"), run("feed rm"))
         assertEquals(listOf("Usage: feed rm <id>"), run("feed rm first"))
         assertEquals(
-            listOf("Usage: feed [add <url> [<interval>]|url <id> <url>|ls|rm|fetch|read|all|open|notify|every|on|off] [<id>]"),
+            listOf("Usage: feed [add <url> [<interval>]|url <id> <url>|ls|rm|fetch|read|all|open|notify|history|every|on|off] [<id>]"),
             run("feed bogus")
         )
     }

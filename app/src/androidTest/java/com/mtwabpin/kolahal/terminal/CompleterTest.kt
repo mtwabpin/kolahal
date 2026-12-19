@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 20:20]
+// LAST_UPDATED: [2026-12-19 Sat 18:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -836,6 +836,7 @@ class CompleterReviewTest {
                 )
             )
         )
+        assertTrue(lines("feed history 3 ").containsAll(listOf("feed history 3 on", "feed history 3 off")))
         assertTrue(lines("feed every 3 ").toString(), "feed every 3 30m" in lines("feed every 3 "))
         assertTrue(
             lines("config set gesture.double-tap ").containsAll(

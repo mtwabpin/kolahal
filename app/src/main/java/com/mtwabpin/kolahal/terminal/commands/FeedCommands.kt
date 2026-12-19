@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-08 Tue 10:48]
+// LAST_UPDATED: [2026-12-19 Sat 18:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -65,6 +65,7 @@ class FeedCommands(
                         "${f.unread}/${f.total} unread",
                         "every ${CommandParsing.formatInterval(f.intervalMin)}",
                         if (f.notify) "notify" else null,
+                        if (f.history) null else "log only",
                         f.lastStatus,
                     ).joinToString(" · ")
                     // A feed that is switched off says so in a tag after its name.
@@ -197,6 +198,21 @@ class FeedCommands(
                 info("Feed #$id notifications ${args.getOrNull(2) ?: "on"}")
             }
 
+            "history" -> {
+                val on = when (args.getOrNull(2)) {
+                    "on" -> true
+                    "off" -> false
+                    else -> null
+                }
+                if (id == null || on == null) return error("Usage: $HISTORY_USAGE")
+                if (!exists(id)) return
+                repo.setHistory(id, on)
+                info(
+                    if (on) "Feed #$id keeps new items in Feeds"
+                    else "Feed #$id logs new items only\nThey don't show in Feeds or count as unread"
+                )
+            }
+
             "every" -> {
                 val minutes = CommandParsing.parseInterval(args.getOrNull(2))
                 if (id == null || minutes == null || minutes <= 0) return error("Usage: feed every <id> <30m|2h|…>")
@@ -297,6 +313,9 @@ class FeedCommands(
 
         /** How `feed add` is typed: an address, then how often to refresh it (an hour without one). */
         private const val ADD_USAGE = "feed add <url> [30m|2h|…]"
+
+        /** How `feed history` is typed: on keeps a feed's new items in Feeds, off only logs them. */
+        private const val HISTORY_USAGE = "feed history <id> on|off"
 
         /** The hint under "No feed #3": the command that lists the feeds, which Copy gives ([LIST_COPY]). */
         private const val FEEDS_LIST = "'feeds' lists them"
