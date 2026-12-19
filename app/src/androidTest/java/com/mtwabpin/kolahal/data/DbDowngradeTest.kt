@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-08 Tue 10:48]
+// LAST_UPDATED: [2026-12-19 Sat 22:14]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -76,12 +76,18 @@ class DbDowngradeTest {
             buildList { while (c.moveToNext()) add(c.getLong(0)) }
         }
         assertEquals(listOf(2L, 1L), order())
-        // As an older Kolahal adds a feed: it knows no position.
+        // As a Kolahal from before positions (feed database 4) adds a feed: it knows no position. The
+        // next update brings that database up from 4, and runs its steps twice safely.
         db.execSQL("INSERT INTO feeds (id, url, added_at) VALUES (3, 'https://example.com/c', 1300)")
-        FeedDb.upgrade(db, current - 1)
-        FeedDb.upgrade(db, current - 1)
+        FeedDb.upgrade(db, BEFORE_POSITIONS)
+        FeedDb.upgrade(db, BEFORE_POSITIONS)
         assertEquals(listOf(2L, 1L, 3L), order())
         assertEquals(2L, db.number("SELECT position FROM feeds WHERE id = 3"))
         older.close()
+    }
+
+    private companion object {
+        /** The feed database before feeds had a position (version 5 added it). */
+        const val BEFORE_POSITIONS = 4
     }
 }
