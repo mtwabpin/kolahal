@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-21 Sat 14:05]
+// LAST_UPDATED: [2026-12-19 Sat 19:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -195,6 +195,29 @@ class LogRowsTest {
         ).filterIsInstance<LogRow.Entry>()
         assertEquals(listOf(true, true), rows.map { it.showSource })
         assertEquals(listOf(true, true), rows.map { it.showTime })
+    }
+
+    /**
+     * Search results keep the log's gaps (`/@hn`): the stories of one run are items under their
+     * run's first, and a run an hour later starts a group of its own.
+     */
+    @Test
+    fun untrimmedRowsKeepTheLogsGaps() {
+        val item = LogContext(mapOf(LogContext.GAP to "1"))
+        val rows = buildRows(
+            listOf(
+                line(1, 0, LogKind.SCRIPT, item, source = "hn"),
+                line(2, 200, LogKind.SCRIPT, item, source = "hn"),
+                line(3, 400, LogKind.SCRIPT, item, source = "hn"),
+                line(4, 3_600_000, LogKind.SCRIPT, item, source = "hn"),
+                line(5, 3_600_200, LogKind.SCRIPT, item, source = "hn"),
+            ),
+            trim = false,
+        ).filterIsInstance<LogRow.Entry>()
+        assertEquals(
+            listOf(LineModel.Gap.GROUP, LineModel.Gap.ITEM, LineModel.Gap.ITEM, LineModel.Gap.GROUP, LineModel.Gap.ITEM),
+            rows.map(::gapAbove),
+        )
     }
 
     /** The long-press sheet's detail: source and time to the second, the day in words when it's recent. */

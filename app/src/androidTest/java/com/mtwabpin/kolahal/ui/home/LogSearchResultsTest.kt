@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 17:09]
+// LAST_UPDATED: [2026-12-19 Sat 19:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -66,6 +66,8 @@ private val AT = DAY.atTime(9, 41).toInstant(ZoneOffset.UTC).toEpochMilli()
 private val TIMES =
     SimpleDateFormat("HH:mm", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }
 private val INDENTS = LineIndents(16.sp, 16.sp, 16.sp)
+private val GROUP_GAP = 20.dp
+private val ITEM_GAP = 12.dp
 
 /** A log search (`/words`): the lines it finds in place of the log, and what the line under them says. */
 @RunWith(AndroidJUnit4::class)
@@ -97,8 +99,20 @@ class LogSearchResultsTest {
     ) =
         LogEntry(++ids, AT, kind, source, text, LogContext(ctx))
 
-    private fun row(e: LogEntry, showTime: Boolean = true) =
-        LogRow.Entry(e, dimmed = false, gutter = Gutter.COMMAND, showTime = showTime)
+    private fun row(
+        e: LogEntry,
+        showTime: Boolean = true,
+        blockStart: Boolean = false,
+        itemGap: Boolean = false
+    ) =
+        LogRow.Entry(
+            e,
+            dimmed = false,
+            gutter = Gutter.COMMAND,
+            showTime = showTime,
+            blockStart = blockStart,
+            itemGap = itemGap
+        )
 
     private fun found(
         words: List<String>,
@@ -119,6 +133,8 @@ class LogSearchResultsTest {
                     gutter = true,
                     indents = INDENTS,
                     menuEntryId = null,
+                    groupGap = GROUP_GAP,
+                    itemGap = ITEM_GAP,
                     apps = { emptyList() },
                     onOpen = { opened += it },
                     onLongPress = { pressed += it },
@@ -218,6 +234,35 @@ class LogSearchResultsTest {
         assertEquals(listOf("zq older", "09:41"), texts("line-${older.id}"))
         assertEquals(listOf("zq newer", "09:41"), texts("line-${newer.id}"))
         compose.onAllNodesWithText("new since you left", substring = true).assertCountEquals(0)
+    }
+
+    /**
+     * The matches are spaced as in the log (`/@hn`): a group's gap above a group's first line, an
+     * item's gap above a story of the same run. Without them, stories that wrap run into each other.
+     */
+    @Test
+    fun matchesKeepTheLogsGaps() {
+        val first = entry("zq one", LogKind.SCRIPT, "hn")
+        val item = entry("zq two", LogKind.SCRIPT, "hn")
+        val later = entry("zq six", LogKind.SCRIPT, "hn")
+        show {
+            found(
+                listOf("zq"),
+                row(first, blockStart = true),
+                row(item, itemGap = true),
+                row(later, blockStart = true)
+            )
+        }
+        fun bounds(e: LogEntry) = compose.onNodeWithTag("line-${e.id}").getUnclippedBoundsInRoot()
+        val one = bounds(first)
+        val two = bounds(item)
+        val three = bounds(later)
+        // The item's gap is inside its line, so its gutter bar runs through it: the line is taller by it.
+        val taller = (two.bottom - two.top) - (one.bottom - one.top)
+        assertEquals(ITEM_GAP.value, taller.value, 1f)
+        assertEquals(0f, (two.top - one.bottom).value, 1f)
+        // The group's gap is above the line.
+        assertEquals(GROUP_GAP.value, (three.top - two.bottom).value, 1f)
     }
 
     /** The words found are marked where the line shows them, whatever their case. */

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:37]
+// LAST_UPDATED: [2026-12-19 Sat 19:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -366,6 +366,8 @@ internal fun GuiHome(
                         gutter = showGutter,
                         indents = indents,
                         menuEntryId = state.menu?.entryId,
+                        groupGap = commandGap,
+                        itemGap = itemGap,
                         apps = calls.apps,
                         onOpen = calls.onShowInLog,
                         onLongPress = calls.onLineLongPress,

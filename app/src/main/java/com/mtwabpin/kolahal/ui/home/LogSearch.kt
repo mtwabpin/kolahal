@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:37]
+// LAST_UPDATED: [2026-12-19 Sat 19:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -36,6 +36,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mtwabpin.kolahal.R
@@ -47,6 +48,8 @@ import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.shownText
 import com.mtwabpin.kolahal.terminal.LineSwipe
 import com.mtwabpin.kolahal.terminal.LineSwipes
+import com.mtwabpin.kolahal.terminal.LineModel
+import com.mtwabpin.kolahal.terminal.gapAbove
 import com.mtwabpin.kolahal.terminal.LogRow
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.terminal.TimeMode
@@ -59,6 +62,9 @@ import java.text.SimpleDateFormat
  * - The search words are marked, and each line shows its time.
  * - Tapping a line shows it in the log.
  * - Long press and swipes work as they do in the log.
+ * - Lines are spaced as in the log: [groupGap] (`log.spacing`) above a group's first line, [itemGap]
+ *   (`log.item-spacing`) above an item of a list, such as a story of a news plugin. Without them, lines
+ *   that wrap run into the next.
  */
 @Composable
 fun LogSearchResults(
@@ -67,6 +73,8 @@ fun LogSearchResults(
     gutter: Boolean,
     indents: LineIndents,
     menuEntryId: Long?,
+    groupGap: Dp,
+    itemGap: Dp,
     apps: (LogEntry) -> List<AppEntry>,
     onOpen: (LogEntry) -> Unit,
     onLongPress: (LogEntry) -> Unit,
@@ -102,7 +110,8 @@ fun LogSearchResults(
                         timeMode = TimeMode.ALL,
                         timeFormat = timeFormat,
                         dim = false,
-                        topGap = 0.dp,
+                        topGap = if (gapAbove(row) == LineModel.Gap.GROUP) groupGap else 0.dp,
+                        itemGap = if (gapAbove(row) == LineModel.Gap.ITEM) itemGap else 0.dp,
                         gutter = gutter,
                         indents = indents,
                         highlighted = menuEntryId == row.entry.id,

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 01:30]
+// LAST_UPDATED: [2026-12-19 Sat 19:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -248,11 +248,7 @@ fun lineModel(
         gutter = row.gutter,
         dimmed = row.dimmed,
         unread = row.unread,
-        gapAbove = when {
-            row.blockStart -> LineModel.Gap.GROUP
-            row.itemGap -> LineModel.Gap.ITEM
-            else -> LineModel.Gap.NONE
-        },
+        gapAbove = gapAbove(row),
         time = when (o.timeMode) {
             TimeMode.ALL -> e.ts
             TimeMode.COMMANDS -> e.ts.takeIf { e.kind == LogKind.COMMAND }
@@ -272,6 +268,16 @@ fun lineModel(
         tappable = e.kind == LogKind.COMMAND || ctx.keys.any { it in ACTIONABLE_KEYS },
         mayFold = words && e.kind != LogKind.COMMAND && o.foldLines > 0,
     )
+}
+
+/**
+ * The space above [row]: a group's gap on a group's first line, an item's gap on an item of a list
+ * ([LogContext.GAP]), none otherwise. The log and a search's results both space lines by it.
+ */
+fun gapAbove(row: LogRow.Entry): LineModel.Gap = when {
+    row.blockStart -> LineModel.Gap.GROUP
+    row.itemGap -> LineModel.Gap.ITEM
+    else -> LineModel.Gap.NONE
 }
 
 /** The context keys that make a line do something when tapped. */
