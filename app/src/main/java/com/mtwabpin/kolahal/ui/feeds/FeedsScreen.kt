@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 13:44]
+// LAST_UPDATED: [2026-12-19 Sat 18:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
@@ -308,6 +308,7 @@ fun FeedsScreen(
                     if (on) vm.requestNotificationPermission()
                     io("Notifications") { repo.setNotify(sheetFeed.id, on); null }
                 },
+                onHistory = { on -> io("Update") { repo.setHistory(sheetFeed.id, on); null } },
                 onEnabled = { on ->
                     io("Update") { subscriptions.setEnabled(sheetFeed.id, on); null }
                 },
@@ -693,6 +694,7 @@ private fun FeedRow(
     val schedule = buildList {
         add("every ${CommandParsing.formatInterval(f.intervalMin)}")
         if (f.notify) add("notifications on")
+        if (!f.history) add("log only")
     }.joinToString(" · ")
     SegmentedListItem(
         onClick = onClick,
@@ -744,6 +746,7 @@ private fun FeedSheet(
     onDismiss: () -> Unit,
     onRefresh: () -> Unit,
     onNotify: (Boolean) -> Unit,
+    onHistory: (Boolean) -> Unit,
     onEnabled: (Boolean) -> Unit,
     onInterval: (Int) -> Unit,
     onMarkAllRead: () -> Unit,
@@ -806,6 +809,13 @@ private fun FeedSheet(
             "Post a notification for new items",
             feed.notify,
             onChange = onNotify
+        )
+        // Off: new items go to the log only. The items it has stay as they are.
+        SwitchRow(
+            "Keep in Feeds",
+            "Off: new items show only in the log",
+            feed.history,
+            onChange = onHistory
         )
         SwitchRow("Enabled", "Fetch this feed on its schedule", feed.enabled, onChange = onEnabled)
 

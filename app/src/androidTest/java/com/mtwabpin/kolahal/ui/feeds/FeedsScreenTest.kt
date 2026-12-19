@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-08 Tue 10:48]
+// LAST_UPDATED: [2026-12-19 Sat 18:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
@@ -301,6 +301,29 @@ class FeedsScreenTest {
         compose.onNodeWithText("Enabled").performClick()
         compose.waitFor("switched off") { !repo.byId(f.id)!!.enabled }
         switchOf("KT Alpha").assertIsOff()
+    }
+
+    /**
+     * Keep in Feeds, on a feed's sheet, turns the feed's history off: its row says "log only", and
+     * the items it has stay, unread ones too. A second tap turns it on again.
+     */
+    @Test
+    fun keepInFeedsOffLogsNewItemsOnly() {
+        val f = feed("KT Alpha", unread = 2)
+        show()
+        openSheet("KT Alpha")
+        compose.onNodeWithText("Off: new items show only in the log").assertExists()
+        compose.onNodeWithText("Keep in Feeds").performClick()
+        compose.waitFor("history off") { !repo.byId(f.id)!!.history }
+        // The second tap switches from what the sheet shows: wait for the row under it to say so.
+        compose.waitForText("${every(f)} · log only", substring = true)
+        assertEquals(2, repo.unreadCount(f.id))
+        compose.onNodeWithText("2 unread of 2", substring = true).assertExists()
+        compose.onNodeWithText("Keep in Feeds").performClick()
+        compose.waitFor("history on") { repo.byId(f.id)!!.history }
+        compose.waitFor("the row no longer says log only") {
+            compose.onAllNodesWithText("log only", substring = true).fetchSemanticsNodes().isEmpty()
+        }
     }
 
     /** Refresh every sets how often the feed is fetched, and its row says so. */
