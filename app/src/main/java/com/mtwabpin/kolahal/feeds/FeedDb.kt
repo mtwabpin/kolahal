@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-08 Tue 10:48]
+// LAST_UPDATED: [2026-12-19 Sat 18:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.feeds
 
@@ -15,6 +15,9 @@ import com.mtwabpin.kolahal.data.number
  *   those items: they keep their feed's name and icon, and the cascade can't delete them. Such a
  *   feed is no subscription: [FeedRepository] leaves it out of everything but the saved items, and
  *   deletes its row once its last item is unsaved. Subscribing to its address again brings it back.
+ * - A feed with history off (`history` 0, [FeedRepository.setHistory]) still logs its new items, but
+ *   stores them `log_only` and read, only so the next fetch knows them. The Feeds window, the unread
+ *   counts, `feed read`/`feed all` and a plugin's `feeds.unread` leave them out.
  * - Feeds are listed by their `position` ([ORDER]): the order you give them on the Feeds tab
  *   ([FeedRepository.move]). A new feed goes last.
  * - This database is separate from `kolahal.db`, so the feed schema can change without touching
@@ -58,7 +61,8 @@ class FeedDb internal constructor(context: Context, name: String) :
                 enabled INTEGER NOT NULL DEFAULT 1,
                 icon TEXT,
                 removed INTEGER NOT NULL DEFAULT 0,
-                position INTEGER
+                position INTEGER,
+                history INTEGER NOT NULL DEFAULT 1
             )
             """.trimIndent()
         )
@@ -80,6 +84,7 @@ class FeedDb internal constructor(context: Context, name: String) :
                 comments INTEGER,
                 published INTEGER,
                 saved INTEGER NOT NULL DEFAULT 0,
+                log_only INTEGER NOT NULL DEFAULT 0,
                 UNIQUE (feed_id, guid)
             )
             """.trimIndent()
@@ -96,12 +101,14 @@ class FeedDb internal constructor(context: Context, name: String) :
      * An older Kolahal doesn't know `removed` (version 4): it shows such a feed as a subscription again,
      * with its saved items, and nothing is lost. Nor `position` (version 5): it lists the feeds by id,
      * and a feed it adds has no position. The next update runs [upgrade] again, which puts such feeds last.
+     * Nor `history` and `log_only` (version 6): it keeps every feed's new items, and shows those a
+     * feed with history off only logged, as read.
      */
     override fun onDowngrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
 
     companion object : Singleton<FeedDb>(::FeedDb) {
         private const val NAME = "feeds.db"
-        private const val VERSION = 5
+        private const val VERSION = 6
 
         /**
          * Brings a database from [oldVersion] to [VERSION]. Tests run it on a database of their own.
@@ -128,6 +135,12 @@ class FeedDb internal constructor(context: Context, name: String) :
             if (oldVersion < 5) {
                 if (!hasColumn(db, "feeds", "position")) db.execSQL("ALTER TABLE feeds ADD COLUMN position INTEGER")
                 placeUnplaced(db)
+            }
+            // Version 6: a feed's history switch, and the items fetched while it was off. Such an item
+            // is only logged: it is kept so the next fetch knows it, but no list or count shows it.
+            if (oldVersion < 6) {
+                if (!hasColumn(db, "feeds", "history")) db.execSQL("ALTER TABLE feeds ADD COLUMN history INTEGER NOT NULL DEFAULT 1")
+                if (!hasColumn(db, "items", "log_only")) db.execSQL("ALTER TABLE items ADD COLUMN log_only INTEGER NOT NULL DEFAULT 0")
             }
         }
 

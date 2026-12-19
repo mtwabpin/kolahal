@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 10:46]
+// LAST_UPDATED: [2026-12-19 Sat 18:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -494,6 +494,22 @@ class ScriptListsTest {
         assertEquals(1, feeds.unreadCount(feed.id))
         // The feed's address is in no field.
         assertEquals("false", js("JSON.stringify(feeds.unread(50)).includes('$mark.xml')"))
+    }
+
+    /** An item fetched while its feed had history off was only logged: `feeds.unread` never gives it. */
+    @Test
+    fun aScriptDoesntSeeTheItemsAFeedOnlyLogged() {
+        val feed = feed()
+        feeds.setHistory(feed.id, false)
+        val logged = feeds.insertItems(
+            feed.id,
+            listOf(FeedRepository.NewItem("logged-$mark", "Logged $mark", "https://example.com/logged", null, null)),
+        )
+        assertEquals(listOf("logged-$mark"), logged.map { it.guid })
+        assertEquals(
+            "New $mark",
+            js("feeds.unread(50).filter(i => i.feed === 'Feed $mark').map(i => i.title).join(';')")
+        )
     }
 
     /** A real run reads the feed database from the `:script` process, where it was never opened before. */

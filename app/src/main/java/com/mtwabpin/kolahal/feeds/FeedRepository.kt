@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-08 Tue 10:48]
+// LAST_UPDATED: [2026-12-19 Sat 18:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.feeds
 
@@ -33,6 +33,8 @@ data class Feed(
     val enabled: Boolean,
     /** The feed's icon, an https address the feed named ([com.mtwabpin.kolahal.script.FeedFields.icon]). */
     val icon: String? = null,
+    /** Whether its new items are kept for the Feeds window ([FeedRepository.setHistory]); off, they are only logged. */
+    val history: Boolean = true,
 ) {
     /** Label for log lines and notifications. */
     val shortName: String get() = FeedUrl.shortName(title, url)
@@ -59,6 +61,8 @@ data class FeedInfo(
      * and name those. Only [FeedRepository.all] with `withRemoved` gives such a feed.
      */
     val removed: Boolean = false,
+    /** As [Feed.history]. [unread] and [total] never count the items it only logged. */
+    val history: Boolean = true,
 )
 
 /**
@@ -83,6 +87,8 @@ data class FeedItem(
     val published: Long? = null,
     /** Saved for later: kept past the feed's item limit, and listed under Saved on the feed page. */
     val saved: Boolean = false,
+    /** Fetched while its feed had history off ([FeedRepository.setHistory]): only logged, never listed. */
+    val logOnly: Boolean = false,
 )
 
 /** The words of a search for items ([FeedRepository.items]): [query] split at spaces, each as typed. */
@@ -142,6 +148,8 @@ class FeedRepository private constructor(private val context: Context) {
             )
             // A new subscription doesn't notify: the feed's own Notifications switch turns that on.
             put("notify", 0)
+            // It keeps its new items for the Feeds window: its Keep in Feeds switch turns that off.
+            put("history", 1)
         }
         val w = db.writableDatabase
         w.transaction {
@@ -258,8 +266,8 @@ class FeedRepository private constructor(private val context: Context) {
             """
             SELECT f.id, f.url, f.title, f.last_fetch, f.last_status, f.notify, f.interval_min, f.enabled,
                    COALESCE(SUM(CASE WHEN i.read = 0 THEN 1 ELSE 0 END), 0), COUNT(i.id), f.icon,
-                   COALESCE(SUM(i.saved), 0), f.removed
-            FROM feeds f LEFT JOIN items i ON i.feed_id = f.id
+                   COALESCE(SUM(i.saved), 0), f.removed, f.history
+            FROM feeds f LEFT JOIN items i ON i.feed_id = f.id AND i.log_only = 0
             ${if (withRemoved) "" else "WHERE f.removed = 0"}
             GROUP BY f.id ORDER BY f.position IS NULL, f.position, f.id
             """.trimIndent(),
@@ -280,6 +288,7 @@ class FeedRepository private constructor(private val context: Context) {
                     icon = c.getString(10),
                     saved = c.getInt(11),
                     removed = c.getInt(12) != 0,
+                    history = c.getInt(13) != 0,
                 )
             }
         }
@@ -300,6 +309,15 @@ class FeedRepository private constructor(private val context: Context) {
 
     fun setEnabled(id: Long, enabled: Boolean) =
         updateFeed(id) { put("enabled", if (enabled) 1 else 0) }
+
+    /**
+     * Whether feed [id] keeps its new items for the Feeds window ([history] on, as a new feed does),
+     * or only logs them. Off, a fetch stores each new item read and `log_only` ([insertItems]), only
+     * so the next fetch knows it: no list or count shows it, also after history is on again.
+     * The items it already has stay as they are, unread ones too, and so do saved ones.
+     */
+    fun setHistory(id: Long, history: Boolean) =
+        updateFeed(id) { put("history", if (history) 1 else 0) }
 
     /**
      * Moves subscription [id] to [toIndex] in the order every list of feeds follows ([feeds], [all]):
@@ -333,7 +351,8 @@ class FeedRepository private constructor(private val context: Context) {
 
     /**
      * Returns items, newest first by their time ([ITEM_TIME]), across feeds. It can limit them to one
-     * feed, to unread items, or both, and to the feeds that are on ([enabledOnly]).
+     * feed, to unread items, or both, and to the feeds that are on ([enabledOnly]). The items a feed
+     * with history off only logged ([setHistory]) are never given.
      * - [savedOnly]: only the items saved for later, those of removed feeds ([remove]) too. Without
      *   it, a removed feed's items are left out.
      * - [keep]: with [unreadOnly] or [savedOnly], items that no longer match but are still given, so a
@@ -382,7 +401,8 @@ class FeedRepository private constructor(private val context: Context) {
         savedOnly: Boolean,
         words: List<String>,
     ): Pair<String, List<String>> {
-        val where = ArrayList<String>()
+        // Never the items a feed with history off only logged ([setHistory]).
+        val where = arrayListOf("log_only = 0")
         val args = ArrayList<String>()
         if (feedId != null) {
             where += "feed_id = ?"; args += feedId.toString()
@@ -399,7 +419,7 @@ class FeedRepository private constructor(private val context: Context) {
             args += pattern
             args += pattern
         }
-        val clause = if (where.isEmpty()) "" else "WHERE " + where.joinToString(" AND ")
+        val clause = "WHERE " + where.joinToString(" AND ")
         return clause to args
     }
 
@@ -471,7 +491,7 @@ class FeedRepository private constructor(private val context: Context) {
             feedId.toString()
         )
         return db.readableDatabase.number(
-            "SELECT COUNT(*) FROM items WHERE read = 0 AND feed_id IN ($SUBSCRIBED)$clause",
+            "SELECT COUNT(*) FROM items WHERE read = 0 AND log_only = 0 AND feed_id IN ($SUBSCRIBED)$clause",
             *args
         ).toInt()
     }
@@ -533,6 +553,8 @@ class FeedRepository private constructor(private val context: Context) {
      *
      * A known item keeps what it has, and gets what it lacks: a picture, an author, a duration and
      * a time that an earlier fetch (or an older Kolahal) didn't store. Its comment count follows the feed.
+     * A feed with history off ([setHistory]) stores its new items read and [FeedItem.logOnly]: they are
+     * returned all the same, for the log.
      */
     internal fun insertItems(feedId: Long, items: List<NewItem>): List<FeedItem> {
         if (items.isEmpty()) return emptyList()
@@ -543,6 +565,8 @@ class FeedRepository private constructor(private val context: Context) {
         w.transaction {
             // A feed removed while it was fetched ([remove]) stores nothing.
             if (w.number("SELECT COUNT(*) FROM feeds WHERE id = ? AND removed = 1", feedId.toString()) > 0L) return@transaction
+            // History off ([setHistory]): a new item is only logged, so it is stored read and log_only.
+            val logOnly = w.number("SELECT COUNT(*) FROM feeds WHERE id = ? AND history = 0", feedId.toString()) > 0L
             val fill = w.compileStatement(FILL)
             for (item in items.asReversed()) {
                 val rowId = w.insertWithOnConflict("items", null, ContentValues().apply {
@@ -558,6 +582,10 @@ class FeedRepository private constructor(private val context: Context) {
                     put("duration_s", item.durationS)
                     put("comments", item.comments)
                     put("published", item.published)
+                    if (logOnly) {
+                        put("read", 1)
+                        put("log_only", 1)
+                    }
                 }, SQLiteDatabase.CONFLICT_IGNORE)
                 if (rowId != -1L) {
                     inserted += FeedItem(
@@ -569,12 +597,13 @@ class FeedRepository private constructor(private val context: Context) {
                         item.publishedText,
                         item.summary,
                         now,
-                        false,
+                        logOnly,
                         image = item.image,
                         author = item.author,
                         durationS = item.durationS,
                         comments = item.comments,
                         published = item.published,
+                        logOnly = logOnly,
                     )
                 } else if (item.image != null || item.author != null || item.durationS != null ||
                     item.comments != null || item.published != null
@@ -685,7 +714,7 @@ class FeedRepository private constructor(private val context: Context) {
             "feeds",
             arrayOf(
                 "id", "url", "title", "last_fetch",
-                "etag", "last_modified", "notify", "interval_min", "enabled", "icon",
+                "etag", "last_modified", "notify", "interval_min", "enabled", "icon", "history",
             ),
             if (where == null) "removed = 0" else "($where) AND removed = 0", args, null, null, FeedDb.ORDER,
         ).use { c ->
@@ -701,6 +730,7 @@ class FeedRepository private constructor(private val context: Context) {
                     intervalMin = c.getInt(7),
                     enabled = c.getInt(8) != 0,
                     icon = c.getString(9),
+                    history = c.getInt(10) != 0,
                 )
             }
         }

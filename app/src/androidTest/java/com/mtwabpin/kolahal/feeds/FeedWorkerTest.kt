@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-24 Tue 13:43]
+// LAST_UPDATED: [2026-12-19 Sat 18:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.feeds
 
@@ -133,5 +133,40 @@ class FeedWorkerTest {
             "3 new — Post e",
             posted.extras.getCharSequence(Notification.EXTRA_TEXT).toString()
         )
+    }
+
+    /**
+     * With history off, new items are logged as ever, once, but kept from the Feeds window and the
+     * counts, and "+N more" points at nothing ('feed read' leaves them out). On again, they are kept.
+     */
+    @Test
+    fun withHistoryOffNewItemsAreOnlyLogged() {
+        config.set(Keys.FEEDS_BACKLOG_READ, "off")
+        config.set(Keys.FEEDS_LOG_LINES, "2")
+        repo.setHistory(feed.id, false)
+
+        body = rss("c", "b", "a")
+        FeedScheduler.fetchNow(context, feed.id)
+        waitFor("the +1 more line") { mine().any { it.text == "+1 more" } }
+        assertEquals(
+            listOf("Post c", "Post b", "+1 more"),
+            mine().filter { it.kind == LogKind.SCRIPT }.map { it.text })
+        assertEquals(null, mine().single { it.text == "+1 more" }.ctx.command)
+        assertEquals(0, repo.unreadCount(feed.id))
+        assertEquals(0, repo.all().single { it.id == feed.id }.total)
+        assertTrue(repo.items(feed.id).isEmpty())
+
+        // The same list again: nothing new, nothing logged again.
+        FeedScheduler.fetchNow(context, feed.id)
+        waitFor("the second fetch") { repo.all().single { it.id == feed.id }.lastStatus == "ok · 0 new" }
+        assertEquals(3, mine().count { it.kind == LogKind.SCRIPT })
+
+        // On again: the next new item is kept, and logged.
+        repo.setHistory(feed.id, true)
+        body = rss("d", "c", "b", "a")
+        FeedScheduler.fetchNow(context, feed.id)
+        waitFor("the new line") { mine().any { it.text == "Post d" } }
+        assertEquals(listOf("d"), repo.items(feed.id).map { it.guid })
+        assertEquals(1, repo.unreadCount(feed.id))
     }
 }

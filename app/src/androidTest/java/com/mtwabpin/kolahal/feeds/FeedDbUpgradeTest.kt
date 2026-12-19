@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-08 Tue 10:48]
+// LAST_UPDATED: [2026-12-19 Sat 18:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.feeds
 
@@ -15,7 +15,8 @@ import org.junit.runner.RunWith
  * The feed database from version 1 to 2: its rows stay, and items and feeds get the columns for
  * pictures, authors, durations, comment counts, times and icons. Items stored before get what they
  * lack at the next fetch. From 2 to 3, items get `saved`; from 3 to 4, feeds get `removed`; from 4
- * to 5, feeds get `position`, in the order of their ids.
+ * to 5, feeds get `position`, in the order of their ids; from 5 to 6, feeds get `history`, on, and
+ * items `log_only`, off.
  */
 @RunWith(AndroidJUnit4::class)
 class FeedDbUpgradeTest {
@@ -191,13 +192,19 @@ class FeedDbUpgradeTest {
             buildList { while (c.moveToNext()) add(c.getLong(0) to if (c.isNull(1)) null else c.getLong(1)) }
         }
 
-    /** The feeds table of version 4, as onCreate made it. */
+    /** The tables of version 4, as onCreate made them. */
     private fun version4(db: SQLiteDatabase) {
         db.execSQL(
             "CREATE TABLE feeds (id INTEGER PRIMARY KEY AUTOINCREMENT, url TEXT NOT NULL UNIQUE, title TEXT, added_at INTEGER NOT NULL, " +
                     "last_fetch INTEGER, last_status TEXT, etag TEXT, last_modified TEXT, notify INTEGER NOT NULL DEFAULT 0, " +
                     "interval_min INTEGER NOT NULL DEFAULT 60, enabled INTEGER NOT NULL DEFAULT 1, icon TEXT, " +
                     "removed INTEGER NOT NULL DEFAULT 0)",
+        )
+        db.execSQL(
+            "CREATE TABLE items (id INTEGER PRIMARY KEY AUTOINCREMENT, feed_id INTEGER NOT NULL REFERENCES feeds(id) ON DELETE CASCADE, " +
+                    "guid TEXT NOT NULL, title TEXT NOT NULL, link TEXT, published_text TEXT, summary TEXT, fetched_at INTEGER NOT NULL, " +
+                    "read INTEGER NOT NULL DEFAULT 0, image TEXT, author TEXT, duration_s INTEGER, comments INTEGER, published INTEGER, " +
+                    "saved INTEGER NOT NULL DEFAULT 0, UNIQUE (feed_id, guid))",
         )
     }
 
@@ -240,6 +247,37 @@ class FeedDbUpgradeTest {
             assertEquals(listOf(4L to 0L, 5L to 1L), order(v1))
         } finally {
             v1.close()
+        }
+    }
+
+    /**
+     * From version 5 to 6: every feed keeps its new items for the Feeds window (`history` on), and
+     * every item stored before is listed as ever (`log_only` off). Run twice, the step changes nothing more.
+     */
+    @Test
+    fun version5KeepsEveryFeedsHistoryOn() {
+        val db = SQLiteDatabase.create(null)
+        try {
+            version4(db)
+            db.execSQL("ALTER TABLE feeds ADD COLUMN position INTEGER")
+            db.execSQL("INSERT INTO feeds (id, url, added_at, notify, position) VALUES (1, 'https://example.com/a', 1100, 1, 0)")
+            db.execSQL("INSERT INTO items (feed_id, guid, title, fetched_at, read) VALUES (1, 'g1', 'One', 2000, 0)")
+            FeedDb.upgrade(db, 5)
+            FeedDb.upgrade(db, 5)
+            assertTrue("history" in columns(db, "feeds"))
+            assertTrue("log_only" in columns(db, "items"))
+            db.rawQuery("SELECT notify, position, history FROM feeds WHERE id = 1", null).use { c ->
+                assertTrue(c.moveToFirst())
+                assertEquals(listOf(1, 0, 1), listOf(c.getInt(0), c.getInt(1), c.getInt(2)))
+            }
+            db.rawQuery("SELECT title, read, log_only FROM items WHERE guid = 'g1'", null).use { c ->
+                assertTrue(c.moveToFirst())
+                assertEquals("One", c.getString(0))
+                assertEquals(0, c.getInt(1))
+                assertEquals(0, c.getInt(2))
+            }
+        } finally {
+            db.close()
         }
     }
 

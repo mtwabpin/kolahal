@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 00:48]
+// LAST_UPDATED: [2026-12-19 Sat 18:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.feeds
 
@@ -102,6 +102,9 @@ class FeedWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
                 continue
             }
             if (newItems.isEmpty()) continue
+            // History off ([FeedRepository.setHistory]): the items are only in the log, so no line points
+            // at `feed read` or `feed all`, which leave them out.
+            val logOnly = newItems.first().logOnly
             // feeds.backlog-read: the posts a feed already had when you subscribed are not "new" to you.
             if (first && config[Keys.FEEDS_BACKLOG_READ]) {
                 repo.markRead(newItems.map { it.id })
@@ -109,7 +112,7 @@ class FeedWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
                     LogKind.INFO,
                     "$source: subscribed\n${newItems.size} earlier posts marked read",
                     source,
-                    LogContext.of(LogContext.COMMAND to "feed all ${feed.id}") + feedCtx,
+                    (if (logOnly) LogContext.EMPTY else LogContext.of(LogContext.COMMAND to "feed all ${feed.id}")) + feedCtx,
                     ts,
                 )
                 continue
@@ -136,7 +139,7 @@ class FeedWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
                 if (more > 0) {
                     lines += LogRepository.Pending(
                         LogKind.SCRIPT, "+$more more", source,
-                        LogContext.of(LogContext.COMMAND to "feed read ${feed.id}") + feedCtx, ts,
+                        (if (logOnly) LogContext.EMPTY else LogContext.of(LogContext.COMMAND to "feed read ${feed.id}")) + feedCtx, ts,
                     )
                 }
             }
