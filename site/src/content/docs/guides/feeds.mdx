@@ -33,7 +33,7 @@ imported from OPML. Change it later in the feed's settings or with `feed every`.
 <Image src={terminal} alt="The feed list in the log: NASA Image of the Day and BBC News, each with its unread count, how often it is fetched and how the last fetch went" class="shot shot-single" width={320} />
 
 ```sh
-feed                 # list: #id, title, unread/total, interval, notify, last status (also: feed ls)
+feed                 # list: #id, title, unread/total, interval, notify, log only, last status (also: feed ls)
 feed read            # all unread items, then mark them read
 feed read 2          # unread items of feed #2
 feed all 2           # the 40 newest stored items of feed #2, read or not
@@ -50,7 +50,8 @@ When a fetch finds new items, they appear in the log:
   ago it was published and its comment count, where the feed gives one: "The Verge · 2 h · 214
   comments".
 - Each feed shows at most `feeds.log-lines` items (default 10).
-- If there are more, a "+N more" line appears. Tap it to put `feed read <id>` in the prompt.
+- If there are more, a "+N more" line appears. Tap it to put `feed read <id>` in the prompt (not for
+  a feed with [Keep in Feeds](#keep-in-feeds) off: its items are only in the log).
 
 ## Read and unread
 
@@ -138,12 +139,12 @@ reading is in the [Feeds window](#feeds-window): **Open feeds**, next to the Sub
 opens it.
 
 - Each feed shows its icon, or its first letter when it has none, its name, and how often it is
-  fetched, with "notifications on" when they are.
+  fetched, with "notifications on" when they are, and "log only" when [Keep in Feeds](#keep-in-feeds) is off.
 - The switch at the end of a feed's row turns it on or off.
 - Drag a feed by the handle at the start of its row to change the order. The feed menu in the Feeds
   window, `feed ls` and **Export OPML** follow it. A new feed goes last.
-- Tap a feed to open its settings: refresh it, mark it read, turn notifications on, change how often
-  it is fetched, or remove it. **Show items** opens the Feeds window on that feed. Use
+- Tap a feed to open its settings: refresh it, mark it read, turn notifications on, keep its items
+  out of the Feeds window ([Keep in Feeds](#keep-in-feeds)), change how often it is fetched, or remove it. **Show items** opens the Feeds window on that feed. Use
   **Edit address** to fix a typo or follow a feed that moved. The feed's items and settings stay.
 - Removing a feed deletes its items, except the saved ones, which stay under Saved. If you subscribe
   to the same address again, they are the feed's own again.
@@ -166,10 +167,24 @@ You can also find these with Settings search.
 ```sh
 feed every 2 2h          # check feed #2 every 2 hours (minimum 15m)
 feed notify 2 on         # one notification per fetch with new items (off to stop)
+feed history 2 off       # new items of #2 show only in the log (on keeps them in Feeds)
 feed off 2               # pause a feed; feed on 2 resumes it
 feed url 2 lwn.net/headlines/newrss   # a new address (a typo fixed): its items stay
 feed rm 2                # unsubscribe and delete its items; saved items stay
 ```
+
+### Keep in Feeds
+
+Some feeds post a lot, and you only want to glance at them in the log. Turn off **Keep in Feeds** in
+the feed's settings on the Feeds tab, or type `feed history <id> off`:
+
+- New items still appear in the log, as usual: tap one to open it.
+- They are not added to the Feeds window, and don't count as unread: not in the unread counts,
+  `feed read`, `feed all`, or a plugin or widget that reads `feeds.unread`.
+- Kolahal still remembers them, so each item shows in the log only once.
+- The items the feed already had stay as they are, unread ones too. Use **Mark all read** to clear them.
+- Turn it on again (`feed history <id> on`) and new items are kept in Feeds again. The items that
+  only went to the log stay out.
 
 ## How fetching works
 
