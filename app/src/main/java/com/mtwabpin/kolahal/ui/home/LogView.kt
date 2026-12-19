@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-18 Fri 16:19]
+// LAST_UPDATED: [2026-12-19 Sat 19:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -52,6 +52,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.isSpecified
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
@@ -250,6 +251,40 @@ internal suspend fun PointerInputScope.detectLineSwipe(
 }
 
 /**
+ * A long-press on a part of a log line that takes only taps reaches [onHold], as on the rest of the
+ * line: a link in its text (hn's comments), a button under it, the fold link, the top of a tall
+ * picture. Such a part takes the press as it starts, so the line's own long-press never starts, and
+ * without this a long-press there did nothing and its release tapped the part (the link opened).
+ * - It goes right after the line's clickable, so it sees the press after the line's parts and before the line.
+ * - It acts only when one of them took the press, and the finger stays within the touch slop for the
+ *   long-press time: a scroll or a swipe goes on as before.
+ * - Once [onHold] ran, it takes the rest of the press, so the part doesn't also act on the release.
+ * - A part with a long-press of its own (an app's chip) must not be under it: both would act.
+ * [onHold] is read once: it must call the newest callbacks itself.
+ */
+internal fun Modifier.holdOverTaps(onHold: () -> Unit): Modifier = pointerInput(Unit) {
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false)
+        // Not taken: the line's own long-press handles it.
+        if (!down.isConsumed) return@awaitEachGesture
+        val slop = viewConfiguration.touchSlop
+        val ended = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+            while (true) {
+                val change = awaitPointerEvent(PointerEventPass.Final).changes.firstOrNull { it.id == down.id }
+                if (change == null || !change.pressed || (change.position - down.position).getDistance() > slop) break
+            }
+        }
+        // Let go or moved before the long-press time: a tap, a scroll or a swipe.
+        if (ended != null) return@awaitEachGesture
+        onHold()
+        do {
+            val event = awaitPointerEvent(PointerEventPass.Initial)
+            event.changes.forEach { it.consume() }
+        } while (event.changes.any { it.pressed })
+    }
+}
+
+/**
  * The `@icon` of each script, by the script's name ([com.mtwabpin.kolahal.script.ScriptMeta.icon]).
  * Home provides it from the scripts already read, so a line's icon costs no file read; without it,
  * script lines end with their names.
@@ -322,6 +357,7 @@ fun LogLine(
     val currentEntry by androidx.compose.runtime.rememberUpdatedState(entry)
     val currentOnSwipe by androidx.compose.runtime.rememberUpdatedState(onSwipe)
     val currentSwipeDoes by androidx.compose.runtime.rememberUpdatedState(swipeDoes)
+    val currentOnLongPress by androidx.compose.runtime.rememberUpdatedState(onLongPress)
     val swipeScope = androidx.compose.runtime.rememberCoroutineScope()
     var rowWidth by remember { androidx.compose.runtime.mutableIntStateOf(1) }
     val haptics = currentHaptics()
@@ -536,6 +572,12 @@ fun LogLine(
                         onLongPress(entry)
                     },
                 )
+                // A long-press on a link, a button, the fold link or a tall picture is the line's too. An app's chip
+                // has its own menu.
+                .then(if (body is LineModel.Body.AppGrid) Modifier else Modifier.holdOverTaps {
+                    haptics.play(Haptic.PRESS)
+                    currentOnLongPress(currentEntry)
+                })
                 // Room for the gutter bar. Without the bar, the text lines up with the header and dividers.
                 .padding(
                     start = if (gutter) 10.dp else 0.dp,
@@ -665,12 +707,10 @@ fun LogLine(
                                     }
                                 }
                                 // The picture stays in sight under a folded line.
-                                // A tall picture shows its top, and a tap on it opens the whole picture; a long-press is the line's.
+                                // A tall picture shows its top, and a tap on it opens the whole picture; a long-press is
+                                // the line's (holdOverTaps).
                                 model.image?.let {
-                                    LogImage(it, Modifier.padding(vertical = 4.dp), script = model.entry.ctx.script) {
-                                        haptics.play(Haptic.PRESS)
-                                        onLongPress(entry)
-                                    }
+                                    LogImage(it, Modifier.padding(vertical = 4.dp), script = model.entry.ctx.script)
                                 }
                                 if (buttons.isNotEmpty()) ActionPills(entry, buttons, onAction)
                             }

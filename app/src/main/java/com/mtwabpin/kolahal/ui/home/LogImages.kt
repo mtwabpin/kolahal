@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-18 Fri 16:19]
+// LAST_UPDATED: [2026-12-19 Sat 19:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -15,7 +15,7 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
@@ -604,7 +604,7 @@ internal const val WHOLE_PICTURE_HINT = "Tap to see the whole image"
  *   wide as the log and as tall as the log is wide ([TallPictures.logPlace]), with its bottom edge
  *   fading out and [WHOLE_PICTURE_HINT] over it. A tap opens the picture in the browser, as Open
  *   image in the line's menu does, where it shows whole at full width. A long-press is the line's
- *   ([onLongPress]).
+ *   ([holdOverTaps], which the line puts over it).
  * - A dim note shows while it loads, or if it cannot be loaded.
  * - A see-through picture whose lines barely show on the log gets a light or a dark backdrop ([pictureBackdrop]).
  * - While home is scrambled, a plain block stands in ([ScrambledPicture]), and nothing is fetched.
@@ -612,7 +612,7 @@ internal const val WHOLE_PICTURE_HINT = "Tap to see the whole image"
  *   that script's `@connects` lists ([LogImages.load]). Null for a line typed code logged, which may show any.
  */
 @Composable
-fun LogImage(url: String, modifier: Modifier = Modifier, script: String? = null, onLongPress: (() -> Unit)? = null) {
+fun LogImage(url: String, modifier: Modifier = Modifier, script: String? = null) {
     if (com.mtwabpin.kolahal.terminal.Scramble.isPicture(url)) return ScrambledPicture(modifier)
     val density = LocalDensity.current
     val context = LocalContext.current
@@ -666,9 +666,8 @@ fun LogImage(url: String, modifier: Modifier = Modifier, script: String? = null,
                                     .padding(6.dp)
                                     .testTag("picture-backdrop"),
                             )
-                            .combinedClickable(
+                            .clickable(
                                 onClickLabel = "open image",
-                                onLongClick = onLongPress,
                                 onClick = { openPicture(context, url) },
                             )
                             .testTag(TOP_OF_PICTURE_TAG),
