@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-19 Sat 18:57]
+// LAST_UPDATED: [2026-12-19 Sat 19:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -208,8 +208,8 @@ class FeedCommands(
                 if (!exists(id)) return
                 repo.setHistory(id, on)
                 info(
-                    if (on) "Feed #$id keeps new items in Feeds"
-                    else "Feed #$id logs new items only\nThey don't show in Feeds or count as unread"
+                    if (on) "Feed #$id adds new items to Unread"
+                    else "Feed #$id logs new items only\nThey aren't added to Unread or counted"
                 )
             }
 

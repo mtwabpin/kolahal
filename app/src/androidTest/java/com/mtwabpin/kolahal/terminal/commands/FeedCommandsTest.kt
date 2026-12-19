@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-19 Sat 18:57]
+// LAST_UPDATED: [2026-12-19 Sat 19:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -425,14 +425,14 @@ class FeedCommandsTest {
         // History: on by default; off only logs new items, and `feed ls` says so.
         assertTrue(feeds.byId(f.id)!!.history)
         assertEquals(
-            listOf("Feed #${f.id} logs new items only\nThey don't show in Feeds or count as unread"),
+            listOf("Feed #${f.id} logs new items only\nThey aren't added to Unread or counted"),
             run("feed history ${f.id} off")
         )
         assertFalse(feeds.byId(f.id)!!.history)
         assertTrue(
             lines("feed ls").single { it.text.startsWith("#${f.id} ") }.ctx.values[LogContext.DESC]!!.contains("log only")
         )
-        assertEquals(listOf("Feed #${f.id} keeps new items in Feeds"), run("feed history ${f.id} on"))
+        assertEquals(listOf("Feed #${f.id} adds new items to Unread"), run("feed history ${f.id} on"))
         assertTrue(feeds.byId(f.id)!!.history)
         val history = listOf("Usage: feed history <id> on|off")
         assertEquals(history, run("feed history ${f.id}"))

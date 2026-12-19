@@ -82,7 +82,7 @@ To filter a command's output or run several commands in a row, see [Pipes](/gett
 | `feed all [id]` | show the 40 newest stored items, read or unread |
 | `feed open [id]` | open up to 5 unread items in the browser and mark them as read |
 | `feed notify <id> on\|off` | turn notifications for new items on or off |
-| `feed history <id> on\|off` | keep new items in Feeds (on, the default), or show them only in the log ([Keep in Feeds](/guides/feeds/#keep-in-feeds)) |
+| `feed history <id> on\|off` | add new items to Unread (on, the default), or show them only in the log ([Add to Unread](/guides/feeds/#add-to-unread)) |
 | `feed every <id> <30m\|2h\|…>` | set how often to check (at least 15m) |
 | `feed on\|off <id>` | turn a feed on, or pause it |
 

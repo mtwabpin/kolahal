@@ -51,7 +51,7 @@ When a fetch finds new items, they appear in the log:
   comments".
 - Each feed shows at most `feeds.log-lines` items (default 10).
 - If there are more, a "+N more" line appears. Tap it to put `feed read <id>` in the prompt (not for
-  a feed with [Keep in Feeds](#keep-in-feeds) off: its items are only in the log).
+  a feed with [Add to Unread](#add-to-unread) off: its items are only in the log).
 
 ## Read and unread
 
@@ -139,12 +139,12 @@ reading is in the [Feeds window](#feeds-window): **Open feeds**, next to the Sub
 opens it.
 
 - Each feed shows its icon, or its first letter when it has none, its name, and how often it is
-  fetched, with "notifications on" when they are, and "log only" when [Keep in Feeds](#keep-in-feeds) is off.
+  fetched, with "notifications on" when they are, and "log only" when [Add to Unread](#add-to-unread) is off.
 - The switch at the end of a feed's row turns it on or off.
 - Drag a feed by the handle at the start of its row to change the order. The feed menu in the Feeds
   window, `feed ls` and **Export OPML** follow it. A new feed goes last.
 - Tap a feed to open its settings: refresh it, mark it read, turn notifications on, keep its items
-  out of the Feeds window ([Keep in Feeds](#keep-in-feeds)), change how often it is fetched, or remove it. **Show items** opens the Feeds window on that feed. Use
+  out of the Feeds window ([Add to Unread](#add-to-unread)), change how often it is fetched, or remove it. **Show items** opens the Feeds window on that feed. Use
   **Edit address** to fix a typo or follow a feed that moved. The feed's items and settings stay.
 - Removing a feed deletes its items, except the saved ones, which stay under Saved. If you subscribe
   to the same address again, they are the feed's own again.
@@ -173,9 +173,9 @@ feed url 2 lwn.net/headlines/newrss   # a new address (a typo fixed): its items 
 feed rm 2                # unsubscribe and delete its items; saved items stay
 ```
 
-### Keep in Feeds
+### Add to Unread
 
-Some feeds post a lot, and you only want to glance at them in the log. Turn off **Keep in Feeds** in
+Some feeds post a lot, and you only want to glance at them in the log. Turn off **Add to Unread** in
 the feed's settings on the Feeds tab, or type `feed history <id> off`:
 
 - New items still appear in the log, as usual: tap one to open it.

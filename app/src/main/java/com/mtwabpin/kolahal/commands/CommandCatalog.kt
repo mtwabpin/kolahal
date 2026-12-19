@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-19 Sat 18:57]
+// LAST_UPDATED: [2026-12-19 Sat 19:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -248,7 +248,7 @@ object CommandCatalog {
                 "feed all [<id>]" to "the newest items, read or not",
                 "feed open [<id>]" to "open up to 5 unread items in the browser",
                 "feed notify <id> on|off" to "notify you of new items, or not",
-                "feed history <id> on|off" to "keep new items in Feeds, or only log them",
+                "feed history <id> on|off" to "add new items to Unread, or only log them",
                 "feed every <id> <2h>" to "how often to check (15m at least)",
                 "feed on|off <id>" to "turn a feed on, or pause it",
             ),

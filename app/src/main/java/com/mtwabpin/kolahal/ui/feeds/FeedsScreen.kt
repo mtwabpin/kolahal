@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-19 Sat 18:57]
+// LAST_UPDATED: [2026-12-19 Sat 19:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
@@ -812,7 +812,7 @@ private fun FeedSheet(
         )
         // Off: new items go to the log only. The items it has stay as they are.
         SwitchRow(
-            "Keep in Feeds",
+            "Add to Unread",
             "Off: new items show only in the log",
             feed.history,
             onChange = onHistory

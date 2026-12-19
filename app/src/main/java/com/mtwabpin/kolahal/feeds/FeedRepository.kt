@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-19 Sat 18:57]
+// LAST_UPDATED: [2026-12-19 Sat 19:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.feeds
 
@@ -148,7 +148,7 @@ class FeedRepository private constructor(private val context: Context) {
             )
             // A new subscription doesn't notify: the feed's own Notifications switch turns that on.
             put("notify", 0)
-            // It keeps its new items for the Feeds window: its Keep in Feeds switch turns that off.
+            // It keeps its new items for the Feeds window: its Add to Unread switch turns that off.
             put("history", 1)
         }
         val w = db.writableDatabase
