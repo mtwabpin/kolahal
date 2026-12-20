@@ -148,7 +148,7 @@ line:
 | `copy` | What "Copy text" copies instead of the title and body. It must be all or part of what the line shows, or its `url`. Anything else is dropped. |
 | `image` | An image URL (http or https). The picture shows under the line, as wide as the log. A picture more than three times as tall as it is wide (a long comic, an infographic) shows its top, about as tall as the log is wide, with its bottom edge faded and "Tap to see the whole image" over it: a tap opens the whole picture in the browser. Long-press offers "Open image". A see-through picture whose lines barely show on the log (dark lines on a dark theme, as Wikipedia's diagrams have) is drawn on a light backdrop, or a dark one on a light theme. |
 | `mono` | `"1"`: the line keeps the terminal font even with `font.sans all`, so columns padded with spaces line up. |
-| `actions` | Up to 3 [buttons](#buttons) under the line, each `{ label, args }`. A tap runs this plugin again with those args. |
+| `actions` | Up to 3 [buttons](#buttons) under the line, each `{ label, args }`: a pill, or with `style = "link"` a link. A tap runs this plugin again with those args. |
 | `gap` | `true`: the line starts a new item of a list, such as a story with its points under it. A small space shows above it (`log.item-spacing`, 5 dp by default), and the color bar runs through it, so the items stand apart but stay one group. It has no effect on a group's first line or on the line right under the command. From Kolahal 0.5.0; an older one ignores it. |
 
 A link or a picture counts as a network request:
@@ -820,6 +820,8 @@ log("Screen time today", fmt.duration(15120));
 - A button written `{ label = …, args = …, form = … }` opens a sheet with the
   [form](/scripting/forms/)'s fields first, and runs on Save with `event.values`. It shows as
   done once a run ends without `form.error`.
+- A button is a pill in the accent color. One written `{ label = …, args = …, style = "link" }`
+  is a link instead ([Link buttons](#link-buttons)).
 
 <Tabs syncKey="lang">
 <TabItem label="Lua">
@@ -861,6 +863,53 @@ log(
 </Tabs>
 
 <Cards items={[{ src: logButtons, alt: 'A log line, Battery at 92%, with two buttons under it: Snooze 30 min and Not today', width: 360 }]} />
+
+#### Link buttons
+
+A button with `style = "link"` looks like a [link](#links) in the line: its label in the link
+color and underlined, in the line's own font and size, with no pill around it. It suits a button
+that reads as part of the text, such as **Next definition** under a word's meaning.
+
+- `style` is `"button"` (the pill, the default) or `"link"`. Anything else is an error that says so.
+- It goes only in the form with names. A button written `{ label, args }` is a pill.
+- A line can have both: pills and links share one row.
+- A tap runs this plugin as a pill's does. Once tapped, the link shows `✓` and its label in the
+  muted color, not underlined.
+- It is as easy to tap as a pill: the space around its text counts.
+- In the TTY style a pill is `[ Snooze 30 min ]`; a link is its label alone, underlined in the
+  link color.
+- Needs Kolahal 1.10.0. An older one stops the plugin at that `log` with "no field 'style'".
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+log(
+  "Battery at 92%",
+  "Unplug the charger.",
+  {
+    actions = {
+      { "Snooze 30 min", "snooze 30" },
+      { label = "Not today", args = "snooze 720", style = "link" },
+    },
+  }
+)
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+log(
+  "Battery at 92%",
+  "Unplug the charger.",
+  {
+    actions: [
+      ["Snooze 30 min", "snooze 30"],
+      { label: "Not today", args: "snooze 720", style: "link" },
+    ],
+  },
+);
+```
+</TabItem>
+</Tabs>
 
 ### line.set
 
