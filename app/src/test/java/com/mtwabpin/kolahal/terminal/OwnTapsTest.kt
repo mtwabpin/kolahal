@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 09:56]
+// LAST_UPDATED: [2026-12-20 Sun 11:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -35,11 +35,11 @@ class OwnTapsTest {
         assertNull(OwnTaps.parse("todos", "torch"))
         assertNull(OwnTaps.parse("notes", "open ; torch"))
         assertNull(OwnTaps.parse("agenda", "event 5 6 torch"))
-        // What `open` does is fixed for each widget: Todos, Reminders and Notes open their window, the agenda runs a command.
+        // What `open` does is fixed for each widget: Todos, Reminders, Notes and the agenda open their window.
         assertEquals(OwnTap.OpenWindow(GuiWindow.TODO), OwnTaps.parse("todos", "open"))
         assertEquals(OwnTap.OpenWindow(GuiWindow.NOTES), OwnTaps.parse("notes", "open"))
         assertEquals(OwnTap.OpenWindow(GuiWindow.REMINDERS), OwnTaps.parse("reminders", "open"))
-        assertEquals(OwnTap.Typed("agenda"), OwnTaps.parse("agenda", "open"))
+        assertEquals(OwnTap.OpenWindow(GuiWindow.AGENDA), OwnTaps.parse("agenda", "open"))
     }
 
     @Test
@@ -110,7 +110,7 @@ class OwnTapsTest {
             OwnTap.OpenEvent(41, 1_800_000_000_000L),
             OwnTaps.parse("agenda", OwnTaps.event(41, 1_800_000_000_000L))
         )
-        assertEquals(OwnTap.Typed("agenda"), OwnTaps.parse("agenda", "open"))
+        assertEquals(OwnTap.OpenWindow(GuiWindow.AGENDA), OwnTaps.parse("agenda", "open"))
         assertEquals(OwnTap.AllowCalendar, OwnTaps.parse("agenda", "allow"))
         assertNull(OwnTaps.parse("agenda", "event"))
         assertNull(OwnTaps.parse("agenda", "event x"))

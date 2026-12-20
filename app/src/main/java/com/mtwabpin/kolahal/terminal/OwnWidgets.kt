@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 09:56]
+// LAST_UPDATED: [2026-12-20 Sun 11:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -84,10 +84,7 @@ internal sealed interface OwnTap {
     /** Marks the todo with this [id] done, or open again. */
     data class SetTodo(val id: Long, val done: Boolean) : OwnTap
 
-    /** Runs [command] as if it was typed, and turns home to the log: `agenda`. */
-    data class Typed(val command: String) : OwnTap
-
-    /** Opens [window] beside home, as `gui todo`, `gui reminders` and `gui notes` do. Home stays on the widgets page. */
+    /** Opens [window] beside home, as `gui todo`, `gui reminders`, `gui notes` and `gui agenda` do. Home stays on the widgets page. */
     data class OpenWindow(val window: GuiWindow) : OwnTap
 
     /** Opens the Notes window on a new note, as its own New note does. Home stays on the widgets page. */
@@ -209,7 +206,7 @@ internal object OwnTaps {
                 else -> null
             }
 
-            // The agenda has no window of its own, so its `open` runs the command.
+            // A widget tap opens a window, never a log line: the Agenda window, as `gui agenda` does.
             WidgetSource.AGENDA -> when (verb) {
                 "event" -> {
                     val event = arg?.toLongOrNull()?.takeIf { it >= 0 } ?: return null
@@ -218,7 +215,7 @@ internal object OwnTaps {
                         ?.let { OwnTap.OpenEvent(event, it) }
                 }
 
-                OPEN -> alone(OwnTap.Typed("agenda"))
+                OPEN -> alone(OwnTap.OpenWindow(GuiWindow.AGENDA))
                 ALLOW -> alone(OwnTap.AllowCalendar)
                 else -> null
             }

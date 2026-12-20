@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-18 Fri 16:06]
+// LAST_UPDATED: [2026-12-20 Sun 11:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -664,8 +664,8 @@ private const val AGENDA_AGAIN_MS = 15 * 60_000L
  * - The view model reads the calendar on an IO thread when the page comes into view, and every 15
  *   minutes while it stays there, but at most once in a minute. An event that has ended drops out
  *   by itself in between.
- * - A tap on an event opens it in the calendar app. A tap on the card runs `agenda` and turns home
- *   to the log.
+ * - A tap on an event opens it in the calendar app. A tap on the card opens the Agenda window
+ *   ([com.mtwabpin.kolahal.terminal.GuiWindow.AGENDA]), as `gui agenda` does, in every look.
  * - Without the calendar permission the card says "Allow calendar access", and a tap asks for it.
  */
 @Composable

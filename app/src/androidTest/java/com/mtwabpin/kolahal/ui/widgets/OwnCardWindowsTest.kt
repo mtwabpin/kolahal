@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 09:56]
+// LAST_UPDATED: [2026-12-20 Sun 11:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -22,7 +22,10 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.mtwabpin.kolahal.commands.Accesses
 import com.mtwabpin.kolahal.hasClickLabel
+import com.mtwabpin.kolahal.shell
+import com.mtwabpin.kolahal.terminal.commands.AllowCommands
 import com.mtwabpin.kolahal.productivity.NoteStore
 import com.mtwabpin.kolahal.productivity.ReminderStore
 import com.mtwabpin.kolahal.productivity.TodoStore
@@ -30,6 +33,7 @@ import com.mtwabpin.kolahal.terminal.GuiWindow
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.terminal.UiEvent
 import com.mtwabpin.kolahal.ui.GuiWindows
+import com.mtwabpin.kolahal.ui.agenda.AgendaActivity
 import com.mtwabpin.kolahal.ui.notes.NotesActivity
 import com.mtwabpin.kolahal.ui.reminders.RemindersActivity
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
@@ -56,8 +60,8 @@ import org.junit.runner.RunWith
 import java.util.concurrent.CopyOnWriteArrayList
 
 /**
- * A tap on the Todos, Reminders or Notes card opens its window, as `gui todo`, `gui reminders` and `gui notes` do: home asks for
- * it ([UiEvent.OpenWindow]) and the window's activity starts. A tap on a todo's row still ticks it,
+ * A tap on the Todos, Reminders, Notes or Agenda card opens its window, as `gui todo`, `gui reminders`, `gui notes` and
+ * `gui agenda` do: home asks for it ([UiEvent.OpenWindow]) and the window's activity starts, and nothing runs in the log. A tap on a todo's row still ticks it,
  * and opens nothing. In the Stack look, Notes' + opens the Notes window on a new note. The cards are drawn with
  * home's own view model, its actions and its data.
  */
@@ -194,5 +198,30 @@ class OwnCardWindowsTest {
         compose.onNode(inCard(WidgetSource.REMINDERS) and hasClickLabel("open reminders")).performClick()
         assertNotNull("the Reminders window started", opened.waitForActivityWithTimeout(10_000))
         waitUntil("Reminders asked for") { UiEvent.OpenWindow(GuiWindow.REMINDERS) in events }
+    }
+
+    /** The Agenda card's tap opens the Agenda window, as `gui agenda` does: never `agenda` in the log. */
+    @Test
+    fun aTapOnTheAgendaCardOpensTheAgendaWindow() = tapTheAgendaCard(WidgetLook.PLAIN)
+
+    /** The same in the Now look. */
+    @Test
+    fun aTapOnTheAgendaCardInTheNowLookOpensTheAgendaWindow() = tapTheAgendaCard(WidgetLook.NOW)
+
+    private fun tapTheAgendaCard(look: WidgetLook) {
+        // As the app asks for it. Not taken back after: Android stops an app whose permission is revoked.
+        shell("pm grant ${app.packageName} android.permission.READ_CALENDAR")
+        AllowCommands.answered(Accesses.CALENDAR, granted = true)
+        val vm = vms.terminal(app)
+        val events = asked(vm)
+        val opened = watch(AgendaActivity::class.java)
+        show(WidgetSource.AGENDA, vm, look)
+        val card = inCard(WidgetSource.AGENDA) and hasClickLabel("open the agenda")
+        compose.waitForNode(card, ms = 10_000)
+        compose.onNode(card).performClick()
+        assertNotNull("the Agenda window started", opened.waitForActivityWithTimeout(10_000))
+        waitUntil("Agenda asked for") { UiEvent.OpenWindow(GuiWindow.AGENDA) in events }
+        // Home stays on the widgets page: nothing turns it to the log.
+        assertTrue(events.toString(), events.none { it is UiEvent.ScrollToBottom || it is UiEvent.FocusPrompt })
     }
 }

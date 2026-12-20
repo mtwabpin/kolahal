@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 09:56]
+// LAST_UPDATED: [2026-12-20 Sun 11:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -218,7 +218,7 @@ class WidgetActions internal constructor(
         /**
          * Runs [command] as if you had typed it and pressed Enter, as a gesture runs the command you
          * set for it, and turns home to the log. So it may be a sensitive command. Only for a command
-         * that you chose yourself (a Shortcuts button), or a fixed one of Kolahal's own (`reminders`, `agenda`).
+         * that you chose yourself (a Shortcuts button).
          */
         fun runTyped(command: String)
 
@@ -317,7 +317,6 @@ class WidgetActions internal constructor(
             // When Android can't hand Play to the last player, its app opens instead, where it can be played.
             OwnTap.Resume -> ownData.resume(::openPlayer)
             // A command prints in the log, so quick taps on one item run it once, as for a header item.
-            is OwnTap.Typed -> if (taps.allow("own:$id:$what")) host.runTyped(tap.command)
             is OwnTap.OpenWindow -> if (taps.allow("own:$id:$what")) host.openWindow(tap.window)
             OwnTap.NewNote -> if (taps.allow("own:$id:$what")) host.openNewNote()
             is OwnTap.RunShortcut -> {
