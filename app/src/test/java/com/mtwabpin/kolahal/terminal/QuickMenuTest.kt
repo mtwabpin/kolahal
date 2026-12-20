@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 17:01]
+// LAST_UPDATED: [2026-12-20 Sun 09:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -18,6 +18,15 @@ class QuickMenuTest {
         assertTrue(gui.toString(), "weather" in gui && "torch on" in gui)
         val tty = QuickMenu.commands(counts, off = emptySet(), aliases = emptyMap(), tty = true, screens = setOf("Rain"))
         assertEquals(listOf("rain", "weather", "clock", "tty matrix", "torch on"), tty.take(5))
+    }
+
+    /** Plugins comes first on the ring, so the menu opens on it; the pages `gui` opens come last. */
+    @Test
+    fun pluginsComeFirstAndScreensLast() {
+        val sections = QuickMenu.sections(emptySet(), listOf("weather"), listOf("w"), listOf("rain"), emptySet(), tty = false)
+        assertEquals(listOf("Plugins", "Commands", "Aliases", "Screens"), sections.map { it.label })
+        assertEquals(listOf("rain"), sections.first().items.map { it.line })
+        assertTrue(sections.last().items.all { it.line.orEmpty().startsWith("gui ") })
     }
 
     @Test

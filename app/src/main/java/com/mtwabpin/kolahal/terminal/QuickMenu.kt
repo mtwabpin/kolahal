@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 20:20]
+// LAST_UPDATED: [2026-12-20 Sun 09:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -39,22 +39,22 @@ object QuickMenu {
 
     /**
      * The four sections, in their order on the ring:
-     * - Screens: the first [MAX_ITEMS] pages `gui` offers ([GuiScreens.offered]), each `gui <name>`.
+     * - Plugins: your command [scripts] that the style offers, the ones with a [pinned] line first, then by name.
      * - Commands: [commands], from your [used] lines.
      * - Aliases: your [aliases], A–Z; an alias runs its name.
-     * - Scripts: your command [scripts] that the style offers, the ones with a [pinned] line first, then by name.
+     * - Screens: the first [MAX_ITEMS] pages `gui` offers ([GuiScreens.offered]), each `gui <name>`.
      * [off] is the commands turned off (commands.off), [tty] whether home is in the tty style.
      */
     fun sections(off: Set<String>, used: List<String>, aliases: Collection<String>, scripts: List<String>, pinned: Set<String>, tty: Boolean): List<Section> =
         listOf(
-            Section("Screens", R.drawable.ic_fullscreen, GuiScreens.offered(off).take(MAX_ITEMS).map { Item(label(it), "gui ${it.name}") }),
-            Section("Commands", R.drawable.ic_terminal, used.map { Item(it, it) }, short = "Cmds"),
-            Section("Aliases", R.drawable.ic_shortcut, aliases.sortedWith(String.CASE_INSENSITIVE_ORDER).map { Item(it, it) }),
             Section(
                 "Plugins",
                 R.drawable.ic_extension,
                 scripts.sortedWith(compareBy<String> { it !in pinned }.thenBy(String.CASE_INSENSITIVE_ORDER) { it }).map { Item(it, it) },
             ),
+            Section("Commands", R.drawable.ic_terminal, used.map { Item(it, it) }, short = "Cmds"),
+            Section("Aliases", R.drawable.ic_shortcut, aliases.sortedWith(String.CASE_INSENSITIVE_ORDER).map { Item(it, it) }),
+            Section("Screens", R.drawable.ic_fullscreen, GuiScreens.offered(off).take(MAX_ITEMS).map { Item(label(it), "gui ${it.name}") }),
         ).map { if (it.items.isEmpty()) it.copy(items = listOf(NONE)) else it }
 
     /**

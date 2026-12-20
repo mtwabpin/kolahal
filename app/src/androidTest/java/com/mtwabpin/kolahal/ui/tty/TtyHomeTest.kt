@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 17:03]
+// LAST_UPDATED: [2026-12-20 Sun 09:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
@@ -830,11 +830,11 @@ class TtyHomeTest {
         val button = hasContentDescription("Quick menu") and hasClickAction()
         compose.waitUntil(5_000) { compose.onAllNodes(button).fetchSemanticsNodes().isNotEmpty() }
         compose.onNode(button).performClick()
-        compose.waitUntil(5_000) { compose.onAllNodes(hasContentDescription("Screens")).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNode(hasContentDescription("Screens")).assertIsSelected()
+        compose.waitUntil(5_000) { compose.onAllNodes(hasContentDescription("Plugins")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(hasContentDescription("Plugins")).assertIsSelected()
         compose.onNode(hasContentDescription("Commands")).assertIsNotSelected().performSemanticsAction(SemanticsActions.OnClick)
         compose.onNode(hasContentDescription("Commands")).assertIsSelected()
-        compose.onNode(hasContentDescription("Screens")).assertIsNotSelected()
+        compose.onNode(hasContentDescription("Plugins")).assertIsNotSelected()
     }
 
     private companion object {
