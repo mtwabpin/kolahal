@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 19:26]
+// LAST_UPDATED: [2026-12-20 Sun 17:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -188,8 +188,8 @@ private const val LENS_MS = 220
 /** When the panel is left open, it stops this far from the strip. */
 private val OPEN_GAP = 8.dp
 
-/** How the list glides to a new letter's apps while the thumb slides along the edge. */
-private val GLIDE =
+/** How the list glides to a new letter's apps while the thumb slides along the edge; the Apps page's strip glides so too. */
+internal val GLIDE =
     spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium)
 
 /** When the finger is this far past the strip's inner side, it picks from the list instead of sliding along the edge. */

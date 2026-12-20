@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 17:16]
+// LAST_UPDATED: [2026-12-20 Sun 17:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -35,13 +35,15 @@ import com.mtwabpin.kolahal.ui.theme.KolahalTheme
 import com.mtwabpin.kolahal.waitFor
 import com.mtwabpin.kolahal.waitForNode
 import com.mtwabpin.kolahal.waitForText
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Lab's Apps page ([AppsPage]) by itself: letter headings in the list, none in the plain grid, a search that keeps
+ * Lab's Apps page ([AppsPage]) by itself: bottom-up, letter headings in the list over their apps, none in the plain
+ * grid, the A–Z strip low on the page, a search that keeps
  * the names that match, and a long-press that opens an app's menu. And its switch and layout on Settings' Lab page.
  * Where it sits on home is [AppsPagePagerTest]'s.
  */
@@ -99,6 +101,58 @@ class AppsPageTest {
         page("grid")
         compose.waitForIdle()
         assertTrue(count(tagged("apps-heading-letter ")) == 0)
+    }
+
+    /** The nodes [matcher] finds, each with its test tag and its top on screen, from the top of the page down. */
+    private fun fromTop(matcher: SemanticsMatcher) = compose.onAllNodes(matcher).fetchSemanticsNodes()
+        .map { it.config.getOrElseNullable(SemanticsProperties.TestTag) { null }.orEmpty() to it.boundsInRoot.top }
+        .sortedBy { it.second }
+
+    /**
+     * Bottom-up: the letters shown go down the page from later to earlier ones, the first letter's heading is the
+     * lowest, and its apps are under it, by the search field.
+     */
+    @Test
+    fun theListRunsBottomUpWithHeadingsOverTheirApps() {
+        val vm = page("list")
+        compose.waitForNode(tagged("apps-heading-letter "))
+        val headings = fromTop(tagged("apps-heading-letter ")).map { it.first.removePrefix("apps-heading-letter ").single() to it.second }
+        val places = headings.map { SelectorMath.LETTERS.indexOf(it.first) }
+        assertEquals("the letters from the top: ${headings.map { it.first }}", places.sortedDescending(), places)
+        // The page opens at the bottom: the first letter there is.
+        val first = vm.apps.value.filter { !it.hidden && it.profile.kind !in AppsPageMath.OWN_SECTIONS }
+            .map { SelectorMath.letterOf(it.label) }.minBy { SelectorMath.LETTERS.indexOf(it) }
+        assertEquals(first, headings.last().first)
+        // Something of its own is under the lowest heading: its apps, not another heading.
+        val lowestApp = fromTop(tagged("apps-app ")).last().second
+        assertTrue("no app under the lowest heading", lowestApp > headings.last().second)
+    }
+
+    /** The strip is in the lower part of the page, its first letter at the bottom and its last at the top. */
+    @Test
+    fun theStripIsLowAndRunsUpward() {
+        page("list")
+        val page = compose.onNodeWithTag("apps-page").fetchSemanticsNode().boundsInRoot
+        val strip = compose.onNodeWithTag("apps-strip").fetchSemanticsNode().boundsInRoot
+        assertTrue("the strip starts at ${strip.top} on a page from ${page.top} to ${page.bottom}", strip.top > page.top + page.height * 0.3f)
+        val letters = fromTop(tagged("apps-strip-letter "))
+        assertTrue(letters.size > 1)
+        // From the top down, the letters go from later to earlier.
+        val places = letters.map { SelectorMath.LETTERS.indexOf(it.first.removePrefix("apps-strip-letter ").single()) }
+        assertEquals(places.sortedDescending(), places)
+    }
+
+    /** A search's best match is the lowest of them, right above the field. */
+    @Test
+    fun theBestMatchIsAtTheBottom() {
+        page("list")
+        compose.onNodeWithTag("apps-search").performTextInput("Settings")
+        compose.waitForNode(appNamed("Settings"))
+        compose.waitForIdle()
+        val best = compose.onNode(appNamed("Settings")).fetchSemanticsNode().boundsInRoot.top
+        assertEquals(best, fromTop(tagged("apps-app ")).last().second, 0.5f)
+        val field = compose.onNodeWithTag("apps-search").fetchSemanticsNode().boundsInRoot.top
+        assertTrue(best < field)
     }
 
     /** Settings is on every phone: a search for it keeps it, and fewer apps than before. */

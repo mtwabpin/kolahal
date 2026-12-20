@@ -1,9 +1,10 @@
-// LAST_UPDATED: [2026-12-20 Sun 17:06]
+// LAST_UPDATED: [2026-12-20 Sun 17:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
@@ -13,7 +14,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -82,6 +83,7 @@ import com.mtwabpin.kolahal.ui.theme.Term
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
@@ -101,11 +103,14 @@ private val CELL_ICON = 48.dp
 /**
  * Lab's Apps page (`lab.apps-page`), a page of home in the GUI style: every app that can open, A–Z, in the
  * app selector's order, hidden apps and a locked private space's left out ([AppsPageMath]).
+ * - It runs bottom-up, as the log does, so what is used most is in thumb reach: `#` and A right above the search
+ *   field, Z above them, and the work profile's apps, then the private space's, at the very top under headings of
+ *   their own. It opens at the bottom. Each letter's heading is over its apps, which read from the top down.
  * - `lab.apps-layout` lays them out: a row for each under its letter, a grid under each letter, or one grid.
- *   The work profile's apps, then the private space's, come last under headings of their own.
- * - The A–Z strip at the edge (`selector.side`'s) scrolls to a letter's first app ([LetterStrip]).
- * - Search apps, at the bottom, keeps the apps whose names match as one types; Enter opens the first. The keyboard
- *   comes up only for a tap on it. Leaving the page empties it.
+ * - The A–Z strip at the edge (`selector.side`'s), in the lower part of the page, glides the page to a letter's
+ *   apps, which land at the bottom, above the search field ([LetterStrip]).
+ * - Search apps, at the bottom, keeps the apps whose names match as one types, the best right above the field;
+ *   Enter opens it. The keyboard comes up only for a tap on the field. Leaving the page empties it.
  * - A tap opens an app; a long-press opens the menu an app has everywhere ([TerminalViewModel.appActions]).
  * [shown] is whether home has settled on this page.
  */
@@ -127,8 +132,10 @@ internal fun AppsPage(vm: TerminalViewModel, shown: Boolean) {
     }
     val list = rememberLazyListState()
     val scope = rememberCoroutineScope()
-    // What is typed shows its best matches from the top.
+    // The list is bottom-up: item 0 is at the bottom. What is typed shows its best match there, above the field.
     LaunchedEffect(query) { list.scrollToItem(0) }
+    // The glide to the letter under the thumb. A newer letter stops the one under way, so a fast slide never queues.
+    var glide by remember { mutableStateOf<Job?>(null) }
     val keyboard = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
     var focused by remember { mutableStateOf(false) }
@@ -187,6 +194,8 @@ internal fun AppsPage(vm: TerminalViewModel, shown: Boolean) {
                 ) {
                     LazyColumn(
                         state = list,
+                        // Bottom-up, as the log: the first item at the bottom, by the search field.
+                        reverseLayout = true,
                         // Room on the strip's side, so no name runs under it.
                         contentPadding = PaddingValues.Absolute(
                             left = if (left) STRIP_W else 12.dp,
@@ -194,7 +203,8 @@ internal fun AppsPage(vm: TerminalViewModel, shown: Boolean) {
                             top = 8.dp,
                             bottom = 8.dp,
                         ),
-                        verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+                        // A few matches sit at the bottom, above the field, not at the top.
+                        verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap, Alignment.Bottom),
                         modifier = Modifier
                             .fillMaxSize()
                             .testTag("apps-list"),
@@ -207,12 +217,15 @@ internal fun AppsPage(vm: TerminalViewModel, shown: Boolean) {
                             }
                         }
                     }
-                    if (found?.isEmpty() == true) NoMatchNote("No apps match")
+                    if (found?.isEmpty() == true) Box(Modifier.align(Alignment.BottomStart)) { NoMatchNote("No apps match") }
                     // Only while nothing is typed: a search's matches have no letters.
                     if (found == null && plan.letters.size > 1) LetterStrip(
                         plan.letters.map { it.first },
                         left,
-                        onLetter = { i -> scope.launch { list.scrollToItem(plan.letters[i].second) } },
+                        onLetter = { i ->
+                            glide?.cancel()
+                            glide = scope.launch { list.glideTo(plan.letters[i].second) }
+                        },
                     )
                 }
                 SearchField(
@@ -304,34 +317,59 @@ private fun AppCell(app: AppEntry, modifier: Modifier, onClick: () -> Unit, onLo
 }
 
 /**
- * The A–Z strip at the page's edge, on the side `selector.side` puts the app selector: the [letters] that have apps,
- * each with the same stretch of the strip, as `selector.browse letters` has them ([SelectorMath.letterMiddles]).
- * Sliding on it scrolls the page to the letter's first app ([onLetter], the letter's index), with a tick at each
- * letter and the letter big in a bubble beside the thumb. It takes every touch it gets, so home never turns the page
- * under it. Simpler than the app selector's strip, which also opens and moves its own list: only its maths are shared.
+ * Glides the bottom-up list to the item at [index], so it lands at the bottom, above the search field: with the app
+ * selector's spring ([GLIDE]) when it is in view, else Compose's own animated scroll, which jumps close first. A
+ * scroll started later (the next letter) stops this one: the list follows the newest.
+ */
+private suspend fun LazyListState.glideTo(index: Int) {
+    val item = layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }
+    // An item's offset is along the list's own direction, from its start: here from the bottom, as the scroll is.
+    if (item != null) animateScrollBy(item.offset.toFloat(), GLIDE)
+    else animateScrollToItem(index)
+}
+
+/** The share of the page's height the A–Z strip takes, from the bottom up: the part the thumb reaches. */
+private const val STRIP_SHARE = 0.55f
+
+/** The A–Z strip is never shorter than this, while there is room for it. */
+private val STRIP_MIN = 200.dp
+
+/**
+ * The A–Z strip at the page's edge, on the side `selector.side` puts the app selector, in thumb reach: in the lower
+ * part of the page ([STRIP_SHARE]), from just above the search field up. It runs as the list does, bottom-up: the
+ * first of the [letters] (`#` or A) at its bottom, Z at its top, each with the same stretch, as
+ * `selector.browse letters` has them ([SelectorMath.letterMiddles]). Sliding on it glides the page to the letter's
+ * apps ([onLetter], the letter's index), with a tick at each letter and the letter big in a bubble beside the thumb.
+ * It takes every touch it gets, so home never turns the page under it. Simpler than the app selector's strip, which
+ * also opens and moves its own list: only its maths and its spring are shared.
  */
 @Composable
 private fun LetterStrip(letters: List<Char>, left: Boolean, onLetter: (Int) -> Unit) {
     val haptics = currentHaptics()
     val pick by rememberUpdatedState(onLetter)
     var active by remember { mutableIntStateOf(-1) }
+    // Where the thumb is on the strip, from its top.
     var touchY by remember { mutableFloatStateOf(0f) }
     val count = letters.size
     val density = LocalDensity.current
     val style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 13.sp)
     val letterPx = with(density) { 13.sp.toPx() }
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val heightPx = constraints.maxHeight.toFloat()
-        // Each letter at its stretch's middle; on a short strip (the keyboard up), letters that don't fit are left out.
-        val ys = remember(count, heightPx, letterPx) {
-            val wanted = SelectorMath.letterMiddles(count).map { it * heightPx }.toFloatArray()
-            SelectorMath.labelPositions(wanted, letterPx, letterPx / 2, heightPx - letterPx / 2)
+        val pageH = constraints.maxHeight.toFloat()
+        val stripH = maxOf(pageH * STRIP_SHARE, with(density) { STRIP_MIN.toPx() }).coerceAtMost(pageH)
+        val stripTop = pageH - stripH
+        // Each letter at its stretch's middle, the first at the bottom; on a short strip (the keyboard up), letters that
+        // don't fit are left out. The places are worked out from the top, Z first, as labelPositions wants them.
+        val ys = remember(count, stripH, letterPx) {
+            val fromTop = SelectorMath.letterMiddles(count).map { it * stripH }.toFloatArray()
+            val placed = SelectorMath.labelPositions(fromTop, letterPx, letterPx / 2, stripH - letterPx / 2)
+            FloatArray(count) { placed[count - 1 - it] }
         }
         Box(
             Modifier
-                .align(if (left) AbsoluteAlignment.CenterLeft else AbsoluteAlignment.CenterRight)
+                .align(if (left) AbsoluteAlignment.BottomLeft else AbsoluteAlignment.BottomRight)
                 .width(STRIP_W)
-                .fillMaxHeight()
+                .height(with(density) { stripH.toDp() })
                 // With gesture navigation Android keeps the back swipe on most of the edge; it gives the strip what it can.
                 .systemGestureExclusion()
                 .testTag("apps-strip")
@@ -343,7 +381,8 @@ private fun LetterStrip(letters: List<Char>, left: Boolean, onLetter: (Int) -> U
                         var current = -1
                         fun at(y: Float) {
                             touchY = y
-                            val pos = SelectorMath.alongLetters(y / size.height, count)
+                            // The strip's letters go up: the bottom is the first.
+                            val pos = SelectorMath.alongLetters(1f - y / size.height, count)
                             val next = SelectorMath.letterAt(pos, current, count)
                             if (next != current && next >= 0) {
                                 current = next
@@ -374,7 +413,8 @@ private fun LetterStrip(letters: List<Char>, left: Boolean, onLetter: (Int) -> U
                     textAlign = TextAlign.Center,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .offset { IntOffset(0, (y - letterPx / 2).roundToInt()) },
+                        .offset { IntOffset(0, (y - letterPx / 2).roundToInt()) }
+                        .testTag("apps-strip-letter $letter"),
                 )
             }
         }
@@ -387,7 +427,7 @@ private fun LetterStrip(letters: List<Char>, left: Boolean, onLetter: (Int) -> U
                 modifier = Modifier
                     .offset {
                         val x = if (left) gapPx else widthPx - gapPx - bubblePx
-                        val y = (touchY - bubblePx / 2).coerceIn(0f, (heightPx - bubblePx).coerceAtLeast(0f))
+                        val y = (stripTop + touchY - bubblePx / 2).coerceIn(0f, (pageH - bubblePx).coerceAtLeast(0f))
                         IntOffset(x.roundToInt(), y.roundToInt())
                     }
                     .size(BUBBLE)
