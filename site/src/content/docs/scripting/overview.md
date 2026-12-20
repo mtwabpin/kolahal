@@ -364,8 +364,8 @@ edited asks first, and offers **Compare first** and **Export your copy first**. 
 a reset, **Undo** (for 10 seconds) puts your copy back.
 
 - Tap a card for its sheet: its name and what it is at the top, then its switches, access, notifications,
-  timers and **Delete**. Under **Enabled**, a plugin with a widget has a **Widget** switch, and one with
-  a page a **Page** switch; see [Widget and page](#widget-and-page). **Run**, **Edit** and **Export** are at the bottom of the sheet and stay in view while the rest scrolls.
+  [stored data](#stored-data), timers and **Delete**. Under **Enabled**, a plugin with a widget has a
+  **Widget** switch, and one with a page a **Page** switch; see [Widget and page](#widget-and-page). **Run**, **Edit** and **Export** are at the bottom of the sheet and stay in view while the rest scrolls.
   A command, or a plugin with `@on` or `@at`, also has **Run with…** there: words for its arguments, or
   an event to simulate, as in the [editor](/scripting/editor/).
 - **Add plugin** creates a new plugin. It can also add one from the library, from
@@ -928,6 +928,25 @@ Your values are stored apart from the code, by plugin name.
   the default.
 - When the plugin's widget is on the widgets page more than once, each further widget can have
   values of its own ([the same widget more than once](/guides/widgets/#the-same-widget-more-than-once)).
+
+## Stored data
+
+A plugin keeps what it needs between runs with [`store.set`](/scripting/api/#storegetkey--storesetkey-value):
+a count, the last value it saw, whether a switch is on. Kolahal also keeps there what `rss.fresh` has
+already seen and the responses `http.cached` saved. Each plugin sees only its own.
+
+To see it, open the plugin's sheet (Plugins → tap the plugin). **Stored data** says how much it keeps,
+such as "12 keys · 3 kB", or None. Tap it for a page with each key and its value, sorted by key. A
+long value shows its first lines: tap it to see all of it. Long-press a value to copy it.
+
+**Clear data**, at the bottom of that page, empties it, for a plugin that is stuck on an old value or
+to start it over. It asks first. Its code, options, secrets, access and timers stay; its widget and
+status line show what they showed until its next run. **Undo** puts back what was there.
+
+From the terminal, `plugin data <name>` lists the keys and values, and `plugin data <name> clear`
+clears them, with **Undo** under the log for a few seconds.
+
+Stored data goes into the [backup file](/guides/backup/) and is deleted with the plugin.
 
 <span id="getting-scripts-from-others"></span>
 
