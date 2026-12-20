@@ -221,6 +221,7 @@ Permissions declared in the manifest:
 | `WAKE_LOCK` | keeps the phone awake while a plugin runs at its daily time. Android's work scheduler also uses it |
 | `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` | added by AndroidX, private to Kolahal. It stops other apps from receiving Kolahal's own broadcasts |
 | `USE_BIOMETRIC` | the [2FA codes](/guides/two-factor-codes/#the-unlock) open with your fingerprint or the screen lock, in Android's own prompt. Kolahal never sees your fingerprint |
+| `com.termux.permission.RUN_COMMAND` | Termux's own permission, "Run commands in Termux environment": [`t`](/guides/termux/) and plugins with `@uses termux` run a command line in Termux. Kolahal asks the first time you use `t`, which is off until you turn it on. Optional. Kolahal itself sends nothing of what Termux prints anywhere |
 | `ACCESS_HIDDEN_PROFILES` | lets the default launcher see the private space (Android 15 and newer) |
 
 `torch` needs no camera permission. It only switches the flash on or off.
@@ -240,6 +241,8 @@ Kolahal also asks Android for four lists (`<queries>` entries):
 - the apps with widgets, for the widget picker.
 - the other home apps, so that `usage` can count and name the time spent in them.
 - the apps that can crop a picture and set it as the wallpaper, for a picture you make from a shader.
+
+And it asks whether one app is installed: [Termux](/guides/termux/), for `t` and plugins' `termux.run`.
 
 ## Special access you can grant
 

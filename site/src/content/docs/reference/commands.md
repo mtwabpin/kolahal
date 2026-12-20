@@ -222,6 +222,8 @@ The old forms `script` and `gui scripts` still work when typed in full.
 | `echo <text>` | | print text |
 | `date [<place>...]` | `time` | current date and time. With places, shows the time in each place and how far ahead or behind it is. A place can be a city (`tokyo`, `new york`), a zone (`Asia/Tokyo`), `utc`, or an offset like `+5:30` |
 | `cal [<month>] [<year>]` | | show the month as a calendar, with today in bold: `cal`, `cal dec`, `cal dec 2027`, `cal 2027-12` |
+| `t <command>` | | run a command line in [Termux](/guides/termux/) in the background: what it prints comes back to the log, stderr in the error color, and a non-zero exit code on a line under it. The whole line is Termux's, its `\|` and `&&` too. Off until you [turn it on](#turning-commands-off). Never runs without Enter, and plugins can't send it |
+| `t open <command>` | | run the line in a new Termux session, and open Termux on it |
 
 ## Look
 
@@ -391,6 +393,16 @@ checklist.
 `help`, `config` and `settings` always stay on, so you can turn the others back on. From the
 prompt: `config set commands.off yt,wiki,maps`, and `config set commands.off none` turns them all
 back on.
+
+### Off until you turn it on
+
+`t`, which runs a command in [Termux](/guides/termux/), is off until you turn it on: its switch in
+**Settings → Commands** starts off, and `help` doesn't list it as one you turned off. While it is off, `t` isn't
+a command's name at all: an alias or a plugin of yours called `t` works, and so does a backup that has one.
+Once it is on, the command wins.
+
+From the prompt: `config set commands.on t`, and `config set commands.on none` turns it off again. A command
+in `commands.off` stays off, whatever `commands.on` says.
 
 ## Profiles
 

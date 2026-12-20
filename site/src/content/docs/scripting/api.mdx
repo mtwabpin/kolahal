@@ -116,6 +116,7 @@ In the descriptions below, a Lua table and a JS object mean the same thing. For 
 | [`usage.summary(period, app?)`](#usagesummaryperiod-app) | `{ perDay, rows, top }` over weeks, months or years |
 | [`launcher.run(command)`](#launcherruncommand) | `true` if sent |
 | [`web.open(url)`](#webopenurl) | `true` if the link went to open |
+| [`termux.run(line, opts?)`](#termuxrunline-opts) | `{ stdout, stderr, code }` of a command line run in Termux |
 | [`sleep(ms)`](#sleepms) | nothing |
 | [`args`, `argline`](#args-and-argline) | arguments of a command run |
 | [`event`](#event) | what started an event run |
@@ -1041,7 +1042,7 @@ Returns whether this plugin may use `what`. `what` is one of:
 
 - `"internet"`, `"header"`, `"widget"`,
 - an `@uses` item: `"notifications"`, `"clipboard"`, `"apps"`, `"commands"`, `"dnd"`, `"todos"`,
-  `"notes"`, `"reminders"`, `"calendar"`, `"feeds"`, `"usage"`, `"tty"`, `"effects"`, `"work"`,
+  `"notes"`, `"reminders"`, `"calendar"`, `"feeds"`, `"usage"`, `"tty"`, `"effects"`, `"termux"`, `"work"`,
 - an `@on` event, such as `"unlock"`.
 
 You switch these on and off for each plugin
@@ -5229,6 +5230,53 @@ Other runs:
   that a tap on that card starts, and in a run that a tap on a page that card opened starts. For
   the plugin's first widget, `event.instance` is not there.
 - All other runs get nil (null in JavaScript).
+
+## Termux
+
+### termux.run(line, opts?)
+
+Runs a command line in [Termux](/guides/termux/), in the background, waits for it, and returns
+`{ stdout, stderr, code }`: what it printed, what it printed to stderr, and its exit code (nil, or null
+in JavaScript, when Termux gives none). Needs `@uses termux`, and its switch, **Run commands in Termux**, on the
+plugin's sheet.
+
+- The line runs as `bash -lc '<line>'` in Termux's home folder.
+- `opts.timeout` is how many seconds to wait, up to 60. Without it, 30. The run makes room for the wait,
+  as for a [request](#httprequestopts) with a `timeout`.
+- When Termux can't run it, the run stops with what `t` says: Termux isn't installed, Kolahal lacks
+  Termux's permission (only `t` at the prompt can ask for it), Termux doesn't accept commands from other
+  apps yet (`allow-external-apps`), or it didn't answer in time.
+- A non-zero `code` is no error: check it.
+- A plugin can't open a Termux session: that is for `t open` at the prompt.
+- A line that holds one of the plugin's [secrets](#secretsgetname) stops the run.
+- What a command prints can be your Termux files. With the internet on too, the plugin's sheet
+  [warns](/scripting/overview/#internet-and-private-data).
+- It needs Kolahal 1.9.0 or newer. A plugin that calls it has `@requires 1.9.0`.
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- @command
+-- @desc How long the phone has been on, by Termux
+-- @uses termux
+-- @requires 1.9.0
+local r = termux.run("uptime -p")
+if r.code ~= 0 then error(r.stderr) end
+log(r.stdout)
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// @command
+// @desc How long the phone has been on, by Termux
+// @uses termux
+// @requires 1.9.0
+const r = await termux.run("uptime -p");
+if (r.code !== 0) throw new Error(r.stderr);
+log(r.stdout);
+```
+</TabItem>
+</Tabs>
 
 ## Work profile
 

@@ -702,7 +702,7 @@ Plugins run in a separate `:script` process. If an engine crashes, the home scre
 
 Some things need permission. A plugin can use your notifications, the clipboard, the list of your
 apps, running commands, Do Not Disturb, your own lists (todos, notes, reminders, the calendar,
-feeds), your app usage, a full-screen screen and the work profile only if it asks for them with a
+feeds), your app usage, a full-screen screen, the work profile and Termux only if it asks for them with a
 `@uses` line at the top:
 
 ```lua
@@ -725,6 +725,7 @@ feeds), your app usage, a full-screen screen and the work profile only if it ask
 | `tty` | [`tty.screen`](/scripting/api/#ttyscreenspec): a full-screen screen of its own over home, with the taps and keys there, when you start the plugin. Such a plugin is a command, with no timer, event or widget |
 | `effects` | [`shader.play`](/scripting/api/#shaderplayname-seconds): a one-off shader, such as hearts, over home for some seconds |
 | `work` | [`device.work` and `device.setWork`](/scripting/api/#devicework--devicesetworkon): reading, pausing and resuming the work profile |
+| `termux` | [`termux.run`](/scripting/api/#termux): a command line run in [Termux](/guides/termux/), with what it prints. Its switch is **Run commands in Termux**, and Kolahal also needs Termux's permission |
 
 - If a plugin calls one of these without its `@uses` line, it stops with an error. The error says
   what to add.
@@ -812,8 +813,8 @@ part of it, or its link.
 ### Internet and private data
 
 Private data here is what a plugin can read about you: your notifications, the clipboard, your app
-list, your to-dos, notes, reminders, calendar and feeds, your app usage, and the status of the work
-profile. A plugin that can read any of these and can also use the internet is able to send what it
+list, your to-dos, notes, reminders, calendar and feeds, your app usage, the status of the work
+profile, and what a command in Termux prints, which can be your Termux files. A plugin that can read any of these and can also use the internet is able to send what it
 reads off the phone: to the hosts its [`@connects`](#the-sites-a-plugin-reaches) lines list, or to any
 site when it has no such line.
 

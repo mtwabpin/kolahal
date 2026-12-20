@@ -119,6 +119,9 @@ Model. Things to know:
 - The script editor and the shader editor are windows of their own as well: their activities are in
   =ui/editor/= (=ScriptEditorActivity=, =ShaderEditorActivity=), their ViewModels and the save and
   run actions in =terminal/= (=ScriptEditorViewModel=, =ShaderEditorViewModel=, =CodeEdits.kt=).
+- Running a line in Termux is in the Model (=termux/=): =Termux= builds the RUN_COMMAND intent's extras and
+  reads Termux's answer as plain Kotlin, =TermuxRunner= sends it and waits, in any process. The =t= command
+  (=terminal/commands/TermuxCommands=) and plugins' =termux.run= (=HostApi=) both use it.
 [[repo:app/src/test/java/com/mtwabpin/kolahal/LayersTest.kt::class LayersTest][LayersTest]] checks these rules, and that every package says which layer it is in.
 
 The Model never calls the View. So how does the screen find

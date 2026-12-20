@@ -210,6 +210,7 @@ you. Both are in **Settings → Header → Daily limits**.
 | `search.engine` | choice: `duckduckgo` `google` `bing` `brave` `startpage` `kagi` `custom` | `duckduckgo` | web search engine for `search` / `g` |
 | `search.url` | text | `https://duckduckgo.com/?q=%s` | custom search URL (`%s` is replaced by the search text). Used when `search.engine` is `custom` |
 | `commands.off` | text | empty | built-in commands turned off, separated by commas, such as `yt,wiki,maps` (`none`: all on). See [turning commands off](/reference/commands/#turning-commands-off). In Settings it is the Commands page |
+| `commands.on` | text | empty | built-in commands that are off until you turn them on, turned on: for now only `t`, which runs a command in [Termux](/guides/termux/) (`none`: off). A command in `commands.off` stays off. See [off until you turn it on](/reference/commands/#off-until-you-turn-it-on). In Settings it is the switch of `t` on the Commands page |
 
 ## Gestures
 

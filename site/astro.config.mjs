@@ -171,6 +171,7 @@ export default defineConfig({
 						{ slug: 'guides/two-factor-codes' },
 						{ slug: 'guides/text-editor' },
 						{ slug: 'guides/web-and-calculator' },
+						{ slug: 'guides/termux' },
 						{ slug: 'guides/widgets' },
 						{ slug: 'guides/assistant' },
 						{ slug: 'guides/gestures' },
