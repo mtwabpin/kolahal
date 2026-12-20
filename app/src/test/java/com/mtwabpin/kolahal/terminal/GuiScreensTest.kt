@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-14 Mon 12:41]
+// LAST_UPDATED: [2026-12-20 Sun 11:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -22,7 +22,7 @@ class GuiScreensTest {
     @Test
     fun theListingIsInItsOrder() {
         assertEquals(
-            listOf("notes", "todo", "reminders", "usage", "feeds", "totp", "config", "alias", "settings", "plugins", "shaders", "widgets", "setup", "tour"),
+            listOf("notes", "todo", "reminders", "usage", "feeds", "totp", "config", "alias", "agenda", "settings", "plugins", "shaders", "widgets", "setup", "tour"),
             GuiScreens.names
         )
         assertTrue(GuiScreens.ALL.all { it.what.isNotBlank() })

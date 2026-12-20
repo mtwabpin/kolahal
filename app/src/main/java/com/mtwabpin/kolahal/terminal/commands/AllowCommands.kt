@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-26 Thu 19:25]
+// LAST_UPDATED: [2026-12-20 Sun 11:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -167,5 +167,8 @@ class AllowCommands(context: Context, private val ui: TerminalUi) : CommandGroup
         fun answered(word: String, granted: Boolean) {
             if (granted) refusedWords.remove(word) else refusedWords.add(word)
         }
+
+        /** Whether Android said no to the permission of access [word] since Kolahal started: its page in settings opens then, as for `allow <word>`. */
+        fun refused(word: String): Boolean = word in refusedWords
     }
 }

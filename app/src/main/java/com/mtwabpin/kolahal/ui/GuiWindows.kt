@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 09:56]
+// LAST_UPDATED: [2026-12-20 Sun 11:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import com.mtwabpin.kolahal.terminal.GuiWindow
 import com.mtwabpin.kolahal.terminal.Screen
+import com.mtwabpin.kolahal.ui.agenda.AgendaActivity
 import com.mtwabpin.kolahal.ui.feeds.FeedReaderActivity
 import com.mtwabpin.kolahal.ui.notes.NotesActivity
 import com.mtwabpin.kolahal.ui.reminders.RemindersActivity
@@ -14,15 +15,15 @@ import com.mtwabpin.kolahal.ui.totp.TotpActivity
 import com.mtwabpin.kolahal.ui.usage.UsageActivity
 
 /**
- * Opens the screens that have a window of their own ([GuiWindow]): Notes, Todo, Reminders, Usage, Feeds and 2FA codes.
+ * Opens the screens that have a window of their own ([GuiWindow]): Notes, Todo, Reminders, Usage, Feeds, 2FA codes and Agenda.
  * Home asks for one by [com.mtwabpin.kolahal.terminal.UiEvent.OpenWindow] (`gui notes`, a `note`
- * line's tap, the header's Feeds); the Feeds tab opens the Feeds window itself.
+ * line's tap, the header's Feeds, the Agenda card); the Feeds tab opens the Feeds window itself.
  *
  * One window for each. In the manifest each activity has a `taskAffinity` of its own and
  * `launchMode="singleTask"`: Android finds the task by its affinity and brings it to the front as it
  * was, and the activity gets the new intent ([android.app.Activity.onNewIntent]), so opening a window
  * again never makes a second one. Its card in Recents takes the activity's label (Notes, Todo, Reminders, Usage,
- * Feeds).
+ * Feeds, Agenda).
  */
 object GuiWindows {
     /** The note the Notes window opens in its editor, by its id. */
@@ -42,6 +43,7 @@ object GuiWindows {
         GuiWindow.USAGE -> UsageActivity::class.java
         GuiWindow.FEEDS -> FeedReaderActivity::class.java
         GuiWindow.TOTP -> TotpActivity::class.java
+        GuiWindow.AGENDA -> AgendaActivity::class.java
     }
 
     /**

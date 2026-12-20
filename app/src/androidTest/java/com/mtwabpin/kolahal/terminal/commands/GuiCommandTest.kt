@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-14 Mon 16:22]
+// LAST_UPDATED: [2026-12-20 Sun 11:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -85,6 +85,16 @@ class GuiCommandTest {
         assertEquals(emptyList<String>(), commands.run("gui 2fa"))
         assertEquals(emptyList<String>(), commands.run("gui 2FA"))
         assertEquals(listOf(GuiWindow.TOTP, GuiWindow.TOTP, GuiWindow.TOTP), windows)
+        assertEquals(emptyList<Screen>(), opened)
+    }
+
+    /** `gui agenda` opens the Agenda window; `agenda` alone still writes in the log (the calendar's events, or that it needs access). */
+    @Test
+    fun guiAgendaOpensTheAgendaWindowAndAgendaStillWritesInTheLog() {
+        assertEquals(emptyList<String>(), commands.run("gui agenda"))
+        assertEquals(listOf(GuiWindow.AGENDA), windows)
+        assertTrue(commands.run("agenda").isNotEmpty())
+        assertEquals(listOf(GuiWindow.AGENDA), windows)
         assertEquals(emptyList<Screen>(), opened)
     }
 
@@ -181,7 +191,7 @@ class GuiCommandTest {
     @Test
     fun guiAloneListsTheScreensATapOpensOne() {
         val lines = commands.lines("gui").filter { it.ctx.values[LogContext.DESC] != GuiScreens.PAGE_WHAT }
-        val names = listOf("notes", "todo", "reminders", "usage", "feeds", "totp", "config", "alias", "settings", "plugins", "shaders", "widgets", "setup", "tour")
+        val names = listOf("notes", "todo", "reminders", "usage", "feeds", "totp", "config", "alias", "agenda", "settings", "plugins", "shaders", "widgets", "setup", "tour")
         assertEquals(names, lines.map { it.text })
         assertEquals(names.map { "gui $it" }, lines.map { it.ctx.values[LogContext.RUN] })
         assertTrue(lines.all { it.ctx.values[LogContext.DESC].orEmpty().isNotBlank() })

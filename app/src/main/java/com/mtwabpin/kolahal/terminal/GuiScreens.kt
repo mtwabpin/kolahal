@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-14 Mon 12:41]
+// LAST_UPDATED: [2026-12-20 Sun 11:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -8,7 +8,7 @@ import com.mtwabpin.kolahal.script.ScriptMeta
 
 /**
  * The screens that open in a window of their own, as a separate app would: Notes, Todo, Reminders, Usage,
- * Feeds (every feed's items on one page) and 2FA codes.
+ * Feeds (every feed's items on one page), 2FA codes and Agenda.
  * - Each window is a task of its own, with its own card in Recents named after it. Going home closes
  *   nothing: Recents, the quick switch and split screen go between home and these windows.
  * - Opening one again brings its window to the front as it was left. There is one window for each.
@@ -20,14 +20,14 @@ import com.mtwabpin.kolahal.script.ScriptMeta
  *
  * The view layer opens them (`ui/GuiWindows.kt`): the terminal asks for one by [UiEvent.OpenWindow].
  */
-enum class GuiWindow { NOTES, TODO, REMINDERS, USAGE, FEEDS, TOTP }
+enum class GuiWindow { NOTES, TODO, REMINDERS, USAGE, FEEDS, TOTP, AGENDA }
 
 /**
  * The screens `gui <name>` opens, in both home styles. `gui` alone lists them.
- * - `notes`, `todo`, `reminders`, `usage`, `feeds` and `totp` (also `2fa`) each open in a window of their own ([GuiWindow]), drawn
+ * - `notes`, `todo`, `reminders`, `usage`, `feeds`, `totp` (also `2fa`) and `agenda` each open in a window of their own ([GuiWindow]), drawn
  *   with the same frame ([com.mtwabpin.kolahal.ui.CommandScreen]): a top bar with Back and the
  *   title, and no tab bar. They have no tab beside Settings and no row in it. Only `gui` opens them:
- *   the plain words `notes`, `todo`, `reminders` and `usage` write in the log instead, and `feeds` opens the
+ *   the plain words `notes`, `todo`, `reminders`, `usage` and `agenda` write in the log instead, and `feeds` opens the
  *   Feeds tab, with the subscriptions and their settings.
  * - `config` is a page of the pages' window, as Settings is ([screen]): every setting with its controls. Only
  *   `gui` opens it; the plain word `config` opens Settings.
@@ -72,6 +72,8 @@ object GuiScreens {
         Entry("totp", "2FA codes, behind the phone's unlock", R.drawable.ic_key, GuiWindow.TOTP, aka = listOf("2fa")),
         Entry("config", "Every setting, with its controls", R.drawable.ic_tune, screen = Screen.CONFIG),
         Entry("alias", "Your aliases, to add and edit", R.drawable.ic_shortcut, screen = Screen.ALIASES),
+        // After config and alias: the quick menu's Screens has the first eight, and they stay as they were.
+        Entry("agenda", "Your calendar's next 14 days", R.drawable.ic_calendar, GuiWindow.AGENDA),
         Entry("settings", "Kolahal settings", R.drawable.ic_settings),
         Entry("plugins", "Plugin manager: import files, timers", R.drawable.ic_extension),
         Entry("shaders", "Shaders: use one, add your own, get more", R.drawable.ic_shader),

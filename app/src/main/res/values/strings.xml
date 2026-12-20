@@ -7,6 +7,7 @@
     <string name="todo_window">Todo</string>
     <string name="reminders_window">Reminders</string>
     <string name="usage_window">Usage</string>
+    <string name="agenda_window">Agenda</string>
     <string name="feeds_window">Feeds</string>
     <string name="totp_window">2FA codes</string>
     <!-- Text from another app, saved as a note: its name in the share menu and in the menu over selected text. -->
