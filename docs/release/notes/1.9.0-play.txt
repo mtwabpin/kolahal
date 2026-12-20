@@ -1,0 +1,3 @@
+What's new:
+• Run commands in Termux from Kolahal, with what they print in the log. Turn it on in Settings, under Commands.
+• Plugins, the small add-ons, can run Termux commands too, once you allow it.
