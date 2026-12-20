@@ -4799,7 +4799,8 @@ notification access, it returns an empty list.
 Returns the most recent notifications, newest first: `[{ pkg, app, title, text, time }]`.
 
 - `time` is in milliseconds since the epoch.
-- `n` defaults to 20. The maximum is 50.
+- `n` is how many, from 1 to 50, and 20 when you leave it out. A number out of that range is held
+  at its nearest end; anything that isn't a number is an error that says so, as for the other lists.
 - Notifications you have dismissed stay in the list. A notification that an app updates is in it
   once.
 - `text` is cut at 2,000 characters.

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 10:46]
+// LAST_UPDATED: [2026-12-20 Sun 21:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -31,6 +31,22 @@ class HostDataTest {
     private fun bold(text: String) = StyledText.wrap(StyledText.Style.BOLD, text)
 
     // ---- arguments ----------------------------------------------------------------------
+
+    /** notifications.recent reads its count as the other lists do: 20 by default, 1 to 50, and an error for anything else. */
+    @Test
+    fun notificationsRecentCountsAsTheOtherListsDo() {
+        fun recent(n: Any?) =
+            listCount("notifications.recent", "n", n, HostApi.MAX_NOTIFICATIONS, HostApi.DEFAULT_NOTIFICATIONS)
+        assertEquals(20, recent(null))
+        assertEquals(5, recent(5.0))
+        assertEquals(5, recent(5L))
+        assertEquals(1, recent(0))
+        assertEquals(1, recent(-3))
+        assertEquals(2, recent(2.5))
+        assertEquals(50, recent(500))
+        val e = runCatching { recent("five") }.exceptionOrNull()
+        assertEquals("notifications.recent: n must be a number from 1 to 50", e?.message)
+    }
 
     /** No argument is the default. Lua passes every number as a double, JavaScript a whole one as an int or a long. */
     @Test

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 19:05]
+// LAST_UPDATED: [2026-12-20 Sun 21:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -291,13 +291,7 @@ class LuaEngine : ScriptEngine {
         lua.table("apps", "list" to { l: Lua -> l.pushValue(host.appsList()); 1 })
         lua.table(
             "notifications",
-            "recent" to { l: Lua ->
-                l.pushValue(
-                    host.notificationsRecent(
-                        if (l.isNumber(1)) l.toInteger(1).toInt() else 20
-                    )
-                ); 1
-            })
+            "recent" to { l: Lua -> l.pushValue(host.notificationsRecent(l.args().firstOrNull())); 1 })
         lua.table("launcher", "run" to { l: Lua -> l.push(host.runCommand(l.checkString())); 1 })
         // termux.run(line, { timeout = 30 }): it waits for Termux, and gives { stdout, stderr, code }.
         lua.table("termux", "run" to { l: Lua -> l.pushValue(host.termuxRun(l.checkString(), l.mapArg(2))); 1 })

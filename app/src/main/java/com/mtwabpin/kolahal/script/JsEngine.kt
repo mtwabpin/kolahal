@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 19:05]
+// LAST_UPDATED: [2026-12-20 Sun 21:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -209,15 +209,7 @@ class JsEngine : ScriptEngine {
         }
         js.define("apps") { function("list") { toJs(host.appsList()) } }
         js.define("notifications") {
-            function("recent") { args ->
-                toJs(
-                    host.notificationsRecent(
-                        (args.getOrNull(
-                            0
-                        ) as? Number)?.toInt() ?: 20
-                    )
-                )
-            }
+            function("recent") { args -> toJs(host.notificationsRecent(args.getOrNull(0))) }
         }
         js.define("shader") {
             function("give") { args -> host.shaderGive(args.req(), args.getOrNull(1)) }

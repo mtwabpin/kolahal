@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 21:18]
+// LAST_UPDATED: [2026-12-20 Sun 21:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -1251,9 +1251,14 @@ class HostApi(
         }.sortedBy { (it["label"] as String).lowercase() }
     }
 
-    /** Recent notifications (needs notification access): [{pkg, app, title, text, time}], newest first. */
-    fun notificationsRecent(limit: Int): List<Any?> {
+    /**
+     * Recent notifications (needs notification access): [{pkg, app, title, text, time}], newest first.
+     * [n] is how many, read as every list call reads its count ([listCount]): none is [DEFAULT_NOTIFICATIONS],
+     * a number is held from 1 to [MAX_NOTIFICATIONS], anything else is an error that says so.
+     */
+    fun notificationsRecent(n: Any?): List<Any?> {
         if (!may("notifications", "notifications.recent")) return emptyList()
+        val limit = listCount("notifications.recent", "n", n, MAX_NOTIFICATIONS, DEFAULT_NOTIFICATIONS)
         val listener = com.mtwabpin.kolahal.notifications.KolahalNotificationListener
         // If access was revoked while the listener wasn't bound, the copy stays behind. Drop it and share nothing.
         if (!com.mtwabpin.kolahal.notifications.NotificationActions.isEnabled(context)) {
@@ -1262,9 +1267,7 @@ class HostApi(
         }
         val raw = KvStore(context, Stores.NOTIFICATIONS_MIRROR).get(listener.MIRROR_KEY)
             ?: return emptyList()
-        return (runCatching { Json.parse(raw) as? List<*> }.getOrNull() ?: emptyList<Any?>()).take(
-            limit.coerceIn(0, 50)
-        )
+        return (runCatching { Json.parse(raw) as? List<*> }.getOrNull() ?: emptyList<Any?>()).take(limit)
     }
 
     /** The commands this run has sent with launcher.run. */
@@ -1629,6 +1632,10 @@ class HostApi(
 
         /** The fields of a button written with names, in `ctx.actions`. */
         val ACTION_FIELDS = listOf("label", "args", "form", "danger", "style")
+
+        /** How many notifications `notifications.recent` gives at most, and when the script names no number. */
+        const val MAX_NOTIFICATIONS = 50
+        const val DEFAULT_NOTIFICATIONS = 20
 
         /** The styles of a button under a line: "button", a tonal pill (the default), or "link", text like the log's links. */
         val ACTION_STYLES = listOf("button", LINK_STYLE)
