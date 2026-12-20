@@ -271,10 +271,12 @@ night-dnd.lua 07f8b77f2288d40f
 night-dnd.lua 5f786052af428b7b
 night-dnd.lua 664dc78c53f01dad
 night-dnd.lua 88fafb5308f068b1
+night-dnd.lua 9c54ba1ac1d81010
 night-dnd.lua b6040383e43eb9e7
 night-dnd.lua b730147ecba5e5c8
 night-dnd.lua cd008f8fd18fcc44
 night-dnd.lua e6cf26ab702bbd55
+night-work.lua 0775b49517194d7a
 night-work.lua 12d4a205dac0507b
 night-work.lua 43a1a7756433a5da
 night-work.lua 4a5390218bb41547
