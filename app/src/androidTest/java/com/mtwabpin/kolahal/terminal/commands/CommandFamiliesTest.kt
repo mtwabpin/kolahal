@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 10:37]
+// LAST_UPDATED: [2026-12-20 Sun 19:34]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -99,10 +99,11 @@ class CommandFamiliesTest {
     @Test
     fun helpListsEveryCommandAndPipesFilterIt() {
         val help = run("help")
-        // The commands of the home style the test runs in (TtyCommands).
+        // The commands of the home style the test runs in (TtyCommands), but those off until turned on (t):
+        // help leaves them out while they are, as it does any command that is off.
         for (spec in com.mtwabpin.kolahal.commands.TtyCommands.offered(
             com.mtwabpin.kolahal.data.HomeStyles.ttyNow(config)
-        )) assertTrue(
+        ).filter { it.name !in com.mtwabpin.kolahal.commands.CommandsOff.UNTIL_ON }) assertTrue(
             "${spec.name} missing from help",
             spec.name in help
         )
