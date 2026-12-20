@@ -1,9 +1,11 @@
-// LAST_UPDATED: [2026-12-17 Thu 13:44]
+// LAST_UPDATED: [2026-12-20 Sun 15:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -85,11 +87,11 @@ import com.mtwabpin.kolahal.shader.ShaderParam
 import com.mtwabpin.kolahal.shader.ShaderParams
 import com.mtwabpin.kolahal.shader.ShaderValues
 import com.mtwabpin.kolahal.shader.ParamTarget
+import com.mtwabpin.kolahal.ui.SectionTitle
 import com.mtwabpin.kolahal.ui.AccessNeeds
 import com.mtwabpin.kolahal.ui.ConnectedChoices
 import com.mtwabpin.kolahal.ui.HOLD_TO_TYPE
 import com.mtwabpin.kolahal.ui.MenuPopup
-import com.mtwabpin.kolahal.ui.OpenIn
 import com.mtwabpin.kolahal.ui.Labeled
 import com.mtwabpin.kolahal.ui.TypeValueDialog
 import com.mtwabpin.kolahal.ui.TypedNumber
@@ -109,7 +111,8 @@ import com.mtwabpin.kolahal.ui.typeValueAction
  * A shader's parameters: a slider for a number, connected buttons for words. What is on screen with the
  * shader follows them while a finger drags, and a value is kept when it lifts. Each can follow a value
  * instead ([ShaderValues]): a number's row is then one line, with what it follows and a thin bar for its value,
- * and its slider comes back when it stops. Reset shows once something differs from what the shader comes with.
+ * and its slider comes back when it stops. Over them, the Parameters heading has Reset at its end once something
+ * differs from what the shader comes with: it sets them all back, and nothing follows a value but what the header says.
  * A number's title or value, held, opens a box to type it ([TypeValueDialog]).
  *
  * Parameters that follow a row of values, such as the eight blocks of today's screen time ([ShaderSeries]), are
@@ -161,6 +164,22 @@ internal fun ShaderParamRows(
         inSeries = i in inRun && follow[i] == params[i].follow,
     )
     Column(modifier, verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+        // The heading, with Reset at its end once something differs from what the shader comes with: at the top,
+        // where it is seen without going past every parameter. The line keeps its height, so the rows stay put.
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+            SectionTitle("Parameters")
+            Spacer(Modifier.weight(1f))
+            AnimatedVisibility(
+                params.any { ShaderParams.of(set, it) != it.default || ShaderParams.follow(follows[shader].orEmpty(), it) != it.follow },
+                enter = fadeIn(),
+                exit = fadeOut(),
+            ) {
+                TextButton(
+                    onClick = { actions.resetParams(shader) },
+                    shapes = ButtonDefaults.shapes(),
+                ) { Text("Reset") }
+            }
+        }
         var k = 0
         rows.forEach { (i, run) ->
             if (run == null) key(i, false) { Param(i, k++, total) }
@@ -189,16 +208,6 @@ internal fun ShaderParamRows(
                 }
                 if (open) k += run.indices.count()
             }
-        }
-        // Reset opens its line once something differs, and closes it again after a reset.
-        OpenIn(
-            params.any { ShaderParams.of(set, it) != it.default || ShaderParams.follow(follows[shader].orEmpty(), it) != it.follow },
-            Modifier.align(Alignment.End),
-        ) {
-            TextButton(
-                onClick = { actions.resetParams(shader) },
-                shapes = ButtonDefaults.shapes(),
-            ) { Text("Reset") }
         }
     }
 }
