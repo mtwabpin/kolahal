@@ -1,0 +1,7 @@
+What's new:
+• An Agenda screen with your next two weeks of events: tap the Agenda widget.
+• Undo in Todo after ticking a todo, editing one or clearing its date.
+• See and clear what a plugin, a small add-on, keeps: in its settings.
+Fixed:
+• Night Do Not Disturb now follows the times you set for it.
+• A message that had gone no longer comes back after turning the phone.
