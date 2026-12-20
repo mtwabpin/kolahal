@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 21:04]
+// LAST_UPDATED: [2026-12-20 Sun 17:16]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -1005,6 +1005,30 @@ object Keys {
         false,
         "A button in a bottom corner of home that opens a ring of screens, commands, aliases and plugins.\nTap it, or press it and slide to one"
     )
+
+    /**
+     * Lab's Apps page ([Lab.Feature.APPS_PAGE]): a page of home with every app, A–Z, right of the log unless
+     * `home.pages` puts it elsewhere. In the GUI style only ([Lab.appsPage]). Off by default. While Lab is off it does
+     * nothing, and `config`, completion and Settings leave it out ([Lab.shows]).
+     */
+    val LAB_APPS_PAGE = ConfigKey.Bool(
+        "lab.apps-page",
+        false,
+        "A page of all your apps, right of the log: swipe to it. apps in Page order (home.pages) puts it elsewhere.\nIn the GUI style only"
+    )
+
+    /** How Lab's Apps page shows the apps ([LAB_APPS_PAGE]): rows under letters, icons under letters, or one grid of icons. */
+    val LAB_APPS_LAYOUT = ConfigKey.Choice(
+        "lab.apps-layout",
+        "list",
+        listOf("list", "grid-letters", "grid"),
+        "How the Apps page shows your apps",
+        notes = mapOf(
+            "list" to "A row for each app, under its first letter",
+            "grid-letters" to "Icons in rows of four, under each letter",
+            "grid" to "Icons in rows of four, A to Z, without letters",
+        ),
+    )
     // The Assistant (assistant/, ui/assistant): only in a build that has it (BuildConfig.ASSISTANT, [ALL]).
     // Getters, not fields: the keys live in [AssistantConfig], built only when something reads them, so
     // a build without the Assistant names nothing of it here and R8 leaves it all out.
@@ -1142,6 +1166,8 @@ object Keys {
         WIDGET_CORNERS,
         LAB_ON,
         LAB_QUICK_MENU,
+        LAB_APPS_PAGE,
+        LAB_APPS_LAYOUT,
         *(if (com.mtwabpin.kolahal.BuildConfig.ASSISTANT) AssistantConfig.all() else emptyArray()),
         // Last, so they never take the place of another setting when the prompt suggests settings by what
         // they do (Completer): these change only how a part of home is drawn.

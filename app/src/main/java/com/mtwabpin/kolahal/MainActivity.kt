@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-14 Mon 14:31]
+// LAST_UPDATED: [2026-12-20 Sun 17:06]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -33,6 +33,7 @@ import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.HomeEntry
 import com.mtwabpin.kolahal.data.HomeOrder
 import com.mtwabpin.kolahal.data.Keys
+import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.WidgetsStart
 import com.mtwabpin.kolahal.data.MaterialYou
 import com.mtwabpin.kolahal.shader.Shaders
@@ -464,6 +465,8 @@ class MainActivity : ComponentActivity(), HidesBars {
  *   brings up the log and shows the key in it.
  * - `home.pages` puts the pages in an order of its own ([HomeOrder]). Every place below comes from
  *   that one list, the default order while the setting is empty.
+ * - Lab's Apps page (`lab.apps-page`, GUI style only, [Lab.appsPage]) is one more page of that list, right of
+ *   the log unless the order puts it elsewhere.
  */
 @androidx.compose.runtime.Composable
 private fun HomePager(
@@ -474,7 +477,9 @@ private fun HomePager(
     val widgetsOn = androidx.compose.runtime.remember(version) { vm.config[Keys.WIDGETS_SHOW] }
     // The Assistant's page (`assistant.page`, full build only), placed by the page order (`home.pages`).
     val assistant = androidx.compose.runtime.remember(version) { BuildConfig.ASSISTANT && vm.config[Keys.ASSISTANT_PAGE] }
-    if (!widgetsOn && !assistant) {
+    // Lab's Apps page: Lab and its switch on, in the GUI style. Placed by the page order too.
+    val apps = androidx.compose.runtime.remember(version) { Lab.appsPage(vm.config) }
+    if (!widgetsOn && !assistant && !apps) {
         terminal()
         return
     }
@@ -483,9 +488,9 @@ private fun HomePager(
     val widgetPages by widgets.pages.collectAsStateWithLifecycle()
     val pages = if (widgetsOn) widgetPages else emptyList()
     val listed = androidx.compose.runtime.remember(version) { vm.config[Keys.HOME_PAGES] }
-    val order = HomeOrder.of(HomeOrder.listed(listed), pages, assistant)
+    val order = HomeOrder.of(HomeOrder.listed(listed), pages, assistant, apps)
     // A page added or removed (a backup's), or a new order, lays home out again: each page's place on the pager moves.
-    androidx.compose.runtime.key(pages.size, assistant, listed) {
+    androidx.compose.runtime.key(pages.size, assistant, apps, listed) {
         HomePages(vm, widgets, pages, order, terminal)
     }
 }
@@ -549,6 +554,7 @@ private fun HomePages(
     val version by vm.config.version.collectAsStateWithLifecycle()
     val count = order.count
     val assistantPlace = order.assistantPlace
+    val appsPlace = order.appsPlace
     val terminalPage = order.logPlace
     // The pager's place of the widgets page at [index] (from 0).
     fun placeOf(index: Int): Int = order.placeOf(index)
@@ -738,7 +744,8 @@ private fun HomePages(
                         val homePage = androidx.compose.runtime.remember { HomePage() }
                         androidx.compose.runtime.CompositionLocalProvider(
                             LocalTerminalShown provides (pager.currentPage == terminalPage),
-                            com.mtwabpin.kolahal.ui.home.LocalPageTypes provides (pager.currentPage == assistantPlace),
+                            // The Assistant and the Apps page have fields of their own: the keyboard there is theirs.
+                            com.mtwabpin.kolahal.ui.home.LocalPageTypes provides (pager.currentPage == assistantPlace || pager.currentPage == appsPlace),
                             LocalHomePage provides homePage,
                         ) {
                             androidx.compose.foundation.layout.Box(
@@ -747,6 +754,9 @@ private fun HomePages(
                                     .onPlaced { homePage.coordinates = it },
                             ) { terminal() }
                         }
+                    } else if (entry == HomeEntry.Apps && composed(page)) {
+                        // Every app, A–Z. Until its turn ([rememberPagesComposed]) the page is empty: it is off screen then.
+                        com.mtwabpin.kolahal.ui.home.AppsPage(vm, shown = pager.settledPage == page)
                     } else if (entry is HomeEntry.Widgets && composed(page)) {
                         // The pager keeps the pages next to the one shown composed. A page's cards move and ask
                         // for runs only while the pager has settled on it. Until its turn ([rememberPagesComposed])

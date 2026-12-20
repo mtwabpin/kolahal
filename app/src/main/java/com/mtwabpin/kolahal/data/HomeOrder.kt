@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 19:30]
+// LAST_UPDATED: [2026-12-20 Sun 17:06]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -28,13 +28,19 @@ sealed interface HomeEntry {
     data object Assistant : HomeEntry {
         override val id = "assistant"
     }
+
+    /** Lab's Apps page (`lab.apps-page`, GUI style only, [Lab.appsPage]): every app, A–Z. */
+    data object Apps : HomeEntry {
+        override val id = "apps"
+    }
 }
 
 /**
  * Home's pages from left to right ([entries]), and the places on the pager that everything else asks
  * for. Pure, so it can be unit tested.
  * - Without `home.pages`, the default order ([of] with no ids): the log on the right, widgets page 1
- *   left of it and the others further out, the Assistant outermost.
+ *   left of it and the others further out, the Assistant outermost. Lab's Apps page, while it is on, right
+ *   of the log.
  * - With `home.pages`, its ids in their order. The same function builds both: the default is the
  *   order of an empty list.
  */
@@ -46,6 +52,9 @@ class HomeOrder(val entries: List<HomeEntry>) {
 
     /** The Assistant's place, or -1 when it has none. */
     val assistantPlace get() = entries.indexOf(HomeEntry.Assistant)
+
+    /** The Apps page's place, or -1 when it has none. */
+    val appsPlace get() = entries.indexOf(HomeEntry.Apps)
 
     /** The place of the widgets page at [index] (from 0), or -1. */
     fun placeOf(index: Int): Int = entries.indexOfFirst { it is HomeEntry.Widgets && it.index == index }
@@ -86,13 +95,15 @@ class HomeOrder(val entries: List<HomeEntry>) {
          * itself, unlisted, on the right).
          * - [pages] are the widgets pages; empty when `widgets.show` is off.
          * - [assistant]: the Assistant's page is on (never in the Play build).
+         * - [apps]: Lab's Apps page is on ([Lab.appsPage]). Unlisted, it goes just right of the log. While it is off,
+         *   `apps` in [order] is skipped, as any page that isn't there.
          */
-        fun of(order: List<String>, pages: List<WidgetPage>, assistant: Boolean): HomeOrder {
+        fun of(order: List<String>, pages: List<WidgetPage>, assistant: Boolean, apps: Boolean = false): HomeOrder {
             // From the log outward, as the default order lays them out.
             val outward = listOf(HomeEntry.Log) +
                     pages.mapIndexed { i, p -> HomeEntry.Widgets(i, p) } +
                     listOfNotNull(HomeEntry.Assistant.takeIf { assistant })
-            val byId = outward.associateBy { it.id }
+            val byId = (outward + listOfNotNull(HomeEntry.Apps.takeIf { apps })).associateBy { it.id }
             val list = order.mapNotNull { byId[it] }.distinct().toMutableList()
             outward.forEachIndexed { i, entry ->
                 if (entry in list) return@forEachIndexed
@@ -105,6 +116,8 @@ class HomeOrder(val entries: List<HomeEntry>) {
                 val log = list.indexOf(HomeEntry.Log)
                 list.add(if (inward <= log) inward else inward + 1, entry)
             }
+            // The Apps page, unlisted, is just right of the log: a swipe left from the log reaches it.
+            if (apps && HomeEntry.Apps !in list) list.add(list.indexOf(HomeEntry.Log) + 1, HomeEntry.Apps)
             return HomeOrder(list)
         }
 
@@ -132,26 +145,29 @@ class HomeOrder(val entries: List<HomeEntry>) {
         fun parse(raw: String): String? {
             val ids = raw.lowercase().split(',', ' ').map { it.trim() }.filter { it.isNotEmpty() }
             if (ids.distinct().size != ids.size) return null
-            if (ids.any { it != HomeEntry.Log.id && it != HomeEntry.Assistant.id && locationOf(it) == null }) return null
+            val named = setOf(HomeEntry.Log.id, HomeEntry.Assistant.id, HomeEntry.Apps.id)
+            if (ids.any { it !in named && locationOf(it) == null }) return null
             return ids.joinToString(",")
         }
 
-        /** What a page is called: "Log", "Assistant", "Widgets" while there is one widgets page, else the page's name. */
+        /** What a page is called: "Log", "Assistant", "Apps", "Widgets" while there is one widgets page, else the page's name. */
         fun name(entry: HomeEntry, pages: List<WidgetPage>): String = when (entry) {
             HomeEntry.Log -> "Log"
             HomeEntry.Assistant -> "Assistant"
+            HomeEntry.Apps -> "Apps"
             is HomeEntry.Widgets -> if (pages.size == 1) "Widgets" else WidgetPages.title(pages, entry.index)
         }
 
         /**
          * The order home shows with [c]'s settings: `home.pages`, the widgets [pages] while `widgets.show` is on,
-         * and the Assistant's page while `assistant.page` is (full build only). [pages] are the widgets pages
-         * there are (WidgetHost.pages), whether they show or not.
+         * the Assistant's page while `assistant.page` is (full build only), and Lab's Apps page while it is on in the
+         * GUI style ([Lab.appsPage]). [pages] are the widgets pages there are (WidgetHost.pages), whether they show or not.
          */
         fun of(c: Config, pages: List<WidgetPage>): HomeOrder = of(
             listed(c[Keys.HOME_PAGES]),
             if (c[Keys.WIDGETS_SHOW]) pages else emptyList(),
             com.mtwabpin.kolahal.BuildConfig.ASSISTANT && c[Keys.ASSISTANT_PAGE],
+            Lab.appsPage(c),
         )
 
         /** [HomeOrder.pagesRight] for the order home shows with [c]'s settings and the widgets [pages] ([of]). */

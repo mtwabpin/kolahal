@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 19:30]
+// LAST_UPDATED: [2026-12-20 Sun 17:06]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -25,8 +25,8 @@ import com.mtwabpin.kolahal.data.HomeEntry
 import com.mtwabpin.kolahal.data.HomeOrder
 import com.mtwabpin.kolahal.ui.theme.Term
 
-/** What a mark in the page dots stands for: the log, a widgets page or the Assistant's page. */
-internal enum class PageKind { LOG, WIDGETS, ASSISTANT }
+/** What a mark in the page dots stands for: the log, a widgets page, the Assistant's page or Lab's Apps page. */
+internal enum class PageKind { LOG, WIDGETS, ASSISTANT, APPS }
 
 /** One mark in the page dots: a page of [kind], [current] when it is the page shown. */
 internal data class PageMark(val kind: PageKind, val current: Boolean)
@@ -41,6 +41,7 @@ internal fun pageMarks(order: HomeOrder, place: Int): List<PageMark> = order.ent
         when (entry) {
             HomeEntry.Log -> PageKind.LOG
             HomeEntry.Assistant -> PageKind.ASSISTANT
+            HomeEntry.Apps -> PageKind.APPS
             is HomeEntry.Widgets -> PageKind.WIDGETS
         },
         i == place,
@@ -82,8 +83,14 @@ internal fun WidgetPageDots(marks: List<PageMark>, modifier: Modifier = Modifier
                         }
                 )
                 // The icon in the dim color, the prompt's over it as far as it is lit.
-                PageKind.LOG, PageKind.ASSISTANT -> Box {
-                    val icon = painterResource(if (mark.kind == PageKind.LOG) R.drawable.ic_stat_terminal else R.drawable.ic_forum)
+                PageKind.LOG, PageKind.ASSISTANT, PageKind.APPS -> Box {
+                    val icon = painterResource(
+                        when (mark.kind) {
+                            PageKind.LOG -> R.drawable.ic_stat_terminal
+                            PageKind.APPS -> R.drawable.ic_apps
+                            else -> R.drawable.ic_forum
+                        }
+                    )
                     Icon(icon, null, tint = Term.dim, modifier = Modifier.size(12.dp))
                     Icon(icon, null, tint = Term.prompt, modifier = Modifier.size(12.dp).graphicsLayer { alpha = lit() })
                 }

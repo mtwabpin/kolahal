@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:33]
+// LAST_UPDATED: [2026-12-20 Sun 17:06]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -44,6 +44,12 @@ object Lab {
          * Its switch ([Keys.LAB_QUICK_MENU]) is on the Lab page, in place of a row ([switched]).
          */
         QUICK_MENU(null, Build.VERSION_CODES.P),
+
+        /**
+         * The Apps page: a page of home with every app, A–Z, in the GUI style only. Its switch ([Keys.LAB_APPS_PAGE])
+         * is on the Lab page, with its layout ([Keys.LAB_APPS_LAYOUT]) under it while it is on.
+         */
+        APPS_PAGE(null, Build.VERSION_CODES.P),
     }
 
     /** Whether Lab is on in [config]. */
@@ -62,12 +68,24 @@ object Lab {
     fun quickMenu(config: Config): Boolean = has(config, Feature.QUICK_MENU) && config[Keys.LAB_QUICK_MENU]
 
     /**
+     * Whether home has the Apps page: Lab is on, so is its switch ([Keys.LAB_APPS_PAGE]), and home is in the GUI style.
+     * In the TTY style it isn't there, switched on or not.
+     */
+    fun appsPage(config: Config): Boolean =
+        appsPage(on(config), config[Keys.LAB_APPS_PAGE], HomeStyles.ttyNow(config), Build.VERSION.SDK_INT)
+
+    /** The same, with Lab [on] or off, its [switch] on or off, home in the TTY style or not ([tty]), on Android [sdk]. */
+    fun appsPage(on: Boolean, switch: Boolean, tty: Boolean, sdk: Int): Boolean =
+        has(on, Feature.APPS_PAGE, sdk) && switch && !tty
+
+    /**
      * The features that are on in [config], in order, as the commands see them (`LabCommands`): one with a switch of
      * its own ([switched]) only while that switch is on too.
      */
     fun features(config: Config): List<Feature> = features(on(config), Build.VERSION.SDK_INT).filter {
         when (it) {
             Feature.QUICK_MENU -> config[Keys.LAB_QUICK_MENU]
+            Feature.APPS_PAGE -> config[Keys.LAB_APPS_PAGE]
             Feature.PICTURE, Feature.HAPTICS -> true
         }
     }

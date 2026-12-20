@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 19:30]
+// LAST_UPDATED: [2026-12-20 Sun 17:06]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -40,6 +40,7 @@ class HomeOrderTest {
         when (it) {
             HomeEntry.Log -> "log"
             HomeEntry.Assistant -> "assistant"
+            HomeEntry.Apps -> "apps"
             is HomeEntry.Widgets -> "${it.index}"
         }
     }
@@ -152,6 +153,50 @@ class HomeOrderTest {
         assertNull(HomeOrder.parse("log,settings"))
         assertEquals("widgets", HomeOrder.idOf("panel"))
         assertEquals("widgets:3", HomeOrder.idOf("panel:3"))
+        // Lab's Apps page has a word of its own.
+        assertEquals("apps,log", HomeOrder.parse("Apps log"))
+    }
+
+    private fun withApps(order: String, pages: List<WidgetPage>, assistant: Boolean = false, apps: Boolean = true) =
+        HomeOrder.of(HomeOrder.listed(order), pages, assistant, apps)
+
+    /** Lab's Apps page, unlisted, is just right of the log: a swipe left from the log reaches it. */
+    @Test
+    fun theAppsPageGoesRightOfTheLog() {
+        assertEquals(listOf("assistant", "widgets:4", "widgets:2", "widgets", "log", "apps"), withApps("", three, assistant = true).ids)
+        assertEquals(listOf("log", "apps"), withApps("", emptyList()).ids)
+        assertEquals(1, withApps("", emptyList()).appsPlace)
+        // The log moved: the Apps page stays beside it, on its right.
+        assertEquals(listOf("log", "apps", "widgets"), withApps("log,widgets", one).ids)
+        assertEquals("Apps", HomeOrder.name(HomeEntry.Apps, one))
+    }
+
+    /** Named in `home.pages`, the Apps page is where the order puts it, and the others go around it as before. */
+    @Test
+    fun theAppsPageFollowsTheOrder() {
+        assertEquals(listOf("apps", "widgets", "log"), withApps("apps,widgets,log", one).ids)
+        assertEquals(listOf("widgets", "apps", "log", "assistant"), withApps("widgets,apps,log,assistant", one, assistant = true).ids)
+        // Unlisted widgets pages still go next to their neighbor toward the log, on the side away from it.
+        assertEquals(listOf("apps", "widgets:2", "widgets", "log"), withApps("apps,log", three.take(2)).ids)
+    }
+
+    /**
+     * While the page is off (Lab or its switch off, or the TTY style: [Lab.appsPage]), `apps` in the order is skipped,
+     * as a page that isn't there, and nothing else moves.
+     */
+    @Test
+    fun theAppsPageOffLeavesTheOrder() {
+        assertEquals(listOf("widgets", "log"), withApps("apps,widgets,log", one, apps = false).ids)
+        assertEquals(of("widgets,log", one).ids, withApps("widgets,apps,log", one, apps = false).ids)
+        assertEquals(-1, withApps("apps,log", one, apps = false).appsPlace)
+        assertEquals(of("", three, assistant = true).ids, withApps("", three, assistant = true, apps = false).ids)
+    }
+
+    /** With the Apps page right of the log and no page left of it, the log is first with pages right of it. */
+    @Test
+    fun theAppsPageCountsAsAPageRightOfTheLog() {
+        assertTrue(withApps("", emptyList()).pagesRight)
+        assertFalse(withApps("", one).pagesRight)
     }
 
     /** Whether the log is first with pages right of it, in the order home shows for `home.pages` [order]. */

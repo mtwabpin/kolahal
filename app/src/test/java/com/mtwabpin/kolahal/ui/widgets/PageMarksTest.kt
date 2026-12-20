@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 19:30]
+// LAST_UPDATED: [2026-12-20 Sun 17:06]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -15,11 +15,12 @@ class PageMarksTest {
     private fun order(ids: String, pages: List<WidgetPage>, assistant: Boolean) =
         HomeOrder.of(HomeOrder.listed(ids), pages, assistant)
 
-    /** The marks as "L", "A" or "W", the current one in brackets. */
+    /** The marks as "L", "A", "P" (the Apps page) or "W", the current one in brackets. */
     private fun marks(order: HomeOrder, place: Int) = pageMarks(order, place).joinToString(" ") {
         val k = when (it.kind) {
             PageKind.LOG -> "L"
             PageKind.ASSISTANT -> "A"
+            PageKind.APPS -> "P"
             PageKind.WIDGETS -> "W"
         }
         if (it.current) "[$k]" else k
@@ -64,6 +65,14 @@ class PageMarksTest {
         assertEquals(listOf(PageKind.LOG, PageKind.WIDGETS, PageKind.WIDGETS, PageKind.WIDGETS), pageMarks(o, 0).map { it.kind })
         assertEquals("L W W [W]", marks(o, o.placeOf(2)))
         assertEquals(1, pageMarks(o, o.placeOf(1)).count { it.current })
+    }
+
+    /** Lab's Apps page has a mark of its own, right of the log unless the order puts it elsewhere. */
+    @Test
+    fun theAppsPage() {
+        val o = HomeOrder.of(emptyList(), two, assistant = false, apps = true)
+        assertEquals("W [W] L P", marks(o, o.placeOf(0)))
+        assertEquals(PageKind.APPS, pageMarks(o, 0)[o.appsPlace].kind)
     }
 
     /** The log alone: one mark, current. */

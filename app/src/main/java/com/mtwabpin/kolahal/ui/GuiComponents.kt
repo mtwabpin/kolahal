@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 15:21]
+// LAST_UPDATED: [2026-12-20 Sun 17:06]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -33,6 +33,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -948,6 +949,7 @@ internal fun fieldColors() = TextFieldDefaults.tonalColors().copy(
  * - [onClear]: what × does instead. It then shows even while the field is empty: an open search's ×
  *   closes it ([OpenSearch]).
  * - [keyboardOptions]: for example, a Search key on the keyboard.
+ * - [keyboardActions]: what that key does, for example open the first match.
  */
 @Composable
 internal fun SearchField(
@@ -958,6 +960,7 @@ internal fun SearchField(
     clear: String? = null,
     onClear: (() -> Unit)? = null,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
 ) {
     TextField(
         shape = TextFieldDefaults.roundedShape,
@@ -972,6 +975,7 @@ internal fun SearchField(
             LabeledIconButton(R.drawable.ic_close, clear.orEmpty(), onClick = onClear ?: { onQuery("") })
         },
         keyboardOptions = keyboardOptions,
+        keyboardActions = keyboardActions,
         modifier = modifier.noAutofill(),
     )
 }

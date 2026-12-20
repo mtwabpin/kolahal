@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:20]
+// LAST_UPDATED: [2026-12-20 Sun 17:06]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -57,7 +57,7 @@ import com.mtwabpin.kolahal.widgets.WidgetHost
 
 /**
  * Page order (`home.pages`): home's pages from left to right, the log, the widgets pages and the
- * Assistant's, in the order home shows them now ([HomeOrder]).
+ * Assistant's (and Lab's Apps page while it is on), in the order home shows them now ([HomeOrder]).
  * - Each page has a handle: drag it up or down, as in Arrange the header ([HeaderPartsScreen]).
  * - For screen readers, every page has Move up and Move down.
  * - A move applies at once. Reset to default empties the setting: the default order again. The
@@ -73,7 +73,9 @@ internal fun HomePagesScreen(vm: TerminalViewModel) {
     val widgetsOn = remember(version) { config[Keys.WIDGETS_SHOW] }
     val pages = if (widgetsOn) widgetPages else emptyList()
     val listed = remember(version) { HomeOrder.listed(config[Keys.HOME_PAGES]) }
-    val current = HomeOrder.of(listed, pages, BuildConfig.ASSISTANT && config[Keys.ASSISTANT_PAGE]).entries
+    val current = HomeOrder.of(
+        listed, pages, BuildConfig.ASSISTANT && config[Keys.ASSISTANT_PAGE], com.mtwabpin.kolahal.data.Lab.appsPage(config),
+    ).entries
     // The rows as shown: a move shows at once. Reset, or a page added or removed elsewhere, comes in from the setting.
     var rows by remember { mutableStateOf(current) }
     LaunchedEffect(current) { rows = current }
@@ -178,6 +180,7 @@ internal fun HomePagesScreen(vm: TerminalViewModel) {
                                     when (entry) {
                                         HomeEntry.Log -> R.drawable.ic_stat_terminal
                                         HomeEntry.Assistant -> R.drawable.ic_forum
+                                        HomeEntry.Apps -> R.drawable.ic_apps
                                         is HomeEntry.Widgets -> R.drawable.ic_widgets
                                     }
                                 ),
