@@ -1,12 +1,8 @@
-// LAST_UPDATED: [2026-12-17 Thu 16:15]
+// LAST_UPDATED: [2026-12-20 Sun 10:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.assistant
 
 import androidx.a2ui.model.protocol.A2uiClientErrorMessage
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
-import android.os.Build
 import android.widget.Toast
 import androidx.a2ui.model.protocol.A2uiClientEventMessage
 import androidx.compose.animation.AnimatedContent
@@ -117,6 +113,7 @@ import com.mtwabpin.kolahal.assistant.Summary
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.ui.ComposerAdd
+import com.mtwabpin.kolahal.ui.copyText
 import com.mtwabpin.kolahal.ui.ComposerBar
 import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.GuiSheet
@@ -621,12 +618,6 @@ private fun TableBlock(rows: List<List<String>>, code: Color) {
         softWrap = false,
         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).testTag("assistant-table"),
     )
-}
-
-/** Puts [text] on the clipboard. Android 13 and later show their own "copied" confirmation. */
-private fun copyText(context: Context, label: String, text: String) {
-    runCatching { context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText(label, text)) }
-    if (Build.VERSION.SDK_INT < 33) Toast.makeText(context, "Copied", Toast.LENGTH_SHORT).show()
 }
 
 /** The field for [service]'s key, where it has none. The key is kept sealed on this phone. */

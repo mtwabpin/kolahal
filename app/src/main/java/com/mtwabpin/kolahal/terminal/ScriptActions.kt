@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:01]
+// LAST_UPDATED: [2026-12-20 Sun 10:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -15,6 +15,7 @@ import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.data.StatusLines
 import com.mtwabpin.kolahal.data.Stores
+import com.mtwabpin.kolahal.script.PluginData
 import com.mtwabpin.kolahal.script.PluginParts
 import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptCatalog
@@ -460,6 +461,35 @@ class ScriptActions(
         )
     }
 
+    // ---- stored data ----------------------------------------------------------------------
+
+    /**
+     * Goes up by one when a plugin's stored data is cleared or put back, here or by `plugin data`
+     * ([dataChanged]), so the sheet's Stored data row and the Stored data page read it again.
+     */
+    val dataVersion: StateFlow<Int> = dataChanges.asStateFlow()
+
+    /** What [s] keeps ([PluginData]), sorted by key. Off the main thread. */
+    fun storedData(s: Script): Map<String, String> = PluginData.read(context, s)
+
+    /**
+     * Clear data on the Stored data page: clears what [s] keeps, and says so with Undo, which puts back
+     * exactly what was there. Its code, options and secrets stay. Nothing is said when it kept nothing.
+     */
+    fun clearData(s: Script) {
+        io {
+            val kept = PluginData.clear(context, s)
+            dataChanged()
+            if (kept.isEmpty()) return@io
+            host.notice("Cleared what ${s.name} keeps, ${PluginData.keys(kept.size)}", undo = {
+                io {
+                    PluginData.restore(context, s, kept)
+                    dataChanged()
+                }
+            })
+        }
+    }
+
     // ---- script options ------------------------------------------------------------------
 
     /**
@@ -646,6 +676,12 @@ class ScriptActions(
 
         /** A script's name from its file's name: `chess.lua` is `chess`. A script's name has no dot. */
         private fun scriptName(file: String): String = file.substringBeforeLast('.')
+
+        /** [dataVersion]: one for the process, because `plugin data <name> clear` clears it too. */
+        private val dataChanges = MutableStateFlow(0)
+
+        /** A plugin's stored data was just cleared or put back: the sheets and pages that show it read it again. */
+        fun dataChanged() = dataChanges.update { it + 1 }
 
         /** [optionsVersion]: one for the process, because `script set` changes options too. */
         private val optionChanges = MutableStateFlow(0)

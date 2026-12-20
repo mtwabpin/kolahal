@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 09:56]
+// LAST_UPDATED: [2026-12-20 Sun 10:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -2189,6 +2189,12 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
 
     /** Opens the page of header module [module] ([Screen.HEADER_MODULE]). */
     fun openHeaderModule(module: String) = navigation.openHeaderModule(module)
+
+    /** The id of the plugin whose stored data is open ([Screen.PLUGIN_DATA]). */
+    val pluginData: MutableState<Long?> get() = navigation.pluginData
+
+    /** Opens the Stored data page of the plugin [id] ([Screen.PLUGIN_DATA]), from its sheet. */
+    fun openPluginData(id: Long) = navigation.openPluginData(id)
 
     /**
      * The position of the log's app selector in the window: the log's area between the header and

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-21 Sat 14:05]
+// LAST_UPDATED: [2026-12-20 Sun 10:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -125,6 +125,31 @@ class KvStore(context: Context, private val scope: String) {
             arrayOf(scope, prefix, except.orEmpty()),
         )
         Unit
+    }
+
+    /**
+     * Empties the scope and returns what it held, read and deleted in one transaction, so a write in
+     * between is either in what comes back or not lost to it. [replaceAll] puts it back.
+     */
+    fun takeAll(): Map<String, String> = synchronized(sizes) {
+        // Under the lock [setCounted] holds: a write that read the size before can't count on it after.
+        sizes.remove(scope)
+        db.writableDatabase.transaction {
+            all().also { delete("kv", "scope = ?", arrayOf(scope)) }
+        }
+    }
+
+    /**
+     * Makes the scope hold exactly [values]: what [takeAll] gave back, for an Undo. Keys written since
+     * go, and every key of [values] has its value again. Unlike [setAll], it works in a script's
+     * store too: it puts back what the store held, so it is within the store's limits.
+     */
+    fun replaceAll(values: Map<String, String>) = synchronized(sizes) {
+        sizes.remove(scope)
+        db.writableDatabase.transaction {
+            delete("kv", "scope = ?", arrayOf(scope))
+            values.forEach { (key, value) -> write(key, value) }
+        }
     }
 
     /** A script store's number of keys and bytes, as counted at [at] and kept up to date since. */

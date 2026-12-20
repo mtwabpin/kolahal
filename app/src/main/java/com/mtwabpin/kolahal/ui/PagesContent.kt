@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:33]
+// LAST_UPDATED: [2026-12-20 Sun 10:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -14,6 +14,7 @@ import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.feeds.FeedsScreen
 import com.mtwabpin.kolahal.ui.onboarding.OnboardingScreen
 import com.mtwabpin.kolahal.ui.scripts.GetScriptsScreen
+import com.mtwabpin.kolahal.ui.scripts.PluginDataScreen
 import com.mtwabpin.kolahal.ui.scripts.ScriptLibraryScreen
 import com.mtwabpin.kolahal.ui.scripts.ScriptSourcesScreen
 import com.mtwabpin.kolahal.ui.scripts.ScriptsScreen
@@ -101,6 +102,8 @@ internal fun PageContent(vm: TerminalViewModel, screen: Screen, onPickWidget: (P
             Screen.PICTURE -> PictureScreen(vm)
             // A plugin's page (page.show).
             Screen.PLUGIN_PAGE -> PluginPageScreen(vm)
+            // A plugin's stored data, from its sheet.
+            Screen.PLUGIN_DATA -> PluginDataScreen(vm)
             // Home's own: never a page.
             Screen.TERMINAL, Screen.WIDGETS -> Unit
         }

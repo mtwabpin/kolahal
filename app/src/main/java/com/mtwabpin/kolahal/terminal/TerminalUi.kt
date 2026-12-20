@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:01]
+// LAST_UPDATED: [2026-12-20 Sun 10:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -10,7 +10,7 @@ import com.mtwabpin.kolahal.data.Script
  * the pages' window shows. The script editor is separate. The screens
  * that only the `gui` command opens are windows of their own instead ([GuiWindow], [GuiScreens]).
  */
-enum class Screen { TERMINAL, SETTINGS, SCRIPTS, SCRIPT_LIBRARY, GET_SCRIPTS, SCRIPT_SOURCES, SHADERS, GET_SHADERS, SETUP, ONBOARDING, FEEDS, WIDGETS, WIDGET_PICKER, WIDGET_SETTINGS, THEME_BUILDER, HEADER_PARTS, HEADER_MODULE, HOME_PAGES, PICTURE, CONFIG, ALIASES, PLUGIN_PAGE }
+enum class Screen { TERMINAL, SETTINGS, SCRIPTS, SCRIPT_LIBRARY, GET_SCRIPTS, SCRIPT_SOURCES, SHADERS, GET_SHADERS, SETUP, ONBOARDING, FEEDS, WIDGETS, WIDGET_PICKER, WIDGET_SETTINGS, THEME_BUILDER, HEADER_PARTS, HEADER_MODULE, HOME_PAGES, PICTURE, CONFIG, ALIASES, PLUGIN_PAGE, PLUGIN_DATA }
 
 /**
  * Operations that only the UI can do. The processor cannot do them from an application context.

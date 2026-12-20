@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 02:00]
+// LAST_UPDATED: [2026-12-20 Sun 10:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -464,6 +464,15 @@ class Navigation(private val host: Host) {
     fun openHeaderModule(module: String) {
         headerModule.value = module
         openScreen(Screen.HEADER_MODULE)
+    }
+
+    /** The id of the plugin whose stored data is open ([Screen.PLUGIN_DATA]). */
+    val pluginData = mutableStateOf<Long?>(null)
+
+    /** Opens the Stored data page of the plugin [id]. Back returns to the page it was opened from. */
+    fun openPluginData(id: Long) {
+        pluginData.value = id
+        openScreen(Screen.PLUGIN_DATA)
     }
 
     private companion object {

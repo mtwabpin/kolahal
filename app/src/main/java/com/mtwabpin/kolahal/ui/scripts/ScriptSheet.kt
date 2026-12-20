@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:33]
+// LAST_UPDATED: [2026-12-20 Sun 10:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -64,6 +64,7 @@ import com.mtwabpin.kolahal.apps.AppRepository
 import com.mtwabpin.kolahal.apps.ProfileKind
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.ScriptLang
+import com.mtwabpin.kolahal.script.PluginData
 import com.mtwabpin.kolahal.script.PluginParts
 import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptMeta
@@ -142,7 +143,7 @@ internal fun PrivateOnlineWarning(items: List<String>, modifier: Modifier = Modi
 internal const val PRIVATE_ONLINE_TAG = "private-online"
 
 /**
- * The sheet for one script: run, edit, export, on/off, its widget and page, notifications, timers,
+ * The sheet for one script: run, edit, export, on/off, its widget and page, notifications, stored data, timers,
  * library and delete.
  * A command, or a script with `@on` or `@at`, also has Run with… ([RunWithDialog]): arguments, or an
  * event to simulate.
@@ -406,6 +407,21 @@ internal fun ScriptSheet(
                 ) { editingOption = o }
             }
         }
+
+        // What it keeps with store.set, read again after a run and after Clear data or its Undo. A tap slides
+        // the sheet down and opens its Stored data page, as Edit opens the editor.
+        val dataVersion by vm.scriptActions.dataVersion.collectAsStateWithLifecycle()
+        val stored by produceIo<PluginData.Size?>(null, s.id, s.lastRun, dataVersion, what = "Reading a plugin's stored data") {
+            PluginData.size(vm.scriptActions.storedData(s))
+        }
+        Spacer(Modifier.height(16.dp))
+        ValueRow(
+            STORED_DATA,
+            "What it keeps between runs",
+            stored?.let(PluginData::summary).orEmpty(),
+            MaterialTheme.colorScheme.onSurfaceVariant,
+            code = false,
+        ) { closer.close { vm.openPluginData(s.id) } }
 
         // A script with a screen of its own runs only when you start it, so it is offered no timer.
         if (!info.isScreen) {

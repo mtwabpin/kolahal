@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 17:10]
+// LAST_UPDATED: [2026-12-20 Sun 10:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -853,7 +853,8 @@ internal fun SwitchRow(
 
 /**
  * A full-width row like [SwitchRow], with a value at its end instead of a switch. A tap opens what
- * changes the value. [name] is in the code font: it is a name from a script.
+ * changes the value. [name] is in the code font, a name from a script, unless [code] is false: then it
+ * is words, as a [SwitchRow]'s title.
  * - [detail] shows under the name, unless it is blank.
  * - [value] is in [valueColor]. With [valueMaxWidth], it stays on one line of at most that width,
  *   and a longer one is cut with "…".
@@ -865,6 +866,7 @@ internal fun ValueRow(
     value: String,
     valueColor: Color,
     valueMaxWidth: Dp? = null,
+    code: Boolean = true,
     onClick: () -> Unit
 ) {
     SegmentedListItem(
@@ -899,7 +901,7 @@ internal fun ValueRow(
     ) {
         Text(
             name,
-            style = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace)
+            style = if (code) MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace) else MaterialTheme.typography.bodyLarge
         )
     }
 }
@@ -1080,4 +1082,13 @@ internal fun IntervalSelector(
             }
         },
     ) { Text(label, style = MaterialTheme.typography.bodyLarge) }
+}
+
+/** Puts [text] on the clipboard, under [label]. Android 13 and later show their own "copied" confirmation. */
+internal fun copyText(context: android.content.Context, label: String, text: String) {
+    runCatching {
+        context.getSystemService(android.content.ClipboardManager::class.java)
+            ?.setPrimaryClip(android.content.ClipData.newPlainText(label, text))
+    }
+    if (android.os.Build.VERSION.SDK_INT < 33) android.widget.Toast.makeText(context, "Copied", android.widget.Toast.LENGTH_SHORT).show()
 }
