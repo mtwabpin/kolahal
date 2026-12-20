@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 10:37]
+// LAST_UPDATED: [2026-12-20 Sun 10:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -20,7 +20,7 @@ import java.time.LocalTime
 import java.time.ZoneId
 
 /**
- * The todo store: Undo of a delete puts a todo back with its id, its state and its place; your own
+ * The todo store: Undo of a delete, and of a change, puts a todo back with its id, its state and its place; your own
  * order, pins and the sort; a todo's reminder following it; the update to version 13; a backup.
  */
 @RunWith(AndroidJUnit4::class)
@@ -170,6 +170,50 @@ class TodoStoreTest {
         // A time already past makes none.
         store.update(id, TodoStore.Fields(text, dueDay = LocalDate.now().minusDays(1), dueTime = LocalTime.of(10, 0), remind = true))
         assertTrue(reminderOf(text).isEmpty())
+    }
+
+    /**
+     * Undo of a change: [TodoStore.peek] keeps a todo as it is without deleting it, and
+     * [TodoStore.restore] writes it back over the changed one, in its place, with one reminder at
+     * its old time: the one the change made is canceled, not left to fire.
+     */
+    @Test
+    fun peekAndRestorePutAChangedTodoBack() {
+        val zone = ZoneId.systemDefault()
+        val day = LocalDate.now().plusDays(2)
+        val text = "$MARK renew the card"
+        store.add("$MARK first")
+        val id = store.add(text, description = "At the bank", dueDay = day, dueTime = LocalTime.of(10, 0), remind = true, pinned = true, tags = listOf("errands"))
+        store.add("$MARK last")
+        val before = mine()
+        val kept = store.peek(id)!!
+        assertEquals(before, mine())
+        assertNull(store.peek(-5))
+
+        // A save that takes the description, the tags and the reminder away, and moves the day.
+        store.update(id, TodoStore.Fields(text, dueDay = day.plusDays(1), dueTime = LocalTime.of(12, 0), remind = true))
+        assertEquals(1, reminderOf(text).size)
+        store.restore(listOf(kept))
+        assertEquals(before, mine())
+        assertEquals(
+            LocalDateTime.of(day, LocalTime.of(10, 0)).atZone(zone).toInstant().toEpochMilli(),
+            reminderOf(text).single().at,
+        )
+
+        // A tick cancels the reminder; putting it back open makes it again, once.
+        store.setDone(id, true)
+        assertTrue(reminderOf(text).isEmpty())
+        store.restore(listOf(kept))
+        assertEquals(before, mine())
+        assertEquals(1, reminderOf(text).size)
+
+        // An untick put back keeps the time it was done at, so it keeps its place among the done ones.
+        store.setDone(id, true)
+        val done = store.peek(id)!!
+        Thread.sleep(5)
+        store.setDone(id, false)
+        store.restore(listOf(done))
+        assertEquals(done, store.peek(id))
     }
 
     /**

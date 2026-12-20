@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 10:37]
+// LAST_UPDATED: [2026-12-20 Sun 10:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -372,7 +372,7 @@ class TodoStore private constructor(context: Context) {
 
     /**
      * A todo as the table holds it, with when it was made and finished ([doneAt], null while open):
-     * what [take] and [takeDone] hand back, and [restore] puts back in its place in the list. Its
+     * what [take], [takeDone] and [peek] hand back, and [restore] puts back in its place in the list. Its
      * day is kept as the table keeps it (`2026-12-19`), its time in minutes from midnight, its tags as one text ([TodoTags.write]).
      */
     data class Kept(
@@ -397,6 +397,30 @@ class TodoStore private constructor(context: Context) {
     fun takeDone(): List<Kept> = takeWhere("done = 1", null)
 
     /**
+     * Todo [id] as it is now, for Undo of a change to it: [restore] puts it back so. A tick, Save in
+     * the edit sheet and a date taken away keep it first. Null when there is no such todo.
+     */
+    fun peek(id: Long): Kept? =
+        db.readableDatabase.rawQuery("SELECT $KEPT_COLUMNS FROM todos WHERE id = ?", arrayOf(id.toString()))
+            .use { c -> if (c.moveToFirst()) keptOf(c) else null }
+
+    /** A todo from a row of [KEPT_COLUMNS]. */
+    private fun keptOf(c: Cursor) = Kept(
+        c.getLong(0),
+        c.getString(1),
+        c.getInt(2) != 0,
+        c.getLong(3),
+        c.getLongOrNull(4),
+        c.getStringOrNull(5),
+        c.getStringOrNull(6),
+        c.getIntOrNull(7),
+        c.getInt(8) != 0,
+        c.getInt(9) != 0,
+        c.getLongOrNull(10),
+        c.getStringOrNull(11),
+    )
+
+    /**
      * Reads the rows [where] selects and deletes them, in one transaction, and cancels their
      * reminders. One write, when there were any.
      */
@@ -406,26 +430,10 @@ class TodoStore private constructor(context: Context) {
         val made = ArrayList<Long>()
         w.beginTransaction()
         try {
-            w.rawQuery(
-                "SELECT id, text, done, created, done_at, description, due_day, due_time, remind, pinned, position, reminder, tags FROM todos WHERE $where",
-                args,
-            ).use { c ->
+            w.rawQuery("SELECT $KEPT_COLUMNS, reminder FROM todos WHERE $where", args).use { c ->
                 while (c.moveToNext()) {
-                    out += Kept(
-                        c.getLong(0),
-                        c.getString(1),
-                        c.getInt(2) != 0,
-                        c.getLong(3),
-                        c.getLongOrNull(4),
-                        c.getStringOrNull(5),
-                        c.getStringOrNull(6),
-                        c.getIntOrNull(7),
-                        c.getInt(8) != 0,
-                        c.getInt(9) != 0,
-                        c.getLongOrNull(10),
-                        c.getStringOrNull(12),
-                    )
-                    c.getLongOrNull(11)?.let { made += it }
+                    out += keptOf(c)
+                    c.getLongOrNull(12)?.let { made += it }
                 }
             }
             if (out.isNotEmpty()) w.delete("todos", where, args)
@@ -440,7 +448,10 @@ class TodoStore private constructor(context: Context) {
 
     /**
      * Puts [todos] back as they were, ids, times and places too, so each takes its old place: Undo
-     * of a delete. An open one with Remind me gets its reminder again while its time is ahead.
+     * of a delete, and of a change ([peek]). An open one with Remind me gets its reminder again while
+     * its time is ahead.
+     * - A todo that is still there is written over. It keeps the reminder it has now until that is
+     *   matched to it again ([syncReminder]): one at another time is canceled, so none is left behind.
      */
     fun restore(todos: List<Kept>) {
         if (todos.isEmpty()) return
@@ -448,7 +459,10 @@ class TodoStore private constructor(context: Context) {
         w.beginTransaction()
         try {
             for (t in todos) w.insertWithOnConflict("todos", null, ContentValues().apply {
+                val has = w.rawQuery("SELECT reminder FROM todos WHERE id = ?", arrayOf(t.id.toString()))
+                    .use { c -> if (c.moveToFirst()) c.getLongOrNull(0) else null }
                 put("id", t.id)
+                if (has != null) put("reminder", has)
                 put("text", t.text)
                 put("done", if (t.done) 1 else 0)
                 put("created", t.created)
@@ -536,6 +550,10 @@ class TodoStore private constructor(context: Context) {
 
         /** The columns [todoOf] reads, in its order. */
         private const val COLUMNS = "id, text, done, description, due_day, due_time, remind, pinned, position, tags"
+
+        /** The columns [keptOf] reads, in its order: a [Kept]. */
+        private const val KEPT_COLUMNS =
+            "id, text, done, created, done_at, description, due_day, due_time, remind, pinned, position, tags"
 
         /** The key of [sort] in the store's scope ([Stores.TODO_LIST]). */
         private const val SORT = "sort"
