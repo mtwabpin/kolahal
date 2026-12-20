@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 16:49]
+// LAST_UPDATED: [2026-12-20 Sun 17:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -28,7 +28,12 @@ import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.mtwabpin.kolahal.ui.home.rememberScreenReader
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -118,6 +123,12 @@ internal fun homeAppLine(isHome: Boolean): String =
  */
 internal fun asksForHome(isHome: Boolean, sdk: Int): Boolean = !isHome && sdk >= 29
 
+/** What a tap on Version said of Lab ([LabTaps]), shown in its row. An object of its own, so the same words tapped again show for the whole time again. */
+private class LabNote(val text: String)
+
+/** How long the Version row shows what a tap said of Lab, in ms. */
+internal const val LAB_NOTE_MS = 2_500L
+
 /**
  * The About page's rows: the guide, the tour, the home app, Discord, the source code, crash
  * reports, email and the version.
@@ -128,10 +139,10 @@ internal fun asksForHome(isHome: Boolean, sdk: Int): Boolean = !isHome && sdk >=
  * - [onTour] and [onCrashReports] open those pages.
  * - [say] shows a message, when no app on the phone can open a link or send email.
  * - Version copies the version. Tapped 8 times in one go it turns Lab on ([LabTaps]): [labOn] says whether it is,
- *   [onLabOn] turns it on, and [sayNow] shows the countdown at once, in place of the message before it. It is a toast,
- *   as Android's own countdown to Developer options is: a snackbar would take the touches where it covers the row,
- *   which is the last of the page, near the bottom. A screen reader hears the messages too, and its double-taps count
- *   as taps.
+ *   and [onLabOn] turns it on. What a tap says of Lab (the countdown, Lab is on, Lab is already on) shows in the
+ *   row, in place of the version, for [LAB_NOTE_MS]: a toast near the bottom was hidden by Android's preview of what
+ *   was copied (Android 13 and later), and a snackbar would take the touches where it covers the row, the last of
+ *   the page. A screen reader hears the messages too ([sayNow], at once), and its double-taps count as taps.
  */
 internal fun LazyListScope.aboutItems(
     crashCount: Int?,
@@ -149,6 +160,11 @@ internal fun LazyListScope.aboutItems(
     item(key = "about") {
         val context = LocalContext.current
         val labTaps = remember { LabTaps() }
+        // What the last tap on Version said of Lab, under its title for a while: a toast is hidden there by
+        // Android's own preview of what was copied, from Android 13 on.
+        var labNote by remember { mutableStateOf<LabNote?>(null) }
+        labNote?.let { note -> LaunchedEffect(note) { delay(LAB_NOTE_MS); labNote = null } }
+        val screenReader = rememberScreenReader()
         // The row is right from the start, also when the page opens before home was resumed.
         LaunchedEffect(Unit) { onRefreshIsHome() }
         // Android's page for the home app: to choose another one, on Android 9, and when its dialog
@@ -214,14 +230,17 @@ internal fun LazyListScope.aboutItems(
                         )
                     ) say("No app on this phone can send email")
                 },
-                Action(R.drawable.ic_info, "Version", "$VERSION_TEXT · tap to copy") {
+                Action(R.drawable.ic_info, "Version", labNote?.text ?: "$VERSION_TEXT · tap to copy") {
                     context.getSystemService(android.content.ClipboardManager::class.java)
                         ?.setPrimaryClip(android.content.ClipData.newPlainText("Kolahal version", VERSION_TEXT))
                     val tap = labTaps.tap(android.os.SystemClock.uptimeMillis(), labOn())
                     if (tap.turnsOn) onLabOn()
-                    // Android 13 and later show their own "copied" confirmation.
-                    if (tap.message != null) sayNow(tap.message)
-                    else if (Build.VERSION.SDK_INT < 33) say("Copied")
+                    // Lab's message shows in the row; a screen reader hears it too. Android 13 and later show
+                    // their own "copied" confirmation.
+                    if (tap.message != null) {
+                        labNote = LabNote(tap.message)
+                        if (screenReader) sayNow(tap.message)
+                    } else if (Build.VERSION.SDK_INT < 33) say("Copied")
                 },
             )
         )

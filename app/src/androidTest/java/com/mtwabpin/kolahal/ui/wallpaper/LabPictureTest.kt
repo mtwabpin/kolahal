@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 15:27]
+// LAST_UPDATED: [2026-12-20 Sun 17:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -45,6 +45,8 @@ import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.settings.ABOUT_PAGE
 import com.mtwabpin.kolahal.ui.settings.LAB_INTRO
+import com.mtwabpin.kolahal.ui.settings.LAB_NOTE_MS
+import com.mtwabpin.kolahal.ui.settings.LabTaps
 import com.mtwabpin.kolahal.ui.settings.SettingsOverHome
 import com.mtwabpin.kolahal.ui.shaders.ShadersScreen
 import com.mtwabpin.kolahal.ui.theme.KolahalTheme
@@ -157,8 +159,8 @@ class LabPictureTest {
     private fun pictureRows() =compose.onAllNodesWithTag("make-picture").fetchSemanticsNodes().size
 
     /**
-     * 8 taps on Version turn Lab on; Settings then has a Lab page, last. Every tap reaches the row: the countdown is a
-     * toast, where a snackbar over the bottom of the page took the 6th to 8th taps.
+     * 8 taps on Version turn Lab on, and the row says so as they go; Settings then has a Lab page, last. Every tap
+     * reaches the row: the countdown is in the row, where a snackbar over the bottom of the page took the 6th to 8th.
      */
     @Test
     fun eightTapsTurnLabOnAndTheCategoryAppears() {
@@ -166,14 +168,29 @@ class LabPictureTest {
         val vm = settings(ABOUT_PAGE)
         // The last row of About: below the frame until the page is scrolled to it.
         val version = compose.onNodeWithText("Version").performScrollTo()
-        // The countdown is a toast (LabTapsTest has its words): each tap lands on the row, though the message shows.
-        repeat(7) { version.performClick() }
-        compose.waitForIdle()
-        assertFalse(config[Keys.LAB_ON])
-        version.performClick()
-        compose.waitFor("Lab isn't on") { config[Keys.LAB_ON] }
-        version.performClick()
-        assertTrue(config[Keys.LAB_ON])
+        // What a tap says of Lab (LabTapsTest has its words) shows in the row itself, for a while: the clock is held
+        // to read it. Each tap lands on the row, though the message shows.
+        compose.mainClock.autoAdvance = false
+        try {
+            repeat(7) { version.performClick() }
+            compose.mainClock.advanceTimeByFrame()
+            compose.onNodeWithText(LabTaps.more(1)).assertExists()
+            assertFalse(config[Keys.LAB_ON])
+            version.performClick()
+            compose.waitFor("Lab isn't on") { config[Keys.LAB_ON] }
+            compose.mainClock.advanceTimeByFrame()
+            compose.onNodeWithText(LabTaps.TURNED_ON).assertExists()
+            version.performClick()
+            compose.mainClock.advanceTimeByFrame()
+            compose.onNodeWithText(LabTaps.ALREADY_ON).assertExists()
+            assertTrue(config[Keys.LAB_ON])
+            // Then the version again.
+            compose.mainClock.advanceTimeBy(LAB_NOTE_MS + 100)
+            compose.onNodeWithText("tap to copy", substring = true).assertExists()
+            compose.onNodeWithText(LabTaps.ALREADY_ON).assertDoesNotExist()
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
         compose.runOnUiThread { vm.settingsCategory.value = null }
         compose.onNode(hasScrollToKeyAction()).performScrollToKey("categories")
         aboveTheBar(compose.onNodeWithText("Lab").performScrollTo()).performClick()
