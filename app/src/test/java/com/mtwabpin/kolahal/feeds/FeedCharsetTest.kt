@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-21 Sat 14:05]
+// LAST_UPDATED: [2026-12-20 Sun 12:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.feeds
 
@@ -8,6 +8,9 @@ import org.junit.Test
 import java.io.IOException
 import java.net.SocketTimeoutException
 import java.nio.charset.Charset
+import javax.net.ssl.SSLException
+import javax.net.ssl.SSLHandshakeException
+import javax.net.ssl.SSLProtocolException
 
 /** The charset a feed's XML prolog declares, read when the server names none; and the one-line reason a failed fetch records. */
 class FeedCharsetTest {
@@ -69,5 +72,22 @@ class FeedCharsetTest {
         assertEquals("x".repeat(120), FeedFetcher.describe(IOException("x".repeat(300))))
         assertEquals("SocketTimeoutException", FeedFetcher.describe(SocketTimeoutException()))
         assertEquals("IOException", FeedFetcher.describe(IOException("  ")))
+    }
+
+    /** A secure connection that failed says so, with TLS's reason under it, not Conscrypt's native address. */
+    @Test
+    fun aFailedSecureConnectionSaysSo() {
+        // As Android 16 throws it for a site that takes only the post-quantum key exchange.
+        val native = "Read error: ssl=0xb400007845b1fc58: Failure in SSL library, usually a protocol error\n" +
+            "error:10000410:SSL routines:OPENSSL_internal:SSLV3_ALERT_HANDSHAKE_FAILURE (external/boringssl/src/ssl/tls_record.cc:484 0x7fec68242250:0x00000003)\n" +
+            "error:1000009a:SSL routines:OPENSSL_internal:HANDSHAKE_FAILURE_ON_CLIENT_HELLO (external/boringssl/src/ssl/handshake.cc:552 0x7fea8aa0af9b:0x00000000)"
+        val handshake = SSLHandshakeException(native).apply { initCause(SSLProtocolException(native)) }
+        assertEquals("Secure connection failed\nSSLV3_ALERT_HANDSHAKE_FAILURE", FeedFetcher.reason(handshake))
+        assertEquals("Secure connection failed: SSLV3_ALERT_HANDSHAKE_FAILURE", FeedFetcher.describe(handshake))
+        // Wrapped in another exception, and without BoringSSL's reason: the first line, without the address.
+        val wrapped = IOException("call failed", SSLException("Read error: ssl=0x7feb4819f498: Failure in SSL library, usually a protocol error"))
+        assertEquals("Secure connection failed\nRead error: Failure in SSL library, usually a protocol error", FeedFetcher.reason(wrapped))
+        // Any other failure keeps its one line.
+        assertEquals("HTTP 503", FeedFetcher.reason(IOException("HTTP 503")))
     }
 }

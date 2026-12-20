@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-03 Thu 23:47]
+// LAST_UPDATED: [2026-12-20 Sun 12:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.feeds
 
@@ -22,6 +22,7 @@ import java.io.InputStreamReader
 import java.io.PushbackReader
 import java.io.Reader
 import java.nio.charset.Charset
+import javax.net.ssl.SSLException
 import kotlin.coroutines.resumeWithException
 
 /**
@@ -33,7 +34,8 @@ class FeedFetcher(context: Context) {
 
     /**
      * Result for one feed.
-     * - [error] is null on success (including 304).
+     * - [error] is null on success (including 304). Else it is why, for the log ([reason]): a first
+     *   line, perhaps with a hint under it.
      * - [first] is true when this was the feed's first successful fetch. Then [newItems] is its
      *   backlog, not news.
      */
@@ -69,7 +71,7 @@ class FeedFetcher(context: Context) {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
-            Result(feed, emptyList(), describe(e))
+            Result(feed, emptyList(), reason(e))
         }
 
     private suspend fun fetchInternal(feed: Feed): List<FeedItem> {
@@ -255,8 +257,30 @@ class FeedFetcher(context: Context) {
         /** An explicit URI scheme (RFC 3986). Links with a scheme are never resolved relative to the feed. */
         private val SCHEME = Regex("^[A-Za-z][A-Za-z0-9+.-]*:")
 
-        /** A one-line reason for `last_status` and the log. */
-        fun describe(e: Throwable): String =
+        /** The reason in one line, for `last_status`: [reason]'s lines joined. */
+        fun describe(e: Throwable): String = reason(e).replace("\n", ": ").take(120)
+
+        /**
+         * Why a fetch failed, for the log. Mostly the first line that says something, at most 120
+         * characters, else the exception's name. A secure connection that failed says so, with the
+         * reason TLS gives under it as a hint (`SSLV3_ALERT_HANDSHAKE_FAILURE`), not the library's
+         * "Read error: ssl=0x…: Failure in SSL library, usually a protocol error".
+         */
+        fun reason(e: Throwable): String {
+            val tls = generateSequence(e) { it.cause }.take(8).firstOrNull { it is SSLException }
+                ?: return firstLine(e)
+            val hint = TLS_REASON.find(tls.message.orEmpty())?.groupValues?.get(1)
+                ?: firstLine(tls).replace(SSL_POINTER, "")
+            return "Secure connection failed\n${hint.take(120)}"
+        }
+
+        private fun firstLine(e: Throwable): String =
             e.message?.lines()?.firstOrNull { it.isNotBlank() }?.take(120) ?: e.javaClass.simpleName
+
+        /** BoringSSL's reason in Conscrypt's message: `error:10000410:SSL routines:OPENSSL_internal:SSLV3_ALERT_HANDSHAKE_FAILURE (…)`. */
+        private val TLS_REASON = Regex("OPENSSL_internal:([A-Z0-9_]+)")
+
+        /** The native address Conscrypt puts in its message, which says nothing to a person. */
+        private val SSL_POINTER = Regex("ssl=0x[0-9a-fA-F]+: ")
     }
 }
