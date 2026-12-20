@@ -195,7 +195,7 @@ class PluginDataScreenTest {
         compose.waitForText(stored)
         menuOf("cfg")
         compose.onNodeWithTag(DATA_COPY_TAG).assertIsEnabled()
-        compose.onNodeWithTag(DATA_PARSE_TAG).assertIsNotEnabled()
+        compose.onNodeWithTag(DATA_PARSE_TAG).assertDoesNotExist()
         compose.onNodeWithTag(DATA_BEAUTIFY_TAG).assertIsEnabled().performClick()
         compose.waitForText("  \"a\": 1", substring = true)
         compose.waitForText("{\n  \"a\": 1,\n  \"b\": [\n    1,\n    2\n  ]\n}")
@@ -209,15 +209,15 @@ class PluginDataScreenTest {
     }
 
     @Test
-    fun plainTextOffersCopyWithTheJsonItemsGreyed() {
+    fun plainTextOffersCopyAlone() {
         val s = create()
         store(s).set("mode", "on")
         showPage(s)
         compose.waitForText("on")
         menuOf("mode")
         compose.onNodeWithTag(DATA_COPY_TAG).assertIsEnabled()
-        compose.onNodeWithTag(DATA_BEAUTIFY_TAG).assertIsNotEnabled()
-        compose.onNodeWithTag(DATA_PARSE_TAG).assertIsNotEnabled()
+        compose.onNodeWithTag(DATA_BEAUTIFY_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(DATA_PARSE_TAG).assertDoesNotExist()
     }
 
     @Test
@@ -228,7 +228,7 @@ class PluginDataScreenTest {
         showPage(s)
         compose.waitForText(stored)
         menuOf("raw", DATA_PARSE_TAG)
-        compose.onNodeWithTag(DATA_BEAUTIFY_TAG).assertIsNotEnabled()
+        compose.onNodeWithTag(DATA_BEAUTIFY_TAG).assertDoesNotExist()
         compose.onNodeWithTag(DATA_PARSE_TAG).assertIsEnabled().performClick()
         compose.waitForText("{\n  \"a\": 1\n}")
     }

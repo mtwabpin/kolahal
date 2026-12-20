@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 14:43]
+// LAST_UPDATED: [2026-12-20 Sun 15:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -69,8 +69,8 @@ private const val VALUE_LINES = 4
  * what Kolahal keeps for it there (the items `rss.fresh` saw, `http.cached`'s responses).
  * - Each key, sorted, in the code font, with its value as text under it. A long value shows its first
  *   lines; a tap on its row shows all of it, and another tap its first lines again. A long-press opens
- *   a menu: Copy, and Beautify as JSON and Parse and beautify as JSON, which show stringified JSON
- *   indented ([DataRow]). It reads only: a plugin's code sets its values.
+ *   a menu: Copy, and for stringified JSON Beautify as JSON or Parse and beautify as JSON, which show
+ *   it indented ([DataRow]). It reads only: a plugin's code sets its values.
  * - Clear data at the bottom, in a thumb's reach. Its dialog says what goes and what stays. Then the
  *   page says None, and the snackbar offers Undo, which puts back exactly what was there.
  * - It reads the store again after a run of the plugin and after Clear data or its Undo, here or by
@@ -156,8 +156,8 @@ private enum class DataView { STORED, BEAUTIFIED, PARSED }
  * - Beautify as JSON: a JSON object or array, indented in the code font.
  * - Parse and beautify as JSON: a JSON string that holds JSON, the JSON in it indented.
  * - Show as stored, in place of the one in use: the value as it is.
- * A choice that doesn't apply to the value is greyed. A row shows indented JSON whole, and goes back
- * to the value as stored when a new value no longer is JSON.
+ * A choice that doesn't apply to the value isn't offered: text that isn't JSON has Copy alone. A row
+ * shows indented JSON whole, and goes back to the value as stored when a new value no longer is JSON.
  */
 @Composable
 private fun DataRow(key: String, value: String, index: Int, count: Int) {
@@ -206,47 +206,48 @@ private fun DataRow(key: String, value: String, index: Int, count: Int) {
                 view = if (json != null && view == to) DataView.STORED else to
                 if (view != DataView.STORED) open = true
             }
+            // Only the views the value has: one that doesn't apply isn't offered, so text that isn't JSON
+            // has Copy alone. A value is never both: an object or array isn't a string.
+            val views = buildList {
+                if (beautified.value != null) add(DataView.BEAUTIFIED)
+                if (parsed.value != null) add(DataView.PARSED)
+            }
+            val count = 1 + views.size
             DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
                 DropdownMenuItem(
                     text = { Text("Copy") },
                     leadingIcon = { Icon(painterResource(R.drawable.ic_content_copy), null) },
-                    shape = MenuDefaults.leadingItemShape,
+                    shape = MenuDefaults.itemShape(0, count).shape,
                     onClick = {
                         menu = false
                         copyText(context, key, text)
                     },
                     modifier = Modifier.testTag(DATA_COPY_TAG),
                 )
-                ViewItem(
-                    "Beautify as JSON",
-                    inUse = json != null && view == DataView.BEAUTIFIED,
-                    applies = beautified.value != null,
-                    shape = MenuDefaults.middleItemShape,
-                    tag = DATA_BEAUTIFY_TAG,
-                ) { pick(DataView.BEAUTIFIED) }
-                ViewItem(
-                    "Parse and beautify as JSON",
-                    inUse = json != null && view == DataView.PARSED,
-                    applies = parsed.value != null,
-                    shape = MenuDefaults.trailingItemShape,
-                    tag = DATA_PARSE_TAG,
-                ) { pick(DataView.PARSED) }
+                views.forEachIndexed { i, v ->
+                    val beautify = v == DataView.BEAUTIFIED
+                    ViewItem(
+                        if (beautify) "Beautify as JSON" else "Parse and beautify as JSON",
+                        inUse = json != null && view == v,
+                        shape = MenuDefaults.itemShape(i + 1, count).shape,
+                        tag = if (beautify) DATA_BEAUTIFY_TAG else DATA_PARSE_TAG,
+                    ) { pick(v) }
+                }
             }
         }
     }
 }
 
 /**
- * A view in a row's menu: [label] while it isn't the one in use ([inUse]), greyed when it doesn't
- * apply to the value ([applies]); Show as stored while it is.
+ * A view in a row's menu, offered only for a value it applies to: [label] while it isn't the one in
+ * use ([inUse]); Show as stored while it is.
  */
 @Composable
-private fun ViewItem(label: String, inUse: Boolean, applies: Boolean, shape: Shape, tag: String, onClick: () -> Unit) {
+private fun ViewItem(label: String, inUse: Boolean, shape: Shape, tag: String, onClick: () -> Unit) {
     DropdownMenuItem(
         text = { Text(if (inUse) "Show as stored" else label) },
         leadingIcon = { Icon(painterResource(if (inUse) R.drawable.ic_undo else R.drawable.ic_code), null) },
         shape = shape,
-        enabled = inUse || applies,
         onClick = onClick,
         modifier = Modifier.testTag(if (inUse) DATA_STORED_TAG else tag),
     )
