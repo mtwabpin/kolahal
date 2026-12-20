@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 17:31]
+// LAST_UPDATED: [2026-12-20 Sun 17:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasAnyAncestor
@@ -21,6 +22,7 @@ import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -42,10 +44,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Lab's Apps page ([AppsPage]) by itself: bottom-up, letter headings in the list over their apps, none in the plain
- * grid, the A–Z strip low on the page, a search that keeps
- * the names that match, and a long-press that opens an app's menu. And its switch and layout on Settings' Lab page.
- * Where it sits on home is [AppsPagePagerTest]'s.
+ * Lab's Apps page ([AppsPage]) by itself: from the top, letter headings over their apps (none in the plain grid), room
+ * to pull the top into reach, the A–Z strip low on the page bringing a letter to the middle, a search that keeps the
+ * names that match with the best lowest, and a long-press that opens an app's menu. And its switch and layout on
+ * Settings' Lab page. Where it sits on home is [AppsPagePagerTest]'s.
  */
 @RunWith(AndroidJUnit4::class)
 class AppsPageTest {
@@ -69,7 +71,7 @@ class AppsPageTest {
     private fun count(matcher: SemanticsMatcher) = compose.onAllNodes(matcher).fetchSemanticsNodes().size
 
     /** An app's row or place on the page named [label]: not the search field, which may hold the same words. */
-    private fun appNamed(label: String) = hasText(label) and hasAnyAncestor(hasTestTag("apps-list"))
+    private fun appNamed(label: String) = hasText(label) and hasAnyAncestor(hasTestTag("apps-list") or hasTestTag("apps-results"))
 
     /** The Apps page in [layout] on a phone-sized box, once the apps are read. */
     private fun page(layout: String = "list"): TerminalViewModel {
@@ -108,38 +110,80 @@ class AppsPageTest {
         .map { it.config.getOrElseNullable(SemanticsProperties.TestTag) { null }.orEmpty() to it.boundsInRoot.top }
         .sortedBy { it.second }
 
+    /** A letter's heading on the page, by its letter, and where its top is on screen. */
+    private fun headings() = fromTop(tagged("apps-heading-letter "))
+        .map { it.first.removePrefix("apps-heading-letter ").single() to it.second }
+
+    /** The first letter of the apps the page lists, as the app selector sorts them: the page's first heading. */
+    private fun firstLetter(vm: TerminalViewModel) = vm.apps.value
+        .filter { !it.hidden && it.profile.kind !in AppsPageMath.OWN_SECTIONS }
+        .map { SelectorMath.letterOf(it.label) }.minBy { SelectorMath.LETTERS.indexOf(it) }
+
+    private fun bounds(tag: String) = compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+
     /**
-     * Bottom-up: the letters shown go down the page from later to earlier ones, the first letter's heading is the
-     * lowest, and its apps are under it, by the search field.
+     * From the top: the letters shown go down the page from earlier to later ones (A's row above Z's), the page opens
+     * with the first letter's heading at its top, and each heading is over its apps.
      */
     @Test
-    fun theListRunsBottomUpWithHeadingsOverTheirApps() {
+    fun theListRunsFromTheTopWithHeadingsOverTheirApps() {
         val vm = page("list")
         compose.waitForNode(tagged("apps-heading-letter "))
-        val headings = fromTop(tagged("apps-heading-letter ")).map { it.first.removePrefix("apps-heading-letter ").single() to it.second }
+        val headings = headings()
         val places = headings.map { SelectorMath.LETTERS.indexOf(it.first) }
-        assertEquals("the letters from the top: ${headings.map { it.first }}", places.sortedDescending(), places)
-        // The page opens at the bottom: the first letter there is.
-        val first = vm.apps.value.filter { !it.hidden && it.profile.kind !in AppsPageMath.OWN_SECTIONS }
-            .map { SelectorMath.letterOf(it.label) }.minBy { SelectorMath.LETTERS.indexOf(it) }
-        assertEquals(first, headings.last().first)
-        // Something of its own is under the lowest heading: its apps, not another heading.
-        val lowestApp = fromTop(tagged("apps-app ")).last().second
-        assertTrue("no app under the lowest heading", lowestApp > headings.last().second)
+        assertEquals("the letters from the top: ${headings.map { it.first }}", places.sorted(), places)
+        // It opens past the room above it: the first heading is the top one, at the top of the list.
+        assertEquals(firstLetter(vm), headings.first().first)
+        val list = bounds("apps-list")
+        assertTrue("the first heading is at ${headings.first().second} in a list from ${list.top}", headings.first().second < list.top + list.height * 0.15f)
+        // An app comes under the first heading, before the next one.
+        val firstApp = fromTop(tagged("apps-app ")).first().second
+        assertTrue("no app under the first heading", firstApp > headings.first().second)
+        if (headings.size > 1) assertTrue(firstApp < headings[1].second)
     }
 
-    /** The strip is in the lower part of the page, its first letter at the bottom and its last at the top. */
+    /** The page can be pulled down past its top until its first rows are in the lower half of the list. */
     @Test
-    fun theStripIsLowAndRunsUpward() {
+    fun theTopCanBePulledDownIntoReach() {
         page("list")
-        val page = compose.onNodeWithTag("apps-page").fetchSemanticsNode().boundsInRoot
-        val strip = compose.onNodeWithTag("apps-strip").fetchSemanticsNode().boundsInRoot
+        compose.waitForNode(tagged("apps-heading-letter "))
+        val list = bounds("apps-list")
+        compose.onNodeWithTag("apps-list").performTouchInput {
+            swipeDown(startY = height * 0.1f, endY = height * 0.95f, durationMillis = 600)
+        }
+        compose.waitForIdle()
+        val first = headings().first().second
+        assertTrue("the first heading only came to $first in a list from ${list.top} to ${list.bottom}", first > list.top + list.height * 0.4f)
+        // What shows above it is the room, which stays where the finger leaves it.
+        compose.onNodeWithTag("apps-room").assertExists()
+    }
+
+    /**
+     * The strip is in the lower part of the page, its first letter at the top and its last at the bottom; a tap on its
+     * first letter glides that letter's heading to about the middle of the list (the room above it allows that).
+     */
+    @Test
+    fun theStripIsLowRunsDownAndBringsALetterToTheMiddle() {
+        val vm = page("list")
+        val page = bounds("apps-page")
+        val strip = bounds("apps-strip")
         assertTrue("the strip starts at ${strip.top} on a page from ${page.top} to ${page.bottom}", strip.top > page.top + page.height * 0.3f)
         val letters = fromTop(tagged("apps-strip-letter "))
         assertTrue(letters.size > 1)
-        // From the top down, the letters go from later to earlier.
         val places = letters.map { SelectorMath.LETTERS.indexOf(it.first.removePrefix("apps-strip-letter ").single()) }
-        assertEquals(places.sortedDescending(), places)
+        assertEquals(places.sorted(), places)
+        // A tap on the first letter, in the strip's own place.
+        val first = firstLetter(vm)
+        val letter = compose.onNodeWithTag("apps-strip-letter $first").fetchSemanticsNode().boundsInRoot
+        compose.onNodeWithTag("apps-strip").performTouchInput {
+            down(Offset(width / 2f, letter.center.y - strip.top))
+            up()
+        }
+        compose.waitForIdle()
+        val list = bounds("apps-list")
+        val heading = headings().first { it.first == first }.second
+        val middle = list.top + list.height / 2
+        assertTrue("the heading is at $heading, the middle at $middle", kotlin.math.abs(heading - middle) < list.height * 0.15f)
     }
 
     /** A search's best match is the lowest of them, right above the field. */

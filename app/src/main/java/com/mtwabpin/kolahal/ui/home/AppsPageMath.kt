@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 17:31]
+// LAST_UPDATED: [2026-12-20 Sun 17:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -29,12 +29,17 @@ internal enum class AppsLayout(val value: String) {
     }
 }
 
-/**
- * One item of the Apps page's list, by its [key] in the list. The list runs bottom-up, as the log does: the first
- * item is at the bottom, by the search field.
- */
+/** One item of the Apps page's list, by its [key] in the list. */
 internal sealed class AppsItem<out T> {
     abstract val key: String
+
+    /**
+     * Empty room above the first heading, about half the page tall: the page can be pulled down past its top until
+     * the first rows are about the middle of the screen, in thumb reach. The page opens with it out of view.
+     */
+    data object Room : AppsItem<Nothing>() {
+        override val key: String get() = "room"
+    }
 
     /** A heading: a [letter] (`#`, A–Z), or the name of a [profile] whose apps come under it (Work profile, Private space). */
     data class Heading(val letter: Char?, val profile: ProfileKind?) : AppsItem<Nothing>() {
@@ -52,24 +57,22 @@ internal sealed class AppsItem<out T> {
 }
 
 /**
- * What the Apps page shows: its [items] from the bottom up (a list with `reverseLayout`), and where each letter's apps
- * are for the A–Z strip ([letters]: each letter with apps, `#` and A first, and the place in [items] to scroll to:
- * the bottom of the letter's apps, which then sit right above the search field).
+ * What the Apps page shows: its [items] from the top, the place of the first one after the room above them ([start],
+ * where the page opens), and where each letter's apps are for the A–Z strip ([letters]: each letter with apps, `#`
+ * and A first, and the place in [items] to bring to the middle of the screen: its heading, or in the plain grid the
+ * row with its first app).
  */
-internal class AppsPlan<T>(val items: List<AppsItem<T>>, val letters: List<Pair<Char, Int>>)
+internal class AppsPlan<T>(val items: List<AppsItem<T>>, val letters: List<Pair<Char, Int>>, val start: Int = 0)
 
 /**
  * The pure part of Lab's Apps page: its items in order and its search. Unit tested.
- * - The apps are in the app selector's order ([SelectorMath.build]): `#` (digits, symbols, other scripts) then A–Z,
- *   by name, the same name by profile. The personal apps (and an app clone's) first; then the work profile's, then
- *   the private space's, each under a heading of its own, last ([OWN_SECTIONS]).
- * - The page runs bottom-up, in thumb reach: first is at the bottom, by the search field, and last at the top. So `#`
- *   and A are at the bottom, Z above them, and the work profile and the private space at the very top. Each group
- *   still reads as usual from the top: its heading, then its apps, A–Z, from the top down. [items] are from the
- *   bottom, so each group is in it the other way round: its last app first, its heading after its first app.
- * - The plain grid is one grid, its rows from the bottom up: the first apps in the bottom row, from the left.
- * - A search keeps the apps whose names match, as the prompt matches them ([AppRepository.tierOf]), best first: the
- *   best is at the bottom, right above the search field.
+ * - The apps are in the app selector's order ([SelectorMath.build]), from the top: `#` (digits, symbols, other
+ *   scripts) then A–Z, by name, the same name by profile. The personal apps (and an app clone's) first; then the work
+ *   profile's, then the private space's, each under a heading of its own, at the bottom ([OWN_SECTIONS]).
+ * - Above them is room ([AppsItem.Room]) to pull the first rows down into reach.
+ * - The plain grid is one grid: the first apps in its top row, from the left, a short last row at its bottom.
+ * - A search keeps the apps whose names match, as the prompt matches them ([AppRepository.tierOf]), best first. They
+ *   show in a list of their own that runs bottom-up ([found]): the best right above the search field.
  */
 internal object AppsPageMath {
     /** Apps in a row of the grid. */
@@ -79,9 +82,8 @@ internal object AppsPageMath {
     val OWN_SECTIONS = listOf(ProfileKind.WORK, ProfileKind.PRIVATE)
 
     /**
-     * The page for [apps] in [layout], its items from the bottom up: [label] is an app's name, [key] its key (one per
-     * app), [kind] its profile. Pass only the apps the page shows: hidden ones and a locked private space's are left
-     * out before.
+     * The page for [apps] in [layout], from the top: [label] is an app's name, [key] its key (one per app), [kind] its
+     * profile. Pass only the apps the page shows: hidden ones and a locked private space's are left out before.
      */
     fun <T> plan(
         apps: List<T>,
@@ -90,23 +92,27 @@ internal object AppsPageMath {
         kind: (T) -> ProfileKind,
         layout: AppsLayout,
     ): AppsPlan<T> {
+        if (apps.isEmpty()) return AppsPlan(emptyList(), emptyList())
         val sorted = SelectorMath.build(apps, label, key, pinned = { false }, profileRank = { kind(it).ordinal })
         val items = ArrayList<AppsItem<T>>()
+        items += AppsItem.Room
+        val start = items.size
         val letters = ArrayList<Pair<Char, Int>>()
         val main = sorted.filter { kind(it.item) !in OWN_SECTIONS }
         if (layout.letters) {
-            // Each letter's apps, its heading over them; the strip goes to the bottom of them.
-            var start = 0
-            while (start < main.size) {
-                val letter = main[start].section
-                var end = start
+            // A heading for each letter, then its apps; the strip brings the heading to the middle.
+            var from = 0
+            while (from < main.size) {
+                val letter = main[from].section
+                var end = from
                 while (end < main.size && main[end].section == letter) end++
                 letters += letter to items.size
-                group(items, AppsItem.Heading(letter, null), main.subList(start, end).map { it.item }, "$letter", key, layout)
-                start = end
+                items += AppsItem.Heading(letter, null)
+                add(items, main.subList(from, end).map { it.item }, "$letter", key, layout)
+                from = end
             }
         } else {
-            // One grid, the first apps in its bottom row: a letter is at the row with its first app.
+            // One grid: a letter is at the row with its first app.
             main.chunked(COLUMNS).forEachIndexed { i, row ->
                 row.forEach { entry -> if (letters.none { it.first == entry.section }) letters += entry.section to items.size }
                 items += AppsItem.Cells(row.map { it.item }, "c:all:$i")
@@ -114,14 +120,16 @@ internal object AppsPageMath {
         }
         for (profile in OWN_SECTIONS) {
             val own = sorted.filter { kind(it.item) == profile }.map { it.item }
-            if (own.isNotEmpty()) group(items, AppsItem.Heading(null, profile), own, profile.name, key, layout)
+            if (own.isEmpty()) continue
+            items += AppsItem.Heading(null, profile)
+            add(items, own, profile.name, key, layout)
         }
-        return AppsPlan(items, letters)
+        return AppsPlan(items, letters, start)
     }
 
     /**
-     * The page while a search has [found] these apps, best first: the best at the bottom, the others above it. No
-     * headings, nothing on the strip.
+     * The page while a search has [found] these apps, best first, for a list that runs bottom-up (`reverseLayout`): the
+     * best at the bottom, right above the search field, the others above it. No headings, no room, nothing on the strip.
      */
     fun <T> found(found: List<T>, key: (T) -> String, layout: AppsLayout): AppsPlan<T> {
         val items = ArrayList<AppsItem<T>>()
@@ -130,25 +138,10 @@ internal object AppsPageMath {
         return AppsPlan(items, emptyList())
     }
 
-    /**
-     * Adds a group called [name]: [heading] over its [apps], which read from the top down, as rows or as rows of the
-     * grid. From the bottom up, as [items] go: the last row first, the heading last.
-     */
-    private fun <T> group(
-        items: MutableList<AppsItem<T>>,
-        heading: AppsItem.Heading,
-        apps: List<T>,
-        name: String,
-        key: (T) -> String,
-        layout: AppsLayout,
-    ) {
-        if (layout.grid) {
-            val rows = apps.chunked(COLUMNS)
-            for (i in rows.indices.reversed()) items += AppsItem.Cells(rows[i], "c:$name:$i")
-        } else {
-            for (i in apps.indices.reversed()) items += AppsItem.Row(apps[i], i, apps.size, "a:" + key(apps[i]))
-        }
-        items += heading
+    /** Adds [apps], a group of the page called [group], from the top: as rows, or as rows of the grid. */
+    private fun <T> add(items: MutableList<AppsItem<T>>, apps: List<T>, group: String, key: (T) -> String, layout: AppsLayout) {
+        if (layout.grid) apps.chunked(COLUMNS).forEachIndexed { i, row -> items += AppsItem.Cells(row, "c:$group:$i") }
+        else apps.forEachIndexed { i, app -> items += AppsItem.Row(app, i, apps.size, "a:" + key(app)) }
     }
 
     /** An app found by a search: how well it matches ([tier], best 0) and its name in lower case, for the order. */

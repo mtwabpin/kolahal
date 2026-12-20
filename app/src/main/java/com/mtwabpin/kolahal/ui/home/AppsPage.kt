@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 17:31]
+// LAST_UPDATED: [2026-12-20 Sun 17:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -52,6 +52,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -79,6 +80,7 @@ import com.mtwabpin.kolahal.ui.ActionSheet
 import com.mtwabpin.kolahal.ui.NoMatchNote
 import com.mtwabpin.kolahal.ui.SearchField
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
+import com.mtwabpin.kolahal.ui.theme.page
 import com.mtwabpin.kolahal.ui.theme.Term
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
@@ -103,14 +105,17 @@ private val CELL_ICON = 48.dp
 /**
  * Lab's Apps page (`lab.apps-page`), a page of home in the GUI style: every app that can open, A–Z, in the
  * app selector's order, hidden apps and a locked private space's left out ([AppsPageMath]).
- * - It runs bottom-up, as the log does, so what is used most is in thumb reach: `#` and A right above the search
- *   field, Z above them, and the work profile's apps, then the private space's, at the very top under headings of
- *   their own. It opens at the bottom. Each letter's heading is over its apps, which read from the top down.
+ * - From the top: `#` and A, down to Z, then the work profile's apps and the private space's under headings of their
+ *   own. It opens with A's heading at the top. Above it is room ([AppsItem.Room]): the page can be pulled down until
+ *   its first rows are about the middle of the screen, in thumb reach, and stays where the finger leaves it.
  * - `lab.apps-layout` lays them out: a row for each under its letter, a grid under each letter, or one grid.
- * - The A–Z strip at the edge (`selector.side`'s), in the lower part of the page, glides the page to a letter's
- *   apps, which land at the bottom, above the search field ([LetterStrip]).
- * - Search apps, at the bottom, keeps the apps whose names match as one types, the best right above the field;
- *   Enter opens it. The keyboard comes up only for a tap on the field. Leaving the page empties it.
+ * - The A–Z strip at the edge (`selector.side`'s), in the lower part of the page, A at its top, glides the page to a
+ *   letter: its heading comes to about the middle of the screen, its apps under it toward the field ([LetterStrip]).
+ * - Search apps, at the bottom, keeps the apps whose names match as one types, in a list of their own that runs
+ *   bottom-up: the best right above the field. Enter opens it. The keyboard comes up only for a tap on the field.
+ *   Clearing it shows the page again; leaving the page empties it and takes the page back to its top.
+ * - The page's ground is the log's: the phone's wallpaper shows through it as much as `log.wallpaper` says. The rows
+ *   and the field keep their own colors.
  * - A tap opens an app; a long-press opens the menu an app has everywhere ([TerminalViewModel.appActions]).
  * [shown] is whether home has settled on this page.
  */
@@ -119,6 +124,8 @@ internal fun AppsPage(vm: TerminalViewModel, shown: Boolean) {
     val version by vm.config.version.collectAsStateWithLifecycle()
     val layout = remember(version) { AppsLayout.of(vm.config[Keys.LAB_APPS_LAYOUT]) }
     val left = remember(version) { vm.config[Keys.SELECTOR_SIDE] == "left" }
+    // As faint as the log's page draws its color over the wallpaper.
+    val wallpaper = remember(version) { vm.config[Keys.LOG_WALLPAPER] }
     // The apps the selector lists: without a locked private space's (AppRepository.apps), and without hidden ones.
     val all by vm.apps.collectAsStateWithLifecycle()
     val apps = remember(all) { all.filter { !it.hidden } }
@@ -126,27 +133,37 @@ internal fun AppsPage(vm: TerminalViewModel, shown: Boolean) {
     val found = remember(apps, query) {
         AppsPageMath.search(apps, query, { it.lower }, { it.words }, { it.profile.kind })
     }
-    val plan = remember(apps, found, layout) {
-        if (found != null) AppsPageMath.found(found, { it.key }, layout)
-        else AppsPageMath.plan(apps, { it.label }, { it.key }, { it.profile.kind }, layout)
-    }
-    val list = rememberLazyListState()
+    val plan = remember(apps, layout) { AppsPageMath.plan(apps, { it.label }, { it.key }, { it.profile.kind }, layout) }
+    val results = remember(found, layout) { found?.let { AppsPageMath.found(it, { app -> app.key }, layout) } }
+    // The page, from the top; it opens past its room, with A's heading at the top.
+    val list = rememberLazyListState(initialFirstVisibleItemIndex = 1)
+    // The search's matches, bottom-up: item 0, the best, at the bottom.
+    val resultList = rememberLazyListState()
     val scope = rememberCoroutineScope()
-    // The list is bottom-up: item 0 is at the bottom. What is typed shows its best match there, above the field.
-    LaunchedEffect(query) { list.scrollToItem(0) }
+    // What is typed shows its best match at the bottom, above the field.
+    LaunchedEffect(query) { resultList.scrollToItem(0) }
+    // The apps come after the page is first drawn: then it goes past its room, once.
+    var opened by remember { mutableStateOf(false) }
+    LaunchedEffect(plan.items.isEmpty()) {
+        if (!opened && plan.items.isNotEmpty()) {
+            list.scrollToItem(plan.start)
+            opened = true
+        }
+    }
     // The glide to the letter under the thumb. A newer letter stops the one under way, so a fast slide never queues.
     var glide by remember { mutableStateOf<Job?>(null) }
     val keyboard = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
     var focused by remember { mutableStateOf(false) }
     // The keyboard up on the log stays there for the prompt: coming here, it goes down until the field is tapped.
-    // Leaving, the field lets go of the focus and empties.
+    // Leaving, the field lets go of the focus and empties, and the page goes back to its top.
     LaunchedEffect(shown) {
         if (shown) {
             if (!focused) keyboard?.hide()
         } else {
             if (focused) focusManager.clearFocus()
             query = ""
+            if (plan.items.isNotEmpty()) list.scrollToItem(plan.start)
         }
     }
 
@@ -175,11 +192,14 @@ internal fun AppsPage(vm: TerminalViewModel, shown: Boolean) {
     }
 
     GuiTheme {
+        // No color of its own: the ground is the log's, over the wallpaper (Modifier.page).
         Surface(
             Modifier
                 .fillMaxSize()
+                .page(wallpaper = wallpaper)
                 .testTag("apps-page"),
-            color = MaterialTheme.colorScheme.background,
+            color = Color.Transparent,
+            contentColor = MaterialTheme.colorScheme.onBackground,
         ) {
             Column(
                 Modifier
@@ -187,30 +207,37 @@ internal fun AppsPage(vm: TerminalViewModel, shown: Boolean) {
                     .systemBarsPadding()
                     .imePadding()
             ) {
-                Box(
+                BoxWithConstraints(
                     Modifier
                         .weight(1f)
                         .fillMaxWidth()
                 ) {
+                    // Room on the strip's side, so no name runs under it.
+                    val padding = PaddingValues.Absolute(
+                        left = if (left) STRIP_W else 12.dp,
+                        right = if (left) 12.dp else STRIP_W,
+                        top = 8.dp,
+                        bottom = 8.dp,
+                    )
+                    val room = maxHeight / 2
+                    val shownPlan = results ?: plan
                     LazyColumn(
-                        state = list,
-                        // Bottom-up, as the log: the first item at the bottom, by the search field.
-                        reverseLayout = true,
-                        // Room on the strip's side, so no name runs under it.
-                        contentPadding = PaddingValues.Absolute(
-                            left = if (left) STRIP_W else 12.dp,
-                            right = if (left) 12.dp else STRIP_W,
-                            top = 8.dp,
-                            bottom = 8.dp,
-                        ),
+                        state = if (results != null) resultList else list,
+                        // The matches run bottom-up, the best by the field; the page runs from the top.
+                        reverseLayout = results != null,
+                        contentPadding = padding,
                         // A few matches sit at the bottom, above the field, not at the top.
-                        verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap, Alignment.Bottom),
+                        verticalArrangement = Arrangement.spacedBy(
+                            ListItemDefaults.SegmentedGap,
+                            if (results != null) Alignment.Bottom else Alignment.Top,
+                        ),
                         modifier = Modifier
                             .fillMaxSize()
-                            .testTag("apps-list"),
+                            .testTag(if (results != null) "apps-results" else "apps-list"),
                     ) {
-                        items(plan.items, key = { it.key }, contentType = { it::class }) { item ->
+                        items(shownPlan.items, key = { it.key }, contentType = { it::class }) { item ->
                             when (item) {
+                                AppsItem.Room -> Spacer(Modifier.height(room).testTag("apps-room"))
                                 is AppsItem.Heading -> AppsHeading(item)
                                 is AppsItem.Row -> AppRow(item.app, item.index, item.count, { launch(item.app) }, { openMenu(item.app) })
                                 is AppsItem.Cells -> AppCells(item.apps, ::launch, ::openMenu)
@@ -224,7 +251,7 @@ internal fun AppsPage(vm: TerminalViewModel, shown: Boolean) {
                         left,
                         onLetter = { i ->
                             glide?.cancel()
-                            glide = scope.launch { list.glideTo(plan.letters[i].second) }
+                            glide = scope.launch { list.glideToMiddle(plan.letters[i].second) }
                         },
                     )
                 }
@@ -317,15 +344,21 @@ private fun AppCell(app: AppEntry, modifier: Modifier, onClick: () -> Unit, onLo
 }
 
 /**
- * Glides the bottom-up list to the item at [index], so it lands at the bottom, above the search field: with the app
- * selector's spring ([GLIDE]) when it is in view, else Compose's own animated scroll, which jumps close first. A
- * scroll started later (the next letter) stops this one: the list follows the newest.
+ * Glides the page so the item at [index] (a letter's heading) comes to about the middle of the list, its apps under
+ * it toward the search field: with the app selector's spring ([GLIDE]) when it is in view; else Compose's own animated
+ * scroll takes it to the top first, which jumps close on the way, and the spring brings it down to the middle. The
+ * room above the first heading lets A and B come to the middle too; the last letters stop where the page ends. A
+ * scroll started later (the next letter) stops this one: the page follows the newest.
  */
-private suspend fun LazyListState.glideTo(index: Int) {
+private suspend fun LazyListState.glideToMiddle(index: Int) {
+    val middle = layoutInfo.viewportSize.height / 2
     val item = layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }
-    // An item's offset is along the list's own direction, from its start: here from the bottom, as the scroll is.
-    if (item != null) animateScrollBy(item.offset.toFloat(), GLIDE)
-    else animateScrollToItem(index)
+    if (item != null) {
+        animateScrollBy((item.offset - middle).toFloat(), GLIDE)
+    } else {
+        animateScrollToItem(index)
+        animateScrollBy(-middle.toFloat(), GLIDE)
+    }
 }
 
 /** The share of the page's height the A–Z strip takes, from the bottom up: the part the thumb reaches. */
@@ -336,10 +369,10 @@ private val STRIP_MIN = 200.dp
 
 /**
  * The A–Z strip at the page's edge, on the side `selector.side` puts the app selector, in thumb reach: in the lower
- * part of the page ([STRIP_SHARE]), from just above the search field up. It runs as the list does, bottom-up: the
- * first of the [letters] (`#` or A) at its bottom, Z at its top, each with the same stretch, as
- * `selector.browse letters` has them ([SelectorMath.letterMiddles]). Sliding on it glides the page to the letter's
- * apps ([onLetter], the letter's index), with a tick at each letter and the letter big in a bubble beside the thumb.
+ * part of the page ([STRIP_SHARE]), from just above the search field up. It runs as the page does, from the top: the
+ * first of the [letters] (`#` or A) at its top, Z at its bottom, each with the same stretch, as
+ * `selector.browse letters` has them ([SelectorMath.letterMiddles]). Sliding on it glides the page to the letter
+ * ([onLetter], the letter's index), with a tick at each letter and the letter big in a bubble beside the thumb.
  * It takes every touch it gets, so home never turns the page under it. Simpler than the app selector's strip, which
  * also opens and moves its own list: only its maths and its spring are shared.
  */
@@ -358,12 +391,11 @@ private fun LetterStrip(letters: List<Char>, left: Boolean, onLetter: (Int) -> U
         val pageH = constraints.maxHeight.toFloat()
         val stripH = maxOf(pageH * STRIP_SHARE, with(density) { STRIP_MIN.toPx() }).coerceAtMost(pageH)
         val stripTop = pageH - stripH
-        // Each letter at its stretch's middle, the first at the bottom; on a short strip (the keyboard up), letters that
-        // don't fit are left out. The places are worked out from the top, Z first, as labelPositions wants them.
+        // Each letter at its stretch's middle, the first at the top; on a short strip (the keyboard up), letters that
+        // don't fit are left out.
         val ys = remember(count, stripH, letterPx) {
-            val fromTop = SelectorMath.letterMiddles(count).map { it * stripH }.toFloatArray()
-            val placed = SelectorMath.labelPositions(fromTop, letterPx, letterPx / 2, stripH - letterPx / 2)
-            FloatArray(count) { placed[count - 1 - it] }
+            val wanted = SelectorMath.letterMiddles(count).map { it * stripH }.toFloatArray()
+            SelectorMath.labelPositions(wanted, letterPx, letterPx / 2, stripH - letterPx / 2)
         }
         Box(
             Modifier
@@ -381,8 +413,7 @@ private fun LetterStrip(letters: List<Char>, left: Boolean, onLetter: (Int) -> U
                         var current = -1
                         fun at(y: Float) {
                             touchY = y
-                            // The strip's letters go up: the bottom is the first.
-                            val pos = SelectorMath.alongLetters(1f - y / size.height, count)
+                            val pos = SelectorMath.alongLetters(y / size.height, count)
                             val next = SelectorMath.letterAt(pos, current, count)
                             if (next != current && next >= 0) {
                                 current = next

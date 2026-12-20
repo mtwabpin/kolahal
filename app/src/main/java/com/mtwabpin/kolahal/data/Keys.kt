@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 17:16]
+// LAST_UPDATED: [2026-12-20 Sun 17:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -1014,7 +1014,7 @@ object Keys {
     val LAB_APPS_PAGE = ConfigKey.Bool(
         "lab.apps-page",
         false,
-        "A page of all your apps, right of the log: swipe to it. apps in Page order (home.pages) puts it elsewhere.\nIn the GUI style only"
+        "A page of all your apps, right of the log: swipe to it. apps in Page order (home.pages) puts it elsewhere.\nThe wallpaper shows through it as through the log (log.wallpaper). In the GUI style only"
     )
 
     /** How Lab's Apps page shows the apps ([LAB_APPS_PAGE]): rows under letters, icons under letters, or one grid of icons. */
