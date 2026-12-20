@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 00:48]
+// LAST_UPDATED: [2026-12-20 Sun 21:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -300,12 +300,35 @@ object LogCorpus {
         ) + LogContext.ITEM
     )
 
+    /** A script's line with a pill and a link button (`style = "link"`). */
+    val linkButtons = line(
+        "a pill and a link button",
+        LogKind.SCRIPT,
+        "no cap",
+        "urban",
+        mapOf(
+            LogContext.SCRIPT to "urban",
+            LogContext.ACTIONS to "[[\"Copy\",\"copy 1\"],[\"Next definition\",\"--next 2 no cap\",null,false,\"link\"]]"
+        )
+    )
+    val linkDone = line(
+        "a link button that was tapped",
+        LogKind.SCRIPT,
+        "no cap",
+        "urban",
+        mapOf(
+            LogContext.SCRIPT to "urban",
+            LogContext.ACTIONS to "[[\"Copy\",\"copy 1\"],[\"Next definition\",\"--next 2 no cap\",null,false,\"link\"]]",
+            LogContext.ACTION_DONE to "1"
+        )
+    )
+
     /** Every line, in the order they were logged. */
     val all: List<Line> = listOf(
         command, output, details, styledOutput, aligned, linked, info, profileTag, error, builtInBar,
         statsAlone, outputTable, twoColumns, twoColumnsBar, nameColumns, apps, call, contact, runs,
         scriptLine, heading, listBody, styles, table, bars, ranges, bar, stats, chart, untitled,
-        picture, buttons, buttonDone, notification, item, long, feedItem,
+        picture, buttons, buttonDone, notification, item, long, feedItem, linkButtons, linkDone,
     )
 
     /** [line]'s row, as the log builds it on its own, or with the flags given. */

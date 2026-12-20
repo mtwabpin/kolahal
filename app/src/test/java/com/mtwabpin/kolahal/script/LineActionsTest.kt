@@ -1,0 +1,65 @@
+// LAST_UPDATED: [2026-12-20 Sun 21:18]
+// REVIEWED: no
+package com.mtwabpin.kolahal.script
+
+import com.mtwabpin.kolahal.data.LineButton
+import com.mtwabpin.kolahal.data.LogContext
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** How a script's `ctx.actions` are read and stored ([HostApi.lineActions]), as the engines pass them: lists and maps. */
+class LineActionsTest {
+    private fun stored(raw: Any?) = HostApi.lineActions(raw, redact = { it })
+
+    private fun refused(raw: Any?): String =
+        assertThrows(IllegalArgumentException::class.java) { stored(raw) }.message.orEmpty()
+
+    @Test
+    fun aPillStoresAsBefore() {
+        assertEquals(
+            """[["Snooze 30 min","snooze 30"],["Done","done"]]""",
+            stored(listOf(listOf("Snooze 30 min", "snooze 30"), mapOf("label" to "Done", "args" to "done"))),
+        )
+        // "button" is the pill, written out: it stores no style.
+        assertEquals(
+            """[["Done","done"]]""",
+            stored(listOf(mapOf("label" to "Done", "args" to "done", "style" to "button"))),
+        )
+    }
+
+    @Test
+    fun aLinkStoresItsStyleAfterFormAndDanger() {
+        val json = stored(
+            listOf(
+                listOf("Copy", "copy 1"),
+                mapOf("label" to "Next definition", "args" to "--next 2 no cap", "style" to "link"),
+            )
+        )
+        assertEquals("""[["Copy","copy 1"],["Next definition","--next 2 no cap",null,false,"link"]]""", json)
+        assertEquals(
+            listOf(LineButton("Copy", "copy 1"), LineButton("Next definition", "--next 2 no cap", link = true)),
+            LogContext.buttonsOf(LogContext(mapOf(LogContext.ACTIONS to json!!))),
+        )
+        // With danger, the link still comes fifth.
+        assertEquals(
+            """[["Remove","rm 3",null,true,"link"]]""",
+            stored(listOf(mapOf("label" to "Remove", "args" to "rm 3", "danger" to true, "style" to "link"))),
+        )
+    }
+
+    @Test
+    fun aStyleThatIsntOneSaysWhichWork() {
+        val e = refused(listOf(listOf("A", "a"), mapOf("label" to "B", "args" to "b", "style" to "chip")))
+        assertTrue(e, e.startsWith("ctx.actions: button 2: style must be \"button\" or \"link\""))
+        assertTrue(e, "'chip'" in e)
+        assertTrue(refused(listOf(mapOf("label" to "B", "style" to true))).contains("style must be"))
+    }
+
+    @Test
+    fun styleIsANamedField() {
+        val e = refused(listOf(mapOf("label" to "B", "stlye" to "link")))
+        assertTrue(e, e.startsWith("ctx.actions: button 1: no field 'stlye'; use label, args, form, danger, style"))
+    }
+}

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 19:26]
+// LAST_UPDATED: [2026-12-20 Sun 21:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -530,16 +530,20 @@ private const val STAT_BIG = 1.9f
 private const val STAT_SMALL = 1.3f
 
 /**
- * Buttons under a script's line (`ctx.actions`), as tonal pills: the accent color on a light shade
- * of it, in the phone's font. A tap runs the line's script with the button's arguments
- * ([onAction]). Once one was tapped ([com.mtwabpin.kolahal.data.LogContext.ACTION_DONE]), only it
- * shows ([LineModel.buttons]), muted, with a ✓, so it can't run twice.
+ * Buttons under a script's line (`ctx.actions`), in one row that wraps. A button is a tonal pill:
+ * the accent color on a light shade of it, in the phone's font. A link button (`style = "link"`)
+ * is its label as the log's links look, underlined in the link color, in the line's own font and
+ * size ([lineStyle]), with no background; its touch target is 48 dp tall all the same. A tap runs
+ * the line's script with the button's arguments ([onAction]). Once one was tapped
+ * ([com.mtwabpin.kolahal.data.LogContext.ACTION_DONE]), only it shows ([LineModel.buttons]),
+ * muted, with a ✓, so it can't run twice.
  */
 @Composable
 internal fun ActionPills(
     entry: com.mtwabpin.kolahal.data.LogEntry,
     buttons: List<LineModel.Button>,
-    onAction: (com.mtwabpin.kolahal.data.LogEntry, Int) -> Unit
+    onAction: (com.mtwabpin.kolahal.data.LogEntry, Int) -> Unit,
+    lineStyle: TextStyle = Term.text,
 ) {
     val dark = Term.bg.luminance() < 0.5f
     val accent = Term.prompt
@@ -549,26 +553,45 @@ internal fun ActionPills(
         fontSize = (Term.fontSize - 1).sp,
         fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
     )
+    // A link's 48 dp is mostly room around its text, so a row with one needs no padding of its own:
+    // its text sits about as far under the line as a pill's.
+    val links = buttons.any { it.link }
     androidx.compose.foundation.layout.FlowRow(
         Modifier
-            .padding(top = 6.dp, bottom = 2.dp)
+            .padding(top = if (links) 0.dp else 6.dp, bottom = if (links) 0.dp else 2.dp)
             .testTag("line-actions"),
-        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
-        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(if (links) 14.dp else 8.dp),
+        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(if (links) 0.dp else 6.dp),
+        itemVerticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
     ) {
         buttons.forEach { pill ->
             val tapped = pill.done
             val label = pill.label
-            Box(
+            val tap = if (tapped) Modifier else Modifier.clickable(
+                role = Role.Button,
+                onClickLabel = label
+            ) { onAction(entry, pill.index) }
+            if (pill.link) Box(
+                Modifier
+                    .heightIn(min = LINK_TOUCH)
+                    .then(tap)
+                    .testTag("line-action-${pill.index}"),
+                contentAlignment = androidx.compose.ui.Alignment.CenterStart,
+            ) {
+                LogText(
+                    if (tapped) "✓ $label" else label,
+                    style = if (tapped) lineStyle.copy(color = Term.dim) else lineStyle.copy(
+                        color = Term.link,
+                        textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline,
+                    ),
+                    maxLines = 1
+                )
+            } else Box(
                 Modifier
                     .heightIn(min = 34.dp)
                     .clip(shape)
                     .background(accent.copy(alpha = if (tapped) 0.08f else if (dark) 0.22f else 0.14f))
-                    .then(
-                        if (tapped) Modifier else Modifier.clickable(
-                            role = Role.Button,
-                            onClickLabel = label
-                        ) { onAction(entry, pill.index) })
+                    .then(tap)
                     .padding(horizontal = 14.dp)
                     .testTag("line-action-${pill.index}"),
                 contentAlignment = androidx.compose.ui.Alignment.Center,
@@ -582,6 +605,9 @@ internal fun ActionPills(
         }
     }
 }
+
+/** How tall a link button under a line is: its touch target, with room around its text that shows nothing. */
+private val LINK_TOUCH = 48.dp
 
 
 /**

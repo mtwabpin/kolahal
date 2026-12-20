@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 21:01]
+// LAST_UPDATED: [2026-12-20 Sun 21:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -42,6 +42,22 @@ class LineButtonsTest {
         )
         // The older reader sees each as its label and args.
         assertEquals(listOf("Snooze" to "snooze", "Delete" to "delete 3"), LogContext.actionsOf(ctx(json)))
+    }
+
+    /** A link button keeps its style as a fifth element; a line from before styles has none, and its buttons are pills. */
+    @Test
+    fun aLinkButtonAndOlderLines() {
+        val c = ctx("""[["Copy","copy 1"],["Next definition","--next 2 no cap",null,false,"link"]]""")
+        assertEquals(
+            listOf(LineButton("Copy", "copy 1"), LineButton("Next definition", "--next 2 no cap", link = true)),
+            LogContext.buttonsOf(c),
+        )
+        assertEquals(listOf("Copy" to "copy 1", "Next definition" to "--next 2 no cap"), LogContext.actionsOf(c))
+        // A style it doesn't know is a pill, and so are the four-element buttons older lines keep.
+        assertEquals(
+            listOf(LineButton("A", "a", danger = true), LineButton("B", "b")),
+            LogContext.buttonsOf(ctx("""[["A","a",null,true],["B","b",null,false,"chip"]]""")),
+        )
     }
 
     @Test

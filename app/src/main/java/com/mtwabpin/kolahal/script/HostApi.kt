@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 19:05]
+// LAST_UPDATED: [2026-12-20 Sun 21:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -394,61 +394,12 @@ class HostApi(
     fun now(): TimeFormats.Now = TimeFormats.Now.system(clock24)
 
     /**
-     * `ctx.actions`, as stored ([LogContext.ACTIONS]): up to [MAX_ACTIONS] buttons, each
-     * `{ label, args }`, or with names, `{ label = …, args = …, form = …, danger = … }`. A tap runs
-     * this script again with the args (and `event.name` "action"); with a form, a sheet asks for its
-     * values first, read as a widget's form is ([WidgetParser.lineForm]). So they are kept only for a
-     * saved script's line; code typed at the prompt has no script to run. Anything else is an error
-     * that says what to pass.
+     * `ctx.actions`, as stored ([LogContext.ACTIONS]), for a saved script's line only: code typed at
+     * the prompt has no script for a tap to run. [lineActions] reads them.
      */
     private fun actionsJson(raw: Any?): String? {
         if (raw == null || scriptId == null) return null
-        val bad = "ctx.actions expects a list of buttons, each { label, args }"
-        val list = Json.listOrNull(raw) ?: throw IllegalArgumentException(bad)
-        if (list.size > MAX_ACTIONS) throw IllegalArgumentException("ctx.actions: at most $MAX_ACTIONS buttons")
-        fun text(v: Any?) = when (v) {
-            null -> ""
-            is Double -> Json.numberText(v)
-            else -> v.toString()
-        }.replace('\n', ' ').trim()
-
-        val buttons = list.mapIndexed { i, b ->
-            // A pair, { "Snooze", "snooze 30" }, or a table with names.
-            val named = b as? Map<*, *>
-            val pair = if (named == null) b as? List<*> ?: throw IllegalArgumentException(bad) else null
-            val at = "button ${i + 1}: "
-            if (named != null) {
-                val unknown = named.keys.map { it.toString() }.filter { it !in ACTION_FIELDS }
-                if (unknown.isNotEmpty()) throw IllegalArgumentException(
-                    "ctx.actions: ${at}no field ${unknown.joinToString { "'${it.take(24)}'" }}; use ${ACTION_FIELDS.joinToString()}"
-                )
-            }
-            val label = StyledText.strip(text(named?.get("label") ?: pair?.getOrNull(0))).takeIf { it.isNotEmpty() }
-                ?: throw IllegalArgumentException("ctx.actions: each button needs a label")
-            val args = text(named?.get("args") ?: pair?.getOrNull(1)).take(MAX_ACTION_ARGS)
-            val form = named?.let { WidgetParser.lineForm(it["form"], at, ::redact) }
-            val danger = named?.get("danger")?.let {
-                it as? Boolean ?: throw IllegalArgumentException("ctx.actions: ${at}danger must be true or false")
-            } ?: false
-            storedAction(label, args, form, danger)
-        }
-        return storedActions(buttons, "ctx.actions")
-    }
-
-    /** One button under a line as [LogContext.ACTIONS] keeps it. A plain button is a pair, label and args; a form or danger adds two. */
-    private fun storedAction(label: String, args: String, form: WidgetForm?, danger: Boolean): List<Any?> =
-        listOf<Any?>(label.take(MAX_ACTION_LABEL), args) +
-                if (form != null || danger) listOf(form?.let(WidgetJson::formMap), danger) else emptyList()
-
-    /** [buttons], each a [storedAction], as [LogContext.ACTIONS] keeps them; null for none. Too long is an error that names [call]. */
-    private fun storedActions(buttons: List<List<Any?>>, call: String): String? {
-        if (buttons.isEmpty()) return null
-        val json = Json.stringify(buttons)
-        // A line's context keeps a quarter of a field ([lineOf]): past that, a form would be cut and lost.
-        if (json.length > LogRepository.MAX_FIELD / 4) throw IllegalArgumentException(
-            "$call: the buttons and their forms are over ${LogRepository.MAX_FIELD / 4} characters\nKeep notIn lists short"
-        )
-        return json
+        return lineActions(raw, ::redact)
     }
 
     /**
@@ -1492,6 +1443,75 @@ class HostApi(
     }
 
     companion object {
+        /**
+         * `ctx.actions`, as stored ([LogContext.ACTIONS]): up to [MAX_ACTIONS] buttons, each
+         * `{ label, args }`, or with names, `{ label = …, args = …, form = …, danger = …, style = … }`.
+         * A tap runs the script again with the args (and `event.name` "action"); with a form, a sheet
+         * asks for its values first, read as a widget's form is ([WidgetParser.lineForm]), with
+         * [redact] masking secrets in it. The style "link" draws the button as a link in the log's
+         * own font ([ACTION_STYLES]). Anything else is an error that says what to pass.
+         */
+        internal fun lineActions(raw: Any?, redact: (String) -> String): String? {
+            if (raw == null) return null
+            val bad = "ctx.actions expects a list of buttons, each { label, args }"
+            val list = Json.listOrNull(raw) ?: throw IllegalArgumentException(bad)
+            if (list.size > MAX_ACTIONS) throw IllegalArgumentException("ctx.actions: at most $MAX_ACTIONS buttons")
+            fun text(v: Any?) = when (v) {
+                null -> ""
+                is Double -> Json.numberText(v)
+                else -> v.toString()
+            }.replace('\n', ' ').trim()
+
+            val buttons = list.mapIndexed { i, b ->
+                // A pair, { "Snooze", "snooze 30" }, or a table with names.
+                val named = b as? Map<*, *>
+                val pair = if (named == null) b as? List<*> ?: throw IllegalArgumentException(bad) else null
+                val at = "button ${i + 1}: "
+                if (named != null) {
+                    val unknown = named.keys.map { it.toString() }.filter { it !in ACTION_FIELDS }
+                    if (unknown.isNotEmpty()) throw IllegalArgumentException(
+                        "ctx.actions: ${at}no field ${unknown.joinToString { "'${it.take(24)}'" }}; use ${ACTION_FIELDS.joinToString()}"
+                    )
+                }
+                val label = StyledText.strip(text(named?.get("label") ?: pair?.getOrNull(0))).takeIf { it.isNotEmpty() }
+                    ?: throw IllegalArgumentException("ctx.actions: each button needs a label")
+                val args = text(named?.get("args") ?: pair?.getOrNull(1)).take(MAX_ACTION_ARGS)
+                val form = named?.let { WidgetParser.lineForm(it["form"], at, redact) }
+                val danger = named?.get("danger")?.let {
+                    it as? Boolean ?: throw IllegalArgumentException("ctx.actions: ${at}danger must be true or false")
+                } ?: false
+                val link = when (val style = named?.get("style")) {
+                    null, "button" -> false
+                    LINK_STYLE -> true
+                    else -> throw IllegalArgumentException(
+                        "ctx.actions: ${at}style must be ${ACTION_STYLES.joinToString(" or ") { "\"$it\"" }}, not '${style.toString().take(24)}'"
+                    )
+                }
+                storedAction(label, args, form, danger, link)
+            }
+            return storedActions(buttons, "ctx.actions")
+        }
+
+        /**
+         * One button under a line as [LogContext.ACTIONS] keeps it. A plain button is a pair, label and
+         * args; a form or danger adds two; a link adds a fifth, "link", after those two.
+         */
+        internal fun storedAction(label: String, args: String, form: WidgetForm?, danger: Boolean, link: Boolean = false): List<Any?> =
+            listOf<Any?>(label.take(MAX_ACTION_LABEL), args) +
+                    (if (form != null || danger || link) listOf(form?.let(WidgetJson::formMap), danger) else emptyList()) +
+                    (if (link) listOf(LINK_STYLE) else emptyList())
+
+        /** [buttons], each a [storedAction], as [LogContext.ACTIONS] keeps them; null for none. Too long is an error that names [call]. */
+        internal fun storedActions(buttons: List<List<Any?>>, call: String): String? {
+            if (buttons.isEmpty()) return null
+            val json = Json.stringify(buttons)
+            // A line's context keeps a quarter of a field ([lineOf]): past that, a form would be cut and lost.
+            if (json.length > LogRepository.MAX_FIELD / 4) throw IllegalArgumentException(
+                "$call: the buttons and their forms are over ${LogRepository.MAX_FIELD / 4} characters\nKeep notIn lists short"
+            )
+            return json
+        }
+
         /** The longest a request may ask to wait (`timeout`), in seconds. */
         const val MAX_REQUEST_TIMEOUT_S = 60L
 
@@ -1608,7 +1628,11 @@ class HostApi(
         const val MAX_ACTION_ARGS = 200
 
         /** The fields of a button written with names, in `ctx.actions`. */
-        val ACTION_FIELDS = listOf("label", "args", "form", "danger")
+        val ACTION_FIELDS = listOf("label", "args", "form", "danger", "style")
+
+        /** The styles of a button under a line: "button", a tonal pill (the default), or "link", text like the log's links. */
+        val ACTION_STYLES = listOf("button", LINK_STYLE)
+        const val LINK_STYLE = "link"
 
         /** The longest message `form.error` hands to the sheet; the rest is cut. */
         const val MAX_REFUSAL = 200

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 19:26]
+// LAST_UPDATED: [2026-12-20 Sun 21:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -1074,6 +1074,97 @@ class LogLineTest {
             hasText("Snooze 30 min") and hasAnyAncestor(hasTestTag("line-${done.id}")),
             useUnmergedTree = true
         ).assertCountEquals(0)
+    }
+
+    /** The style a part's text is drawn in, as its layout has it. */
+    private fun SemanticsNodeInteraction.textStyle(): androidx.compose.ui.text.TextStyle {
+        val results = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+        fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action?.invoke(results)
+        return results.single().layoutInput.style
+    }
+
+    /**
+     * A pill and a link button (`style = "link"`) share the row under a line. The link is drawn in
+     * the line's own font, in the link color and underlined, with no pill around it, and is 48 dp
+     * tall to tap; a tap on it reaches onAction. Tapped, it shows alone as `✓` and its label, muted,
+     * not underlined, and can't be tapped again.
+     */
+    @Test
+    fun aLinkButtonShowsBesideAPill() {
+        val actions = """[["Copy","copy 1"],["Next definition","--next 2 no cap",null,false,"link"]]"""
+        val e = entry(
+            "no cap",
+            LogKind.SCRIPT,
+            source = "urban",
+            ctx = mapOf(LogContext.SCRIPT to "urban", LogContext.ACTIONS to actions)
+        )
+        val done = entry(
+            "no cap",
+            LogKind.SCRIPT,
+            source = "urban",
+            ctx = mapOf(
+                LogContext.SCRIPT to "urban",
+                LogContext.ACTIONS to actions,
+                LogContext.ACTION_DONE to "1"
+            )
+        )
+        val pressed = CopyOnWriteArrayList<Pair<Long, Int>>()
+        show {
+            for (x in listOf(e, done)) LogLine(
+                row(x),
+                TimeMode.OFF,
+                TIMES,
+                false,
+                topGap = 0.dp,
+                indents = INDENTS,
+                highlighted = false,
+                apps = { emptyList() },
+                onTap = { tapped += it },
+                onLongPress = {},
+                onAppTap = {},
+                onAppLongPress = {},
+                onAction = { l, i -> pressed += l.id to i },
+            )
+        }
+        fun action(x: LogEntry, i: Int) = compose.onNode(
+            hasTestTag("line-action-$i") and hasAnyAncestor(hasTestTag("line-${x.id}")),
+            useUnmergedTree = true
+        )
+        action(e, 0).assertExists()
+        action(e, 1).assertExists()
+        // The pill keeps the phone's font in the accent color; the link is the line's font, as a link.
+        val pill = part(e, "Copy").textStyle()
+        assertEquals(Term.prompt, pill.color)
+        val link = part(e, "Next definition").textStyle()
+        assertEquals(Term.link, link.color)
+        assertEquals(androidx.compose.ui.text.style.TextDecoration.Underline, link.textDecoration)
+        assertEquals(Term.text.fontFamily, link.fontFamily)
+        assertEquals(Term.text.fontSize, link.fontSize)
+        val linkBox = action(e, 1).getUnclippedBoundsInRoot()
+        assertTrue("$linkBox", linkBox.bottom - linkBox.top >= 48.dp)
+        // No pill behind the link: the room above its text is one color, unlike the top of the pill.
+        val pixels = action(e, 1).captureToImage().toPixelMap()
+        val pillPixels = action(e, 0).captureToImage().toPixelMap()
+        assertEquals(pixels[pixels.width - 2, 1], pixels[1, 1])
+        assertTrue("the pill has a background", pillPixels[pillPixels.width / 2, 2] != pixels[1, 1])
+
+        action(e, 1).performClick()
+        compose.waitForIdle()
+        assertEquals(listOf(e.id to 1), pressed.toList())
+        assertTrue("the line's own tap didn't run: $tapped", tapped.isEmpty())
+
+        val tappedLink = part(done, "✓ Next definition")
+        tappedLink.assertExists()
+        val doneStyle = tappedLink.textStyle()
+        assertEquals(Term.dim, doneStyle.color)
+        assertTrue(doneStyle.textDecoration != androidx.compose.ui.text.style.TextDecoration.Underline)
+        compose.onAllNodes(
+            hasText("Copy") and hasAnyAncestor(hasTestTag("line-${done.id}")),
+            useUnmergedTree = true
+        ).assertCountEquals(0)
+        action(done, 1).performClick()
+        compose.waitForIdle()
+        assertEquals(listOf(e.id to 1), pressed.toList())
     }
 
     /** A person's line starts with their picture: their name's first letters without a readable photo; a call's is bigger than a contact's. */

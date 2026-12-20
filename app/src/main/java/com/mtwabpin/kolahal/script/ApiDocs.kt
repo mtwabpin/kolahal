@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 19:05]
+// LAST_UPDATED: [2026-12-20 Sun 21:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -113,7 +113,7 @@ object ApiDocs {
         ApiDoc(
             "log",
             "log(title, body?, ctx?) -> line",
-            "Append a line to the terminal: the title bold, the body muted under it; ctx.url makes it a tappable link, ctx.copy is what Copy text copies, ctx.image shows an image under it, ctx.actions puts up to 3 buttons under it that run this plugin again, ctx.gap = true puts a small space above it to start a new item of a list, ctx.mono = \"1\" keeps it in the terminal font. line.set(title, body?, ctx?) changes it in place while the plugin runs"
+            "Append a line to the terminal: the title bold, the body muted under it; ctx.url makes it a tappable link, ctx.copy is what Copy text copies, ctx.image shows an image under it, ctx.actions puts up to 3 buttons under it that run this plugin again (style = \"link\" shows one as a link), ctx.gap = true puts a small space above it to start a new item of a list, ctx.mono = \"1\" keeps it in the terminal font. line.set(title, body?, ctx?) changes it in place while the plugin runs"
         ),
         ApiDoc(
             "logs",

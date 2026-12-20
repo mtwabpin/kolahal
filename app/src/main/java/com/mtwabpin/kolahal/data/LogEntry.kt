@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 21:01]
+// LAST_UPDATED: [2026-12-20 Sun 21:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -28,7 +28,8 @@ enum class LogKind {
 /**
  * A script's button under its line ([LogContext.ACTIONS], [LogContext.buttonsOf]): its [label], the
  * [args] the script runs with, and [form] when it asks for values first ([WidgetForm]). [danger]: the
- * button removes something, so its form's button is red.
+ * button removes something, so its form's button is red. [link]: it shows as a link in the log's own
+ * font (`style = "link"`), not as a pill.
  */
 @Immutable
 data class LineButton(
@@ -36,6 +37,7 @@ data class LineButton(
     val args: String,
     val form: WidgetForm? = null,
     val danger: Boolean = false,
+    val link: Boolean = false,
 )
 
 /**
@@ -178,7 +180,9 @@ data class LogContext(val values: Map<String, String> = emptyMap()) {
          * A saved script's buttons under its line (`ctx.actions`), as JSON: `[["Snooze 30 min", "snooze 30"], …]`,
          * each a label and the arguments the script runs with when it is tapped. A button with a form
          * or `danger` has two more: its form as the stored form writes it ([WidgetJson.formMap]), or
-         * null, and true or false: `["Add", "add", { "title": …, "fields": […] }, false]`. [ACTION_DONE]
+         * null, and true or false: `["Add", "add", { "title": …, "fields": […] }, false]`. A link button
+         * (`style = "link"`) has a fifth, "link", after those two: `["More", "more", null, false, "link"]`;
+         * a pill stores no style, so lines from before styles read as pills. [ACTION_DONE]
          * is the index of the one tapped; the line then shows only that one, as done.
          */
         const val ACTIONS = "actions"
@@ -219,7 +223,7 @@ data class LogContext(val values: Map<String, String> = emptyMap()) {
                 val form = a.optJSONObject(2)?.let { o ->
                     WidgetJson.readForm(runCatching { Json.parse(o.toString()) }.getOrNull()) ?: return@mapNotNull null
                 }
-                LineButton(label, a.optString(1), form, danger = a.optBoolean(3, false))
+                LineButton(label, a.optString(1), form, danger = a.optBoolean(3, false), link = a.optString(4) == "link")
             }
         }
 

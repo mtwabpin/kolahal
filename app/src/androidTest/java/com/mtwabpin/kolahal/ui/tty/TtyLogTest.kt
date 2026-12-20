@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-29 Sun 13:35]
+// LAST_UPDATED: [2026-12-20 Sun 21:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
@@ -166,6 +166,38 @@ class TtyLogTest {
         compose.onNodeWithTag("line-$id").assert(hasWords(mark))
         compose.runOnIdle { config.set(Keys.HOME_STYLE, "gui") }
         compose.waitUntil(5_000) { textsIn(id, mark).isNotEmpty() }
+    }
+
+    /**
+     * A link button (`style = "link"`) is text on the grid: its label alone, with no brackets, so its
+     * cells are the label's; the pill beside it is `[ Copy ]`. Both are buttons under their tags.
+     */
+    @Test
+    fun aLinkButtonIsTextOnTheGrid() {
+        config.set(Keys.HOME_STYLE, "tty")
+        val id = logs.add(
+            LogKind.SCRIPT,
+            "no cap ${System.nanoTime()}",
+            "urban",
+            LogContext(
+                mapOf(
+                    LogContext.SCRIPT to "urban",
+                    LogContext.ACTIONS to """[["Copy","copy 1"],["Next definition","--next 2 no cap",null,false,"link"]]""",
+                )
+            ),
+        )
+        show()
+        waitForLine(id)
+        fun action(i: Int) = compose.onNode(
+            hasTestTag("line-action-$i") and hasAnyAncestor(hasTestTag("line-$id")),
+            useUnmergedTree = true,
+        )
+        action(0).assert(hasText("Copy"))
+        action(1).assert(hasText("Next definition"))
+        // "[ Copy ]" is 8 cells; "Next definition" is 15, with no brackets around it.
+        val pill = action(0).fetchSemanticsNode().boundsInRoot.width
+        val link = action(1).fetchSemanticsNode().boundsInRoot.width
+        assertEquals(15f / 8f, link / pill, 0.01f)
     }
 
     /** A tall line folds after `log.fold` rows; a tap on its fold row opens it, and another folds it again. */

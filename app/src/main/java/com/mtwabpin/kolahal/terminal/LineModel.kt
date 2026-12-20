@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-19 Sat 19:00]
+// LAST_UPDATED: [2026-12-20 Sun 21:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -117,8 +117,12 @@ data class LineModel(
     /** A person's picture: their name (or number), their contact photo, and whether it is the big one (a call with details). */
     data class Person(val name: String, val photo: String?, val big: Boolean)
 
-    /** A button under a script's line: its place in `ctx.actions`, its label and arguments, and whether it was the one tapped. */
-    data class Button(val index: Int, val label: String, val args: String, val done: Boolean)
+    /**
+     * A button under a script's line: its place in `ctx.actions`, its label and arguments, whether it
+     * was the one tapped, and whether it shows as a link in the log's own font (`style = "link"`)
+     * rather than as a pill.
+     */
+    data class Button(val index: Int, val label: String, val args: String, val done: Boolean, val link: Boolean = false)
 
     /** An app in an apps grid, as the line saved it. The renderer looks it up among the installed apps. */
     data class AppRef(val pkg: String, val cls: String?, val user: Long?)
@@ -485,8 +489,8 @@ internal fun lineBar(value: String?): StyledText.Meter? {
 /** The buttons that show: all of them, or once one was tapped ([LogContext.ACTION_DONE]), only it. */
 private fun buttonsOf(ctx: LogContext): List<LineModel.Button> {
     val done = ctx.values[LogContext.ACTION_DONE]?.toIntOrNull()
-    return LogContext.actionsOf(ctx).mapIndexedNotNull { i, (label, args) ->
-        if (done != null && i != done) null else LineModel.Button(i, label, args, done != null)
+    return LogContext.buttonsOf(ctx).mapIndexedNotNull { i, b ->
+        if (done != null && i != done) null else LineModel.Button(i, b.label, b.args, done != null, b.link)
     }
 }
 

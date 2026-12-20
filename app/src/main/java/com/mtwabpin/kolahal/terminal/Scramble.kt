@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 16:58]
+// LAST_UPDATED: [2026-12-20 Sun 21:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -121,7 +121,7 @@ data class Scramble(val seed: Long) {
         return out
     }
 
-    /** A script's buttons ([LogContext.ACTIONS]) with each label and its arguments scrambled. */
+    /** A script's buttons ([LogContext.ACTIONS]) with each label and its arguments scrambled. A link button stays a link. */
     private fun actions(raw: String, salt: Long): String {
         val list = runCatching { JSONArray(raw) }.getOrNull() ?: return text(raw, salt)
         val out = JSONArray()
@@ -130,6 +130,11 @@ data class Scramble(val seed: Long) {
             out.put(JSONArray().apply {
                 put(text(a.optString(0), salt + 2 * i))
                 put(text(a.optString(1), salt + 2 * i + 1))
+                if (a.optString(4) == "link") {
+                    put(org.json.JSONObject.NULL)
+                    put(false)
+                    put("link")
+                }
             })
         }
         return out.toString()

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 01:30]
+// LAST_UPDATED: [2026-12-20 Sun 21:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -349,6 +349,27 @@ class LineModelTest {
             model(LogCorpus.buttonDone).buttons
         )
         assertTrue(model(LogCorpus.buttonDone).targets().none { it is Target.Button })
+    }
+
+    /** A link button is a button as a pill is, marked as a link; tapped, it is done as a pill is. */
+    @Test
+    fun aLinkButton() {
+        assertEquals(
+            listOf(
+                LineModel.Button(0, "Copy", "copy 1", false),
+                LineModel.Button(1, "Next definition", "--next 2 no cap", false, link = true),
+            ),
+            model(LogCorpus.linkButtons).buttons,
+        )
+        assertEquals(
+            listOf(Target.Button(0, "Copy"), Target.Button(1, "Next definition")),
+            model(LogCorpus.linkButtons).targets().filterIsInstance<Target.Button>(),
+        )
+        assertEquals(
+            listOf(LineModel.Button(1, "Next definition", "--next 2 no cap", true, link = true)),
+            model(LogCorpus.linkDone).buttons
+        )
+        assertTrue(model(LogCorpus.linkDone).targets().none { it is Target.Button })
     }
 
     /** A picture shows under the words. */

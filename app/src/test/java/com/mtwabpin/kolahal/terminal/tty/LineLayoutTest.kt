@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 16:58]
+// LAST_UPDATED: [2026-12-20 Sun 21:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.tty
 
@@ -90,6 +90,34 @@ class LineLayoutTest {
                 assertEquals("${line.name}: $t", t.target, block.hitAt(r.col, r.row))
             }
         }
+    }
+
+    /**
+     * A pill is `[ Copy ]` in the accent color; a link button is its label alone, underlined in the
+     * link color, with no brackets. Tapped, it is `✓ Next definition`, muted, and no longer a target.
+     */
+    @Test
+    fun aLinkButtonIsUnderlinedText() {
+        val block = layout(LogCorpus.linkButtons, cols = 53)
+        val row = (0 until block.rows).first { "Next definition" in block.row(it) }
+        val text = block.row(row)
+        assertTrue(text, "[ Copy ]" in text)
+        assertFalse(text, "[ Next definition ]" in text)
+        val link = block.targets.first { it.target == Target.Button(1, "Next definition") }.rects.first()
+        assertEquals(text, "Next definition", text.substring(link.col, link.col + link.cols))
+        assertEquals(Ink.LINK, block.grid.styleAt(link.col, link.row).fg)
+        assertTrue(block.grid.styleAt(link.col, link.row).has(CellStyle.UNDERLINE))
+        val pill = block.targets.first { it.target == Target.Button(0, "Copy") }.rects.first()
+        assertEquals(Ink.PROMPT, block.grid.styleAt(pill.col, pill.row).fg)
+        assertFalse(block.grid.styleAt(pill.col, pill.row).has(CellStyle.UNDERLINE))
+
+        val done = layout(LogCorpus.linkDone, cols = 53)
+        val doneRow = (0 until done.rows).first { "Next definition" in done.row(it) }
+        assertTrue(done.row(doneRow), "✓ Next definition" in done.row(doneRow))
+        assertFalse(done.row(doneRow), "[" in done.row(doneRow).substringAfter("│"))
+        val at = done.row(doneRow).indexOf("✓")
+        assertEquals(Ink.DIM, done.grid.styleAt(at, doneRow).fg)
+        assertTrue(done.targets.none { it.target is Target.Button })
     }
 
     /** A tap near a small target counts; a tap far from any is the line's. */

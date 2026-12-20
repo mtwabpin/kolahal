@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-19 Sat 19:20]
+// LAST_UPDATED: [2026-12-20 Sun 21:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -712,7 +712,7 @@ fun LogLine(
                                 model.image?.let {
                                     LogImage(it, Modifier.padding(vertical = 4.dp), script = model.entry.ctx.script)
                                 }
-                                if (buttons.isNotEmpty()) ActionPills(entry, buttons, onAction)
+                                if (buttons.isNotEmpty()) ActionPills(entry, buttons, onAction, lineStyle)
                             }
                         }
                     }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 00:01]
+// LAST_UPDATED: [2026-12-20 Sun 21:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.tty
 
@@ -315,18 +315,31 @@ object LineLayout {
         return end
     }
 
-    /** A script's buttons, `[ Snooze 30 min ]  [ Done ]`, as many on a row as fit. A tapped one shows `[✓ Done ]`, muted. */
+    /**
+     * A script's buttons, `[ Snooze 30 min ]  [ Done ]`, as many on a row as fit. A tapped one shows
+     * `[✓ Done ]`, muted. A link button (`style = "link"`) has no brackets: its label underlined in the
+     * link color, as a link in the text is, and `✓ More`, muted, once tapped.
+     */
     private fun buttons(w: BlockWriter, buttons: List<LineModel.Button>, top: Int, textLeft: Int): Int {
         var row = top
         var col = textLeft
         for (b in buttons) {
-            val text = if (b.done) "[✓ ${b.label} ]" else "[ ${b.label} ]"
+            val text = when {
+                b.link -> if (b.done) "✓ ${b.label}" else b.label
+                b.done -> "[✓ ${b.label} ]"
+                else -> "[ ${b.label} ]"
+            }
             val width = CellWidth.total(text)
             if (col > textLeft && col + width > w.cols) {
                 row++
                 col = textLeft
             }
-            val end = w.line(listOf(Seg(text, if (b.done) DIM else CellStyle.of(Ink.PROMPT, flags = CellStyle.BOLD))), row, col, w.cols)
+            val style = when {
+                b.done -> DIM
+                b.link -> CellStyle.of(Ink.LINK, flags = CellStyle.UNDERLINE)
+                else -> CellStyle.of(Ink.PROMPT, flags = CellStyle.BOLD)
+            }
+            val end = w.line(listOf(Seg(text, style)), row, col, w.cols)
             if (!b.done) w.mark(Target.Button(b.index, b.label), col, row, end - col)
             col = end + 2
         }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-21 Sat 14:05]
+// LAST_UPDATED: [2026-12-20 Sun 21:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -88,6 +88,48 @@ class ScriptButtonsTest {
         vm.runLineAction(logs.byIds(listOf(line.id)).single(), 1)
         Thread.sleep(3_000)
         assertEquals(1, newLines().count { it.text.startsWith("pressed ") })
+    }
+
+    /**
+     * A link button (`style = "link"`) is stored with its style, beside a pill stored as before; a
+     * tap on it runs the script with its own arguments, once. A style that isn't one is an error.
+     */
+    @Test
+    fun aLinkButtonRunsTheScriptAsAPillDoes() {
+        val linked = """
+            if event and event.name == "action" then
+              log("pressed " .. table.concat(args, " ") .. " / " .. event.label)
+              return
+            end
+            log("no cap", "for real", { actions = {
+              { "Copy", "copy 1" },
+              { label = "Next definition", args = "--next 2 no cap", style = "link" },
+            } })
+        """.trimIndent()
+        val script = repo.create(name, ScriptLang.LUA, linked, true)
+        run(linked, script.id).getOrThrow()
+        val line = newLines().single { it.text == "no cap" }
+        assertEquals(
+            """[["Copy","copy 1"],["Next definition","--next 2 no cap",null,false,"link"]]""",
+            line.ctx.values[LogContext.ACTIONS],
+        )
+        assertEquals(listOf(false, true), LogContext.buttonsOf(line.ctx).map { it.link })
+        val vm = vms.terminal(app)
+        vm.runLineAction(line, 1)
+        waitUntil(
+            "the script ran with the link's arguments",
+            20_000
+        ) { newLines().any { it.text == "pressed --next 2 no cap / Next definition" } }
+        assertEquals("1", logs.byIds(listOf(line.id)).single().ctx.values[LogContext.ACTION_DONE])
+        vm.runLineAction(logs.byIds(listOf(line.id)).single(), 1)
+        Thread.sleep(3_000)
+        assertEquals(1, newLines().count { it.text.startsWith("pressed ") })
+
+        val bad = run(
+            """log("w", { actions = { { label = "A", args = "a", style = "chip" } } })""",
+            scriptId = 1L
+        ).exceptionOrNull()?.message.orEmpty()
+        assertTrue(bad, bad.contains("style must be \"button\" or \"link\""))
     }
 
     @Test
