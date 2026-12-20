@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 11:03]
+// LAST_UPDATED: [2026-12-20 Sun 11:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -203,7 +203,7 @@ class GuiCommandTest {
     fun anUnknownNameSaysWhichThereAre() {
         val lines = commands.lines("gui matrix")
         // A plugin with a page that is installed is named after the screens.
-        val screens = "No GUI screen called matrix\nScreens: notes, todo, reminders, usage, feeds, totp, config, alias, settings, plugins, shaders, widgets, setup, tour"
+        val screens = "No GUI screen called matrix\nScreens: notes, todo, reminders, usage, feeds, totp, config, alias, agenda, settings, plugins, shaders, widgets, setup, tour"
         assertTrue(lines.single().text, lines.single().text.startsWith(screens))
         assertEquals(LogKind.ERROR, lines.single().kind)
         assertEquals(emptyList<Screen>(), opened)
