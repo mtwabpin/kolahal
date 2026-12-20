@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-19 Sat 20:57]
+// LAST_UPDATED: [2026-12-20 Sun 19:05]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -299,6 +299,8 @@ class LuaEngine : ScriptEngine {
                 ); 1
             })
         lua.table("launcher", "run" to { l: Lua -> l.push(host.runCommand(l.checkString())); 1 })
+        // termux.run(line, { timeout = 30 }): it waits for Termux, and gives { stdout, stderr, code }.
+        lua.table("termux", "run" to { l: Lua -> l.pushValue(host.termuxRun(l.checkString(), l.mapArg(2))); 1 })
         // form.error(message, field?): in a form's run it refuses the values, elsewhere it logs an error line. It returns nothing.
         lua.table("form", "error" to { l: Lua -> host.formError(l.str(1).orEmpty(), l.str(2)); 0 })
         lua.table("web", "open" to { l: Lua -> l.push(host.webOpen(l.checkString())); 1 })

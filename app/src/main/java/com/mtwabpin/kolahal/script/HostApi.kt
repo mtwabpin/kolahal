@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 02:30]
+// LAST_UPDATED: [2026-12-20 Sun 19:05]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -55,6 +55,7 @@ import kotlin.time.Duration.Companion.milliseconds
  *   shader.give(name, value) -> a value that shaders' parameters can follow
  *   widget.show(desc) / widget.clear() -> this script's widget on the widgets page
  *   web.open(url)               -> open a web link, in a run you started ([WebOpen])
+ *   termux.run(line, opts)      -> { stdout, stderr, code }: a command line run in Termux ([termuxRun])
  *   json.encode(v) / json.decode(s)
  */
 class HostApi(
@@ -1378,6 +1379,36 @@ class HostApi(
         return true
     }
 
+    /**
+     * `termux.run(line, opts?)`: runs [line] in Termux's shell, in the background, and waits for it:
+     * `{ stdout, stderr, code }`, with `code` nil/null when Termux gives no exit code. It needs `@uses termux`
+     * and its switch. A plugin can't open a Termux session. `opts.timeout` is the seconds to wait (1 to 60,
+     * 30 by default), and the run makes room for it as a request's does. When Termux can't run it (not
+     * installed, no permission, `allow-external-apps` off, no answer), the run stops with the words `t` uses.
+     */
+    fun termuxRun(line: String, opts: Map<*, *>? = null): Map<String, Any?> {
+        live()
+        if (!may(TERMUX, "termux.run")) deny(TERMUX, "Running commands in Termux is off for this plugin")
+        if (line.isBlank()) throw IllegalArgumentException("termux.run expects a command line")
+        // The line goes to Termux's shell, and from there anywhere: it must never hold a secret.
+        if (redact(line) != line) throw IllegalArgumentException("termux.run refused the line\nIt contains one of this plugin's secrets")
+        val wait = termuxTimeoutMs(opts?.get("timeout"))
+        flush() // show what was logged before a slow command
+        stretchFor(wait)
+        val waitMs = minOf(remainingMs(), wait)
+        val outcome = com.mtwabpin.kolahal.termux.TermuxRunner.run(
+            context, com.mtwabpin.kolahal.termux.Termux.request(line), waitMs,
+        )
+        return when (outcome) {
+            is com.mtwabpin.kolahal.termux.Termux.Outcome.Done ->
+                mapOf("stdout" to outcome.stdout, "stderr" to outcome.stderr, "code" to outcome.code)
+            // The run's own time was up first: it stops as at its timeout.
+            is com.mtwabpin.kolahal.termux.Termux.Outcome.NoAnswer -> if (waitMs < wait) timedOut()
+            else throw java.io.IOException(com.mtwabpin.kolahal.termux.TermuxMessages.of(outcome, plugin = true))
+            else -> throw IllegalStateException(com.mtwabpin.kolahal.termux.TermuxMessages.of(outcome, plugin = true))
+        }
+    }
+
     /** This run's links for `web.open`: when it may open one, and how many it has ([WebOpen.Turns]). */
     private val webOpens = WebOpen.Turns(started = interactive, byScript = byScript)
 
@@ -1478,6 +1509,20 @@ class HostApi(
             if (value == null) return null
             val s = (value as? Number)?.toDouble()?.takeIf { !it.isNaN() }
                 ?: throw IllegalArgumentException("http.request: timeout is a number of seconds")
+            return (s.coerceIn(1.0, MAX_REQUEST_TIMEOUT_S.toDouble()) * 1000).toLong()
+        }
+
+        /** The `@uses` item of `termux.run`. */
+        const val TERMUX = "termux"
+
+        /**
+         * `termux.run`'s `timeout`, in seconds, as milliseconds: from 1 to [MAX_REQUEST_TIMEOUT_S].
+         * Missing, it is [com.mtwabpin.kolahal.termux.Termux.PLUGIN_WAIT_MS].
+         */
+        fun termuxTimeoutMs(value: Any?): Long {
+            if (value == null) return com.mtwabpin.kolahal.termux.Termux.PLUGIN_WAIT_MS
+            val s = (value as? Number)?.toDouble()?.takeIf { !it.isNaN() }
+                ?: throw IllegalArgumentException("termux.run: timeout is a number of seconds")
             return (s.coerceIn(1.0, MAX_REQUEST_TIMEOUT_S.toDouble()) * 1000).toLong()
         }
 

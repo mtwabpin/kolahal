@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 18:56]
+// LAST_UPDATED: [2026-12-20 Sun 19:05]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -87,6 +87,7 @@ object ScriptAccess {
         "usage" -> "Your app usage"
         "tty" -> "Full screen"
         "effects" -> "Effects"
+        "termux" -> "Run commands in Termux"
         else -> "Runs on $item"
     }
 
@@ -108,6 +109,7 @@ object ScriptAccess {
         "usage" -> "Reads your screen time per app, your data use and the apps you don't open; when off, it sees none"
         "tty" -> "Draws on the whole of home when you start it, and reads your taps and keys there until it closes; when off, it can't"
         "effects" -> "Plays a one-off shader, such as hearts, over home for some seconds; when off, it plays none"
+        "termux" -> "Runs shell commands in Termux and reads their output, which can hold your Termux files; when off, it can't"
         else -> "Runs when this happens (@on $item)"
     }
 
@@ -231,6 +233,7 @@ object ScriptAccess {
         "calendar" to Reads("calendar", "Your events: where you will be, when and with whom"),
         "feeds" to Reads("feeds", "The sites you follow, and what you haven't read"),
         "usage" to Reads("app usage", "Your screen time per app, your data use and the apps you don't open"),
+        "termux" to Reads("Termux files", "A command in Termux reads its files, and the shared storage when Termux has it, and the plugin gets the output"),
     )
 
     /** The accesses that read nothing about you, with why. Each access is here or in [PRIVATE]. */

@@ -9,7 +9,7 @@
 return "hello, " .. (argline ~= "" and argline or "world")
 ```
 
-Saved as `hello`, `hello Asha` prints the line. What a run returns is printed (tables and objects as JSON). An error stops the run with a red line; a tap on it opens the editor at the failing line.
+Saved as `hello`, `hello Asha` prints the line. What a run returns is printed. An error stops the run with a red line; a tap on it opens the editor at the failing line.
 
 Lua and JavaScript have the same API. In Lua every call blocks. In JavaScript the code runs in an async function, so top-level `await` and `return` work, and `Promise.all` runs requests at once. No `require`, file, process or network access but the API below.
 
@@ -66,7 +66,7 @@ For its second or later widget, `event.instance` is that widget's number as text
 
 ### Plugin API
 
-`?` marks an optional argument. In JavaScript, write `await` before `http.*`, `rss.fetch`, `rss.fresh` and `sleep`.
+`?` marks an optional argument. In JavaScript, write `await` before `http.*`, `rss.fetch`, `rss.fresh`, `termux.run` and `sleep`.
 
 #### Output
 
@@ -122,7 +122,7 @@ Each returns styled text to join with other text in a title or body. Roles: `acc
 | `json.encode(value)`, `json.decode(text)` | Lua only (JavaScript has `JSON`): a table to JSON text, and back (arrays start at 1; bad JSON is an error, so `pcall` web text). |
 | `sleep(ms)` | Waits, up to 5000 ms a call. |
 
-A network failure raises an error (JS: rejects); an HTTP error status doesn't, so check `ok`. `http://` works too. A JavaScript run makes 4 requests at a time.
+A network failure raises an error (JS: rejects); an HTTP error status doesn't, so check `ok`. A JavaScript run makes 4 requests at a time.
 
 #### The phone
 
@@ -134,12 +134,13 @@ A network failure raises an error (JS: rejects); an HTTP error status doesn't, s
 | `device.unlockLimit()` | → the limit or nil. |
 | `device.dnd()` | → `"off"`, `"priority"`, `"alarms"` or `"none"`. `@uses dnd`. |
 | `device.setDnd(mode)` | `"off"`, `"on"` (priority), `"alarms"` or `"none"`; → false without Do Not Disturb access. `@uses dnd`. |
-| `clipboard.get()` | → text or nil; usually nil in timer runs (only the app in front reads it), always for a copy marked sensitive (a 2FA code, a password). `@uses clipboard`. |
+| `clipboard.get()` | → text or nil; usually nil in timer runs, always for a copy marked sensitive. `@uses clipboard`. |
 | `clipboard.set(text)` | Copies text, up to 100,000 characters. `@uses clipboard`. |
 | `apps.list()` | → `[{ label, pkg, profile }]`, the launchable apps; `profile` is `"personal"` or `"other"`. `@uses apps`. |
 | `notifications.recent(n?)` | → `[{ pkg, app, title, text, time }]`, newest first, 20 (up to 50); `time` in ms. `@uses notifications`. |
-| `launcher.run(command)` | → bool. Runs a command as typed, built-in or a plugin's. Only in a run started from the prompt (a command, `plugin run`), at most 10 a run; commands that change things (`clear`, `uninstall`, `work`, `plugin`…) are refused. `@uses commands`. |
+| `launcher.run(command)` | → bool. Runs a command as typed, built-in or a plugin's. Only in a run started from the prompt, 10 a run; commands that change things (`clear`, `plugin`…) are refused. `@uses commands`. |
 | `web.open(url)` | → bool. Opens an http(s) link in a user-started run; 3 a run, no secret |
+| `termux.run(line, opts?)` | → `{ stdout, stderr, code }` of the line run in Termux; `opts.timeout` s (30). `@uses termux`. |
 | `device.work()` | → `"on"`, `"paused"`, or nil without a work profile. `@uses work`. |
 | `device.setWork(on)` | Resumes (true) or pauses (false) the work profile; → false if Android refuses (only in the foreground). `@uses work`. |
 
@@ -197,6 +198,7 @@ Internet has no `@uses` line: code mentioning `http`, `rss`, `url`, `image`, `we
 | `usage` | `usage.today`, `usage.days`, `usage.data`, `usage.unused`, `usage.summary` | usage access: `allow usage` |
 | `tty` | `tty.screen` | |
 | `effects` | `shader.play` | |
+| `termux` | `termux.run` | Termux |
 | `work` | `device.work`, `device.setWork` | a work profile |
 
 Write them on one line: `-- @uses notifications, effects`.

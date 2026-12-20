@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:22]
+// LAST_UPDATED: [2026-12-20 Sun 19:05]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -224,6 +224,10 @@ class JsEngine : ScriptEngine {
             function("play") { args -> host.shaderPlay(args.req(), args.getOrNull(1)) }
         }
         js.define("launcher") { function("run") { args -> host.runCommand(args.req()) } }
+        // await termux.run(line, { timeout: 30 }): it waits for Termux, as a request waits, and gives { stdout, stderr, code }.
+        js.define("termux") {
+            asyncFunction("run") { args -> io { toJs(host.termuxRun(args.req(), args.getOrNull(1) as? Map<*, *>)) } }
+        }
         // form.error(message, field?): in a form's run it refuses the values, elsewhere it logs an error line. It returns nothing.
         js.define("form") { function("error") { args -> host.formError(args.str(0).orEmpty(), args.str(1)) } }
         js.define("web") { function("open") { args -> host.webOpen(args.req()) } }
@@ -486,11 +490,11 @@ class JsEngine : ScriptEngine {
               const g = globalThis;
               for (const name of ["log", "logs", "status", "allowed", "notify", "__kolahal_done", "__kolahal_set", "__kolahal_screen_done"]) install(g, name, false);
               install(g, "sleep", true);
-              const spaces = ["console", "http", "clipboard", "device", "apps", "notifications", "launcher", "web", "form", "rss", "store", "md", "fmt", "secrets", "widget", "page", "todos", "notes", "reminders", "calendar", "feeds", "usage", "shader", "tty", "__kolahal_grid"];
+              const spaces = ["console", "http", "clipboard", "device", "apps", "notifications", "launcher", "termux", "web", "form", "rss", "store", "md", "fmt", "secrets", "widget", "page", "todos", "notes", "reminders", "calendar", "feeds", "usage", "shader", "tty", "__kolahal_grid"];
               for (const ns of spaces) {
                 const o = g[ns];
                 const ks = names(o);
-                for (let i = 0; i < ks.length; i++) install(o, ks[i], ns === "http" || (ns === "rss" && ks[i] !== "parse"));
+                for (let i = 0; i < ks.length; i++) install(o, ks[i], ns === "http" || ns === "termux" || (ns === "rss" && ks[i] !== "parse"));
               }
               // log and md.log return the line they logged, as a handle: line.set(title, body?, ctx?)
               // changes it in place. A handle has no properties of its own (set is on its prototype,

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 18:56]
+// LAST_UPDATED: [2026-12-20 Sun 19:05]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -47,7 +47,7 @@ class ScriptPrivacyTest {
     @Test
     fun whatCountsAsPrivate() {
         assertEquals(
-            listOf("notifications", "clipboard", "apps", "work", "todos", "notes", "reminders", "calendar", "feeds", "usage"),
+            listOf("notifications", "clipboard", "apps", "work", "todos", "notes", "reminders", "calendar", "feeds", "usage", "termux"),
             ScriptAccess.PRIVATE.keys.toList(),
         )
         for (item in listOf("commands", "dnd", "tty", "effects", "notification", ScriptAccess.INTERNET)) {

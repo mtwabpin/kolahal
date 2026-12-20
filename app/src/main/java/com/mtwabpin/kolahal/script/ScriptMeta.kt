@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 10:07]
+// LAST_UPDATED: [2026-12-20 Sun 19:05]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -136,7 +136,8 @@ object ScriptMeta {
         "feeds",
         "usage",
         "tty",
-        "effects"
+        "effects",
+        "termux"
     )
 
     /** Known names from every `@uses` line. Unknown names are ignored. */

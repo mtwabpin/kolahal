@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 10:07]
+// LAST_UPDATED: [2026-12-20 Sun 19:05]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -531,6 +531,20 @@ object ApiDocs {
             "launcher.run",
             "launcher.run(command) -> bool",
             "Run a terminal command (needs @uses commands); only when started from the prompt, at most 10 per run"
+        ),
+
+        ApiDoc("termux", "termux", "Termux, the terminal app: run", kind = NS),
+        ApiDoc(
+            "termux.run",
+            "termux.run(line, { timeout }?) -> { stdout, stderr, code }",
+            "Run a command line in Termux's shell, in the background, and wait for it; code is the exit code; timeout: seconds to wait, up to 60, 30 by default. It stops the run when Termux isn't installed or doesn't take commands from other apps (allow-external-apps), or Kolahal lacks its permission. Never with one of its secrets (needs @uses termux)",
+            LUA
+        ),
+        ApiDoc(
+            "termux.run",
+            "await termux.run(line, { timeout }?) -> { stdout, stderr, code }",
+            "Run a command line in Termux's shell, in the background, and wait for it (async); code is the exit code; timeout: seconds to wait, up to 60, 30 by default. It stops the run when Termux isn't installed or doesn't take commands from other apps (allow-external-apps), or Kolahal lacks its permission. Never with one of its secrets (needs @uses termux)",
+            JS
         ),
 
         ApiDoc("web", "web", "Web links: open", kind = NS),
