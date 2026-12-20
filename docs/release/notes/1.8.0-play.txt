@@ -1,9 +1,10 @@
 What's new:
+• An optional page with all your apps, beside the log: see the website's guide.
 • Swipe between plugins, the small add-ons, in their settings.
-• A plugin's saved data can be shown neatly laid out: long-press a value.
+• Long-press a plugin's saved data to see it neatly laid out.
 Changed:
-• Tapping a shader, a background effect, now opens its details. Turn it on from there.
-• Reset for a shader's settings is now at the top.
+• Tapping a shader, a background effect, opens its details; turn it on there.
+• Reset for a shader's settings is at the top.
 Fixed:
-• Feeds from sites that need the newest secure connection now load on Android 17.
+• Feeds from sites that need the newest secure connection load on Android 17.
 • Long examples in the Reminders help are no longer cut off.
