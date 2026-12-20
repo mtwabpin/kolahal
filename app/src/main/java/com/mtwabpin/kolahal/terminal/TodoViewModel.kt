@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-02 Wed 14:08]
+// LAST_UPDATED: [2026-12-20 Sun 10:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -15,5 +15,5 @@ import com.mtwabpin.kolahal.data.LogRepository
  */
 class TodoViewModel(app: Application) : AndroidViewModel(app) {
     val notices = Notices(LogRepository.get(app))
-    val actions = TodoActions(app, viewModelScope) { text, undo -> notices.show(text, undo) }
+    val actions = TodoActions(app, viewModelScope) { text, undo, log -> notices.show(text, undo, log) }
 }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 10:40]
+// LAST_UPDATED: [2026-12-20 Sun 10:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -16,16 +16,24 @@ import java.time.LocalDate
 /**
  * What the Todo window (`gui todo`) does to the list. [TodoViewModel] holds one.
  * - A tap ticks a todo or unticks it, as the widget and the log do ([toggle]).
- * - Delete and Delete finished show a notice with Undo, which puts the todos back in their places,
- *   with their reminders.
+ * - What loses something a second step wouldn't bring back shows a notice with Undo: a tick and an
+ *   untick, Delete and Delete finished. Undo puts the todos back exactly as they were
+ *   ([TodoStore.restore]): in their places, pinned, with their tags, description, due day and time,
+ *   reminder, and the time they were done. A pin, a move and a drag have none: doing it again takes
+ *   it back.
+ * - One notice at a time: a new one takes the last one's Undo away.
+ * - Ticks are not written in the log, deletes are ([Host.notice]).
  * - Writes run one at a time on their own thread, in the order they were asked for. The screen
  *   reads the list again on [TodoStore.changes].
  */
 class TodoActions(context: Context, private val scope: CoroutineScope, private val host: Host) {
     /** What the screen needs from the view model. */
     fun interface Host {
-        /** Shows [text] on the window's page, with Undo when [undo] is given, and writes it in the log. */
-        fun notice(text: String, undo: (() -> Unit)?)
+        /**
+         * Shows [text] on the window's page, with Undo when [undo] is given, and writes it in the log
+         * unless [log] is false.
+         */
+        fun notice(text: String, undo: (() -> Unit)?, log: Boolean)
     }
 
     private val store = TodoStore.get(context)
@@ -33,6 +41,19 @@ class TodoActions(context: Context, private val scope: CoroutineScope, private v
 
     private fun write(block: () -> Unit) {
         scope.launch(writes) { runCatching { block() } }
+    }
+
+    /**
+     * Keeps todo [id] as it is ([TodoStore.peek]), runs [change] on it, and shows [text] with Undo,
+     * which puts it back as it was. Not written in the log. Nothing shows when there is no such todo,
+     * or [change] says it changed nothing.
+     */
+    private fun undoable(id: Long, text: String, change: () -> Boolean) {
+        scope.launch {
+            val was = withContext(writes) { runCatching { store.peek(id)?.takeIf { change() } }.getOrNull() }
+                ?: return@launch
+            host.notice(text, undo = { write { store.restore(listOf(was)) } }, log = false)
+        }
     }
 
     /**
@@ -47,8 +68,17 @@ class TodoActions(context: Context, private val scope: CoroutineScope, private v
         write { store.add(typed.text, tags = tags) }
     }
 
-    /** Ticks [todo], or unticks it when it is ticked. */
-    fun toggle(todo: Todo) = write { store.setDone(todo.id, !todo.done) }
+    /**
+     * Ticks [todo], or unticks it when it is ticked, with Undo: a ticked one goes back open in its
+     * place, with its reminder; an unticked one goes back among the done ones where it was.
+     */
+    fun toggle(todo: Todo) {
+        val done = !todo.done
+        undoable(todo.id, ticked(done)) {
+            store.setDone(todo.id, done)
+            true
+        }
+    }
 
     /** Changes [todo]'s text to [text]. Blank text, or the same text, changes nothing. */
     fun edit(todo: Todo, text: String) {
@@ -98,7 +128,7 @@ class TodoActions(context: Context, private val scope: CoroutineScope, private v
     fun delete(todo: Todo) {
         scope.launch {
             val gone = withContext(writes) { runCatching { store.take(todo.id) }.getOrNull() } ?: return@launch
-            host.notice("Deleted todo", undo = { write { store.restore(listOf(gone)) } })
+            host.notice("Deleted todo", undo = { write { store.restore(listOf(gone)) } }, log = true)
         }
     }
 
@@ -106,16 +136,18 @@ class TodoActions(context: Context, private val scope: CoroutineScope, private v
     fun deleteFinished() {
         scope.launch {
             val gone = withContext(writes) { runCatching { store.takeDone() }.getOrDefault(emptyList()) }
-            if (gone.isEmpty()) return@launch host.notice("No finished todos to delete", undo = null)
-            val n = gone.size
-            host.notice(
-                "Deleted $n finished todo${if (n == 1) "" else "s"}",
-                undo = { write { store.restore(gone) } },
-            )
+            if (gone.isEmpty()) return@launch host.notice("No finished todos to delete", undo = null, log = true)
+            host.notice(deletedFinished(gone.size), undo = { write { store.restore(gone) } }, log = true)
         }
     }
 
     companion object {
+        /** What a tick says: [done], or open again. */
+        fun ticked(done: Boolean): String = if (done) "Marked done" else "Marked not done"
+
+        /** What Delete finished says when it deleted [n] todos. */
+        fun deletedFinished(n: Int): String = "Deleted $n finished todo${if (n == 1) "" else "s"}"
+
         /** [text] as a todo's text: trimmed, each line break (and the space around it) one space. A todo is one paragraph. */
         fun oneLine(text: String): String = text.trim().replace(Regex("\\s*[\\r\\n]+\\s*"), " ")
     }

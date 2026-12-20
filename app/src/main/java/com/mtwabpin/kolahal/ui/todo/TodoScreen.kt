@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 15:22]
+// LAST_UPDATED: [2026-12-20 Sun 10:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.todo
 
@@ -149,7 +149,9 @@ private data class TodoRead(val todos: List<Todo>, val sort: TodoSort, val tag: 
  * - A tap on a row ticks it or unticks it, as the widget and the log do.
  * - A long press on a row opens its menu: Pin to top or Unpin, Set date…, Edit (the sheet,
  *   [EditTodoSheet]), Move up, Move down, and Delete. The menu beside Sort has Delete finished.
- *   Deletes show Undo ([com.mtwabpin.kolahal.terminal.TodoActions]).
+ * - A tick, an untick and the deletes show a snackbar over the composer with Undo, which puts the
+ *   todo back as it was ([com.mtwabpin.kolahal.terminal.TodoActions]). One at a time: the next one
+ *   replaces it.
  * - The list follows writes made anywhere: the prompt, the widget, a script ([TodoStore.changes]).
  */
 @Composable

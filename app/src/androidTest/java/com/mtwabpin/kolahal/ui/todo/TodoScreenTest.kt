@@ -1,10 +1,14 @@
-// LAST_UPDATED: [2026-12-17 Thu 17:10]
+// LAST_UPDATED: [2026-12-20 Sun 10:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.todo
 
 import android.app.Application
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
@@ -57,7 +61,8 @@ import kotlin.math.abs
 /**
  * Todo (`gui todo`): adding with Enter or Add, a long todo that wraps, a tap that ticks and unticks,
  * the folded Done group, the edit sheet (a day, a time and Remind me), Pin to top, Move down, Set
- * date…, Sort by due date, Delete with Undo, Delete finished with Undo, the search in the composer,
+ * date…, Sort by due date, Delete with Undo, Delete finished with Undo, Undo of a tick and an untick,
+ * one snackbar at a time, the search in the composer,
  * the composer as one container with Add off while empty, tags typed as `#tag` and the tag filter,
  * and the list following a write made elsewhere. Todos of the test hold [MARK].
  */
@@ -382,6 +387,88 @@ class TodoScreenTest {
         compose.onNodeWithText("Undo").performClick()
         waitUntil("back after Undo") { mine() == before }
         compose.waitForText("$MARK finished")
+    }
+
+    private fun alarmOf(text: String) = reminders.all().singleOrNull { it.text == text }?.at
+
+    /**
+     * A tick says Marked done, with Undo: the todo is back open in its place, pinned, with its tags,
+     * description, date and time, and its reminder at the same time. The snackbar is a live region,
+     * so TalkBack reads it, and Undo is a button. A tick is not a line in the log.
+     */
+    @Test
+    fun aTickShowsUndoWhichPutsItBackAsItWas() {
+        val day = LocalDate.now().plusDays(2)
+        val text = "$MARK pay the bill"
+        store.add("$MARK first", pinned = true)
+        val id = store.add(
+            text,
+            description = "Online",
+            dueDay = day,
+            dueTime = LocalTime.of(10, 0),
+            remind = true,
+            pinned = true,
+            tags = listOf("tdtesthome"),
+        )
+        store.add("$MARK last", pinned = true)
+        val before = mine()
+        val alarm = alarmOf(text)!!
+        show()
+        compose.waitForText(text)
+        compose.onNodeWithText(text).performClick()
+        waitUntil("ticked") { store.all().single { it.id == id }.done }
+        waitUntil("its reminder canceled") { alarmOf(text) == null }
+        compose.waitForText("Marked done")
+        compose.onNode(
+            hasAnyDescendant(hasText("Marked done")) and SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite),
+            useUnmergedTree = true,
+        ).assertExists()
+        compose.onNode(hasText("Undo") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)).performClick()
+        waitUntil("back after Undo") { mine() == before }
+        waitUntil("its reminder again, at its time") { alarmOf(text) == alarm }
+        compose.waitForText(text)
+        assertTrue(logs.recent(200).none { it.id > logStart && it.text == "Marked done" })
+    }
+
+    /** An untick says Marked not done, with Undo: the todo goes back among the done ones, where it was. */
+    @Test
+    fun anUntickShowsUndoWhichPutsItBackAmongTheDone() {
+        val first = store.add("$MARK done first")
+        store.setDone(first, true)
+        Thread.sleep(5)
+        val last = store.add("$MARK done last")
+        store.setDone(last, true)
+        val before = mine()
+        show()
+        compose.waitForText("Done · ", substring = true)
+        openDone()
+        compose.waitForText("$MARK done first")
+        compose.onNodeWithText("$MARK done first").performScrollTo().performClick()
+        waitUntil("unticked") { !store.all().single { it.id == first }.done }
+        compose.waitForText("Marked not done")
+        compose.onNodeWithText("Undo").performClick()
+        // Done again at the time it was done: still after the one done since.
+        waitUntil("back where it was") { mine() == before }
+    }
+
+    /** One snackbar at a time: a delete after a tick replaces its notice, and Undo then takes back only the delete. */
+    @Test
+    fun aNewNoticeTakesTheLastOnesUndoAway() {
+        val ticked = store.add("$MARK ticked")
+        val deleted = store.add("$MARK deleted")
+        show()
+        compose.waitForText("$MARK ticked")
+        compose.onNodeWithText("$MARK ticked").performClick()
+        waitUntil("ticked") { store.all().single { it.id == ticked }.done }
+        compose.waitForText("Marked done")
+        rowMenu("$MARK deleted", "Delete")
+        waitUntil("deleted") { store.all().none { it.id == deleted } }
+        compose.waitForText("Deleted todo")
+        compose.waitFor("the tick's notice goes") { gone("Marked done") }
+        assertEquals(1, compose.onAllNodes(hasText("Undo")).fetchSemanticsNodes().size)
+        compose.onNodeWithText("Undo").performClick()
+        waitUntil("the delete taken back") { store.all().any { it.id == deleted } }
+        assertTrue("the tick stays", store.all().single { it.id == ticked }.done)
     }
 
     /**

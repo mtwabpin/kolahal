@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-03 Thu 23:22]
+// LAST_UPDATED: [2026-12-20 Sun 10:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -22,7 +22,8 @@ data class Notice(val text: String, val seq: Long, val undo: (() -> Unit)? = nul
 /**
  * The messages of a window of its own (Notes, Todo: [GuiWindow]), as home's view model has its own.
  * Each shows on the window's page ([current]) and is written in the log as an info line, so home has
- * it too: the log is one store for every window.
+ * it too: the log is one store for every window. One that is only for the page is not ([show] with
+ * `log` false): the Todo window's "Marked done", which would fill the log at every tick.
  */
 class Notices(private val logs: LogRepository) {
     private val _current = MutableStateFlow<Notice?>(null)
@@ -35,9 +36,9 @@ class Notices(private val logs: LogRepository) {
     /** The last message, for the page's snackbar. */
     val current: StateFlow<Notice?> = _current.asStateFlow()
 
-    /** Shows [text], with Undo when [undo] is given, and writes it in the log. */
-    fun show(text: String, undo: (() -> Unit)? = null) {
+    /** Shows [text], with Undo when [undo] is given, and writes it in the log unless [log] is false. */
+    fun show(text: String, undo: (() -> Unit)? = null, log: Boolean = true) {
         _current.value = Notice(text, seq.incrementAndGet(), undo)
-        writes.launch { logs.add(LogKind.INFO, text) }
+        if (log) writes.launch { logs.add(LogKind.INFO, text) }
     }
 }
