@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 10:19]
+// LAST_UPDATED: [2026-12-20 Sun 14:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -64,5 +64,91 @@ class PluginDataTest {
         assertEquals(Ask.Usage, PluginData.parse(emptyList()))
         assertEquals(Ask.Usage, PluginData.parse(listOf("dnd", "wipe")))
         assertEquals(Ask.Usage, PluginData.parse(listOf("dnd", "clear", "now")))
+    }
+
+    /** Lines joined as the page shows them. */
+    private fun lines(vararg l: String) = l.joinToString("\n")
+
+    @Test
+    fun beautifyIndentsAnObjectAndAnArray() {
+        assertEquals(
+            lines("{", "  \"a\": 1,", "  \"b\": [", "    1,", "    2", "  ]", "}"),
+            PluginData.beautified("""{"a":1,"b":[1,2]}"""),
+        )
+        assertEquals(
+            lines("[", "  1,", "  \"x\",", "  null,", "  true,", "  false", "]"),
+            PluginData.beautified(""" [1, "x", null, true, false] """),
+        )
+    }
+
+    @Test
+    fun beautifyKeepsTheKeysInTheirOrder() {
+        assertEquals(
+            lines("{", "  \"zeta\": 1,", "  \"alpha\": 2,", "  \"mid\": 3", "}"),
+            PluginData.beautified("""{"zeta":1,"alpha":2,"mid":3}"""),
+        )
+    }
+
+    @Test
+    fun beautifyLeavesAUrlsSlashesAndNumbersAsWritten() {
+        val url = lines("{", "  \"url\": \"https://example.com/a?b=1\"", "}")
+        assertEquals(url, PluginData.beautified("""{"url":"https://example.com/a?b=1"}"""))
+        // Android's org.json writes a slash as \/: it shows plain.
+        assertEquals(url, PluginData.beautified("""{"url":"https:\/\/example.com\/a?b=1"}"""))
+        assertEquals(
+            lines("[", "  1.0,", "  -0.5e3,", "  12345678901234567890", "]"),
+            PluginData.beautified("[1.0,-0.5e3,12345678901234567890]"),
+        )
+    }
+
+    @Test
+    fun beautifyEscapesOnlyWhatJsonNeeds() {
+        assertEquals(
+            lines("{", "  \"t\": \"one\\ntwo \\\"q\\\" \\\\ \\u0001 é\"", "}"),
+            PluginData.beautified("""{"t":"one\ntwo \"q\" \\ \u0001 \u00e9"}"""),
+        )
+    }
+
+    @Test
+    fun beautifyWritesAnEmptyObjectOrArrayOnOneLine() {
+        assertEquals("{}", PluginData.beautified("{ }"))
+        assertEquals("[]", PluginData.beautified("[]"))
+        assertEquals(
+            lines("{", "  \"a\": {},", "  \"b\": [],", "  \"c\": [", "    {}", "  ]", "}"),
+            PluginData.beautified("""{"a":{},"b":[],"c":[{}]}"""),
+        )
+    }
+
+    @Test
+    fun parseAndBeautifyShowsTheJsonInATwiceEncodedValue() {
+        val stored = """"{\"a\":1,\"b\":\"x/y\"}""""
+        assertEquals(lines("{", "  \"a\": 1,", "  \"b\": \"x/y\"", "}"), PluginData.parsedAndBeautified(stored))
+        // It is a JSON string, not an object or array: Beautify doesn't apply.
+        assertEquals(null, PluginData.beautified(stored))
+        // A value that is JSON already has nothing to parse first.
+        assertEquals(null, PluginData.parsedAndBeautified("""{"a":1}"""))
+    }
+
+    @Test
+    fun textThatIsntAnObjectOrArrayDoesntApply() {
+        for (v in listOf("", "hello", "42", "true", "null", "\"text\"", "{a:1}", "{'a':1}", "[1,]", "{\"a\":1,}", "[01]")) {
+            assertEquals(v, null, PluginData.beautified(v))
+            assertEquals(v, null, PluginData.parsedAndBeautified(v))
+        }
+        // A twice-encoded plain string or number holds no object or array.
+        assertEquals(null, PluginData.parsedAndBeautified("\"\\\"hello\\\"\""))
+        assertEquals(null, PluginData.parsedAndBeautified("\"42\""))
+        // So deep that it isn't read, without running out of stack.
+        assertEquals(null, PluginData.beautified("[".repeat(10_000) + "]".repeat(10_000)))
+    }
+
+    @Test
+    fun textAfterTheJsonDoesntApply() {
+        assertEquals(null, PluginData.beautified("""{"a":1} x"""))
+        assertEquals(null, PluginData.beautified("""{"a":1}{"b":2}"""))
+        assertEquals(null, PluginData.parsedAndBeautified(""""{}" x"""))
+        assertEquals(null, PluginData.parsedAndBeautified(""""{} x""""))
+        // Whitespace around it is fine.
+        assertEquals(lines("{", "  \"a\": 1", "}"), PluginData.beautified("  {\"a\":1}\n"))
     }
 }

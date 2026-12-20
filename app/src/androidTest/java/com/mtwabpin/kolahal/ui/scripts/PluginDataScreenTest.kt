@@ -1,18 +1,22 @@
-// LAST_UPDATED: [2026-12-20 Sun 14:38]
+// LAST_UPDATED: [2026-12-20 Sun 14:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
 import android.app.Application
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.data.KvStore
@@ -25,6 +29,7 @@ import com.mtwabpin.kolahal.script.ScriptScheduler
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.waitFor
+import com.mtwabpin.kolahal.waitForNode
 import com.mtwabpin.kolahal.waitForText
 import com.mtwabpin.kolahal.waitUntil
 import org.junit.After
@@ -175,6 +180,59 @@ class PluginDataScreenTest {
         showPage(s)
         compose.waitForText("None")
         compose.onNodeWithText("Clear data").assertIsNotEnabled()
+    }
+
+    /** Long-presses [key]'s row, and waits for its menu to show the item tagged [item]. */
+    private fun menuOf(key: String, item: String = DATA_COPY_TAG) {
+        compose.onNodeWithTag("$DATA_ROW_TAG $key").performTouchInput { longClick() }
+        compose.waitForNode(hasTestTag(item))
+    }
+
+    @Test
+    fun aLongPressOnJsonBeautifiesItAndShowAsStoredPutsItBack() {
+        val s = create()
+        val stored = """{"a":1,"b":[1,2]}"""
+        store(s).set("cfg", stored)
+        showPage(s)
+        compose.waitForText(stored)
+        menuOf("cfg")
+        compose.onNodeWithTag(DATA_COPY_TAG).assertIsEnabled()
+        compose.onNodeWithTag(DATA_PARSE_TAG).assertIsNotEnabled()
+        compose.onNodeWithTag(DATA_BEAUTIFY_TAG).assertIsEnabled().performClick()
+        compose.waitForText("  \"a\": 1", substring = true)
+        compose.waitForText("{\n  \"a\": 1,\n  \"b\": [\n    1,\n    2\n  ]\n}")
+
+        menuOf("cfg", DATA_STORED_TAG)
+        compose.onNodeWithTag(DATA_STORED_TAG).performClick()
+        compose.waitFor("the value is still indented") {
+            compose.onAllNodesWithText("  \"a\": 1", substring = true).fetchSemanticsNodes().isEmpty()
+        }
+        compose.waitForText(stored)
+    }
+
+    @Test
+    fun plainTextOffersCopyWithTheJsonItemsGreyed() {
+        val s = create()
+        store(s).set("mode", "on")
+        showPage(s)
+        compose.waitForText("on")
+        menuOf("mode")
+        compose.onNodeWithTag(DATA_COPY_TAG).assertIsEnabled()
+        compose.onNodeWithTag(DATA_BEAUTIFY_TAG).assertIsNotEnabled()
+        compose.onNodeWithTag(DATA_PARSE_TAG).assertIsNotEnabled()
+    }
+
+    @Test
+    fun parseAndBeautifyShowsTheJsonInsideATwiceEncodedValue() {
+        val s = create()
+        val stored = """"{\"a\":1}""""
+        store(s).set("raw", stored)
+        showPage(s)
+        compose.waitForText(stored)
+        menuOf("raw", DATA_PARSE_TAG)
+        compose.onNodeWithTag(DATA_BEAUTIFY_TAG).assertIsNotEnabled()
+        compose.onNodeWithTag(DATA_PARSE_TAG).assertIsEnabled().performClick()
+        compose.waitForText("{\n  \"a\": 1\n}")
     }
 
     private companion object {

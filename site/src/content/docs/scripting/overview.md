@@ -939,7 +939,9 @@ already seen and the responses `http.cached` saved. Each plugin sees only its ow
 
 To see it, open the plugin's sheet (Plugins → tap the plugin). **Stored data** says how much it keeps,
 such as "12 keys · 3 kB", or None. Tap it for a page with each key and its value, sorted by key. A
-long value shows its first lines: tap it to see all of it. Long-press a value to copy it.
+long value shows its first lines: tap it to see all of it. Long-press a value for **Copy**, and to show
+a value that is stringified JSON indented: **Beautify as JSON**, or **Parse and beautify as JSON** for
+JSON stored inside a JSON string.
 
 **Clear data**, at the bottom of that page, empties it, for a plugin that is stuck on an old value or
 to start it over. It asks first. Its code, options, secrets, access and timers stay; its widget and

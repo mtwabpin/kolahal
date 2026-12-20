@@ -1,10 +1,15 @@
-// LAST_UPDATED: [2026-12-20 Sun 10:19]
+// LAST_UPDATED: [2026-12-20 Sun 14:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.DropdownMenuGroup
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -15,8 +20,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -29,6 +36,7 @@ import com.mtwabpin.kolahal.ui.EmptyNote
 import com.mtwabpin.kolahal.ui.ErrorTextButton
 import com.mtwabpin.kolahal.ui.GuiListPage
 import com.mtwabpin.kolahal.ui.IconLabel
+import com.mtwabpin.kolahal.ui.MenuPopup
 import com.mtwabpin.kolahal.ui.PageBack
 import com.mtwabpin.kolahal.ui.PageHint
 import com.mtwabpin.kolahal.ui.animatedItem
@@ -47,6 +55,12 @@ internal const val STORED_DATA = "Stored data"
 internal const val DATA_ROW_TAG = "plugin-data-row"
 internal const val CLEAR_DATA_TAG = "plugin-data-clear"
 
+/** Test tags: the items of a row's menu. Show as stored stands in place of the view in use. */
+internal const val DATA_COPY_TAG = "plugin-data-copy"
+internal const val DATA_BEAUTIFY_TAG = "plugin-data-beautify"
+internal const val DATA_PARSE_TAG = "plugin-data-parse"
+internal const val DATA_STORED_TAG = "plugin-data-as-stored"
+
 /** The lines a long value shows until its row is tapped. */
 private const val VALUE_LINES = 4
 
@@ -54,8 +68,9 @@ private const val VALUE_LINES = 4
  * A plugin's Stored data ([PluginData]), opened from its sheet: what it keeps with `store.set`, and
  * what Kolahal keeps for it there (the items `rss.fresh` saw, `http.cached`'s responses).
  * - Each key, sorted, in the code font, with its value as text under it. A long value shows its first
- *   lines; a tap on its row shows all of it, and another tap its first lines again. A long-press copies
- *   the value. It reads only: a plugin's code sets its values.
+ *   lines; a tap on its row shows all of it, and another tap its first lines again. A long-press opens
+ *   a menu: Copy, and Beautify as JSON and Parse and beautify as JSON, which show stringified JSON
+ *   indented ([DataRow]). It reads only: a plugin's code sets its values.
  * - Clear data at the bottom, in a thumb's reach. Its dialog says what goes and what stays. Then the
  *   page says None, and the snackbar offers Undo, which puts back exactly what was there.
  * - It reads the store again after a run of the plugin and after Clear data or its Undo, here or by
@@ -131,34 +146,108 @@ internal fun PluginDataScreen(vm: TerminalViewModel) {
     }
 }
 
+/** How a row shows its value: as stored, or as indented JSON ([PluginData.beautified], [PluginData.parsedAndBeautified]). */
+private enum class DataView { STORED, BEAUTIFIED, PARSED }
+
 /**
  * One key and its value. A value longer than [VALUE_LINES] lines shows them with "…"; a tap shows
- * all of it. A long-press copies the value, and a screen reader offers that as the row's action.
+ * all of it. A long-press opens a menu, which a screen reader offers as the row's action:
+ * - Copy: the value as the row shows it.
+ * - Beautify as JSON: a JSON object or array, indented in the code font.
+ * - Parse and beautify as JSON: a JSON string that holds JSON, the JSON in it indented.
+ * - Show as stored, in place of the one in use: the value as it is.
+ * A choice that doesn't apply to the value is greyed. A row shows indented JSON whole, and goes back
+ * to the value as stored when a new value no longer is JSON.
  */
 @Composable
 private fun DataRow(key: String, value: String, index: Int, count: Int) {
     val context = LocalContext.current
     var open by rememberSaveable(key) { mutableStateOf(false) }
-    // Whether the value is cut at its lines: only then a tap has more to show.
-    var cut by remember(key, value) { mutableStateOf(false) }
-    SegmentedListItem(
-        onClick = { if (cut || open) open = !open },
-        onLongClick = { copyText(context, key, value) },
-        onLongClickLabel = "Copy value",
-        shapes = segShapes(index, count),
-        colors = segColors(),
-        supportingContent = {
-            Text(
-                value.ifEmpty { "\"\"" },
-                maxLines = if (open) Int.MAX_VALUE else VALUE_LINES,
-                overflow = TextOverflow.Ellipsis,
-                onTextLayout = { if (!open) cut = it.hasVisualOverflow },
-            )
-        },
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("$DATA_ROW_TAG $key"),
-    ) {
-        Text(key, style = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace))
+    var view by rememberSaveable(key) { mutableStateOf(DataView.STORED) }
+    var menu by remember { mutableStateOf(false) }
+    // Read once a value, and only when the menu or the view needs them.
+    val beautified = remember(value) { lazy { PluginData.beautified(value) } }
+    val parsed = remember(value) { lazy { PluginData.parsedAndBeautified(value) } }
+    val json = when (view) {
+        DataView.STORED -> null
+        DataView.BEAUTIFIED -> beautified.value
+        DataView.PARSED -> parsed.value
     }
+    if (view != DataView.STORED && json == null) LaunchedEffect(value) { view = DataView.STORED }
+    val text = json ?: value
+    // Whether the value is cut at its lines: only then a tap has more to show.
+    var cut by remember(key, text) { mutableStateOf(false) }
+    Box {
+        SegmentedListItem(
+            onClick = { if (cut || open) open = !open },
+            onLongClick = { menu = true },
+            onLongClickLabel = "Show the menu",
+            shapes = segShapes(index, count),
+            colors = segColors(),
+            supportingContent = {
+                Text(
+                    text.ifEmpty { "\"\"" },
+                    maxLines = if (open) Int.MAX_VALUE else VALUE_LINES,
+                    overflow = TextOverflow.Ellipsis,
+                    onTextLayout = { if (!open) cut = it.hasVisualOverflow },
+                    fontFamily = if (json != null) FontFamily.Monospace else null,
+                )
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("$DATA_ROW_TAG $key"),
+        ) {
+            Text(key, style = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace))
+        }
+        MenuPopup(expanded = menu, onDismissRequest = { menu = false }) {
+            // Shows the value as [to], whole; or as stored, when [to] is the view in use.
+            val pick = { to: DataView ->
+                menu = false
+                view = if (json != null && view == to) DataView.STORED else to
+                if (view != DataView.STORED) open = true
+            }
+            DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
+                DropdownMenuItem(
+                    text = { Text("Copy") },
+                    leadingIcon = { Icon(painterResource(R.drawable.ic_content_copy), null) },
+                    shape = MenuDefaults.leadingItemShape,
+                    onClick = {
+                        menu = false
+                        copyText(context, key, text)
+                    },
+                    modifier = Modifier.testTag(DATA_COPY_TAG),
+                )
+                ViewItem(
+                    "Beautify as JSON",
+                    inUse = json != null && view == DataView.BEAUTIFIED,
+                    applies = beautified.value != null,
+                    shape = MenuDefaults.middleItemShape,
+                    tag = DATA_BEAUTIFY_TAG,
+                ) { pick(DataView.BEAUTIFIED) }
+                ViewItem(
+                    "Parse and beautify as JSON",
+                    inUse = json != null && view == DataView.PARSED,
+                    applies = parsed.value != null,
+                    shape = MenuDefaults.trailingItemShape,
+                    tag = DATA_PARSE_TAG,
+                ) { pick(DataView.PARSED) }
+            }
+        }
+    }
+}
+
+/**
+ * A view in a row's menu: [label] while it isn't the one in use ([inUse]), greyed when it doesn't
+ * apply to the value ([applies]); Show as stored while it is.
+ */
+@Composable
+private fun ViewItem(label: String, inUse: Boolean, applies: Boolean, shape: Shape, tag: String, onClick: () -> Unit) {
+    DropdownMenuItem(
+        text = { Text(if (inUse) "Show as stored" else label) },
+        leadingIcon = { Icon(painterResource(if (inUse) R.drawable.ic_undo else R.drawable.ic_code), null) },
+        shape = shape,
+        enabled = inUse || applies,
+        onClick = onClick,
+        modifier = Modifier.testTag(if (inUse) DATA_STORED_TAG else tag),
+    )
 }

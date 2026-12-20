@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 10:19]
+// LAST_UPDATED: [2026-12-20 Sun 14:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -60,6 +60,20 @@ object PluginData {
         return if (flat.length <= max) flat else flat.takeWhole(max - 1) + "…"
     }
 
+    /**
+     * [value] as indented JSON, two spaces a level, when it is a JSON object or array (`{"a":1}`);
+     * null when it isn't. Keys keep their order, numbers stay as written, and strings are escaped only
+     * where JSON needs it, so a URL keeps its plain `/`.
+     */
+    fun beautified(value: String): String? = JsonIndenter(value).container()
+
+    /**
+     * For a value stored twice-encoded, a JSON string that holds JSON (`"{\"a\":1}"`): the JSON in it,
+     * indented as [beautified] does. Null when [value] isn't a JSON string, or its text isn't a JSON
+     * object or array.
+     */
+    fun parsedAndBeautified(value: String): String? = JsonIndenter(value).string()?.let { beautified(it) }
+
     /** What `plugin data` was asked for, from the words after `data`. */
     sealed interface Ask {
         /** `plugin data <name>`: list what it keeps. */
@@ -100,4 +114,197 @@ object PluginData {
     const val LINE_MAX = 60
 
     private val BREAKS = Regex("[\\r\\n\\t]+")
+}
+
+/**
+ * Reads strict JSON from [text] and writes it out indented, for [PluginData.beautified]. It reads by
+ * itself, not with [Json]: org.json on the JVM doesn't keep the order of an object's keys, and
+ * Android's accepts more than JSON (comments, single quotes, bare words).
+ */
+private class JsonIndenter(private val text: String) {
+    private var i = 0
+    private val out = StringBuilder()
+
+    /** The whole text as indented JSON, when it is one object or array with nothing after it. */
+    fun container(): String? = try {
+        space()
+        val first = text.getOrNull(i)
+        if (first == '{' || first == '[') {
+            value(0)
+            space()
+            if (i == text.length) out.toString() else null
+        } else null
+    } catch (_: NotJson) {
+        null
+    }
+
+    /** The whole text as one JSON string, its escapes decoded; null when it is anything else. */
+    fun string(): String? = try {
+        space()
+        val s = quoted()
+        space()
+        if (i == text.length) s else null
+    } catch (_: NotJson) {
+        null
+    }
+
+    private fun value(depth: Int) {
+        if (depth > MAX_DEPTH) throw NotJson
+        space()
+        when (text.getOrNull(i)) {
+            '{' -> items(depth, '}') {
+                space()
+                write(quoted())
+                space()
+                if (text.getOrNull(i) != ':') throw NotJson
+                i++
+                out.append(": ")
+                value(depth + 1)
+            }
+
+            '[' -> items(depth, ']') { value(depth + 1) }
+            '"' -> write(quoted())
+            't' -> word("true")
+            'f' -> word("false")
+            'n' -> word("null")
+            else -> number()
+        }
+    }
+
+    /** An object's members or an array's items, one to a line, a level in; an empty one is `{}` or `[]`. */
+    private fun items(depth: Int, close: Char, item: () -> Unit) {
+        out.append(text[i++])
+        space()
+        if (text.getOrNull(i) == close) {
+            i++
+            out.append(close)
+            return
+        }
+        while (true) {
+            line(depth + 1)
+            item()
+            space()
+            when (text.getOrNull(i)) {
+                ',' -> {
+                    i++
+                    out.append(',')
+                }
+
+                close -> {
+                    i++
+                    line(depth)
+                    out.append(close)
+                    return
+                }
+
+                else -> throw NotJson
+            }
+        }
+    }
+
+    private fun line(depth: Int) {
+        out.append('\n')
+        repeat(depth) { out.append("  ") }
+    }
+
+    /** JSON's whitespace: space, tab, line feed and carriage return. */
+    private fun space() {
+        while (i < text.length && text[i].let { it == ' ' || it == '\t' || it == '\n' || it == '\r' }) i++
+    }
+
+    private fun word(w: String) {
+        if (!text.startsWith(w, i)) throw NotJson
+        i += w.length
+        out.append(w)
+    }
+
+    /** A number, written as it is: `-0.5e3` stays `-0.5e3`, and a long one keeps every digit. */
+    private fun number() {
+        val start = i
+        if (text.getOrNull(i) == '-') i++
+        val lead = text.getOrNull(i) ?: throw NotJson
+        when (lead) {
+            '0' -> i++
+            in '1'..'9' -> digits()
+            else -> throw NotJson
+        }
+        if (text.getOrNull(i) == '.') {
+            i++
+            digits()
+        }
+        if (text.getOrNull(i) == 'e' || text.getOrNull(i) == 'E') {
+            i++
+            if (text.getOrNull(i) == '+' || text.getOrNull(i) == '-') i++
+            digits()
+        }
+        out.append(text, start, i)
+    }
+
+    /** One digit or more. */
+    private fun digits() {
+        val start = i
+        while (i < text.length && text[i] in '0'..'9') i++
+        if (i == start) throw NotJson
+    }
+
+    /** The JSON string at [i], its escapes decoded. */
+    private fun quoted(): String {
+        if (text.getOrNull(i) != '"') throw NotJson
+        i++
+        val s = StringBuilder()
+        while (true) {
+            if (i >= text.length) throw NotJson
+            val c = text[i++]
+            when {
+                c == '"' -> return s.toString()
+                c < ' ' -> throw NotJson
+                c != '\\' -> s.append(c)
+                else -> when (text.getOrNull(i++)) {
+                    '"' -> s.append('"')
+                    '\\' -> s.append('\\')
+                    '/' -> s.append('/')
+                    'b' -> s.append('\b')
+                    'f' -> s.append('\u000c')
+                    'n' -> s.append('\n')
+                    'r' -> s.append('\r')
+                    't' -> s.append('\t')
+                    'u' -> {
+                        if (i + 4 > text.length) throw NotJson
+                        val hex = text.substring(i, i + 4)
+                        if (!hex.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }) throw NotJson
+                        s.append(hex.toInt(16).toChar())
+                        i += 4
+                    }
+
+                    else -> throw NotJson
+                }
+            }
+        }
+    }
+
+    /** [s] as a JSON string: only a quote, a backslash and control characters are escaped. */
+    private fun write(s: String) {
+        out.append('"')
+        for (c in s) when (c) {
+            '"' -> out.append("\\\"")
+            '\\' -> out.append("\\\\")
+            '\n' -> out.append("\\n")
+            '\r' -> out.append("\\r")
+            '\t' -> out.append("\\t")
+            '\b' -> out.append("\\b")
+            '\u000c' -> out.append("\\f")
+            else -> if (c < ' ') out.append(String.format(java.util.Locale.ROOT, "\\u%04x", c.code)) else out.append(c)
+        }
+        out.append('"')
+    }
+
+    private companion object {
+        /** The deepest nesting read: deeper text isn't JSON here, so the reader's stack can't run out. */
+        const val MAX_DEPTH = 200
+    }
+}
+
+/** Thrown where [JsonIndenter]'s text stops being JSON, and caught where it started reading. */
+private object NotJson : RuntimeException() {
+    override fun fillInStackTrace(): Throwable = this
 }
