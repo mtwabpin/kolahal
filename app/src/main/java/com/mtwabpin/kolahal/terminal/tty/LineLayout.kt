@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 21:18]
+// LAST_UPDATED: [2026-12-20 Sun 21:34]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.tty
 
@@ -317,8 +317,8 @@ object LineLayout {
 
     /**
      * A script's buttons, `[ Snooze 30 min ]  [ Done ]`, as many on a row as fit. A tapped one shows
-     * `[✓ Done ]`, muted. A link button (`style = "link"`) has no brackets: its label underlined in the
-     * link color, as a link in the text is, and `✓ More`, muted, once tapped.
+     * `[✓ Done ]`, muted. A link button (`style = "link"`) has no brackets: its label in the link
+     * color, not underlined, and `✓ More`, muted, once tapped.
      */
     private fun buttons(w: BlockWriter, buttons: List<LineModel.Button>, top: Int, textLeft: Int): Int {
         var row = top
@@ -336,7 +336,7 @@ object LineLayout {
             }
             val style = when {
                 b.done -> DIM
-                b.link -> CellStyle.of(Ink.LINK, flags = CellStyle.UNDERLINE)
+                b.link -> CellStyle.of(Ink.LINK)
                 else -> CellStyle.of(Ink.PROMPT, flags = CellStyle.BOLD)
             }
             val end = w.line(listOf(Seg(text, style)), row, col, w.cols)

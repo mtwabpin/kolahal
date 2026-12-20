@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 21:18]
+// LAST_UPDATED: [2026-12-20 Sun 21:34]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.tty
 
@@ -93,11 +93,11 @@ class LineLayoutTest {
     }
 
     /**
-     * A pill is `[ Copy ]` in the accent color; a link button is its label alone, underlined in the
-     * link color, with no brackets. Tapped, it is `✓ Next definition`, muted, and no longer a target.
+     * A pill is `[ Copy ]` in the accent color; a link button is its label alone, in the link
+     * color, not underlined, with no brackets. Tapped, it is `✓ Next definition`, muted, and no longer a target.
      */
     @Test
-    fun aLinkButtonIsUnderlinedText() {
+    fun aLinkButtonIsLinkColoredText() {
         val block = layout(LogCorpus.linkButtons, cols = 53)
         val row = (0 until block.rows).first { "Next definition" in block.row(it) }
         val text = block.row(row)
@@ -106,7 +106,7 @@ class LineLayoutTest {
         val link = block.targets.first { it.target == Target.Button(1, "Next definition") }.rects.first()
         assertEquals(text, "Next definition", text.substring(link.col, link.col + link.cols))
         assertEquals(Ink.LINK, block.grid.styleAt(link.col, link.row).fg)
-        assertTrue(block.grid.styleAt(link.col, link.row).has(CellStyle.UNDERLINE))
+        assertFalse(block.grid.styleAt(link.col, link.row).has(CellStyle.UNDERLINE))
         val pill = block.targets.first { it.target == Target.Button(0, "Copy") }.rects.first()
         assertEquals(Ink.PROMPT, block.grid.styleAt(pill.col, pill.row).fg)
         assertFalse(block.grid.styleAt(pill.col, pill.row).has(CellStyle.UNDERLINE))

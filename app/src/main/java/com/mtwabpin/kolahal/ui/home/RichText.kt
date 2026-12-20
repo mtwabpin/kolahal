@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 21:18]
+// LAST_UPDATED: [2026-12-20 Sun 21:34]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -532,7 +532,7 @@ private const val STAT_SMALL = 1.3f
 /**
  * Buttons under a script's line (`ctx.actions`), in one row that wraps. A button is a tonal pill:
  * the accent color on a light shade of it, in the phone's font. A link button (`style = "link"`)
- * is its label as the log's links look, underlined in the link color, in the line's own font and
+ * is its label in the link color, not underlined, in the line's own font and
  * size ([lineStyle]), with no background; its touch target is 48 dp tall all the same. A tap runs
  * the line's script with the button's arguments ([onAction]). Once one was tapped
  * ([com.mtwabpin.kolahal.data.LogContext.ACTION_DONE]), only it shows ([LineModel.buttons]),
@@ -580,10 +580,7 @@ internal fun ActionPills(
             ) {
                 LogText(
                     if (tapped) "✓ $label" else label,
-                    style = if (tapped) lineStyle.copy(color = Term.dim) else lineStyle.copy(
-                        color = Term.link,
-                        textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline,
-                    ),
+                    style = lineStyle.copy(color = if (tapped) Term.dim else Term.link),
                     maxLines = 1
                 )
             } else Box(

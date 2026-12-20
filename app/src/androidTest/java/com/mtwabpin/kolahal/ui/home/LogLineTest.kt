@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 21:18]
+// LAST_UPDATED: [2026-12-20 Sun 21:34]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -1085,7 +1085,7 @@ class LogLineTest {
 
     /**
      * A pill and a link button (`style = "link"`) share the row under a line. The link is drawn in
-     * the line's own font, in the link color and underlined, with no pill around it, and is 48 dp
+     * the line's own font, in the link color and not underlined, with no pill around it, and is 48 dp
      * tall to tap; a tap on it reaches onAction. Tapped, it shows alone as `✓` and its label, muted,
      * not underlined, and can't be tapped again.
      */
@@ -1137,7 +1137,7 @@ class LogLineTest {
         assertEquals(Term.prompt, pill.color)
         val link = part(e, "Next definition").textStyle()
         assertEquals(Term.link, link.color)
-        assertEquals(androidx.compose.ui.text.style.TextDecoration.Underline, link.textDecoration)
+        assertTrue(link.textDecoration != androidx.compose.ui.text.style.TextDecoration.Underline)
         assertEquals(Term.text.fontFamily, link.fontFamily)
         assertEquals(Term.text.fontSize, link.fontSize)
         val linkBox = action(e, 1).getUnclippedBoundsInRoot()

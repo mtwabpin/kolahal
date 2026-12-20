@@ -866,18 +866,17 @@ log(
 
 #### Link buttons
 
-A button with `style = "link"` looks like a [link](#links) in the line: its label in the link
-color and underlined, in the line's own font and size, with no pill around it. It suits a button
-that reads as part of the text, such as **Next definition** under a word's meaning.
+A button with `style = "link"` is its label in the link color, not underlined, in the line's own
+font and size, with no pill around it. It suits a button that reads as part of the text, such as
+**Next definition** under a word's meaning.
 
 - `style` is `"button"` (the pill, the default) or `"link"`. Anything else is an error that says so.
 - It goes only in the form with names. A button written `{ label, args }` is a pill.
 - A line can have both: pills and links share one row.
 - A tap runs this plugin as a pill's does. Once tapped, the link shows `✓` and its label in the
-  muted color, not underlined.
+  muted color.
 - It is as easy to tap as a pill: the space around its text counts.
-- In the TTY style a pill is `[ Snooze 30 min ]`; a link is its label alone, underlined in the
-  link color.
+- In the TTY style a pill is `[ Snooze 30 min ]`; a link is its label alone, in the link color.
 - Needs Kolahal 1.10.0. An older one stops the plugin at that `log` with "no field 'style'".
 
 <Tabs syncKey="lang">
