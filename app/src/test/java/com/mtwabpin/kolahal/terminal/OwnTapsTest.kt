@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-14 Mon 12:41]
+// LAST_UPDATED: [2026-12-20 Sun 09:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -58,11 +58,11 @@ class OwnTapsTest {
         assertNull(OwnTaps.parse("todos", "rm #12"))
     }
 
-    /** The Notes card's + puts `note ` in the prompt: nothing runs, and the words can't carry a note. */
+    /** The Notes card's + opens the Notes window on a new note, never the prompt; the words can't carry a note. */
     @Test
-    fun aNewNoteStartsInThePrompt() {
-        assertEquals(OwnTap.Fill("note "), OwnTaps.parse("notes", "new"))
-        assertEquals(OwnTap.Fill("note "), OwnTaps.parse("notes", OwnTaps.NEW))
+    fun aNewNoteOpensTheNotesWindow() {
+        assertEquals(OwnTap.NewNote, OwnTaps.parse("notes", "new"))
+        assertEquals(OwnTap.NewNote, OwnTaps.parse("notes", OwnTaps.NEW))
         assertNull(OwnTaps.parse("notes", "new torch"))
         assertNull(OwnTaps.parse("todos", "new"))
         assertNull(OwnTaps.parse("reminders", "new"))

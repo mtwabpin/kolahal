@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-14 Mon 12:41]
+// LAST_UPDATED: [2026-12-20 Sun 09:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -37,6 +37,7 @@ import com.mtwabpin.kolahal.ui.theme.KolahalTheme
 import com.mtwabpin.kolahal.ui.todo.TodoActivity
 import com.mtwabpin.kolahal.waitForNode
 import com.mtwabpin.kolahal.waitUntil
+import com.mtwabpin.kolahal.widgets.WidgetLook
 import com.mtwabpin.kolahal.widgets.WidgetSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -57,7 +58,8 @@ import java.util.concurrent.CopyOnWriteArrayList
 /**
  * A tap on the Todos, Reminders or Notes card opens its window, as `gui todo`, `gui reminders` and `gui notes` do: home asks for
  * it ([UiEvent.OpenWindow]) and the window's activity starts. A tap on a todo's row still ticks it,
- * and opens nothing. The cards are drawn with home's own view model, its actions and its data.
+ * and opens nothing. In the Stack look, Notes' + opens the Notes window on a new note. The cards are drawn with
+ * home's own view model, its actions and its data.
  */
 @RunWith(AndroidJUnit4::class)
 class OwnCardWindowsTest {
@@ -97,11 +99,11 @@ class OwnCardWindowsTest {
         reminders.all().filter { token in it.text }.forEach { reminders.remove(it.id) }
     }
 
-    /** Draws the built-in card [id] with [vm]'s actions and data, as the widgets page does. */
-    private fun show(id: String, vm: TerminalViewModel) = compose.setContent {
+    /** Draws the built-in card [id] in [look] with [vm]'s actions and data, as the widgets page does. */
+    private fun show(id: String, vm: TerminalViewModel, look: WidgetLook = WidgetLook.PLAIN) = compose.setContent {
         KolahalTheme {
             GuiTheme {
-                CompositionLocalProvider(LocalWidgetsShown provides true) {
+                CompositionLocalProvider(LocalWidgetsShown provides true, LocalWidgetLook provides look) {
                     Box(Modifier.width(395.dp)) { OwnWidget(id, 192.dp, vm.widgetActions, vm.widgetFeed.own) }
                 }
             }
@@ -114,7 +116,7 @@ class OwnCardWindowsTest {
         collectors.launch(start = CoroutineStart.UNDISPATCHED) {
             vm.events.collect { e ->
                 seen += e
-                if (e is UiEvent.OpenWindow) GuiWindows.open(app, e.window, e.note)
+                if (e is UiEvent.OpenWindow) GuiWindows.open(app, e.window, e.note, newNote = e.newNote)
             }
         }
         return seen
@@ -161,6 +163,23 @@ class OwnCardWindowsTest {
         compose.onNode(inCard(WidgetSource.NOTES) and hasClickLabel("open notes")).performClick()
         assertNotNull("the Notes window started", opened.waitForActivityWithTimeout(10_000))
         waitUntil("Notes asked for") { UiEvent.OpenWindow(GuiWindow.NOTES) in events }
+    }
+
+    /** In the Stack look, + opens the Notes window on a new note, as its New note does: never the prompt or the log. */
+    @Test
+    fun theStackLooksPlusOpensTheNotesWindowOnANewNote() {
+        notes.add("Gate code 4417 $token")
+        val vm = vms.terminal(app)
+        val events = asked(vm)
+        val opened = watch(NotesActivity::class.java)
+        show(WidgetSource.NOTES, vm, WidgetLook.STACK)
+        compose.waitForNode(hasTestTag("note-new"))
+        compose.onNode(hasTestTag("note-new")).performClick()
+        val window = opened.waitForActivityWithTimeout(10_000)
+        assertNotNull("the Notes window started", window)
+        assertTrue("on a new note", window!!.intent.getBooleanExtra(GuiWindows.EXTRA_NEW_NOTE, false))
+        waitUntil("a new note asked for") { UiEvent.OpenWindow(GuiWindow.NOTES, newNote = true) in events }
+        assertTrue(events.toString(), events.none { it is UiEvent.FocusPrompt })
     }
 
     @Test

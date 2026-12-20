@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-02 Wed 14:08]
+// LAST_UPDATED: [2026-12-20 Sun 09:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.notes
 
@@ -14,6 +14,7 @@ import com.mtwabpin.kolahal.ui.WindowActivity
  * [GuiWindows]). Home leaves it open; opening it again shows it as it was, the open note too.
  * - A tap on a `note` line opens that note in its editor ([GuiWindows.EXTRA_NOTE]), the first time
  *   or into the window that is open.
+ * - The Notes card's + opens the editor on a new note ([GuiWindows.EXTRA_NEW_NOTE]), as New note does.
  * - What is typed is saved when the window goes to the background, as it is while typing.
  */
 class NotesActivity : WindowActivity() {
@@ -40,5 +41,6 @@ class NotesActivity : WindowActivity() {
 
     private fun openNote(intent: Intent) {
         if (intent.hasExtra(GuiWindows.EXTRA_NOTE)) vm.actions.openById(intent.getLongExtra(GuiWindows.EXTRA_NOTE, 0))
+        else if (intent.getBooleanExtra(GuiWindows.EXTRA_NEW_NOTE, false)) vm.actions.openNew()
     }
 }

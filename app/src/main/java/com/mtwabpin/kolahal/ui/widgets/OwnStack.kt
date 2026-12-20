@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 14:27]
+// LAST_UPDATED: [2026-12-20 Sun 09:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -70,8 +70,8 @@ private const val TURN_MIDDLE = 5f
 /**
  * The Notes card in the Stack look ([com.mtwabpin.kolahal.widgets.WidgetLook.STACK]): the newest
  * note readable on a sheet, on top of a sheet for each other note, two at most, turned a little
- * and tinted. A tap on the card opens the Notes window, as in the other looks. + puts `note ` in
- * the prompt and opens the keyboard: a new note in one tap.
+ * and tinted. A tap on the card opens the Notes window, as in the other looks. + opens the Notes
+ * window on a new note, as its New note does: a new note in one tap.
  * - 2×2 and larger: the stack, with "3 notes" and + under it.
  * - 4×1 and 2×1: the note with "Tue 24 Nov 18:48 · 3 notes" under it, and + at the end.
  * - 1×1: the stack alone, with the start of the note.
@@ -226,7 +226,7 @@ private fun Sheet(shape: Shape, color: Color, modifier: Modifier) {
 /**
  * The + that starts a new note: a sun in the card's color's container with + in that color (the
  * accent unless one was chosen, [cardRoleColor]), moved just far enough to read on it
- * ([valueInk]), [side] across. A tap puts `note ` in the prompt ([OwnDesigns.NEW_NOTE]); a
+ * ([valueInk]), [side] across. A tap opens the Notes window on a new note ([OwnDesigns.NEW_NOTE]); a
  * long-press arranges the widgets, as on the rest of the card. A screen reader hears "New note".
  * Smaller than 48 dp, its touches still reach 48 dp (Compose's minimum), as [opensList]'s do.
  */

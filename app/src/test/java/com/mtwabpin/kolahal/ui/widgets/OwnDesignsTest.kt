@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-18 Fri 16:06]
+// LAST_UPDATED: [2026-12-20 Sun 09:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -280,11 +280,11 @@ class OwnDesignsTest {
         assertEquals(500, OwnDesigns.stack(listOf(Note(1, "word ".repeat(400), 1)))!!.text.length)
     }
 
-    /** + puts `note ` in the prompt: the words are the Notes card's, and nothing runs. */
+    /** + opens the Notes window on a new note: the words are the Notes card's. */
     @Test
     fun plusStartsANewNote() {
         assertEquals("new", OwnDesigns.NEW_NOTE.args)
         assertEquals("new note", OwnDesigns.NEW_NOTE.label)
-        assertEquals(OwnTap.Fill("note "), OwnTaps.parse(WidgetSource.NOTES, OwnDesigns.NEW_NOTE.args!!))
+        assertEquals(OwnTap.NewNote, OwnTaps.parse(WidgetSource.NOTES, OwnDesigns.NEW_NOTE.args!!))
     }
 }

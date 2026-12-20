@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-14 Mon 12:41]
+// LAST_UPDATED: [2026-12-20 Sun 09:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -90,8 +90,8 @@ internal sealed interface OwnTap {
     /** Opens [window] beside home, as `gui todo`, `gui reminders` and `gui notes` do. Home stays on the widgets page. */
     data class OpenWindow(val window: GuiWindow) : OwnTap
 
-    /** Puts [line] in the prompt, turns home to the log and opens the keyboard. Nothing runs: `note `, for a new note. */
-    data class Fill(val line: String) : OwnTap
+    /** Opens the Notes window on a new note, as its own New note does. Home stays on the widgets page. */
+    data object NewNote : OwnTap
 
     /** One of the Now playing card's three buttons. */
     data class Media(val action: MediaRepository.Action) : OwnTap
@@ -193,8 +193,8 @@ internal object OwnTaps {
             WidgetSource.REMINDERS -> if (verb == OPEN) alone(OwnTap.OpenWindow(GuiWindow.REMINDERS)) else null
             WidgetSource.NOTES -> when (verb) {
                 OPEN -> alone(OwnTap.OpenWindow(GuiWindow.NOTES))
-                // A new note is typed after `note `, as in the terminal.
-                NEW -> alone(OwnTap.Fill("note "))
+                // A widget tap opens a window, never the prompt: the Notes window, on a new note.
+                NEW -> alone(OwnTap.NewNote)
                 else -> null
             }
 

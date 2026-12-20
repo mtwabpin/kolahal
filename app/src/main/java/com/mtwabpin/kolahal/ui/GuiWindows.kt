@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-14 Mon 12:41]
+// LAST_UPDATED: [2026-12-20 Sun 09:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -31,6 +31,9 @@ object GuiWindows {
     /** The feed the Feeds window shows alone, by its id: its chip is picked. */
     const val EXTRA_FEED = "com.mtwabpin.kolahal.extra.FEED"
 
+    /** The Notes window opens its editor on a new note, as its New note does: the Notes card's +. */
+    const val EXTRA_NEW_NOTE = "com.mtwabpin.kolahal.extra.NEW_NOTE"
+
     /** The activity that is [window]. */
     fun activity(window: GuiWindow): Class<out WindowActivity> = when (window) {
         GuiWindow.NOTES -> NotesActivity::class.java
@@ -43,12 +46,13 @@ object GuiWindows {
 
     /**
      * Opens [window], or brings it to the front as it was left. With [note], the Notes window opens
-     * that note in its editor; with [feed], the Feeds window shows that feed's items alone. From any
+     * that note in its editor, with [newNote] on a new note; with [feed], the Feeds window shows that feed's items alone. From any
      * context: it starts a task of its own either way.
      */
-    fun open(context: Context, window: GuiWindow, note: Long? = null, feed: Long? = null) {
+    fun open(context: Context, window: GuiWindow, note: Long? = null, feed: Long? = null, newNote: Boolean = false) {
         val intent = Intent(context, activity(window)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         if (note != null) intent.putExtra(EXTRA_NOTE, note)
+        if (newNote) intent.putExtra(EXTRA_NEW_NOTE, true)
         if (feed != null) intent.putExtra(EXTRA_FEED, feed)
         context.startActivity(intent)
     }

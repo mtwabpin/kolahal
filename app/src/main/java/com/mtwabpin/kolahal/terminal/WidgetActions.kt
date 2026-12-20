@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 19:00]
+// LAST_UPDATED: [2026-12-20 Sun 09:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -222,11 +222,8 @@ class WidgetActions internal constructor(
          */
         fun runTyped(command: String)
 
-        /**
-         * Puts [line] in the prompt, as a tap on a log line with a command does, turns home to the
-         * log and opens the keyboard. Nothing runs: you type the rest and press Enter.
-         */
-        fun fillPrompt(line: String)
+        /** Opens the Notes window on a new note, as its New note does: the Notes card's +. Home stays on the widgets page. */
+        fun openNewNote()
 
         /** Asks Android for the calendar permission, as `allow calendar` does. */
         fun requestCalendar()
@@ -322,7 +319,7 @@ class WidgetActions internal constructor(
             // A command prints in the log, so quick taps on one item run it once, as for a header item.
             is OwnTap.Typed -> if (taps.allow("own:$id:$what")) host.runTyped(tap.command)
             is OwnTap.OpenWindow -> if (taps.allow("own:$id:$what")) host.openWindow(tap.window)
-            is OwnTap.Fill -> host.fillPrompt(tap.line)
+            OwnTap.NewNote -> if (taps.allow("own:$id:$what")) host.openNewNote()
             is OwnTap.RunShortcut -> {
                 // The command is looked up now, in your list: the card's description never holds it.
                 val shortcut = ownData.shortcut(tap.index) ?: return
