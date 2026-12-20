@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 10:25]
+// LAST_UPDATED: [2026-12-20 Sun 14:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -857,6 +857,8 @@ internal fun SwitchRow(
  * - [detail] shows under the name, unless it is blank.
  * - [value] is in [valueColor]. With [valueMaxWidth], it stays on one line of at most that width,
  *   and a longer one is cut with "…".
+ * - Not [enabled], it is dimmed as Material dims a control that is off, and a tap does nothing: there is
+ *   nothing to open.
  */
 @Composable
 internal fun ValueRow(
@@ -866,10 +868,14 @@ internal fun ValueRow(
     valueColor: Color,
     valueMaxWidth: Dp? = null,
     code: Boolean = true,
+    enabled: Boolean = true,
     onClick: () -> Unit
 ) {
+    // The name dims by itself; the detail and the value have colors of their own, dimmed the same way.
+    fun dim(color: Color) = if (enabled) color else color.copy(alpha = color.alpha * DISABLED_ALPHA)
     SegmentedListItem(
         onClick = onClick,
+        enabled = enabled,
         shapes = rowShapes(),
         colors = rowColors(MaterialTheme.colorScheme.surfaceContainerLow),
         contentPadding = ROW_PADDING,
@@ -878,7 +884,7 @@ internal fun ValueRow(
                 Text(
                     detail,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = dim(MaterialTheme.colorScheme.onSurfaceVariant)
                 )
             }
         } else null,
@@ -886,7 +892,7 @@ internal fun ValueRow(
             Text(
                 value,
                 style = MaterialTheme.typography.labelLarge,
-                color = valueColor,
+                color = dim(valueColor),
                 // Without a width limit, these are the defaults of Text: as many lines as it needs.
                 maxLines = if (valueMaxWidth != null) 1 else Int.MAX_VALUE,
                 overflow = if (valueMaxWidth != null) TextOverflow.Ellipsis else TextOverflow.Clip,
@@ -904,6 +910,9 @@ internal fun ValueRow(
         )
     }
 }
+
+/** How much of its color the words of a control that is off keep, as Material dims them. */
+private const val DISABLED_ALPHA = 0.38f
 
 /**
  * The space inside [SwitchRow], [ValueRow] and [IntervalSelector]: none at the sides, so their words

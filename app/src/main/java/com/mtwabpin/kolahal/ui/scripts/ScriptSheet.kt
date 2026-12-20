@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 14:19]
+// LAST_UPDATED: [2026-12-20 Sun 14:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -500,7 +500,8 @@ private fun ScriptSheetPage(
         }
 
         // What it keeps with store.set, read again after a run and after Clear data or its Undo. A tap slides
-        // the sheet down and opens its Stored data page, as Edit opens the editor.
+        // the sheet down and opens its Stored data page, as Edit opens the editor. With nothing kept the row
+        // says None and is dimmed: there is no page to open.
         val dataVersion by vm.scriptActions.dataVersion.collectAsStateWithLifecycle()
         val stored by produceIo<PluginData.Size?>(null, s.id, s.lastRun, dataVersion, what = "Reading a plugin's stored data") {
             PluginData.size(vm.scriptActions.storedData(s))
@@ -512,6 +513,7 @@ private fun ScriptSheetPage(
             stored?.let(PluginData::summary).orEmpty(),
             MaterialTheme.colorScheme.onSurfaceVariant,
             code = false,
+            enabled = (stored?.keys ?: 0) > 0,
         ) { closer.close { vm.openPluginData(s.id) } }
 
         // A script with a screen of its own runs only when you start it, so it is offered no timer.

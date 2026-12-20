@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 10:19]
+// LAST_UPDATED: [2026-12-20 Sun 14:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -20,6 +20,7 @@ import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
+import com.mtwabpin.kolahal.script.PluginData
 import com.mtwabpin.kolahal.script.ScriptScheduler
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
@@ -28,6 +29,7 @@ import com.mtwabpin.kolahal.waitForText
 import com.mtwabpin.kolahal.waitUntil
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -81,11 +83,8 @@ class PluginDataScreenTest {
         compose.setContent { PluginDataScreen(vm) }
     }
 
-    @Test
-    fun theSheetSaysHowMuchItKeepsAndOpensThePage() {
-        val s = create()
-        store(s).set("count", "3")
-        store(s).set("mode", "on")
+    /** The Plugins screen, with the sheet of the plugin made here open. */
+    private fun openSheet() {
         vm = vms.terminal(app)
         compose.setContent { ScriptsScreen(vm) }
         val card = hasTestTag("script-card") and hasText("$NAME.lua")
@@ -93,11 +92,33 @@ class PluginDataScreenTest {
         compose.onNode(hasScrollToNodeAction()).performScrollToNode(card)
         compose.onNode(card).performClick()
         compose.waitForText(STORED_DATA)
+    }
+
+    @Test
+    fun theSheetSaysHowMuchItKeepsAndOpensThePage() {
+        val s = create()
+        store(s).set("count", "3")
+        store(s).set("mode", "on")
+        openSheet()
         // 2 keys of 5 and 4 bytes, and their values of 1 and 2.
         compose.waitForText("2 keys · 12 B")
         compose.onNodeWithText(STORED_DATA).performScrollTo().performClick()
         compose.waitFor("Stored data didn't open") { vm.screen.value == Screen.PLUGIN_DATA }
         assertEquals(s.id, vm.pluginData.value)
+    }
+
+    @Test
+    fun aSheetWithNothingKeptHasNoPageToOpen() {
+        create()
+        openSheet()
+        val row = hasText(STORED_DATA) and hasText(PluginData.NONE)
+        compose.waitFor("the row doesn't say None") { compose.onAllNodes(row).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(row).performScrollTo().assertIsNotEnabled().performClick()
+        // Opening it would slide the sheet down first: let that time pass.
+        compose.waitForIdle()
+        assertNotEquals(Screen.PLUGIN_DATA, vm.screen.value)
+        assertEquals(null, vm.pluginData.value)
+        compose.onNodeWithText(STORED_DATA).assertExists()
     }
 
     @Test
