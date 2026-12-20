@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 17:47]
+// LAST_UPDATED: [2026-12-20 Sun 18:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -9,7 +9,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Lab's Apps page ([AppsPageMath]): from the top under room to pull it down, its apps under letters, the profiles last, and its search at the bottom. */
+/** The Apps page ([AppsPageMath]): from the top under room to pull it down, its apps under letters, the profiles last, and its search at the bottom. */
 class AppsPageMathTest {
     private data class App(val label: String, val kind: ProfileKind = ProfileKind.PERSONAL) {
         val key get() = "$label@${kind.name}"

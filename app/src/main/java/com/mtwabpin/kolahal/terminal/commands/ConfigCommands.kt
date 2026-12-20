@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 17:06]
+// LAST_UPDATED: [2026-12-20 Sun 18:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -152,8 +152,8 @@ class ConfigCommands(context: Context, private val ui: TerminalUi) : CommandGrou
             val there = listOf(HomeEntry.Log.id) +
                     WidgetHost.get(context).pages.value.map { HomeOrder.idOf(it.location) } +
                     listOfNotNull(HomeEntry.Assistant.id.takeIf { BuildConfig.ASSISTANT }) +
-                    // Lab's Apps page only while Lab is on: while it is off, nothing names it.
-                    listOfNotNull(HomeEntry.Apps.id.takeIf { com.mtwabpin.kolahal.data.Lab.has(conf, com.mtwabpin.kolahal.data.Lab.Feature.APPS_PAGE) })
+                    // The Apps page, on or off, as the Assistant's in a build that has it.
+                    listOf(HomeEntry.Apps.id)
             val ids = HomeOrder.parse(value)?.let(HomeOrder::listed)
             if (ids == null || ids.any { it !in there }) return error("Invalid value for ${key.key}: ${there.joinToString(", ")}")
         }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 17:47]
+// LAST_UPDATED: [2026-12-20 Sun 18:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -522,6 +522,29 @@ object Keys {
         20..400,
         "Slides slower than this (dp/s) move one app at a time.\nFrom 2.5 times this speed, they scroll the whole list again"
     )
+
+    /**
+     * The Apps page ([HomeEntry.Apps]): a page of home with every app, A–Z, right of the log unless `home.pages` puts it
+     * elsewhere. In the GUI style only ([HomeOrder.appsPage]). Off by default.
+     */
+    val APPS_PAGE = ConfigKey.Bool(
+        "apps.page",
+        false,
+        "A page of all your apps on home, right of the log: swipe left from the log to reach it. apps in Page order (home.pages) puts it elsewhere.\nThe phone's wallpaper shows through it as through the log (log.wallpaper). In the GUI style only"
+    )
+
+    /** How the Apps page ([APPS_PAGE]) shows the apps: rows under letters, icons under letters, or one grid of icons. */
+    val APPS_LAYOUT = ConfigKey.Choice(
+        "apps.layout",
+        "list",
+        listOf("list", "grid-letters", "grid"),
+        "How the Apps page shows your apps",
+        notes = mapOf(
+            "list" to "A row for each app, under its first letter",
+            "grid-letters" to "Icons in rows of four, under each letter",
+            "grid" to "Icons in rows of four, A to Z, without letters",
+        ),
+    )
     val SELECTOR_SYSTEM_FONT = ConfigKey.Bool(
         "selector.system-font",
         true,
@@ -946,7 +969,7 @@ object Keys {
     val HOME_PAGES = ConfigKey.Text(
         "home.pages",
         "",
-        "The order of home's pages from the left: log, widgets (page 1), widgets:2 and on (later pages) and assistant, separated by commas.\nEmpty: the Assistant, the widgets pages from the last to page 1, then the log.\nA page left out goes where that order puts it",
+        "The order of home's pages from the left: log, widgets (page 1), widgets:2 and on (later pages), assistant and apps, separated by commas.\nEmpty: the Assistant, the widgets pages from the last to page 1, then the log, with the Apps page right of it when it is on.\nA page left out goes where that order puts it",
         HomeOrder::parse,
     )
     val WIDGETS_START = ConfigKey.Text(
@@ -1004,30 +1027,6 @@ object Keys {
         "lab.quick-menu",
         false,
         "A button in a bottom corner of home that opens a ring of screens, commands, aliases and plugins.\nTap it, or press it and slide to one"
-    )
-
-    /**
-     * Lab's Apps page ([Lab.Feature.APPS_PAGE]): a page of home with every app, A–Z, right of the log unless
-     * `home.pages` puts it elsewhere. In the GUI style only ([Lab.appsPage]). Off by default. While Lab is off it does
-     * nothing, and `config`, completion and Settings leave it out ([Lab.shows]).
-     */
-    val LAB_APPS_PAGE = ConfigKey.Bool(
-        "lab.apps-page",
-        false,
-        "A page of all your apps, right of the log: swipe to it. apps in Page order (home.pages) puts it elsewhere.\nThe wallpaper shows through it as through the log (log.wallpaper). In the GUI style only"
-    )
-
-    /** How Lab's Apps page shows the apps ([LAB_APPS_PAGE]): rows under letters, icons under letters, or one grid of icons. */
-    val LAB_APPS_LAYOUT = ConfigKey.Choice(
-        "lab.apps-layout",
-        "list",
-        listOf("list", "grid-letters", "grid"),
-        "How the Apps page shows your apps",
-        notes = mapOf(
-            "list" to "A row for each app, under its first letter",
-            "grid-letters" to "Icons in rows of four, under each letter",
-            "grid" to "Icons in rows of four, A to Z, without letters",
-        ),
     )
     // The Assistant (assistant/, ui/assistant): only in a build that has it (BuildConfig.ASSISTANT, [ALL]).
     // Getters, not fields: the keys live in [AssistantConfig], built only when something reads them, so
@@ -1108,6 +1107,8 @@ object Keys {
         SELECTOR_SYSTEM_FONT,
         SELECTOR_AIM,
         SELECTOR_AIM_SPEED,
+        APPS_PAGE,
+        APPS_LAYOUT,
         AUTO_LAUNCH,
         LAUNCH_TOP,
         LAUNCH_INSTANT,
@@ -1166,8 +1167,6 @@ object Keys {
         WIDGET_CORNERS,
         LAB_ON,
         LAB_QUICK_MENU,
-        LAB_APPS_PAGE,
-        LAB_APPS_LAYOUT,
         *(if (com.mtwabpin.kolahal.BuildConfig.ASSISTANT) AssistantConfig.all() else emptyArray()),
         // Last, so they never take the place of another setting when the prompt suggests settings by what
         // they do (Completer): these change only how a part of home is drawn.
@@ -1205,6 +1204,9 @@ object Keys {
         HEADER_LEFT,
         HEADER_RIGHT,
         HOME_PAGES,
+        // The Apps page: only `config` and the Config page (`gui config`) turn it on and choose its look.
+        APPS_PAGE,
+        APPS_LAYOUT,
         WIDGETS_PAGE_NAME,
         // Each header module's own options are on its page: Arrange the header, a tap on the module.
         *HEADER_MODULE_KEYS.values.flatten().toTypedArray(),

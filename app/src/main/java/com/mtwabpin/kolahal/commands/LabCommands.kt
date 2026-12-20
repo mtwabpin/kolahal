@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 17:06]
+// LAST_UPDATED: [2026-12-20 Sun 18:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -23,7 +23,7 @@ object LabCommands {
             "$PICTURE <name>",
             "wallpaper $PICTURE <name>" to "a still picture of a scene, to save to the gallery or set as your wallpaper (Lab)",
         )
-        Lab.Feature.HAPTICS, Lab.Feature.QUICK_MENU, Lab.Feature.APPS_PAGE -> null
+        Lab.Feature.HAPTICS, Lab.Feature.QUICK_MENU -> null
     }
 
     /** [spec] as `help` shows it while [features] are on: with their words and uses added. */

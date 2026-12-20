@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 17:06]
+// LAST_UPDATED: [2026-12-20 Sun 18:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -153,14 +153,14 @@ class HomeOrderTest {
         assertNull(HomeOrder.parse("log,settings"))
         assertEquals("widgets", HomeOrder.idOf("panel"))
         assertEquals("widgets:3", HomeOrder.idOf("panel:3"))
-        // Lab's Apps page has a word of its own.
+        // The Apps page has a word of its own.
         assertEquals("apps,log", HomeOrder.parse("Apps log"))
     }
 
     private fun withApps(order: String, pages: List<WidgetPage>, assistant: Boolean = false, apps: Boolean = true) =
         HomeOrder.of(HomeOrder.listed(order), pages, assistant, apps)
 
-    /** Lab's Apps page, unlisted, is just right of the log: a swipe left from the log reaches it. */
+    /** The Apps page, unlisted, is just right of the log: a swipe left from the log reaches it. */
     @Test
     fun theAppsPageGoesRightOfTheLog() {
         assertEquals(listOf("assistant", "widgets:4", "widgets:2", "widgets", "log", "apps"), withApps("", three, assistant = true).ids)
@@ -181,7 +181,7 @@ class HomeOrderTest {
     }
 
     /**
-     * While the page is off (Lab or its switch off, or the TTY style: [Lab.appsPage]), `apps` in the order is skipped,
+     * While the page is off (its switch off, or the TTY style: [HomeOrder.appsPage]), `apps` in the order is skipped,
      * as a page that isn't there, and nothing else moves.
      */
     @Test
@@ -197,6 +197,16 @@ class HomeOrderTest {
     fun theAppsPageCountsAsAPageRightOfTheLog() {
         assertTrue(withApps("", emptyList()).pagesRight)
         assertFalse(withApps("", one).pagesRight)
+    }
+
+    /** Home has the Apps page only with `apps.page` on, in the GUI style: in the TTY style it isn't there. */
+    @Test
+    fun theAppsPageIsOnlyInTheGuiStyleWithItsSwitchOn() {
+        assertTrue(HomeOrder.appsPage(switch = true, tty = false))
+        assertFalse(HomeOrder.appsPage(switch = true, tty = true))
+        assertFalse(HomeOrder.appsPage(switch = false, tty = false))
+        assertFalse(Keys.APPS_PAGE.default)
+        assertEquals("list", Keys.APPS_LAYOUT.default)
     }
 
     /** Whether the log is first with pages right of it, in the order home shows for `home.pages` [order]. */

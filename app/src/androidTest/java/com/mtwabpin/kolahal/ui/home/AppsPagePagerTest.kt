@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 17:06]
+// LAST_UPDATED: [2026-12-20 Sun 18:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -22,8 +22,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Where Lab's Apps page sits on home's pager: right of the log while Lab and its switch are on in the GUI style,
- * and not there with Lab off or in the TTY style. Home is started as [HomePageOrderTest] starts it.
+ * Where the Apps page sits on home's pager: right of the log while `apps.page` is on in the GUI style, and not there
+ * while it is off or in the TTY style. Home is started as [HomePageOrderTest] starts it.
  */
 @RunWith(AndroidJUnit4::class)
 class AppsPagePagerTest {
@@ -38,7 +38,7 @@ class AppsPagePagerTest {
     private val config = Config.get(instrumentation.targetContext)
 
     @After
-    fun tearDown() = listOf(Keys.LAB_ON, Keys.LAB_APPS_PAGE, Keys.LAB_APPS_LAYOUT, Keys.HOME_STYLE, Keys.HOME_PAGES, Keys.WIDGETS_SHOW)
+    fun tearDown() = listOf(Keys.APPS_PAGE, Keys.APPS_LAYOUT, Keys.HOME_STYLE, Keys.HOME_PAGES, Keys.WIDGETS_SHOW)
         .forEach(config::reset)
 
     /** The label of the pager's action for the page right of the one shown, or null for none. */
@@ -64,10 +64,10 @@ class AppsPagePagerTest {
         return scenario
     }
 
-    /** Switched on with Lab off, nothing shows: no page right of the log. */
+    /** Off, as by default, nothing shows: no page right of the log, though the order names it. */
     @Test
-    fun withLabOffThereIsNoAppsPage() {
-        config.set(Keys.LAB_APPS_PAGE, "on")
+    fun switchedOffThereIsNoAppsPage() {
+        config.set(Keys.HOME_PAGES, "widgets,log,apps")
         start().use {
             waitForRight(null)
             assertNull(rightOf())
@@ -75,11 +75,10 @@ class AppsPagePagerTest {
         }
     }
 
-    /** In the TTY style the page isn't there, Lab and its switch on, `apps` in the order or not. */
+    /** In the TTY style the page isn't there, switched on and `apps` in the order. */
     @Test
     fun inTheTtyStyleThereIsNoAppsPage() {
-        config.set(Keys.LAB_ON, "on")
-        config.set(Keys.LAB_APPS_PAGE, "on")
+        config.set(Keys.APPS_PAGE, "on")
         config.set(Keys.HOME_STYLE, "tty")
         config.set(Keys.HOME_PAGES, "widgets,log,apps")
         start().use {
@@ -91,8 +90,7 @@ class AppsPagePagerTest {
     /** Switched on in the GUI style: the Apps page is right of the log, and the page action turns to it. */
     @Test
     fun switchedOnTheAppsPageIsRightOfTheLog() {
-        config.set(Keys.LAB_ON, "on")
-        config.set(Keys.LAB_APPS_PAGE, "on")
+        config.set(Keys.APPS_PAGE, "on")
         start().use {
             waitForRight("Apps")
             compose.onNodeWithTag("home-pager").performSemanticsAction(SemanticsActions.PageRight)

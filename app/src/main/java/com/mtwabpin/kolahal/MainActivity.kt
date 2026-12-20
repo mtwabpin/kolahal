@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 17:06]
+// LAST_UPDATED: [2026-12-20 Sun 18:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -33,7 +33,6 @@ import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.HomeEntry
 import com.mtwabpin.kolahal.data.HomeOrder
 import com.mtwabpin.kolahal.data.Keys
-import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.WidgetsStart
 import com.mtwabpin.kolahal.data.MaterialYou
 import com.mtwabpin.kolahal.shader.Shaders
@@ -465,7 +464,7 @@ class MainActivity : ComponentActivity(), HidesBars {
  *   brings up the log and shows the key in it.
  * - `home.pages` puts the pages in an order of its own ([HomeOrder]). Every place below comes from
  *   that one list, the default order while the setting is empty.
- * - Lab's Apps page (`lab.apps-page`, GUI style only, [Lab.appsPage]) is one more page of that list, right of
+ * - The Apps page (`apps.page`, GUI style only, [HomeOrder.appsPage]) is one more page of that list, right of
  *   the log unless the order puts it elsewhere.
  */
 @androidx.compose.runtime.Composable
@@ -477,8 +476,8 @@ private fun HomePager(
     val widgetsOn = androidx.compose.runtime.remember(version) { vm.config[Keys.WIDGETS_SHOW] }
     // The Assistant's page (`assistant.page`, full build only), placed by the page order (`home.pages`).
     val assistant = androidx.compose.runtime.remember(version) { BuildConfig.ASSISTANT && vm.config[Keys.ASSISTANT_PAGE] }
-    // Lab's Apps page: Lab and its switch on, in the GUI style. Placed by the page order too.
-    val apps = androidx.compose.runtime.remember(version) { Lab.appsPage(vm.config) }
+    // The Apps page: its switch on, in the GUI style. Placed by the page order too.
+    val apps = androidx.compose.runtime.remember(version) { HomeOrder.appsPage(vm.config) }
     if (!widgetsOn && !assistant && !apps) {
         terminal()
         return

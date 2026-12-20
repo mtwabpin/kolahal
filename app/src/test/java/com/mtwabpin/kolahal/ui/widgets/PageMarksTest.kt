@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 17:06]
+// LAST_UPDATED: [2026-12-20 Sun 18:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -67,7 +67,7 @@ class PageMarksTest {
         assertEquals(1, pageMarks(o, o.placeOf(1)).count { it.current })
     }
 
-    /** Lab's Apps page has a mark of its own, right of the log unless the order puts it elsewhere. */
+    /** The Apps page has a mark of its own, right of the log unless the order puts it elsewhere. */
     @Test
     fun theAppsPage() {
         val o = HomeOrder.of(emptyList(), two, assistant = false, apps = true)

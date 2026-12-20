@@ -1,6 +1,6 @@
 ---
 title: Apps
-description: Launching, listing, hiding and renaming apps, app shortcuts, any screen of an app, aliases and screen time.
+description: Launching, listing, the Apps page, hiding and renaming apps, app shortcuts, any screen of an app, aliases and screen time.
 ---
 
 import { Image } from 'astro:assets';
@@ -50,6 +50,34 @@ Tap a chip to open the app. Long-press a chip to see more actions. The app's nam
 When the sheet is taller than the screen, it opens at its end, with the row in view.
 
 <Image src={grid} alt="The apps grid in three columns: personal apps, then work apps, each profile under its heading with its count, and +N more at the end of each" class="shot shot-single" width={320} />
+
+## The Apps page
+
+The Apps page is a page of home with all your apps, A to Z. It is off until you turn it on:
+
+```sh
+config set apps.page on          # or on the Config page: gui config
+config set apps.layout grid      # list, grid-letters or grid
+```
+
+- It is right of the log: swipe left from the log to reach it. To put it elsewhere, add `apps` to
+  [Page order](/guides/widgets/#page-order) (`home.pages`).
+- `apps.layout` sets its look. **List** (the default) is a row for each app with its icon and name,
+  under its first letter. **Grid by letter** is icons in rows of four under each letter. **Grid** is
+  one grid of icons, A to Z, without letters.
+- The A–Z strip on the edge, in the lower part of the screen, takes you to a letter: slide along it,
+  and the letter's apps come to the middle of the screen. It is on the side the
+  [app selector](/getting-started/basics/#app-selector) uses (`selector.side`).
+- Pull the page down past its top to bring the first apps into reach, about the middle of the screen.
+- **Search apps** is at the bottom. Type part of a name: the best match is right above the field,
+  and Enter opens it.
+- Tap an app to open it. Long-press it for the same menu it has in the log: its shortcuts, **App info**,
+  **Favorite**, **Hide**, **Uninstall** and the rest.
+- Hidden apps aren't on it.
+- The phone's wallpaper shows through it as much as through the log (`log.wallpaper`).
+- It is in the GUI home style only. In the `tty` style there is no Apps page.
+- Work profile apps, then private space apps (while it is unlocked), are at the end, each under its
+  own heading.
 
 ## Favorites
 

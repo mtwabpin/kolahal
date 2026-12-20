@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 18:02]
+// LAST_UPDATED: [2026-12-20 Sun 18:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -102,12 +102,12 @@ private val ROW_ICON = 40.dp
 private val CELL_ICON = 48.dp
 
 /**
- * Lab's Apps page (`lab.apps-page`), a page of home in the GUI style: every app that can open, A–Z, in the
+ * The Apps page (`apps.page`), a page of home in the GUI style: every app that can open, A–Z, in the
  * app selector's order, hidden apps and a locked private space's left out ([AppsPageMath]).
  * - From the top: `#` and A, down to Z, then the work profile's apps and the private space's under headings of their
  *   own. It opens with A's heading at the top. Above it is room ([AppsItem.Room]): the page can be pulled down until
  *   its first rows are about the middle of the screen, in thumb reach, and stays where the finger leaves it.
- * - `lab.apps-layout` lays them out: a row for each under its letter, a grid under each letter, or one grid.
+ * - `apps.layout` lays them out: a row for each under its letter, a grid under each letter, or one grid.
  * - The A–Z strip at the edge (`selector.side`'s), in the lower part of the page, A at its top, glides the page to a
  *   letter: its heading comes to about the middle of the screen, its apps under it toward the field ([LetterStrip]).
  * - Search apps, at the bottom, keeps the apps whose names match as one types, in a list of their own that runs
@@ -121,7 +121,7 @@ private val CELL_ICON = 48.dp
 @Composable
 internal fun AppsPage(vm: TerminalViewModel, shown: Boolean) {
     val version by vm.config.version.collectAsStateWithLifecycle()
-    val layout = remember(version) { AppsLayout.of(vm.config[Keys.LAB_APPS_LAYOUT]) }
+    val layout = remember(version) { AppsLayout.of(vm.config[Keys.APPS_LAYOUT]) }
     val left = remember(version) { vm.config[Keys.SELECTOR_SIDE] == "left" }
     // As faint as the log's page draws its color over the wallpaper.
     val wallpaper = remember(version) { vm.config[Keys.LOG_WALLPAPER] }

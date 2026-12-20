@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 17:06]
+// LAST_UPDATED: [2026-12-20 Sun 18:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -25,7 +25,7 @@ import com.mtwabpin.kolahal.data.HomeEntry
 import com.mtwabpin.kolahal.data.HomeOrder
 import com.mtwabpin.kolahal.ui.theme.Term
 
-/** What a mark in the page dots stands for: the log, a widgets page, the Assistant's page or Lab's Apps page. */
+/** What a mark in the page dots stands for: the log, a widgets page, the Assistant's page or the Apps page. */
 internal enum class PageKind { LOG, WIDGETS, ASSISTANT, APPS }
 
 /** One mark in the page dots: a page of [kind], [current] when it is the page shown. */

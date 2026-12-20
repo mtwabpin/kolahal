@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 17:06]
+// LAST_UPDATED: [2026-12-20 Sun 18:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -19,8 +19,8 @@ internal object ChoiceLabels {
         Keys.FONT_SANS.key to mapOf("prompt" to "Prompt only"),
         Keys.SEARCH_ENGINE.key to mapOf("duckduckgo" to "DuckDuckGo"),
         Keys.WIDGET_CORNERS.key to mapOf("own" to "Its own", "slight" to "Slightly rounded", "very" to "Very rounded"),
-        // Lab's Apps page: "Grid by letter" says what the grid is split by.
-        Keys.LAB_APPS_LAYOUT.key to mapOf("grid-letters" to "Grid by letter"),
+        // The Apps page: "Grid by letter" says what the grid is split by.
+        Keys.APPS_LAYOUT.key to mapOf("grid-letters" to "Grid by letter"),
         // The header modules' options, as their pages say them.
         Keys.HEADER_MEMORY_SHOWS.key to mapOf("percent" to "Percent used", "used" to "GB used of total", "free" to "GB free"),
         Keys.HEADER_MEMORY_WARN.key to mapOf("90" to "Over 90%", "80" to "Over 80%"),

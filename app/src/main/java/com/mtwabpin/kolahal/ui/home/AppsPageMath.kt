@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 17:47]
+// LAST_UPDATED: [2026-12-20 Sun 18:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -6,7 +6,7 @@ import com.mtwabpin.kolahal.apps.AppRepository
 import com.mtwabpin.kolahal.apps.Fuzzy
 import com.mtwabpin.kolahal.apps.ProfileKind
 
-/** How Lab's Apps page lays out the apps (`lab.apps-layout`). */
+/** How the Apps page lays out the apps (`apps.layout`). */
 internal enum class AppsLayout(val value: String) {
     /** A row for each app, with its icon and name, under its letter. */
     LIST("list"),
@@ -24,7 +24,7 @@ internal enum class AppsLayout(val value: String) {
     val letters: Boolean get() = this != GRID
 
     companion object {
-        /** The layout `lab.apps-layout`'s [value] names; the list for anything else. */
+        /** The layout `apps.layout`'s [value] names; the list for anything else. */
         fun of(value: String): AppsLayout = entries.firstOrNull { it.value == value } ?: LIST
     }
 }
@@ -65,7 +65,7 @@ internal sealed class AppsItem<out T> {
 internal class AppsPlan<T>(val items: List<AppsItem<T>>, val letters: List<Pair<Char, Int>>, val start: Int = 0)
 
 /**
- * The pure part of Lab's Apps page: its items in order and its search. Unit tested.
+ * The pure part of the Apps page: its items in order and its search. Unit tested.
  * - The apps are in the app selector's order ([SelectorMath.build]), from the top: `#` (digits, symbols, other
  *   scripts) then A–Z, by name, the same name by profile. The personal apps (and an app clone's) first; then the work
  *   profile's, then the private space's, each under a heading of its own, at the bottom ([OWN_SECTIONS]).

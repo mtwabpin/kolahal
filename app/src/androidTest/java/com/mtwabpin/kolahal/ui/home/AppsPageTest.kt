@@ -1,13 +1,10 @@
-// LAST_UPDATED: [2026-12-20 Sun 17:47]
+// LAST_UPDATED: [2026-12-20 Sun 18:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
 import android.app.Application
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.consumeWindowInsets
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -31,8 +28,6 @@ import com.mtwabpin.kolahal.TestViewModels
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
-import com.mtwabpin.kolahal.ui.settings.LAB_CATEGORY
-import com.mtwabpin.kolahal.ui.settings.SettingsOverHome
 import com.mtwabpin.kolahal.ui.theme.KolahalTheme
 import com.mtwabpin.kolahal.waitFor
 import com.mtwabpin.kolahal.waitForNode
@@ -44,10 +39,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Lab's Apps page ([AppsPage]) by itself: from the top, letter headings over their apps (none in the plain grid), room
+ * The Apps page ([AppsPage]) by itself: from the top, letter headings over their apps (none in the plain grid), room
  * to pull the top into reach, the A–Z strip low on the page bringing a letter to the middle, a search that keeps the
- * names that match with the best lowest, and a long-press that opens an app's menu. And its switch and layout on
- * Settings' Lab page. Where it sits on home is [AppsPagePagerTest]'s.
+ * names that match with the best lowest, and a long-press that opens an app's menu. Where it sits on home is
+ * [AppsPagePagerTest]'s.
  */
 @RunWith(AndroidJUnit4::class)
 class AppsPageTest {
@@ -75,7 +70,7 @@ class AppsPageTest {
 
     /** The Apps page in [layout] on a phone-sized box, once the apps are read. */
     private fun page(layout: String = "list"): TerminalViewModel {
-        config.set(Keys.LAB_APPS_LAYOUT, layout)
+        config.set(Keys.APPS_LAYOUT, layout)
         val vm = vms.terminal(app)
         compose.setContent {
             KolahalTheme { Box(Modifier.size(360.dp, 700.dp)) { AppsPage(vm, shown = true) } }
@@ -232,25 +227,5 @@ class AppsPageTest {
         compose.waitForNode(appNamed("Settings"))
         compose.onNode(appNamed("Settings")).performTouchInput { longClick() }
         compose.waitForNode(hasText("App info") or hasContentDescription("App info"), ms = 10_000)
-    }
-
-    /** Settings' Lab page has the Apps page's switch, and its layout under it only while the page is on. */
-    @Test
-    fun theLabPageHasTheSwitchAndTheLayout() {
-        config.set(Keys.LAB_ON, "on")
-        val vm = vms.terminal(app)
-        compose.runOnUiThread { vm.settingsCategory.value = LAB_CATEGORY }
-        compose.setContent {
-            KolahalTheme {
-                Box(Modifier.size(360.dp, 700.dp).consumeWindowInsets(WindowInsets.safeDrawing)) { SettingsOverHome(vm) }
-            }
-        }
-        compose.waitForText("Apps page")
-        compose.waitForIdle()
-        assertTrue(compose.onAllNodes(hasText("Apps page layout")).fetchSemanticsNodes().isEmpty())
-        compose.runOnUiThread { config.set(Keys.LAB_APPS_PAGE, "on") }
-        compose.waitForText("Apps page layout")
-        compose.waitForText("Grid by letter")
-        compose.waitForText("List")
     }
 }

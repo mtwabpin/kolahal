@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 17:06]
+// LAST_UPDATED: [2026-12-20 Sun 18:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -36,9 +36,6 @@ class LabTest {
         assertTrue(Lab.shows(Keys.LAB_ON, on = true))
         assertFalse(Lab.shows(Keys.LAB_QUICK_MENU, on = false))
         assertFalse(Keys.LAB_QUICK_MENU.default)
-        assertFalse(Lab.shows(Keys.LAB_APPS_PAGE, on = false))
-        assertFalse(Lab.shows(Keys.LAB_APPS_LAYOUT, on = false))
-        assertFalse(Keys.LAB_APPS_PAGE.default)
         // Every other setting shows either way.
         for (key in Keys.ALL.filter { !it.key.startsWith("lab.") }) {
             assertTrue(key.key, Lab.shows(key, on = false))
@@ -53,37 +50,20 @@ class LabTest {
         assertEquals(LAB_CATEGORY, shownCategories(labOn = true).last().id)
         // The rest are as they were.
         assertEquals(shownCategories(labOn = false).map { it.id }, shownCategories(labOn = true).dropLast(1).map { it.id })
-        assertEquals(
-            listOf(Keys.LAB_ON, Keys.LAB_QUICK_MENU, Keys.LAB_APPS_PAGE, Keys.LAB_APPS_LAYOUT),
-            allCategories().single { it.id == LAB_CATEGORY }.keys,
-        )
+        assertEquals(listOf(Keys.LAB_ON, Keys.LAB_QUICK_MENU), allCategories().single { it.id == LAB_CATEGORY }.keys)
     }
 
     @Test
     fun aFeatureIsOnOnlyWithLabOnAndAnAndroidNewEnough() {
         assertEquals(emptyList<Lab.Feature>(), Lab.features(on = false, sdk = 36))
         assertEquals(
-            listOf(Lab.Feature.PICTURE, Lab.Feature.HAPTICS, Lab.Feature.QUICK_MENU, Lab.Feature.APPS_PAGE),
+            listOf(Lab.Feature.PICTURE, Lab.Feature.HAPTICS, Lab.Feature.QUICK_MENU),
             Lab.features(on = true, sdk = 36),
         )
-        assertEquals(
-            listOf(Lab.Feature.HAPTICS, Lab.Feature.QUICK_MENU, Lab.Feature.APPS_PAGE),
-            Lab.features(on = true, sdk = 28),
-        )
+        assertEquals(listOf(Lab.Feature.HAPTICS, Lab.Feature.QUICK_MENU), Lab.features(on = true, sdk = 28))
         assertTrue(Lab.has(on = true, Lab.Feature.PICTURE, sdk = 33))
         assertFalse(Lab.has(on = true, Lab.Feature.PICTURE, sdk = 32))
         assertFalse(Lab.has(on = false, Lab.Feature.PICTURE, sdk = 36))
-    }
-
-    /** Home has the Apps page only with Lab and its switch on, in the GUI style: in the TTY style it isn't there. */
-    @Test
-    fun theAppsPageIsOnlyInTheGuiStyleWithItsSwitchOn() {
-        assertTrue(Lab.appsPage(on = true, switch = true, tty = false, sdk = 36))
-        assertFalse(Lab.appsPage(on = true, switch = true, tty = true, sdk = 36))
-        assertFalse(Lab.appsPage(on = true, switch = false, tty = false, sdk = 36))
-        assertFalse(Lab.appsPage(on = false, switch = true, tty = false, sdk = 36))
-        assertEquals("list", Keys.LAB_APPS_LAYOUT.default)
-        assertEquals(listOf("list", "grid-letters", "grid"), Keys.LAB_APPS_LAYOUT.choices)
     }
 
     /**
@@ -92,11 +72,9 @@ class LabTest {
      */
     @Test
     fun onlyAFeatureWithoutASwitchHasARow() {
-        assertEquals(setOf(Lab.Feature.QUICK_MENU, Lab.Feature.APPS_PAGE), Lab.switched)
+        assertEquals(setOf(Lab.Feature.QUICK_MENU), Lab.switched)
         for (feature in Lab.Feature.entries) assertEquals(feature.name, feature in Lab.switched, feature.row == null)
         assertEquals("Quick menu", SettingTitles[Keys.LAB_QUICK_MENU.key])
-        assertEquals("Apps page", SettingTitles[Keys.LAB_APPS_PAGE.key])
-        assertEquals("Apps page layout", SettingTitles[Keys.LAB_APPS_LAYOUT.key])
     }
 
     @Test

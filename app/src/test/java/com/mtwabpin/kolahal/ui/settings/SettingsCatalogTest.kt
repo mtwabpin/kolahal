@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 20:27]
+// LAST_UPDATED: [2026-12-20 Sun 18:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -103,6 +103,27 @@ class SettingsCatalogTest {
         assertTrue(Keys.WIDGETS_PAGE_NAME in Keys.CONFIG_ONLY)
         assertTrue(Keys.WIDGETS_PAGE_NAME.default)
         assertEquals("Page name in the strip", SettingTitles[Keys.WIDGETS_PAGE_NAME.key])
+    }
+
+    /**
+     * The Apps page is config-only: `config` and the Config page (`gui config`) turn it on and choose its look. No page
+     * of Settings has it, so its search, which looks only at the pages' settings, doesn't find it.
+     */
+    @Test
+    fun theAppsPageIsConfigOnly() {
+        for (key in listOf(Keys.APPS_PAGE, Keys.APPS_LAYOUT)) {
+            assertTrue(key.key, key in Keys.ALL)
+            assertTrue(key.key, key in Keys.CONFIG_ONLY)
+            assertTrue(key.key, allCategories().none { key in it.keys })
+            assertNotNull(key.key, SettingTitles[key.key])
+        }
+        assertFalse(Keys.APPS_PAGE.default)
+        assertEquals("apps.page", Keys.APPS_PAGE.key)
+        assertEquals("apps.layout", Keys.APPS_LAYOUT.key)
+        assertEquals(listOf("list", "grid-letters", "grid"), Keys.APPS_LAYOUT.choices)
+        assertEquals("Grid by letter", ChoiceLabels.of(Keys.APPS_LAYOUT, "grid-letters"))
+        assertEquals("Edge, letters, icons", allCategories().first { it.id == "selector" }.subtitle)
+        assertTrue(SCREEN_ROWS.none { "Apps page" in it.title })
     }
 
     /** Shaders is a tab, with no row on the main page; the search finds it by what it does and by its settings. */
