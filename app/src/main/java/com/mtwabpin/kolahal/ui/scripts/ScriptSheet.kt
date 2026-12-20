@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 14:38]
+// LAST_UPDATED: [2026-12-20 Sun 15:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -500,21 +500,22 @@ private fun ScriptSheetPage(
         }
 
         // What it keeps with store.set, read again after a run and after Clear data or its Undo. A tap slides
-        // the sheet down and opens its Stored data page, as Edit opens the editor. With nothing kept the row
-        // says None and is dimmed: there is no page to open.
+        // the sheet down and opens its Stored data page, as Edit opens the editor. A plugin that keeps nothing
+        // has no row: there is nothing to see.
         val dataVersion by vm.scriptActions.dataVersion.collectAsStateWithLifecycle()
         val stored by produceIo<PluginData.Size?>(null, s.id, s.lastRun, dataVersion, what = "Reading a plugin's stored data") {
             PluginData.size(vm.scriptActions.storedData(s))
         }
-        Spacer(Modifier.height(16.dp))
-        ValueRow(
-            STORED_DATA,
-            "What it keeps between runs",
-            stored?.let(PluginData::summary).orEmpty(),
-            MaterialTheme.colorScheme.onSurfaceVariant,
-            code = false,
-            enabled = (stored?.keys ?: 0) > 0,
-        ) { closer.close { vm.openPluginData(s.id) } }
+        stored?.takeIf { it.keys > 0 }?.let { size ->
+            Spacer(Modifier.height(16.dp))
+            ValueRow(
+                STORED_DATA,
+                "What it keeps between runs",
+                PluginData.summary(size),
+                MaterialTheme.colorScheme.onSurfaceVariant,
+                code = false,
+            ) { closer.close { vm.openPluginData(s.id) } }
+        }
 
         // A script with a screen of its own runs only when you start it, so it is offered no timer.
         if (!info.isScreen) {

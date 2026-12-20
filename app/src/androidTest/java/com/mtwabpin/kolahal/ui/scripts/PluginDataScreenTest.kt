@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 14:43]
+// LAST_UPDATED: [2026-12-20 Sun 15:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -24,7 +24,6 @@ import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
-import com.mtwabpin.kolahal.script.PluginData
 import com.mtwabpin.kolahal.script.ScriptScheduler
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
@@ -34,7 +33,6 @@ import com.mtwabpin.kolahal.waitForText
 import com.mtwabpin.kolahal.waitUntil
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -88,15 +86,15 @@ class PluginDataScreenTest {
         compose.setContent { PluginDataScreen(vm) }
     }
 
-    /** The Plugins screen, with the sheet of the plugin made here open. */
-    private fun openSheet() {
+    /** The Plugins screen, with the sheet of the plugin made here open, once it shows [shows]. */
+    private fun openSheet(shows: String = STORED_DATA) {
         vm = vms.terminal(app)
         compose.setContent { ScriptsScreen(vm) }
         val card = hasTestTag("script-card") and hasText("$NAME.lua")
         compose.waitFor("no card for the plugin") { compose.onAllNodes(card).fetchSemanticsNodes().isNotEmpty() }
         compose.onNode(hasScrollToNodeAction()).performScrollToNode(card)
         compose.onNode(card).performClick()
-        compose.waitForText(STORED_DATA)
+        compose.waitForText(shows)
     }
 
     @Test
@@ -113,17 +111,17 @@ class PluginDataScreenTest {
     }
 
     @Test
-    fun aSheetWithNothingKeptHasNoPageToOpen() {
-        create()
-        openSheet()
-        val row = hasText(STORED_DATA) and hasText(PluginData.NONE)
-        compose.waitFor("the row doesn't say None") { compose.onAllNodes(row).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNode(row).performScrollTo().assertIsNotEnabled().performClick()
-        // Opening it would slide the sheet down first: let that time pass.
+    fun aSheetWithNothingKeptHasNoStoredDataRow() {
+        val s = create()
+        openSheet(shows = "Enabled")
+        // The store is read off the main thread: give it the time to come back before looking.
+        Thread.sleep(500)
         compose.waitForIdle()
-        assertNotEquals(Screen.PLUGIN_DATA, vm.screen.value)
-        assertEquals(null, vm.pluginData.value)
-        compose.onNodeWithText(STORED_DATA).assertExists()
+        assertTrue("no Stored data row", compose.onAllNodesWithText(STORED_DATA).fetchSemanticsNodes().isEmpty())
+        // Once it keeps something, the row is there.
+        store(s).set("count", "1")
+        com.mtwabpin.kolahal.terminal.ScriptActions.dataChanged()
+        compose.waitForText(STORED_DATA)
     }
 
     @Test
