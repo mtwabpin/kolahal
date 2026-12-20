@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 14:19]
+// LAST_UPDATED: [2026-12-20 Sun 15:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -445,7 +445,13 @@ class ScriptSheetTest {
         create("local x = 1")
         openSheet()
         val box = compose.onNode(hasSetTextAction() and hasText("Daily at"))
-        box.performScrollTo().performTextReplacement("07:30, 19:00")
+        // The times go in once the keyboard has the field: as it comes up it sends back the text it
+        // was given, an empty field, which would clear times set before it.
+        box.performScrollTo().performClick()
+        val keyboard = app.getSystemService(android.view.inputmethod.InputMethodManager::class.java)
+        compose.waitUntil(5_000) { keyboard.isAcceptingText }
+        compose.waitForIdle()
+        box.performTextReplacement("07:30, 19:00")
         val device =
             androidx.test.uiautomator.UiDevice.getInstance(androidx.test.platform.app.InstrumentationRegistry.getInstrumentation())
         // The first Back can only close the keyboard; the next closes the sheet.
