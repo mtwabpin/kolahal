@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 10:01]
+// LAST_UPDATED: [2026-12-20 Sun 10:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -17,12 +17,12 @@ import java.time.LocalDate
  * What the Todo window (`gui todo`) does to the list. [TodoViewModel] holds one.
  * - A tap ticks a todo or unticks it, as the widget and the log do ([toggle]).
  * - What loses something a second step wouldn't bring back shows a notice with Undo: a tick and an
- *   untick, Save in the edit sheet, Delete and Delete finished. Undo puts the
+ *   untick, Save in the edit sheet, a date taken away, Delete and Delete finished. Undo puts the
  *   todos back exactly as they were ([TodoStore.restore]): in their places, pinned, with their tags,
  *   description, due day and time, reminder, and the time they were done. A pin, a move and a drag
  *   have none: doing it again takes it back.
  * - One notice at a time: a new one takes the last one's Undo away.
- * - Ticks and saves are not written in the log, deletes are ([Host.notice]).
+ * - Ticks, saves and dates are not written in the log, deletes are ([Host.notice]).
  * - Writes run one at a time on their own thread, in the order they were asked for. The screen
  *   reads the list again on [TodoStore.changes].
  */
@@ -104,10 +104,14 @@ class TodoActions(context: Context, private val scope: CoroutineScope, private v
         undoable(todo.id, SAVED) { store.update(todo.id, clean) }
     }
 
-    /** Sets [todo]'s due [day], keeping its time; null takes the day and the time away. */
+    /**
+     * Sets [todo]'s due [day], keeping its time. Null (Clear) takes the day, the time and Remind me
+     * away, with Undo, which puts them back with the reminder.
+     */
     fun setDay(todo: Todo, day: LocalDate?) {
         if (day == todo.dueDay) return
-        write { store.setDue(todo.id, day, todo.dueTime) }
+        if (day == null) undoable(todo.id, UNDATED) { store.setDue(todo.id, null, null) }
+        else write { store.setDue(todo.id, day, todo.dueTime) }
     }
 
     /** Pins [todo] to the top of the list, or unpins it. */
@@ -145,6 +149,9 @@ class TodoActions(context: Context, private val scope: CoroutineScope, private v
     companion object {
         /** What Save in the edit sheet says. */
         const val SAVED = "Saved todo"
+
+        /** What Clear in Set date… says: the date, its time and its reminder went. */
+        const val UNDATED = "Removed date"
 
         /** What a tick says: [done], or open again. */
         fun ticked(done: Boolean): String = if (done) "Marked done" else "Marked not done"

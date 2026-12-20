@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 10:01]
+// LAST_UPDATED: [2026-12-20 Sun 10:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.todo
 
@@ -61,8 +61,8 @@ import kotlin.math.abs
 /**
  * Todo (`gui todo`): adding with Enter or Add, a long todo that wraps, a tap that ticks and unticks,
  * the folded Done group, the edit sheet (a day, a time and Remind me), Pin to top, Move down, Set
- * date…, Sort by due date, Delete with Undo, Delete finished with Undo, Undo of a tick, an untick and a save,
- * one snackbar at a time, the search in the composer,
+ * date…, Sort by due date, Delete with Undo, Delete finished with Undo, Undo of a tick, an untick, a
+ * save and a date cleared, one snackbar at a time, the search in the composer,
  * the composer as one container with Add off while empty, tags typed as `#tag` and the tag filter,
  * and the list following a write made elsewhere. Todos of the test hold [MARK].
  */
@@ -474,6 +474,27 @@ class TodoScreenTest {
         waitUntil("back after Undo") { mine() == before }
         waitUntil("its reminder again, at its time") { alarmOf(text) == alarm }
         compose.waitForText(text)
+    }
+
+    /** Clear in Set date… says Removed date, with Undo: the date, its time and its reminder are back. */
+    @Test
+    fun clearingTheDateShowsUndo() {
+        val day = LocalDate.now().plusDays(2)
+        val text = "$MARK pay rent"
+        val id = store.add(text, dueDay = day, dueTime = LocalTime.of(10, 0), remind = true)
+        val before = mine()
+        val alarm = alarmOf(text)!!
+        show()
+        compose.waitForText(text)
+        rowMenu(text, "Set date…")
+        compose.waitForText("Due date")
+        compose.onNode(hasText("Clear") and hasClickAction()).performClick()
+        waitUntil("no date") { store.all().single { it.id == id }.dueDay == null }
+        waitUntil("its reminder canceled") { alarmOf(text) == null }
+        compose.waitForText("Removed date")
+        compose.onNodeWithText("Undo").performClick()
+        waitUntil("back after Undo") { mine() == before }
+        waitUntil("its reminder again, at its time") { alarmOf(text) == alarm }
     }
 
     /** One snackbar at a time: a delete after a tick replaces its notice, and Undo then takes back only the delete. */
