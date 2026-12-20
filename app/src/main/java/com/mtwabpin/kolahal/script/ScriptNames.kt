@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 18:56]
+// LAST_UPDATED: [2026-12-20 Sun 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -7,7 +7,6 @@ import com.mtwabpin.kolahal.apps.AppRepository
 import com.mtwabpin.kolahal.commands.CommandCatalog
 import com.mtwabpin.kolahal.commands.TtyCommands
 import com.mtwabpin.kolahal.data.Config
-import com.mtwabpin.kolahal.data.HomeStyles
 
 /** Names that a script from a file or from the shared catalog may not take. */
 object ScriptNames {
@@ -29,10 +28,10 @@ object ScriptNames {
 
     /**
      * The names a new or renamed script can't take now: the built-in commands of the home style
-     * ([TtyCommands.reserved]). `clock` is one in the tty style only.
+     * ([TtyCommands.reserved]). `clock` is one in the tty style only, and `t` only once it is on.
      */
     fun builtIn(context: Context): Set<String> =
-        TtyCommands.reserved(HomeStyles.ttyNow(Config.get(context)))
+        TtyCommands.reserved(Config.get(context))
 
     /** The allowed form of a script name. */
     val NAME = Regex("^[a-z0-9_-]{1,40}$")

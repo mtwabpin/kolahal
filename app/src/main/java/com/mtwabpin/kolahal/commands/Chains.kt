@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-01 Tue 21:49]
+// LAST_UPDATED: [2026-12-20 Sun 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -12,14 +12,14 @@ package com.mtwabpin.kolahal.commands
  *   as in [CommandParsing.tokenize], so an apostrophe inside a word (`don't`) is just a letter.
  * - A single `&` is text (`url https://x.test/?a=1&b=2`).
  * - The spaces around `&&` are optional, as in a shell.
- * - `alias` and `js` keep the rest of the line, `&&` included: an alias's definition may hold
- *   `&&`, and in JavaScript `&&` is code.
+ * - `alias`, `js` and `t` keep the rest of the line, `&&` included: an alias's definition may hold
+ *   `&&`, in JavaScript `&&` is code, and `t` hands the line to Termux's shell.
  */
 object Chains {
     const val AND = "&&"
 
     /** Commands whose words run to the end of the line, `&&` included. */
-    private val TAKE_THE_REST = setOf("alias", "js")
+    private val TAKE_THE_REST = setOf("alias", "js", "t")
 
     private fun takesTheRest(part: String) =
         InstantRun.canonical(part.trimStart().substringBefore(' ')) in TAKE_THE_REST

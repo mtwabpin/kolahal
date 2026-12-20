@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 10:19]
+// LAST_UPDATED: [2026-12-20 Sun 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -63,6 +63,9 @@ interface TerminalUi {
 
     /** Asks for READ_CALL_LOG, for calls in the log and for `calls`. */
     fun requestCallLogPermission()
+
+    /** Asks for Termux's permission to run commands (com.termux.permission.RUN_COMMAND), for `t`. */
+    fun requestTermuxPermission()
 
     /**
      * For `allow read-notifications` when access is off. Explains what notification access reads and why,

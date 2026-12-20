@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 14:51]
+// LAST_UPDATED: [2026-12-20 Sun 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -225,6 +225,7 @@ class TtyCommandsTest {
         }
         assertFalse(ScriptImport.named("tty"))
         assertFalse(ScriptImport.named("shader"))
-        assertEquals(CommandCatalog.RESERVED_NAMES, TtyCommands.ALWAYS_RESERVED + screens)
+        // And `t`, off until turned on, which an alias or a plugin of yours may be called while it is off.
+        assertEquals(CommandCatalog.RESERVED_NAMES, TtyCommands.ALWAYS_RESERVED + screens + CommandsOff.UNTIL_ON)
     }
 }

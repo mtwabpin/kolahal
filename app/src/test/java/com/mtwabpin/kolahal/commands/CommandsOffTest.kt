@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-21 Sat 14:05]
+// LAST_UPDATED: [2026-12-20 Sun 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -54,6 +54,78 @@ class CommandsOffTest {
         assertEquals("", CommandsOff.toggled(value, "yt", off = false))
         // Turning on one that is on changes nothing.
         assertEquals("yt", CommandsOff.toggled(value, "wiki", off = false))
+    }
+
+    /** `t` is off until `commands.on` turns it on, and a value of `commands.off` from before means what it meant. */
+    @Test
+    fun tIsOffUntilTurnedOn() {
+        assertEquals(setOf("t"), CommandsOff.UNTIL_ON)
+        assertTrue("t" in CommandsOff.CHOICES)
+        assertEquals(setOf("t"), CommandsOff.off("", ""))
+        assertEquals(emptySet<String>(), CommandsOff.off("", "t"))
+        // An existing value: its commands are off as before, and `t` is off too, as it was never on.
+        assertEquals(setOf("yt", "maps", "t"), CommandsOff.off("yt,maps", ""))
+        assertEquals(setOf("yt", "maps"), CommandsOff.off("yt,maps", "t"))
+        // A name in commands.off stays off, in commands.on or not.
+        assertEquals(setOf("t"), CommandsOff.off("t", "t"))
+    }
+
+    @Test
+    fun commandsOnTakesOnlyThoseOffUntilTurnedOn() {
+        assertEquals("t", CommandsOff.parseOn("T"))
+        assertEquals("", CommandsOff.parseOn("none"))
+        assertEquals("", CommandsOff.parseOn(""))
+        assertNull(CommandsOff.parseOn("yt"))
+        assertNull(CommandsOff.parseOn("t,help"))
+        assertEquals("t", Keys.COMMANDS_ON.parse("t"))
+        assertEquals("", Keys.COMMANDS_ON.default)
+        // commands.off may hold `t` too.
+        assertEquals("t", CommandsOff.parse("t"))
+    }
+
+    /** Settings → Commands: the switch of `t` writes commands.on, and takes `t` out of commands.off when it turns it on. */
+    @Test
+    fun theSwitchOfTWritesCommandsOn() {
+        assertEquals("" to "t", CommandsOff.switched("", "", "t", on = true))
+        assertEquals("" to "", CommandsOff.switched("", "t", "t", on = false))
+        assertEquals("yt" to "t", CommandsOff.switched("yt,t", "", "t", on = true))
+        // Any other command's switch writes commands.off, as it always did.
+        assertEquals("yt" to "t", CommandsOff.switched("", "t", "yt", on = false))
+        assertEquals("" to "", CommandsOff.switched("yt", "", "yt", on = true))
+    }
+
+    /** While `t` is off its name is no command's, so an alias or a plugin of yours may have it. Once on, the command wins. */
+    @Test
+    fun tIsReservedOnlyOnceItIsOn() {
+        for (tty in listOf(true, false)) {
+            assertFalse("t" in TtyCommands.reserved(tty, turnedOn = emptySet()))
+            assertTrue("t" in TtyCommands.reserved(tty, turnedOn = setOf("t")))
+            // Without the setting, as a check that can't read it: on.
+            assertTrue("t" in TtyCommands.reserved(tty))
+            assertTrue("help" in TtyCommands.reserved(tty, turnedOn = emptySet()))
+        }
+        // A backup or an import keeps an alias or a plugin called `t`.
+        assertFalse("t" in TtyCommands.ALWAYS_RESERVED)
+    }
+
+    /** `t` runs shell code: it never runs without Enter, by instant run, from a tap on a suggestion, or from a plugin. */
+    @Test
+    fun tIsSensitive() {
+        assertTrue("t" in CommandCatalog.SENSITIVE)
+        assertTrue(InstantRun.isSensitive("t echo hi"))
+        assertTrue(InstantRun.isSensitive("t open htop"))
+        assertTrue(InstantRun.isSensitive("tx ls", mapOf("tx" to "t")))
+        val usages = mapOf("t" to CommandCatalog.COMMAND_USAGES.getValue("t"))
+        assertFalse(InstantRun.canRun("t echo hi", usages, emptyMap(), emptyList(), tapped = true))
+        assertFalse(InstantRun.wholeLine("t open", usages, emptyMap()))
+    }
+
+    /** The line after `t` is Termux's whole: its `|` and `&&` are the shell's. */
+    @Test
+    fun tKeepsItsWholeLine() {
+        assertEquals(listOf("t ls | grep a && echo b"), Chains.split("t ls | grep a && echo b"))
+        assertEquals(listOf("t ls | grep a"), Pipes.split("t ls | grep a"))
+        assertEquals(listOf("echo a", "echo b"), Chains.split("echo a && echo b"))
     }
 
     @Test

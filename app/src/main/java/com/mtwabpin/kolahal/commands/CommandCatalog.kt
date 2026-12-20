@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 11:03]
+// LAST_UPDATED: [2026-12-20 Sun 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -689,6 +689,19 @@ object CommandCatalog {
             short = "A month's calendar",
             args = "<month> [<year>]"
         ),
+        // Off until turned on (CommandsOff.UNTIL_ON). It runs any shell code, so it never runs without Enter.
+        CommandSpec(
+            "t",
+            "t [open] <command>",
+            "Run a command line in Termux: its output comes back to the log. With open, it runs in a Termux session that opens. Needs Termux from F-Droid or GitHub, with allow-external-apps on",
+            short = "Run a command in Termux",
+            args = "open · <command>",
+            uses = listOf(
+                "t <command>" to "run it in the background, its output in the log",
+                "t open <command>" to "run it in a Termux session, and open Termux",
+            ),
+            sensitive = true
+        ),
         // The screens take the whole screen until a key or a tap. Each is sensitive: typing `cl`
         // or `ma` on the way to an app must not open one, and a script can't. They are commands only
         // in the tty home style ([TtyCommands]): in the gui style `clock` opens the Clock app, and
@@ -1133,6 +1146,7 @@ object CommandCatalog {
             "echo",
             "date",
             "cal",
+            "t",
         ),
         // How home looks: its colors, its font, what is drawn over it and what is behind it.
         "look" to listOf(

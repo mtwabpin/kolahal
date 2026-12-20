@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 10:19]
+// LAST_UPDATED: [2026-12-20 Sun 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -323,6 +323,7 @@ open class TerminalUiStub : TerminalUi {
     override fun freshScreen() = Unit
     override fun requestCalendarPermission() = Unit
     override fun requestCallLogPermission() = Unit
+    override fun requestTermuxPermission() = Unit
     override fun askNotificationAccess() = Unit
     override fun askOverlayAccess() = Unit
     override fun askLockAccess() = Unit

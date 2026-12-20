@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 14:08]
+// LAST_UPDATED: [2026-12-20 Sun 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -6,7 +6,6 @@ import android.content.Context
 import com.mtwabpin.kolahal.apps.AppPrefs
 import com.mtwabpin.kolahal.commands.TtyCommands
 import com.mtwabpin.kolahal.data.Config
-import com.mtwabpin.kolahal.data.HomeStyles
 import com.mtwabpin.kolahal.data.LogContext
 
 /** The `alias` and `unalias` commands. [CommandProcessor] expands the aliases ([Aliases.expand]). */
@@ -15,8 +14,8 @@ class AliasCommands(context: Context) : CommandGroup(context) {
     private val conf = Config.get(context)
 
     fun alias(rest: String) {
-        // The names of the screens' commands are built-in only in the tty style ([TtyCommands.reserved]).
-        when (val request = Aliases.parse(rest, TtyCommands.reserved(HomeStyles.ttyNow(conf)), prefs::alias)) {
+        // The names of the screens' commands are built-in only in the tty style, and `t` only once it is on ([TtyCommands.reserved]).
+        when (val request = Aliases.parse(rest, TtyCommands.reserved(conf), prefs::alias)) {
             Aliases.Request.ShowAll -> {
                 val all = prefs.aliases()
                 val eager = prefs.eagerAliases()

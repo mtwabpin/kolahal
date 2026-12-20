@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 16:45]
+// LAST_UPDATED: [2026-12-20 Sun 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -65,6 +65,7 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
     private val logCommands = LogCommands(context, ui)
     private val systemCommands = SystemCommands(context, ui, ::background)
     private val allowCommands = AllowCommands(context, ui)
+    private val termuxCommands = TermuxCommands(context, ui, ::background)
 
     /**
      * Runs [block] outside the command's thread. What it prints still counts as the command's output,
@@ -229,10 +230,11 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
         val args = CommandParsing.tokenize(rest)
         runCatching {
             // A command turned off (commands.off) is as if it didn't exist: its name opens the app it matches.
+            // One that is off until turned on (`t`) isn't a command's name at all: a plugin of yours may have it.
             // Kolahal's own buttons and tap-to-run lines still run it.
-            if (!fromApp && CommandsOff.isOff(name, off())) return@runCatching fallbackLaunch(
-                trimmed
-            )
+            if (!fromApp && CommandsOff.isOff(name, off())) return@runCatching if (InstantRun.canonical(name) in CommandsOff.UNTIL_ON) {
+                scriptCommands.runCommand(name, args) ?: fallbackLaunch(trimmed)
+            } else fallbackLaunch(trimmed)
             when (name) {
                 "alias" -> aliasCommands.alias(rest)
                 "unalias" -> aliasCommands.unalias(args)
@@ -329,6 +331,8 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
                 "shade" -> com.mtwabpin.kolahal.gesture.Gestures.expandShade(context)
                 "date", "time" -> if (args.isEmpty()) systemCommands.now() else systemCommands.date(args)
                 "echo" -> out(rest)
+                // Off until turned on (CommandsOff.UNTIL_ON): the whole line goes to Termux, its `&&` and `|` too (Chains, Pipes).
+                "t" -> termuxCommands.run(rest)
                 "cal" -> systemCommands.cal(rest)
                 "config", "set" -> if (name == "config" && args.isEmpty()) ui.openScreen(Screen.SETTINGS) else configCommands.config(
                     args,
@@ -348,7 +352,7 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
 
     /** Expands the first word through your aliases ([Aliases.expand]), an eager one without its closing `RET`. */
     private fun expandAliases(line: String): String =
-        Aliases.expand(line, TtyCommands.reserved(tty())) { name ->
+        Aliases.expand(line, TtyCommands.reserved(conf)) { name ->
             prefs.alias(name)?.let { Aliases.running(it, prefs.isEager(name)) }
         }
 
@@ -373,7 +377,7 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
      */
     fun eager(word: String): String? {
         val name = word.lowercase()
-        if (!prefs.isEager(name) || name in TtyCommands.reserved(tty())) return null
+        if (!prefs.isEager(name) || name in TtyCommands.reserved(conf)) return null
         return prefs.alias(name)?.takeUnless(::carriesSecret)
     }
 
@@ -410,7 +414,7 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
     }
 
     /** The built-in commands turned off (commands.off), as far as they are commands in the home style ([TtyCommands.off]). */
-    private fun off() = TtyCommands.off(CommandsOff.names(conf[Keys.COMMANDS_OFF]), tty())
+    private fun off() = TtyCommands.off(CommandsOff.off(conf), tty())
 
     /** Whether home is in the tty style now: the screens are commands only there ([TtyCommands]). */
     private fun tty() = HomeStyles.ttyNow(conf)
@@ -425,7 +429,11 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
                 head,
                 off
             )
-        ) return error("Command not found: $text\n${InstantRun.canonical(head)} is turned off in Settings → Commands")
+        ) return InstantRun.canonical(head).let { name ->
+            // `t` is off until you turn it on: it was never turned off.
+            if (name in CommandsOff.UNTIL_ON) error("Command not found: $text\n$name is off until you turn it on in Settings → Commands")
+            else error("Command not found: $text\n$name is turned off in Settings → Commands")
+        }
         val tty = tty()
         val candidates = TtyCommands.offeredNames(tty) - off + prefs.aliases().keys +
                 scripts.all().filter { ScriptMeta.isCommand(it.code) && TtyCommands.offersScript(it.code, tty) }.map { it.name }

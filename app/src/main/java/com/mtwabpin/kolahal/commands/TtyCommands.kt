@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-02 Wed 09:46]
+// LAST_UPDATED: [2026-12-20 Sun 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -31,10 +31,11 @@ object TtyCommands {
 
     /**
      * Names that no script or alias of yours can lose to a built-in, in either style: the command
-     * names and their other names, but [SCREENS]. What is read back (an import from the folder or a
-     * backup) checks these, so a script or an alias named `clock` is never left out.
+     * names and their other names, but [SCREENS] and the commands off until turned on ([CommandsOff.UNTIL_ON]).
+     * What is read back (an import from the folder or a backup) checks these, so a script or an alias
+     * named `clock` or `t` is never left out.
      */
-    val ALWAYS_RESERVED: Set<String> = CommandCatalog.RESERVED_NAMES - SCREENS
+    val ALWAYS_RESERVED: Set<String> = CommandCatalog.RESERVED_NAMES - SCREENS - CommandsOff.UNTIL_ON
 
     /** The built-in commands offered in the style: [CommandCatalog.OFFERED], less [ONLY] in the gui style. */
     fun offered(tty: Boolean): List<CommandSpec> = if (tty) CommandCatalog.OFFERED else OFFERED_GUI
@@ -54,8 +55,23 @@ object TtyCommands {
      * The names a new or renamed script or alias can't take in the style: [CommandCatalog.RESERVED_NAMES],
      * less [SCREENS] in the gui style. One made in the gui style keeps its name in the tty style,
      * where the command wins, as for any name that became a command.
+     *
+     * A command off until turned on ([CommandsOff.UNTIL_ON]) is reserved only once it is on ([turnedOn],
+     * [CommandsOff.turnedOn]): until then `t` can be your alias or plugin, and once `t` is on, the command wins.
+     * Without [turnedOn], all of them count as on.
      */
-    fun reserved(tty: Boolean): Set<String> = if (tty) CommandCatalog.RESERVED_NAMES else ALWAYS_RESERVED
+    fun reserved(tty: Boolean, turnedOn: Set<String> = CommandsOff.UNTIL_ON): Set<String> = when {
+        turnedOn.containsAll(CommandsOff.UNTIL_ON) -> if (tty) CommandCatalog.RESERVED_NAMES else RESERVED_GUI
+        turnedOn.isEmpty() -> if (tty) RESERVED_TTY_UNTIL_OFF else ALWAYS_RESERVED
+        else -> (if (tty) CommandCatalog.RESERVED_NAMES else RESERVED_GUI) - (CommandsOff.UNTIL_ON - turnedOn)
+    }
+
+    private val RESERVED_GUI: Set<String> = CommandCatalog.RESERVED_NAMES - SCREENS
+    private val RESERVED_TTY_UNTIL_OFF: Set<String> = CommandCatalog.RESERVED_NAMES - CommandsOff.UNTIL_ON
+
+    /** [reserved] as [config] has it now: the home style, and the commands off until turned on that are on. */
+    fun reserved(config: com.mtwabpin.kolahal.data.Config): Set<String> =
+        reserved(com.mtwabpin.kolahal.data.HomeStyles.ttyNow(config), CommandsOff.turnedOn(config))
 
     /** The commands turned off ([off], `commands.off`) that count in the style: a [SCREENS] name is no command in the gui style, so its switch counts for nothing there. */
     fun off(off: Set<String>, tty: Boolean): Set<String> = if (tty) off else off - SCREENS

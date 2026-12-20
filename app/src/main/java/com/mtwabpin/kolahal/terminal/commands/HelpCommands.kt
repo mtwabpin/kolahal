@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:42]
+// LAST_UPDATED: [2026-12-20 Sun 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -109,7 +109,9 @@ class HelpCommands(
         val muted = { text: String -> StyledText.color(StyledText.ColorRole.MUTED, text) }
         val key = { text: String -> StyledText.tag(StyledText.ColorRole.TEXT, text) }
         info(muted("Anything else opens the app it matches"), LogContext(LogContext.ITEM))
-        if (off.isNotEmpty()) info(muted("Turned off: ") + CommandsOff.CHOICES.filter { it in off }
+        // Not `t`, which is off until you turn it on: you didn't turn it off.
+        val turnedOff = CommandsOff.CHOICES.filter { it in off && it !in CommandsOff.UNTIL_ON }
+        if (turnedOff.isNotEmpty()) info(muted("Turned off: ") + turnedOff
             .joinToString(", ") + "\nSettings → Commands turns them on", LogContext(LogContext.ITEM))
         info(key("tap") + muted(" a line to use it"))
         info(key("long-press") + muted(" for more"))
@@ -130,7 +132,10 @@ class HelpCommands(
                 typed,
                 off
             )
-        ) return info("${InstantRun.canonical(typed)} is turned off\nIts name opens the app it matches\nSettings → Commands turns it on")
+        ) return InstantRun.canonical(typed).let { name ->
+            if (name in CommandsOff.UNTIL_ON) info("$name is off until you turn it on\nSettings → Commands turns it on")
+            else info("$name is turned off\nIts name opens the app it matches\nSettings → Commands turns it on")
+        }
         val offered = TtyCommands.offered(HomeStyles.ttyNow(conf)).filter { it.name !in off }
         // A command offered to nobody (`skill.md`) has its help too, when its name is typed in full.
         val hidden = CommandCatalog.COMMANDS.filter { it.name in CommandCatalog.HIDDEN }

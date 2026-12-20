@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:06]
+// LAST_UPDATED: [2026-12-20 Sun 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -36,7 +36,7 @@ import com.mtwabpin.kolahal.ui.SearchField
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
 
-/** The Commands page in Settings. Its switches set `commands.off`. */
+/** The Commands page in Settings. Its switches set `commands.off`, and `commands.on` for `t`. */
 internal const val COMMANDS_CATEGORY = "commands"
 
 /**
@@ -112,7 +112,7 @@ internal fun LazyListScope.commandsPage(
             PageHint(
                 "Turn off the commands you don't use. A command that is off isn't suggested or listed in help, " +
                         "and typing its name opens the app it matches: with maps off, maps opens Maps. " +
-                        "help, config and settings stay on.",
+                        "help, config and settings stay on. t, which runs commands in Termux, is off until you turn it on.",
             )
         }
     }
@@ -142,11 +142,10 @@ private fun CommandSwitch(
     index: Int,
     count: Int
 ) {
+    // `commands.off` and `commands.on` together: `t` is off until turned on ([CommandsOff.UNTIL_ON]).
     val on by remember(spec.name) {
         derivedStateOf {
-            version.value; spec.name !in CommandsOff.names(
-            vm.config[Keys.COMMANDS_OFF]
-        )
+            version.value; spec.name !in CommandsOff.off(vm.config)
         }
     }
     val also = spec.aka - CommandCatalog.FORMER_NAMES
@@ -155,10 +154,9 @@ private fun CommandSwitch(
             colors = segColors(),
             checked = on,
             onCheckedChange = {
-                vm.setConfig(
-                    Keys.COMMANDS_OFF,
-                    CommandsOff.toggled(vm.config[Keys.COMMANDS_OFF], spec.name, off = !it)
-                )
+                val (off, turnedOn) = CommandsOff.switched(vm.config[Keys.COMMANDS_OFF], vm.config[Keys.COMMANDS_ON], spec.name, on = it)
+                if (off != vm.config[Keys.COMMANDS_OFF]) vm.setConfig(Keys.COMMANDS_OFF, off)
+                if (turnedOn != vm.config[Keys.COMMANDS_ON]) vm.setConfig(Keys.COMMANDS_ON, turnedOn)
             },
             shapes = segShapes(index, count),
             supportingContent = {

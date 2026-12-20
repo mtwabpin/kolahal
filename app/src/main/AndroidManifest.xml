@@ -42,6 +42,8 @@
         tools:ignore="ProtectedPermissions" />
     <!-- 2FA codes (`gui totp`) open with a fingerprint or the screen lock: Android's unlock prompt (totp/TotpUnlock.kt). -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <!-- `t` and plugins' termux.run: run a command in Termux (Termux's own permission; the user allows it when `t` asks). -->
+    <uses-permission android:name="com.termux.permission.RUN_COMMAND" />
 
     <queries>
         <intent>
@@ -62,6 +64,8 @@
             <action android:name="android.service.wallpaper.CROP_AND_SET_WALLPAPER" />
             <data android:mimeType="image/*" />
         </intent>
+        <!-- Termux, for `t` and termux.run: whether it is installed, and its RunCommandService. -->
+        <package android:name="com.termux" />
     </queries>
 
     <application

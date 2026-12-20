@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 22:18]
+// LAST_UPDATED: [2026-12-20 Sun 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -196,6 +196,23 @@ class SettingsScreenTest {
         list.performScrollToKey("command:history")
         compose.onNodeWithTag("command help").assertDoesNotExist()
         compose.onNodeWithTag("command config").assertDoesNotExist()
+    }
+
+    /** Settings → Commands lists `t` with its switch off: it is off until turned on, and its switch writes commands.on. */
+    @Test
+    fun theCommandsPageListsTOff() {
+        show(COMMANDS_CATEGORY)
+        val list = compose.onNode(hasScrollToKeyAction())
+        list.performScrollToKey("command:t")
+        val t = compose.onNodeWithTag("command t")
+        t.assertIsOff()
+        t.performClick()
+        compose.waitUntil(5_000) { config[Keys.COMMANDS_ON] == "t" }
+        t.assertIsOn()
+        assertEquals("", config[Keys.COMMANDS_OFF])
+        t.performClick()
+        compose.waitUntil(5_000) { config[Keys.COMMANDS_ON] == "" }
+        t.assertIsOff()
     }
 
     /**

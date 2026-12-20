@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 19:59]
+// LAST_UPDATED: [2026-12-20 Sun 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -295,6 +295,7 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
                 UiEvent.ScrollToBottom -> state.scroll.toNewest()
                 // The window in front handles these (WindowAsks), so they work from every page (setup, script manager).
                 UiEvent.RequestNotificationPermission, UiEvent.RequestContactsPermission, UiEvent.PickContact, UiEvent.RequestCalendarPermission, UiEvent.RequestCallLogPermission,
+                UiEvent.RequestTermuxPermission,
                 UiEvent.PickFont, UiEvent.PickBackupFolder, UiEvent.PickScriptFolder,
                 UiEvent.ExportBackup, UiEvent.ImportBackup, UiEvent.ImportScripts, is UiEvent.ExportScript,
                 UiEvent.PickTextFile, is UiEvent.NewTextFile, is UiEvent.OpenTextFile, is UiEvent.OpenWindow,

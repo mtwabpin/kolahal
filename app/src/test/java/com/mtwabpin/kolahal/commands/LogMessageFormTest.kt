@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:02]
+// LAST_UPDATED: [2026-12-20 Sun 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -38,7 +38,7 @@ class LogMessageFormTest {
     /** Folders read whole. */
     private val deep = listOf(
         "shader", "script", "widgets",
-        "feeds", "productivity", "calls", "usage", "apps", "contacts", "control", "notifications",
+        "feeds", "productivity", "calls", "usage", "apps", "contacts", "control", "notifications", "termux",
     )
 
     /** Single files, the texts of a backup and a crash among them. */

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:04]
+// LAST_UPDATED: [2026-12-20 Sun 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -19,6 +19,7 @@ import com.mtwabpin.kolahal.script.Files
 import com.mtwabpin.kolahal.script.ScriptFolder
 import com.mtwabpin.kolahal.terminal.commands.AllowCommands
 import com.mtwabpin.kolahal.terminal.commands.PeopleCommands
+import com.mtwabpin.kolahal.terminal.commands.TermuxCommands
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -375,6 +376,29 @@ class RequestActions(private val context: Context, private val host: Host) {
                     LogKind.ERROR,
                     "Call log permission denied\nTap to open app settings",
                     ctx = LogContext.of(LogContext.RUN to "allow calls")
+                )
+            }
+        }
+    }
+
+    // ---- Termux ----------------------------------------------------------------------------
+
+    /** Asks for Termux's permission to run commands, for `t`. It isn't one of the accesses: only someone who turned `t` on is asked. */
+    fun requestTermuxPermission() {
+        host.emit(UiEvent.RequestTermuxPermission)
+    }
+
+    fun onTermuxPermission(granted: Boolean) {
+        AllowCommands.answered(TermuxCommands.WORD, granted)
+        io {
+            if (granted) {
+                logs.add(LogKind.INFO, "Termux allowed\nt runs commands in Termux now")
+            } else {
+                // A tap runs `t` alone, which opens Kolahal's page in Android's settings after a no.
+                logs.add(
+                    LogKind.ERROR,
+                    com.mtwabpin.kolahal.termux.TermuxMessages.PERMISSION_DENIED,
+                    ctx = LogContext.of(LogContext.RUN to TermuxCommands.NAME)
                 )
             }
         }

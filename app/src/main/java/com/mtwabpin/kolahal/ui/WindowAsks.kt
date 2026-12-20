@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 09:56]
+// LAST_UPDATED: [2026-12-20 Sun 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -48,6 +48,9 @@ class WindowAsks(
 
     private val callLogPermission =
         activity.registerForActivityResult(ActivityResultContracts.RequestPermission()) { vm().onCallLogPermission(it) }
+
+    private val termuxPermission =
+        activity.registerForActivityResult(ActivityResultContracts.RequestPermission()) { vm().onTermuxPermission(it) }
 
     private val pickFolder =
         activity.registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { vm().onScriptFolderPicked(it) }
@@ -123,6 +126,7 @@ class WindowAsks(
 
             UiEvent.RequestCalendarPermission -> calendarPermission.launch(Manifest.permission.READ_CALENDAR)
             UiEvent.RequestCallLogPermission -> callLogPermission.launch(Manifest.permission.READ_CALL_LOG)
+            UiEvent.RequestTermuxPermission -> termuxPermission.launch(com.mtwabpin.kolahal.termux.Termux.PERMISSION)
             UiEvent.PickFont -> launchFontPicker()
             UiEvent.PickBackupFolder -> pickBackupFolder.launch(null)
             UiEvent.PickScriptFolder -> pickFolder.launch(null)

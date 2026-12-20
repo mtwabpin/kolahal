@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-19 Sat 18:57]
+// LAST_UPDATED: [2026-12-20 Sun 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -169,7 +169,8 @@ class Completer(private val context: Context, private val data: Data) {
      * those or the style changes, not on each key.
      */
     private fun firstWords(): FirstWords {
-        val off = config[Keys.COMMANDS_OFF]
+        // Both values: `commands.on` turns on a command that is off until turned on (`t`).
+        val off = config[Keys.COMMANDS_OFF] + "\n" + config[Keys.COMMANDS_ON]
         val tty = tty()
         val commandNames = data.commandNames
         val screenScripts = data.screenScripts
@@ -179,7 +180,7 @@ class Completer(private val context: Context, private val data: Data) {
                 it.screenScripts === screenScripts && it.aliases === aliases
             ) return it
         }
-        val names = (TtyCommands.offeredNames(tty) - TtyCommands.off(CommandsOff.names(off), tty) +
+        val names = (TtyCommands.offeredNames(tty) - TtyCommands.off(CommandsOff.off(config), tty) +
                 TtyCommands.offeredScripts(commandNames, screenScripts, tty) + aliases.keys).distinct()
         return FirstWords(off, tty, commandNames, screenScripts, aliases, names).also { firstWords = it }
     }
@@ -231,7 +232,7 @@ class Completer(private val context: Context, private val data: Data) {
         val scriptList = data.scripts
         // Commands turned off (commands.off) aren't offered: their names are plain words, for apps.
         val tty = tty()
-        val off = TtyCommands.off(CommandsOff.names(config[Keys.COMMANDS_OFF]), tty)
+        val off = TtyCommands.off(CommandsOff.off(config), tty)
         if (parts.size == 1) {
             val first = firstWords()
             val names = first.set
@@ -364,7 +365,7 @@ class Completer(private val context: Context, private val data: Data) {
         val cmd = InstantRun.canonical(parts.first().lowercase())
         if (cmd != SkillText.NAME) {
             val tty = tty()
-            if (unoffered(cmd, tty, TtyCommands.off(CommandsOff.names(config[Keys.COMMANDS_OFF]), tty))) return null
+            if (unoffered(cmd, tty, TtyCommands.off(CommandsOff.off(config), tty))) return null
         } else if (parts.size != 2) return null
         return argumentLine(cmd, parts)
     }
@@ -482,7 +483,7 @@ class Completer(private val context: Context, private val data: Data) {
         return when (cmd) {
             // `gui 2` is the start of `2fa`: the screens take no number.
             "gui" -> if (place == 1) {
-                val offered = GuiScreens.offered(TtyCommands.off(CommandsOff.names(config[Keys.COMMANDS_OFF]), tty))
+                val offered = GuiScreens.offered(TtyCommands.off(CommandsOff.off(config), tty))
                 FixedList(offered.flatMap { it.names } + pagePlugins(scripts, offered), numbersStart = true)
             } else null
             "tty" -> if (place == 1) FixedList(com.mtwabpin.kolahal.terminal.tty.screens.TtyScreens.names) else null
@@ -957,7 +958,7 @@ class Completer(private val context: Context, private val data: Data) {
                 } else emptyList()
             // `help to`: offer the command names.
             "help" -> if (parts.size == 2) tty().let { tty ->
-                TtyCommands.offeredNames(tty) - TtyCommands.off(CommandsOff.names(config[Keys.COMMANDS_OFF]), tty)
+                TtyCommands.offeredNames(tty) - TtyCommands.off(CommandsOff.off(config), tty)
             }.filter {
                 it.starts(
                     last
@@ -1177,7 +1178,7 @@ class Completer(private val context: Context, private val data: Data) {
 
             // `gui n`: offer the screens' names, as `gui` lists them, each with its own icon: a plain word
             // turned off isn't one. A screen's other name (`2fa`) is offered too, with the same icon.
-            "gui" -> GuiScreens.offered(TtyCommands.off(CommandsOff.names(config[Keys.COMMANDS_OFF]), tty())).let { offered ->
+            "gui" -> GuiScreens.offered(TtyCommands.off(CommandsOff.off(config), tty())).let { offered ->
                 offered.flatMap { it.names.filter { n -> n.starts(arg) }.map { n -> Suggestion.Completion(n, "$head $n", icon = it.icon) } } +
                         // A plugin with a page ([GuiScreens.pagePlugins]).
                         pagePlugins(scriptList, offered).filter { it.starts(arg) }.map { Suggestion.Completion(it, "$head $it") }

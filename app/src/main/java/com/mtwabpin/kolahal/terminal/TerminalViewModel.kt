@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 10:19]
+// LAST_UPDATED: [2026-12-20 Sun 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -285,7 +285,7 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
 
     /** The built-in commands turned off (commands.off), as the home style ([tty]) counts them. */
     private fun commandsOff(tty: Boolean = HomeStyles.ttyNow(config)): Set<String> =
-        TtyCommands.off(CommandsOff.names(config[Keys.COMMANDS_OFF]), tty)
+        TtyCommands.off(CommandsOff.off(config), tty)
 
     /** The pages `gui` offers now ([GuiScreens.offered]), by every name: a whole `gui <page>` runs without Enter ([InstantRun.wholeLine]). */
     private fun guiPages(): List<String> = GuiScreens.offered(commandsOff()).flatMap { it.names }
@@ -983,7 +983,7 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
         if ((System.currentTimeMillis() - installed) / 86_400_000L !in Tips.DAYS) return
         val shown = prefs.getStringSet("shown", emptySet()).orEmpty()
         val tip =
-            Tips.next(logs.commandHistory(), shown, CommandsOff.names(config[Keys.COMMANDS_OFF]))
+            Tips.next(logs.commandHistory(), shown, CommandsOff.off(config))
                 ?: return
         prefs.edit { putString("day", today).putStringSet("shown", shown + tip.id) }
         // The first tip says how to turn tips off.
@@ -2056,6 +2056,9 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
 
     override fun requestCallLogPermission() = requests.requestCallLogPermission()
     fun onCallLogPermission(granted: Boolean) = requests.onCallLogPermission(granted)
+
+    override fun requestTermuxPermission() = requests.requestTermuxPermission()
+    fun onTermuxPermission(granted: Boolean) = requests.onTermuxPermission(granted)
 
     override fun clearScreen() {
         io {

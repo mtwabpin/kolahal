@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 14:51]
+// LAST_UPDATED: [2026-12-20 Sun 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -6,7 +6,6 @@ import android.content.Context
 import com.mtwabpin.kolahal.apps.AppPrefs
 import com.mtwabpin.kolahal.commands.TtyCommands
 import com.mtwabpin.kolahal.data.Config
-import com.mtwabpin.kolahal.data.HomeStyles
 import com.mtwabpin.kolahal.terminal.commands.AliasCommands
 import com.mtwabpin.kolahal.terminal.commands.Aliases
 
@@ -34,7 +33,7 @@ class AliasEditing(context: Context) {
      */
     fun check(name: String, expansion: String, eager: Boolean, editing: String?): Aliases.Request {
         expansion.trim().substringAfterLast(' ').takeIf(Aliases::misspelt)?.let { return Aliases.Request.UnknownOption(it) }
-        return Aliases.define(name.trim().lowercase(), expansion, eager, TtyCommands.reserved(HomeStyles.ttyNow(conf))) {
+        return Aliases.define(name.trim().lowercase(), expansion, eager, TtyCommands.reserved(conf)) {
             if (it == editing) null else prefs.alias(it)
         }
     }

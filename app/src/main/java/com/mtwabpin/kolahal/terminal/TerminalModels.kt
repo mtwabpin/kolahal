@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 09:56]
+// LAST_UPDATED: [2026-12-20 Sun 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -21,6 +21,7 @@ sealed interface UiEvent {
     data object PickContact : UiEvent
     data object RequestCalendarPermission : UiEvent
     data object RequestCallLogPermission : UiEvent
+    data object RequestTermuxPermission : UiEvent
     data object PickFont : UiEvent
     data object PickBackupFolder : UiEvent
     data object ShowQuick : UiEvent

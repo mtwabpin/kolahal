@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 18:08]
+// LAST_UPDATED: [2026-12-20 Sun 19:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -929,6 +929,12 @@ object Keys {
         "Built-in commands turned off, separated by commas. With none, all are on.\nA command that is off isn't suggested or listed in help. Its name opens the app it matches, as maps opens Maps.\nThe help, config and settings commands stay on",
         com.mtwabpin.kolahal.commands.CommandsOff::parse,
     )
+    // Settings → Commands sets it with the switch of a command that is off until turned on (t).
+    val COMMANDS_ON = ConfigKey.Text(
+        "commands.on", "",
+        "Built-in commands that are off until you turn them on, separated by commas. For now only t, which runs a command in Termux.\nA command also in commands.off stays off",
+        com.mtwabpin.kolahal.commands.CommandsOff::parseOn,
+    )
     val FOCUS_ON_HOME = ConfigKey.Bool(
         "keyboard.on-home",
         false,
@@ -1145,6 +1151,7 @@ object Keys {
         SEARCH_ENGINE,
         SEARCH_URL,
         COMMANDS_OFF,
+        COMMANDS_ON,
         FOCUS_ON_HOME,
         IME_SUGGESTIONS,
         BACKUP_AUTO,
@@ -1212,6 +1219,7 @@ object Keys {
         *HEADER_MODULE_KEYS.values.flatten().toTypedArray(),
         *HEADER_TAPS.values.toTypedArray(),
         COMMANDS_OFF,
+        COMMANDS_ON,
         HOME_STYLE,
         HOME_ASK_DEFAULT,
         TTY_SUGGESTIONS,
