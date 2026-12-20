@@ -28,6 +28,8 @@ They must make sense to someone who has never opened Kolahal, with no other cont
   Shaders tab", "long-press a todo".
 - **Explain a Kolahal word the first time** if a new reader wouldn't know it, in a few words:
   "shaders, the pictures and effects Kolahal draws behind your home screen".
+- **Don't explain another app's name.** A feature for Termux is for people who know Termux: "Run commands in
+  Termux", not "Termux, the Linux terminal app".
 - **No lists of names a new reader doesn't know.** Say what they have in common, as simply as it
   goes: "some shaders can now use your photo as their background", not "Cherry fall, Flurries, Leaf
   fall, Snowfall and Rain can fall over your photo". Name one thing only when it is the change itself
