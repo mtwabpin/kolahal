@@ -91,6 +91,8 @@ app's would be. Going home leaves it open: switch back to it from Recents, or wi
   the todos with every word you type in their text, description or tags, finished ones too, whatever
   tag is picked. × or Back closes it.
 - The menu (⋮), in the title row, has **Delete finished**, as `todo clear` does, with Undo too.
+- Ticking or unticking a todo, **Save** in the edit sheet, **Clear** in **Set date…** and the deletes
+  show **Undo** at the bottom for a while: it puts the todo back as it was, in its place, with its reminder.
 - The list follows changes made from the prompt, the widget or a plugin.
 - Back closes the window.
 
@@ -105,7 +107,7 @@ app's would be. Going home leaves it open: switch back to it from Recents, or wi
 - **Time** (optional), once there is a date. The clock follows the phone's 12- or 24-hour setting.
 - **Remind me**, once there is a time: a [reminder](#reminders) at that time, with the todo's text,
   as `remind` sets one. It moves when you change the time. Removing the time, turning **Remind me**
-  off, ticking the todo or deleting it cancels the reminder; unticking it or **Undo** of a delete sets
+  off, ticking the todo or deleting it cancels the reminder; unticking it or **Undo** sets
   it again while its time is still ahead.
 - **Pin to top**.
 - **Cancel** and **Save** at the bottom.
