@@ -61,7 +61,7 @@ import kotlin.math.abs
 /**
  * Todo (`gui todo`): adding with Enter or Add, a long todo that wraps, a tap that ticks and unticks,
  * the folded Done group, the edit sheet (a day, a time and Remind me), Pin to top, Move down, Set
- * date…, Sort by due date, Delete with Undo, Delete finished with Undo, Undo of a tick and an untick,
+ * date…, Sort by due date, Delete with Undo, Delete finished with Undo, Undo of a tick, an untick and a save,
  * one snackbar at a time, the search in the composer,
  * the composer as one container with Add off while empty, tags typed as `#tag` and the tag filter,
  * and the list following a write made elsewhere. Todos of the test hold [MARK].
@@ -449,6 +449,31 @@ class TodoScreenTest {
         compose.onNodeWithText("Undo").performClick()
         // Done again at the time it was done: still after the one done since.
         waitUntil("back where it was") { mine() == before }
+    }
+
+    /** Save in the edit sheet says Saved todo, with Undo: the description, the tags and the reminder it took away are back. */
+    @Test
+    fun saveShowsUndoWhichPutsTheTodoBack() {
+        val day = LocalDate.now().plusDays(2)
+        val text = "$MARK call the bank"
+        val id = store.add(text, description = "About the card", dueDay = day, dueTime = LocalTime.of(10, 0), remind = true, tags = listOf("tdtesthome"))
+        val before = mine()
+        val alarm = alarmOf(text)!!
+        show()
+        compose.waitForText(text)
+        rowMenu(text, "Edit")
+        compose.waitForText("Edit todo")
+        compose.onNodeWithTag(TodoSheetTags.TEXT).performTextReplacement("$MARK call the bank today")
+        compose.onNodeWithTag(TodoSheetTags.DESCRIPTION).performTextReplacement("")
+        compose.onNodeWithTag(TodoSheetTags.REMIND).performScrollTo().performClick()
+        compose.onNodeWithTag(TodoSheetTags.SAVE).performClick()
+        waitUntil("saved") { store.all().single { it.id == id }.let { it.description == null && !it.remind } }
+        waitUntil("its reminder canceled") { reminders.all().none { MARK in it.text } }
+        compose.waitForText("Saved todo")
+        compose.onNodeWithText("Undo").performClick()
+        waitUntil("back after Undo") { mine() == before }
+        waitUntil("its reminder again, at its time") { alarmOf(text) == alarm }
+        compose.waitForText(text)
     }
 
     /** One snackbar at a time: a delete after a tick replaces its notice, and Undo then takes back only the delete. */

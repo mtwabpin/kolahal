@@ -17,12 +17,12 @@ import java.time.LocalDate
  * What the Todo window (`gui todo`) does to the list. [TodoViewModel] holds one.
  * - A tap ticks a todo or unticks it, as the widget and the log do ([toggle]).
  * - What loses something a second step wouldn't bring back shows a notice with Undo: a tick and an
- *   untick, Delete and Delete finished. Undo puts the todos back exactly as they were
- *   ([TodoStore.restore]): in their places, pinned, with their tags, description, due day and time,
- *   reminder, and the time they were done. A pin, a move and a drag have none: doing it again takes
- *   it back.
+ *   untick, Save in the edit sheet, Delete and Delete finished. Undo puts the
+ *   todos back exactly as they were ([TodoStore.restore]): in their places, pinned, with their tags,
+ *   description, due day and time, reminder, and the time they were done. A pin, a move and a drag
+ *   have none: doing it again takes it back.
  * - One notice at a time: a new one takes the last one's Undo away.
- * - Ticks are not written in the log, deletes are ([Host.notice]).
+ * - Ticks and saves are not written in the log, deletes are ([Host.notice]).
  * - Writes run one at a time on their own thread, in the order they were asked for. The screen
  *   reads the list again on [TodoStore.changes].
  */
@@ -89,7 +89,8 @@ class TodoActions(context: Context, private val scope: CoroutineScope, private v
 
     /**
      * Saves the edit sheet's [fields] for [todo]: its text, description, due day and time, Remind me
-     * and pin, and its tags, with those typed in its text added ([TodoTags.split]). Blank text
+     * and pin, and its tags, with those typed in its text added ([TodoTags.split]), with Undo: one
+     * Save can take a description, tags or a reminder away. Blank text, or the todo as it was,
      * changes nothing.
      */
     fun save(todo: Todo, fields: TodoStore.Fields) {
@@ -100,7 +101,7 @@ class TodoActions(context: Context, private val scope: CoroutineScope, private v
         val clean = fields.copy(text = t, description = description, tags = TodoTags.merged(fields.tags, typed.tags))
         val now = TodoStore.Fields(todo.text, todo.description, todo.dueDay, todo.dueTime, todo.remind, todo.pinned, todo.tags)
         if (clean == now) return
-        write { store.update(todo.id, clean) }
+        undoable(todo.id, SAVED) { store.update(todo.id, clean) }
     }
 
     /** Sets [todo]'s due [day], keeping its time; null takes the day and the time away. */
@@ -142,6 +143,9 @@ class TodoActions(context: Context, private val scope: CoroutineScope, private v
     }
 
     companion object {
+        /** What Save in the edit sheet says. */
+        const val SAVED = "Saved todo"
+
         /** What a tick says: [done], or open again. */
         fun ticked(done: Boolean): String = if (done) "Marked done" else "Marked not done"
 
