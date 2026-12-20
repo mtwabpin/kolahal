@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 15:27]
+// LAST_UPDATED: [2026-12-20 Sun 15:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -268,17 +268,27 @@ class ShadersScreenTest {
         vm.openScreen(Screen.SHADERS)
         compose.openSearch("Search shaders", "shader-search").performTextInput("hearts")
         compose.waitForNode(hasTestTag("shader hearts"))
+        scrollTo("hearts")
         try {
-            openSheet("hearts")
-            compose.waitForIdle()
+            // Here shaders move, and so does the preview on its sheet, for good: the clock goes by hand, or each
+            // look at the screen would wait for it to stop.
+            compose.mainClock.autoAdvance = false
+            row("hearts").performSemanticsAction(SemanticsActions.OnClick)
+            compose.mainClock.advanceTimeBy(2_000)
+            compose.onNode(hasText("From: ", substring = true)).assertExists()
             assertNull(ShaderPlay.current.value)
             assertFalse("hearts" in ActiveShaders.names.value)
             tapOnSheet("Play")
-            compose.waitFor("not played") { "hearts" in ActiveShaders.names.value }
+            // The sheet slides down, then it plays: both go by the clock.
+            compose.waitFor("not played") {
+                compose.mainClock.advanceTimeBy(100)
+                "hearts" in ActiveShaders.names.value
+            }
             row("hearts").assertExists()
             assertEquals(Screen.SHADERS, vm.screen.value)
             assertEquals(ShaderCatalog.OFF, config[Keys.SCREEN_SHADER])
         } finally {
+            compose.mainClock.autoAdvance = true
             ShaderPlay.current.value?.let(ShaderPlay::done)
         }
     }
