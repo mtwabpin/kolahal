@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 17:47]
+// LAST_UPDATED: [2026-12-20 Sun 18:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -82,7 +82,6 @@ import com.mtwabpin.kolahal.ui.SearchField
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.theme.page
 import com.mtwabpin.kolahal.ui.theme.Term
-import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -114,8 +113,8 @@ private val CELL_ICON = 48.dp
  * - Search apps, at the bottom, keeps the apps whose names match as one types, in a list of their own that runs
  *   bottom-up: the best right above the field. Enter opens it. The keyboard comes up only for a tap on the field.
  *   Clearing it shows the page again; leaving the page empties it and takes the page back to its top.
- * - The page's ground is the log's: the phone's wallpaper shows through it as much as `log.wallpaper` says. The rows
- *   and the field keep their own colors.
+ * - The page's ground is the log's: the phone's wallpaper shows through it as much as `log.wallpaper` says. Rows,
+ *   headings and grid places draw nothing under them, as the log's lines; only the search field has its pill.
  * - A tap opens an app; a long-press opens the menu an app has everywhere ([TerminalViewModel.appActions]).
  * [shown] is whether home has settled on this page.
  */
@@ -292,7 +291,11 @@ private fun AppsHeading(item: AppsItem.Heading) {
     )
 }
 
-/** One app's row: its icon and name. A paused work profile's apps are faded, as in the app selector. */
+/**
+ * One app's row: its icon and name. A paused work profile's apps are faded, as in the app selector. It draws no
+ * container of its own: the page's ground shows through, as behind the log's lines. Its shape is kept for the ripple of
+ * a press.
+ */
 @Composable
 private fun AppRow(app: AppEntry, index: Int, count: Int, onClick: () -> Unit, onLongClick: () -> Unit) {
     SegmentedListItem(
@@ -300,7 +303,7 @@ private fun AppRow(app: AppEntry, index: Int, count: Int, onClick: () -> Unit, o
         onLongClick = onLongClick,
         onLongClickLabel = "Show the menu",
         shapes = segShapes(index, count),
-        colors = segColors(),
+        colors = ListItemDefaults.segmentedColors(containerColor = Color.Transparent),
         leadingContent = { AppIcon(app, ROW_ICON) },
         modifier = Modifier
             .fillMaxWidth()
