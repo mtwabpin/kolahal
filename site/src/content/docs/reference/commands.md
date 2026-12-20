@@ -148,6 +148,7 @@ See [Productivity](/guides/productivity/), and [Text editor](/guides/text-editor
 | `alarm <HH:MM\|7am> [<label>]` | | set an alarm in the clock app (with no arguments, show alarms) |
 | `alarms` / `stopwatch` | | open the clock app |
 | `agenda [<days>]` | | upcoming calendar events (3 days by default, up to 31); tap one to open it. `allow calendar` asks for calendar access |
+| `gui agenda` | | open the [Agenda screen](/guides/productivity/#agenda-screen): your calendar's next 14 days, by day; tap an event to open it |
 
 ## Plugins
 
@@ -264,7 +265,7 @@ See [Widgets](/guides/widgets/).
 | Usage | Aliases | Description |
 | --- | --- | --- |
 | `settings` | `prefs` | Kolahal settings screen (with backup import and export) |
-| `gui [<name>]` | | open one of Kolahal's screens, in either home style. `gui notes` opens [Notes](/guides/productivity/#notes-screen), `gui todo` the [Todo list](/guides/productivity/#todo-screen), `gui reminders` the [Reminders screen](/guides/productivity/#reminders-screen), `gui usage` the [Usage screen](/guides/apps/#usage-screen), `gui feeds` the [Feeds window](/guides/feeds/#feeds-window) with every feed's items, `gui totp` (or `gui 2fa`) the [2FA codes](/guides/two-factor-codes/); these six open only this way, each in a window of its own with its own card in Recents. `gui config` opens every [configuration key](/reference/config/) with its controls, and `gui alias` your [aliases](/guides/apps/#aliases-screen), to add and edit, also only this way. `gui settings`, `gui plugins`, `gui shaders`, `gui widgets`, `gui setup` and `gui tour` do the same as the command of that name, which still works. A command turned off in `commands.off` isn't listed or opened. `gui <plugin>` opens a plugin's [page](/scripting/api/#pages). Alone, it lists them; tap one to open it |
+| `gui [<name>]` | | open one of Kolahal's screens, in either home style. `gui notes` opens [Notes](/guides/productivity/#notes-screen), `gui todo` the [Todo list](/guides/productivity/#todo-screen), `gui reminders` the [Reminders screen](/guides/productivity/#reminders-screen), `gui usage` the [Usage screen](/guides/apps/#usage-screen), `gui feeds` the [Feeds window](/guides/feeds/#feeds-window) with every feed's items, `gui totp` (or `gui 2fa`) the [2FA codes](/guides/two-factor-codes/), `gui agenda` the [Agenda screen](/guides/productivity/#agenda-screen); these seven open only this way, each in a window of its own with its own card in Recents. `gui config` opens every [configuration key](/reference/config/) with its controls, and `gui alias` your [aliases](/guides/apps/#aliases-screen), to add and edit, also only this way. `gui settings`, `gui plugins`, `gui shaders`, `gui widgets`, `gui setup` and `gui tour` do the same as the command of that name, which still works. A command turned off in `commands.off` isn't listed or opened. `gui <plugin>` opens a plugin's [page](/scripting/api/#pages). Alone, it lists them; tap one to open it |
 | `setup [text]` | | setup checklist page (`text`: print it in the log) |
 | `tour` | | a page-by-page tour of how Kolahal works, with a few first settings |
 | `source` | | Kolahal's source code on GitHub |
@@ -293,7 +294,7 @@ instead. The [setup checklist](/getting-started/setup/) has the same list.
 | `allow dnd` | Do Not Disturb access | `dnd`, `ring silent` and plugins with `@uses dnd` |
 | `allow settings` | Modify system settings | `brightness`, `rotate` and `screen-timeout` |
 | `allow contacts` | Contacts | `call`, `sms` and `contacts` by name. Full build only: the Play build uses Android's contact picker |
-| `allow calendar` | Calendar | `agenda`, the agenda widget and plugins with `@uses calendar` |
+| `allow calendar` | Calendar | `agenda`, the Agenda screen, the agenda widget and plugins with `@uses calendar` |
 | `allow calls` | Call log | calls in the log, and `calls`. Full build only |
 | `allow alarms` | Alarms & reminders | reminders and plugins' daily times on the minute (Android 12 and newer) |
 | `allow battery` | Unrestricted battery | timer plugins and feeds run on time |

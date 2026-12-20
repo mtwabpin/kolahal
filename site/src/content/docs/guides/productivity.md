@@ -324,3 +324,20 @@ Tomorrow · Sun 18 Oct
 - The first time, `agenda` prints a line. Tap it to grant the **Calendar** permission. You can
   also grant it in the [setup checklist](/getting-started/setup/) (**Calendar (agenda)**).
 - Declined events and hidden calendars are skipped.
+
+### Agenda screen
+
+`gui agenda` opens your calendar for the next 14 days in a window of its own, with its own card in
+Recents. A tap on the **Agenda** widget opens it too. Typed alone, `agenda` still lists the events
+in the log.
+
+- Events are listed under **Today**, **Tomorrow** and the date, such as "Mon 22 Dec". Days with
+  nothing on them are left out.
+- Each event shows its time, such as "10:00–11:00" or "All day", its title, and under it its place.
+  An event that is on now says "Now" before its time.
+- Tap an event to open it in your calendar app.
+- With nothing in the next 14 days, it says so.
+- Without the **Calendar** permission, it says so, with **Allow calendar**.
+
+The list follows changes to your calendar, and an event leaves it when it ends. Back closes the
+window.
