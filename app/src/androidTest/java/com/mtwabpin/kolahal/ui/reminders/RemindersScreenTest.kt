@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 15:26]
+// LAST_UPDATED: [2026-12-20 Sun 12:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reminders
 
@@ -330,6 +330,26 @@ class RemindersScreenTest {
         compose.waitForText("→ every Mon at", substring = true)
         compose.onNodeWithText("Close").performClick()
         compose.waitFor("the sheet closes") { gone("What you can type") }
+    }
+
+    /**
+     * Each example in What you can type has room for all of its lines: an example or what it becomes
+     * that wraps (tomorrow 9am dentist, every weekday 11:00 standup) isn't cut off by its row.
+     */
+    @Test
+    fun theHelpSheetsRowsHoldTheirWrappedLines() {
+        show()
+        compose.onNodeWithTag("reminder-help").performClick()
+        compose.waitForText("What you can type")
+        val rows = compose.onAllNodes(hasTestTag("reminder-help-row"), useUnmergedTree = true).fetchSemanticsNodes()
+        assertTrue("rows", rows.size >= 8)
+        for (row in rows) {
+            val box = row.boundsInRoot
+            for (text in row.children) {
+                val inner = text.boundsInRoot
+                assertTrue("${text.config} runs past its row", inner.bottom <= box.bottom + 0.5f && inner.top >= box.top - 0.5f)
+            }
+        }
     }
 
     /** The edit sheet opens on the reminder's own chips: Tomorrow 9:00, every week on its day. */

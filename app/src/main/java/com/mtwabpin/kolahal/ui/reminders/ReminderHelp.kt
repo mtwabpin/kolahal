@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 13:17]
+// LAST_UPDATED: [2026-12-20 Sun 12:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reminders
 
@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -83,7 +85,10 @@ internal fun ReminderHelpSheet(at: Moment, clock24: Boolean, onDismiss: () -> Un
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth().height(36.dp),
+                            // At least a line's room, and taller when an example or what it becomes
+                            // wraps onto a second line: a fixed height cut the second line off.
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 36.dp).padding(vertical = 4.dp)
+                                .testTag("reminder-help-row"),
                         ) {
                             Text(example, fontFamily = FontFamily.Monospace, modifier = Modifier.weight(1f))
                             becomes(example, at, clock24)?.let {
