@@ -108,11 +108,13 @@ jobs:
       # own terms of use rather than the MIT licence.
       - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2: a commit, as a tag can be moved
 
-      # Two Gradle runs, as Release does: with all four tasks in one run, the debug, release and Play
-      # builds compiled Kotlin side by side and ran out of memory (14 December 2026).
+      # A Gradle run for each, as Release does: builds in one run compile Kotlin side by side and run out of
+      # memory (all four on 14 December 2026; three on 20 December, when Release failed twice for 1.8.0).
       - name: Unit tests and builds
         run: |
-          ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleRelease :app:bundlePlay
+          ./gradlew --no-daemon :app:testDebugUnitTest
+          ./gradlew --no-daemon :app:assembleRelease
+          ./gradlew --no-daemon :app:bundlePlay
           ./gradlew --no-daemon :app:assemblePlay
 
       - name: The Play build leaves out what Play's policy rules out

@@ -122,7 +122,11 @@ jobs:
           KOLAHAL_UPLOAD_KEY_ALIAS: ${{ secrets.UPLOAD_KEY_ALIAS }}
           KOLAHAL_UPLOAD_KEY_PASSWORD: ${{ secrets.UPLOAD_KEY_PASSWORD }}
         run: |
-          ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleRelease :app:bundlePlay
+          # A Gradle run for each: builds in one run compile Kotlin side by side and run out of memory (three
+          # in one run failed twice for 1.8.0, 20 December 2026).
+          ./gradlew --no-daemon :app:testDebugUnitTest
+          ./gradlew --no-daemon :app:assembleRelease
+          ./gradlew --no-daemon :app:bundlePlay
           # The Play build again as an APK, signed with the release key like the full one.
           ./gradlew --no-daemon -PplayApk :app:assemblePlay
 
