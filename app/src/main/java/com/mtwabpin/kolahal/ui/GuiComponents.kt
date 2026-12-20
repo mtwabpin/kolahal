@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 10:19]
+// LAST_UPDATED: [2026-12-20 Sun 10:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -487,7 +487,9 @@ private val FAB_SPACING = 16.dp
 private const val SEARCH_SWAP_MS = 150
 
 /**
- * Shows [TerminalViewModel.notice] as a snackbar. Each new notice shows once.
+ * Shows [TerminalViewModel.notice] as a snackbar. Each new notice shows once: one shown to the end is
+ * marked [Notice.done], so a screen built again from the same view model (a rotation, a theme change)
+ * doesn't show it, or offer its Undo, again. One cut short by the rebuild shows again, in full.
  * A notice with Undo stays 10 seconds, longer than others, because it is about changes to scripts.
  */
 @Composable
@@ -500,15 +502,12 @@ internal fun rememberNoticeSnackbar(notices: StateFlow<Notice?>): SnackbarHostSt
     val notice by notices.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(notice) {
-        val n = notice ?: return@LaunchedEffect
+        val n = notice?.takeUnless { it.done } ?: return@LaunchedEffect
         val undo = n.undo
-        if (undo == null) snackbar.showSnackbar(n.text)
-        else if (snackbar.showSnackbar(
-                n.text,
-                actionLabel = "Undo",
-                duration = SnackbarDuration.Long
-            ) == SnackbarResult.ActionPerformed
-        ) undo()
+        // A rebuild cancels showSnackbar, which throws: the notice isn't marked and shows again.
+        val result = if (undo == null) snackbar.showSnackbar(n.text)
+        else snackbar.showSnackbar(n.text, actionLabel = "Undo", duration = SnackbarDuration.Long)
+        if (n.markDone() && result == SnackbarResult.ActionPerformed) undo?.invoke()
     }
     return snackbar
 }

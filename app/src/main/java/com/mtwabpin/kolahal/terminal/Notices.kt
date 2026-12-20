@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 10:01]
+// LAST_UPDATED: [2026-12-20 Sun 10:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -11,13 +11,27 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 
 /**
  * A message for a GUI page, shown there as a snackbar. [seq] makes the same text shown twice count as
  * two messages, so both show. With [undo], the page offers Undo for a while.
+ *
+ * It shows once. The view model that holds it outlives the screen (a rotation, a theme change), so the
+ * page marks it [done] once its snackbar has gone (timed out, dismissed or its Undo taken), and a
+ * screen built again from the same view model shows nothing old. One still showing when the screen
+ * goes isn't done, so the new screen shows it again, in full.
  */
-data class Notice(val text: String, val seq: Long, val undo: (() -> Unit)? = null)
+data class Notice(val text: String, val seq: Long, val undo: (() -> Unit)? = null) {
+    private val finished = AtomicBoolean()
+
+    /** Whether a page has shown it to the end. */
+    val done: Boolean get() = finished.get()
+
+    /** Marks it shown to the end. True the first time only, so only one page acts on its Undo. */
+    fun markDone(): Boolean = finished.compareAndSet(false, true)
+}
 
 /**
  * The messages of a window of its own (Notes, Todo: [GuiWindow]), as home's view model has its own.
