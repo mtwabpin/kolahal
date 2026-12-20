@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:33]
+// LAST_UPDATED: [2026-12-20 Sun 10:07]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -308,8 +308,25 @@ class ScriptCommandsTest {
         assertEquals(listOf(stillOff, "${s.name}: runs every 1h"), run("script every ${s.name} 1h"))
         assertFalse(scripts.byId(s.id)!!.enabled)
         assertEquals(60, scripts.byId(s.id)!!.intervalMin)
-        assertEquals(listOf(stillOff, "${s.name}: daily at 08:00"), run("script at ${s.name} 08:00"))
+        assertEquals(listOf(stillOff, "${s.name}: daily at 08:00") + late(s), run("script at ${s.name} 08:00"))
         assertFalse(scripts.byId(s.id)!!.enabled)
+    }
+
+    /** The line `plugin at` adds when Kolahal may not set exact alarms: none when it may. */
+    private fun late(s: Script) =
+        if (com.mtwabpin.kolahal.productivity.ReminderScheduler.canBeExact(context)) emptyList()
+        else listOf("Exact alarms are off\n${s.name} may run up to an hour late\nTap to allow them")
+
+    /**
+     * Daily times without exact alarms may come up to an hour late, and `plugin at` says so, with
+     * `allow alarms` to tap; removing the times says nothing more.
+     */
+    @Test
+    fun dailyTimesSayWhenTheyMayBeLate() {
+        val s = create("late", "log(1)")
+        val said = run("plugin at ${s.name} 23:30, 07:00")
+        assertEquals(listOf("${s.name}: daily at 07:00, 23:30") + late(s), said)
+        assertEquals(listOf("${s.name}: no daily times"), run("plugin at ${s.name} off"))
     }
 
     /**

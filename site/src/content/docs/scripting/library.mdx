@@ -821,8 +821,9 @@ profile when the phone has one. It doesn't use the network.
   yourself, yours stays on in the morning.
 - Kolahal needs Do Not Disturb access. Run `allow dnd` once.
 - Its `mode` option is `priority` (the default), `alarms` (alarms only) or `none` (total silence).
-- To change the times, change `ON` and `OFF` at the top of the plugin, and change its daily times
-  to match (`plugin at night-dnd 22:30, 06:30`).
+- To change the times, change its daily times: in its sheet, or `plugin at night-dnd 23:30, 06:30`.
+  Counting from noon, the first turns Do Not Disturb on and the second turns it off, so a night
+  from 00:30 to 06:30 works too.
 - When you run it yourself, it shows what it will do.
 - It has `@uses dnd`. It doesn't use the network.
 

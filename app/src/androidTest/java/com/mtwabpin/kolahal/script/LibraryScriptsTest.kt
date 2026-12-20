@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 11:37]
+// LAST_UPDATED: [2026-12-20 Sun 10:07]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -2101,7 +2101,10 @@ class LibraryScriptsTest {
 
     private val nm = context.getSystemService(android.app.NotificationManager::class.java)
 
-    private fun at(time: String) = mapOf("name" to "at", "time" to time)
+    /** The `event` of a run at daily [time] of a plugin whose daily times are [times], as Kolahal makes it. */
+    @Suppress("UNCHECKED_CAST")
+    private fun at(time: String, times: List<String> = listOf(time)) =
+        Json.parse(ScriptScheduler.atEvent(time, times)) as Map<String, Any?>
 
     /**
      * Do Not Disturb as you set it ([mode]: off, priority, alarms), waiting for Android to apply it.
@@ -2120,45 +2123,79 @@ class LibraryScriptsTest {
         assertEquals(filter, nm.currentInterruptionFilter)
     }
 
-    /** Night Do Not Disturb: on at its evening time and off in the morning, but only what it turned on. */
-    @Test
-    fun nightDndTurnsOffOnlyWhatItTurnedOn() {
+    /** The daily times of night-dnd and night-work as they come, from their `@at` lines. */
+    private val night = listOf("07:00", "23:00")
+
+    /** Runs [block] with Do Not Disturb access and Do Not Disturb off, and leaves both as they were. */
+    private fun withDnd(block: () -> Unit) {
         val had = nm.isNotificationPolicyAccessGranted
         shell("cmd notification allow_dnd ${context.packageName}")
-        val all = android.app.NotificationManager.INTERRUPTION_FILTER_ALL
-        val priority = android.app.NotificationManager.INTERRUPTION_FILTER_PRIORITY
-        val alarms = android.app.NotificationManager.INTERRUPTION_FILTER_ALARMS
         try {
             // Kolahal's own off too: one left on would keep it on, whatever the shell sets.
-            nm.setInterruptionFilter(all)
-            youSet("off", all)
-            run("night-dnd.lua", event = at("23:00"))
-            dndIs(priority)
-            assertEquals("Do Not Disturb on until 07:00", only().first)
-            // A second run the same night changes nothing.
-            run("night-dnd.lua", event = at("23:00"))
-            assertEquals(0, lines().size)
-            run("night-dnd.lua", event = at("07:00"))
-            dndIs(all)
-            assertEquals("Do Not Disturb off", only().first)
-            assertNull(store.get("on"))
-
-            // On already at night: yours, left alone at both times.
-            youSet("alarms", alarms)
-            run("night-dnd.lua", event = at("23:00"))
-            run("night-dnd.lua", event = at("07:00"))
-            dndIs(alarms)
-            assertEquals(0, lines().size)
-
-            // Run by hand: what it will do.
-            run("night-dnd.lua")
-            assertEquals("Do Not Disturb alarms", only().first)
+            nm.setInterruptionFilter(android.app.NotificationManager.INTERRUPTION_FILTER_ALL)
+            youSet("off", android.app.NotificationManager.INTERRUPTION_FILTER_ALL)
+            block()
         } finally {
-            nm.setInterruptionFilter(all)
+            nm.setInterruptionFilter(android.app.NotificationManager.INTERRUPTION_FILTER_ALL)
             shell("cmd notification set_dnd off")
             // Do Not Disturb access as it was.
             if (!had) shell("cmd notification disallow_dnd ${context.packageName}")
         }
+    }
+
+    /** Night Do Not Disturb: on at its evening time and off in the morning, but only what it turned on. */
+    @Test
+    fun nightDndTurnsOffOnlyWhatItTurnedOn() = withDnd {
+        val all = android.app.NotificationManager.INTERRUPTION_FILTER_ALL
+        val priority = android.app.NotificationManager.INTERRUPTION_FILTER_PRIORITY
+        val alarms = android.app.NotificationManager.INTERRUPTION_FILTER_ALARMS
+        run("night-dnd.lua", event = at("23:00", night))
+        dndIs(priority)
+        assertEquals("Do Not Disturb on until 07:00", only().first)
+        // A second run the same night changes nothing.
+        run("night-dnd.lua", event = at("23:00", night))
+        assertEquals(0, lines().size)
+        run("night-dnd.lua", event = at("07:00", night))
+        dndIs(all)
+        assertEquals("Do Not Disturb off", only().first)
+        assertNull(store.get("on"))
+
+        // On already at night: yours, left alone at both times.
+        youSet("alarms", alarms)
+        run("night-dnd.lua", event = at("23:00", night))
+        run("night-dnd.lua", event = at("07:00", night))
+        dndIs(alarms)
+        assertEquals(0, lines().size)
+
+        // Run by hand: what it will do.
+        run("night-dnd.lua")
+        assertEquals("Do Not Disturb alarms", only().first)
+    }
+
+    /**
+     * Night Do Not Disturb at the daily times you set, with nothing changed in its code: counting
+     * from noon, the first turns it on and the second off, on either side of midnight. A run at
+     * 23:30 once did nothing, as only 23:00 was its night time.
+     */
+    @Test
+    fun nightDndFollowsItsDailyTimes() = withDnd {
+        val all = android.app.NotificationManager.INTERRUPTION_FILTER_ALL
+        val priority = android.app.NotificationManager.INTERRUPTION_FILTER_PRIORITY
+        for ((on, off) in listOf("23:30" to "07:00", "00:30" to "06:30", "21:00" to "09:15")) {
+            val times = listOf(on, off).sorted()
+            run("night-dnd.lua", event = at(on, times))
+            dndIs(priority)
+            assertEquals("$on to $off", "Do Not Disturb on until $off", only().first)
+            run("night-dnd.lua", event = at(off, times))
+            dndIs(all)
+            assertEquals("$on to $off", "Do Not Disturb off", only().first)
+            assertNull(store.get("on"))
+        }
+        // An event from before event.times: the times of its @at line.
+        run("night-dnd.lua", event = mapOf("name" to "at", "time" to "23:00"))
+        dndIs(priority)
+        run("night-dnd.lua", event = mapOf("name" to "at", "time" to "07:00"))
+        dndIs(all)
     }
 
     /**
@@ -2194,30 +2231,30 @@ class LibraryScriptsTest {
     @Test
     fun nightWorkResumesOnlyWhatItPaused() {
         store.set("_work", "on")
-        runWork(at("23:00"))
+        runWork(at("23:00", night))
         assertEquals("paused", store.get("_work"))
         assertEquals("Work profile paused until 07:00", only().first)
-        runWork(at("07:00"))
+        runWork(at("07:00", night))
         assertEquals("on", store.get("_work"))
         assertEquals("Work profile on", only().first)
 
         // Paused already at night: yours, left alone at both times.
         store.set("_work", "paused")
-        runWork(at("23:00"))
-        runWork(at("07:00"))
+        runWork(at("23:00", night))
+        runWork(at("07:00", night))
         assertEquals("paused", store.get("_work"))
         assertEquals(0, lines().size)
 
         // No work profile: nothing to do.
         store.set("_work", null)
-        runWork(at("23:00"))
+        runWork(at("23:00", night))
         assertEquals(0, lines().size)
         runWork(null)
         assertEquals("No work profile on this phone", only().first)
 
         // Android said no: it says why, and remembers nothing.
         store.set("_work", "on")
-        runWork(at("23:00"), canSet = false)
+        runWork(at("23:00", night), canSet = false)
         assertEquals(
             Triple(
                 "Couldn't pause the work profile",
@@ -2226,6 +2263,21 @@ class LibraryScriptsTest {
             ), only()
         )
         assertNull(store.get("paused"))
+    }
+
+    /** Night work profile at the daily times you set: counting from noon, the first pauses it and the second resumes it. */
+    @Test
+    fun nightWorkFollowsItsDailyTimes() {
+        for ((on, off) in listOf("23:30" to "07:00", "00:30" to "06:30")) {
+            val times = listOf(on, off).sorted()
+            store.set("_work", "on")
+            runWork(at(on, times))
+            assertEquals("paused", store.get("_work"))
+            assertEquals("$on to $off", "Work profile paused until $off", only().first)
+            runWork(at(off, times))
+            assertEquals("on", store.get("_work"))
+            assertEquals("$on to $off", "Work profile on", only().first)
+        }
     }
 
     /** The emulator has no work profile: device.work() says so with nil. */

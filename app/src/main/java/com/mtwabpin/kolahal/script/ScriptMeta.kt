@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:43]
+// LAST_UPDATED: [2026-12-20 Sun 10:07]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -170,8 +170,14 @@ object ScriptMeta {
      * An `event` like the one that [name] brings (or that a daily [time] brings, `at`), with made-up
      * values. Used to try a script from the editor. A notification comes from the first of [apps], the
      * script's [notificationApps], when it names some, so the script doesn't stop at its check of `event.pkg`.
+     * A daily time's `event.times` are [times], the script's daily times, or else that time alone.
      */
-    fun sampleEvent(name: String, time: String? = null, apps: List<String>? = null): Map<String, Any?> = when (name) {
+    fun sampleEvent(
+        name: String,
+        time: String? = null,
+        apps: List<String>? = null,
+        times: List<String>? = null,
+    ): Map<String, Any?> = when (name) {
         "charger" -> mapOf("name" to name, "level" to 64, "plug" to "ac")
         "unplug" -> mapOf("name" to name, "level" to 64)
         "notification" -> {
@@ -190,7 +196,9 @@ object ScriptMeta {
         "headset" -> mapOf("name" to name, "type" to "wired", "device" to "Headset", "mic" to true)
         "wifi" -> mapOf("name" to name, "network" to "wifi")
         "boot" -> mapOf("name" to name, "uptime" to 42)
-        "at" -> mapOf("name" to name, "time" to (time ?: "09:00"))
+        "at" -> (time ?: "09:00").let { t ->
+            mapOf("name" to name, "time" to t, "times" to (times?.takeIf { t in it } ?: listOf(t)))
+        }
         else -> mapOf("name" to name)
     }
 

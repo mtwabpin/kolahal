@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 15:28]
+// LAST_UPDATED: [2026-12-20 Sun 10:07]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -83,6 +83,33 @@ class ScheduleTest {
         assertNull(ScriptScheduler.normalizeTime("8:60"))
         assertNull(ScriptScheduler.normalizeTime("7pm"))
         assertNull(ScriptScheduler.normalizeTime("8:05:99"))
+    }
+
+    /**
+     * A daily time's run says its time and all of the plugin's daily times, as its alarms are set:
+     * night-dnd reads which is its night time from them, so changing the times changes nothing else.
+     */
+    @Test
+    fun aDailyRunHasAllTheTimes() {
+        val s = com.mtwabpin.kolahal.data.Script(
+            1, "night-dnd", com.mtwabpin.kolahal.data.ScriptLang.LUA, "", 0, true, false, null, null,
+            atTimes = listOf("23:30", "7:00", "07:00"),
+        )
+        assertEquals(listOf("07:00", "23:30"), ScriptScheduler.dailyTimes(s))
+        assertEquals(
+            mapOf("name" to "at", "time" to "23:30", "times" to listOf("07:00", "23:30")),
+            Json.parse(ScriptScheduler.atEvent("23:30", ScriptScheduler.dailyTimes(s))),
+        )
+    }
+
+    /** Run with… at one of the code's daily times: its sample event has them all, as a real run's has. */
+    @Test
+    fun aSampleDailyRunHasAllTheTimes() {
+        val times = listOf("07:00", "23:00")
+        assertEquals(times, ScriptMeta.sampleEvent("at", "23:00", times = times)["times"])
+        assertEquals(listOf("09:00"), ScriptMeta.sampleEvent("at")["times"])
+        // A time that isn't one of them stays alone.
+        assertEquals(listOf("08:00"), ScriptMeta.sampleEvent("at", "08:00", times = times)["times"])
     }
 
     /** What follows `script at <name>`, split as the command splits it: commas, spaces or both between the times. */

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 18:56]
+// LAST_UPDATED: [2026-12-20 Sun 10:07]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -205,7 +205,7 @@ class ScriptRunService : Service() {
             val intent = Intent(context, ScriptRunService::class.java)
                 .putExtra(EXTRA_ID, script.id)
                 .putExtra(EXTRA_NAME, script.name)
-                .putExtra(EXTRA_EVENT, ScriptScheduler.atEvent(time))
+                .putExtra(EXTRA_EVENT, ScriptScheduler.atEvent(time, ScriptScheduler.dailyTimes(script)))
             return runCatching { ContextCompat.startForegroundService(context, intent) }.isSuccess
         }
 

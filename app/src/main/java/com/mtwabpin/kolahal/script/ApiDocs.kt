@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-18 Fri 09:59]
+// LAST_UPDATED: [2026-12-20 Sun 10:07]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -296,7 +296,7 @@ object ApiDocs {
         ApiDoc(
             "event",
             "event",
-            "What started this run, an @on event, its timer (every), an @at time (at), a button under its line or a tap on its widget (action), a tap on its page (page), a pinned status line's refresh (refresh) or the widgets page asking for new content (widget) (event.name, time, label, widget, instance, values, app, title, text, level…); a form's run has its values by field name in event.values (text, numbers, true/false; an empty optional field is left out, or gets its default); nil/null otherwise",
+            "What started this run, an @on event, its timer (every), an @at time (at), a button under its line or a tap on its widget (action), a tap on its page (page), a pinned status line's refresh (refresh) or the widgets page asking for new content (widget) (event.name, time and times, label, widget, instance, values, app, title, text, level…); a form's run has its values by field name in event.values (text, numbers, true/false; an empty optional field is left out, or gets its default); nil/null otherwise",
             kind = VALUE
         ),
         ApiDoc(

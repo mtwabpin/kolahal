@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 19:00]
+// LAST_UPDATED: [2026-12-20 Sun 10:07]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -254,6 +254,13 @@ class ScriptCommands(
                         )
                     }", scriptCtx(s)
                 )
+                // Without Alarms & reminders a daily time's alarm is inexact, as a reminder's is.
+                if (times.isNotEmpty() && !com.mtwabpin.kolahal.productivity.ReminderScheduler.canBeExact(context)) {
+                    info(
+                        "Exact alarms are off\n${s.name} may run up to an hour late\nTap to allow them",
+                        LogContext.of(LogContext.RUN to "allow alarms")
+                    )
+                }
             }
 
             "notify" -> withScript(target) { s ->

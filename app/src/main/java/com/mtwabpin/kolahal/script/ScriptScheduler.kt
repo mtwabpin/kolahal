@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 07:48]
+// LAST_UPDATED: [2026-12-20 Sun 10:07]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -78,8 +78,7 @@ object ScriptScheduler {
     private fun syncDaily(context: Context, wm: WorkManager, script: Script) {
         val prefs = Stores.DAILY_SCHEDULE.open(context)
         val key = "script:${script.id}"
-        val wanted = if (script.enabled) script.atTimes.mapNotNull(::normalizeTime).distinct()
-            .sorted() else emptyList()
+        val wanted = if (script.enabled) dailyTimes(script) else emptyList()
         val before = prefs.getString(key, null).orEmpty().split(',').filter { it.isNotEmpty() }
         wm.cancelAllWorkByTag(dailyTag(script.id))
         (before - wanted.toSet()).forEach { ScriptAlarms.cancel(context, script.id, it) }
@@ -87,11 +86,19 @@ object ScriptScheduler {
         prefs.edit { putString(key, wanted.joinToString(",")) }
     }
 
+    /** [script]'s daily times as its alarms are set: "HH:mm", each once, from the earliest. */
+    fun dailyTimes(script: Script): List<String> =
+        script.atTimes.mapNotNull(::normalizeTime).distinct().sorted()
+
     /**
-     * The `event` of a run at daily [time]: `{ name = "at", time = "23:00" }`. It holds the time the
-     * run was set for, even when it runs late, so a script with two times can tell them apart.
+     * The `event` of a run at daily [time]: `{ name = "at", time = "23:00", times = { "07:00", "23:00" } }`.
+     * `time` is the time the run was set for, even when it runs late, so a script with two times can
+     * tell them apart. `times` holds all of its daily times ([dailyTimes]), so a script can tell what
+     * each is for without a copy of them in its code: night-dnd turns Do Not Disturb on at one and
+     * off at the other, whatever you set them to.
      */
-    fun atEvent(time: String): String = Json.stringify(mapOf("name" to "at", "time" to time))
+    fun atEvent(time: String, times: List<String>): String =
+        Json.stringify(mapOf("name" to "at", "time" to time, "times" to times))
 
     /** The `event.name` of a run on the script's timer (`@every`). */
     const val EVERY = "every"
@@ -115,7 +122,7 @@ object ScriptScheduler {
                 .setInputData(remoteData(context) {
                     putLong(ScriptWorker.KEY_SCRIPT_ID, script.id)
                     putBoolean(ScriptWorker.KEY_SCHEDULED, true)
-                    putString(ScriptWorker.KEY_EVENT, atEvent(time))
+                    putString(ScriptWorker.KEY_EVENT, atEvent(time, dailyTimes(script)))
                 })
                 .addTag("script")
                 .build()

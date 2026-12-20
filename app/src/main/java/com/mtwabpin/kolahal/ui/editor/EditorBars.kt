@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 22:33]
+// LAST_UPDATED: [2026-12-20 Sun 10:07]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
@@ -289,7 +289,8 @@ internal fun RunWithDialog(
                                 com.mtwabpin.kolahal.script.ScriptMeta.sampleEvent(
                                     it.first,
                                     it.second,
-                                    com.mtwabpin.kolahal.script.ScriptMeta.notificationApps(code)
+                                    com.mtwabpin.kolahal.script.ScriptMeta.notificationApps(code),
+                                    com.mtwabpin.kolahal.script.ScriptMeta.at(code),
                                 )
                             })
                     },
