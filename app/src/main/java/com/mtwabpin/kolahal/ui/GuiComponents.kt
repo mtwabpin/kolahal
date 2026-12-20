@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 14:38]
+// LAST_UPDATED: [2026-12-20 Sun 15:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -929,13 +929,15 @@ private fun rowShapes() = ListItemDefaults.shapes(
 )
 
 /**
- * The rows' colors: [color] behind them, on or off. A list's switch row turns another color while it
- * is on; these rows look like the sheet they are on.
+ * The rows' colors: [color] behind them, on or off, and also when a row can't be used: then only its
+ * words dim. A list's switch row turns another color while it is on, and a row that can't be used
+ * paler than the sheet; these rows look like the sheet they are on.
  */
 @Composable
 private fun rowColors(color: Color) = ListItemDefaults.segmentedColors(
     containerColor = color,
     selectedContainerColor = color,
+    disabledContainerColor = color,
     selectedContentColor = MaterialTheme.colorScheme.onSurface,
     selectedTrailingContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
     selectedSupportingContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
