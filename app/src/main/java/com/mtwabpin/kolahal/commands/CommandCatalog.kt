@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-19 Sat 19:53]
+// LAST_UPDATED: [2026-12-20 Sun 10:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -152,9 +152,9 @@ object CommandCatalog {
         CommandSpec(
             "plugin",
             "plugin <sub> <name>",
-            "Subcommands: ls lib install get sources source new edit run every at notify widget page on off access allow deny pin unpin secret set triggers mv rm cat diff dir export import",
+            "Subcommands: ls lib install get sources source new edit run every at notify widget page on off access allow deny pin unpin secret set data triggers mv rm cat diff dir export import",
             short = "Manage plugins",
-            args = "ls · lib · install · get · sources · source · new · edit · run · every · at · notify · widget · page · on · off · access · allow · deny · pin · unpin · secret · set · triggers · mv · rm · cat · diff · dir · export · import",
+            args = "ls · lib · install · get · sources · source · new · edit · run · every · at · notify · widget · page · on · off · access · allow · deny · pin · unpin · secret · set · data · triggers · mv · rm · cat · diff · dir · export · import",
             uses = listOf(
                 "plugin ls" to "your plugins, with timers and last results",
                 "plugin lib" to "the bundled library",
@@ -180,6 +180,7 @@ object CommandCatalog {
                 "plugin pin|unpin <name>" to "its status line at the top, or not",
                 "plugin secret <name> [<NAME>]" to "its secrets, or set one",
                 "plugin set <name> [<option> <value>]" to "its options, or set one",
+                "plugin data <name> [clear]" to "what it keeps, or clear it",
                 "plugin mv <name> <new-name>" to "rename it",
                 "plugin rm <name>" to "delete it, with its data",
                 "plugin dir" to "pick the sync folder",

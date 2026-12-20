@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:54]
+// LAST_UPDATED: [2026-12-20 Sun 10:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -318,6 +318,7 @@ open class TerminalUiStub : TerminalUi {
     override fun askSecret(script: Script, name: String) = Unit
     override fun requestNotificationPermission() = Unit
     override fun clearScreen() = Unit
+    override fun offerUndo(text: String, undo: () -> Unit) = Unit
     override fun pickContact(then: (com.mtwabpin.kolahal.contacts.Contact) -> Unit) = Unit
     override fun freshScreen() = Unit
     override fun requestCalendarPermission() = Unit

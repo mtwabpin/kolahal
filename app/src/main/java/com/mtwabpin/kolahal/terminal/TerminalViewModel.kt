@@ -2078,6 +2078,12 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
         }
     }
 
+    override fun offerUndo(text: String, undo: () -> Unit) {
+        viewModelScope.launch(Dispatchers.Main) {
+            offerUndo(UndoOffer(text) { viewModelScope.launch(deleteIo) { runCatching(undo) } })
+        }
+    }
+
     override fun freshScreen() {
         io { logs.hideScreen() }
     }

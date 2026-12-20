@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 10:07]
+// LAST_UPDATED: [2026-12-20 Sun 10:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -16,6 +16,7 @@ import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.data.shortTime
 import com.mtwabpin.kolahal.notify.Notifier
 import com.mtwabpin.kolahal.script.LineDiff
+import com.mtwabpin.kolahal.script.PluginData
 import com.mtwabpin.kolahal.script.PluginParts
 import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptCatalog
@@ -309,6 +310,7 @@ class ScriptCommands(
             "source" -> source(args.drop(1))
             "secret", "secrets" -> withScript(target) { s -> secret(s, args.drop(2)) }
             "set", "option", "options" -> withScript(target) { s -> option(s, args.drop(2)) }
+            "data" -> data(args.drop(1))
             "access" -> withScript(target) { listAccess(it) }
             "pin", "unpin" -> withScript(target) { s ->
                 if (!ScriptMeta.setsStatus(s.code)) return error("${s.name} has no status line to pin\nIt never calls status()")
@@ -754,6 +756,41 @@ class ScriptCommands(
         }
     }
 
+    /**
+     * `plugin data <name> [clear]` ([PluginData]):
+     * - Alone, what the plugin keeps, as a table of keys and values sorted by key, each value on one
+     *   line. The line above says how much, and how to clear it.
+     * - `clear` clears it. The log offers Undo under it for a few seconds ([TerminalUi.offerUndo]), as
+     *   `clear` does, which puts back exactly what was there. Its code and settings stay.
+     */
+    private fun data(words: List<String>) {
+        when (val ask = PluginData.parse(words)) {
+            PluginData.Ask.Usage -> error("Usage: plugin data <name> [clear]")
+            is PluginData.Ask.Show -> withScript(ask.name) { s ->
+                val all = PluginData.read(context, s)
+                if (all.isEmpty()) return info("${s.name} keeps no data", scriptCtx(s))
+                info(
+                    "What ${s.name} keeps: ${PluginData.summary(PluginData.size(all))}\n'plugin data ${s.name} clear' clears it",
+                    scriptCtx(s) + copy("plugin data ${s.name} clear").values,
+                )
+                val rows = listOf(listOf("Key", "Value")) + all.map { (k, v) -> listOf(k, PluginData.oneLine(v)) }
+                out(StyledText.table(rows, header = true), scriptCtx(s))
+            }
+
+            is PluginData.Ask.Clear -> withScript(ask.name) { s ->
+                val kept = PluginData.clear(context, s)
+                ScriptActions.dataChanged()
+                if (kept.isEmpty()) return info("${s.name} keeps no data", scriptCtx(s))
+                info("Cleared what ${s.name} keeps, ${PluginData.keys(kept.size)}\nIts code and settings stay", scriptCtx(s))
+                ui.offerUndo("${s.name}'s data cleared") {
+                    PluginData.restore(context, s, kept)
+                    ScriptActions.dataChanged()
+                    info("Put back what ${s.name} keeps, ${PluginData.keys(kept.size)}", scriptCtx(s))
+                }
+            }
+        }
+    }
+
     /** `script access <name>`: lists each switch, whether it is on or off, and where it comes from. Tap one to change it. */
     private fun listAccess(s: Script) {
         val grants = s.grants
@@ -1076,6 +1113,7 @@ class ScriptCommands(
             "unpin",
             "secret",
             "set",
+            "data",
             "triggers",
             "mv",
             "rm",

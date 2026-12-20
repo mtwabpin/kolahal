@@ -49,6 +49,12 @@ interface TerminalUi {
     fun requestNotificationPermission()
     fun clearScreen()
 
+    /**
+     * For a command that deletes (`plugin data <name> clear`): the Undo bar under the log, saying
+     * [text], for a few seconds, as after `clear`. Its Undo runs [undo] off the main thread.
+     */
+    fun offerUndo(text: String, undo: () -> Unit)
+
     /** For `fresh`: hides what is on screen now. `log.fresh` does the same after you are away for a while. */
     fun freshScreen()
 
