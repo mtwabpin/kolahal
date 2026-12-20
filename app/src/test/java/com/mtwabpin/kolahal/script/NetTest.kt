@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 11:07]
+// LAST_UPDATED: [2026-12-20 Sun 12:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -14,6 +14,8 @@ import org.junit.Assert.fail
 import org.junit.Test
 import java.io.IOException
 import java.net.ProtocolException
+import javax.net.ssl.SSLContext
+import javax.net.ssl.SSLSocket
 
 class NetTest {
     @Test
@@ -114,5 +116,23 @@ class NetTest {
             assertEquals("Too many follow-up requests: 21", e.message)
         }
         assertEquals(Net.MAX_REDIRECTS + 1, r.sent)
+    }
+
+    /**
+     * Secure connections offer the post-quantum hybrid first, then the key exchanges Android offers on
+     * its own, so a site that takes only the hybrid connects, and every other site still finds its own.
+     */
+    @Test
+    fun secureSocketsOfferTheHybridFirst() {
+        assertEquals(listOf("X25519MLKEM768", "x25519", "secp256r1", "secp384r1"), Net.NAMED_GROUPS.toList())
+        val factory = Net.GroupsSocketFactory(SSLContext.getDefault().socketFactory, Net.NAMED_GROUPS)
+        (factory.createSocket() as SSLSocket).use { socket ->
+            assertEquals(Net.NAMED_GROUPS.toList(), socket.sslParameters.namedGroups.toList())
+            // The rest of the socket's settings are its own.
+            assertEquals(
+                (SSLContext.getDefault().socketFactory.createSocket() as SSLSocket).use { it.enabledProtocols.toList() },
+                socket.enabledProtocols.toList(),
+            )
+        }
     }
 }

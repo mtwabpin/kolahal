@@ -1,15 +1,26 @@
-// LAST_UPDATED: [2026-12-10 Thu 11:07]
+// LAST_UPDATED: [2026-12-20 Sun 12:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
+import android.os.Build
+import androidx.annotation.RequiresApi
 import com.mtwabpin.kolahal.script.Net.hopGuard
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
+import java.net.InetAddress
 import java.net.ProtocolException
+import java.net.Socket
+import java.security.KeyStore
 import java.util.concurrent.TimeUnit
+import javax.net.ssl.SSLContext
+import javax.net.ssl.SSLParameters
+import javax.net.ssl.SSLSocket
+import javax.net.ssl.SSLSocketFactory
+import javax.net.ssl.TrustManagerFactory
+import javax.net.ssl.X509TrustManager
 
 /** One HTTP client for the whole app: scripts, feeds, pictures in the log, Get more scripts, `update` and currency rates. */
 object Net {
@@ -24,7 +35,61 @@ object Net {
             .readTimeout(20, TimeUnit.SECONDS)
             .callTimeout(CALL_TIMEOUT_MS, TimeUnit.MILLISECONDS)
             .addNetworkInterceptor(hopGuard)
+            .apply { if (Build.VERSION.SDK_INT >= 37) runCatching { offerPostQuantum(this) } }
             .build()
+    }
+
+    /**
+     * The key exchanges a secure connection offers, most preferred first: the post-quantum hybrid that
+     * browsers offer, then the ones Android offers on its own. Some sites take only the hybrid and turn
+     * down a phone that doesn't offer it (kerkour.com: "handshake failure"). A site that doesn't know it
+     * takes x25519, whose key goes in the same first message, so no site needs another round trip.
+     */
+    val NAMED_GROUPS = arrayOf("X25519MLKEM768", "x25519", "secp256r1", "secp384r1")
+
+    /**
+     * Secure connections offer [NAMED_GROUPS]. Android 17 lets an app ask for them; before it, Android
+     * offers only x25519, P-256 and P-384 and has no way to add the hybrid. The trust manager and the
+     * context are the ones OkHttp makes itself, so certificates are checked as before.
+     */
+    @RequiresApi(37)
+    private fun offerPostQuantum(builder: OkHttpClient.Builder) {
+        val trust = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm())
+            .apply { init(null as KeyStore?) }
+            .trustManagers.filterIsInstance<X509TrustManager>().first()
+        val context = SSLContext.getInstance("TLS").apply { init(null, arrayOf(trust), null) }
+        builder.sslSocketFactory(GroupsSocketFactory(context.socketFactory, NAMED_GROUPS), trust)
+    }
+
+    /**
+     * [delegate]'s sockets, each offering [groups] ([SSLParameters.setNamedGroups]). A socket that
+     * refuses them keeps its own.
+     */
+    @RequiresApi(37)
+    internal class GroupsSocketFactory(
+        private val delegate: SSLSocketFactory,
+        private val groups: Array<String>,
+    ) : SSLSocketFactory() {
+        private fun <T : Socket> offer(socket: T): T {
+            if (socket is SSLSocket) runCatching {
+                socket.sslParameters = socket.sslParameters.apply { namedGroups = groups }
+            }
+            return socket
+        }
+
+        override fun getDefaultCipherSuites(): Array<String> = delegate.defaultCipherSuites
+        override fun getSupportedCipherSuites(): Array<String> = delegate.supportedCipherSuites
+        override fun createSocket(): Socket = offer(delegate.createSocket())
+        override fun createSocket(s: Socket, host: String, port: Int, autoClose: Boolean): Socket =
+            offer(delegate.createSocket(s, host, port, autoClose))
+
+        override fun createSocket(host: String, port: Int): Socket = offer(delegate.createSocket(host, port))
+        override fun createSocket(host: String, port: Int, localHost: InetAddress, localPort: Int): Socket =
+            offer(delegate.createSocket(host, port, localHost, localPort))
+
+        override fun createSocket(host: InetAddress, port: Int): Socket = offer(delegate.createSocket(host, port))
+        override fun createSocket(address: InetAddress, port: Int, localAddress: InetAddress, localPort: Int): Socket =
+            offer(delegate.createSocket(address, port, localAddress, localPort))
     }
 
     /**
