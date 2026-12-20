@@ -1,31 +1,5 @@
 {
   "lua": {
-    "namespaces": [
-      "apps",
-      "calendar",
-      "clipboard",
-      "device",
-      "feeds",
-      "fmt",
-      "form",
-      "http",
-      "json",
-      "launcher",
-      "md",
-      "notes",
-      "notifications",
-      "page",
-      "reminders",
-      "rss",
-      "secrets",
-      "shader",
-      "store",
-      "todos",
-      "tty",
-      "usage",
-      "web",
-      "widget"
-    ],
     "names": [
       "allowed",
       "apps",
@@ -111,6 +85,8 @@
       "store",
       "store.get",
       "store.set",
+      "termux",
+      "termux.run",
       "todos",
       "todos.list",
       "todos.setDone",
@@ -127,19 +103,17 @@
       "widget",
       "widget.clear",
       "widget.show"
-    ]
-  },
-  "js": {
+    ],
     "namespaces": [
       "apps",
       "calendar",
       "clipboard",
-      "console",
       "device",
       "feeds",
       "fmt",
       "form",
       "http",
+      "json",
       "launcher",
       "md",
       "notes",
@@ -150,12 +124,15 @@
       "secrets",
       "shader",
       "store",
+      "termux",
       "todos",
       "tty",
       "usage",
       "web",
       "widget"
-    ],
+    ]
+  },
+  "js": {
     "names": [
       "allowed",
       "apps",
@@ -240,6 +217,8 @@
       "store",
       "store.get",
       "store.set",
+      "termux",
+      "termux.run",
       "todos",
       "todos.list",
       "todos.setDone",
@@ -256,6 +235,33 @@
       "widget",
       "widget.clear",
       "widget.show"
+    ],
+    "namespaces": [
+      "apps",
+      "calendar",
+      "clipboard",
+      "console",
+      "device",
+      "feeds",
+      "fmt",
+      "form",
+      "http",
+      "launcher",
+      "md",
+      "notes",
+      "notifications",
+      "page",
+      "reminders",
+      "rss",
+      "secrets",
+      "shader",
+      "store",
+      "termux",
+      "todos",
+      "tty",
+      "usage",
+      "web",
+      "widget"
     ]
   }
 }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-25 Wed 21:49]
+// LAST_UPDATED: [2026-12-20 Sun 19:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -231,8 +231,8 @@ class ScriptFiltersTest {
             ScriptFilters.ALL.filter { it.group == FilterGroup.USES }.map { it.id })
         val names = ScriptFilters.ALL.filter { it.group == FilterGroup.USES }.map { it.label }
         assertEquals(
-            listOf("To-dos", "Notes", "Reminders", "Calendar", "Feeds", "App usage", "Full screen", "Effects"),
-            names.takeLast(8)
+            listOf("To-dos", "Notes", "Reminders", "Calendar", "Feeds", "App usage", "Full screen", "Effects", "Termux"),
+            names.takeLast(9)
         )
         // A script that reads your todos is found by its chip, and by no other.
         val reader = script("todo-card", uses = setOf("todos"))
