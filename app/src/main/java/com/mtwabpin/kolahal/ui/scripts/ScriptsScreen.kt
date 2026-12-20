@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 20:27]
+// LAST_UPDATED: [2026-12-20 Sun 14:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -305,7 +305,7 @@ internal class SecretNames(val missing: List<String>, val set: List<String>)
  * - An expanded card also shows the status line and description, a line for each problem (with
  *   its fix), and lines with an icon: when it runs, its usage and its access.
  * - Add script offers new, library, shared and imported scripts.
- * - Tapping a card opens the script's sheet.
+ * - Tapping a card opens the script's sheet, where left and right swipe to the others in the list's order.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -614,16 +614,31 @@ fun ScriptsScreen(vm: TerminalViewModel) {
             categorySettings(vm, PLUGINS_CATEGORY, configVersion, applicable, undo)
         }
 
-        // The sheet shows what the page already read: the script's info and which of its secrets are set.
+        // The sheet shows what the page already read: the scripts' info and which of their secrets are set.
+        // Its pages are the plugins as the list shows them. The one shown stays among them, where the sort
+        // puts it, when a change made on its page takes it out of the list (switched off under a chip for
+        // those on): it goes once a swipe leaves it. Deleted, it closes the sheet.
         val sheetInfo = sheetId?.let { id -> infos.firstOrNull { it.script.id == id } }
         if (sheetInfo != null) {
-            val sheetScript = sheetInfo.script
+            val sheetName = sheetInfo.script.name
+            val pageNames = remember(shownNames, sheetName, facts, sort) {
+                if (sheetName in shownNames) shownNames
+                else {
+                    val keep = shownNames.toHashSet() + sheetName
+                    ScriptFilters.sorted(facts.filter { it.name in keep }, sort).map { it.name }
+                }
+            }
             ScriptSheet(
-                vm, sheetInfo, secretNames[sheetScript.id]?.set.orEmpty(), copies[sheetScript.id],
-                onEnabled = { setEnabled(sheetScript, it) },
+                vm,
+                pageNames.mapNotNull { infoByName[it] },
+                sheetInfo.script.id,
+                secretNames,
+                copies,
+                onShow = { sheetId = it.id },
+                onEnabled = { s, on -> setEnabled(s, on) },
                 onDismiss = { sheetId = null },
-                onEdit = { sheetId = null; vm.openEditor(sheetScript) },
-                onExport = { vm.requestScriptExport(sheetScript) },
+                onEdit = { s -> sheetId = null; vm.openEditor(s) },
+                onExport = { vm.requestScriptExport(it) },
             )
         }
 

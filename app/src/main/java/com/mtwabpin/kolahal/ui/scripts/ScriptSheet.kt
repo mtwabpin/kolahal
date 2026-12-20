@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 10:19]
+// LAST_UPDATED: [2026-12-20 Sun 14:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -11,13 +11,17 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.ButtonGroupDefaults
@@ -63,6 +67,7 @@ import com.mtwabpin.kolahal.apps.AppNames
 import com.mtwabpin.kolahal.apps.AppRepository
 import com.mtwabpin.kolahal.apps.ProfileKind
 import com.mtwabpin.kolahal.data.Keys
+import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.script.PluginData
 import com.mtwabpin.kolahal.script.PluginParts
@@ -73,6 +78,7 @@ import com.mtwabpin.kolahal.ui.ConfirmDialog
 import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.ErrorTextButton
 import com.mtwabpin.kolahal.ui.GuiSheet
+import com.mtwabpin.kolahal.ui.SheetCloser
 import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.rememberSheetCloser
 import com.mtwabpin.kolahal.ui.IconLabel
@@ -91,6 +97,10 @@ import com.mtwabpin.kolahal.ui.home.AppIcon
 import com.mtwabpin.kolahal.ui.home.scriptColor
 import com.mtwabpin.kolahal.ui.produceIo
 import com.mtwabpin.kolahal.ui.relative
+import com.mtwabpin.kolahal.ui.shaders.OnSettled
+import com.mtwabpin.kolahal.ui.shaders.SheetPager
+import com.mtwabpin.kolahal.ui.shaders.SheetPlace
+import com.mtwabpin.kolahal.ui.shaders.placeOf
 import com.mtwabpin.kolahal.ui.shaders.wordsFit
 import com.mtwabpin.kolahal.ui.theme.Term
 
@@ -142,17 +152,103 @@ internal fun PrivateOnlineWarning(items: List<String>, modifier: Modifier = Modi
 /** The test tag of [PrivateOnlineWarning]. */
 internal const val PRIVATE_ONLINE_TAG = "private-online"
 
+/** The sheet's pager: a swipe on it shows the next plugin of the list or the one before. */
+internal const val SCRIPT_PAGER_TAG = "script-pager"
+
+/** One page of the sheet: plugin [name]'s. The pager keeps the pages beside the one shown, so tests look inside one. */
+internal fun scriptPageTag(name: String) = "script-page-$name"
+
 /**
- * The sheet for one script: run, edit, export, on/off, its widget and page, notifications, stored data, timers,
- * library and delete.
- * A command, or a script with `@on` or `@at`, also has Run with… ([RunWithDialog]): arguments, or an
- * event to simulate.
- * Its name and facts are at the top; Run, Run with…, Edit and Export are pinned at its foot ([GuiSheet]'s foot).
+ * The sheet of the plugins [pages] (the list as it shows them, after the search and the filters), open on
+ * the one with the id [shown]. Left and right swipe to the others, in the list's order.
+ * - A swipe left shows the next plugin, a swipe right the one before, also in a right-to-left layout, as on
+ *   a shader's sheet ([SheetPager]). [onShow] gets the plugin each swipe comes to rest on. The plugin shown
+ *   stays by its id when [pages] change.
+ * - Each page is one plugin's sheet ([ScriptSheetPage]), with its own state and dialogs, and its place in
+ *   the list ("3 of 12") under its name.
+ * - Run, Run with…, Edit and Export are pinned at its foot ([GuiSheet]'s foot), near the thumb. They are the
+ *   shown plugin's. A command, or a plugin with `@on` or `@at`, also has Run with… ([RunWithDialog]):
+ *   arguments, or an event to simulate.
+ * - The sheet is always as tall as it can be, so its height doesn't change under the finger. Each page
+ *   scrolls on its own.
+ */
+@Composable
+internal fun ScriptSheet(
+    vm: TerminalViewModel,
+    /** The plugins, and what the page read from their code, in the list's order. */
+    pages: List<ScriptInfo>,
+    /** The id of the plugin to open on. */
+    shown: Long,
+    /** Each plugin's declared secrets, with and without a value, as the page read them, by id. */
+    secrets: Map<Long, SecretNames>,
+    /** How a library or shared copy compares with its source, by id. None for a plugin the user wrote. */
+    copies: Map<Long, ScriptCopy?>,
+    onShow: (Script) -> Unit,
+    onEnabled: (Script, Boolean) -> Unit,
+    onDismiss: () -> Unit,
+    onEdit: (Script) -> Unit,
+    onExport: (Script) -> Unit,
+) {
+    // The pager's count, its keys, its pages and the foot all read this one state, so they never
+    // disagree for a frame while the list changes.
+    val current by rememberUpdatedState(pages)
+    // Not saved: [shown] (kept by the screen by id) says where to open.
+    val pager = remember { PagerState(currentPage = pages.indexOfFirst { it.script.id == shown }.coerceAtLeast(0)) { current.size } }
+    // The plugin whose Run with… dialog is open.
+    var runWithId by remember { mutableStateOf<Long?>(null) }
+    // Edit and Delete slide the sheet down before the editor opens or the plugin goes.
+    val closer = rememberSheetCloser(onDismiss)
+    // Run, Run with…, Edit and Export are pinned at the sheet's foot, near the thumb: they stay in view while the page scrolls.
+    GuiSheet(onDismiss, sides = 0.dp, closer = closer, foot = {
+        current.getOrNull(pager.currentPage)?.script?.let { s ->
+            val runWith = remember(s.code) { EditorLogic.offersRunWith(s.code) }
+            SheetActions(
+                buildList {
+                    add(SheetAction("Run", R.drawable.ic_play, filled = true) { vm.scriptActions.runScriptNow(s) })
+                    // A command takes arguments; a script with @on or @at runs on an event: the editor's long-press on Run.
+                    if (runWith) add(SheetAction("Run with…", R.drawable.ic_tune) { runWithId = s.id })
+                    add(SheetAction("Edit", R.drawable.ic_edit) { closer.close { onEdit(s) } })
+                    add(SheetAction("Export", R.drawable.ic_download) { onExport(s) })
+                }
+            )
+        }
+    }) {
+        OnSettled(pager) { page -> current.getOrNull(page)?.let { onShow(it.script) } }
+        SheetPager(
+            pager,
+            key = { current[it].script.id },
+            modifier = Modifier
+                .fillMaxHeight()
+                .testTag(SCRIPT_PAGER_TAG),
+        ) { page ->
+            current.getOrNull(page)?.let { info ->
+                val id = info.script.id
+                ScriptSheetPage(
+                    vm, info, secrets[id]?.set.orEmpty(), copies[id], placeOf(page, current.size), closer,
+                    onEnabled = { onEnabled(info.script, it) },
+                    onExport = { onExport(info.script) },
+                )
+            }
+        }
+    }
+
+    runWithId?.let { id -> current.firstOrNull { it.script.id == id }?.script }?.let { s ->
+        RunWithDialog(s.code, onDismiss = { runWithId = null }, material = true) { args, event ->
+            runWithId = null
+            vm.scriptActions.runScriptNow(s, args, event)
+        }
+    }
+}
+
+/**
+ * One plugin's page of its sheet ([ScriptSheet]): its name, its place in the list ([place], "3 of 12") and
+ * its facts at the top, then on/off, its widget and page, access, notifications, stored data, timers,
+ * library and delete. It scrolls on its own.
  * It reads nothing from the script's code but its options, its events and the apps its
  * `@on notification` names: the page already read the rest ([info]).
  */
 @Composable
-internal fun ScriptSheet(
+private fun ScriptSheetPage(
     vm: TerminalViewModel,
     /** The script, and what the page read from its code. */
     info: ScriptInfo,
@@ -160,9 +256,10 @@ internal fun ScriptSheet(
     secretsSet: List<String>,
     /** How a library or shared copy compares with its source. Null for a script the user wrote. */
     copy: ScriptCopy?,
+    place: String,
+    /** The sheet's: Delete and Stored data slide it down first. */
+    closer: SheetCloser,
     onEnabled: (Boolean) -> Unit,
-    onDismiss: () -> Unit,
-    onEdit: () -> Unit,
     onExport: () -> Unit,
 ) {
     val s = info.script
@@ -172,10 +269,11 @@ internal fun ScriptSheet(
     var times by remember(s.id, s.atTimes) { mutableStateOf(s.atTimes.joinToString(", ")) }
     var pickingTime by remember(s.id) { mutableStateOf(false) }
     var timesError by remember(s.id) { mutableStateOf(false) }
-    // Typed times are set when the field loses focus or the sheet closes, as Done and the check mark
-    // do. Times that do not read stay in the field, marked red, and are not set. An empty field
-    // is someone retyping: only Done or the check mark clears the times. Set this way, times don't
-    // switch the script on, and a script switched off or deleted while the sheet was open is left be.
+    // Typed times are set when the field loses focus, the page is swiped away or the sheet closes, as
+    // Done and the check mark do. Times that do not read stay in the field, marked red, and are not
+    // set. An empty field is someone retyping: only Done or the check mark clears the times. Set this
+    // way, times don't switch the script on, and a script switched off or deleted while the sheet was
+    // open is left be.
     var deleted by remember(s.id) { mutableStateOf(false) }
     val applyTimes = rememberUpdatedState {
         if (!deleted && s.enabled && times.isNotBlank() && times != s.atTimes.joinToString(", ")) {
@@ -226,23 +324,14 @@ internal fun ScriptSheet(
     }
     val grants = info.grants
     var renaming by remember(s.id) { mutableStateOf(false) }
-    val runWith = remember(s.code) { EditorLogic.offersRunWith(s.code) }
-    var runWithOpen by remember(s.id) { mutableStateOf(false) }
 
-    // Edit and Delete slide the sheet down before the editor opens or the plugin goes.
-    val closer = rememberSheetCloser(onDismiss)
-    // Run, Run with…, Edit and Export are pinned at the sheet's foot, near the thumb: they stay in view while the rest scrolls.
-    GuiSheet(onDismiss, scroll = true, closer = closer, foot = {
-        SheetActions(
-            buildList {
-                add(SheetAction("Run", R.drawable.ic_play, filled = true) { vm.scriptActions.runScriptNow(s) })
-                // A command takes arguments; a script with @on or @at runs on an event: the editor's long-press on Run.
-                if (runWith) add(SheetAction("Run with…", R.drawable.ic_tune) { runWithOpen = true })
-                add(SheetAction("Edit", R.drawable.ic_edit) { closer.close(onEdit) })
-                add(SheetAction("Export", R.drawable.ic_download, run = onExport))
-            }
-        )
-    }) {
+    Column(
+        Modifier
+            .testTag(scriptPageTag(s.name))
+            .fillMaxHeight()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp)
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 "${s.name}.${s.lang.ext}",
@@ -257,6 +346,8 @@ internal fun ScriptSheet(
                 tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
+        // Where it is in the list, as a shader's sheet shows it under the name.
+        SheetPlace(place)
         title?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
         Text(
             listOfNotNull(
@@ -542,13 +633,6 @@ internal fun ScriptSheet(
             onDismiss = { editingOption = null }) { value ->
             editingOption = null
             vm.scriptActions.setOption(s.name, o.name, value)
-        }
-    }
-
-    if (runWithOpen) {
-        RunWithDialog(s.code, onDismiss = { runWithOpen = false }, material = true) { args, event ->
-            runWithOpen = false
-            vm.scriptActions.runScriptNow(s, args, event)
         }
     }
 

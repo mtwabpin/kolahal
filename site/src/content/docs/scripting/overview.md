@@ -368,6 +368,8 @@ a reset, **Undo** (for 10 seconds) puts your copy back.
   **Widget** switch, and one with a page a **Page** switch; see [Widget and page](#widget-and-page). **Run**, **Edit** and **Export** are at the bottom of the sheet and stay in view while the rest scrolls.
   A command, or a plugin with `@on` or `@at`, also has **Run with…** there: words for its arguments, or
   an event to simulate, as in the [editor](/scripting/editor/).
+  Swipe left or right on the sheet for the other plugins, in the list's order; under the name it says
+  where the plugin is in the list, such as "3 of 12".
 - **Add plugin** creates a new plugin. It can also add one from the library, from
   [the plugins people share](#getting-plugins-from-others), or from a file.
 - Under the cards, **Settings** has **Update plugins automatically** ([automatic updates](#automatic-updates)).

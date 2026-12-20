@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:33]
+// LAST_UPDATED: [2026-12-20 Sun 14:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -38,6 +38,9 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.apps.AppNames
@@ -57,6 +60,8 @@ import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.terminal.UiEvent
 import com.mtwabpin.kolahal.ui.SHEET_FOOT_TAG
 import com.mtwabpin.kolahal.ui.SentEvents
+import com.mtwabpin.kolahal.keyboardDown
+import com.mtwabpin.kolahal.openSearch
 import com.mtwabpin.kolahal.stays
 import com.mtwabpin.kolahal.waitFor
 import com.mtwabpin.kolahal.waitForNode
@@ -75,7 +80,8 @@ import org.junit.runner.RunWith
 
 /**
  * A script's sheet in the Scripts tab: what it says about the script, its switches, timers, secrets,
- * options, rename and delete, and the dialogs those open; and Add script → New script.
+ * options, rename and delete, and the dialogs those open; its swipes to the other plugins of the list;
+ * and Add script → New script.
  */
 @RunWith(AndroidJUnit4::class)
 class ScriptSheetTest {
@@ -118,18 +124,27 @@ class ScriptSheetTest {
     private fun create(code: String, name: String = "sstest", enabled: Boolean = true) =
         scripts.create(name, ScriptLang.LUA, code, enabled)
 
-    /** The Scripts tab, as it opens. */
-    private fun showScripts() {
+    /** The Scripts tab, as it opens, its search set to [query] when given. */
+    private fun showScripts(query: String? = null) {
         vm = vms.terminal(app)
         compose.setContent {
+            view = androidx.compose.ui.platform.LocalView.current
             sent.Collect(vm)
             ScriptsScreen(vm)
         }
+        query?.let {
+            compose.waitUntil(5_000) { vm.scriptList.value.isNotEmpty() }
+            compose.openSearch("Search plugins", "script-search").performTextInput(it)
+            compose.keyboardDown(view)
+        }
     }
 
-    /** The Scripts tab with [name]'s sheet open. */
-    private fun openSheet(name: String = "sstest") {
-        showScripts()
+    /** The page's view, to put the keyboard away ([keyboardDown]). */
+    private var view: android.view.View? = null
+
+    /** The Scripts tab with [name]'s sheet open, its search set to [query] when given. */
+    private fun openSheet(name: String = "sstest", query: String? = null) {
+        showScripts(query)
         val card = hasTestTag("script-card") and hasText("$name.lua")
         compose.waitUntil(5_000) { compose.onAllNodes(card).fetchSemanticsNodes().isNotEmpty() }
         compose.onNode(hasScrollToNodeAction()).performScrollToNode(card)
@@ -741,6 +756,60 @@ class ScriptSheetTest {
         compose.onNodeWithTag("run-args").assertDoesNotExist()
     }
 
+    /** Three plugins only the search finds, so the sheet pages through these alone, in the list's order (by name). */
+    private fun createSwipeThree() = SWIPE.map { create("local x = 1", name = it) }
+
+    /** Inside plugin [name]'s page of the sheet: the pager keeps the pages beside the one shown. */
+    private fun inPage(name: String) = hasAnyAncestor(hasTestTag(scriptPageTag(name)))
+
+    /** Swipes the sheet to the left (to the next plugin) or to the right (to the one before). */
+    private fun swipeSheet(left: Boolean) {
+        compose.onNode(hasTestTag(SCRIPT_PAGER_TAG)).performTouchInput { if (left) swipeLeft() else swipeRight() }
+        compose.waitForIdle()
+    }
+
+    /** Waits for plugin [name]'s page to show, with its name and its [place] in the list under it. */
+    private fun waitForPage(name: String, place: String) {
+        compose.waitForNode(hasText(place) and inPage(name))
+        compose.onNode(hasText("$name.lua") and inPage(name)).assertIsDisplayed()
+        compose.onNode(hasText(place) and inPage(name)).assertIsDisplayed()
+    }
+
+    /**
+     * Opened on the middle one of three, the sheet says "2 of 3" under its name. A swipe left shows the
+     * next plugin in the list's order, a swipe right the one before; nothing comes before the first.
+     */
+    @Test
+    fun aSwipeOnTheSheetShowsTheNextPlugin() {
+        createSwipeThree()
+        openSheet(SWIPE[1], query = SWIPE_QUERY)
+        waitForPage(SWIPE[1], "2 of 3")
+        swipeSheet(left = true)
+        waitForPage(SWIPE[2], "3 of 3")
+        swipeSheet(left = false)
+        waitForPage(SWIPE[1], "2 of 3")
+        swipeSheet(left = false)
+        waitForPage(SWIPE[0], "1 of 3")
+        // Nothing comes before the first.
+        swipeSheet(left = false)
+        Thread.sleep(500)
+        waitForPage(SWIPE[0], "1 of 3")
+    }
+
+    /** After a swipe, the foot's Run runs the plugin shown, not the one the sheet was opened on. */
+    @Test
+    fun theFootRunsThePluginShown() {
+        createSwipeThree()
+        openSheet(SWIPE[1], query = SWIPE_QUERY)
+        waitForPage(SWIPE[1], "2 of 3")
+        swipeSheet(left = true)
+        waitForPage(SWIPE[2], "3 of 3")
+        action("Run").performClick()
+        compose.waitForText("Running ${SWIPE[2]}…")
+        compose.waitFor("a run", ms = 30_000) { script(SWIPE[2]).lastRun != null }
+        assertNull("the one opened on didn't run", script(SWIPE[1]).lastRun)
+    }
+
     /** New script checks the name as it is typed, and creates the script in the language and kind chosen. */
     @Test
     fun newScriptChecksTheNameThenCreates() {
@@ -777,6 +846,10 @@ class ScriptSheetTest {
 
     private companion object {
         /** Every script a test may leave: removed after each. */
-        val NAMES = listOf("sstest", "sstnew", "sstother", "countdown")
+        val NAMES = listOf("sstest", "sstnew", "sstother", "countdown", "sstswipea", "sstswipeb", "sstswipec")
+
+        /** The plugins a swipe goes through, in the list's order, and the search that finds them alone. */
+        val SWIPE = NAMES.takeLast(3)
+        const val SWIPE_QUERY = "sstswipe"
     }
 }
