@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:04]
+// LAST_UPDATED: [2026-12-20 Sun 15:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -351,7 +351,8 @@ class FeatureTabsTest {
     fun theLastRowScrollsClearOfTheFloatingButtons() {
         show(Screen.SETTINGS)
         open("Shaders", Screen.SHADERS)
-        compose.waitForNode(hasTestTag("shader off"))
+        // Sort by: there once the shaders are read.
+        compose.waitForNode(hasTestTag("shader-sort"))
         val list = compose.onNode(hasScrollToIndexAction())
         fun atEnd() = list.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
             .let { it.value() >= it.maxValue() }

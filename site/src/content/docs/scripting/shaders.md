@@ -13,8 +13,9 @@ Shaders need **Android 13 or newer**.
 
 ## Turning a shader on
 
-Open the **Shaders** tab and tap a shader. It is checked first: if it doesn't compile, the one that is
-on stays, and its row says why. **None** turns shaders off.
+Open the **Shaders** tab and tap a shader for its details, then **Use** at the bottom. It is checked first: if it
+doesn't compile, the one that is on stays, and its row says why. In the details of the one in use, **Turn off** turns
+shaders off.
 
 The search button, over **Add shader**, opens a search field at the bottom that looks in names, descriptions and tags. The chips
 at the top of the list keep the shaders that work well in a
@@ -28,7 +29,7 @@ Turn it off and no shader changes with a touch, on home, the screens or the
 
 Each row shows what the shader looks like and what it is: in use, yours or from a
 [shared list](#getting-shaders-from-others), animated, using [tilt](#tilt-and-power), edited, turned off (and why),
-or with an update. Tap ⓘ for its details: a preview, its version and author, and what you can do with it.
+or with an update. Tap a row for its details: a preview, its version and author, and what you can do with it.
 The preview stays at the top while the rest scrolls under it, where the screen is tall enough. **Use** (or **Turn
 off**, or **Play** for a [one-off](#one-off-shaders)) and **Edit** are at the bottom of the details and stay in view.
 
@@ -122,7 +123,7 @@ nothing while the screen is still.
 | `northern-lights` | a [one-off](#one-off-shaders): a curtain of soft color falls from the top edge, its folds drifting slowly, and fades like northern lights. Its colors can be changed. It can play [over other apps](#over-other-apps) |
 | `photo-frame` | a photo you pick, in a frame on the wall behind the text: walnut, gilt, white, black or the theme's card color, with a mat around the photo, glass with a faint sheen over it, and a soft shadow on the wall. The photo fills the opening, cropped from the middle. The frame, the opening's shape, its size, its place from top to bottom, the mat, how much the photo fades and a slight tilt can be changed. It stands still |
 
-On the **Shaders** tab, a tap turns one on. Its details (ⓘ) have a preview: swipe left or right for the
+On the **Shaders** tab, a tap on a shader opens its details, with a preview: swipe left or right for the
 others, and hold the eye to see your own home with it, without turning it on.
 The full screen button beside the eye shows the shader alone over the whole screen, as on an empty home: swipe left or
 right for the others. Tap the button in the bottom corner, or go back, to return to the details of the one shown; the
@@ -174,7 +175,7 @@ To see it behind the log, use [`log.wallpaper`](/reference/config/#log).
 ## One-off shaders
 
 A one-off shader runs once for some seconds, over the shader that is on, and goes. It draws over everything on the
-screen, text and the shader that is on included. Tap one under **One-off** in the **Shaders** tab, or its **Play**, and it plays
+screen, text and the shader that is on included. Tap **Play** on one under **One-off** in the **Shaders** tab, and it plays
 right there, over the tab, at once: one that was playing ends. **Play** in its details does the same. On home, type
 `shader play hearts`. It can't be turned on to stay.
 
@@ -244,7 +245,7 @@ A shader can make the screen hard to read. These always work:
 
 - Type `shader off`. The keyboard and the prompt work, even when you can't see them.
 - Hold two fingers still on the screen for a second.
-- **Shaders → None**. The **Shaders** tab has no shader over it.
+- **Turn off** in the details of the one in use, on the **Shaders** tab, which has no shader over it.
 - `config set screen.shader off`.
 
 Shaders also stop on their own:

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:59]
+// LAST_UPDATED: [2026-12-20 Sun 15:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -22,7 +22,6 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -128,15 +127,17 @@ class LabPictureTest {
     private fun shaders(): TerminalViewModel {
         val vm = vms.terminal(app)
         compose.setContent { ShadersScreen(vm.shaderActions, vm.notice, vm::openScreen, vm::closeScreen) }
-        compose.waitForNode(hasTestTag("shader off"))
+        // Sort by: there once the shaders are read.
+        compose.waitForNode(hasTestTag("shader-sort"))
         return vm
     }
 
-    private fun openSheet(name: String, title: String) {
+    /** Opens the sheet of shader [name] with a tap on its row: not a touch, as the row can be under the Add button. */
+    private fun openSheet(name: String) {
         compose.openSearch("Search shaders", "shader-search").performTextInput(name)
         compose.waitForNode(hasTestTag("shader $name"))
         compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasTestTag("shader $name"))
-        compose.onNodeWithContentDescription("Details of $title").performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNodeWithTag("shader $name").performSemanticsAction(SemanticsActions.OnClick)
         compose.waitForNode(hasText("From: ", substring = true))
     }
 
@@ -194,7 +195,7 @@ class LabPictureTest {
         needsAndroid13()
         config.set(Keys.LAB_ON, "on")
         val vm = shaders()
-        openSheet("dunes", "Dunes")
+        openSheet("dunes")
         compose.onNodeWithTag("make-picture").performScrollTo().performClick()
         compose.waitFor("the composer isn't open") { vm.screen.value == Screen.PICTURE }
         assertEquals("dunes", PictureRequest.shader.value)
@@ -206,7 +207,7 @@ class LabPictureTest {
         needsAndroid13()
         config.set(Keys.LAB_ON, "on")
         shaders()
-        openSheet("hearts", "Hearts")
+        openSheet("hearts")
         assertEquals(0, pictureRows())
     }
 
@@ -214,7 +215,7 @@ class LabPictureTest {
     fun withLabOffASceneHasNoRow() {
         needsAndroid13()
         shaders()
-        openSheet("dunes", "Dunes")
+        openSheet("dunes")
         assertEquals(0, pictureRows())
     }
 

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 21:24]
+// LAST_UPDATED: [2026-12-20 Sun 15:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -32,7 +32,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.SelectableDropdownMenuItem
 import androidx.compose.material3.SmallExtendedFloatingActionButton
@@ -55,6 +54,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
@@ -120,22 +121,23 @@ import kotlinx.coroutines.launch
 
 /**
  * The Shaders tab: the shader over home and the full-screen screens (`screen.shader`).
- * - None, then the user's own, the shaders that come with Kolahal and the one-off shaders, as groups with headings.
- *   A tap turns one on, if it compiles: otherwise the one that is on stays, and the row says why. The one in use is
- *   selected.
+ * - The user's own, the shaders that come with Kolahal and the one-off shaders, as groups with headings. A tap on a
+ *   row opens its sheet ([ShaderSheet]), and turns nothing on: Use at the sheet's foot does, if it compiles (otherwise
+ *   the one that is on stays, and the row says why), and Turn off there, on the sheet of the one in use, turns shaders
+ *   off. The row of the one in use says "In use", in the accent color.
  * - Over the list, Sort by ([SortBy]) and the filter chips ([ShaderPage.Filter]); the search is behind its button.
  *   Each group is in alphabetical order by title, or in Kolahal's order ([ShaderPage.Sort]). The order, the chips and
  *   the search last while the page does; Show all clears the chips and the search, not the order.
- * - Under the chips, over None and the groups, React to touch ([TouchSwitch]): it is about every shader. Not while the
- *   search or a chip narrows the list, as None isn't, nor where no shader is drawn (Android 12 and older).
- * - Details, on each row, opens its sheet ([ShaderSheet]), whose swipes follow the page's order. Its Edit opens the
- *   shader's code in the editor ([onEdit]).
+ * - Under the chips, over the groups, React to touch ([TouchSwitch]): it is about every shader. Not while the search
+ *   or a chip narrows the list, nor where no shader is drawn (Android 12 and older).
+ * - A shader's sheet swipes to the others in the page's order. Its Edit opens the shader's code in the editor
+ *   ([onEdit]).
  * - Add shader: Get more shaders, Import a file, Read the script folder again, Start from a template
  *   ([TemplateSheet]).
- * - A one-off plays over this screen, which stays ([ShaderActions.playHere]): a tap on its row, its Play and the Play in
- *   its sheet do the same. It plays at once: one that was playing ends, with nothing said. Where Play can't be pressed,
- *   a tap on the row plays nothing either, but one that was turned off plays and is on again, as a tap turns any other
- *   on again. Where the phone keeps it from playing (battery saver and the like, [ShaderPage.noPlay]), the tap says why.
+ * - A one-off plays over this screen, which stays ([ShaderActions.playHere]): the Play at its row's end and the Play in
+ *   its sheet do the same. It plays at once: one that was playing ends, with nothing said. One that was turned off plays
+ *   from its sheet, and is on again ([ShaderPage.sheetPlays]). Where the phone keeps it from playing (battery saver and
+ *   the like, [ShaderPage.noPlay]), Play says why.
  * - Under the one-off shaders, Play over other apps ([OverAppsSwitch]), in a build that has it.
  * - On Android 12 and older the shaders are listed, but can't be used.
  * - While it is open, the values from the phone's use that any listed shader follows are worked out ([UsageWatch.list]),
@@ -241,7 +243,7 @@ fun ShadersScreen(
             }
         }
         val sayHold: () -> Unit = { say("Tap and hold the eye to see the home screen") }
-        // Where the phone keeps a one-off from playing (battery saver and the like), a tap says why, rather than
+        // Where the phone keeps a one-off from playing (battery saver and the like), Play says why, rather than
         // playing nothing and saying nothing.
         val playOrSay: (String) -> Unit = { name ->
             val why = ShaderPage.noPlay(sources.phone(context))
@@ -317,41 +319,20 @@ fun ShadersScreen(
                     ) { Text("Show all") }
                 }
             }
-            // The user's own come first: the ones that come with Kolahal fill several screens. With none of
-            // their own, None and Kolahal's are one group.
-            val above = if (mine.isEmpty() && !looking) 1 else 0
-            val noneIn = if (mine.isEmpty()) bundled.size + 1 else 1
-            if (!looking) animatedItem(key = "none") {
-                SegmentedListItem(
-                    selected = inUse == ShaderCatalog.OFF,
-                    onClick = { actions.off() },
-                    shapes = segShapes(0, noneIn),
-                    colors = segColors(),
-                    leadingContent = {
-                        RadioButton(
-                            selected = inUse == ShaderCatalog.OFF,
-                            onClick = null
-                        )
-                    },
-                    supportingContent = { Text("No shader") },
-                    modifier = Modifier.testTag("shader off"),
-                ) { Text("None") }
-            }
+            // The user's own come first: the ones that come with Kolahal fill several screens.
             if (mine.isNotEmpty()) animatedItem(key = "mine") { GroupHeader("Your shaders") }
             animatedItemsIndexed(mine, key = { _, r -> "shader:" + r.name }) { i, r ->
                 ShaderChoice(
                     r, inUse, problems[r.name], i, mine.size,
                     wallpaper = r.name == wallpaper,
-                    onUse = { actions.use(r.name) },
                     onDetails = { details = r.name },
                 )
             }
             if (mine.isNotEmpty() && bundled.isNotEmpty()) animatedItem(key = "bundled") { GroupHeader("Come with Kolahal") }
             animatedItemsIndexed(bundled, key = { _, r -> "shader:" + r.name }) { i, r ->
                 ShaderChoice(
-                    r, inUse, problems[r.name], i + above, bundled.size + above,
+                    r, inUse, problems[r.name], i, bundled.size,
                     wallpaper = r.name == wallpaper,
-                    onUse = { actions.use(r.name) },
                     onDetails = { details = r.name },
                 )
             }
@@ -361,11 +342,6 @@ fun ShadersScreen(
                 ShaderChoice(
                     r, inUse, problems[r.name], i, once.size,
                     wallpaper = false,
-                    onUse = {
-                        if (ShaderPage.rowPlays(r, play, problems[r.name], Shaders.supported)) playOrSay(r.name)
-                        // With a screen reader on, nothing plays: the tap says so, rather than doing nothing.
-                        else if (screenReader) say(ShaderPage.NO_PLAY_WITH_SCREEN_READER)
-                    },
                     play = play,
                     onPlay = { playOrSay(r.name) },
                     onDetails = { details = r.name },
@@ -419,8 +395,11 @@ fun ShadersScreen(
 }
 
 /**
- * One shader to choose: its file, its title, its description, and what it is ([ShaderPage.notes]). [problem]
- * says why it couldn't be used. [inUse] is the one set.
+ * One shader's row: its file, its title, its description, and what it is ([ShaderPage.notes]); the one in use says so
+ * in the accent color. [problem] says why it couldn't be used. [inUse] is the one set.
+ * - A tap opens its sheet ([onDetails]); a screen reader says "Show details" for it. It turns nothing on, so nothing
+ *   marks a row as chosen. It works on Android 12 and older too, where the sheet's Use can't be pressed.
+ * - A one-off has Play at its end ([play]: null for none, else whether it can be pressed; [onPlay] plays it).
  */
 @Composable
 private fun ShaderChoice(
@@ -430,29 +409,16 @@ private fun ShaderChoice(
     index: Int,
     count: Int,
     wallpaper: Boolean,
-    onUse: () -> Unit,
     onDetails: () -> Unit,
     play: Boolean? = null,
     onPlay: () -> Unit = {},
 ) {
-    val selected = row.name == inUse
+    val on = row.name == inUse
     val colors = MaterialTheme.colorScheme
     SegmentedListItem(
-        selected = selected,
-        onClick = onUse,
+        onClick = onDetails,
         shapes = segShapes(index, count),
         colors = segColors(),
-        enabled = Shaders.supported,
-        // A one-off isn't chosen, but played: its Play is at the end, and nothing marks it at the start.
-        leadingContent = if (row.meta.once != null) null else {
-            {
-                RadioButton(
-                    selected = selected,
-                    onClick = null,
-                    enabled = Shaders.supported
-                )
-            }
-        },
         overlineContent = {
             Text(
                 "${row.name}.${ShaderCatalog.EXT}",
@@ -473,31 +439,28 @@ private fun ShaderChoice(
                     style = MaterialTheme.typography.bodySmall,
                     color = when {
                         row.turnedOff -> colors.error
-                        selected || row.origin?.newer == true -> colors.primary
+                        on || row.origin?.newer == true -> colors.primary
                         else -> colors.onSurfaceVariant
                     }
                 )
                 problem?.let { Text("Can't be used: $it", color = colors.error) }
             }
         },
-        trailingContent = {
-            Row {
-                if (play != null) LabeledIconButton(
+        trailingContent = if (play == null) null else {
+            {
+                LabeledIconButton(
                     R.drawable.ic_play,
                     "Play ${row.title}",
                     onClick = onPlay,
                     enabled = play,
                     tint = colors.primary.takeIf { play },
                 )
-                LabeledIconButton(
-                    R.drawable.ic_info,
-                    "Details of ${row.title}",
-                    onClick = onDetails,
-                    tint = colors.primary
-                )
             }
         },
-        modifier = Modifier.testTag("shader ${row.name}"),
+        // What a double tap does, to a screen reader; the row keeps its own click.
+        modifier = Modifier
+            .testTag("shader ${row.name}")
+            .semantics { onClick(label = "Show details", action = null) },
     ) { Text(row.title) }
 }
 

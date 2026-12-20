@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 14:01]
+// LAST_UPDATED: [2026-12-20 Sun 15:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -11,6 +11,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -94,7 +95,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** The Shaders tab: the list, turning one on with one tap, a shader's sheet, and removing one. */
+/** The Shaders tab: the list, a tap that opens a shader's sheet, turning one on and off there, and removing one. */
 @RunWith(AndroidJUnit4::class)
 class ShadersScreenTest {
     @get:Rule
@@ -156,22 +157,28 @@ class ShadersScreenTest {
                 }
             } else ShadersScreen(vm.shaderActions, vm.notice, vm::openScreen, vm::closeScreen)
         }
-        compose.waitForNode(hasTestTag("shader off"))
+        compose.waitForNode(listUp)
         return vm
     }
+
+    /** Sort by: there once the shaders are read, whatever the search and the chips keep. */
+    private val listUp = hasTestTag("shader-sort")
 
     private fun row(name: String) = compose.onNodeWithTag("shader $name")
 
     private fun scrollTo(name: String) =
         compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasTestTag("shader $name"))
 
-    /** Opens the sheet of the shader titled [title], whose row is [name]. */
-    private fun openSheet(name: String, title: String) {
+    /** Opens the sheet of shader [name] with a tap on its row. */
+    private fun openSheet(name: String) {
         scrollTo(name)
-        // Not a tap: the row can be under the Add button.
-        compose.onNodeWithContentDescription("Details of $title").performSemanticsAction(SemanticsActions.OnClick)
+        // Not a touch: the row can be under the Add button.
+        row(name).performSemanticsAction(SemanticsActions.OnClick)
         compose.waitForNode(hasText("From: ", substring = true))
     }
+
+    /** Whether the row of [name] says it is in use. */
+    private fun inUse(name: String) = hasTestTag("shader $name") and hasText("In use", substring = true)
 
     /**
      * A button of the sheet, by its word: where four don't fit with their words, each is an icon that says it. The
@@ -187,17 +194,20 @@ class ShadersScreenTest {
     private fun inFoot(button: SemanticsMatcher) =
         compose.onAllNodes(button and hasAnyAncestor(hasTestTag(SHEET_FOOT_TAG))).fetchSemanticsNodes().isNotEmpty()
 
-    /** None, the ones that come with Kolahal and the user's own, each with what it says of itself. None is selected at first. */
+    /**
+     * The ones that come with Kolahal and the user's own, each with what it says of itself. None is in use at first, and
+     * no row says so. There is no None row: the sheet's Turn off turns shaders off.
+     */
     @Test
     fun itListsThemAll() {
         Shaders.save(app, "zz-fine", fine)
         show()
-        row(ShaderCatalog.OFF).assertIsSelected()
+        compose.onNodeWithTag("shader off").assertDoesNotExist()
         // The user's own come first, so they are in sight at once.
         row("zz-fine").assertExists()
         for (name in ShaderCatalog.BUNDLED) {
             scrollTo(name)
-            row(name).assertIsNotSelected()
+            compose.onNode(inUse(name)).assertDoesNotExist()
         }
         scrollTo("rain")
         compose.onNode(hasTestTag("shader rain") and hasText("Animated", substring = true)).assertExists()
@@ -210,24 +220,48 @@ class ShadersScreenTest {
         ).assertExists()
     }
 
-    /** The search and the chips keep what they say; None is away while something is looked for. */
+    /** The search and the chips keep what they say; Show all brings the others back. */
     @Test
     fun theSearchAndTheChipsFindThem() {
         show()
         compose.openSearch("Search shaders", "shader-search").performTextInput("pond")
         compose.waitFor("others still show") { compose.onAllNodesWithTag("shader crt").fetchSemanticsNodes().isEmpty() }
         row("pond").assertExists()
-        compose.onNodeWithTag("shader off").assertDoesNotExist()
         // The pond hides a wallpaper.
         compose.onNodeWithTag("shader-filter WALLPAPER").performScrollTo().performClick()
         compose.waitForText("No shader matches")
         compose.onNodeWithText("Show all").performClick()
-        compose.waitForNode(hasTestTag("shader off"))
+        // By name, Aura is the first.
+        compose.waitForNode(hasTestTag("shader aura"))
     }
 
-    /** A tap on a one-off's row plays it over this page, as its Play does: the page stays, and it isn't turned on. */
+    /**
+     * A tap on a shader's row opens its sheet and turns nothing on: the one in use stays. A screen reader says what the
+     * tap does.
+     */
     @Test
-    fun aRowTapPlaysItOverThisPage() {
+    fun aRowTapOpensItsSheetAndLeavesTheOneInUse() {
+        needsAndroid13()
+        config.set(Keys.SCREEN_SHADER, "lcd")
+        show()
+        scrollTo("crt")
+        assertEquals(
+            "Show details",
+            row("crt").fetchSemanticsNode().config[SemanticsActions.OnClick].label,
+        )
+        openSheet("crt")
+        compose.onNodeWithTag("shader-pager").assertExists()
+        compose.waitForNode(hasText("Use") and hasClickAction())
+        compose.waitForIdle()
+        assertEquals("lcd", config[Keys.SCREEN_SHADER])
+    }
+
+    /**
+     * A tap on a one-off's row opens its sheet and plays nothing; the sheet's Play plays it over this page, as the row's
+     * Play does: the page stays, and it isn't turned on.
+     */
+    @Test
+    fun aOneOffsRowOpensItsSheetAndItsPlayPlaysIt() {
         needsAndroid13()
         val vm = show(plays = true)
         // As in the app, the Shaders screen is open: a tap that went home would change it.
@@ -235,7 +269,11 @@ class ShadersScreenTest {
         compose.openSearch("Search shaders", "shader-search").performTextInput("hearts")
         compose.waitForNode(hasTestTag("shader hearts"))
         try {
-            row("hearts").performClick()
+            openSheet("hearts")
+            compose.waitForIdle()
+            assertNull(ShaderPlay.current.value)
+            assertFalse("hearts" in ActiveShaders.names.value)
+            tapOnSheet("Play")
             compose.waitFor("not played") { "hearts" in ActiveShaders.names.value }
             row("hearts").assertExists()
             assertEquals(Screen.SHADERS, vm.screen.value)
@@ -245,7 +283,7 @@ class ShadersScreenTest {
         }
     }
 
-    /** Play is on a one-off's row, and not on a shader that is turned on. */
+    /** Play is on a one-off's row, and not on a shader that is turned on. No row has a Details button: a tap opens it. */
     @Test
     fun aOneOffHasPlay() {
         needsAndroid13()
@@ -255,8 +293,8 @@ class ShadersScreenTest {
         compose.onNodeWithContentDescription("Play Hearts").assertExists()
         compose.openSearch("Search shaders", "shader-search").performTextReplacement("crt")
         compose.waitForNode(hasTestTag("shader crt"))
-        compose.onNodeWithContentDescription("Details of CRT").assertExists()
         compose.onAllNodes(hasContentDescription("Play", substring = true)).assertCountEquals(0)
+        compose.onAllNodes(hasContentDescription("Details", substring = true)).assertCountEquals(0)
     }
 
     /** Play plays the one-off over this page, which stays, and it goes by itself; nothing is turned on. */
@@ -269,7 +307,7 @@ class ShadersScreenTest {
                 ShadersScreen(vm.shaderActions, vm.notice, vm::openScreen, vm::closeScreen)
             }
         }
-        compose.waitForNode(hasTestTag("shader off"))
+        compose.waitForNode(listUp)
         val screen = vm.screen.value
         compose.openSearch("Search shaders", "shader-search").performTextInput("hearts")
         compose.waitForNode(hasTestTag("shader hearts"))
@@ -309,7 +347,7 @@ class ShadersScreenTest {
         }
     }
 
-    /** In battery saver a one-off doesn't play: a tap on its row, or its Play, says why, and nothing plays. */
+    /** In battery saver a one-off doesn't play: its Play, on its row or in its sheet, says why, and nothing plays. */
     @Test
     fun inBatterySaverATapSaysWhyItDoesntPlay() {
         needsAndroid13()
@@ -319,14 +357,17 @@ class ShadersScreenTest {
                 ShadersScreen(vm.shaderActions, vm.notice, vm::openScreen, vm::closeScreen)
             }
         }
-        compose.waitForNode(hasTestTag("shader off"))
+        compose.waitForNode(listUp)
         compose.openSearch("Search shaders", "shader-search").performTextInput("hearts")
         compose.waitForNode(hasTestTag("shader hearts"))
         try {
-            row("hearts").performClick()
+            compose.onNodeWithContentDescription("Play Hearts").performClick()
             compose.waitForText(ShaderPage.NO_PLAY_IN_BATTERY_SAVER)
             assertNull(ShaderPlay.current.value)
-            compose.onNodeWithContentDescription("Play Hearts").performClick()
+            openSheet("hearts")
+            // The sheet closes, then the page says why.
+            tapOnSheet("Play")
+            compose.waitFor("the sheet stays") { compose.onAllNodesWithTag("shader-pager").fetchSemanticsNodes().isEmpty() }
             compose.waitForText(ShaderPage.NO_PLAY_IN_BATTERY_SAVER)
             assertNull(ShaderPlay.current.value)
             assertFalse("hearts" in ActiveShaders.names.value)
@@ -344,7 +385,7 @@ class ShadersScreenTest {
             show()
             compose.openSearch("Search shaders", "shader-search").performTextInput("hearts")
             compose.waitForNode(hasTestTag("shader hearts"))
-            openSheet("hearts", "Hearts")
+            openSheet("hearts")
             compose.onNodeWithTag("shader-words").performScrollTo().performTextInput("Alex, picnic")
             compose.waitFor("not kept") { ShaderWords.words.value["hearts"] == "Alex, picnic" }
             compose.runOnIdle { ShaderWords.load(app) }
@@ -367,7 +408,7 @@ class ShadersScreenTest {
             show()
             compose.openSearch("Search shaders", "shader-search").performTextInput("hearts")
             compose.waitForNode(hasTestTag("shader hearts"))
-            openSheet("hearts", "Hearts")
+            openSheet("hearts")
             // On the sheet: the page under it asks for the same access, where Play over other apps needs it.
             val onSheet = androidx.compose.ui.test.hasAnyAncestor(hasTestTag("shader-pager"))
             compose.onNode(hasTestTag("needs-access ${Accesses.READ_NOTIFICATIONS}") and onSheet).performScrollTo()
@@ -395,8 +436,8 @@ class ShadersScreenTest {
     private fun touchSwitch() = hasTestTag("shader-touch") and isToggleable()
 
     /**
-     * React to touch is over the list, before None and the groups: on at first, and one tap turns it off and on. It
-     * says what it does and its setting's name. While the search narrows the list it goes, as None does.
+     * React to touch is over the list, before the groups: on at first, and one tap turns it off and on. It says what it
+     * does and its setting's name. While the search narrows the list it goes.
      */
     @Test
     fun reactToTouchIsASwitchOverTheList() {
@@ -407,9 +448,9 @@ class ShadersScreenTest {
         compose.onNode(hasTestTag("shader-touch") and hasText("React to touch")).assertExists()
         compose.onNode(hasTestTag("shader-touch") and hasText(Keys.SHADER_TOUCH.key)).assertExists()
         compose.onNode(hasTestTag("shader-touch") and hasText("a touch changes nothing in a shader", substring = true)).assertExists()
-        // Over None, and not in the one-off group.
+        // Over the first row, and not in the one-off group.
         val top = { tag: String -> compose.onNodeWithTag(tag).fetchSemanticsNode().positionInRoot.y }
-        assertTrue(top("shader-touch") < top("shader off"))
+        assertTrue(top("shader-touch") < top("shader aura"))
         touch.performClick()
         compose.waitFor("the setting isn't off") { !config[Keys.SHADER_TOUCH] }
         compose.onNode(touchSwitch()).assertIsOff().performClick()
@@ -542,7 +583,7 @@ class ShadersScreenTest {
             show()
             compose.openSearch("Search shaders", "shader-search").performTextInput("candle")
             compose.waitForNode(hasTestTag("shader candle") and hasText("Needs usage access", substring = true))
-            openSheet("candle", "Candle")
+            openSheet("candle")
             compose.onNodeWithTag("needs-access ${Accesses.USAGE}").performScrollTo()
             compose.onNodeWithText("Allow usage access").assertExists()
         }
@@ -557,7 +598,7 @@ class ShadersScreenTest {
             compose.openSearch("Search shaders", "shader-search").performTextInput("candle")
             compose.waitForNode(hasTestTag("shader candle"))
             compose.onNode(hasTestTag("shader candle") and hasText("Needs usage access", substring = true)).assertDoesNotExist()
-            openSheet("candle", "Candle")
+            openSheet("candle")
             compose.onNodeWithTag("needs-access ${Accesses.USAGE}").assertDoesNotExist()
         }
     }
@@ -575,7 +616,7 @@ class ShadersScreenTest {
             show()
             compose.openSearch("Search shaders", "shader-search").performTextInput("dunes")
             compose.waitForNode(hasTestTag("shader dunes"))
-            openSheet("dunes", "Dunes")
+            openSheet("dunes")
             assertTrue(compose.onAllNodesWithTag("formula camels", useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
             compose.onNodeWithTag("follow camels", useUnmergedTree = true).performScrollTo().performClick()
             compose.waitForNode(hasTestTag("add-formula camels"))
@@ -600,11 +641,11 @@ class ShadersScreenTest {
     fun aSceneCanBeTheWallpaper() {
         needsAndroid13()
         show()
-        for ((name, title, can) in listOf(Triple("dunes", "Dunes", true), Triple("crt", "CRT", false), Triple("hearts", "Hearts", false))) {
+        for ((name, can) in listOf("dunes" to true, "crt" to false, "hearts" to false)) {
             compose.openSearch("Search shaders", "shader-search").performTextClearance()
             compose.openSearch("Search shaders", "shader-search").performTextInput(name)
             compose.waitForNode(hasTestTag("shader $name"))
-            openSheet(name, title)
+            openSheet(name)
             val buttons = compose.onAllNodesWithTag("set-wallpaper").fetchSemanticsNodes().size
             assertEquals(name, if (can) 1 else 0, buttons)
             InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
@@ -624,27 +665,25 @@ class ShadersScreenTest {
         show()
         compose.openSearch("Search shaders", "shader-search").performTextInput("crt")
         compose.waitForNode(hasTestTag("shader crt"))
-        openSheet("crt", "CRT")
+        openSheet("crt")
         for (surface in listOf("dark", "light", "wallpaper")) compose.onNodeWithTag("suits $surface").assertExists()
         compose.waitForText("Yours shows at 40%", substring = true)
     }
 
-    /** One tap turns one on and selects it, and None turns it off. */
+    /** Use in a shader's sheet turns it on, and its row says so; Turn off there turns it off. */
     @Test
-    fun oneTapTurnsItOn() {
+    fun useInItsSheetTurnsItOnAndTurnOffTurnsItOff() {
         needsAndroid13()
         show()
         // By name, Pocket LCD is far down the list.
-        scrollTo("lcd")
-        row("lcd").performClick()
+        openSheet("lcd")
+        tapOnSheet("Use")
         compose.waitFor("lcd isn't on") { config[Keys.SCREEN_SHADER] == "lcd" }
-        compose.waitForNode(hasTestTag("shader lcd") and hasText("In use"))
-        row("lcd").assertIsSelected()
-        scrollTo(ShaderCatalog.OFF)
-        row(ShaderCatalog.OFF).assertIsNotSelected().performClick()
+        compose.waitForNode(inUse("lcd"))
+        tapOnSheet("Turn off")
         compose.waitFor("it is still on") { config[Keys.SCREEN_SHADER] == ShaderCatalog.OFF }
-        compose.waitForIdle()
-        row(ShaderCatalog.OFF).assertIsSelected()
+        compose.waitForNode(hasText("Use") and hasClickAction())
+        compose.waitFor("its row still says it is in use") { compose.onAllNodes(inUse("lcd")).fetchSemanticsNodes().isEmpty() }
     }
 
     /** One that doesn't compile isn't turned on: the one that is on stays, and its row says why. */
@@ -654,15 +693,15 @@ class ShadersScreenTest {
         Shaders.save(app, "zz-broken", broken)
         config.set(Keys.SCREEN_SHADER, "lcd")
         show()
-        scrollTo("zz-broken")
-        row("zz-broken").performClick()
+        openSheet("zz-broken")
+        tapOnSheet("Use")
         compose.waitForNode(
             hasTestTag("shader zz-broken") and hasText("Can't be used: line 2", substring = true)
         )
         assertEquals("lcd", config[Keys.SCREEN_SHADER])
     }
 
-    /** One that was turned off by itself says why, and a tap turns it on again. */
+    /** One that was turned off by itself says why, and Use in its sheet turns it on again. */
     @Test
     fun oneThatWasTurnedOffSaysWhyAndTurnsOnAgain() {
         needsAndroid13()
@@ -674,12 +713,13 @@ class ShadersScreenTest {
         compose.waitForNode(
             hasTestTag("shader lcd") and hasText("Turned off: the GPU takes 60 ms", substring = true)
         )
-        row("lcd").performClick()
-        compose.waitForNode(hasTestTag("shader lcd") and hasText("In use"))
+        openSheet("lcd")
+        tapOnSheet("Use")
+        compose.waitForNode(inUse("lcd"))
         assertNull(ShaderSafety.get(app).tripped())
     }
 
-    /** A one-off that was turned off says why, and the tap that plays it turns it on again, over this page. */
+    /** A one-off that was turned off says why, and Play in its sheet plays it and turns it on again, over this page. */
     @Test
     fun aOneOffThatWasTurnedOffTurnsOnAgain() {
         needsAndroid13()
@@ -692,7 +732,8 @@ class ShadersScreenTest {
             hasTestTag("shader hearts") and hasText("Turned off: Kolahal stopped while it played over an app", substring = true)
         )
         try {
-            row("hearts").performClick()
+            openSheet("hearts")
+            tapOnSheet("Play")
             compose.waitFor("hearts is still turned off") { ShaderSafety.get(app).tripped() == null }
             assertEquals(Screen.SHADERS, vm.screen.value)
             compose.waitFor("its row still says so") {
@@ -709,7 +750,7 @@ class ShadersScreenTest {
         needsAndroid13()
         Shaders.save(app, "zz-fine", fine)
         show()
-        openSheet("zz-fine", "Mine")
+        openSheet("zz-fine")
         compose.onNodeWithText("From: you").assertExists()
         compose.onNodeWithText("Moves: no").assertExists()
         compose.onAllNodesWithText(fine).assertCountEquals(0)
@@ -729,7 +770,7 @@ class ShadersScreenTest {
         needsAndroid13()
         Shaders.save(app, "zz-fine", fine)
         show()
-        openSheet("zz-fine", "Mine")
+        openSheet("zz-fine")
         assertTrue(inFoot(hasText("Use") and hasClickAction()))
         assertTrue(inFoot(hasText("Edit") and hasClickAction()))
         compose.onNodeWithText("From: you").performScrollTo()
@@ -748,7 +789,7 @@ class ShadersScreenTest {
         fun marks() = listOf("shader.armed", "shader.tripped", "shader.proven").map { prefs.getString(it, null) }
         val before = marks()
         show()
-        openSheet("zz-fine", "Mine")
+        openSheet("zz-fine")
         compose.waitFor("no preview") {
             compose.onAllNodesWithTag("shader-preview").fetchSemanticsNodes().isNotEmpty()
         }
@@ -763,7 +804,7 @@ class ShadersScreenTest {
         Shaders.save(app, "zz-fine", fine)
         config.set(Keys.SCREEN_SHADER, "zz-fine")
         show()
-        openSheet("zz-fine", "Mine")
+        openSheet("zz-fine")
         tapOnSheet("Remove")
         compose.waitForText("Removed zz-fine")
         assertFalse("zz-fine" in Shaders.userNames)
@@ -777,7 +818,7 @@ class ShadersScreenTest {
     @Test
     fun aSwipeShowsTheNextOne() {
         show()
-        openSheet("aura", "Aura")
+        openSheet("aura")
         compose.onNodeWithText("1 of ${ShaderCatalog.BUNDLED.size}").assertExists()
         compose.onNodeWithTag("shader-pager").performTouchInput { swipeLeft() }
         compose.waitForText("2 of ${ShaderCatalog.BUNDLED.size}")
@@ -798,8 +839,8 @@ class ShadersScreenTest {
                 ShadersScreen(vm.shaderActions, vm.notice, vm::openScreen, vm::closeScreen)
             }
         }
-        compose.waitForNode(hasTestTag("shader off"))
-        openSheet("aura", "Aura")
+        compose.waitForNode(listUp)
+        openSheet("aura")
         val first = "1 of ${ShaderCatalog.BUNDLED.size}"
         compose.onNodeWithText(first).assertExists()
         val pager = compose.onNodeWithTag("shader-pager").fetchSemanticsNode().boundsInRoot
@@ -837,9 +878,10 @@ class ShadersScreenTest {
         compose.openSearch("Search shaders", "shader-search").performTextInput("zz-nothing")
         compose.waitForText("No shader matches")
         compose.onNodeWithText("Show all").performClick()
-        compose.waitForNode(hasTestTag("shader off"))
+        // In Kolahal's order, CRT is the first.
+        compose.waitForNode(hasTestTag("shader crt"))
         compose.onNode(sort and hasText("Sort by: Kolahal's order")).assertExists()
-        openSheet("crt", "CRT")
+        openSheet("crt")
         compose.onNodeWithText("1 of ${ShaderCatalog.BUNDLED.size}").assertExists()
     }
 
@@ -850,7 +892,7 @@ class ShadersScreenTest {
         val param = Shaders.params(app, "snowfall").first { it.name == "amount" }
         try {
             show()
-            openSheet("snowfall", "Snowfall")
+            openSheet("snowfall")
             compose.onNodeWithTag("param amount", useUnmergedTree = true).performScrollTo()
                 .performSemanticsAction(SemanticsActions.SetProgress) { it(2f) }
             compose.waitFor("not set") { ShaderParams.of("snowfall", param) == 2f }
@@ -879,7 +921,7 @@ class ShadersScreenTest {
             show()
             compose.openSearch("Search shaders", "shader-search").performTextInput("hearts")
             compose.waitForNode(hasTestTag("shader hearts"))
-            openSheet("hearts", "Hearts")
+            openSheet("hearts")
             compose.onNodeWithTag("param style halftone", useUnmergedTree = true).performScrollTo()
             val (upper, lower) = param.choices.map(::bounds).chunked(4)
             assertEquals(listOf(4, 4), listOf(upper.size, lower.size))
@@ -905,7 +947,7 @@ class ShadersScreenTest {
         fun sliders() = compose.onAllNodesWithTag("param amount", useUnmergedTree = true).fetchSemanticsNodes().size
         try {
             show()
-            openSheet("snowfall", "Snowfall")
+            openSheet("snowfall")
             compose.onNodeWithTag("follow amount", useUnmergedTree = true).performScrollTo()
             assertEquals(0, sliders())
             compose.onNodeWithTag("follow amount", useUnmergedTree = true).performClick()
@@ -928,7 +970,7 @@ class ShadersScreenTest {
         show()
         compose.openSearch("Search shaders", "shader-search").performTextInput("seismograph")
         compose.waitForNode(hasTestTag("shader seismograph"))
-        openSheet("seismograph", "Seismograph")
+        openSheet("seismograph")
         val series = compose.onNodeWithTag("series h1")
         fun rows() = (1..8).count { compose.onAllNodesWithTag("follow h$it", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         fun state() = series.fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription)
@@ -952,7 +994,7 @@ class ShadersScreenTest {
         show()
         compose.openSearch("Search shaders", "shader-search").performTextInput("seismograph")
         compose.waitForNode(hasTestTag("shader seismograph"))
-        openSheet("seismograph", "Seismograph")
+        openSheet("seismograph")
         compose.onNodeWithTag("series h1").performScrollTo().performClick()
         compose.waitFor("the series stays closed") {
             compose.onAllNodesWithTag("follow h8", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
@@ -990,7 +1032,7 @@ class ShadersScreenTest {
         show()
         compose.openSearch("Search shaders", "shader-search").performTextInput("seismograph")
         compose.waitForNode(hasTestTag("shader seismograph"))
-        openSheet("seismograph", "Seismograph")
+        openSheet("seismograph")
         fun top() = compose.onAllNodesWithTag("shader-preview").fetchSemanticsNodes().first { it.layoutInfo.isPlaced }.boundsInRoot.top
         val before = top()
         compose.onNode(hasText("From: ", substring = true)).performScrollTo()
@@ -1008,7 +1050,7 @@ class ShadersScreenTest {
         val param = Shaders.params(app, "snowfall").first { it.name == "amount" }
         try {
             show()
-            openSheet("snowfall", "Snowfall")
+            openSheet("snowfall")
             compose.onNodeWithTag("param amount", useUnmergedTree = true).performScrollTo()
             val row = compose.onNode(hasText(param.title) and SemanticsMatcher.keyIsDefined(SemanticsActions.CustomActions))
             val type = row.fetchSemanticsNode().config[SemanticsActions.CustomActions].single { it.label == "Type a value" }
@@ -1039,8 +1081,8 @@ class ShadersScreenTest {
         compose.setContent {
             ShadersScreen(vm.shaderActions, vm.notice, vm::openScreen, vm::closeScreen, peek, { peek.value = it })
         }
-        compose.waitForNode(hasTestTag("shader off"))
-        openSheet("crt", "CRT")
+        compose.waitForNode(listUp)
+        openSheet("crt")
         val eye = compose.onNode(
             androidx.compose.ui.test.hasContentDescription("Hold to see the home screen") and
                     androidx.compose.ui.test.hasAnyAncestor(hasTestTag("shader-pager"))
@@ -1061,7 +1103,7 @@ class ShadersScreenTest {
         needsAndroid13()
         Shaders.save(app, "zz-fine", fine)
         show()
-        openSheet("zz-fine", "Mine")
+        openSheet("zz-fine")
         compose.onNode(hasText("From: ", substring = true)).performScrollTo()
         compose.waitForIdle()
         fun lastTop() = compose.onNode(hasText("From: ", substring = true)).fetchSemanticsNode().boundsInRoot.top
@@ -1097,7 +1139,7 @@ class ShadersScreenTest {
         Shaders.save(app, "zz-fine", fine)
         Shaders.save(app, "zz-fine2", neighbour)
         show()
-        openSheet("zz-fine", "Mine")
+        openSheet("zz-fine")
         compose.onNodeWithTag("shader-full-screen").performClick()
         compose.waitForNode(hasTestTag("$FULL_SCREEN_TAG zz-fine"))
         val inFull = hasAnyAncestor(hasTestTag(FULL_SCREEN_TAG))
@@ -1128,7 +1170,7 @@ class ShadersScreenTest {
         needsAndroid13()
         Shaders.save(app, "zz-fine", fine)
         show()
-        openSheet("zz-fine", "Mine")
+        openSheet("zz-fine")
         compose.onNodeWithTag("shader-full-screen").performClick()
         compose.waitForNode(hasTestTag(FULL_SCREEN_EXIT_TAG))
         compose.mainClock.advanceTimeBy(3_500)
@@ -1149,7 +1191,7 @@ class ShadersScreenTest {
         Shaders.save(app, "zz-fine", fine)
         ShaderSafety.get(app).trip(ShaderSafety.id("zz-fine", fine), "the GPU takes 60 ms")
         show()
-        openSheet("zz-fine", "Mine")
+        openSheet("zz-fine")
         assertTrue(compose.onAllNodesWithTag("shader-preview").fetchSemanticsNodes().isEmpty())
         compose.onAllNodesWithTag("shader-full-screen").assertCountEquals(0)
         compose.onAllNodesWithContentDescription("Full screen").assertCountEquals(0)
@@ -1158,9 +1200,7 @@ class ShadersScreenTest {
     @Test
     fun aBundledOneHasNoRemove() {
         show()
-        // The title of lcd is its file's own.
-        val title = com.mtwabpin.kolahal.shader.ShaderMeta.parse(Shaders.bundled(app, "lcd")).title ?: "lcd"
-        openSheet("lcd", title)
+        openSheet("lcd")
         compose.onNodeWithText("From: Kolahal").assertExists()
         compose.onNodeWithText("Remove").assertDoesNotExist()
         compose.onNode(hasContentDescription("Remove") and hasClickAction()).assertDoesNotExist()
@@ -1179,7 +1219,7 @@ class ShadersScreenTest {
     fun fourButtonsAreIconsWhereTheirWordsDontFit() {
         Shaders.save(app, "zz-fine", fine)
         show()
-        openSheet("zz-fine", "Mine")
+        openSheet("zz-fine")
         for (word in listOf("Check", "Share", "Save to folder", "Remove")) {
             compose.onNode(hasContentDescription(word) and hasClickAction()).performScrollTo().assertExists()
         }
@@ -1230,7 +1270,7 @@ class ShadersScreenTest {
                 )
             } else ShadersScreen(vm.shaderActions, vm.notice, vm::openScreen, vm::closeScreen, onEdit = vm::openShaderEditor)
         }
-        compose.waitForNode(hasTestTag("shader off"))
+        compose.waitForNode(listUp)
         return vm
     }
 
@@ -1247,7 +1287,7 @@ class ShadersScreenTest {
     fun editSavesYourShader() {
         Shaders.save(app, "zz-fine", fine)
         val vm = showWithEditor()
-        openSheet("zz-fine", "Mine")
+        openSheet("zz-fine")
         tapOnSheet("Edit")
         compose.waitForNode(hasTestTag("editor"))
         compose.onNodeWithText("zz-fine.agsl", substring = true).assertExists()
@@ -1268,7 +1308,7 @@ class ShadersScreenTest {
         needsAndroid13()
         Shaders.save(app, "zz-fine", fine)
         showWithEditor()
-        openSheet("zz-fine", "Mine")
+        openSheet("zz-fine")
         tapOnSheet("Edit")
         compose.waitForNode(hasTestTag("editor"))
         compose.onNodeWithTag("editor").performTextReplacement(broken)
@@ -1304,8 +1344,7 @@ class ShadersScreenTest {
         try {
             showWithEditor()
             val bundled = Shaders.bundled(app, "lcd")
-            val title = ShaderMeta.parse(bundled).title ?: "lcd"
-            openSheet("lcd", title)
+            openSheet("lcd")
             tapOnSheet("Edit")
             compose.waitForText(BUNDLED_NOTE)
             // Nothing is saved until there is a change.
@@ -1337,12 +1376,12 @@ class ShadersScreenTest {
         compose.setContent {
             ShadersScreen(vm.shaderActions, vm.notice, vm::openScreen, vm::closeScreen)
         }
-        compose.waitForNode(hasTestTag("shader off"))
+        compose.waitForNode(listUp)
         scrollTo("zz-glow")
         compose.waitForNode(
             hasTestTag("shader zz-glow") and hasText("From ${ScriptCatalog.SOURCE} · Update to 1.1")
         )
-        openSheet("zz-glow", "Mine")
+        openSheet("zz-glow")
         tapOnSheet("Update to 1.1")
         compose.waitFor("it isn't updated") { Shaders.own(app, "zz-glow") == next.code }
     }
@@ -1406,14 +1445,18 @@ class ShadersScreenTest {
         }
     }
 
-    /** On Android 12 and older the shaders are listed, and the screen says why none can be used. */
+    /**
+     * On Android 12 and older the shaders are listed, and the screen says why none can be used. A tap still opens a
+     * shader's sheet, where Use can't be pressed.
+     */
     @Test
     fun onOldAndroidTheyAreListedOnly() {
         assumeTrue("this phone has shaders", !Shaders.supported)
         show()
         compose.onNodeWithText(Shaders.NEEDS, substring = true).assertExists()
         for (name in ShaderCatalog.BUNDLED) row(name).assertExists()
-        row("crt").performClick()
+        openSheet("crt")
+        compose.onNode(hasText("Use") and hasClickAction()).assertIsNotEnabled()
         compose.waitForIdle()
         assertEquals(ShaderCatalog.OFF, config[Keys.SCREEN_SHADER])
         assertTrue(compose.onAllNodesWithTag("shader-preview").fetchSemanticsNodes().isEmpty())

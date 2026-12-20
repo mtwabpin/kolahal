@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 03:05]
+// LAST_UPDATED: [2026-12-20 Sun 15:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -110,16 +110,13 @@ internal object ShaderPage {
     }
 
     /**
-     * Whether a tap on a one-off's row plays it, over the page: where its [play] can be pressed, and also for one that was
-     * turned off, which plays and is on again, as a tap on any other turns it on again. Not with a screen reader on, where
-     * shaders aren't drawn, or for one that couldn't be used: the page says why ([NO_PLAY_WITH_SCREEN_READER]). Where it
-     * plays, the phone may still keep it from playing ([noPlay]).
+     * Whether Play in a one-off's sheet can be pressed: where its [play] can, and also for one that was turned off, which
+     * plays and is on again, as Use turns any other on again. Not with a screen reader on, where the sheet has no Play,
+     * where shaders aren't drawn, or for one that couldn't be used. Where it can, the phone may still keep it from
+     * playing ([noPlay]).
      */
-    fun rowPlays(row: ShaderRow, play: Boolean?, problem: String?, supported: Boolean): Boolean =
+    fun sheetPlays(row: ShaderRow, play: Boolean?, problem: String?, supported: Boolean): Boolean =
         play == true || (play == false && row.turnedOff && supported && problem == null)
-
-    /** What a tap on a one-off's row says with a screen reader on, where it doesn't play. */
-    const val NO_PLAY_WITH_SCREEN_READER = "One-off shaders don't play while a screen reader is on"
 
     /** What a tap that plays a one-off says in battery saver, where it doesn't play. */
     const val NO_PLAY_IN_BATTERY_SAVER = "One-off shaders don't play in battery saver"
@@ -134,7 +131,7 @@ internal object ShaderPage {
     const val NO_PLAY_ON_LOW_BATTERY = "One-off shaders don't play when the phone is nearly out of battery"
 
     /**
-     * What a tap that would play a one-off (its row, its Play, the Play in its sheet) says instead where [phone] keeps it
+     * What a tap that would play a one-off (the Play on its row, the Play in its sheet) says instead where [phone] keeps it
      * from playing ([ShaderClock.moves] at a touch), so the page doesn't stay silent while nothing plays; null where it
      * plays. The first reason that holds is said.
      */

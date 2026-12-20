@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 03:05]
+// LAST_UPDATED: [2026-12-20 Sun 15:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -151,12 +151,12 @@ class ShaderPageTest {
         assertNull(ShaderPage.play(once, null, supported = true, screenReader = true))
     }
 
-    /** A tap on a one-off's row plays it where Play can be pressed, and a turned-off one too, which is on again. */
+    /** Play in a one-off's sheet can be pressed where Play can, and for a turned-off one too, which is on again. */
     @Test
-    fun aRowTapPlaysAsPlayDoes() {
+    fun theSheetsPlayPlaysATurnedOffOneToo() {
         val once = bundled.copy(name = "hearts", code = "// @once 6\n$code")
         fun tap(row: ShaderRow, problem: String? = null, supported: Boolean = true, screenReader: Boolean = false) =
-            ShaderPage.rowPlays(row, ShaderPage.play(row, problem, supported, screenReader), problem, supported)
+            ShaderPage.sheetPlays(row, ShaderPage.play(row, problem, supported, screenReader), problem, supported)
         assertTrue(tap(once))
         assertTrue(tap(once.copy(turnedOff = true)))
         assertFalse(tap(once, screenReader = true))

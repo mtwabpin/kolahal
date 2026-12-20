@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 21:24]
+// LAST_UPDATED: [2026-12-20 Sun 15:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -257,7 +257,8 @@ internal fun SheetPlace(place: String, modifier: Modifier = Modifier, style: Tex
 
 /**
  * The foot of a shader's sheet, pinned near the thumb: Use, or Turn off for the one in use ([inUse]), or Play for a
- * one-off (the sheet closes and it plays over the page; with a screen reader on, nothing plays: no Play), then Edit
+ * one-off (the sheet closes and it plays over the page; with a screen reader on, nothing plays: no Play). Play can be
+ * pressed for a one-off that was turned off too, which plays and is on again ([ShaderPage.sheetPlays]). Then Edit
  * (its code in the editor; the sheet closes, as a script's sheet does). One that comes with Kolahal becomes yours
  * when it is saved.
  */
@@ -298,7 +299,7 @@ private fun ShaderFoot(
                 FootButton.PLAY -> Button(
                     onClick = { close { onPlay(row.name) } },
                     shapes = ButtonDefaults.shapesFor(size),
-                    enabled = play == true,
+                    enabled = ShaderPage.sheetPlays(row, play, problem, Shaders.supported),
                     contentPadding = ButtonDefaults.contentPaddingFor(size),
                     modifier = full,
                 ) {
