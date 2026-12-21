@@ -1,17 +1,20 @@
 // forecast.js — the forecast from Open-Meteo (free, no API key): 3 days, and a page of 7 days.
 // @command
 // @desc Forecast for 3 days: forecast [city] (default: its city option). gui forecast opens a page of 7 days
-// @connects api.open-meteo.com geocoding-api.open-meteo.com
 // @usage [<city>|week [<city>]]
 // @title Forecast
 // @icon partly_cloudy_day
 // @author Kolahal
-// @version 1.8
+// @version 1.9
 // @requires 0.5.38
 // @widget list 2x2
 // @page week
 // @at 07:00
 // @option city "" Default city; empty: London
+// @connects geocoding-api.open-meteo.com api.open-meteo.com
+// @service Open-Meteo
+// @terms https://open-meteo.com/en/terms
+// @content data
 //
 // Usage:
 //   forecast                  forecast for its city option (London if it's empty)
