@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-29 Sun 13:35]
+// LAST_UPDATED: [2026-12-21 Mon 23:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -134,9 +134,15 @@ class StatTargetAndBadgeCardTest {
         show(Card(steps.copy(value = "62"), WidgetLook.PLAIN, two, two))
         assertTrue("after the value", bounds("of 8,000").left > bounds("62").right)
 
-        for (look in listOf(WidgetLook.BOLD, WidgetLook.SPLIT, WidgetLook.SHAPE)) {
+        for (look in listOf(WidgetLook.BOLD, WidgetLook.SPLIT)) {
             show(Card(steps, look, two, two))
             assertTrue("$look draws the target", count("of 8,000 · Steps") + count("Steps of 8,000 · Steps") == 1)
+        }
+        // Shape has the target after the label, and the card's name after them where all fit on one line, else under them.
+        show(Card(steps, WidgetLook.SHAPE, two, two))
+        if (count("Steps of 8,000 · Steps") != 1) {
+            assertEquals("SHAPE draws the target", 1, count("Steps of 8,000"))
+            assertTrue("the name under it", bounds("Steps").top >= bounds("Steps of 8,000").bottom - 1f)
         }
 
         show(Card(steps, WidgetLook.PLAIN, cell, cell))
