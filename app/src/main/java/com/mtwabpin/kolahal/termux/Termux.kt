@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 19:04]
+// LAST_UPDATED: [2026-12-21 Mon 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.termux
 
@@ -53,7 +53,7 @@ object Termux {
     /** The property Termux names in its error when it doesn't take commands from other apps. */
     const val ALLOW_EXTERNAL_APPS = "allow-external-apps"
 
-    /** How long `t` waits for a command's output, and a plugin's `termux.run` at most. */
+    /** How long `t` waits for a command's output. */
     const val WAIT_MS = 60_000L
 
     /** How long a plugin's `termux.run` waits when it doesn't say. */

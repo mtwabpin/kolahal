@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:45]
+// LAST_UPDATED: [2026-12-21 Mon 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -1534,12 +1534,7 @@ class HostApi(
          * A request's `timeout`, in seconds, as milliseconds: from 1 to [MAX_REQUEST_TIMEOUT_S] (120 is 60).
          * Null when it is missing, and the request waits as any other.
          */
-        fun requestTimeoutMs(value: Any?): Long? {
-            if (value == null) return null
-            val s = (value as? Number)?.toDouble()?.takeIf { !it.isNaN() }
-                ?: throw IllegalArgumentException("http.request: timeout is a number of seconds")
-            return (s.coerceIn(1.0, MAX_REQUEST_TIMEOUT_S.toDouble()) * 1000).toLong()
-        }
+        fun requestTimeoutMs(value: Any?): Long? = timeoutMs("http.request", value)
 
         /** The `@uses` item of `termux.run`. */
         const val TERMUX = "termux"
@@ -1548,10 +1543,17 @@ class HostApi(
          * `termux.run`'s `timeout`, in seconds, as milliseconds: from 1 to [MAX_REQUEST_TIMEOUT_S].
          * Missing, it is [com.mtwabpin.kolahal.termux.Termux.PLUGIN_WAIT_MS].
          */
-        fun termuxTimeoutMs(value: Any?): Long {
-            if (value == null) return com.mtwabpin.kolahal.termux.Termux.PLUGIN_WAIT_MS
+        fun termuxTimeoutMs(value: Any?): Long =
+            timeoutMs("termux.run", value) ?: com.mtwabpin.kolahal.termux.Termux.PLUGIN_WAIT_MS
+
+        /**
+         * The `timeout` of [call], in seconds, as milliseconds: from 1 to [MAX_REQUEST_TIMEOUT_S]. Null
+         * when it is missing. Anything but a number is an error.
+         */
+        private fun timeoutMs(call: String, value: Any?): Long? {
+            if (value == null) return null
             val s = (value as? Number)?.toDouble()?.takeIf { !it.isNaN() }
-                ?: throw IllegalArgumentException("termux.run: timeout is a number of seconds")
+                ?: throw IllegalArgumentException("$call: timeout is a number of seconds")
             return (s.coerceIn(1.0, MAX_REQUEST_TIMEOUT_S.toDouble()) * 1000).toLong()
         }
 
