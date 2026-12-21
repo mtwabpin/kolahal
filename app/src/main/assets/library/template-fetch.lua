@@ -1,12 +1,15 @@
 -- @title Template: fetch
 -- @desc A starting point for a command that fetches JSON from the web and logs a line you can tap
--- @connects en.wikipedia.org
 -- @author Kolahal
--- @version 1.1
+-- @version 1.2
 -- @command
 -- @usage [topic]
 -- @tags template
 -- @requires 0.4.1
+-- @connects en.wikipedia.org
+-- @service Wikipedia
+-- @terms https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use
+-- @content people
 --
 -- The Lua version of template-js. It looks up a Wikipedia article's summary. Try `template-fetch`,
 -- then `template-fetch Lua (programming language)`. Talks to: en.wikipedia.org.
