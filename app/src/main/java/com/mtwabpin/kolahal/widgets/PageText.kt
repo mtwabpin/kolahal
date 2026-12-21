@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:56]
+// LAST_UPDATED: [2026-12-21 Mon 20:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -21,7 +21,8 @@ import kotlin.math.roundToInt
  *     progress as a bar;
  *   - text: the text and its caption;
  *   - list: its lead as big numbers, and its rows as a table of title, detail and trailing
- *     (`fmt.table`), a row's checkbox as `[x]` or `[ ]`; with no rows, its empty text;
+ *     (`fmt.table`), a row's checkbox as `[x]` or `[ ]`; with no rows, its empty text and its
+ *     `emptyDetail` under it;
  *   - progress: a bar each, with its label and text; with stages, the stage it is at;
  *   - chart: its summary, else its value and label;
  *   - countdown, clock, agenda and sky: their times as the app writes them at [TimeFormats.Now];
@@ -102,7 +103,8 @@ object PageText {
 
     private fun rows(r: WidgetSpec.Rows): List<String> {
         val lead = r.lead?.let { StyledText.stats(listOf(CardWords.joined(it.value, it.unit) to it.label.orEmpty())) }
-        if (r.items.isEmpty()) return listOf(lead ?: (r.empty ?: CardWords.NOTHING))
+        // With no rows, its words and the smaller line under them ("Next: Sat 14:00").
+        if (r.items.isEmpty()) return if (lead != null) listOf(lead) else listOfNotNull(r.empty ?: CardWords.NOTHING, r.emptyDetail)
         val detail = r.items.any { it.detail != null }
         val trailing = r.items.any { it.trailing != null }
         val table = StyledText.table(

@@ -1524,6 +1524,7 @@ When every row fits, the rows grow to fill the card.
 | --- | --- | --- |
 | `items` | a list of rows | Needed. The first 12 are kept, 60 on a [page](#pages). It can be empty. |
 | `empty` | text, up to 60 | What the card says with no rows: `Nothing new`. |
+| `emptyDetail` | text, up to 60 | A smaller line under `empty`, with no rows: `Next: India v Australia · Sat 14:00`. Needs Kolahal 1.11.0. |
 | `lead` | `{ value, unit, label }` | A big line over the rows: `value` (needed, up to 24) big, its `unit` (up to 12) small, and `label` (up to 60) under them: the next reminder, or the total of the rows. A small or a wide card shows the lead alone, and counts the rows as "+3 more". |
 | `avatars` | true or false | With `true`, the rows' pictures (`image`) are round, as people's are. Without it, they are squares with rounded corners. Needs Kolahal 0.5.28. |
 

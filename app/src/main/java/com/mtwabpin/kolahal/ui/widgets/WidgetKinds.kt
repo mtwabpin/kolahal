@@ -1,12 +1,15 @@
-// LAST_UPDATED: [2026-12-17 Thu 10:31]
+// LAST_UPDATED: [2026-12-21 Mon 20:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.TextAutoSize
@@ -112,10 +115,17 @@ internal fun KindBody(
 internal fun cardText(text: String, tags: Boolean = false): AnnotatedString =
     remember(text, tags, Term.palette) { widgetText(text, tags) }
 
-/** One line in the middle of the body, for "Nothing to show" and the like. */
+/**
+ * One line in the middle of the body, for "Nothing to show" and the like, with [detail] (a list's
+ * `emptyDetail`) under it, smaller, on up to two lines.
+ */
 @Composable
-internal fun QuietLine(text: String, small: Boolean = false) = SplitWhole {
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+internal fun QuietLine(text: String, small: Boolean = false, detail: String? = null) = SplitWhole {
+    Column(
+        Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
         Text(
             text,
             style = if (small) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium,
@@ -123,6 +133,15 @@ internal fun QuietLine(text: String, small: Boolean = false) = SplitWhole {
             textAlign = TextAlign.Center,
             maxLines = 3,
             overflow = TextOverflow.Ellipsis,
+        )
+        if (detail != null) Text(
+            detail,
+            style = if (small) MaterialTheme.typography.labelSmall else MaterialTheme.typography.bodySmall,
+            color = lookColors().muted,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 2.dp),
         )
     }
 }

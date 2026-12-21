@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 20:05]
+// LAST_UPDATED: [2026-12-21 Mon 20:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -388,7 +388,11 @@ internal object WidgetWords {
                             ).joinToString(", ")
                         )
                     }
-                    if (spec.items.isEmpty() && spec.lead == null) add(spec.empty ?: NOTHING)
+                    if (spec.items.isEmpty() && spec.lead == null) {
+                        add(spec.empty ?: NOTHING)
+                        // The smaller line under the words, after them ("Next: India v Australia").
+                        spec.emptyDetail?.let { add(it) }
+                    }
                     spec.items.forEach { r ->
                         add(
                             listOfNotNull(

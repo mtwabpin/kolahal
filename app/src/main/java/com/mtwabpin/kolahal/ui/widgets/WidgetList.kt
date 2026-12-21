@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 20:18]
+// LAST_UPDATED: [2026-12-21 Mon 20:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -117,7 +117,7 @@ internal fun RowsBody(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widg
         // An empty list on the widgets page: its icon and its words ([EmptyCard]). On a plugin's page, its
         // words under its name, as tall as they are ([pageListDp]).
         lead == null && spec.items.isEmpty() && !LocalOnPage.current ->
-            EmptyCard(spec.empty ?: WidgetWords.NOTHING, null, spec.base.icon, box, role, badge)
+            EmptyCard(spec.empty ?: WidgetWords.NOTHING, spec.emptyDetail, spec.base.icon, box, role, badge)
 
         lead == null && spec.items.isEmpty() && box == WidgetSizes.Box.LARGE -> SplitWhole {
             Column(Modifier.fillMaxSize()) {
@@ -128,16 +128,14 @@ internal fun RowsBody(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widg
                         .weight(1f)
                         .fillMaxWidth()
                 ) {
-                    QuietLine(
-                        spec.empty ?: WidgetWords.NOTHING
-                    )
+                    QuietLine(spec.empty ?: WidgetWords.NOTHING, detail = spec.emptyDetail)
                 }
             }
         }
 
         // A small or a wide list has no name line: the Todos card's Undo is in its corner ([UndoCorner]).
         lead == null && spec.items.isEmpty() -> UndoCorner(role) {
-            QuietLine(spec.empty ?: WidgetWords.NOTHING, small = box == WidgetSizes.Box.SMALL)
+            QuietLine(spec.empty ?: WidgetWords.NOTHING, small = box == WidgetSizes.Box.SMALL, detail = spec.emptyDetail)
         }
         look.untitled() -> RowsLook(spec, box, onTap, look)
         lead == null && box == WidgetSizes.Box.LARGE -> if (LocalOnPage.current || nameShown()) {
@@ -483,7 +481,7 @@ internal const val ROW_GAP_DP = 2
  *   or the lead's value and label and 8 dp under them. A card on a page is named by its own title
  *   alone ([LocalOnPage]): one with no title, badge or button has no name line;
  * - every row ([LocalOnPage]) at its own height ([rowsDp]); an empty list's words in their place, on
- *   up to three lines, as [QuietLine] draws them;
+ *   up to three lines, and its `emptyDetail` under them on up to two, as [QuietLine] draws them;
  * - the foot line with the plugin's note or footer.
  */
 @Composable
@@ -495,7 +493,8 @@ internal fun pageListDp(spec: WidgetSpec.Rows, widthDp: Int): Int {
     // The rows are as wide as the card less its 16 dp sides.
     val innerDp = widthDp - PAGE_SIDES_DP
     val nameDp = pageNameDp(base)
-    val emptyDp = textDp(AnnotatedString(spec.empty ?: WidgetWords.NOTHING), type.bodyMedium, innerDp, maxLines = 3)
+    val emptyDp = textDp(AnnotatedString(spec.empty ?: WidgetWords.NOTHING), type.bodyMedium, innerDp, maxLines = 3) +
+        (spec.emptyDetail?.let { 2 + textDp(AnnotatedString(it), type.bodySmall, innerDp, maxLines = 2) } ?: 0)
     val details = listDetails(items, innerDp.toFloat())
     val rowDp = listRowDp(items, details, page = true)
     // The rows' pictures, as [RowList] sizes them at the rows' height.
@@ -566,7 +565,7 @@ internal fun pageListWords(title: String?, spec: WidgetSpec.Rows): String {
     val count = if (spec.items.size == 1) "1 item" else "${spec.items.size} items"
     val lead = spec.lead?.let { listOfNotNull(WidgetWords.joined(it.value, it.unit), it.label).joinToString(", ") }
     // The count, after the lead, in the place of the words an empty list says.
-    val counted = spec.copy(items = emptyList(), lead = null, empty = listOfNotNull(lead, count).joinToString(", "))
+    val counted = spec.copy(items = emptyList(), lead = null, empty = listOfNotNull(lead, count).joinToString(", "), emptyDetail = null)
     return WidgetWords.description(title, counted, 0L, ZoneOffset.UTC)
 }
 

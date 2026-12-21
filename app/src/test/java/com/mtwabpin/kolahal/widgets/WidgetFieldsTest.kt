@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:52]
+// LAST_UPDATED: [2026-12-21 Mon 20:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -77,6 +77,7 @@ class WidgetFieldsTest {
                 "empty" to "Nothing new",
                 "lead" to mapOf("value" to "42", "unit" to "min", "label" to "Next"),
                 "avatars" to true,
+                "emptyDetail" to "Next: Sat 14:00",
             ),
             // A tap with a form, the card's button and the menus.
             mapOf(

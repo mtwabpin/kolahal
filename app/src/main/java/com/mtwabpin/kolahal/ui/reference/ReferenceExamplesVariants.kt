@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 16:45]
+// LAST_UPDATED: [2026-12-21 Mon 20:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reference
 
@@ -722,6 +722,38 @@ internal object ReferenceExamplesVariants {
                     WidgetSpec.Row("Files", trailing = "48m", app = "com.android.documentsui"),
                     WidgetSpec.Row("Phone", trailing = "14m", app = "com.android.dialer"),
                 ),
+            )
+        },
+        Widget(
+            "list-empty", WidgetKind.LIST, WidgetSize.S4X2, "List",
+            lua = """
+            widget.show{
+              kind = "list",
+              title = "Live cricket",
+              icon = "cricket",
+              items = {},
+              empty = "No live match",
+              emptyDetail = "Next: India v Australia · Sat 14:00",
+            }
+            """,
+            js = """
+            widget.show({
+              kind: "list",
+              title: "Live cricket",
+              icon: "cricket",
+              items: [],
+              empty: "No live match",
+              emptyDetail: "Next: India v Australia · Sat 14:00",
+            });
+            """,
+            of = "list", variant = "Nothing to show",
+        ) { _, _ ->
+            // The card's icon, its words, and the smaller line under them.
+            WidgetSpec.Rows(
+                WidgetBase(title = "Live cricket", icon = "cricket"),
+                emptyList(),
+                empty = "No live match",
+                emptyDetail = "Next: India v Australia · Sat 14:00",
             )
         },
         Widget(

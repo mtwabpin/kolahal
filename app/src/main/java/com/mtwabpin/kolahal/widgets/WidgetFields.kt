@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 02:01]
+// LAST_UPDATED: [2026-12-21 Mon 20:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -259,6 +259,7 @@ object WidgetFields {
             f("empty") { it.empty },
             f("lead", "a big line over the rows", inner = LEAD, many = false) { it.lead },
             f("avatars", "true: the rows' pictures are round") { it.avatars },
+            f("emptyDetail", "a smaller line under empty, with no rows") { it.emptyDetail },
         )
     }
 

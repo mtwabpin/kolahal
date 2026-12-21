@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 02:01]
+// LAST_UPDATED: [2026-12-21 Mon 20:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -569,7 +569,8 @@ object WidgetParser {
      * A list's rows: its first [keep]. A row's `image` is a picture's link, as an `image` card's is
      * ([Table.picture]), but it may be left out. The list's `avatars` makes the pictures round. A
      * row's `app` is a package name as Android writes it ([ScriptMeta.PACKAGE]), [MAX_PACKAGE] at
-     * most: anything else is an error, never a cut.
+     * most: anything else is an error, never a cut. Its `emptyDetail` is a smaller line under `empty`,
+     * as long ([MAX_LABEL]).
      */
     private fun rows(t: Table, base: WidgetBase, keep: Int): WidgetSpec.Rows {
         if (!t.has("items")) t.fail("items is needed: a list of rows, each { ${ROW.joinToString()} }")
@@ -602,6 +603,7 @@ object WidgetParser {
                 )
             },
             avatars = t.flag("avatars"),
+            emptyDetail = t.label("emptyDetail", MAX_LABEL),
         )
     }
 

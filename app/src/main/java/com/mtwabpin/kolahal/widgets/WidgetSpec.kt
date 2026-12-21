@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 11:12]
+// LAST_UPDATED: [2026-12-21 Mon 20:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -254,8 +254,9 @@ sealed interface WidgetSpec {
     data class Lead(val value: String, val unit: String? = null, val label: String? = null)
 
     /**
-     * Kind `list`: rows, and perhaps a [lead] over them. [empty] is what to say with no rows. With
-     * [avatars], the rows' pictures ([Row.image]) are round, as people's are.
+     * Kind `list`: rows, and perhaps a [lead] over them. [empty] is what to say with no rows, and
+     * [emptyDetail] a smaller line under it ("Next: India v Australia · Sat 14:00"). With [avatars],
+     * the rows' pictures ([Row.image]) are round, as people's are.
      */
     data class Rows(
         override val base: WidgetBase,
@@ -263,6 +264,7 @@ sealed interface WidgetSpec {
         val empty: String? = null,
         val lead: Lead? = null,
         val avatars: Boolean = false,
+        val emptyDetail: String? = null,
     ) : WidgetSpec
 
     /**
