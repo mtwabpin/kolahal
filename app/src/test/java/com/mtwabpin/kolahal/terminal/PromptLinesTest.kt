@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:56]
+// LAST_UPDATED: [2026-12-21 Mon 15:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -80,5 +80,23 @@ class PromptLinesTest {
         assertEquals("'help' is a built-in command\nPick another name", ScriptNames.invalid("help", reserved) { false })
         assertEquals("Plugin 'weather' already exists", ScriptNames.invalid("weather", reserved) { it == "weather" })
         assertEquals(ScriptNames.alreadyExists("weather"), ScriptNames.invalid("weather", reserved) { it == "weather" })
+    }
+
+    /** A new or renamed plugin can't take an installed app's name: typing it would run the plugin, not open the app. */
+    @Test
+    fun aPluginCantTakeAnAppsName() {
+        val reserved = CommandCatalog.RESERVED_NAMES
+        val apps = mapOf("gallery" to "Gallery", "googlepay" to "Google Pay")
+        assertEquals(
+            "'gallery' is the name of the app Gallery\nPick another name",
+            ScriptNames.invalid("gallery", reserved, apps) { false },
+        )
+        assertEquals(
+            "'google-pay' is the name of the app Google Pay\nPick another name",
+            ScriptNames.invalid("google-pay", reserved, apps) { false },
+        )
+        assertNull(ScriptNames.invalid("gallery-tools", reserved, apps) { false })
+        // A built-in name says so first.
+        assertEquals("'help' is a built-in command\nPick another name", ScriptNames.invalid("help", reserved, mapOf("help" to "Help")) { false })
     }
 }

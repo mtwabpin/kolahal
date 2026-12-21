@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:56]
+// LAST_UPDATED: [2026-12-21 Mon 15:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -201,7 +201,7 @@ class ScriptCommands(
                     target ?: return error("Usage: plugin new <name>[.lua|.js] [--cmd]\nOr give the language after the name: lua or js")
                 )
                 // The name's form and the built-in names; a plugin of that name is said with how to open it.
-                ScriptNames.invalid(name, ScriptNames.builtIn(context)) { false }?.let { return error(it) }
+                ScriptNames.invalid(name, ScriptNames.builtIn(context), ScriptNames.appNames(context)) { false }?.let { return error(it) }
                 val asCommand = "--cmd" in args || "cmd" in args
                 val chosen =
                     args.drop(2).firstNotNullOfOrNull(ScriptLang::of) ?: lang ?: ScriptLang.LUA

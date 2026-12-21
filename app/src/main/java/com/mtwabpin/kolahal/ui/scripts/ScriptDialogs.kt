@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:56]
+// LAST_UPDATED: [2026-12-21 Mon 15:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -509,10 +509,11 @@ internal fun RenameDialog(
     // The same names as `plugin mv`: those of the screens are built-in only in the tty style.
     val context = androidx.compose.ui.platform.LocalContext.current
     val builtIns = remember { ScriptNames.builtIn(context) }
+    val apps = remember { ScriptNames.appNames(context) }
     val clean = name.text.trim().lowercase()
     // The same checks and words as `plugin mv`, shown while the user types.
     val problem =
-        if (clean.isEmpty() || clean == s.name) null else ScriptNames.invalid(clean, builtIns) { it in existing }
+        if (clean.isEmpty() || clean == s.name) null else ScriptNames.invalid(clean, builtIns, apps) { it in existing }
     val valid = clean.isNotEmpty() && clean != s.name && problem == null
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -570,9 +571,10 @@ internal fun NewScriptDialog(
     // The same names as `plugin new`: those of the screens are built-in only in the tty style.
     val context = androidx.compose.ui.platform.LocalContext.current
     val builtIns = remember { ScriptNames.builtIn(context) }
+    val apps = remember { ScriptNames.appNames(context) }
     val clean = name.trim().lowercase()
     // The same checks and words as `plugin new`, shown while the user types.
-    val problem = if (clean.isEmpty()) null else ScriptNames.invalid(clean, builtIns) { it in existing }
+    val problem = if (clean.isEmpty()) null else ScriptNames.invalid(clean, builtIns, apps) { it in existing }
     val valid = clean.isNotEmpty() && problem == null
     AlertDialog(
         onDismissRequest = onDismiss,

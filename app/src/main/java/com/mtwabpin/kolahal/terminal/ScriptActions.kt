@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:56]
+// LAST_UPDATED: [2026-12-21 Mon 15:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -219,7 +219,7 @@ class ScriptActions(
     fun newScript(name: String, lang: ScriptLang, asCommand: Boolean) {
         val clean = name.trim().lowercase()
         // The name's form and the built-in names at once; whether a plugin has the name, from the store.
-        ScriptNames.invalid(clean, ScriptNames.builtIn(context)) { false }?.let {
+        ScriptNames.invalid(clean, ScriptNames.builtIn(context), ScriptNames.appNames(context)) { false }?.let {
             show(it)
             return
         }
