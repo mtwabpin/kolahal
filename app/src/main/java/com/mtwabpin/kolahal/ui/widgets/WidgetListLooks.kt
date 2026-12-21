@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 11:12]
+// LAST_UPDATED: [2026-12-21 Mon 13:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -169,9 +169,9 @@ private fun BoldRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widge
             if (first != null) {
                 val firstColor = first.color?.let { k -> colorOf(k) } ?: role
                 val firstStruck = isStruck(first.done)
-                // At least a line's height inside its own bounds: Compose widens a tap target under 48 dp
-                // by half the rest on each side, and from a short row at 2×1 that reached over the title,
-                // so a tap on "Todos" ticked the first todo. The room is the Spacer's below, so nothing moves.
+                // At least a line's height inside its own bounds: Compose widens a tap target under 48 dp by
+                // half the rest on each side, and from a short row at 2×1 that would reach over the title. The
+                // room comes from the Spacer below, so nothing moves.
                 val press = Modifier
                     .fillMaxWidth()
                     .padding(top = if (large) 8.dp else 2.dp)
