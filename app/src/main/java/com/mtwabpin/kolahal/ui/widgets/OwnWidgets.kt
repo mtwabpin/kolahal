@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:34]
+// LAST_UPDATED: [2026-12-21 Mon 20:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -83,6 +83,15 @@ internal object OwnCards {
 
     /** Whether [OwnWidget] draws the built-in widget [id]. */
     fun draws(id: String?): Boolean = id in DRAWN
+
+    /** The icons of the Todos, Reminders and Agenda cards, which an empty one shows ([EmptyCard]). */
+    const val TODOS_ICON = "check"
+    const val REMINDERS_ICON = "bell"
+    const val AGENDA_ICON = "calendar"
+
+    /** What an empty Todos or Reminders card's button says ([EmptyAdd]): it opens the window, ready to type one. */
+    const val ADD_TODO = "Add todo"
+    const val ADD_REMINDER = "Add reminder"
 
     /** The most todos a card holds. No card is tall enough for more. */
     const val MAX_TODOS = 50
@@ -263,7 +272,8 @@ internal object OwnCards {
      */
     fun agenda(events: List<AgendaEvent>, zone: ZoneId, now: Long, days: Int): WidgetSpec.Agenda =
         WidgetSpec.Agenda(
-            base = WidgetBase(title = WidgetSource.builtinTitle(WidgetSource.AGENDA)),
+            // Its icon shows when it is empty ([EmptyCard]).
+            base = WidgetBase(title = WidgetSource.builtinTitle(WidgetSource.AGENDA), icon = AGENDA_ICON),
             events = Agenda.shown(events, zone, now, days).take(WidgetJson.MAX_EVENTS).map { e ->
                 WidgetSpec.Event(
                     title = cut(e.title.trim(), MAX_EVENT_TITLE),
@@ -310,7 +320,8 @@ internal object OwnCards {
         clock24: Boolean = false,
         tag: String? = null,
     ): WidgetSpec.Rows = WidgetSpec.Rows(
-        base = WidgetBase(title = TodoCardTag.title(tag)),
+        // Its icon shows when it is empty ([EmptyCard]).
+        base = WidgetBase(title = TodoCardTag.title(tag), icon = TODOS_ICON),
         items = todosShown(list, kept).take(MAX_TODOS).map { t ->
             WidgetSpec.Row(
                 title = t.text,
@@ -394,7 +405,9 @@ internal object OwnCards {
             // Orange, as the mockup has it: a reminder is something due.
             base = WidgetBase(
                 title = WidgetSource.builtinTitle(WidgetSource.REMINDERS),
-                color = StyledText.ColorRole.WARN
+                color = StyledText.ColorRole.WARN,
+                // Its icon shows when it is empty ([EmptyCard]).
+                icon = REMINDERS_ICON,
             ),
             items = list.drop(1).take(MAX_REMINDERS).map { r ->
                 WidgetSpec.Row(
@@ -517,6 +530,8 @@ internal fun OwnWidget(
  *   again that often while the card can be seen ([cardSeen]): for data that changes with no sign, as a calendar does.
  * - [body] draws the card in a look of its own, in place of [spec]'s kind: Todos and Reminders in
  *   Next, Notes in Stack ([OwnDesigns]). [spec] still says what the card is ([WidgetCard]).
+ * - [addLabel]: an empty card's button says it ("Add todo", [EmptyAdd]), where the card takes taps,
+ *   and a tap opens the window ready to type a new one.
  */
 @Composable
 private fun OwnCard(
@@ -532,6 +547,7 @@ private fun OwnCard(
     cardTaps: Boolean = true,
     listOpens: Boolean = false,
     body: OwnBody? = null,
+    addLabel: String? = null,
 ) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     // Filled when the page comes into view; read again every [againMs] only while the card can be seen.
@@ -565,7 +581,11 @@ private fun OwnCard(
             }
         }
     }
-    CompositionLocalProvider(LocalListOpen provides onClick?.takeIf { listOpens }) {
+    // An empty card's button, where the card takes taps: the window, ready to type a new one ([OwnTaps.NEW]).
+    val add = remember(actions, id, addLabel) {
+        addLabel?.let { label -> actions?.let { a -> EmptyAdd(label) { a.own(id, OwnTaps.NEW) } } }
+    }
+    CompositionLocalProvider(LocalListOpen provides onClick?.takeIf { listOpens }, LocalEmptyAdd provides add) {
         WidgetCard(
             title = spec?.base?.title ?: WidgetSource.builtinTitle(id) ?: id,
             height = height,
@@ -819,6 +839,7 @@ private fun TodosWidget(height: Dp, actions: WidgetCardActions?, own: OwnFeed?, 
             onRowTap = onRowTap,
             listOpens = true,
             body = body,
+            addLabel = OwnCards.ADD_TODO,
         )
     }
 }
@@ -862,6 +883,7 @@ private fun RemindersWidget(height: Dp, actions: WidgetCardActions?, own: OwnFee
         cardTap = OwnTaps.OPEN,
         cardTapLabel = "open reminders",
         body = body,
+        addLabel = OwnCards.ADD_REMINDER,
     )
 }
 

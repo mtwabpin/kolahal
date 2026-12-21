@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:55]
+// LAST_UPDATED: [2026-12-21 Mon 20:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -48,6 +48,22 @@ class TodoViewModel(app: Application) : AndroidViewModel(app) {
         if (_opened.value == null) return
         actions.leavePage()
         _opened.value = null
+    }
+
+    private val _composing = MutableStateFlow(false)
+
+    /** Whether the list's composer is asked to take the focus, the keyboard up: an empty Todos card's Add todo. */
+    val composing: StateFlow<Boolean> = _composing.asStateFlow()
+
+    /** Asks for the composer, ready to type a new todo: the list, its page left first ([closeTodo]). */
+    fun compose() {
+        closeTodo()
+        _composing.value = true
+    }
+
+    /** The composer has the focus: the ask is done. */
+    fun composed() {
+        _composing.value = false
     }
 
     /** The list again, with no notice of the page's own: after Mark done or Delete, or the todo deleted elsewhere. */

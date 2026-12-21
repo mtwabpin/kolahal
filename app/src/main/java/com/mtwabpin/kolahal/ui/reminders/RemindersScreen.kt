@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 14:00]
+// LAST_UPDATED: [2026-12-21 Mon 20:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reminders
 
@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -40,6 +41,7 @@ import com.mtwabpin.kolahal.terminal.ReminderActions
 import com.mtwabpin.kolahal.terminal.RemindersViewModel
 import com.mtwabpin.kolahal.ui.CommandScreen
 import com.mtwabpin.kolahal.ui.EmptyNote
+import com.mtwabpin.kolahal.ui.FocusWhenAsked
 import com.mtwabpin.kolahal.ui.FoldHeader
 import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.LabeledIconButton
@@ -99,6 +101,10 @@ internal fun RemindersScreen(vm: RemindersViewModel, onClose: () -> Unit) {
     var help by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     var pastOpen by rememberSaveable { mutableStateOf(false) }
+    // An empty Reminders card's Add reminder ([RemindersViewModel.compose]): the composer takes the focus.
+    val addFocus = remember { FocusRequester() }
+    val composing by vm.composing.collectAsStateWithLifecycle()
+    FocusWhenAsked(composing, addFocus, vm::composed)
 
     CommandScreen(
         title = { Text("Reminders") },
@@ -132,7 +138,7 @@ internal fun RemindersScreen(vm: RemindersViewModel, onClose: () -> Unit) {
         },
         // Docked at the bottom like a chat box: Enter or Add sets the reminder and keeps the keyboard
         // up, with the field right on it, for the next one.
-        bottomBar = { ReminderComposer(draft, at, clock24, onAdd = actions::add) },
+        bottomBar = { ReminderComposer(draft, at, clock24, onAdd = actions::add, focus = addFocus) },
     ) { padding ->
         LazyColumn(
             contentPadding = PaddingValues(

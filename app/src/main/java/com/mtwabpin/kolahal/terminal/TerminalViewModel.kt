@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 15:41]
+// LAST_UPDATED: [2026-12-21 Mon 20:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -1555,6 +1555,10 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
 
             override fun openNewNote() {
                 _events.tryEmit(UiEvent.OpenWindow(GuiWindow.NOTES, newNote = true))
+            }
+
+            override fun openComposer(window: GuiWindow) {
+                _events.tryEmit(UiEvent.OpenWindow(window, compose = true))
             }
 
             override fun requestCalendar() = requestCalendarPermission()

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:39]
+// LAST_UPDATED: [2026-12-21 Mon 20:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -37,6 +37,9 @@ object GuiWindows {
     /** The Notes window opens its editor on a new note, as its New note does: the Notes card's +. */
     const val EXTRA_NEW_NOTE = "com.mtwabpin.kolahal.extra.NEW_NOTE"
 
+    /** The Todo or Reminders window opens with its composer ready to type: an empty card's Add todo or Add reminder. */
+    const val EXTRA_COMPOSE = "com.mtwabpin.kolahal.extra.COMPOSE"
+
     /** The activity that is [window]. */
     fun activity(window: GuiWindow): Class<out WindowActivity> = when (window) {
         GuiWindow.NOTES -> NotesActivity::class.java
@@ -51,8 +54,9 @@ object GuiWindows {
     /**
      * Opens [window], or brings it to the front as it was left. With [note], the Notes window opens
      * that note in its editor, with [newNote] on a new note; with [todo], the Todo window opens that
-     * todo's page; with [feed], the Feeds window shows that feed's items alone. From any
-     * context: it starts a task of its own either way.
+     * todo's page; with [feed], the Feeds window shows that feed's items alone; with [compose], the Todo
+     * or Reminders window has its composer ready to type ([EXTRA_COMPOSE]). From any context: it
+     * starts a task of its own either way.
      */
     fun open(
         context: Context,
@@ -61,8 +65,10 @@ object GuiWindows {
         feed: Long? = null,
         newNote: Boolean = false,
         todo: Long? = null,
+        compose: Boolean = false,
     ) {
         val intent = Intent(context, activity(window)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (compose) intent.putExtra(EXTRA_COMPOSE, true)
         if (note != null) intent.putExtra(EXTRA_NOTE, note)
         if (todo != null) intent.putExtra(EXTRA_TODO, todo)
         if (newNote) intent.putExtra(EXTRA_NEW_NOTE, true)

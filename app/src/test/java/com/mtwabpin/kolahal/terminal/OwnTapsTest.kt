@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 11:12]
+// LAST_UPDATED: [2026-12-21 Mon 20:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -72,8 +72,16 @@ class OwnTapsTest {
         assertEquals(OwnTap.NewNote, OwnTaps.parse("notes", "new"))
         assertEquals(OwnTap.NewNote, OwnTaps.parse("notes", OwnTaps.NEW))
         assertNull(OwnTaps.parse("notes", "new torch"))
-        assertNull(OwnTaps.parse("todos", "new"))
-        assertNull(OwnTaps.parse("reminders", "new"))
+        assertNull(OwnTaps.parse("agenda", "new"))
+    }
+
+    /** An empty Todos or Reminders card's Add todo and Add reminder open the window ready to type one, and nothing more. */
+    @Test
+    fun anEmptyCardsAddOpensTheComposer() {
+        assertEquals(OwnTap.Compose(GuiWindow.TODO), OwnTaps.parse("todos", OwnTaps.NEW))
+        assertEquals(OwnTap.Compose(GuiWindow.REMINDERS), OwnTaps.parse("reminders", "new"))
+        assertNull(OwnTaps.parse("todos", "new torch"))
+        assertNull(OwnTaps.parse("reminders", "new #3"))
     }
 
     @Test

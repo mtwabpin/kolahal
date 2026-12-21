@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 11:12]
+// LAST_UPDATED: [2026-12-21 Mon 20:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -93,6 +93,12 @@ internal sealed interface OwnTap {
     /** Opens the Notes window on a new note, as its own New note does. Home stays on the widgets page. */
     data object NewNote : OwnTap
 
+    /**
+     * Opens [window] (Todo or Reminders) with its composer ready to type a new one, the keyboard up:
+     * an empty card's Add todo or Add reminder. Home stays on the widgets page.
+     */
+    data class Compose(val window: GuiWindow) : OwnTap
+
     /** One of the Now playing card's three buttons. */
     data class Media(val action: MediaRepository.Action) : OwnTap
 
@@ -126,8 +132,8 @@ internal sealed interface OwnTap {
  * | Widget           | Words                                                               |
  * |------------------|---------------------------------------------------------------------|
  * | shortcuts        | `run <index>`, `edit`                                               |
- * | todos            | `done #<id>`, `undo #<id>`, `open #<id>`, `open`                    |
- * | reminders        | `open`                                                              |
+ * | todos            | `done #<id>`, `undo #<id>`, `open #<id>`, `open`, `new`             |
+ * | reminders        | `open`, `new`                                                       |
  * | notes            | `open`, `new`                                                       |
  * | media            | `prev`, `toggle`, `next`, `seek <ms>`, `resume`, `open`, `allow`    |
  * | agenda           | `event <id> [<begin>]`, `open`, `allow`                             |
@@ -191,10 +197,17 @@ internal object OwnTaps {
                 "undo" -> ref(arg)?.let { OwnTap.SetTodo(it, done = false) }
                 // With a todo, its page; alone, the list.
                 OPEN -> if (arg == null) OwnTap.OpenWindow(GuiWindow.TODO) else ref(arg)?.let(OwnTap::OpenTodo)
+                // An empty card's Add todo: the Todo window, ready to type one.
+                NEW -> alone(OwnTap.Compose(GuiWindow.TODO))
                 else -> null
             }
 
-            WidgetSource.REMINDERS -> if (verb == OPEN) alone(OwnTap.OpenWindow(GuiWindow.REMINDERS)) else null
+            WidgetSource.REMINDERS -> when (verb) {
+                OPEN -> alone(OwnTap.OpenWindow(GuiWindow.REMINDERS))
+                // An empty card's Add reminder: the Reminders window, ready to type one.
+                NEW -> alone(OwnTap.Compose(GuiWindow.REMINDERS))
+                else -> null
+            }
             WidgetSource.NOTES -> when (verb) {
                 OPEN -> alone(OwnTap.OpenWindow(GuiWindow.NOTES))
                 // A widget tap opens a window, never the prompt: the Notes window, on a new note.

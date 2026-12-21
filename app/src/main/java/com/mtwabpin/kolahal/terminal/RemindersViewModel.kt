@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:55]
+// LAST_UPDATED: [2026-12-21 Mon 20:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -8,6 +8,9 @@ import com.mtwabpin.kolahal.data.LogRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * The Reminders window's view model (`gui reminders`, [GuiWindow.REMINDERS]): the writes to the
@@ -23,4 +26,19 @@ class RemindersViewModel(app: Application) : AndroidViewModel(app) {
     private val writes = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     val actions = ReminderActions(app, writes) { text, undo -> notices.show(text, undo) }
+
+    private val _composing = MutableStateFlow(false)
+
+    /** Whether the composer is asked to take the focus, the keyboard up: an empty Reminders card's Add reminder. */
+    val composing: StateFlow<Boolean> = _composing.asStateFlow()
+
+    /** Asks for the composer, ready to type a new reminder. */
+    fun compose() {
+        _composing.value = true
+    }
+
+    /** The composer has the focus: the ask is done. */
+    fun composed() {
+        _composing.value = false
+    }
 }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 11:07]
+// LAST_UPDATED: [2026-12-21 Mon 20:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.todo
 
@@ -15,6 +15,7 @@ import com.mtwabpin.kolahal.ui.WindowActivity
  * the open todo's page too.
  * - `gui todo <id>` and a tap on a todo's words on the widgets page's Todos card open that todo's
  *   page ([GuiWindows.EXTRA_TODO]), the first time or in the window that is open.
+ * - An empty Todos card's Add todo opens the list with its composer ready to type ([GuiWindows.EXTRA_COMPOSE]).
  * - Back on a todo's page goes to the list; Back on the list closes the window.
  */
 class TodoActivity : WindowActivity() {
@@ -36,5 +37,6 @@ class TodoActivity : WindowActivity() {
 
     private fun openTodo(intent: Intent) {
         if (intent.hasExtra(GuiWindows.EXTRA_TODO)) vm.openTodo(intent.getLongExtra(GuiWindows.EXTRA_TODO, 0))
+        else if (intent.getBooleanExtra(GuiWindows.EXTRA_COMPOSE, false)) vm.compose()
     }
 }

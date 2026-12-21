@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 15:41]
+// LAST_UPDATED: [2026-12-21 Mon 20:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -229,6 +229,12 @@ class WidgetActions internal constructor(
         /** Opens the Notes window on a new note, as its New note does: the Notes card's +. Home stays on the widgets page. */
         fun openNewNote()
 
+        /**
+         * Opens [window] (Todo or Reminders) with its composer ready to type, the keyboard up: an empty
+         * card's Add todo or Add reminder. Home stays on the widgets page. Without it, the window as it was.
+         */
+        fun openComposer(window: GuiWindow) = openWindow(window)
+
         /** Asks Android for the calendar permission, as `allow calendar` does. */
         fun requestCalendar()
 
@@ -343,6 +349,7 @@ class WidgetActions internal constructor(
             is OwnTap.OpenWindow -> if (taps.allow("own:$id:$what")) host.openWindow(tap.window)
             is OwnTap.OpenTodo -> if (taps.allow("own:$id:$what")) host.openTodo(tap.id)
             OwnTap.NewNote -> if (taps.allow("own:$id:$what")) host.openNewNote()
+            is OwnTap.Compose -> if (taps.allow("own:$id:$what")) host.openComposer(tap.window)
             is OwnTap.RunShortcut -> {
                 // The command is looked up now, in your list: the card's description never holds it.
                 val shortcut = ownData.shortcut(tap.index) ?: return

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 16:15]
+// LAST_UPDATED: [2026-12-21 Mon 20:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -29,12 +29,15 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldColors
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.ImeAction
@@ -206,4 +209,22 @@ internal fun RowScope.ComposerSearch(
             .padding(end = 4.dp)
             .testTag("$tag-close"),
     )
+}
+
+/**
+ * While [asked], gives [focus] (a composer's field) the focus and brings the keyboard up, then
+ * calls [done]: a window opened to type a new item, as an empty Todos or Reminders card's Add todo
+ * and Add reminder open it. The composer is in the page's bottom bar, laid out after the page, so it
+ * waits a frame or two for the field to be there.
+ */
+@Composable
+internal fun FocusWhenAsked(asked: Boolean, focus: FocusRequester, done: () -> Unit) {
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(asked) {
+        if (!asked) return@LaunchedEffect
+        repeat(2) { withFrameNanos { } }
+        runCatching { focus.requestFocus() }
+        keyboard?.show()
+        done()
+    }
 }

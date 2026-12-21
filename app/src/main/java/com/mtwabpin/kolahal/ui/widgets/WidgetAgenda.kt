@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 20:05]
+// LAST_UPDATED: [2026-12-21 Mon 20:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -104,7 +104,7 @@ private val AGENDA_PLACES = 200.dp
  *   of today and one of tomorrow, as the mockup has them, and every event keeps a 44 dp tap. A
  *   tap on the heading is a tap on that event.
  * - "+3 more" is the line under the events.
- * - With nothing to show it says the description's `empty` text.
+ * - With nothing to show it says the description's `empty` text, under the card's icon ([EmptyCard]).
  * - The Now look draws what is on now, the free time and what is next ([NowAgenda]), for [box].
  * - The card's badge ([cardBadge]) is at the end of the first day's heading; in the dated looks
  *   ([DatedAgenda]) at the top end. It goes where it would meet an event ([BadgedLine]). A small
@@ -124,7 +124,9 @@ internal fun AgendaBody(spec: WidgetSpec.Agenda, onTap: ((WidgetTap) -> Unit)?, 
         )
     }
     if (days.isEmpty()) {
-        QuietLine(spec.empty ?: WidgetWords.NO_EVENTS, small = box == WidgetSizes.Box.SMALL)
+        // On the widgets page, the card's icon and its words ([EmptyCard]); on a plugin's page, its words.
+        if (LocalOnPage.current) QuietLine(spec.empty ?: WidgetWords.NO_EVENTS, small = box == WidgetSizes.Box.SMALL)
+        else EmptyCard(spec.empty ?: WidgetWords.NO_EVENTS, null, spec.base.icon, box, roleColor(spec.base), shownBadge(spec, box))
         return
     }
     val look = LocalWidgetLook.current

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 15:26]
+// LAST_UPDATED: [2026-12-21 Mon 20:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reminders
 
@@ -33,6 +33,8 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -354,6 +356,7 @@ internal const val EXAMPLES = "Try: in 20 min tea · fri 8am gym · every mon 19
  *   time that has passed, no words), why, until something changes. Always one line: the composer
  *   never changes height.
  * - Pick… and More… open their sheets ([DraftSheets]).
+ * - [focus], when given, is on its words: the window asks for it to type a new one ([FocusWhenAsked]).
  */
 @Composable
 internal fun ReminderComposer(
@@ -361,6 +364,7 @@ internal fun ReminderComposer(
     at: Moment,
     clock24: Boolean,
     onAdd: (ReminderPhrase.Good) -> Unit,
+    focus: FocusRequester? = null,
 ) {
     val look = rememberLook(draft, at)
     var sheet by remember { mutableStateOf<DraftSheet?>(null) }
@@ -423,7 +427,9 @@ internal fun ReminderComposer(
                     onDone = ::add,
                     isError = error != null,
                     inComposer = true,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .then(if (focus != null) Modifier.focusRequester(focus) else Modifier),
                 )
                 // On while there are words, so a tap can say why it can't set them; dimmed until it can.
                 ComposerAdd(

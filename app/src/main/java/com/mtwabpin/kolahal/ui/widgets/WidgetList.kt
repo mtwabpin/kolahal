@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 20:10]
+// LAST_UPDATED: [2026-12-21 Mon 20:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -100,6 +100,7 @@ private const val MORE_DP = 20
  *   ([NameLine]); a list without the line has no button. Elsewhere "+3 more" is the line under the rows.
  * - The lead: in a large box, the big value and its label over the rows. A small or a wide box
  *   has room for the lead alone.
+ * - With no rows (and no lead): the card's icon and its `empty` words, centered ([EmptyCard]).
  * - The card's badge ([shownBadge]): at the end of the name line in a large box, else at the end
  *   of the first line: the lead's value, or the first row's words, before its trailing text.
  * - Rows' pictures ([RowPictures]) in a large box only, in the icon's place.
@@ -113,6 +114,11 @@ internal fun RowsBody(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widg
     val badge = shownBadge(spec, box)
     val role = roleColor(spec.base)
     when {
+        // An empty list on the widgets page: its icon and its words ([EmptyCard]). On a plugin's page, its
+        // words under its name, as tall as they are ([pageListDp]).
+        lead == null && spec.items.isEmpty() && !LocalOnPage.current ->
+            EmptyCard(spec.empty ?: WidgetWords.NOTHING, null, spec.base.icon, box, role, badge)
+
         lead == null && spec.items.isEmpty() && box == WidgetSizes.Box.LARGE -> SplitWhole {
             Column(Modifier.fillMaxSize()) {
                 // An empty large list says which list it is over its words ("All read"), as it does over its rows.

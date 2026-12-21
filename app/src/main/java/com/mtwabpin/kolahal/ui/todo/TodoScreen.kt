@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 14:39]
+// LAST_UPDATED: [2026-12-21 Mon 20:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.todo
 
@@ -67,6 +67,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
@@ -109,6 +110,7 @@ import com.mtwabpin.kolahal.ui.CommandScreen
 import com.mtwabpin.kolahal.ui.rememberStartPress
 import com.mtwabpin.kolahal.ui.startPress
 import com.mtwabpin.kolahal.ui.ComposerAdd
+import com.mtwabpin.kolahal.ui.FocusWhenAsked
 import com.mtwabpin.kolahal.ui.ComposerSearch
 import com.mtwabpin.kolahal.ui.DayPickDialog
 import com.mtwabpin.kolahal.ui.DragEdgeScroll
@@ -241,6 +243,17 @@ private fun TodoList(vm: TodoViewModel, snackbar: SnackbarHostState, onClose: ()
     }
     val searchFocus = remember { FocusRequester() }
     LaunchedEffect(searching) { if (searching) runCatching { searchFocus.requestFocus() } }
+    // An empty Todos card's Add todo ([TodoViewModel.compose]): the composer takes the focus, out of the
+    // search and Reorder, which hide it.
+    val addFocus = remember { FocusRequester() }
+    val composing by vm.composing.collectAsStateWithLifecycle()
+    LaunchedEffect(composing) {
+        if (composing) {
+            if (searching) closeSearch()
+            reorderMode = false
+        }
+    }
+    FocusWhenAsked(composing && !searching && !reorderMode, addFocus, vm::composed)
     // The field is read only through derived state: a key typed recomposes the list only when Add
     // turns on or off, or the tags offered change, not each row at each key.
     val canAdd by remember { derivedStateOf { TodoTags.split(field.text.toString()).text.isNotBlank() } }
@@ -434,6 +447,7 @@ private fun TodoList(vm: TodoViewModel, snackbar: SnackbarHostState, onClose: ()
                                     } else false
                                 }
                                 .onFocusChanged { fieldFocused = it.isFocused }
+                                .focusRequester(addFocus)
                                 .semantics { contentDescription = "Add a todo" }
                                 .testTag("todo-add"),
                         )
