@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:46]
+// LAST_UPDATED: [2026-12-21 Mon 14:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.todo
 
@@ -111,6 +111,7 @@ import com.mtwabpin.kolahal.ui.rememberStartPress
 import com.mtwabpin.kolahal.ui.startPress
 import com.mtwabpin.kolahal.ui.ComposerAdd
 import com.mtwabpin.kolahal.ui.ComposerSearch
+import com.mtwabpin.kolahal.ui.DayPickDialog
 import com.mtwabpin.kolahal.ui.DockedComposerBar
 import com.mtwabpin.kolahal.ui.composerTextPadding
 import com.mtwabpin.kolahal.ui.home.rememberToday
@@ -568,10 +569,12 @@ private fun TodoList(vm: TodoViewModel, snackbar: SnackbarHostState, onClose: ()
     // In the window's GUI theme, as the page under it.
     dating?.let { todo ->
         GuiTheme {
-            TodoDayPicker(
+            DayPickDialog(
+                title = "Due date",
                 day = todo.dueDay,
-                today = today,
+                opens = todo.dueDay ?: today,
                 clearable = todo.dueDay != null,
+                confirmTag = "todo-day-ok",
                 onDismiss = { dating = null },
                 onPick = { day ->
                     dating = null

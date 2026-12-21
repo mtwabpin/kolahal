@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:37]
+// LAST_UPDATED: [2026-12-21 Mon 14:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.forms
 
@@ -24,8 +24,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -40,11 +38,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.TimePicker
-import androidx.compose.material3.TimePickerDefaults
-import androidx.compose.material3.VibrantTimePickerDialog
-import androidx.compose.material3.rememberDatePickerState
-import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -80,10 +73,12 @@ import com.mtwabpin.kolahal.apps.Fuzzy
 import com.mtwabpin.kolahal.script.FormRequest
 import com.mtwabpin.kolahal.script.FormRuns
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
+import com.mtwabpin.kolahal.ui.DayPickDialog
 import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.GuiSheet
 import com.mtwabpin.kolahal.ui.SearchField
 import com.mtwabpin.kolahal.ui.SheetCloser
+import com.mtwabpin.kolahal.ui.TimePickDialog
 import com.mtwabpin.kolahal.ui.fadeSwap
 import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.ui.home.AppIcon
@@ -99,6 +94,7 @@ import com.mtwabpin.kolahal.widgets.FormField
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import java.time.LocalTime
 
 /** The test tag of the sheet's button. */
 internal const val FORM_SAVE_TAG = "form-save"
@@ -465,10 +461,8 @@ private fun DateField(
 }
 
 /**
- * Material's calendar in its dialog, for a date field: [label] on top, [day] picked, and only the
- * days within the field's limits can be picked. OK gives the day to [onPick]. The calendar has no
- * pencil that turns it into a typed date: Material draws that field itself, where [noAutofill]
- * can't reach it, in a dialog's window, which isn't kept from autofill.
+ * The app's calendar dialog ([DayPickDialog]) for a date field: [label] on top, [day] picked, and
+ * only the days within the field's limits can be picked. OK gives the day to [onPick].
  */
 @Composable
 private fun DayPicker(
@@ -491,40 +485,21 @@ private fun DayPicker(
     val years = remember(field, today) { FormDays.years(field, today) }
     val picked = day?.takeIf { it.year in years }
     val opens = picked ?: today.takeIf { it.year in years } ?: LocalDate.of(years.first, 1, 1)
-    val state = rememberDatePickerState(
-        initialSelectedDateMillis = picked?.let(FormDays::millis),
-        initialDisplayedMonthMillis = FormDays.millis(opens),
-        yearRange = years,
-        selectableDates = allowed,
+    DayPickDialog(
+        title = label,
+        day = picked,
+        opens = opens,
+        years = years,
+        selectable = allowed,
+        onDismiss = onDismiss,
+        onPick = { it?.let(onPick) },
     )
-    DatePickerDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = {
-            TextButton(
-                shapes = ButtonDefaults.shapes(),
-                enabled = state.selectedDateMillis != null,
-                onClick = { state.selectedDateMillis?.let { onPick(FormDays.of(it)) } },
-            ) { Text("OK") }
-        },
-        dismissButton = {
-            TextButton(shapes = ButtonDefaults.shapes(), onClick = onDismiss) { Text("Cancel") }
-        },
-    ) {
-        DialogBars()
-        DatePicker(
-            state = state,
-            title = {
-                Text(label, modifier = Modifier.padding(start = 24.dp, end = 12.dp, top = 16.dp))
-            },
-            showModeToggle = false,
-        )
-    }
 }
 
 /**
  * A time of day: a chip with the time in the clock's form ([FormTimes.shown]), or Pick a time…,
- * which opens the time picker the script sheet uses for Daily at. A field that isn't needed has
- * Clear in the picker.
+ * which opens the app's time picker ([TimePickDialog]), on 8:00 when it is empty. A field that
+ * isn't needed has Clear in the picker.
  */
 @Composable
 private fun TimeField(
@@ -558,41 +533,18 @@ private fun TimeField(
         )
         FieldMessage(message)
     }
-    if (picking) {
-        val start = FormTimes.time(raw)
-        val clock = rememberTimePickerState(
-            initialHour = start?.hour ?: 8,
-            initialMinute = start?.minute ?: 0,
-            is24Hour = clock24,
-        )
-        // The vibrant dialog has no title of its own: its title is the first line of its content.
-        VibrantTimePickerDialog(
-            onDismissRequest = { picking = false },
-            confirmButton = {
-                TextButton(shapes = ButtonDefaults.shapes(), onClick = {
-                    picking = false
-                    onChange(FormTimes.raw(clock.hour, clock.minute))
-                }) { Text("OK") }
-            },
-            dismissButton = {
-                Row {
-                    if (field.optional && shown != null) TextButton(shapes = ButtonDefaults.shapes(), onClick = {
-                        picking = false
-                        onChange(null)
-                    }) { Text("Clear") }
-                    TextButton(shapes = ButtonDefaults.shapes(), onClick = { picking = false }) { Text("Cancel") }
-                }
-            },
-        ) {
-            DialogBars()
-            Text(
-                field.label ?: field.name,
-                style = MaterialTheme.typography.labelMedium,
-                modifier = Modifier.padding(bottom = 20.dp),
-            )
-            TimePicker(clock, shapes = TimePickerDefaults.shapes())
-        }
-    }
+    if (picking) TimePickDialog(
+        title = field.label ?: field.name,
+        start = FormTimes.time(raw),
+        clock24 = clock24,
+        fallback = LocalTime.of(8, 0),
+        clearable = field.optional && shown != null,
+        onDismiss = { picking = false },
+        onPick = { time ->
+            picking = false
+            onChange(time?.let { FormTimes.raw(it.hour, it.minute) })
+        },
+    )
 }
 
 /**

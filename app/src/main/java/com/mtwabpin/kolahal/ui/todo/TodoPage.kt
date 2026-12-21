@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:47]
+// LAST_UPDATED: [2026-12-21 Mon 14:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.todo
 
@@ -22,8 +22,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
@@ -36,14 +34,8 @@ import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.TimePicker
-import androidx.compose.material3.TimePickerDefaults
-import androidx.compose.material3.VibrantTimePickerDialog
-import androidx.compose.material3.rememberDatePickerState
-import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -77,9 +69,10 @@ import com.mtwabpin.kolahal.productivity.TodoStore
 import com.mtwabpin.kolahal.productivity.TodoTags
 import com.mtwabpin.kolahal.terminal.TodoViewModel
 import com.mtwabpin.kolahal.ui.CommandScreen
-import com.mtwabpin.kolahal.ui.DialogBars
+import com.mtwabpin.kolahal.ui.DayPickDialog
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.MenuPopup
+import com.mtwabpin.kolahal.ui.TimePickDialog
 import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.ui.home.rememberToday
 import com.mtwabpin.kolahal.ui.forms.FormDays
@@ -88,8 +81,6 @@ import com.mtwabpin.kolahal.ui.produceIo
 import com.mtwabpin.kolahal.ui.rememberKeyboardDown
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.widgets.rememberClock24
-import java.time.LocalDate
-import java.time.LocalTime
 import java.util.Locale
 
 /** The test tags of a todo's page's parts. */
@@ -364,10 +355,11 @@ private fun TodoPageContent(todo: Todo, known: List<String>, vm: TodoViewModel, 
     }
     // In the window's GUI theme, as the page under them.
     if (pickingDay) GuiTheme {
-        TodoDayPicker(
+        DayPickDialog(
+            title = "Due date",
             day = todo.dueDay,
-            today = today,
-            clearable = false,
+            opens = todo.dueDay ?: today,
+            confirmTag = "todo-day-ok",
             onDismiss = { pickingDay = false },
             onPick = { day ->
                 pickingDay = false
@@ -376,10 +368,12 @@ private fun TodoPageContent(todo: Todo, known: List<String>, vm: TodoViewModel, 
         )
     }
     if (pickingTime) GuiTheme {
-        TodoTimePicker(
-            time = todo.dueTime,
+        TimePickDialog(
+            title = "Time",
+            start = todo.dueTime,
             clock24 = clock24,
             clearable = todo.dueTime != null,
+            confirmTag = "todo-time-ok",
             onDismiss = { pickingTime = false },
             onPick = { time ->
                 pickingTime = false
@@ -547,96 +541,6 @@ private fun SwitchRow(label: String, on: Boolean, tag: String, onChange: (Boolea
             modifier = Modifier.weight(1f),
         )
         Switch(checked = on, onCheckedChange = null)
-    }
-}
-
-/**
- * Material's calendar in its dialog, to pick a todo's due day: [day] picked, or today shown. OK
- * gives the day to [onPick]; with [clearable], Clear gives null, which takes the day away. The
- * calendar has no pencil that turns it into a typed date, as a form's has none.
- */
-@Composable
-internal fun TodoDayPicker(
-    day: LocalDate?,
-    today: LocalDate,
-    clearable: Boolean,
-    onDismiss: () -> Unit,
-    onPick: (LocalDate?) -> Unit,
-) {
-    val state = rememberDatePickerState(
-        initialSelectedDateMillis = day?.let(FormDays::millis),
-        initialDisplayedMonthMillis = FormDays.millis(day ?: today),
-    )
-    DatePickerDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = {
-            TextButton(
-                shapes = ButtonDefaults.shapes(),
-                enabled = state.selectedDateMillis != null,
-                onClick = { state.selectedDateMillis?.let { onPick(FormDays.of(it)) } },
-                modifier = Modifier.testTag("todo-day-ok"),
-            ) { Text("OK") }
-        },
-        dismissButton = {
-            Row {
-                if (clearable) TextButton(shapes = ButtonDefaults.shapes(), onClick = { onPick(null) }) { Text("Clear") }
-                TextButton(shapes = ButtonDefaults.shapes(), onClick = onDismiss) { Text("Cancel") }
-            }
-        },
-    ) {
-        DialogBars()
-        DatePicker(
-            state = state,
-            title = {
-                Text("Due date", modifier = Modifier.padding(start = 24.dp, end = 12.dp, top = 16.dp))
-            },
-            showModeToggle = false,
-        )
-    }
-}
-
-/**
- * The time picker, for a todo's due time: in 12- or 24-hour form as [clock24] says (`clock.24h`), as
- * the chip beside it shows the time; [time] picked, or 9:00. OK gives the time to [onPick]; with
- * [clearable], Clear gives null.
- */
-@Composable
-private fun TodoTimePicker(
-    time: LocalTime?,
-    clock24: Boolean,
-    clearable: Boolean,
-    onDismiss: () -> Unit,
-    onPick: (LocalTime?) -> Unit,
-) {
-    val clock = rememberTimePickerState(
-        initialHour = time?.hour ?: 9,
-        initialMinute = time?.minute ?: 0,
-        is24Hour = clock24,
-    )
-    // The vibrant dialog has no title of its own: its title is the first line of its content.
-    VibrantTimePickerDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = {
-            TextButton(
-                shapes = ButtonDefaults.shapes(),
-                onClick = { onPick(LocalTime.of(clock.hour, clock.minute)) },
-                modifier = Modifier.testTag("todo-time-ok"),
-            ) { Text("OK") }
-        },
-        dismissButton = {
-            Row {
-                if (clearable) TextButton(shapes = ButtonDefaults.shapes(), onClick = { onPick(null) }) { Text("Clear") }
-                TextButton(shapes = ButtonDefaults.shapes(), onClick = onDismiss) { Text("Cancel") }
-            }
-        },
-    ) {
-        DialogBars()
-        Text(
-            "Time",
-            style = MaterialTheme.typography.labelMedium,
-            modifier = Modifier.padding(bottom = 20.dp),
-        )
-        TimePicker(clock, shapes = TimePickerDefaults.shapes())
     }
 }
 

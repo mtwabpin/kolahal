@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:57]
+// LAST_UPDATED: [2026-12-21 Mon 14:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -23,13 +23,8 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.TimePicker
-import androidx.compose.material3.TimePickerDefaults
-import androidx.compose.material3.VibrantTimePickerDialog
-import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -65,7 +60,6 @@ import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.ConfirmDialog
-import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.ErrorTextButton
 import com.mtwabpin.kolahal.ui.GuiSheet
 import com.mtwabpin.kolahal.ui.SheetCloser
@@ -78,6 +72,7 @@ import com.mtwabpin.kolahal.ui.openInSlot
 import com.mtwabpin.kolahal.ui.popInSlot
 import com.mtwabpin.kolahal.ui.SectionTitle
 import com.mtwabpin.kolahal.ui.SwitchRow
+import com.mtwabpin.kolahal.ui.TimePickDialog
 import com.mtwabpin.kolahal.ui.ValueRow
 import com.mtwabpin.kolahal.ui.editor.EditorLogic
 import com.mtwabpin.kolahal.ui.editor.RunWithDialog
@@ -93,6 +88,7 @@ import com.mtwabpin.kolahal.ui.placeOf
 import com.mtwabpin.kolahal.ui.SheetAction
 import com.mtwabpin.kolahal.ui.SheetActions
 import com.mtwabpin.kolahal.ui.theme.Term
+import java.time.LocalTime
 
 /** A label and its value on a script's sheet. Used for the user's scripts and for shared ones. */
 @Composable
@@ -556,41 +552,25 @@ private fun ScriptSheetPage(
                     .testTag("daily-at"),
             )
 
-            if (pickingTime) {
-                val clock = rememberTimePickerState(
-                    initialHour = 8,
-                    initialMinute = 0,
-                    is24Hour = vm.config[Keys.CLOCK_24H]
-                )
-                // The vibrant dialog has no title of its own: its title is the first line of its content.
-                VibrantTimePickerDialog(
-                    onDismissRequest = { pickingTime = false },
-                    confirmButton = {
-                        TextButton(shapes = ButtonDefaults.shapes(), onClick = {
-                            val picked = "%02d:%02d".format(clock.hour, clock.minute)
-                            // Add it to the current text in the box, saved or not.
-                            times =
-                                (times.split(',', ' ').filter { it.isNotBlank() } + picked).distinct()
-                                    .sorted().joinToString(", ")
-                            timesError = !vm.scriptActions.setScriptTimes(s, times)
-                            pickingTime = false
-                        }) { Text("Add") }
-                    },
-                    dismissButton = {
-                        TextButton(
-                            shapes = ButtonDefaults.shapes(),
-                            onClick = { pickingTime = false }) { Text("Cancel") }
-                    },
-                ) {
-                    DialogBars()
-                    Text(
-                        "Daily at",
-                        style = MaterialTheme.typography.labelMedium,
-                        modifier = Modifier.padding(bottom = 20.dp),
-                    )
-                    TimePicker(clock, shapes = TimePickerDefaults.shapes())
-                }
-            }
+            if (pickingTime) TimePickDialog(
+                title = "Daily at",
+                start = null,
+                clock24 = vm.config[Keys.CLOCK_24H],
+                fallback = LocalTime.of(8, 0),
+                confirm = "Add",
+                onDismiss = { pickingTime = false },
+                onPick = { time ->
+                    if (time != null) {
+                        val picked = "%02d:%02d".format(time.hour, time.minute)
+                        // Add it to the current text in the box, saved or not.
+                        times =
+                            (times.split(',', ' ').filter { it.isNotBlank() } + picked).distinct()
+                                .sorted().joinToString(", ")
+                        timesError = !vm.scriptActions.setScriptTimes(s, times)
+                    }
+                    pickingTime = false
+                },
+            )
         }
 
         Spacer(Modifier.height(8.dp))
