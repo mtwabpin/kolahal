@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 19:04]
+// LAST_UPDATED: [2026-12-21 Mon 13:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.termux
 
@@ -15,7 +15,6 @@ import android.os.HandlerThread
 import androidx.core.content.ContextCompat
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 
 /**
@@ -24,7 +23,9 @@ import java.util.concurrent.atomic.AtomicReference
  *
  * The answer comes back by a pending intent to a receiver this call registers for itself, under an
  * action of its own, and drops when the answer is in or the wait is over. The receiver isn't exported:
- * Termux sends the pending intent, which goes out as Kolahal's own broadcast.
+ * Termux sends the pending intent, which goes out as Kolahal's own broadcast. The action is random,
+ * so a call never gets the pending intent of an earlier one that is still waiting, even from a process
+ * that started again, and the pending intent is canceled once the call is over.
  */
 object TermuxRunner {
     /** Whether Termux is installed. */
@@ -55,7 +56,7 @@ object TermuxRunner {
     fun run(context: Context, request: Termux.Request, waitMs: Long = Termux.WAIT_MS): Termux.Outcome {
         missing(context)?.let { return it }
         val app = context.applicationContext
-        val action = "${app.packageName}.TERMUX_RESULT.${android.os.Process.myPid()}.${next.incrementAndGet()}"
+        val action = "${app.packageName}.TERMUX_RESULT.${java.util.UUID.randomUUID()}"
         val answer = AtomicReference<Bundle?>()
         val done = CountDownLatch(1)
         val receiver = object : BroadcastReceiver() {
@@ -66,11 +67,12 @@ object TermuxRunner {
             }
         }
         ContextCompat.registerReceiver(app, receiver, IntentFilter(action), null, handler, ContextCompat.RECEIVER_NOT_EXPORTED)
+        var result: PendingIntent? = null
         try {
             // Mutable, so that Termux can add its result; explicit, as Android 14 asks of a mutable one.
             val flags = PendingIntent.FLAG_ONE_SHOT or
                     (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
-            val result = PendingIntent.getBroadcast(app, 0, Intent(action).setPackage(app.packageName), flags)
+            result = PendingIntent.getBroadcast(app, 0, Intent(action).setPackage(app.packageName), flags)
             val intent = Intent(Termux.ACTION).setClassName(Termux.PACKAGE, Termux.SERVICE)
             for ((key, value) in Termux.extras(request)) when (value) {
                 is String -> intent.putExtra(key, value)
@@ -99,6 +101,8 @@ object TermuxRunner {
             return Termux.outcome(map(answer.get()))
         } finally {
             runCatching { app.unregisterReceiver(receiver) }
+            // A command that never ends would leave it with the system until Termux sends it.
+            result?.cancel()
         }
     }
 
@@ -115,8 +119,6 @@ object TermuxRunner {
             b.get(it)
         }
     }
-
-    private val next = AtomicInteger()
 
     /** The receivers' thread: the waiting thread blocks, and the main thread may be the one waiting in a test. */
     private val handler: Handler by lazy {
