@@ -1,7 +1,6 @@
 // quote.js — a random quote from ZenQuotes (free, no key; ~5 requests / 30 s).
 // @command
 // @desc A random quote; long-press to copy it; gui quote shows the last one whole
-// @connects zenquotes.io
 // @usage
 // @title Quote of the day
 // @icon quote
@@ -12,6 +11,10 @@
 // @page show
 // @at 08:00
 // @notify
+// @connects zenquotes.io
+// @service ZenQuotes
+// @terms https://docs.zenquotes.io/terms-and-conditions/
+// @content data
 //
 // Usage:
 //   quote                 a new quote in the log (long-press it to copy it)
