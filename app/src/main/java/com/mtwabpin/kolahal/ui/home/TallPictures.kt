@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-18 Fri 16:19]
+// LAST_UPDATED: [2026-12-21 Mon 13:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -128,7 +128,4 @@ object TallPictures {
         val bottom = ((part.top + part.height) * k).roundToInt()
         return top until bottom.coerceAtLeast(top + 1)
     }
-
-    /** The height of a picture [w] by [h] drawn [drawnPx] wide, in pixels. */
-    fun drawnHeight(w: Int, h: Int, drawnPx: Int): Int = (h.toDouble() * drawnPx / w.coerceAtLeast(1)).roundToInt().coerceAtLeast(1)
 }

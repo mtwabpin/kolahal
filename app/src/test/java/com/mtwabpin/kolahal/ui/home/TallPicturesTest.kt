@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-18 Fri 16:19]
+// LAST_UPDATED: [2026-12-21 Mon 13:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -8,6 +8,7 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.roundToInt
 
 /**
  * The size math for very tall and very wide pictures ([TallPictures]), with xkcd 3338 (740 by
@@ -113,7 +114,8 @@ class TallPicturesTest {
         val rows = slices.map { TallPictures.sliceRows(it, comicW, 935) }
         rows.zipWithNext { a, b -> assertEquals(a.last + 1, b.first) }
         assertEquals(0, rows.first().first)
-        assertEquals(TallPictures.drawnHeight(comicW, comicH, 935), rows.last().last + 1)
+        // Together as tall as the picture drawn 935 wide.
+        assertEquals((comicH.toDouble() * 935 / comicW).roundToInt(), rows.last().last + 1)
         // Every slice is under 4 MB at its decoded size.
         slices.forEach { assertTrue(it.width.toLong() * it.height * 4 <= 4L * 1024 * 1024) }
     }
