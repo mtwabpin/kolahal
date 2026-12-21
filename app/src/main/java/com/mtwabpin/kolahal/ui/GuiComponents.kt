@@ -93,7 +93,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -1070,7 +1069,6 @@ internal fun IntervalSelector(
     container: Color = MaterialTheme.colorScheme.surfaceContainerLow,
 ) {
     var open by remember { mutableStateOf(false) }
-    val turn by rememberTurn(open)
     SegmentedListItem(
         onClick = { open = !open },
         shapes = rowShapes(),
@@ -1092,7 +1090,7 @@ internal fun IntervalSelector(
                         null,
                         Modifier
                             .size(ButtonDefaults.IconSize)
-                            .rotate(turn)
+                            .turned(open)
                     )
                 }
                 MenuPopup(expanded = open, onDismissRequest = { open = false }) {

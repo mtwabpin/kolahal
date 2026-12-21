@@ -55,7 +55,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -87,7 +86,7 @@ import com.mtwabpin.kolahal.ui.BackButton
 import com.mtwabpin.kolahal.ui.MenuPopup
 import com.mtwabpin.kolahal.ui.copyText
 import com.mtwabpin.kolahal.ui.inViewAtOpen
-import com.mtwabpin.kolahal.ui.rememberTurn
+import com.mtwabpin.kolahal.ui.turned
 import com.mtwabpin.kolahal.ui.home.LogLine
 import com.mtwabpin.kolahal.ui.home.rememberLineIndents
 import com.mtwabpin.kolahal.ui.theme.Term
@@ -528,7 +527,6 @@ private fun ExampleDropdown(
     onPick: (Int) -> Unit
 ) {
     var open by remember { mutableStateOf(false) }
-    val turn by rememberTurn(open)
     Box(Modifier.fillMaxWidth()) {
         FilledTonalToggleButton(
             checked = open,
@@ -555,7 +553,7 @@ private fun ExampleDropdown(
                 null,
                 Modifier
                     .size(ButtonDefaults.IconSize)
-                    .rotate(turn)
+                    .turned(open)
             )
         }
         MenuPopup(expanded = open, onDismissRequest = { open = false }) {

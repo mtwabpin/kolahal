@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 19:05]
+// LAST_UPDATED: [2026-12-21 Mon 13:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -38,7 +38,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -66,7 +65,7 @@ import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.editor.EditorLogic
 import com.mtwabpin.kolahal.ui.home.scriptColor
 import com.mtwabpin.kolahal.ui.relative
-import com.mtwabpin.kolahal.ui.rememberTurn
+import com.mtwabpin.kolahal.ui.turned
 import com.mtwabpin.kolahal.ui.theme.Term
 
 /*
@@ -177,7 +176,6 @@ internal fun ScriptCard(
     )
     val titleColor by animateColorAsState(if (live) colors.onPrimaryContainer else colors.outline, effects, label = "title")
     val fileColor by animateColorAsState(if (live) scriptColor(s.name) else colors.outline, effects, label = "file")
-    val turn = rememberTurn(expanded)
     CardSurface(
         onClick = onClick,
         color = container,
@@ -247,7 +245,7 @@ internal fun ScriptCard(
                     R.drawable.ic_expand_more,
                     if (expanded) "Hide details" else "Show details",
                     onClick = onExpand,
-                    iconModifier = Modifier.graphicsLayer { rotationZ = turn.value },
+                    iconModifier = Modifier.turned(expanded),
                 )
                 Switch(checked = s.enabled, onCheckedChange = onEnabled, enabled = !ttyOnly)
             }

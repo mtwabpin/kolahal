@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 14:19]
+// LAST_UPDATED: [2026-12-21 Mon 13:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -31,7 +31,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -66,7 +65,7 @@ import com.mtwabpin.kolahal.ui.PageHint
 import com.mtwabpin.kolahal.ui.PageSearch
 import com.mtwabpin.kolahal.ui.rememberNoticeSnackbar
 import com.mtwabpin.kolahal.ui.rememberSheetCloser
-import com.mtwabpin.kolahal.ui.rememberTurn
+import com.mtwabpin.kolahal.ui.turned
 import com.mtwabpin.kolahal.ui.settings.PLUGINS_CATEGORY
 import com.mtwabpin.kolahal.ui.settings.applies
 import com.mtwabpin.kolahal.ui.settings.categorySettings
@@ -474,12 +473,11 @@ fun ScriptsScreen(vm: TerminalViewModel) {
                     sort,
                 ) { sortName = it.name }
                 // The arrow turns as the cards open or close, as each card's own does.
-                val turn by rememberTurn(expandAll)
                 LabeledIconButton(
                     R.drawable.ic_expand_more,
                     if (expandAll) "Hide details" else "Show details",
                     onClick = { expandAll = !expandAll; flipped = emptyList() },
-                    iconModifier = Modifier.rotate(turn),
+                    iconModifier = Modifier.turned(expandAll),
                 )
             },
             floatingActionButton = {

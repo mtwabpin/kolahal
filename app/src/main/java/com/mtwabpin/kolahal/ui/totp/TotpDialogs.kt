@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:37]
+// LAST_UPDATED: [2026-12-21 Mon 13:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.totp
 
@@ -39,7 +39,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
@@ -68,7 +67,7 @@ import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.openIn
 import com.mtwabpin.kolahal.ui.rememberSheetCloser
-import com.mtwabpin.kolahal.ui.rememberTurn
+import com.mtwabpin.kolahal.ui.turned
 import kotlinx.coroutines.launch
 
 internal const val BETA_TITLE = "2FA codes are in beta"
@@ -316,7 +315,6 @@ internal fun AddSheet(onDismiss: () -> Unit, add: suspend (TotpAccount) -> Strin
                 error = errorFor(TotpText.AddField.SECRET),
             )
             // The arrow turns as the options open or close. Read while drawing: its frames redraw the arrow alone.
-            val turn = rememberTurn(options)
             TextButton(
                 shapes = ButtonDefaults.shapes(),
                 onClick = { options = !options },
@@ -329,7 +327,7 @@ internal fun AddSheet(onDismiss: () -> Unit, add: suspend (TotpAccount) -> Strin
                     null,
                     Modifier
                         .size(ButtonDefaults.IconSize)
-                        .graphicsLayer { rotationZ = turn.value },
+                        .turned(options),
                 )
             }
             // The options open under their button, and close back into it.

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 15:37]
+// LAST_UPDATED: [2026-12-21 Mon 13:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -61,7 +61,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -102,7 +101,7 @@ import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.openIn
 import com.mtwabpin.kolahal.ui.rememberHoldToType
 import com.mtwabpin.kolahal.ui.rememberMissing
-import com.mtwabpin.kolahal.ui.rememberTurn
+import com.mtwabpin.kolahal.ui.turned
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
 import com.mtwabpin.kolahal.ui.typeValueAction
@@ -482,7 +481,6 @@ private fun SeriesRow(
     val title = ShaderSeries.title(run.ids)
     val follows = ShaderSeries.follows(run.ids)
     val members = run.indices.map { params[it] to now[it] }
-    val turn by rememberTurn(open)
     SegmentedListItem(
         onClick = onToggle,
         shapes = shapes,
@@ -519,7 +517,7 @@ private fun SeriesRow(
             }
         },
         trailingContent = {
-            Icon(painterResource(R.drawable.ic_expand_more), null, Modifier.rotate(turn))
+            Icon(painterResource(R.drawable.ic_expand_more), null, Modifier.turned(open))
         },
     ) { Text(title) }
 }

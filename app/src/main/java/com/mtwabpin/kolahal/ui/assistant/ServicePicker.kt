@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 13:44]
+// LAST_UPDATED: [2026-12-21 Mon 13:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.assistant
 
@@ -32,7 +32,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -51,7 +50,7 @@ import com.mtwabpin.kolahal.assistant.Services
 import com.mtwabpin.kolahal.ui.ConnectedChoices
 import com.mtwabpin.kolahal.ui.MenuPopup
 import com.mtwabpin.kolahal.ui.inViewAtOpen
-import com.mtwabpin.kolahal.ui.rememberTurn
+import com.mtwabpin.kolahal.ui.turned
 
 /** What a screen reader says the picker's button does; the service and model in use follow it. */
 internal const val PICKER_LABEL = "Choose the service and model"
@@ -153,7 +152,6 @@ private fun pickerFit(service: Service, model: String, width: Dp, icons: Int): P
 @OptIn(ExperimentalMaterial3ExpressiveApi::class) // motionScheme
 @Composable
 private fun PickerButton(label: String, named: String, open: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val turn by rememberTurn(open)
     TextButton(
         onClick = onClick,
         shapes = ButtonDefaults.shapes(),
@@ -167,7 +165,7 @@ private fun PickerButton(label: String, named: String, open: Boolean, modifier: 
     ) {
         Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
         Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-        Icon(painterResource(R.drawable.ic_expand_more), null, Modifier.size(ButtonDefaults.IconSize).rotate(turn))
+        Icon(painterResource(R.drawable.ic_expand_more), null, Modifier.size(ButtonDefaults.IconSize).turned(open))
     }
 }
 

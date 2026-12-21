@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:37]
+// LAST_UPDATED: [2026-12-21 Mon 13:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -26,6 +26,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.style.TextOverflow
 
 /*
@@ -138,12 +139,14 @@ internal fun rememberReveal(ready: Boolean): State<Float> {
 }
 
 /**
- * How far an arrow that opens something has turned: 180 degrees while [open], none while closed, on the
- * theme's default spatial spec. Read it while drawing (`graphicsLayer { rotationZ = … }`) where you can.
+ * An arrow that opens something, turned: 180 degrees while [open], none while closed, on the theme's default
+ * spatial spec. The turn is read while drawing, so nothing recomposes while the arrow turns.
  */
 @Composable
-internal fun rememberTurn(open: Boolean): State<Float> =
-    animateFloatAsState(if (open) 180f else 0f, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "turn")
+internal fun Modifier.turned(open: Boolean): Modifier {
+    val turn = animateFloatAsState(if (open) 180f else 0f, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "turn")
+    return graphicsLayer { rotationZ = turn.value }
+}
 
 /**
  * One line of text that cross-fades when it changes (a count, a button's words, a title a run changed),
