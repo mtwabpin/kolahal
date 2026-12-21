@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 20:22]
+// LAST_UPDATED: [2026-12-21 Mon 22:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -349,11 +349,11 @@ internal fun BoldText(
 private val LINES_FLOOR = 11.sp
 
 /**
- * A text that takes the lines its room has, as many as [maxLines]: in [style] while it fits, smaller
- * down to 11 sp when it doesn't, and cut with "…" only when it is too long even then. A short text
- * is one line in [style], as before. Its line height goes down with its size, so a smaller size has
- * room for more lines. A large stat's label ("Hydrogen · The most common element in the universe"),
- * a text card's quote in Plain and Tonal.
+ * A text that takes the lines its room has, as many as [maxLines]: in [style] while it fits,
+ * smaller down to [least] (11 sp) when it doesn't, and cut with "…" only when it is too long even
+ * then. A short text is one line in [style], as before. Its line height goes down with its size,
+ * so a smaller size has room for more lines. A large stat's label ("Hydrogen · The most common
+ * element in the universe"), a text card's quote in Plain and Tonal, a 4×1 match's caption.
  */
 @Composable
 internal fun FittedLines(
@@ -363,10 +363,11 @@ internal fun FittedLines(
     modifier: Modifier = Modifier,
     maxLines: Int = Int.MAX_VALUE,
     textAlign: TextAlign = TextAlign.Unspecified,
+    least: TextUnit = LINES_FLOOR,
 ) {
-    val auto = remember(style) {
-        val largest = style.fontSize.value.let { if (it.isNaN()) 14f else maxOf(it, LINES_FLOOR.value) }
-        TextAutoSize.StepBased(minFontSize = LINES_FLOOR, maxFontSize = largest.sp, stepSize = 1.sp)
+    val auto = remember(style, least) {
+        val largest = style.fontSize.value.let { if (it.isNaN()) 14f else maxOf(it, least.value) }
+        TextAutoSize.StepBased(minFontSize = least, maxFontSize = largest.sp, stepSize = 1.sp)
     }
     val scaled = remember(style) { style.lineHeightInEm() }
     Text(

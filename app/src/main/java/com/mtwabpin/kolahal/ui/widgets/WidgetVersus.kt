@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 16:45]
+// LAST_UPDATED: [2026-12-21 Mon 22:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -257,10 +257,11 @@ private fun OneTile(v: Versus) {
 
 /**
  * A 4×1: the rows, and at the end a status column with what the card says of the match: a whole
- * score, the badge, the caption on up to two lines, the script's footer (Plain and Tonal, as on
+ * score, the badge, the caption on up to three lines, the script's footer (Plain and Tonal, as on
  * every card's foot line) and the card's age. It is as wide as what it holds, and gone when it is
- * empty. The caption gives way where the column has no height for it, and the rows' small figures
- * where the names would be cut ([VersusWords.keep]).
+ * empty. The caption takes the lines the column has room for, smaller down to [CAPTION_LEAST] where
+ * it would be cut ([FittedLines]), and gives way where the column has no height even for one line.
+ * The rows' small figures give way where the names would be cut ([VersusWords.keep]).
  */
 @Composable
 private fun RowVersus(v: Versus) {
@@ -276,6 +277,9 @@ private fun RowVersus(v: Versus) {
     val wholeStyle = scoreStyle(v.bold, 18)
     val types = scoreTypes(v)
     val smallDp = linesDp(small)
+    // A caption line at its smallest size ([CAPTION_LEAST]): the line height goes down with the size.
+    val leastDp = if (small.fontSize.isSp && small.fontSize.value > CAPTION_LEAST.value)
+        kotlin.math.ceil(smallDp * CAPTION_LEAST.value / small.fontSize.value).toInt() else smallDp
     val badgeDp = linesDp(badgeStyle) + 2
     val wholeDp = linesDp(wholeStyle)
     val plan = remember(v.spec, v.width, v.height, age, footer, density, widths, types) {
@@ -302,8 +306,8 @@ private fun RowVersus(v: Versus) {
             val line = with(density) { lineDp(t) }
             v.scoreDp(widths, t) <= minOf(90f, row * 0.34f) && 2 * line + 2 + (if (v.bar) BAR_DP else 0) <= high
         }
-        fun captionLines(kept: Set<Part>) = VersusWords.captionLines(
-            high.toInt(), smallDp, 3, if (v.whole != null) wholeDp else 0,
+        fun captionLines(kept: Set<Part>, lineDp: Int = smallDp) = VersusWords.captionLines(
+            high.toInt(), lineDp, 3, if (v.whole != null) wholeDp else 0,
             if (Part.BADGE in kept && v.spec.badge != null) badgeDp else 0,
             if (age != null || footer != null) smallDp else 0,
         )
@@ -315,7 +319,8 @@ private fun RowVersus(v: Versus) {
                     (Part.BADGE !in kept || badgeDp <= high)
         }
         val (statusDp, row) = status(kept)
-        Plan(size(row), kept, statusDp, captionLines(kept))
+        // Kept where one line fits at its own size; as many lines as fit at the smallest.
+        Plan(size(row), kept, statusDp, if (captionLines(kept) > 0) captionLines(kept, leastDp) else 0)
     }
     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(v.zoneGap)) {
         val status = plan.statusDp > 0f
@@ -337,7 +342,11 @@ private fun RowVersus(v: Versus) {
                     v.whole?.let { Text(it, style = wholeStyle, color = scoreColor(v), maxLines = 1, overflow = TextOverflow.Ellipsis) }
                     v.spec.badge?.takeIf { Part.BADGE in plan.kept }?.let { CardBadge(it, roleColor(v.spec.base)) }
                     v.spec.line?.takeIf { Part.CAPTION in plan.kept && plan.captionLines > 0 }?.let {
-                        Text(cardText(it), style = small, color = c.muted, maxLines = plan.captionLines, overflow = TextOverflow.Ellipsis)
+                        // The room left under the rest: the caption gets smaller to fit it before it is cut.
+                        FittedLines(
+                            cardText(it), small, c.muted, Modifier.weight(1f, fill = false),
+                            maxLines = plan.captionLines, least = CAPTION_LEAST,
+                        )
                     }
                     if (footer != null) FooterRow(null, footer, age, c.muted, end = false, style = small)
                     else age?.let { FooterLine(it, color = c.muted, style = small) }
@@ -346,6 +355,9 @@ private fun RowVersus(v: Versus) {
         }
     }
 }
+
+/** The smallest a 4×1's caption gets to fit its lines ([FittedLines]), from labelSmall's 11 sp. */
+private val CAPTION_LEAST = 10.sp
 
 /** The bar under the rows with the room over it, in dp: a wave's container and 4 dp. */
 private const val BAR_DP = 14

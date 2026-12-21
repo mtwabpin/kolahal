@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 16:45]
+// LAST_UPDATED: [2026-12-21 Mon 22:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -287,16 +287,20 @@ class VersusWordsTest {
         )
     }
 
-    /** A 4×1's status column gives the caption two lines, one, or none. */
+    /** A 4×1's status column gives the caption three lines, two, one, or none. */
     @Test
     fun theStatusColumnGivesTheCaptionItsLines() {
         // 68 dp: the badge (18) and two caption lines (32), with 3 between.
         assertEquals(2, VersusWords.captionLines(68, 16, 3, 0, 18, 0))
+        // At the smallest size's 14 dp lines, three fit with the badge.
+        assertEquals(3, VersusWords.captionLines(68, 14, 3, 0, 18, 0))
         // With the age (16) too, one line.
         assertEquals(1, VersusWords.captionLines(68, 16, 3, 0, 18, 16))
         // With a whole score (22) as well, none: the caption gives way.
         assertEquals(0, VersusWords.captionLines(68, 16, 3, 22, 18, 16))
-        assertEquals(2, VersusWords.captionLines(68, 16, 3, 0, 0, 0))
+        // Alone, three, and never more.
+        assertEquals(3, VersusWords.captionLines(68, 16, 3, 0, 0, 0))
+        assertEquals(3, VersusWords.captionLines(200, 16, 3, 0, 0, 0))
     }
 
     /** The status column is as wide as its widest part, a caption's up to 110 dp, from 84 to 124 dp. */

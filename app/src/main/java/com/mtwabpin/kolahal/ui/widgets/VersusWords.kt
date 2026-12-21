@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 16:45]
+// LAST_UPDATED: [2026-12-21 Mon 22:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -269,12 +269,12 @@ internal object VersusWords {
     /**
      * How many lines a 4×1's status column gives the caption, [roomDp] high, with the rest it holds:
      * a whole score ([wholeDp]), the badge ([badgeDp]), the age and the footer ([ageDp]), each 0
-     * when absent, with [gapDp] between them. 2, 1, or 0: the caption gives way.
+     * when absent, with [gapDp] between them. 3, 2, 1, or 0: the caption gives way.
      */
     fun captionLines(roomDp: Int, lineDp: Int, gapDp: Int, wholeDp: Int, badgeDp: Int, ageDp: Int): Int {
         val others = listOf(wholeDp, badgeDp, ageDp).filter { it > 0 }
         val used = others.sum() + gapDp * others.size
-        return (2 downTo 1).firstOrNull { used + it * lineDp <= roomDp } ?: 0
+        return (3 downTo 1).firstOrNull { used + it * lineDp <= roomDp } ?: 0
     }
 
     /** A 4×1's status column is as wide as its badge, its age or a caption's line, between these, in dp. */
