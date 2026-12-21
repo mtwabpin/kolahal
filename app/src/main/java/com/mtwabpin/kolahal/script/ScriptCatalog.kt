@@ -509,8 +509,8 @@ class ScriptCatalog(private val context: Context) {
 
         private const val MAX_INDEX = 2L * 1024 * 1024
 
-        /** The repository's check allows 64 KB per script. */
-        private const val MAX_SCRIPT = 64L * 1024
+        /** The repository's check allows 64 KB per script (rules.mjs's MAX_BYTES). */
+        internal const val MAX_SCRIPT = 64L * 1024
         private val SHA = Regex("^[0-9a-f]{64}$")
 
         /**
