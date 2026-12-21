@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 15:27]
+// LAST_UPDATED: [2026-12-21 Mon 13:36]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -149,6 +149,19 @@ class ShaderPageTest {
         assertEquals(false, ShaderPage.play(once, "it doesn't compile", supported = true, screenReader = false))
         assertEquals(false, ShaderPage.play(once.copy(turnedOff = true), null, supported = true, screenReader = false))
         assertNull(ShaderPage.play(once, null, supported = true, screenReader = true))
+    }
+
+    /** With a screen reader on, a one-off's sheet says why it has no Play, where Play would be; nothing else does. */
+    @Test
+    fun aOneOffWithoutPlaySaysWhy() {
+        val once = bundled.copy(name = "hearts", code = "// @once 6\n$code")
+        fun line(row: ShaderRow, screenReader: Boolean) =
+            ShaderPage.noPlayLine(row, ShaderPage.play(row, null, supported = true, screenReader = screenReader))
+        assertEquals("One-off shaders don't play while a screen reader is on", line(once, screenReader = true))
+        assertNull(line(once, screenReader = false))
+        assertNull(line(once.copy(turnedOff = true), screenReader = false))
+        assertNull(line(bundled, screenReader = true))
+        assertNull(line(mine, screenReader = true))
     }
 
     /** Play in a one-off's sheet can be pressed where Play can, and for a turned-off one too, which is on again. */

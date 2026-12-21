@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 15:27]
+// LAST_UPDATED: [2026-12-21 Mon 13:36]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -117,6 +117,16 @@ internal object ShaderPage {
      */
     fun sheetPlays(row: ShaderRow, play: Boolean?, problem: String?, supported: Boolean): Boolean =
         play == true || (play == false && row.turnedOff && supported && problem == null)
+
+    /** What a one-off's sheet says in place of Play while a screen reader is on, where it doesn't play. */
+    const val NO_PLAY_WITH_SCREEN_READER = "One-off shaders don't play while a screen reader is on"
+
+    /**
+     * The line in place of Play at a one-off's sheet's foot: [NO_PLAY_WITH_SCREEN_READER] where it has no Play ([play]
+     * is null, as a screen reader is on). Null for one with Play, and for one that isn't a one-off.
+     */
+    fun noPlayLine(row: ShaderRow, play: Boolean?): String? =
+        if (row.meta.once != null && play == null) NO_PLAY_WITH_SCREEN_READER else null
 
     /** What a tap that plays a one-off says in battery saver, where it doesn't play. */
     const val NO_PLAY_IN_BATTERY_SAVER = "One-off shaders don't play in battery saver"

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 15:27]
+// LAST_UPDATED: [2026-12-21 Mon 13:36]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -257,7 +257,8 @@ internal fun SheetPlace(place: String, modifier: Modifier = Modifier, style: Tex
 
 /**
  * The foot of a shader's sheet, pinned near the thumb: Use, or Turn off for the one in use ([inUse]), or Play for a
- * one-off (the sheet closes and it plays over the page; with a screen reader on, nothing plays: no Play). Play can be
+ * one-off (the sheet closes and it plays over the page; with a screen reader on, nothing plays: no Play, and a line
+ * says so in its place). Play can be
  * pressed for a one-off that was turned off too, which plays and is on again ([ShaderPage.sheetPlays]). Then Edit
  * (its code in the editor; the sheet closes, as a script's sheet does). One that comes with Kolahal becomes yours
  * when it is saved.
@@ -321,6 +322,16 @@ private fun ShaderFoot(
                     modifier = full,
                 ) { Text("Use", style = ButtonDefaults.textStyleFor(size)) }
             }
+        } else ShaderPage.noPlayLine(row, play)?.let { why ->
+            // A one-off with no Play, as a screen reader is on: the line says why, where Play would be.
+            Text(
+                why,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .weight(1f)
+                    .align(Alignment.CenterVertically),
+            )
         }
         FilledTonalButton(
             onClick = { close { onEdit(row.name) } },
