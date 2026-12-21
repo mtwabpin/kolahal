@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:37]
+// LAST_UPDATED: [2026-12-21 Mon 13:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -1141,6 +1141,37 @@ class BackupAndLibraryTest {
         config.migrate()
         assertFalse(saved.contains(Keys.FONT_SIZE.key))
         assertEquals("amber", config[Keys.THEME])
+    }
+
+    /**
+     * A value of another kind than this phone holds under its name, in the files that come back as they are (only an
+     * edited file has one), is left out of a restore: read as the kind Kolahal keeps, it would break home at every
+     * start. A value of the same kind comes back.
+     */
+    @Test
+    fun aValueOfAnotherKindIsLeftOut() {
+        val launcher = Stores.LAUNCHER.open(context)
+        val was = launcher.all["intro_shown"]
+        launcher.edit().putBoolean("intro_shown", true).putBoolean("bk-switch", false).commit()
+        try {
+            @Suppress("UNCHECKED_CAST") val data = FullBackup.export(context).toMutableMap()
+            @Suppress("UNCHECKED_CAST") val files = (data["prefs"] as Map<String, Any?>).toMutableMap()
+            @Suppress("UNCHECKED_CAST") val saved = (files["launcher"] as? Map<String, Any?>).orEmpty()
+            files["launcher"] = saved + mapOf(
+                "intro_shown" to mapOf("s" to "true"),
+                "bk-switch" to mapOf("b" to true),
+            )
+            data["prefs"] = files
+            FullBackup.importRaw(context, data)
+            assertFalse(launcher.contains("intro_shown"))
+            assertFalse(launcher.getBoolean("intro_shown", false))
+            assertTrue(launcher.getBoolean("bk-switch", false))
+        } finally {
+            launcher.edit().apply {
+                if (was is Boolean) putBoolean("intro_shown", was) else remove("intro_shown")
+                remove("bk-switch")
+            }.commit()
+        }
     }
 
     /** The boot `@on boot` last fired for is this phone's: restored, an older one would read as a new boot. */

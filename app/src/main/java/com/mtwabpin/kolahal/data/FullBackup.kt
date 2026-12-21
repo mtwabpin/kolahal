@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 11:27]
+// LAST_UPDATED: [2026-12-21 Mon 13:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -227,13 +227,31 @@ object FullBackup {
             }
         }
 
+    /** The tag [exportPrefs] gives [value]: `s` for text. */
+    private fun tagOf(value: Any?): String = when (value) {
+        is Boolean -> "b"
+        is Int -> "i"
+        is Long -> "l"
+        is Float -> "f"
+        is Set<*> -> "set"
+        else -> "s"
+    }
+
+    /** The tag [importPrefs] reads [tagged] by: the first of [TYPED] it has, else `s`. */
+    private fun tagIn(tagged: Map<*, *>): String = listOf("b", "i", "l", "f", "set").firstOrNull { it in tagged } ?: "s"
+
     private fun importPrefs(context: Context, prefs: Stores.Prefs, entries: Map<*, *>) {
+        val file = prefs.open(context)
+        // A value of another kind than this phone holds under the key (only an edited file has one) is left out:
+        // Kolahal reads each key as one kind, and Android throws for another, at every start.
+        val kinds = file.all.mapValues { (_, v) -> tagOf(v) }
         // Use commit, not apply, because the app restarts right after a restore.
-        prefs.open(context).edit(commit = true) {
+        file.edit(commit = true) {
             clear()
             entries.forEach { (k, tagged) ->
                 val key = k?.toString() ?: return@forEach
                 val m = tagged as? Map<*, *> ?: return@forEach
+                if (kinds[key]?.let { it != tagIn(m) } == true) return@forEach
                 when {
                     "b" in m -> putBoolean(key, m["b"] == true)
                     "i" in m -> putInt(key, (m["i"] as? Number)?.toInt() ?: 0)
