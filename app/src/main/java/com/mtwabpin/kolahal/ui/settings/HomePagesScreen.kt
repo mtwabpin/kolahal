@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 18:08]
+// LAST_UPDATED: [2026-12-21 Mon 15:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -48,6 +48,7 @@ import com.mtwabpin.kolahal.data.HomeOrder
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.GuiListPage
+import com.mtwabpin.kolahal.ui.keepPlace
 import com.mtwabpin.kolahal.ui.PageBack
 import com.mtwabpin.kolahal.ui.PageHint
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
@@ -108,6 +109,7 @@ internal fun HomePagesScreen(vm: TerminalViewModel) {
         } ?: return
         val half = under.offset + under.size / 2f
         if (if (under.index < item.index) middle > half else middle < half) return
+        list.keepPlace(item.index, under.index)
         move(from, under.index)
         offset.floatValue += item.offset - under.offset
         haptics.play(Haptic.STEP)
