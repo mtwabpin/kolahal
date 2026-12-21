@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 07:48]
+// LAST_UPDATED: [2026-12-21 Mon 13:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -386,6 +386,16 @@ internal object PluginPageStack {
     const val MAX_DEPTH = 4
 
     /**
+     * The most the pages kept across a restart take in the window's saved state, the page that shows
+     * and those under it together ([saved]): as much as one page of [PageParser.MAX_BYTES] may take
+     * there. Android hands a window's saved state over in a buffer of 1 MB that the whole app shares.
+     */
+    const val SAVED_BYTES = PageParser.MAX_BYTES * 2
+
+    /** What [text] takes in a saved state, where a string is kept in two bytes a character. */
+    private fun savedBytes(text: String): Int = text.length * 2
+
+    /**
      * The page that a tap with `page = "plugin"` and [args] on [top] opens over it: loading, for the
      * same plugin and widget. [top] goes under it as it shows, waiting for no run. At [MAX_DEPTH] the
      * new page takes [top]'s place instead.
@@ -441,17 +451,17 @@ internal object PluginPageStack {
     /**
      * The pages under [state] as words, for the pages' window to keep: three for each page, its args,
      * its page ([PageJson]) and when it was shown, the first page first. The pages nearest [state]
-     * are kept while together they are [PageParser.MAX_BYTES] at most, as much as one page may be: a
+     * are kept while they and [state]'s own page take [SAVED_BYTES] at most in the saved state: a
      * page farther down is left out, with those under it, and Back on the last one kept leaves.
      */
     fun saved(state: PluginPageState): ArrayList<String> {
-        var bytes = 0
+        var bytes = state.page?.let { savedBytes(PageJson.encode(it)) } ?: 0
         val pages = ArrayList<List<String>>()
         for (under in state.under.asReversed()) {
             val page = under.page ?: break
             val json = PageJson.encode(page)
-            bytes += json.toByteArray().size
-            if (bytes > PageParser.MAX_BYTES) break
+            bytes += savedBytes(json)
+            if (bytes > SAVED_BYTES) break
             pages.add(listOf(under.args, json, under.shownAt.toString()))
         }
         return pages.asReversed().flatMapTo(ArrayList()) { it }

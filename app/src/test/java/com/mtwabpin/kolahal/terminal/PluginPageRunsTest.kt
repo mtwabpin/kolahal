@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:42]
+// LAST_UPDATED: [2026-12-21 Mon 13:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -336,17 +336,27 @@ class PluginPageRunsTest {
     }
 
     /**
-     * The pages under are kept while together they are as much as one page may be at most: the ones
-     * nearest the page that shows first. Then Back on the last one kept leaves.
+     * The pages under are kept while they and the page that shows take as much as one page may take
+     * in the saved state, two bytes a character: the ones nearest the page that shows first. Then Back
+     * on the last one kept leaves.
      */
     @Test
     fun thePagesKeptAreAsMuchAsOnePageAtMost() {
-        // The words are in a page twice, as its title and its card: two such pages fit, three do not.
+        // The words are in a page twice, as its title and its card: a page of them takes almost half
+        // of what may be kept.
         val big = "x".repeat(PageParser.MAX_BYTES / 4 - 1_000)
-        var top = page(big)
-        repeat(3) { i -> top = PluginPageStack.push(top, "page ${i + 2}").copy(page = page(big).page, busy = false) }
-        val saved = PluginPageStack.saved(top)
-        assertEquals("two of the three pages under", 6, saved.size)
-        assertEquals(listOf("page 2", "page 3"), listOf(saved[0], saved[3]))
+        fun stack(shown: String): PluginPageState {
+            var top = page(big)
+            repeat(2) { i -> top = PluginPageStack.push(top, "page ${i + 2}").copy(page = page(big).page, busy = false) }
+            return PluginPageStack.push(top, "page 4").copy(page = page(shown).page, busy = false)
+        }
+        // Under a page as big, one of the three pages under fits.
+        val underBig = PluginPageStack.saved(stack(big))
+        assertEquals("one of the three pages under", 3, underBig.size)
+        assertEquals("page 3", underBig[0])
+        // Under a small page, two fit, and three do not.
+        val underSmall = PluginPageStack.saved(stack("Top"))
+        assertEquals("two of the three pages under", 6, underSmall.size)
+        assertEquals(listOf("page 2", "page 3"), listOf(underSmall[0], underSmall[3]))
     }
 }
