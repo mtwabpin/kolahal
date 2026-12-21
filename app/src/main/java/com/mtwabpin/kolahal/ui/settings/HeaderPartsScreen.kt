@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 14:00]
+// LAST_UPDATED: [2026-12-21 Mon 14:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -52,6 +52,7 @@ import com.mtwabpin.kolahal.terminal.HeaderFigures
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.AccessNeeded
 import com.mtwabpin.kolahal.ui.DragEdgeScroll
+import com.mtwabpin.kolahal.ui.keepPlace
 import com.mtwabpin.kolahal.ui.animatedItem
 import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.GuiListPage
@@ -246,6 +247,7 @@ internal fun HeaderPartsScreen(vm: TerminalViewModel) {
         // so a small row moved above a tall one would still overlap it and move back again.
         val half = under.offset + under.size / 2f
         if (if (under.index < item.index) middle > half else middle < half) return
+        list.keepPlace(item.index, under.index)
         save(HeaderArrangement.move(rows, item.index, under.index))
         offset.floatValue += item.offset - under.offset
         haptics.play(Haptic.STEP)

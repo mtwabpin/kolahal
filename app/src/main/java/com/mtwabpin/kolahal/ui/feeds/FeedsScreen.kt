@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 14:00]
+// LAST_UPDATED: [2026-12-21 Mon 14:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
@@ -105,6 +105,7 @@ import com.mtwabpin.kolahal.ui.animatedItem
 import com.mtwabpin.kolahal.ui.ConfirmDialog
 import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.DragEdgeScroll
+import com.mtwabpin.kolahal.ui.keepPlace
 import com.mtwabpin.kolahal.ui.EmptyNote
 import com.mtwabpin.kolahal.ui.ErrorTextButton
 import com.mtwabpin.kolahal.ui.FeatureTabs
@@ -449,6 +450,7 @@ private fun FeedListPage(
         if (if (under.index < item.index) middle > half else middle < half) return
         val to = ids.indexOf(under.key as Long)
         if (to < 0) return
+        list.keepPlace(item.index, under.index)
         order = ids.toMutableList().apply { add(to, removeAt(from)) }
         offset.floatValue += item.offset - under.offset
         haptics.play(Haptic.STEP)

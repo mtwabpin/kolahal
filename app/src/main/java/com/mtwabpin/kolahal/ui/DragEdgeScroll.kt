@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 14:00]
+// LAST_UPDATED: [2026-12-21 Mon 14:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -12,6 +12,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.isActive
 
 /**
  * While a row of [list] is held in a drag, the list scrolls when the row is near its top or bottom
@@ -20,7 +22,7 @@ import androidx.compose.ui.unit.dp
  * - Within 56 dp of an edge the list moves 6 dp a frame. What it scrolls goes into the row's
  *   [offset] from where the list lays it out, so the row stays under the finger.
  * - Every frame it runs [follow], the screen's step that moves the row past the one under it: a move
- *   can wait for the list to lay out the last one.
+ *   can wait for the list to lay out the last one. That step calls [keepPlace] before it moves a row.
  */
 @Composable
 internal fun DragEdgeScroll(list: LazyListState, held: () -> Any?, offset: MutableFloatState, follow: () -> Unit) {
@@ -42,8 +44,26 @@ internal fun DragEdgeScroll(list: LazyListState, held: () -> Any?, offset: Mutab
                 top < info.viewportStartOffset + edge -> -step
                 else -> 0f
             }
-            if (by != 0f) offset.floatValue += list.scrollBy(by)
+            // A move's [keepPlace] cancels a scroll under way: this frame's step then moves nothing.
+            if (by != 0f) offset.floatValue += try {
+                list.scrollBy(by)
+            } catch (e: CancellationException) {
+                if (!isActive) throw e
+                0f
+            }
             follows()
         }
+    }
+}
+
+/**
+ * Before the row at list index [from] trades places with the one at [to] in a drag: a lazy list keeps
+ * its first visible row where it is, by its key, so a move of that row (the held one, or the one it
+ * passes, as it does going up while the list scrolls) would carry the whole list along and leave the
+ * held row behind the finger. The list is asked to stay at its place instead, for that layout.
+ */
+internal fun LazyListState.keepPlace(from: Int, to: Int) {
+    if (from == firstVisibleItemIndex || to == firstVisibleItemIndex) {
+        requestScrollToItem(firstVisibleItemIndex, firstVisibleItemScrollOffset)
     }
 }

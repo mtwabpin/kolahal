@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 14:00]
+// LAST_UPDATED: [2026-12-21 Mon 14:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.todo
 
@@ -112,6 +112,7 @@ import com.mtwabpin.kolahal.ui.ComposerAdd
 import com.mtwabpin.kolahal.ui.ComposerSearch
 import com.mtwabpin.kolahal.ui.DayPickDialog
 import com.mtwabpin.kolahal.ui.DragEdgeScroll
+import com.mtwabpin.kolahal.ui.keepPlace
 import com.mtwabpin.kolahal.ui.DockedComposerBar
 import com.mtwabpin.kolahal.ui.composerTextPadding
 import com.mtwabpin.kolahal.ui.home.rememberToday
@@ -305,6 +306,7 @@ private fun TodoList(vm: TodoViewModel, snackbar: SnackbarHostState, onClose: ()
         if (under.index - item.index != to - from) return
         val half = under.offset + under.size / 2f
         if (if (under.index < item.index) middle > half else middle < half) return
+        list.keepPlace(item.index, under.index)
         dragOrder = order.toMutableList().apply { add(to, removeAt(from)) }
         offset.floatValue += item.offset - under.offset
         haptics.play(Haptic.STEP)
