@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:59]
+// LAST_UPDATED: [2026-12-21 Mon 14:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -30,7 +30,7 @@ import java.util.TimeZone
 
 /**
  * The todo store: Undo of a delete, and of a change, puts a todo back with its id, its state and its place; your own
- * order, pins and the sort; a todo's reminder following it; the update to version 13; a backup.
+ * order, pins and the sort; a todo's reminder following it, its alarm too; the update to version 13; a backup.
  */
 @RunWith(AndroidJUnit4::class)
 class TodoStoreTest {
@@ -156,6 +156,8 @@ class TodoStoreTest {
             LocalDateTime.of(day, LocalTime.of(10, 0)).atZone(zone).toInstant().toEpochMilli(),
             reminderOf(text).single().at,
         )
+        val first = reminderOf(text).single()
+        assertTrue("its alarm isn't set", reminderAlarmSet(context, first.id))
 
         // Its time moves the reminder; its text goes with it.
         store.update(id, TodoStore.Fields("$text, again", dueDay = day, dueTime = LocalTime.of(11, 30), remind = true))
@@ -164,15 +166,21 @@ class TodoStoreTest {
             LocalDateTime.of(day, LocalTime.of(11, 30)).atZone(zone).toInstant().toEpochMilli(),
             reminderOf("$text, again").single().at,
         )
+        // The new one has its alarm; the old one's is canceled.
+        assertTrue("the new alarm isn't set", reminderAlarmSet(context, reminderOf("$text, again").single().id))
+        assertFalse("the old alarm is still set", reminderAlarmSet(context, first.id))
         store.edit(id, text)
         assertEquals(1, reminderOf(text).size)
         assertTrue(reminderOf("$text, again").isEmpty())
 
         // Done cancels it; open again makes it again.
+        val before = reminderOf(text).single()
         assertTrue(store.mark(id, true))
         assertTrue(reminderOf(text).isEmpty())
+        assertFalse("the alarm is still set", reminderAlarmSet(context, before.id))
         store.setDone(id, false)
         assertEquals(1, reminderOf(text).size)
+        assertTrue("its alarm isn't set", reminderAlarmSet(context, reminderOf(text).single().id))
 
         // A delete cancels it; Undo makes it again.
         val kept = store.take(id)!!

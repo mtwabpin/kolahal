@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:59]
+// LAST_UPDATED: [2026-12-21 Mon 14:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reminders
 
@@ -34,6 +34,7 @@ import com.mtwabpin.kolahal.productivity.ReminderScheduler
 import com.mtwabpin.kolahal.productivity.ReminderStore
 import com.mtwabpin.kolahal.gone
 import com.mtwabpin.kolahal.productivity.TodoStore
+import com.mtwabpin.kolahal.productivity.reminderAlarmSet
 import com.mtwabpin.kolahal.stays
 import com.mtwabpin.kolahal.terminal.RemindersViewModel
 import com.mtwabpin.kolahal.waitFor
@@ -42,6 +43,7 @@ import com.mtwabpin.kolahal.waitForText
 import com.mtwabpin.kolahal.waitUntil
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -59,7 +61,8 @@ import java.time.ZoneId
  * edit sheet on the reminder's own chips; and the actions: swipes to snooze and to delete with
  * Undo, and the long-press sheet. Past: there only with history, folded until a tap opens it, a
  * handled one dimmed, Remind again on a tap, the swipes, the long-press sheet, and Clear history
- * with Undo. Reminders of the test, and past ones, hold [MARK].
+ * with Undo. Adding, editing, snoozing, Undo and Remind again set the reminder's alarm, and a delete
+ * cancels it. Reminders of the test, and past ones, hold [MARK].
  */
 @RunWith(AndroidJUnit4::class)
 class RemindersScreenTest {
@@ -119,6 +122,9 @@ class RemindersScreenTest {
 
     private fun mine() = store.all().filter { MARK in it.text }
 
+    /** Whether reminder [id]'s alarm is set ([reminderAlarmSet]). */
+    private fun alarmSet(id: Long) = reminderAlarmSet(app, id)
+
     private fun show() {
         vm = vms.reminders(app)
         compose.setContent { RemindersScreen(vm, onClose = {}) }
@@ -168,6 +174,7 @@ class RemindersScreenTest {
         val r = mine().single()
         assertTrue("due at ${r.at}", r.at in before + 14 * 60_000L..System.currentTimeMillis() + 15 * 60_000L)
         assertEquals(null, r.repeat)
+        waitUntil("its alarm") { alarmSet(r.id) }
         compose.waitForText("$MARK tea")
         // Under Today: the heading is above it, and its row is before Tomorrow's, if there is one.
         val today = compose.onNodeWithText("Today").fetchSemanticsNode().boundsInRoot
@@ -423,6 +430,8 @@ class RemindersScreenTest {
         waitUntil("edited") {
             store.byId(r.id)?.let { it.text == "$MARK new words" && it.at in before + 59 * 60_000L..System.currentTimeMillis() + 60 * 60_000L } == true
         }
+        // Set up with no alarm: the edit sets it.
+        waitUntil("its alarm") { alarmSet(r.id) }
         compose.waitForText("$MARK new words")
     }
 
@@ -446,15 +455,19 @@ class RemindersScreenTest {
     @Test
     fun deleteFromTheSheetAndUndo() {
         val r = store.add(System.currentTimeMillis() + 2 * 3_600_000L, "$MARK to delete")
+        ReminderScheduler.schedule(app, r)
+        assertTrue("no alarm to start from", alarmSet(r.id))
         show()
         compose.waitForText("$MARK to delete")
         rowMenu("$MARK to delete", "Delete")
         waitUntil("deleted") { store.byId(r.id) == null }
+        assertFalse("its alarm is still set", alarmSet(r.id))
         compose.waitFor("the row goes") { compose.gone("$MARK to delete") }
         compose.waitForText("Deleted reminder: $MARK to delete")
         compose.onNodeWithText("Undo").performClick()
         // Back with its id and its time.
         waitUntil("back after Undo") { store.byId(r.id) == r }
+        waitUntil("its alarm, set again") { alarmSet(r.id) }
         compose.waitForText("$MARK to delete")
     }
 
@@ -467,6 +480,7 @@ class RemindersScreenTest {
         compose.waitForText("$MARK later")
         rowMenu("$MARK later", "Snooze 1 h")
         waitUntil("snoozed") { store.byId(r.id)?.at == at + 60 * 60_000L }
+        waitUntil("its alarm") { alarmSet(r.id) }
     }
 
     /** A short swipe to the right snoozes it 10 minutes, and the row stays. */
@@ -481,20 +495,25 @@ class RemindersScreenTest {
         }
         waitUntil("snoozed") { store.byId(r.id)?.at == at + 10 * 60_000L }
         compose.waitForText("$MARK swipe snooze")
+        waitUntil("its alarm") { alarmSet(r.id) }
     }
 
     /** A long swipe to the left deletes it, with Undo. */
     @Test
     fun swipeLeftDeletesAndUndoPutsItBack() {
         val r = store.add(System.currentTimeMillis() + 2 * 3_600_000L, "$MARK swipe delete")
+        ReminderScheduler.schedule(app, r)
+        assertTrue("no alarm to start from", alarmSet(r.id))
         show()
         compose.waitForText("$MARK swipe delete")
         compose.onNodeWithTag("reminder-${r.id}").performTouchInput { swipeLeft(startX = right - 10f, endX = left + 10f) }
         waitUntil("deleted") { store.byId(r.id) == null }
+        assertFalse("its alarm is still set", alarmSet(r.id))
         compose.waitForText("Deleted reminder: $MARK swipe delete")
         compose.onNodeWithText("Undo").performClick()
         waitUntil("back after Undo") { store.byId(r.id) == r }
         compose.waitForText("$MARK swipe delete")
+        waitUntil("its alarm, set again") { alarmSet(r.id) }
     }
 
     /** A swipe to the left that stops short of a third deletes nothing. */
@@ -603,6 +622,7 @@ class RemindersScreenTest {
         tap("reminder-again-when-in15")
         compose.onNodeWithTag("reminder-again-save").performClick()
         waitUntil("set again") { mine().any { it.text == "$MARK call back" } }
+        waitUntil("its alarm") { alarmSet(mine().single { it.text == "$MARK call back" }.id) }
         waitUntil("handled") { store.pastById(p.id)?.handled == true }
     }
 
