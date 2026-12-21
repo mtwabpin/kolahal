@@ -1,7 +1,7 @@
 -- @title Decode
 -- @desc Text that scrambles and settles in waves over the whole screen, as decode does, written as a plugin
 -- @author Kolahal
--- @version 1.1
+-- @version 1.2
 -- @command
 -- @usage [<text>]
 -- @uses tty
