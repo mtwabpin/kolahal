@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:52]
+// LAST_UPDATED: [2026-12-21 Mon 13:50]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.usage
 
@@ -58,9 +58,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
-import com.mtwabpin.kolahal.apps.AppRepository
 import com.mtwabpin.kolahal.ui.arrival
 import com.mtwabpin.kolahal.ui.home.AppIcons
+import com.mtwabpin.kolahal.ui.installedIcon
+import com.mtwabpin.kolahal.ui.keptIcon
 import com.mtwabpin.kolahal.ui.widgets.olderBars
 import com.mtwabpin.kolahal.usage.AndroidBuckets
 import com.mtwabpin.kolahal.usage.BucketEvents
@@ -338,8 +339,11 @@ private fun Key(color: Color, name: String) {
     }
 }
 
-/** Icons of packages, by package and size: an app without a launcher entry (a system app) has none in [AppIcons]. */
-private val packageIcons = LruCache<String, ImageBitmap>(64)
+/**
+ * Android's default app icon, by package and size, for the packages Kolahal can't see. Those it sees installed are
+ * kept by [installedIcon] ([keptIcon]).
+ */
+private val unseenIcons = LruCache<String, ImageBitmap>(64)
 
 /**
  * The icon of the package [pkg] at [size]: the app list's icon ([AppIcons]) where the app has one,
@@ -350,7 +354,7 @@ private val packageIcons = LruCache<String, ImageBitmap>(64)
 internal fun PackageIcon(pkg: String, size: Dp, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val px = with(LocalDensity.current) { size.roundToPx() }.coerceAtLeast(1)
-    val icon by produceState<ImageBitmap?>(packageIcons.get("$pkg@$px"), pkg, px) {
+    val icon by produceState<ImageBitmap?>(keptIcon(pkg, px) ?: unseenIcons.get("$pkg@$px"), pkg, px) {
         if (value == null) value = withContext(Dispatchers.IO) { loadIcon(context.applicationContext, pkg, px) }
     }
     val bitmap = icon
@@ -361,23 +365,10 @@ internal fun PackageIcon(pkg: String, size: Dp, modifier: Modifier = Modifier) {
 
 private fun loadIcon(context: Context, pkg: String, px: Int): ImageBitmap? {
     val key = "$pkg@$px"
-    packageIcons.get(key)?.let { return it }
-    val icon = installedIcon(context, pkg, px)
-        // A package Kolahal can't see (no launcher entry, hidden by package visibility): Android's default icon.
-        ?: runCatching { context.packageManager.defaultActivityIcon.toBitmap(px, px).asImageBitmap() }.getOrNull()
-    if (icon != null) packageIcons.put(key, icon)
+    installedIcon(context, pkg, px)?.let { return it }
+    unseenIcons.get(key)?.let { return it }
+    // A package Kolahal can't see (no launcher entry, hidden by package visibility): Android's default icon.
+    val icon = runCatching { context.packageManager.defaultActivityIcon.toBitmap(px, px).asImageBitmap() }.getOrNull()
+    if (icon != null) unseenIcons.put(key, icon)
     return icon
-}
-
-/**
- * The icon of the package [pkg] at [px] pixels where Kolahal sees it installed, as [PackageIcon]
- * draws it: the app list's icon ([AppIcons], with a work or private space app's badge), the
- * personal app's where several profiles have it ([AppRepository.byPackage]), else Android's icon
- * for the package. Null for a package that isn't installed, or that Kolahal can't see (an app of a
- * locked private space, one hidden by package visibility). It blocks: call it off the main thread.
- */
-internal fun installedIcon(context: Context, pkg: String, px: Int): ImageBitmap? {
-    val entry = runCatching { AppRepository.get(context).byPackage()[pkg] }.getOrNull()
-    return entry?.let { AppIcons.load(context, it, px) }
-        ?: runCatching { context.packageManager.getApplicationIcon(pkg).toBitmap(px, px).asImageBitmap() }.getOrNull()
 }

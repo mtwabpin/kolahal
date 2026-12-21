@@ -1,8 +1,7 @@
-// LAST_UPDATED: [2026-12-18 Fri 16:19]
+// LAST_UPDATED: [2026-12-21 Mon 13:50]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
-import android.util.LruCache
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -34,7 +33,8 @@ import com.mtwabpin.kolahal.ui.home.PicturePlace
 import com.mtwabpin.kolahal.ui.home.colorOf
 import com.mtwabpin.kolahal.ui.home.pictureDraw
 import com.mtwabpin.kolahal.ui.home.rememberWebImage
-import com.mtwabpin.kolahal.ui.usage.installedIcon
+import com.mtwabpin.kolahal.ui.installedIcon
+import com.mtwabpin.kolahal.ui.keptIcon
 import com.mtwabpin.kolahal.widgets.WidgetSpec
 import java.text.BreakIterator
 import kotlinx.coroutines.Dispatchers
@@ -207,9 +207,6 @@ private fun RowPictureBox(
 /** What loading a row's app icon gave: its [icon], or null for an app that isn't there ([RowAppIcon]). */
 private class AppIconLoad(val icon: ImageBitmap?)
 
-/** The app icons rows drew last, by package and size: a card drawn again shows them at once. */
-private val rowAppIcons = LruCache<String, ImageBitmap>(64)
-
 /**
  * The icon of the app [pkg], a row's `app`, [side] across, as Usage draws an app's
  * ([installedIcon]): the app list's icon, with the badge of a work or private space app, the
@@ -223,9 +220,10 @@ private fun RowAppIcon(row: WidgetSpec.Row, pkg: String, side: Dp, shape: Shape,
     val context = LocalContext.current
     val px = with(LocalDensity.current) { side.roundToPx() }.coerceAtLeast(1)
     val key = "$pkg@$px"
-    val load by produceState(rowAppIcons.get(key)?.let { AppIconLoad(it) }, key) {
+    // The icons Usage reads too, kept once ([keptIcon]): a card drawn again shows them at once.
+    val load by produceState(keptIcon(pkg, px)?.let { AppIconLoad(it) }, key) {
         if (value == null) value = withContext(Dispatchers.IO) {
-            AppIconLoad(installedIcon(context.applicationContext, pkg, px)?.also { rowAppIcons.put(key, it) })
+            AppIconLoad(installedIcon(context.applicationContext, pkg, px))
         }
     }
     val icon = load?.icon
