@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:42]
+// LAST_UPDATED: [2026-12-21 Mon 13:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -1055,7 +1055,7 @@ private fun AppChip(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .heightIn(min = Term.chipHeight.dp)
-            .alpha(if (quiet) 0.45f else 1f)
+            .alpha(if (quiet) QUIET_ALPHA else 1f)
             .background(color.copy(alpha = 0.10f), RoundedCornerShape(4.dp))
             // The press ripple keeps to the chip's rounded corners.
             .clip(RoundedCornerShape(4.dp))

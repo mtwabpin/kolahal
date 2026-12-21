@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:42]
+// LAST_UPDATED: [2026-12-21 Mon 13:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -1401,7 +1401,7 @@ private fun SelectorRow(
                         c,
                         count
                     ) != index
-                alpha = (if (quiet) 0.45f else 1f) * (if (faded) 1f - 0.6f * dim() else 1f)
+                alpha = (if (quiet) QUIET_ALPHA else 1f) * (if (faded) 1f - 0.6f * dim() else 1f)
             }
             // A magnified row grows from its start ([SelectorEdge.rowStart]). So it gets the list's width divided by
             // its scale: magnified, it still ends at the list's edge, and a long name ends with "…" earlier. Only a

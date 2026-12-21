@@ -287,7 +287,7 @@ private fun AppRow(app: AppEntry, index: Int, count: Int, onClick: () -> Unit, o
         leadingContent = { AppIcon(app, ROW_ICON) },
         modifier = Modifier
             .fillMaxWidth()
-            .graphicsLayer { alpha = if (app.profile.quiet) 0.45f else 1f }
+            .graphicsLayer { alpha = if (app.profile.quiet) QUIET_ALPHA else 1f }
             .testTag("apps-app ${app.key}"),
     ) { Text(app.label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
 }
@@ -309,7 +309,7 @@ private fun AppCell(app: AppEntry, modifier: Modifier, onClick: () -> Unit, onLo
         modifier = modifier
             .clip(MaterialTheme.shapes.large)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick, onLongClickLabel = "Show the menu")
-            .graphicsLayer { alpha = if (app.profile.quiet) 0.45f else 1f }
+            .graphicsLayer { alpha = if (app.profile.quiet) QUIET_ALPHA else 1f }
             .padding(horizontal = 4.dp, vertical = 8.dp)
             .testTag("apps-app ${app.key}"),
     ) {

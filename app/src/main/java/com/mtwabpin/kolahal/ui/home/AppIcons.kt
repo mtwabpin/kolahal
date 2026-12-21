@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:37]
+// LAST_UPDATED: [2026-12-21 Mon 13:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -39,6 +39,9 @@ import com.mtwabpin.kolahal.ui.theme.Term
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
+
+/** How faint an app of a paused profile (work apps off) is, in every list of apps. */
+internal const val QUIET_ALPHA = 0.45f
 
 /**
  * App icons for the suggestions (`suggestions.icons`), the app selector's list (`selector.icons`) and the

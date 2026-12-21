@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 19:05]
+// LAST_UPDATED: [2026-12-21 Mon 13:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -171,7 +171,7 @@ private fun SuggestionRow(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = Term.chipHeight.dp)
-            .alpha(if (s is Suggestion.App && s.app.profile.quiet) 0.45f else 1f)
+            .alpha(if (s is Suggestion.App && s.app.profile.quiet) QUIET_ALPHA else 1f)
             .background(if (first) color.copy(alpha = 0.16f) else Color.Transparent)
             .combinedClickable(
                 onClick = { onPick(s) },
@@ -381,7 +381,7 @@ private fun SuggestionChip(s: Suggestion, onPick: (Suggestion) -> Unit, icons: B
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .heightIn(min = Term.chipHeight.dp)
-                .alpha(if (s is Suggestion.App && s.app.profile.quiet) 0.45f else 1f)
+                .alpha(if (s is Suggestion.App && s.app.profile.quiet) QUIET_ALPHA else 1f)
                 // Fill the chip that Enter acts on (the first one, when Enter acts on it), so the user can see it.
                 .background(
                     if (s.enter) color.copy(alpha = 0.18f) else Color.Transparent,
