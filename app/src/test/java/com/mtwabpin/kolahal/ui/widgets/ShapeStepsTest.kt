@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 22:51]
+// LAST_UPDATED: [2026-12-21 Mon 23:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -281,8 +281,11 @@ class ShapeStepsTest {
         assertTrue(bottom > 0.98f)
         val burst = ShapeSteps.lobeCorners(List(12) { true }, 0.3f, 1.25, 16)
         val (burstTop, burstBottom) = ShapeSteps.bodySpan(burst)
-        assertTrue("top $burstTop", burstTop in 0.15f..0.25f)
-        assertTrue("bottom $burstBottom", burstBottom in 0.75f..0.85f)
+        // Its body ends at the notches beside the points that stand out sideways (45 degrees round from the top and
+        // the bottom, 0.3 out: 0.21 over and under the middle), not at the ones beside the top and bottom points: past those
+        // notches the points either side reach further, so a line across there cuts the shape in pieces.
+        assertTrue("top $burstTop", burstTop in 0.27f..0.31f)
+        assertTrue("bottom $burstBottom", burstBottom in 0.69f..0.73f)
         // A shape whose middle is two pieces has no body: the fill goes by the box.
         val twoLegs = floatArrayOf(0f, 0f, 1f, 0f, 1f, 1f, 0.6f, 1f, 0.6f, 0.3f, 0.4f, 0.3f, 0.4f, 1f, 0f, 1f)
         assertEquals(0f to 1f, ShapeSteps.bodySpan(twoLegs))
