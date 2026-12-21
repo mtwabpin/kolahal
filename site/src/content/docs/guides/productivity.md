@@ -58,6 +58,8 @@ todo clear                # delete all finished items
 
 `gui todo` opens your todo list in a window of its own, with its own card in Recents, as a separate
 app's would be. Going home leaves it open: switch back to it from Recents, or with `gui todo` again.
+`gui todo 2` opens it on the page of item 2, as `todo` numbers them, and `gui todo #12` on the todo
+with that id.
 
 - **Add a todo** is in the bar at the bottom, under the list, with a round **Add** at its end. Type in
   it and press Enter or **Add** to add an item. A long todo wraps over up to four lines as you type; a todo is one
@@ -69,48 +71,65 @@ app's would be. Going home leaves it open: switch back to it from Recents, or wi
   **#work**. Tap it for a menu of **All tags** and each tag, with its count of open todos. Pick one
   and the list shows only that tag's todos: pinned ones first, **Done** after. A todo you add then
   gets that tag. Your choice is remembered; **All tags** shows every todo again.
-- Pinned todos come first, each with a pin. Then the others, in your own order: drag one by its
-  handle at the row's end to move it. Then **Done** with the count of finished ones, folded: tap it
-  to show them, struck through.
+- Pinned todos come first, each with a pin. Then the others, in your own order. Then **Done** with
+  the count of finished ones, folded: tap it to show them, struck through.
 - A todo's text wraps. Its date shows as a chip at the end of it: **Today**, **Tomorrow**, **Fri 19 Dec**,
   with the time if it has one (**Today 18:30**) and a bell if it has a reminder. From **Yesterday**
   back, the chip is in the error color. Its tags follow as small chips outlined in the
   theme's color. The first two lines of its description show under it, dimmed.
-- Tap an item to tick or untick it. Long-press it for its menu:
+- The checkbox at the start of a row ticks or unticks the todo. Tap anywhere else on the row to
+  open the [todo's page](#a-todos-page). Long-press it for its menu:
   - **Pin to top**, or **Unpin**.
   - **Set date…** opens the calendar. **Clear** takes the date away.
-  - **Edit** opens the edit sheet, below.
-  - **Move up** and **Move down** move it one place, as a drag does. With TalkBack, each row has them
-    as actions too.
   - **Delete** shows **Undo** for a while. Undo brings the todo back in its place, with its reminder.
+- With TalkBack, the checkbox is its own item, named by the todo ("Mark buy milk done"), and each
+  row has **Move up** and **Move down** as actions while the list is in your own order.
 - **Sort** (in the title row) has **Custom**, your own order, and **By due date**: todos with a date
   first, the soonest first, so overdue ones are at the top; then those without one, in your order.
   Pinned todos stay on top in both. Your choice is remembered, and the Todos widget, the `todo`
-  command's numbers and plugins follow it. While it is **By due date**, rows have no handle.
+  command's numbers and plugins follow it.
 - **Search todos** (the search icon, in the title row) turns the bar at the bottom into a search: it keeps
   the todos with every word you type in their text, description or tags, finished ones too, whatever
   tag is picked. × or Back closes it.
-- The menu (⋮), in the title row, has **Delete finished**, as `todo clear` does, with Undo too.
-- Ticking or unticking a todo, **Save** in the edit sheet, **Clear** in **Set date…** and the deletes
-  show **Undo** at the bottom for a while: it puts the todo back as it was, in its place, with its reminder.
+- The menu (⋮), in the title row, has **Reorder** and **Delete finished**, as `todo clear` does, with
+  Undo too.
+- **Reorder** shows a handle at the end of each todo that isn't pinned: drag one by its handle to
+  move it. While you reorder, a tap on a row neither opens nor ticks it, and the bar at the bottom
+  is hidden. **Done** in the title row, or Back, ends it. **Reorder** is in the menu while the list
+  is in your own order (**Sort** on **Custom**), with no search, and has two todos to move.
+- Ticking or unticking a todo, leaving a todo's page after a change, **Clear** in **Set date…** and
+  the deletes show **Undo** at the bottom for a while: it puts the todo back as it was, in its place,
+  with its reminder.
 - The list follows changes made from the prompt, the widget or a plugin.
 - Back closes the window.
 
-#### The edit sheet
+#### A todo's page
 
-- The todo's text. It wraps; Enter saves.
-- **Description** (optional): more text, shown dimmed under the todo. It can have several lines.
+Tapping a todo's row opens its page, in the same window. Back goes to the list.
+
+- The todo's text. It wraps.
+- **Description**: more text, shown dimmed under the todo. It can have several lines.
 - **Tags**: a chip for each tag; tap one to take it away. **Add tag** opens a field: tap one of your
   tags that start with what you type, or **New tag “…”** for a new one. A `#tag` typed in the todo's
-  text is added too when you save.
+  text is added too.
 - **Due date**: **Today**, **Tomorrow**, **Pick a day…** (the calendar) or **None**.
-- **Time** (optional), once there is a date. The clock follows the phone's 12- or 24-hour setting.
+- **Time**, once there is a date. The clock follows the phone's 12- or 24-hour setting.
 - **Remind me**, once there is a time: a [reminder](#reminders) at that time, with the todo's text,
   as `remind` sets one. It moves when you change the time. Removing the time, turning **Remind me**
   off, ticking the todo or deleting it cancels the reminder; unticking it or **Undo** sets
   it again while its time is still ahead.
 - **Pin to top**.
-- **Cancel** and **Save** at the bottom.
+- **Mark done** at the bottom ticks the todo and goes back to the list, with **Undo**. A finished
+  todo has **Mark not done** there.
+- The menu (⋮) has **Delete**, which goes back to the list, with **Undo**.
+
+There is no Save: each change is kept as you make it. The text and the description are kept when
+you leave their field or the page. The text can't be empty: if you clear it, the todo keeps the text
+it had. After any change, Back shows **Saved todo** with **Undo**, which puts the todo back as it was
+when you opened the page.
+
+The page follows changes made from the prompt, the widget or a plugin while it is open, and goes
+back to the list if the todo is deleted.
 
 ## Notes
 
