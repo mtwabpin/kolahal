@@ -470,6 +470,7 @@ template-widget-list-js.js 985575481309d264
 template-widget-list-js.js acedd3ea6d47d555
 template-widget-list-js.js d084fb8b46d07354
 template-widget-list.lua 2f1e101f92df9e48
+template-widget-list.lua 43a4b506dfc2f9af
 template-widget-list.lua 45f0ca9a351f119b
 template-widget-list.lua 6895ff138f167739
 template-widget-list.lua 6b8651523674b187
