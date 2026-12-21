@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 19:04]
+// LAST_UPDATED: [2026-12-21 Mon 13:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.termux
 
@@ -97,7 +97,11 @@ class TermuxTest {
         // A plugin's line has no tap.
         assertEquals("Termux isn't installed\nGet it from F-Droid or from GitHub", TermuxMessages.of(Termux.Outcome.NotInstalled, plugin = true))
         assertEquals("Permission needed to run commands in Termux\nTap to allow it", TermuxMessages.of(Termux.Outcome.NoPermission))
-        assertTrue(TermuxMessages.of(Termux.Outcome.NoPermission, plugin = true)!!.endsWith("Type t at the prompt to allow it"))
+        // Only t asks for it, and t may be off: then typing t opens an app.
+        assertEquals(
+            "Permission needed to run commands in Termux\nTurn on t in Settings → Commands, if it is off\nThen type t at the prompt to allow it",
+            TermuxMessages.of(Termux.Outcome.NoPermission, plugin = true),
+        )
         assertEquals("Termux didn't answer in 60 seconds\nThe command may still be running there", TermuxMessages.of(Termux.Outcome.NoAnswer(60_000)))
         assertNull(TermuxMessages.of(Termux.Outcome.Done("", "", 0)))
         assertEquals("Exit code 2", TermuxMessages.exitCode(2))

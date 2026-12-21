@@ -69,3 +69,6 @@ The line runs as `bash -lc '<line>'` in your Termux home folder, as a login shel
 A plugin can run a command in Termux with `termux.run`, if its header says `@uses termux` and you switch
 **Run commands in Termux** on, on its sheet. A command can reach any site, so its **Internet** switch must be
 on too. See [`termux.run`](/scripting/api/#termux) in the API.
+
+Kolahal also needs Termux's permission, and only `t` asks for it. So turn `t` on once
+([above](#turning-t-on)), and type `t` at the prompt: the plugin's error line says the same.

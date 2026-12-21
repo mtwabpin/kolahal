@@ -5293,8 +5293,8 @@ plugin's sheet.
 - `opts.timeout` is how many seconds to wait, up to 60. Without it, 30. The run makes room for the wait,
   as for a [request](#httprequestopts) with a `timeout`.
 - When Termux can't run it, the run stops with what `t` says: Termux isn't installed, Kolahal lacks
-  Termux's permission (only `t` at the prompt can ask for it), Termux doesn't accept commands from other
-  apps yet (`allow-external-apps`), or it didn't answer in time.
+  Termux's permission (only `t` at the prompt can ask for it, once [`t` is on](/guides/termux/#turning-t-on)),
+  Termux doesn't accept commands from other apps yet (`allow-external-apps`), or it didn't answer in time.
 - A non-zero `code` is no error: check it.
 - A plugin can't open a Termux session: that is for `t open` at the prompt.
 - A line that holds one of the plugin's [secrets](#secretsgetname) stops the run.

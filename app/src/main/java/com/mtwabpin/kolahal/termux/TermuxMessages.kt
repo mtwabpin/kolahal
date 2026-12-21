@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 19:04]
+// LAST_UPDATED: [2026-12-21 Mon 13:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.termux
 
@@ -21,8 +21,13 @@ object TermuxMessages {
     /** The permission is missing, for the log: a tap asks for it (`t` alone). */
     const val NO_PERMISSION = "Permission needed to run commands in Termux\nTap to allow it"
 
-    /** The permission is missing, for a plugin, which can't ask. */
-    const val NO_PERMISSION_PLUGIN = "Permission needed to run commands in Termux\nType t at the prompt to allow it"
+    /**
+     * The permission is missing, for a plugin, which can't ask. Only `t` alone asks for it, and `t` is
+     * off until turned on: while it is off, typing `t` opens an app. So the hint says both steps, and
+     * holds whether `t` is on or off.
+     */
+    const val NO_PERMISSION_PLUGIN =
+        "Permission needed to run commands in Termux\nTurn on t in Settings → Commands, if it is off\nThen type t at the prompt to allow it"
 
     /** Android said no before: a tap opens Kolahal's page in Android's settings (`t` alone). */
     const val PERMISSION_DENIED = "Termux permission denied\nTap to open app settings\nThen allow Run commands in Termux environment"
