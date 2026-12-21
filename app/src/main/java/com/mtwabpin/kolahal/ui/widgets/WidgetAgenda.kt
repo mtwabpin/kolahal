@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:26]
+// LAST_UPDATED: [2026-12-21 Mon 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -257,7 +257,7 @@ internal fun pageAgendaDp(spec: WidgetSpec.Agenda, widthDp: Int, sizeDp: Int): I
     val clock24 = rememberClock24()
     val days = remember(spec, minute, zone, clock24) { WidgetWords.agenda(spec, minute.time / 1000, zone, clock24) }
     // The events are as wide as the card less its 16 dp sides.
-    val innerDp = widthDp - 32
+    val innerDp = widthDp - PAGE_SIDES_DP
     val rows = agendaRows(days, narrow = innerDp < AGENDA_NARROW.value)
     val content = if (days.isEmpty()) {
         textDp(AnnotatedString(spec.empty ?: WidgetWords.NO_EVENTS), MaterialTheme.typography.bodyMedium, innerDp, maxLines = 3)

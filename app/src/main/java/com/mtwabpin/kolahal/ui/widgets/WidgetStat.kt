@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 10:30]
+// LAST_UPDATED: [2026-12-21 Mon 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -585,7 +585,7 @@ internal fun pageStatDp(spec: WidgetSpec.Stat, widthDp: Int, sizeDp: Int): Int {
     val name = spec.label ?: spec.base.title
     val label = name != null
     // A wide card's content is as wide as the card less its 16 dp sides.
-    val contentDp = (widthDp - 32).toFloat()
+    val contentDp = (widthDp - PAGE_SIDES_DP).toFloat()
     val after = spec.target != null && StatTarget.afterValue(contentDp)
     // The line under the value: the target where it isn't after the value, and the label.
     val under = targetAndLabel(spec.target.takeIf { !after }, name)
@@ -625,7 +625,7 @@ private const val PAGE_SPARK_DP = 64
 private const val WIDE_SPARK_DP = 16
 
 /** What a wide card has over and under its content, in dp: 12 dp each ([CardLayout]). */
-private const val WIDE_EDGES_DP = 24
+private const val WIDE_EDGES_DP = CARD_WIDE_EDGE_DP * 2
 
 /** The room a stat's bar takes, in dp ([StatBar]), with some to spare. */
 private const val STAT_BAR_DP = 16

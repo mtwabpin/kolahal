@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:42]
+// LAST_UPDATED: [2026-12-21 Mon 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -72,16 +72,6 @@ private val LEAST_COLUMN = 56.dp
 
 /** The fading edge of a table that scrolls sideways, as the log's table has it. */
 private val FADE = 28.dp
-
-/**
- * A large card's room over and under its content (CardLayout), and a few dp to spare for lines that
- * round up to whole pixels, in dp ([pageTableDp]).
- */
-private const val CARD_ROOM_DP = 28
-private const val SPARE_DP = 4
-
-/** A card's room at its sides, together, in dp: its content is as wide as the card less this ([pageTableDp]). */
-private const val CARD_SIDES_DP = 32
 
 /** How many columns [spec] has: as many as its longest row, as `fmt.table` counts them ([StyledText.table]). */
 internal fun tableColumnCount(spec: WidgetSpec.Table): Int =
@@ -168,12 +158,12 @@ internal fun pageTableDp(spec: WidgetSpec.Table, named: Boolean, widthDp: Int): 
     val name = if (named) linesDp(type.labelMedium) + NAME_GAP_DP else 0
     val line = linesDp(type.bodyMedium)
     val body = tableBody(spec)
-    val lines = tableLines(spec, (widthDp - CARD_SIDES_DP).dp)
+    val lines = tableLines(spec, (widthDp - PAGE_SIDES_DP).dp)
     val rows = if (body.isEmpty()) tableRowDp(line, ROW_DP) else {
         val head = if (spec.header) tableRowDp(lines.first() * linesDp(type.bodySmall), HEAD_DP) + RULE_DP else 0
         head + lines.drop(if (spec.header) 1 else 0).sumOf { tableRowDp(it * line, ROW_DP) }
     }
-    return CARD_ROOM_DP + name + rows + SPARE_DP
+    return PAGE_EDGES_DP + name + rows + PAGE_SPARE_DP
 }
 
 /**

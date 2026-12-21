@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 10:44]
+// LAST_UPDATED: [2026-12-21 Mon 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -624,6 +624,15 @@ private fun ShapedCard(
     }
 }
 
+/** A large or wide card's room at each side of its content, in dp ([CardLayout]). */
+internal const val CARD_SIDE_DP = 16
+
+/** A large card's room over and under its content, in dp each ([CardLayout]). */
+internal const val CARD_EDGE_DP = 14
+
+/** A wide card's room over and under its content, in dp each ([CardLayout]). */
+internal const val CARD_WIDE_EDGE_DP = 12
+
 /**
  * The content and the footer, placed for [box]. No card has a title line: the content names the
  * card small where it needs to ([LocalUntitled]), as the looks without one have always done.
@@ -663,7 +672,7 @@ private fun CardLayout(
         WidgetSizes.Box.LARGE -> Column(
             Modifier
                 .fillMaxSize()
-                .padding(horizontal = 16.dp, vertical = 14.dp)
+                .padding(horizontal = CARD_SIDE_DP.dp, vertical = CARD_EDGE_DP.dp)
         ) {
             Box(
                 Modifier
@@ -714,7 +723,7 @@ private fun CardLayout(
         } else Box(
             Modifier
                 .fillMaxSize()
-                .padding(horizontal = 16.dp, vertical = 12.dp)
+                .padding(horizontal = CARD_SIDE_DP.dp, vertical = CARD_WIDE_EDGE_DP.dp)
         ) {
             CompositionLocalProvider(LocalUntitled provides title) {
                 CardBody(

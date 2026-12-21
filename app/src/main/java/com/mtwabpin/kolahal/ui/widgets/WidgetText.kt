@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 10:31]
+// LAST_UPDATED: [2026-12-21 Mon 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -89,7 +89,7 @@ internal fun pageTextDp(spec: WidgetSpec.Text, widthDp: Int): Int {
     val type = MaterialTheme.typography
     val nameDp = pageNameDp(spec.base).let { if (it > 0) it + 4 else 0 }
     // The text is as wide as the card less its 16 dp sides.
-    val wordsDp = textDp(cardText(spec.text), type.bodyLarge, widthDp - 32)
+    val wordsDp = textDp(cardText(spec.text), type.bodyLarge, widthDp - PAGE_SIDES_DP)
     val captionDp = if (spec.caption != null) linesDp(type.labelMedium) else 0
     return PAGE_EDGES_DP + nameDp + wordsDp + captionDp + pageFootDp(spec.base) + PAGE_SPARE_DP
 }

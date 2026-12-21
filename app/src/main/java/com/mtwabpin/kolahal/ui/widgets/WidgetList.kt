@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 12:20]
+// LAST_UPDATED: [2026-12-21 Mon 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -376,7 +376,7 @@ internal fun pageListDp(spec: WidgetSpec.Rows, widthDp: Int): Int {
     val base = spec.base
     val lead = spec.lead
     // The rows are as wide as the card less its 16 dp sides.
-    val innerDp = widthDp - 32
+    val innerDp = widthDp - PAGE_SIDES_DP
     val nameDp = pageNameDp(base)
     val emptyDp = textDp(AnnotatedString(spec.empty ?: WidgetWords.NOTHING), type.bodyMedium, innerDp, maxLines = 3)
     val details = listDetails(items, innerDp.toFloat())
@@ -394,7 +394,10 @@ internal fun pageListDp(spec: WidgetSpec.Rows, widthDp: Int): Int {
 }
 
 /** What a large card has over and under its content, in dp: 14 dp each ([CardLayout]). */
-internal const val PAGE_EDGES_DP = 28
+internal const val PAGE_EDGES_DP = CARD_EDGE_DP * 2
+
+/** What a large card has at its sides, together, in dp: its content is as wide as the card less this ([CardLayout]). */
+internal const val PAGE_SIDES_DP = CARD_SIDE_DP * 2
 
 /**
  * How tall the name line over a large list or text is on a plugin's page, in dp ([NameLine]): as
