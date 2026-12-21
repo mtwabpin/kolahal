@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-25 Wed 03:50]
+// LAST_UPDATED: [2026-12-21 Mon 22:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -258,5 +258,49 @@ class ShapeStepsTest {
         assertEquals("all week", ShapeSteps.weekWords(7, room = true))
         assertEquals("of 7", ShapeSteps.weekWords(5, room = false))
         assertEquals("of 7", ShapeSteps.weekWords(7, room = false))
+    }
+
+    // ---- a level in a shape
+
+    /** A round shape is body from top to bottom; a burst's body ends where its lower points part. */
+    @Test
+    fun aShapesBodyIsWhereALineAcrossCutsItInOnePiece() {
+        val round = ShapeSteps.lobeCorners(List(12) { false }, 0.5f, 1.0, 8)
+        val (top, bottom) = ShapeSteps.bodySpan(round)
+        assertTrue(top < 0.02f)
+        assertTrue(bottom > 0.98f)
+        val burst = ShapeSteps.lobeCorners(List(12) { true }, 0.3f, 1.25, 16)
+        val (burstTop, burstBottom) = ShapeSteps.bodySpan(burst)
+        assertTrue("top $burstTop", burstTop in 0.15f..0.25f)
+        assertTrue("bottom $burstBottom", burstBottom in 0.75f..0.85f)
+        // A shape whose middle is two pieces has no body: the fill goes by the box.
+        val twoLegs = floatArrayOf(0f, 0f, 1f, 0f, 1f, 1f, 0.6f, 1f, 0.6f, 0.3f, 0.4f, 0.3f, 0.4f, 1f, 0f, 1f)
+        assertEquals(0f to 1f, ShapeSteps.bodySpan(twoLegs))
+    }
+
+    /** 11% of a burst fills its lower points and a band of its body, not the points' tips alone. */
+    @Test
+    fun aLevelGoesOverTheBody() {
+        assertEquals(0f, ShapeSteps.levelShare(0f, 0.2f, 0.8f), 0f)
+        assertEquals(1f, ShapeSteps.levelShare(1f, 0.2f, 0.8f), 0f)
+        assertEquals(0.5f, ShapeSteps.levelShare(0.5f, 0.2f, 0.8f), 1e-6f)
+        assertEquals(0.266f, ShapeSteps.levelShare(0.11f, 0.2f, 0.8f), 1e-6f)
+        // A round shape: as the box.
+        assertEquals(0.48f, ShapeSteps.levelShare(0.48f, 0f, 1f), 1e-6f)
+    }
+
+    /** "48%" across the fill's line goes just above or under it, by the shorter move that fits. */
+    @Test
+    fun aValueMovesClearOfTheLine() {
+        // The line misses it: it stays.
+        assertEquals(80f, ShapeSteps.clearOfLine(80f, 40f, 60f, 4f, 30f, 170f), 0f)
+        // Near its bottom: just above the line.
+        assertEquals(71f, ShapeSteps.clearOfLine(80f, 40f, 115f, 4f, 30f, 170f), 0f)
+        // Near its top: just under it.
+        assertEquals(89f, ShapeSteps.clearOfLine(80f, 40f, 85f, 4f, 30f, 170f), 0f)
+        // No room above under the label: under it.
+        assertEquals(104f, ShapeSteps.clearOfLine(80f, 40f, 100f, 4f, 60f, 170f), 0f)
+        // Room on neither side: it stays, in two inks.
+        assertEquals(80f, ShapeSteps.clearOfLine(80f, 40f, 100f, 4f, 60f, 130f), 0f)
     }
 }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-28 Sat 00:44]
+// LAST_UPDATED: [2026-12-21 Mon 22:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -31,6 +31,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
@@ -44,6 +45,7 @@ import com.mtwabpin.kolahal.ui.home.colorOf
 import com.mtwabpin.kolahal.widgets.WidgetLook
 import com.mtwabpin.kolahal.widgets.WidgetSizes
 import com.mtwabpin.kolahal.widgets.WidgetSpec
+import kotlin.math.roundToInt
 
 // ---- progress --------------------------------------------------------------------------------
 
@@ -379,14 +381,42 @@ private fun Modifier.levelClip(fraction: Float, overFill: Boolean): Modifier = d
 }
 
 /**
+ * Places what it is on centered across its room and [below] the middle (a share of the height), or
+ * just clear of a fill's line at [level] (a share from the bottom) where that would cross it
+ * ([ShapeSteps.clearOfLine]): its top kept under [least] of the height, its bottom over [most].
+ */
+private fun Modifier.clearOfLevel(level: Float, below: Float, least: Float, most: Float): Modifier =
+    layout { measurable, constraints ->
+        val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+        val w = constraints.maxWidth
+        val h = constraints.maxHeight
+        val start = (h - placeable.height) / 2f + h * below
+        val top = ShapeSteps.clearOfLine(
+            start,
+            placeable.height.toFloat(),
+            h * (1f - level),
+            LEVEL_GAP.toPx(),
+            h * least,
+            h * most
+        )
+        layout(w, h) { placeable.placeRelative((w - placeable.width) / 2, top.roundToInt()) }
+    }
+
+/** The room between a fill's line and a value moved clear of it ([clearOfLevel]). */
+private val LEVEL_GAP = 4.dp
+
+/**
  * Shape's progress in a card that is a clover, or the shape chosen for it: the shape fills from the
- * bottom to the level, with the label above and the value on the fill.
+ * bottom of its body to the level ([levelIn]), with the label above and the value a little under
+ * the middle; where the fill's line would cross the value, the value goes just above or under it
+ * ([clearOfLevel]), so it is whole in one ink.
  */
 @Composable
 private fun ShapedProgress(spec: WidgetSpec.Progress, box: WidgetSizes.Box, color: Color) {
     val type = MaterialTheme.typography
     val c = lookColors(WidgetLook.SHAPE, color)
-    val fraction = WidgetWords.fraction(spec.value, spec.max)
+    // The frame's shape: the battery's by its level, else the card's.
+    val level = levelIn(batteryPolygon(spec) ?: cardShape(), WidgetWords.fraction(spec.value, spec.max))
     val text = spec.text ?: WidgetWords.percent(spec.value, spec.max)
     val small = box == WidgetSizes.Box.SMALL
     val line = spec.label ?: LocalUntitled.current
@@ -397,7 +427,7 @@ private fun ShapedProgress(spec: WidgetSpec.Progress, box: WidgetSizes.Box, colo
             Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .fillMaxHeight(fraction)
+                .fillMaxHeight(level)
                 .background(color)
         )
         if (!small) line?.let {
@@ -417,14 +447,15 @@ private fun ShapedProgress(spec: WidgetSpec.Progress, box: WidgetSizes.Box, colo
                     )
             )
         }
-        // A little under the middle, where the fill reaches at half.
-        OnLevel(fraction, c) { ink ->
+        // A little under the middle, where the fill reaches at half; under the label, and clear of the shape's bottom.
+        val edge = 0.16f + extra
+        OnLevel(level, c) { ink ->
             BigText(
                 text,
                 if (small) type.titleMedium else type.displaySmall,
                 Modifier
-                    .align(Alignment.Center)
-                    .padding(top = side * 0.12f, start = side * (0.18f + extra), end = side * (0.18f + extra)),
+                    .clearOfLevel(level, below = 0.06f, least = if (!small && line != null) edge + 0.12f else edge, most = 1f - edge)
+                    .padding(start = side * (0.18f + extra), end = side * (0.18f + extra)),
                 color = ink
             )
         }
@@ -444,23 +475,22 @@ private fun ShapeBesideProgress(spec: WidgetSpec.Progress, box: WidgetSizes.Box,
     val fraction = WidgetWords.fraction(spec.value, spec.max)
     val text = spec.text ?: WidgetWords.percent(spec.value, spec.max)
     val title = LocalUntitled.current
-    val own = cardShape()
+    val shape = batteryPolygon(spec) ?: cardShape()
+    val level = levelIn(shape, fraction)
     val extra = cardInset()
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val side = minOf(maxHeight, 140.dp, maxWidth / 2)
         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-            ShapedLevel(batteryPolygon(spec) ?: own, fraction, color, side) {
-                OnLevel(fraction, c) { ink ->
+            ShapedLevel(shape, fraction, color, side) {
+                // Where the fill's line would cross the value, it goes just above or under it ([clearOfLevel]).
+                val edge = 1f / 6 + extra
+                OnLevel(level, c) { ink ->
                     BigText(
                         text,
                         shapeValueStyle(side, 0.25f),
                         Modifier
-                            .align(Alignment.Center)
-                            .padding(
-                                top = side * 0.18f,
-                                start = side * (1f / 6 + extra),
-                                end = side * (1f / 6 + extra)
-                            ),
+                            .clearOfLevel(level, below = 0.09f, least = edge, most = 1f - edge)
+                            .padding(start = side * edge, end = side * edge),
                         color = ink
                     )
                 }
@@ -537,8 +567,9 @@ private fun ShapeBars(spec: WidgetSpec.Progress, box: WidgetSizes.Box, color: Co
 
 /**
  * A Material shape [side] across, empty in the theme's highest surface and filled from the bottom
- * up to [fraction] in [color]: Shape's level. [content] is drawn over the fill. A new [polygon]
- * (the battery's, as its level changes) morphs from the one before and settles.
+ * of its body up to [fraction] of the way in [color] ([levelIn]): Shape's level. [content] is drawn
+ * over the fill. A new [polygon] (the battery's, as its level changes) morphs from the one before
+ * and settles.
  */
 @Composable
 private fun ShapedLevel(
@@ -557,7 +588,7 @@ private fun ShapedLevel(
             Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .fillMaxHeight(fraction)
+                .fillMaxHeight(levelIn(polygon, fraction))
                 .background(color)
         )
         content()

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-25 Wed 03:50]
+// LAST_UPDATED: [2026-12-21 Mon 22:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -165,6 +165,71 @@ internal object ShapeSteps {
         level >= 35 -> BatteryForm.SCALLOPS
         level > BatteryCards.LOW -> BatteryForm.SOFT_SPIKES
         else -> BatteryForm.SPIKES
+    }
+
+    // ---- a level in a shape ------------------------------------------------------------------
+
+    /** The steps a shape's body is looked for in ([bodySpan]): a two-hundredth of its height. */
+    private const val BODY_STEP = 0.005f
+
+    /** How many times a line across at [y] crosses the closed [outline] (x and y one after the other). */
+    private fun crossings(outline: FloatArray, y: Float): Int {
+        val n = outline.size / 2
+        var count = 0
+        for (i in 0 until n) {
+            val y0 = outline[2 * i + 1]
+            val y1 = outline[2 * ((i + 1) % n) + 1]
+            if ((y0 <= y) != (y1 <= y)) count++
+        }
+        return count
+    }
+
+    /**
+     * The top and the bottom, in a box 1 tall from the top, of a shape's body: the part from its
+     * middle up and down where a line across cuts it in one piece. A burst's points and a clover's
+     * leaves under or over it are cut in several. [outline] is the shape's edge as x and y one after
+     * the other, in a box 1 by 1. (0, 1) for a shape whose middle is not one piece.
+     */
+    fun bodySpan(outline: FloatArray): Pair<Float, Float> {
+        if (outline.size < 6 || crossings(outline, 0.5f) != 2) return 0f to 1f
+        var top = 0.5f
+        while (top - BODY_STEP > 0f && crossings(outline, top - BODY_STEP) == 2) top -= BODY_STEP
+        var bottom = 0.5f
+        while (bottom + BODY_STEP < 1f && crossings(outline, bottom + BODY_STEP) == 2) bottom += BODY_STEP
+        return top to bottom
+    }
+
+    /**
+     * How far up a shape's fill reaches for [fraction] of the way, as a share of the box's height
+     * from the bottom: from the bottom of the shape's body ([bodySpan], [top] and [bottom] from the
+     * box's top) to its top. So a fill under the body has its points full and a band of the body,
+     * rather than loose slivers at the points' tips. Nothing at 0, and the whole shape, points too, at 1.
+     */
+    fun levelShare(fraction: Float, top: Float, bottom: Float): Float = when {
+        fraction <= 0f -> 0f
+        fraction >= 1f -> 1f
+        else -> (1f - bottom) + fraction * (bottom - top)
+    }
+
+    /**
+     * The top of a value [height] tall, put at [top], that a fill's [line] would cross: moved just
+     * [gap] above the line or under it, whichever is the shorter move that keeps it from [least] to
+     * [most] (its top's and its bottom's bounds); the other where only that one fits. It stays where
+     * it is when the line misses it, or when it fits on neither side: it is in two inks there
+     * ([OnLevel]). All in the same units, from the top.
+     */
+    fun clearOfLine(top: Float, height: Float, line: Float, gap: Float, least: Float, most: Float): Float {
+        if (line <= top || line >= top + height) return top
+        val above = line - gap - height
+        val under = line + gap
+        val aboveFits = above >= least
+        val underFits = under + height <= most
+        return when {
+            aboveFits && underFits -> if (top - above <= under - top) above else under
+            aboveFits -> above
+            underFits -> under
+            else -> top
+        }
     }
 
     // ---- motion ------------------------------------------------------------------------------

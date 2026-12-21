@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 15:20]
+// LAST_UPDATED: [2026-12-21 Mon 22:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -148,6 +148,46 @@ internal fun batteryPolygon(spec: WidgetSpec): RoundedPolygon? {
     if (spec !is WidgetSpec.Progress) return null
     val form = ShapeSteps.batteryForm(battery.batteryPct?.coerceIn(0, 100), battery.charging)
     return form?.let(::batteryShape)
+}
+
+// ---- a level in a shape ------------------------------------------------------------------------
+
+private val BODIES = HashMap<RoundedPolygon, Pair<Float, Float>>()
+
+/** The points taken on each curve of a shape's edge to find its body ([ShapeSteps.bodySpan]). */
+private const val EDGE_POINTS = 8
+
+/**
+ * The top and the bottom of [polygon]'s body, in its box of 1 by 1 from the top ([ShapeSteps.bodySpan]):
+ * where a level in it starts and ends ([levelIn]). Worked out once for each shape.
+ */
+internal fun bodySpanOf(polygon: RoundedPolygon): Pair<Float, Float> = BODIES.getOrPut(polygon) {
+    val cubics = polygon.cubics
+    val outline = FloatArray(cubics.size * EDGE_POINTS * 2)
+    cubics.forEachIndexed { i, c ->
+        for (s in 0 until EDGE_POINTS) {
+            val t = s.toFloat() / EDGE_POINTS
+            val u = 1f - t
+            val a = u * u * u
+            val b = 3 * u * u * t
+            val d = 3 * u * t * t
+            val e = t * t * t
+            val at = 2 * (i * EDGE_POINTS + s)
+            outline[at] = a * c.anchor0X + b * c.control0X + d * c.control1X + e * c.anchor1X
+            outline[at + 1] = a * c.anchor0Y + b * c.control0Y + d * c.control1Y + e * c.anchor1Y
+        }
+    }
+    ShapeSteps.bodySpan(outline)
+}
+
+/**
+ * How far up [polygon]'s fill reaches for [fraction] of the way, as a share of its box's height
+ * ([ShapeSteps.levelShare]): over the body, so a burst at 11% has its lower points full and a band
+ * above them, not slivers at their tips.
+ */
+internal fun levelIn(polygon: RoundedPolygon, fraction: Float): Float {
+    val (top, bottom) = bodySpanOf(polygon)
+    return ShapeSteps.levelShare(fraction, top, bottom)
 }
 
 // ---- reading on a fill -------------------------------------------------------------------------
