@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 12:56]
+// LAST_UPDATED: [2026-12-21 Mon 14:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reminders
 
@@ -86,7 +86,7 @@ internal fun ReminderHelpSheet(at: Moment, clock24: Boolean, onDismiss: () -> Un
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             // At least a line's room, and taller when an example or what it becomes
-                            // wraps onto a second line: a fixed height cut the second line off.
+                            // wraps onto a second line.
                             modifier = Modifier.fillMaxWidth().heightIn(min = 36.dp).padding(vertical = 4.dp)
                                 .testTag("reminder-help-row"),
                         ) {

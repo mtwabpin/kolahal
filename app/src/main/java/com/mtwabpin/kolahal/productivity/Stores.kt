@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:59]
+// LAST_UPDATED: [2026-12-21 Mon 14:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -692,7 +692,7 @@ class NoteStore private constructor(context: Context) {
             put("created", note.created)
             put("updated", note.updated)
             put("pinned", if (note.pinned) 1 else 0)
-        }, android.database.sqlite.SQLiteDatabase.CONFLICT_REPLACE))
+        }, SQLiteDatabase.CONFLICT_REPLACE))
     }
 
     /**
@@ -710,7 +710,7 @@ class NoteStore private constructor(context: Context) {
     companion object : Singleton<NoteStore>(::NoteStore) {
         private const val COLUMNS = "id, text, created, COALESCE(updated, created), pinned"
 
-        private fun note(c: android.database.Cursor) =
+        private fun note(c: Cursor) =
             Note(c.getLong(0), c.getString(1), c.getLong(2), c.getLong(3), c.getInt(4) != 0)
     }
 }
@@ -831,7 +831,7 @@ class ReminderStore private constructor(context: Context) {
                     put("repeat_rule", r.repeat)
                     put("repeat_time", r.time)
                 },
-                android.database.sqlite.SQLiteDatabase.CONFLICT_REPLACE
+                SQLiteDatabase.CONFLICT_REPLACE
             )
         )
     }

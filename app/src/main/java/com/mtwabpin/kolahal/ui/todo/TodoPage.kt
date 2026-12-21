@@ -67,6 +67,7 @@ import com.mtwabpin.kolahal.data.TimeFormats
 import com.mtwabpin.kolahal.productivity.Todo
 import com.mtwabpin.kolahal.productivity.TodoStore
 import com.mtwabpin.kolahal.productivity.TodoTags
+import com.mtwabpin.kolahal.terminal.TodoActions
 import com.mtwabpin.kolahal.terminal.TodoViewModel
 import com.mtwabpin.kolahal.ui.CommandScreen
 import com.mtwabpin.kolahal.ui.DayPickDialog
@@ -110,13 +111,13 @@ private data class PageRead(val todo: Todo?, val known: List<String>)
  *   with a day, its Time, in 12- or 24-hour form as the 24-hour setting says (`clock.24h`); with a
  *   time, Remind me, which makes a reminder then ([TodoStore]); and Pin to top. What can't be used
  *   yet is left out, not greyed.
- * - Saving as you go, with no Save or Cancel ([com.mtwabpin.kolahal.terminal.TodoActions.keep]): a day,
- *   a time, a switch or a tag is kept at once; the text and the description are kept when their field
- *   loses the focus, at Enter in the text, when the page is left and when the window goes to the
- *   background. A `#tag` typed in the text goes to its tags. Emptied text can't be kept: the field
- *   says Required, and leaving it puts the text it had back.
+ * - Saving as you go, with no Save or Cancel ([TodoActions.keep]): a day, a time, a switch or a tag
+ *   is kept at once; the text and the description are kept when their field loses the focus, at
+ *   Enter in the text, when the page is left and when the window goes to the background. A `#tag`
+ *   typed in the text goes to its tags. Emptied text can't be kept: the field says Required, and
+ *   leaving it puts the text it had back.
  * - Back after any change shows Saved todo with Undo on the list, which puts the todo back as it was
- *   when the page opened ([com.mtwabpin.kolahal.terminal.TodoActions.leavePage]).
+ *   when the page opened ([TodoActions.leavePage]).
  * - At its bottom, in reach of a thumb: Mark done, or Mark not done for a finished todo, which ticks
  *   or unticks it with the usual Undo and goes back to the list. Its menu (⋮) has Delete, which goes
  *   back to the list with Undo.
@@ -176,9 +177,9 @@ private fun TodoPageContent(todo: Todo, known: List<String>, vm: TodoViewModel, 
             textTyped = false
             val typed = text.text
             val now = latest
-            val shown = com.mtwabpin.kolahal.terminal.TodoActions.kept(
-                com.mtwabpin.kolahal.terminal.TodoActions.fieldsOf(now),
-                com.mtwabpin.kolahal.terminal.TodoActions.fieldsOf(now).copy(text = typed),
+            val shown = TodoActions.kept(
+                TodoActions.fieldsOf(now),
+                TodoActions.fieldsOf(now).copy(text = typed),
             ).text
             text = TextFieldValue(shown, TextRange(shown.length))
             actions.keep(id) { it.copy(text = typed) }
