@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 01:21]
+// LAST_UPDATED: [2026-12-21 Mon 13:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -62,6 +62,7 @@ import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.terminal.ShaderRow
 import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.Labeled
+import com.mtwabpin.kolahal.ui.SheetPager
 import com.mtwabpin.kolahal.ui.theme.Term
 import com.mtwabpin.kolahal.ui.theme.page
 import com.mtwabpin.kolahal.ui.tty.rememberShaderPreview

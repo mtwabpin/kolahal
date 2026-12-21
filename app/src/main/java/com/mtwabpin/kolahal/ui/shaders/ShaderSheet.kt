@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:36]
+// LAST_UPDATED: [2026-12-21 Mon 13:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -6,12 +6,9 @@ import android.content.Context
 import android.content.Intent
 import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -23,22 +20,14 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.PagerScope
-import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ButtonGroup
-import androidx.compose.material3.ButtonGroupDefaults
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -46,34 +35,24 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.referentialEqualityPolicy
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -83,8 +62,13 @@ import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.commands.Accesses
 import com.mtwabpin.kolahal.ui.AccessNeeded
 import com.mtwabpin.kolahal.ui.AccessNeeds
+import com.mtwabpin.kolahal.ui.OnSettled
 import com.mtwabpin.kolahal.ui.OpenIn
-import com.mtwabpin.kolahal.ui.Labeled
+import com.mtwabpin.kolahal.ui.SheetAction
+import com.mtwabpin.kolahal.ui.SheetActions
+import com.mtwabpin.kolahal.ui.SheetPager
+import com.mtwabpin.kolahal.ui.SheetPlace
+import com.mtwabpin.kolahal.ui.placeOf
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.shader.ShaderCatalog
 import com.mtwabpin.kolahal.shader.ShaderFit
@@ -188,71 +172,6 @@ internal fun ShaderSheet(
             })
         }
     }
-}
-
-/**
- * The pager of a sheet that shows one of a list's items at a time, and goes to the next with a swipe
- * left and to the one before with a swipe right: a shader's ([ShaderSheet]), a feed item's preview.
- * Left and right are the screen's, also in a right-to-left layout, as a feed item's swipes are: the
- * pager is laid out left to right, while each page keeps the layout's own direction for its words
- * and rows. [key] names each page's item, so the item shown stays when the list changes. Pages sit
- * at the top of their room.
- */
-@Composable
-internal fun SheetPager(
-    state: PagerState,
-    key: (Int) -> Any,
-    modifier: Modifier = Modifier,
-    page: @Composable PagerScope.(Int) -> Unit,
-) {
-    val direction = LocalLayoutDirection.current
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        HorizontalPager(
-            state,
-            key = key,
-            verticalAlignment = Alignment.Top,
-            // A swipe's leftover speed would stretch the page once it is in place.
-            overscrollEffect = null,
-            modifier = modifier,
-        ) { index ->
-            // The page's whole width, so a narrow page sits at its own start, the right in a
-            // right-to-left layout, and not at the pager's left.
-            CompositionLocalProvider(LocalLayoutDirection provides direction) {
-                Box(Modifier.fillMaxWidth()) { page(index) }
-            }
-        }
-    }
-}
-
-/**
- * Calls [onSettled] with the page [pager] comes to rest on: the first one, then the one after each
- * swipe. It calls the newest [onSettled] by identity: two references to one function are equal, yet
- * each holds the caller's values of its time.
- */
-@Composable
-internal fun OnSettled(pager: PagerState, onSettled: (Int) -> Unit) {
-    val newest = remember { mutableStateOf(onSettled, referentialEqualityPolicy()) }.apply { value = onSettled }
-    LaunchedEffect(pager) {
-        snapshotFlow { pager.settledPage }.collect { newest.value(it) }
-    }
-}
-
-/**
- * Where a sheet's item is in its list, for page [page] of [count]: "3 of 40". With [more], the list
- * goes on past the [count] items read so far: "3 of 100+".
- */
-internal fun placeOf(page: Int, count: Int, more: Boolean = false): String =
-    "${page + 1} of $count" + if (more) "+" else ""
-
-/** A sheet's [place] in its list ([placeOf]), as a shader's sheet shows it under the name. */
-@Composable
-internal fun SheetPlace(place: String, modifier: Modifier = Modifier, style: TextStyle = MaterialTheme.typography.labelLarge) {
-    Text(
-        place,
-        style = style,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = modifier,
-    )
 }
 
 /**
@@ -678,94 +597,6 @@ private fun SuitsRow(suits: Map<ShaderSurface, ShaderFit>, modifier: Modifier = 
     }
     }
 }
-
-/** One of the smaller things to do with a shader. [says] is what a screen reader hears, when it is more than [label]. */
-private class SheetAction(val label: String, val icon: Int, val says: String = label, val error: Boolean = false, val run: () -> Unit)
-
-/**
- * Whether [count] buttons with their words fit side by side in [room]: all are as wide as the one with
- * the longest word ([widest], the width of its button with its icon and padding), with [gap] between
- * two. A pressed button widens by [grows] of its width and takes that from a neighbor, which must
- * still hold its word. All in dp.
- */
-internal fun wordsFit(room: Float, widest: Float, count: Int, gap: Float, grows: Float): Boolean {
-    if (count <= 0) return true
-    val each = (room - gap * (count - 1)) / count
-    return each * (1f - grows) >= widest
-}
-
-/**
- * [actions] in an Expressive button group: the pressed one widens, and its neighbors give way. Each has
- * its icon and its word. Where the words don't fit on the line ([wordsFit]: four of them on a phone),
- * each is its icon alone, and says its word in a bubble on a long-press and to a screen reader.
- */
-@Composable
-private fun SheetActions(actions: List<SheetAction>) {
-    val colors = MaterialTheme.colorScheme
-    val measurer = rememberTextMeasurer()
-    val style = MaterialTheme.typography.labelLarge
-    val density = LocalDensity.current
-    val labels = actions.map { it.label }
-    // The widest word, as a button draws it.
-    val widest = remember(labels, style, measurer, density) {
-        with(density) { labels.maxOfOrNull { measurer.measure(it, style, softWrap = false, maxLines = 1).size.width }?.toDp() ?: 0.dp }
-    }
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        // A button's own parts beside its word: the padding at both ends, the icon and the room after it.
-        val words = wordsFit(
-            room = maxWidth.value,
-            widest = (widest + WORD_PADDING * 2 + ButtonDefaults.IconSize + WORD_GAP).value,
-            count = actions.size,
-            gap = ButtonGroupDefaults.HorizontalArrangement.spacing.value,
-            grows = ButtonGroupDefaults.ExpandedRatio,
-        )
-        ButtonGroup(
-            overflowIndicator = { menu -> ButtonGroupDefaults.OverflowIndicator(menu) },
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            for (a in actions) customItem(
-                buttonGroupContent = {
-                    val source = remember { MutableInteractionSource() }
-                    if (words) FilledTonalButton(
-                        onClick = a.run,
-                        shapes = ButtonDefaults.shapes(),
-                        colors = if (a.error) ButtonDefaults.filledTonalButtonColors(containerColor = colors.errorContainer, contentColor = colors.onErrorContainer)
-                        else ButtonDefaults.filledTonalButtonColors(),
-                        contentPadding = PaddingValues(horizontal = WORD_PADDING),
-                        interactionSource = source,
-                        modifier = Modifier
-                            .weight(1f)
-                            .animateWidth(source)
-                            .semantics { if (a.says != a.label) contentDescription = a.says },
-                    ) {
-                        Icon(painterResource(a.icon), null, Modifier.size(ButtonDefaults.IconSize))
-                        Spacer(Modifier.width(WORD_GAP))
-                        Text(a.label, maxLines = 1, softWrap = false)
-                    } else Box(Modifier.weight(1f).animateWidth(source)) {
-                        // The bubble's own box takes no weight from the group: the box around it does.
-                        Labeled(a.says, Modifier.fillMaxWidth()) {
-                            FilledTonalIconButton(
-                                onClick = a.run,
-                                shapes = IconButtonDefaults.shapes(),
-                                colors = if (a.error) IconButtonDefaults.filledTonalIconButtonColors(containerColor = colors.errorContainer, contentColor = colors.onErrorContainer)
-                                else IconButtonDefaults.filledTonalIconButtonColors(),
-                                interactionSource = source,
-                                modifier = Modifier.fillMaxWidth(),
-                            ) { Icon(painterResource(a.icon), a.says, Modifier.size(ButtonDefaults.IconSize)) }
-                        }
-                    }
-                },
-                menuContent = { state ->
-                    DropdownMenuItem(text = { Text(a.says) }, onClick = { a.run(); state.dismiss() })
-                },
-            )
-        }
-    }
-}
-
-/** The padding at each end of a button with its word, and the room between its icon and the word. */
-private val WORD_PADDING = 8.dp
-private val WORD_GAP = 6.dp
 
 /** Offers the shader's code, as text, to another app. Without one that takes it, nothing happens. */
 private fun share(context: Context, row: ShaderRow) {

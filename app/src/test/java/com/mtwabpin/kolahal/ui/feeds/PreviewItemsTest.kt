@@ -1,9 +1,9 @@
-// LAST_UPDATED: [2026-12-05 Sat 03:09]
+// LAST_UPDATED: [2026-12-21 Mon 13:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
 import com.mtwabpin.kolahal.feeds.FeedItem
-import com.mtwabpin.kolahal.ui.shaders.placeOf
+import com.mtwabpin.kolahal.ui.placeOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Test

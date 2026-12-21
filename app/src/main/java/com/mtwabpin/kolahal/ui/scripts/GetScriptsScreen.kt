@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:46]
+// LAST_UPDATED: [2026-12-21 Mon 13:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -74,10 +74,10 @@ import com.mtwabpin.kolahal.ui.PageHint
 import com.mtwabpin.kolahal.ui.SearchField
 import com.mtwabpin.kolahal.ui.SectionTitle
 import com.mtwabpin.kolahal.ui.rememberNoticeSnackbar
-import com.mtwabpin.kolahal.ui.shaders.OnSettled
-import com.mtwabpin.kolahal.ui.shaders.SheetPager
-import com.mtwabpin.kolahal.ui.shaders.SheetPlace
-import com.mtwabpin.kolahal.ui.shaders.placeOf
+import com.mtwabpin.kolahal.ui.OnSettled
+import com.mtwabpin.kolahal.ui.SheetPager
+import com.mtwabpin.kolahal.ui.SheetPlace
+import com.mtwabpin.kolahal.ui.placeOf
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes

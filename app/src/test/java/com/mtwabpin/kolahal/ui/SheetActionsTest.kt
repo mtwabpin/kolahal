@@ -1,6 +1,6 @@
-// LAST_UPDATED: [2026-12-04 Fri 10:52]
+// LAST_UPDATED: [2026-12-21 Mon 13:57]
 // REVIEWED: no
-package com.mtwabpin.kolahal.ui.shaders
+package com.mtwabpin.kolahal.ui
 
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

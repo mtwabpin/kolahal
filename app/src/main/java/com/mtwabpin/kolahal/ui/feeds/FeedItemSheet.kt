@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 16:34]
+// LAST_UPDATED: [2026-12-21 Mon 13:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
@@ -34,12 +34,12 @@ import com.mtwabpin.kolahal.feeds.FeedInfo
 import com.mtwabpin.kolahal.feeds.FeedItem
 import com.mtwabpin.kolahal.feeds.FeedWords
 import com.mtwabpin.kolahal.ui.GuiSheet
-import com.mtwabpin.kolahal.ui.scripts.SheetAction
-import com.mtwabpin.kolahal.ui.scripts.SheetActions
-import com.mtwabpin.kolahal.ui.shaders.OnSettled
-import com.mtwabpin.kolahal.ui.shaders.SheetPager
-import com.mtwabpin.kolahal.ui.shaders.SheetPlace
-import com.mtwabpin.kolahal.ui.shaders.placeOf
+import com.mtwabpin.kolahal.ui.SheetAction
+import com.mtwabpin.kolahal.ui.SheetActions
+import com.mtwabpin.kolahal.ui.OnSettled
+import com.mtwabpin.kolahal.ui.SheetPager
+import com.mtwabpin.kolahal.ui.SheetPlace
+import com.mtwabpin.kolahal.ui.placeOf
 
 /** The preview sheet's summary. */
 internal const val PREVIEW_SUMMARY_TAG = "feed-preview-summary"

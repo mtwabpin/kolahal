@@ -1,14 +1,11 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:53]
+// LAST_UPDATED: [2026-12-21 Mon 13:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -23,13 +20,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ButtonGroup
-import androidx.compose.material3.ButtonGroupDefaults
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -57,7 +48,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -83,7 +73,6 @@ import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.rememberSheetCloser
 import com.mtwabpin.kolahal.ui.IconLabel
 import com.mtwabpin.kolahal.ui.IntervalSelector
-import com.mtwabpin.kolahal.ui.Labeled
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.openInSlot
 import com.mtwabpin.kolahal.ui.popInSlot
@@ -97,11 +86,12 @@ import com.mtwabpin.kolahal.ui.home.AppIcon
 import com.mtwabpin.kolahal.ui.home.scriptColor
 import com.mtwabpin.kolahal.ui.produceIo
 import com.mtwabpin.kolahal.ui.relative
-import com.mtwabpin.kolahal.ui.shaders.OnSettled
-import com.mtwabpin.kolahal.ui.shaders.SheetPager
-import com.mtwabpin.kolahal.ui.shaders.SheetPlace
-import com.mtwabpin.kolahal.ui.shaders.placeOf
-import com.mtwabpin.kolahal.ui.shaders.wordsFit
+import com.mtwabpin.kolahal.ui.OnSettled
+import com.mtwabpin.kolahal.ui.SheetPager
+import com.mtwabpin.kolahal.ui.SheetPlace
+import com.mtwabpin.kolahal.ui.placeOf
+import com.mtwabpin.kolahal.ui.SheetAction
+import com.mtwabpin.kolahal.ui.SheetActions
 import com.mtwabpin.kolahal.ui.theme.Term
 
 /** A label and its value on a script's sheet. Used for the user's scripts and for shared ones. */
@@ -734,80 +724,3 @@ private val APP_LINE_GAP = 6.dp
 
 internal const val EVENT_APP_LINE_TAG = "event-app-line"
 internal const val EVENT_APP_ICON_TAG = "event-app-icon"
-
-/** One of the main things to do on a sheet (a script's, a feed item's). [filled]: the first one, in the theme's color. */
-internal class SheetAction(val label: String, val icon: Int, val filled: Boolean = false, val run: () -> Unit)
-
-/**
- * [actions] in an Expressive button group, as on a shader's sheet: the pressed one widens, and its
- * neighbors give way. Each has its icon and its word. Where the words don't fit on the line
- * ([wordsFit]: four of them on a phone), each is its icon alone, and says its word in a bubble on a
- * long-press and to a screen reader.
- */
-@Composable
-internal fun SheetActions(actions: List<SheetAction>) {
-    val measurer = rememberTextMeasurer()
-    val style = MaterialTheme.typography.labelLarge
-    val density = LocalDensity.current
-    val labels = actions.map { it.label }
-    // The widest word, as a button draws it.
-    val widest = remember(labels, style, measurer, density) {
-        with(density) { labels.maxOfOrNull { measurer.measure(it, style, softWrap = false, maxLines = 1).size.width }?.toDp() ?: 0.dp }
-    }
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        // A button's own parts beside its word: the padding at both ends, the icon and the room after it.
-        val words = wordsFit(
-            room = maxWidth.value,
-            widest = (widest + WORD_PADDING * 2 + ButtonDefaults.IconSize + WORD_GAP).value,
-            count = actions.size,
-            gap = ButtonGroupDefaults.HorizontalArrangement.spacing.value,
-            grows = ButtonGroupDefaults.ExpandedRatio,
-        )
-        ButtonGroup(
-            overflowIndicator = { menu -> ButtonGroupDefaults.OverflowIndicator(menu) },
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            for (a in actions) customItem(
-                buttonGroupContent = {
-                    val source = remember { MutableInteractionSource() }
-                    if (words) FilledTonalButton(
-                        onClick = a.run,
-                        shapes = ButtonDefaults.shapes(),
-                        colors = if (a.filled) ButtonDefaults.buttonColors() else ButtonDefaults.filledTonalButtonColors(),
-                        contentPadding = PaddingValues(horizontal = WORD_PADDING),
-                        interactionSource = source,
-                        modifier = Modifier
-                            .weight(1f)
-                            .animateWidth(source),
-                    ) {
-                        Icon(painterResource(a.icon), null, Modifier.size(ButtonDefaults.IconSize))
-                        Spacer(Modifier.width(WORD_GAP))
-                        Text(a.label, maxLines = 1, softWrap = false)
-                    } else Box(
-                        Modifier
-                            .weight(1f)
-                            .animateWidth(source)
-                    ) {
-                        // The bubble's own box takes no weight from the group: the box around it does.
-                        Labeled(a.label, Modifier.fillMaxWidth()) {
-                            FilledTonalIconButton(
-                                onClick = a.run,
-                                shapes = IconButtonDefaults.shapes(),
-                                colors = if (a.filled) IconButtonDefaults.filledIconButtonColors() else IconButtonDefaults.filledTonalIconButtonColors(),
-                                interactionSource = source,
-                                modifier = Modifier.fillMaxWidth(),
-                            ) { Icon(painterResource(a.icon), a.label, Modifier.size(ButtonDefaults.IconSize)) }
-                        }
-                    }
-                },
-                menuContent = { state ->
-                    DropdownMenuItem(text = { Text(a.label) }, onClick = { a.run(); state.dismiss() })
-                },
-            )
-        }
-    }
-}
-
-/** The padding at each end of a button with its word, and the room between its icon and the word. */
-private val WORD_PADDING = 8.dp
-private val WORD_GAP = 6.dp
