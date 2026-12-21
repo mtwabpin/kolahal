@@ -52,9 +52,8 @@ import com.mtwabpin.kolahal.ui.theme.segShapes
 /** The row on a plugin's sheet that opens this page, and the page's title. */
 internal const val STORED_DATA = "Stored data"
 
-/** Test tags: a key's row (then a space and the key), and Clear data. */
+/** The test tag of a key's row, then a space and the key. */
 internal const val DATA_ROW_TAG = "plugin-data-row"
-internal const val CLEAR_DATA_TAG = "plugin-data-clear"
 
 /** Test tags: the items of a row's menu. Show as stored stands in place of the view in use. */
 internal const val DATA_COPY_TAG = "plugin-data-copy"
