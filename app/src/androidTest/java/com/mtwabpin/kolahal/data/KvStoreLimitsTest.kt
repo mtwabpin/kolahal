@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-21 Sat 14:05]
+// LAST_UPDATED: [2026-12-21 Mon 13:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -38,6 +38,18 @@ class KvStoreLimitsTest {
         kv.set("one-more", "v")
         assertEquals("v", kv.get("one-more"))
         assertEquals(KvStore.MAX_KEYS, kv.all().size)
+    }
+
+    /** The size the database counts is what the plugin's sheet shows, the same as counting every value read. */
+    @Test
+    fun itsSizeIsCountedAsItsValuesAre() {
+        assertEquals(0 to 0L, kv.size())
+        kv.set("a", "x")
+        kv.set("é", "日本")
+        kv.set("long", "y".repeat(5_000))
+        val read = com.mtwabpin.kolahal.script.PluginData.size(kv.all())
+        assertEquals(read.keys to read.bytes, kv.size())
+        assertEquals(3 to (2L + 8L + 5_004L), kv.size())
     }
 
     @Test

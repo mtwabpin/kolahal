@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 10:19]
+// LAST_UPDATED: [2026-12-21 Mon 13:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -78,6 +78,12 @@ class KvStore(context: Context, private val scope: String) {
             size.at
         )
     }
+
+    /**
+     * How many keys the store holds, and their bytes with their values as stored (UTF-8), as its limits
+     * count them. Counted in the database, without reading the values.
+     */
+    fun size(): Pair<Int, Long> = countSize().let { it.keys to it.bytes }
 
     private fun countSize(): Size = db.readableDatabase.rawQuery(
         "SELECT COUNT(*), COALESCE(SUM(length(CAST(v AS BLOB)) + length(CAST(k AS BLOB))), 0) FROM kv WHERE scope = ?",

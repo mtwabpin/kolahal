@@ -100,6 +100,12 @@ object PluginData {
 
     private fun store(context: Context, script: Script) = KvStore(context, ScriptRepository.scopeOf(script.id))
 
+    /**
+     * How much [script] keeps, as [size] counts it, counted by the database ([KvStore.size]) without
+     * reading what it keeps. Off the main thread.
+     */
+    fun size(context: Context, script: Script): Size = store(context, script).size().let { (keys, bytes) -> Size(keys, bytes) }
+
     /** What [script] keeps, sorted by key. Off the main thread: it reads the database. */
     fun read(context: Context, script: Script): Map<String, String> = store(context, script).all()
 
