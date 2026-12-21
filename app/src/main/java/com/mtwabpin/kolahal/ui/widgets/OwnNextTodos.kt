@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:48]
+// LAST_UPDATED: [2026-12-21 Mon 13:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -179,13 +179,13 @@ private fun NextSquare(t: OwnDesigns.NextTodos, role: Color, onTap: ((WidgetTap)
 
 /**
  * A 4×2 or taller card: the 4×1's row at the top ([NextRow]), whose line names the todo after the next
- * one without a count, then the todos after those two as rows with dots ([OwnDesigns.followRows]),
+ * one without a count, then the todos after those two as rows with dots ([OwnDesigns.NextTodos.follow]),
  * as many as fit in the room under the top row as it is drawn, then "+3 more" for the ones left out.
  * No todo is on the card twice, and Undo is on the top row's line.
  */
 @Composable
 private fun NextTall(t: OwnDesigns.NextTodos, role: Color, onTap: ((WidgetTap) -> Unit)?) {
-    val rows = OwnDesigns.followRows(t)
+    val rows = t.follow
     val lineDp = linesDp(MaterialTheme.typography.bodyMedium)
     Column(Modifier.fillMaxSize()) {
         NextRow(t, role, 56.dp, ring = true, onTap, lines = 2, rest = false)

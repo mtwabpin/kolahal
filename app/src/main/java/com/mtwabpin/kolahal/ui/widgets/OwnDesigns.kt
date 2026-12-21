@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 11:12]
+// LAST_UPDATED: [2026-12-21 Mon 13:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -49,8 +49,9 @@ internal object OwnDesigns {
      * - [undo] is the todo ticked last on this card, while it is still done: a tap on Undo opens it
      *   again, as a second tap on a ticked row does in the other looks.
      * - [tag]: the card's own tag ([TodoCardTag]), whose todos these are; null for all. The title says it.
-     * - [follow]: a tall card's rows under its top row, in the list's order ([followRows]): the open
-     *   ones after the two that row names, and those ticked on a row that wait to leave, struck through.
+     * - [follow]: a tall card's rows under its top row, in the list's order: the open ones after the two
+     *   that row names, the next one and the "then" one, and those ticked on a row that wait to leave,
+     *   struck through. So no todo is on the card twice.
      */
     @Immutable
     data class NextTodos(
@@ -98,20 +99,13 @@ internal object OwnDesigns {
     /**
      * What a card's top row says under the next todo: the one after it, and with [rest] how many come
      * after that: "then Renew the passport · +2". Null when the next is the last one open. A tall card
-     * lists the rest as rows ([followRows]) and counts what is left out under them, so its line has no count.
+     * lists the rest as rows ([NextTodos.follow]) and counts what is left out under them, so its line has no count.
      */
     fun thenWords(t: NextTodos, rest: Boolean = true): String? {
         val after = t.open.getOrNull(1) ?: return null
         val more = t.left - 2
         return "then ${after.text}" + if (rest && more > 0) " · +$more" else ""
     }
-
-    /**
-     * The todos a tall card lists as rows under its top row: those after the two that row names, the
-     * next one and the "then" one ([NextTodos.follow]), and those ticked there that wait to leave. So
-     * no todo is on the card twice.
-     */
-    fun followRows(t: NextTodos): List<Todo> = t.follow
 
     /** How many open todos a tall card leaves out with the first [shown] of its rows under its top row: its "+3 more". A ticked row there is no open todo. */
     fun followMore(t: NextTodos, shown: Int): Int =
@@ -127,7 +121,7 @@ internal object OwnDesigns {
     fun followRowDp(lineDp: Int): Int = WidgetWords.textRowDp(TAP_ROW_DP, lineDp)
 
     /**
-     * How many of the [count] rows of a tall card ([followRows]) it shows in the [roomDp] under its top
+     * How many of the [count] rows of a tall card ([NextTodos.follow]) it shows in the [roomDp] under its top
      * row, each [followRowDp] tall with [ROW_GAP_DP] between two: as many as fit. The foot line
      * ([FOOT_DP]) is kept for "+3 more" only when rows are left out. Undo is on the top row's line.
      */
