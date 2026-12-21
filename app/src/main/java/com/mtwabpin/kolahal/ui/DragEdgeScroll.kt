@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 14:39]
+// LAST_UPDATED: [2026-12-21 Mon 15:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -20,7 +20,8 @@ import kotlinx.coroutines.isActive
  * edge, so the row can go past the rows on screen. Feeds, Arrange the header and Todo's Reorder use it.
  * - [held] gives the key of the row being dragged, or null: the screen's own state, read each frame.
  * - Within 56 dp of an edge the list moves 6 dp a frame. What it scrolls goes into the row's
- *   [offset] from where the list lays it out, so the row stays under the finger.
+ *   [offset] from where the list lays it out, so the row stays under the finger. It stops where the
+ *   row's own place would leave the screen: the row has nothing left to pass there.
  * - Every frame it runs [follow], the screen's step that moves the row past the one under it: a move
  *   can wait for the list to lay out the last one. That step calls [keepPlace] before it moves a row.
  */
@@ -44,8 +45,13 @@ internal fun DragEdgeScroll(list: LazyListState, held: () -> Any?, offset: Mutab
                 top < info.viewportStartOffset + edge -> -step
                 else -> 0f
             }
+            // The row's own place in the list, where it is laid out, stays on screen: past it the list
+            // would let the row go, and it would vanish under the finger. A row with nothing left to
+            // pass (Todo's Done rows, the pinned ones) then stops the scroll there.
+            val stays = if (by > 0f) item.offset - by >= info.viewportStartOffset
+            else item.offset + item.size - by <= info.viewportEndOffset
             // A move's [keepPlace] cancels a scroll under way: this frame's step then moves nothing.
-            if (by != 0f) offset.floatValue += try {
+            if (by != 0f && stays) offset.floatValue += try {
                 list.scrollBy(by)
             } catch (e: CancellationException) {
                 if (!isActive) throw e
