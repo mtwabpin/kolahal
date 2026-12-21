@@ -82,6 +82,7 @@ cricket.js d907db1f453cdd6b
 cricket.js d9a78e4e1596da7d
 cricket.js dd0ff998c45a47c8
 cricket.js e1da3a0e5b33f281
+cricket.js eafcac03b95209a0
 crypto.js 17a621423880c058
 crypto.js 1ae539c7b969c0ba
 crypto.js 2e1f427999bf87d4
@@ -159,6 +160,7 @@ football.js b9b1fa6b2f6b75dd
 football.js c5f392d7168253dc
 football.js cb39c83525511476
 football.js d11b2bef9b04fc03
+football.js dad796bd794d189a
 football.js e90f064e60edcce3
 football.js ea9733820d593dc6
 football.js f676f6de549205fd
