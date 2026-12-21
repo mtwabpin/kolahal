@@ -1,7 +1,7 @@
 -- @title Top
 -- @desc Live facts over the whole screen: the battery, the network and today's screen time, as top shows them, written as a plugin
 -- @author Kolahal
--- @version 1.2
+-- @version 1.3
 -- @command
 -- @usage
 -- @uses tty, usage
