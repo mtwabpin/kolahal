@@ -1,14 +1,10 @@
-// LAST_UPDATED: [2026-12-21 Mon 11:12]
+// LAST_UPDATED: [2026-12-21 Mon 12:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.foundation.layout.Arrangement
@@ -63,6 +59,8 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.terminal.CardMenu
+import com.mtwabpin.kolahal.ui.rememberStartPress
+import com.mtwabpin.kolahal.ui.startPress
 import com.mtwabpin.kolahal.ui.home.RichText
 import com.mtwabpin.kolahal.ui.home.TAG_CHIP
 import com.mtwabpin.kolahal.ui.home.colorOf
@@ -1028,10 +1026,10 @@ internal fun RangeBar(
  *
  * A row with a [WidgetSpec.Row.markTap] (the Todos card's) has two taps, in every look: a tap within
  * [MARK_REACH_DP] of its start, where its dot is, is the mark's (it ticks the todo), and a tap anywhere
- * else is the row's (it opens the todo). A screen reader has the mark's as an action on the row, and
- * the row's as its click. With [mark] false (a look that draws no dot: the small Bold card) every tap
- * is the row's, and the action stays. This is the one place the dot's tap is made, so every look
- * gets it.
+ * else is the row's (it opens the todo), as on the Todo page ([com.mtwabpin.kolahal.ui.StartPress]).
+ * A screen reader has the mark's as an action on the row, and the row's as its click. With [mark]
+ * false (a look that draws no dot: the small Bold card) every tap is the row's, and the action stays.
+ * This is the one place the dot's tap is made, so every look gets it.
  */
 @Composable
 internal fun rowPress(row: WidgetSpec.Row, onTap: ((WidgetTap) -> Unit)?, mark: Boolean = true): Modifier {
@@ -1058,23 +1056,14 @@ internal fun rowPress(row: WidgetSpec.Row, onTap: ((WidgetTap) -> Unit)?, mark: 
     }
     val markTap = row.markTap
     if (markTap != null && tap != null && onTap != null) {
-        // Where the last touch went down: on the mark or not. A screen reader's click has no touch, so
-        // it is the row's; each tap forgets it.
-        val atMark = remember { BooleanArray(1) }
-        val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+        // Where the press went down: on the mark or not ([StartPress]).
+        val press = rememberStartPress()
         val split: (WidgetTap) -> Unit = { t ->
-            val onMark = atMark[0] && mark && t == tap
-            atMark[0] = false
+            val onMark = press.take() && mark && t == tap
             onTap(if (onMark) markTap else t)
         }
         return Modifier
-            .pointerInput(rtl) {
-                val reach = MARK_REACH_DP.dp.toPx()
-                awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                    atMark[0] = if (rtl) down.position.x >= size.width - reach else down.position.x < reach
-                }
-            }
+            .startPress(press, MARK_REACH_DP.dp)
             .partPress(tap, menu, split, role = Role.Button)
             .semantics {
                 states()

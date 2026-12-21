@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 11:07]
+// LAST_UPDATED: [2026-12-21 Mon 12:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.todo
 
@@ -107,6 +107,8 @@ import com.mtwabpin.kolahal.productivity.TodoStore
 import com.mtwabpin.kolahal.productivity.TodoTags
 import com.mtwabpin.kolahal.terminal.TodoViewModel
 import com.mtwabpin.kolahal.ui.CommandScreen
+import com.mtwabpin.kolahal.ui.rememberStartPress
+import com.mtwabpin.kolahal.ui.startPress
 import com.mtwabpin.kolahal.ui.ComposerAdd
 import com.mtwabpin.kolahal.ui.ComposerSearch
 import com.mtwabpin.kolahal.ui.DockedComposerBar
@@ -587,13 +589,22 @@ internal val OneLine = InputTransformation {
 }
 
 /**
+ * How far a tap on a todo's row is its checkbox's, from the row's start: up to where the text begins,
+ * the row's padding (16 dp), the box (24 dp) and the space after it (12 dp), as Material's list item
+ * lays them out. Material counts that padding as the box's reach; the row's own tap would take it.
+ */
+private val CHECK_REACH = 52.dp
+
+/**
  * One todo: a checkbox, its text, wrapped, with its due chip at its end ([DueChip]) and its tags after it
  * ([TagChip]), and its description under it, two lines at most, dimmed; struck through and dimmed once it is finished.
  * At its end, the handle to drag it in Reorder ([handle]), or a pin when it is pinned.
  * - In Reorder ([reordering]) the row neither opens nor ticks, and has no menu: its checkbox only shows
  *   whether it is done.
- * - The checkbox is the one control that ticks or unticks it ([onToggle]): 48 dp to touch at the row's
- *   start, and its own item for a screen reader, named by the todo ("Mark Buy milk done", [checkWords]).
+ * - The checkbox is the one control that ticks or unticks it ([onToggle]), and its own item for a screen
+ *   reader, named by the todo ("Mark Buy milk done", [checkWords]). A tap anywhere left of the text
+ *   ([CHECK_REACH]), the row's padding beside the box included, is the checkbox's
+ *   ([com.mtwabpin.kolahal.ui.StartPress]).
  * - A tap anywhere else on the row opens the todo ([onOpen]); a screen reader says the row opens it.
  * - A long press opens its menu ([TodoMenu]). A screen reader has Move up and Move down on it too,
  *   where it can move.
@@ -616,6 +627,8 @@ private fun TodoRow(
     onMove: (Int) -> Unit,
     onDelete: () -> Unit,
 ) {
+    // Where a press went down: left of the text, it ticks (StartPress).
+    val press = rememberStartPress()
     var menu by remember { mutableStateOf(false) }
     val day = if (todo.done) null else todo.dueDay
     val due = day?.let { TodoDue.words(it, todo.dueTime, today, clock24) }
@@ -714,7 +727,8 @@ private fun TodoRow(
                 .testTag("todo-${todo.id}"),
             content = words,
         ) else SegmentedListItem(
-            onClick = onOpen,
+            // A tap left of the text, the row's padding beside the checkbox included, is the checkbox's.
+            onClick = { if (press.take()) onToggle() else onOpen() },
             shapes = shapes,
             colors = todoColors(todo.done),
             leadingContent = leading,
@@ -723,6 +737,7 @@ private fun TodoRow(
             onLongClick = { menu = true },
             onLongClickLabel = "Show the menu",
             modifier = Modifier
+                .startPress(press, CHECK_REACH)
                 .fillMaxWidth()
                 .semantics {
                     // Outside the item's own click, so this label is the one a screen reader says.

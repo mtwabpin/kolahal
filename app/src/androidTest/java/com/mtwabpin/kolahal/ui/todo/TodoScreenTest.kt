@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 11:20]
+// LAST_UPDATED: [2026-12-21 Mon 12:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.todo
 
@@ -25,6 +25,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -231,7 +232,8 @@ class TodoScreenTest {
 
     /**
      * The checkbox ticks a todo, and it goes to the folded Done group; the checkbox there unticks it.
-     * It is its own item for a screen reader, named by the todo, 48 dp to touch at the row's start.
+     * It is its own item for a screen reader, named by the todo, at the row's start; a tap in the row's
+     * padding beside it is its too, and opens nothing.
      */
     @Test
     fun theCheckboxTicksAndUnticks() {
@@ -241,11 +243,11 @@ class TodoScreenTest {
         compose.onNodeWithContentDescription("Mark $MARK call the plumber done").assertExists()
         val box = compose.onNodeWithTag("todo-check-$id").fetchSemanticsNode().boundsInRoot
         val row = compose.onNodeWithTag("todo-$id").fetchSemanticsNode().boundsInRoot
-        val min = with(compose.density) { 48.dp.toPx() }
-        assertTrue("the checkbox is ${box.width} × ${box.height}", box.width >= min - 1f && box.height >= min - 1f)
         assertTrue("the checkbox isn't at the row's start", box.left - row.left < row.width / 4)
-        tick(id)
+        // The row's padding left of the box is the box's: Material counts it in the box's reach.
+        compose.onNodeWithTag("todo-$id").performTouchInput { click(Offset(6.dp.toPx(), centerY)) }
         waitUntil("ticked") { store.all().single { it.id == id }.done }
+        assertTrue("the tap opened the todo", compose.onAllNodes(hasTestTag(TodoPageTags.PAGE)).fetchSemanticsNodes().isEmpty())
         compose.waitFor("it goes under the fold") { gone("$MARK call the plumber") }
         openDone()
         compose.waitForText("$MARK call the plumber")
@@ -368,7 +370,7 @@ class TodoScreenTest {
         assertTrue("the title isn't Reorder", !gone("Reorder"))
         assertTrue("Search is still in the title row", compose.onAllNodes(hasContentDescription("Search todos")).fetchSemanticsNodes().isEmpty())
         openTodo("$MARK a")
-        compose.onNodeWithTag("todo-check-$a").performClick()
+        compose.onNodeWithTag("todo-check-$a", useUnmergedTree = true).performClick()
         Thread.sleep(300)
         assertTrue("a row tap opened the todo", compose.onAllNodes(hasTestTag(TodoPageTags.PAGE)).fetchSemanticsNodes().isEmpty())
         assertTrue("the checkbox ticked it", !store.all().single { it.id == a }.done)
