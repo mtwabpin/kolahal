@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 18:08]
+// LAST_UPDATED: [2026-12-21 Mon 13:36]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -456,10 +457,12 @@ private fun LetterStrip(letters: List<Char>, left: Boolean, onLetter: (Int) -> U
             val bubblePx = with(density) { BUBBLE.toPx() }
             val gapPx = with(density) { (STRIP_W + 8.dp).toPx() }
             val widthPx = constraints.maxWidth.toFloat()
+            // Placed from the absolute left, as the strip is: in a right-to-left language it stays beside the strip.
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .offset {
+                    .align(AbsoluteAlignment.TopLeft)
+                    .absoluteOffset {
                         val x = if (left) gapPx else widthPx - gapPx - bubblePx
                         val y = (stripTop + touchY - bubblePx / 2).coerceIn(0f, (pageH - bubblePx).coerceAtLeast(0f))
                         IntOffset(x.roundToInt(), y.roundToInt())

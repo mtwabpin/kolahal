@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 18:08]
+// LAST_UPDATED: [2026-12-21 Mon 13:36]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -6,8 +6,10 @@ import android.app.Application
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasAnyAncestor
@@ -20,6 +22,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -40,9 +43,9 @@ import org.junit.runner.RunWith
 
 /**
  * The Apps page ([AppsPage]) by itself: from the top, letter headings over their apps (none in the plain grid), room
- * to pull the top into reach, the A–Z strip low on the page bringing a letter to the middle, a search that keeps the
- * names that match with the best lowest, and a long-press that opens an app's menu. Where it sits on home is
- * [AppsPagePagerTest]'s.
+ * to pull the top into reach, the A–Z strip low on the page bringing a letter to the middle, its letter bubble beside
+ * it right to left too, a search that keeps the names that match with the best lowest, and a long-press that opens an
+ * app's menu. Where it sits on home is [AppsPagePagerTest]'s.
  */
 @RunWith(AndroidJUnit4::class)
 class AppsPageTest {
@@ -68,12 +71,17 @@ class AppsPageTest {
     /** An app's row or place on the page named [label]: not the search field, which may hold the same words. */
     private fun appNamed(label: String) = hasText(label) and hasAnyAncestor(hasTestTag("apps-list") or hasTestTag("apps-results"))
 
-    /** The Apps page in [layout] on a phone-sized box, once the apps are read. */
-    private fun page(layout: String = "list"): TerminalViewModel {
+    /** The Apps page in [layout] on a phone-sized box, once the apps are read; in [direction], the phone's by default. */
+    private fun page(layout: String = "list", direction: LayoutDirection? = null): TerminalViewModel {
         config.set(Keys.APPS_LAYOUT, layout)
         val vm = vms.terminal(app)
         compose.setContent {
-            KolahalTheme { Box(Modifier.size(360.dp, 700.dp)) { AppsPage(vm, shown = true) } }
+            KolahalTheme {
+                Box(Modifier.size(360.dp, 700.dp)) {
+                    if (direction == null) AppsPage(vm, shown = true)
+                    else CompositionLocalProvider(LocalLayoutDirection provides direction) { AppsPage(vm, shown = true) }
+                }
+            }
         }
         compose.waitFor("no apps were read", 10_000) { vm.apps.value.isNotEmpty() }
         compose.waitForNode(tagged("apps-app "), ms = 10_000)
@@ -180,6 +188,26 @@ class AppsPageTest {
         val middle = list.top + list.height / 2
         assertTrue("the heading is at $heading, the middle at $middle", kotlin.math.abs(heading - middle) < list.height * 0.15f)
     }
+
+    /** Right to left, with the strip on the [side] edge: a press on it shows the letter bubble beside it, not across the page. */
+    private fun bubbleBesideTheStrip(side: String) {
+        config.set(Keys.SELECTOR_SIDE, side)
+        page("list", LayoutDirection.Rtl)
+        val page = bounds("apps-page")
+        val strip = bounds("apps-strip")
+        assertTrue("the strip is at ${strip.left} on the $side", (strip.center.x > page.center.x) == (side == "right"))
+        compose.onNodeWithTag("apps-strip").performTouchInput { down(center) }
+        compose.waitForNode(hasTestTag("apps-letter-bubble"))
+        val bubble = bounds("apps-letter-bubble")
+        compose.onNodeWithTag("apps-strip").performTouchInput { up() }
+        assertTrue("the bubble is at ${bubble.left}, the strip at ${strip.left}", (bubble.center.x > page.center.x) == (side == "right"))
+    }
+
+    @Test
+    fun rightToLeftTheBubbleIsBesideARightStrip() = bubbleBesideTheStrip("right")
+
+    @Test
+    fun rightToLeftTheBubbleIsBesideALeftStrip() = bubbleBesideTheStrip("left")
 
     /** A search's best match is the lowest of them, right above the field. */
     @Test
