@@ -1,7 +1,7 @@
 // @title Template: widget with forms (JavaScript)
 // @desc A starting point for a widget that asks for values, in JavaScript: a list with a + that adds a row, and Remove on a long-press
 // @author Kolahal
-// @version 1.0
+// @version 1.1
 // @widget list 4x2
 // @tags template, widget, javascript, form
 // @requires 0.5.33
