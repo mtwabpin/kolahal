@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-14 Mon 12:09]
+// LAST_UPDATED: [2026-12-21 Mon 13:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -231,7 +231,8 @@ class WidgetPickerScreenTest {
     @Test
     fun aTapOnAPreviewPlacesTheWidget() {
         val b = pickerBuiltinRows.first()
-        assumeTrue("${b.title} is on the page already", t.host.widgets.value.none { it.source == b.source })
+        // One a stopped run left on the page goes first.
+        t.host.widgets.value.firstOrNull { it.source == b.source }?.let { t.host.remove(it.key) }
         val vm = show()
         compose.onNode(hasTestTag(builtinPreviewTag(b.id)), useUnmergedTree = true).performClick()
         compose.waitUntil(5_000) { t.host.widgets.value.any { it.source == b.source } }
@@ -246,7 +247,8 @@ class WidgetPickerScreenTest {
     @Test
     fun aTapOnAPreviewsButtonPlacesTheWidget() {
         val b = pickerBuiltinRows.first { it.id == WidgetSource.SHORTCUTS }
-        assumeTrue("${b.title} is on the page already", t.host.widgets.value.none { it.source == b.source })
+        // One a stopped run left on the page goes first.
+        t.host.widgets.value.firstOrNull { it.source == b.source }?.let { t.host.remove(it.key) }
         val vm = show()
         compose.waitUntil(10_000) {
             runCatching {

@@ -1,9 +1,10 @@
-// LAST_UPDATED: [2026-12-09 Wed 02:00]
+// LAST_UPDATED: [2026-12-21 Mon 13:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
 import android.os.Process
 import androidx.test.platform.app.InstrumentationRegistry
+import com.mtwabpin.kolahal.data.Stores
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 
@@ -161,6 +162,10 @@ class TestWidgets {
         val used = host.widgets.value.mapNotNull { it.id }.toSet()
         runCatching { host.host.appWidgetIds }.getOrNull()?.filter { it !in hadIds && it !in used }
             ?.forEach { host.discard(it) }
+        // The placed list written to its file before this returns, as TestScriptWidgets does: the app
+        // writes it a moment later, and a test run's process ends before that.
+        host.settle()
+        Stores.WIDGETS.open(context).edit().commit()
         if (granted) shell("appwidget revokebind --package ${context.packageName} --user $userId")
         if (revoked) shell("appwidget grantbind --package ${context.packageName} --user $userId")
     }

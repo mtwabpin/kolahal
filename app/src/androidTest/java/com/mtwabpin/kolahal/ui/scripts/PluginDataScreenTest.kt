@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 15:21]
+// LAST_UPDATED: [2026-12-21 Mon 13:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -34,7 +34,6 @@ import com.mtwabpin.kolahal.waitUntil
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -55,21 +54,23 @@ class PluginDataScreenTest {
     private val scripts = ScriptRepository.get(app)
     private val logs = LogRepository.get(app)
     private var logStart = 0L
-    private var started = false
     private lateinit var vm: TerminalViewModel
 
     @Before
     fun setUp() {
-        assumeTrue("a plugin by the test's name exists already", scripts.byName(NAME) == null)
+        // One a stopped run left behind.
+        deleteMine()
         logStart = logs.maxId()
-        started = true
     }
 
     @After
     fun tearDown() {
-        if (!started) return
-        scripts.byName(NAME)?.let { ScriptScheduler.cancel(app, it.id); scripts.delete(it.id) }
+        deleteMine()
         logs.recent(200).filter { it.id > logStart && NAME in it.text }.forEach { logs.delete(it.id) }
+    }
+
+    private fun deleteMine() {
+        scripts.byName(NAME)?.let { ScriptScheduler.cancel(app, it.id); scripts.delete(it.id) }
     }
 
     private fun create(code: String = "-- @title Night Quiet\nreturn 1"): Script =

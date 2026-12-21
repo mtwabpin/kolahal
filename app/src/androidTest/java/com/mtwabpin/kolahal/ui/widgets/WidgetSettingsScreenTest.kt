@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 10:44]
+// LAST_UPDATED: [2026-12-21 Mon 13:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -151,6 +151,16 @@ class WidgetSettingsScreenTest {
     private fun back() {
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         compose.waitForIdle()
+    }
+
+    /**
+     * Places Kolahal's own card [id] at [size], with nothing chosen for it yet: one already on the page,
+     * as a stopped run leaves it, is taken away first.
+     */
+    private fun placeFresh(id: String, size: WidgetSize) {
+        val source = WidgetSource.builtin(id)
+        t.host.widgets.value.firstOrNull { it.source == source }?.let { t.host.remove(it.key) }
+        assertTrue("the ${WidgetSource.builtinTitle(id)} card wasn't placed", t.host.placeBuiltin(id, size))
     }
 
     private fun inDialog(text: String) =
@@ -404,10 +414,7 @@ class WidgetSettingsScreenTest {
      */
     @Test
     fun nowPlayingHasAlbumArt() {
-        assumeTrue(
-            "Now playing was on the widgets page before the test",
-            t.host.placeBuiltin(WidgetSource.MEDIA, WidgetSize.S4X2)
-        )
+        placeFresh(WidgetSource.MEDIA, WidgetSize.S4X2)
         val key = "s:" + WidgetSource.builtin(WidgetSource.MEDIA)
         fun art() = t.host.widgets.value.firstOrNull { it.key == key }?.art
         fun choice(a: AlbumArt) = compose.onNodeWithTag("$ALBUM_ART_TAG ${a.id}")
@@ -482,10 +489,7 @@ class WidgetSettingsScreenTest {
         back()
 
         // One of Kolahal's own: no Last updated.
-        assumeTrue(
-            "Battery and network was on the widgets page before the test",
-            t.host.placeBuiltin(WidgetSource.BATTERY, WidgetSize.S2X1)
-        )
+        placeFresh(WidgetSource.BATTERY, WidgetSize.S2X1)
         open(vm, WidgetSource.builtinTitle(WidgetSource.BATTERY)!!)
         compose.waitForNode(hasTestTag("part ${WidgetParts.NAME}"))
         compose.onNodeWithTag(part).assertDoesNotExist()
@@ -557,10 +561,7 @@ class WidgetSettingsScreenTest {
      */
     @Test
     fun theAgendaHasItsDaysOnItsPage() {
-        assumeTrue(
-            "the Agenda was on the widgets page before the test",
-            t.host.placeBuiltin(WidgetSource.AGENDA, WidgetSize.S4X2)
-        )
+        placeFresh(WidgetSource.AGENDA, WidgetSize.S4X2)
         val agenda = WidgetSource.builtin(WidgetSource.AGENDA)
         fun days() = t.host.widgets.value.firstOrNull { it.source == agenda }?.days
         val vm = show()
@@ -586,10 +587,7 @@ class WidgetSettingsScreenTest {
      */
     @Test
     fun theTodosCardHasItsTagOnItsPage() {
-        assumeTrue(
-            "the Todos card was on the widgets page before the test",
-            t.host.placeBuiltin(WidgetSource.TODOS, WidgetSize.S4X2)
-        )
+        placeFresh(WidgetSource.TODOS, WidgetSize.S4X2)
         val store = com.mtwabpin.kolahal.productivity.TodoStore.get(app)
         val id = store.add("wtagtest report", tags = listOf("wtagtest"))
         try {
@@ -617,10 +615,7 @@ class WidgetSettingsScreenTest {
      */
     @Test
     fun theSizesAreOnACardsPage() {
-        assumeTrue(
-            "the Battery card was on the widgets page before the test",
-            t.host.placeBuiltin(WidgetSource.BATTERY, WidgetSize.S2X2)
-        )
+        placeFresh(WidgetSource.BATTERY, WidgetSize.S2X2)
         val battery = WidgetSource.builtin(WidgetSource.BATTERY)
         fun card() = t.host.widgets.value.first { it.source == battery }
         val vm = show()
@@ -649,10 +644,7 @@ class WidgetSettingsScreenTest {
      */
     @Test
     fun quickSizesShareOneUndo() {
-        assumeTrue(
-            "the Battery card was on the widgets page before the test",
-            t.host.placeBuiltin(WidgetSource.BATTERY, WidgetSize.S2X2)
-        )
+        placeFresh(WidgetSource.BATTERY, WidgetSize.S2X2)
         val battery = WidgetSource.builtin(WidgetSource.BATTERY)
         fun card() = t.host.widgets.value.first { it.source == battery }
         val vm = show()
@@ -672,10 +664,7 @@ class WidgetSettingsScreenTest {
      */
     @Test
     fun aTallCardLeavesTheSizesInPlace() {
-        assumeTrue(
-            "the Battery card was on the widgets page before the test",
-            t.host.placeBuiltin(WidgetSource.BATTERY, WidgetSize.S2X1)
-        )
+        placeFresh(WidgetSource.BATTERY, WidgetSize.S2X1)
         val battery = WidgetSource.builtin(WidgetSource.BATTERY)
         fun card() = t.host.widgets.value.first { it.source == battery }
         val vm = show()
@@ -703,10 +692,7 @@ class WidgetSettingsScreenTest {
     fun theLargestSizeFitsAShortScreen() = largestFits(420.dp)
 
     private fun largestFits(height: Dp?) {
-        assumeTrue(
-            "the Battery card was on the widgets page before the test",
-            t.host.placeBuiltin(WidgetSource.BATTERY, WidgetSize.S1X1)
-        )
+        placeFresh(WidgetSource.BATTERY, WidgetSize.S1X1)
         val battery = WidgetSource.builtin(WidgetSource.BATTERY)
         fun card() = t.host.widgets.value.first { it.source == battery }
         val vm = show(height = height)
