@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 22:49]
+// LAST_UPDATED: [2026-12-21 Mon 22:51]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -247,9 +247,11 @@ private val FLOWER_WORDS = 120.dp
  * for each day of the week, from the first day where the phone is, clockwise from the top.
  * - A day done is a leaf in the role's container; a day missed or still to come is a faint ghost
  *   of one. The whole flower is the week done.
- * - In the middle, the days done this week, with the words under it ([ShapeSteps.weekWords]):
- *   "this week" (on two lines where one is too narrow), "all week" for all seven, and "of 7" in
- *   a small card. A large card has the days' first letters on the leaves, bold for a day done.
+ * - In the middle, the plugin's own value with its label under it, as the other looks show them
+ *   ("5", "Days in a row"; a small card the value alone). Without a value, the days done this
+ *   week, with the words under it ([ShapeSteps.weekWords]): "this week" (on two lines where one
+ *   is too narrow), "all week" for all seven, and "of 7" in a small card ([ShapeSteps.flowerMiddle]).
+ *   A large card has the days' first letters on the leaves, bold for a day done.
  * - The last point is the day the content was set, as in [Dots]: a card that hasn't run since
  *   midnight keeps its days under their own weekdays.
  * - When a day is done, the flower morphs and settles ([rememberSettle]).
@@ -288,6 +290,7 @@ internal fun HabitFlower(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color: Co
     ) {
         val side = maxWidth
         val words = box != WidgetSizes.Box.SMALL && side >= FLOWER_WORDS
+        val (shown, under) = ShapeSteps.flowerMiddle(spec.value, spec.label, done, room = words)
         if (words) {
             val names = remember(first, locale) { DotCalendar.initials(first, locale) }
             val letters = type.labelSmall
@@ -317,12 +320,12 @@ internal fun HabitFlower(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color: Co
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             BigText(
-                done.toString(),
+                shown,
                 if (words) type.displayMedium.copy(fontSize = (side.value * 0.24f).sp) else type.titleLarge
             )
             // "this week" may take two lines; a small flower has room for "of 7" only.
-            Text(
-                ShapeSteps.weekWords(done, room = words),
+            if (under != null) Text(
+                under,
                 style = if (words) type.labelMediumEmphasized else type.labelSmallEmphasized,
                 color = c.content,
                 textAlign = TextAlign.Center,

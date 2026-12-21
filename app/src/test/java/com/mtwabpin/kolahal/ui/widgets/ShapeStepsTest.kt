@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 22:49]
+// LAST_UPDATED: [2026-12-21 Mon 22:51]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -258,6 +258,16 @@ class ShapeStepsTest {
         assertEquals("all week", ShapeSteps.weekWords(7, room = true))
         assertEquals("of 7", ShapeSteps.weekWords(5, room = false))
         assertEquals("of 7", ShapeSteps.weekWords(7, room = false))
+    }
+
+    /** A plugin's own value and label win over the days done: "5 Days in a row", as in the other looks, not "2 this week". */
+    @Test
+    fun theFlowerShowsThePluginsValue() {
+        assertEquals("5" to "Days in a row", ShapeSteps.flowerMiddle("5", "Days in a row", 2, room = true))
+        assertEquals("5" to null, ShapeSteps.flowerMiddle("5", "Days in a row", 2, room = false))
+        assertEquals("5" to null, ShapeSteps.flowerMiddle("5", null, 2, room = true))
+        assertEquals("2" to "this week", ShapeSteps.flowerMiddle(null, "Days in a row", 2, room = true))
+        assertEquals("2" to "of 7", ShapeSteps.flowerMiddle(null, null, 2, room = false))
     }
 
     // ---- a level in a shape

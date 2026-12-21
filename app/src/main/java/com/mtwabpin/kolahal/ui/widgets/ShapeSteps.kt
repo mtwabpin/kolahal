@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 22:49]
+// LAST_UPDATED: [2026-12-21 Mon 22:51]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -147,6 +147,16 @@ internal object ShapeSteps {
         done >= DotCalendar.DAYS -> "all week"
         else -> "this week"
     }
+
+    /**
+     * What the middle of the week's flower says, the big text and the words under it: the plugin's
+     * own [value] with its [label] where it sends a value ("5", "Days in a row"), as the other looks
+     * show them, and without [room] (a 1×1 card) the value alone. Without a value, the days [done]
+     * this week over [weekWords].
+     */
+    fun flowerMiddle(value: String?, label: String?, done: Int, room: Boolean): Pair<String, String?> =
+        if (value != null) value to label.takeIf { room }
+        else done.toString() to weekWords(done, room)
 
     // ---- the battery's shape -----------------------------------------------------------------
 
