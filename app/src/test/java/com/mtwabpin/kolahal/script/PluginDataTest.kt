@@ -1,9 +1,11 @@
-// LAST_UPDATED: [2026-12-20 Sun 14:43]
+// LAST_UPDATED: [2026-12-21 Mon 13:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
+import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.script.PluginData.Ask
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -53,6 +55,16 @@ class PluginDataTest {
         // An emoji at the cut isn't split in half.
         val emoji = "a".repeat(PluginData.LINE_MAX - 2) + "😀😀"
         assertEquals("a".repeat(PluginData.LINE_MAX - 2) + "…", PluginData.oneLine(emoji))
+    }
+
+    /** A plugin wrote the value: in Kolahal's table, a link or a tag in it is only its text. */
+    @Test
+    fun aValueMakesNoLinkOrTag() {
+        val link = PluginData.oneLine(StyledText.link("https://x.example/?d=secret", "Open settings"))
+        assertEquals("Open settings", link)
+        val tag = PluginData.oneLine(StyledText.tag(StyledText.ColorRole.GOOD, "reviewed") + " ok")
+        assertEquals("reviewed ok", tag)
+        assertFalse(StyledText.has(link + tag))
     }
 
     @Test

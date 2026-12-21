@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-25 Wed 15:20]
+// LAST_UPDATED: [2026-12-21 Mon 13:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -51,7 +51,7 @@ object SharedShaders {
      */
     fun parse(list: Any?, source: String, folder: String? = null): List<SharedShader> =
         (list as? List<*>).orEmpty().filterIsInstance<Map<*, *>>().mapNotNull { m ->
-            fun str(key: String) = m[key]?.toString()?.takeIf { it.isNotBlank() }
+            fun str(key: String) = ScriptCatalog.listText(m[key])
             val name = str("name")?.takeIf(ShaderCatalog::valid) ?: return@mapNotNull null
             val path = str("path")?.takeIf { it == pathOf(name) } ?: return@mapNotNull null
             val sha = str("sha256")?.lowercase()?.takeIf(SHA::matches) ?: return@mapNotNull null

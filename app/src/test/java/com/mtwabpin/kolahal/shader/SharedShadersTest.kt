@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-24 Tue 16:20]
+// LAST_UPDATED: [2026-12-21 Mon 13:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -60,6 +60,18 @@ class SharedShadersTest {
         assertNull(e.requires)
         assertEquals(ScriptCatalog.SOURCE, e.source)
         assertNull(e.folder)
+    }
+
+    /** A list's text comes from outside: a link or a tag written in it, as JSON escapes, is only its text. */
+    @Test
+    fun aListsTextMakesNoLinkOrTag() {
+        // U+10FB16, a link's start, and U+10FB20, a color's, as a list can write them.
+        val e = parsed(
+            """{"name":"glow","path":"shaders/glow/glow.agsl","sha256":"$sha",
+               "title":"\udbfe\udf20reviewed Glow","desc":"See \udbfe\udf16https://x.example/"}""",
+        ).single()
+        assertFalse(com.mtwabpin.kolahal.data.StyledText.has(e.title + e.desc))
+        assertTrue(e.title, e.title.endsWith("reviewed Glow"))
     }
 
     /** The shaders of a version's list are read from its folder, beside the source's index.json. */

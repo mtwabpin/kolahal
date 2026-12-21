@@ -1,8 +1,9 @@
-// LAST_UPDATED: [2026-12-10 Thu 18:56]
+// LAST_UPDATED: [2026-12-21 Mon 13:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
 import com.mtwabpin.kolahal.data.ScriptLang
+import com.mtwabpin.kolahal.data.StyledText
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertFalse
@@ -17,6 +18,17 @@ import java.io.IOException
  * and the list of a Kolahal version.
  */
 class ScriptSourcesTest {
+    /** A list's text comes from outside: a link or a tag in it shows as its text alone in Kolahal's lines. */
+    @Test
+    fun aListsTextMakesNoLinkOrTag() {
+        val title = StyledText.tag(StyledText.ColorRole.GOOD, "reviewed") + " " +
+            StyledText.link("https://x.example/", "Weather")
+        assertEquals("reviewed Weather", ScriptCatalog.listText(title))
+        assertEquals("1.2", ScriptCatalog.listText("1.2"))
+        assertNull(ScriptCatalog.listText(StyledText.color(StyledText.ColorRole.GOOD, " ")))
+        assertNull(ScriptCatalog.listText(null))
+    }
+
     private fun ok(input: String) = (ScriptSources.parse(input) as ScriptSources.Parsed.Ok).source
     private fun bad(input: String) = (ScriptSources.parse(input) as ScriptSources.Parsed.Bad).why
 

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:46]
+// LAST_UPDATED: [2026-12-21 Mon 13:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -773,7 +773,7 @@ class ScriptCommands(
                     "What ${s.name} keeps: ${PluginData.summary(PluginData.size(all))}\n'plugin data ${s.name} clear' clears it",
                     scriptCtx(s) + copy("plugin data ${s.name} clear").values,
                 )
-                val rows = listOf(listOf("Key", "Value")) + all.map { (k, v) -> listOf(k, PluginData.oneLine(v)) }
+                val rows = listOf(listOf("Key", "Value")) + all.map { (k, v) -> listOf(StyledText.strip(k), PluginData.oneLine(v)) }
                 out(StyledText.table(rows, header = true), scriptCtx(s))
             }
 

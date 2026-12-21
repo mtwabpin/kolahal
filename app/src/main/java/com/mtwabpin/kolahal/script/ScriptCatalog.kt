@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 20:23]
+// LAST_UPDATED: [2026-12-21 Mon 13:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -9,6 +9,7 @@ import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.data.SearchWords
+import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.data.Stores
 import com.mtwabpin.kolahal.data.sha256Hex
 import com.mtwabpin.kolahal.shader.SharedShader
@@ -275,7 +276,7 @@ class ScriptCatalog(private val context: Context) {
         if (format != FORMAT) {
             throw IOException(if (format != null && format > FORMAT) "its plugin list is newer than this Kolahal: update it" else "its index.json isn't a plugin list")
         }
-        fun Map<*, *>.str(key: String) = this[key]?.toString()?.takeIf { it.isNotBlank() }
+        fun Map<*, *>.str(key: String) = listText(this[key])
         fun Map<*, *>.list(key: String) = (this[key] as? List<*>).orEmpty().map { it.toString() }
         // Keep one entry per name, because the screen uses the name as the list key.
         val scripts = shared(
@@ -511,6 +512,14 @@ class ScriptCatalog(private val context: Context) {
         /** The repository's check allows 64 KB per script. */
         private const val MAX_SCRIPT = 64L * 1024
         private val SHA = Regex("^[0-9a-f]{64}$")
+
+        /**
+         * A text of a list's entry ([value]) as Kolahal shows it, or null when it is blank. A list comes
+         * from outside, so the log's style marks are taken out ([StyledText.strip]): its text can't
+         * make a link or a tag in Kolahal's own lines.
+         */
+        internal fun listText(value: Any?): String? =
+            value?.toString()?.let(StyledText::strip)?.takeIf { it.isNotBlank() }
 
         /**
          * The scripts of [entries] that the search finds: each word of [query] is in the name, the

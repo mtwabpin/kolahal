@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 14:43]
+// LAST_UPDATED: [2026-12-21 Mon 13:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -6,6 +6,7 @@ import android.content.Context
 import com.mtwabpin.kolahal.data.KvStore
 import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.ScriptRepository
+import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.data.takeWhole
 
 /**
@@ -53,10 +54,11 @@ object PluginData {
 
     /**
      * [value] on one line for the log's table: each run of line breaks and tabs is one space, and a
-     * value longer than [max] characters is cut, with "…".
+     * value longer than [max] characters is cut, with "…". A plugin wrote it, so the log's style marks
+     * are taken out ([StyledText.strip]): a value can't make a link or a tag in Kolahal's table.
      */
     fun oneLine(value: String, max: Int = LINE_MAX): String {
-        val flat = value.replace(BREAKS, " ")
+        val flat = StyledText.strip(value).replace(BREAKS, " ")
         return if (flat.length <= max) flat else flat.takeWhole(max - 1) + "…"
     }
 
