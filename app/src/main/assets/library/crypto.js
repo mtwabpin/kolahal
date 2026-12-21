@@ -2,7 +2,6 @@
 // they moved.
 // @command
 // @desc Coin prices: crypto [ids…] [--vs eur] (default: its coins and currency options). gui crypto opens a page of how they moved
-// @connects api.coingecko.com
 // @usage [<ids…>] [--vs <currency>] | coins [<ids…>] [--vs <currency>] [7d]
 // @title Crypto prices
 // @icon currency_bitcoin
@@ -14,6 +13,10 @@
 // @every 30m
 // @option coins "bitcoin ethereum" Default CoinGecko ids
 // @option currency usd Price currency, unless set with --vs
+// @connects api.coingecko.com
+// @service CoinGecko
+// @terms https://www.coingecko.com/en/terms
+// @content data
 //
 // Usage:
 //   crypto                       its coins in its currency: bitcoin and ethereum in USD to start with
