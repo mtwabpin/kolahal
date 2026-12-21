@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 11:07]
+// LAST_UPDATED: [2026-12-21 Mon 11:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.todo
 
@@ -136,7 +136,7 @@ class TodoScreenTest {
     /** Runs the screen reader's [label] on the row of todo [id] (Move up, Move down). */
     private fun rowAction(id: Long, label: String) {
         val node = compose.onNodeWithTag("todo-$id").fetchSemanticsNode()
-        val action = node.config.getOrNull(SemanticsActions.CustomActions)?.firstOrNull { it.label == label }
+        val action = node.config.getOrElseNullable(SemanticsActions.CustomActions) { null }?.firstOrNull { it.label == label }
         assertTrue("$label on the row of $id", action != null)
         compose.runOnIdle { action!!.action() }
     }
@@ -324,7 +324,7 @@ class TodoScreenTest {
     }
 
     private fun handles() = compose.onAllNodes(
-        SemanticsMatcher("a handle") { it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("drag-todo-") == true },
+        SemanticsMatcher("a handle") { it.config.getOrElseNullable(SemanticsProperties.TestTag) { null }?.startsWith("drag-todo-") == true },
         useUnmergedTree = true,
     ).fetchSemanticsNodes().size
 

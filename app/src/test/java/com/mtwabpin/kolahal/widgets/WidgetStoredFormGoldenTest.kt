@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:52]
+// LAST_UPDATED: [2026-12-21 Mon 11:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -766,11 +766,13 @@ class WidgetStoredFormGoldenTest {
 
     /**
      * What [text] reads back as. The fields that came after 0.5.30 (a tap's form and danger, a card's
-     * button, the menus, a chart's and a series' `texts`, a chart's `empty`, a row's app) are left out where they hold nothing, as 0.5.30 had none: the recorded lines stay as they were.
+     * button, the menus, a chart's and a series' `texts`, a chart's `empty`, a row's app and its mark tap) are left out where they hold nothing, as 0.5.30 had none: the recorded lines stay as they were.
      */
     private fun read(text: String): String = escaped(
         (WidgetJson.decode(text)?.toString() ?: "null")
-            // A row's app comes after its menu: the menu is left out next.
+            // A row's mark tap (Kolahal's own cards only, never stored) comes after its app, and its app after
+            // its menu: the menu is left out next.
+            .replace(", markTap=null)", ")")
             .replace(", app=null)", ")")
             .replace(", toPage=false)", ")")
             .replace(", form=null, danger=false)", ")")

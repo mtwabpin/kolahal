@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 11:07]
+// LAST_UPDATED: [2026-12-21 Mon 11:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -163,7 +163,7 @@ class TodoStore private constructor(context: Context) {
 
     fun open(): List<Todo> = all().filter { !it.done }
 
-    /** Todo [id], or null when there is no such todo: what a todo's page shows ([com.mtwabpin.kolahal.ui.todo.TodoPage]). */
+    /** Todo [id], or null when there is no such todo: what a todo's page shows. */
     fun byId(id: Long): Todo? = all().firstOrNull { it.id == id }
 
     /** A todo from a row of [COLUMNS]. */

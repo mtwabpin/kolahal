@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 11:12]
+// LAST_UPDATED: [2026-12-21 Mon 11:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -179,8 +179,8 @@ class OwnCardTapsTest {
                 )
             }
             val row = compose.onNode(inCard(WidgetSource.TODOS) and hasText("Todo 2") and hasClickAction()).fetchSemanticsNode()
-            assertEquals("$look", "open todo", row.config.getOrNull(SemanticsActions.OnClick)?.label)
-            assertTrue("$look", row.config.getOrNull(SemanticsActions.CustomActions).orEmpty().any { it.label == "mark as done" })
+            assertEquals("$look", "open todo", row.config.getOrElseNullable(SemanticsActions.OnClick) { null }?.label)
+            assertTrue("$look", row.config.getOrElseNullable(SemanticsActions.CustomActions) { null }.orEmpty().any { it.label == "mark as done" })
         }
     }
 
