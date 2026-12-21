@@ -1,18 +1,25 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:40]
+// LAST_UPDATED: [2026-12-21 Mon 13:59]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
+import android.Manifest
+import android.app.NotificationManager
+import android.content.pm.PackageManager
 import android.database.sqlite.SQLiteDatabase
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.TableRows
 import com.mtwabpin.kolahal.data.Db
 import com.mtwabpin.kolahal.data.FullBackup
+import com.mtwabpin.kolahal.notify.Notifier
+import com.mtwabpin.kolahal.stays
+import com.mtwabpin.kolahal.waitUntil
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.time.LocalDate
@@ -38,6 +45,10 @@ class TodoStoreTest {
         reminders.all().filter { MARK in it.text }.forEach {
             ReminderScheduler.cancel(context, it.id)
             reminders.remove(it.id)
+        }
+        reminders.past().filter { MARK in it.text }.forEach {
+            Notifier.cancelReminder(context, it.reminder)
+            reminders.removePast(it.id)
         }
         store.setSort(sortBefore)
         store.setTag(tagBefore)
@@ -177,6 +188,42 @@ class TodoStoreTest {
         // A time already past makes none.
         store.update(id, TodoStore.Fields(text, dueDay = LocalDate.now().minusDays(1), dueTime = LocalTime.of(10, 0), remind = true))
         assertTrue(reminderOf(text).isEmpty())
+    }
+
+    /**
+     * A todo's reminder that went off keeps its notification while the todo is changed, and stays
+     * the todo's: ticking the todo done takes the notification away.
+     */
+    @Test
+    fun aReminderThatWentOffKeepsItsNotificationUntilDone() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        // As the app asks for on first use, and as NotifierTest does.
+        if (context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            instrumentation.uiAutomation.grantRuntimePermission(context.packageName, Manifest.permission.POST_NOTIFICATIONS)
+        }
+        Notifier.createChannels(context)
+        val nm = context.getSystemService(NotificationManager::class.java)
+        fun showing(id: Long) = nm.activeNotifications.any { it.tag == Notifier.CHANNEL_REMINDERS && it.id == id.toInt() }
+
+        val text = "$MARK take pills"
+        val id = store.add(text, dueDay = LocalDate.now().plusDays(1), dueTime = LocalTime.of(9, 0), remind = true)
+        val r = reminderOf(text).single()
+        // As it goes off: it moves to Past, and its notification shows.
+        reminders.moveToPast(r)
+        assumeTrue("notifications are off", Notifier.postReminder(context, r.id, text))
+        waitUntil("it shows") { showing(r.id) }
+
+        // A description, its time passed: no new reminder, and the notification stays.
+        store.update(
+            id,
+            TodoStore.Fields(text, description = "2 of them", dueDay = LocalDate.now().minusDays(1), dueTime = LocalTime.of(9, 0), remind = true),
+        )
+        assertTrue(reminderOf(text).isEmpty())
+        stays("the notification stays") { showing(r.id) }
+
+        // Done takes it away.
+        assertTrue(store.mark(id, true))
+        waitUntil("the notification goes") { !showing(r.id) }
     }
 
     /**

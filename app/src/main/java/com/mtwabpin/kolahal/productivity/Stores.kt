@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:40]
+// LAST_UPDATED: [2026-12-21 Mon 13:59]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -510,6 +510,9 @@ class TodoStore private constructor(context: Context) {
      * and the time is ahead, with its text; else none. A reminder it had that no longer matches is
      * canceled. The table's `reminder` holds the one it has now. Not counted as a write: its caller
      * counts one.
+     * - One that went off already (it is under Past) stays the todo's, and its notification stays,
+     *   while the todo is changed: done takes the notification away, and a time still ahead makes a
+     *   new reminder.
      */
     private fun syncReminder(id: Long) {
         val w = db.writableDatabase
@@ -533,7 +536,9 @@ class TodoStore private constructor(context: Context) {
         if (row.reminder == null && wanted == null) return
         val had = row.reminder?.let { runCatching { reminders.byId(it) }.getOrNull() }
         if (had != null && had.at == wanted && had.text == row.text) return
-        row.reminder?.let(::cancelReminder)
+        if (had != null) cancelReminder(had.id)
+        else if (row.done) row.reminder?.let { gone -> runCatching { Notifier.cancelReminder(app, gone) } }
+        else if (wanted == null) return
         val made = wanted?.let { at ->
             runCatching {
                 reminders.add(at, row.text).also { ReminderScheduler.schedule(app, it) }.id
