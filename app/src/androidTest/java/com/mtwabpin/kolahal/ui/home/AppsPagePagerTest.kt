@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 18:08]
+// LAST_UPDATED: [2026-12-21 Mon 13:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -7,6 +7,8 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -23,7 +25,8 @@ import org.junit.runner.RunWith
 
 /**
  * Where the Apps page sits on home's pager: right of the log while `apps.page` is on in the GUI style, and not there
- * while it is off or in the TTY style. Home is started as [HomePageOrderTest] starts it.
+ * while it is off or in the TTY style, and a key typed on it bringing the log back. Home is started as
+ * [HomePageOrderTest] starts it.
  */
 @RunWith(AndroidJUnit4::class)
 class AppsPagePagerTest {
@@ -96,6 +99,23 @@ class AppsPagePagerTest {
             compose.onNodeWithTag("home-pager").performSemanticsAction(SemanticsActions.PageRight)
             compose.waitUntil(10_000) { runCatching { compose.onNodeWithTag("apps-page").assertIsDisplayed() }.isSuccess }
             waitForRight(null)
+        }
+    }
+
+    /**
+     * With the log first, a key typed on the Apps page goes into the prompt, which keeps the focus there: the log
+     * comes back to show it. The key is put in the prompt as a hardware keyboard's would be.
+     */
+    @Test
+    fun aKeyTypedOnTheAppsPageBringsTheLogBack() {
+        config.set(Keys.APPS_PAGE, "on")
+        start().use { scenario ->
+            waitForRight("Apps")
+            compose.onNodeWithTag("home-pager").performSemanticsAction(SemanticsActions.PageRight)
+            waitForRight(null)
+            scenario.onActivity { SharedTerminal.of(it).onInputChange(TextFieldValue("m", TextRange(1))) }
+            waitForRight("Apps")
+            scenario.onActivity { SharedTerminal.of(it).onInputChange(TextFieldValue("")) }
         }
     }
 }

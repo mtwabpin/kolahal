@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 18:08]
+// LAST_UPDATED: [2026-12-21 Mon 13:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -460,8 +460,8 @@ class MainActivity : ComponentActivity(), HidesBars {
  *   line on a side set to none. With the log first and both swipes the defaults, the line's swipes are
  *   swapped: a swipe toward them copies, never deletes ([com.mtwabpin.kolahal.terminal.LineSwipes]).
  * - With `widgets.start`, a widgets page is home's first page instead (page 1 when the one it names is
- *   gone, [WidgetsStart]). Home opens on it, and Back and Home return to it. A key typed on a page
- *   brings up the log and shows the key in it.
+ *   gone, [WidgetsStart]). Home opens on it, and Back and Home return to it.
+ * - A key typed on a hardware keyboard on another page brings up the log and shows the key in it.
  * - `home.pages` puts the pages in an order of its own ([HomeOrder]). Every place below comes from
  *   that one list, the default order while the setting is empty.
  * - The Apps page (`apps.page`, GUI style only, [HomeOrder.appsPage]) is one more page of that list, right of
@@ -658,19 +658,19 @@ private fun HomePages(
             androidx.compose.runtime.snapshotFlow { pager.settledPage }
                 .collect { page -> vm.onHomePageShown(log = page == terminalPage) }
         }
-        // The prompt keeps the focus on a widgets page, so a key typed there goes into the prompt.
-        // Then the log page comes in to show it. This turn has its own coroutine too, for the same reason.
-        androidx.compose.runtime.LaunchedEffect(pager, terminalPage) {
-            androidx.compose.runtime.snapshotFlow { vm.input.text.isNotEmpty() }.collect { typed ->
-                if (typed && pager.currentPage != terminalPage) this@LaunchedEffect.launch {
-                    pager.animateScrollToPage(
-                        terminalPage
-                    )
-                }
-            }
-        }
     } else {
         androidx.compose.runtime.SideEffect { vm.onHomePageShown(log = true, opened = false) }
+    }
+    // The prompt keeps the focus on the other pages, so a key typed on one goes into the prompt, whichever page
+    // comes first. Then the log page comes in to show it. This turn has its own coroutine too, for the same reason.
+    androidx.compose.runtime.LaunchedEffect(pager, terminalPage) {
+        androidx.compose.runtime.snapshotFlow { vm.input.text.isNotEmpty() }.collect { typed ->
+            if (typed && pager.currentPage != terminalPage) this@LaunchedEffect.launch {
+                pager.animateScrollToPage(
+                    terminalPage
+                )
+            }
+        }
     }
     // The pager's own scrolling takes touches before its children do, so the app selector got none.
     // Our detector runs after the children instead. A swipe that the selector or a log line already
