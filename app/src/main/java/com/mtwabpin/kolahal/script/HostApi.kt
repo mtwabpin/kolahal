@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:46]
+// LAST_UPDATED: [2026-12-21 Mon 13:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -1484,8 +1484,13 @@ class HostApi(
                 }
                 val label = StyledText.strip(text(named?.get("label") ?: pair?.getOrNull(0))).takeIf { it.isNotEmpty() }
                     ?: throw IllegalArgumentException("ctx.actions: each button needs a label")
-                val args = text(named?.get("args") ?: pair?.getOrNull(1)).take(MAX_ACTION_ARGS)
+                // Never cut, as a widget's tap isn't: a cut "open <link>" would run with other args.
+                val args = text(named?.get("args") ?: pair?.getOrNull(1))
+                if (args.length > MAX_ACTION_ARGS) throw IllegalArgumentException(
+                    "ctx.actions: ${at}args is over $MAX_ACTION_ARGS characters: keep the long part in store and pass its key"
+                )
                 val form = named?.let { WidgetParser.lineForm(it["form"], at, redact) }
+                if (form != null && named?.get("args") == null) throw IllegalArgumentException("ctx.actions: ${at}form goes with args")
                 val danger = named?.get("danger")?.let {
                     it as? Boolean ?: throw IllegalArgumentException("ctx.actions: ${at}danger must be true or false")
                 } ?: false

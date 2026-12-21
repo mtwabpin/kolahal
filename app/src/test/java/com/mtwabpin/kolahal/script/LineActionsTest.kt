@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 21:18]
+// LAST_UPDATED: [2026-12-21 Mon 13:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -55,6 +55,30 @@ class LineActionsTest {
         assertTrue(e, e.startsWith("ctx.actions: button 2: style must be \"button\" or \"link\""))
         assertTrue(e, "'chip'" in e)
         assertTrue(refused(listOf(mapOf("label" to "B", "style" to true))).contains("style must be"))
+    }
+
+    /** A button's args are never cut, as a widget's tap's aren't: a cut link would run with other args. */
+    @Test
+    fun argsOverTheMostAreAnError() {
+        val most = "open " + "x".repeat(HostApi.MAX_ACTION_ARGS - 5)
+        assertEquals("""[["Open","$most"]]""", stored(listOf(listOf("Open", most))))
+        val e = refused(listOf(listOf("Open", most + "x")))
+        assertEquals(
+            "ctx.actions: button 1: args is over ${HostApi.MAX_ACTION_ARGS} characters: keep the long part in store and pass its key",
+            e,
+        )
+        assertTrue(refused(listOf(mapOf("label" to "Open", "args" to most + "x"))).startsWith("ctx.actions: button 1: args is over"))
+    }
+
+    /** A form runs the plugin with its args on Save: without them, the button is an error, as on a widget. */
+    @Test
+    fun aFormGoesWithArgs() {
+        val form = mapOf("button" to "Add", "fields" to listOf(mapOf("name" to "what", "kind" to "text")))
+        assertEquals(
+            "ctx.actions: button 2: form goes with args",
+            refused(listOf(listOf("A", "a"), mapOf("label" to "Add", "form" to form))),
+        )
+        assertTrue(stored(listOf(mapOf("label" to "Add", "args" to "add", "form" to form)))!!.startsWith("""[["Add","add",{"""))
     }
 
     @Test

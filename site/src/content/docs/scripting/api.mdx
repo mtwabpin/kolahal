@@ -815,11 +815,13 @@ log("Screen time today", fmt.duration(15120));
 - Only a saved plugin's lines get buttons: code typed at the prompt has no plugin for them to run.
 - A label is one line, at most 24 characters. More than 3 buttons, or one without a label, is an
   error that says so.
+- A button's `args` are up to 200 characters; longer is an error, as they are never cut. Keep the
+  long part in `store` and pass its key.
 - Once tapped, the line shows that button alone, with a ✓, so it can't run twice.
 - If the plugin is switched off, a tap says so instead of running it.
 - A button written `{ label = …, args = …, form = … }` opens a sheet with the
   [form](/scripting/forms/)'s fields first, and runs on Save with `event.values`. It shows as
-  done once a run ends without `form.error`.
+  done once a run ends without `form.error`. A form needs `args`: without them it is an error.
 - A button is a pill in the accent color. One written `{ label = …, args = …, style = "link" }`
   is a link instead ([Link buttons](#link-buttons)).
 
