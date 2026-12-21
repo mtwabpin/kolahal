@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 20:05]
+// LAST_UPDATED: [2026-12-21 Mon 20:10]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -51,6 +51,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -133,7 +134,12 @@ internal fun RowsBody(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widg
             QuietLine(spec.empty ?: WidgetWords.NOTHING, small = box == WidgetSizes.Box.SMALL)
         }
         look.untitled() -> RowsLook(spec, box, onTap, look)
-        lead == null && box == WidgetSizes.Box.LARGE -> NamedRows(spec, onTap, badge, role)
+        lead == null && box == WidgetSizes.Box.LARGE -> if (LocalOnPage.current || nameShown()) {
+            NamedRows(spec, onTap, badge, role)
+        } else {
+            // The name is hidden: the rows start at the top, and the Todos card's Undo is in the corner.
+            UndoCorner(role) { NamelessRows(spec, onTap, badge, role) }
+        }
 
         lead == null -> UndoCorner(role) { RowList(spec.items, onTap, roleColor(spec.base), badge = badge) }
         box != WidgetSizes.Box.LARGE -> {
@@ -215,6 +221,48 @@ private fun NamedRows(spec: WidgetSpec.Rows, onTap: ((WidgetTap) -> Unit)?, badg
 }
 
 /**
+ * Whether the card has a name line over its content: its name, unless it is hidden on its
+ * settings page ([LocalHiddenParts], which leaves [LocalUntitled] null), or its button, which sits
+ * in that line ([LocalCardButton]).
+ */
+@Composable
+internal fun nameShown(): Boolean = LocalUntitled.current != null || LocalCardButton.current != null
+
+/**
+ * A list whose rows may be as low as this with the card's name hidden, in dp, where a tap row is
+ * [TAP_ROW_DP]: the name's room goes to the rows, and a 2x2 Todos shows four. The rows touch, so a
+ * whole row is still its tap.
+ */
+internal const val NAMELESS_ROW_DP = 36
+
+/** From this width a list is wide, in dp: there "+3 more" ends its last row, not a line of its own. */
+internal const val WIDE_LIST_DP = 200
+
+/**
+ * A large list with no lead and its name hidden ([nameShown]), as Plain and Tonal draw it: the rows
+ * start at the top, as low as [NAMELESS_ROW_DP], so more of them show. "+3 more" is a small line
+ * under them, at its end, in a narrow card, and ends the last row in a wide one ([WIDE_LIST_DP]).
+ * The card's [badge] is on the first row.
+ */
+@Composable
+private fun NamelessRows(spec: WidgetSpec.Rows, onTap: ((WidgetTap) -> Unit)?, badge: String?, role: Color) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val wide = maxWidth.value >= WIDE_LIST_DP
+        RowList(
+            spec.items,
+            onTap,
+            role,
+            badge = badge,
+            pictures = RowPictures.shape(spec.avatars),
+            moreDp = if (wide) 0 else MORE_DP,
+            least = NAMELESS_ROW_DP,
+            moreEnds = wide,
+            moreAtEnd = true,
+        )
+    }
+}
+
+/**
  * How many of [items] a list [widthDp] wide and [heightDp] tall draws on the widgets page
  * ([RowList]), with [moreDp] kept for a "+3 more" line under them (0 where it is elsewhere).
  */
@@ -289,10 +337,11 @@ private fun listDetails(items: List<WidgetSpec.Row>, widthDp: Float): Boolean =
  * ([RowList]): at least [listRowLeastDp], or their lines when those are taller.
  */
 @Composable
-private fun listRowDp(items: List<WidgetSpec.Row>, details: Boolean, page: Boolean): Int {
+private fun listRowDp(items: List<WidgetSpec.Row>, details: Boolean, page: Boolean, least: Int? = null): Int {
     val type = MaterialTheme.typography
     val lines = if (details) linesDp(type.bodyMedium, type.bodySmall) else linesDp(type.bodyMedium)
-    return WidgetWords.textRowDp(listRowLeastDp(items, details, page), lines)
+    val own = listRowLeastDp(items, details, page)
+    return WidgetWords.textRowDp(least?.let { minOf(own, it) } ?: own, lines)
 }
 
 /**
@@ -315,7 +364,9 @@ internal fun listRowLeastDp(items: List<WidgetSpec.Row>, details: Boolean, page:
  * The card's [badge] is on the first row ([ListRow]). With [pictures] (a large box's), rows with an
  * `image` have it at their start in that shape, and rows with an `app` its icon, as big as the rows'
  * height lets it be ([RowPictures.plainDp]). With [moreDp] 0, "+3 more" is elsewhere (the name
- * line's end, [NamedRows]) and the rows take all the room.
+ * line's end, [NamedRows]) and the rows take all the room; with [moreEnds] too, it ends the last
+ * row ([NamelessRows]). With [moreAtEnd] its line is at the list's end side. [least] lets rows be
+ * lower than their own least height ([NAMELESS_ROW_DP]).
  *
  * The rows are in the one card, touching, with a hairline between two ([cardRowLine]).
  */
@@ -328,11 +379,14 @@ private fun RowList(
     badge: String? = null,
     pictures: Shape? = null,
     moreDp: Int = MORE_DP,
+    least: Int? = null,
+    moreEnds: Boolean = false,
+    moreAtEnd: Boolean = false,
 ) {
     val all = LocalOnPage.current
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val details = listDetails(items, maxWidth.value)
-        val rowDp = listRowDp(items, details, all)
+        val rowDp = listRowDp(items, details, all, least.takeUnless { all })
         val heightDp = maxHeight.value.toInt()
         val shown = if (all) items.size else WidgetWords.rowsShown(items.size, heightDp, rowDp, moreDp)
         val more = items.size - shown
@@ -373,6 +427,7 @@ private fun RowList(
                             picture,
                             titleLines = paged?.get(i)?.lines ?: 1,
                             lead = lead,
+                            more = if (moreEnds && i == shown - 1) more else 0,
                         )
                     }
                 }
@@ -386,9 +441,10 @@ private fun RowList(
                     style = MaterialTheme.typography.labelMedium,
                     color = lookColors().muted,
                     maxLines = 1,
+                    textAlign = if (moreAtEnd) TextAlign.End else TextAlign.Start,
                     modifier = Modifier
                         .then(
-                            if (open == null) Modifier else Modifier
+                            if (open == null && !moreAtEnd) Modifier else Modifier
                                 .fillMaxWidth()
                                 .opensList()
                         )
@@ -677,6 +733,8 @@ internal fun Modifier.cardRowLine(index: Int, color: Color): Modifier =
  * mark or not. Where the marks give way to the bars, so does that room.
  *
  * Its texts draw their tags as chips ([RowText]).
+ *
+ * With [more], the rows left out of the list after it, it ends with "+3 more" ([MoreWords]).
  */
 @Composable
 private fun ListRow(
@@ -691,6 +749,7 @@ private fun ListRow(
     picture: RowPictureAt? = null,
     titleLines: Int = 1,
     lead: Dp = 0.dp,
+    more: Int = 0,
 ) {
     val type = MaterialTheme.typography
     val scheme = MaterialTheme.colorScheme
@@ -788,7 +847,28 @@ private fun ListRow(
                 )
             }
         }
+        // The last row of a wide list with its name hidden ends with "+3 more" ([NamelessRows]).
+        if (more > 0) MoreWords(more, muted)
     }
+}
+
+/**
+ * "+3 more" at the end of a list's last row, where a wide card with its name hidden says it
+ * ([NamelessRows]): the [more] rows left out, small, in [muted], 8 dp after what is before it. With
+ * [LocalListOpen] a tap on it opens the whole list ([opensList]).
+ */
+@Composable
+internal fun MoreWords(more: Int, muted: Color, modifier: Modifier = Modifier) {
+    Text(
+        "+$more more",
+        style = MaterialTheme.typography.labelMedium,
+        color = muted,
+        maxLines = 1,
+        softWrap = false,
+        modifier = modifier
+            .opensList()
+            .padding(start = 8.dp)
+    )
 }
 
 /**

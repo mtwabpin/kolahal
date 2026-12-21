@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 20:05]
+// LAST_UPDATED: [2026-12-21 Mon 20:10]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialShapes
@@ -72,6 +73,9 @@ internal fun RowsLook(
 /** The height of one of Bold's lines under its lead row: a tap's least height, as the lines touch. */
 private val BOLD_LINE = 44.dp
 
+/** Split's "+3 more" tile under the rows of a narrow card with its name hidden, 28 dp, and the gap over it. */
+private val SPLIT_MORE_TILE = 32.dp
+
 /**
  * Bold's list: the title small in the role's color with "+3 more" at its end, the first row (or
  * the list's lead) large, then as many rows as fit as plain lines: as many as the first row leaves
@@ -80,6 +84,9 @@ private val BOLD_LINE = 44.dp
  * of its second line, all in one column. The card's badge is at the title's end, before "+3 more",
  * where the title leaves it room. In a large card the first row has its picture ([RowPictures.BOLD_DP])
  * before its words, after its checkbox; it gives way to that row's bar.
+ * With the name hidden there is no title line: the first row is at the top, the lines may be as low
+ * as [NAMELESS_ROW_DP] so one more fits, and "+3 more" is at the bottom end, ending the last line of
+ * a wide large card. The Todos card's Undo is then in the corner ([UndoCorner]).
  */
 @Composable
 private fun BoldRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((WidgetTap) -> Unit)?) {
@@ -97,15 +104,27 @@ private fun BoldRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widge
     // A large card's first row: a size under the lead's, so a long one wraps less, and leaves room for the lines.
     val firstStyle = boldValueStyle(if (box == WidgetSizes.Box.LARGE) BOLD_FIRST_SP.sp else 20.sp, FontWeight.ExtraBold)
         .copy(lineHeight = 1.05.em, fontFeatureSettings = null)
+    // With the name hidden (and no badge, which has its place at the title's end) there is no title
+    // line: the first row is at the top, more lines fit, and "+3 more" is at the bottom end.
+    val nameless = title == null && badge == null && box != WidgetSizes.Box.SMALL
     BoxWithConstraints(Modifier.fillMaxSize()) {
         // The lines fit under the title and the first row as it is drawn: its words on one or two
         // lines, and its second line. A lead keeps its room for the value and its label.
-        val firstDp = if (box != WidgetSizes.Box.LARGE) 0 else boldFirstDp(first, lead, maxWidth, firstStyle)
-        val titleDp = linesDp(type.labelMediumEmphasized)
-        val lines =
-            if (box == WidgetSizes.Box.LARGE) ((maxHeight.value.toInt() - titleDp - firstDp) / BOLD_LINE.value.toInt())
-                .coerceIn(0, rest.size) else 0
+        val firstDp = if (box != WidgetSizes.Box.LARGE) 0 else boldFirstDp(first, lead, maxWidth, firstStyle, top = !nameless)
+        val titleDp = if (nameless) 0 else linesDp(type.labelMediumEmphasized)
+        val roomDp = maxHeight.value.toInt() - titleDp - firstDp
+        val moreDp = linesDp(type.labelMedium) + 4
+        // A wide large card with its name hidden ends its last line with "+3 more"; the others give it a line.
+        val moreEnds = nameless && box == WidgetSizes.Box.LARGE && maxWidth.value >= WIDE_LIST_DP
+        val least = if (nameless) NAMELESS_ROW_DP else BOLD_LINE.value.toInt()
+        fun fit(room: Int) = if (box == WidgetSizes.Box.LARGE) (room / least).coerceIn(0, rest.size) else 0
+        val lines = fit(roomDp).let { if (nameless && it < rest.size && !moreEnds) fit(roomDp - moreDp) else it }
         val more = rest.size - lines
+        val moreLine = nameless && more > 0 && (!moreEnds || lines == 0)
+        // Nameless lines share their room, as tall as a line of a titled card at most.
+        val lineHeight = if (nameless && lines > 0) {
+            minOf(BOLD_LINE.value, (roomDp - if (moreLine) moreDp else 0).toFloat() / lines).dp
+        } else BOLD_LINE
         if (box == WidgetSizes.Box.SMALL) UndoCorner(role) {
             Column(
                 Modifier.fillMaxSize(),
@@ -149,8 +168,8 @@ private fun BoldRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widge
         val pictureRoom = if (large && first?.hasPicture == true) (RowPictures.BOLD_DP + BOLD_PICTURE_GAP).dp else 0.dp
         val (bars, firstBar, pictured) =
             boldBars(first, second, shown, maxWidth, lineStyle, endStyle, pictureRoom)
-        Column(Modifier.fillMaxSize()) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        UndoCornerIf(nameless, role) { Column(Modifier.fillMaxSize()) {
+            if (!nameless) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 BadgedLine(badge, role, Modifier.weight(1f)) {
                     Text(
                         title.orEmpty(),
@@ -181,7 +200,7 @@ private fun BoldRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widge
                 // room comes from the Spacer below, so nothing moves.
                 val press = Modifier
                     .fillMaxWidth()
-                    .padding(top = if (large) 8.dp else 2.dp)
+                    .padding(top = if (nameless) 0.dp else if (large) 8.dp else 2.dp)
                     .heightIn(min = BOLD_LINE)
                     .struck(first.done)
                     .then(rowPress(first, onTap))
@@ -275,7 +294,7 @@ private fun BoldRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widge
                         Modifier
                             .moving()
                             .fillMaxWidth()
-                            .height(BOLD_LINE)
+                            .height(lineHeight)
                             .struck(row.done)
                             .drawBehind {
                                 drawLine(
@@ -322,10 +341,25 @@ private fun BoldRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widge
                                     .padding(start = 8.dp)
                             )
                         }
+                        // A wide card with its name hidden: "+3 more" ends the last line.
+                        if (moreEnds && i == shown.size - 1 && more > 0) MoreWords(more, c.muted)
                     }
                 }
             }
-        }
+            // The name hidden: "+3 more" at the bottom end, under the lines.
+            if (moreLine) Text(
+                "+$more more",
+                style = type.labelMedium,
+                color = c.muted,
+                maxLines = 1,
+                textAlign = TextAlign.End,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .opensList()
+                    .height(moreDp.dp)
+                    .wrapContentHeight(Alignment.Bottom)
+            )
+        } }
     }
 }
 
@@ -340,12 +374,12 @@ private const val BOLD_LEAD_DP = 82
 
 /**
  * How tall Bold's [first] row is in a large card [width] wide, in dp, as [BoldRows] draws it: 8 dp
- * over it, then its words in [style] on up to two lines (after its checkbox or dot, and its picture)
+ * over it under the title ([top]; none with the name hidden), then its words in [style] on up to two lines (after its checkbox or dot, and its picture)
  * with its second line under them, at least a line's height ([BOLD_LINE]). With a [lead] and no first
  * row, the lead's room ([BOLD_LEAD_DP]).
  */
 @Composable
-private fun boldFirstDp(first: WidgetSpec.Row?, lead: WidgetSpec.Lead?, width: Dp, style: TextStyle): Int {
+private fun boldFirstDp(first: WidgetSpec.Row?, lead: WidgetSpec.Lead?, width: Dp, style: TextStyle, top: Boolean = true): Int {
     if (first == null) return if (lead != null) BOLD_LEAD_DP else 0
     val type = MaterialTheme.typography
     val mark = when {
@@ -356,7 +390,7 @@ private fun boldFirstDp(first: WidgetSpec.Row?, lead: WidgetSpec.Lead?, width: D
     val picture = if (first.hasPicture) (RowPictures.BOLD_DP + BOLD_PICTURE_GAP).toFloat() else 0f
     val words = textDp(rowText(first.title), style, (width.value - mark - picture).toInt(), maxLines = 2)
     val second = if (first.detail != null || first.trailing != null) 4 + linesDp(type.bodySmall) else 0
-    return 8 + maxOf(BOLD_LINE.value.toInt(), words + second)
+    return (if (top) 8 else 0) + maxOf(BOLD_LINE.value.toInt(), words + second)
 }
 
 /**
@@ -473,7 +507,8 @@ private fun PicturedMark(row: WidgetSpec.Row, role: Color, shape: Shape, side: D
 /**
  * A row's title, with its second line under it when [details] has room for one, and its end text in [muted].
  * With [bars], the row's range has its bar before the end text ([RangeSlot]): in the row's color or
- * the card's [role], with [under] the color beneath it.
+ * the card's [role], with [under] the color beneath it. With [more] (the last row of a wide card
+ * with its name hidden) it ends with "+3 more" ([MoreWords]).
  */
 @Composable
 private fun RowWords(
@@ -486,6 +521,7 @@ private fun RowWords(
     bars: RangeBars? = null,
     role: Color = Color.Unspecified,
     under: Color = Color.Unspecified,
+    more: Int = 0,
 ) {
     val type = MaterialTheme.typography
     val end = type.labelMediumEmphasized
@@ -529,6 +565,8 @@ private fun RowWords(
                     .padding(start = 8.dp)
             )
         }
+        // The last row of a wide card with its name hidden ends with "+3 more".
+        if (more > 0) MoreWords(more, muted)
     }
 }
 
@@ -615,6 +653,9 @@ private fun LeadWords(
  * their titles alone, so no bars either. The card's badge is in the title's tile, at the title's
  * end (before "+3 more"), where the title leaves it room. In a large card a row's picture
  * ([RowPictures.SPLIT_DP]) takes its rank's place, after its checkbox; it gives way as the ranks do.
+ * With the name hidden there is no title tile: the first tile takes the top corners (the start ones
+ * at 1 row), more rows fit, and "+3 more" is a small tile at the bottom of a narrow card, or ends the
+ * last row of a wide one.
  */
 @Composable
 private fun SplitRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((WidgetTap) -> Unit)?) {
@@ -627,15 +668,25 @@ private fun SplitRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widg
     val items = spec.items
     val gap = SplitCorners.GAP
     val rowStyle = type.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
+    // With the name hidden (and no badge, which is in the title's tile) there is no title tile.
+    val headed = title != null || badge != null
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val details = maxWidth >= 200.dp
         when (box) {
-            WidgetSizes.Box.LARGE -> {
+            WidgetSizes.Box.LARGE -> UndoCornerIf(!headed, role) {
                 val leadRoom = if (lead != null) 64.dp + gap else 0.dp
-                val fit =
-                    ((maxHeight - 40.dp - leadRoom) / (44.dp + gap)).toInt().coerceIn(0, items.size)
+                fun fitIn(room: Dp) = (room / (44.dp + gap)).toInt().coerceIn(0, items.size)
+                // Without the title's tile the first row takes the top corners, and more rows fit. "+3 more"
+                // is then a small tile at the bottom of a narrow card, and ends the last row of a wide one.
+                val narrow = maxWidth.value < WIDE_LIST_DP
+                val fit = if (headed) fitIn(maxHeight - 40.dp - leadRoom) else fitIn(maxHeight + gap - leadRoom).let {
+                    if (it < items.size && narrow) fitIn(maxHeight - leadRoom - SPLIT_MORE_TILE) else it
+                }
                 val more = items.size - fit
-                val count = 1 + (if (lead != null) 1 else 0) + fit
+                val moreEnds = !headed && more > 0 && !narrow && fit > 0
+                val moreTile = !headed && more > 0 && !moreEnds
+                val count = (if (headed) 1 else 0) + (if (lead != null) 1 else 0) + fit + (if (moreTile) 1 else 0)
+                val firstRow = count - fit - (if (moreTile) 1 else 0)
                 val picture = if (items.take(fit).any { it.hasPicture }) RowPictures.SPLIT_DP.dp else 0.dp
                 // A row's words start 10 dp in, after its mark: a check at 6 dp, or a rank at 10 dp. Its end has 16 dp.
                 val bars = lookBars(
@@ -652,7 +703,7 @@ private fun SplitRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widg
                 )
                 Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(gap)) {
                     // The last tile takes what is left, so the tiles reach the card's bottom.
-                    Tile(
+                    if (headed) Tile(
                         SplitCorners.inColumn(0, count),
                         c.tile,
                         Modifier
@@ -688,7 +739,7 @@ private fun SplitRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widg
                         }
                     }
                     if (lead != null) Tile(
-                        SplitCorners.inColumn(1, count),
+                        SplitCorners.inColumn(if (headed) 1 else 0, count),
                         c.tile,
                         Modifier
                             .fillMaxWidth()
@@ -706,7 +757,7 @@ private fun SplitRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widg
                     val keys = rowKeys(items.take(fit).map { it.title })
                     items.take(fit).forEachIndexed { i, row ->
                         key(keys[i]) {
-                            val at = count - fit + i
+                            val at = firstRow + i
                             Tile(
                                 SplitCorners.inColumn(at, count),
                                 c.tile,
@@ -749,24 +800,46 @@ private fun SplitRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widg
                                         Modifier.padding(start = if (marked) 10.dp else 0.dp),
                                         bars,
                                         role,
-                                        c.tile
+                                        c.tile,
+                                        more = if (moreEnds && i == fit - 1) more else 0,
                                     )
                                 }
                             }
                         }
                     }
+                    if (moreTile) Tile(
+                        SplitCorners.inColumn(count - 1, count),
+                        c.tile,
+                        Modifier
+                            .fillMaxWidth()
+                            .height(SPLIT_MORE_TILE - gap)
+                    ) {
+                        Text(
+                            "+$more more",
+                            style = type.labelMedium,
+                            color = c.muted,
+                            maxLines = 1,
+                            textAlign = TextAlign.End,
+                            modifier = Modifier
+                                .align(Alignment.CenterEnd)
+                                .fillMaxWidth()
+                                .opensList()
+                                .padding(horizontal = 16.dp)
+                        )
+                    }
                 }
             }
 
-            WidgetSizes.Box.WIDE -> {
+            WidgetSizes.Box.WIDE -> UndoCornerIf(!headed, role) {
                 val fit = ((maxHeight + gap) / (36.dp + gap)).toInt()
                     .coerceIn(1, items.size.coerceAtLeast(1))
                 val more = items.size - (if (lead != null) 0 else fit)
-                val head = min(maxWidth * 0.32f, 120.dp)
+                // With the name hidden there is no title's tile: the rows take the card's width, and "+3 more" ends the last.
+                val head = if (headed) min(maxWidth * 0.32f, 120.dp) else 0.dp
                 // The rows' tiles are what the title's tile leaves. A row's words start 8 dp in, after its mark; its end has 14 dp.
                 val bars = if (lead != null) null else lookBars(
                     items.take(fit),
-                    maxWidth - head - gap - 14.dp,
+                    maxWidth - head - (if (headed) gap else 0.dp) - 14.dp,
                     start = 8.dp,
                     checked = 34.dp,
                     side = 22.dp,
@@ -776,7 +849,7 @@ private fun SplitRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widg
                     details = false
                 )
                 Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(gap)) {
-                    Tile(
+                    if (headed) Tile(
                         SplitCorners.inRow(0, 2), c.tile, Modifier
                             .fillMaxHeight()
                             .width(head)
@@ -809,7 +882,7 @@ private fun SplitRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widg
                     }
                     if (lead != null) {
                         Tile(
-                            SplitCorners.inRow(1, 2),
+                            if (headed) SplitCorners.inRow(1, 2) else SplitCorners.inColumn(0, 1),
                             c.tile,
                             Modifier
                                 .weight(1f)
@@ -835,7 +908,8 @@ private fun SplitRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widg
                             items.take(fit).forEachIndexed { i, row ->
                                 key(keys[i]) {
                                     Tile(
-                                        SplitCorners.tile(false, i == 0, i == fit - 1, false),
+                                        if (headed) SplitCorners.tile(false, i == 0, i == fit - 1, false)
+                                        else SplitCorners.inColumn(i, fit),
                                         c.tile,
                                         Modifier
                                             .moving()
@@ -868,7 +942,8 @@ private fun SplitRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widg
                                                 Modifier.padding(start = if (marked) 8.dp else 0.dp),
                                                 bars,
                                                 role,
-                                                c.tile
+                                                c.tile,
+                                                more = if (!headed && i == fit - 1) more else 0,
                                             )
                                         }
                                     }
@@ -937,6 +1012,8 @@ private fun SplitRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widg
  * where the title leaves it room; the others have no title line, and no badge. In a large card a
  * row's picture is cut to its rank's shape, in its place, after its checkbox; it gives way as the
  * shapes do.
+ * With the name hidden a large card has no title line: its rows start at the top, as low as
+ * [NAMELESS_ROW_DP] so one more fits, and "+3 more" is a line under them.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -961,15 +1038,22 @@ private fun ShapeRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widg
             WidgetSizes.Box.WIDE -> 28.dp
             WidgetSizes.Box.SMALL -> 22.dp
         }
-        val head = if (large) 30.dp else 0.dp
+        // With the name hidden (and no badge, which is at the title's end) a large card has no title line:
+        // its rows start at the top, as low as [NAMELESS_ROW_DP], and "+3 more" is a line under them.
+        val nameless = large && title == null && badge == null
+        val head = if (large && !nameless) 30.dp else 0.dp
         // A small or a wide card with a lead has room for the lead alone.
         val leadRoom = if (lead == null) 0.dp else if (large) 64.dp else maxHeight
-        val fits = ((maxHeight - head - leadRoom) / rowHeight).toInt().coerceIn(0, items.size)
+        val room = maxHeight - head - leadRoom
+        val moreDp = (linesDp(type.labelMedium) + 4).dp
+        val least = if (nameless) NAMELESS_ROW_DP.dp else rowHeight
+        fun fitIn(r: Dp) = (r / least).toInt().coerceIn(0, items.size)
+        val fits = fitIn(room).let { if (nameless && it < items.size) fitIn(room - moreDp) else it }
         // A small or a wide card spreads its rows over its height and into its padding ([spreadRows]).
         val spread = !large && lead == null
         val (fit, slot) =
             if (spread) spreadRows(maxHeight.value, SHAPE_ROW_REACH.value, fits).let { (n, h) -> n to h.dp }
-            else fits to rowHeight
+            else fits to (if (nameless && fits > 0) minOf(rowHeight, (room - if (fits < items.size) moreDp else 0.dp) / fits) else rowHeight)
         val more = items.size - fit
         val details = large && maxWidth >= 200.dp
         val leadHeight = minOf(leadRoom, maxHeight)
@@ -991,7 +1075,7 @@ private fun ShapeRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widg
             picture = picture
         )
         Column(Modifier.fillMaxSize()) {
-            if (large) {
+            if (large && !nameless) {
                 Row(
                     Modifier
                         .fillMaxWidth()
@@ -1106,6 +1190,19 @@ private fun ShapeRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widg
                     }
                 }
             }
+            // The name hidden: "+3 more" under the rows, at their end.
+            if (nameless && more > 0) Text(
+                "+$more more",
+                style = type.labelMedium,
+                color = c.muted,
+                maxLines = 1,
+                textAlign = TextAlign.End,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .opensList()
+                    .height(moreDp)
+                    .wrapContentHeight()
+            )
         }
     }
 }

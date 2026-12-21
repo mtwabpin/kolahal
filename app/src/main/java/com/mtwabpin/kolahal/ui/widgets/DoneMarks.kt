@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 11:12]
+// LAST_UPDATED: [2026-12-21 Mon 20:10]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -256,4 +256,10 @@ internal fun UndoCorner(role: Color, content: @Composable BoxScope.() -> Unit) {
             }
         }
     }
+}
+
+/** [content] in an [UndoCorner] when [on] (a list whose name line is hidden, so Undo has no place there), else as it is. */
+@Composable
+internal fun UndoCornerIf(on: Boolean, role: Color, content: @Composable () -> Unit) {
+    if (on) UndoCorner(role) { content() } else content()
 }
