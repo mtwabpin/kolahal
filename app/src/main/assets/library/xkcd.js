@@ -1,7 +1,6 @@
 // xkcd.js — the latest xkcd comic (or a given / random one).
 // @command
 // @desc xkcd comic: xkcd | xkcd <number> | xkcd random; gui xkcd opens a page with its title text
-// @connects xkcd.com imgs.xkcd.com
 // @usage [random|<number>|comic [<number>|random]]
 // @title xkcd
 // @icon comic_bubble
@@ -12,6 +11,9 @@
 // @page comic
 // @every 6h
 // @notify
+// @connects xkcd.com imgs.xkcd.com
+// @service xkcd
+// @content data
 //
 // Usage:
 //   xkcd                  the latest comic

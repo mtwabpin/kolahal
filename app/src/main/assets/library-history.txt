@@ -629,6 +629,7 @@ xkcd.js 997f5dff9ffdfc2d
 xkcd.js 9e55b93734c1d0ed
 xkcd.js bfc7e4719541c9e6
 xkcd.js c0ee1b5d81f04938
+xkcd.js c3a0b5c03c9f8b87
 xkcd.js c4e6ad3bfdeff9ce
 xkcd.js cf8d54aef74a5d91
 xkcd.js db0593bc94a46ac2
