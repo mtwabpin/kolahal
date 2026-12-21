@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:37]
+// LAST_UPDATED: [2026-12-21 Mon 11:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -66,8 +66,9 @@ internal fun shrinkAway(origin: TransformOrigin = TransformOrigin.Center): ExitT
 
 /**
  * One content giving way to another in the same place, for an AnimatedContent's transitionSpec: the
- * two cross-fade, and the place takes the new one's size with the theme's quick spatial spring,
- * clipped while it changes.
+ * two cross-fade, and the place takes the new one's size on the theme's quick effects spring, which
+ * doesn't overshoot, clipped while it changes. The spatial spring bounced: a row that opened, such
+ * as a note's Open link, shook as it settled.
  */
 @Composable
 internal fun <S> fadeSwap(): AnimatedContentTransitionScope<S>.() -> ContentTransform {
@@ -75,7 +76,7 @@ internal fun <S> fadeSwap(): AnimatedContentTransitionScope<S>.() -> ContentTran
     return remember(motion) {
         {
             (fadeIn(motion.fastEffectsSpec()) togetherWith fadeOut(motion.fastEffectsSpec()))
-                .using(SizeTransform(clip = true) { _, _ -> motion.fastSpatialSpec() })
+                .using(SizeTransform(clip = true) { _, _ -> motion.fastEffectsSpec() })
         }
     }
 }
