@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 11:12]
+// LAST_UPDATED: [2026-12-21 Mon 13:34]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -678,6 +678,24 @@ class OwnCardsTest {
         val own = sourceFile("src/main/java/com/mtwabpin/kolahal/ui/widgets/OwnWidgets.kt").readText()
         assertEquals(1, Regex("""WidgetWords\.description\(""").findAll(own).count())
         assertTrue(own.contains("OwnCards.said(it, now, zone, clock24)"))
+    }
+
+    /**
+     * A card that names a day ("Tomorrow", "Today 18:30") takes the day from [rememberToday], which
+     * changes at midnight, and makes its words again then. A `LocalDate.now()` inside a `remember`
+     * would keep the day the card was drawn. The sources of the cards are read.
+     */
+    @Test
+    fun cardsMakeTheirDayWordsAgainAtMidnight() {
+        val dir = sourceFile("src/main/java/com/mtwabpin/kolahal/ui/widgets")
+        val stale = dir.listFiles().orEmpty().filter { it.extension == "kt" }.flatMap { file ->
+            file.readLines().filter { "remember(" in it && "LocalDate.now()" in it }.map { "${file.name}: ${it.trim()}" }
+        }
+        assertTrue(stale.joinToString("\n"), stale.isEmpty())
+        val own = sourceFile("src/main/java/com/mtwabpin/kolahal/ui/widgets/OwnWidgets.kt").readText()
+        assertTrue(own.contains("remember(list, kept, clock24, tag, today) { list?.let { OwnCards.todos(it, kept, today, clock24, tag) } }"))
+        val next = sourceFile("src/main/java/com/mtwabpin/kolahal/ui/widgets/OwnNextTodos.kt").readText()
+        assertTrue(next.contains("remember(todo, clock24, today)"))
     }
 
     @Test

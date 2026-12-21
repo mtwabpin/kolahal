@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 11:12]
+// LAST_UPDATED: [2026-12-21 Mon 13:34]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -40,6 +40,7 @@ import com.mtwabpin.kolahal.terminal.OwnTap
 import com.mtwabpin.kolahal.terminal.OwnTaps
 import com.mtwabpin.kolahal.terminal.WidgetCardActions
 import com.mtwabpin.kolahal.ui.home.rememberNow
+import com.mtwabpin.kolahal.ui.home.rememberToday
 import com.mtwabpin.kolahal.widgets.AgendaDays
 import com.mtwabpin.kolahal.widgets.Shortcut
 import com.mtwabpin.kolahal.widgets.Shortcuts
@@ -748,7 +749,8 @@ private fun TodosWidget(height: Dp, actions: WidgetCardActions?, own: OwnFeed?, 
         }
     }
     val clock24 = rememberClock24()
-    val spec = remember(list, kept, clock24, tag) { list?.let { OwnCards.todos(it, kept, LocalDate.now(), clock24, tag) } }
+    val today = rememberToday()
+    val spec = remember(list, kept, clock24, tag, today) { list?.let { OwnCards.todos(it, kept, today, clock24, tag) } }
     val next = LocalWidgetLook.current.drawnFor(WidgetKind.LIST, WidgetSource.TODOS) == WidgetLook.NEXT
     // With no todos at all the card says so, in any look.
     val design = remember(list, last, next, tag, kept) {

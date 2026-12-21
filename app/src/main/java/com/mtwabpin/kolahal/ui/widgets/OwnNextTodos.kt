@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 11:12]
+// LAST_UPDATED: [2026-12-21 Mon 13:34]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -47,11 +47,11 @@ import androidx.compose.ui.unit.min
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.productivity.Todo
 import com.mtwabpin.kolahal.productivity.TodoDue
+import com.mtwabpin.kolahal.ui.home.rememberToday
 import com.mtwabpin.kolahal.widgets.TodoCardTag
 import com.mtwabpin.kolahal.widgets.WidgetSizes
 import com.mtwabpin.kolahal.widgets.WidgetSpec
 import com.mtwabpin.kolahal.widgets.WidgetTap
-import java.time.LocalDate
 
 /** The Todos card's Next look of [t], as a card draws it in place of its list ([WidgetCard]'s `body`). */
 internal fun nextTodosBody(t: OwnDesigns.NextTodos): OwnBody = { box, onTap ->
@@ -352,7 +352,8 @@ private fun FollowRow(
     onTap: ((WidgetTap) -> Unit)?
 ) {
     val clock24 = rememberClock24()
-    val due = remember(todo, clock24) { if (todo.done) null else TodoDue.words(todo, LocalDate.now(), clock24) }
+    val today = rememberToday()
+    val due = remember(todo, clock24, today) { if (todo.done) null else TodoDue.words(todo, today, clock24) }
     val row = remember(todo.id, todo.text, todo.done) {
         WidgetSpec.Row(
             todo.text,
