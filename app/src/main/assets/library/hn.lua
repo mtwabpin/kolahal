@@ -1,6 +1,5 @@
 -- hn.lua — Hacker News front page, only stories you have not seen yet.
 -- @desc Hacker News front page: new stories since the last run, and a page of the whole front page
--- @connects hnrss.org
 -- @title Hacker News
 -- @icon news
 -- @author Kolahal
@@ -12,6 +11,9 @@
 -- @notify
 -- @option points 50 Only stories with at least this many points; 0: every story
 -- @option lines 10 Maximum stories logged per run
+-- @connects hnrss.org
+-- @service Hacker News (through hnrss.org)
+-- @content people
 --
 -- Runs well on a timer (every 30-60 min). Each run logs the new front-page stories, each followed
 -- by its points and a link to its comments (tap the line to open the story). It notifies about the
