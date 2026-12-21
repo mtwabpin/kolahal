@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 11:20]
+// LAST_UPDATED: [2026-12-21 Mon 22:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -774,6 +774,8 @@ class WidgetStoredFormGoldenTest {
             // its menu: the menu is left out next.
             .replace(", markTap=null)", ")")
             .replace(", app=null)", ")")
+            // An empty list's line under its words (1.11.0) is left out when it has none.
+            .replace(", emptyDetail=null)", ")")
             .replace(", toPage=false)", ")")
             .replace(", form=null, danger=false)", ")")
             .replace(", button=null, menu=[])", ")")
