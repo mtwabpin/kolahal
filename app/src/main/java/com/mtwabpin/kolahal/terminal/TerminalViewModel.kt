@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 19:04]
+// LAST_UPDATED: [2026-12-21 Mon 11:07]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -1816,6 +1816,11 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
     /** `gui notes`, `gui todo`, `gui usage`, `gui feeds`: the window in front opens it ([UiEvent.OpenWindow]). */
     override fun openWindow(window: GuiWindow) {
         _events.tryEmit(UiEvent.OpenWindow(window))
+    }
+
+    /** `gui todo <id>` and a tap on a todo's words on the Todos card: the Todo window on that todo's page. */
+    override fun openTodo(id: Long) {
+        _events.tryEmit(UiEvent.OpenWindow(GuiWindow.TODO, todo = id))
     }
 
     /**

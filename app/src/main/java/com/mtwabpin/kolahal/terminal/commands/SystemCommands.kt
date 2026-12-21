@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 21:24]
+// LAST_UPDATED: [2026-12-21 Mon 11:07]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -11,6 +11,7 @@ import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.data.TimeFormats
+import com.mtwabpin.kolahal.productivity.pickRef
 import com.mtwabpin.kolahal.script.FormRuns
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.script.ScriptScheduler
@@ -287,6 +288,9 @@ class SystemCommands(
      *   same path as typing it. A word in [off] (commands.off) isn't offered and doesn't open.
      * - A screen's other name (`2fa` for `totp`) opens it as its name does.
      * - `gui shaders <name>` opens the Shaders tab with that shader's sheet ([com.mtwabpin.kolahal.terminal.ShaderSheetRequest]).
+     * - `gui todo <n>` opens the Todo window on that todo's page: `#12` is its id, a plain `2` its
+     *   place in the list `todo` shows, as `todo done` takes them ([pickRef]). A todo that isn't
+     *   there says so in the log, and nothing opens.
      * - A plugin's name that is no screen's opens its page
      *   ([GuiScreens.pagePlugins]): it runs with the words after its name, or with its `@page` line's.
      *   With no words, a page whose run ended while Kolahal wasn't in front shows as it is
@@ -323,6 +327,12 @@ class SystemCommands(
         if (entry.name == "shaders") args.getOrNull(1)?.lowercase()?.let { shader ->
             if (!com.mtwabpin.kolahal.shader.Shaders.exists(shader)) return error("No shader '$shader'\n'shader' lists them")
             com.mtwabpin.kolahal.terminal.ShaderSheetRequest.ask(shader)
+        }
+        // `gui todo <n>`: the window opens on that todo's page.
+        if (entry.name == "todo") args.getOrNull(1)?.let { ref ->
+            val todo = pickRef(ref, com.mtwabpin.kolahal.productivity.TodoStore.get(context).all()) { it.id }
+                ?: return error("No todo '$ref'\n'todo' lists them with numbers", LogContext.of(LogContext.COPY to "todo"))
+            return ui.openTodo(todo.id)
         }
         val window = entry.window
         val screen = entry.screen

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 11:57]
+// LAST_UPDATED: [2026-12-21 Mon 11:07]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -40,6 +40,7 @@ class GuiCommandTest {
     val logLines = LogLinesSince()
     private val opened = CopyOnWriteArrayList<Screen>()
     private val windows = CopyOnWriteArrayList<GuiWindow>()
+    private val todoPages = CopyOnWriteArrayList<Long>()
     private val commands = CommandRunner(context, object : TerminalUiStub() {
         override fun openScreen(screen: Screen) {
             opened += screen
@@ -47,6 +48,10 @@ class GuiCommandTest {
 
         override fun openWindow(window: GuiWindow) {
             windows += window
+        }
+
+        override fun openTodo(id: Long) {
+            todoPages += id
         }
     })
 
@@ -70,6 +75,24 @@ class GuiCommandTest {
     fun guiTodoOpensTheTodoWindow() {
         assertEquals(emptyList<String>(), commands.run("gui todo"))
         assertEquals(listOf(GuiWindow.TODO), windows)
+    }
+
+    /**
+     * `gui todo <n>` opens the Todo window on that todo's page: `#12` by its id, a plain number by its
+     * place in the list `todo` shows. A todo that isn't there says so in the log, and nothing opens.
+     */
+    @Test
+    fun guiTodoWithATodoOpensItsPage() {
+        val id = todos.add("guitest page")
+        assertEquals(emptyList<String>(), commands.run("gui todo #$id"))
+        assertEquals(listOf(id), todoPages)
+        val place = todos.all().indexOfFirst { it.id == id } + 1
+        assertEquals(emptyList<String>(), commands.run("gui todo $place"))
+        assertEquals(listOf(id, id), todoPages)
+        val missing = commands.run("gui todo #999999999")
+        assertTrue("no error: $missing", missing.firstOrNull()?.startsWith("No todo '#999999999'") == true)
+        assertEquals(listOf(id, id), todoPages)
+        assertEquals(emptyList<GuiWindow>(), windows)
     }
 
     @Test

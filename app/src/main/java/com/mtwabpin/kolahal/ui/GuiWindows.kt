@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 11:03]
+// LAST_UPDATED: [2026-12-21 Mon 11:07]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -17,7 +17,7 @@ import com.mtwabpin.kolahal.ui.usage.UsageActivity
 /**
  * Opens the screens that have a window of their own ([GuiWindow]): Notes, Todo, Reminders, Usage, Feeds, 2FA codes and Agenda.
  * Home asks for one by [com.mtwabpin.kolahal.terminal.UiEvent.OpenWindow] (`gui notes`, a `note`
- * line's tap, the header's Feeds, the Agenda card); the Feeds tab opens the Feeds window itself.
+ * line's tap, the header's Feeds, the Agenda card, a todo's words on the Todos card); the Feeds tab opens the Feeds window itself.
  *
  * One window for each. In the manifest each activity has a `taskAffinity` of its own and
  * `launchMode="singleTask"`: Android finds the task by its affinity and brings it to the front as it
@@ -28,6 +28,9 @@ import com.mtwabpin.kolahal.ui.usage.UsageActivity
 object GuiWindows {
     /** The note the Notes window opens in its editor, by its id. */
     const val EXTRA_NOTE = "com.mtwabpin.kolahal.extra.NOTE"
+
+    /** The todo the Todo window opens on its page, by its id. */
+    const val EXTRA_TODO = "com.mtwabpin.kolahal.extra.TODO"
 
     /** The feed the Feeds window shows alone, by its id: its chip is picked. */
     const val EXTRA_FEED = "com.mtwabpin.kolahal.extra.FEED"
@@ -48,12 +51,21 @@ object GuiWindows {
 
     /**
      * Opens [window], or brings it to the front as it was left. With [note], the Notes window opens
-     * that note in its editor, with [newNote] on a new note; with [feed], the Feeds window shows that feed's items alone. From any
+     * that note in its editor, with [newNote] on a new note; with [todo], the Todo window opens that
+     * todo's page; with [feed], the Feeds window shows that feed's items alone. From any
      * context: it starts a task of its own either way.
      */
-    fun open(context: Context, window: GuiWindow, note: Long? = null, feed: Long? = null, newNote: Boolean = false) {
+    fun open(
+        context: Context,
+        window: GuiWindow,
+        note: Long? = null,
+        feed: Long? = null,
+        newNote: Boolean = false,
+        todo: Long? = null,
+    ) {
         val intent = Intent(context, activity(window)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         if (note != null) intent.putExtra(EXTRA_NOTE, note)
+        if (todo != null) intent.putExtra(EXTRA_TODO, todo)
         if (newNote) intent.putExtra(EXTRA_NEW_NOTE, true)
         if (feed != null) intent.putExtra(EXTRA_FEED, feed)
         context.startActivity(intent)

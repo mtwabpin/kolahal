@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 19:04]
+// LAST_UPDATED: [2026-12-21 Mon 11:07]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -310,6 +310,7 @@ open class TerminalUiStub : TerminalUi {
     override fun requestContactsPermission() = Unit
     override fun openScreen(screen: Screen) = Unit
     override fun openWindow(window: com.mtwabpin.kolahal.terminal.GuiWindow) = Unit
+    override fun openTodo(id: Long) = Unit
     override fun openPluginPage(script: String, args: String) = Unit
     override fun pickScriptFolder() = Unit
     override fun requestFontImport() = Unit

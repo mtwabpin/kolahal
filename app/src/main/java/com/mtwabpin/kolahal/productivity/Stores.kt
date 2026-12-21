@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 10:00]
+// LAST_UPDATED: [2026-12-21 Mon 11:07]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -163,6 +163,9 @@ class TodoStore private constructor(context: Context) {
 
     fun open(): List<Todo> = all().filter { !it.done }
 
+    /** Todo [id], or null when there is no such todo: what a todo's page shows ([com.mtwabpin.kolahal.ui.todo.TodoPage]). */
+    fun byId(id: Long): Todo? = all().firstOrNull { it.id == id }
+
     /** A todo from a row of [COLUMNS]. */
     private fun todoOf(c: Cursor) = Todo(
         id = c.getLong(0),
@@ -208,7 +211,7 @@ class TodoStore private constructor(context: Context) {
     }
 
     /**
-     * What the edit sheet sets of a todo: all but whether it is done and its place. A [dueTime]
+     * What a todo's page sets of a todo: all but whether it is done and its place. A [dueTime]
      * needs a [dueDay], and [remind] a [dueTime]: the store drops them without.
      */
     data class Fields(
@@ -397,8 +400,8 @@ class TodoStore private constructor(context: Context) {
     fun takeDone(): List<Kept> = takeWhere("done = 1", null)
 
     /**
-     * Todo [id] as it is now, for Undo of a change to it: [restore] puts it back so. A tick, Save in
-     * the edit sheet and a date taken away keep it first. Null when there is no such todo.
+     * Todo [id] as it is now, for Undo of a change to it: [restore] puts it back so. A tick, a todo's page as it
+     * opens and a date taken away keep it first. Null when there is no such todo.
      */
     fun peek(id: Long): Kept? =
         db.readableDatabase.rawQuery("SELECT $KEPT_COLUMNS FROM todos WHERE id = ?", arrayOf(id.toString()))

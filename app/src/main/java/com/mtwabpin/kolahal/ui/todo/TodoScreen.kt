@@ -1,7 +1,8 @@
-// LAST_UPDATED: [2026-12-21 Mon 11:00]
+// LAST_UPDATED: [2026-12-21 Mon 11:07]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.todo
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -43,6 +44,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.SelectableDropdownMenuItem
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -51,11 +53,13 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -111,6 +115,7 @@ import com.mtwabpin.kolahal.ui.EmptyNote
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.MenuPopup
 import com.mtwabpin.kolahal.ui.NoMatchNote
+import com.mtwabpin.kolahal.ui.PageWay
 import com.mtwabpin.kolahal.ui.animatedItem
 import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.ui.inComposer
@@ -118,6 +123,7 @@ import com.mtwabpin.kolahal.ui.inViewAtOpen
 import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.produceIo
 import com.mtwabpin.kolahal.ui.rememberNoticeSnackbar
+import com.mtwabpin.kolahal.ui.rememberPageMotion
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.theme.navigationBarScrim
 import com.mtwabpin.kolahal.ui.theme.segShapes
@@ -128,7 +134,33 @@ import java.time.LocalDate
 private data class TodoRead(val todos: List<Todo>, val sort: TodoSort, val tag: String?)
 
 /**
- * Todo (`gui todo`), in its window of its own ([TodoActivity]): the todo list in the list's order
+ * Todo (`gui todo`), in its window of its own ([TodoActivity]): the list ([TodoList]), and a todo's own
+ * page over it ([TodoPage]) while one is open ([TodoViewModel.opened]). A tap on a row opens its page;
+ * Back goes from the page to the list, and from the list it closes the window ([onClose]). The two move
+ * as Settings' pages do ([rememberPageMotion]): the page comes in from the side, and Back takes it out.
+ * The list is as it was when the page closes: its scroll, search and folded Done group.
+ */
+@Composable
+internal fun TodoScreen(vm: TodoViewModel, onClose: () -> Unit) {
+    val opened by vm.opened.collectAsStateWithLifecycle()
+    // One for both pages: "Saved todo … Undo" shows on the list the page closed to.
+    val snackbar = rememberNoticeSnackbar(vm.notices.current)
+    // The list's state, kept while a page is open.
+    val saved = rememberSaveableStateHolder()
+    val motion = rememberPageMotion()
+    AnimatedContent(
+        targetState = opened,
+        contentKey = { it != null },
+        transitionSpec = { motion.transform(if (targetState != null) PageWay.FORWARD else PageWay.BACK) },
+        label = "todo page",
+    ) { id ->
+        if (id != null) key(id) { TodoPage(id, vm, snackbar) }
+        else saved.SaveableStateProvider("list") { TodoList(vm, snackbar, onClose) }
+    }
+}
+
+/**
+ * The Todo window's list: the todo list in the list's order
  * ([com.mtwabpin.kolahal.productivity.TodoOrder]), with one composer docked at the bottom ([DockedComposerBar]:
  * the tag filter, the text and a round Add in one rounded container), and Search, Sort and the menu in
  * the title row. Back closes the window ([onClose]).
@@ -148,8 +180,8 @@ private data class TodoRead(val todos: List<Todo>, val sort: TodoSort, val tag: 
  *   have every word typed in their text, description or tags ([SearchWords]), the finished ones shown
  *   too, whatever tag is picked.
  *   Its × closes it, and so does Back, and the composer comes back.
- * - Only a row's checkbox ticks it or unticks it: a tap anywhere else on the row opens the todo (the
- *   edit sheet, [EditTodoSheet]). The log and the widget tick a todo by a tap on its line.
+ * - Only a row's checkbox ticks it or unticks it: a tap anywhere else on the row opens the todo's page
+ *   ([TodoViewModel.openTodo]). The log ticks a todo by a tap on its line.
  * - A long press on a row opens its menu: Pin to top or Unpin and Set date… while it is open, and
  *   Delete. A screen reader has Move up and Move down on a row that can move (Sort on Custom, no search).
  * - The menu beside Sort has Reorder, while the list can be dragged ([TodoReorder.offered]), and
@@ -157,13 +189,13 @@ private data class TodoRead(val todos: List<Todo>, val sort: TodoSort, val tag: 
  *   drag on a handle moves the todo to its place; the rows then neither open nor tick, the title
  *   says Reorder, the composer is hidden, and Done in the title row (or Back) ends it. With it off
  *   there are no handles and no drag. It isn't remembered: the window opens without it.
- * - A tick, an untick, Save in the sheet, Clear in Set date… and the deletes show a snackbar over
+ * - A tick, an untick, leaving a todo's page after a change, Clear in Set date… and the deletes show a snackbar over
  *   the composer with Undo, which puts the todo back as it was
  *   ([com.mtwabpin.kolahal.terminal.TodoActions]). One at a time: the next one replaces it.
  * - The list follows writes made anywhere: the prompt, the widget, a script ([TodoStore.changes]).
  */
 @Composable
-internal fun TodoScreen(vm: TodoViewModel, onClose: () -> Unit) {
+private fun TodoList(vm: TodoViewModel, snackbar: SnackbarHostState, onClose: () -> Unit) {
     val actions = vm.actions
     val context = LocalContext.current
     val store = remember { TodoStore.get(context) }
@@ -177,13 +209,11 @@ internal fun TodoScreen(vm: TodoViewModel, onClose: () -> Unit) {
     val known = remember(todos) { todos?.let(TodoTags::byUse).orEmpty() }
     val clock24 = rememberClock24()
     val today = remember(read) { LocalDate.now() }
-    val snackbar = rememberNoticeSnackbar(vm.notices.current)
     val field = rememberTextFieldState()
     var menu by remember { mutableStateOf(false) }
     var sorting by remember { mutableStateOf(false) }
     // Reorder, from the menu: not remembered, so the window opens without it.
     var reorderMode by remember { mutableStateOf(false) }
-    var editing by remember { mutableStateOf<Todo?>(null) }
     var dating by remember { mutableStateOf<Todo?>(null) }
     var searching by rememberSaveable { mutableStateOf(false) }
     // The search, typed in the composer while it is open.
@@ -473,7 +503,7 @@ internal fun TodoScreen(vm: TodoViewModel, onClose: () -> Unit) {
                     canMoveUp = movable && index > 0,
                     canMoveDown = movable && index < count - 1,
                     modifier = modifier,
-                    onOpen = { editing = todo },
+                    onOpen = { vm.openTodo(todo.id) },
                     onToggle = { actions.toggle(todo) },
                     onPin = { actions.setPinned(todo, it) },
                     onSetDate = { dating = todo },
@@ -531,19 +561,7 @@ internal fun TodoScreen(vm: TodoViewModel, onClose: () -> Unit) {
         }
     }
 
-    // In the window's GUI theme, as the page under them.
-    editing?.let { todo ->
-        GuiTheme {
-            EditTodoSheet(
-                todo,
-                today,
-                clock24,
-                known = known,
-                onDismiss = { editing = null },
-                onSave = { fields -> actions.save(todo, fields) },
-            )
-        }
-    }
+    // In the window's GUI theme, as the page under it.
     dating?.let { todo ->
         GuiTheme {
             TodoDayPicker(

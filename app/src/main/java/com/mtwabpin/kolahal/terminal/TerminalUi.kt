@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 19:04]
+// LAST_UPDATED: [2026-12-21 Mon 11:07]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -29,6 +29,9 @@ interface TerminalUi {
      * brings the window to the front as it was left ([GuiWindow]).
      */
     fun openWindow(window: GuiWindow)
+
+    /** For `gui todo <id>`: opens the Todo window on todo [id]'s page ([GuiWindow.TODO]). */
+    fun openTodo(id: Long)
 
     /**
      * For `gui <plugin>` and a widget's tap with `page = "plugin"`: opens [script]'s page in the pages'

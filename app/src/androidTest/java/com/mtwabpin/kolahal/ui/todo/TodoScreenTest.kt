@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 11:00]
+// LAST_UPDATED: [2026-12-21 Mon 11:07]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.todo
 
@@ -16,7 +16,8 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
@@ -62,12 +63,13 @@ import kotlin.math.abs
 
 /**
  * Todo (`gui todo`): adding with Enter or Add, a long todo that wraps, the checkbox that ticks and unticks, a tap on a row that opens it,
- * the folded Done group, the edit sheet (a day, a time and Remind me), Pin to top, a screen reader's Move down, Reorder
- * (the handles and the drag only in it, Done and Back leave it), Set
- * date…, Sort by due date, Delete with Undo, Delete finished with Undo, Undo of a tick, an untick, a
- * save and a date cleared, one snackbar at a time, the search in the composer,
+ * the folded Done group, Pin to top, a screen reader's Move down, Reorder (the handles and the drag only in
+ * it, Done and Back leave it), Set date…, Sort by due date, Delete with Undo, Delete finished with Undo,
+ * Undo of a tick, an untick and a date cleared, one snackbar at a time, the search in the composer,
  * the composer as one container with Add off while empty, tags typed as `#tag` and the tag filter,
- * and the list following a write made elsewhere. Todos of the test hold [MARK].
+ * and the list following a write made elsewhere. A todo's page: Back to the list, saving as you go with
+ * Undo on leaving, emptied text, Mark done, Delete, changes made elsewhere, its tags, and the window
+ * opened on a todo. Todos of the test hold [MARK].
  */
 @RunWith(AndroidJUnit4::class)
 class TodoScreenTest {
@@ -261,9 +263,18 @@ class TodoScreenTest {
         show()
         compose.waitForText("$MARK water the plants")
         openTodo("$MARK water the plants")
-        compose.waitForText("Edit todo")
+        onPage()
+        compose.onNodeWithTag(TodoPageTags.TEXT).assertTextContains("$MARK water the plants")
         Thread.sleep(300)
         assertTrue("a tap on the row ticked it", !store.all().single { it.id == id }.done)
+        back()
+        onList()
+        openDone()
+        compose.waitForText("$MARK done already")
+        openTodo("$MARK done already")
+        onPage()
+        Thread.sleep(300)
+        assertTrue("a tap on the row unticked it", store.all().single { it.id == done }.done)
     }
 
     /** The menu has Pin to top, Set date… and Delete: no Edit, no Move up or Move down. */
@@ -278,61 +289,6 @@ class TodoScreenTest {
         compose.onNodeWithText("Set date…").assertExists()
         compose.onNodeWithText("Delete").assertExists()
         listOf("Edit", "Move up", "Move down").forEach { assertTrue("the menu has $it", gone(it)) }
-    }
-
-    @Test
-    fun editChangesTheText() {
-        val id = store.add("$MARK old words")
-        show()
-        compose.waitForText("$MARK old words")
-        openTodo("$MARK old words")
-        compose.waitFor("the edit sheet") {
-            compose.onAllNodes(hasText("Edit todo")).fetchSemanticsNodes().isNotEmpty()
-        }
-        compose.onNodeWithTag(TodoSheetTags.TEXT).performTextReplacement("$MARK new words")
-        compose.onNodeWithText("Save").performClick()
-        waitUntil("edited") { store.all().singleOrNull { it.id == id }?.text == "$MARK new words" }
-        compose.waitForText("$MARK new words")
-    }
-
-    /**
-     * The edit sheet: a description, Tomorrow, a time from the picker and Remind me make a todo due
-     * tomorrow at 9:00 with a reminder then; its row shows the description and the chip with a bell.
-     */
-    @Test
-    fun theEditSheetSetsADayATimeAndAReminder() {
-        val id = store.add("$MARK call the bank")
-        show()
-        compose.waitForText("$MARK call the bank")
-        openTodo("$MARK call the bank")
-        compose.waitForText("Edit todo")
-        compose.onNodeWithTag(TodoSheetTags.DESCRIPTION).performTextInput("About the card\nAsk for a new one")
-        compose.onNodeWithTag("${TodoSheetTags.DAYS}-tomorrow").performScrollTo().performClick()
-        compose.onNodeWithTag(TodoSheetTags.TIME).performScrollTo().performClick()
-        compose.waitFor("the time picker") {
-            compose.onAllNodes(hasTestTag("todo-time-ok")).fetchSemanticsNodes().isNotEmpty()
-        }
-        // It opens on 9:00.
-        compose.onNodeWithTag("todo-time-ok").performClick()
-        // The keyboard stays down after the picker, so Remind me is still where it was.
-        compose.onNodeWithTag(TodoSheetTags.DESCRIPTION).assertIsNotFocused()
-        compose.onNodeWithTag(TodoSheetTags.REMIND).performScrollTo().performClick()
-        compose.onNodeWithTag(TodoSheetTags.SAVE).performClick()
-        val tomorrow = LocalDate.now().plusDays(1)
-        waitUntil("saved") { store.all().single { it.id == id }.remind }
-        val todo = store.all().single { it.id == id }
-        assertEquals(tomorrow, todo.dueDay)
-        assertEquals(LocalTime.of(9, 0), todo.dueTime)
-        assertEquals("About the card\nAsk for a new one", todo.description)
-        // The store writes Remind me first and sets its reminder after it.
-        waitUntil("its reminder") { reminders.all().count { it.text == "$MARK call the bank" } == 1 }
-        compose.waitFor("the chip with its bell") {
-            compose.onAllNodes(
-                hasTestTag("todo-due-$id") and hasAnyDescendant(hasContentDescription("Reminder")),
-                useUnmergedTree = true,
-            ).fetchSemanticsNodes().isNotEmpty()
-        }
-        compose.waitForText("About the card", substring = true)
     }
 
     /** Pin to top puts a todo first, with a pin and no handle; Unpin puts it back in its place. */
@@ -414,7 +370,7 @@ class TodoScreenTest {
         openTodo("$MARK a")
         compose.onNodeWithTag("todo-check-$a").performClick()
         Thread.sleep(300)
-        assertTrue("a row tap opened the todo", gone("Edit todo"))
+        assertTrue("a row tap opened the todo", compose.onAllNodes(hasTestTag(TodoPageTags.PAGE)).fetchSemanticsNodes().isEmpty())
         assertTrue("the checkbox ticked it", !store.all().single { it.id == a }.done)
         compose.onNodeWithTag("todo-reorder-done").performClick()
         compose.waitFor("the handles go") { handles() == 0 }
@@ -607,31 +563,6 @@ class TodoScreenTest {
         compose.onNodeWithText("Undo").performClick()
         // Done again at the time it was done: still after the one done since.
         waitUntil("back where it was") { mine() == before }
-    }
-
-    /** Save in the edit sheet says Saved todo, with Undo: the description, the tags and the reminder it took away are back. */
-    @Test
-    fun saveShowsUndoWhichPutsTheTodoBack() {
-        val day = LocalDate.now().plusDays(2)
-        val text = "$MARK call the bank"
-        val id = store.add(text, description = "About the card", dueDay = day, dueTime = LocalTime.of(10, 0), remind = true, tags = listOf("tdtesthome"))
-        val before = mine()
-        val alarm = alarmOf(text)!!
-        show()
-        compose.waitForText(text)
-        openTodo(text)
-        compose.waitForText("Edit todo")
-        compose.onNodeWithTag(TodoSheetTags.TEXT).performTextReplacement("$MARK call the bank today")
-        compose.onNodeWithTag(TodoSheetTags.DESCRIPTION).performTextReplacement("")
-        compose.onNodeWithTag(TodoSheetTags.REMIND).performScrollTo().performClick()
-        compose.onNodeWithTag(TodoSheetTags.SAVE).performClick()
-        waitUntil("saved") { store.all().single { it.id == id }.let { it.description == null && !it.remind } }
-        waitUntil("its reminder canceled") { reminders.all().none { MARK in it.text } }
-        compose.waitForText("Saved todo")
-        compose.onNodeWithText("Undo").performClick()
-        waitUntil("back after Undo") { mine() == before }
-        waitUntil("its reminder again, at its time") { alarmOf(text) == alarm }
-        compose.waitForText(text)
     }
 
     /** Clear in Set date… says Removed date, with Undo: the date, its time and its reminder are back. */
@@ -919,38 +850,230 @@ class TodoScreenTest {
         }
     }
 
+    // ---- a todo's page ----------------------------------------------------------------------
+
+    private fun onPage() = compose.waitFor("the todo's page") {
+        compose.onAllNodes(hasTestTag(TodoPageTags.PAGE)).fetchSemanticsNodes().isNotEmpty()
+    }
+
+    private fun onList() = compose.waitFor("the list") {
+        compose.onAllNodes(hasTestTag(TodoPageTags.PAGE)).fetchSemanticsNodes().isEmpty() &&
+            compose.onAllNodes(hasTestTag("todo-list")).fetchSemanticsNodes().isNotEmpty()
+    }
+
+    /** Back, the page's own in its title row. */
+    private fun back() {
+        compose.onNodeWithContentDescription("Back").performClick()
+    }
+
+    /** The page opens on a tap; Back goes to the list, and only Back on the list closes the window. */
+    @Test
+    fun backGoesFromThePageToTheListThenClosesTheWindow() {
+        store.add("$MARK walk the dog")
+        var closed = false
+        vm = vms.todo(app)
+        compose.setContent { TodoScreen(vm, onClose = { closed = true }) }
+        compose.waitForText("$MARK walk the dog")
+        openTodo("$MARK walk the dog")
+        onPage()
+        compose.onNodeWithTag(TodoPageTags.TEXT).assertTextContains("$MARK walk the dog")
+        back()
+        onList()
+        assertTrue("Back on the page closed the window", !closed)
+        // Nothing changed: no notice.
+        Thread.sleep(300)
+        assertTrue(gone("Saved todo"))
+        back()
+        compose.waitFor("the window closes") { closed }
+    }
+
     /**
-     * The edit sheet's Tags: a tap on a tag's chip takes it away; Add tag offers the tags that start
-     * with what is typed, and New tag for a word that is none yet; a `#tag` typed in the text is added
-     * on Save, and leaves the text.
+     * Saving as you go: a day, a time, Remind me and Pin to top are kept at once, with the page still
+     * open; the text and the description when the page is left. Back then says Saved todo, and Undo
+     * puts the todo back as it was when the page opened, its reminder too.
      */
     @Test
-    fun theEditSheetsTagsRow() {
+    fun thePageSavesAsYouGoAndUndoPutsTheTodoBack() {
+        val text = "$MARK call the bank"
+        val id = store.add(text, description = "About the card", tags = listOf("tdtesthome"))
+        val before = mine()
+        show()
+        compose.waitForText(text)
+        openTodo(text)
+        onPage()
+        // Time and Remind me are left out until there is a day and a time.
+        assertTrue(compose.onAllNodes(hasTestTag(TodoPageTags.TIME)).fetchSemanticsNodes().isEmpty())
+        assertTrue(compose.onAllNodes(hasTestTag(TodoPageTags.REMIND)).fetchSemanticsNodes().isEmpty())
+        compose.onNodeWithTag("${TodoPageTags.DAYS}-tomorrow").performScrollTo().performClick()
+        waitUntil("the day kept at once") { store.byId(id)?.dueDay == LocalDate.now().plusDays(1) }
+        compose.waitFor("Time") { compose.onAllNodes(hasTestTag(TodoPageTags.TIME)).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag(TodoPageTags.TIME).performScrollTo().performClick()
+        compose.waitFor("the time picker") { compose.onAllNodes(hasTestTag("todo-time-ok")).fetchSemanticsNodes().isNotEmpty() }
+        // It opens on 9:00.
+        compose.onNodeWithTag("todo-time-ok").performClick()
+        waitUntil("the time kept at once") { store.byId(id)?.dueTime == LocalTime.of(9, 0) }
+        compose.waitFor("Remind me") { compose.onAllNodes(hasTestTag(TodoPageTags.REMIND)).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag(TodoPageTags.REMIND).performScrollTo().performClick()
+        waitUntil("Remind me kept at once") { store.byId(id)?.remind == true }
+        waitUntil("its reminder") { reminders.all().count { it.text == text } == 1 }
+        compose.onNodeWithTag(TodoPageTags.PIN).performScrollTo().performClick()
+        waitUntil("pinned at once") { store.byId(id)?.pinned == true }
+        compose.onNodeWithTag(TodoPageTags.DESCRIPTION).performScrollTo().performTextReplacement("About the card\nAsk for a new one")
+        compose.onNodeWithTag(TodoPageTags.TEXT).performScrollTo().performTextReplacement("$MARK call the bank today")
+        back()
+        onList()
+        waitUntil("the text and the description kept") {
+            store.byId(id)?.let { it.text == "$MARK call the bank today" && it.description == "About the card\nAsk for a new one" } == true
+        }
+        compose.waitForText("Saved todo")
+        compose.onNodeWithText("Undo").performClick()
+        waitUntil("back as it was when the page opened") { mine() == before }
+        waitUntil("its reminder canceled") { reminders.all().none { MARK in it.text } }
+        assertTrue("a page's save is in the log", logs.recent(200).none { it.id > logStart && it.text == "Saved todo" })
+    }
+
+    /** The text is kept when its field loses the focus, the page still open. */
+    @Test
+    fun thePageKeepsWhatIsTypedWhenItsFieldLosesTheFocus() {
+        val id = store.add("$MARK old words")
+        show()
+        compose.waitForText("$MARK old words")
+        openTodo("$MARK old words")
+        onPage()
+        compose.onNodeWithTag(TodoPageTags.TEXT).performClick()
+        compose.onNodeWithTag(TodoPageTags.TEXT).performTextReplacement("$MARK new words")
+        // Another field takes the focus: the text is kept, the page still open.
+        compose.onNodeWithTag(TodoPageTags.DESCRIPTION).performScrollTo().performClick()
+        waitUntil("kept") { store.byId(id)?.text == "$MARK new words" }
+        compose.onNodeWithTag(TodoPageTags.PAGE).assertExists()
+    }
+
+    /** Emptied text can't be kept: the field says Required, and leaving keeps the text it had. */
+    @Test
+    fun emptiedTextKeepsTheTextItHad() {
+        val id = store.add("$MARK keep me")
+        show()
+        compose.waitForText("$MARK keep me")
+        openTodo("$MARK keep me")
+        onPage()
+        compose.onNodeWithTag(TodoPageTags.TEXT).performTextReplacement("")
+        compose.waitForText("Required")
+        back()
+        onList()
+        Thread.sleep(300)
+        assertEquals("$MARK keep me", store.byId(id)?.text)
+        compose.waitForText("$MARK keep me")
+    }
+
+    /** Mark done on the page ticks the todo with Undo and goes back to the list; Mark not done unticks a finished one. */
+    @Test
+    fun markDoneOnThePageTicksItAndGoesBack() {
+        val id = store.add("$MARK post the letter")
+        show()
+        compose.waitForText("$MARK post the letter")
+        openTodo("$MARK post the letter")
+        onPage()
+        compose.onNodeWithTag(TodoPageTags.DONE).assertTextContains("Mark done").performClick()
+        waitUntil("ticked") { store.byId(id)?.done == true }
+        onList()
+        compose.waitForText("Marked done")
+        compose.onNodeWithText("Undo").performClick()
+        waitUntil("open again") { store.byId(id)?.done == false }
+
+        store.setDone(id, true)
+        openDone()
+        compose.waitForText("$MARK post the letter")
+        openTodo("$MARK post the letter")
+        onPage()
+        compose.onNodeWithTag(TodoPageTags.DONE).assertTextContains("Mark not done").performClick()
+        waitUntil("unticked") { store.byId(id)?.done == false }
+        onList()
+    }
+
+    /** Delete, in the page's menu, goes back to the list with Undo, which puts the todo back in its place. */
+    @Test
+    fun deleteOnThePageGoesBackWithUndo() {
+        store.add("$MARK first")
+        val id = store.add("$MARK to delete")
+        val before = mine()
+        show()
+        compose.waitForText("$MARK to delete")
+        openTodo("$MARK to delete")
+        onPage()
+        compose.onNodeWithContentDescription("More options").performClick()
+        compose.waitForText("Delete")
+        compose.onNodeWithText("Delete").performClick()
+        waitUntil("deleted") { store.byId(id) == null }
+        onList()
+        compose.waitForText("Deleted todo")
+        compose.onNodeWithText("Undo").performClick()
+        waitUntil("back after Undo") { mine() == before }
+    }
+
+    /** The page shows a change made elsewhere while it is open, and closes to the list when the todo is deleted elsewhere. */
+    @Test
+    fun thePageFollowsChangesMadeElsewhere() {
+        val id = store.add("$MARK from here")
+        show()
+        compose.waitForText("$MARK from here")
+        openTodo("$MARK from here")
+        onPage()
+        store.edit(id, "$MARK edited elsewhere")
+        compose.waitFor("the new text") {
+            runCatching { compose.onNodeWithTag(TodoPageTags.TEXT).assertTextContains("$MARK edited elsewhere") }.isSuccess
+        }
+        store.setPinned(id, true)
+        compose.waitFor("pinned elsewhere") {
+            runCatching { compose.onNodeWithTag(TodoPageTags.PIN).assertIsOn() }.isSuccess
+        }
+        store.remove(id)
+        onList()
+    }
+
+    /**
+     * The page's Tags: a tap on a tag's chip takes it away at once; Add tag offers the tags that start
+     * with what is typed, and New tag for a word that is none yet; a `#tag` typed in the text is added
+     * when the page is left, and leaves the text.
+     */
+    @Test
+    fun thePagesTagsRow() {
         val id = store.add("$MARK call", tags = listOf("tdtestwork"))
         store.add("$MARK seed", tags = listOf("tdtesthome"))
         show()
         compose.waitForText("$MARK call")
         openTodo("$MARK call")
-        compose.waitForText("Edit todo")
-        compose.onNodeWithTag("${TodoSheetTags.TAGS}-tdtestwork").performScrollTo().performClick()
-        compose.waitFor("the tag taken away") {
-            compose.onAllNodes(hasTestTag("${TodoSheetTags.TAGS}-tdtestwork")).fetchSemanticsNodes().isEmpty()
-        }
+        onPage()
+        compose.onNodeWithTag("${TodoPageTags.TAGS}-tdtestwork").performScrollTo().performClick()
+        waitUntil("the tag taken away at once") { store.byId(id)?.tags?.isEmpty() == true }
 
-        compose.onNodeWithTag(TodoSheetTags.ADD_TAG).performScrollTo().performClick()
-        compose.onNodeWithTag(TodoSheetTags.NEW_TAG).performScrollTo().performTextInput("tdtestho")
-        compose.onNodeWithTag("${TodoSheetTags.NEW_TAG}-tdtesthome").performScrollTo().performClick()
-        compose.onNodeWithTag("${TodoSheetTags.TAGS}-tdtesthome").performScrollTo().assertExists()
+        compose.onNodeWithTag(TodoPageTags.ADD_TAG).performScrollTo().performClick()
+        compose.onNodeWithTag(TodoPageTags.NEW_TAG).performScrollTo().performTextInput("tdtestho")
+        compose.onNodeWithTag("${TodoPageTags.NEW_TAG}-tdtesthome").performScrollTo().performClick()
+        waitUntil("added") { store.byId(id)?.tags == listOf("tdtesthome") }
 
-        compose.onNodeWithTag(TodoSheetTags.ADD_TAG).performScrollTo().performClick()
-        compose.onNodeWithTag(TodoSheetTags.NEW_TAG).performScrollTo().performTextInput("#TdTestNew")
-        compose.onNodeWithTag("${TodoSheetTags.NEW_TAG}-new").performScrollTo().performClick()
-        compose.onNodeWithTag("${TodoSheetTags.TAGS}-tdtestnew").performScrollTo().assertExists()
+        compose.onNodeWithTag(TodoPageTags.ADD_TAG).performScrollTo().performClick()
+        compose.onNodeWithTag(TodoPageTags.NEW_TAG).performScrollTo().performTextInput("#TdTestNew")
+        compose.onNodeWithTag("${TodoPageTags.NEW_TAG}-new").performScrollTo().performClick()
+        waitUntil("the new one added") { store.byId(id)?.tags == listOf("tdtesthome", "tdtestnew") }
 
-        compose.onNodeWithTag(TodoSheetTags.TEXT).performScrollTo().performTextReplacement("$MARK call #tdtestextra")
-        compose.onNodeWithTag(TodoSheetTags.SAVE).performClick()
-        waitUntil("saved") { store.all().single { it.id == id }.tags == listOf("tdtesthome", "tdtestnew", "tdtestextra") }
-        assertEquals("$MARK call", store.all().single { it.id == id }.text)
+        compose.onNodeWithTag(TodoPageTags.TEXT).performScrollTo().performTextReplacement("$MARK call #tdtestextra")
+        back()
+        waitUntil("kept") { store.byId(id)?.tags == listOf("tdtesthome", "tdtestnew", "tdtestextra") }
+        assertEquals("$MARK call", store.byId(id)?.text)
+    }
+
+    /** The window opened on a todo (`gui todo <id>`, a todo's words on the Todos card) shows its page; Back shows the list. */
+    @Test
+    fun theWindowOpensOnATodosPage() {
+        val id = store.add("$MARK asked for")
+        vm = vms.todo(app)
+        instrumentation.runOnMainSync { vm.openTodo(id) }
+        compose.setContent { TodoScreen(vm, onClose = {}) }
+        onPage()
+        compose.onNodeWithTag(TodoPageTags.TEXT).assertTextContains("$MARK asked for")
+        back()
+        onList()
+        compose.waitForText("$MARK asked for")
     }
 
     companion object {

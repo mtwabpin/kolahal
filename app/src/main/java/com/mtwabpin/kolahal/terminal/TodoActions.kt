@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 10:02]
+// LAST_UPDATED: [2026-12-21 Mon 11:07]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -15,14 +15,16 @@ import java.time.LocalDate
 
 /**
  * What the Todo window (`gui todo`) does to the list. [TodoViewModel] holds one.
- * - A tap ticks a todo or unticks it, as the widget and the log do ([toggle]).
+ * - The checkbox ticks a todo or unticks it, as a tap on its line does in the widget and the log ([toggle]).
+ * - A todo's page keeps each change as it is made ([openPage], [keep], [leavePage]): leaving it after
+ *   a change shows Saved todo with Undo, which puts the todo back as it was when the page opened.
  * - What loses something a second step wouldn't bring back shows a notice with Undo: a tick and an
- *   untick, Save in the edit sheet, a date taken away, Delete and Delete finished. Undo puts the
+ *   untick, the changes on a todo's page, a date taken away, Delete and Delete finished. Undo puts the
  *   todos back exactly as they were ([TodoStore.restore]): in their places, pinned, with their tags,
  *   description, due day and time, reminder, and the time they were done. A pin, a move and a drag
  *   have none: doing it again takes it back.
  * - One notice at a time: a new one takes the last one's Undo away.
- * - Ticks, saves and dates are not written in the log, deletes are ([Host.notice]).
+ * - Ticks, a page's changes and dates are not written in the log, deletes are ([Host.notice]).
  * - Writes run one at a time on their own thread, in the order they were asked for. The screen
  *   reads the list again on [TodoStore.changes].
  */
@@ -88,21 +90,50 @@ class TodoActions(context: Context, private val scope: CoroutineScope, private v
     }
 
     /**
-     * Saves the edit sheet's [fields] for [todo]: its text, description, due day and time, Remind me
-     * and pin, and its tags, with those typed in its text added ([TodoTags.split]), with Undo: one
-     * Save can take a description, tags or a reminder away. Blank text, or the todo as it was,
-     * changes nothing.
+     * The todo whose page is open ([id]), as it was when the page opened ([was]), and whether the page
+     * has changed it since ([changed]). Only the writes read and set it, one at a time.
      */
-    fun save(todo: Todo, fields: TodoStore.Fields) {
-        val typed = TodoTags.split(oneLine(fields.text))
-        val t = typed.text
-        if (t.isEmpty()) return
-        val description = fields.description?.trim()?.takeIf { it.isNotEmpty() }
-        val clean = fields.copy(text = t, description = description, tags = TodoTags.merged(fields.tags, typed.tags))
-        val now = TodoStore.Fields(todo.text, todo.description, todo.dueDay, todo.dueTime, todo.remind, todo.pinned, todo.tags)
-        if (clean == now) return
-        undoable(todo.id, SAVED) { store.update(todo.id, clean) }
+    private class Page(val id: Long, val was: TodoStore.Kept?) {
+        var changed = false
     }
+
+    @Volatile
+    private var page: Page? = null
+
+    /**
+     * Todo [id]'s page opened: the todo is kept as it is now ([TodoStore.peek]), for the Undo that
+     * leaving the page shows ([leavePage]). The page that was open before is forgotten.
+     */
+    fun openPage(id: Long) = write { page = Page(id, store.peek(id)) }
+
+    /**
+     * A change made on todo [id]'s page, kept at once, with no notice: [change] gets the todo's fields
+     * as the store has them now, so a change made elsewhere since stays, and gives them back changed.
+     * They are kept as [kept] says: a `#tag` typed in the text goes to the tags, and emptied text keeps
+     * the text it had. Nothing is written when nothing changed, or there is no such todo.
+     */
+    fun keep(id: Long, change: (TodoStore.Fields) -> TodoStore.Fields) = write {
+        val todo = store.byId(id) ?: return@write
+        val now = fieldsOf(todo)
+        val next = kept(now, change(now))
+        if (next != now && store.update(id, next)) page?.takeIf { it.id == id }?.changed = true
+    }
+
+    /**
+     * The page was left by Back: when it changed the todo, Saved todo with Undo, which puts the todo
+     * back as it was when the page opened ([TodoStore.restore]). Not written in the log. Its writes
+     * come first, as they were asked for first.
+     */
+    fun leavePage() {
+        scope.launch {
+            val left = withContext(writes) { page.also { page = null } } ?: return@launch
+            val was = left.was ?: return@launch
+            if (left.changed) host.notice(SAVED, undo = { write { store.restore(listOf(was)) } }, log = false)
+        }
+    }
+
+    /** The page was left by Mark done or Delete, or its todo was deleted elsewhere: those show their own notice, or none. */
+    fun dropPage() = write { page = null }
 
     /**
      * Sets [todo]'s due [day], keeping its time. Null (Clear) takes the day, the time and Remind me
@@ -147,7 +178,7 @@ class TodoActions(context: Context, private val scope: CoroutineScope, private v
     }
 
     companion object {
-        /** What Save in the edit sheet says. */
+        /** What leaving a todo's page after a change says. */
         const val SAVED = "Saved todo"
 
         /** What Clear in Set date… says: the date, its time and its reminder went. */
@@ -158,6 +189,28 @@ class TodoActions(context: Context, private val scope: CoroutineScope, private v
 
         /** What Delete finished says when it deleted [n] todos. */
         fun deletedFinished(n: Int): String = "Deleted $n finished todo${if (n == 1) "" else "s"}"
+
+        /** What a todo's page shows of [todo] and can change: all but whether it is done and its place. */
+        fun fieldsOf(todo: Todo): TodoStore.Fields =
+            TodoStore.Fields(todo.text, todo.description, todo.dueDay, todo.dueTime, todo.remind, todo.pinned, todo.tags)
+
+        /**
+         * The fields [next] as a todo's page keeps them, over [now], as the store would hold them: the
+         * text on one line, a `#tag` typed in it moved to the tags ([TodoTags.split]), and text that
+         * is empty, or only tags, kept as it was in [now]; the description trimmed, none when blank; a
+         * time only with a day, Remind me only with a time.
+         */
+        fun kept(now: TodoStore.Fields, next: TodoStore.Fields): TodoStore.Fields {
+            val typed = TodoTags.split(oneLine(next.text))
+            val time = next.dueTime.takeIf { next.dueDay != null }
+            return next.copy(
+                text = typed.text.ifEmpty { now.text },
+                description = next.description?.trim()?.takeIf { it.isNotEmpty() },
+                dueTime = time,
+                remind = next.remind && time != null,
+                tags = TodoTags.merged(next.tags, typed.tags),
+            )
+        }
 
         /** [text] as a todo's text: trimmed, each line break (and the space around it) one space. A todo is one paragraph. */
         fun oneLine(text: String): String = text.trim().replace(Regex("\\s*[\\r\\n]+\\s*"), " ")
