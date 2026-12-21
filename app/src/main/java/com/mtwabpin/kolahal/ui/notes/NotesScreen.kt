@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-18 Fri 16:59]
+// LAST_UPDATED: [2026-12-21 Mon 11:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.notes
 
@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.OutputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
@@ -353,10 +354,11 @@ private fun NotePreview(preview: NoteText.Preview) {
 }
 
 /**
- * The editor: the note's first line as a large title, and the rest in the body font under it. The
- * top bar says when it was last saved, and its menu has Share and Delete. What is typed is saved as
- * it is typed ([NoteActions]); Back closes it. Web addresses are underlined, and while the cursor is
- * in one a button at the bottom opens it ([NoteLinks]). The body has lists ([NoteBody]): while it
+ * The editor: the note's first line as a large title, wrapped so a long one shows whole, and the
+ * rest in the body font under it. The top bar says when it was last saved, and its menu has Share
+ * and Delete. What is typed is saved as it is typed ([NoteActions]); Back closes it. Web addresses
+ * are underlined, and while the cursor is in one a button at the bottom opens it, fading in
+ * ([NoteLinks]). The body has lists ([NoteBody]): while it
  * is typed in, the bar at the bottom has a row of Bullets, Numbers, Checklist and Reset checklist;
  * without typing, Reset checklist while an item is checked. A link the cursor is in gets a row above.
  */
@@ -488,8 +490,10 @@ private fun NoteEditor(draft: NoteActions.Draft, actions: NoteActions, snackbar:
                 state = draft.title,
                 textStyle = MaterialTheme.typography.headlineSmall,
                 outputTransformation = links,
+                // One paragraph that wraps, so a long title shows whole: a line break typed or pasted becomes a space.
+                inputTransformation = OneParagraph,
                 placeholder = { Text("Title", style = MaterialTheme.typography.headlineSmall) },
-                lineLimits = TextFieldLineLimits.SingleLine,
+                lineLimits = TextFieldLineLimits.MultiLine(),
                 keyboardOptions = KeyboardOptions(
                     capitalization = KeyboardCapitalization.Sentences,
                     imeAction = ImeAction.Next,
@@ -513,6 +517,11 @@ private fun NoteEditor(draft: NoteActions.Draft, actions: NoteActions, snackbar:
             )
         }
     }
+}
+
+/** A note's title is one paragraph: each line break typed or pasted becomes a space. */
+private val OneParagraph = InputTransformation {
+    for (i in 0 until length) if (charAt(i) == '\n' || charAt(i) == '\r') replace(i, i + 1, " ")
 }
 
 /** Offers [text] to another app through Android's share sheet. Without one that takes it, nothing happens. */
