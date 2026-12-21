@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:53]
+// LAST_UPDATED: [2026-12-21 Mon 13:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -158,7 +158,7 @@ class PageTextTest {
             body(agenda),
         )
         assertEquals(listOf("Nothing today"), body(WidgetSpec.Agenda(WidgetBase(), emptyList(), empty = "Nothing today")))
-        assertEquals(listOf(PageText.NO_EVENTS), body(WidgetSpec.Agenda(WidgetBase(), emptyList())))
+        assertEquals(listOf(CardWords.NO_EVENTS), body(WidgetSpec.Agenda(WidgetBase(), emptyList())))
     }
 
     /** An agenda's line heads its days as its card does: a day in the next year with its year, as `fmt.day` writes it. */
@@ -180,10 +180,17 @@ class PageTextTest {
             listOf(bold("Entries"), "No entries yet"),
             body(WidgetSpec.Rows(WidgetBase(title = "Entries"), emptyList(), empty = "No entries yet")),
         )
-        assertEquals(listOf(PageText.NOTHING), body(WidgetSpec.Rows(WidgetBase(), emptyList())))
+        assertEquals(listOf(CardWords.NOTHING), body(WidgetSpec.Rows(WidgetBase(), emptyList())))
         // The words are the cards' own.
-        assertEquals(WidgetWords.NOTHING, PageText.NOTHING)
-        assertEquals(WidgetWords.NO_EVENTS, PageText.NO_EVENTS)
+        assertEquals(WidgetWords.NOTHING, CardWords.NOTHING)
+        assertEquals(WidgetWords.NO_EVENTS, CardWords.NO_EVENTS)
+    }
+
+    /** A stat's change has the arrow its card draws: a flat one too. */
+    @Test
+    fun aFlatChangeHasTheCardsArrow() {
+        val flat = WidgetSpec.Stat(WidgetBase(), "78.4", label = "Newest", unit = "kg", delta = "0 kg", trend = "flat")
+        assertEquals(StyledText.stats(listOf("78.4 kg" to "Newest", "→ 0 kg" to "")), body(flat)?.joinToString("\n"))
     }
 
     /**

@@ -1031,6 +1031,8 @@ Where =page.show= returns false, the plugin writes the same page to the log with
 [[src:script/HostApi.kt::fun pageLog][HostApi.pageLog]] reads it with =pageShow='s own reader (=readPage=), so the two take the
 same pages, and [[src:widgets/PageText.kt::object PageText][PageText]] makes one line of it: the title and subtitle, then each card
 in the log's forms (big numbers, a table, a chart's summary, times as =TimeFormats= writes them).
+The words a card and its line share (an empty list's, a value with its unit, a change's arrow, an
+agenda's days) come from [[src:widgets/CardWords.kt::object CardWords][CardWords]], which the card's =WidgetWords= calls too.
 The page's buttons that run the plugin become the line's buttons. It never opens a page.
 
 ** Lab

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:53]
+// LAST_UPDATED: [2026-12-21 Mon 13:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -7,6 +7,7 @@ import com.mtwabpin.kolahal.data.TimeFormats
 import com.mtwabpin.kolahal.terminal.spokenTable
 import com.mtwabpin.kolahal.ui.widgets.WidgetWords.MEDIA_TEXT_DP
 import com.mtwabpin.kolahal.ui.widgets.WidgetWords.PLAY_EXTRA_DP
+import com.mtwabpin.kolahal.widgets.CardWords
 import com.mtwabpin.kolahal.widgets.WidgetParser
 import com.mtwabpin.kolahal.widgets.WidgetSpec
 import java.time.Instant
@@ -24,7 +25,7 @@ import kotlin.math.roundToLong
  * tested. Times are in seconds, as a script gives them.
  */
 internal object WidgetWords {
-    const val NOTHING = "Nothing to show"
+    const val NOTHING = CardWords.NOTHING
     const val UNAVAILABLE = "Widget unavailable"
 
     /** What a card says when its first run hasn't come within the loading time: not [NOTHING], which says the script cleared its widget. */
@@ -56,12 +57,8 @@ internal object WidgetWords {
         return if (r == floor(r) && abs(r) < 1e15) r.toLong().toString() else r.toString()
     }
 
-    /** A value with its unit: "24°C", "68%", but "12 km". A unit that starts with a letter gets a space. */
-    fun joined(value: String, unit: String?): String = when {
-        unit.isNullOrEmpty() -> value
-        unit.first().isLetter() -> "$value $unit"
-        else -> value + unit
-    }
+    /** A value with its unit: "24°C", "68%", but "12 km", as its `page.log` line writes it too ([CardWords.joined]). */
+    fun joined(value: String, unit: String?): String = CardWords.joined(value, unit)
 
     /** How full a bar or ring is, from 0 to 1. A scale of nothing is empty. */
     fun fraction(value: Float, max: Float): Float =
@@ -80,13 +77,8 @@ internal object WidgetWords {
     fun valueOf(spec: WidgetSpec.Stat): String =
         joined(spec.value, spec.unit) + (spec.target?.let { " of $it" } ?: "")
 
-    /** The arrow beside a change. An unknown trend has none. */
-    fun arrow(trend: String?): String? = when (trend) {
-        "up" -> "↑"
-        "down" -> "↓"
-        "flat" -> "→"
-        else -> null
-    }
+    /** The arrow beside a change, as its `page.log` line writes it too ([CardWords.arrow]). An unknown trend has none. */
+    fun arrow(trend: String?): String? = CardWords.arrow(trend)
 
     /** The same for a screen reader, which may not say an arrow. */
     fun trendWord(trend: String?): String? = when (trend) {
@@ -859,7 +851,7 @@ internal object WidgetWords {
         ((heightDp + gapDp) / (maxOf(1, rowDp) + gapDp)).coerceIn(1, maxOf(1, count))
 
     /** What an agenda says with no event to show, when its description has no `empty` text. */
-    const val NO_EVENTS = "No events"
+    const val NO_EVENTS = CardWords.NO_EVENTS
 
     /** One event of an agenda as its card writes it: [time] is "09:30", "all day" or "now". */
     data class AgendaLine(val time: String, val event: WidgetSpec.Event)
@@ -889,24 +881,13 @@ internal object WidgetWords {
     ): List<AgendaDay> {
         fun at(seconds: Long) = Instant.ofEpochSecond(seconds).atZone(zone)
         val today = at(now).toLocalDate()
-        val last =
-            today.plusDays(spec.days.coerceIn(WidgetParser.MIN_DAYS, WidgetParser.MAX_DAYS) - 1L)
         val clock = TimeFormats.clockFormat(clock24, locale)
-        val byDay = java.util.TreeMap<LocalDate, MutableList<WidgetSpec.Event>>()
-        for (event in spec.events) {
-            val began = at(event.starts).toLocalDate()
-            val ends = event.ends
-            val over = if (ends != null) ends <= now else began.isBefore(today)
-            if (over) continue
-            val day = if (began.isBefore(today)) today else began
-            if (!day.isAfter(last)) byDay.getOrPut(day) { ArrayList() } += event
-        }
-        return byDay.map { (day, events) ->
+        // The days and their events, as the card's `page.log` line has them too.
+        return CardWords.agendaDays(spec, now, zone).map { (day, events) ->
             AgendaDay(
                 day,
                 TimeFormats.dayName(day, today, locale),
-                // A stable sort: events at the same moment stay in the script's order.
-                events.sortedWith(compareBy({ !it.allDay }, { it.starts })).map { e ->
+                events.map { e ->
                     val time = when {
                         e.allDay -> "all day"
                         e.ends != null && e.starts <= now -> "now"

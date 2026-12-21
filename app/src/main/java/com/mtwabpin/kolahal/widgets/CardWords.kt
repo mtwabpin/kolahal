@@ -1,0 +1,64 @@
+// LAST_UPDATED: [2026-12-21 Mon 13:56]
+// REVIEWED: no
+package com.mtwabpin.kolahal.widgets
+
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+
+/**
+ * The words a card and its line in the log (`page.log`, [PageText]) share, so a page says the same
+ * thing in both. The card's words ([com.mtwabpin.kolahal.ui.widgets.WidgetWords]) and the log line
+ * call these. The log line is made in the plugin's process, which has no UI, so they are here. Pure,
+ * so JVM tests cover it.
+ */
+object CardWords {
+    /** What an empty list says without its own `empty` text. */
+    const val NOTHING = "Nothing to show"
+
+    /** What an agenda with no event to show says without its own `empty` text. */
+    const val NO_EVENTS = "No events"
+
+    /** A value with its unit: "24°C", "68%", but "12 km". A unit that starts with a letter gets a space. */
+    fun joined(value: String, unit: String?): String = when {
+        unit.isNullOrEmpty() -> value
+        unit.first().isLetter() -> "$value $unit"
+        else -> value + unit
+    }
+
+    /** The arrow beside a change. An unknown trend has none. */
+    fun arrow(trend: String?): String? = when (trend) {
+        "up" -> "↑"
+        "down" -> "↓"
+        "flat" -> "→"
+        else -> null
+    }
+
+    /** One day of an agenda, its [date], with its [events] in the order they show. */
+    data class AgendaEvents(val date: LocalDate, val events: List<WidgetSpec.Event>)
+
+    /**
+     * The events [spec] shows at [now] (seconds), by day in the time zone [zone], the first day first.
+     * - The days are today and the ones after it, as many as the agenda's `days`.
+     * - An event that has ended is left out. One with no `ends` is over when its day is.
+     * - An event that began on an earlier day and still goes on is under today.
+     * - In a day, all-day events come first, then the others by their start. Events at the same
+     *   moment stay in the plugin's order.
+     */
+    fun agendaDays(spec: WidgetSpec.Agenda, now: Long, zone: ZoneId): List<AgendaEvents> {
+        fun day(seconds: Long) = Instant.ofEpochSecond(seconds).atZone(zone).toLocalDate()
+        val today = day(now)
+        val last = today.plusDays(spec.days.coerceIn(WidgetParser.MIN_DAYS, WidgetParser.MAX_DAYS) - 1L)
+        val byDay = java.util.TreeMap<LocalDate, MutableList<WidgetSpec.Event>>()
+        for (event in spec.events) {
+            val began = day(event.starts)
+            val ends = event.ends
+            val over = if (ends != null) ends <= now else began.isBefore(today)
+            if (over) continue
+            val on = if (began.isBefore(today)) today else began
+            if (!on.isAfter(last)) byDay.getOrPut(on) { ArrayList() } += event
+        }
+        // A stable sort: events at the same moment stay in the plugin's order.
+        return byDay.map { (date, events) -> AgendaEvents(date, events.sortedWith(compareBy({ !it.allDay }, { it.starts }))) }
+    }
+}

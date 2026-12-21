@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:25]
+// LAST_UPDATED: [2026-12-21 Mon 13:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -28,6 +28,8 @@ import kotlin.math.roundToInt
  *   - switches: each one on or off; a picture: what it shows (`alt`) and its caption; versus: the
  *     sides and the score, each side's own figures, and its last line.
  *   - buttons: nothing, as a line's text has nothing to tap. Nor does a kind this file doesn't name.
+ * - The words a card and this line both write come from one place ([CardWords]): an empty list's
+ *   and an empty agenda's, a value with its unit, a change's arrow, and an agenda's days.
  * - A card that has nothing to write is left out, its title too.
  * - The page's buttons that run the plugin (with `args`) become the line's buttons ([Line.buttons]).
  *   One that opens a link has no place under a line.
@@ -35,12 +37,6 @@ import kotlin.math.roundToInt
 object PageText {
     /** The line: its [title], the [body] under it (null for none), and the page's [buttons] that run the plugin. */
     data class Line(val title: String, val body: String?, val buttons: List<WidgetSpec.Button>)
-
-    /** What an empty list says without its own `empty` text, as its card says it. */
-    const val NOTHING = "Nothing to show"
-
-    /** What an agenda with no event to show says without its own `empty` text, as its card says it. */
-    const val NO_EVENTS = "No events"
 
     /** [page] as a line of the log, with its times as they are at [now]. */
     fun of(page: PluginPage, now: TimeFormats.Now): Line {
@@ -93,8 +89,8 @@ object PageText {
     }
 
     private fun stat(s: WidgetSpec.Stat): List<String> {
-        val value = joined(s.value, s.unit) + (s.target?.let { " of $it" } ?: "")
-        val change = s.delta?.let { delta -> listOfNotNull(arrow(s.trend), delta).joinToString(" ") }
+        val value = CardWords.joined(s.value, s.unit) + (s.target?.let { " of $it" } ?: "")
+        val change = s.delta?.let { delta -> listOfNotNull(CardWords.arrow(s.trend), delta).joinToString(" ") }
         val numbers = listOf(value to s.label.orEmpty()) +
                 listOfNotNull(change?.let { it to "" }) +
                 s.more.map { it.value to it.label.orEmpty() }
@@ -105,8 +101,8 @@ object PageText {
     }
 
     private fun rows(r: WidgetSpec.Rows): List<String> {
-        val lead = r.lead?.let { StyledText.stats(listOf(joined(it.value, it.unit) to it.label.orEmpty())) }
-        if (r.items.isEmpty()) return listOf(lead ?: (r.empty ?: NOTHING))
+        val lead = r.lead?.let { StyledText.stats(listOf(CardWords.joined(it.value, it.unit) to it.label.orEmpty())) }
+        if (r.items.isEmpty()) return listOf(lead ?: (r.empty ?: CardWords.NOTHING))
         val detail = r.items.any { it.detail != null }
         val trailing = r.items.any { it.trailing != null }
         val table = StyledText.table(
@@ -133,7 +129,7 @@ object PageText {
             StyledText.meter(
                 0.0, share(b.value, 0f, b.max), b.color ?: p.base.color,
                 label = b.label.orEmpty(),
-                end = b.text ?: joined(StyledText.number(b.value.toDouble()), b.unit),
+                end = b.text ?: CardWords.joined(StyledText.number(b.value.toDouble()), b.unit),
             )
         }
         if (p.stages.isNotEmpty()) {
@@ -142,7 +138,7 @@ object PageText {
         }
         val filled = share(p.value, p.min, p.max)
         val end = p.text
-            ?: p.unit?.let { joined(StyledText.number(p.value.toDouble()), it) }
+            ?: p.unit?.let { CardWords.joined(StyledText.number(p.value.toDouble()), it) }
             ?: "${(filled * 100).roundToInt()}%"
         return listOf(StyledText.meter(0.0, filled, p.base.color, label = p.label.orEmpty(), end = end))
     }
@@ -175,26 +171,17 @@ object PageText {
      * has ended is left out; one that began on an earlier day and goes on is under today.
      */
     private fun agenda(a: WidgetSpec.Agenda, now: TimeFormats.Now): List<String> {
-        val seconds = now.ms / 1000
-        val today = now.today
-        val last = today.plusDays(a.days.coerceIn(WidgetParser.MIN_DAYS, WidgetParser.MAX_DAYS) - 1L)
-        val byDay = a.events.filter { e ->
-            val ends = e.ends
-            if (ends != null) ends > seconds else !at(e.starts, now.zone).toLocalDate().isBefore(today)
-        }.groupBy { e ->
-            val began = at(e.starts, now.zone).toLocalDate()
-            if (began.isBefore(today)) today else began
-        }.filterKeys { !it.isAfter(last) }.entries.sortedBy { it.key.toEpochDay() }
-        if (byDay.isEmpty()) return listOf(a.empty ?: NO_EVENTS)
+        val byDay = CardWords.agendaDays(a, now.ms / 1000, now.zone)
+        if (byDay.isEmpty()) return listOf(a.empty ?: CardWords.NO_EVENTS)
         return byDay.flatMap { (day, events) ->
-            val rows = events.sortedWith(compareBy({ !it.allDay }, { it.starts })).map { e ->
+            val rows = events.map { e ->
                 listOfNotNull(
                     if (e.allDay) "all day" else at(e.starts, now.zone).format(clock(now)),
                     e.title,
                     e.where,
                 )
             }
-            listOf(TimeFormats.dayName(day, today, now.locale), StyledText.table(rows, header = false))
+            listOf(TimeFormats.dayName(day, now.today, now.locale), StyledText.table(rows, header = false))
         }
     }
 
@@ -219,20 +206,6 @@ object PageText {
         fun time(t: Long) = at(t, now.zone).format(clock(now))
         return if (moon) "Moonrise ${time(s.rises)}, moonset ${time(s.sets)}"
         else "Sunrise ${time(s.rises)}, sunset ${time(s.sets)}"
-    }
-
-    /** A value with its unit, as a card writes them: a word after a space ("12 steps"), a sign without ("21°", "40%"). */
-    private fun joined(value: String, unit: String?): String = when {
-        unit.isNullOrEmpty() -> value
-        unit.first().isLetter() -> "$value $unit"
-        else -> value + unit
-    }
-
-    /** The arrow beside a change, as a card draws it: none for a trend that is flat or unknown. */
-    private fun arrow(trend: String?): String? = when (trend) {
-        "up" -> "↑"
-        "down" -> "↓"
-        else -> null
     }
 
     /** How far [value] is from [low] to [high], from 0 to 1. A scale of nothing is empty. */
