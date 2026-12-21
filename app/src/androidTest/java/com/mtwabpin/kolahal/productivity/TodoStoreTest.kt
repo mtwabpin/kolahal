@@ -1,10 +1,11 @@
-// LAST_UPDATED: [2026-12-20 Sun 10:00]
+// LAST_UPDATED: [2026-12-21 Mon 13:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
 import android.database.sqlite.SQLiteDatabase
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.mtwabpin.kolahal.TableRows
 import com.mtwabpin.kolahal.data.Db
 import com.mtwabpin.kolahal.data.FullBackup
 import org.junit.After
@@ -65,23 +66,29 @@ class TodoStoreTest {
 
     @Test
     fun takeDoneTakesTheFinishedOnesAndRestorePutsThemBack() {
-        val open = store.add("$MARK open")
-        val first = store.add("$MARK first done")
-        val second = store.add("$MARK second done")
-        store.setDone(first, true)
-        Thread.sleep(5)
-        store.setDone(second, true)
-        val before = mine()
-        // Every finished todo goes, the phone's own too: all of them are put back below.
-        val taken = store.takeDone()
-        val ours = taken.filter { MARK in it.text }
-        assertEquals(setOf(first, second), ours.map { it.id }.toSet())
-        assertTrue(taken.all { it.done && it.doneAt != null })
-        assertEquals(listOf(open), mine().map { it.id })
-        store.restore(taken)
-        // The finished ones are back after the open one, the most recently finished first.
-        assertEquals(before, mine())
-        assertEquals(listOf(open, second, first), mine().map { it.id })
+        // takeDone takes every finished todo: the phone's own are set aside meanwhile, and put back
+        // whatever happens.
+        val others = TableRows.take(Db.get(context).writableDatabase, "todos", "done = 1")
+        others.rows.forEach { store.remove(it.getAsLong("id")) }
+        try {
+            val open = store.add("$MARK open")
+            val first = store.add("$MARK first done")
+            val second = store.add("$MARK second done")
+            store.setDone(first, true)
+            Thread.sleep(5)
+            store.setDone(second, true)
+            val before = mine()
+            val taken = store.takeDone()
+            assertEquals(setOf(first, second), taken.map { it.id }.toSet())
+            assertTrue(taken.all { it.done && it.doneAt != null })
+            assertEquals(listOf(open), mine().map { it.id })
+            store.restore(taken)
+            // The finished ones are back after the open one, the most recently finished first.
+            assertEquals(before, mine())
+            assertEquals(listOf(open, second, first), mine().map { it.id })
+        } finally {
+            others.putBack()
+        }
     }
 
     /** A new todo goes last; Move up, Move down and a drag's new order move it among the open ones; a pin puts it first. */

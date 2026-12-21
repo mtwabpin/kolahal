@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 12:20]
+// LAST_UPDATED: [2026-12-21 Mon 13:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.todo
 
@@ -40,6 +40,8 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.mtwabpin.kolahal.TableRows
+import com.mtwabpin.kolahal.data.Db
 import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.productivity.ReminderScheduler
 import com.mtwabpin.kolahal.productivity.ReminderStore
@@ -484,25 +486,32 @@ class TodoScreenTest {
 
     @Test
     fun deleteFinishedRemovesTheTickedOnesWithUndo() {
-        val open = store.add("$MARK still open")
-        val done = store.add("$MARK finished")
-        store.setDone(done, true)
-        val before = mine()
-        show()
-        compose.waitForText("$MARK still open")
-        openDone()
-        compose.waitForText("$MARK finished")
-        compose.onNodeWithContentDescription("More options").performClick()
-        compose.waitForText("Delete finished")
-        compose.onNodeWithText("Delete finished").performClick()
-        waitUntil("the finished one is deleted") { mine().map { it.id } == listOf(open) }
-        compose.waitFor("its row goes") { gone("$MARK finished") }
-        compose.onNodeWithText("$MARK still open").assertExists()
-        // Every finished todo went, the phone's own too: Undo puts all of them back.
-        compose.waitForText("finished todo", substring = true)
-        compose.onNodeWithText("Undo").performClick()
-        waitUntil("back after Undo") { mine() == before }
-        compose.waitForText("$MARK finished")
+        // Delete finished takes every finished todo: the phone's own are set aside meanwhile, and put
+        // back whatever happens.
+        val others = TableRows.take(Db.get(app).writableDatabase, "todos", "done = 1")
+        others.rows.forEach { store.remove(it.getAsLong("id")) }
+        try {
+            val open = store.add("$MARK still open")
+            val done = store.add("$MARK finished")
+            store.setDone(done, true)
+            val before = mine()
+            show()
+            compose.waitForText("$MARK still open")
+            openDone()
+            compose.waitForText("$MARK finished")
+            compose.onNodeWithContentDescription("More options").performClick()
+            compose.waitForText("Delete finished")
+            compose.onNodeWithText("Delete finished").performClick()
+            waitUntil("the finished one is deleted") { mine().map { it.id } == listOf(open) }
+            compose.waitFor("its row goes") { gone("$MARK finished") }
+            compose.onNodeWithText("$MARK still open").assertExists()
+            compose.waitForText("finished todo", substring = true)
+            compose.onNodeWithText("Undo").performClick()
+            waitUntil("back after Undo") { mine() == before }
+            compose.waitForText("$MARK finished")
+        } finally {
+            others.putBack()
+        }
     }
 
     private fun alarmOf(text: String) = reminders.all().singleOrNull { it.text == text }?.at
