@@ -1,6 +1,5 @@
 -- lobsters.lua — Lobsters' front page, only stories you have not seen yet.
 -- @desc Lobsters front page: new stories since the last run, each with a link to its comments, and a page of the whole front page
--- @connects lobste.rs
 -- @title Lobsters
 -- @icon news
 -- @author Kolahal
@@ -11,6 +10,10 @@
 -- @notify
 -- @option score 5 Only stories with at least this score; 0: every story
 -- @option lines 10 Maximum stories logged per run
+-- @connects lobste.rs
+-- @service Lobsters
+-- @terms https://lobste.rs/privacy
+-- @content people
 --
 -- Talks to: lobste.rs (its front page as JSON, hottest.json).
 --
