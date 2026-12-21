@@ -27,7 +27,8 @@ Kolahal itself makes network requests in exactly seven cases:
    - The [library plugins](/scripting/library/) use wttr.in, Open-Meteo (`api.open-meteo.com`,
      `geocoding-api.open-meteo.com`, `air-quality-api.open-meteo.com`), `api.waqi.info`, CoinGecko, open.er-api.com,
      api.ipify.org, Wikipedia, Wiktionary (`en.wiktionary.org`), xkcd.com, ZenQuotes, GitHub (`github.com`,
-     `api.github.com`), hnrss.org, `lobste.rs` and ESPN (`site.api.espn.com`, `site.web.api.espn.com`). Their pictures
+     `api.github.com`), hnrss.org, `lobste.rs` and ESPN (`site.api.espn.com`, `site.web.api.espn.com`). `headlines` and
+     `webnumber` also fetch the feed or the JSON address you set in their options. Their pictures
      come from the hosts these services name, and their lines can link to other pages, such as `aqicn.org`, which open
      in your browser.
    - Requests send the `User-Agent` `Kolahal-Launcher/0.1 (+https://github.com/mtwabpin)`, unless the plugin sets its own.
