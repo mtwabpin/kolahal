@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 19:05]
+// LAST_UPDATED: [2026-12-21 Mon 13:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -213,7 +213,7 @@ object ScriptMeta {
     /** Whether the code opens a screen of its own (`tty.screen`): its run may go on as long as the screen does. */
     fun opensScreen(code: String) = screenCall.containsMatchIn(code)
 
-    private val internetRef = Regex("""\b(http|rss|url|image|web)\b|\blauncher\s*(\.\s*run\b|\?\.|\[)|[=(,]\s*launcher\b""")
+    private val internetRef = Regex("""\b(http|rss|url|image|web)\b|\b(launcher|termux)\s*(\.\s*run\b|\?\.|\[)|[=(,]\s*(launcher|termux)\b""")
     private val statusRef = Regex("""(?<![.:\w])status\b""")
     private val notifyRef = Regex("""(?<![.:\w@])notify\b""")
 
@@ -221,14 +221,15 @@ object ScriptMeta {
      * What a script uses beyond `@uses`, read from the names in its code. [ScriptAccess] switches and
      * allows only these:
      * - the internet, for `http` and `rss`, for the links and pictures its lines carry (`url`,
-     *   `image`), for `launcher.run` (a search sends its words to a site), and for `web` (`web.open`: an
-     *   address can carry data to its site),
+     *   `image`), for `launcher.run` (a search sends its words to a site), for `termux.run` (a
+     *   command in Termux reaches any site), and for `web` (`web.open`: an address can carry data to
+     *   its site),
      * - its header line, for `status`,
      * - posting notifications, for `notify`.
      * Any mention of the name counts (a comment, `local status`, `const {open} = web`), so a script that
      * calls one by name always has it. A field such as `res.status`, or the `@notify` line, doesn't count.
-     * `launcher` is a word in prose too: it counts as `launcher.run`, `launcher?.`, `launcher[`, or
-     * after `=`, `(` or `,` (`const {run} = launcher`).
+     * `launcher` and `termux` are words in prose too: each counts as `launcher.run`, `launcher?.`,
+     * `launcher[`, or after `=`, `(` or `,` (`const {run} = launcher`), and the same for `termux`.
      */
     fun usesInternet(code: String) = internetRef.containsMatchIn(code)
 

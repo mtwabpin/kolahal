@@ -5298,8 +5298,11 @@ plugin's sheet.
 - A non-zero `code` is no error: check it.
 - A plugin can't open a Termux session: that is for `t open` at the prompt.
 - A line that holds one of the plugin's [secrets](#secretsgetname) stops the run.
-- What a command prints can be your Termux files. With the internet on too, the plugin's sheet
-  [warns](/scripting/overview/#internet-and-private-data).
+- A command in Termux can reach any site, so it counts as internet use: the plugin gets an
+  **Internet** switch, and with it off, `termux.run` stops the run. Its `@connects` lines don't limit
+  what a command reaches.
+- What a command prints can be your Termux files. So the plugin's sheet
+  [warns](/scripting/overview/#internet-and-private-data) that it can read them and use the internet.
 - It needs Kolahal 1.9.0 or newer. A plugin that calls it has `@requires 1.9.0`.
 
 <Tabs syncKey="lang">

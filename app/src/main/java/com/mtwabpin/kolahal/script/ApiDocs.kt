@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 21:18]
+// LAST_UPDATED: [2026-12-21 Mon 13:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -537,13 +537,13 @@ object ApiDocs {
         ApiDoc(
             "termux.run",
             "termux.run(line, { timeout }?) -> { stdout, stderr, code }",
-            "Run a command line in Termux's shell, in the background, and wait for it; code is the exit code; timeout: seconds to wait, up to 60, 30 by default. It stops the run when Termux isn't installed or doesn't take commands from other apps (allow-external-apps), or Kolahal lacks its permission. Never with one of its secrets (needs @uses termux)",
+            "Run a command line in Termux's shell, in the background, and wait for it; code is the exit code; timeout: seconds to wait, up to 60, 30 by default. It stops the run when Termux isn't installed or doesn't take commands from other apps (allow-external-apps), or Kolahal lacks its permission. Never with one of its secrets (needs @uses termux, and the internet: a command reaches any site)",
             LUA
         ),
         ApiDoc(
             "termux.run",
             "await termux.run(line, { timeout }?) -> { stdout, stderr, code }",
-            "Run a command line in Termux's shell, in the background, and wait for it (async); code is the exit code; timeout: seconds to wait, up to 60, 30 by default. It stops the run when Termux isn't installed or doesn't take commands from other apps (allow-external-apps), or Kolahal lacks its permission. Never with one of its secrets (needs @uses termux)",
+            "Run a command line in Termux's shell, in the background, and wait for it (async); code is the exit code; timeout: seconds to wait, up to 60, 30 by default. It stops the run when Termux isn't installed or doesn't take commands from other apps (allow-external-apps), or Kolahal lacks its permission. Never with one of its secrets (needs @uses termux, and the internet: a command reaches any site)",
             JS
         ),
 

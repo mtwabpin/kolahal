@@ -644,7 +644,8 @@ outside service may name it too, so About this service can say what it is:
   the hosts on the plugin's page and card, [About this service](#about-this-service) before the
   plugin gets its access, and a block on every other host.
 - The plugin's sheet and its card's details list the hosts under Internet. `*` reads "any website
-  you give it".
+  you give it". A plugin with `@uses termux` adds "any website through Termux": a command in Termux
+  isn't held to `@connects`.
 
 ### About this service
 
@@ -768,7 +769,8 @@ The pills in the card's details switch the same things, in the same two groups.
 Kolahal reads what a plugin uses from its code:
 
 - **Internet**: when it uses `http` or `rss`, puts links or pictures on its lines (`url`, `image`),
-  runs commands (`launcher.run`, because a search goes to a site), or opens links (`web.open`).
+  runs commands (`launcher.run`, because a search goes to a site), runs commands in Termux
+  (`termux.run`, which can reach any site), or opens links (`web.open`).
 - **Pinned at the top**: when it calls `status`.
 - **Post notifications**: when it calls `notify`.
 - Everything its `@uses` line names.
@@ -779,7 +781,7 @@ When a switch is off, a call returns nothing if that is a valid result. Otherwis
 
 | Switch | When it is off, the plugin… |
 | --- | --- |
-| Internet | stops at its first `http`, `rss` or `web.open` call, with a line you can tap to allow it again. Its lines have no links or pictures. |
+| Internet | stops at its first `http`, `rss`, `termux.run` or `web.open` call, with a line you can tap to allow it again. Its lines have no links or pictures. |
 | Pinned at the top | is off until you pin it. Its `status()` line shows only on its card and in `status`, not at the top of home. |
 | Post notifications | runs as before. `notify()` returns false. |
 | An `@uses` item | gets nothing. `apps.list()`, `notifications.recent()` and the calls for [your lists](/scripting/api/#your-lists) return empty lists, `clipboard.get()` returns nil, `clipboard.set()` does nothing, and `launcher.run` and `todos.setDone` return false. |
@@ -834,6 +836,8 @@ access switches, and names what it can read:
 - In the terminal, `plugin ls` tags these plugins. `plugin access`, `plugin on`, `plugin allow`,
   `plugin install` and `plugin get` say it under their first line.
 - It is a warning only: nothing stops working, and nothing asks again.
+- A plugin that runs commands in Termux can send what it reads to any site, whatever its
+  `@connects` lines list.
 
 Running commands, Do Not Disturb, a full-screen screen, effects, events, pinning, widgets and
 posting notifications don't count: they read nothing about you. `launcher.run` returns only true or

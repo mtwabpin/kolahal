@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-21 Sat 14:05]
+// LAST_UPDATED: [2026-12-21 Mon 13:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -85,6 +85,28 @@ class ScriptPermissionsTest {
             jsError("notifications.recent(5)", script()).orEmpty()
                 .contains("needs `@uses notifications`")
         )
+    }
+
+    /**
+     * A command in Termux reaches any site, so with the plugin's internet switched off `termux.run`
+     * stops the run before anything goes to Termux, as a request does.
+     */
+    @Test
+    fun termuxRunNeedsTheInternet() {
+        fun offline() = HostApi(
+            context, "permtest", scriptId = null, notifyEnabled = false,
+            grants = ScriptAccess.Grants(
+                setOf(HostApi.TERMUX),
+                mapOf(HostApi.TERMUX to true, ScriptAccess.INTERNET to false),
+            ),
+        )
+        val host = offline()
+        val error = runCatching { host.termuxRun("uptime") }.exceptionOrNull()
+        assertTrue("$error", error is java.io.IOException)
+        assertEquals("internet is off for this plugin", error?.message)
+        assertEquals(RunStop.Denied(ScriptAccess.INTERNET, "internet is off for this plugin"), host.stoppedBy)
+        val lua = luaError("termux.run('uptime')", offline())
+        assertTrue("$lua", lua.orEmpty().contains("internet is off for this plugin"))
     }
 
     @Test

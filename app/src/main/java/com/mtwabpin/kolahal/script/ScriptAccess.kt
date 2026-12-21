@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 19:05]
+// LAST_UPDATED: [2026-12-21 Mon 13:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -18,7 +18,8 @@ import com.mtwabpin.kolahal.data.Stores
  *   If code from outside declares more, the new ones stay off.
  * - [INTERNET]: a script whose code uses it ([ScriptMeta.usesInternet]) has it unless it is switched
  *   off. A script that doesn't use it never has it, so the switches shown are all it may do. Its
- *   requests go only to the hosts its `@connects` lines list ([ScriptMeta.connects]).
+ *   requests go only to the hosts its `@connects` lines list ([ScriptMeta.connects]). A command it
+ *   runs in Termux reaches any host, so `termux.run` needs the internet too.
  * - [HEADER], pinned at the top: a script that sets a status line ([ScriptMeta.setsStatus]) shows it
  *   at the top of home only after you pin it (`script pin`, or its menus). No script pins itself.
  * - [WIDGET], on the widgets page: a script with a `@widget` line has it only while its widget is
@@ -117,20 +118,32 @@ object ScriptAccess {
      * The help of [INTERNET] on the page of the script with [code]: [help] with its hosts in place of
      * the words about `@connects`, and `*` read as "any website you give it" ([ServiceNotice.hostsText]).
      * A script without a `@connects` line reaches any address, which reads as such, with no nudge.
+     * A script with `@uses termux` adds its Termux commands, which reach any website.
      */
     fun internetHelp(code: String): String {
-        val connects = ScriptMeta.parse(code).connects
-        return help(INTERNET).replace("the hosts its @connects lists", ServiceNotice.hostsText(connects))
+        val parsed = ScriptMeta.parse(code)
+        val hosts = ServiceNotice.hostsText(parsed.connects)
+        if (HostApi.TERMUX !in parsed.uses) return help(INTERNET).replace("the hosts its @connects lists", hosts)
+        val requests = if (hosts.isEmpty()) "" else "web requests, feeds and pictures to $hosts, "
+        return ("${requests}links in its output, links it opens, and Termux commands, which reach any website; " +
+            "when off, a run that needs a request, opens a link or runs a Termux command stops")
+            .replaceFirstChar { it.uppercase() }
     }
 
     /**
      * The hosts on the card of the script with [code], under its Internet pill: "Internet: api.github.com",
      * or "Internet: any website you give it" for a script that makes requests without `@connects`.
+     * A script with `@uses termux` adds [THROUGH_TERMUX]: "Internet: api.github.com, any website through Termux".
      */
     fun internetHosts(code: String): String {
-        val connects = ScriptMeta.parse(code).connects
-        return "Internet: " + ServiceNotice.hostsText(connects).ifEmpty { "no hosts" }
+        val parsed = ScriptMeta.parse(code)
+        val hosts = listOf(ServiceNotice.hostsText(parsed.connects)).filter { it.isNotEmpty() } +
+            listOfNotNull(THROUGH_TERMUX.takeIf { HostApi.TERMUX in parsed.uses })
+        return "Internet: " + hosts.joinToString(", ").ifEmpty { "no hosts" }
     }
+
+    /** What a script with `@uses termux` reaches through Termux, under its Internet pill. */
+    const val THROUGH_TERMUX = "any website through Termux"
 
     /**
      * Logs that [name] was switched off because an update changed its service lines, with a tap

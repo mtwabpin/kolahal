@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 21:57]
+// LAST_UPDATED: [2026-12-21 Mon 13:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -1336,13 +1336,19 @@ class HostApi(
     /**
      * `termux.run(line, opts?)`: runs [line] in Termux's shell, in the background, and waits for it:
      * `{ stdout, stderr, code }`, with `code` nil/null when Termux gives no exit code. It needs `@uses termux`
-     * and its switch. A plugin can't open a Termux session. `opts.timeout` is the seconds to wait (1 to 60,
-     * 30 by default), and the run makes room for it as a request's does. When Termux can't run it (not
-     * installed, no permission, `allow-external-apps` off, no answer), the run stops with the words `t` uses.
+     * and its switch, and the internet, as a command in Termux reaches any site. A plugin can't open a
+     * Termux session. `opts.timeout` is the seconds to wait (1 to 60, 30 by default), and the run makes
+     * room for it as a request's does. When Termux can't run it (not installed, no permission,
+     * `allow-external-apps` off, no answer), the run stops with the words `t` uses.
      */
     fun termuxRun(line: String, opts: Map<*, *>? = null): Map<String, Any?> {
         live()
         if (!may(TERMUX, "termux.run")) deny(TERMUX, "Running commands in Termux is off for this plugin")
+        // A command in Termux reaches any site, so it needs the internet, as a request does.
+        if (grants != null && !grants.allows(ScriptAccess.INTERNET)) deny(
+            ScriptAccess.INTERNET,
+            "internet is off for this plugin"
+        )
         if (line.isBlank()) throw IllegalArgumentException("termux.run expects a command line")
         // The line goes to Termux's shell, and from there anywhere: it must never hold a secret.
         if (redact(line) != line) throw IllegalArgumentException("termux.run refused the line\nIt contains one of this plugin's secrets")
