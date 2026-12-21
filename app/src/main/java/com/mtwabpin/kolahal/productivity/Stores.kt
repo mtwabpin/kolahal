@@ -126,6 +126,8 @@ private class Changes {
  *   the app's reminders, so its notification and log line come as a reminder's do and name the
  *   todo. The store keeps it in step with the todo: a new time moves it; no time, Remind me off,
  *   done or deleted cancels it; open again, or back with Undo, makes it again while its time is ahead.
+ * - A reminder changed or deleted apart from its todo (the Reminders page, `remind rm`) leaves the
+ *   todo's care ([release]): the todo's Remind me goes off, and the reminder stays as it was left.
  */
 class TodoStore private constructor(context: Context) {
     private val app = context.applicationContext
@@ -547,6 +549,41 @@ class TodoStore private constructor(context: Context) {
         w.update("todos", ContentValues().apply {
             if (made != null) put("reminder", made) else putNull("reminder")
         }, "id = ?", arrayOf(id.toString()))
+    }
+
+    /**
+     * Reminder [reminder] was changed or deleted apart from its todo: on the Reminders page, or by
+     * `remind rm`. It leaves the todo's care, so the todo's next change neither puts it back nor
+     * makes it again: the todo's Remind me goes off, its day and time stay. Returns the todo's id,
+     * or null when no todo had it.
+     */
+    fun release(reminder: Long): Long? {
+        val w = db.writableDatabase
+        val todo = w.rawQuery("SELECT id FROM todos WHERE reminder = ?", arrayOf(reminder.toString()))
+            .use { c -> if (c.moveToFirst()) c.getLong(0) else null } ?: return null
+        w.update("todos", ContentValues().apply {
+            put("remind", 0)
+            putNull("reminder")
+        }, "id = ?", arrayOf(todo.toString()))
+        return written.after(todo)
+    }
+
+    /**
+     * Gives reminder [reminder] back to todo [todo], as it was before [release]: Undo of a delete on
+     * the Reminders page. The todo has Remind me again. Nothing changes when the todo has no time
+     * now, or has a reminder again.
+     */
+    fun reclaim(todo: Long, reminder: Long) {
+        val rows = db.writableDatabase.update(
+            "todos",
+            ContentValues().apply {
+                put("remind", 1)
+                put("reminder", reminder)
+            },
+            "id = ? AND reminder IS NULL AND due_day IS NOT NULL AND due_time IS NOT NULL",
+            arrayOf(todo.toString()),
+        )
+        if (rows > 0) written.after(Unit)
     }
 
     /** What [syncReminder] reads of a todo. */

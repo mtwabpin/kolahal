@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:45]
+// LAST_UPDATED: [2026-12-21 Mon 13:59]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reminders
 
@@ -33,6 +33,7 @@ import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.productivity.ReminderScheduler
 import com.mtwabpin.kolahal.productivity.ReminderStore
 import com.mtwabpin.kolahal.gone
+import com.mtwabpin.kolahal.productivity.TodoStore
 import com.mtwabpin.kolahal.stays
 import com.mtwabpin.kolahal.terminal.RemindersViewModel
 import com.mtwabpin.kolahal.waitFor
@@ -507,6 +508,32 @@ class RemindersScreenTest {
         }
         compose.waitForIdle()
         stays("still there") { store.byId(r.id) == r }
+    }
+
+    /**
+     * A todo's reminder snoozed here stays snoozed: the todo lets it go (its Remind me goes off), and
+     * the todo's next change leaves it at its new time.
+     */
+    @Test
+    fun aTodosReminderSnoozedHereStaysSnoozed() {
+        val todos = TodoStore.get(app)
+        val day = LocalDate.now().plusDays(2)
+        val ten = LocalTime.of(10, 0)
+        val id = todos.add("$MARK todo bank", dueDay = day, dueTime = ten, remind = true)
+        try {
+            val r = mine().single { it.text == "$MARK todo bank" }
+            show()
+            scrollTo(hasTestTag("reminder-${r.id}"))
+            compose.onNodeWithTag("reminder-${r.id}").performTouchInput {
+                swipeRight(startX = centerX - width / 8f, endX = centerX + width / 8f)
+            }
+            waitUntil("snoozed") { store.byId(r.id)?.at == r.at + 10 * 60_000L }
+            waitUntil("the todo lets it go") { todos.byId(id)?.remind == false }
+            todos.update(id, TodoStore.Fields("$MARK todo bank", description = "Ask for the form", dueDay = day, dueTime = ten))
+            assertEquals(r.at + 10 * 60_000L, store.byId(r.id)?.at)
+        } finally {
+            todos.remove(id)
+        }
     }
 
     // ---- Past --------------------------------------------------------------------------------

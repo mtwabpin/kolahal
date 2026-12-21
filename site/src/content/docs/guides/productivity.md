@@ -118,6 +118,8 @@ Tapping a todo's row opens its page, in the same window. Back goes to the list.
   as `remind` sets one. It moves when you change the time. Removing the time, turning **Remind me**
   off, ticking the todo or deleting it cancels the reminder; unticking it or **Undo** sets
   it again while its time is still ahead.
+  Snoozing, editing or deleting that reminder on the Reminders page, or with `remind rm`, turns
+  **Remind me** off for the todo: the reminder then stays as you left it.
 - **Pin to top**.
 - **Mark done** at the bottom ticks the todo and goes back to the list, with **Undo**. A finished
   todo has **Mark not done** there.

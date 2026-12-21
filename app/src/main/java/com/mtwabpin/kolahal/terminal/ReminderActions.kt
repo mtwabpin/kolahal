@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 11:21]
+// LAST_UPDATED: [2026-12-21 Mon 13:59]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -13,6 +13,7 @@ import com.mtwabpin.kolahal.productivity.ReminderPhrase
 import com.mtwabpin.kolahal.productivity.ReminderScheduler
 import com.mtwabpin.kolahal.productivity.ReminderStore
 import com.mtwabpin.kolahal.productivity.Repeat
+import com.mtwabpin.kolahal.productivity.TodoStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -29,6 +30,9 @@ import java.time.ZoneId
  * - A past one (under Past) is set again as a new reminder, in a while ([remindIn]) or at a time
  *   chosen ([remindAgain]), which marks it handled; Remove ([removePast]) and Clear history
  *   ([clearPast]) take it out of the history, with Undo.
+ * - A todo's reminder that is edited, snoozed or deleted here leaves the todo's care
+ *   ([TodoStore.release]), so the todo's next change doesn't undo what was done here. Undo of a
+ *   delete gives it back to the todo ([TodoStore.reclaim]).
  * - Writes run one at a time on their own thread, in the order they were asked for. The screen
  *   reads the list again on [ReminderStore.changes].
  */
@@ -41,6 +45,7 @@ class ReminderActions(context: Context, private val scope: CoroutineScope, priva
 
     private val app = context.applicationContext
     private val store = ReminderStore.get(app)
+    private val todos = TodoStore.get(app)
     private val config = Config.get(app)
     private val writes = Dispatchers.IO.limitedParallelism(1)
 
@@ -67,6 +72,7 @@ class ReminderActions(context: Context, private val scope: CoroutineScope, priva
         write {
             val now = store.edit(r.id, due.at, t, due.rule, due.time) ?: return@write
             ReminderScheduler.schedule(app, now)
+            if (now != r) todos.release(r.id)
         }
     }
 
@@ -79,7 +85,10 @@ class ReminderActions(context: Context, private val scope: CoroutineScope, priva
         val at = maxOf(r.at, now) + minutes * 60_000L
         val rule = r.repeat
         if (rule == null) {
-            store.edit(r.id, at, r.text, null, null)?.let { ReminderScheduler.schedule(app, it) }
+            store.edit(r.id, at, r.text, null, null)?.let {
+                ReminderScheduler.schedule(app, it)
+                todos.release(r.id)
+            }
         } else {
             ReminderScheduler.schedule(app, store.add(at, r.text))
             // The rule's next time after this one. An unreadable rule leaves the reminder as it was.
@@ -102,13 +111,15 @@ class ReminderActions(context: Context, private val scope: CoroutineScope, priva
             val gone = withContext(writes) {
                 runCatching {
                     ReminderScheduler.cancel(app, r.id)
-                    store.byId(r.id)?.also { store.remove(it.id) }
+                    store.byId(r.id)?.also { store.remove(it.id) }?.let { it to todos.release(it.id) }
                 }.getOrNull()
             } ?: return@launch
-            host.notice("Deleted reminder: ${gone.text}", undo = {
+            val (was, todo) = gone
+            host.notice("Deleted reminder: ${was.text}", undo = {
                 write {
-                    store.restore(gone)
-                    ReminderScheduler.schedule(app, gone)
+                    store.restore(was)
+                    ReminderScheduler.schedule(app, was)
+                    todo?.let { todos.reclaim(it, was.id) }
                 }
             })
         }

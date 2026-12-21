@@ -227,6 +227,49 @@ class TodoStoreTest {
     }
 
     /**
+     * A todo's reminder changed or deleted apart from the todo (the Reminders page, `remind rm`)
+     * leaves its care ([TodoStore.release]): Remind me goes off, and the todo's next change neither
+     * moves it back nor makes it again. Undo of the delete gives it back ([TodoStore.reclaim]).
+     */
+    @Test
+    fun aReminderChangedApartFromItsTodoStaysAsItWasLeft() {
+        val day = LocalDate.now().plusDays(2)
+        val ten = LocalTime.of(10, 0)
+
+        // Snoozed: it stays at its new time.
+        val snoozed = "$MARK call the bank"
+        val first = store.add(snoozed, dueDay = day, dueTime = ten, remind = true)
+        val r = reminderOf(snoozed).single()
+        val later = r.at + 10 * 60_000L
+        reminders.edit(r.id, later, r.text, null, null)
+        assertEquals(first, store.release(r.id))
+        assertFalse(mine().single { it.id == first }.remind)
+        store.update(first, TodoStore.Fields(snoozed, description = "Ask for the form", dueDay = day, dueTime = ten))
+        assertEquals(later, reminders.byId(r.id)?.at)
+        assertEquals(1, reminderOf(snoozed).size)
+
+        // Deleted: the todo's next change doesn't make it again.
+        val deleted = "$MARK renew the card"
+        val second = store.add(deleted, dueDay = day, dueTime = ten, remind = true)
+        val gone = reminderOf(deleted).single()
+        reminders.remove(gone.id)
+        assertEquals(second, store.release(gone.id))
+        store.update(second, TodoStore.Fields("$deleted soon", dueDay = day, dueTime = ten))
+        store.edit(second, deleted)
+        assertTrue(reminderOf(deleted).isEmpty())
+
+        // Undo of the delete: it is the todo's again, and a change keeps it, the same one.
+        reminders.restore(gone)
+        store.reclaim(second, gone.id)
+        assertTrue(mine().single { it.id == second }.remind)
+        store.edit(second, deleted)
+        assertEquals(listOf(gone.id), reminderOf(deleted).map { it.id })
+
+        // A reminder no todo has releases nothing.
+        assertNull(store.release(-5))
+    }
+
+    /**
      * Undo of a change: [TodoStore.peek] keeps a todo as it is without deleting it, and
      * [TodoStore.restore] writes it back over the changed one, in its place, with one reminder at
      * its old time: the one the change made is canceled, not left to fire.

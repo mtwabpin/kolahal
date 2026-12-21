@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:35]
+// LAST_UPDATED: [2026-12-21 Mon 13:59]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -352,6 +352,8 @@ class ProductivityCommands(context: Context, private val ui: TerminalUi) : Comma
                     )
                 ReminderScheduler.cancel(context, r.id)
                 reminders.remove(r.id)
+                // A todo's reminder leaves its care: the todo's next change must not make it again.
+                todos.release(r.id)
                 return info("Canceled reminder: ${r.text}")
             }
         }
