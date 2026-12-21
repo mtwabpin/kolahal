@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:45]
+// LAST_UPDATED: [2026-12-21 Mon 14:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.todo
 
@@ -460,6 +460,51 @@ class TodoScreenTest {
         compose.waitFor("the handles") { handles() == 2 }
         dragFromRowEnd(a, b)
         waitUntil("moved") { mine().map { it.id } == listOf(b, a) }
+    }
+
+    /**
+     * In Reorder, a todo held near the bottom of the list scrolls it
+     * ([com.mtwabpin.kolahal.ui.DragEdgeScroll]), so the todo goes past the rows that were on screen.
+     * The clock is moved by hand while the todo is held: the scroll runs a frame at a time.
+     */
+    @Test
+    fun aTodoHeldAtTheEdgeGoesPastTheRowsOnScreen() {
+        val ids = (1..30).map { store.add("$MARK row $it") }
+        show()
+        compose.waitForText("$MARK row 1")
+        compose.onNodeWithContentDescription("More options").performClick()
+        compose.onNodeWithTag("todo-reorder").performClick()
+        compose.waitFor("the handles") { handles() > 0 }
+        val onScreen = ids.filter { compose.onAllNodes(hasTestTag("todo-$it")).fetchSemanticsNodes().isNotEmpty() }
+        val first = ids.first()
+        val list = compose.onNodeWithTag("todo-list").fetchSemanticsNode().boundsInRoot
+        val start = compose.onNodeWithTag("todo-$first").fetchSemanticsNode().boundsInRoot
+        val x = start.right - list.left - with(compose.density) { 24.dp.toPx() }
+        val from = start.center.y - list.top
+        // Held 20 dp above the list's bottom edge.
+        val edge = list.height - with(compose.density) { 20.dp.toPx() }
+        compose.mainClock.autoAdvance = false
+        try {
+            compose.onNodeWithTag("todo-list").performTouchInput {
+                down(Offset(x, from))
+                val steps = 20
+                repeat(steps) {
+                    advanceEventTime(16)
+                    moveBy(Offset(0f, (edge - from) / steps))
+                }
+            }
+            repeat(90) { i ->
+                compose.mainClock.advanceTimeByFrame()
+                compose.onNodeWithTag("todo-list").performTouchInput {
+                    advanceEventTime(16)
+                    moveBy(Offset(0f, if (i % 2 == 0) 1f else -1f))
+                }
+            }
+            compose.onNodeWithTag("todo-list").performTouchInput { up() }
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
+        waitUntil("it went past the rows on screen") { mine().map { it.id }.indexOf(first) > ids.indexOf(onScreen.last()) }
     }
 
     /** Reorder isn't in the menu while the list can't be dragged: by due date, or with one todo to move. */

@@ -94,9 +94,10 @@ with that id.
 - The menu (⋮), in the title row, has **Reorder** and **Delete finished**, as `todo clear` does, with
   Undo too.
 - **Reorder** shows a handle at the end of each todo that isn't pinned: drag one by its handle to
-  move it. While you reorder, a tap on a row neither opens nor ticks it, and the bar at the bottom
-  is hidden. **Done** in the title row, or Back, ends it. **Reorder** is in the menu while the list
-  is in your own order (**Sort** on **Custom**), with no search, and has two todos to move.
+  move it; held near the top or bottom, the list scrolls. While you reorder, a tap on a row neither
+  opens nor ticks it, and the bar at the bottom is hidden. **Done** in the title row, or Back, ends
+  it. **Reorder** is in the menu while the list is in your own order (**Sort** on **Custom**), with
+  no search, and has two todos to move.
 - Ticking or unticking a todo, leaving a todo's page after a change, **Clear** in **Set date…** and
   the deletes show **Undo** at the bottom for a while: it puts the todo back as it was, in its place,
   with its reminder.

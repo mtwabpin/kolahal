@@ -1,10 +1,9 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:20]
+// LAST_UPDATED: [2026-12-21 Mon 14:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,14 +17,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
@@ -34,7 +31,6 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.AlignmentLine
 import androidx.compose.ui.layout.FirstBaseline
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -55,6 +51,7 @@ import com.mtwabpin.kolahal.data.headerSide
 import com.mtwabpin.kolahal.terminal.HeaderFigures
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.AccessNeeded
+import com.mtwabpin.kolahal.ui.DragEdgeScroll
 import com.mtwabpin.kolahal.ui.animatedItem
 import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.GuiListPage
@@ -256,27 +253,7 @@ internal fun HeaderPartsScreen(vm: TerminalViewModel) {
 
     // While a part is held near the top or bottom of the list, the list scrolls.
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val edge = with(LocalDensity.current) { 56.dp.toPx() }
-    val step = with(LocalDensity.current) { 6.dp.toPx() }
-    LaunchedEffect(dragging) {
-        if (dragging == null) return@LaunchedEffect
-        while (true) {
-            withFrameNanos { }
-            val key = dragging ?: break
-            val info = list.layoutInfo
-            val item = info.visibleItemsInfo.firstOrNull { it.key == key } ?: continue
-            val top = item.offset + offset.floatValue
-            val bottom = top + item.size
-            val by = when {
-                bottom > info.viewportEndOffset - edge -> step
-                top < info.viewportStartOffset + edge -> -step
-                else -> 0f
-            }
-            if (by != 0f) offset.floatValue += list.scrollBy(by)
-            // Every frame, run any move that was waiting for the list to lay out the last one.
-            follow()
-        }
-    }
+    DragEdgeScroll(list, { dragging }, offset) { follow() }
 
     GuiTheme {
         GuiListPage(

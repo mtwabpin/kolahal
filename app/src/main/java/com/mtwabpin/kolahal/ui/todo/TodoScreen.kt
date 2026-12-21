@@ -113,6 +113,7 @@ import com.mtwabpin.kolahal.ui.startPress
 import com.mtwabpin.kolahal.ui.ComposerAdd
 import com.mtwabpin.kolahal.ui.ComposerSearch
 import com.mtwabpin.kolahal.ui.DayPickDialog
+import com.mtwabpin.kolahal.ui.DragEdgeScroll
 import com.mtwabpin.kolahal.ui.DockedComposerBar
 import com.mtwabpin.kolahal.ui.composerTextPadding
 import com.mtwabpin.kolahal.ui.home.rememberToday
@@ -191,9 +192,10 @@ internal fun TodoScreen(vm: TodoViewModel, onClose: () -> Unit) {
  *   Delete. A screen reader has Move up and Move down on a row that can move (Sort on Custom, no search).
  * - The menu beside Sort has Reorder, while the list can be dragged ([TodoReorder.offered]), and
  *   Delete finished. Reorder shows a handle at the end of each open todo that isn't pinned, and a
- *   drag on a handle moves the todo to its place; the rows then neither open nor tick, the title
- *   says Reorder, the composer is hidden, and Done in the title row (or Back) ends it. With it off
- *   there are no handles and no drag. It isn't remembered: the window opens without it.
+ *   drag on a handle moves the todo to its place, the list scrolling while it is held near an edge
+ *   ([DragEdgeScroll]); the rows then neither open nor tick, the title says Reorder, the composer is
+ *   hidden, and Done in the title row (or Back) ends it. With it off there are no handles and no drag.
+ *   It isn't remembered: the window opens without it.
  * - A tick, an untick, leaving a todo's page after a change, Clear in Set date… and the deletes show a snackbar over
  *   the composer with Undo, which puts the todo back as it was
  *   ([com.mtwabpin.kolahal.terminal.TodoActions]). One at a time: the next one replaces it.
@@ -307,6 +309,9 @@ private fun TodoList(vm: TodoViewModel, snackbar: SnackbarHostState, onClose: ()
         offset.floatValue += item.offset - under.offset
         haptics.play(Haptic.STEP)
     }
+
+    // While a todo is held near the top or bottom of the list, the list scrolls, so it can go past the rows on screen.
+    DragEdgeScroll(list, { dragging }, offset) { follow() }
 
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
 

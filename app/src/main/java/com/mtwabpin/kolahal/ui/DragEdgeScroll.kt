@@ -1,0 +1,49 @@
+// LAST_UPDATED: [2026-12-21 Mon 14:00]
+// REVIEWED: no
+package com.mtwabpin.kolahal.ui
+
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableFloatState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
+
+/**
+ * While a row of [list] is held in a drag, the list scrolls when the row is near its top or bottom
+ * edge, so the row can go past the rows on screen. Feeds, Arrange the header and Todo's Reorder use it.
+ * - [held] gives the key of the row being dragged, or null: the screen's own state, read each frame.
+ * - Within 56 dp of an edge the list moves 6 dp a frame. What it scrolls goes into the row's
+ *   [offset] from where the list lays it out, so the row stays under the finger.
+ * - Every frame it runs [follow], the screen's step that moves the row past the one under it: a move
+ *   can wait for the list to lay out the last one.
+ */
+@Composable
+internal fun DragEdgeScroll(list: LazyListState, held: () -> Any?, offset: MutableFloatState, follow: () -> Unit) {
+    val edge = with(LocalDensity.current) { 56.dp.toPx() }
+    val step = with(LocalDensity.current) { 6.dp.toPx() }
+    val follows by rememberUpdatedState(follow)
+    val dragging = held()
+    LaunchedEffect(dragging) {
+        if (dragging == null) return@LaunchedEffect
+        while (true) {
+            withFrameNanos { }
+            val key = held() ?: break
+            val info = list.layoutInfo
+            val item = info.visibleItemsInfo.firstOrNull { it.key == key } ?: continue
+            val top = item.offset + offset.floatValue
+            val bottom = top + item.size
+            val by = when {
+                bottom > info.viewportEndOffset - edge -> step
+                top < info.viewportStartOffset + edge -> -step
+                else -> 0f
+            }
+            if (by != 0f) offset.floatValue += list.scrollBy(by)
+            follows()
+        }
+    }
+}
