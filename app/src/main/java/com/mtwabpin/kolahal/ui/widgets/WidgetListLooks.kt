@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-18 Fri 16:06]
+// LAST_UPDATED: [2026-12-21 Mon 11:12]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -118,7 +118,8 @@ private fun BoldRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widge
                         Modifier
                             .weight(1f, fill = false)
                             .struck(first.done)
-                            .then(rowPress(first, onTap))
+                            // No dot here: a tap is the row's, which opens a todo ([rowPress]).
+                            .then(rowPress(first, onTap, mark = false))
                     )
                 } else if (lead != null) {
                     BoldValue(lead.value, lead.unit, 40.sp, role)

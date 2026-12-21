@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-14 Mon 13:27]
+// LAST_UPDATED: [2026-12-21 Mon 11:12]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -868,6 +868,33 @@ class TerminalViewModelTest {
                 vm.actionsFor(vm.entries.value.single { it.id == id })
                     .single { it.label == "Mark done" }.run()
             }
+            waitUntil("the todo done") { todos.all().single { it.id == todo }.done }
+        } finally {
+            todos.remove(todo)
+        }
+    }
+
+    /**
+     * A tap on a todo line, as `todo` prints it, still ticks the todo:
+     * only the Todo page and the Todos card moved ticking to the checkbox and the dot.
+     */
+    @Test
+    fun aTapOnATodoLineStillTicksIt() {
+        val todos = com.mtwabpin.kolahal.productivity.TodoStore.get(app)
+        val todo = todos.add("$token tap todo")
+        try {
+            val vm = home()
+            val id = logs.add(
+                LogKind.OUTPUT,
+                "[ ] $token tap todo",
+                ctx = LogContext.of(
+                    LogContext.RUN to "todo toggle #$todo",
+                    LogContext.TODO to todo.toString(),
+                    LogContext.TODO_DONE to "0",
+                ),
+            )
+            waitUntil("the line shown") { vm.entries.value.any { it.id == id } }
+            main { vm.onTap(vm.entries.value.single { it.id == id }) }
             waitUntil("the todo done") { todos.all().single { it.id == todo }.done }
         } finally {
             todos.remove(todo)

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-18 Fri 16:06]
+// LAST_UPDATED: [2026-12-21 Mon 11:12]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -62,7 +62,7 @@ internal fun nextTodosBody(t: OwnDesigns.NextTodos): OwnBody = { box, onTap ->
 /**
  * The Todos card in the Next look ([com.mtwabpin.kolahal.widgets.WidgetLook.NEXT]): it does the job,
  * the next todo first, large, with a check to tap. A tap on the check marks it done and the one
- * after it comes up; the check's shape changes and settles ([rememberSettle]). Undo opens the one
+ * after it comes up; a tap on its words opens its page in the Todo window ([OwnDesigns.openTap]); the check's shape changes and settles ([rememberSettle]). Undo opens the one
  * ticked last again, until the page is turned away.
  * - 2×2: a ring of the ticked ones with "3/7", "Todos" and "4 left" beside it, then "Next" and the
  *   todo in two lines with its check, then Undo and "+3 more".
@@ -144,7 +144,7 @@ private fun NextSquare(t: OwnDesigns.NextTodos, role: Color, onTap: ((WidgetTap)
             ) {
                 if (next != null) {
                     Text("Next", style = type.labelMedium, color = muted, maxLines = 1)
-                    NextChange(next, Modifier.weight(1f, fill = false)) { shown ->
+                    NextChange(next, Modifier.weight(1f, fill = false).then(nextPress(next, onTap))) { shown ->
                         Text(
                             cardText(shown?.text.orEmpty()),
                             style = type.titleLarge.copy(fontWeight = FontWeight.Bold),
@@ -235,7 +235,7 @@ private fun NextRow(
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         if (next != null) CheckShape(next, t.done, role, side, onTap, Modifier.padding(end = 12.dp))
         Column(Modifier.weight(1f)) {
-            NextChange(next) { shown ->
+            NextChange(next, nextPress(next, onTap)) { shown ->
                 Text(
                     if (shown != null) cardText(shown.text) else cardText("Nothing open"),
                     style = if (shown != null) type.titleMediumEmphasized else type.titleMedium,
@@ -284,7 +284,7 @@ private fun RingCount(t: OwnDesigns.NextTodos, role: Color, side: Dp) {
 /**
  * The next todo's check: a Material shape in the role's container with a check in the role's color,
  * moved just far enough to read on it ([valueInk]).
- * A tap marks [todo] done, as a tap on its row does in the other looks: it is a checkbox for a
+ * A tap marks [todo] done, as a tap on a row's dot does in the other looks: it is a checkbox for a
  * screen reader, named by the todo. The shape is the next in turn after each tick ([rankPolygon] by
  * [done]), and settles into it. Smaller than 48 dp (a low 2×1), its touches still reach 48 dp
  * (Compose's minimum), as [opensList]'s do.
@@ -324,9 +324,24 @@ private fun CheckShape(
 }
 
 /**
- * A todo after the next one, in a row as the Plain card has them: its dot ([RowDone]), its due day at
- * the end where there is room ([TodoDue.words]), and a tap marks it done. A ticked one is struck
- * through until it leaves ([struck]); a tap on it opens it again.
+ * The press of the next todo's words ([rowPress]): a tap opens its page in the Todo window. Its check
+ * ticks it ([CheckShape]). Nothing while nothing is open.
+ */
+@Composable
+private fun nextPress(todo: Todo?, onTap: ((WidgetTap) -> Unit)?): Modifier {
+    val row = remember(todo?.id, todo?.text) { todo?.let { WidgetSpec.Row(it.text, tap = OwnDesigns.openTap(it)) } }
+        ?: return Modifier
+    return rowPress(row, onTap).testTag(NEXT_WORDS_TAG)
+}
+
+/** The test tag of the next todo's words ([nextPress]). */
+internal const val NEXT_WORDS_TAG = "todo-next-words"
+
+/**
+ * A todo after the next one, in a row as the Plain card has them: its dot ([RowDone]) and its due day
+ * at the end where there is room ([TodoDue.words]). A tap on the dot, the row's start, marks it done
+ * ([WidgetSpec.Row.markTap]); a tap on its words opens its page. A ticked one is struck through until
+ * it leaves ([struck]); a tap on its dot opens it again.
  */
 @Composable
 private fun FollowRow(
@@ -341,8 +356,9 @@ private fun FollowRow(
     val row = remember(todo.id, todo.text, todo.done) {
         WidgetSpec.Row(
             todo.text,
-            tap = if (todo.done) OwnDesigns.undoTap(todo) else OwnDesigns.doneTap(todo),
-            done = todo.done
+            tap = OwnDesigns.openTap(todo),
+            done = todo.done,
+            markTap = OwnDesigns.markTap(todo),
         )
     }
     val struck = isStruck(todo.done)

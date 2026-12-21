@@ -1,10 +1,16 @@
-// LAST_UPDATED: [2026-12-18 Fri 16:06]
+// LAST_UPDATED: [2026-12-21 Mon 11:12]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -570,8 +576,8 @@ internal fun segmentColor(): Color = MaterialTheme.colorScheme.onSurface.copy(al
  * - The box shows what the description says. Kolahal does not tick it on a tap: the script shows
  *   the new state.
  * - In the Todos card ([DoneMark.DOT]) it has a dot in the room in front of the titles, as a row's
- *   color has, and no box. A tap marks the todo done: its row is struck through and dimmed, then
- *   fades out ([struck]).
+ *   color has, and no box. A tap on the dot, the row's start, marks the todo done: its row is struck
+ *   through and dimmed, then fades out ([struck]). A tap on its words opens the todo ([rowPress]).
  *
  * With [bars], the row has its range's bar before its trailing text ([RangeSlot]). Without
  * [RangeBars.marks], its icon or its color's dot gives way to the bar. [ends] is the room at the
@@ -1014,14 +1020,21 @@ internal fun RangeBar(
  * The press of a list's [row] with a tap or a menu ([partPress]): its own tap, and a long-press
  * that opens its menu, or else is the card's, handed on ([LocalCardLongPress]). A row with `done`
  * is a checkbox for a screen reader, with its state; in the Todos card ([DoneMark.DOT]) it is a
- * button, its tap's label says what it does ("mark as done"), and a ticked one says "done". A row
+ * button, its tap's label says what it does ("open todo"), and a ticked one says "done". A row
  * whose range has no trailing text beside it says the range in words ([WidgetWords.rowRange]). No
  * press for a row with neither, or where nothing takes taps. On a plugin's page ([LocalOnPage]) such
  * a row is still an item of its own for a screen reader, with its state, not part of the card's one
  * item: a page shows every row.
+ *
+ * A row with a [WidgetSpec.Row.markTap] (the Todos card's) has two taps, in every look: a tap within
+ * [MARK_REACH_DP] of its start, where its dot is, is the mark's (it ticks the todo), and a tap anywhere
+ * else is the row's (it opens the todo). A screen reader has the mark's as an action on the row, and
+ * the row's as its click. With [mark] false (a look that draws no dot: the small Bold card) every tap
+ * is the row's, and the action stays. This is the one place the dot's tap is made, so every look
+ * gets it.
  */
 @Composable
-internal fun rowPress(row: WidgetSpec.Row, onTap: ((WidgetTap) -> Unit)?): Modifier {
+internal fun rowPress(row: WidgetSpec.Row, onTap: ((WidgetTap) -> Unit)?, mark: Boolean = true): Modifier {
     val tap = row.tap
     val done = row.done
     val boxed = checked(row, LocalDoneMark.current)
@@ -1043,6 +1056,34 @@ internal fun rowPress(row: WidgetSpec.Row, onTap: ((WidgetTap) -> Unit)?): Modif
         if (boxed && done != null) toggleableState = ToggleableState(done)
         if (words != null) stateDescription = words
     }
+    val markTap = row.markTap
+    if (markTap != null && tap != null && onTap != null) {
+        // Where the last touch went down: on the mark or not. A screen reader's click has no touch, so
+        // it is the row's; each tap forgets it.
+        val atMark = remember { BooleanArray(1) }
+        val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+        val split: (WidgetTap) -> Unit = { t ->
+            val onMark = atMark[0] && mark && t == tap
+            atMark[0] = false
+            onTap(if (onMark) markTap else t)
+        }
+        return Modifier
+            .pointerInput(rtl) {
+                val reach = MARK_REACH_DP.dp.toPx()
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    atMark[0] = if (rtl) down.position.x >= size.width - reach else down.position.x < reach
+                }
+            }
+            .partPress(tap, menu, split, role = Role.Button)
+            .semantics {
+                states()
+                customActions = listOf(CustomAccessibilityAction(markTap.label ?: "") {
+                    onTap(markTap)
+                    true
+                })
+            }
+    }
     return if ((tap != null || menu != null) && onTap != null) {
         Modifier
             .partPress(tap, menu, onTap, role = if (boxed) Role.Checkbox else Role.Button)
@@ -1053,6 +1094,9 @@ internal fun rowPress(row: WidgetSpec.Row, onTap: ((WidgetTap) -> Unit)?): Modif
         Modifier
     }
 }
+
+/** How far from a row's start a tap is its mark's ([WidgetSpec.Row.markTap]), in dp: Material's least touch target. */
+internal const val MARK_REACH_DP = 48
 
 /**
  * A row's checkbox, as the mockup draws it: a rounded square, 18 dp. Open: an outline in the

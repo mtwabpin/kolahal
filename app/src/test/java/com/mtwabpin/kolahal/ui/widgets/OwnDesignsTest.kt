@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 09:56]
+// LAST_UPDATED: [2026-12-21 Mon 11:12]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -61,6 +61,17 @@ class OwnDesignsTest {
         assertEquals(OwnTap.SetTodo(2, done = true), OwnTaps.parse(WidgetSource.TODOS, OwnDesigns.doneTap(next).args!!))
         assertEquals(OwnTap.SetTodo(2, done = false), OwnTaps.parse(WidgetSource.TODOS, OwnDesigns.undoTap(next).args!!))
         assertEquals("mark as not done", OwnDesigns.undoTap(next).label)
+    }
+
+    /** A todo's words open its page; its dot ticks it, or opens it again once it is done. */
+    @Test
+    fun theWordsOpenTheTodoAndTheDotTicksIt() {
+        val next = todos.first()
+        assertEquals("open #2", OwnDesigns.openTap(next).args)
+        assertEquals("open todo", OwnDesigns.openTap(next).label)
+        assertEquals(OwnTap.OpenTodo(2), OwnTaps.parse(WidgetSource.TODOS, OwnDesigns.openTap(next).args!!))
+        assertEquals(OwnDesigns.doneTap(next), OwnDesigns.markTap(next))
+        assertEquals(OwnDesigns.undoTap(next), OwnDesigns.markTap(next.copy(done = true)))
     }
 
     /**

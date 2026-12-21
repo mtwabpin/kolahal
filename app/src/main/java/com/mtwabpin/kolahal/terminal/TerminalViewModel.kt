@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 11:07]
+// LAST_UPDATED: [2026-12-21 Mon 11:12]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -1543,6 +1543,7 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
             override fun openUrl(url: String) = this@TerminalViewModel.openUrl(url)
             override fun openScreen(screen: Screen) = this@TerminalViewModel.openScreen(screen)
             override fun openWindow(window: GuiWindow) = this@TerminalViewModel.openWindow(window)
+            override fun openTodo(id: Long) = this@TerminalViewModel.openTodo(id)
             override fun showLog() {
                 askTurn { _logTurns.tryEmit(Unit) }
             }

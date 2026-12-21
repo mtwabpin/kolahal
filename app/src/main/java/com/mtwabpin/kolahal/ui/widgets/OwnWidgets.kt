@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 11:03]
+// LAST_UPDATED: [2026-12-21 Mon 11:12]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -296,8 +296,9 @@ internal object OwnCards {
      * The Todos card: a row for each of [todosShown], at most [MAX_TODOS], with its `done` (drawn as a
      * dot, [DoneMark.DOT]), and an open todo's due day at its end where there is room ("Tomorrow",
      * "Today 18:30", [TodoDue.words] from [today], the clock as [clock24] says). Only its text: no
-     * description. A tap on a row marks its todo done, and a tap on a done row opens it again. The
-     * row names the todo by its id, which
+     * description. The dot is the done control ([WidgetSpec.Row.markTap]): a tap on it marks its todo
+     * done, and on a done row's opens it again. A tap on the rest of the row, its words, opens the
+     * todo's page in the Todo window ([OwnDesigns.openTap]). The row names the todo by its id, which
      * stays the same when the list changes. With a [tag] of its own ([TodoCardTag]), [list] is that tag's
      * todos, and its title says it: "Todos · work".
      */
@@ -313,11 +314,9 @@ internal object OwnCards {
             WidgetSpec.Row(
                 title = t.text,
                 trailing = if (t.done) null else TodoDue.words(t, today, clock24),
-                tap = if (t.done) WidgetTap(
-                    args = OwnTaps.undo(t.id),
-                    label = "mark as not done"
-                ) else WidgetTap(args = OwnTaps.done(t.id), label = "mark as done"),
+                tap = OwnDesigns.openTap(t),
                 done = t.done,
+                markTap = OwnDesigns.markTap(t),
             )
         },
         empty = when {
@@ -707,16 +706,18 @@ private fun AgendaWidget(height: Dp, actions: WidgetCardActions?, own: OwnFeed?,
 
 /**
  * The built-in Todos card: the open todos, each with a dot at its start ([DoneMark.DOT]).
- * - A tap on a row marks its todo done. The row is struck through and dimmed at once, and after
- *   [DoneDots.STRUCK_MS] it fades out and the rows under it move up ([DoneDots.GONE_MS]). A tap on it
- *   before then opens the todo again.
+ * - A tap on a row's dot, the 48 dp at its start, marks its todo done. The row is struck through and
+ *   dimmed at once, and after [DoneDots.STRUCK_MS] it fades out and the rows under it move up
+ *   ([DoneDots.GONE_MS]). A tap on its dot before then opens the todo again. A tap on a todo's words
+ *   opens its page in the Todo window ([com.mtwabpin.kolahal.terminal.OwnTap.OpenTodo]). The small
+ *   Bold card, which has no dot, opens it on a tap too.
  * - For [DoneDots.UNDO_MS] after a tick the card has Undo ([LocalListUndo]), which opens the todo
  *   ticked last again, back in its place.
  * - A tap anywhere else on the card, "+3 more" and the name over a large card's rows among it,
  *   opens the Todo window ([com.mtwabpin.kolahal.terminal.GuiWindow.TODO]), as `gui todo` does: there
  *   a todo opens, and its text and due day change.
  * - In the Next look the next todo is large, with a check, and a ring counts the ticked ones
- *   ([OwnDesigns.nextTodos]). Undo opens the todo ticked last again, until the page is turned away.
+ *   ([OwnDesigns.nextTodos]); the check ticks it, and a tap on its words opens its page. Undo opens the todo ticked last again, until the page is turned away.
  *   A todo ticked on a tall card's rows under it is struck through and leaves as in the other looks.
  * - Turning the page away forgets the ticks: a struck row leaves, and Undo goes.
  */

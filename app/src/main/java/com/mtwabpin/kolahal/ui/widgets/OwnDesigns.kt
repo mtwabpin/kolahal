@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-18 Fri 16:06]
+// LAST_UPDATED: [2026-12-21 Mon 11:12]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -164,6 +164,16 @@ internal object OwnDesigns {
     /** Undo's tap: open [todo] again. */
     fun undoTap(todo: Todo): WidgetTap =
         WidgetTap(args = OwnTaps.undo(todo.id), label = "mark as not done")
+
+    /** The tap of a todo's words: its page in the Todo window. */
+    fun openTap(todo: Todo): WidgetTap =
+        WidgetTap(args = OwnTaps.open(todo.id), label = OPEN_TODO)
+
+    /** What a tap on a todo's words does, for a screen reader. */
+    const val OPEN_TODO = "open todo"
+
+    /** A todo's dot ([WidgetSpec.Row.markTap]): ticks [todo], or opens it again once it is done. */
+    fun markTap(todo: Todo): WidgetTap = if (todo.done) undoTap(todo) else doneTap(todo)
 
     // ---- reminders: a timeline --------------------------------------------------------------
 

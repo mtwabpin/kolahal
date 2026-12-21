@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-14 Mon 12:57]
+// LAST_UPDATED: [2026-12-21 Mon 11:12]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -727,13 +727,20 @@ class OwnCardsTest {
         assertEquals(
             listOf("Buy milk", "Call the bank", "Water the plants"),
             spec.items.map { it.title })
-        // A row names its todo by id, and its words are ones the view model knows.
-        assertEquals(listOf("done #1", "done #4", "done #6"), spec.items.map { it.tap?.args })
+        // A row names its todo by id, and its words are ones the view model knows: its words open
+        // the todo's page, its dot ticks it.
+        assertEquals(listOf("open #1", "open #4", "open #6"), spec.items.map { it.tap?.args })
         assertEquals(
-            listOf(OwnTap.SetTodo(1, true), OwnTap.SetTodo(4, true), OwnTap.SetTodo(6, true)),
+            listOf(OwnTap.OpenTodo(1), OwnTap.OpenTodo(4), OwnTap.OpenTodo(6)),
             spec.items.map { OwnTaps.parse(WidgetSource.TODOS, it.tap!!.args!!) },
         )
-        assertTrue(spec.items.all { it.tap?.url == null && it.tap?.label == "mark as done" })
+        assertTrue(spec.items.all { it.tap?.url == null && it.tap?.label == "open todo" })
+        assertEquals(listOf("done #1", "done #4", "done #6"), spec.items.map { it.markTap?.args })
+        assertEquals(
+            listOf(OwnTap.SetTodo(1, true), OwnTap.SetTodo(4, true), OwnTap.SetTodo(6, true)),
+            spec.items.map { OwnTaps.parse(WidgetSource.TODOS, it.markTap!!.args!!) },
+        )
+        assertTrue(spec.items.all { it.markTap?.label == "mark as done" })
         // Each row has a checkbox, not ticked.
         assertEquals(listOf(false, false, false), spec.items.map { it.done })
     }
@@ -765,7 +772,7 @@ class OwnCardsTest {
         assertEquals(ids.filter(OwnCards::draws).toSet(), listed - WidgetSource.BATTERY)
     }
 
-    /** A todo ticked on the card keeps its place until the page is turned away, and a tap opens it again. */
+    /** A todo ticked on the card keeps its place until the page is turned away, and a tap on its dot opens it again. */
     @Test
     fun aTickedTodoStaysForAnUndo() {
         val ticked =
@@ -774,9 +781,10 @@ class OwnCardsTest {
         assertEquals(
             listOf("Buy milk", "Call the bank", "Water the plants"),
             spec.items.map { it.title })
-        assertEquals(listOf("done #1", "undo #4", "done #6"), spec.items.map { it.tap?.args })
+        assertEquals(listOf("done #1", "undo #4", "done #6"), spec.items.map { it.markTap?.args })
+        assertEquals(listOf("open #1", "open #4", "open #6"), spec.items.map { it.tap?.args })
         assertEquals(listOf(false, true, false), spec.items.map { it.done })
-        assertEquals("mark as not done", spec.items[1].tap?.label)
+        assertEquals("mark as not done", spec.items[1].markTap?.label)
         // Todos that were done before are not on the card, and nor is this one after the page was left.
         assertEquals(
             listOf("Buy milk", "Water the plants"),
@@ -784,7 +792,7 @@ class OwnCardsTest {
         // Opened again while still kept: it is an open todo like the others.
         assertEquals(
             listOf("done #1", "done #4", "done #6"),
-            OwnCards.todos(todos, kept = setOf(4)).items.map { it.tap?.args })
+            OwnCards.todos(todos, kept = setOf(4)).items.map { it.markTap?.args })
     }
 
     /**

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-18 Fri 16:06]
+// LAST_UPDATED: [2026-12-21 Mon 11:12]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -48,7 +48,8 @@ import kotlinx.coroutines.delay
 /*
  * What starts a list's row with `done` ([WidgetSpec.Row.done]), and what a tick does to it.
  * - [DoneMark.CHECK], every plugin's list: a checkbox ([RowCheck]) that shows the row's state.
- * - [DoneMark.DOT], Kolahal's own Todos card: a small dot, and a tap on the row marks its todo done.
+ * - [DoneMark.DOT], Kolahal's own Todos card: a small dot, and a tap on it, the row's start, marks
+ *   its todo done ([WidgetSpec.Row.markTap], [rowPress]); a tap on the todo's words opens its page.
  *   The row is struck through and dimmed at once ([struck]), fades out after a moment, and the card
  *   shows Undo for a few seconds ([LocalListUndo]).
  * The Todos card sets it for what it draws ([LocalDoneMark]); the list code reads it, so the looks

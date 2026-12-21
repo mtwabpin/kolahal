@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:52]
+// LAST_UPDATED: [2026-12-21 Mon 11:12]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -229,6 +229,12 @@ sealed interface WidgetSpec {
         val menu: List<WidgetTap> = emptyList(),
         /** An app's package name: its icon at the row's start, in a picture's place ([image]). */
         val app: String? = null,
+        /**
+         * What a tap on the row's start does, its done mark there, where the rest of the row does [tap]:
+         * the Todos card's dot ticks a todo, and its words open it. Kolahal's own cards only: a
+         * plugin's description has no such field, so a plugin's row has one tap.
+         */
+        val markTap: WidgetTap? = null,
     ) {
         /** Whether the row has a picture at its start on a large card: its [image], or its [app]'s icon. */
         val hasPicture: Boolean get() = image != null || app != null

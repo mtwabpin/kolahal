@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 11:03]
+// LAST_UPDATED: [2026-12-21 Mon 11:12]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -84,6 +84,9 @@ internal sealed interface OwnTap {
     /** Marks the todo with this [id] done, or open again. */
     data class SetTodo(val id: Long, val done: Boolean) : OwnTap
 
+    /** Opens the Todo window on the page of the todo with this [id], as `gui todo #<id>` does. Home stays on the widgets page. */
+    data class OpenTodo(val id: Long) : OwnTap
+
     /** Opens [window] beside home, as `gui todo`, `gui reminders`, `gui notes` and `gui agenda` do. Home stays on the widgets page. */
     data class OpenWindow(val window: GuiWindow) : OwnTap
 
@@ -123,7 +126,7 @@ internal sealed interface OwnTap {
  * | Widget           | Words                                                               |
  * |------------------|---------------------------------------------------------------------|
  * | shortcuts        | `run <index>`, `edit`                                               |
- * | todos            | `done #<id>`, `undo #<id>`, `open`                                  |
+ * | todos            | `done #<id>`, `undo #<id>`, `open #<id>`, `open`                    |
  * | reminders        | `open`                                                              |
  * | notes            | `open`, `new`                                                       |
  * | media            | `prev`, `toggle`, `next`, `seek <ms>`, `resume`, `open`, `allow`    |
@@ -150,6 +153,9 @@ internal object OwnTaps {
 
     /** The words that open the todo [id] again. */
     fun undo(id: Long): String = "undo #$id"
+
+    /** The words that open the todo [id]'s page in the Todo window. */
+    fun open(id: Long): String = "$OPEN #$id"
 
     /** The words that open the calendar event [id] at the time [begin], in milliseconds. */
     fun event(id: Long, begin: Long): String = "event $id $begin"
@@ -183,7 +189,8 @@ internal object OwnTaps {
             WidgetSource.TODOS -> when (verb) {
                 "done" -> ref(arg)?.let { OwnTap.SetTodo(it, done = true) }
                 "undo" -> ref(arg)?.let { OwnTap.SetTodo(it, done = false) }
-                OPEN -> alone(OwnTap.OpenWindow(GuiWindow.TODO))
+                // With a todo, its page; alone, the list.
+                OPEN -> if (arg == null) OwnTap.OpenWindow(GuiWindow.TODO) else ref(arg)?.let(OwnTap::OpenTodo)
                 else -> null
             }
 

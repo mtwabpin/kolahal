@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 11:03]
+// LAST_UPDATED: [2026-12-21 Mon 11:12]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -49,6 +49,14 @@ class OwnTapsTest {
         assertEquals(OwnTap.SetTodo(3, done = true), OwnTaps.parse("todos", OwnTaps.done(3)))
         assertEquals(OwnTap.SetTodo(3, done = false), OwnTaps.parse("todos", OwnTaps.undo(3)))
         assertEquals(OwnTap.OpenWindow(GuiWindow.TODO), OwnTaps.parse("todos", "open"))
+        // A todo's words open its page, by its id.
+        assertEquals(OwnTap.OpenTodo(12), OwnTaps.parse("todos", "open #12"))
+        assertEquals(OwnTap.OpenTodo(3), OwnTaps.parse("todos", OwnTaps.open(3)))
+        assertNull(OwnTaps.parse("todos", "open 12"))
+        assertNull(OwnTaps.parse("todos", "open #x"))
+        assertNull(OwnTaps.parse("todos", "open #1 #2"))
+        // Only the Todos card opens a todo.
+        assertEquals(null, OwnTaps.parse("notes", "open #12"))
         // An id, not a place in the list: the list may have changed since the card was drawn.
         assertNull(OwnTaps.parse("todos", "done 12"))
         assertNull(OwnTaps.parse("todos", "done #x"))

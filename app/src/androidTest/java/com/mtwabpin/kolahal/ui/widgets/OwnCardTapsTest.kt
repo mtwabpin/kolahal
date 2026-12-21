@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:54]
+// LAST_UPDATED: [2026-12-21 Mon 11:12]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -6,6 +6,9 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
@@ -34,6 +37,7 @@ import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.theme.KolahalTheme
 import com.mtwabpin.kolahal.waitForNode
 import com.mtwabpin.kolahal.widgets.Shortcut
+import com.mtwabpin.kolahal.widgets.WidgetLook
 import com.mtwabpin.kolahal.widgets.WidgetSource
 import com.mtwabpin.kolahal.widgets.WidgetTap
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -46,7 +50,8 @@ import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * Taps on the Todos and Shortcuts cards: a tap on the Todos card beside its rows opens the todo
- * list, and the space between shortcut buttons does nothing.
+ * list, a tap on a todo's dot ticks it and one on its words opens its page, in every look with dots,
+ * and the space between shortcut buttons does nothing.
  */
 @RunWith(AndroidJUnit4::class)
 class OwnCardTapsTest {
@@ -101,7 +106,7 @@ class OwnCardTapsTest {
 
     /**
      * A tap on the Todos card, beside its rows, opens the todo list (`todos open`), and so does
-     * "+5 more". A tap on a row still ticks its todo, and the long-press still arranges the widgets.
+     * "+5 more". A tap on a row's words opens its todo's page, and the long-press still arranges the widgets.
      */
     @Test
     fun aTapOnTheTodosCardOpensTheTodoList() {
@@ -112,7 +117,7 @@ class OwnCardTapsTest {
         val theCard = compose.onNode(inCard(WidgetSource.TODOS) and hasClickLabel("open todos"))
 
         compose.onNode(inCard(WidgetSource.TODOS) and hasText("Todo 1") and hasClickAction()).performClick()
-        compose.runOnIdle { assertEquals(listOf("${WidgetSource.TODOS} ${OwnTaps.done(1)}"), asked.all.toList()) }
+        compose.runOnIdle { assertEquals(listOf("${WidgetSource.TODOS} ${OwnTaps.open(1)}"), asked.all.toList()) }
         asked.all.clear()
 
         // The card's foot, under its last row: no row is there.
@@ -130,6 +135,75 @@ class OwnCardTapsTest {
                 asked.all.toList()
             )
         }
+    }
+
+    /** Taps the start of the row of [text] in the Todos card, where its dot is, and its words. */
+    private fun tapDotAndWords(text: String) {
+        val row = compose.onNode(inCard(WidgetSource.TODOS) and hasText(text) and hasClickAction())
+        row.performTouchInput { click(Offset(with(compose.density) { 14.dp.toPx() }, centerY)) }
+        row.performTouchInput { click(Offset(centerX, centerY)) }
+    }
+
+    /**
+     * In each look with rows and dots, a tap on a row's dot (its start, 48 dp) ticks the todo
+     * (`done #1`), and a tap on its words opens its page (`open #1`). A ticked row's dot opens it
+     * again. A screen reader has the row's click as Open todo, and the dot's as an action on it.
+     */
+    @Test
+    fun theDotTicksAndTheWordsOpenTheTodo() {
+        val asked = Asked()
+        todos.value = (1L..3L).map { Todo(it, "Todo $it", done = false, rank = it.toInt()) }
+        var shown by mutableStateOf(WidgetLook.PLAIN)
+        compose.setContent {
+            KolahalTheme {
+                GuiTheme {
+                    CompositionLocalProvider(LocalWidgetsShown provides true, LocalWidgetLook provides shown) {
+                        Box(Modifier.width(395.dp)) { OwnWidget(WidgetSource.TODOS, 192.dp, asked, feed) }
+                    }
+                }
+            }
+        }
+        for (look in listOf(WidgetLook.PLAIN, WidgetLook.BOLD, WidgetLook.SPLIT, WidgetLook.SHAPE)) {
+            compose.runOnIdle {
+                shown = look
+                asked.all.clear()
+            }
+            // Bold's large card has the first todo as its lead; the second is a row in every look.
+            compose.waitForNode(inCard(WidgetSource.TODOS) and hasText("Todo 2"))
+            tapDotAndWords("Todo 2")
+            compose.runOnIdle {
+                assertEquals(
+                    "$look",
+                    listOf("${WidgetSource.TODOS} ${OwnTaps.done(2)}", "${WidgetSource.TODOS} ${OwnTaps.open(2)}"),
+                    asked.all.toList(),
+                )
+            }
+            val row = compose.onNode(inCard(WidgetSource.TODOS) and hasText("Todo 2") and hasClickAction()).fetchSemanticsNode()
+            assertEquals("$look", "open todo", row.config.getOrNull(SemanticsActions.OnClick)?.label)
+            assertTrue("$look", row.config.getOrNull(SemanticsActions.CustomActions).orEmpty().any { it.label == "mark as done" })
+        }
+    }
+
+    /** In the Next look the check ticks the next todo, and a tap on its words opens its page. */
+    @Test
+    fun theNextLooksCheckTicksAndItsWordsOpen() {
+        val asked = Asked()
+        todos.value = (1L..3L).map { Todo(it, "Todo $it", done = false, rank = it.toInt()) }
+        compose.setContent {
+            KolahalTheme {
+                GuiTheme {
+                    CompositionLocalProvider(LocalWidgetsShown provides true, LocalWidgetLook provides WidgetLook.NEXT) {
+                        Box(Modifier.width(395.dp)) { OwnWidget(WidgetSource.TODOS, 192.dp, asked, feed) }
+                    }
+                }
+            }
+        }
+        compose.waitForNode(inCard(WidgetSource.TODOS) and hasTestTag(NEXT_WORDS_TAG))
+        compose.onNode(inCard(WidgetSource.TODOS) and hasTestTag(NEXT_WORDS_TAG)).performClick()
+        compose.runOnIdle { assertEquals(listOf("${WidgetSource.TODOS} ${OwnTaps.open(1)}"), asked.all.toList()) }
+        asked.all.clear()
+        compose.onNode(inCard(WidgetSource.TODOS) and hasTestTag("todo-check")).performClick()
+        compose.runOnIdle { assertEquals(listOf("${WidgetSource.TODOS} ${OwnTaps.done(1)}"), asked.all.toList()) }
     }
 
     /** With buttons, the Shortcuts card takes no tap of its own; empty, a tap on it opens the editor. */
