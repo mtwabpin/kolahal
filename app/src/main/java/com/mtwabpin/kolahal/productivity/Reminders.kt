@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:04]
+// LAST_UPDATED: [2026-12-21 Mon 11:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -142,7 +142,12 @@ object ReminderScheduler {
     }
 }
 
-/** Fires one reminder: a notification and a log line. Then it deletes the reminder, or sets it for its next time. */
+/**
+ * Fires one reminder: a notification and a log line. Then one that fires once moves to the history
+ * ([ReminderStore.moveToPast]), kept under Past until it is deleted; one that repeats is set for its
+ * next time and isn't kept. One whose repeat rule can't be read fires this once and is kept, as
+ * one that fires once.
+ */
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val id = intent.getLongExtra(ReminderScheduler.EXTRA_ID, -1)
@@ -166,7 +171,7 @@ class ReminderReceiver : BroadcastReceiver() {
                     }.getOrNull()
                 }
                 if (next == null) {
-                    store.remove(id)
+                    store.moveToPast(r)
                     if (rule != null) LogRepository.get(context).add(
                         LogKind.ERROR,
                         "Reminder '${r.text}' won't repeat\nIts repeat rule is invalid"
@@ -199,20 +204,25 @@ class ReminderReceiver : BroadcastReceiver() {
 /**
  * Handles the reminder notification's buttons:
  * - Snooze sets a one-time reminder [EXTRA_MINUTES] from now. A repeating reminder also keeps its own times.
- * - Done only removes the notification.
+ * - Done removes the notification.
+ * - Both mark the reminder handled in the history ([ReminderStore.markHandled]); one that repeats has
+ *   none there. A notification swiped away, or never touched, leaves it not handled.
  */
 class ReminderActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val id = intent.getLongExtra(ReminderScheduler.EXTRA_ID, -1)
         val text = intent.getStringExtra(EXTRA_TEXT) ?: return
         Notifier.cancelReminder(context, id)
-        if (intent.action != ACTION_SNOOZE) return
+        val snooze = intent.action == ACTION_SNOOZE
+        if (!snooze && intent.action != ACTION_DONE) return
         val minutes = intent.getIntExtra(EXTRA_MINUTES, 10)
         val result = goAsync()
         Thread {
             try {
-                val r = ReminderStore.get(context)
-                    .add(System.currentTimeMillis() + minutes * 60_000L, text)
+                val store = ReminderStore.get(context)
+                if (id >= 0) runCatching { store.markHandled(id) }
+                if (!snooze) return@Thread
+                val r = store.add(System.currentTimeMillis() + minutes * 60_000L, text)
                 ReminderScheduler.schedule(context, r)
                 LogRepository.get(context).add(
                     LogKind.SCRIPT,

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 19:11]
+// LAST_UPDATED: [2026-12-21 Mon 11:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -1025,6 +1025,43 @@ class BackupAndLibraryTest {
             assertNull(back.single { it.text == "bkrem-bad" }.repeat)
         } finally {
             store.all().filter { it.text.startsWith("bkrem-") }.forEach { store.remove(it.id) }
+        }
+    }
+
+    /** The reminders that went off travel with a backup, handled or not, and come back as they were. */
+    @Test
+    fun theRemindersThatWentOffComeBack() {
+        val store = com.mtwabpin.kolahal.productivity.ReminderStore.get(context)
+        val open = store.moveToPast(store.add(1, "bkpast-open"), at = 1_000L)
+        val handled = store.moveToPast(store.add(1, "bkpast-handled"), at = 2_000L)
+        store.markHandled(handled.reminder)
+        try {
+            val data = FullBackup.export(context)
+            store.removePast(open.id)
+            store.removePast(handled.id)
+            FullBackup.importRaw(context, data)
+            val back = store.past().filter { it.text.startsWith("bkpast-") }
+            assertEquals(listOf(handled.copy(handled = true), open), back)
+        } finally {
+            store.past().filter { it.text.startsWith("bkpast-") }.forEach { store.removePast(it.id) }
+        }
+    }
+
+    /** A backup made before the history (1.10) has none: its restore keeps the history this phone has. */
+    @Test
+    fun aBackupWithoutTheHistoryKeepsThisPhones() {
+        val store = com.mtwabpin.kolahal.productivity.ReminderStore.get(context)
+        try {
+            @Suppress("UNCHECKED_CAST") val data = FullBackup.export(context).toMutableMap()
+            @Suppress("UNCHECKED_CAST") val tables =
+                (data["tables"] as Map<String, Any?>).toMutableMap()
+            tables.remove(com.mtwabpin.kolahal.productivity.ReminderStore.PAST)
+            data["tables"] = tables
+            val here = store.moveToPast(store.add(1, "bkpast-here"), at = 3_000L)
+            FullBackup.importRaw(context, data)
+            assertEquals(here, store.pastById(here.id))
+        } finally {
+            store.past().filter { it.text.startsWith("bkpast-") }.forEach { store.removePast(it.id) }
         }
     }
 

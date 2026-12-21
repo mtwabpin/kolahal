@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-14 Mon 12:56]
+// LAST_UPDATED: [2026-12-21 Mon 11:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -22,7 +22,7 @@ import com.mtwabpin.kolahal.script.HostApi
 
 /**
  * The raw half of a backup: the preference files and database tables that hold user data ([PREFS],
- * [TABLES]). A restore brings back everything: todos, notes, reminders, feeds and their read state,
+ * [TABLES]). A restore brings back everything: todos, notes, reminders and those that went off, feeds and their read state,
  * script stores, the log, launch history, unlock history, notification settings and so on.
  *
  * The readable sections of [Backup] (config, aliases, apps, scripts) are applied after this, so
@@ -44,6 +44,8 @@ object FullBackup {
         Table({ Db.get(it).writableDatabase }, "todos"),
         Table({ Db.get(it).writableDatabase }, "notes"),
         Table({ Db.get(it).writableDatabase }, "reminders"),
+        // The reminders that went off (Past). A backup made before 1.10 has none: a restore of it keeps this phone's.
+        Table({ Db.get(it).writableDatabase }, com.mtwabpin.kolahal.productivity.ReminderStore.PAST),
         Table({ FeedDb.get(it).writableDatabase }, "feeds"),
         Table({ FeedDb.get(it).writableDatabase }, "items"),
     )

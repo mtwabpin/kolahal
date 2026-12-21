@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-28 Sat 13:13]
+// LAST_UPDATED: [2026-12-21 Mon 11:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -11,8 +11,11 @@ import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.waitUntil
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -21,7 +24,11 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 
-/** A reminder firing: a rule it can't read must not take the app down, at this start or the next. */
+/**
+ * A reminder firing: a rule it can't read must not take the app down, at this start or the next.
+ * One that fires once is kept in the history (Past), as is one whose rule can't be read; one that
+ * repeats is not. Done and Snooze on the notification mark it handled.
+ */
 @RunWith(AndroidJUnit4::class)
 class ReminderFiringTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -34,6 +41,7 @@ class ReminderFiringTest {
     fun tearDown() {
         store.all().filter { it.text.startsWith("firing-") }
             .forEach { ReminderScheduler.cancel(context, it.id); store.remove(it.id) }
+        store.past().filter { it.text.startsWith("firing-") }.forEach { store.removePast(it.id) }
     }
 
     private fun localTime(at: Long) =
@@ -49,6 +57,8 @@ class ReminderFiringTest {
         val r = store.add(System.currentTimeMillis() - 1_000, "firing-bad", "biweekly")
         fire(r.id)
         waitUntil("gone") { store.byId(r.id) == null }
+        // It fired once, in effect: it is kept, as one that fires once is.
+        waitUntil("kept under Past") { store.past().any { it.reminder == r.id && it.text == "firing-bad" && !it.handled } }
         waitUntil("and it says so") {
             logs.recent(50)
                 .any { it.id > logLines.start && it.kind == LogKind.ERROR && "firing-bad" in it.text && "won't repeat" in it.text }
@@ -70,6 +80,49 @@ class ReminderFiringTest {
         assertNotEquals(at, store.byId(r.id)!!.at)
         // Set without its time (before 0.4.12): it keeps the time it fired at from now on.
         assertEquals(localTime(at).toString(), store.byId(r.id)!!.time)
+    }
+
+    /** One that fires once leaves the reminders and is kept in the history, not handled. */
+    @Test
+    fun oneThatFiresOnceIsKeptUnderPast() {
+        val r = store.add(System.currentTimeMillis() - 1_000, "firing-once")
+        fire(r.id)
+        waitUntil("kept") { store.past().any { it.reminder == r.id } }
+        assertNull(store.byId(r.id))
+        val p = store.past().single { it.reminder == r.id }
+        assertEquals("firing-once", p.text)
+        assertFalse(p.handled)
+    }
+
+    /** One that repeats stays set for its next time and isn't kept in the history. */
+    @Test
+    fun aRepeatingOneIsNotKept() {
+        val at = System.currentTimeMillis() - 1_000
+        val r = store.add(at, "firing-repeat", "day", "09:00")
+        fire(r.id)
+        waitUntil("moved on") { store.byId(r.id)?.at != at }
+        // The log line comes after the move; once it is there, the receiver is done.
+        waitUntil("it reminded") { logs.recent(50).any { it.id > logLines.start && it.text == "Reminder: firing-repeat" } }
+        assertTrue(store.past().none { it.reminder == r.id })
+    }
+
+    /** The notification's Done marks the one that went off handled; Snooze does too, and sets a new one. */
+    @Test
+    fun doneAndSnoozeMarkItHandled() {
+        val done = store.moveToPast(store.add(1, "firing-done"))
+        val snoozed = store.moveToPast(store.add(1, "firing-snooze"))
+        fun press(action: String, p: PastReminder) = context.sendBroadcast(
+            Intent(context, ReminderActionReceiver::class.java).setAction(action)
+                .putExtra(ReminderScheduler.EXTRA_ID, p.reminder)
+                .putExtra(ReminderActionReceiver.EXTRA_TEXT, p.text)
+                .putExtra(ReminderActionReceiver.EXTRA_MINUTES, 10)
+                .setPackage(context.packageName),
+        )
+        press(ReminderActionReceiver.ACTION_DONE, done)
+        press(ReminderActionReceiver.ACTION_SNOOZE, snoozed)
+        waitUntil("done is handled") { store.pastById(done.id)?.handled == true }
+        waitUntil("snooze is handled") { store.pastById(snoozed.id)?.handled == true }
+        waitUntil("snooze set a new one") { store.all().any { it.text == "firing-snooze" } }
     }
 
     /** Its next time is at the time asked for, not the one it fired at (which a daylight-saving gap can move, 02:30 to 03:30). */

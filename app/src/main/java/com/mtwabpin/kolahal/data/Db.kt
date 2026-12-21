@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 10:37]
+// LAST_UPDATED: [2026-12-21 Mon 11:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -74,7 +74,7 @@ class Db internal constructor(context: Context, name: String) :
     /**
      * `todo`, `note` and `remind` (schema version 3), with a note's time of its last edit (version 10) and its
      * pin (version 12), a todo's due day, reminder, description, pin and place (version 13, [TODO_COLUMNS]),
-     * and its tags (version 14, [TODO_TAGS]).
+     * its tags (version 14, [TODO_TAGS]), and the reminders that went off (version 15, [createReminderHistory]).
      */
     private fun createProductivityTables(db: SQLiteDatabase) {
         db.execSQL(
@@ -110,6 +110,28 @@ class Db internal constructor(context: Context, name: String) :
                 created INTEGER NOT NULL,
                 repeat_rule TEXT,
                 repeat_time TEXT
+            )
+            """.trimIndent()
+        )
+        createReminderHistory(db)
+    }
+
+    /**
+     * The reminders that went off (version 15, [com.mtwabpin.kolahal.productivity.ReminderStore.past]):
+     * - `reminder`: the id the reminder had, which its notification's buttons carry;
+     * - `text`: its words; `at`: when it went off, in milliseconds;
+     * - `handled`: 1 once Done or Snooze on its notification, or a new reminder set from it, was used.
+     * A database from before has none: its reminders that went off were deleted.
+     */
+    private fun createReminderHistory(db: SQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS reminder_history (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                reminder INTEGER NOT NULL,
+                text TEXT NOT NULL,
+                at INTEGER NOT NULL,
+                handled INTEGER NOT NULL DEFAULT 0
             )
             """.trimIndent()
         )
@@ -190,6 +212,8 @@ class Db internal constructor(context: Context, name: String) :
         if (oldVersion < 14 && hasTable(db, "todos") && !hasColumn(db, "todos", TODO_TAGS.first)) {
             db.execSQL("ALTER TABLE todos ADD COLUMN ${TODO_TAGS.first} ${TODO_TAGS.second}")
         }
+        // The reminders that went off (version 15), kept under Past until they are deleted. There are none before.
+        if (oldVersion < 15) createReminderHistory(db)
     }
 
     /** The `pinned` column of `notes` (version 12), 0 for every note. A database without notes (a test's) has nothing to change. */
@@ -243,7 +267,7 @@ class Db internal constructor(context: Context, name: String) :
 
     companion object : Singleton<Db>(::Db) {
         private const val NAME = "kolahal.db"
-        private const val VERSION = 14
+        private const val VERSION = 15
 
         /**
          * A todo's columns since version 13:

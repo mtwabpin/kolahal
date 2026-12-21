@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 11:20]
+// LAST_UPDATED: [2026-12-21 Mon 11:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -70,6 +70,23 @@ data class Reminder(
     val text: String,
     val repeat: String? = null,
     val time: String? = null
+)
+
+/**
+ * A one-time reminder that went off, kept under Past on the Reminders page and listed by
+ * `remind past` until it is removed:
+ * - [id]: its row in the history; [reminder]: the id the reminder had, which its notification's
+ *   buttons carry ([ReminderScheduler.EXTRA_ID]).
+ * - [text]: the reminder's words; [at]: when it went off, in milliseconds.
+ * - [handled]: Done or Snooze on its notification, or a new reminder set from it, was used. One
+ *   that was swiped away or never touched is not handled.
+ */
+data class PastReminder(
+    val id: Long,
+    val reminder: Long,
+    val text: String,
+    val at: Long,
+    val handled: Boolean = false,
 )
 
 /**
@@ -640,16 +657,19 @@ class NoteStore private constructor(context: Context) {
 }
 
 /**
- * Pending reminders, soonest first. A reminder is deleted when it is canceled, or when it fires,
- * unless it repeats.
+ * Pending reminders, soonest first, and the history of those that went off ([past]).
+ * - A reminder is deleted when it is canceled. One that fires once moves to the history as it goes
+ *   off ([moveToPast]); one that repeats stays, set for its next time, and isn't kept.
+ * - The history is kept until it is deleted: one at a time ([removePast]) or all ([clearPast]),
+ *   each with Undo ([putBack]). Nothing is removed by itself.
  */
 class ReminderStore private constructor(context: Context) {
     private val db = Db.get(context)
     private val written = Changes()
 
     /**
-     * Rises on every write, in this process: a reminder that is set, canceled or snoozed, and one
-     * that fires. The Reminders widget reads the list again when it does.
+     * Rises on every write, in this process: a reminder that is set, canceled or snoozed, one that
+     * fires, and a change to the history. The Reminders page and widget read the list again when it does.
      */
     val changes: StateFlow<Int> get() = written.flow
 
@@ -747,5 +767,101 @@ class ReminderStore private constructor(context: Context) {
         )
     }
 
-    companion object : Singleton<ReminderStore>(::ReminderStore)
+    // ---- the history ---------------------------------------------------------------------------
+
+    /** The reminders that went off, the last one first. */
+    fun past(): List<PastReminder> {
+        val out = ArrayList<PastReminder>()
+        db.readableDatabase.rawQuery(
+            "SELECT id, reminder, text, at, handled FROM $PAST ORDER BY at DESC, id DESC",
+            null
+        ).use { c ->
+            while (c.moveToNext()) out += PastReminder(
+                c.getLong(0),
+                c.getLong(1),
+                c.getString(2),
+                c.getLong(3),
+                c.getInt(4) != 0
+            )
+        }
+        return out
+    }
+
+    /**
+     * Moves [r], which went off at [at], to the history: it leaves the reminders and is kept under
+     * Past, not handled, in one write. Returns it as the history holds it.
+     */
+    fun moveToPast(r: Reminder, at: Long = System.currentTimeMillis()): PastReminder {
+        val w = db.writableDatabase
+        w.beginTransaction()
+        val id = try {
+            w.delete("reminders", "id = ?", arrayOf(r.id.toString()))
+            val made = w.insertOrThrow(PAST, null, ContentValues().apply {
+                put("reminder", r.id)
+                put("text", r.text)
+                put("at", at)
+                put("handled", 0)
+            })
+            w.setTransactionSuccessful()
+            made
+        } finally {
+            w.endTransaction()
+        }
+        return written.after(PastReminder(id, r.id, r.text, at))
+    }
+
+    /**
+     * Marks the past one of reminder [reminder] handled: its notification's Done or Snooze was used.
+     * Whether there was one; a repeating reminder has none.
+     */
+    fun markHandled(reminder: Long): Boolean =
+        written.after(db.writableDatabase.update(PAST, handled(), "reminder = ?", arrayOf(reminder.toString()))) > 0
+
+    /** Marks past reminder [id] (its row in the history) handled: a new reminder was set from it. */
+    fun handlePast(id: Long): Boolean =
+        written.after(db.writableDatabase.update(PAST, handled(), "id = ?", arrayOf(id.toString()))) > 0
+
+    private fun handled() = ContentValues().apply { put("handled", 1) }
+
+    /** The past reminder whose row in the history is [id], or null. */
+    fun pastById(id: Long): PastReminder? = past().firstOrNull { it.id == id }
+
+    /** Removes past reminder [id] from the history. Returns it as it was, for Undo, or null when it was gone. */
+    fun removePast(id: Long): PastReminder? {
+        val p = pastById(id) ?: return null
+        written.after(db.writableDatabase.delete(PAST, "id = ?", arrayOf(id.toString())))
+        return p
+    }
+
+    /** Removes the whole history. Returns what it held, for Undo. */
+    fun clearPast(): List<PastReminder> {
+        val all = past()
+        if (all.isNotEmpty()) written.after(db.writableDatabase.delete(PAST, null, null))
+        return all
+    }
+
+    /** Puts [list] back in the history as it was, ids and all: Undo of a remove or of Clear history. */
+    fun putBack(list: List<PastReminder>) {
+        if (list.isEmpty()) return
+        val w = db.writableDatabase
+        w.beginTransaction()
+        try {
+            for (p in list) w.insertWithOnConflict(PAST, null, ContentValues().apply {
+                put("id", p.id)
+                put("reminder", p.reminder)
+                put("text", p.text)
+                put("at", p.at)
+                put("handled", if (p.handled) 1 else 0)
+            }, SQLiteDatabase.CONFLICT_REPLACE)
+            w.setTransactionSuccessful()
+        } finally {
+            w.endTransaction()
+        }
+        written.after(Unit)
+    }
+
+    companion object : Singleton<ReminderStore>(::ReminderStore) {
+        /** The history's table ([Db], version 15). */
+        internal const val PAST = "reminder_history"
+    }
 }
