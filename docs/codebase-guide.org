@@ -222,7 +222,7 @@ So the ViewModel /asks/ and the Activity /does/:
 3. The dialog's result comes back to that window, which calls =vm.onContactsPermission(granted)=.
 
 Look at the block of =registerForActivityResult= declarations at the top of =WindowAsks=:
-fourteen of them. Twelve end in a =vm().something(...)= call (some through a helper, as
+about fifteen of them. All but the two for =edit= end in a =vm().something(...)= call (some through a helper, as
 =vm().backupActions.exportBackup(it)=); the two for =edit= open the picked file in the text editor's
 own window. That's this pattern, a dozen times over.
 
@@ -402,7 +402,7 @@ are on no Settings page, only at the prompt (=Keys.CONFIG_ONLY=: =home.style=, t
 
 ** ViewModel layer: =TerminalViewModel=
 
-[[src:terminal/TerminalViewModel.kt::class TerminalViewModel][terminal/TerminalViewModel.kt]] (about 2,200 lines) is the one ViewModel of home and the pages' window. Each window
+[[src:terminal/TerminalViewModel.kt::class TerminalViewModel][terminal/TerminalViewModel.kt]] (over 2,000 lines) is the one ViewModel of home and the pages' window. Each window
 takes it with =SharedTerminal.of(this)= (see [[*The pages' window][The pages' window]]) and passes it to every
 screen. (The text editor is a window of its own, with its own small ViewModel: see
 [[*The text editor: a second window][The text editor]] below.)
@@ -475,7 +475,7 @@ the housekeeping on resume.
 
 *** Helpers with narrow interfaces
 
-A 2,200-line class stays manageable because the heavy logic lives in helpers, and each helper
+A class of over 2,000 lines stays manageable because the heavy logic lives in helpers, and each helper
 declares exactly what it needs from the ViewModel as a small interface (usually a nested =Host=),
 which the ViewModel fills with an =object= when it builds the helper:
 
@@ -1339,7 +1339,7 @@ from "fixing" deliberate choices, and from copying shortcuts where they don't fi
 1. *One ViewModel for every screen.* The textbook gives each screen its own. Here, the
    terminal, Settings, Scripts, Shaders, Feeds and Widgets pages share =TerminalViewModel=. The
    upside is that shared state (config, scripts, the notice line, the back stack) needs no
-   plumbing; the cost is a 2,200-line file. The helpers with narrow interfaces (Part 3) are how it
+   plumbing; the cost is a file of over 2,000 lines. The helpers with narrow interfaces (Part 3) are how it
    stays readable. The pages' window is another activity, and shares it ([[src:terminal/SharedTerminal.kt::object SharedTerminal][SharedTerminal]]). The
    windows of their own have their own (the text editor, the script and shader editors, Notes,
    Todo): each is another activity, and shares nothing with home but the settings and the stores.
