@@ -1,7 +1,7 @@
 -- @title Clock
 -- @desc The time in big digits over the whole screen, as clock shows it, written as a plugin
 -- @author Kolahal
--- @version 1.1
+-- @version 1.2
 -- @command
 -- @usage
 -- @uses tty
