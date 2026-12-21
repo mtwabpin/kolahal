@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 10:30]
+// LAST_UPDATED: [2026-12-21 Mon 23:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -12,6 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
@@ -30,8 +31,9 @@ import org.junit.runner.RunWith
 
 /**
  * A long label on a large stat ([FittedLines]): Element of the day's name and fact, up to 60
- * characters, whole on a 2x2 card in Plain and Tonal, where it was one line cut with "…". A short
- * label is still one line at its full size.
+ * characters, whole on a 2x2 card in Plain and Tonal, where it was one line cut with "…": the card's
+ * name over the value gives way to it ([NameOverLabel]). A short label is still one line at its full
+ * size, under the name.
  */
 @RunWith(AndroidJUnit4::class)
 class LongLabelCardTest {
@@ -85,13 +87,16 @@ class LongLabelCardTest {
         }
     }
 
-    /** A short label keeps its one line. */
+    /** A short label keeps its one line, with the card's name over the value ([NameOverLabel]). */
     @Test
     fun aShortLabelIsOneLineAsBefore() {
-        show("Steps today", WidgetLook.PLAIN)
-        val laid = layout("Steps today")
-        assertEquals(1, laid.lineCount)
-        assertFalse(laid.hasVisualOverflow)
+        for (look in listOf(WidgetLook.PLAIN, WidgetLook.TONAL)) {
+            show("Steps today", look)
+            val laid = layout("Steps today")
+            assertEquals("$look", 1, laid.lineCount)
+            assertFalse("$look", laid.hasVisualOverflow)
+            assertEquals("$look: the name", 1, compose.onAllNodesWithText("Element of the day", useUnmergedTree = true).fetchSemanticsNodes().size)
+        }
     }
 
     private companion object {

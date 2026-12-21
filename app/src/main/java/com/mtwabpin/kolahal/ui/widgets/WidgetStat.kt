@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 22:50]
+// LAST_UPDATED: [2026-12-21 Mon 23:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -41,6 +41,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -162,10 +163,11 @@ internal fun StatBody(spec: WidgetSpec.Stat, box: WidgetSizes.Box) {
         }
     }
     // With [after], the target is after the value; else at the start of the label's line.
-    val largeBody: @Composable (Boolean) -> Unit = { after ->
+    // With [named], the card's name is over the value ([statNameFits]).
+    val largeBody: @Composable (Boolean, Boolean) -> Unit = { after, named ->
         Column(Modifier.fillMaxSize()) {
             // With a label of its own, the card's name over the value, as a list has it ("Site visits").
-            NameOverLabel(spec.label, Modifier.padding(bottom = 4.dp))
+            if (named) NameOverLabel(spec.label, Modifier.padding(bottom = 4.dp))
             BadgedLine(badge, color, Modifier.fillMaxWidth()) { value(Modifier, after) }
             val line = targetAndLabel(target.takeIf { !after }, label)
             // Without a line behind, the label's line takes the room down to the smaller values: a long
@@ -265,10 +267,10 @@ internal fun StatBody(spec: WidgetSpec.Stat, box: WidgetSizes.Box) {
         }
     }
     if (large) {
-        // Only a card with a target measures its line, to know whether the target fits after the value.
-        if (target == null) largeBody(false)
-        else BoxWithConstraints(Modifier.fillMaxSize()) {
-            largeBody(targetFitsAfter(spec, target, valueStyle(box), maxWidth))
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            // Only a card with a target measures its line, to know whether the target fits after the value.
+            val after = if (target == null) false else targetFitsAfter(spec, target, valueStyle(box), maxWidth)
+            largeBody(after, namedOverLabel(spec.label) && statNameFits(spec, after, look, maxWidth, maxHeight))
         }
         return
     }
@@ -693,6 +695,45 @@ private fun targetFitsAfter(spec: WidgetSpec.Stat, target: String, style: TextSt
         // The unit is 2 dp after the value, as the line draws it.
         val value = width(spec.value, style.asValue()) + (spec.unit?.let { width(it, small) + 2f } ?: 0f)
         StatTarget.fitsAfter(line.value, value, width(StatTarget.words(target), small))
+    }
+}
+
+/**
+ * Whether a large stat ([StatBody]) has room for its name over the value ([NameOverLabel]) with its
+ * label still whole at its own size. A long label ("Lanthanum · Used in camera lenses and hybrid car
+ * batteries") takes the room between the value and the smaller values ([FittedLines]); where the name
+ * would make it smaller or cut it, the name gives way, and the label is the card's words as before.
+ * The label's room is the card's [height] less the name, the value's line, the smaller values ([look]:
+ * Tonal has them in chips), the bar and the share past a target; its width is [width] less the change
+ * beside it. A card with points has its label on one line over them, and the name always fits.
+ */
+@Composable
+private fun statNameFits(spec: WidgetSpec.Stat, after: Boolean, look: WidgetLook, width: Dp, height: Dp): Boolean {
+    if (spec.points.size >= 2) return true
+    val line = targetAndLabel(spec.target.takeIf { !after }, spec.label) ?: return true
+    val type = MaterialTheme.typography
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val labelStyle = type.bodyMedium.lineHeightInEm()
+    val changeStyle = type.titleSmall
+    val nameDp = 4 + linesDp(type.labelMedium)
+    val valueDp = linesDp(valueStyle(WidgetSizes.Box.LARGE))
+    // Tonal's chips have 6 dp over and under their words.
+    val moreDp = if (spec.more.isEmpty()) 0 else linesDp(type.titleSmallEmphasized, type.labelSmall) + if (look == WidgetLook.TONAL) 12 else 0
+    val barDp = if (spec.progress != null) 8 + STAT_BAR_DP else 0
+    val shareDp = if (StatTarget.over(spec.target, spec.progress)) 2 + linesDp(type.labelSmall) else 0
+    val roomDp = height.value - nameDp - valueDp - moreDp - barDp - shareDp
+    val change = spec.trend != null || spec.delta != null
+    return remember(line, labelStyle, changeStyle, width, roomDp, change, spec.delta, measurer, density) {
+        with(density) {
+            // The change after the label: its arrow as wide as its type is high, 2 dp, the delta, and 8 dp before it all.
+            val changeDp = if (!change) 0f else 8f + changeStyle.fontSize.toDp().value + 2f +
+                (spec.delta?.let { measurer.measure(it, changeStyle.copy(fontWeight = FontWeight.Bold), maxLines = 1, softWrap = false).size.width.toDp().value } ?: 0f)
+            val room = (width.value - changeDp).coerceAtLeast(1f).dp.roundToPx()
+            val laid = measurer.measure(line, labelStyle, constraints = Constraints(maxWidth = room))
+            // A whole dp to spare: a label that only just fits keeps its name off.
+            laid.size.height.toDp().value + 1f <= roomDp
+        }
     }
 }
 
