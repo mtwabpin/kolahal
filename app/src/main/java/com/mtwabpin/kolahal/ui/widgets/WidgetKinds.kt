@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 22:40]
+// LAST_UPDATED: [2026-12-21 Mon 22:50]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -167,6 +167,18 @@ internal fun CardName(modifier: Modifier = Modifier) {
                 .opensList()
         ),
     )
+}
+
+/**
+ * The card's name ([CardName]) over a large card whose own [label] says something else, as a list
+ * has its name over its rows: "Site visits" over "1,284 / today", so two such cards on a page can be
+ * told apart ([ChartPoints.titled]). Nothing where there is no label (the name is the label then), where
+ * the label is the name, or where the name is hidden on the card's settings page ([LocalUntitled] null).
+ * Plain and Tonal stats, charts and countdowns use it; their other looks have their name already.
+ */
+@Composable
+internal fun NameOverLabel(label: String?, modifier: Modifier = Modifier) {
+    if (ChartPoints.titled(LocalUntitled.current, label)) CardName(modifier)
 }
 
 /**

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 09:26]
+// LAST_UPDATED: [2026-12-21 Mon 22:50]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -20,8 +20,9 @@ import kotlin.math.roundToInt
  */
 internal object ChartPoints {
     /**
-     * Whether a large chart on a page has its [title] over it as its name: it has a [label] of its
-     * own that is another text. Without a label the title is the label already.
+     * Whether a large chart (or a Plain or Tonal stat or countdown, [NameOverLabel]) has its [title]
+     * over it as its name: it has a [label] of its own that is another text. Without a label the
+     * title is the label already.
      */
     fun titled(title: String?, label: String?): Boolean =
         !title.isNullOrBlank() && !label.isNullOrBlank() && !title.trim().equals(label.trim(), ignoreCase = true)

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:56]
+// LAST_UPDATED: [2026-12-21 Mon 22:50]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -63,7 +63,8 @@ import com.mtwabpin.kolahal.widgets.cardBadge
  * - Large: the value and its label at the top. The smaller values and the bar are at the bottom.
  *   Without `points`, a long label takes the lines of the room between them, smaller to fit
  *   ([FittedLines]).
- * - With no label, the card's name ([LocalUntitled]) is its label: there is no title line.
+ * - With no label, the card's name ([LocalUntitled]) is its label: there is no title line. With a
+ *   label of its own, a large card has its name small over the value ([NameOverLabel]).
  * - With `points`, a wide or large card has them as a soft line under the value, from edge to edge
  *   ([Sparkline]): a wide card's value goes to the top, a large card's line takes the room between
  *   the label and the smaller values. A small card leaves it out.
@@ -163,6 +164,8 @@ internal fun StatBody(spec: WidgetSpec.Stat, box: WidgetSizes.Box) {
     // With [after], the target is after the value; else at the start of the label's line.
     val largeBody: @Composable (Boolean) -> Unit = { after ->
         Column(Modifier.fillMaxSize()) {
+            // With a label of its own, the card's name over the value, as a list has it ("Site visits").
+            NameOverLabel(spec.label, Modifier.padding(bottom = 4.dp))
             BadgedLine(badge, color, Modifier.fillMaxWidth()) { value(Modifier, after) }
             val line = targetAndLabel(target.takeIf { !after }, label)
             // Without a line behind, the label's line takes the room down to the smaller values: a long
@@ -614,7 +617,9 @@ internal fun pageStatDp(spec: WidgetSpec.Stat, widthDp: Int, sizeDp: Int): Int {
     val sparkDp = if (spec.points.size >= 2) PAGE_SPARK_DP else 0
     val barDp = if (spec.progress != null) 8 + STAT_BAR_DP else 0
     val shareDp = if (StatTarget.over(spec.target, spec.progress)) 2 + linesDp(type.labelSmall) else 0
-    val content = linesDp(valueStyle(WidgetSizes.Box.LARGE)) + labelDp + sparkDp + moreDp + rowsDp + barDp + shareDp
+    // The card's name over the value where it has a label of its own ([NameOverLabel]).
+    val nameDp = if (ChartPoints.titled(spec.base.title, spec.label)) 4 + linesDp(type.labelMedium) else 0
+    val content = nameDp + linesDp(valueStyle(WidgetSizes.Box.LARGE)) + labelDp + sparkDp + moreDp + rowsDp + barDp + shareDp
     return maxOf(sizeDp, LARGE_LAYOUT_DP, PAGE_EDGES_DP + content + pageFootDp(spec.base) + PAGE_SPARE_DP)
 }
 

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-28 Sat 00:44]
+// LAST_UPDATED: [2026-12-21 Mon 22:50]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -53,6 +53,8 @@ import java.time.ZoneId
  * - A badge ([cardBadge]) is at the end of the number's line; where a wide card's label shares that
  *   line, right after the number. It goes when the line can't hold it ([BadgedLine]). A small card
  *   leaves it out.
+ * - With no label the card's name is the label. With one, a large card has the name small over the
+ *   number ([NameOverLabel]).
  */
 @Composable
 internal fun CountdownBody(spec: WidgetSpec.Countdown, box: WidgetSizes.Box) {
@@ -118,8 +120,10 @@ internal fun CountdownBody(spec: WidgetSpec.Countdown, box: WidgetSizes.Box) {
         verticalArrangement = if (large) Arrangement.Top else Arrangement.Center,
         horizontalAlignment = if (small) Alignment.CenterHorizontally else Alignment.Start,
     ) {
-        // With no label, the card's name says what the wait is for: "Goa trip".
+        // With no label, the card's name says what the wait is for: "Goa trip". With one, a large card
+        // has the name over the number, as a list has it ([NameOverLabel]).
         val label = spec.label ?: LocalUntitled.current
+        if (large) NameOverLabel(spec.label, Modifier.padding(bottom = 4.dp))
         // A small card has no badge.
         val badge = spec.cardBadge.takeIf { !small }
         if (!small && !large && bar != null && label != null) {
