@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 20:22]
+// LAST_UPDATED: [2026-12-21 Mon 22:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -583,7 +583,7 @@ internal object WidgetWords {
     /**
      * One place of a clock as its card writes it.
      * - [day] is "tomorrow" or "yesterday" when the day there is not the day here, and [dayShort]
-     *   the same in little room: "+1" or "−1".
+     *   the same in little room: "+1" or "−1". [dayName] is then the day there by name: "Tue".
      * - [ahead] is how far the place's clocks are ahead of the phone's, in minutes. It is below 0
      *   for a place that is behind.
      * - [here] is true for the phone's own time zone.
@@ -594,7 +594,8 @@ internal object WidgetWords {
         val day: String?,
         val dayShort: String?,
         val ahead: Int = 0,
-        val here: Boolean = false
+        val here: Boolean = false,
+        val dayName: String? = null
     )
 
     /** What a card says under the place in the phone's own time zone. */
@@ -658,17 +659,37 @@ internal object WidgetWords {
 
     /**
      * What a card writes under a place, from the longest to the shortest: its [difference], and its
-     * day when that is not the day here. A card writes the first one that fits whole.
+     * day when that is not the day here. A card writes one form for all its places ([oneForm]).
      * - "5h 30m behind", then "−5:30".
-     * - "10h 30m behind · Yesterday", then "−10:30 · Yesterday", then "−10:30 −1".
+     * - "10h 30m behind · Yesterday", then "−10:30 · Yesterday", then "−10:30 · Mon", and last
+     *   "−10:30 −1".
      * - "Same time", then "±0:00". "Here" alone.
+     * - The forms line up between places: the second form of each has the difference as "−5:30".
      */
     fun placeLines(time: ZoneTime): List<String> {
         val long = difference(time.ahead, time.here)
         val short = differenceShort(time.ahead, time.here)
         val day =
             time.day?.replaceFirstChar { it.titlecase() } ?: return listOf(long, short).distinct()
-        return listOf("$long · $day", "$short · $day", "$short ${time.dayShort}")
+        val last = "$short ${time.dayShort}"
+        return listOf("$long · $day", "$short · $day", time.dayName?.let { "$short · $it" } ?: last, last)
+    }
+
+    /** Which of [lines] (a place's [placeLines]) is the first that [fits]: its index, or the last one's where none does. */
+    fun firstFitting(lines: List<String>, fits: (String) -> Boolean): Int =
+        lines.indexOfFirst(fits).takeIf { it >= 0 } ?: lines.lastIndex
+
+    /** A place's [lines] ([placeLines]) in a card's form, [level]: a place with fewer forms writes its shortest. */
+    fun formAt(lines: List<String>, level: Int): String = lines[level.coerceIn(0, lines.lastIndex)]
+
+    /**
+     * The words a card writes under each of its places, in one form for all of them: the longest
+     * form in which every place's words fit ([fits], for the place's index and the words). A card
+     * never writes "+3:30 · Tomorrow" over "5h 30m behind": both are "+3:30 · Tomorrow" and "−5:30".
+     */
+    fun oneForm(places: List<List<String>>, fits: (place: Int, words: String) -> Boolean): List<String> {
+        val level = places.withIndex().maxOfOrNull { (i, lines) -> firstFitting(lines) { fits(i, it) } } ?: 0
+        return places.map { formAt(it, level) }
     }
 
     /** A place's name. Without a label it is the last part of the zone's name: "Asia/Tokyo" is "Tokyo". */
@@ -717,6 +738,8 @@ internal object WidgetWords {
         val local = moment.atZone(here)
         val today = local.toLocalDate()
         val home = here.normalized()
+        // The day there by name, for a place on another day: "Tue".
+        val weekday = DateTimeFormatter.ofPattern("EEE", Locale.getDefault())
         return places.map { (zone, id) ->
             val there = moment.atZone(id)
             val day = there.toLocalDate()
@@ -729,7 +752,8 @@ internal object WidgetWords {
                     "tomorrow",
                     "+1",
                     ahead,
-                    isHere
+                    isHere,
+                    there.format(weekday)
                 )
 
                 day.isBefore(today) -> ZoneTime(
@@ -738,7 +762,8 @@ internal object WidgetWords {
                     "yesterday",
                     "${MINUS}1",
                     ahead,
-                    isHere
+                    isHere,
+                    there.format(weekday)
                 )
 
                 else -> ZoneTime(zoneLabel(zone), there.format(format), null, null, ahead, isHere)
