@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 11:42]
+// LAST_UPDATED: [2026-12-21 Mon 11:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -13,7 +13,9 @@ import com.mtwabpin.kolahal.data.TimeFormats
 import com.mtwabpin.kolahal.notify.Notifier
 import com.mtwabpin.kolahal.productivity.Agenda
 import com.mtwabpin.kolahal.productivity.NoteStore
+import com.mtwabpin.kolahal.productivity.RemindPast
 import com.mtwabpin.kolahal.productivity.Reminder
+import com.mtwabpin.kolahal.productivity.ReminderGroups
 import com.mtwabpin.kolahal.productivity.ReminderPhrase
 import com.mtwabpin.kolahal.productivity.ReminderScheduler
 import com.mtwabpin.kolahal.productivity.ReminderStore
@@ -321,6 +323,25 @@ class ProductivityCommands(context: Context, private val ui: TerminalUi) : Comma
         // `--yes` comes from a tap on the question below, or from a user who typed it on purpose.
         val confirmed = w.firstOrNull()?.lowercase() == "--yes"
         if (confirmed) w = w.drop(1)
+        // `past` alone, or with clear or rm, is the history; with other words, it starts a reminder's text.
+        when (val past = RemindPast.of(w)) {
+            null -> Unit
+            RemindPast.List -> return listPast()
+            RemindPast.Clear -> {
+                val n = reminders.clearPast().size
+                return info(if (n == 0) "No past reminders to clear" else "Cleared $n past reminder${if (n == 1) "" else "s"}")
+            }
+
+            is RemindPast.Remove -> {
+                val p = pickRef(past.ref, reminders.past()) { it.id }
+                    ?: return error(
+                        "Usage: remind past rm <n>\n'remind past' lists them with numbers",
+                        LogContext.of(LogContext.COPY to "remind past")
+                    )
+                reminders.removePast(p.id)
+                return info("Removed from history: ${p.text}")
+            }
+        }
         when (w.firstOrNull()?.lowercase()) {
             null, "ls", "list" -> return listReminders()
             "rm", "cancel", "remove" -> {
@@ -425,6 +446,38 @@ class ProductivityCommands(context: Context, private val ui: TerminalUi) : Comma
             )
         }
         info("Tap one to put 'remind rm' in the prompt\nOr long-press it → Cancel reminder")
+    }
+
+    /**
+     * `remind past`: the reminders that went off, the last one first, numbered as `remind past rm`
+     * takes them, each with when it went off ("Today 09:00"), as `reminders` lists the pending ones.
+     * A tap puts `remind 10m <text>` in the prompt, as the line a reminder writes when it goes off
+     * does; a long press offers Remove from history. All of them: the history is kept until it is
+     * deleted, as notes are, and listed whole as `notes` lists them.
+     */
+    private fun listPast() {
+        val all = reminders.past()
+        if (all.isEmpty()) return info("No past reminders\nA reminder that went off once is kept here")
+        val nowMs = System.currentTimeMillis()
+        val zone = ZoneId.systemDefault()
+        val clock24 = conf[Keys.CLOCK_24H]
+        all.forEachIndexed { i, p ->
+            out(
+                "${(i + 1).toString().padStart(2)}. ${p.text}",
+                LogContext.of(
+                    LogContext.COMMAND to RemindPast.again(p),
+                    LogContext.PAST_REMINDER to p.id.toString(),
+                    LogContext.COPY to p.text,
+                ) + mapOf(
+                    LogContext.DESC to ReminderGroups.pastLabel(p.at, nowMs, zone, clock24),
+                ) + LogContext.ALIGNED + LogContext.ITEM,
+            )
+        }
+        info(
+            "${all.size} past reminder${if (all.size == 1) "" else "s"}\n" +
+                    "Tap one to put 'remind 10m' in the prompt\nOr long-press it → Remove from history\n" +
+                    "'remind past clear' clears them"
+        )
     }
 
     private fun reminderCtx(r: Reminder) = LogContext.of(

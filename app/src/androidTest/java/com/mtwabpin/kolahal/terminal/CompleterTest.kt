@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-19 Sat 18:57]
+// LAST_UPDATED: [2026-12-21 Mon 11:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -848,6 +848,8 @@ class CompleterReviewTest {
         )
         assertTrue(lines("remind ").toString(), "remind every" in lines("remind "))
         assertFalse(lines("remind ").toString(), "remind exact" in lines("remind "))
+        assertTrue(lines("remind ").toString(), "remind past" in lines("remind "))
+        assertTrue(lines("remind past ").toString(), lines("remind past ").containsAll(listOf("remind past clear", "remind past rm")))
         assertTrue(
             labels("agenda ").toString(),
             labels("agenda ").containsAll(listOf("today", "3 days"))

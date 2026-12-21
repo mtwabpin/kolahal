@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 19:34]
+// LAST_UPDATED: [2026-12-21 Mon 11:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -91,6 +91,7 @@ class CommandFamiliesTest {
             com.mtwabpin.kolahal.productivity.ReminderScheduler.cancel(context, it.id)
             reminders.remove(it.id)
         }
+        reminders.past().filter { "cptest" in it.text }.forEach { reminders.removePast(it.id) }
     }
 
     /** Runs [line] and returns the non-command lines it printed. */
@@ -261,6 +262,41 @@ class CommandFamiliesTest {
         assertTrue(reminderStore.all().none { "cptest tea" in it.text })
         assertTrue(run("reminders").none { it.contains("cptest tea") })
         assertTrue(run("remind someday x").single().startsWith("Usage: remind"))
+    }
+
+    /**
+     * `remind past`: the ones that went off, the last one first, each with when it went off; a tap puts
+     * it in the prompt again, in 10 minutes. `remind past rm` removes one and `remind past clear` all,
+     * and a reminder whose text starts with past is set as one.
+     */
+    @Test
+    fun remindPastListsRemovesAndClears() {
+        val older = reminderStore.moveToPast(reminderStore.add(1, "cptest older"), at = System.currentTimeMillis() - 60_000L)
+        val newer = reminderStore.moveToPast(reminderStore.add(1, "cptest newer"))
+        val out = run("remind past")
+        val first = out.indexOfFirst { it.endsWith(". cptest newer") }
+        assertTrue(out.toString(), first >= 0 && first < out.indexOfFirst { it.endsWith(". cptest older") })
+        assertTrue(out.last(), out.last().startsWith("${reminderStore.past().size} past reminder"))
+        val line = logs.recent(50).first { it.text.endsWith(". cptest newer") }
+        assertEquals("remind 10m cptest newer", line.ctx.command)
+        assertEquals(newer.id.toString(), line.ctx.values[com.mtwabpin.kolahal.data.LogContext.PAST_REMINDER])
+        assertTrue(line.ctx.values[com.mtwabpin.kolahal.data.LogContext.DESC].orEmpty().startsWith("Today "))
+
+        assertEquals("Removed from history: cptest older", run("remind past rm #${older.id}").single())
+        assertEquals(null, reminderStore.pastById(older.id))
+        assertTrue(run("remind past rm").single().startsWith("Usage: remind past rm"))
+        assertTrue(run("remind 10m past cptest bills").first().startsWith("Reminder set: past cptest bills\n"))
+
+        // Clear takes them all; whatever the phone held comes back after.
+        val before = reminderStore.past()
+        try {
+            val n = before.size
+            assertEquals("Cleared $n past reminder${if (n == 1) "" else "s"}", run("remind past clear").single())
+            assertTrue(run("remind past").single().startsWith("No past reminders\n"))
+            assertEquals("No past reminders to clear", run("remind past clear").single())
+        } finally {
+            reminderStore.putBack(before)
+        }
     }
 
     /** A time typed for before 6 AM sets nothing until it's tapped, and says what else it could mean. */

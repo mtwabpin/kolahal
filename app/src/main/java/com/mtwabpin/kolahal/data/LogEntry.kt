@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 21:18]
+// LAST_UPDATED: [2026-12-21 Mon 11:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -143,6 +143,9 @@ data class LogContext(val values: Map<String, String> = emptyMap()) {
         const val TODO_DONE = "done"
         const val NOTE = "note"
         const val REMINDER = "reminder"
+
+        /** A past reminder (`remind past`), by its row in the history. A long press removes it from the history. */
+        const val PAST_REMINDER = "past-reminder"
 
         /** The note, by id, that a tap opens in the Notes screen's editor: on the line `note <text>` prints. */
         const val OPEN_NOTE = "open-note"

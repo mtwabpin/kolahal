@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 01:48]
+// LAST_UPDATED: [2026-12-21 Mon 11:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -677,6 +677,15 @@ class LogLineActions(
                 icon = icon(R.drawable.ic_close),
                 place = ActionPlace.Group("reminder", "Reminder"),
             ) { host.runCommand("remind rm #$id") }
+        }
+        ctx.values[LogContext.PAST_REMINDER]?.let { id ->
+            danger += LogAction(
+                "Remove from history",
+                destructive = true,
+                short = "Remove",
+                icon = icon(R.drawable.ic_delete),
+                place = ActionPlace.Group("past-reminder", "Past reminder"),
+            ) { host.runCommand("remind past rm #$id") }
         }
         if (ctx.values[LogContext.EVENT] != null) {
             actions += LogAction("Open event", short = "Open", icon = icon(R.drawable.ic_calendar), place = ActionPlace.Group("event", "Event")) {

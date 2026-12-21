@@ -1,0 +1,33 @@
+// LAST_UPDATED: [2026-12-21 Mon 11:25]
+// REVIEWED: no
+package com.mtwabpin.kolahal.productivity
+
+/**
+ * What `remind past …` asks for, read from the words after `remind`. Pure.
+ * - `remind past` lists the reminders that went off ([List]); `remind past clear` clears them
+ *   ([Clear]); `remind past rm <n>` removes one ([Remove]), by its number in the list or `#id`.
+ * - Any other words after `past` are a reminder's text, read as `remind` reads it ([ReminderPhrase]):
+ *   `remind past due bills at 18:00`. A time first is a reminder too: `remind 10m past due bills`.
+ */
+sealed interface RemindPast {
+    data object List : RemindPast
+    data object Clear : RemindPast
+    data class Remove(val ref: String?) : RemindPast
+
+    companion object {
+        /** The subcommand [w] names, or null when they are a reminder. */
+        fun of(w: kotlin.collections.List<String>): RemindPast? {
+            if (w.firstOrNull()?.lowercase() != "past") return null
+            val sub = w.getOrNull(1)?.lowercase()
+            return when {
+                w.size == 1 -> List
+                w.size == 2 && sub == "clear" -> Clear
+                w.size <= 3 && (sub == "rm" || sub == "remove") -> Remove(w.getOrNull(2))
+                else -> null
+            }
+        }
+
+        /** What a tap on a past reminder's line puts in the prompt: it again, in 10 minutes. */
+        fun again(p: PastReminder): String = "remind 10m ${p.text}"
+    }
+}

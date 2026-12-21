@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 17:09]
+// LAST_UPDATED: [2026-12-21 Mon 11:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -848,6 +848,18 @@ class LogLineActionsTest {
         action(reminder, "Cancel reminder").run()
         assertEquals(listOf("todo undo #3", "notes rm #5", "remind rm #7"), home.commands)
 
+        // A past one (`remind past`): a tap puts it in the prompt again, in 10 minutes; Remove from history removes it.
+        home.forget()
+        val past = line(
+            LogKind.OUTPUT, " 1. Llat tea", LogContext.COMMAND to "remind 10m Llat tea",
+            LogContext.PAST_REMINDER to "9", LogContext.COPY to "Llat tea",
+        )
+        actions.onTap(past)
+        assertEquals("remind 10m Llat tea", home.prompt)
+        assertTrue(action(past, "Remove from history").destructive)
+        action(past, "Remove from history").run()
+        assertEquals(listOf("remind past rm #9"), home.commands)
+
         action(line(LogKind.OUTPUT, "Llat meeting", LogContext.EVENT to "42"), "Open event").run()
         assertEquals(Agenda.eventUri(42), home.intents.single().data)
     }
@@ -929,6 +941,7 @@ class LogLineActionsTest {
             "todo" to line(LogKind.OUTPUT, "Llat todo", LogContext.TODO to "7"),
             "note" to line(LogKind.OUTPUT, "Llat note", LogContext.NOTE to "7"),
             "reminder" to line(LogKind.OUTPUT, "Llat reminder", LogContext.REMINDER to "7"),
+            "past reminder" to line(LogKind.OUTPUT, "Llat past reminder", LogContext.PAST_REMINDER to "7"),
             "event" to line(LogKind.OUTPUT, "Llat event", LogContext.EVENT to "7"),
             "activity" to line(
                 LogKind.OUTPUT, "Llat activity", LogContext.ACTIVITY to "com.android.settings.Settings", *appCtx(s),

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 19:04]
+// LAST_UPDATED: [2026-12-21 Mon 11:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -1645,13 +1645,18 @@ class Completer(private val context: Context, private val data: Data) {
                     R.drawable.ic_alarm
                 )
 
-                parts.size == 2 -> (listOf("rm", "every") + listOf(
+                parts.size == 2 -> (listOf("rm", "every", "past") + listOf(
                     "10m",
                     "30m",
                     "1h",
                     "tomorrow 9:00"
                 ))
                     .filter { it.starts(sub) }.map { Suggestion.Completion(it, "$head $it ") }
+
+                // The history: `remind past clear`, `remind past rm <n>`.
+                sub == "past" && parts.size == 3 -> listOf("clear", "rm")
+                    .filter { it.starts(parts[2]) }
+                    .map { Suggestion.Completion(it, "$head past $it ") }
 
                 sub == "every" && parts.size == 3 -> listOf(
                     "day",
@@ -1793,7 +1798,7 @@ class Completer(private val context: Context, private val data: Data) {
 
         /** Matches an earlier line that named an item by its list number. It is not offered again, because the numbers may have changed. */
         private val STALE_NUMBERED = Regex(
-            "^(todo (done|toggle|undo|rm|edit)|notes rm|remind rm|feed (rm|remove|read|all|open|notify|every|fetch|refresh|on|off)) #?\\d+.*",
+            "^(todo (done|toggle|undo|rm|edit)|notes rm|remind rm|remind past rm|feed (rm|remove|read|all|open|notify|every|fetch|refresh|on|off)) #?\\d+.*",
             RegexOption.IGNORE_CASE
         )
     }
