@@ -292,6 +292,7 @@ quick-toggles.lua 33ea2ceebf6d4d52
 quick-toggles.lua a07ca37d1523ffb4
 quick-toggles.lua b307c4b483c49d34
 quick-toggles.lua b42fc5f3bcddd1fa
+quick-toggles.lua bd5036328a42e058
 quick-toggles.lua f0a6c365ed8f7840
 quote.js 00781894f6456c1d
 quote.js 269efab3b7c0a8ca

@@ -3,7 +3,7 @@
 -- @icon toggle_on
 -- @desc Switches for Do Not Disturb and the work profile: a widget
 -- @author Kolahal
--- @version 1.1
+-- @version 1.2
 -- @widget toggles 4x1
 -- @uses dnd, work
 -- @tags dnd, do not disturb, work profile, switches
