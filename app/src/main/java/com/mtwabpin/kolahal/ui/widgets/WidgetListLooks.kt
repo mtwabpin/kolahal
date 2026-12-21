@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 22:40]
+// LAST_UPDATED: [2026-12-21 Mon 22:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -29,8 +29,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.TextStyle
@@ -290,7 +288,6 @@ private fun BoldRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widge
                 }
             }
             if (first != null) Spacer(Modifier.weight(1f))
-            val divider = MaterialTheme.colorScheme.outlineVariant
             val keys = rowKeys(shown.map { it.title })
             shown.forEachIndexed { i, row ->
                 key(keys[i]) {
@@ -301,14 +298,6 @@ private fun BoldRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widge
                             .fillMaxWidth()
                             .height(lineHeight)
                             .struck(row.done)
-                            .drawBehind {
-                                drawLine(
-                                    divider,
-                                    Offset(0f, 0f),
-                                    Offset(size.width, 0f),
-                                    1.dp.toPx()
-                                )
-                            }
                             .then(rowPress(row, onTap)),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
