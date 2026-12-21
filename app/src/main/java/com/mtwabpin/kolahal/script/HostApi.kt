@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:39]
+// LAST_UPDATED: [2026-12-21 Mon 13:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -213,8 +213,8 @@ class HostApi(
 
     /**
      * Private data is only for scripts that declare it. If the script didn't declare it, that is a
-     * mistake in the script, and this throws. If the user switched it off, this returns false and the
-     * caller answers with an empty result.
+     * mistake in the script, and this throws. If the user switched it off, this returns false: the
+     * caller answers with an empty result, or stops the run where an empty answer would mislead ([deny]).
      */
     internal fun may(what: String, call: String): Boolean {
         val g = grants ?: return true

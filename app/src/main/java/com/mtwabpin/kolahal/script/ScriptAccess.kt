@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:39]
+// LAST_UPDATED: [2026-12-21 Mon 13:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -12,7 +12,7 @@ import com.mtwabpin.kolahal.data.Stores
 
 /**
  * What a script may do, as the user set it. The user sets this with the script's Access switches in
- * the Scripts screen, or with `script allow|deny <name> <what>`. There are four kinds of items:
+ * the Scripts screen, or with `script allow|deny <name> <what>`. There are five kinds of items:
  * - [ScriptMeta.USES]: the script declares them with `@uses`. Each is off until allowed. Switching
  *   a script on allows the ones not decided yet (the Scripts screen asks first, with everything on).
  *   If code from outside declares more, the new ones stay off.
@@ -29,7 +29,7 @@ import com.mtwabpin.kolahal.data.Stores
  * - Each `@on` event: on unless switched off.
  * When an item is off, the script gets an empty answer where that is honest (no apps, no
  * notifications, no clipboard, no todos, notes, reminders, events or feed items). Where it isn't
- * honest (internet), the script stops.
+ * honest (the internet, Termux, a screen of its own), the run stops.
  * Posting notifications has its own switch ([com.mtwabpin.kolahal.data.Script.notify]). It is shown
  * for a script that calls `notify` ([ScriptMeta.postsNotifications]).
  */
