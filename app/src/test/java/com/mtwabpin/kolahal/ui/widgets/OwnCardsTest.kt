@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:34]
+// LAST_UPDATED: [2026-12-21 Mon 21:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -109,7 +109,7 @@ class OwnCardsTest {
     @Test
     fun anEmptyShortcutsListIsAQuietCard() {
         assertNull(OwnCards.shortcuts(emptyList()))
-        val quiet = OwnCards.quiet(WidgetSource.SHORTCUTS, OwnCards.NO_SHORTCUTS)
+        val quiet = OwnCards.quiet(WidgetSource.SHORTCUTS, OwnCards.NO_SHORTCUTS, OwnCards.SHORTCUTS_ICON)
         assertEquals("Shortcuts", quiet.base.title)
         assertEquals("No shortcuts yet. Tap to add commands.", quiet.empty)
         // A tap on that card asks for the editor.
@@ -294,11 +294,11 @@ class OwnCardsTest {
     fun nowPlayingChoosesWhatItShows() {
         val playing = session(PlaybackState.STATE_PLAYING)
         assertEquals(
-            OwnCards.quiet(WidgetSource.MEDIA, OwnCards.ALLOW_NOTIFICATIONS),
+            OwnCards.quiet(WidgetSource.MEDIA, OwnCards.ALLOW_NOTIFICATIONS, OwnCards.MEDIA_ICON),
             OwnCards.nowPlaying(allowed = false, playing, lastPlayer)
         )
         assertEquals(
-            OwnCards.quiet(WidgetSource.MEDIA, OwnCards.ALLOW_NOTIFICATIONS),
+            OwnCards.quiet(WidgetSource.MEDIA, OwnCards.ALLOW_NOTIFICATIONS, OwnCards.MEDIA_ICON),
             OwnCards.nowPlaying(allowed = false, null, null)
         )
         assertEquals(
@@ -324,11 +324,11 @@ class OwnCardsTest {
         )
         // Nothing ever played.
         assertEquals(
-            OwnCards.quiet(WidgetSource.MEDIA, OwnCards.NOTHING_PLAYING),
+            OwnCards.quiet(WidgetSource.MEDIA, OwnCards.NOTHING_PLAYING, OwnCards.MEDIA_ICON),
             OwnCards.nowPlaying(allowed = true, null, null)
         )
         assertEquals(
-            OwnCards.quiet(WidgetSource.MEDIA, OwnCards.NOTHING_PLAYING),
+            OwnCards.quiet(WidgetSource.MEDIA, OwnCards.NOTHING_PLAYING, OwnCards.MEDIA_ICON),
             OwnCards.nowPlaying(allowed = true, session(PlaybackState.STATE_NONE), null)
         )
     }
@@ -369,11 +369,11 @@ class OwnCardsTest {
         assertFalse(OwnCards.shows(null))
         assertEquals(
             "Nothing playing",
-            OwnCards.quiet(WidgetSource.MEDIA, OwnCards.NOTHING_PLAYING).empty
+            OwnCards.quiet(WidgetSource.MEDIA, OwnCards.NOTHING_PLAYING, OwnCards.MEDIA_ICON).empty
         )
         assertEquals(
             "Allow notification access",
-            OwnCards.quiet(WidgetSource.MEDIA, OwnCards.ALLOW_NOTIFICATIONS).empty
+            OwnCards.quiet(WidgetSource.MEDIA, OwnCards.ALLOW_NOTIFICATIONS, OwnCards.MEDIA_ICON).empty
         )
         // The card's own taps: its three buttons, Play with nothing playing, the player, and the access.
         val words = listOf(
@@ -645,7 +645,7 @@ class OwnCardsTest {
             OwnCards.notes(notes)!!,
             OwnCards.shortcuts(shortcuts)!!,
             OwnCards.media(session(PlaybackState.STATE_PLAYING)),
-            OwnCards.quiet(WidgetSource.AGENDA, OwnCards.ALLOW_CALENDAR),
+            OwnCards.quiet(WidgetSource.AGENDA, OwnCards.ALLOW_CALENDAR, OwnCards.AGENDA_ICON),
         )
         cards.forEach { spec ->
             assertFalse(WidgetWords.timed(spec))
@@ -718,7 +718,7 @@ class OwnCardsTest {
         )
         assertEquals(
             "Allow calendar access",
-            OwnCards.quiet(WidgetSource.AGENDA, OwnCards.ALLOW_CALENDAR).empty
+            OwnCards.quiet(WidgetSource.AGENDA, OwnCards.ALLOW_CALENDAR, OwnCards.AGENDA_ICON).empty
         )
     }
 
@@ -1063,7 +1063,7 @@ class OwnCardsTest {
     @Test
     fun noNotesIsAQuietCard() {
         assertNull(OwnCards.notes(emptyList()))
-        val quiet = OwnCards.quiet(WidgetSource.NOTES, "No notes yet")
+        val quiet = OwnCards.quiet(WidgetSource.NOTES, "No notes yet", OwnCards.NOTES_ICON)
         assertEquals("Notes", quiet.base.title)
         assertTrue(quiet.items.isEmpty())
         assertEquals("No notes yet", quiet.empty)

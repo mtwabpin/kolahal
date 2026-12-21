@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 20:23]
+// LAST_UPDATED: [2026-12-21 Mon 21:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -1525,6 +1525,10 @@ class WidgetGalleryTest {
             // As cricket.js and football.js write a day with no match: an empty list with the next one under its words.
             Shot("livescore-empty", WidgetSize.S4X1, "Live cricket", noMatch),
             Shot("livescore-empty", WidgetSize.S2X2, "Live cricket", noMatch),
+            // Kolahal's own cards with nothing to show: Now playing before any player played, Notes, Shortcuts.
+            Shot("nowplaying-empty", WidgetSize.S4X2, "Now playing", OwnCards.nowPlaying(true, null, null)),
+            Shot("nowplaying-empty", WidgetSize.S4X1, "Now playing", OwnCards.nowPlaying(true, null, null)),
+            Shot("notes-empty", WidgetSize.S2X2, "Notes", OwnCards.quiet(WidgetSource.NOTES, "No notes yet", OwnCards.NOTES_ICON)),
         )
     }
 

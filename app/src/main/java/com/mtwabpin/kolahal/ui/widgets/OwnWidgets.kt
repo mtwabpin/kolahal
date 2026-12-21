@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 20:18]
+// LAST_UPDATED: [2026-12-21 Mon 21:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -84,10 +84,13 @@ internal object OwnCards {
     /** Whether [OwnWidget] draws the built-in widget [id]. */
     fun draws(id: String?): Boolean = id in DRAWN
 
-    /** The icons of the Todos, Reminders and Agenda cards, which an empty one shows ([EmptyCard]). */
+    /** The icons of Kolahal's own cards, which an empty one shows ([EmptyCard]). */
     const val TODOS_ICON = "check"
     const val REMINDERS_ICON = "bell"
     const val AGENDA_ICON = "calendar"
+    const val MEDIA_ICON = "music"
+    const val NOTES_ICON = "book"
+    const val SHORTCUTS_ICON = "bolt"
 
     /** What an empty Todos or Reminders card's button says ([EmptyAdd]): it opens the window, ready to type one. */
     const val ADD_TODO = "Add todo"
@@ -112,10 +115,10 @@ internal object OwnCards {
     private fun cut(text: String, max: Int): String =
         if (text.length <= max) text else text.takeWhole(max - 1).trimEnd() + "…"
 
-    /** A card that only says [words], in the middle: "No notes yet". */
-    fun quiet(id: String, words: String): WidgetSpec.Rows =
+    /** A card that only says [words], in the middle, under its [icon] ([EmptyCard]): "No notes yet". */
+    fun quiet(id: String, words: String, icon: String): WidgetSpec.Rows =
         WidgetSpec.Rows(
-            base = WidgetBase(title = WidgetSource.builtinTitle(id)),
+            base = WidgetBase(title = WidgetSource.builtinTitle(id), icon = icon),
             items = emptyList(),
             empty = words
         )
@@ -232,10 +235,10 @@ internal object OwnCards {
      * - Else "Nothing playing".
      */
     fun nowPlaying(allowed: Boolean, session: NowPlaying?, last: LastPlayer?): WidgetSpec = when {
-        !allowed -> quiet(WidgetSource.MEDIA, ALLOW_NOTIFICATIONS)
+        !allowed -> quiet(WidgetSource.MEDIA, ALLOW_NOTIFICATIONS, MEDIA_ICON)
         session != null && shows(session) -> media(session)
         last != null -> lastPlayed(last)
-        else -> quiet(WidgetSource.MEDIA, NOTHING_PLAYING)
+        else -> quiet(WidgetSource.MEDIA, NOTHING_PLAYING, MEDIA_ICON)
     }
 
     // ---- agenda -----------------------------------------------------------------------------
@@ -618,7 +621,8 @@ private fun ShortcutsWidget(height: Dp, actions: WidgetCardActions?, own: OwnFee
         list?.let {
             buttons ?: OwnCards.quiet(
                 WidgetSource.SHORTCUTS,
-                OwnCards.NO_SHORTCUTS
+                OwnCards.NO_SHORTCUTS,
+                OwnCards.SHORTCUTS_ICON
             )
         }
     }
@@ -702,7 +706,7 @@ private fun AgendaWidget(height: Dp, actions: WidgetCardActions?, own: OwnFeed?,
     val spec: WidgetSpec? = remember(read, zone, days) {
         when {
             !known -> null
-            !read.allowed -> OwnCards.quiet(WidgetSource.AGENDA, OwnCards.ALLOW_CALENDAR)
+            !read.allowed -> OwnCards.quiet(WidgetSource.AGENDA, OwnCards.ALLOW_CALENDAR, OwnCards.AGENDA_ICON)
             else -> OwnCards.agenda(read.events, zone, read.at, days)
         }
     }
@@ -903,7 +907,8 @@ private fun NotesWidget(height: Dp, actions: WidgetCardActions?, own: OwnFeed?) 
         list?.let {
             OwnCards.notes(it, count, clock24 = clock24) ?: OwnCards.quiet(
                 WidgetSource.NOTES,
-                "No notes yet"
+                "No notes yet",
+                OwnCards.NOTES_ICON
             )
         }
     }
