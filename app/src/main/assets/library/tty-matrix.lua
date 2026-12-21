@@ -1,7 +1,7 @@
 -- @title Matrix rain
 -- @desc Streams of characters fall down the whole screen, as matrix draws them, written as a plugin
 -- @author Kolahal
--- @version 1.1
+-- @version 1.2
 -- @command
 -- @usage
 -- @uses tty
