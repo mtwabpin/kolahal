@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:01]
+// LAST_UPDATED: [2026-12-21 Mon 13:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -24,7 +24,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -63,9 +62,9 @@ import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.terminal.WidgetCardActions
 import com.mtwabpin.kolahal.ui.ActionMenu
-import com.mtwabpin.kolahal.ui.ActionSheet
 import com.mtwabpin.kolahal.ui.home.HomeAppSelector
-import com.mtwabpin.kolahal.ui.home.SheetShown
+import com.mtwabpin.kolahal.ui.home.PageMenuSheet
+import com.mtwabpin.kolahal.ui.home.rememberPageMenu
 import com.mtwabpin.kolahal.ui.theme.Term
 import com.mtwabpin.kolahal.ui.theme.cutoutSafePadding
 import com.mtwabpin.kolahal.ui.theme.page
@@ -78,11 +77,7 @@ import com.mtwabpin.kolahal.widgets.WidgetLocation
 import com.mtwabpin.kolahal.widgets.WidgetOrder
 import com.mtwabpin.kolahal.widgets.WidgetPages
 import com.mtwabpin.kolahal.widgets.WidgetPlacement
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.cancelChildren
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 
@@ -382,10 +377,9 @@ fun WidgetPanel(vm: TerminalViewModel, location: String = WidgetLocation.PANEL) 
     val profiles by vm.profiles.collectAsStateWithLifecycle()
     val density = LocalDensity.current
     val version by vm.config.version.collectAsStateWithLifecycle()
-    var menu by remember { mutableStateOf<ActionMenu?>(null) }
-    val menuScope = rememberCoroutineScope()
+    val menu = rememberPageMenu(vm)
     // A widget's menu (a card's, a row's, an event's) shows in the same sheet as an app's.
-    val showMenu = remember { { shown: ActionMenu -> menu = shown } }
+    val showMenu = remember(menu) { { shown: ActionMenu -> menu.show(shown) } }
     // The page's own shader, behind its cards. Home's shader stays on the log.
     val backdrop = rememberPageBackground(pages.firstOrNull { it.location == location })
     val shader = rememberPageShader(backdrop)
@@ -435,27 +429,10 @@ fun WidgetPanel(vm: TerminalViewModel, location: String = WidgetLocation.PANEL) 
                     vm,
                     fade = vm.widgetsSelectorFade,
                     stripArea = area?.let { (it.top - top)..(it.bottom - top) },
-                    onLongPress = { app ->
-                        // An app's shortcuts come from the system. Build them off the main thread and show them when
-                        // ready, set on the main thread (as HomeState.showMenu).
-                        menuScope.launch {
-                            val actions = withContext(Dispatchers.IO) { vm.appActions(app) }
-                            withContext(Dispatchers.Main.immediate) { menu = ActionMenu(app.label, actions, null) }
-                        }
-                    },
+                    onLongPress = menu::showApp,
                 )
             }
-            menu?.let {
-                SheetShown(vm)
-                ActionSheet(it, onDismiss = { menu = null })
-            }
-        }
-    }
-    // A Home press closes the app's menu, and one still being made doesn't open.
-    LaunchedEffect(Unit) {
-        vm.sheetCloses.drop(1).collect {
-            menuScope.coroutineContext.cancelChildren()
-            menu = null
+            PageMenuSheet(menu)
         }
     }
 }

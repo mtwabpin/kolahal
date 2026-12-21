@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:42]
+// LAST_UPDATED: [2026-12-21 Mon 13:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -77,20 +77,14 @@ import com.mtwabpin.kolahal.apps.ProfileWords
 import com.mtwabpin.kolahal.currentHaptics
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
-import com.mtwabpin.kolahal.ui.ActionMenu
-import com.mtwabpin.kolahal.ui.ActionSheet
 import com.mtwabpin.kolahal.ui.NoMatchNote
 import com.mtwabpin.kolahal.ui.SearchField
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.theme.page
 import com.mtwabpin.kolahal.ui.theme.Term
 import com.mtwabpin.kolahal.ui.theme.segShapes
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.cancelChildren
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 /** The A–Z strip's width, as the app selector's. */
@@ -176,22 +170,8 @@ internal fun AppsPage(vm: TerminalViewModel, shown: Boolean) {
         query = ""
     }
 
-    // An app's menu, as on a widgets page: its shortcuts come from the system, built off the main thread.
-    var menu by remember { mutableStateOf<ActionMenu?>(null) }
-    val menuScope = rememberCoroutineScope()
-    fun openMenu(app: AppEntry) {
-        menuScope.launch {
-            val actions = withContext(Dispatchers.IO) { vm.appActions(app) }
-            withContext(Dispatchers.Main.immediate) { menu = ActionMenu(app.label, actions, null) }
-        }
-    }
-    // A Home press closes the menu, and one still being made doesn't open.
-    LaunchedEffect(Unit) {
-        vm.sheetCloses.drop(1).collect {
-            menuScope.coroutineContext.cancelChildren()
-            menu = null
-        }
-    }
+    // An app's menu, as on a widgets page.
+    val menu = rememberPageMenu(vm)
 
     GuiTheme {
         // No color of its own: the ground is the log's, over the wallpaper (Modifier.page).
@@ -241,8 +221,8 @@ internal fun AppsPage(vm: TerminalViewModel, shown: Boolean) {
                             when (item) {
                                 AppsItem.Room -> Spacer(Modifier.height(room).testTag("apps-room"))
                                 is AppsItem.Heading -> AppsHeading(item)
-                                is AppsItem.Row -> AppRow(item.app, item.index, item.count, { launch(item.app) }, { openMenu(item.app) })
-                                is AppsItem.Cells -> AppCells(item.apps, ::launch, ::openMenu)
+                                is AppsItem.Row -> AppRow(item.app, item.index, item.count, { launch(item.app) }, { menu.showApp(item.app) })
+                                is AppsItem.Cells -> AppCells(item.apps, ::launch, menu::showApp)
                             }
                         }
                     }
@@ -272,10 +252,7 @@ internal fun AppsPage(vm: TerminalViewModel, shown: Boolean) {
                 )
             }
         }
-        menu?.let {
-            SheetShown(vm)
-            ActionSheet(it, onDismiss = { menu = null })
-        }
+        PageMenuSheet(menu)
     }
 }
 
