@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:42]
+// LAST_UPDATED: [2026-12-21 Mon 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -171,7 +171,8 @@ private class PromptInput(private val keyboard: () -> SoftwareKeyboardController
         request: PlatformTextInputMethodRequest,
         nextHandler: PlatformTextInputSession,
     ): Nothing {
-        if (!quiet) nextHandler.startInputMethod(request)
+        // startInputMethod never returns: it suspends until the input is canceled.
+        if (!quiet) return nextHandler.startInputMethod(request)
         quiet = false
         coroutineScope {
             // Up to where it asks for the keyboard, at once: the ask to put it away comes after it,
