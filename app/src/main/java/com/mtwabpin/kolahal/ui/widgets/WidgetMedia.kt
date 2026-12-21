@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 19:47]
+// LAST_UPDATED: [2026-12-21 Mon 22:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -910,8 +910,8 @@ private val SPLIT_MEDIA_ROW = 56.dp
  * - Small: play or pause is the whole card.
  * - The track's cover fills play or pause's tile ([ArtFace]). Where the player can seek, the bar is
  *   a slider: down to the tile's edge where the tile has room ([SeekBar]), else slim ([MediaBar]).
- * - With nothing playing, "Last played" is where the position is, or over the song, and Play is
- *   the one button tile.
+ * - With nothing playing, "Last played" takes the card's title's place, or is over the song in the
+ *   wide card, and Play is the one button tile.
  * - Over the track's cover ([MediaArtGround]), the tile with the words is a scrim over its part of
  *   the picture ([artScrim]); the button tiles keep their own grounds.
  */
@@ -1079,7 +1079,10 @@ private fun SplitMedia(
             ) {
                 Column {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        LocalUntitled.current?.let {
+                        // With nothing playing, "Last played" takes the card's title's place over the song.
+                        val untitled =
+                            if (spec.lastPlayed) WidgetWords.LAST_PLAYED else LocalUntitled.current
+                        untitled?.let {
                             Text(
                                 it,
                                 style = type.labelSmallEmphasized,
@@ -1089,8 +1092,7 @@ private fun SplitMedia(
                                 modifier = Modifier.weight(1f)
                             )
                         } ?: Spacer(Modifier.weight(1f))
-                        if (spec.lastPlayed) LastPlayed(looks.muted)
-                        else if (spec.duration > 0 || spec.playing) MediaPositionOf(
+                        if (!spec.lastPlayed && (spec.duration > 0 || spec.playing)) MediaPositionOf(
                             spec,
                             now,
                             seek,
