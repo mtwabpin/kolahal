@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 11:25]
+// LAST_UPDATED: [2026-12-21 Mon 13:35]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -602,6 +602,18 @@ class ProductivityCommands(context: Context, private val ui: TerminalUi) : Comma
         }
 
         val TODO_SUBCOMMANDS = listOf("add", "done", "undo", "edit", "due", "pin", "unpin", "tag", "untag", "rm", "all", "clear")
+
+        /**
+         * The `todo` subcommands that name a todo by its number (`todo pin 3`), with their other
+         * spellings. Every one of [TODO_SUBCOMMANDS] but add, all and clear is here.
+         */
+        val TODO_NUMBERED = listOf("done", "undo", "toggle", "edit", "due", "pin", "unpin", "tag", "untag", "rm", "remove", "delete")
+
+        /** The `notes` subcommands that name a note by its number, with their other spellings. */
+        val NOTES_NUMBERED = listOf("rm", "remove", "delete")
+
+        /** The `remind` subcommands that name a reminder by its number (`remind rm 2`, `remind past rm 2`). */
+        val REMIND_NUMBERED = listOf("rm", "cancel", "remove", "past rm", "past remove")
 
         /** What makes a tag, said under a word that is none. */
         private const val TAG_RULE = "A tag starts with a letter: letters, digits, - and _, up to 24"

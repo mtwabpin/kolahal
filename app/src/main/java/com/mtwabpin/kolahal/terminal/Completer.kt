@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 11:25]
+// LAST_UPDATED: [2026-12-21 Mon 13:35]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -716,7 +716,7 @@ class Completer(private val context: Context, private val data: Data) {
                 it.length > typed.length && it.startsWith(
                     typed,
                     ignoreCase = true
-                ) && !STALE_NUMBERED.matches(it)
+                ) && !staleNumbered(it)
             }
             .take(4)
             .map { Suggestion.Completion(it, it, ownFrom = afterCommand(it)) }
@@ -1796,11 +1796,21 @@ class Completer(private val context: Context, private val data: Data) {
         /** Timer intervals offered for `script every`. `feed every` gets the same, without "off". */
         private val INTERVALS = listOf("15m", "30m", "1h", "2h", "6h", "12h", "1d", "off")
 
-        /** Matches an earlier line that named an item by its list number. It is not offered again, because the numbers may have changed. */
+        /**
+         * Matches an earlier line that named an item by its list number, `gui todo 2` too. It is not
+         * offered again, because the numbers may have changed.
+         */
         private val STALE_NUMBERED = Regex(
-            "^(todo (done|toggle|undo|rm|edit)|notes rm|remind rm|remind past rm|feed (rm|remove|read|all|open|notify|every|fetch|refresh|on|off)) #?\\d+.*",
+            "^(todo (${ProductivityCommands.TODO_NUMBERED.joinToString("|")})" +
+                "|notes (${ProductivityCommands.NOTES_NUMBERED.joinToString("|")})" +
+                "|remind (${ProductivityCommands.REMIND_NUMBERED.joinToString("|")})" +
+                "|gui todo" +
+                "|feed (rm|remove|read|all|open|notify|history|every|fetch|refresh|on|off)) #?\\d+.*",
             RegexOption.IGNORE_CASE
         )
+
+        /** Whether [line], from the history, named an item by its list number ([STALE_NUMBERED]). */
+        internal fun staleNumbered(line: String): Boolean = STALE_NUMBERED.matches(line)
     }
 }
 
