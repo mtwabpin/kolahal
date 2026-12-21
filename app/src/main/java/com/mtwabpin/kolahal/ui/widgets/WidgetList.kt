@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 20:37]
+// LAST_UPDATED: [2026-12-21 Mon 20:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -35,7 +35,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -81,8 +80,8 @@ private const val MORE_DP = 20
  * `list`: as many rows as fit, then "+3 more", with its [WidgetSpec.Lead] over them when it has one.
  * On a plugin's page ([LocalOnPage]), every row in the large layout: the card is as tall as they
  * need ([pageListDp]), and an empty list as tall as its words.
- * - The rows are in the one card, with no tile each: they touch, with a hairline between two
- *   ([cardRowLine]), and their words reach the card's content edges.
+ * - The rows are in the one card, with no tile and no line between them, and their words reach
+ *   the card's content edges.
  * - A row is 44 dp tall when it can be tapped or has a second line, and 32 dp otherwise; on a
  *   plugin's page every one-line row is 44 dp, tap or none, so the lists there share one row height
  *   ([listRowLeastDp]). A tap row is a little under the 48 dp of a button: a list is read more than
@@ -373,7 +372,7 @@ internal fun listRowLeastDp(items: List<WidgetSpec.Row>, details: Boolean, page:
  * row ([NamelessRows]). With [moreAtEnd] its line is at the list's end side. [least] lets rows be
  * lower than their own least height ([NAMELESS_ROW_DP]).
  *
- * The rows are in the one card, touching, with a hairline between two ([cardRowLine]).
+ * The rows are in the one card, with no tile and no line between them.
  */
 @Composable
 private fun RowList(
@@ -409,7 +408,6 @@ private fun RowList(
         val picture = pictures?.takeIf { rows.any { it.hasPicture } }
             ?.let { RowPictureAt(RowPictures.plainDp(rowHeight.value, maxWidth.value).dp, it) }
         val bars = listBars(rows, maxWidth, details, picture?.side)
-        val line = cardRowLine(role)
         // The room in front of the titles, so they line up ([rowLeadDp]).
         val lead = rowLeadDp(rows, picture?.side?.value, iconWidth(rows, MaterialTheme.typography.titleMedium).value, LocalDoneMark.current).dp
         // On a page a title may take two lines, and its row grows with them ([pageRows]).
@@ -424,7 +422,6 @@ private fun RowList(
                             row,
                             paged?.get(i)?.heightDp?.dp ?: rowHeight,
                             details,
-                            Modifier.cardRowLine(i, line),
                             onTap,
                             bars,
                             role,
@@ -470,7 +467,7 @@ internal const val TAP_ROW_DP = 44
 /** The height of a list's one-line row with no tap or menu on the widgets page, in dp ([listRowLeastDp]). */
 internal const val PLAIN_ROW_DP = 32
 
-/** The room between two rows of the Next look's list ([OwnDesigns]), in dp. A list's rows in one card touch ([cardRowLine]). */
+/** The room between two rows of the Next look's list ([OwnDesigns]), in dp. A list's rows in one card touch. */
 internal const val ROW_GAP_DP = 2
 
 /**
@@ -532,7 +529,7 @@ internal fun pageNameDp(base: WidgetBase): Int {
 internal fun pageFootDp(base: WidgetBase): Int =
     if (base.note != null || base.footer != null) 4 + linesDp(MaterialTheme.typography.labelMedium) else 0
 
-/** How tall rows of the heights [rowDps] are in a list, in dp: they touch, with a hairline between two ([cardRowLine]). Pure. */
+/** How tall rows of the heights [rowDps] are in a list, in dp: they touch. Pure. */
 internal fun rowsDp(rowDps: List<Int>): Int = rowDps.sum()
 
 /**
@@ -686,27 +683,7 @@ internal data class RowPictureAt(val side: Dp, val shape: Shape)
 internal fun segmentColor(): Color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f)
 
 /**
- * The hairline between two rows of a list in one card, in Plain and Tonal ([Modifier.cardRowLine]):
- * thin and quiet, the text color faint over the card. On Tonal's tinted card it shows the tint
- * through it, a little lighter. [role] is the card's color.
- */
-@Composable
-internal fun cardRowLine(role: Color, look: WidgetLook = LocalWidgetLook.current): Color =
-    if (look == WidgetLook.TONAL) lookColors(look, role).tile
-    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)
-
-/**
- * The one way Plain and Tonal draw a row of a list in its card: no tile of its own, and a hairline
- * in [color] ([cardRowLine]) over every row but the first ([index] 0). A list, an agenda's events,
- * a clock's places all draw their rows so: the rows belong to the card.
- */
-internal fun Modifier.cardRowLine(index: Int, color: Color): Modifier =
-    if (index == 0) this else drawBehind {
-        drawLine(color, Offset(0f, 0f), Offset(size.width, 0f), 1.dp.toPx())
-    }
-
-/**
- * One row of a list, in the card with no tile of its own, under [line] (its hairline, [cardRowLine]). Its color is on its icon, or else on a dot at
+ * One row of a list, in the card with no tile of its own. Its color is on its icon, or else on a dot at
  * its start. The text at its end is dim: the color says what the row is, not what its number is.
  * A row with a tap takes the press before the card does, so it hands a long-press on to the card
  * ([LocalCardLongPress]).
@@ -747,7 +724,6 @@ private fun ListRow(
     row: WidgetSpec.Row,
     height: Dp,
     details: Boolean,
-    line: Modifier,
     onTap: ((WidgetTap) -> Unit)?,
     bars: RangeBars?,
     role: Color,
@@ -776,8 +752,6 @@ private fun ListRow(
         Modifier
             .fillMaxWidth()
             .height(height)
-            // The hairline stays while a ticked row fades out: the next row's words keep their line.
-            .then(line)
             .struck(done)
             .then(press),
         verticalAlignment = Alignment.CenterVertically,

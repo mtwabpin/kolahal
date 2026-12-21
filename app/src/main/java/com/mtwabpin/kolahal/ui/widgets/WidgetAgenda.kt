@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 20:18]
+// LAST_UPDATED: [2026-12-21 Mon 20:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -141,8 +141,7 @@ internal fun AgendaBody(spec: WidgetSpec.Agenda, onTap: ((WidgetTap) -> Unit)?, 
     }
     val color = roleColor(spec.base)
     val muted = lookColors().muted
-    // The events are in the one card, as a list's rows are: no tile each, a hairline between two ([cardRowLine]).
-    val hairline = cardRowLine(color, look)
+    // The events are in the one card, as a list's rows are: no tile each, no line between them.
     // A day's heading is small text: in the card's color, darker where it would be faint on the card ([smallInk]).
     val card = lookColors(look, color).card
     val heading = smallInk(color, card)
@@ -166,7 +165,6 @@ internal fun AgendaBody(spec: WidgetSpec.Agenda, onTap: ((WidgetTap) -> Unit)?, 
         Column(Modifier.fillMaxSize()) {
             var left = shown
             var usedDp = 0
-            var n = 0
             for ((d, day) in days.withIndex()) {
                 if (left <= 0) break
                 val lines = day.lines.take(left)
@@ -177,8 +175,6 @@ internal fun AgendaBody(spec: WidgetSpec.Agenda, onTap: ((WidgetTap) -> Unit)?, 
                 val keys = rowKeys(lines.map { it.event.title to it.event.starts })
                 key(day.label) {
                     lines.forEachIndexed { i, line ->
-                        val back = Modifier.cardRowLine(n, hairline)
-                        n++
                         key(keys[i]) {
                             MovingRow() {
                                 if (i == 0) AgendaRow(
@@ -188,12 +184,11 @@ internal fun AgendaBody(spec: WidgetSpec.Agenda, onTap: ((WidgetTap) -> Unit)?, 
                                     narrow,
                                     timeWidth,
                                     onTap,
-                                    back
                                 ) {
                                     // The badge is at the end of the first day's heading.
                                     BadgedLine(badge.takeIf { d == 0 }, color) { DayHeading(day.label, heading, headDp) }
                                 }
-                                else AgendaRow(line, rowDp.dp, places, narrow, timeWidth, onTap, back)
+                                else AgendaRow(line, rowDp.dp, places, narrow, timeWidth, onTap)
                             }
                         }
                     }
@@ -287,7 +282,7 @@ private fun DayHeading(label: String, color: Color, heightDp: Int) {
  * when [places]. A day's first event has the day's [heading] at its top, inside its row.
  * A [narrow] row has the time under the title and no dot. An event with a tap takes the press
  * before the card does, so it hands a long-press on to the card, as a list's row does.
- * [rule] is its hairline over it ([cardRowLine]), in Plain and Tonal alike: the events are in the one card.
+ * In Plain and Tonal alike the events are in the one card, with no line between them.
  */
 @Composable
 private fun AgendaRow(
@@ -297,7 +292,6 @@ private fun AgendaRow(
     narrow: Boolean,
     timeWidth: Dp,
     onTap: ((WidgetTap) -> Unit)?,
-    rule: Modifier = Modifier,
     heading: (@Composable () -> Unit)? = null,
 ) {
     val type = MaterialTheme.typography
@@ -306,8 +300,8 @@ private fun AgendaRow(
     val color = event.color?.let { colorOf(it) }
     val press = Modifier.eventPress(event, onTap)
     // Small corners: a larger one would cut the first letter of a heading at the row's top. A day's
-    // first row has a little room over its heading, under the hairline.
-    val back = rule
+    // first row has a little room over its heading.
+    val back = Modifier
         .clip(RoundedCornerShape(6.dp))
         .then(press)
         .padding(top = if (heading != null) 3.dp else 0.dp)
