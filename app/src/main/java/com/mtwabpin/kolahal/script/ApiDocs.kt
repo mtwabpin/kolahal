@@ -1,14 +1,16 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:39]
+// LAST_UPDATED: [2026-12-21 Mon 13:51]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
 import com.mtwabpin.kolahal.data.ScriptLang
+import com.mtwabpin.kolahal.termux.Termux
 import com.mtwabpin.kolahal.widgets.PageParser
 import com.mtwabpin.kolahal.widgets.PluginPage
 import com.mtwabpin.kolahal.widgets.WidgetFields
 import com.mtwabpin.kolahal.widgets.WidgetKind
 import com.mtwabpin.kolahal.widgets.WidgetParser
 import com.mtwabpin.kolahal.widgets.WidgetSize
+import java.util.Locale
 
 /**
  * The script API as data. The editor uses it for completion, inline docs and the reference page.
@@ -240,7 +242,7 @@ object ApiDocs {
         ApiDoc(
             "status",
             "status(text, opts?)",
-            "This plugin's status line (the first line of text, up to 80 characters), in its card and status, and at the top of home once you pin the plugin; opts.progress (0 to 1) adds a bar there, opts.color (a role: good, warn, bad…) is the bar's color, opts.refresh (seconds, 10 at the fastest) runs it again that often while it shows; status(nil) or status(null) clears it; 20 changes a run"
+            "This plugin's status line (the first line of text, up to ${HostApi.STATUS_MAX} characters), in its card and status, and at the top of home once you pin the plugin; opts.progress (0 to 1) adds a bar there, opts.color (a role: good, warn, bad…) is the bar's color, opts.refresh (seconds, 10 at the fastest) runs it again that often while it shows; status(nil) or status(null) clears it; ${HostApi.MAX_STATUS_PER_RUN} changes a run"
         ),
         // Every `@uses` item is named, from the list itself: a new item can't be left out here.
         ApiDoc(
@@ -288,8 +290,8 @@ object ApiDocs {
         ApiDoc("tty", "tty", "A full-screen screen of its own over home, drawn on the character grid: screen", kind = NS),
         ApiDoc("tty.screen", "tty.screen{ fps, title, start, frame, key, tap, resize, stop }", TTY_SCREEN, LUA),
         ApiDoc("tty.screen", "tty.screen({ fps, title, start, frame, key, tap, resize, stop })", TTY_SCREEN, JS),
-        ApiDoc("sleep", "sleep(ms)", "Pause up to 5000 ms", LUA),
-        ApiDoc("sleep", "await sleep(ms)", "Pause up to 5000 ms (async)", JS),
+        ApiDoc("sleep", "sleep(ms)", "Pause up to ${HostApi.SLEEP_MAX_MS} ms", LUA),
+        ApiDoc("sleep", "await sleep(ms)", "Pause up to ${HostApi.SLEEP_MAX_MS} ms (async)", JS),
         ApiDoc("print", "print(...)", "Log the values joined by tabs", LUA),
         ApiDoc("args", "args", "Arguments when run as a command, or a tap's or button's args (list of strings)", kind = VALUE),
         ApiDoc("argline", "argline", "Arguments joined by spaces", kind = VALUE),
@@ -310,13 +312,13 @@ object ApiDocs {
         ApiDoc(
             "http.get",
             "http.get(url, headers?) -> { status, ok, body, headers }",
-            "HTTP GET; ok is true for 2xx, header names are lowercase, and up to 4 MB of the body is read",
+            "HTTP GET; ok is true for 2xx, header names are lowercase, and up to ${HostApi.MAX_BODY / (1024 * 1024)} MB of the body is read",
             LUA
         ),
         ApiDoc(
             "http.get",
             "await http.get(url, headers?) -> { status, ok, body, headers }",
-            "HTTP GET (async); ok is true for 2xx, header names are lowercase, and up to 4 MB of the body is read",
+            "HTTP GET (async); ok is true for 2xx, header names are lowercase, and up to ${HostApi.MAX_BODY / (1024 * 1024)} MB of the body is read",
             JS
         ),
         ApiDoc(
@@ -334,13 +336,13 @@ object ApiDocs {
         ApiDoc(
             "http.request",
             "http.request{ url, method, body, contentType, headers, timeout } -> response",
-            "Any method; a table body is sent as JSON; timeout: seconds to wait, up to 60",
+            "Any method; a table body is sent as JSON; timeout: seconds to wait, up to ${HostApi.MAX_REQUEST_TIMEOUT_S}",
             LUA
         ),
         ApiDoc(
             "http.request",
             "await http.request({ url, method, body, contentType, headers, timeout }) -> response",
-            "Any method; an object body is sent as JSON; timeout: seconds to wait, up to 60",
+            "Any method; an object body is sent as JSON; timeout: seconds to wait, up to ${HostApi.MAX_REQUEST_TIMEOUT_S}",
             JS
         ),
 
@@ -394,7 +396,7 @@ object ApiDocs {
         ApiDoc(
             "clipboard.set",
             "clipboard.set(text)",
-            "Copy text to the clipboard, up to 100,000 characters (needs @uses clipboard)"
+            "Copy text to the clipboard, up to ${"%,d".format(Locale.ROOT, HostApi.MAX_CLIP)} characters (needs @uses clipboard)"
         ),
 
         ApiDoc(
@@ -416,7 +418,7 @@ object ApiDocs {
         ApiDoc(
             "device.unlocks",
             "device.unlocks(days?) -> number | list",
-            "Today's unlock count; with days (1 to 30), a list of the counts of the last days instead, the oldest first: one a day up to today's, the last, 0 for a day with none; the days before the first with a count are left out"
+            "Today's unlock count; with days (1 to $MAX_UNLOCK_DAYS), a list of the counts of the last days instead, the oldest first: one a day up to today's, the last, 0 for a day with none; the days before the first with a count are left out"
         ),
         ApiDoc(
             "device.unlockLimit",
@@ -455,43 +457,43 @@ object ApiDocs {
         ApiDoc(
             "notifications.recent",
             "notifications.recent(n?=20) -> [{ pkg, app, title, text, time }]",
-            "Newest first, up to 50, dismissed ones too; time is in milliseconds (needs @uses notifications and notification access)"
+            "Newest first, up to ${HostApi.MAX_NOTIFICATIONS}, dismissed ones too; time is in milliseconds (needs @uses notifications and notification access)"
         ),
 
         ApiDoc("todos", "todos", "Your to-do list: list, setDone", kind = NS),
         ApiDoc(
             "todos.list",
             "todos.list() -> [{ id, text, done, pinned, tags, description, due, allDay }]",
-            "Your todos in the list's order, the open ones first (pinned on top), then the done ones, as the todo command lists them; tags a list of words (work, not #work); due in seconds, allDay for a day alone; up to 200 (needs @uses todos)"
+            "Your todos in the list's order, the open ones first (pinned on top), then the done ones, as the todo command lists them; tags a list of words (work, not #work); due in seconds, allDay for a day alone; up to ${HostData.MAX_TODOS} (needs @uses todos)"
         ),
         ApiDoc(
             "todos.setDone",
             "todos.setDone(id, done) -> bool",
-            "Mark the todo with this id done (true) or open again (false); true when it changed; at most 20 per run (needs @uses todos)"
+            "Mark the todo with this id done (true) or open again (false); true when it changed; at most ${HostData.MAX_TODO_CHANGES} per run (needs @uses todos)"
         ),
         ApiDoc("notes", "notes", "Your notes: list", kind = NS),
         ApiDoc(
             "notes.list",
             "notes.list(n?=10) -> [{ id, text, created, pinned }]",
-            "Your notes, pinned ones first, then newest first, up to 50; created is a time in seconds; pinned is whether it is pinned to the top of Notes (needs @uses notes)"
+            "Your notes, pinned ones first, then newest first, up to ${HostData.MAX_NOTES}; created is a time in seconds; pinned is whether it is pinned to the top of Notes (needs @uses notes)"
         ),
         ApiDoc("reminders", "reminders", "Your reminders: list", kind = NS),
         ApiDoc(
             "reminders.list",
             "reminders.list() -> [{ id, text, at, repeats }]",
-            "The reminders that are set, soonest first, up to 200; at is a time in seconds; repeats says how one repeats, and is nil/null for one that doesn't (needs @uses reminders)"
+            "The reminders that are set, soonest first, up to ${HostData.MAX_REMINDERS}; at is a time in seconds; repeats says how one repeats, and is nil/null for one that doesn't (needs @uses reminders)"
         ),
         ApiDoc("calendar", "calendar", "The phone's calendar: events", kind = NS),
         ApiDoc(
             "calendar.events",
             "calendar.events(days?=3) -> [{ id, title, starts, ends, allDay }]",
-            "The events of the next days (1 to 30), up to 100, with times in seconds as an agenda widget takes them; an event that has ended is left out; empty without the calendar permission (needs @uses calendar)"
+            "The events of the next days (1 to ${HostData.MAX_CALENDAR_DAYS}), up to ${HostData.MAX_EVENTS}, with times in seconds as an agenda widget takes them; an event that has ended is left out; empty without the calendar permission (needs @uses calendar)"
         ),
         ApiDoc("feeds", "feeds", "The feeds you follow: unread", kind = NS),
         ApiDoc(
             "feeds.unread",
             "feeds.unread(n?=10) -> [{ id, feed, title, link, date, summary, image, author, duration, comments, time }]",
-            "The unread items of your feeds, newest first, up to 50, as Kolahal fetched them: no request is made, and nothing is marked read (needs @uses feeds)"
+            "The unread items of your feeds, newest first, up to ${HostData.MAX_FEED_ITEMS}, as Kolahal fetched them: no request is made, and nothing is marked read (needs @uses feeds)"
         ),
 
         ApiDoc(
@@ -508,7 +510,7 @@ object ApiDocs {
         ApiDoc(
             "usage.days",
             "usage.days(n?=7) -> [minutes]",
-            "The screen time of each of the last n days (1 to 30), oldest first: one a day up to today, the last, 0 for a day with no use; the days before Android's data starts are left out (needs @uses usage)"
+            "The screen time of each of the last n days (1 to ${HostData.MAX_USAGE_DAYS}), oldest first: one a day up to today, the last, 0 for a day with no use; the days before Android's data starts are left out (needs @uses usage)"
         ),
         ApiDoc(
             "usage.data",
@@ -518,7 +520,7 @@ object ApiDocs {
         ApiDoc(
             "usage.unused",
             "usage.unused(days?=30) -> [{ app, pkg, days, bytes }]",
-            "The apps not opened for days days or more (7 to 365), up to 50; days is nil when no use is recorded, bytes the app's size, nil when Android doesn't tell (needs @uses usage)"
+            "The apps not opened for days days or more (${HostData.UNUSED_DAYS.first} to ${HostData.UNUSED_DAYS.last}), up to ${HostData.MAX_UNUSED}; days is nil when no use is recorded, bytes the app's size, nil when Android doesn't tell (needs @uses usage)"
         ),
         ApiDoc(
             "usage.summary",
@@ -530,20 +532,20 @@ object ApiDocs {
         ApiDoc(
             "launcher.run",
             "launcher.run(command) -> bool",
-            "Run a terminal command (needs @uses commands); only when started from the prompt, at most 10 per run"
+            "Run a terminal command (needs @uses commands); only when started from the prompt, at most ${HostApi.MAX_COMMANDS_PER_RUN} per run"
         ),
 
         ApiDoc("termux", "termux", "Termux, the terminal app: run", kind = NS),
         ApiDoc(
             "termux.run",
             "termux.run(line, { timeout }?) -> { stdout, stderr, code }",
-            "Run a command line in Termux's shell, in the background, and wait for it; code is the exit code; timeout: seconds to wait, up to 60, 30 by default. It stops the run when Termux isn't installed or doesn't take commands from other apps (allow-external-apps), or Kolahal lacks its permission. Never with one of its secrets (needs @uses termux, and the internet: a command reaches any site)",
+            "Run a command line in Termux's shell, in the background, and wait for it; code is the exit code; timeout: seconds to wait, up to ${HostApi.MAX_REQUEST_TIMEOUT_S}, ${Termux.PLUGIN_WAIT_MS / 1000} by default. It stops the run when Termux isn't installed or doesn't take commands from other apps (allow-external-apps), or Kolahal lacks its permission. Never with one of its secrets (needs @uses termux, and the internet: a command reaches any site)",
             LUA
         ),
         ApiDoc(
             "termux.run",
             "await termux.run(line, { timeout }?) -> { stdout, stderr, code }",
-            "Run a command line in Termux's shell, in the background, and wait for it (async); code is the exit code; timeout: seconds to wait, up to 60, 30 by default. It stops the run when Termux isn't installed or doesn't take commands from other apps (allow-external-apps), or Kolahal lacks its permission. Never with one of its secrets (needs @uses termux, and the internet: a command reaches any site)",
+            "Run a command line in Termux's shell, in the background, and wait for it (async); code is the exit code; timeout: seconds to wait, up to ${HostApi.MAX_REQUEST_TIMEOUT_S}, ${Termux.PLUGIN_WAIT_MS / 1000} by default. It stops the run when Termux isn't installed or doesn't take commands from other apps (allow-external-apps), or Kolahal lacks its permission. Never with one of its secrets (needs @uses termux, and the internet: a command reaches any site)",
             JS
         ),
 
@@ -551,7 +553,7 @@ object ApiDocs {
         ApiDoc(
             "web.open",
             "web.open(url) -> bool",
-            "Open a web link (http or https, up to 2000 characters) in your browser or the app for it; true when it went to open. Only in a run you started (not by another plugin), at most 3 per run, never with one of its secrets; needs the internet"
+            "Open a web link (http or https, up to ${WebOpen.MAX_LENGTH} characters) in your browser or the app for it; true when it went to open. Only in a run you started (not by another plugin), at most ${WebOpen.MAX_PER_RUN} per run, never with one of its secrets; needs the internet"
         ),
 
         ApiDoc("json", "json", "JSON: encode, decode", LUA, NS),

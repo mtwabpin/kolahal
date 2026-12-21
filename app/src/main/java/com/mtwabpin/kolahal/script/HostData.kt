@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-18 Fri 10:06]
+// LAST_UPDATED: [2026-12-21 Mon 13:51]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -283,10 +283,10 @@ internal class HostData(
     fun usageUnused(days: Any?): List<Map<String, Any?>>? {
         val wanted = when (days) {
             null -> DEFAULT_UNUSED_DAYS
-            is Number -> days.toDouble().takeIf { it.isFinite() }?.toLong()?.coerceIn(7L, 365L)
-                ?: throw IllegalArgumentException("usage.unused: days must be a number from 7 to 365")
+            is Number -> days.toDouble().takeIf { it.isFinite() }?.toLong()?.coerceIn(UNUSED_DAYS)
+                ?: throw IllegalArgumentException("usage.unused: days must be a number from ${UNUSED_DAYS.first} to ${UNUSED_DAYS.last}")
 
-            else -> throw IllegalArgumentException("usage.unused: days must be a number from 7 to 365")
+            else -> throw IllegalArgumentException("usage.unused: days must be a number from ${UNUSED_DAYS.first} to ${UNUSED_DAYS.last}")
         }
         if (!usageReady("usage.unused")) return null
         val storage = com.mtwabpin.kolahal.usage.StorageUsage(context)
@@ -370,7 +370,8 @@ internal class HostData(
         const val MAX_SUMMARY_TOP = 5
         const val DEFAULT_USAGE_DAYS = 7
 
-        /** `usage.unused(days)`: days from 7 to 365; without it, [DEFAULT_UNUSED_DAYS]. Up to [MAX_UNUSED] apps. */
+        /** `usage.unused(days)`: days in [UNUSED_DAYS]; without it, [DEFAULT_UNUSED_DAYS]. Up to [MAX_UNUSED] apps. */
+        val UNUSED_DAYS = 7L..365L
         const val DEFAULT_UNUSED_DAYS = 30L
         const val MAX_UNUSED = 50
 

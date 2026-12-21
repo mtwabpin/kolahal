@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:49]
+// LAST_UPDATED: [2026-12-21 Mon 13:51]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -163,9 +163,9 @@ class HostApi(
     private fun remainingMs(): Long =
         (deadline - System.currentTimeMillis()).takeIf { it > 0 } ?: timedOut()
 
-    /** `sleep(ms)`: up to 5 seconds, and never past the end of the run. */
+    /** `sleep(ms)`: up to [SLEEP_MAX_MS], and never past the end of the run. */
     fun sleep(ms: Long) {
-        val wait = ms.coerceIn(0, 5_000)
+        val wait = ms.coerceIn(0, SLEEP_MAX_MS)
         val left = remainingMs()
         Thread.sleep(minOf(wait, left))
         if (wait >= left) timedOut()
@@ -173,7 +173,7 @@ class HostApi(
 
     /** JavaScript's `await sleep(ms)`. The same, but it doesn't hold a thread. */
     suspend fun sleepAsync(ms: Long) {
-        val wait = ms.coerceIn(0, 5_000)
+        val wait = ms.coerceIn(0, SLEEP_MAX_MS)
         val left = remainingMs()
         kotlinx.coroutines.delay(minOf(wait, left).milliseconds)
         if (wait >= left) timedOut()
@@ -1569,9 +1569,15 @@ class HostApi(
         fun stretchedEnd(now: Long, waitMs: Long, deadline: Long, startedAt: Long): Long =
             maxOf(deadline, minOf(now + waitMs + STRETCH_AFTER_MS, startedAt + MAX_RUN_MS))
 
-        private const val MAX_BODY = 4L * 1024 * 1024
+        /** The most of a response's body that is read (bytes). */
+        internal const val MAX_BODY = 4L * 1024 * 1024
         private const val MAX_SEEN = 500
-        private const val STATUS_MAX = 80
+
+        /** The longest status line (characters): the first line of its text, cut. */
+        internal const val STATUS_MAX = 80
+
+        /** The longest pause `sleep` takes (milliseconds). */
+        const val SLEEP_MAX_MS = 5_000L
 
         /** How often one run can change a value it gives shaders. */
         private const val MAX_GIVES_PER_RUN = 40

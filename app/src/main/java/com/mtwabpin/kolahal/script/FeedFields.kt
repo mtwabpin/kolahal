@@ -1,8 +1,9 @@
-// LAST_UPDATED: [2026-12-03 Thu 23:45]
+// LAST_UPDATED: [2026-12-21 Mon 13:51]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
 import com.mtwabpin.kolahal.data.takeWhole
+import com.mtwabpin.kolahal.widgets.WidgetJson
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.time.LocalDateTime
 import java.time.ZoneOffset
@@ -17,8 +18,8 @@ object FeedFields {
     /** A picture the feed names, with the size it declares, if any. */
     data class Picture(val url: String, val width: Int? = null, val height: Int? = null)
 
-    /** The longest picture or icon address kept. */
-    private const val MAX_URL = 2000
+    /** The longest picture or icon address kept: as long as a widget's link. */
+    private const val MAX_URL = WidgetJson.MAX_LINK
 
     /** A picture declared this small or smaller is an avatar or a tracking pixel, not a preview. */
     private const val TINY = 64
