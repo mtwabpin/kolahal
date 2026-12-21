@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:48]
+// LAST_UPDATED: [2026-12-21 Mon 20:05]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -74,7 +74,8 @@ private val BOLD_LINE = 44.dp
 
 /**
  * Bold's list: the title small in the role's color with "+3 more" at its end, the first row (or
- * the list's lead) large, then as many rows as fit as plain lines. Every row keeps its own tap.
+ * the list's lead) large, then as many rows as fit as plain lines: as many as the first row leaves
+ * room for as it is drawn ([boldFirstDp]), so a short first row leaves room for more. Every row keeps its own tap.
  * Rows with a range have a bar ([boldBars]): a line before its end text, the first row at the end
  * of its second line, all in one column. The card's badge is at the title's end, before "+3 more",
  * where the title leaves it room. In a large card the first row has its picture ([RowPictures.BOLD_DP])
@@ -93,10 +94,16 @@ private fun BoldRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widge
     val rest = if (first != null) spec.items.drop(1) else spec.items
     val lineStyle = type.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
     val endStyle = type.labelMediumEmphasized
+    // A large card's first row: a size under the lead's, so a long one wraps less, and leaves room for the lines.
+    val firstStyle = boldValueStyle(if (box == WidgetSizes.Box.LARGE) BOLD_FIRST_SP.sp else 20.sp, FontWeight.ExtraBold)
+        .copy(lineHeight = 1.05.em, fontFeatureSettings = null)
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        // The lead row gets room for two lines and its second line: the rows fit under that.
+        // The lines fit under the title and the first row as it is drawn: its words on one or two
+        // lines, and its second line. A lead keeps its room for the value and its label.
+        val firstDp = if (box != WidgetSizes.Box.LARGE) 0 else boldFirstDp(first, lead, maxWidth, firstStyle)
+        val titleDp = linesDp(type.labelMediumEmphasized)
         val lines =
-            if (box == WidgetSizes.Box.LARGE) ((maxHeight - 16.dp - 82.dp) / BOLD_LINE).toInt()
+            if (box == WidgetSizes.Box.LARGE) ((maxHeight.value.toInt() - titleDp - firstDp) / BOLD_LINE.value.toInt())
                 .coerceIn(0, rest.size) else 0
         val more = rest.size - lines
         if (box == WidgetSizes.Box.SMALL) UndoCorner(role) {
@@ -190,10 +197,7 @@ private fun BoldRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widge
                         }
                         RowText(
                             rowText(first.title),
-                            style = boldValueStyle(
-                                if (large) 26.sp else 20.sp,
-                                FontWeight.ExtraBold
-                            ).copy(lineHeight = 1.05.em, fontFeatureSettings = null).struck(firstStruck),
+                            style = firstStyle.struck(firstStruck),
                             color = if (firstStruck) c.muted else c.content,
                             maxLines = if (large) 2 else 1,
                             overflow = TextOverflow.Ellipsis,
@@ -327,6 +331,33 @@ private fun BoldRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widge
 
 /** The room after Bold's first row's picture, in dp. */
 private const val BOLD_PICTURE_GAP = 12
+
+/** The size of Bold's first row in a large card, in sp: a step under the 26 it had, so a long one wraps less. */
+private const val BOLD_FIRST_SP = 22
+
+/** What Bold's lead (a list's [WidgetSpec.Lead]) takes in a large card, its value and its label, in dp. */
+private const val BOLD_LEAD_DP = 82
+
+/**
+ * How tall Bold's [first] row is in a large card [width] wide, in dp, as [BoldRows] draws it: 8 dp
+ * over it, then its words in [style] on up to two lines (after its checkbox or dot, and its picture)
+ * with its second line under them, at least a line's height ([BOLD_LINE]). With a [lead] and no first
+ * row, the lead's room ([BOLD_LEAD_DP]).
+ */
+@Composable
+private fun boldFirstDp(first: WidgetSpec.Row?, lead: WidgetSpec.Lead?, width: Dp, style: TextStyle): Int {
+    if (first == null) return if (lead != null) BOLD_LEAD_DP else 0
+    val type = MaterialTheme.typography
+    val mark = when {
+        first.done == null -> 0f
+        LocalDoneMark.current == DoneMark.DOT -> DoneDots.DOT_DP + 8f
+        else -> 18f + 8f
+    }
+    val picture = if (first.hasPicture) (RowPictures.BOLD_DP + BOLD_PICTURE_GAP).toFloat() else 0f
+    val words = textDp(rowText(first.title), style, (width.value - mark - picture).toInt(), maxLines = 2)
+    val second = if (first.detail != null || first.trailing != null) 4 + linesDp(type.bodySmall) else 0
+    return 8 + maxOf(BOLD_LINE.value.toInt(), words + second)
+}
 
 /**
  * What Bold's list draws of its bars and its first row's picture ([boldBars]): the [bars], whether

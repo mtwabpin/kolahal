@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-29 Sun 13:35]
+// LAST_UPDATED: [2026-12-21 Mon 20:05]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -170,7 +170,7 @@ class RangeBarsTest {
 
     /**
      * Each look draws a bar for each row it shows, at 4×2 and at 2×2, all in one column. Bold shows
-     * its first row large, with its bar at the end of its second line, and one line under it.
+     * its first row large, with its bar at the end of its second line, and two lines under it.
      */
     @Test
     fun eachLookDrawsItsBarsInOneColumn() {
@@ -178,7 +178,7 @@ class RangeBarsTest {
             show(Card(forecast, look, width, square))
             val bars = bars()
             val at = "$look, ${width.value.toInt()} dp wide"
-            assertEquals(at, if (look == WidgetLook.BOLD) 2 else 3, bars.size)
+            assertEquals(at, 3, bars.size)
             for (b in bars) {
                 assertEquals("$at: one start", bars[0].left, b.left, 1f)
                 assertEquals("$at: one length", bars[0].width, b.width, 1f)
@@ -187,32 +187,27 @@ class RangeBarsTest {
                 "$at: a bar of ${bars[0].width / density} dp",
                 bars[0].width / density >= WidgetWords.RANGE_MIN_DP - 0.5f
             )
-            // Bold's first row has its numbers in its second line, and Monday is under "+1 more".
-            val texts = if (look == WidgetLook.BOLD) listOf(
-                "Sat",
-                "22–31°",
-                "Sun",
-                "21–30°"
-            ) else listOf("Sat", "Sun", "Mon", "22–31°", "21–30°", "20–27°")
+            // Bold's first row has its numbers in its second line.
+            val texts = listOf("Sat", "Sun", "Mon", "22–31°", "21–30°", "20–27°")
             for (text in texts) assertFalse("$at: $text is cut", cut(text))
         }
     }
 
     /**
-     * A 2×2 Plain card has no room for the bars beside the icons: its rows have 8 dp at their ends,
-     * not 12, and the icons give way. A narrower card has no room for a bar at all: it keeps its
+     * A 2×2 Plain card has no room for the bars beside the icons: the icons give way. The rows have
+     * no tile, so their words start at the card's 16 dp. A narrower card has no room for a bar at all: it keeps its
      * icons, and the rows are as they were.
      */
     @Test
     fun theIconsGiveWayFirstThenTheBars() {
         show(Card(forecast, WidgetLook.PLAIN, square, square))
         assertEquals(3, bars().size)
-        // The card's 16 dp and the row's 8 dp: no icon in front.
-        assertEquals(24f, startOf("Sat"), 1f)
+        // The card's 16 dp: no icon in front.
+        assertEquals(16f, startOf("Sat"), 1f)
         show(Card(forecast, WidgetLook.PLAIN, 150.dp, square))
         assertEquals(0, bars().size)
-        // The card's 16 dp, the row's 12 dp and the icon's 28 dp.
-        assertEquals(56f, startOf("Sat"), 1f)
+        // The card's 16 dp and the icon's 28 dp.
+        assertEquals(44f, startOf("Sat"), 1f)
         assertFalse(cut("22–31°"))
     }
 

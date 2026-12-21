@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:53]
+// LAST_UPDATED: [2026-12-21 Mon 20:05]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -33,7 +33,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -140,13 +139,11 @@ internal fun AgendaBody(spec: WidgetSpec.Agenda, onTap: ((WidgetTap) -> Unit)?, 
     }
     val color = roleColor(spec.base)
     val muted = lookColors().muted
-    // Tonal puts each event on a tile of its own, 2 dp from the next, as a list's rows are.
-    val tile = if (look == WidgetLook.TONAL) lookColors().tile else null
-    // A day's heading is small text: in the card's color, darker where it would be faint on the
-    // card or its tile ([smallInk]).
+    // The events are in the one card, as a list's rows are: no tile each, a hairline between two ([cardRowLine]).
+    val hairline = cardRowLine(color, look)
+    // A day's heading is small text: in the card's color, darker where it would be faint on the card ([smallInk]).
     val card = lookColors(look, color).card
-    val heading = smallInk(color, tile?.compositeOver(card) ?: card)
-    val gapDp = if (tile != null) ROW_GAP_DP else 0
+    val heading = smallInk(color, card)
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val narrow = maxWidth < AGENDA_NARROW
         val places = maxWidth >= AGENDA_PLACES
@@ -154,18 +151,17 @@ internal fun AgendaBody(spec: WidgetSpec.Agenda, onTap: ((WidgetTap) -> Unit)?, 
         val heightDp = maxHeight.value.toInt()
         val total = days.sumOf { it.lines.size }
         val moreDp = AGENDA_MORE_DP
-        // Each row takes its gap too, and the last one has none after it. On a plugin's page, every
-        // event: the card is as tall as they need ([pageAgendaDp]).
+        // On a plugin's page, every event: the card is as tall as they need ([pageAgendaDp]).
         val shown = if (LocalOnPage.current) total else WidgetWords.agendaShown(
             days.map { it.lines.size },
-            heightDp + gapDp,
+            heightDp,
             headedDp - rowDp,
-            rowDp + gapDp,
+            rowDp,
             moreDp
         )
         // The time column is as wide as the longest time in this form, so the titles line up.
         val timeWidth = if (clock24) 48.dp else 68.dp
-        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(gapDp.dp)) {
+        Column(Modifier.fillMaxSize()) {
             var left = shown
             var usedDp = 0
             var n = 0
@@ -173,13 +169,13 @@ internal fun AgendaBody(spec: WidgetSpec.Agenda, onTap: ((WidgetTap) -> Unit)?, 
                 if (left <= 0) break
                 val lines = day.lines.take(left)
                 left -= lines.size
-                usedDp += headedDp + (lines.size - 1) * rowDp + lines.size * gapDp
+                usedDp += headedDp + (lines.size - 1) * rowDp
                 // Each day by its name and each event by its title and start, so events that come,
                 // go or move slide to their places.
                 val keys = rowKeys(lines.map { it.event.title to it.event.starts })
                 key(day.label) {
                     lines.forEachIndexed { i, line ->
-                        val back = tile?.let { it to segmentShape(n, shown) }
+                        val back = Modifier.cardRowLine(n, hairline)
                         n++
                         key(keys[i]) {
                             MovingRow() {
@@ -289,7 +285,7 @@ private fun DayHeading(label: String, color: Color, heightDp: Int) {
  * when [places]. A day's first event has the day's [heading] at its top, inside its row.
  * A [narrow] row has the time under the title and no dot. An event with a tap takes the press
  * before the card does, so it hands a long-press on to the card, as a list's row does.
- * With [tile] (Tonal) the row is on a tile of that color and shape, its text inside the tile's padding.
+ * [rule] is its hairline over it ([cardRowLine]), in Plain and Tonal alike: the events are in the one card.
  */
 @Composable
 private fun AgendaRow(
@@ -299,7 +295,7 @@ private fun AgendaRow(
     narrow: Boolean,
     timeWidth: Dp,
     onTap: ((WidgetTap) -> Unit)?,
-    tile: Pair<Color, Shape>? = null,
+    rule: Modifier = Modifier,
     heading: (@Composable () -> Unit)? = null,
 ) {
     val type = MaterialTheme.typography
@@ -307,18 +303,12 @@ private fun AgendaRow(
     val event = line.event
     val color = event.color?.let { colorOf(it) }
     val press = Modifier.eventPress(event, onTap)
-    // Small corners: a larger one would cut the first letter of a heading at the row's top.
-    val back = if (tile != null) {
-        Modifier
-            .clip(tile.second)
-            .background(tile.first)
-            .then(press)
-            .padding(horizontal = 12.dp, vertical = if (heading != null) 3.dp else 0.dp)
-    } else {
-        Modifier
-            .clip(RoundedCornerShape(6.dp))
-            .then(press)
-    }
+    // Small corners: a larger one would cut the first letter of a heading at the row's top. A day's
+    // first row has a little room over its heading, under the hairline.
+    val back = rule
+        .clip(RoundedCornerShape(6.dp))
+        .then(press)
+        .padding(top = if (heading != null) 3.dp else 0.dp)
     Column(
         Modifier
             .fillMaxWidth()

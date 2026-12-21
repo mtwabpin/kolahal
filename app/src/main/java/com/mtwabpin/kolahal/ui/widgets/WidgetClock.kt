@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 16:45]
+// LAST_UPDATED: [2026-12-21 Mon 20:05]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -181,7 +181,7 @@ internal fun ClockBody(
         WidgetLook.SHAPE -> return ShapeClock(times, ::time, zone, now, box, roleColor(spec.base), badge)
         else -> {}
     }
-    val tile = lookColors().tile
+    val hairline = cardRowLine(roleColor(spec.base))
     val type = MaterialTheme.typography
     val nameStyle = type.titleMediumEmphasized
     // A row this tall has the place's name over its difference, at the phone's font size.
@@ -242,21 +242,20 @@ internal fun ClockBody(
             )
 
             else -> {
-                val gap = ROW_GAP_DP
-                val rows = WidgetWords.clockRows(times.size, height, gap)
-                val row = ((height + gap) / rows - gap).coerceIn(WidgetWords.CLOCK_ROW_DP, 48)
-                // The time gets up to half the width inside the row's padding. The place's name has the rest.
-                val size = WidgetWords.clockTextDp((width - 24) / 2, chars, minOf(row * 3 / 5, 24))
-                Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(gap.dp)) {
+                // The places are in the one card, as a list's rows are: no tile each, a hairline
+                // between two ([cardRowLine]).
+                val rows = WidgetWords.clockRows(times.size, height)
+                val row = (height / rows).coerceIn(WidgetWords.CLOCK_ROW_DP, 48)
+                // The time gets up to half the width. The place's name has the rest.
+                val size = WidgetWords.clockTextDp(width / 2, chars, minOf(row * 3 / 5, 24))
+                Column(Modifier.fillMaxSize()) {
                     times.take(rows).forEachIndexed { i, time ->
                         key(i) {
                             Row(
                                 Modifier
                                     .fillMaxWidth()
                                     .height(row.dp)
-                                    .clip(segmentShape(i, rows))
-                                    .background(tile)
-                                    .padding(horizontal = 12.dp),
+                                    .cardRowLine(i, hairline),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Box(

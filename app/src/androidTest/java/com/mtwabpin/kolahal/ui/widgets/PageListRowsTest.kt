@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 16:47]
+// LAST_UPDATED: [2026-12-21 Mon 20:05]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -104,7 +104,7 @@ class PageListRowsTest {
         )
         val pairings = pitch("Keymer – Giri", "Le – Niemann")
         assertEquals("a pairing's row ($pairings dp) and a board's ($boards dp)", boards, pairings, 0.5f)
-        assertTrue("a pairing's row is $pairings dp with its gap", pairings >= TAP_ROW_DP + ROW_GAP_DP - 0.5f)
+        assertTrue("a pairing's row is $pairings dp", pairings >= TAP_ROW_DP - 0.5f)
     }
 
     private companion object {

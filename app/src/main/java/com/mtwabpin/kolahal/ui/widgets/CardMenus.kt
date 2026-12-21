@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-18 Fri 16:06]
+// LAST_UPDATED: [2026-12-21 Mon 20:05]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -14,6 +14,7 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
@@ -217,13 +218,15 @@ internal fun CardButton(slot: CardButtonSlot, modifier: Modifier = Modifier) {
  * in [role]) and, at the line's end, the card's button ([CardButton]) when it has one. With the
  * button the badge follows the name, and the line is as tall as the button. In the Todos card
  * ([DoneMark.DOT]) the line's end has Undo for a few seconds after a tick ([LocalListUndo]), in the
- * name's line height, so the rows under it stay where they are.
+ * name's line height, so the rows under it stay where they are. With [more] rows left out of a
+ * list under it, "+3 more" is at the line's end, before the button ([NamedRows]); a tap there opens
+ * the whole list ([opensList]).
  */
 @Composable
-internal fun NameLine(badge: String?, role: Color, modifier: Modifier = Modifier) {
+internal fun NameLine(badge: String?, role: Color, modifier: Modifier = Modifier, more: Int = 0) {
     val button = LocalCardButton.current
     val undoes = LocalDoneMark.current == DoneMark.DOT
-    if (button == null && !undoes) {
+    if (button == null && !undoes && more <= 0) {
         if (badge != null) BadgedLine(badge, role, modifier) { CardName() } else CardName(modifier)
         return
     }
@@ -236,6 +239,15 @@ internal fun NameLine(badge: String?, role: Color, modifier: Modifier = Modifier
             role,
             MaterialTheme.typography.labelMediumEmphasized,
             Modifier.padding(start = 12.dp)
+        )
+        if (more > 0) Text(
+            "+$more more",
+            style = MaterialTheme.typography.labelMedium,
+            color = lookColors().muted,
+            maxLines = 1,
+            modifier = Modifier
+                .opensList()
+                .padding(start = 8.dp)
         )
         if (button != null) CardButton(button)
     }

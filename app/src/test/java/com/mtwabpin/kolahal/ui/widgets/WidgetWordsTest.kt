@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 16:45]
+// LAST_UPDATED: [2026-12-21 Mon 20:05]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -2042,15 +2042,19 @@ class WidgetWordsTest {
         assertEquals(2, WidgetWords.agendaShown(listOf(2, 1), 136, headed - row, row, 20))
     }
 
-    /** A short list fills its card: its rows share the height, up to 56 dp. A list with rows left out keeps its rows' height. */
+    /** A list fills its card: the rows drawn share the height, up to 56 dp, less a "+3 more" line under them. */
     @Test
     fun rowsThatAllFitShareTheHeight() {
         // Three rows of a forecast in a 2x2 card's 136 dp: each gets a third, less the gaps.
         assertEquals(44f, WidgetWords.rowHeight(3, 3, 136f, 32, gapDp = 2), 0.01f)
         // Never more than 56 dp: one row in a tall card.
         assertEquals(56f, WidgetWords.rowHeight(1, 1, 300f, 32, gapDp = 2), 0f)
-        // Rows left out: the room is for "+3 more", and each row stays as it is.
-        assertEquals(44f, WidgetWords.rowHeight(8, 3, 138f, 44, gapDp = 2), 0f)
+        // Rows left out, "+5 more" at the end of the name line: three todos share a 2x2 card's 140 dp.
+        assertEquals(140f / 3, WidgetWords.rowHeight(8, 3, 140f, 44), 0.01f)
+        // With the "+5 more" line under them, its 20 dp is kept.
+        assertEquals(46f, WidgetWords.rowHeight(8, 3, 158f, 44, moreDp = 20), 0.01f)
+        // All shown: no room is kept for a line that isn't there.
+        assertEquals(46f, WidgetWords.rowHeight(3, 3, 138f, 44, moreDp = 20), 0.01f)
         // Never under the least height, as for a tap row in too little room.
         assertEquals(44f, WidgetWords.rowHeight(1, 1, 30f, 44), 0f)
         assertEquals(32f, WidgetWords.rowHeight(0, 0, 138f, 32), 0f)

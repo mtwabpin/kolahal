@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 16:47]
+// LAST_UPDATED: [2026-12-21 Mon 20:05]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -14,14 +14,14 @@ import org.junit.Test
 /** A list on a plugin's page is as tall as its rows, whatever its size ([pageListDp], [rowsDp]). */
 class PageListTest {
     @Test
-    fun rowsAreAsTallAsTheirHeightsAndTheGapsBetweenThem() {
+    fun rowsAreAsTallAsTheirHeights() {
         assertEquals(0, rowsDp(emptyList()))
         assertEquals(44, rowsDp(listOf(44)))
-        // 12 rows of 44 dp with 2 between two: taller than a 4x4 card, which keeps no floor on a page.
-        assertEquals(550, rowsDp(List(12) { 44 }))
+        // 12 rows of 44 dp, touching with a hairline between two: taller than a 4x4 card, which keeps no floor on a page.
+        assertEquals(528, rowsDp(List(12) { 44 }))
         // Two rows of 32 dp: far less than a 4x2 card.
-        assertEquals(66, rowsDp(List(2) { 32 }))
-        assertEquals(44 + 2 + 64 + 2 + 32, rowsDp(listOf(44, 64, 32)))
+        assertEquals(64, rowsDp(List(2) { 32 }))
+        assertEquals(44 + 64 + 32, rowsDp(listOf(44, 64, 32)))
     }
 
     @Test

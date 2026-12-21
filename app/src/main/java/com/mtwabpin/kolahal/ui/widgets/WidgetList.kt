@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:46]
+// LAST_UPDATED: [2026-12-21 Mon 20:05]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -7,7 +7,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -36,7 +35,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -81,23 +80,23 @@ private const val MORE_DP = 20
  * `list`: as many rows as fit, then "+3 more", with its [WidgetSpec.Lead] over them when it has one.
  * On a plugin's page ([LocalOnPage]), every row in the large layout: the card is as tall as they
  * need ([pageListDp]), and an empty list as tall as its words.
- * - Each row is in a lightly tinted container: large corners at the ends of the list, small ones
- *   between rows, and [ROW_GAP_DP] between two ([segmentShape]).
+ * - The rows are in the one card, with no tile each: they touch, with a hairline between two
+ *   ([cardRowLine]), and their words reach the card's content edges.
  * - A row is 44 dp tall when it can be tapped or has a second line, and 32 dp otherwise; on a
  *   plugin's page every one-line row is 44 dp, tap or none, so the lists there share one row height
  *   ([listRowLeastDp]). A tap row is a little under the 48 dp of a button: a list is read more than
  *   it is tapped, and a 4x2 card then shows three rows. With a larger font a row is as tall as its
  *   lines ([WidgetWords.textRowDp]).
- * - When every row fits, the rows grow to share the height evenly, up to 56 dp
- *   ([WidgetWords.rowHeight]). Three days of a forecast then fill a 2x2 card. Rows under a lead
+ * - The rows drawn grow to share the height evenly, up to 56 dp ([WidgetWords.rowHeight]), so
+ *   they fill the card: three days of a forecast fill a 2x2 card, and so do three of five todos. Rows under a lead
  *   keep their height, as the mockup's Reminders card has them, and so do rows on a page.
  * - A narrow list (under 200 dp) leaves the second lines out.
  * - Rows with a range have a bar between their words and their trailing text ([RangeBars]).
  * - A row's texts draw their tags (`fmt.tag`) as chips ([RowText]), and the titles of rows without
  *   a checkbox line up, whether a row has a mark in front or not ([rowLeadDp]).
- * - "+3 more" is the line under the rows.
- * - A large list has the card's name over its rows ([CardName]): "Groceries". The card's button
- *   is at the end of that line ([NameLine]); a list without the line has no button.
+ * - A large list has the card's name over its rows ([CardName]): "Groceries", with "+3 more" at
+ *   the end of that line ([NamedRows]). The card's button is at the end of that line too
+ *   ([NameLine]); a list without the line has no button. Elsewhere "+3 more" is the line under the rows.
  * - The lead: in a large box, the big value and its label over the rows. A small or a wide box
  *   has room for the lead alone.
  * - The card's badge ([shownBadge]): at the end of the name line in a large box, else at the end
@@ -134,21 +133,7 @@ internal fun RowsBody(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widg
             QuietLine(spec.empty ?: WidgetWords.NOTHING, small = box == WidgetSizes.Box.SMALL)
         }
         look.untitled() -> RowsLook(spec, box, onTap, look)
-        lead == null && box == WidgetSizes.Box.LARGE -> Column(Modifier.fillMaxSize()) {
-            NameLine(badge, role, Modifier.padding(bottom = 8.dp))
-            Box(
-                Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-            ) {
-                RowList(
-                    spec.items,
-                    onTap,
-                    roleColor(spec.base),
-                    pictures = RowPictures.shape(spec.avatars)
-                )
-            }
-        }
+        lead == null && box == WidgetSizes.Box.LARGE -> NamedRows(spec, onTap, badge, role)
 
         lead == null -> UndoCorner(role) { RowList(spec.items, onTap, roleColor(spec.base), badge = badge) }
         box != WidgetSizes.Box.LARGE -> {
@@ -182,6 +167,70 @@ internal fun RowsBody(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widg
         }
     }
 }
+
+/** The room under a large list's name line, over its rows, in dp ([NamedRows]). */
+private const val NAME_GAP_DP = 8
+
+/**
+ * A large list with no lead, under its name line ([NameLine]), as Plain and Tonal draw it: the rows
+ * fill the room under the line, as many as fit, and "+3 more" is at the end of the name line, so it
+ * takes no room of the rows' own. On a plugin's page every row shows, under the line as tall as its
+ * words ([pageNameDp]).
+ */
+@Composable
+private fun NamedRows(spec: WidgetSpec.Rows, onTap: ((WidgetTap) -> Unit)?, badge: String?, role: Color) {
+    val pictures = RowPictures.shape(spec.avatars)
+    if (LocalOnPage.current) {
+        Column(Modifier.fillMaxSize()) {
+            NameLine(badge, role, Modifier.padding(bottom = NAME_GAP_DP.dp))
+            Box(
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+            ) { RowList(spec.items, onTap, role, pictures = pictures) }
+        }
+        return
+    }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        // The name line is as tall as a badge, or as the card's button: the rows have the rest, so the
+        // count of rows left out is known before they are drawn.
+        val nameDp = nameLineDp()
+        val roomDp = maxHeight.value.toInt() - nameDp - NAME_GAP_DP
+        val shown = listShown(spec.items, maxWidth.value, roomDp, moreDp = 0)
+        Column(Modifier.fillMaxSize()) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(nameDp.dp),
+                contentAlignment = Alignment.CenterStart
+            ) { NameLine(badge, role, more = spec.items.size - shown) }
+            Spacer(Modifier.height(NAME_GAP_DP.dp))
+            Box(
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+            ) { RowList(spec.items, onTap, role, pictures = pictures, moreDp = 0) }
+        }
+    }
+}
+
+/**
+ * How many of [items] a list [widthDp] wide and [heightDp] tall draws on the widgets page
+ * ([RowList]), with [moreDp] kept for a "+3 more" line under them (0 where it is elsewhere).
+ */
+@Composable
+private fun listShown(items: List<WidgetSpec.Row>, widthDp: Float, heightDp: Int, moreDp: Int): Int {
+    val rowDp = listRowDp(items, listDetails(items, widthDp), page = false)
+    return WidgetWords.rowsShown(items.size, heightDp, rowDp, moreDp)
+}
+
+/**
+ * How tall a large list's name line is on the widgets page, in dp ([NameLine]): as tall as a badge,
+ * or as the card's 40 dp button.
+ */
+@Composable
+internal fun nameLineDp(): Int =
+    maxOf(linesDp(MaterialTheme.typography.labelMedium) + 2, if (LocalCardButton.current != null) 40 else 0)
 
 /**
  * A list's lead: the value big, its unit small, and the label under them. The card's [badge], in
@@ -261,10 +310,14 @@ internal fun listRowLeastDp(items: List<WidgetSpec.Row>, details: Boolean, page:
 /**
  * A list's rows, as many as fit the box, then "+3 more" ([RowsBody]); on a plugin's page
  * ([LocalOnPage]), every row, each as tall as its title's one or two lines ([pageRows]). With
- * [fill], rows that all fit share the box's height, but not on a page. [role] is the card's color,
- * for the bars of rows with a range. The card's [badge] is on the first row ([ListRow]). With [pictures]
- * (a large box's), rows with an `image` have it at their start in that shape, and rows with an `app`
- * its icon, as big as the rows' height lets it be ([RowPictures.plainDp]).
+ * [fill], the rows drawn share the box's height (up to [WidgetWords.ROW_MAX_DP] each), less the
+ * "+3 more" line, but not on a page. [role] is the card's color, for the bars of rows with a range.
+ * The card's [badge] is on the first row ([ListRow]). With [pictures] (a large box's), rows with an
+ * `image` have it at their start in that shape, and rows with an `app` its icon, as big as the rows'
+ * height lets it be ([RowPictures.plainDp]). With [moreDp] 0, "+3 more" is elsewhere (the name
+ * line's end, [NamedRows]) and the rows take all the room.
+ *
+ * The rows are in the one card, touching, with a hairline between two ([cardRowLine]).
  */
 @Composable
 private fun RowList(
@@ -273,35 +326,38 @@ private fun RowList(
     role: Color,
     fill: Boolean = true,
     badge: String? = null,
-    pictures: Shape? = null
+    pictures: Shape? = null,
+    moreDp: Int = MORE_DP,
 ) {
     val all = LocalOnPage.current
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val details = listDetails(items, maxWidth.value)
         val rowDp = listRowDp(items, details, all)
         val heightDp = maxHeight.value.toInt()
-        val shown = if (all) items.size else WidgetWords.rowsShown(items.size, heightDp, rowDp, MORE_DP, ROW_GAP_DP)
+        val shown = if (all) items.size else WidgetWords.rowsShown(items.size, heightDp, rowDp, moreDp)
         val more = items.size - shown
-        // All rows drawn: they share the height, so a short list fills the card. On a page the card is
-        // as tall as its rows ([pageListDp]), so each keeps its own height.
+        val moreLine = moreDp > 0 && WidgetWords.showsMore(items.size, shown, heightDp, rowDp, moreDp)
+        // The rows drawn share the height, so they fill the card. On a page the card is as tall as its
+        // rows ([pageListDp]), so each keeps its own height.
         val rowHeight = if (fill && !all) WidgetWords.rowHeight(
             items.size,
             shown,
             maxHeight.value,
             rowDp,
-            ROW_GAP_DP
+            moreDp = if (moreLine) moreDp else 0,
         ).dp else rowDp.dp
         val rows = items.take(shown)
         val picture = pictures?.takeIf { rows.any { it.hasPicture } }
             ?.let { RowPictureAt(RowPictures.plainDp(rowHeight.value, maxWidth.value).dp, it) }
-        val (bars, ends) = listBars(rows, maxWidth, details, picture?.side)
+        val bars = listBars(rows, maxWidth, details, picture?.side)
+        val line = cardRowLine(role)
         // The room in front of the titles, so they line up ([rowLeadDp]).
         val lead = rowLeadDp(rows, picture?.side?.value, iconWidth(rows, MaterialTheme.typography.titleMedium).value, LocalDoneMark.current).dp
         // On a page a title may take two lines, and its row grows with them ([pageRows]).
         val paged = if (all) pageRows(rows, maxWidth.value.toInt(), details, rowDp, picture?.side?.value?.toInt()) else null
         // Each row by its words, so rows that come, go or move slide to their places.
         val keys = rowKeys(rows.map { it.title })
-        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(ROW_GAP_DP.dp)) {
+        Column(Modifier.fillMaxSize()) {
             rows.forEachIndexed { i, row ->
                 key(keys[i]) {
                     MovingRow() {
@@ -309,10 +365,9 @@ private fun RowList(
                             row,
                             paged?.get(i)?.heightDp?.dp ?: rowHeight,
                             details,
-                            segmentShape(i, shown),
+                            Modifier.cardRowLine(i, line),
                             onTap,
                             bars,
-                            ends,
                             role,
                             badge.takeIf { i == 0 },
                             picture,
@@ -322,7 +377,7 @@ private fun RowList(
                     }
                 }
             }
-            if (WidgetWords.showsMore(items.size, shown, heightDp, rowDp, MORE_DP, ROW_GAP_DP)) {
+            if (moreLine) {
                 // With [LocalListOpen], the line's whole width opens the list. Its touches reach 48 dp
                 // (Compose's minimum), more than the line is tall.
                 val open = LocalListOpen.current
@@ -354,7 +409,7 @@ internal const val TAP_ROW_DP = 44
 /** The height of a list's one-line row with no tap or menu on the widgets page, in dp ([listRowLeastDp]). */
 internal const val PLAIN_ROW_DP = 32
 
-/** The room between two rows of a list or of a clock, in dp. */
+/** The room between two rows of the Next look's list ([OwnDesigns]), in dp. A list's rows in one card touch ([cardRowLine]). */
 internal const val ROW_GAP_DP = 2
 
 /**
@@ -415,8 +470,8 @@ internal fun pageNameDp(base: WidgetBase): Int {
 internal fun pageFootDp(base: WidgetBase): Int =
     if (base.note != null || base.footer != null) 4 + linesDp(MaterialTheme.typography.labelMedium) else 0
 
-/** How tall rows of the heights [rowDps] are in a list, in dp, with [ROW_GAP_DP] between two. Pure. */
-internal fun rowsDp(rowDps: List<Int>): Int = if (rowDps.isEmpty()) 0 else rowDps.sum() + (rowDps.size - 1) * ROW_GAP_DP
+/** How tall rows of the heights [rowDps] are in a list, in dp: they touch, with a hairline between two ([cardRowLine]). Pure. */
+internal fun rowsDp(rowDps: List<Int>): Int = rowDps.sum()
 
 /**
  * The room in front of the titles of a Plain or Tonal list's [rows] that have no checkbox, in dp, so
@@ -463,8 +518,11 @@ internal const val PAGE_TITLE_LINES = 2
 /** The room over and under a row's lines where its title takes two, in dp: what a 44 dp row with a second line has. */
 private const val ROW_LINES_PAD_DP = 4
 
-/** What a row's checkbox takes at its start, with its sides, in dp ([RowCheck]). */
-private const val CHECK_DP = 34f
+/** The room after a row's checkbox, in dp ([RowCheck]). */
+private const val CHECK_GAP_DP = 8
+
+/** What a row's checkbox takes at its start, with the room after it, in dp ([RowCheck]): the row has no tile, so the box is at its edge. */
+private const val CHECK_DP = 18f + CHECK_GAP_DP
 
 /**
  * The height of a row on a plugin's page, in dp: [rowDp], the list's own row height, where its title
@@ -479,7 +537,7 @@ internal fun pageRowDp(rowDp: Int, lines: Int, titleDp: Int, detailDp: Int): Int
  * are [rowDp] tall ([listRowDp]): [RowList] draws them so, and [pageListDp] counts them so.
  * - A title takes a second line where one is too short, and a third is cut with "…"
  *   ([PAGE_TITLE_LINES]). Its row is as tall as its lines ([pageRowDp]).
- * - A title has the room [ListRow] leaves it: the row less its ends, its checkbox, the room in
+ * - A title has the room [ListRow] leaves it: the row less its checkbox, the room in
  *   front of the list's titles ([rowLeadDp]) or after its checkbox its picture ([pictureDp], where
  *   the list has pictures) or icon, and its trailing text, which gives the title up to half the row
  *   where both don't fit ([trailingShare]).
@@ -511,7 +569,7 @@ private fun pageRows(rows: List<WidgetSpec.Row>, widthDp: Int, details: Boolean,
                 row.icon != null -> iconDp + 10f
                 else -> 0f
             }
-            val room = widthDp - (if (checked(row, doneMark)) CHECK_DP else ROW_PAD.value) - ROW_PAD.value - mark
+            val room = widthDp - (if (checked(row, doneMark)) CHECK_DP else 0f) - mark
             // The trailing text with the 8 dp before it, as wide as it is where it fits ([trailingShare]).
             val trailing = row.trailing?.let { oneLine(widgetText(it, tags = true), trailingStyle) + 8f } ?: 0f
             val taken = if (trailing <= room) trailing else room - minOf(oneLine(title, titleStyle), room / 2f)
@@ -566,7 +624,27 @@ internal data class RowPictureAt(val side: Dp, val shape: Shape)
 internal fun segmentColor(): Color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f)
 
 /**
- * One row of a list, in its container of [shape]. Its color is on its icon, or else on a dot at
+ * The hairline between two rows of a list in one card, in Plain and Tonal ([Modifier.cardRowLine]):
+ * thin and quiet, the text color faint over the card. On Tonal's tinted card it shows the tint
+ * through it, a little lighter. [role] is the card's color.
+ */
+@Composable
+internal fun cardRowLine(role: Color, look: WidgetLook = LocalWidgetLook.current): Color =
+    if (look == WidgetLook.TONAL) lookColors(look, role).tile
+    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)
+
+/**
+ * The one way Plain and Tonal draw a row of a list in its card: no tile of its own, and a hairline
+ * in [color] ([cardRowLine]) over every row but the first ([index] 0). A list, an agenda's events,
+ * a clock's places all draw their rows so: the rows belong to the card.
+ */
+internal fun Modifier.cardRowLine(index: Int, color: Color): Modifier =
+    if (index == 0) this else drawBehind {
+        drawLine(color, Offset(0f, 0f), Offset(size.width, 0f), 1.dp.toPx())
+    }
+
+/**
+ * One row of a list, in the card with no tile of its own, under [line] (its hairline, [cardRowLine]). Its color is on its icon, or else on a dot at
  * its start. The text at its end is dim: the color says what the row is, not what its number is.
  * A row with a tap takes the press before the card does, so it hands a long-press on to the card
  * ([LocalCardLongPress]).
@@ -581,8 +659,8 @@ internal fun segmentColor(): Color = MaterialTheme.colorScheme.onSurface.copy(al
  *   through and dimmed, then fades out ([struck]). A tap on its words opens the todo ([rowPress]).
  *
  * With [bars], the row has its range's bar before its trailing text ([RangeSlot]). Without
- * [RangeBars.marks], its icon or its color's dot gives way to the bar. [ends] is the room at the
- * row's ends ([listBars]). [role] is the card's color: the bar's, when the row has none of its own.
+ * [RangeBars.marks], its icon or its color's dot gives way to the bar. Its words reach the card's
+ * content edges, as the name line over them does. [role] is the card's color: the bar's, when the row has none of its own.
  *
  * With [badge] (the card's, on the first row of a list with no name line over it), the badge is at
  * the end of the row's words, before its trailing text, where the words leave it room ([BadgedLine]).
@@ -605,10 +683,9 @@ private fun ListRow(
     row: WidgetSpec.Row,
     height: Dp,
     details: Boolean,
-    shape: Shape,
+    line: Modifier,
     onTap: ((WidgetTap) -> Unit)?,
     bars: RangeBars?,
-    ends: Dp,
     role: Color,
     badge: String? = null,
     picture: RowPictureAt? = null,
@@ -625,21 +702,19 @@ private fun ListRow(
     val struck = isStruck(done)
     val color = row.color?.let { colorOf(it) }
     val look = LocalWidgetLook.current
-    // Tonal has its rows in a lighter tint of its card, and its quiet text a little brighter.
+    // Tonal's quiet text is a little brighter, on its tinted card.
     val colors = lookColors(look, role)
     val muted = colors.muted
-    val tint = if (look == WidgetLook.TONAL) colors.tile else segmentColor()
     val press = rowPress(row, onTap)
     val marks = bars?.marks ?: true
     Row(
         Modifier
             .fillMaxWidth()
             .height(height)
+            // The hairline stays while a ticked row fades out: the next row's words keep their line.
+            .then(line)
             .struck(done)
-            .clip(shape)
-            .background(tint)
-            .then(press)
-            .padding(start = if (boxed) 0.dp else ends, end = ends),
+            .then(press),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val pictured = picture?.takeIf { row.hasPicture && marks }
@@ -647,7 +722,7 @@ private fun ListRow(
         if (boxed) RowCheck(
             done == true,
             color ?: scheme.primary,
-            Modifier.padding(start = 8.dp, end = 8.dp)
+            Modifier.padding(end = CHECK_GAP_DP.dp)
         )
         val mark: @Composable () -> Unit = {
             if (pictured != null) {
@@ -692,12 +767,12 @@ private fun ListRow(
             }
         }
         if (bars != null) {
-            // The row's tint is see-through: the ring around a value's dot has the tint over the card.
+            // The row is on the card: the ring around a value's dot has the card's color.
             RangeSlot(
                 row,
                 bars,
                 color ?: role,
-                tint.compositeOver(colors.card),
+                colors.card,
                 type.labelLarge,
                 muted
             )
@@ -799,21 +874,13 @@ internal fun Modifier.trailingShare(title: Int): Modifier = layout { measurable,
     layout(placeable.width, placeable.height) { placeable.place(0, 0) }
 }
 
-/** The room at the ends of a row of a Plain or Tonal list. */
-private val ROW_PAD = 12.dp
-
-/** The same, where the list's range bars need the room: a 2×2 card then has room for them. */
-private val RANGE_ROW_PAD = 8.dp
-
 /**
- * The bars of a Plain or Tonal list's [rows], in rows [width] wide ([RangeBars]), and the room at a
- * row's ends with them.
- * - A checkbox takes 34 dp from a row's start, and stays. An icon takes 28 dp more, a color's
+ * The bars of a Plain or Tonal list's [rows], in rows [width] wide ([RangeBars]). The rows have no
+ * tile, so their words reach the card's content edges, as the name line does.
+ * - A checkbox takes 26 dp from a row's start, and stays. An icon takes 28 dp more, a color's
  *   dot 18 and a [picture] its side and 10: those give way to the bars.
- * - Less room at the ends ([RANGE_ROW_PAD]) comes before the icons give way.
  * - On a plugin's page ([LocalOnPage]) the icons never give way: a list with no room for both has
  *   no bars.
- * - Without bars, the rows keep [ROW_PAD].
  */
 @Composable
 private fun listBars(
@@ -821,8 +888,8 @@ private fun listBars(
     width: Dp,
     details: Boolean,
     picture: Dp? = null
-): Pair<RangeBars?, Dp> {
-    if (rows.none { it.range != null }) return null to ROW_PAD
+): RangeBars? {
+    if (rows.none { it.range != null }) return null
     val type = MaterialTheme.typography
     val icon = iconWidth(rows, type.titleMedium) + 10.dp
     // A row's second line sits under its title, in the same column: it must fit too.
@@ -838,23 +905,17 @@ private fun listBars(
         dotted(r, doneMark) -> DoneDots.LEAD_DP.dp
         else -> 0.dp
     }
-
-    fun fit(ends: Dp): RangeBars? {
-        fun start(r: WidgetSpec.Row) = if (checked(r, doneMark)) CHECK_DP.dp else ends
-        val bare = rows.maxOf { start(it) }
-        return rangeBars(
-            rows,
-            room = width - ends - bare,
-            words = words,
-            trailing = trailing,
-            mark = rows.maxOf { start(it) + mark(it) } - bare)
-    }
-    fit(ROW_PAD)?.takeIf { it.marks }?.let { return it to ROW_PAD }
+    fun start(r: WidgetSpec.Row) = if (checked(r, doneMark)) CHECK_DP.dp else 0.dp
+    val bare = rows.maxOf { start(it) }
+    val bars = rangeBars(
+        rows,
+        room = width - bare,
+        words = words,
+        trailing = trailing,
+        mark = rows.maxOf { start(it) + mark(it) } - bare)
     // On a plugin's page the rows keep their icons and pictures (an app's icon says which app a row is):
     // the bars give way to them there.
-    val page = LocalOnPage.current
-    fit(RANGE_ROW_PAD)?.takeIf { it.marks || !page }?.let { return it to RANGE_ROW_PAD }
-    return null to ROW_PAD
+    return bars?.takeIf { it.marks || !LocalOnPage.current }
 }
 
 /**
