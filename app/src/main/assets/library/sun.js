@@ -1,7 +1,6 @@
 // sun.js — today's sunrise, sunset and day length (Open-Meteo, no key), and a page of the year.
 // @command
 // @desc Sunrise and sunset: sun | sun <city> | sun <lat> <lng> (city/coords are saved). gui sun opens a page with the year's day length
-// @connects api.open-meteo.com geocoding-api.open-meteo.com
 // @usage [<city>|<lat> <lng>|today [<city>|<lat> <lng>]]
 // @title Sunrise and sunset
 // @icon sun
@@ -11,6 +10,10 @@
 // @widget sky 2x2
 // @page today
 // @at 05:00
+// @connects geocoding-api.open-meteo.com api.open-meteo.com
+// @service Open-Meteo
+// @terms https://open-meteo.com/en/terms
+// @content data
 //
 // Usage:
 //   sun                  use the saved location
