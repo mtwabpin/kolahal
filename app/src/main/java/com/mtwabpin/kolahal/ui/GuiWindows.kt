@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 11:07]
+// LAST_UPDATED: [2026-12-21 Mon 13:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -22,8 +22,7 @@ import com.mtwabpin.kolahal.ui.usage.UsageActivity
  * One window for each. In the manifest each activity has a `taskAffinity` of its own and
  * `launchMode="singleTask"`: Android finds the task by its affinity and brings it to the front as it
  * was, and the activity gets the new intent ([android.app.Activity.onNewIntent]), so opening a window
- * again never makes a second one. Its card in Recents takes the activity's label (Notes, Todo, Reminders, Usage,
- * Feeds, Agenda).
+ * again never makes a second one. Its card in Recents takes the activity's label: the window's name.
  */
 object GuiWindows {
     /** The note the Notes window opens in its editor, by its id. */
