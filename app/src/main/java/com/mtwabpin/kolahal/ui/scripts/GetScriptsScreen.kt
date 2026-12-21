@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:20]
+// LAST_UPDATED: [2026-12-21 Mon 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -653,7 +653,8 @@ private fun SharedPage(
 
 /**
  * The sign that a list is being read, over its rows: Material's loading shape, in the middle. A
- * screen reader hears that something is in progress. Get more scripts and Sources use it.
+ * screen reader hears that something is in progress. Get more scripts, Get more shaders, Sources
+ * and Usage use it.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
