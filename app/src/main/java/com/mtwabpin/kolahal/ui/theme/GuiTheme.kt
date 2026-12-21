@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 15:20]
+// LAST_UPDATED: [2026-12-21 Mon 13:51]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.theme
 
@@ -102,8 +102,7 @@ fun schemeFrom(p: Palette): ColorScheme {
 
 /**
  * What goes on [color] in palette [p]: its background or its text, whichever has the more contrast
- * with it ([readableOn]). On a tie, the background on an accent and the text on a [container]: what
- * each had before.
+ * with it ([readableOn]). On a tie, the background on an accent and the text on a [container].
  */
 internal fun onColor(color: Color, p: Palette, container: Boolean = false): Color =
     if (container) readableOn(color, p.fg, p.bg) else readableOn(color, p.bg, p.fg)

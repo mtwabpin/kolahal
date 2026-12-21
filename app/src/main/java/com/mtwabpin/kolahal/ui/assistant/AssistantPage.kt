@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 10:19]
+// LAST_UPDATED: [2026-12-21 Mon 13:51]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.assistant
 
@@ -263,12 +263,9 @@ fun AssistantPage(config: Config, onSettings: () -> Unit, asker: Asker? = null, 
                     LaunchedEffect(showKey) {
                         if (showKey && session.items.isNotEmpty()) toEnd()
                     }
-                    // At its end, the thread stays there when it gets shorter or taller. A list keeps its first item
-                    // in place, so when the keyboard went down and the title row came back, the wait, or the end of an
-                    // answer, went below the edge with Scroll to the end over it. In the layout pass with the new
-                    // height, before the list measures, a list that was at its end (nothing more below: Scroll to the
-                    // end isn't shown) is asked for its last item, which it places at the bottom. Scrolled up to
-                    // read, the place is kept.
+                    // At its end, the thread stays at its end when its height changes: in the layout pass with the new
+                    // height, before the list measures, a list with nothing below is asked for its last item, which
+                    // it places at the bottom. Scrolled up, the place is kept.
                     val lastHeight = remember(list) { intArrayOf(0) }
                     LazyColumn(
                         Modifier

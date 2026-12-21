@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:42]
+// LAST_UPDATED: [2026-12-21 Mon 13:51]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
@@ -201,7 +201,7 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
     val feeds = listed?.filter { !it.removed }
     val on = feeds?.filter { it.enabled }
     val byId = remember(listed) { listed.orEmpty().associateBy { it.id } }
-    // The picked feed's id; null: All.
+    // The picked feed's id; null: All feeds.
     var picked by rememberSaveable { mutableStateOf<Long?>(null) }
     LaunchedEffect(asked) {
         if (asked != null) {
@@ -214,7 +214,7 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
     // Until the feeds are read, the picked one is taken as it is.
     val pick = if (on == null) picked else feed?.id
 
-    // Unread or All. Kept while the window is open, as the picked feed is; Unread at each open.
+    // Unread, All or Saved. Kept while the window is open, as the picked feed is; Unread at each open.
     var show by rememberSaveable { mutableStateOf(Show.UNREAD) }
     // Items read (with Unread) or no longer saved (with Saved) on the page: they stay in the list
     // until the pick or the filter changes.
