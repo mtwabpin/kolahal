@@ -591,7 +591,7 @@ class TodoStore private constructor(context: Context) {
     /**
      * Gives reminder [reminder] back to todo [todo], as it was before [release]: Undo of a delete on
      * the Reminders page. The todo has Remind me again. Nothing changes when the todo has no time
-     * now, or has a reminder again.
+     * now, has a reminder again, or is done: the reminder comes back on its own then.
      */
     fun reclaim(todo: Long, reminder: Long) {
         val rows = db.writableDatabase.update(
@@ -600,7 +600,7 @@ class TodoStore private constructor(context: Context) {
                 put("remind", 1)
                 put("reminder", reminder)
             },
-            "id = ? AND reminder IS NULL AND due_day IS NOT NULL AND due_time IS NOT NULL",
+            "id = ? AND done = 0 AND reminder IS NULL AND due_day IS NOT NULL AND due_time IS NOT NULL",
             arrayOf(todo.toString()),
         )
         if (rows > 0) written.after(Unit)
