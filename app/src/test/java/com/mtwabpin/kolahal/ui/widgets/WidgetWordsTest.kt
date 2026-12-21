@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 22:43]
+// LAST_UPDATED: [2026-12-21 Mon 23:05]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -1372,29 +1372,29 @@ class WidgetWordsTest {
                 "Asia/Kathmandu",
                 "Australia/Broken_Hill"
             )
-        assertEquals(listOf("Here"), WidgetWords.placeLines(adelaide))
+        assertEquals(listOf("Here", "Here", "Here", ""), WidgetWords.placeLines(adelaide))
         val thu = weekday(DayOfWeek.THURSDAY)
         assertEquals(
-            listOf("10h 30m behind · Yesterday", "−10:30 · Yesterday", "−10:30 · $thu", "−10:30 −1"),
+            listOf("10h 30m behind · Yesterday", "−10:30 · Yesterday", "−10:30 · $thu", thu),
             WidgetWords.placeLines(london)
         )
         assertEquals(
-            listOf("15h 30m behind · Yesterday", "−15:30 · Yesterday", "−15:30 · $thu", "−15:30 −1"),
+            listOf("15h 30m behind · Yesterday", "−15:30 · Yesterday", "−15:30 · $thu", thu),
             WidgetWords.placeLines(newYork)
         )
         assertEquals(
             "Nepal is 4h 45m behind South Australia",
-            listOf("4h 45m behind", "−4:45"),
+            listOf("4h 45m behind", "−4:45", "−4:45", ""),
             WidgetWords.placeLines(kathmandu)
         )
         assertEquals(
             "another zone with the same time",
-            listOf("Same time", "±0:00"),
+            listOf("Same time", "±0:00", "±0:00", ""),
             WidgetWords.placeLines(brokenHill)
         )
         // The other way round: Adelaide is ahead of New York, and on the next day.
         assertEquals(
-            listOf("15h 30m ahead · Tomorrow", "+15:30 · Tomorrow", "+15:30 · ${weekday(DayOfWeek.FRIDAY)}", "+15:30 +1"),
+            listOf("15h 30m ahead · Tomorrow", "+15:30 · Tomorrow", "+15:30 · ${weekday(DayOfWeek.FRIDAY)}", weekday(DayOfWeek.FRIDAY)),
             WidgetWords.placeLines(seenFrom("America/New_York", adelaideMorning, "Australia/Adelaide")[0])
         )
     }
@@ -1418,13 +1418,14 @@ class WidgetWordsTest {
         assertEquals(
             listOf("Here", "−10:30 · $thu", "−4:45"),
             WidgetWords.oneForm(places) { _, words -> words.length <= 13 })
-        // The room is a place's own: only London's row is narrow.
+        // The room is a place's own: only London's row is narrow, and then no place writes a
+        // difference. London, on another day, keeps the day's name; never a bare "−1".
         assertEquals(
-            listOf("Here", "−10:30 −1", "−4:45"),
+            listOf("", thu, ""),
             WidgetWords.oneForm(places) { i, words -> i != 1 || words.length <= 9 })
-        // Where nothing fits, each place has its shortest form.
+        // Where nothing fits, the same: empty words always fit.
         assertEquals(
-            listOf("Here", "−10:30 −1", "−4:45"),
+            listOf("", thu, ""),
             WidgetWords.oneForm(places) { _, _ -> false })
         assertEquals(emptyList<String>(), WidgetWords.oneForm(emptyList()) { _, _ -> true })
         // A place's first form that fits, and a form past a place's last.
@@ -1472,7 +1473,7 @@ class WidgetWordsTest {
         )
         // Lord Howe Island moves its clocks by half an hour: the same time as Sydney in January, 30 minutes ahead in July.
         assertEquals(
-            listOf("Same time", "±0:00"),
+            listOf("Same time", "±0:00", "±0:00", ""),
             WidgetWords.placeLines(
                 seenFrom(
                     "Australia/Sydney",
@@ -1482,7 +1483,7 @@ class WidgetWordsTest {
             )
         )
         assertEquals(
-            listOf("30m ahead", "+0:30"),
+            listOf("30m ahead", "+0:30", "+0:30", ""),
             WidgetWords.placeLines(
                 seenFrom(
                     "Australia/Sydney",
@@ -1493,7 +1494,7 @@ class WidgetWordsTest {
         )
         // The Chatham Islands in their summer: 13 hours 45 minutes ahead of UTC, on the next day at noon.
         assertEquals(
-            listOf("13h 45m ahead · Tomorrow", "+13:45 · Tomorrow", "+13:45 · ${weekday(DayOfWeek.FRIDAY)}", "+13:45 +1"),
+            listOf("13h 45m ahead · Tomorrow", "+13:45 · Tomorrow", "+13:45 · ${weekday(DayOfWeek.FRIDAY)}", weekday(DayOfWeek.FRIDAY)),
             WidgetWords.placeLines(
                 seenFrom(
                     "UTC",

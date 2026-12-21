@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 22:43]
+// LAST_UPDATED: [2026-12-21 Mon 23:05]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -658,37 +658,42 @@ internal object WidgetWords {
     }
 
     /**
-     * What a card writes under a place, from the longest to the shortest: its [difference], and its
-     * day when that is not the day here. A card writes one form for all its places ([oneForm]).
-     * - "5h 30m behind", then "−5:30".
-     * - "10h 30m behind · Yesterday", then "−10:30 · Yesterday", then "−10:30 · Mon", and last
-     *   "−10:30 −1".
-     * - "Same time", then "±0:00". "Here" alone.
-     * - The forms line up between places: the second form of each has the difference as "−5:30".
+     * What a card writes beside or under a place, in four forms from the longest to the shortest:
+     * its [difference], and its day when that is not the day here. A card writes one form for all
+     * its places ([oneForm]). The forms line up between places, so a card that writes one place's
+     * difference as "−5:30" writes every place's so.
+     * - "5h 30m behind", "−5:30", "−5:30", then nothing.
+     * - "10h 30m behind · Yesterday", "−10:30 · Yesterday", "−10:30 · Mon", then "Mon" alone.
+     * - "Same time", "±0:00", "±0:00", then nothing. "Here", then nothing.
+     * - The last form has no difference: where one place has no room for its difference, no place
+     *   writes one, and a place on another day keeps only its day's name. Never a bare "+1".
      */
     fun placeLines(time: ZoneTime): List<String> {
         val long = difference(time.ahead, time.here)
         val short = differenceShort(time.ahead, time.here)
-        val day =
-            time.day?.replaceFirstChar { it.titlecase() } ?: return listOf(long, short).distinct()
-        val last = "$short ${time.dayShort}"
-        return listOf("$long · $day", "$short · $day", time.dayName?.let { "$short · $it" } ?: last, last)
+        val day = time.day?.replaceFirstChar { it.titlecase() }
+            ?: return listOf(long, short, short, "")
+        val name = time.dayName ?: day
+        return listOf("$long · $day", "$short · $day", "$short · $name", name)
     }
 
     /** Which of [lines] (a place's [placeLines]) is the first that [fits]: its index, or the last one's where none does. */
     fun firstFitting(lines: List<String>, fits: (String) -> Boolean): Int =
         lines.indexOfFirst(fits).takeIf { it >= 0 } ?: lines.lastIndex
 
-    /** A place's [lines] ([placeLines]) in a card's form, [level]: a place with fewer forms writes its shortest. */
+    /** A place's [lines] ([placeLines]) in a card's form, [level]. */
     fun formAt(lines: List<String>, level: Int): String = lines[level.coerceIn(0, lines.lastIndex)]
 
     /**
      * The words a card writes under each of its places, in one form for all of them: the longest
      * form in which every place's words fit ([fits], for the place's index and the words). A card
      * never writes "+3:30 · Tomorrow" over "5h 30m behind": both are "+3:30 · Tomorrow" and "−5:30".
+     * Empty words write nothing, and always fit.
      */
     fun oneForm(places: List<List<String>>, fits: (place: Int, words: String) -> Boolean): List<String> {
-        val level = places.withIndex().maxOfOrNull { (i, lines) -> firstFitting(lines) { fits(i, it) } } ?: 0
+        val level = places.withIndex().maxOfOrNull { (i, lines) ->
+            firstFitting(lines) { it.isEmpty() || fits(i, it) }
+        } ?: 0
         return places.map { formAt(it, level) }
     }
 

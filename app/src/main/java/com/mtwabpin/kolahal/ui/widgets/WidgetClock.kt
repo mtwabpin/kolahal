@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 22:43]
+// LAST_UPDATED: [2026-12-21 Mon 23:05]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -111,7 +111,8 @@ private const val STRIPS_FROM_DP = 300
  * once, and no run is needed as time passes.
  * - Under or beside each place, its difference from the phone's time: "5h 30m behind",
  *   "Same time", "Here", with its day when that is not the day here. The card writes them in one
- *   form, the longest that fits whole for every place, down to "−5:30" ([WidgetWords.oneForm]).
+ *   form, the longest that fits whole for every place, down to "−5:30", or none where one place
+ *   has no room for it ([WidgetWords.oneForm]).
  * - Small, or one place: that place's time, large, over its name.
  * - Wide: the places side by side, as many as fit ([WidgetWords.clockColumns]).
  * - Large: one row for each place, its name at the start and its time at the end. A row with room
@@ -1325,8 +1326,9 @@ private fun PlaceAndDifference(
 
 /**
  * The first of [lines] that fits whole on one line in the width it gets, in [style] at the phone's
- * font size, or the card's form where that is shorter ([placeForm]). With none that fits, the last
- * one, cut with "…". Numbers such as "−5:30 −1" read from the left in a right-to-left page too.
+ * font size, or the card's form where that is shorter ([placeForm]). The last, with no difference,
+ * may be empty ([WidgetWords.placeLines]). Numbers such as "−5:30" read from the left in a
+ * right-to-left page too.
  */
 @Composable
 private fun FittingLine(lines: List<String>, style: TextStyle, color: Color) {
@@ -1335,7 +1337,7 @@ private fun FittingLine(lines: List<String>, style: TextStyle, color: Color) {
         val room = constraints.maxWidth
         val own = remember(lines, style, room, measurer) {
             WidgetWords.firstFitting(lines) {
-                measurer.measure(it, style, maxLines = 1, softWrap = false).size.width <= room
+                it.isEmpty() || measurer.measure(it, style, maxLines = 1, softWrap = false).size.width <= room
             }
         }
         val text = WidgetWords.formAt(lines, placeForm(own))
@@ -1353,8 +1355,9 @@ private fun FittingLine(lines: List<String>, style: TextStyle, color: Color) {
  * A place's name in [color], and beside it, dim, the first of its lines ([WidgetWords.placeLines])
  * that fits whole with the name, or the card's form where that is shorter ([placeForm]):
  * "London · 9h behind", "London −9:00", "Tokyo · Here".
- * - Where none fits, only the place's day is beside the name, as "+1" or "−1", and the name is cut
- *   with "…" before the day is. A place on the day here then has its name alone.
+ * - Where no difference fits, the card writes none: a place on another day has its day's name
+ *   beside it ("Tokyo · Tue"), and the name is cut with "…" before the day is. A place on the day
+ *   here then has its name alone.
  * - The words are a text of their own after the name, so they follow it in a right-to-left page.
  */
 @Composable
@@ -1371,17 +1374,15 @@ private fun PlaceLabel(
     fun gapBefore(words: String) = if (words.first() in "+−±") " " else " · "
     BoxWithConstraints {
         val room = constraints.maxWidth
-        // The first form that fits, and whether any does.
-        val (own, fits) = remember(lines, time.label, style, room, measurer) {
+        // The first form that fits beside the name, else the last, which has no difference.
+        val own = remember(lines, time.label, style, room, measurer) {
             fun width(text: String) =
                 measurer.measure(text, style, maxLines = 1, softWrap = false).size.width
 
             val name = width(time.label)
-            val first = lines.indexOfFirst { name + width(gapBefore(it)) + width(it) <= room }
-            (if (first >= 0) first else lines.lastIndex) to (first >= 0)
+            WidgetWords.firstFitting(lines) { it.isNotEmpty() && name + width(gapBefore(it)) + width(it) <= room }
         }
-        val form = placeForm(own)
-        val words = if (fits) WidgetWords.formAt(lines, form) else time.dayShort
+        val words = WidgetWords.formAt(lines, placeForm(own)).ifEmpty { null }
         Row {
             Text(
                 time.label,
