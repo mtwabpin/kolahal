@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 11:27]
+// LAST_UPDATED: [2026-12-21 Mon 13:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -60,6 +60,20 @@ class ReminderHistoryTest {
         assertTrue(mine().single { it.reminder == r.id }.handled)
         assertFalse(mine().single { it.id == other.id }.handled)
         assertFalse(store.markHandled(-7))
+    }
+
+    /**
+     * Two entries with one reminder id, as a restore of an older backup can leave them: Done marks the
+     * last one kept, whose notification shows, and leaves the other as it was.
+     */
+    @Test
+    fun markHandledMarksOnlyTheLastOneWithThatId() {
+        val r = store.add(1, "$MARK call mom")
+        val older = store.moveToPast(r)
+        val newer = store.moveToPast(r.copy(text = "$MARK dentist"))
+        assertTrue(store.markHandled(r.id))
+        assertTrue(store.pastById(newer.id)!!.handled)
+        assertFalse(store.pastById(older.id)!!.handled)
     }
 
     /** A new reminder set from one marks it handled by its row in the history. */

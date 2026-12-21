@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 11:27]
+// LAST_UPDATED: [2026-12-21 Mon 13:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -813,9 +813,18 @@ class ReminderStore private constructor(context: Context) {
     /**
      * Marks the past one of reminder [reminder] handled: its notification's Done or Snooze was used.
      * Whether there was one; a repeating reminder has none.
+     * - Only the last one kept with that id: the one whose notification shows. After a restore of
+     *   an older backup, another reminder's entry can hold the same id.
      */
     fun markHandled(reminder: Long): Boolean =
-        written.after(db.writableDatabase.update(PAST, handled(), "reminder = ?", arrayOf(reminder.toString()))) > 0
+        written.after(
+            db.writableDatabase.update(
+                PAST,
+                handled(),
+                "id = (SELECT MAX(id) FROM $PAST WHERE reminder = ?)",
+                arrayOf(reminder.toString()),
+            )
+        ) > 0
 
     /** Marks past reminder [id] (its row in the history) handled: a new reminder was set from it. */
     fun handlePast(id: Long): Boolean =
