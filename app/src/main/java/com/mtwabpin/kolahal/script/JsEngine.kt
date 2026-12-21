@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 21:57]
+// LAST_UPDATED: [2026-12-21 Mon 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -361,7 +361,10 @@ class JsEngine : ScriptEngine {
         }
     }
 
-    /** Network calls in flight for this run. With `Promise.all` over hundreds of requests, each waits its turn. */
+    /**
+     * Calls that wait (requests, `termux.run`) in flight for this run, four at a time: four Termux
+     * commands hold every request of the run. With `Promise.all` over hundreds of them, each waits its turn.
+     */
     private val httpSlots = Semaphore(4)
 
 
