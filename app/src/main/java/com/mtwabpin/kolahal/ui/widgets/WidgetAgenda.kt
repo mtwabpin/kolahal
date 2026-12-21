@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:46]
+// LAST_UPDATED: [2026-12-21 Mon 13:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -403,7 +403,7 @@ internal fun Modifier.eventPress(event: WidgetSpec.Event?, onTap: ((WidgetTap) -
 }
 
 /** One event of a dated agenda ([DatedAgenda]), with its day: [today] or the day's [label] ("Tomorrow"). */
-private class DatedLine(val line: WidgetWords.AgendaLine, val label: String, val today: Boolean)
+private class DatedLine(val line: WidgetWords.AgendaLine, val label: String, val today: Boolean, val tomorrow: Boolean)
 
 /** The height of a dated agenda's event, in dp: a row that keeps its tap. */
 private const val DATED_ROW_DP = 42
@@ -434,18 +434,19 @@ private fun DatedAgenda(
     onTap: ((WidgetTap) -> Unit)?,
     badge: String? = null
 ) {
-    val lines = remember(days) {
+    val today = remember(nowMs, zone) { Instant.ofEpochMilli(nowMs).atZone(zone).toLocalDate() }
+    val lines = remember(days, today) {
         days.flatMap { day ->
             day.lines.map {
                 DatedLine(
                     it,
                     day.label,
-                    day.label == WidgetWords.TODAY
+                    today = day.date == today,
+                    tomorrow = day.date == today.plusDays(1),
                 )
             }
         }
     }
-    val today = remember(nowMs, zone) { Instant.ofEpochMilli(nowMs).atZone(zone).toLocalDate() }
     val locale = LocalLocale.current.platformLocale
     val weekday = remember(today) { today.format(DateTimeFormatter.ofPattern("EEE", locale)) }
     val month = remember(today) { today.format(DateTimeFormatter.ofPattern("MMM", locale)) }
@@ -687,7 +688,7 @@ private fun DatedRows(
                             .padding(end = 10.dp)
                     )
                     val title =
-                        if (d.today) d.line.event.title else "${d.line.event.title} · ${dayWord(d.label)}"
+                        if (d.today) d.line.event.title else "${d.line.event.title} · ${dayWord(d)}"
                     Text(
                         title,
                         style = titleStyle,
@@ -727,9 +728,9 @@ private fun TopEndBadge(badge: String, role: Color, modifier: Modifier, content:
     }
 }
 
-/** A day's label as a word inside a line: "tomorrow", or a date as it is ("Tue 20 Oct"). */
-private fun dayWord(label: String): String =
-    if (label == WidgetWords.TOMORROW) label.lowercase() else label
+/** The day of [d] as a word inside a line: "tomorrow", or a date as it is ("Tue 20 Oct"). */
+private fun dayWord(d: DatedLine): String =
+    if (d.tomorrow) d.label.lowercase() else d.label
 
 /**
  * Split's agenda: today's date in a tile at the start ("Fri" over "20" over "Nov"), or along the top

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 16:45]
+// LAST_UPDATED: [2026-12-21 Mon 13:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -73,7 +73,7 @@ internal object AgendaFree {
         val clock = TimeFormats.clockFormat(clock24, locale)
         fun at(seconds: Long) = Instant.ofEpochSecond(seconds).atZone(zone)
         val today = at(now).toLocalDate()
-        val todays = days.firstOrNull { it.label == WidgetWords.TODAY }?.lines.orEmpty()
+        val todays = days.firstOrNull { it.date == today }?.lines.orEmpty()
         // What goes on now; of two, the one that began last.
         val going = todays.filter { going(it.event, now) }
         val on = going.maxByOrNull { it.event.starts }?.event?.let { e ->
@@ -85,10 +85,10 @@ internal object AgendaFree {
         }
         val starts = days.firstNotNullOfOrNull { day ->
             day.lines.firstOrNull { !it.event.allDay && it.event.starts > now }
-                ?.let { Next(it.event, it.time, day.label.takeIf { label -> label != WidgetWords.TODAY }) }
+                ?.let { Next(it.event, it.time, day.label.takeIf { day.date != today }) }
         }
         // Nothing starts later: the first event of a later day, if any.
-        val next = starts ?: days.firstOrNull { it.label != WidgetWords.TODAY }?.let { day ->
+        val next = starts ?: days.firstOrNull { it.date != today }?.let { day ->
             day.lines.first().let { Next(it.event, it.time, day.label) }
         }
         // Free from now, or from the latest end of what goes on now.
@@ -106,8 +106,8 @@ internal object AgendaFree {
 
     /** One line of the Now look's day ([day]): a day's heading, an event with its length, or free time between two events. */
     sealed interface Line {
-        /** A day's heading: [label] ("Today") and its date ("Tue 24 Nov"). */
-        data class Head(val label: String, val date: String) : Line
+        /** A day's heading: [label] ("Today") and its date ("Tue 24 Nov"); [today] for the day it is. */
+        data class Head(val label: String, val date: String, val today: Boolean) : Line
 
         /** An event as the card writes it, and its [length] ("1h 30m"), or null without one. */
         data class Event(val line: WidgetWords.AgendaLine, val length: String?) : Line
@@ -134,9 +134,9 @@ internal object AgendaFree {
         return buildList {
             for (day in days) {
                 val date = at(day.lines.first().event.starts).toLocalDate().let { if (it.isBefore(today)) today else it }
-                add(Line.Head(day.label, date.format(TimeFormats.dayFormat(date.year, today.year, locale))))
+                add(Line.Head(day.label, date.format(TimeFormats.dayFormat(date.year, today.year, locale)), day.date == today))
                 // Where the free time starts: now for today, nothing before a later day's first event.
-                var from: Long? = if (day.label == WidgetWords.TODAY) now else null
+                var from: Long? = if (day.date == today) now else null
                 for (line in day.lines) {
                     val e = line.event
                     if (e.allDay) {
@@ -157,8 +157,8 @@ internal object AgendaFree {
 
     /** Today's free time between now and its last event: the [Line.Free] lines up to the next day's heading. */
     fun freeToday(lines: List<Line>): Long {
-        val today = lines.firstOrNull() as? Line.Head ?: return 0
-        if (today.label != WidgetWords.TODAY) return 0
+        val head = lines.firstOrNull() as? Line.Head ?: return 0
+        if (!head.today) return 0
         return lines.drop(1).takeWhile { it !is Line.Head }.filterIsInstance<Line.Free>().sumOf { it.seconds }
     }
 

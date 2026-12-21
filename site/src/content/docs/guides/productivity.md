@@ -387,8 +387,8 @@ Tomorrow · Sun 18 Oct
 Recents. A tap on the **Agenda** widget opens it too. Typed alone, `agenda` still lists the events
 in the log.
 
-- Events are listed under **Today**, **Tomorrow** and the date, such as "Mon 22 Dec". Days with
-  nothing on them are left out.
+- Events are listed under **Today**, **Tomorrow** and the date, such as "Mon 22 Dec", with the year
+  for a day in the next year. Days with nothing on them are left out.
 - Each event shows its time, such as "10:00–11:00" or "All day", its title, and under it its place.
   An event that is on now says "Now" before its time.
 - Tap an event to open it in your calendar app.

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 11:03]
+// LAST_UPDATED: [2026-12-21 Mon 13:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -25,8 +25,6 @@ object AgendaList {
     /** What the window says with no event in those days. */
     const val EMPTY = "Nothing on your calendar in the next $DAYS days"
 
-    const val TODAY = "Today"
-    const val TOMORROW = "Tomorrow"
     const val ALL_DAY = "All day"
     const val NOW = "Now"
 
@@ -62,12 +60,9 @@ object AgendaList {
         }
     }
 
-    /** "Today", "Tomorrow", or the day: "Mon 22 Dec". */
-    fun label(day: LocalDate, today: LocalDate, locale: Locale = Locale.getDefault()): String = when (day) {
-        today -> TODAY
-        today.plusDays(1) -> TOMORROW
-        else -> day.format(TimeFormats.dayFormat(locale))
-    }
+    /** "Today", "Tomorrow", or the day: "Mon 22 Dec", as the Agenda card heads it ([TimeFormats.dayName]). */
+    fun label(day: LocalDate, today: LocalDate, locale: Locale = Locale.getDefault()): String =
+        TimeFormats.dayName(day, today, locale)
 
     /** [e]'s row at [now]. An event with no length has its start alone. An all-day event is never on now. */
     fun row(e: AgendaEvent, zone: ZoneId, now: Long, clock24: Boolean, locale: Locale = Locale.getDefault()): Row {

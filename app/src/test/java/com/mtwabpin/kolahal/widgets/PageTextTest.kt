@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:38]
+// LAST_UPDATED: [2026-12-21 Mon 13:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -8,6 +8,7 @@ import com.mtwabpin.kolahal.ui.widgets.WidgetWords
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.util.Locale
@@ -158,6 +159,19 @@ class PageTextTest {
         )
         assertEquals(listOf("Nothing today"), body(WidgetSpec.Agenda(WidgetBase(), emptyList(), empty = "Nothing today")))
         assertEquals(listOf(PageText.NO_EVENTS), body(WidgetSpec.Agenda(WidgetBase(), emptyList())))
+    }
+
+    /** An agenda's line heads its days as its card does: a day in the next year with its year, as `fmt.day` writes it. */
+    @Test
+    fun anAgendaHeadsItsDaysAsItsCardDoes() {
+        val eve = ZonedDateTime.of(2026, 12, 30, 12, 0, 0, 0, london)
+        val party = WidgetSpec.Event("Party", ZonedDateTime.of(2027, 1, 2, 20, 0, 0, 0, london).toEpochSecond())
+        val agenda = WidgetSpec.Agenda(WidgetBase(), listOf(party), days = 7)
+        val line = PageText.of(page(agenda), TimeFormats.Now(eve.toInstant().toEpochMilli(), london, Locale.US, true)).body?.split('\n')
+        val card = WidgetWords.agenda(agenda, eve.toEpochSecond(), london, clock24 = true, locale = Locale.US)
+        assertEquals(listOf("Sat 2 Jan 2027"), card.map { it.label })
+        assertEquals(LocalDate.of(2027, 1, 2), card.single().date)
+        assertEquals("Sat 2 Jan 2027", line?.first())
     }
 
     @Test

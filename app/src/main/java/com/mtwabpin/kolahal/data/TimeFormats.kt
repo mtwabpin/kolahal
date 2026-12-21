@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 16:45]
+// LAST_UPDATED: [2026-12-21 Mon 13:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -110,15 +110,20 @@ object TimeFormats {
     /**
      * [day] as a heading names it, seen from [today]: `Today`, `Tomorrow`, `Yesterday`, or the day
      * itself (`Tue 20 Oct`), with the year when it isn't [today]'s (`Thu 2 Dec 2027`). The Agenda
-     * card heads its days so, and `fmt.day` says a day so.
+     * card, its line in the log (`page.log`) and the Agenda window head their days so, and a todo's
+     * due day and `fmt.day` say a day so.
      */
     fun dayName(day: LocalDate, today: LocalDate, locale: Locale = Locale.getDefault()): String =
         when (day) {
-            today -> "Today"
-            today.plusDays(1) -> "Tomorrow"
+            today -> TODAY
+            today.plusDays(1) -> TOMORROW
             today.minusDays(1) -> "Yesterday"
             else -> day.format(dayFormat(day.year, today.year, locale))
         }
+
+    /** The headings of the day it is and the next ([dayName]). */
+    const val TODAY = "Today"
+    const val TOMORROW = "Tomorrow"
 
     /**
      * How long ago [at] was, seen from [now], as a feed's item says it: `now`, `12 min`, `2 h`,

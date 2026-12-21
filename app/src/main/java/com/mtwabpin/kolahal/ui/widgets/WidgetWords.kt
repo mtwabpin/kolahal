@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 16:45]
+// LAST_UPDATED: [2026-12-21 Mon 13:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -861,15 +861,14 @@ internal object WidgetWords {
     /** What an agenda says with no event to show, when its description has no `empty` text. */
     const val NO_EVENTS = "No events"
 
-    /** The headings of an agenda's first two days. Later days have their date. */
-    const val TODAY = "Today"
-    const val TOMORROW = "Tomorrow"
-
     /** One event of an agenda as its card writes it: [time] is "09:30", "all day" or "now". */
     data class AgendaLine(val time: String, val event: WidgetSpec.Event)
 
-    /** One day of an agenda: [label] is "Today", "Tomorrow" or the day ("Tue 20 Oct"). It has at least one line. */
-    data class AgendaDay(val label: String, val lines: List<AgendaLine>)
+    /**
+     * One day of an agenda, its [date]: [label] is "Today", "Tomorrow" or the day ("Tue 20 Oct")
+     * ([TimeFormats.dayName]). It has at least one line.
+     */
+    data class AgendaDay(val date: LocalDate, val label: String, val lines: List<AgendaLine>)
 
     /**
      * What an agenda shows at [now] (seconds): its events by day, in the time zone [zone].
@@ -903,13 +902,9 @@ internal object WidgetWords {
             if (!day.isAfter(last)) byDay.getOrPut(day) { ArrayList() } += event
         }
         return byDay.map { (day, events) ->
-            val label = when (day) {
-                today -> TODAY
-                today.plusDays(1) -> TOMORROW
-                else -> day.format(TimeFormats.dayFormat(locale))
-            }
             AgendaDay(
-                label,
+                day,
+                TimeFormats.dayName(day, today, locale),
                 // A stable sort: events at the same moment stay in the script's order.
                 events.sortedWith(compareBy({ !it.allDay }, { it.starts })).map { e ->
                     val time = when {

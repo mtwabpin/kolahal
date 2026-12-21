@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 11:03]
+// LAST_UPDATED: [2026-12-21 Mon 13:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -40,6 +40,8 @@ class AgendaListTest {
         assertEquals(listOf(listOf("Standup"), listOf("Dinner with Sam"), listOf("Dentist")), days.map { d -> d.rows.map { it.event.title } })
         assertTrue(AgendaList.days(emptyList(), zone, now, clock24 = true, locale = locale).isEmpty())
         assertEquals("Nothing on your calendar in the next 14 days", AgendaList.EMPTY)
+        // A day in the next year has its year, as the Agenda card heads it.
+        assertEquals("Sat 2 Jan 2027", AgendaList.label(LocalDate.of(2027, 1, 2), LocalDate.of(2026, 12, 30), locale))
     }
 
     @Test

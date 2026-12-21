@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 16:45]
+// LAST_UPDATED: [2026-12-21 Mon 13:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -40,6 +40,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.mtwabpin.kolahal.data.TimeFormats
 import com.mtwabpin.kolahal.ui.home.colorOf
 import com.mtwabpin.kolahal.widgets.WidgetLook
 import com.mtwabpin.kolahal.widgets.WidgetSizes
@@ -197,12 +198,12 @@ private fun FirstPlace(moment: AgendaFree.Moment, c: LookColors, onTap: ((Widget
             }
 
             first != null -> {
-                Text("${WidgetWords.TODAY} · ${first.time}", style = type.labelMedium, color = c.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("${TimeFormats.TODAY} · ${first.time}", style = type.labelMedium, color = c.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 EventTitle(first.event.title, c.content)
             }
 
             else -> {
-                Text(WidgetWords.TODAY, style = type.labelMedium, color = c.muted, maxLines = 1)
+                Text(TimeFormats.TODAY, style = type.labelMedium, color = c.muted, maxLines = 1)
                 EventTitle(NO_MORE, c.muted)
             }
         }
