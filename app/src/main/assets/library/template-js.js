@@ -1,12 +1,15 @@
 // @title Template: JavaScript
 // @desc A starting point in JavaScript: a command that fetches JSON and logs a line you can tap
-// @connects en.wikipedia.org
 // @author Kolahal
-// @version 1.4
+// @version 1.5
 // @command
 // @usage [topic]
 // @tags template, javascript
 // @requires 0.4.1
+// @connects en.wikipedia.org
+// @service Wikipedia
+// @terms https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use
+// @content people
 //
 // The same building blocks as the Lua templates, in JavaScript (QuickJS). The plugin runs inside an
 // async function: `await` the http and rss calls, and `return` to stop early. Try `template-js`,
