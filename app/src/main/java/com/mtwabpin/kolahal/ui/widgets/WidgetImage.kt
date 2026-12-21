@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-18 Fri 16:19]
+// LAST_UPDATED: [2026-12-21 Mon 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -30,7 +30,6 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.mtwabpin.kolahal.ui.home.LogImages
 import com.mtwabpin.kolahal.ui.home.PicturePlace
-import com.mtwabpin.kolahal.ui.home.SlicedPicture
 import com.mtwabpin.kolahal.ui.home.TallPictures
 import com.mtwabpin.kolahal.ui.home.pictureBackdrop
 import com.mtwabpin.kolahal.ui.home.pictureDraw

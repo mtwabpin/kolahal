@@ -1,6 +1,6 @@
-// LAST_UPDATED: [2026-12-18 Fri 16:19]
+// LAST_UPDATED: [2026-12-21 Mon 13:47]
 // REVIEWED: no
-package com.mtwabpin.kolahal.ui.home
+package com.mtwabpin.kolahal.ui.widgets
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
@@ -25,6 +25,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntSize
+import com.mtwabpin.kolahal.ui.home.LogImages
+import com.mtwabpin.kolahal.ui.home.TallPictures
 import kotlinx.coroutines.withContext
 
 /**
