@@ -1,7 +1,7 @@
 -- @title Template: event
 -- @desc A starting point for a plugin that runs when something happens: here, plugging the charger in and out
 -- @author Kolahal
--- @version 1.3
+-- @version 1.4
 -- @on charger, unplug
 -- @tags template, battery
 -- @requires 0.4.1
