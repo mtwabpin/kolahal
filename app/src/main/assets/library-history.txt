@@ -488,6 +488,7 @@ template-widget.lua fe46e3465986a1d0
 tty-boot.lua 0416662287829089
 tty-boot.lua 7eede63d9ac3395c
 tty-boot.lua bf2059bb10386864
+tty-boot.lua c3cf223312e5baba
 tty-clock.lua 0b9b4e96baadabcd
 tty-clock.lua 620ae1eee24bfad4
 tty-clock.lua 64f6bb97524a232a
