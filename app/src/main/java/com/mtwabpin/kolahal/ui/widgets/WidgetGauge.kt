@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-28 Sat 00:44]
+// LAST_UPDATED: [2026-12-21 Mon 22:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -59,6 +60,9 @@ private const val ROUND_SWEEP = 250f
 /** The arc of a gauge beside words, in a 1-row card: half a circle. */
 private const val HALF_SWEEP = 180f
 
+/** The share of a 1-row card's width that Plain's, Tonal's and Bold's half dial takes: the words beside it have the rest. */
+private const val WIDE_DIAL = 0.4f
+
 /** The color a progress card fills with in Bold: a gauge's value's zone, or else the card's own. */
 internal fun progressTint(spec: WidgetSpec.Progress): Color =
     if (ProgressStyles.isGauge(spec)) colorOf(ProgressStyles.gaugeRole(spec) ?: StyledText.ColorRole.ACCENT)
@@ -74,6 +78,7 @@ internal fun progressTint(spec: WidgetSpec.Progress): Color =
  * - Split: a tile with the dial, and a tile with the title and the word.
  * - Shape: the dial in the clover. A 1×1 or 2×2 card is the clover; a wider card has it at the start.
  * The word wraps to a second line, and gets smaller before it is cut ([GaugeWord]).
+ * Beside a dial a long title takes two lines, and the unit gives way to it ([GaugeWords]).
  * The card's badge ([shownBadge]) is at the end of the title's line; Split has it at the dial
  * tile's top end, where the dial leaves the room ([DialBadge]).
  */
@@ -114,10 +119,11 @@ private fun PlainGauge(
                 Modifier.fillMaxSize(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                // The half dial takes [WIDE_DIAL] of the width, as Split's: the words keep the rest, so the name fits ("Wind · Paris").
                 GaugeDial(
                     spec, color, c.card, HALF_SWEEP,
                     Modifier
-                        .width(minOf(boxWidth * 0.48f, boxHeight * 2f))
+                        .width(minOf(boxWidth * WIDE_DIAL, boxHeight * 2f))
                         .fillMaxHeight(),
                     bold = bold
                 )
@@ -202,7 +208,8 @@ private fun GaugeWord(
 /**
  * Beside a dial: the title, the word in [word]'s color, and the unit. [large] has bigger type. The
  * card's [badge], in [role], is at the end of the title's line, where the title leaves it room; with
- * no title there is no such line, and no badge.
+ * no title there is no such line, and no badge. A title too long for its line takes two, and the
+ * unit gives way to it: the name says which card this is ("Wind · San Francisco").
  */
 @Composable
 private fun GaugeWords(
@@ -216,36 +223,44 @@ private fun GaugeWords(
     role: Color = Color.Unspecified,
 ) {
     val type = MaterialTheme.typography
-    Column(modifier, verticalArrangement = Arrangement.Center) {
-        title?.let {
-            BadgedLine(badge, role) {
+    val titleStyle = if (large) type.titleMediumEmphasized else type.titleSmallEmphasized
+    val measurer = rememberTextMeasurer()
+    BoxWithConstraints(modifier, contentAlignment = Alignment.CenterStart) {
+        val room = constraints.maxWidth
+        val long = title != null && constraints.hasBoundedWidth && remember(title, titleStyle, room) {
+            measurer.measure(title, titleStyle, maxLines = 1, softWrap = false).size.width > room
+        }
+        Column(verticalArrangement = Arrangement.Center) {
+            title?.let {
+                BadgedLine(badge, role) {
+                    Text(
+                        cardText(it),
+                        style = titleStyle,
+                        color = c.content,
+                        maxLines = if (long) 2 else 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            // The word takes the height the title and the unit leave, and fits itself in it.
+            spec.label?.let {
+                GaugeWord(
+                    it,
+                    word,
+                    if (large) type.headlineSmall else type.titleMedium,
+                    Modifier.weight(1f, fill = false),
+                    centered = false
+                )
+            }
+            if (!long) spec.unit?.let {
                 Text(
-                    cardText(it),
-                    style = if (large) type.titleMediumEmphasized else type.titleSmallEmphasized,
-                    color = c.content,
+                    it,
+                    style = if (large) type.bodyMedium else type.bodySmall,
+                    color = c.muted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
-        }
-        // The word takes the height the title and the unit leave, and fits itself in it.
-        spec.label?.let {
-            GaugeWord(
-                it,
-                word,
-                if (large) type.headlineSmall else type.titleMedium,
-                Modifier.weight(1f, fill = false),
-                centered = false
-            )
-        }
-        spec.unit?.let {
-            Text(
-                it,
-                style = if (large) type.bodyMedium else type.bodySmall,
-                color = c.muted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
         }
     }
 }
