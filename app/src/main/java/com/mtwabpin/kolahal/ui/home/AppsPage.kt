@@ -107,8 +107,9 @@ private val CELL_ICON = 48.dp
  * The Apps page (`apps.page`), a page of home in the GUI style: every app that can open, A–Z, in the
  * app selector's order, hidden apps and a locked private space's left out ([AppsPageMath]).
  * - From the top: `#` and A, down to Z, then the work profile's apps and the private space's under headings of their
- *   own. It opens with A's heading at the top. Above it is room ([AppsItem.Room]): the page can be pulled down until
- *   its first rows are about the middle of the screen, in thumb reach, and stays where the finger leaves it.
+ *   own. It opens with its first letter (`#` or A) at the top. Above it is room ([AppsItem.Room]): the page can be
+ *   pulled down until its first rows are about the middle of the screen, in thumb reach, and stays where the finger
+ *   leaves it.
  * - `apps.layout` lays them out: a row for each under its letter, a grid under each letter, or one grid.
  * - The A–Z strip at the edge (`selector.side`'s), in the lower part of the page, A at its top, glides the page to a
  *   letter: its heading comes to about the middle of the screen, its apps under it toward the field ([LetterStrip]).
@@ -136,7 +137,7 @@ internal fun AppsPage(vm: TerminalViewModel, shown: Boolean) {
     }
     val plan = remember(apps, layout) { AppsPageMath.plan(apps, { it.label }, { it.key }, { it.profile.kind }, layout) }
     val results = remember(found, layout) { found?.let { AppsPageMath.found(it, { app -> app.key }, layout) } }
-    // The page, from the top; it opens past its room, with A's heading at the top.
+    // The page, from the top; it opens past its room, with its first letter (`#` or A) at the top.
     val list = rememberLazyListState(initialFirstVisibleItemIndex = 1)
     // The search's matches, bottom-up: item 0, the best, at the bottom.
     val resultList = rememberLazyListState()

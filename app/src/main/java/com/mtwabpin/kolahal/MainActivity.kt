@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:41]
+// LAST_UPDATED: [2026-12-21 Mon 13:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -599,7 +599,7 @@ private fun HomePages(
     androidx.compose.runtime.LaunchedEffect(pager, terminalPage) {
         vm.logTurns.collect { this@LaunchedEffect.launch { pager.animateScrollToPage(terminalPage) } }
     }
-    // `widget page`, `widget page 2` and the "Widgets page" quick action turn home to a widgets page.
+    // `widget page` and `widget page 2` turn home to a widgets page.
     androidx.compose.runtime.LaunchedEffect(pager, terminalPage) {
         vm.widgetsTurns.collect { page ->
             if (pages.isEmpty()) return@collect

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 21:18]
+// LAST_UPDATED: [2026-12-21 Mon 13:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -253,8 +253,7 @@ internal suspend fun PointerInputScope.detectLineSwipe(
 /**
  * A long-press on a part of a log line that takes only taps reaches [onHold], as on the rest of the
  * line: a link in its text (hn's comments), a button under it, the fold link, the top of a tall
- * picture. Such a part takes the press as it starts, so the line's own long-press never starts, and
- * without this a long-press there did nothing and its release tapped the part (the link opened).
+ * picture. Such a part takes the press as it starts, so the line's own long-press never starts.
  * - It goes right after the line's clickable, so it sees the press after the line's parts and before the line.
  * - It acts only when one of them took the press, and the finger stays within the touch slop for the
  *   long-press time: a scroll or a swipe goes on as before.

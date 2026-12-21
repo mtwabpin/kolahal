@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 11:03]
+// LAST_UPDATED: [2026-12-21 Mon 13:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -72,7 +72,7 @@ object GuiScreens {
         Entry("totp", "2FA codes, behind the phone's unlock", R.drawable.ic_key, GuiWindow.TOTP, aka = listOf("2fa")),
         Entry("config", "Every setting, with its controls", R.drawable.ic_tune, screen = Screen.CONFIG),
         Entry("alias", "Your aliases, to add and edit", R.drawable.ic_shortcut, screen = Screen.ALIASES),
-        // After config and alias: the quick menu's Screens has the first eight, and they stay as they were.
+        // After config and alias: the quick menu's Screens shows the first eight.
         Entry("agenda", "Your calendar's next 14 days", R.drawable.ic_calendar, GuiWindow.AGENDA),
         Entry("settings", "Kolahal settings", R.drawable.ic_settings),
         Entry("plugins", "Plugin manager: import files, timers", R.drawable.ic_extension),

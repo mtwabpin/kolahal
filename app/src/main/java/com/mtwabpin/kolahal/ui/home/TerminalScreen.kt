@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 19:04]
+// LAST_UPDATED: [2026-12-21 Mon 13:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -140,8 +140,8 @@ internal fun HomeAppSelector(
 val LocalTerminalShown = androidx.compose.runtime.compositionLocalOf { true }
 
 /**
- * Whether the page that is showing beside the terminal has text fields of its own (the Assistant's
- * page): the on-screen keyboard is then that page's, and the terminal leaves it up.
+ * Whether the page that is showing beside the terminal has text fields of its own (the Assistant,
+ * the Apps page): the on-screen keyboard is then that page's, and the terminal leaves it up.
  */
 val LocalPageTypes = androidx.compose.runtime.compositionLocalOf { false }
 

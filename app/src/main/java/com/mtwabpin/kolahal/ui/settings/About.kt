@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 17:00]
+// LAST_UPDATED: [2026-12-21 Mon 13:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -140,9 +140,9 @@ internal const val LAB_NOTE_MS = 2_500L
  * - [say] shows a message, when no app on the phone can open a link or send email.
  * - Version copies the version. Tapped 8 times in one go it turns Lab on ([LabTaps]): [labOn] says whether it is,
  *   and [onLabOn] turns it on. What a tap says of Lab (the countdown, Lab is on, Lab is already on) shows in the
- *   row, in place of the version, for [LAB_NOTE_MS]: a toast near the bottom was hidden by Android's preview of what
- *   was copied (Android 13 and later), and a snackbar would take the touches where it covers the row, the last of
- *   the page. A screen reader hears the messages too ([sayNow], at once), and its double-taps count as taps.
+ *   row, in place of the version, for [LAB_NOTE_MS]: a toast would be hidden by Android 13's preview of what was
+ *   copied, and a snackbar would take the touches where it covers the row, the last of the page. A screen reader
+ *   hears the messages too ([sayNow], at once), and its double-taps count as taps.
  */
 internal fun LazyListScope.aboutItems(
     crashCount: Int?,
@@ -160,8 +160,7 @@ internal fun LazyListScope.aboutItems(
     item(key = "about") {
         val context = LocalContext.current
         val labTaps = remember { LabTaps() }
-        // What the last tap on Version said of Lab, under its title for a while: a toast is hidden there by
-        // Android's own preview of what was copied, from Android 13 on.
+        // What the last tap on Version said of Lab, under its title for a while.
         var labNote by remember { mutableStateOf<LabNote?>(null) }
         labNote?.let { note -> LaunchedEffect(note) { delay(LAB_NOTE_MS); labNote = null } }
         val screenReader = rememberScreenReader()
