@@ -1,7 +1,6 @@
 // @title Wiktionary
 // @icon dictionary
 // @desc A word's meanings from Wiktionary, in any language: wiktionary <word>
-// @connects en.wiktionary.org
 // @author Kolahal
 // @version 1.1
 // @command
@@ -9,6 +8,10 @@
 // @tags dictionary, words, languages
 // @option lang English The language to show, as Wiktionary names it (English, German, Hindi…), or all
 // @requires 0.4.7
+// @connects en.wiktionary.org
+// @service Wiktionary
+// @terms https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use
+// @content people
 //
 // Talks to: en.wiktionary.org (Wikimedia's REST API, no key).
 // `wiktionary serendipity`: the word and its language, then one line per meaning with its part of

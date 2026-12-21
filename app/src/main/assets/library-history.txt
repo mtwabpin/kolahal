@@ -606,6 +606,7 @@ wikipedia.js d8cfc1924462f818
 wikipedia.js ef5ce337c462eab6
 wikipedia.js f81a8abc18988c76
 wiktionary.js 4b9f3ec2c64cae66
+wiktionary.js bf184d00023b052e
 wiktionary.js f962100b18dc8b21
 wiktionary.js fa5a7a2031774158
 world-clocks.lua 14e613721794298b
