@@ -15,8 +15,12 @@
 #   runs without -read-only is restarted read-only first: two copies of an AVD need it.
 # - It starts the missing ones from the kolahal_test AVD, read-only, so two can run from one AVD and
 #   nothing a test does is kept, on the host's GPU (-gpu host). It stops the ones it started, unless --keep.
+# - On an emulator it didn't start (left by --keep, or started by hand) the app's data is cleared
+#   first: what an earlier run, or use by hand, left there makes tests skip.
 # - It warns when an emulator draws in software: the shader tests that time a one-off fail there.
 # - Window animations are off, as in Gradle's runs (testOptions.animationsDisabled).
+# - It says how many tests were skipped (an assumption that didn't hold) and names them: Android
+#   counts a skipped test as a passed one.
 # - Exit status 0 only when every test passed. Each emulator's output is in app/build/device-tests/.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -24,7 +28,8 @@ cd "$(dirname "$0")/.."
 SDK=${ANDROID_HOME:-$HOME/.apps/Android/SDK}
 ADB=${ADB:-adb}
 AVD=kolahal_test
-TEST_PACKAGE=com.mtwabpin.kolahal.debug.test
+APP_PACKAGE=com.mtwabpin.kolahal.debug
+TEST_PACKAGE=$APP_PACKAGE.test
 RUNNER=androidx.test.runner.AndroidJUnitRunner
 PICTURE_TOOL=com.mtwabpin.kolahal.PictureTool
 OUT=app/build/device-tests
@@ -39,7 +44,7 @@ while [ $# -gt 0 ]; do
     --class) classes=$2; shift 2 ;;
     --keep) keep=true; shift ;;
     --arg) extra+=(-e "${2%%=*}" "${2#*=}"); shift 2 ;;
-    -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,24p' "$0"; exit 0 ;;
     *) echo "Unknown option $1 (see --help)" >&2; exit 2 ;;
   esac
 done
@@ -134,12 +139,20 @@ for s in "${serials[@]}"; do
   installs+=($!)
 done
 for p in "${installs[@]}"; do wait "$p" || { echo "Installing failed; see the output above." >&2; exit 1; }; done
+# An emulator this run didn't start keeps the app's data. A plugin, card or feed left there by an
+# earlier run, or by hand, makes the tests that add their own skip.
+for s in "${serials[@]}"; do
+  [[ " ${started[*]} " == *" $s "* ]] && continue
+  echo "$s was running already: clearing the app's data."
+  "$ADB" -s "$s" shell pm clear "$APP_PACKAGE" > /dev/null
+done
 
 echo "Running the tests on $emulators emulator(s)…"
 pids=()
 for i in "${!serials[@]}"; do
   s=${serials[$i]}
-  args=(-w --no-window-animation -e numShards "$emulators" -e shardIndex "$i")
+  # -r: each test's result code, so the skipped ones can be counted (the summary counts them as passed).
+  args=(-w -r --no-window-animation -e numShards "$emulators" -e shardIndex "$i")
   # The whole suite leaves out the picture tools (@PictureTool); --class runs whatever it names.
   if [ -n "$classes" ]; then args+=(-e class "$classes"); else args+=(-e notAnnotation "$PICTURE_TOOL"); fi
   args+=("${extra[@]}")
@@ -150,16 +163,27 @@ for i in "${!serials[@]}"; do
 done
 for p in "${pids[@]}"; do wait "$p"; done
 
+# The tests that were skipped, as class#test: an assumption that didn't hold ends a test with code -4.
+skipped_in() {
+  awk '{ sub(/\r$/, "") }
+    /^INSTRUMENTATION_STATUS: class=/ { c = substr($0, 31) }
+    /^INSTRUMENTATION_STATUS: test=/ { t = substr($0, 30) }
+    /^INSTRUMENTATION_STATUS_CODE: -4$/ { print c "#" t }' "$1"
+}
+
 # Each shard ends with "OK (n tests)" or "Tests run: n,  Failures: m"; anything else is a crash.
-total=0; failed=0; broken=false
+total=0; failed=0; skips=0; broken=false
 for i in "${!serials[@]}"; do
   f="$OUT/shard-$i.txt"
   ran=$(sed -n 's/^OK (\([0-9]*\) tests\?)\r\?$/\1/p; s/^Tests run: \([0-9]*\),.*/\1/p' "$f" | tail -1)
   fails=$(sed -n 's/^Tests run: [0-9]*,  Failures: \([0-9]*\).*/\1/p' "$f" | tail -1)
-  echo "${serials[$i]}: ${ran:-?} tests, ${fails:-0} failed, $(cat "$OUT/shard-$i.seconds")s"
+  skipped=$(skipped_in "$f")
+  n=$(printf '%s' "$skipped" | grep -c . || true)
+  echo "${serials[$i]}: ${ran:-?} tests, ${fails:-0} failed, $n skipped, $(cat "$OUT/shard-$i.seconds")s"
   if [ -z "$ran" ]; then broken=true; echo "  It didn't finish. The end of its output:"; tail -15 "$f" | sed 's/^/    /'; fi
-  total=$((total + ${ran:-0})); failed=$((failed + ${fails:-0}))
+  total=$((total + ${ran:-0})); failed=$((failed + ${fails:-0})); skips=$((skips + n))
+  [ "$n" -gt 0 ] && { echo "  Skipped:"; printf '%s\n' "$skipped" | sed 's/^/    /'; }
   [ "${fails:-0}" -gt 0 ] && sed -n '/^There w[a-z]* [0-9]* failure/,/^FAILURES!!!/p' "$f" | grep -v '^\s*at androidx\|^\s*at java\|^\s*at org.junit\|^\s*at android\.' | head -60
 done
-echo "In all: $total tests, $failed failed, $(( $(date +%s) - start ))s from start to end."
+echo "In all: $total tests, $failed failed, $skips skipped, $(( $(date +%s) - start ))s from start to end."
 if $broken || [ "$failed" -gt 0 ]; then exit 1; fi

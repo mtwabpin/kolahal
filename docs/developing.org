@@ -21,7 +21,9 @@ tools/device-tests.sh                     # the same without the picture tools, 
 
 The on-device tests install the debug build and change its settings: run them on an emulator, never
 on a phone you use. Set =ANDROID_SERIAL= (=emulator-5554=): without it, Gradle installs and runs
-them on every connected device. What each build type leaves out:
+them on every connected device. =tools/device-tests.sh= clears the app's data on an emulator it
+didn't start, and names the tests that were skipped (an assumption that didn't hold), which
+Android's summary counts as passed. What each build type leaves out:
 [[file:codebase-guide.org::*Part 7: Build, run, test][codebase-guide.org → Build, run, test]].
 
 - Toolchain :: AGP 9.5.2, Gradle 9.9.1, Kotlin 2.4.21, compileSdk 37.1, targetSdk 37, minSdk 28,
