@@ -1,12 +1,15 @@
 // @title Template: API key (JavaScript)
 // @desc A starting point for a plugin that needs an API key, in JavaScript: you set the key on the phone, never in the code
-// @connects api.github.com
 // @author Kolahal
-// @version 1.0
+// @version 1.1
 // @every 6h
 // @secret GITHUB_TOKEN api.github.com A GitHub token: github.com → Settings → Developer settings → Fine-grained tokens (no permissions needed)
 // @tags template, javascript, github
 // @requires 0.4.1
+// @connects api.github.com
+// @service GitHub
+// @terms https://docs.github.com/en/site-policy/github-terms/github-terms-of-service
+// @content data
 //
 // The JavaScript version of template-api-key. It keeps your GitHub followers as its status line:
 // pin it (`plugin pin template-api-key-js`) to see it at the top of home. Talks to: api.github.com.

@@ -403,6 +403,7 @@ sun.js e5c67dd891bdb332
 template-api-key-js.js 2b4956ef343d9ab2
 template-api-key-js.js 37b9043d4b9baa3b
 template-api-key-js.js 76b795dd3e132a6d
+template-api-key-js.js c0cc72cae2d64133
 template-api-key.lua 3e3b3bfe8d0fbad3
 template-api-key.lua 418d996779d5b449
 template-api-key.lua 44c04cad522aeafa
