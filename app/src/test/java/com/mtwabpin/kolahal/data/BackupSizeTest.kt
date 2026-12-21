@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-21 Sat 14:05]
+// LAST_UPDATED: [2026-12-21 Mon 13:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -27,5 +27,16 @@ class BackupSizeTest {
             val s = String(CharArray(r.nextInt(0, 40)) { pool[r.nextInt(pool.length)] })
             assertEquals(s.toByteArray().size.toLong(), utf8Size(s))
         }
+    }
+
+    /** A backup too big to import names what to make smaller: the shader photos when they are more than half of it, else the log. */
+    @Test
+    fun tooBigNamesWhatTakesMostOfIt() {
+        val mb = 1024L * 1024
+        val photos = "Remove shader photos ('shader set <name> <image> none'), then export again"
+        val log = "Lower log.keep-lines or run 'clear all', then export again"
+        assertEquals(photos, Backup.tooBigHint(70 * mb, 40 * mb))
+        assertEquals(log, Backup.tooBigHint(70 * mb, 35 * mb))
+        assertEquals(log, Backup.tooBigHint(70 * mb, 0))
     }
 }

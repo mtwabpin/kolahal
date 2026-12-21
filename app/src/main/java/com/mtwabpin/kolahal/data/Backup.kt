@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 21:24]
+// LAST_UPDATED: [2026-12-21 Mon 13:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -63,6 +63,15 @@ class Backup(private val context: Context) {
     internal fun text(): String {
         val all = scripts.all()
         val serials = FullBackup.privateSerials(context)
+        // The photos picked for shaders ([ShaderImages]), as their files hold them.
+        val photos = ShaderImages.all(context).mapNotNull { saved ->
+            runCatching { saved.file.readBytes() }.getOrNull()?.let {
+                mapOf(
+                    "shader" to saved.shader, "image" to saved.image,
+                    "base64" to android.util.Base64.encodeToString(it, android.util.Base64.NO_WRAP),
+                )
+            }
+        }
         val data = mapOf(
             "kolahal" to VERSION,
             "config" to Keys.ALL.filterNot(config::isDefault)
@@ -128,26 +137,19 @@ class Backup(private val context: Context) {
             "shaders" to Shaders.userNames.mapNotNull { name ->
                 Shaders.own(context, name)?.let { mapOf("name" to name, "code" to it) }
             },
-            // The photos picked for shaders ([ShaderImages]), as their files hold them.
-            "shaderImages" to ShaderImages.all(context).mapNotNull { saved ->
-                runCatching { saved.file.readBytes() }.getOrNull()?.let {
-                    mapOf(
-                        "shader" to saved.shader, "image" to saved.image,
-                        "base64" to android.util.Base64.encodeToString(it, android.util.Base64.NO_WRAP),
-                    )
-                }
-            },
+            "shaderImages" to photos,
         )
         val text = Json.stringify(data)
-        val mb = utf8Size(text) / (1024 * 1024)
+        val size = utf8Size(text)
+        val mb = size / (1024 * 1024)
         if (mb >= Files.MAX_BACKUP_BYTES / (1024 * 1024)) throw TooBig(
             "the backup would be $mb MB, more than the ${Files.MAX_BACKUP_BYTES / (1024 * 1024)} MB import limit\n" +
-                    "Lower log.keep-lines or run 'clear all', then export again"
+                    tooBigHint(size, photos.sumOf { it.getValue("base64").length.toLong() })
         )
         return text
     }
 
-    /** A backup bigger than an import accepts. A smaller log fixes it; another folder doesn't. */
+    /** A backup bigger than an import accepts. A smaller log or fewer shader photos fix it; another folder doesn't. */
     class TooBig(message: String) : IllegalStateException(message)
 
     data class Result(
@@ -441,6 +443,14 @@ class Backup(private val context: Context) {
 
         /** Whether an eager alias's [body] presses Enter: its last word is `RET`, as the prompt reads it. */
         private fun pressesEnter(body: String): Boolean = body == "RET" || body.endsWith(" RET")
+
+        /**
+         * What [TooBig] says to make smaller, for a backup of [size] bytes whose shader photos take [photos]: the photos
+         * when they are more than half of it, else the log.
+         */
+        internal fun tooBigHint(size: Long, photos: Long): String =
+            if (photos * 2 > size) "Remove shader photos ('shader set <name> <image> none'), then export again"
+            else "Lower log.keep-lines or run 'clear all', then export again"
 
         const val VERSION = 3
         const val FILE_NAME = "kolahal-backup.json"
