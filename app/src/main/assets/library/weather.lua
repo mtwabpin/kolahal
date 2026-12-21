@@ -2,18 +2,20 @@
 -- and a page of today by the hour and the next days.
 -- @command
 -- @desc Current weather: weather [city] (default: its city option, or your location). weather today adds the next days; gui weather opens a page of them
--- @connects wttr.in
 -- @usage [<city>|today [<city>]]
 -- @title Weather
 -- @icon cloud
 -- @author Kolahal
--- @version 1.10
+-- @version 1.11
 -- @requires 0.5.38
 -- @widget stat 2x1
 -- @page today
 -- @gives rain, snow
 -- @every 1h
 -- @option city "" Default city; empty: your IP address's location
+-- @connects wttr.in
+-- @service wttr.in
+-- @content data
 --
 -- Usage:
 --   weather                 weather for its city option (or your IP location)
