@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 14:00]
+// LAST_UPDATED: [2026-12-21 Mon 15:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -515,8 +515,11 @@ class TodoStore private constructor(context: Context) {
      * - One that went off already (it is under Past) stays the todo's, and its notification stays,
      *   while the todo is changed: done takes the notification away, and a time still ahead makes a
      *   new reminder.
+     * - With [passedFires], a time that has passed still makes one, which goes off at once, as one
+     *   missed while the phone was off does: a reminder that hadn't gone off yet when its time moved
+     *   behind the clock ([resyncReminders]).
      */
-    private fun syncReminder(id: Long) {
+    private fun syncReminder(id: Long, passedFires: Boolean = false) {
         val w = db.writableDatabase
         val row = w.rawQuery(
             "SELECT text, done, due_day, due_time, remind, reminder FROM todos WHERE id = ?",
@@ -534,7 +537,7 @@ class TodoStore private constructor(context: Context) {
         } ?: return
         val wanted = row.time?.takeIf { !row.done && row.remind }
             ?.let { time -> row.day?.let { TodoDue.at(it, time, ZoneId.systemDefault()) } }
-            ?.takeIf { it > System.currentTimeMillis() }
+            ?.takeIf { passedFires || it > System.currentTimeMillis() }
         if (row.reminder == null && wanted == null) return
         val had = row.reminder?.let { runCatching { reminders.byId(it) }.getOrNull() }
         if (had != null && had.at == wanted && had.text == row.text) return
@@ -555,14 +558,16 @@ class TodoStore private constructor(context: Context) {
      * Matches each open todo's pending reminder to it again ([syncReminder]), in the phone's zone as
      * it is now. A todo keeps its due day and time on the wall clock, as its chip shows them, so after
      * a time-zone change its reminder moves there ([ReminderScheduler.followZone]). One that went off
-     * already, or that the todo let go ([release]), stays as it is. One write, when there were any.
+     * already, or that the todo let go ([release]), stays as it is. One whose new time has passed
+     * goes off at once, as a reminder missed while the phone was off does. One write, when there were
+     * any.
      */
     fun resyncReminders() {
         val ids = db.readableDatabase.rawQuery(
             "SELECT id FROM todos WHERE done = 0 AND remind = 1 AND reminder IN (SELECT id FROM reminders)",
             null,
         ).use { c -> buildList { while (c.moveToNext()) add(c.getLong(0)) } }
-        ids.forEach(::syncReminder)
+        ids.forEach { syncReminder(it, passedFires = true) }
         if (ids.isNotEmpty()) written.after(Unit)
     }
 
