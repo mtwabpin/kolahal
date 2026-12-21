@@ -1,7 +1,7 @@
 -- @title Template: screen
 -- @desc A starting point for a full-screen screen of your own: a line of text and a block that moves, a tap to change its color
 -- @author Kolahal
--- @version 1.1
+-- @version 1.2
 -- @command
 -- @usage
 -- @uses tty
