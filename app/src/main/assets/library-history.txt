@@ -6,6 +6,7 @@ aqi.js 1e0709383c060562
 aqi.js 1f68fad66bc57351
 aqi.js 2961e5a6832c43d6
 aqi.js 36bd34e21a82874f
+aqi.js 445b03a1e10b2a5f
 aqi.js 547262a89d7c8351
 aqi.js 66b7f6417048c19c
 aqi.js 75cdc6aac2074af2

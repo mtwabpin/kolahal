@@ -1,9 +1,8 @@
 // @title Air quality
 // @icon air
 // @desc Air quality: aqi [city], without one its city option (US, Indian or European index; the nearest station's with a WAQI token)
-// @connects geocoding-api.open-meteo.com air-quality-api.open-meteo.com api.waqi.info
 // @author Kolahal
-// @version 1.16
+// @version 1.17
 // @command
 // @usage [<city>|today [<city>]]
 // @widget progress 2x1
@@ -14,6 +13,10 @@
 // @option city "" The city when you type none
 // @option scale us|in|eu The index: us (US EPA), in (India's CPCB) or eu (European)
 // @secret WAQI_TOKEN api.waqi.info Optional: your free token from aqicn.org/data-platform/token, for the nearest station's reading
+// @connects geocoding-api.open-meteo.com air-quality-api.open-meteo.com api.waqi.info
+// @service Open-Meteo and the World Air Quality Index
+// @terms https://open-meteo.com/en/terms
+// @content data
 //
 // Talks to: geocoding-api.open-meteo.com and air-quality-api.open-meteo.com (free, no key), and
 // api.waqi.info when you set a WAQI token. `aqi Delhi`, or `aqi` for its city option (`plugin set
