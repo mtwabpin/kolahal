@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 18:08]
+// LAST_UPDATED: [2026-12-21 Mon 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -19,7 +19,7 @@ object Lab {
     class Row(val title: String, val subtitle: String)
 
     /**
-     * A Lab feature: its [row] on Settings' Lab page, none for one with a switch of its own there ([switched]), and the
+     * A Lab feature: its [row] on Settings' Lab page, none for one with a switch of its own there, and the
      * oldest Android it works on ([minSdk]). On an older one it doesn't show, even with Lab on. The title and help of
      * a switch are its setting's ([Keys], [SettingTitles]).
      */
@@ -41,7 +41,7 @@ object Lab {
 
         /**
          * The quick menu: a button on home, in both styles, that opens a ring of screens, commands, aliases and scripts.
-         * Its switch ([Keys.LAB_QUICK_MENU]) is on the Lab page, in place of a row ([switched]).
+         * Its switch ([Keys.LAB_QUICK_MENU]) is on the Lab page, in place of a row.
          */
         QUICK_MENU(null, Build.VERSION_CODES.P),
     }
@@ -55,15 +55,12 @@ object Lab {
     /** The same, with Lab [on] or off, on Android [sdk]. */
     fun has(on: Boolean, feature: Feature, sdk: Int): Boolean = on && sdk >= feature.minSdk
 
-    /** The features turned on and off by a switch of their own on the Lab page, which have no row of their own there. */
-    val switched: Set<Feature> = Feature.entries.filter { it.row == null }.toSet()
-
     /** Whether the quick menu shows on home: Lab is on, and so is its switch ([Keys.LAB_QUICK_MENU]). */
     fun quickMenu(config: Config): Boolean = has(config, Feature.QUICK_MENU) && config[Keys.LAB_QUICK_MENU]
 
     /**
      * The features that are on in [config], in order, as the commands see them (`LabCommands`): one with a switch of
-     * its own ([switched]) only while that switch is on too.
+     * its own (no [Feature.row]) only while that switch is on too.
      */
     fun features(config: Config): List<Feature> = features(on(config), Build.VERSION.SDK_INT).filter {
         when (it) {
@@ -72,7 +69,7 @@ object Lab {
         }
     }
 
-    /** The features that are on, in order: Settings' Lab page has a row for each but the [switched] ones. */
+    /** The features that are on, in order: Settings' Lab page has a row for each that has a [Feature.row]. */
     fun features(on: Boolean, sdk: Int): List<Feature> = Feature.entries.filter { has(on, it, sdk) }
 
     /** Whether `config`, completion and Settings show the setting [key] while Lab is [on]: all but the `lab.` ones while it is off. */

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 18:08]
+// LAST_UPDATED: [2026-12-21 Mon 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -72,8 +72,7 @@ class LabTest {
      */
     @Test
     fun onlyAFeatureWithoutASwitchHasARow() {
-        assertEquals(setOf(Lab.Feature.QUICK_MENU), Lab.switched)
-        for (feature in Lab.Feature.entries) assertEquals(feature.name, feature in Lab.switched, feature.row == null)
+        assertEquals(listOf(Lab.Feature.QUICK_MENU), Lab.Feature.entries.filter { it.row == null })
         assertEquals("Quick menu", SettingTitles[Keys.LAB_QUICK_MENU.key])
     }
 
