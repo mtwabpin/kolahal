@@ -1,11 +1,13 @@
-// LAST_UPDATED: [2026-12-21 Mon 11:07]
+// LAST_UPDATED: [2026-12-21 Mon 13:55]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
-import androidx.lifecycle.viewModelScope
 import com.mtwabpin.kolahal.data.LogRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -18,7 +20,12 @@ import kotlinx.coroutines.flow.asStateFlow
  */
 class TodoViewModel(app: Application) : AndroidViewModel(app) {
     val notices = Notices(LogRepository.get(app))
-    val actions = TodoActions(app, viewModelScope) { text, undo, log -> notices.show(text, undo, log) }
+
+    // Not the view model's own scope: that one stops in onCleared, and a write still waiting then
+    // (a page's last change behind an Undo) would be lost. Each write ends by itself, as in Notes.
+    private val writes = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    val actions = TodoActions(app, writes) { text, undo, log -> notices.show(text, undo, log) }
 
     private val _opened = MutableStateFlow<Long?>(null)
 

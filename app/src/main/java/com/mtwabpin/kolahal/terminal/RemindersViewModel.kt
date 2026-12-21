@@ -1,11 +1,13 @@
-// LAST_UPDATED: [2026-12-14 Mon 12:41]
+// LAST_UPDATED: [2026-12-21 Mon 13:55]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
-import androidx.lifecycle.viewModelScope
 import com.mtwabpin.kolahal.data.LogRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 
 /**
  * The Reminders window's view model (`gui reminders`, [GuiWindow.REMINDERS]): the writes to the
@@ -15,5 +17,10 @@ import com.mtwabpin.kolahal.data.LogRepository
  */
 class RemindersViewModel(app: Application) : AndroidViewModel(app) {
     val notices = Notices(LogRepository.get(app))
-    val actions = ReminderActions(app, viewModelScope) { text, undo -> notices.show(text, undo) }
+
+    // Not the view model's own scope: that one stops in onCleared, and a write still waiting then
+    // (an Add just before Back) would be lost. Each write ends by itself, as in Notes.
+    private val writes = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    val actions = ReminderActions(app, writes) { text, undo -> notices.show(text, undo) }
 }
