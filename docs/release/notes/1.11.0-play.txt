@@ -1,0 +1,10 @@
+What's new:
+• Widget lists look cleaner and show more rows.
+• Hiding a widget's name gives its room to one more row.
+• Empty widgets show their icon and a short line; Todos and Reminders offer Add todo and Add reminder.
+• Live cricket and football say when the next match is.
+
+Fixed:
+• Words and numbers no longer get cut in many widgets, in every style.
+• World clocks write time differences one way in each widget.
+• Many smaller fixes to widgets.

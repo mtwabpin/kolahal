@@ -17689,7 +17689,6 @@ SPLcom/mtwabpin/kolahal/apps/AppRepository;->access$getLoaded$p(Lcom/mtwabpin/ko
 SPLcom/mtwabpin/kolahal/apps/AppRepository;->access$getRefreshRequests$p(Lcom/mtwabpin/kolahal/apps/AppRepository;)Lkotlinx/coroutines/channels/Channel;
 SPLcom/mtwabpin/kolahal/apps/AppRepository;->access$get_all$p(Lcom/mtwabpin/kolahal/apps/AppRepository;)Lkotlinx/coroutines/flow/MutableStateFlow;
 SPLcom/mtwabpin/kolahal/apps/AppRepository;->access$get_apps$p(Lcom/mtwabpin/kolahal/apps/AppRepository;)Lkotlinx/coroutines/flow/MutableStateFlow;
-SPLcom/mtwabpin/kolahal/apps/AppRepository;->access$refreshSoon(Lcom/mtwabpin/kolahal/apps/AppRepository;Ljava/util/Collection;)V
 SPLcom/mtwabpin/kolahal/apps/AppRepository;->access$reload(Lcom/mtwabpin/kolahal/apps/AppRepository;)V
 SPLcom/mtwabpin/kolahal/apps/AppRepository;->getApps()Lkotlinx/coroutines/flow/StateFlow;
 SPLcom/mtwabpin/kolahal/apps/AppRepository;->getPackageChanges()Lkotlinx/coroutines/flow/StateFlow;
@@ -17697,7 +17696,6 @@ SPLcom/mtwabpin/kolahal/apps/AppRepository;->getProfiles()Lkotlinx/coroutines/fl
 SPLcom/mtwabpin/kolahal/apps/AppRepository;->getSavedFile()Ljava/io/File;
 SPLcom/mtwabpin/kolahal/apps/AppRepository;->loadProfiles()Ljava/util/List;
 SPLcom/mtwabpin/kolahal/apps/AppRepository;->refresh()V
-SPLcom/mtwabpin/kolahal/apps/AppRepository;->refreshSoon(Ljava/util/Collection;)V
 SPLcom/mtwabpin/kolahal/apps/AppRepository;->reload()V
 SPLcom/mtwabpin/kolahal/apps/AppRepository;->save$lambda$1(Lcom/mtwabpin/kolahal/apps/AppEntry;)Ljava/lang/CharSequence;
 SPLcom/mtwabpin/kolahal/apps/AppRepository;->save(Ljava/util/List;)V
@@ -17734,13 +17732,8 @@ SPLcom/mtwabpin/kolahal/apps/AppRepository$Companion$1;->invoke(Landroid/content
 SPLcom/mtwabpin/kolahal/apps/AppRepository$Companion$1;->invoke(Ljava/lang/Object;)Ljava/lang/Object;
 Lcom/mtwabpin/kolahal/apps/AppRepository$loadProfiles$$inlined$sortedBy$1;
 SPLcom/mtwabpin/kolahal/apps/AppRepository$loadProfiles$$inlined$sortedBy$1;-><init>()V
-Lcom/mtwabpin/kolahal/apps/AppRepository$refreshSoon$2;
-SPLcom/mtwabpin/kolahal/apps/AppRepository$refreshSoon$2;-><init>(Lcom/mtwabpin/kolahal/apps/AppRepository;Lkotlin/coroutines/Continuation;)V
-SPLcom/mtwabpin/kolahal/apps/AppRepository$refreshSoon$2;->create(Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Lkotlin/coroutines/Continuation;
-SPLcom/mtwabpin/kolahal/apps/AppRepository$refreshSoon$2;->invokeSuspend(Ljava/lang/Object;)Ljava/lang/Object;
 Lcom/mtwabpin/kolahal/apps/AppRepository$start$1;
 SPLcom/mtwabpin/kolahal/apps/AppRepository$start$1;-><init>(Lcom/mtwabpin/kolahal/apps/AppRepository;)V
-SPLcom/mtwabpin/kolahal/apps/AppRepository$start$1;->onPackageChanged(Ljava/lang/String;Landroid/os/UserHandle;)V
 Lcom/mtwabpin/kolahal/apps/AppRepository$start$2;
 SPLcom/mtwabpin/kolahal/apps/AppRepository$start$2;-><init>(Lcom/mtwabpin/kolahal/apps/AppRepository;)V
 Lcom/mtwabpin/kolahal/apps/AppRepository$start$3;
@@ -17761,7 +17754,6 @@ SPLcom/mtwabpin/kolahal/apps/PackageEvents;->$r8$lambda$0JW_ez_gNncnSXDVWRHHIVx6
 SPLcom/mtwabpin/kolahal/apps/PackageEvents;-><clinit>()V
 SPLcom/mtwabpin/kolahal/apps/PackageEvents;-><init>(Landroid/content/Context;)V
 SPLcom/mtwabpin/kolahal/apps/PackageEvents;-><init>(Landroid/content/Context;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
-SPLcom/mtwabpin/kolahal/apps/PackageEvents;->access$told(Lcom/mtwabpin/kolahal/apps/PackageEvents;)V
 SPLcom/mtwabpin/kolahal/apps/PackageEvents;->current()Lkotlin/Triple;
 SPLcom/mtwabpin/kolahal/apps/PackageEvents;->diff()V
 SPLcom/mtwabpin/kolahal/apps/PackageEvents;->load()Ljava/util/Map;
@@ -17775,7 +17767,6 @@ SPLcom/mtwabpin/kolahal/apps/PackageEvents;->settle$lambda$0$0(Lcom/mtwabpin/kol
 SPLcom/mtwabpin/kolahal/apps/PackageEvents;->settle$lambda$0(Lcom/mtwabpin/kolahal/apps/PackageEvents;)V
 SPLcom/mtwabpin/kolahal/apps/PackageEvents;->start$lambda$0(Lcom/mtwabpin/kolahal/apps/PackageEvents;)Z
 SPLcom/mtwabpin/kolahal/apps/PackageEvents;->start()V
-SPLcom/mtwabpin/kolahal/apps/PackageEvents;->told()V
 Lcom/mtwabpin/kolahal/apps/PackageEvents$$ExternalSyntheticLambda0;
 SPLcom/mtwabpin/kolahal/apps/PackageEvents$$ExternalSyntheticLambda0;-><init>(Lcom/mtwabpin/kolahal/apps/PackageEvents;)V
 SPLcom/mtwabpin/kolahal/apps/PackageEvents$$ExternalSyntheticLambda0;->run()V
@@ -17823,7 +17814,6 @@ Lcom/mtwabpin/kolahal/apps/PackageEvents$diff$plan$1;
 SPLcom/mtwabpin/kolahal/apps/PackageEvents$diff$plan$1;-><init>(Ljava/lang/Object;)V
 Lcom/mtwabpin/kolahal/apps/PackageEvents$start$1;
 SPLcom/mtwabpin/kolahal/apps/PackageEvents$start$1;-><init>(Lcom/mtwabpin/kolahal/apps/PackageEvents;)V
-SPLcom/mtwabpin/kolahal/apps/PackageEvents$start$1;->onPackageChanged(Ljava/lang/String;Landroid/os/UserHandle;)V
 Lcom/mtwabpin/kolahal/apps/PrivateSpace;
 SPLcom/mtwabpin/kolahal/apps/PrivateSpace;-><clinit>()V
 SPLcom/mtwabpin/kolahal/apps/PrivateSpace;-><init>()V
@@ -19066,7 +19056,7 @@ SPLcom/mtwabpin/kolahal/script/ScriptMeta;->readOn$app(Ljava/lang/String;)Lcom/m
 SPLcom/mtwabpin/kolahal/script/ScriptMeta;->setsStatus(Ljava/lang/String;)Z
 SPLcom/mtwabpin/kolahal/script/ScriptMeta;->title(Ljava/lang/String;)Ljava/lang/String;
 SPLcom/mtwabpin/kolahal/script/ScriptMeta;->uses$lambda$0(Lkotlin/text/MatchResult;)Ljava/lang/Iterable;
-HSPLcom/mtwabpin/kolahal/script/ScriptMeta;->uses(Ljava/lang/String;)Ljava/util/Set;
+SPLcom/mtwabpin/kolahal/script/ScriptMeta;->uses(Ljava/lang/String;)Ljava/util/Set;
 SPLcom/mtwabpin/kolahal/script/ScriptMeta;->usesInternet(Ljava/lang/String;)Z
 SPLcom/mtwabpin/kolahal/script/ScriptMeta;->usesNames(Ljava/lang/String;)Ljava/util/List;
 SPLcom/mtwabpin/kolahal/script/ScriptMeta;->value(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
@@ -23138,7 +23128,7 @@ SPLkotlin/collections/builders/MapBuilder;->putRehash(I)Z
 SPLkotlin/collections/builders/MapBuilder;->registerModification()V
 SPLkotlin/collections/builders/MapBuilder;->rehash(I)V
 SPLkotlin/collections/builders/MapBuilder;->shouldCompact(I)Z
-SPLkotlin/collections/builders/MapBuilder;->size()I
+HSPLkotlin/collections/builders/MapBuilder;->size()I
 Lkotlin/collections/builders/MapBuilder$Companion;
 SPLkotlin/collections/builders/MapBuilder$Companion;-><init>()V
 SPLkotlin/collections/builders/MapBuilder$Companion;-><init>(Lkotlin/jvm/internal/DefaultConstructorMarker;)V
@@ -23224,7 +23214,7 @@ SPLkotlin/coroutines/ContinuationKt;->startCoroutine(Lkotlin/jvm/functions/Funct
 Lkotlin/coroutines/CoroutineContext;
 Lkotlin/coroutines/CoroutineContext$DefaultImpls;
 HSPLkotlin/coroutines/CoroutineContext$DefaultImpls;->plus$lambda$0(Lkotlin/coroutines/CoroutineContext;Lkotlin/coroutines/CoroutineContext$Element;)Lkotlin/coroutines/CoroutineContext;
-SPLkotlin/coroutines/CoroutineContext$DefaultImpls;->plus(Lkotlin/coroutines/CoroutineContext;Lkotlin/coroutines/CoroutineContext;)Lkotlin/coroutines/CoroutineContext;
+HSPLkotlin/coroutines/CoroutineContext$DefaultImpls;->plus(Lkotlin/coroutines/CoroutineContext;Lkotlin/coroutines/CoroutineContext;)Lkotlin/coroutines/CoroutineContext;
 Lkotlin/coroutines/CoroutineContext$DefaultImpls$$ExternalSyntheticLambda0;
 SPLkotlin/coroutines/CoroutineContext$DefaultImpls$$ExternalSyntheticLambda0;-><init>()V
 SPLkotlin/coroutines/CoroutineContext$DefaultImpls$$ExternalSyntheticLambda0;->invoke(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;
@@ -23409,6 +23399,7 @@ Lkotlin/jvm/internal/IntCompanionObject;
 SPLkotlin/jvm/internal/IntCompanionObject;-><clinit>()V
 SPLkotlin/jvm/internal/IntCompanionObject;-><init>()V
 Lkotlin/jvm/internal/Intrinsics;
+HSPLkotlin/jvm/internal/Intrinsics;->areEqual(Ljava/lang/Object;Ljava/lang/Object;)Z
 SPLkotlin/jvm/internal/Intrinsics;->checkNotNull(Ljava/lang/Object;)V
 SPLkotlin/jvm/internal/Intrinsics;->checkNotNull(Ljava/lang/Object;Ljava/lang/String;)V
 SPLkotlin/jvm/internal/Intrinsics;->checkNotNullExpressionValue(Ljava/lang/Object;Ljava/lang/String;)V
@@ -23645,8 +23636,8 @@ SPLkotlin/sequences/TransformingSequence$iterator$1;->next()Ljava/lang/Object;
 Lkotlin/text/CharsKt;
 Lkotlin/text/CharsKt__CharJVMKt;
 SPLkotlin/text/CharsKt__CharJVMKt;->checkRadix(I)I
-SPLkotlin/text/CharsKt__CharJVMKt;->digitOf(CI)I
-SPLkotlin/text/CharsKt__CharJVMKt;->isWhitespace(C)Z
+HSPLkotlin/text/CharsKt__CharJVMKt;->digitOf(CI)I
+HSPLkotlin/text/CharsKt__CharJVMKt;->isWhitespace(C)Z
 Lkotlin/text/CharsKt__CharKt;
 SPLkotlin/text/CharsKt__CharKt;->equals(CCZ)Z
 Lkotlin/text/Charsets;
@@ -23671,7 +23662,7 @@ SPLkotlin/text/LinesIterator;-><clinit>()V
 SPLkotlin/text/LinesIterator;-><init>(Ljava/lang/CharSequence;)V
 HSPLkotlin/text/LinesIterator;->hasNext()Z
 SPLkotlin/text/LinesIterator;->next()Ljava/lang/Object;
-HSPLkotlin/text/LinesIterator;->next()Ljava/lang/String;
+SPLkotlin/text/LinesIterator;->next()Ljava/lang/String;
 Lkotlin/text/LinesIterator$State;
 SPLkotlin/text/LinesIterator$State;-><init>()V
 SPLkotlin/text/LinesIterator$State;-><init>(Lkotlin/jvm/internal/DefaultConstructorMarker;)V
@@ -23703,7 +23694,7 @@ SPLkotlin/text/Regex;-><init>(Ljava/lang/String;Lkotlin/text/RegexOption;)V
 SPLkotlin/text/Regex;-><init>(Ljava/util/regex/Pattern;)V
 SPLkotlin/text/Regex;->containsMatchIn(Ljava/lang/CharSequence;)Z
 SPLkotlin/text/Regex;->find$default(Lkotlin/text/Regex;Ljava/lang/CharSequence;IILjava/lang/Object;)Lkotlin/text/MatchResult;
-SPLkotlin/text/Regex;->find(Ljava/lang/CharSequence;I)Lkotlin/text/MatchResult;
+HSPLkotlin/text/Regex;->find(Ljava/lang/CharSequence;I)Lkotlin/text/MatchResult;
 SPLkotlin/text/Regex;->findAll$default(Lkotlin/text/Regex;Ljava/lang/CharSequence;IILjava/lang/Object;)Lkotlin/sequences/Sequence;
 SPLkotlin/text/Regex;->findAll$lambda$0(Lkotlin/text/Regex;Ljava/lang/CharSequence;I)Lkotlin/text/MatchResult;
 SPLkotlin/text/Regex;->findAll(Ljava/lang/CharSequence;I)Lkotlin/sequences/Sequence;
@@ -23778,7 +23769,7 @@ SPLkotlin/text/StringsKt__StringsKt;->endsWith(Ljava/lang/CharSequence;Ljava/lan
 SPLkotlin/text/StringsKt__StringsKt;->getLastIndex(Ljava/lang/CharSequence;)I
 SPLkotlin/text/StringsKt__StringsKt;->indexOf$default(Ljava/lang/CharSequence;CIZILjava/lang/Object;)I
 SPLkotlin/text/StringsKt__StringsKt;->indexOf(Ljava/lang/CharSequence;CIZ)I
-SPLkotlin/text/StringsKt__StringsKt;->indexOf(Ljava/lang/CharSequence;Ljava/lang/String;IZ)I
+HSPLkotlin/text/StringsKt__StringsKt;->indexOf(Ljava/lang/CharSequence;Ljava/lang/String;IZ)I
 SPLkotlin/text/StringsKt__StringsKt;->indexOfAny(Ljava/lang/CharSequence;[CIZ)I
 SPLkotlin/text/StringsKt__StringsKt;->isBlank(Ljava/lang/CharSequence;)Z
 SPLkotlin/text/StringsKt__StringsKt;->lastIndexOf$default(Ljava/lang/CharSequence;CIZILjava/lang/Object;)I
@@ -23792,9 +23783,9 @@ SPLkotlin/text/StringsKt__StringsKt;->removePrefix(Ljava/lang/String;Ljava/lang/
 SPLkotlin/text/StringsKt__StringsKt;->removeSurrounding(Ljava/lang/String;Ljava/lang/CharSequence;)Ljava/lang/String;
 SPLkotlin/text/StringsKt__StringsKt;->removeSurrounding(Ljava/lang/String;Ljava/lang/CharSequence;Ljava/lang/CharSequence;)Ljava/lang/String;
 SPLkotlin/text/StringsKt__StringsKt;->requireNonNegativeLimit(I)V
-HSPLkotlin/text/StringsKt__StringsKt;->split$StringsKt__StringsKt(Ljava/lang/CharSequence;Ljava/lang/String;ZI)Ljava/util/List;
+SPLkotlin/text/StringsKt__StringsKt;->split$StringsKt__StringsKt(Ljava/lang/CharSequence;Ljava/lang/String;ZI)Ljava/util/List;
 SPLkotlin/text/StringsKt__StringsKt;->split$default(Ljava/lang/CharSequence;[CZIILjava/lang/Object;)Ljava/util/List;
-SPLkotlin/text/StringsKt__StringsKt;->split(Ljava/lang/CharSequence;[CZI)Ljava/util/List;
+HSPLkotlin/text/StringsKt__StringsKt;->split(Ljava/lang/CharSequence;[CZI)Ljava/util/List;
 SPLkotlin/text/StringsKt__StringsKt;->splitToSequence$default(Ljava/lang/CharSequence;[CZIILjava/lang/Object;)Lkotlin/sequences/Sequence;
 SPLkotlin/text/StringsKt__StringsKt;->splitToSequence$lambda$1$StringsKt__StringsKt(Ljava/lang/CharSequence;Lkotlin/ranges/IntRange;)Ljava/lang/String;
 SPLkotlin/text/StringsKt__StringsKt;->splitToSequence(Ljava/lang/CharSequence;[CZI)Lkotlin/sequences/Sequence;
@@ -24004,6 +23995,8 @@ SPLkotlinx/coroutines/CompletedContinuation;-><init>(Ljava/lang/Object;Lkotlinx/
 SPLkotlinx/coroutines/CompletedContinuation;-><init>(Ljava/lang/Object;Lkotlinx/coroutines/CancelHandler;Lkotlin/jvm/functions/Function3;Ljava/lang/Object;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 SPLkotlinx/coroutines/CompletedContinuation;->copy$default(Lkotlinx/coroutines/CompletedContinuation;Ljava/lang/Object;Lkotlinx/coroutines/CancelHandler;Lkotlin/jvm/functions/Function3;Ljava/lang/Object;Ljava/lang/Throwable;ILjava/lang/Object;)Lkotlinx/coroutines/CompletedContinuation;
 SPLkotlinx/coroutines/CompletedContinuation;->copy(Ljava/lang/Object;Lkotlinx/coroutines/CancelHandler;Lkotlin/jvm/functions/Function3;Ljava/lang/Object;Ljava/lang/Throwable;)Lkotlinx/coroutines/CompletedContinuation;
+SPLkotlinx/coroutines/CompletedContinuation;->getCancelled()Z
+SPLkotlinx/coroutines/CompletedContinuation;->invokeHandlers(Lkotlinx/coroutines/CancellableContinuationImpl;Ljava/lang/Throwable;)V
 Lkotlinx/coroutines/CompletedExceptionally;
 SPLkotlinx/coroutines/CompletedExceptionally;-><clinit>()V
 SPLkotlinx/coroutines/CompletedExceptionally;-><init>(Ljava/lang/Throwable;Z)V
@@ -24485,19 +24478,18 @@ SPLkotlinx/coroutines/channels/BufferedChannel;->closeLinkedList()Lkotlinx/corou
 SPLkotlinx/coroutines/channels/BufferedChannel;->closeOrCancelImpl(Ljava/lang/Throwable;Z)Z
 SPLkotlinx/coroutines/channels/BufferedChannel;->completeClose(J)Lkotlinx/coroutines/channels/ChannelSegment;
 SPLkotlinx/coroutines/channels/BufferedChannel;->completeCloseOrCancel()V
-SPLkotlinx/coroutines/channels/BufferedChannel;->dropFirstElementUntilTheSpecifiedCellIsInTheBuffer(J)V
 SPLkotlinx/coroutines/channels/BufferedChannel;->expandBuffer()V
 SPLkotlinx/coroutines/channels/BufferedChannel;->findSegmentReceive(JLkotlinx/coroutines/channels/ChannelSegment;)Lkotlinx/coroutines/channels/ChannelSegment;
 SPLkotlinx/coroutines/channels/BufferedChannel;->findSegmentSend(JLkotlinx/coroutines/channels/ChannelSegment;)Lkotlinx/coroutines/channels/ChannelSegment;
 SPLkotlinx/coroutines/channels/BufferedChannel;->getBufferEnd$volatile$FU()Ljava/util/concurrent/atomic/AtomicLongFieldUpdater;
 SPLkotlinx/coroutines/channels/BufferedChannel;->getBufferEndCounter()J
 SPLkotlinx/coroutines/channels/BufferedChannel;->getBufferEndSegment$volatile$FU()Ljava/util/concurrent/atomic/AtomicReferenceFieldUpdater;
-SPLkotlinx/coroutines/channels/BufferedChannel;->getCloseCause()Ljava/lang/Throwable;
 SPLkotlinx/coroutines/channels/BufferedChannel;->getCloseHandler$volatile$FU()Ljava/util/concurrent/atomic/AtomicReferenceFieldUpdater;
 SPLkotlinx/coroutines/channels/BufferedChannel;->getCompletedExpandBuffersAndPauseFlag$volatile$FU()Ljava/util/concurrent/atomic/AtomicLongFieldUpdater;
 SPLkotlinx/coroutines/channels/BufferedChannel;->getOnReceiveCatching()Lkotlinx/coroutines/selects/SelectClause1;
 SPLkotlinx/coroutines/channels/BufferedChannel;->getReceiveSegment$volatile$FU()Ljava/util/concurrent/atomic/AtomicReferenceFieldUpdater;
 SPLkotlinx/coroutines/channels/BufferedChannel;->getReceivers$volatile$FU()Ljava/util/concurrent/atomic/AtomicLongFieldUpdater;
+SPLkotlinx/coroutines/channels/BufferedChannel;->getReceiversCounter$kotlinx_coroutines_core()J
 SPLkotlinx/coroutines/channels/BufferedChannel;->getSendSegment$volatile$FU()Ljava/util/concurrent/atomic/AtomicReferenceFieldUpdater;
 SPLkotlinx/coroutines/channels/BufferedChannel;->getSendersAndCloseStatus$volatile$FU()Ljava/util/concurrent/atomic/AtomicLongFieldUpdater;
 SPLkotlinx/coroutines/channels/BufferedChannel;->getSendersCounter$kotlinx_coroutines_core()J
@@ -24527,8 +24519,6 @@ SPLkotlinx/coroutines/channels/BufferedChannel;->receiveCatching-JP2dKIU(Lkotlin
 SPLkotlinx/coroutines/channels/BufferedChannel;->receiveCatchingOnNoWaiterSuspend-GKJJFZk(Lkotlinx/coroutines/channels/ChannelSegment;IJLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 SPLkotlinx/coroutines/channels/BufferedChannel;->receiveOnNoWaiterSuspend(Lkotlinx/coroutines/channels/ChannelSegment;IJLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 SPLkotlinx/coroutines/channels/BufferedChannel;->registerSelectForReceive(Lkotlinx/coroutines/selects/SelectInstance;Ljava/lang/Object;)V
-SPLkotlinx/coroutines/channels/BufferedChannel;->resumeReceiverOnClosedChannel(Lkotlinx/coroutines/Waiter;)V
-SPLkotlinx/coroutines/channels/BufferedChannel;->resumeWaiterOnClosedChannel(Lkotlinx/coroutines/Waiter;Z)V
 SPLkotlinx/coroutines/channels/BufferedChannel;->send$suspendImpl(Lkotlinx/coroutines/channels/BufferedChannel;Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 SPLkotlinx/coroutines/channels/BufferedChannel;->send(Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 SPLkotlinx/coroutines/channels/BufferedChannel;->sendOnNoWaiterSuspend(Lkotlinx/coroutines/channels/ChannelSegment;ILjava/lang/Object;JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -24538,7 +24528,6 @@ SPLkotlinx/coroutines/channels/BufferedChannel;->tryResumeReceiver(Ljava/lang/Ob
 SPLkotlinx/coroutines/channels/BufferedChannel;->tryResumeSender(Ljava/lang/Object;Lkotlinx/coroutines/channels/ChannelSegment;I)Z
 SPLkotlinx/coroutines/channels/BufferedChannel;->trySend-JP2dKIU(Ljava/lang/Object;)Ljava/lang/Object;
 SPLkotlinx/coroutines/channels/BufferedChannel;->updateCellExpandBuffer(Lkotlinx/coroutines/channels/ChannelSegment;IJ)Z
-SPLkotlinx/coroutines/channels/BufferedChannel;->updateCellExpandBufferSlow(Lkotlinx/coroutines/channels/ChannelSegment;IJ)Z
 SPLkotlinx/coroutines/channels/BufferedChannel;->updateCellReceive(Lkotlinx/coroutines/channels/ChannelSegment;IJLjava/lang/Object;)Ljava/lang/Object;
 SPLkotlinx/coroutines/channels/BufferedChannel;->updateCellReceiveSlow(Lkotlinx/coroutines/channels/ChannelSegment;IJLjava/lang/Object;)Ljava/lang/Object;
 SPLkotlinx/coroutines/channels/BufferedChannel;->updateCellSend(Lkotlinx/coroutines/channels/ChannelSegment;ILjava/lang/Object;JLjava/lang/Object;Z)I
@@ -24546,12 +24535,12 @@ SPLkotlinx/coroutines/channels/BufferedChannel;->waitExpandBufferCompletion$kotl
 Lkotlinx/coroutines/channels/BufferedChannel$BufferedChannelIterator;
 SPLkotlinx/coroutines/channels/BufferedChannel$BufferedChannelIterator;-><init>(Lkotlinx/coroutines/channels/BufferedChannel;)V
 SPLkotlinx/coroutines/channels/BufferedChannel$BufferedChannelIterator;->access$setContinuation$p(Lkotlinx/coroutines/channels/BufferedChannel$BufferedChannelIterator;Lkotlinx/coroutines/CancellableContinuationImpl;)V
+SPLkotlinx/coroutines/channels/BufferedChannel$BufferedChannelIterator;->access$setReceiveResult$p(Lkotlinx/coroutines/channels/BufferedChannel$BufferedChannelIterator;Ljava/lang/Object;)V
 SPLkotlinx/coroutines/channels/BufferedChannel$BufferedChannelIterator;->hasNext(Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 SPLkotlinx/coroutines/channels/BufferedChannel$BufferedChannelIterator;->hasNextOnNoWaiterSuspend(Lkotlinx/coroutines/channels/ChannelSegment;IJLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 SPLkotlinx/coroutines/channels/BufferedChannel$BufferedChannelIterator;->invokeOnCancellation(Lkotlinx/coroutines/internal/Segment;I)V
 SPLkotlinx/coroutines/channels/BufferedChannel$BufferedChannelIterator;->next()Ljava/lang/Object;
 SPLkotlinx/coroutines/channels/BufferedChannel$BufferedChannelIterator;->tryResumeHasNext(Ljava/lang/Object;)Z
-Lkotlinx/coroutines/channels/BufferedChannel$SendBroadcast;
 Lkotlinx/coroutines/channels/BufferedChannel$onReceiveCatching$1;
 SPLkotlinx/coroutines/channels/BufferedChannel$onReceiveCatching$1;-><clinit>()V
 SPLkotlinx/coroutines/channels/BufferedChannel$onReceiveCatching$1;-><init>()V
@@ -24627,11 +24616,9 @@ SPLkotlinx/coroutines/channels/ChannelResult;->constructor-impl(Ljava/lang/Objec
 SPLkotlinx/coroutines/channels/ChannelResult;->getOrNull-impl(Ljava/lang/Object;)Ljava/lang/Object;
 SPLkotlinx/coroutines/channels/ChannelResult;->unbox-impl()Ljava/lang/Object;
 Lkotlinx/coroutines/channels/ChannelResult$Closed;
-SPLkotlinx/coroutines/channels/ChannelResult$Closed;-><init>(Ljava/lang/Throwable;)V
 Lkotlinx/coroutines/channels/ChannelResult$Companion;
 SPLkotlinx/coroutines/channels/ChannelResult$Companion;-><init>()V
 SPLkotlinx/coroutines/channels/ChannelResult$Companion;-><init>(Lkotlin/jvm/internal/DefaultConstructorMarker;)V
-SPLkotlinx/coroutines/channels/ChannelResult$Companion;->closed-JP2dKIU(Ljava/lang/Throwable;)Ljava/lang/Object;
 SPLkotlinx/coroutines/channels/ChannelResult$Companion;->failure-PtdJZtk()Ljava/lang/Object;
 SPLkotlinx/coroutines/channels/ChannelResult$Companion;->success-JP2dKIU(Ljava/lang/Object;)Ljava/lang/Object;
 Lkotlinx/coroutines/channels/ChannelResult$Failed;
@@ -25290,7 +25277,6 @@ SPLkotlinx/coroutines/internal/FastServiceLoaderKt;->getANDROID_DETECTED()Z
 Lkotlinx/coroutines/internal/InlineList;
 SPLkotlinx/coroutines/internal/InlineList;->constructor-impl$default(Ljava/lang/Object;ILkotlin/jvm/internal/DefaultConstructorMarker;)Ljava/lang/Object;
 SPLkotlinx/coroutines/internal/InlineList;->constructor-impl(Ljava/lang/Object;)Ljava/lang/Object;
-SPLkotlinx/coroutines/internal/InlineList;->plus-FjFbRPM(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;
 Lkotlinx/coroutines/internal/LimitedDispatcher;
 SPLkotlinx/coroutines/internal/LimitedDispatcher;-><clinit>()V
 SPLkotlinx/coroutines/internal/LimitedDispatcher;-><init>(Lkotlinx/coroutines/CoroutineDispatcher;ILjava/lang/String;)V
@@ -25365,7 +25351,7 @@ Lkotlinx/coroutines/internal/Removed;
 SPLkotlinx/coroutines/internal/Removed;-><init>(Lkotlinx/coroutines/internal/LockFreeLinkedListNode;)V
 Lkotlinx/coroutines/internal/ResizableAtomicArray;
 SPLkotlinx/coroutines/internal/ResizableAtomicArray;-><init>(I)V
-HSPLkotlinx/coroutines/internal/ResizableAtomicArray;->get(I)Ljava/lang/Object;
+SPLkotlinx/coroutines/internal/ResizableAtomicArray;->get(I)Ljava/lang/Object;
 SPLkotlinx/coroutines/internal/ResizableAtomicArray;->setSynchronized(ILjava/lang/Object;)V
 Lkotlinx/coroutines/internal/ScopeCoroutine;
 SPLkotlinx/coroutines/internal/ScopeCoroutine;-><init>(Lkotlin/coroutines/CoroutineContext;Lkotlin/coroutines/Continuation;)V
@@ -25480,7 +25466,6 @@ SPLkotlinx/coroutines/scheduling/CoroutineScheduler$Worker;-><init>(Lkotlinx/cor
 SPLkotlinx/coroutines/scheduling/CoroutineScheduler$Worker;->access$getThis$0$p(Lkotlinx/coroutines/scheduling/CoroutineScheduler$Worker;)Lkotlinx/coroutines/scheduling/CoroutineScheduler;
 SPLkotlinx/coroutines/scheduling/CoroutineScheduler$Worker;->executeTask(Lkotlinx/coroutines/scheduling/Task;)V
 SPLkotlinx/coroutines/scheduling/CoroutineScheduler$Worker;->findAnyTask(Z)Lkotlinx/coroutines/scheduling/Task;
-SPLkotlinx/coroutines/scheduling/CoroutineScheduler$Worker;->findBlockingTask()Lkotlinx/coroutines/scheduling/Task;
 SPLkotlinx/coroutines/scheduling/CoroutineScheduler$Worker;->findTask(Z)Lkotlinx/coroutines/scheduling/Task;
 SPLkotlinx/coroutines/scheduling/CoroutineScheduler$Worker;->getIndexInArray()I
 SPLkotlinx/coroutines/scheduling/CoroutineScheduler$Worker;->getNextParkedWorker()Ljava/lang/Object;
@@ -25553,11 +25538,7 @@ SPLkotlinx/coroutines/scheduling/WorkQueue;->getConsumerIndex$volatile$FU()Ljava
 SPLkotlinx/coroutines/scheduling/WorkQueue;->getLastScheduledTask$volatile$FU()Ljava/util/concurrent/atomic/AtomicReferenceFieldUpdater;
 SPLkotlinx/coroutines/scheduling/WorkQueue;->getProducerIndex$volatile$FU()Ljava/util/concurrent/atomic/AtomicIntegerFieldUpdater;
 SPLkotlinx/coroutines/scheduling/WorkQueue;->poll()Lkotlinx/coroutines/scheduling/Task;
-SPLkotlinx/coroutines/scheduling/WorkQueue;->pollBlocking()Lkotlinx/coroutines/scheduling/Task;
 SPLkotlinx/coroutines/scheduling/WorkQueue;->pollBuffer()Lkotlinx/coroutines/scheduling/Task;
-SPLkotlinx/coroutines/scheduling/WorkQueue;->pollWithExclusiveMode(Z)Lkotlinx/coroutines/scheduling/Task;
-SPLkotlinx/coroutines/scheduling/WorkQueue;->stealWithExclusiveMode(Z)Lkotlinx/coroutines/scheduling/Task;
-SPLkotlinx/coroutines/scheduling/WorkQueue;->tryExtractFromTheMiddle(IZ)Lkotlinx/coroutines/scheduling/Task;
 SPLkotlinx/coroutines/scheduling/WorkQueue;->trySteal(ILkotlin/jvm/internal/Ref$ObjectRef;)J
 SPLkotlinx/coroutines/scheduling/WorkQueue;->tryStealLastScheduled(ILkotlin/jvm/internal/Ref$ObjectRef;)J
 Lkotlinx/coroutines/selects/OnTimeout;
