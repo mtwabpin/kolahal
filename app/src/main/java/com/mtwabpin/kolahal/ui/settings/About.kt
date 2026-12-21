@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:43]
+// LAST_UPDATED: [2026-12-21 Mon 13:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -48,6 +48,7 @@ import com.mtwabpin.kolahal.terminal.SetupChecks
 import com.mtwabpin.kolahal.ui.Action
 import com.mtwabpin.kolahal.ui.ActionGroup
 import com.mtwabpin.kolahal.ui.animatedItem
+import com.mtwabpin.kolahal.ui.copyText
 import com.mtwabpin.kolahal.ui.EmptyNote
 import com.mtwabpin.kolahal.ui.GuiSheet
 import com.mtwabpin.kolahal.ui.IconLabel
@@ -230,16 +231,14 @@ internal fun LazyListScope.aboutItems(
                     ) say("No app on this phone can send email")
                 },
                 Action(R.drawable.ic_info, "Version", labNote?.text ?: "$VERSION_TEXT · tap to copy") {
-                    context.getSystemService(android.content.ClipboardManager::class.java)
-                        ?.setPrimaryClip(android.content.ClipData.newPlainText("Kolahal version", VERSION_TEXT))
                     val tap = labTaps.tap(android.os.SystemClock.uptimeMillis(), labOn())
+                    // Lab's message shows in the row, in place of Copied; a screen reader hears it too.
+                    copyText(context, "Kolahal version", VERSION_TEXT, confirm = tap.message == null)
                     if (tap.turnsOn) onLabOn()
-                    // Lab's message shows in the row; a screen reader hears it too. Android 13 and later show
-                    // their own "copied" confirmation.
                     if (tap.message != null) {
                         labNote = LabNote(tap.message)
                         if (screenReader) sayNow(tap.message)
-                    } else if (Build.VERSION.SDK_INT < 33) say("Copied")
+                    }
                 },
             )
         )

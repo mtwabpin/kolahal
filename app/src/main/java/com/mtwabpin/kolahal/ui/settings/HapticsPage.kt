@@ -1,9 +1,7 @@
-// LAST_UPDATED: [2026-12-10 Thu 00:38]
+// LAST_UPDATED: [2026-12-21 Mon 13:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import android.os.Build
 import android.os.Vibrator
@@ -35,6 +33,7 @@ import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.ui.ConnectedChoices
 import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.IconLabel
+import com.mtwabpin.kolahal.ui.copyText
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
 
@@ -162,9 +161,9 @@ private fun KindRow(kind: HapticsLab.Kind, index: Int, count: Int, state: Haptic
     ) { Text(kind.name) }
 }
 
-/** The haptics test's foot: Copy report, in thumb reach. [say] confirms the copy where Android doesn't. */
+/** The haptics test's foot: Copy report, in thumb reach ([copyText]). */
 @Composable
-internal fun HapticsCopyBar(report: () -> String, say: (String) -> Unit) {
+internal fun HapticsCopyBar(report: () -> String) {
     val context = LocalContext.current
     Box(
         Modifier
@@ -175,12 +174,7 @@ internal fun HapticsCopyBar(report: () -> String, say: (String) -> Unit) {
     ) {
         Button(
             shapes = ButtonDefaults.shapes(),
-            onClick = {
-                context.getSystemService(ClipboardManager::class.java)
-                    ?.setPrimaryClip(ClipData.newPlainText("Haptics test", report()))
-                // Android 13 and later show their own "copied" confirmation.
-                if (Build.VERSION.SDK_INT < 33) say("Copied")
-            },
+            onClick = { copyText(context, "Haptics test", report()) },
         ) { IconLabel(R.drawable.ic_content_copy, "Copy report") }
     }
 }

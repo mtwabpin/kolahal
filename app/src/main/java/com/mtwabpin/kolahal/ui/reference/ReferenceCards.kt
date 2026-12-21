@@ -1,11 +1,7 @@
-// LAST_UPDATED: [2026-12-17 Thu 13:44]
+// LAST_UPDATED: [2026-12-21 Mon 13:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reference
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.os.Build
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -89,6 +85,7 @@ import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.terminal.TimeMode
 import com.mtwabpin.kolahal.ui.BackButton
 import com.mtwabpin.kolahal.ui.MenuPopup
+import com.mtwabpin.kolahal.ui.copyText
 import com.mtwabpin.kolahal.ui.inViewAtOpen
 import com.mtwabpin.kolahal.ui.rememberTurn
 import com.mtwabpin.kolahal.ui.home.LogLine
@@ -624,16 +621,7 @@ private fun CopyInsertBar(code: String, clipLabel: String, onInsert: (() -> Unit
             FilledTonalButton(
                 shapes = ButtonDefaults.shapesFor(size),
                 contentPadding = ButtonDefaults.contentPaddingFor(size, hasStartIcon = true),
-                onClick = {
-                    context.getSystemService(ClipboardManager::class.java)
-                        ?.setPrimaryClip(ClipData.newPlainText(clipLabel, code))
-                    // Android 13 and later show their own "copied" confirmation.
-                    if (Build.VERSION.SDK_INT < 33) Toast.makeText(
-                        context,
-                        "Copied",
-                        Toast.LENGTH_SHORT
-                    ).show()
-                },
+                onClick = { copyText(context, clipLabel, code) },
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(min = size)

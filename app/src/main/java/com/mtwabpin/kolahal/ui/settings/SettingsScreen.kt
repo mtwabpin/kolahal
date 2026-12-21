@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 18:08]
+// LAST_UPDATED: [2026-12-21 Mon 13:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -315,7 +315,7 @@ fun SettingsScreen(vm: TerminalViewModel) {
                     } else null,
                     // The haptics test's Copy report, at the foot.
                     bottomBar = if (hapticsPage && labOn) {
-                        { HapticsCopyBar({ haptics.report(hapticSupport) }, say) }
+                        { HapticsCopyBar({ haptics.report(hapticSupport) }) }
                     } else null,
                     search = if (mainPage) PageSearch(
                         query,

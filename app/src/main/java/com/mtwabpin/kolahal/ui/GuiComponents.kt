@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:42]
+// LAST_UPDATED: [2026-12-21 Mon 13:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -1122,11 +1122,14 @@ internal fun IntervalSelector(
     ) { Text(label, style = MaterialTheme.typography.bodyLarge) }
 }
 
-/** Puts [text] on the clipboard, under [label]. Android 13 and later show their own "copied" confirmation. */
-internal fun copyText(context: android.content.Context, label: String, text: String) {
+/**
+ * Puts [text] on the clipboard, under [label]. Android 13 and later show their own "copied" confirmation; before them
+ * a toast says Copied, unless [confirm] is false, where the page says something else at once.
+ */
+internal fun copyText(context: android.content.Context, label: String, text: String, confirm: Boolean = true) {
     runCatching {
         context.getSystemService(android.content.ClipboardManager::class.java)
             ?.setPrimaryClip(android.content.ClipData.newPlainText(label, text))
     }
-    if (android.os.Build.VERSION.SDK_INT < 33) android.widget.Toast.makeText(context, "Copied", android.widget.Toast.LENGTH_SHORT).show()
+    if (confirm && android.os.Build.VERSION.SDK_INT < 33) android.widget.Toast.makeText(context, "Copied", android.widget.Toast.LENGTH_SHORT).show()
 }

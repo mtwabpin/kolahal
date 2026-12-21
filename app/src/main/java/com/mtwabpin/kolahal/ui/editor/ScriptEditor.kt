@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:37]
+// LAST_UPDATED: [2026-12-21 Mon 13:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
@@ -54,6 +54,7 @@ import com.mtwabpin.kolahal.script.ScriptWorker
 import com.mtwabpin.kolahal.terminal.CodeSave
 import com.mtwabpin.kolahal.terminal.SaveRequest
 import com.mtwabpin.kolahal.ui.LabeledIconButton
+import com.mtwabpin.kolahal.ui.copyText
 import com.mtwabpin.kolahal.ui.fadeSwap
 import com.mtwabpin.kolahal.ui.reference.ReferencePage
 import com.mtwabpin.kolahal.ui.reference.ReferenceState
@@ -515,14 +516,13 @@ fun ScriptEditor(
         ChangedElsewhere(file, state, script.code, overwrite) { conflict = null }
     }
     if (closingGone) {
-        val clipboard = androidx.compose.ui.platform.LocalContext.current
-            .getSystemService(android.content.ClipboardManager::class.java)
+        val context = androidx.compose.ui.platform.LocalContext.current
         EditorQuestion(
             title = "$file was deleted",
             text = "Your changes can't be saved to it. Copy them before closing?",
             confirm = "Copy and close" to {
                 closingGone = false
-                runCatching { clipboard?.setPrimaryClip(android.content.ClipData.newPlainText(file, state.value.text)) }
+                copyText(context, file, state.value.text)
                 onClose(null)
             },
             other = "Close" to {
