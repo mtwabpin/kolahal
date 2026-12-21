@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 09:26]
+// LAST_UPDATED: [2026-12-21 Mon 13:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -193,20 +193,19 @@ private fun tableLines(spec: WidgetSpec.Table, room: Dp): List<Int> {
         val head = type.bodySmall.copy(fontFeatureSettings = "tnum")
         val texts = spec.rows.map { row -> List(columns) { c -> widgetText(row.getOrNull(c).orEmpty()) } }
         fun style(r: Int) = if (spec.header && r == 0) head else cell
-        val natural = List(columns) { c ->
-            texts.indices.maxOf { r -> measurer.measure(texts[r][c], style(r), maxLines = 1, softWrap = false).size.width }
+        // Each cell is measured once on one line, and once for its longest word: the widths below
+        // all come from these.
+        val oneLine = texts.mapIndexed { r, row ->
+            row.map { text -> measurer.measure(text, style(r), maxLines = 1, softWrap = false).size.width }
         }
+        val longestWord = texts.mapIndexed { r, row ->
+            row.map { text -> ceil(MultiParagraphIntrinsics(text, style(r), emptyList(), density, fonts).minIntrinsicWidth).toInt() }
+        }
+        val natural = List(columns) { c -> texts.indices.maxOf { r -> oneLine[r][c] } }
         // The longest word of each column, as a cell's least width without breaking one.
-        val words = List(columns) { c ->
-            texts.indices.maxOf { r ->
-                ceil(MultiParagraphIntrinsics(texts[r][c], style(r), emptyList(), density, fonts).minIntrinsicWidth).toInt()
-            }
-        }
+        val words = List(columns) { c -> texts.indices.maxOf { r -> longestWord[r][c] } }
         val headed = if (!spec.header) natural else List(columns) { c ->
-            maxOf(
-                ceil(MultiParagraphIntrinsics(texts[0][c], head, emptyList(), density, fonts).minIntrinsicWidth).toInt(),
-                (1 until texts.size).maxOfOrNull { r -> measurer.measure(texts[r][c], cell, maxLines = 1, softWrap = false).size.width } ?: 0,
-            )
+            maxOf(longestWord[0][c], (1 until texts.size).maxOfOrNull { r -> oneLine[r][c] } ?: 0)
         }
         val widths = with(density) {
             tableColumns(natural, room.roundToPx(), COLUMN_GAP.roundToPx(), LEAST_COLUMN.roundToPx(), words, headed)
