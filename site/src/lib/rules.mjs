@@ -1,4 +1,4 @@
-// Copied from mtwabpin/kolahal-scripts (1.10.1, bda897b2f086), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
+// Copied from mtwabpin/kolahal-scripts (1.11.0, 7839cf6d8c83), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
 // The rules a Kolahal script (Lua or JavaScript) or shader (AGSL) is checked by, as plain functions of its
 // text: no file system, no compiler, no dependencies. It runs in Node and in a browser.
 //
@@ -171,6 +171,7 @@ const SINCE = {
   termux: '1.9.0', // @uses termux, termux.run
   linkButtons: '1.10.0', // a line's button with style link: an older Kolahal stops at that log with "no field 'style'"
   pages: '0.5.38', // page.show, page.log, fmt's time words, a tap's page "plugin", CHART_FIELDS_PAGES, LIST_FIELDS_PAGES
+  listEmptyDetail: '1.11.0', // a list's emptyDetail, LIST_FIELDS_EMPTY_DETAIL: an older Kolahal refuses the field
 };
 // Widgets of Kolahal 0.5.17: the versus and sky kinds, a progress widget's gauge, rings and stages, and a
 // stat's scene, each found in the code with its kind or field. A stat's `points` and a ring's `unit` and
@@ -245,6 +246,14 @@ const CHART_FIELDS_PAGES = [
 // items: no field 'app'". A row's app in a plugin of another kind is on a page, which needs 0.5.38 already.
 const LIST_FIELDS_PAGES = [
   [new RegExp(`${NOT_DECLARED}app["']?\\s*[:=](?!=)`), 'a row\'s app', ['list']],
+];
+// Lists of Kolahal 1.11.0: emptyDetail, the smaller muted line under a list's empty words. An older Kolahal
+// refuses it: "a list widget has no field 'emptyDetail'". It is found in the code with its field. A plugin's
+// @widget line names one kind, the one its card starts as, and widget.show may send another (a stat that has
+// nothing to show can send an empty list), so the name, which no other field has, is looked for in a script
+// of any kind.
+const LIST_FIELDS_EMPTY_DETAIL = [
+  [new RegExp(`${NOT_DECLARED}emptyDetail["']?\\s*[:=](?!=)`), 'a list\'s emptyDetail', WIDGET_KINDS],
 ];
 
 // ---- shaders (AGSL, Kolahal 0.5.17 and newer) -----------------------------------------------------------
@@ -842,6 +851,8 @@ function libraryIssues(name, code, lang) {
       if (chartPages.length) needs(widget.line, `It uses ${chartPages.join(', ')}`, SINCE.pages);
       const listPages = LIST_FIELDS_PAGES.filter(([re, , kinds]) => kinds.includes(k) && re.test(body)).map(([, what]) => what);
       if (listPages.length) needs(widget.line, `It uses ${listPages.join(', ')}`, SINCE.pages);
+      const listDetail = LIST_FIELDS_EMPTY_DETAIL.filter(([re, , kinds]) => kinds.includes(k) && re.test(body)).map(([, what]) => what);
+      if (listDetail.length) needs(widget.line, `It uses ${listDetail.join(', ')}`, SINCE.listEmptyDetail);
     }
   }
 
