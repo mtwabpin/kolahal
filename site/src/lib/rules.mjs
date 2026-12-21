@@ -1,4 +1,4 @@
-// Copied from mtwabpin/kolahal-scripts (1.10.0, 62f97d5d227a), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
+// Copied from mtwabpin/kolahal-scripts (1.10.0, 8b5cf9eec39c), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
 // The rules a Kolahal script (Lua or JavaScript) or shader (AGSL) is checked by, as plain functions of its
 // text: no file system, no compiler, no dependencies. It runs in Node and in a browser.
 //
@@ -97,8 +97,9 @@ const MAX_INTERVAL = 7 * 24 * 60;
 // ---- what the library asks for ------------------------------------------------------------------------
 
 export const NAME = /^[a-z0-9_-]{1,40}$/;
-// As Kolahal 0.5.37's CommandCatalog.RESERVED_NAMES: the built-in commands and their other names. Kolahal
-// doesn't install a script of one of these names. Each version branch has the list of its Kolahal.
+// As Kolahal 1.10.0's CommandCatalog.RESERVED_NAMES: the built-in commands and their other names. Kolahal
+// doesn't install a script of one of these names. t (Termux) isn't one: it is a command only once it is
+// turned on, and until then a plugin may have the name. Each version branch has the list of its Kolahal.
 export const RESERVED = [
   '=', '?', 'activity', 'agenda', 'alarm', 'alarms', 'alias', 'allow', 'api', 'apps', 'backup', 'bluetooth', 'boot',
   'brightness', 'bt', 'cal', 'call', 'calls', 'clear', 'clock', 'cls', 'config', 'contact', 'contacts', 'crashes',
@@ -124,6 +125,20 @@ const INTERNET = /\b(http|rss|url|image|web)\b|\blauncher\s*(\.\s*run\b|\?\.|\[)
 // As Kolahal's ScriptMeta.connects (0.5.36): `@connects api.example.com *.example.com`, or `*` alone for any
 // address. A host has no scheme, path or port.
 const CONNECTS_HOST = new RegExp(`^(\\*\\.)?${HOST.source.slice(1, -1)}$`);
+// As Kolahal's ScriptMeta.isHostPattern, what its editor takes in a `@connects` line: `*`, or a host with or
+// without `*.` in front, which may be one word (localhost). The library asks for a dot too (CONNECTS_HOST).
+const isHostPattern = (w) => w === '*' || /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$/.test(w.replace(/^\*\./, ''));
+// As Kolahal's ScriptMeta.isTermsAddress: an https address with a host.
+const isTermsAddress = (s) => {
+  try {
+    const u = new URL(s);
+    return u.protocol === 'https:' && u.hostname !== '';
+  } catch {
+    return false;
+  }
+};
+// As Kolahal's ScriptCheck.ONLY_ONE: the lines of which only the first counts.
+const ONLY_ONE = ['service', 'terms', 'content'];
 // As Kolahal's ScriptMeta.content: what a service's answers are; data when there is no @content line.
 export const CONTENT = ['ai', 'people', 'data'];
 // AI services' API hosts: a script that reaches one says `@content ai`.
@@ -477,6 +492,8 @@ function editorIssues(code, lang, api) {
   const out = [];
   const add = (line, text) => out.push(issue(line, text, 'kolahal'));
   const comment = lang === 'lua' ? '--' : '//';
+  // The lines of which only the first counts, as they come.
+  const once = new Set();
   lines.forEach((line, i) => {
     const m = DIRECTIVE_LINE.exec(line);
     if (!m) return;
@@ -510,6 +527,21 @@ function editorIssues(code, lang, api) {
     if (name === 'gives') {
       const bad = usesNames(rest).find((g) => !GIVES_NAME.test(g));
       if (bad) add(i + 1, `@gives ${bad} isn't a name: small letters, digits, - and _, at most 20`);
+    }
+    if (name === 'connects') {
+      const words = usesNames(rest);
+      if (!words.length) add(i + 1, '@connects needs a host: api.example.com, *.example.com, or * for any address');
+      const bad = words.find((w) => !isHostPattern(w));
+      if (bad !== undefined) add(i + 1, `@connects ${bad} isn't a host: no scheme, path or port, such as api.example.com`);
+    }
+    if (ONLY_ONE.includes(name)) {
+      if (once.has(name)) return add(i + 1, `Only the first @${name} line counts`);
+      once.add(name);
+    }
+    if (name === 'service' && !rest.trim()) add(i + 1, '@service needs the service\'s name, such as Urban Dictionary');
+    if (name === 'terms' && !isTermsAddress(rest.trim())) add(i + 1, '@terms needs an https address of the service\'s terms');
+    if (name === 'content' && !CONTENT.includes(rest.trim().toLowerCase())) {
+      add(i + 1, rest.trim() ? `@content ${rest.trim()} isn't a kind: ${CONTENT.join(', ')}` : `@content needs a kind: ${CONTENT.join(', ')}`);
     }
   });
 
@@ -881,27 +913,18 @@ function libraryIssues(name, code, lang) {
   if (pageShow) out.push(...pageIssues(body, lang).map(([line, text]) => issue(line, text, 'library', 'warning')));
 
   // The hosts it reaches and the service it names (Kolahal 0.5.36). An older Kolahal ignores these lines.
+  // Kolahal's editor checks how each line is written ([editorIssues]); the library asks besides for a host
+  // with a dot, * alone, and what a service needs.
   const mark = lang === 'lua' ? '--' : '//';
   const connects = every(code, 'connects');
   const hosts = connectsOf(code);
   for (const { line, rest } of connects) {
-    const words = hostsOf(rest);
-    if (!words.length) add(line, '@connects needs a host: such as api.example.com');
-    for (const h of words) {
-      if (h !== '*' && !CONNECTS_HOST.test(h)) add(line, `@connects ${h} isn't a host: such as api.example.com, *.example.com or *\nNo https://, path or port`);
+    for (const h of hostsOf(rest)) {
+      if (h !== '*' && isHostPattern(h) && !CONNECTS_HOST.test(h)) add(line, `@connects ${h} isn't a host: such as api.example.com, *.example.com or *\nNo https://, path or port`);
     }
   }
   if (hosts.includes('*') && hosts.length > 1) add(lineOf(code, 'connects'), '@connects * stands alone\nIt covers every host');
-  const needed = { service: 'the service\'s name: such as Urban Dictionary', terms: 'an address: such as https://example.com/terms', content: `a kind: ${CONTENT.join(', ')}` };
-  for (const [n, what] of Object.entries(needed)) {
-    const lines = every(code, n);
-    if (lines.length > 1) add(lines[1].line, `@${n} is there twice`);
-    if (lines.length && !lines[0].rest.trim()) add(lines[0].line, `@${n} needs ${what}`);
-  }
-  const terms = value(code, 'terms');
-  if (terms && !/^https:\/\/[a-z0-9.-]+\.[a-z]{2,}(\/\S*)?$/i.test(terms)) add(lineOf(code, 'terms'), `@terms ${terms} isn't an https address\nThe service's terms or privacy page, such as https://example.com/terms`);
   const content = value(code, 'content');
-  if (content && !CONTENT.includes(content.toLowerCase())) add(lineOf(code, 'content'), `@content ${content} isn't valid: ${CONTENT.join(', ')}`);
   const ai = hosts.find((h) => AI_HOSTS.includes(h));
   if (ai && content?.toLowerCase() !== 'ai') add(lineOf(code, content ? 'content' : 'connects'), `It reaches ${ai}, an AI service, so it needs a \`${mark} @content ai\` line`);
   if (hosts.some((h) => h !== '*' && !OWN_HOSTS.includes(h))) {
