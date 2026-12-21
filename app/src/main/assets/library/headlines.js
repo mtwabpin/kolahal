@@ -1,7 +1,6 @@
 // headlines.js — the newest items of one feed you choose, in a widget, and a page of more.
 // @title Feed headlines
 // @desc The newest items of one feed, set by its url option: a widget, and a page of all its items with pictures
-// @connects *
 // @author Kolahal
 // @version 1.10
 // @widget list 4x2
@@ -10,6 +9,7 @@
 // @tags news, feed, rss, atom
 // @requires 0.5.38
 // @option url https://hnrss.org/frontpage The feed's address (RSS or Atom)
+// @connects *
 //
 // Talks to: the feed in its url option.
 //
