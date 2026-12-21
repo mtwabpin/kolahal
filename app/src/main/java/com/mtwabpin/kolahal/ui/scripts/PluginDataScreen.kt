@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 15:21]
+// LAST_UPDATED: [2026-12-21 Mon 13:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -28,6 +28,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mtwabpin.kolahal.R
+import com.mtwabpin.kolahal.data.takeWhole
 import com.mtwabpin.kolahal.script.PluginData
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
@@ -65,6 +66,25 @@ internal const val DATA_STORED_TAG = "plugin-data-as-stored"
 private const val VALUE_LINES = 4
 
 /**
+ * The characters of a value a closed row lays out: more than [VALUE_LINES] lines show. A value can be up to 1 MB, and
+ * laying out all of it to show four lines stalls the page.
+ */
+internal const val PREVIEW_CHARS = VALUE_LINES * 200
+
+/**
+ * What a closed row draws of [text]: all of it while it is short, else its first [PREVIEW_CHARS] characters and "…".
+ * Its second part says whether it was shortened, so a tap has more to show.
+ */
+internal fun preview(text: String): Pair<String, Boolean> =
+    if (text.length <= PREVIEW_CHARS) text to false else text.takeWhole(PREVIEW_CHARS) + "…" to true
+
+/**
+ * The indented JSON views of [of] ([PluginData.beautified], [PluginData.parsedAndBeautified]), worked out off the main
+ * thread: null where one doesn't apply.
+ */
+private class DataViews(val of: String, val beautified: String?, val parsed: String?)
+
+/**
  * A plugin's Stored data ([PluginData]), opened from its sheet: what it keeps with `store.set`, and
  * what Kolahal keeps for it there (the items `rss.fresh` saw, `http.cached`'s responses).
  * - Each key, sorted, in the code font, with its value as text under it. A long value shows its first
@@ -98,11 +118,13 @@ internal fun PluginDataScreen(vm: TerminalViewModel) {
     GuiTheme {
         val snackbar = rememberNoticeSnackbar(vm)
         val shown = data
+        // Counted once a read, not at each recomposition: every key and value is encoded to count it.
+        val size = remember(shown) { shown?.let { PluginData.size(it) } }
         GuiListPage(
             title = { Text(STORED_DATA) },
             subtitle = {
                 Text(
-                    listOfNotNull("${s.name}.${s.lang.ext}", shown?.let { PluginData.summary(PluginData.size(it)) })
+                    listOfNotNull("${s.name}.${s.lang.ext}", size?.let { PluginData.summary(it) })
                         .joinToString(" · "),
                 )
             },
@@ -151,13 +173,16 @@ private enum class DataView { STORED, BEAUTIFIED, PARSED }
 
 /**
  * One key and its value. A value longer than [VALUE_LINES] lines shows them with "…"; a tap shows
- * all of it. A long-press opens a menu, which a screen reader offers as the row's action:
+ * all of it. A closed row lays out only the value's first [PREVIEW_CHARS] characters ([preview]).
+ * A long-press opens a menu, which a screen reader offers as the row's action:
  * - Copy: the value as the row shows it.
  * - Beautify as JSON: a JSON object or array, indented in the code font.
  * - Parse and beautify as JSON: a JSON string that holds JSON, the JSON in it indented.
  * - Show as stored, in place of the one in use: the value as it is.
- * A choice that doesn't apply to the value isn't offered: text that isn't JSON has Copy alone. A row
- * shows indented JSON whole, and goes back to the value as stored when a new value no longer is JSON.
+ * A choice that doesn't apply to the value isn't offered: text that isn't JSON has Copy alone. The
+ * JSON views are worked out off the main thread when the value is read ([DataViews]); until then the
+ * menu has Copy alone. A row shows indented JSON whole, and goes back to the value as stored when a
+ * new value no longer is JSON.
  */
 @Composable
 private fun DataRow(key: String, value: String, index: Int, count: Int) {
@@ -165,16 +190,19 @@ private fun DataRow(key: String, value: String, index: Int, count: Int) {
     var open by rememberSaveable(key) { mutableStateOf(false) }
     var view by rememberSaveable(key) { mutableStateOf(DataView.STORED) }
     var menu by remember { mutableStateOf(false) }
-    // Read once a value, and only when the menu or the view needs them.
-    val beautified = remember(value) { lazy { PluginData.beautified(value) } }
-    val parsed = remember(value) { lazy { PluginData.parsedAndBeautified(value) } }
+    // Up to 1 MB of JSON each: indented on the IO thread, and only those of this value count.
+    val worked by produceIo<DataViews?>(null, value, what = "Reading a stored value as JSON") {
+        DataViews(value, PluginData.beautified(value), PluginData.parsedAndBeautified(value))
+    }
+    val views = worked?.takeIf { it.of == value }
     val json = when (view) {
         DataView.STORED -> null
-        DataView.BEAUTIFIED -> beautified.value
-        DataView.PARSED -> parsed.value
+        DataView.BEAUTIFIED -> views?.beautified
+        DataView.PARSED -> views?.parsed
     }
-    if (view != DataView.STORED && json == null) LaunchedEffect(value) { view = DataView.STORED }
+    if (views != null && view != DataView.STORED && json == null) LaunchedEffect(value) { view = DataView.STORED }
     val text = json ?: value
+    val (drawn, shortened) = remember(text, open) { if (open) text to false else preview(text) }
     // Whether the value is cut at its lines: only then a tap has more to show.
     var cut by remember(key, text) { mutableStateOf(false) }
     Box {
@@ -186,10 +214,10 @@ private fun DataRow(key: String, value: String, index: Int, count: Int) {
             colors = segColors(),
             supportingContent = {
                 Text(
-                    text.ifEmpty { "\"\"" },
+                    drawn.ifEmpty { "\"\"" },
                     maxLines = if (open) Int.MAX_VALUE else VALUE_LINES,
                     overflow = TextOverflow.Ellipsis,
-                    onTextLayout = { if (!open) cut = it.hasVisualOverflow },
+                    onTextLayout = { if (!open) cut = shortened || it.hasVisualOverflow },
                     fontFamily = if (json != null) FontFamily.Monospace else null,
                 )
             },
@@ -208,11 +236,11 @@ private fun DataRow(key: String, value: String, index: Int, count: Int) {
             }
             // Only the views the value has: one that doesn't apply isn't offered, so text that isn't JSON
             // has Copy alone. A value is never both: an object or array isn't a string.
-            val views = buildList {
-                if (beautified.value != null) add(DataView.BEAUTIFIED)
-                if (parsed.value != null) add(DataView.PARSED)
+            val offered = buildList {
+                if (views?.beautified != null) add(DataView.BEAUTIFIED)
+                if (views?.parsed != null) add(DataView.PARSED)
             }
-            val count = 1 + views.size
+            val count = 1 + offered.size
             DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
                 DropdownMenuItem(
                     text = { Text("Copy") },
@@ -224,7 +252,7 @@ private fun DataRow(key: String, value: String, index: Int, count: Int) {
                     },
                     modifier = Modifier.testTag(DATA_COPY_TAG),
                 )
-                views.forEachIndexed { i, v ->
+                offered.forEachIndexed { i, v ->
                     val beautify = v == DataView.BEAUTIFIED
                     ViewItem(
                         if (beautify) "Beautify as JSON" else "Parse and beautify as JSON",

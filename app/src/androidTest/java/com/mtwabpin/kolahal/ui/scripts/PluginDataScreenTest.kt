@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:43]
+// LAST_UPDATED: [2026-12-21 Mon 13:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -34,6 +34,7 @@ import com.mtwabpin.kolahal.waitForText
 import com.mtwabpin.kolahal.waitUntil
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -193,7 +194,8 @@ class PluginDataScreenTest {
         store(s).set("cfg", stored)
         showPage(s)
         compose.waitForText(stored)
-        menuOf("cfg")
+        // The JSON views are worked out off the main thread: Beautify is offered once they are.
+        menuOf("cfg", DATA_BEAUTIFY_TAG)
         compose.onNodeWithTag(DATA_COPY_TAG).assertIsEnabled()
         compose.onNodeWithTag(DATA_PARSE_TAG).assertDoesNotExist()
         compose.onNodeWithTag(DATA_BEAUTIFY_TAG).assertIsEnabled().performClick()
@@ -231,6 +233,25 @@ class PluginDataScreenTest {
         compose.onNodeWithTag(DATA_BEAUTIFY_TAG).assertDoesNotExist()
         compose.onNodeWithTag(DATA_PARSE_TAG).assertIsEnabled().performClick()
         compose.waitForText("{\n  \"a\": 1\n}")
+    }
+
+    /**
+     * A value longer than a closed row lays out ([PREVIEW_CHARS]) shows only its start, also to a screen reader; a tap
+     * shows all of it, and another its start again.
+     */
+    @Test
+    fun aLongValueShowsItsStartUntilItsRowIsTapped() {
+        val s = create()
+        store(s).set("long", "word ".repeat(PREVIEW_CHARS) + "the end")
+        showPage(s)
+        val tag = hasTestTag("$DATA_ROW_TAG long")
+        compose.waitForNode(tag)
+        val whole = { compose.onAllNodes(tag and hasText("the end", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        assertFalse("a closed row lays out the whole value", whole())
+        compose.onNode(tag).performClick()
+        compose.waitFor("a tap didn't show the whole value") { whole() }
+        compose.onNode(tag).performClick()
+        compose.waitFor("another tap didn't show its start again") { !whole() }
     }
 
     private companion object {
