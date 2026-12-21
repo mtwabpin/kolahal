@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 08:04]
+// LAST_UPDATED: [2026-12-21 Mon 13:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -54,6 +54,22 @@ class RunOutcomeTest {
         assertNull(subdomainsOf("example.com", listOf("api.example.com")))
         assertNull(subdomainsOf("10.0.0.2", listOf("10.0.0.1")))
         assertNull(subdomainsOf("::1", listOf("a.b.c")))
+    }
+
+    /**
+     * `termux` not decided yet stopped a run you started: the offer to allow it is the only line, not
+     * also "is off for this plugin". A timer's run has no offer, so it keeps its error line.
+     */
+    @Test
+    fun anUndecidedItemIsAskedForOnce() {
+        val termux = RunStop.Denied(HostApi.TERMUX, "Running commands in Termux is off for this plugin")
+        assertTrue(askedInstead(termux, setOf(HostApi.TERMUX), asks = true))
+        assertFalse(askedInstead(termux, setOf(HostApi.TERMUX), asks = false))
+        // Switched off on purpose: the line says so.
+        assertFalse(askedInstead(termux, emptySet(), asks = true))
+        assertFalse(askedInstead(denied, setOf(HostApi.TERMUX), asks = true))
+        assertFalse(askedInstead(RunStop.Timeout, setOf(HostApi.TERMUX), asks = true))
+        assertFalse(askedInstead(null, setOf(HostApi.TERMUX), asks = true))
     }
 
     @Test

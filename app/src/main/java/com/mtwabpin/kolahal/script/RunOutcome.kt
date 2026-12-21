@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 08:04]
+// LAST_UPDATED: [2026-12-21 Mon 13:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -121,6 +121,15 @@ internal fun subdomainsOf(host: String, listed: List<String>): String? {
     val domain = h.substringAfter('.', "").takeIf { '.' in it } ?: return null
     return "*.$domain".takeIf { listed.any { it.lowercase().removePrefix("*.").endsWith(".$domain") } }
 }
+
+/**
+ * Whether the run that [stop] ended needs no error line, because the offer to allow what it asked for
+ * says it: an item nobody has decided yet ([undecided]) stopped it, and the run is one that you started,
+ * so that offer follows ([asks]). Otherwise the log would say the item is off, and then that it needs
+ * permission.
+ */
+internal fun askedInstead(stop: RunStop?, undecided: Set<String>, asks: Boolean): Boolean =
+    asks && stop is RunStop.Denied && stop.item in undecided
 
 /** How many lines under its first line an error's log line keeps ([runOutcome]). */
 private const val MORE_LINES = 2

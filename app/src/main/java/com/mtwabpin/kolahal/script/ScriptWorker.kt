@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:41]
+// LAST_UPDATED: [2026-12-21 Mon 13:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -295,7 +295,10 @@ internal object ScriptRun {
                 repl,
                 host::redact,
                 errorLine = { errorLine(it, lang, name) })
-            fail(outcome.line, if (outcome.extra.isEmpty()) errorCtx else errorCtx + outcome.extra)
+            val asks = script != null && inputData.getBoolean(ScriptWorker.KEY_INTERACTIVE, false)
+            // An item not decided yet stopped it: the offer to allow it, below, is the only line.
+            if (outcome.switchOff && askedInstead(stop, host.undecided, asks)) failed = outcome.line
+            else fail(outcome.line, if (outcome.extra.isEmpty()) errorCtx else errorCtx + outcome.extra)
             switchOff = outcome.switchOff
             outcome.status
         } finally {
