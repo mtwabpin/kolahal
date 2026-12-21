@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 11:03]
+// LAST_UPDATED: [2026-12-21 Mon 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -117,7 +117,7 @@ class AllowCommands(context: Context, private val ui: TerminalUi) : CommandGroup
      */
     private fun permission(access: Access, allowed: String, request: () -> Unit) = when {
         SetupChecks.given(context, access) -> info(allowed)
-        access.word in refusedWords -> startActivity(appSettings())
+        access.word in refusedWords -> startActivity(appSettings(context))
         else -> request()
     }
 
@@ -142,11 +142,6 @@ class AllowCommands(context: Context, private val ui: TerminalUi) : CommandGroup
         }
     }
 
-    private fun appSettings() = Intent(
-        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-        Uri.fromParts("package", context.packageName, null),
-    )
-
     private fun open(intent: Intent, what: String) {
         runCatching { startActivity(intent) }
             .onSuccess { info("Opened $what") }
@@ -170,5 +165,14 @@ class AllowCommands(context: Context, private val ui: TerminalUi) : CommandGroup
 
         /** Whether Android said no to the permission of access [word] since Kolahal started: its page in settings opens then, as for `allow <word>`. */
         fun refused(word: String): Boolean = word in refusedWords
+
+        /**
+         * Kolahal's page in Android's settings, where a permission Android said no to ([refused]) is
+         * turned on: `allow <word>`, `t`, and the Agenda window's Allow open it.
+         */
+        fun appSettings(context: Context): Intent = Intent(
+            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            Uri.fromParts("package", context.packageName, null),
+        )
     }
 }

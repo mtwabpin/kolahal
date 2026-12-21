@@ -1,11 +1,8 @@
-// LAST_UPDATED: [2026-12-20 Sun 19:04]
+// LAST_UPDATED: [2026-12-21 Mon 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
 import android.content.Context
-import android.content.Intent
-import android.net.Uri
-import android.provider.Settings
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.terminal.TerminalUi
@@ -84,7 +81,7 @@ class TermuxCommands(
 
     /** Kolahal's page in Android's settings, where Additional permissions has Termux's. */
     private fun appSettings() = runCatching {
-        startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
+        startActivity(AllowCommands.appSettings(context))
     }.onFailure { error("Can't open app settings: ${it.reason()}") }
 
     companion object {

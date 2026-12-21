@@ -1,12 +1,9 @@
-// LAST_UPDATED: [2026-12-20 Sun 11:03]
+// LAST_UPDATED: [2026-12-21 Mon 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.agenda
 
 import android.Manifest
-import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
-import android.provider.Settings
 import androidx.activity.result.contract.ActivityResultContracts
 import com.mtwabpin.kolahal.commands.Accesses
 import com.mtwabpin.kolahal.terminal.commands.AllowCommands
@@ -33,7 +30,7 @@ class AgendaActivity : WindowActivity() {
 
     private fun allowCalendar() {
         if (AllowCommands.refused(Accesses.CALENDAR)) runCatching {
-            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+            startActivity(AllowCommands.appSettings(this))
         } else calendarPermission.launch(Manifest.permission.READ_CALENDAR)
     }
 }
