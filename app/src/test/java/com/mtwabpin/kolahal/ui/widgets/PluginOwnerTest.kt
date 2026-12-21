@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:37]
+// LAST_UPDATED: [2026-12-21 Mon 13:59]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -49,16 +49,19 @@ class PluginOwnerTest {
     }
 
     /**
-     * A plugin writes its `@title` itself: a page titled as that title is named by the plugin's file
-     * name, which can't be a built-in command's, so a plugin titled "Settings" never shows a page
-     * "Settings" with nothing under it.
+     * A plugin writes its `@title` itself: a page titled as that title, where it passes for one of
+     * Kolahal's screens, is named by the plugin's file name, which can't be a built-in command's, so a
+     * plugin titled "Settings" never shows a page "Settings" with nothing under it.
      */
     @Test
     fun aPageTitledAsItsPluginNamesItsFile() {
         assertEquals("fakesettings", PluginOwner.subtitle("Settings", "Settings", null, "fakesettings"))
         assertEquals("fakesettings", PluginOwner.subtitle("Settings", "settings ", "Settings", "fakesettings"))
         assertEquals("fakesettings · Display", PluginOwner.subtitle("Settings", "Settings", "Display", "fakesettings"))
-        assertEquals("habit · December 2026", PluginOwner.subtitle("Habit streak", "Habit streak", "December 2026", "habit"))
+        // A page titled as its plugin that passes for none of Kolahal's screens keeps the subtitle alone.
+        assertEquals("December 2026", PluginOwner.subtitle("Habit streak", "Habit streak", "December 2026", "habit"))
+        assertNull(PluginOwner.subtitle("Habit streak", "Habit streak", null, "habit"))
+        assertEquals("fake2fa", PluginOwner.subtitle("2FA codes", "2FA codes", null, "fake2fa"))
         assertEquals("habit", PluginOwner.subtitle("Habit streak", "Habit streak", "habit", "habit"))
         // For every title of one of Kolahal's own screens, the line is never empty.
         for (screen in listOf("Settings", "Plugins", "Widgets", "Reminders"))
@@ -66,13 +69,14 @@ class PluginOwnerTest {
     }
 
     /**
-     * A form opened from a page or a widget names its plugin under its title: by its file name when
-     * that title is the plugin's, and not at all when it reads as the file name too.
+     * A form opened from a page or a widget names its plugin under its title: not when that title is
+     * the plugin's, unless it passes for one of Kolahal's screens, by its file name then.
      */
     @Test
     fun aFormNamesItsPluginOnce() {
         assertEquals("Countdowns", PluginOwner.formLine("Countdowns", "Remove Haircut?", "countdowns"))
         assertNull(PluginOwner.formLine("Countdowns", "countdowns", "countdowns"))
+        assertNull(PluginOwner.formLine("Habit streak", "Habit streak", "habit"))
         assertEquals("fakesettings", PluginOwner.formLine("Settings", "Settings", "fakesettings"))
     }
 }

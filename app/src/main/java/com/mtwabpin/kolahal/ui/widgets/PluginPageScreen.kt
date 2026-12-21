@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:37]
+// LAST_UPDATED: [2026-12-21 Mon 13:59]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -84,6 +84,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.terminal.CardMenu
+import com.mtwabpin.kolahal.terminal.GuiScreens
 import com.mtwabpin.kolahal.terminal.PageAge
 import com.mtwabpin.kolahal.terminal.PluginPageState
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
@@ -867,9 +868,10 @@ internal object PluginOwner {
     /**
      * The line under a page's [title]: the [plugin]'s title, a middle dot and the page's [subtitle]
      * ("Habit streak · December 2026"). The plugin's title alone when there is no subtitle, or the
-     * subtitle is the plugin's title. When the page's title is the plugin's title, the plugin is
-     * named by its [name] ([owner]). Null when the page's title reads as the name too and there is
-     * no other subtitle: the title says it all.
+     * subtitle is the plugin's title; the subtitle alone when the page's title already is the
+     * plugin's, unless that title passes for one of Kolahal's screens: then the plugin is named by
+     * its [name] ([owner]). Null when the page's title says whose it is and there is no other
+     * subtitle: the title says it all.
      */
     fun subtitle(plugin: String, title: String, subtitle: String?, name: String): String? {
         val owner = owner(plugin, title, name)
@@ -881,21 +883,30 @@ internal object PluginOwner {
     }
 
     /**
-     * The line under a form's [title] when a page or a widget opened it: the [plugin]'s title, or its
-     * [name] when the form's title is the plugin's title ([owner]). Null when the title reads as the
-     * name too.
+     * The line under a form's [title] when a page or a widget opened it: the [plugin]'s title. Null
+     * when the form's title is the plugin's, unless that title passes for one of Kolahal's screens:
+     * then its [name] ([owner]).
      */
     fun formLine(plugin: String, title: String, name: String): String? = owner(plugin, title, name)
 
     /**
-     * Who to name under [title]: the [plugin]'s title, else, when the title is the plugin's title,
-     * its file [name]. A plugin writes its `@title` itself, so a plugin titled "Settings" would
-     * otherwise show a page "Settings" with nothing under it. Its name can't be a built-in
-     * command's, so it can't pass for one of Kolahal's screens. Null when the title reads as the
-     * name as well.
+     * Who to name under [title]: the [plugin]'s title when the title is another, and none when the
+     * title is the plugin's: the title says whose it is. A plugin writes its `@title` itself, so one
+     * titled as one of Kolahal's own screens ("Settings", [passesForKolahal]) is named by its file
+     * [name] instead, which can't be a built-in command's. Null too when the title reads as the name.
      */
-    private fun owner(plugin: String, title: String, name: String): String? =
-        if (!same(title, plugin)) plugin else name.takeUnless { same(title, it) }
+    private fun owner(plugin: String, title: String, name: String): String? = when {
+        !same(title, plugin) -> plugin
+        passesForKolahal(title) -> name.takeUnless { same(title, it) }
+        else -> null
+    }
+
+    /** Whether [title] reads as one of Kolahal's own screens: a `gui` screen's name, or a window's title. */
+    private fun passesForKolahal(title: String) =
+        GuiScreens.ALL.any { e -> e.names.any { same(it, title) } } || KOLAHAL_TITLES.any { same(it, title) }
+
+    /** The titles of Kolahal's windows and pages that no `gui` screen's name says. */
+    private val KOLAHAL_TITLES = listOf("Kolahal", "2FA codes", "Arrange widgets", "Assistant", "Apps")
 
     /** Two names that read the same: with other spaces around them, or other capitals. */
     private fun same(a: String, b: String) = a.trim().equals(b.trim(), ignoreCase = true)
