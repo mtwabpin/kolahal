@@ -1,12 +1,15 @@
 -- @title Template: API key
 -- @desc A starting point for a plugin that needs an API key: you set the key on the phone, never in the code
--- @connects api.github.com
 -- @author Kolahal
--- @version 1.4
+-- @version 1.5
 -- @every 6h
 -- @secret GITHUB_TOKEN api.github.com A GitHub token: github.com → Settings → Developer settings → Fine-grained tokens (no permissions needed)
 -- @tags template, github
 -- @requires 0.4.1
+-- @connects api.github.com
+-- @service GitHub
+-- @terms https://docs.github.com/en/site-policy/github-terms/github-terms-of-service
+-- @content data
 --
 -- A starting point for a plugin that calls an API with a key. This one keeps your GitHub followers
 -- as its status line: pin it (`plugin pin template-api-key`) to see it at the top of home.
