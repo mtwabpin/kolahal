@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 18:56]
+// LAST_UPDATED: [2026-12-21 Mon 16:11]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -78,7 +78,7 @@ class ScriptFiles(private val context: Context) {
                 skipped += "$fileName (not .lua / .js)"
                 continue
             }
-            // A new name can't be a built-in's or an app's name. A script that already exists is updated, whatever its name.
+            // A new name can't be a built-in's (an app's is fine). A script that already exists is updated, whatever its name.
             if (scripts.byName(name) == null) ScriptNames.clash(context, name)?.let { why ->
                 skipped += "$fileName ($why)"
                 continue

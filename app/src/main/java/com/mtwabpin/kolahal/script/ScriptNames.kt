@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 15:45]
+// LAST_UPDATED: [2026-12-21 Mon 16:11]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -7,19 +7,35 @@ import com.mtwabpin.kolahal.apps.AppRepository
 import com.mtwabpin.kolahal.commands.TtyCommands
 import com.mtwabpin.kolahal.data.Config
 
-/** Names that a script from a file or from the shared catalog may not take. */
+/** The names a plugin may take, and what typing a name that an app has too does. */
 object ScriptNames {
     private val PUNCTUATION = Regex("[^a-z0-9]")
 
     /**
-     * Why [name] is taken (a built-in command or an app's name), or null.
-     * A command script runs before an app with the same name would open. So typing `gpay` could run
-     * a script instead of the app.
+     * Why [name] is taken, or null: a built-in command has it. An app's name isn't taken: typed alone,
+     * such a plugin's name opens the app, and with words it runs the plugin ([opensApp]).
      */
-    fun clash(context: Context, name: String): String? {
-        if (name in builtIn(context)) return "'$name' is a built-in command"
-        return appOf(name, appNames(context))?.let { "'$name' is the name of the app $it" }
-    }
+    fun clash(context: Context, name: String): String? =
+        if (name in builtIn(context)) "'$name' is a built-in command" else null
+
+    /** The label of the installed app whose name [name] reads as ([appNames]), or null. */
+    fun appNamed(context: Context, name: String): String? = appOf(name, appNames(context))
+
+    /**
+     * The app a typed plugin [name] opens instead of running, or null: one of [apps] ([appNames]) of
+     * that name, when nothing follows the name ([rest] blank). `gemini` alone opens the Gemini app;
+     * `gemini what is a lunar eclipse` runs the plugin, as `maps` and `play` do; `plugin run gemini`
+     * runs it without words.
+     */
+    fun opensApp(name: String, rest: String, apps: Map<String, String>): String? =
+        if (rest.isBlank()) appOf(name, apps) else null
+
+    /**
+     * What a line that installs or makes plugin [name] adds when an app has that name too ([appLabel]):
+     * how to open each by typing.
+     */
+    fun sharedWithApp(name: String, appLabel: String): String =
+        "'$name' alone opens the app $appLabel\nWith words, or as 'plugin run $name', it runs the plugin"
 
     /**
      * The installed apps' names as a plugin's name is matched against them, to each app's label: in
@@ -45,19 +61,16 @@ object ScriptNames {
     /**
      * Why [name] can't be the name of your script, or null: what the New plugin and Rename dialogs,
      * `plugin new`, `plugin mv` and the plugin screens' actions all say. [reserved]: the built-in
-     * names ([builtIn]). [apps]: the installed apps' names ([appNames]): a plugin runs before an app
-     * of its name would open, so typing `gallery` would run it instead of Gallery, as [clash] says
-     * for one you get. [taken] tells whether a script already has the name.
+     * names ([builtIn]). [taken] tells whether a script already has the name. An app's name is
+     * allowed ([opensApp]).
      */
     fun invalid(
         name: String,
         reserved: Set<String>,
-        apps: Map<String, String> = emptyMap(),
         taken: (String) -> Boolean,
     ): String? = when {
         !NAME.matches(name) -> "Invalid plugin name\nUse lowercase letters, digits, - and _, up to 40"
         name in reserved -> "'$name' is a built-in command\nPick another name"
-        appOf(name, apps) != null -> "'$name' is the name of the app ${appOf(name, apps)}\nPick another name"
         taken(name) -> alreadyExists(name)
         else -> null
     }

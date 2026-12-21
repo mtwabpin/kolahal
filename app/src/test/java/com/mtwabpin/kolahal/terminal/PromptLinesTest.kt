@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 15:45]
+// LAST_UPDATED: [2026-12-21 Mon 16:11]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -82,21 +82,22 @@ class PromptLinesTest {
         assertEquals(ScriptNames.alreadyExists("weather"), ScriptNames.invalid("weather", reserved) { it == "weather" })
     }
 
-    /** A new or renamed plugin can't take an installed app's name: typing it would run the plugin, not open the app. */
+    /**
+     * A plugin may have an installed app's name: typed alone, the name opens the app, with words it
+     * runs the plugin; the line that installs it says so.
+     */
     @Test
-    fun aPluginCantTakeAnAppsName() {
+    fun aPluginWithAnAppsNameOpensTheAppAlone() {
         val reserved = CommandCatalog.RESERVED_NAMES
-        val apps = mapOf("gallery" to "Gallery", "googlepay" to "Google Pay")
+        val apps = mapOf("gemini" to "Gemini", "googlepay" to "Google Pay")
+        assertNull(ScriptNames.invalid("gemini", reserved) { false })
+        assertEquals("Gemini", ScriptNames.opensApp("gemini", "", apps))
+        assertEquals("Google Pay", ScriptNames.opensApp("google-pay", " ", apps))
+        assertNull(ScriptNames.opensApp("gemini", "what is a lunar eclipse", apps))
+        assertNull(ScriptNames.opensApp("gemini-tools", "", apps))
         assertEquals(
-            "'gallery' is the name of the app Gallery\nPick another name",
-            ScriptNames.invalid("gallery", reserved, apps) { false },
+            "'gemini' alone opens the app Gemini\nWith words, or as 'plugin run gemini', it runs the plugin",
+            ScriptNames.sharedWithApp("gemini", "Gemini"),
         )
-        assertEquals(
-            "'google-pay' is the name of the app Google Pay\nPick another name",
-            ScriptNames.invalid("google-pay", reserved, apps) { false },
-        )
-        assertNull(ScriptNames.invalid("gallery-tools", reserved, apps) { false })
-        // A built-in name says so first.
-        assertEquals("'help' is a built-in command\nPick another name", ScriptNames.invalid("help", reserved, mapOf("help" to "Help")) { false })
     }
 }

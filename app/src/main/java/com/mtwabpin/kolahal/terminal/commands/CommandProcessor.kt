@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 19:04]
+// LAST_UPDATED: [2026-12-21 Mon 16:11]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -233,7 +233,7 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
             // One that is off until turned on (`t`) isn't a command's name at all: a plugin of yours may have it.
             // Kolahal's own buttons and tap-to-run lines still run it.
             if (!fromApp && CommandsOff.isOff(name, off())) return@runCatching if (InstantRun.canonical(name) in CommandsOff.UNTIL_ON) {
-                scriptCommands.runCommand(name, args) ?: fallbackLaunch(trimmed)
+                scriptCommands.runCommand(name, args, typed = !fromApp) ?: fallbackLaunch(trimmed)
             } else fallbackLaunch(trimmed)
             when (name) {
                 "alias" -> aliasCommands.alias(rest)
@@ -249,7 +249,7 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
                 // Full-screen screens over home, until a key or a tap (terminal/tty/screens). Commands only
                 // in the tty style (TtyCommands.SCREENS): in the gui style the name is a plain word, as below.
                 "matrix", "pipes", "sl", "clock", "top", "decode", "boot" -> if (tty()) ui.showTtyScreen(name)
-                else scriptCommands.runCommand(name, args) ?: fallbackLaunch(trimmed)
+                else scriptCommands.runCommand(name, args, typed = !fromApp) ?: fallbackLaunch(trimmed)
                 "tty" -> systemCommands.tty(args)
                 // `gui settings` runs `settings` alone, as typed: the same path, and commands.off counts as for the word.
                 "gui" -> systemCommands.gui(args, if (fromApp) emptySet() else off()) { execute(it, fromApp) }
@@ -343,7 +343,7 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
                 "font" -> configCommands.font(args)
                 in com.mtwabpin.kolahal.commands.ControlSpecs.NAMES -> controls.run(name, args)
                 in PRODUCTIVITY -> productivity.run(name, rest)
-                else -> scriptCommands.runCommand(name, args) ?: fallbackLaunch(trimmed)
+                else -> scriptCommands.runCommand(name, args, typed = !fromApp) ?: fallbackLaunch(trimmed)
             }
         }.onFailure { error("$name: ${it.reason()}") }
     }

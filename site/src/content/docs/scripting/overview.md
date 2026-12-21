@@ -519,6 +519,11 @@ enough of its name, like the built-in commands. A plugin counts as taking no arg
 
 A plugin that reads them but has no `@usage` line always waits for Enter.
 
+A plugin may have the name of an app you have installed, such as `gemini` beside the Gemini app.
+Typed alone, the name opens the app, as `maps` and `play` do; with words (`gemini what is a lunar
+eclipse`) it runs the plugin, and `plugin run gemini` runs it without any. Its widget, its page and
+its timers run it as always.
+
 ## Event triggers
 
 A plugin can also run when something happens on the device. Add one or more `@on` lines:

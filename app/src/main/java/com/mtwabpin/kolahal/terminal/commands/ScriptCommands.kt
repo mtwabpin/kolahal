@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 15:45]
+// LAST_UPDATED: [2026-12-21 Mon 16:11]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -50,9 +50,15 @@ class ScriptCommands(
     private val changes = ScriptChanges(context)
 
 
-    /** Runs the `@command` script named [name]. Returns null if there is no such script. */
-    fun runCommand(name: String, args: List<String>): Unit? {
+    /**
+     * Runs the `@command` script named [name]. Returns null if there is no such script, or when [typed]
+     * alone it has an installed app's name: the app opens then ([ScriptNames.opensApp]).
+     */
+    fun runCommand(name: String, args: List<String>, typed: Boolean = true): Unit? {
         val script = scripts.byName(name)?.takeIf { ScriptMeta.isCommand(it.code) } ?: return null
+        // Typed alone, a plugin with an app's name opens the app, as `maps` does; with words it runs.
+        // Kolahal's own buttons and tap-to-run lines run the plugin.
+        if (typed && ScriptNames.opensApp(name, args.joinToString(" "), ScriptNames.appNames(context)) != null) return null
         // A script that is off (for example, an import not reviewed yet) doesn't run by its name.
         if (!script.enabled) {
             pluginOff(script.name)
@@ -201,7 +207,7 @@ class ScriptCommands(
                     target ?: return error("Usage: plugin new <name>[.lua|.js] [--cmd]\nOr give the language after the name: lua or js")
                 )
                 // The name's form and the built-in names; a plugin of that name is said with how to open it.
-                ScriptNames.invalid(name, ScriptNames.builtIn(context), ScriptNames.appNames(context)) { false }?.let { return error(it) }
+                ScriptNames.invalid(name, ScriptNames.builtIn(context)) { false }?.let { return error(it) }
                 val asCommand = "--cmd" in args || "cmd" in args
                 val chosen =
                     args.drop(2).firstNotNullOfOrNull(ScriptLang::of) ?: lang ?: ScriptLang.LUA
@@ -513,8 +519,10 @@ class ScriptCommands(
             s.intervalMin.takeIf { it > 0 }?.let { "Runs every ${CommandParsing.formatInterval(it)}" },
             s.atTimes.takeIf { it.isNotEmpty() }?.let { "Runs daily at ${it.joinToString(", ")}" },
         )
+        // An app with the plugin's name opens by its name alone: the line says how to reach each.
+        val shared = ScriptNames.appNamed(context, s.name)?.let { "\n" + ScriptNames.sharedWithApp(s.name, it) }.orEmpty()
         val installed =
-            "Installed ${s.name}.${s.lang.ext} from ${entry.source}" + timer.joinToString("") { "\n$it" }
+            "Installed ${s.name}.${s.lang.ext} from ${entry.source}" + shared + timer.joinToString("") { "\n$it" }
         if (s.enabled) {
             info(installed, scriptCtx(s))
             return
@@ -947,11 +955,13 @@ class ScriptCommands(
     /** `script install <name>`, once About this service is read: installs [entry] and says so. */
     private fun installFromLibrary(lib: ScriptLibrary, entry: ScriptLibrary.Entry, serviceSeen: String?) {
         val s = changes.install(lib, entry, serviceSeen)
+        val app = ScriptNames.appNamed(context, s.name).takeIf { entry.command }
         info(
-            "Installed ${s.name}.${s.lang.ext}" + (if (entry.command) "\nRun it as '${s.name}'" else "") +
+            "Installed ${s.name}.${s.lang.ext}" +
+                    (if (!entry.command) "" else if (app != null) "\n" + ScriptNames.sharedWithApp(s.name, app) else "\nRun it as '${s.name}'") +
                     (if (s.intervalMin > 0) "\nRuns every ${CommandParsing.formatInterval(s.intervalMin)}" else "") +
                     ScriptAccess.warningHint(ScriptAccess.privateWithInternet(s.grants)),
-            scriptCtx(s) + copy(s.name.takeIf { entry.command }).values,
+            scriptCtx(s) + copy((if (app != null) "plugin run ${s.name}" else s.name).takeIf { entry.command }).values,
         )
     }
 
