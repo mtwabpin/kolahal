@@ -1,7 +1,6 @@
 // @title Live football
 // @icon ball
 // @desc Live football scores from one league: the team option's live match as its status line, to pin at the top of home; football live lists them all, gui football opens a page of the day's matches
-// @connects site.api.espn.com
 // @author Kolahal
 // @version 2.9
 // @command
@@ -14,6 +13,10 @@
 // @option league eng.1 The league: eng.1 (Premier League), esp.1, ger.1, ita.1, fra.1, uefa.champions, ind.1, usa.1, or another of ESPN's codes
 // @option team any The team whose live match it follows, such as Arsenal; any: the league's first live match
 // @option refresh 30 Seconds between updates while home shows the match (10 at the fastest)
+// @connects site.api.espn.com
+// @service ESPN
+// @terms https://disneytermsofuse.com/english/
+// @content data
 //
 // Talks to: site.api.espn.com, ESPN's scores. It isn't a documented API, so it can change without
 // notice.
