@@ -1,11 +1,13 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:40]
+// LAST_UPDATED: [2026-12-21 Mon 13:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.todo
 
 import android.app.Application
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
@@ -37,6 +39,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -65,7 +68,8 @@ import java.time.LocalTime
 import kotlin.math.abs
 
 /**
- * Todo (`gui todo`): adding with Enter or Add, a long todo that wraps, the checkbox that ticks and unticks, a tap on a row that opens it,
+ * Todo (`gui todo`): adding with Enter or Add, a long todo that wraps, the checkbox that ticks and unticks, its reach up to
+ * where the text begins (right to left too), a tap on a row that opens it,
  * the folded Done group, Pin to top, a screen reader's Move down, Reorder (the handles and the drag only in
  * it, Done and Back leave it), Set date…, Sort by due date, Delete with Undo, Delete finished with Undo,
  * Undo of a tick, an untick and a date cleared, one snackbar at a time, the search in the composer,
@@ -119,9 +123,13 @@ class TodoScreenTest {
 
     private fun mine() = store.all().filter { MARK in it.text }
 
-    private fun show() {
+    /** The Todo page; with [rtl], laid out right to left, as in Arabic or Hebrew. */
+    private fun show(rtl: Boolean = false) {
         vm = vms.todo(app)
-        compose.setContent { TodoScreen(vm, onClose = {}) }
+        compose.setContent {
+            val direction = if (rtl) LayoutDirection.Rtl else LocalLayoutDirection.current
+            CompositionLocalProvider(LocalLayoutDirection provides direction) { TodoScreen(vm, onClose = {}) }
+        }
     }
 
     private fun gone(text: String) = compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isEmpty()
@@ -256,6 +264,45 @@ class TodoScreenTest {
         compose.onNodeWithContentDescription("Mark $MARK call the plumber not done").assertExists()
         tick(id)
         waitUntil("unticked") { !store.all().single { it.id == id }.done }
+    }
+
+    /**
+     * The checkbox's reach ends where the todo's text begins (CHECK_REACH): a tap just before the text
+     * ticks the todo, and one just inside the text opens it.
+     */
+    @Test
+    fun theCheckboxsReachEndsWhereTheTextBegins() = reachEndsAtTheText(rtl = false)
+
+    /** Right to left, the checkbox and its reach are at the row's right edge, up to where the text begins. */
+    @Test
+    fun rightToLeftTheCheckboxsReachEndsWhereTheTextBegins() = reachEndsAtTheText(rtl = true)
+
+    private fun reachEndsAtTheText(rtl: Boolean) {
+        val ticked = store.add("$MARK tick me")
+        val opened = store.add("$MARK open me")
+        show(rtl)
+        compose.waitForText("$MARK open me")
+        // Where todo [id]'s text begins, from its row's left edge: the text's left edge, right to left its right one.
+        fun textStart(id: Long, text: String): Float {
+            val row = compose.onNodeWithTag("todo-$id").fetchSemanticsNode().boundsInRoot
+            val words = compose.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+            return (if (rtl) words.right else words.left) - row.left
+        }
+        val two = with(compose.density) { 2.dp.toPx() }
+        // Toward the row's start: left, right to left to the right.
+        val towardStart = if (rtl) two else -two
+
+        val before = textStart(ticked, "$MARK tick me") + towardStart
+        compose.onNodeWithTag("todo-$ticked").performTouchInput { click(Offset(before, centerY)) }
+        waitUntil("a tap just before the text didn't tick it") { store.byId(ticked)?.done == true }
+        assertTrue("a tap just before the text opened the todo", compose.onAllNodes(hasTestTag(TodoPageTags.PAGE)).fetchSemanticsNodes().isEmpty())
+        compose.waitFor("it goes under the fold") { gone("$MARK tick me") }
+
+        val inside = textStart(opened, "$MARK open me") - towardStart
+        compose.onNodeWithTag("todo-$opened").performTouchInput { click(Offset(inside, centerY)) }
+        onPage()
+        compose.onNodeWithTag(TodoPageTags.TEXT).assertTextContains("$MARK open me")
+        assertTrue("a tap on the text ticked it", store.byId(opened)?.done == false)
     }
 
     /** A tap on a row, away from its checkbox, opens the todo and ticks nothing; a finished one's too. */

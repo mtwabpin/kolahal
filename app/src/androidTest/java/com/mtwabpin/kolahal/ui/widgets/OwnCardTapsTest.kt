@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 11:20]
+// LAST_UPDATED: [2026-12-21 Mon 13:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -11,6 +11,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
@@ -25,6 +26,7 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.mtwabpin.kolahal.hasClickLabel
@@ -51,7 +53,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 /**
  * Taps on the Todos and Shortcuts cards: a tap on the Todos card beside its rows opens the todo
  * list, a tap on a todo's dot ticks it and one on its words opens its page, in every look with dots,
- * and the space between shortcut buttons does nothing.
+ * up to 48 dp from the row's start, right to left too, and the space between shortcut buttons does nothing.
  */
 @RunWith(AndroidJUnit4::class)
 class OwnCardTapsTest {
@@ -181,6 +183,46 @@ class OwnCardTapsTest {
             val row = compose.onNode(inCard(WidgetSource.TODOS) and hasText("Todo 2") and hasClickAction()).fetchSemanticsNode()
             assertEquals("$look", "open todo", row.config.getOrElseNullable(SemanticsActions.OnClick) { null }?.label)
             assertTrue("$look", row.config.getOrElseNullable(SemanticsActions.CustomActions) { null }.orEmpty().any { it.label == "mark as done" })
+        }
+    }
+
+    /**
+     * The dot's reach ends [MARK_REACH_DP] from the row's start: a tap just inside it ticks the todo
+     * (`done #2`), and one just past it opens the todo (`open #2`). Right to left, the start is the
+     * row's right edge.
+     */
+    @Test
+    fun theDotsReachEndsAtItsEdgeBothWays() {
+        val asked = Asked()
+        todos.value = (1L..3L).map { Todo(it, "Todo $it", done = false, rank = it.toInt()) }
+        var direction by mutableStateOf(LayoutDirection.Ltr)
+        compose.setContent {
+            KolahalTheme {
+                GuiTheme {
+                    CompositionLocalProvider(LocalWidgetsShown provides true, LocalLayoutDirection provides direction) {
+                        Box(Modifier.width(395.dp)) { OwnWidget(WidgetSource.TODOS, 192.dp, asked, feed) }
+                    }
+                }
+            }
+        }
+        for (dir in listOf(LayoutDirection.Ltr, LayoutDirection.Rtl)) {
+            compose.runOnIdle {
+                direction = dir
+                asked.all.clear()
+            }
+            compose.waitForNode(inCard(WidgetSource.TODOS) and hasText("Todo 2"))
+            val row = compose.onNode(inCard(WidgetSource.TODOS) and hasText("Todo 2") and hasClickAction())
+            // [by] px from the row's start: from its left edge, right to left from its right one.
+            fun fromStart(width: Int, by: Float) = if (dir == LayoutDirection.Rtl) width - by else by
+            row.performTouchInput { click(Offset(fromStart(width, (MARK_REACH_DP - 2).dp.toPx()), centerY)) }
+            row.performTouchInput { click(Offset(fromStart(width, (MARK_REACH_DP + 2).dp.toPx()), centerY)) }
+            compose.runOnIdle {
+                assertEquals(
+                    "$dir",
+                    listOf("${WidgetSource.TODOS} ${OwnTaps.done(2)}", "${WidgetSource.TODOS} ${OwnTaps.open(2)}"),
+                    asked.all.toList(),
+                )
+            }
         }
     }
 
