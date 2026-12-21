@@ -1,0 +1,9 @@
+Changed:
+• A plugin that runs Termux commands now has an Internet switch, as it can reach any site.
+• A plugin can share the name of an app you have: typed alone, the name opens the app.
+
+Fixed:
+• "Today" in Todo, Notes and the Todos widget changes at midnight.
+• Rearranging todos scrolls the list and keeps up with your finger.
+• A todo's reminder changed on the Reminders page stays as you left it.
+• Many smaller fixes to reminders, backups, widgets and plugin pages.
