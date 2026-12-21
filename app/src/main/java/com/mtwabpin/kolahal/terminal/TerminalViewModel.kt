@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:42]
+// LAST_UPDATED: [2026-12-21 Mon 15:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -1566,6 +1566,7 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
                 pluginPages.loading(script, args, widget)
                 return true
             }
+            override fun pluginPageNotRun(script: String, why: String?) = pluginPages.cardNotRun(script, why)
         })
 
     private val _form = MutableStateFlow<FormRequest?>(null)

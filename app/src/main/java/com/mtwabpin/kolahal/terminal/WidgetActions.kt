@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:46]
+// LAST_UPDATED: [2026-12-21 Mon 15:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -246,6 +246,9 @@ class WidgetActions internal constructor(
          * Nothing runs here: the tap starts the run.
          */
         fun showPluginPageLoading(script: String, args: String, widget: String): Boolean
+
+        /** The run for a page [showPluginPageLoading] opened can't start, for the reason [why]: the page stops waiting. */
+        fun pluginPageNotRun(script: String, why: String?)
     }
 
     private val scripts = ScriptRepository.get(context)
@@ -282,10 +285,13 @@ class WidgetActions internal constructor(
                 // The log shows at the tap itself: a tap that waits must not turn home after you left the page.
                 // The plugin's page opens at once, loading; the run fills it. Where no page can open, the
                 // run writes to the log, so home turns to it, as for `page = "log"`.
-                if (turnsToLog(tap) { host.showPluginPageLoading(script, args, ref.id) }) host.showLog()
+                var opened = false
+                if (turnsToLog(tap) { host.showPluginPageLoading(script, args, ref.id).also { opened = it } }) host.showLog()
                 taps.runOrWait("widget:$widget:$args") {
                     host.io {
-                        val s = PluginTaps.startable(scripts, logs, script) ?: return@io
+                        var why: String? = null
+                        val s = PluginTaps.startable(scripts, logs, script) { why = it }
+                            ?: return@io run { if (opened) host.pluginPageNotRun(script, why) }
                         ScriptScheduler.runNow(
                             context,
                             s,

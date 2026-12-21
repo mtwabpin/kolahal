@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:44]
+// LAST_UPDATED: [2026-12-21 Mon 15:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -296,10 +296,21 @@ class PluginPageRuns(
         host.onMain { if (!request.toPage || !over(request.script, request.args)) started(request.script) }
     }
 
-    /** [request]'s run didn't start: its plugin is gone or off. A page that waits for it stops; the sheet said why. */
+    /**
+     * [request]'s run didn't start: its plugin is gone or off. A page that waits for it stops: one a
+     * page's form waits on, or one a card's form with `page = "plugin"` opened loading
+     * ([FormRequest.toPage]). The sheet said why.
+     */
     fun formNotRun(request: FormRequest) {
-        if (request.event["name"] == PluginPages.EVENT) notRun(request.script, emptyList())
+        if (request.event["name"] == PluginPages.EVENT || request.toPage) notRun(request.script, emptyList())
     }
+
+    /**
+     * A card's tap or menu entry with `page = "plugin"` opened [script]'s page loading ([loading]), but
+     * its run can't start: the plugin is gone or off. The page stops waiting and says [why], as after
+     * a page's own tap ([run]).
+     */
+    fun cardNotRun(script: String, why: String?) = notRun(script, listOfNotNull(why))
 
     /**
      * A run of [script] that may show its page starts: its page waits for it. After the longest a run
