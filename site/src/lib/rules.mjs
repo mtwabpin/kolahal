@@ -1,4 +1,4 @@
-// Copied from mtwabpin/kolahal-scripts (1.10.0, 8b5cf9eec39c), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
+// Copied from mtwabpin/kolahal-scripts (1.10.0, b2a8e790a406), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
 // The rules a Kolahal script (Lua or JavaScript) or shader (AGSL) is checked by, as plain functions of its
 // text: no file system, no compiler, no dependencies. It runs in Node and in a browser.
 //
@@ -120,8 +120,9 @@ const REQUIRED = ['title', 'desc', 'author', 'version'];
 // As Kolahal's ScriptMeta.secrets: `@secret NAME site[,site] description`.
 const SECRET_NAME = /^[A-Za-z][A-Za-z0-9_]{0,39}$/;
 const HOST = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
-// As Kolahal's ScriptMeta.usesInternet: a script that names one of these may reach the internet.
-const INTERNET = /\b(http|rss|url|image|web)\b|\blauncher\s*(\.\s*run\b|\?\.|\[)|[=(,]\s*launcher\b/;
+// As Kolahal's ScriptMeta.usesInternet: a script that names one of these may reach the internet. launcher.run
+// may search a site, and a command that termux.run runs may reach any website (Kolahal 1.10.1 counts it).
+const INTERNET = /\b(http|rss|url|image|web)\b|\b(launcher|termux)\s*(\.\s*run\b|\?\.|\[)|[=(,]\s*(launcher|termux)\b/;
 // As Kolahal's ScriptMeta.connects (0.5.36): `@connects api.example.com *.example.com`, or `*` alone for any
 // address. A host has no scheme, path or port.
 const CONNECTS_HOST = new RegExp(`^(\\*\\.)?${HOST.source.slice(1, -1)}$`);
