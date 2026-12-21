@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 10:25]
+// LAST_UPDATED: [2026-12-21 Mon 13:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -12,11 +12,11 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.terminal.TodoViewModel
 import com.mtwabpin.kolahal.ui.todo.TodoActivity
+import com.mtwabpin.kolahal.stays
 import com.mtwabpin.kolahal.waitFor
 import com.mtwabpin.kolahal.waitForText
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -62,14 +62,7 @@ class NoticeOnceTest {
     }
 
     /** No longer there after the rebuild, and stays so. */
-    private fun staysGone(text: String) {
-        compose.waitForIdle()
-        repeat(20) {
-            Thread.sleep(50)
-            compose.waitForIdle()
-            assertFalse("“$text” came back", shown(text))
-        }
-    }
+    private fun staysGone(text: String) = stays("“$text” came back") { !shown(text) }
 
     @Test
     fun aNoticeGoneDoesNotComeBack() {

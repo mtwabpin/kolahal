@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:42]
+// LAST_UPDATED: [2026-12-21 Mon 13:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.todo
 
@@ -53,6 +53,8 @@ import com.mtwabpin.kolahal.productivity.TodoStore
 import com.mtwabpin.kolahal.terminal.TodoViewModel
 import com.mtwabpin.kolahal.ui.theme.Term
 import com.mtwabpin.kolahal.ui.theme.schemeFrom
+import com.mtwabpin.kolahal.holdsFor
+import com.mtwabpin.kolahal.stays
 import com.mtwabpin.kolahal.waitFor
 import com.mtwabpin.kolahal.waitForText
 import com.mtwabpin.kolahal.waitUntil
@@ -316,16 +318,14 @@ class TodoScreenTest {
         openTodo("$MARK water the plants")
         onPage()
         compose.onNodeWithTag(TodoPageTags.TEXT).assertTextContains("$MARK water the plants")
-        Thread.sleep(300)
-        assertTrue("a tap on the row ticked it", !store.all().single { it.id == id }.done)
+        stays("a tap on the row ticked it") { !store.all().single { it.id == id }.done }
         back()
         onList()
         openDone()
         compose.waitForText("$MARK done already")
         openTodo("$MARK done already")
         onPage()
-        Thread.sleep(300)
-        assertTrue("a tap on the row unticked it", store.all().single { it.id == done }.done)
+        stays("a tap on the row unticked it") { store.all().single { it.id == done }.done }
     }
 
     /** The menu has Pin to top, Set date… and Delete: no Edit, no Move up or Move down. */
@@ -420,9 +420,10 @@ class TodoScreenTest {
         assertTrue("Search is still in the title row", compose.onAllNodes(hasContentDescription("Search todos")).fetchSemanticsNodes().isEmpty())
         openTodo("$MARK a")
         compose.onNodeWithTag("todo-check-$a", useUnmergedTree = true).performClick()
-        Thread.sleep(300)
-        assertTrue("a row tap opened the todo", compose.onAllNodes(hasTestTag(TodoPageTags.PAGE)).fetchSemanticsNodes().isEmpty())
-        assertTrue("the checkbox ticked it", !store.all().single { it.id == a }.done)
+        holdsFor {
+            assertTrue("a row tap opened the todo", compose.onAllNodes(hasTestTag(TodoPageTags.PAGE)).fetchSemanticsNodes().isEmpty())
+            assertTrue("the checkbox ticked it", !store.all().single { it.id == a }.done)
+        }
         compose.onNodeWithTag("todo-reorder-done").performClick()
         compose.waitFor("the handles go") { handles() == 0 }
         compose.waitForText("Add a todo")
@@ -454,8 +455,7 @@ class TodoScreenTest {
         compose.waitForText("$MARK b")
         dragFromRowEnd(a, b)
         compose.waitForIdle()
-        Thread.sleep(300)
-        assertEquals("a drag outside Reorder moved it", listOf(a, b), mine().map { it.id })
+        stays("a drag outside Reorder moved it") { mine().map { it.id } == listOf(a, b) }
         compose.onNodeWithContentDescription("More options").performClick()
         compose.onNodeWithTag("todo-reorder").performClick()
         compose.waitFor("the handles") { handles() == 2 }
@@ -939,8 +939,7 @@ class TodoScreenTest {
         onList()
         assertTrue("Back on the page closed the window", !closed)
         // Nothing changed: no notice.
-        Thread.sleep(300)
-        assertTrue(gone("Saved todo"))
+        stays("a notice with nothing changed") { gone("Saved todo") }
         back()
         compose.waitFor("the window closes") { closed }
     }
@@ -1018,8 +1017,7 @@ class TodoScreenTest {
         compose.waitForText("Required")
         back()
         onList()
-        Thread.sleep(300)
-        assertEquals("$MARK keep me", store.byId(id)?.text)
+        stays("emptied text was kept") { store.byId(id)?.text == "$MARK keep me" }
         compose.waitForText("$MARK keep me")
     }
 

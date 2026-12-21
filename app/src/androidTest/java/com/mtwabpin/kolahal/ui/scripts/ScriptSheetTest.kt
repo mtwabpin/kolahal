@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 15:02]
+// LAST_UPDATED: [2026-12-21 Mon 13:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -798,7 +798,9 @@ class ScriptSheetTest {
         waitForPage(SWIPE[0], "1 of 3")
         // Nothing comes before the first.
         swipeSheet(left = false)
-        Thread.sleep(500)
+        stays("a swipe right moved off the first") {
+            runCatching { compose.onNode(hasText("1 of 3") and inPage(SWIPE[0])).assertIsDisplayed() }.isSuccess
+        }
         waitForPage(SWIPE[0], "1 of 3")
     }
 

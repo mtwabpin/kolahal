@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:39]
+// LAST_UPDATED: [2026-12-21 Mon 13:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -26,6 +26,7 @@ import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.script.ScriptScheduler
 import com.mtwabpin.kolahal.terminal.Screen
+import com.mtwabpin.kolahal.stays
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.waitFor
 import com.mtwabpin.kolahal.waitForNode
@@ -115,10 +116,8 @@ class PluginDataScreenTest {
     fun aSheetWithNothingKeptHasNoStoredDataRow() {
         val s = create()
         openSheet(shows = "Enabled")
-        // The store is read off the main thread: give it the time to come back before looking.
-        Thread.sleep(500)
-        compose.waitForIdle()
-        assertTrue("no Stored data row", compose.onAllNodesWithText(STORED_DATA).fetchSemanticsNodes().isEmpty())
+        // The store is read off the main thread: the row would show a moment later.
+        stays("a Stored data row with nothing kept") { compose.onAllNodesWithText(STORED_DATA).fetchSemanticsNodes().isEmpty() }
         // Once it keeps something, the row is there.
         store(s).set("count", "1")
         com.mtwabpin.kolahal.terminal.ScriptActions.dataChanged()
