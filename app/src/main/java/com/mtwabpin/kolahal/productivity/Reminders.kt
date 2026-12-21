@@ -31,6 +31,17 @@ object ReminderScheduler {
             .canScheduleExactAlarms()
 
     /**
+     * What a reminder set by touch (the Reminders page, a todo's Remind me) says when it can't come as
+     * it should, or null: notifications are off, so it shows only in the log; else exact alarms are
+     * off ([canBeExact]), so it may come late. `remind` says each, with a tap to allow it.
+     */
+    fun offNotice(context: Context): String? = when {
+        !Notifier.canPost(context, Notifier.CHANNEL_REMINDERS) -> "Notifications are off\nThe reminder will only appear in the log"
+        !canBeExact(context) -> "Exact alarms are off\nThe reminder may be up to an hour late"
+        else -> null
+    }
+
+    /**
      * Sets an alarm for [at] that also goes off while the phone is idle. Reminders and scripts' daily
      * times use it.
      * - It is exact when Kolahal may set exact alarms ([canBeExact]). Otherwise it is inexact.

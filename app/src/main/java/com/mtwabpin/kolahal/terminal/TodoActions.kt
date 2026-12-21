@@ -1,8 +1,9 @@
-// LAST_UPDATED: [2026-12-21 Mon 11:07]
+// LAST_UPDATED: [2026-12-21 Mon 14:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
 import android.content.Context
+import com.mtwabpin.kolahal.productivity.ReminderScheduler
 import com.mtwabpin.kolahal.productivity.Todo
 import com.mtwabpin.kolahal.productivity.TodoSort
 import com.mtwabpin.kolahal.productivity.TodoStore
@@ -38,6 +39,7 @@ class TodoActions(context: Context, private val scope: CoroutineScope, private v
         fun notice(text: String, undo: (() -> Unit)?, log: Boolean)
     }
 
+    private val app = context.applicationContext
     private val store = TodoStore.get(context)
     private val writes = Dispatchers.IO.limitedParallelism(1)
 
@@ -111,12 +113,16 @@ class TodoActions(context: Context, private val scope: CoroutineScope, private v
      * as the store has them now, so a change made elsewhere since stays, and gives them back changed.
      * They are kept as [kept] says: a `#tag` typed in the text goes to the tags, and emptied text keeps
      * the text it had. Nothing is written when nothing changed, or there is no such todo.
+     * - Remind me turned on says so when the reminder can't come as it should, as the Reminders
+     *   window does ([ReminderScheduler.offNotice]): notifications or exact alarms are off.
      */
     fun keep(id: Long, change: (TodoStore.Fields) -> TodoStore.Fields) = write {
         val todo = store.byId(id) ?: return@write
         val now = fieldsOf(todo)
         val next = kept(now, change(now))
-        if (next != now && store.update(id, next)) page?.takeIf { it.id == id }?.changed = true
+        if (next == now || !store.update(id, next)) return@write
+        page?.takeIf { it.id == id }?.changed = true
+        if (next.remind && !now.remind) ReminderScheduler.offNotice(app)?.let { host.notice(it, undo = null, log = true) }
     }
 
     /**

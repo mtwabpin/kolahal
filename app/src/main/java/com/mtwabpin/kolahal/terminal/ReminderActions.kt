@@ -54,15 +54,13 @@ class ReminderActions(context: Context, private val scope: CoroutineScope, priva
     }
 
     /**
-     * Sets the reminder [read] says, as `remind` does. Without notifications it says so: the
-     * reminder then shows only in the log.
+     * Sets the reminder [read] says, as `remind` does. Without notifications, or exact alarms, it
+     * says so ([ReminderScheduler.offNotice]): the reminder then shows only in the log, or may be late.
      */
     fun add(read: ReminderPhrase.Good) = write {
         val r = store.add(read.due.at, read.text, read.due.rule, read.due.time)
         ReminderScheduler.schedule(app, r)
-        if (!Notifier.canPost(app, Notifier.CHANNEL_REMINDERS)) {
-            host.notice("Notifications are off\nThe reminder will only appear in the log", undo = null)
-        }
+        ReminderScheduler.offNotice(app)?.let { host.notice(it, undo = null) }
     }
 
     /** Changes [r] to [text] at [due]. Blank text changes nothing. One that went off meanwhile says so ([gone]). */
@@ -151,7 +149,7 @@ class ReminderActions(context: Context, private val scope: CoroutineScope, priva
 
     /**
      * Sets [p] again as a new reminder: [text] at [due], as the sheet chose them, and marks it
-     * handled. Blank text sets nothing.
+     * handled. Blank text sets nothing. Without notifications, or exact alarms, it says so, as [add] does.
      */
     fun remindAgain(p: PastReminder, due: ReminderPhrase.When, text: String) {
         val t = text.trim()
@@ -159,9 +157,7 @@ class ReminderActions(context: Context, private val scope: CoroutineScope, priva
         write {
             ReminderScheduler.schedule(app, store.add(due.at, t, due.rule, due.time))
             handled(p)
-            if (!Notifier.canPost(app, Notifier.CHANNEL_REMINDERS)) {
-                host.notice("Notifications are off\nThe reminder will only appear in the log", undo = null)
-            }
+            ReminderScheduler.offNotice(app)?.let { host.notice(it, undo = null) }
         }
     }
 
