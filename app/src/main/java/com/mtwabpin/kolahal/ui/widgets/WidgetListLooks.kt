@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 20:10]
+// LAST_UPDATED: [2026-12-21 Mon 22:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -80,6 +80,7 @@ private val SPLIT_MORE_TILE = 32.dp
  * Bold's list: the title small in the role's color with "+3 more" at its end, the first row (or
  * the list's lead) large, then as many rows as fit as plain lines: as many as the first row leaves
  * room for as it is drawn ([boldFirstDp]), so a short first row leaves room for more. Every row keeps its own tap.
+ * A line has its row's detail muted under its title where the details cost no line ([boldLines]).
  * Rows with a range have a bar ([boldBars]): a line before its end text, the first row at the end
  * of its second line, all in one column. The card's badge is at the title's end, before "+3 more",
  * where the title leaves it room. In a large card the first row has its picture ([RowPictures.BOLD_DP])
@@ -117,14 +118,18 @@ private fun BoldRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widge
         // A wide large card with its name hidden ends its last line with "+3 more"; the others give it a line.
         val moreEnds = nameless && box == WidgetSizes.Box.LARGE && maxWidth.value >= WIDE_LIST_DP
         val least = if (nameless) NAMELESS_ROW_DP else BOLD_LINE.value.toInt()
-        fun fit(room: Int) = if (box == WidgetSizes.Box.LARGE) (room / least).coerceIn(0, rest.size) else 0
-        val lines = fit(roomDp).let { if (nameless && it < rest.size && !moreEnds) fit(roomDp - moreDp) else it }
+        // A line with its detail under its title: the two lines and 4 dp over and under them.
+        val detailedDp = maxOf(BOLD_LINE.value.toInt(), linesDp(lineStyle, type.bodySmall) + 8)
+        val (lines, detailed) = if (box == WidgetSizes.Box.LARGE) {
+            boldLines(rest.map { it.detail != null }, roomDp, least, detailedDp, moreDp, nameless && !moreEnds)
+        } else 0 to false
         val more = rest.size - lines
         val moreLine = nameless && more > 0 && (!moreEnds || lines == 0)
         // Nameless lines share their room, as tall as a line of a titled card at most.
+        val tallest = if (detailed) detailedDp.toFloat() else BOLD_LINE.value
         val lineHeight = if (nameless && lines > 0) {
-            minOf(BOLD_LINE.value, (roomDp - if (moreLine) moreDp else 0).toFloat() / lines).dp
-        } else BOLD_LINE
+            minOf(tallest, (roomDp - if (moreLine) moreDp else 0).toFloat() / lines).dp
+        } else tallest.dp
         if (box == WidgetSizes.Box.SMALL) UndoCorner(role) {
             Column(
                 Modifier.fillMaxSize(),
@@ -314,14 +319,31 @@ private fun BoldRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widge
                                 role,
                                 Modifier.padding(end = 8.dp))
                         }
-                        RowText(
+                        val detail = row.detail?.takeIf { detailed }
+                        if (detail == null) RowText(
                             rowText(row.title),
                             style = lineStyle.struck(struck),
                             color = if (struck) c.muted else c.content,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f)
-                        )
+                        ) else Column(Modifier.weight(1f)) {
+                            RowText(
+                                rowText(row.title),
+                                style = lineStyle.struck(struck),
+                                color = if (struck) c.muted else c.content,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            // The row's detail, muted, as the first row has its second line.
+                            RowText(
+                                rowText(detail),
+                                style = type.bodySmall,
+                                color = c.muted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                         if (bars != null) RangeSlot(
                             row,
                             bars,
@@ -361,6 +383,29 @@ private fun BoldRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widge
             )
         } }
     }
+}
+
+/**
+ * How many lines fit under Bold's first row in [roomDp], each [leastDp] at least, one for each of
+ * [details] (whether that row has a detail), and whether they show their details under their
+ * titles, each line then [detailedDp]. The details show where they cost no line: a row is not left out for another's detail.
+ * With [moreLine], "+3 more" takes [moreDp] under the lines when some are left out.
+ */
+internal fun boldLines(
+    details: List<Boolean>,
+    roomDp: Int,
+    leastDp: Int,
+    detailedDp: Int,
+    moreDp: Int,
+    moreLine: Boolean
+): Pair<Int, Boolean> {
+    val rows = details.size
+    fun fit(least: Int): Int {
+        val n = (roomDp / least).coerceIn(0, rows)
+        return if (moreLine && n < rows) ((roomDp - moreDp) / least).coerceIn(0, rows) else n
+    }
+    val lines = fit(leastDp)
+    return lines to (details.take(lines).any { it } && fit(maxOf(leastDp, detailedDp)) == lines)
 }
 
 /** The room after Bold's first row's picture, in dp. */
