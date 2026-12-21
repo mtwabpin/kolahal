@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 22:41]
+// LAST_UPDATED: [2026-12-21 Mon 23:05]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -27,12 +27,15 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -41,6 +44,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import com.mtwabpin.kolahal.ui.home.colorOf
+import com.mtwabpin.kolahal.ui.home.widgetText
 import com.mtwabpin.kolahal.widgets.WidgetLook
 import com.mtwabpin.kolahal.widgets.WidgetSizes
 import com.mtwabpin.kolahal.widgets.WidgetSpec
@@ -78,7 +82,7 @@ private val SPLIT_MORE_TILE = 32.dp
  * Bold's list: the title small in the role's color with "+3 more" at its end, the first row (or
  * the list's lead) large, then as many rows as fit as plain lines: as many as the first row leaves
  * room for as it is drawn ([boldFirstDp]), so a short first row leaves room for more. Every row keeps its own tap.
- * A line has its row's detail muted under its title where the details cost no line ([boldLines]).
+ * A line has its row's detail muted under its title where the details cost no line ([boldLines]) and each fits whole ([boldDetailsFit]).
  * Rows with a range have a bar ([boldBars]): a line before its end text, the first row at the end
  * of its second line, all in one column. The card's badge is at the title's end, before "+3 more",
  * where the title leaves it room. In a large card the first row has its picture ([RowPictures.BOLD_DP])
@@ -118,16 +122,11 @@ private fun BoldRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widge
         val least = if (nameless) NAMELESS_ROW_DP else BOLD_LINE.value.toInt()
         // A line with its detail under its title: the two lines and 4 dp over and under them.
         val detailedDp = maxOf(BOLD_LINE.value.toInt(), linesDp(lineStyle, type.bodySmall) + 8)
-        val (lines, detailed) = if (box == WidgetSizes.Box.LARGE) {
+        val (lines, roomy) = if (box == WidgetSizes.Box.LARGE) {
             boldLines(rest.map { it.detail != null }, roomDp, least, detailedDp, moreDp, nameless && !moreEnds)
         } else 0 to false
         val more = rest.size - lines
         val moreLine = nameless && more > 0 && (!moreEnds || lines == 0)
-        // Nameless lines share their room, as tall as a line of a titled card at most.
-        val tallest = if (detailed) detailedDp.toFloat() else BOLD_LINE.value
-        val lineHeight = if (nameless && lines > 0) {
-            minOf(tallest, (roomDp - if (moreLine) moreDp else 0).toFloat() / lines).dp
-        } else tallest.dp
         if (box == WidgetSizes.Box.SMALL) UndoCorner(role) {
             Column(
                 Modifier.fillMaxSize(),
@@ -171,6 +170,13 @@ private fun BoldRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widge
         val pictureRoom = if (large && first?.hasPicture == true) (RowPictures.BOLD_DP + BOLD_PICTURE_GAP).dp else 0.dp
         val (bars, firstBar, pictured) =
             boldBars(first, second, shown, maxWidth, lineStyle, endStyle, pictureRoom)
+        // The details have the height ([boldLines]); they show only where each fits whole beside its bar or end text.
+        val detailed = roomy && boldDetailsFit(shown, bars, maxWidth, endStyle)
+        // Nameless lines share their room, as tall as a line of a titled card at most.
+        val tallest = if (detailed) detailedDp.toFloat() else BOLD_LINE.value
+        val lineHeight = if (nameless && lines > 0) {
+            minOf(tallest, (roomDp - if (moreLine) moreDp else 0).toFloat() / lines).dp
+        } else tallest.dp
         UndoCornerIf(nameless, role) { Column(Modifier.fillMaxSize()) {
             if (!nameless) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 BadgedLine(badge, role, Modifier.weight(1f)) {
@@ -470,6 +476,38 @@ private fun boldBars(
     }
     if (lines.none { it.range != null }) return BoldBars(null, false, pictured)
     return BoldBars(rangeBars(rows, width, titles, trailing, 0.dp), false, pictured)
+}
+
+/**
+ * Whether each of Bold's [lines] that has a detail has room for it whole under its title, in rows
+ * [width] wide: what the row's checkbox or dot, its bar's column ([bars], as [RangeSlot] lays it out)
+ * or else its end text in [endStyle] leave. Where one would be cut ("Ove…" beside a bar at 2×2), the
+ * lines stay one line each.
+ */
+@Composable
+private fun boldDetailsFit(lines: List<WidgetSpec.Row>, bars: RangeBars?, width: Dp, endStyle: TextStyle): Boolean {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val detailStyle = MaterialTheme.typography.bodySmall
+    // A checkbox is 18 dp and 8 after it; the Todos card's dot ([DoneMark.DOT]) 8 and 8.
+    val mark = (if (LocalDoneMark.current == DoneMark.DOT) DoneDots.DOT_DP.dp else 18.dp) + 8.dp
+    return remember(lines, bars, width, endStyle, detailStyle, mark, measurer, density) {
+        // As [widestText] measures: rounded up to a whole dp and one more, so a text in it is never cut.
+        fun dp(text: String, style: TextStyle): Dp = with(density) {
+            val px = measurer.measure(widgetText(text, tags = true), style, softWrap = false, maxLines = 1).size.width
+            (kotlin.math.ceil(px.toDp().value) + 1).dp
+        }
+        val gap = WidgetWords.RANGE_GAP_DP.dp
+        lines.all { row ->
+            val detail = row.detail ?: return@all true
+            val end = when {
+                bars != null -> gap + bars.bar + if (bars.trailing > 0.dp) gap + bars.trailing else 0.dp
+                row.trailing != null -> dp(row.trailing, endStyle) + 8.dp
+                else -> 0.dp
+            }
+            dp(detail, detailStyle) <= width - (if (row.done != null) mark else 0.dp) - end
+        }
+    }
 }
 
 /**
