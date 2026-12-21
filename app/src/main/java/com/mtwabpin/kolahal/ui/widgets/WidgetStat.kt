@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:46]
+// LAST_UPDATED: [2026-12-21 Mon 13:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -633,14 +633,13 @@ private const val STAT_BAR_DP = 16
 /**
  * Where a stat's target goes ("of 8,000", [WidgetSpec.Stat.target]) and its bar past it. Pure:
  * widths are in dp.
- * - A wide card has the target after the value from [AFTER_FROM_DP] wide; it takes about
- *   [TARGET_DP] there. Narrower, it goes under the label.
+ * - A wide card has the target after the value from [AFTER_FROM_DP] wide. Narrower, it goes under
+ *   the label.
  * - A large card has it after the value when the line holds both, [GAP_DP] apart ([fitsAfter]).
  * - Past the target ([over]) the bar is full, with a mark where the target was ([mark]).
  */
 internal object StatTarget {
     const val AFTER_FROM_DP = 240f
-    const val TARGET_DP = 72f
     const val GAP_DP = 4f
 
     /** The target as the card writes it: "of 8,000". */
