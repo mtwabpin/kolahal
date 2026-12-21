@@ -1,8 +1,9 @@
-// LAST_UPDATED: [2026-12-21 Mon 10:57]
+// LAST_UPDATED: [2026-12-21 Mon 11:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.todo
 
 import android.app.Application
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -61,7 +62,8 @@ import kotlin.math.abs
 
 /**
  * Todo (`gui todo`): adding with Enter or Add, a long todo that wraps, the checkbox that ticks and unticks, a tap on a row that opens it,
- * the folded Done group, the edit sheet (a day, a time and Remind me), Pin to top, a screen reader's Move down, Set
+ * the folded Done group, the edit sheet (a day, a time and Remind me), Pin to top, a screen reader's Move down, Reorder
+ * (the handles and the drag only in it, Done and Back leave it), Set
  * date…, Sort by due date, Delete with Undo, Delete finished with Undo, Undo of a tick, an untick, a
  * save and a date cleared, one snackbar at a time, the search in the composer,
  * the composer as one container with Add off while empty, tags typed as `#tag` and the tag filter,
@@ -353,17 +355,116 @@ class TodoScreenTest {
         compose.waitFor("back in its place") { top("$MARK first") < top("$MARK second") }
     }
 
-    /** A screen reader's Move down, on a row, moves it one place down in your order; each row has its handle. */
+    /** A screen reader's Move down, on a row, moves it one place down in your order, outside Reorder too. */
     @Test
     fun moveDownMovesATodo() {
         val a = store.add("$MARK a")
         val b = store.add("$MARK b")
         show()
         compose.waitForText("$MARK b")
-        compose.onNodeWithTag("drag-todo-$a", useUnmergedTree = true).assertExists()
         rowAction(a, "Move down")
         waitUntil("moved") { mine().map { it.id } == listOf(b, a) }
         compose.waitFor("shown moved") { top("$MARK b") < top("$MARK a") }
+    }
+
+    private fun handles() = compose.onAllNodes(
+        SemanticsMatcher("a handle") { it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("drag-todo-") == true },
+        useUnmergedTree = true,
+    ).fetchSemanticsNodes().size
+
+    /** Drags on the list from the end of todo [from]'s row to the middle of [to]'s row and a little past it. */
+    private fun dragFromRowEnd(from: Long, to: Long) {
+        val list = compose.onNodeWithTag("todo-list").fetchSemanticsNode().boundsInRoot
+        val start = compose.onNodeWithTag("todo-$from").fetchSemanticsNode().boundsInRoot
+        val end = compose.onNodeWithTag("todo-$to").fetchSemanticsNode().boundsInRoot
+        val x = start.right - list.left - with(compose.density) { 24.dp.toPx() }
+        compose.onNodeWithTag("todo-list").performTouchInput {
+            down(Offset(x, start.center.y - list.top))
+            val steps = 20
+            val by = (end.bottom - start.center.y) / steps
+            repeat(steps) {
+                advanceEventTime(16)
+                moveBy(Offset(0f, by))
+            }
+            up()
+        }
+    }
+
+    /**
+     * The handles are hidden at first. Reorder, in the menu, shows them on the open todos that
+     * aren't pinned, hides the composer and makes Done the title row's one action; a row tap then
+     * opens nothing and its checkbox ticks nothing. Done leaves it: the handles go, the composer comes back.
+     */
+    @Test
+    fun reorderShowsTheHandlesOnlyInItsMode() {
+        val a = store.add("$MARK a")
+        store.add("$MARK b")
+        val pinned = store.add("$MARK pinned", pinned = true)
+        show()
+        compose.waitForText("$MARK b")
+        assertEquals(0, handles())
+        compose.onNodeWithContentDescription("More options").performClick()
+        compose.waitForText("Reorder")
+        compose.onNodeWithTag("todo-reorder").performClick()
+        compose.waitFor("the handles") { handles() == 2 }
+        assertTrue("a pinned todo has a handle", compose.onAllNodes(hasTestTag("drag-todo-$pinned"), useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
+        compose.waitFor("the composer goes") { compose.onAllNodes(hasTestTag("todo-add")).fetchSemanticsNodes().isEmpty() }
+        assertTrue("the title isn't Reorder", !gone("Reorder"))
+        assertTrue("Search is still in the title row", compose.onAllNodes(hasContentDescription("Search todos")).fetchSemanticsNodes().isEmpty())
+        openTodo("$MARK a")
+        compose.onNodeWithTag("todo-check-$a").performClick()
+        Thread.sleep(300)
+        assertTrue("a row tap opened the todo", gone("Edit todo"))
+        assertTrue("the checkbox ticked it", !store.all().single { it.id == a }.done)
+        compose.onNodeWithTag("todo-reorder-done").performClick()
+        compose.waitFor("the handles go") { handles() == 0 }
+        compose.waitForText("Add a todo")
+    }
+
+    /** Back leaves Reorder, as Done does, and the window stays. */
+    @Test
+    fun backLeavesReorder() {
+        store.add("$MARK a")
+        store.add("$MARK b")
+        var closed = false
+        vm = vms.todo(app)
+        compose.setContent { TodoScreen(vm, onClose = { closed = true }) }
+        compose.waitForText("$MARK b")
+        compose.onNodeWithContentDescription("More options").performClick()
+        compose.onNodeWithTag("todo-reorder").performClick()
+        compose.waitFor("the handles") { handles() == 2 }
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.waitFor("the handles go") { handles() == 0 }
+        assertTrue("Back closed the window", !closed)
+    }
+
+    /** A drag from a row's end moves nothing outside Reorder; in Reorder a drag on the handle moves the todo. */
+    @Test
+    fun aDragMovesATodoOnlyInReorder() {
+        val a = store.add("$MARK a")
+        val b = store.add("$MARK b")
+        show()
+        compose.waitForText("$MARK b")
+        dragFromRowEnd(a, b)
+        compose.waitForIdle()
+        Thread.sleep(300)
+        assertEquals("a drag outside Reorder moved it", listOf(a, b), mine().map { it.id })
+        compose.onNodeWithContentDescription("More options").performClick()
+        compose.onNodeWithTag("todo-reorder").performClick()
+        compose.waitFor("the handles") { handles() == 2 }
+        dragFromRowEnd(a, b)
+        waitUntil("moved") { mine().map { it.id } == listOf(b, a) }
+    }
+
+    /** Reorder isn't in the menu while the list can't be dragged: by due date, or with one todo to move. */
+    @Test
+    fun reorderIsLeftOutWhenNothingCanBeDragged() {
+        store.add("$MARK only")
+        show()
+        compose.waitForText("$MARK only")
+        compose.onNodeWithContentDescription("More options").performClick()
+        compose.waitForText("Delete finished")
+        assertTrue("Reorder with one todo", gone("Reorder"))
     }
 
     /** Set date… opens the calendar; a day and OK give the todo that day, and its row the chip. */

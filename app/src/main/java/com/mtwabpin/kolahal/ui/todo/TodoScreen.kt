@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 10:57]
+// LAST_UPDATED: [2026-12-21 Mon 11:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.todo
 
@@ -45,6 +45,7 @@ import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.SelectableDropdownMenuItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
@@ -131,8 +132,7 @@ private data class TodoRead(val todos: List<Todo>, val sort: TodoSort, val tag: 
  * ([com.mtwabpin.kolahal.productivity.TodoOrder]), with one composer docked at the bottom ([DockedComposerBar]:
  * the tag filter, the text and a round Add in one rounded container), and Search, Sort and the menu in
  * the title row. Back closes the window ([onClose]).
- * - The pinned todos come first, each with a pin; then the others, each with a handle to drag it
- *   to its place (with Sort on Custom); then Done · 3, folded until a tap opens it.
+ * - The pinned todos come first, each with a pin; then the others; then Done · 3, folded until a tap opens it.
  * - A row wraps its text, shows its due day as a chip at its end ("Tomorrow", "Today 18:30", in
  *   the error color from Yesterday back, with a bell when it has a reminder), then its tags as
  *   small chips outlined in the accent ([TagChip]), and two lines of its description under it, dimmed.
@@ -151,8 +151,12 @@ private data class TodoRead(val todos: List<Todo>, val sort: TodoSort, val tag: 
  * - Only a row's checkbox ticks it or unticks it: a tap anywhere else on the row opens the todo (the
  *   edit sheet, [EditTodoSheet]). The log and the widget tick a todo by a tap on its line.
  * - A long press on a row opens its menu: Pin to top or Unpin and Set date… while it is open, and
- *   Delete. A screen reader has Move up and Move down on a row that can move. The menu beside Sort
- *   has Delete finished.
+ *   Delete. A screen reader has Move up and Move down on a row that can move (Sort on Custom, no search).
+ * - The menu beside Sort has Reorder, while the list can be dragged ([TodoReorder.offered]), and
+ *   Delete finished. Reorder shows a handle at the end of each open todo that isn't pinned, and a
+ *   drag on a handle moves the todo to its place; the rows then neither open nor tick, the title
+ *   says Reorder, the composer is hidden, and Done in the title row (or Back) ends it. With it off
+ *   there are no handles and no drag. It isn't remembered: the window opens without it.
  * - A tick, an untick, Save in the sheet, Clear in Set date… and the deletes show a snackbar over
  *   the composer with Undo, which puts the todo back as it was
  *   ([com.mtwabpin.kolahal.terminal.TodoActions]). One at a time: the next one replaces it.
@@ -177,6 +181,8 @@ internal fun TodoScreen(vm: TodoViewModel, onClose: () -> Unit) {
     val field = rememberTextFieldState()
     var menu by remember { mutableStateOf(false) }
     var sorting by remember { mutableStateOf(false) }
+    // Reorder, from the menu: not remembered, so the window opens without it.
+    var reorderMode by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<Todo?>(null) }
     var dating by remember { mutableStateOf<Todo?>(null) }
     var searching by rememberSaveable { mutableStateOf(false) }
@@ -207,7 +213,7 @@ internal fun TodoScreen(vm: TodoViewModel, onClose: () -> Unit) {
     else TodoTags.typing(field.text.toString(), field.selection.end)
     val suggestions = typing?.let { TodoTags.suggested(known, field.text.toString(), it) }.orEmpty()
 
-    // A drag moves the open todos that are not pinned, with Sort on Custom and no search.
+    // Moves are in your order: with Sort on Custom, and no search.
     val canDrag = sort == TodoSort.CUSTOM && !searching
     val list = rememberLazyListState()
     // The todo being dragged, its offset from where the list lays it out, and the order the drag
@@ -227,7 +233,10 @@ internal fun TodoScreen(vm: TodoViewModel, onClose: () -> Unit) {
     val finished = shown.orEmpty().filter { it.done }
     val othersIds by rememberUpdatedState(others.map { it.id })
     val storedIds by rememberUpdatedState(stored.map { it.id })
-    val dragOk by rememberUpdatedState(canDrag)
+    // A drag moves the open todos that are not pinned, and only in Reorder, which ends by itself when
+    // the list can't be dragged any more.
+    val reordering = reorderMode && TodoReorder.offered(sort, searching, stored.size)
+    val dragOk by rememberUpdatedState(reordering)
 
     // Moves the dragged todo past the row under its middle, once it is past that row's middle.
     fun follow() {
@@ -255,49 +264,75 @@ internal fun TodoScreen(vm: TodoViewModel, onClose: () -> Unit) {
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
 
     CommandScreen(
-        title = { Text("Todo") },
-        onBack = if (searching) closeSearch else onClose,
+        title = { Text(if (reordering) "Reorder" else "Todo") },
+        onBack = when {
+            reordering -> ({ reorderMode = false })
+            searching -> closeSearch
+            else -> onClose
+        },
         snackbar = snackbar,
         titleActions = {
-            if (!searching) LabeledIconButton(R.drawable.ic_search, "Search todos", onClick = { searching = true })
-            Box {
-                LabeledIconButton(R.drawable.ic_sort, "Sort", onClick = { sorting = true })
-                MenuPopup(expanded = sorting, onDismissRequest = { sorting = false }) {
-                    DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
-                        // The theme's accent, as the Plugins tab's Sort has it.
-                        val colors = MenuDefaults.selectableItemColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.primary,
-                            selectedTextColor = MaterialTheme.colorScheme.onPrimary,
-                        )
-                        TodoSort.entries.forEachIndexed { i, s ->
-                            SelectableDropdownMenuItem(
-                                selected = s == sort,
-                                onClick = {
-                                    sorting = false
-                                    actions.sort(s)
-                                },
-                                text = { Text(s.label) },
-                                shapes = MenuDefaults.itemShape(i, TodoSort.entries.size),
-                                colors = colors,
-                                modifier = Modifier.inViewAtOpen(s == sort).testTag("todo-sort-${s.key}"),
+            // Reorder: Done alone ends it.
+            if (reordering) {
+                TextButton(
+                    onClick = { reorderMode = false },
+                    shapes = ButtonDefaults.shapes(),
+                    modifier = Modifier.testTag("todo-reorder-done"),
+                ) { Text("Done") }
+            } else {
+                if (!searching) LabeledIconButton(R.drawable.ic_search, "Search todos", onClick = { searching = true })
+                Box {
+                    LabeledIconButton(R.drawable.ic_sort, "Sort", onClick = { sorting = true })
+                    MenuPopup(expanded = sorting, onDismissRequest = { sorting = false }) {
+                        DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
+                            // The theme's accent, as the Plugins tab's Sort has it.
+                            val colors = MenuDefaults.selectableItemColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primary,
+                                selectedTextColor = MaterialTheme.colorScheme.onPrimary,
                             )
+                            TodoSort.entries.forEachIndexed { i, s ->
+                                SelectableDropdownMenuItem(
+                                    selected = s == sort,
+                                    onClick = {
+                                        sorting = false
+                                        actions.sort(s)
+                                    },
+                                    text = { Text(s.label) },
+                                    shapes = MenuDefaults.itemShape(i, TodoSort.entries.size),
+                                    colors = colors,
+                                    modifier = Modifier.inViewAtOpen(s == sort).testTag("todo-sort-${s.key}"),
+                                )
+                            }
                         }
                     }
                 }
-            }
-            Box {
-                LabeledIconButton(R.drawable.ic_more_vert, "More options", onClick = { menu = true })
-                MenuPopup(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
-                        DropdownMenuItem(
-                            text = { Text("Delete finished") },
-                            leadingIcon = { Icon(painterResource(R.drawable.ic_clear_all), null) },
-                            shape = MenuDefaults.itemShape(0, 1).shape,
-                            onClick = {
-                                menu = false
-                                actions.deleteFinished()
-                            },
-                        )
+                Box {
+                    LabeledIconButton(R.drawable.ic_more_vert, "More options", onClick = { menu = true })
+                    MenuPopup(expanded = menu, onDismissRequest = { menu = false }) {
+                        DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
+                            // Reorder only while the list can be dragged: left out, not greyed, else.
+                            val canReorder = TodoReorder.offered(sort, searching, stored.size)
+                            val count = if (canReorder) 2 else 1
+                            if (canReorder) DropdownMenuItem(
+                                text = { Text("Reorder") },
+                                leadingIcon = { Icon(painterResource(R.drawable.ic_drag_handle), null) },
+                                shape = MenuDefaults.itemShape(0, count).shape,
+                                onClick = {
+                                    menu = false
+                                    reorderMode = true
+                                },
+                                modifier = Modifier.testTag("todo-reorder"),
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Delete finished") },
+                                leadingIcon = { Icon(painterResource(R.drawable.ic_clear_all), null) },
+                                shape = MenuDefaults.itemShape(count - 1, count).shape,
+                                onClick = {
+                                    menu = false
+                                    actions.deleteFinished()
+                                },
+                            )
+                        }
                     }
                 }
             }
@@ -307,52 +342,55 @@ internal fun TodoScreen(vm: TodoViewModel, onClose: () -> Unit) {
         // with the field right on it, for the next one. It wraps a long todo over up to 4 lines, the
         // container growing with it; a todo has no line breaks, so Enter adds rather than starting a
         // line. While the search is open, the same container holds it.
-        bottomBar = {
-            DockedComposerBar("todo-composer") {
-                if (searching) {
-                    ComposerSearch(search, "Search todos", onClose = closeSearch, tag = "todo-search", focus = searchFocus)
-                } else {
-                    if (tagCounts.isNotEmpty()) TagPicker(
-                        tag,
-                        tagCounts,
-                        open = todos.orEmpty().count { !it.done },
-                        onPick = actions::showTag,
-                        modifier = Modifier.padding(start = 8.dp),
-                    )
-                    TextField(
-                        state = field,
-                        placeholder = { Text("Add a todo", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        inputTransformation = OneLine,
-                        lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 1, maxHeightInLines = 4),
-                        keyboardOptions = KeyboardOptions(
-                            capitalization = KeyboardCapitalization.Sentences,
-                            imeAction = ImeAction.Done,
-                        ),
-                        onKeyboardAction = { addTodo() },
-                        shape = TextFieldDefaults.roundedShape,
-                        colors = fieldColors().inComposer(),
-                        // The text starts at the container's left when there is no filter.
-                        contentPadding = composerTextPadding(chip = tagCounts.isNotEmpty()),
-                        modifier = Modifier.noAutofill()
-                            .weight(1f)
-                            // Enter on a keyboard that sends keys rather than Done.
-                            .onPreviewKeyEvent { e ->
-                                if (e.type == KeyEventType.KeyDown && (e.key == Key.Enter || e.key == Key.NumPadEnter)) {
-                                    addTodo()
-                                    true
-                                } else false
-                            }
-                            .onFocusChanged { fieldFocused = it.isFocused }
-                            .semantics { contentDescription = "Add a todo" }
-                            .testTag("todo-add"),
-                    )
-                    // Add, as Enter does: dimmed and off while there is nothing to add.
-                    ComposerAdd("Add todo", onClick = { addTodo() }, tag = "todo-add-button", enabled = canAdd)
+        // Hidden in Reorder, where nothing is added.
+        bottomBar = if (reordering) null else {
+            {
+                DockedComposerBar("todo-composer") {
+                    if (searching) {
+                        ComposerSearch(search, "Search todos", onClose = closeSearch, tag = "todo-search", focus = searchFocus)
+                    } else {
+                        if (tagCounts.isNotEmpty()) TagPicker(
+                            tag,
+                            tagCounts,
+                            open = todos.orEmpty().count { !it.done },
+                            onPick = actions::showTag,
+                            modifier = Modifier.padding(start = 8.dp),
+                        )
+                        TextField(
+                            state = field,
+                            placeholder = { Text("Add a todo", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            inputTransformation = OneLine,
+                            lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 1, maxHeightInLines = 4),
+                            keyboardOptions = KeyboardOptions(
+                                capitalization = KeyboardCapitalization.Sentences,
+                                imeAction = ImeAction.Done,
+                            ),
+                            onKeyboardAction = { addTodo() },
+                            shape = TextFieldDefaults.roundedShape,
+                            colors = fieldColors().inComposer(),
+                            // The text starts at the container's left when there is no filter.
+                            contentPadding = composerTextPadding(chip = tagCounts.isNotEmpty()),
+                            modifier = Modifier.noAutofill()
+                                .weight(1f)
+                                // Enter on a keyboard that sends keys rather than Done.
+                                .onPreviewKeyEvent { e ->
+                                    if (e.type == KeyEventType.KeyDown && (e.key == Key.Enter || e.key == Key.NumPadEnter)) {
+                                        addTodo()
+                                        true
+                                    } else false
+                                }
+                                .onFocusChanged { fieldFocused = it.isFocused }
+                                .semantics { contentDescription = "Add a todo" }
+                                .testTag("todo-add"),
+                        )
+                        // Add, as Enter does: dimmed and off while there is nothing to add.
+                        ComposerAdd("Add todo", onClick = { addTodo() }, tag = "todo-add-button", enabled = canAdd)
+                    }
                 }
             }
         },
         // Over the field, while a tag is typed: the tags it may be.
-        aboveBar = if (suggestions.isEmpty()) null else {
+        aboveBar = if (suggestions.isEmpty() || reordering) null else {
             {
                 TagSuggestions(suggestions) { picked ->
                     val now = field.text.toString()
@@ -378,8 +416,8 @@ internal fun TodoScreen(vm: TodoViewModel, onClose: () -> Unit) {
             modifier = Modifier
                 .fillMaxSize()
                 .navigationBarScrim()
-                // A drag that starts on a handle (the end of a row) moves the todo; anywhere else, the
-                // list scrolls. Tracked on the list, as Page order does: the list stays while the row moves.
+                // In Reorder, a drag that starts on a handle (the end of a row) moves the todo; anywhere
+                // else, and always outside Reorder, the list scrolls. Tracked on the list, as Page order does: the list stays while the row moves.
                 .pointerInput(rtl) {
                     val handleWidth = 64.dp.toPx()
                     awaitEachGesture {
@@ -430,7 +468,8 @@ internal fun TodoScreen(vm: TodoViewModel, onClose: () -> Unit) {
                     shapes,
                     today,
                     clock24,
-                    handle = movable && !todo.pinned,
+                    handle = reordering && !todo.done && !todo.pinned,
+                    reordering = reordering,
                     canMoveUp = movable && index > 0,
                     canMoveDown = movable && index < count - 1,
                     modifier = modifier,
@@ -532,7 +571,9 @@ internal val OneLine = InputTransformation {
 /**
  * One todo: a checkbox, its text, wrapped, with its due chip at its end ([DueChip]) and its tags after it
  * ([TagChip]), and its description under it, two lines at most, dimmed; struck through and dimmed once it is finished.
- * At its end, the handle to drag it ([handle]), or a pin when it is pinned.
+ * At its end, the handle to drag it in Reorder ([handle]), or a pin when it is pinned.
+ * - In Reorder ([reordering]) the row neither opens nor ticks, and has no menu: its checkbox only shows
+ *   whether it is done.
  * - The checkbox is the one control that ticks or unticks it ([onToggle]): 48 dp to touch at the row's
  *   start, and its own item for a screen reader, named by the todo ("Mark Buy milk done", [checkWords]).
  * - A tap anywhere else on the row opens the todo ([onOpen]); a screen reader says the row opens it.
@@ -546,6 +587,7 @@ private fun TodoRow(
     today: LocalDate,
     clock24: Boolean,
     handle: Boolean,
+    reordering: Boolean,
     canMoveUp: Boolean,
     canMoveDown: Boolean,
     modifier: Modifier,
@@ -563,58 +605,103 @@ private fun TodoRow(
         if (canMoveUp) add(CustomAccessibilityAction("Move up") { onMove(-1); true })
         if (canMoveDown) add(CustomAccessibilityAction("Move down") { onMove(1); true })
     }
+    // In Reorder the checkbox only shows the state: the row ticks nothing there.
+    val leading: @Composable () -> Unit = {
+        // Its own item for a screen reader, apart from the row, which opens the todo.
+        Checkbox(
+            checked = todo.done,
+            onCheckedChange = if (reordering) null else { _: Boolean -> onToggle() },
+            modifier = Modifier
+                .semantics { contentDescription = checkWords(todo) }
+                .testTag("todo-check-${todo.id}"),
+        )
+    }
+    val trailing: (@Composable () -> Unit)? = when {
+        handle -> {
+            {
+                Icon(
+                    painterResource(R.drawable.ic_drag_handle),
+                    contentDescription = "Drag to reorder",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.testTag("drag-todo-${todo.id}"),
+                )
+            }
+        }
+
+        todo.pinned && !todo.done -> {
+            {
+                Icon(
+                    painterResource(R.drawable.ic_push_pin),
+                    contentDescription = "Pinned",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .size(18.dp)
+                        .testTag("todo-pinned-${todo.id}"),
+                )
+            }
+        }
+
+        else -> null
+    }
+    val supporting: (@Composable () -> Unit)? = todo.description?.let { text ->
+        {
+            Text(
+                text,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                textDecoration = if (todo.done) TextDecoration.LineThrough else null,
+            )
+        }
+    }
+    // The text, then its due chip and its tags.
+    val words: @Composable () -> Unit = {
+        // The chips follow the text on its last line when there is room, else on a line of their own.
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                todo.text,
+                textDecoration = if (todo.done) TextDecoration.LineThrough else null,
+            )
+            if (day != null && due != null) DueChip(
+                due,
+                overdue = TodoDue.overdue(day, today),
+                bell = todo.remind && todo.dueTime != null,
+                modifier = Modifier
+                    .align(Alignment.CenterVertically)
+                    .testTag("todo-due-${todo.id}"),
+            )
+            todo.tags.forEach { t ->
+                TagChip(
+                    t,
+                    dimmed = todo.done,
+                    modifier = Modifier
+                        .align(Alignment.CenterVertically)
+                        .testTag("todo-tag-${todo.id}-$t"),
+                )
+            }
+        }
+    }
     Box(modifier) {
-        SegmentedListItem(
+        if (reordering) SegmentedListItem(
+            shapes = shapes,
+            colors = todoColors(todo.done),
+            leadingContent = leading,
+            trailingContent = trailing,
+            supportingContent = supporting,
+            modifier = Modifier
+                .fillMaxWidth()
+                .semantics { customActions = moves }
+                .testTag("todo-${todo.id}"),
+            content = words,
+        ) else SegmentedListItem(
             onClick = onOpen,
             shapes = shapes,
             colors = todoColors(todo.done),
-            leadingContent = {
-                // Its own item for a screen reader, apart from the row, which opens the todo.
-                Checkbox(
-                    checked = todo.done,
-                    onCheckedChange = { onToggle() },
-                    modifier = Modifier
-                        .semantics { contentDescription = checkWords(todo) }
-                        .testTag("todo-check-${todo.id}"),
-                )
-            },
-            trailingContent = when {
-                handle -> {
-                    {
-                        Icon(
-                            painterResource(R.drawable.ic_drag_handle),
-                            contentDescription = "Drag to reorder",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.testTag("drag-todo-${todo.id}"),
-                        )
-                    }
-                }
-
-                todo.pinned && !todo.done -> {
-                    {
-                        Icon(
-                            painterResource(R.drawable.ic_push_pin),
-                            contentDescription = "Pinned",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier
-                                .size(18.dp)
-                                .testTag("todo-pinned-${todo.id}"),
-                        )
-                    }
-                }
-
-                else -> null
-            },
-            supportingContent = todo.description?.let { text ->
-                {
-                    Text(
-                        text,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        textDecoration = if (todo.done) TextDecoration.LineThrough else null,
-                    )
-                }
-            },
+            leadingContent = leading,
+            trailingContent = trailing,
+            supportingContent = supporting,
             onLongClick = { menu = true },
             onLongClickLabel = "Show the menu",
             modifier = Modifier
@@ -628,37 +715,10 @@ private fun TodoRow(
                     customActions = moves
                 }
                 .testTag("todo-${todo.id}"),
-        ) {
-            // The chips follow the text on its last line when there is room, else on a line of their own.
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Text(
-                    todo.text,
-                    textDecoration = if (todo.done) TextDecoration.LineThrough else null,
-                )
-                if (day != null && due != null) DueChip(
-                    due,
-                    overdue = TodoDue.overdue(day, today),
-                    bell = todo.remind && todo.dueTime != null,
-                    modifier = Modifier
-                        .align(Alignment.CenterVertically)
-                        .testTag("todo-due-${todo.id}"),
-                )
-                todo.tags.forEach { t ->
-                    TagChip(
-                        t,
-                        dimmed = todo.done,
-                        modifier = Modifier
-                            .align(Alignment.CenterVertically)
-                            .testTag("todo-tag-${todo.id}-$t"),
-                    )
-                }
-            }
-        }
+            content = words,
+        )
         TodoMenu(
-            menu,
+            menu && !reordering,
             todo,
             onDismiss = { menu = false },
             onPin = {
