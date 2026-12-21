@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 22:01]
+// LAST_UPDATED: [2026-12-21 Mon 13:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -473,9 +473,6 @@ class ShaderCommands(
 
     /** What to do on a phone too old for shaders. */
     private fun needs() = info("${Shaders.NEEDS}\nThis phone has Android ${Build.VERSION.RELEASE}")
-
-    /** There is no shader [name]: the line says what lists them, and Copy gives that command. */
-    private fun noShader(name: String) = error("No shader '$name'\n'shader' lists them", copy("shader"))
 
     /** [name] can't be played or given words: it isn't a one-off shader. */
     private fun notOnce(name: String) = error("$name isn't a one-off shader\nIt has no @once line")

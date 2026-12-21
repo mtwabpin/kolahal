@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 11:07]
+// LAST_UPDATED: [2026-12-21 Mon 13:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -222,7 +222,7 @@ class SystemCommands(
                 val name = args.getOrNull(1)?.lowercase() ?: return usage("wallpaper")
                 val shaders = com.mtwabpin.kolahal.shader.Shaders
                 val choice = com.mtwabpin.kolahal.shader.WallpaperChoice
-                if (!shaders.exists(name)) return error("No shader '$name'\n'shader' lists them", LogContext.of(LogContext.COPY to "shader"))
+                if (!shaders.exists(name)) return noShader(name)
                 val meta = shaders.source(context, name)?.let(com.mtwabpin.kolahal.shader.ShaderMeta::parse)
                     ?: return error("Shader $name can't be read")
                 (choice.problem(name, meta) ?: shaders.problem(context, name))?.let { return error(shaders.problemLine(name, it)) }
@@ -240,7 +240,7 @@ class SystemCommands(
             com.mtwabpin.kolahal.commands.LabCommands.PICTURE if com.mtwabpin.kolahal.data.Lab.has(conf, com.mtwabpin.kolahal.data.Lab.Feature.PICTURE) -> {
                 val name = args.getOrNull(1)?.lowercase() ?: return error("Usage: wallpaper picture <name>")
                 val shaders = com.mtwabpin.kolahal.shader.Shaders
-                if (!shaders.exists(name)) return error("No shader '$name'\n'shader' lists them", LogContext.of(LogContext.COPY to "shader"))
+                if (!shaders.exists(name)) return noShader(name)
                 val meta = shaders.source(context, name)?.let(com.mtwabpin.kolahal.shader.ShaderMeta::parse)
                     ?: return error("Shader $name can't be read")
                 (com.mtwabpin.kolahal.shader.WallpaperChoice.problem(name, meta) ?: shaders.problem(context, name))
@@ -325,7 +325,7 @@ class SystemCommands(
         val entry = offered.first { it.name == name }
         // `gui shaders <name>`: the tab opens with that shader's sheet.
         if (entry.name == "shaders") args.getOrNull(1)?.lowercase()?.let { shader ->
-            if (!com.mtwabpin.kolahal.shader.Shaders.exists(shader)) return error("No shader '$shader'\n'shader' lists them")
+            if (!com.mtwabpin.kolahal.shader.Shaders.exists(shader)) return noShader(shader)
             com.mtwabpin.kolahal.terminal.ShaderSheetRequest.ask(shader)
         }
         // `gui todo <n>`: the window opens on that todo's page.

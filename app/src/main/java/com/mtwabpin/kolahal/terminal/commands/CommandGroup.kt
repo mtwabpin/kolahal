@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 15:32]
+// LAST_UPDATED: [2026-12-21 Mon 13:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -35,6 +35,10 @@ abstract class CommandGroup(protected val context: Context) {
     /** Prints [text] as an error that a tap fixes: the tap runs [command] ("… needs usage access", and "Tap to allow it" under it). */
     protected fun fix(text: String, command: String) =
         error(text, LogContext.of(LogContext.RUN to command))
+
+    /** There is no shader [name]: the line says what lists them, and Copy gives that command. */
+    protected fun noShader(name: String) =
+        error("No shader '$name'\n'shader' lists them", LogContext.of(LogContext.COPY to "shader"))
 
     /**
      * The typed line being run named an app of [profile]. When that is a private space, the line is
