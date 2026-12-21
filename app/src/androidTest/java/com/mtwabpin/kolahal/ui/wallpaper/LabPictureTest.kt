@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 17:00]
+// LAST_UPDATED: [2026-12-21 Mon 13:35]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -246,6 +246,9 @@ class LabPictureTest {
         compose.runOnUiThread { vm = vms.terminal(app) }
         compose.setContent { KolahalTheme { PictureScreen(vm) } }
         compose.waitForNode(hasTestTag("picture-preview"), ms = 10_000)
+        // Pond has parameters: one heading over them, the rows' own, with Reset beside it.
+        compose.onNode(hasScrollToKeyAction()).performScrollToKey("params")
+        assertEquals(1, compose.onAllNodesWithText("Parameters").fetchSemanticsNodes().size)
         // Pond moves, follows the hour and declares seed.
         // The list is lazy: a row is there only once it is scrolled to, by its key.
         for ((key, tag) in listOf("frame" to "picture-frame", "hour" to "picture-hour", "seed" to "picture-shuffle", "size" to "picture-size screen")) {
