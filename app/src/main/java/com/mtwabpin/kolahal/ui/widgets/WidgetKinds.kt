@@ -174,12 +174,18 @@ internal fun CardName(modifier: Modifier = Modifier) {
  * has its name over its rows: "Site visits" over "1,284 / today", so two such cards on a page can be
  * told apart ([ChartPoints.titled]). Nothing where there is no label (the name is the label then), where
  * the label is the name, or where the name is hidden on the card's settings page ([LocalUntitled] null).
- * Plain and Tonal stats, charts and countdowns use it; their other looks have their name already.
+ * With a [badge], it is at the end of the name's line, in [role] ([BadgedLine]).
+ * Plain and Tonal stats, charts, countdowns and progress cards use it; their other looks have their name already.
  */
 @Composable
-internal fun NameOverLabel(label: String?, modifier: Modifier = Modifier) {
-    if (ChartPoints.titled(LocalUntitled.current, label)) CardName(modifier)
+internal fun NameOverLabel(label: String?, modifier: Modifier = Modifier, badge: String? = null, role: Color = Color.Unspecified) {
+    if (!namedOverLabel(label)) return
+    if (badge != null) BadgedLine(badge, role, modifier) { CardName() } else CardName(modifier)
 }
+
+/** Whether [NameOverLabel] draws the card's name over a card with this [label]: for a layout that makes room for it. */
+@Composable
+internal fun namedOverLabel(label: String?): Boolean = ChartPoints.titled(LocalUntitled.current, label)
 
 /**
  * What a tap on a list's "+3 more" line, or on its name over the rows ([CardName]), does: open the

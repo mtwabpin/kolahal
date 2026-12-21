@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 09:08]
+// LAST_UPDATED: [2026-12-21 Mon 22:50]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -126,6 +126,8 @@ internal fun Ring(fraction: Float, moving: Boolean, color: Color, side: Dp) {
  * The ring.
  * - Small and large: as big as the box allows, with its text inside. Large has the label under it,
  *   in bold and in the card's color.
+ * - Large with a label of its own: the card's name at the top ([NameOverLabel]), with the badge at its
+ *   end, and the ring centred under it.
  * - Wide: the ring at the start. With no title line ([LocalUntitled]), as the mockup has it: the
  *   text inside the ring, and the title in bold beside it over the label. With a title line: the
  *   text and the label beside the ring.
@@ -189,7 +191,12 @@ private fun RingBody(spec: WidgetSpec.Progress, box: WidgetSizes.Box, color: Col
             // With no label, the card's name says what the ring is.
             val label = (spec.label ?: untitled).takeIf { box == WidgetSizes.Box.LARGE }
             val labelRoom = if (label != null) 24.dp else 0.dp
-            val side = min(maxWidth, maxHeight - labelRoom).coerceAtLeast(24.dp)
+            // With a label of its own, a large card has its name at the top with the badge at its end
+            // ([NameOverLabel]), and the ring centred in the room under it.
+            val named = box == WidgetSizes.Box.LARGE && namedOverLabel(spec.label)
+            // The badge's pill is 2 dp taller than the name's line ([CardBadge]).
+            val nameRoom = if (named) (NAME_GAP_DP + linesDp(type.labelMedium) + if (badge != null) 2 else 0).dp else 0.dp
+            val side = min(maxWidth, maxHeight - labelRoom - nameRoom).coerceAtLeast(24.dp)
             val ring: @Composable () -> Unit = {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(Modifier.size(side), contentAlignment = Alignment.Center) {
@@ -216,11 +223,26 @@ private fun RingBody(spec: WidgetSpec.Progress, box: WidgetSizes.Box, color: Col
                     }
                 }
             }
-            // The badge at the top end, where the ring leaves the room beside it.
-            if (badge != null) CenteredBadged(badge, color) { ring() } else ring()
+            when {
+                named -> Column(Modifier.fillMaxSize()) {
+                    NameOverLabel(spec.label, Modifier.padding(bottom = NAME_GAP_DP.dp), badge, color)
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        contentAlignment = Alignment.Center
+                    ) { ring() }
+                }
+                // The badge at the top end, where the ring leaves the room beside it.
+                badge != null -> CenteredBadged(badge, color) { ring() }
+                else -> ring()
+            }
         }
     }
 }
+
+/** The room under the name over a large ring or bar ([NameOverLabel]), in dp. */
+private const val NAME_GAP_DP = 4
 
 /** A ring's label in [style] and [color], after its [icon] (a drawable) when it has one: the Battery card's network. */
 @Composable
@@ -261,7 +283,11 @@ private fun BarBody(spec: WidgetSpec.Progress, box: WidgetSizes.Box, color: Colo
         Modifier.fillMaxSize(),
         verticalArrangement = if (large) Arrangement.SpaceBetween else Arrangement.Center
     ) {
-        BadgedLine(badge, color) { BarLine(spec, box) }
+        // With a label of its own, a large card has its name over the text, as a list has it ([NameOverLabel]).
+        Column {
+            if (large) NameOverLabel(spec.label, Modifier.padding(bottom = NAME_GAP_DP.dp))
+            BadgedLine(badge, color) { BarLine(spec, box) }
+        }
         LevelBar(
             WidgetWords.fraction(spec.value, spec.max),
             spec.moving,
