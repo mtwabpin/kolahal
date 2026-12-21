@@ -84,13 +84,6 @@ class TodoActions(context: Context, private val scope: CoroutineScope, private v
         }
     }
 
-    /** Changes [todo]'s text to [text]. Blank text, or the same text, changes nothing. */
-    fun edit(todo: Todo, text: String) {
-        val t = oneLine(text)
-        if (t.isEmpty() || t == todo.text) return
-        write { store.edit(todo.id, t) }
-    }
-
     /**
      * The todo whose page is open ([id]), as it was when the page opened ([was]), and whether the page
      * has changed it since ([changed]). Only the writes read and set it, one at a time.
