@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 11:21]
+// LAST_UPDATED: [2026-12-21 Mon 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -46,7 +46,7 @@ object ReminderGroups {
      * [r]'s time on its row in [group]: the clock alone under Today and Tomorrow ("18:30"), the day
      * and the clock under Later ("Fri 23 Oct 08:00"), and the next time under Repeating ("Today
      * 18:30", "Tomorrow 09:00", "Mon 21 Dec 19:00"). One under Today from an earlier day has its day.
-     * The clock is the phone's ([clock24]).
+     * The clock follows the 24-hour setting ([clock24], `clock.24h`).
      */
     fun timeLabel(
         r: Reminder,
@@ -70,7 +70,7 @@ object ReminderGroups {
     /**
      * When a past reminder went off ([at]), on its row under Past and in `remind past`: the day and the
      * clock, "Today 09:00", "Yesterday 18:30", "Sat 12 Dec 09:00", with the year when it isn't this
-     * one's ("Thu 31 Dec 2026 21:00"). The clock is the phone's ([clock24]).
+     * one's ("Thu 31 Dec 2026 21:00"). The clock follows the 24-hour setting ([clock24], `clock.24h`).
      */
     fun pastLabel(
         at: Long,

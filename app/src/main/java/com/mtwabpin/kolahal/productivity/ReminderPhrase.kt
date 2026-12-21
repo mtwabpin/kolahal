@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 13:17]
+// LAST_UPDATED: [2026-12-21 Mon 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -141,7 +141,8 @@ object ReminderPhrase {
     /**
      * Words that [read] as [r]'s time, for the Edit sheet's When field: `today 18:30`,
      * `tomorrow 9:00am`, `15 dec 09:00`, `5 jan 2028 09:00`, or `every mon,thu 19:00` for a repeating
-     * one. The clock is written as the phone's ([clock24]), in a form [TimeSpec.parseClock] reads.
+     * one. The clock is written as the 24-hour setting says ([clock24], `clock.24h`), in a form
+     * [TimeSpec.parseClock] reads.
      */
     fun whenWords(r: Reminder, nowMs: Long, zone: ZoneId, clock24: Boolean): String {
         val t = Instant.ofEpochMilli(r.at).atZone(zone).toLocalDateTime()

@@ -1,8 +1,7 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:46]
+// LAST_UPDATED: [2026-12-21 Mon 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.todo
 
-import android.text.format.DateFormat
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -117,8 +116,9 @@ private data class PageRead(val todo: Todo?, val known: List<String>)
  * - Its parts, one under the other, the page scrolling: its text, which wraps but keeps no line break;
  *   its Description, line breaks and all; its Tags, a chip for each with × to take it away and Add tag
  *   ([TagsRow]); its Due date (Today · Tomorrow · Pick a day… · None, as a form's date field has them);
- *   with a day, its Time, in the phone's 12- or 24-hour form; with a time, Remind me, which makes a
- *   reminder then ([TodoStore]); and Pin to top. What can't be used yet is left out, not greyed.
+ *   with a day, its Time, in 12- or 24-hour form as the 24-hour setting says (`clock.24h`); with a
+ *   time, Remind me, which makes a reminder then ([TodoStore]); and Pin to top. What can't be used
+ *   yet is left out, not greyed.
  * - Saving as you go, with no Save or Cancel ([com.mtwabpin.kolahal.terminal.TodoActions.keep]): a day,
  *   a time, a switch or a tag is kept at once; the text and the description are kept when their field
  *   loses the focus, at Enter in the text, when the page is left and when the window goes to the
@@ -378,6 +378,7 @@ private fun TodoPageContent(todo: Todo, known: List<String>, vm: TodoViewModel, 
     if (pickingTime) GuiTheme {
         TodoTimePicker(
             time = todo.dueTime,
+            clock24 = clock24,
             clearable = todo.dueTime != null,
             onDismiss = { pickingTime = false },
             onPick = { time ->
@@ -595,21 +596,22 @@ internal fun TodoDayPicker(
 }
 
 /**
- * The time picker, in the phone's 12- or 24-hour form, for a todo's due time: [time] picked, or
- * 9:00. OK gives the time to [onPick]; with [clearable], Clear gives null.
+ * The time picker, for a todo's due time: in 12- or 24-hour form as [clock24] says (`clock.24h`), as
+ * the chip beside it shows the time; [time] picked, or 9:00. OK gives the time to [onPick]; with
+ * [clearable], Clear gives null.
  */
 @Composable
 private fun TodoTimePicker(
     time: LocalTime?,
+    clock24: Boolean,
     clearable: Boolean,
     onDismiss: () -> Unit,
     onPick: (LocalTime?) -> Unit,
 ) {
-    val context = LocalContext.current
     val clock = rememberTimePickerState(
         initialHour = time?.hour ?: 9,
         initialMinute = time?.minute ?: 0,
-        is24Hour = remember { DateFormat.is24HourFormat(context) },
+        is24Hour = clock24,
     )
     // The vibrant dialog has no title of its own: its title is the first line of its content.
     VibrantTimePickerDialog(

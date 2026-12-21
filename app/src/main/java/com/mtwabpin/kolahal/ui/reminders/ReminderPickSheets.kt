@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 11:51]
+// LAST_UPDATED: [2026-12-21 Mon 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reminders
 
@@ -100,8 +100,9 @@ internal fun DraftSheets(open: DraftSheet?, draft: ReminderDraft, at: Moment, cl
 /**
  * Pick…: a day and a time, and how it repeats. Today, Tomorrow and the day after as chips over a
  * month's calendar (Material's, from today on), the hour and the minutes with − and + (5 minutes a
- * step), in the phone's clock ([clock24]), the Repeat chips, and what will be set. Done ([onDone])
- * is off while that time has passed; Cancel and Back change nothing.
+ * step), in 12- or 24-hour form as the 24-hour setting says ([clock24], `clock.24h`), the Repeat
+ * chips, and what will be set. Done ([onDone]) is off while that time has passed; Cancel and Back
+ * change nothing.
  */
 @Composable
 internal fun PickSheet(

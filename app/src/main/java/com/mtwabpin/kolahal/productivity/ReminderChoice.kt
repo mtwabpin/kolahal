@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 11:48]
+// LAST_UPDATED: [2026-12-21 Mon 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -78,7 +78,7 @@ object ReminderChoice {
     /** The chip that chooses [repeats], or null: More… then shows it. */
     fun repeatChipOf(repeats: Repeats): RepeatChip? = RepeatChip.entries.firstOrNull { it.repeats == repeats }
 
-    /** [chip]'s words: "In 15 min", "In 1 h", "This evening 19:00", "Tomorrow 09:00", the clock as the phone's ([clock24]). */
+    /** [chip]'s words: "In 15 min", "In 1 h", "This evening 19:00", "Tomorrow 09:00", the clock as the 24-hour setting says ([clock24], `clock.24h`). */
     fun label(chip: TimeChip, clock24: Boolean, locale: Locale = Locale.getDefault()): String {
         val clock = TimeFormats.clockFormat(clock24, locale)
         return when (chip) {
