@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 13:44]
+// LAST_UPDATED: [2026-12-21 Mon 13:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
@@ -23,7 +23,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.BottomAppBarDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
@@ -37,7 +36,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
@@ -78,6 +76,7 @@ import com.mtwabpin.kolahal.ui.MenuPopup
 import com.mtwabpin.kolahal.ui.animatedItem
 import com.mtwabpin.kolahal.ui.animatedItemsIndexed
 import com.mtwabpin.kolahal.ui.CommandScreen
+import com.mtwabpin.kolahal.ui.ConnectedChoices
 import com.mtwabpin.kolahal.ui.EmptyNote
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.ListReach
@@ -85,6 +84,7 @@ import com.mtwabpin.kolahal.ui.PageHint
 import com.mtwabpin.kolahal.ui.SearchTopBar
 import com.mtwabpin.kolahal.ui.inViewAtOpen
 import com.mtwabpin.kolahal.ui.produceIo
+import com.mtwabpin.kolahal.ui.shrinkToFit
 import com.mtwabpin.kolahal.ui.theme.navigationBarScrim
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -120,6 +120,9 @@ internal const val ALL_FEEDS = "All feeds"
 
 /** The test tag of the row at the bottom: the feed picker and Unread, All and Saved. */
 internal const val FEED_BAR_TAG = "feed-bar"
+
+/** The test tag of Unread, All and Saved in the row at the bottom, before the choice's name (UNREAD and so on). */
+internal const val FEED_SHOW_TAG = "feed-show "
 
 /** The test tag of the feed picker, the button that opens the menu of feeds. */
 internal const val FEED_PICKER_TAG = "feed-picker"
@@ -667,7 +670,8 @@ private fun caughtUp(hidden: Int) = if (hidden > 0) "All caught up · $hidden re
  *   ([allUnread] for All feeds), the one shown marked.
  * - Unread, All and Saved as connected buttons, [show] on.
  *
- * A screen reader reads them as "Feed: BBC News" and "Show: Unread".
+ * A screen reader reads them as "Feed: BBC News" and "Show: Unread". At a large font size, words that
+ * don't fit shrink, down to their size at the usual font size ([shrinkToFit]).
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -694,31 +698,17 @@ private fun FeedBar(
                 .testTag(FEED_BAR_TAG),
         ) {
             FeedPicker(feeds, feed, allUnread, onPick, Modifier.weight(1f))
-            // Unread, All and Saved: a connected group, as ConnectedChoices draws one, with less room
-            // at the sides of each word so the three fit beside the picker.
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+            // Unread, All and Saved: a connected group, with less room at the sides of each word so the
+            // three fit beside the picker.
+            ConnectedChoices(
+                Show.entries.map { it.name },
+                show.name,
+                tagPrefix = FEED_SHOW_TAG,
+                label = { Show.valueOf(it).label },
                 modifier = Modifier.weight(1.5f),
-            ) {
-                val choices = Show.entries
-                choices.forEachIndexed { i, choice ->
-                    ToggleButton(
-                        checked = choice == show,
-                        onCheckedChange = { onShow(choice) },
-                        shapes = when (i) {
-                            0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                            choices.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                            else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                        },
-                        contentPadding = PaddingValues(horizontal = 4.dp),
-                        modifier = Modifier
-                            .weight(1f)
-                            .semantics { contentDescription = "Show: ${choice.label}" },
-                    ) {
-                        Text(choice.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-            }
+                contentPadding = PaddingValues(horizontal = 4.dp),
+                description = { "Show: ${Show.valueOf(it).label}" },
+            ) { onShow(Show.valueOf(it)) }
         }
     }
 }
@@ -744,8 +734,8 @@ private fun FeedPicker(feeds: List<FeedInfo>, feed: FeedInfo?, allUnread: Int, o
                 .testTag(FEED_PICKER_TAG)
                 .semantics { contentDescription = "Feed: $name" },
         ) {
-            // A long name ends in "…": the arrow stays at the end.
-            Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            // A long name shrinks at a large font size, then ends in "…": the arrow stays at the end.
+            Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis, autoSize = shrinkToFit(), modifier = Modifier.weight(1f))
             Icon(painterResource(R.drawable.ic_expand_more), null, Modifier.size(ButtonDefaults.IconSize))
         }
         MenuPopup(expanded = open, onDismissRequest = { open = false }) {

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 17:06]
+// LAST_UPDATED: [2026-12-21 Mon 13:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -35,6 +35,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomSheetDefaults
@@ -48,6 +49,7 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MediumFlexibleTopAppBar
 import androidx.compose.material3.MenuDefaults
@@ -68,6 +70,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.contentColorFor
 import androidx.compose.material3.rememberBottomSheetState
@@ -105,9 +108,11 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
@@ -115,7 +120,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.commands.CommandParsing
@@ -162,8 +169,25 @@ fun <T> produceIo(initial: T, vararg keys: Any?, what: String, read: suspend () 
 }
 
 /**
+ * Auto size for a control's words: words that don't fit shrink from [style]'s size down to [smallest] as drawn at the
+ * usual font size, at every font size, then end in "…". With [smallest] at its default, the style's own size, words
+ * shrink only at a large font size, and never below what the usual font size draws. The Settings tabs (down to 10 sp),
+ * the connected choices and the Feeds window's picker shrink their words with it.
+ */
+@Composable
+internal fun shrinkToFit(style: TextStyle = LocalTextStyle.current, smallest: TextUnit = style.fontSize): TextAutoSize =
+    TextAutoSize.StepBased(
+        minFontSize = (smallest.value / LocalDensity.current.fontScale).sp,
+        maxFontSize = style.fontSize,
+        stepSize = 1.sp,
+    )
+
+/**
  * Single-select connected button group (Material 3 Expressive). [label] gives the words shown for a choice; the test tag keeps the choice itself.
  * [lines]: how many lines a choice's words may take, centered, before they are cut (a header module's page has longer ones).
+ * At a large font size, words that don't fit shrink ([shrinkToFit]).
+ * [contentPadding]: the room inside each button around its words. [description]: what a screen reader reads for a
+ * choice, in place of its words (null: its words).
  */
 @Composable
 fun ConnectedChoices(
@@ -172,11 +196,14 @@ fun ConnectedChoices(
     tagPrefix: String = "choice ",
     label: (String) -> String = { it },
     lines: Int = 1,
+    modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = ToggleButtonDefaults.contentPaddingFor(ToggleButtonDefaults.size),
+    description: ((String) -> String)? = null,
     onPick: (String) -> Unit
 ) {
     Row(
         horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
     ) {
         choices.forEachIndexed { i, choice ->
             ToggleButton(
@@ -187,11 +214,19 @@ fun ConnectedChoices(
                     choices.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
                     else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                 },
+                contentPadding = contentPadding,
                 modifier = Modifier
                     .weight(1f)
-                    .testTag(tagPrefix + choice),
+                    .testTag(tagPrefix + choice)
+                    .then(if (description != null) Modifier.semantics { contentDescription = description(choice) } else Modifier),
             ) {
-                Text(label(choice), maxLines = lines, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                Text(
+                    label(choice),
+                    maxLines = lines,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                    autoSize = shrinkToFit(),
+                )
             }
         }
     }

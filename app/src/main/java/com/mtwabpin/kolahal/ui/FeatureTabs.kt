@@ -1,11 +1,10 @@
-// LAST_UPDATED: [2026-12-12 Sat 20:20]
+// LAST_UPDATED: [2026-12-21 Mon 13:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ShortNavigationBar
@@ -15,7 +14,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -97,9 +95,8 @@ internal fun Modifier.tabSwipes(rtl: Boolean, onSwipe: () -> ((next: Boolean) ->
 internal fun FeatureTabs(vm: TerminalViewModel, current: Screen, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     val style = MaterialTheme.typography.labelMedium
-    // The smallest size is 10 sp at the usual font size, at every font size: four words fit a narrow phone at 2×.
-    val smallest = (10f / LocalDensity.current.fontScale).sp
-    val autoSize = TextAutoSize.StepBased(minFontSize = smallest, maxFontSize = style.fontSize, stepSize = 1.sp)
+    // Down to 10 sp at the usual font size, at every font size: four words fit a narrow phone at 2×.
+    val autoSize = shrinkToFit(style, smallest = 10.sp)
     val itemColors = ShortNavigationBarItemDefaults.colors(
         selectedIndicatorColor = colors.primary,
         selectedIconColor = colors.onPrimary,

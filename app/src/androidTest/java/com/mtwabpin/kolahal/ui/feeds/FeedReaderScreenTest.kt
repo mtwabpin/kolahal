@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 13:44]
+// LAST_UPDATED: [2026-12-21 Mon 13:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
@@ -9,16 +9,25 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
@@ -68,6 +77,7 @@ import com.mtwabpin.kolahal.waitForNode
 import com.mtwabpin.kolahal.waitForText
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -1727,6 +1737,46 @@ class FeedReaderScreenTest {
         assertEquals("zqlime", typed())
         row("KR zqlime").assertIsDisplayed()
         compose.onAllNodes(hasText("KR other") and hasAnyAncestor(hasTestTag("feed-items"))).assertCountEquals(0)
+    }
+
+    /**
+     * On a narrow phone (360 dp), the row at the bottom keeps its words whole on one line at the usual font size and
+     * at 1.5 and 2 times it: All feeds, Unread, All and Saved shrink where they don't fit.
+     */
+    @Test
+    fun theBarsWordsFitAtLargeFontSizes() {
+        feed("KR Alpha", unread = 1)
+        var scale by mutableFloatStateOf(1f)
+        compose.setContent {
+            val density = LocalDensity.current.density
+            // Made again at each scale, as Android makes the window again when the font size changes.
+            key(scale) {
+                CompositionLocalProvider(LocalDensity provides Density(density, scale)) {
+                    Box(Modifier.width(360.dp)) { FeedReaderScreen(null, onClose = {}, onSettings = {}) }
+                }
+            }
+        }
+        val words = SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult) and
+                hasAnyAncestor(hasTestTag(FEED_BAR_TAG))
+        for (s in listOf(1f, 1.5f, 2f)) {
+            compose.runOnIdle { scale = s }
+            compose.waitFor("the bar shown at $s") {
+                compose.onAllNodes(words and hasText(ALL_FEEDS), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithTag(FEED_SHOW_TAG + "UNREAD").assertIsOn()
+            val nodes = compose.onAllNodes(words, useUnmergedTree = true).fetchSemanticsNodes()
+            assertEquals(4, nodes.size)
+            for (node in nodes) {
+                val layouts = mutableListOf<TextLayoutResult>()
+                node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+                val layout = layouts.single()
+                val text = layout.layoutInput.text.text
+                val size = "${layout.layoutInput.style.fontSize}, ${layout.size.width} of ${layout.layoutInput.constraints.maxWidth} px"
+                assertEquals("$text at $s", 1, layout.lineCount)
+                assertFalse("$text at $s ends in … ($size)", layout.isLineEllipsized(0))
+                assertFalse("$text at $s ($size)", layout.hasVisualOverflow)
+            }
+        }
     }
 
     private companion object {
