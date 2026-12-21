@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-18 Fri 16:06]
+// LAST_UPDATED: [2026-12-21 Mon 23:22]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -291,7 +291,8 @@ class ScriptWidgetCardTest {
 
     /**
      * A large card has the script's note at its foot, and a screen reader hears it after the title.
-     * No title line: the label says what the number is, so the title isn't drawn.
+     * The label says what the number is, and the card's name is small over the value, once ([NameOverLabel]):
+     * the card has no title line of its own.
      */
     @Test
     fun aNoteIsAtTheFootOfALargeCard() {
@@ -304,8 +305,8 @@ class ScriptWidgetCardTest {
             )
         )
         show(name)
-        draws(name, "Done today", "5", "Days in a row")
-        assertFalse(texts(name).toString(), "Exercise" in texts(name))
+        draws(name, "Exercise", "Done today", "5", "Days in a row")
+        assertEquals(texts(name).toString(), 1, texts(name).count { it == "Exercise" })
         says(name, "Exercise, Done today: 5, Days in a row")
     }
 
