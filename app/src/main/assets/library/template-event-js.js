@@ -1,7 +1,7 @@
 // @title Template: event (JavaScript)
 // @desc A starting point for a plugin that runs when something happens, in JavaScript: here, plugging the charger in and out
 // @author Kolahal
-// @version 1.0
+// @version 1.1
 // @on charger, unplug
 // @tags template, javascript, battery
 // @requires 0.4.1
