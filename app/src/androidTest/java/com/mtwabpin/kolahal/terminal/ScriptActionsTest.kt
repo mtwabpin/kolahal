@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:04]
+// LAST_UPDATED: [2026-12-21 Mon 13:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -286,10 +286,10 @@ class ScriptActionsTest {
             ), host.lastNotice()
         )
         actions.renameScript(renamed, "help")
-        assertEquals(RecordingHost.Notice("'help' is a built-in command", true), host.lastNotice())
+        assertEquals(RecordingHost.Notice("'help' is a built-in command\nPick another name", true), host.lastNotice())
         actions.renameScript(renamed, "sa-three")
         assertEquals(
-            RecordingHost.Notice("There is already a plugin named sa-three", true),
+            RecordingHost.Notice("Plugin 'sa-three' already exists", true),
             host.lastNotice()
         )
         assertEquals("sa-two", now(s).name)
@@ -336,8 +336,8 @@ class ScriptActionsTest {
         actions.newScript("help", ScriptLang.LUA, asCommand = false)
         assertEquals(
             listOf(
-                "Names: lowercase letters, digits, - and _",
-                "'help' is a built-in command, pick another name"
+                "Invalid plugin name\nUse lowercase letters, digits, - and _, up to 40",
+                "'help' is a built-in command\nPick another name"
             ), host.shown.toList()
         )
         actions.newScript("sa-one", ScriptLang.LUA, asCommand = false)

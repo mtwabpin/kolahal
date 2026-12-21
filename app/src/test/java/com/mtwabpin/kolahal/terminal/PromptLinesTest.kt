@@ -1,7 +1,8 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:04]
+// LAST_UPDATED: [2026-12-21 Mon 13:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
+import com.mtwabpin.kolahal.commands.CommandCatalog
 import com.mtwabpin.kolahal.script.ScriptNames
 import com.mtwabpin.kolahal.terminal.commands.ScriptCommands
 import org.junit.Assert.assertEquals
@@ -48,22 +49,36 @@ class PromptLinesTest {
     @Test
     fun scriptNamesForNewAndRenamedScripts() {
         val taken = setOf("weather")
-        assertNull(ScriptNames.invalid("my-script_2") { it in taken })
-        assertTrue(ScriptNames.invalid("Weather") { it in taken }.orEmpty().contains("lowercase"))
+        val reserved = CommandCatalog.RESERVED_NAMES
+        assertNull(ScriptNames.invalid("my-script_2", reserved) { it in taken })
+        assertTrue(ScriptNames.invalid("Weather", reserved) { it in taken }.orEmpty().contains("lowercase"))
         assertTrue(
-            ScriptNames.invalid("a".repeat(41)) { it in taken }.orEmpty().contains("lowercase")
+            ScriptNames.invalid("a".repeat(41), reserved) { it in taken }.orEmpty().contains("lowercase")
         )
         assertTrue(
-            ScriptNames.invalid("help") { it in taken }.orEmpty().contains("built-in command")
+            ScriptNames.invalid("help", reserved) { it in taken }.orEmpty().contains("built-in command")
         )
         // The other names a command answers to are taken too: a script named `text` would never run.
         assertTrue(
-            ScriptNames.invalid("text") { it in taken }.orEmpty().contains("built-in command")
+            ScriptNames.invalid("text", reserved) { it in taken }.orEmpty().contains("built-in command")
         )
-        assertTrue(ScriptNames.invalid("weather") { it in taken }.orEmpty().contains("already"))
+        assertTrue(ScriptNames.invalid("weather", reserved) { it in taken }.orEmpty().contains("already"))
         // `plugin` and `plugins` are commands, and `script` and `scripts` their other names: no plugin takes one.
         for (name in listOf("plugin", "plugins", "script", "scripts")) {
-            assertTrue(name, ScriptNames.invalid(name) { it in taken }.orEmpty().contains("built-in command"))
+            assertTrue(name, ScriptNames.invalid(name, reserved) { it in taken }.orEmpty().contains("built-in command"))
         }
+    }
+
+    /** A name refused for a new or renamed plugin gets the same words in the dialogs, `plugin new` and `plugin mv`. */
+    @Test
+    fun aRefusedPluginNameIsSaidOneWay() {
+        val reserved = CommandCatalog.RESERVED_NAMES
+        assertEquals(
+            "Invalid plugin name\nUse lowercase letters, digits, - and _, up to 40",
+            ScriptNames.invalid("no way", reserved) { false },
+        )
+        assertEquals("'help' is a built-in command\nPick another name", ScriptNames.invalid("help", reserved) { false })
+        assertEquals("Plugin 'weather' already exists", ScriptNames.invalid("weather", reserved) { it == "weather" })
+        assertEquals(ScriptNames.alreadyExists("weather"), ScriptNames.invalid("weather", reserved) { it == "weather" })
     }
 }

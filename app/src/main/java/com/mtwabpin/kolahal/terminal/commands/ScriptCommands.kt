@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:53]
+// LAST_UPDATED: [2026-12-21 Mon 13:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -200,13 +200,13 @@ class ScriptCommands(
                 val (name, lang) = parseName(
                     target ?: return error("Usage: plugin new <name>[.lua|.js] [--cmd]\nOr give the language after the name: lua or js")
                 )
-                if (!ScriptNames.NAME.matches(name)) return error("Invalid plugin name\nUse lowercase letters, digits, - and _, up to 40")
-                if (name in ScriptNames.builtIn(context)) return error("'$name' is a built-in command\nPick another name")
+                // The name's form and the built-in names; a plugin of that name is said with how to open it.
+                ScriptNames.invalid(name, ScriptNames.builtIn(context)) { false }?.let { return error(it) }
                 val asCommand = "--cmd" in args || "cmd" in args
                 val chosen =
                     args.drop(2).firstNotNullOfOrNull(ScriptLang::of) ?: lang ?: ScriptLang.LUA
                 if (scripts.byName(name) != null) return error(
-                    "Plugin '$name' already exists\n'plugin edit $name' opens it",
+                    "${ScriptNames.alreadyExists(name)}\n'plugin edit $name' opens it",
                     copy("plugin edit $name"),
                 )
                 val script = changes.create(name, chosen, asCommand)

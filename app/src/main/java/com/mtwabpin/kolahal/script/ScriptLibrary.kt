@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 18:56]
+// LAST_UPDATED: [2026-12-21 Mon 13:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -149,8 +149,9 @@ class ScriptLibrary(private val context: Context) {
         notifications: Boolean = true,
         serviceSeen: String? = null,
     ): Script {
-        // A command script with a built-in's name could never run by that name.
-        require(entry.name !in com.mtwabpin.kolahal.commands.CommandCatalog.RESERVED_NAMES) { "'${entry.name}' is a built-in command" }
+        // A command script with a built-in's name could never run by that name: the built-in names of
+        // the home style, as Get more plugins and a new plugin have them.
+        require(entry.name !in ScriptNames.builtIn(context)) { "'${entry.name}' is a built-in command" }
         val repo = ScriptRepository.get(context)
         val code = code(entry)
         val existing = repo.byName(entry.name)

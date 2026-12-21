@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 10:19]
+// LAST_UPDATED: [2026-12-21 Mon 13:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -218,17 +218,14 @@ class ScriptActions(
 
     fun newScript(name: String, lang: ScriptLang, asCommand: Boolean) {
         val clean = name.trim().lowercase()
-        if (!ScriptNames.NAME.matches(clean)) {
-            show("Names: lowercase letters, digits, - and _")
-            return
-        }
-        if (clean in ScriptNames.builtIn(context)) {
-            show("'$clean' is a built-in command, pick another name")
+        // The name's form and the built-in names at once; whether a plugin has the name, from the store.
+        ScriptNames.invalid(clean, ScriptNames.builtIn(context)) { false }?.let {
+            show(it)
             return
         }
         io {
             if (scripts.byName(clean) != null) return@io notice(
-                "Plugin '$clean' already exists",
+                ScriptNames.alreadyExists(clean),
                 error = true
             )
             val s = changes.create(clean, lang, asCommand)

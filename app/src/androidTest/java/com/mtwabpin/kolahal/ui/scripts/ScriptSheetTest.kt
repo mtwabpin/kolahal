@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:43]
+// LAST_UPDATED: [2026-12-21 Mon 13:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -528,10 +528,10 @@ class ScriptSheetTest {
         compose.onNodeWithText("Rename sstest.lua").assertExists()
         val box = compose.onNode(hasSetTextAction() and hasAnyAncestor(dialog("Rename sstest.lua")))
         box.performTextReplacement("echo")
-        inDialog("'echo' is a built-in command").assertExists()
+        inDialog("'echo' is a built-in command\nPick another name").assertExists()
         inDialog("Rename").assertIsNotEnabled()
         box.performTextReplacement("sstother")
-        inDialog("There is already a plugin named sstother").assertExists()
+        inDialog("Plugin 'sstother' already exists").assertExists()
         inDialog("Rename").assertIsNotEnabled()
         box.performTextReplacement("sstnew")
         inDialog("Rename").assertIsEnabled().performClick()
@@ -833,10 +833,10 @@ class ScriptSheetTest {
         compose.onNodeWithText("New plugin").performClick()
         val box = compose.onNode(hasSetTextAction() and hasAnyAncestor(isDialog()))
         box.performTextInput("echo")
-        inDialog("'echo' is a built-in command").assertExists()
+        inDialog("'echo' is a built-in command\nPick another name").assertExists()
         inDialog("Create").assertIsNotEnabled()
         box.performTextReplacement("sstother")
-        inDialog("You already have a plugin named sstother").assertExists()
+        inDialog("Plugin 'sstother' already exists").assertExists()
         inDialog("Create").assertIsNotEnabled()
         box.performTextReplacement("sstnew")
         compose.onNodeWithTag("choice JavaScript").performClick()
