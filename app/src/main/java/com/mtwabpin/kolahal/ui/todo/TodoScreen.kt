@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 10:02]
+// LAST_UPDATED: [2026-12-21 Mon 10:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.todo
 
@@ -36,6 +36,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.InputChipDefaults
+import androidx.compose.material3.ListItemColors
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme
@@ -77,6 +78,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextRange
@@ -146,9 +148,11 @@ private data class TodoRead(val todos: List<Todo>, val sort: TodoSort, val tag: 
  *   have every word typed in their text, description or tags ([SearchWords]), the finished ones shown
  *   too, whatever tag is picked.
  *   Its × closes it, and so does Back, and the composer comes back.
- * - A tap on a row ticks it or unticks it, as the widget and the log do.
- * - A long press on a row opens its menu: Pin to top or Unpin, Set date…, Edit (the sheet,
- *   [EditTodoSheet]), Move up, Move down, and Delete. The menu beside Sort has Delete finished.
+ * - Only a row's checkbox ticks it or unticks it: a tap anywhere else on the row opens the todo (the
+ *   edit sheet, [EditTodoSheet]). The log and the widget tick a todo by a tap on its line.
+ * - A long press on a row opens its menu: Pin to top or Unpin and Set date… while it is open, and
+ *   Delete. A screen reader has Move up and Move down on a row that can move. The menu beside Sort
+ *   has Delete finished.
  * - A tick, an untick, Save in the sheet, Clear in Set date… and the deletes show a snackbar over
  *   the composer with Undo, which puts the todo back as it was
  *   ([com.mtwabpin.kolahal.terminal.TodoActions]). One at a time: the next one replaces it.
@@ -427,14 +431,13 @@ internal fun TodoScreen(vm: TodoViewModel, onClose: () -> Unit) {
                     today,
                     clock24,
                     handle = movable && !todo.pinned,
-                    showMoves = movable,
                     canMoveUp = movable && index > 0,
                     canMoveDown = movable && index < count - 1,
                     modifier = modifier,
+                    onOpen = { editing = todo },
                     onToggle = { actions.toggle(todo) },
                     onPin = { actions.setPinned(todo, it) },
                     onSetDate = { dating = todo },
-                    onEdit = { editing = todo },
                     onMove = { by ->
                         // With a tag picked, among the todos shown: the others keep their places.
                         if (tag == null) actions.move(todo, by)
@@ -529,9 +532,12 @@ internal val OneLine = InputTransformation {
 /**
  * One todo: a checkbox, its text, wrapped, with its due chip at its end ([DueChip]) and its tags after it
  * ([TagChip]), and its description under it, two lines at most, dimmed; struck through and dimmed once it is finished.
- * At its end, the handle to drag it ([handle]), or a pin when it is pinned. A tap ticks or
- * unticks it; a long press opens its menu ([TodoMenu]). A screen reader has Move up and Move down
- * on it too, where it can move.
+ * At its end, the handle to drag it ([handle]), or a pin when it is pinned.
+ * - The checkbox is the one control that ticks or unticks it ([onToggle]): 48 dp to touch at the row's
+ *   start, and its own item for a screen reader, named by the todo ("Mark Buy milk done", [checkWords]).
+ * - A tap anywhere else on the row opens the todo ([onOpen]); a screen reader says the row opens it.
+ * - A long press opens its menu ([TodoMenu]). A screen reader has Move up and Move down on it too,
+ *   where it can move.
  */
 @Composable
 private fun TodoRow(
@@ -540,14 +546,13 @@ private fun TodoRow(
     today: LocalDate,
     clock24: Boolean,
     handle: Boolean,
-    showMoves: Boolean,
     canMoveUp: Boolean,
     canMoveDown: Boolean,
     modifier: Modifier,
+    onOpen: () -> Unit,
     onToggle: () -> Unit,
     onPin: (Boolean) -> Unit,
     onSetDate: () -> Unit,
-    onEdit: () -> Unit,
     onMove: (Int) -> Unit,
     onDelete: () -> Unit,
 ) {
@@ -560,11 +565,19 @@ private fun TodoRow(
     }
     Box(modifier) {
         SegmentedListItem(
-            checked = todo.done,
-            onCheckedChange = { onToggle() },
+            onClick = onOpen,
             shapes = shapes,
-            colors = todoColors(),
-            leadingContent = { Checkbox(checked = todo.done, onCheckedChange = null) },
+            colors = todoColors(todo.done),
+            leadingContent = {
+                // Its own item for a screen reader, apart from the row, which opens the todo.
+                Checkbox(
+                    checked = todo.done,
+                    onCheckedChange = { onToggle() },
+                    modifier = Modifier
+                        .semantics { contentDescription = checkWords(todo) }
+                        .testTag("todo-check-${todo.id}"),
+                )
+            },
             trailingContent = when {
                 handle -> {
                     {
@@ -606,7 +619,14 @@ private fun TodoRow(
             onLongClickLabel = "Show the menu",
             modifier = Modifier
                 .fillMaxWidth()
-                .semantics { customActions = moves }
+                .semantics {
+                    // Outside the item's own click, so this label is the one a screen reader says.
+                    onClick(label = "Open") {
+                        onOpen()
+                        true
+                    }
+                    customActions = moves
+                }
                 .testTag("todo-${todo.id}"),
         ) {
             // The chips follow the text on its last line when there is room, else on a line of their own.
@@ -640,9 +660,6 @@ private fun TodoRow(
         TodoMenu(
             menu,
             todo,
-            showMoves,
-            canMoveUp,
-            canMoveDown,
             onDismiss = { menu = false },
             onPin = {
                 menu = false
@@ -652,14 +669,6 @@ private fun TodoRow(
                 menu = false
                 onSetDate()
             },
-            onEdit = {
-                menu = false
-                onEdit()
-            },
-            onMove = { by ->
-                menu = false
-                onMove(by)
-            },
             onDelete = {
                 menu = false
                 onDelete()
@@ -668,27 +677,25 @@ private fun TodoRow(
     }
 }
 
+/** What a screen reader calls a todo's checkbox: "Mark Buy milk done", or "Mark Buy milk not done" once it is finished. */
+internal fun checkWords(todo: Todo): String = "Mark ${todo.text} " + if (todo.done) "not done" else "done"
+
 /**
- * A todo's long-press menu: Pin to top or Unpin, Set date…, Edit, Move up and Move down (with Sort
- * on Custom: [showMoves]), and Delete last, in the error color. A finished todo has Edit and Delete.
+ * A todo's long-press menu: Pin to top or Unpin and Set date… while it is open, and Delete last, in
+ * the error color. A finished todo has Delete alone. A tap on the row opens the todo, so the menu has
+ * no Edit; a screen reader has Move up and Move down on the row itself.
  */
 @Composable
 private fun TodoMenu(
     expanded: Boolean,
     todo: Todo,
-    showMoves: Boolean,
-    canMoveUp: Boolean,
-    canMoveDown: Boolean,
     onDismiss: () -> Unit,
     onPin: () -> Unit,
     onSetDate: () -> Unit,
-    onEdit: () -> Unit,
-    onMove: (Int) -> Unit,
     onDelete: () -> Unit,
 ) {
     val open = !todo.done
-    val moves = open && showMoves
-    val count = (if (open) 2 else 0) + 1 + (if (moves) 2 else 0) + 1
+    val count = (if (open) 2 else 0) + 1
     MenuPopup(expanded = expanded, onDismissRequest = onDismiss) {
         DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
             var i = 0
@@ -704,28 +711,6 @@ private fun TodoMenu(
                     leadingIcon = { Icon(painterResource(R.drawable.ic_calendar), null) },
                     shape = MenuDefaults.itemShape(i++, count).shape,
                     onClick = onSetDate,
-                )
-            }
-            DropdownMenuItem(
-                text = { Text("Edit") },
-                leadingIcon = { Icon(painterResource(R.drawable.ic_edit), null) },
-                shape = MenuDefaults.itemShape(i++, count).shape,
-                onClick = onEdit,
-            )
-            if (moves) {
-                DropdownMenuItem(
-                    text = { Text("Move up") },
-                    leadingIcon = { Icon(painterResource(R.drawable.ic_arrow_up), null) },
-                    shape = MenuDefaults.itemShape(i++, count).shape,
-                    enabled = canMoveUp,
-                    onClick = { onMove(-1) },
-                )
-                DropdownMenuItem(
-                    text = { Text("Move down") },
-                    leadingIcon = { Icon(painterResource(R.drawable.ic_arrow_down), null) },
-                    shape = MenuDefaults.itemShape(i++, count).shape,
-                    enabled = canMoveDown,
-                    onClick = { onMove(1) },
                 )
             }
             DropdownMenuItem(
@@ -803,15 +788,19 @@ private fun DoneHeader(
 
 /**
  * The rows' colors: those of the app's other grouped rows ([com.mtwabpin.kolahal.ui.theme.segColors]),
- * and a finished todo (a checked row) on the same container, its text and checkbox dimmed.
+ * and a finished todo ([done]) on the same container, its words dimmed.
  */
 @Composable
-private fun todoColors() = ListItemDefaults.segmentedColors(
-    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-    selectedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-    selectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-    selectedLeadingContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-)
+private fun todoColors(done: Boolean = false): ListItemColors {
+    val container = MaterialTheme.colorScheme.surfaceContainerHigh
+    val dim = MaterialTheme.colorScheme.onSurfaceVariant
+    return if (done) ListItemDefaults.segmentedColors(
+        containerColor = container,
+        contentColor = dim,
+        leadingContentColor = dim,
+        supportingContentColor = dim,
+    ) else ListItemDefaults.segmentedColors(containerColor = container)
+}
 
 /**
  * A todo's tag as a small chip after its text, filled as the due chip is ([DueChip]), so the row's chips

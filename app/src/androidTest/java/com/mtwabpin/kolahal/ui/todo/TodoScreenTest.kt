@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 10:02]
+// LAST_UPDATED: [2026-12-21 Mon 10:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.todo
 
@@ -7,6 +7,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
@@ -59,8 +60,8 @@ import java.time.LocalTime
 import kotlin.math.abs
 
 /**
- * Todo (`gui todo`): adding with Enter or Add, a long todo that wraps, a tap that ticks and unticks,
- * the folded Done group, the edit sheet (a day, a time and Remind me), Pin to top, Move down, Set
+ * Todo (`gui todo`): adding with Enter or Add, a long todo that wraps, the checkbox that ticks and unticks, a tap on a row that opens it,
+ * the folded Done group, the edit sheet (a day, a time and Remind me), Pin to top, a screen reader's Move down, Set
  * date…, Sort by due date, Delete with Undo, Delete finished with Undo, Undo of a tick, an untick, a
  * save and a date cleared, one snackbar at a time, the search in the composer,
  * the composer as one container with Add off while empty, tags typed as `#tag` and the tag filter,
@@ -117,6 +118,24 @@ class TodoScreenTest {
     }
 
     private fun gone(text: String) = compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isEmpty()
+
+    /** Taps the checkbox of todo [id]. */
+    private fun tick(id: Long) {
+        compose.onNodeWithTag("todo-check-$id").performScrollTo().performClick()
+    }
+
+    /** Taps the row that shows [text], away from its checkbox: it opens the todo. */
+    private fun openTodo(text: String) {
+        compose.onNodeWithText(text).performScrollTo().performClick()
+    }
+
+    /** Runs the screen reader's [label] on the row of todo [id] (Move up, Move down). */
+    private fun rowAction(id: Long, label: String) {
+        val node = compose.onNodeWithTag("todo-$id").fetchSemanticsNode()
+        val action = node.config.getOrNull(SemanticsActions.CustomActions)?.firstOrNull { it.label == label }
+        assertTrue("$label on the row of $id", action != null)
+        compose.runOnIdle { action!!.action() }
+    }
 
     /** Holds the row that shows [text] and picks [item] in its menu. */
     private fun rowMenu(text: String, item: String) {
@@ -206,19 +225,57 @@ class TodoScreenTest {
         assertTrue("the long todo is $wrapped high, a short one $short", wrapped > short * 1.5f)
     }
 
-    /** A tap ticks a todo, and it goes to the folded Done group; a tap there unticks it. */
+    /**
+     * The checkbox ticks a todo, and it goes to the folded Done group; the checkbox there unticks it.
+     * It is its own item for a screen reader, named by the todo, 48 dp to touch at the row's start.
+     */
     @Test
-    fun aTapTicksAndUnticks() {
+    fun theCheckboxTicksAndUnticks() {
         val id = store.add("$MARK call the plumber")
         show()
         compose.waitForText("$MARK call the plumber")
-        compose.onNodeWithText("$MARK call the plumber").performClick()
+        compose.onNodeWithContentDescription("Mark $MARK call the plumber done").assertExists()
+        val box = compose.onNodeWithTag("todo-check-$id").fetchSemanticsNode().boundsInRoot
+        val row = compose.onNodeWithTag("todo-$id").fetchSemanticsNode().boundsInRoot
+        val min = with(compose.density) { 48.dp.toPx() }
+        assertTrue("the checkbox is ${box.width} × ${box.height}", box.width >= min - 1f && box.height >= min - 1f)
+        assertTrue("the checkbox isn't at the row's start", box.left - row.left < row.width / 4)
+        tick(id)
         waitUntil("ticked") { store.all().single { it.id == id }.done }
         compose.waitFor("it goes under the fold") { gone("$MARK call the plumber") }
         openDone()
         compose.waitForText("$MARK call the plumber")
-        compose.onNodeWithText("$MARK call the plumber").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Mark $MARK call the plumber not done").assertExists()
+        tick(id)
         waitUntil("unticked") { !store.all().single { it.id == id }.done }
+    }
+
+    /** A tap on a row, away from its checkbox, opens the todo and ticks nothing; a finished one's too. */
+    @Test
+    fun aTapOnARowOpensItAndTicksNothing() {
+        val id = store.add("$MARK water the plants")
+        val done = store.add("$MARK done already")
+        store.setDone(done, true)
+        show()
+        compose.waitForText("$MARK water the plants")
+        openTodo("$MARK water the plants")
+        compose.waitForText("Edit todo")
+        Thread.sleep(300)
+        assertTrue("a tap on the row ticked it", !store.all().single { it.id == id }.done)
+    }
+
+    /** The menu has Pin to top, Set date… and Delete: no Edit, no Move up or Move down. */
+    @Test
+    fun theMenuHasNoEditAndNoMoves() {
+        store.add("$MARK a")
+        store.add("$MARK b")
+        show()
+        compose.waitForText("$MARK b")
+        compose.onNodeWithText("$MARK a").performTouchInput { longClick() }
+        compose.waitForText("Pin to top")
+        compose.onNodeWithText("Set date…").assertExists()
+        compose.onNodeWithText("Delete").assertExists()
+        listOf("Edit", "Move up", "Move down").forEach { assertTrue("the menu has $it", gone(it)) }
     }
 
     @Test
@@ -226,7 +283,7 @@ class TodoScreenTest {
         val id = store.add("$MARK old words")
         show()
         compose.waitForText("$MARK old words")
-        rowMenu("$MARK old words", "Edit")
+        openTodo("$MARK old words")
         compose.waitFor("the edit sheet") {
             compose.onAllNodes(hasText("Edit todo")).fetchSemanticsNodes().isNotEmpty()
         }
@@ -245,7 +302,7 @@ class TodoScreenTest {
         val id = store.add("$MARK call the bank")
         show()
         compose.waitForText("$MARK call the bank")
-        rowMenu("$MARK call the bank", "Edit")
+        openTodo("$MARK call the bank")
         compose.waitForText("Edit todo")
         compose.onNodeWithTag(TodoSheetTags.DESCRIPTION).performTextInput("About the card\nAsk for a new one")
         compose.onNodeWithTag("${TodoSheetTags.DAYS}-tomorrow").performScrollTo().performClick()
@@ -296,7 +353,7 @@ class TodoScreenTest {
         compose.waitFor("back in its place") { top("$MARK first") < top("$MARK second") }
     }
 
-    /** Move down, in a row's menu, moves it one place down in your order; each row has its handle. */
+    /** A screen reader's Move down, on a row, moves it one place down in your order; each row has its handle. */
     @Test
     fun moveDownMovesATodo() {
         val a = store.add("$MARK a")
@@ -304,7 +361,7 @@ class TodoScreenTest {
         show()
         compose.waitForText("$MARK b")
         compose.onNodeWithTag("drag-todo-$a", useUnmergedTree = true).assertExists()
-        rowMenu("$MARK a", "Move down")
+        rowAction(a, "Move down")
         waitUntil("moved") { mine().map { it.id } == listOf(b, a) }
         compose.waitFor("shown moved") { top("$MARK b") < top("$MARK a") }
     }
@@ -415,7 +472,7 @@ class TodoScreenTest {
         val alarm = alarmOf(text)!!
         show()
         compose.waitForText(text)
-        compose.onNodeWithText(text).performClick()
+        tick(id)
         waitUntil("ticked") { store.all().single { it.id == id }.done }
         waitUntil("its reminder canceled") { alarmOf(text) == null }
         compose.waitForText("Marked done")
@@ -443,7 +500,7 @@ class TodoScreenTest {
         compose.waitForText("Done · ", substring = true)
         openDone()
         compose.waitForText("$MARK done first")
-        compose.onNodeWithText("$MARK done first").performScrollTo().performClick()
+        tick(first)
         waitUntil("unticked") { !store.all().single { it.id == first }.done }
         compose.waitForText("Marked not done")
         compose.onNodeWithText("Undo").performClick()
@@ -461,7 +518,7 @@ class TodoScreenTest {
         val alarm = alarmOf(text)!!
         show()
         compose.waitForText(text)
-        rowMenu(text, "Edit")
+        openTodo(text)
         compose.waitForText("Edit todo")
         compose.onNodeWithTag(TodoSheetTags.TEXT).performTextReplacement("$MARK call the bank today")
         compose.onNodeWithTag(TodoSheetTags.DESCRIPTION).performTextReplacement("")
@@ -504,7 +561,7 @@ class TodoScreenTest {
         val deleted = store.add("$MARK deleted")
         show()
         compose.waitForText("$MARK ticked")
-        compose.onNodeWithText("$MARK ticked").performClick()
+        tick(ticked)
         waitUntil("ticked") { store.all().single { it.id == ticked }.done }
         compose.waitForText("Marked done")
         rowMenu("$MARK deleted", "Delete")
@@ -772,7 +829,7 @@ class TodoScreenTest {
         store.add("$MARK seed", tags = listOf("tdtesthome"))
         show()
         compose.waitForText("$MARK call")
-        rowMenu("$MARK call", "Edit")
+        openTodo("$MARK call")
         compose.waitForText("Edit todo")
         compose.onNodeWithTag("${TodoSheetTags.TAGS}-tdtestwork").performScrollTo().performClick()
         compose.waitFor("the tag taken away") {
