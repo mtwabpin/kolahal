@@ -1116,6 +1116,36 @@ class BackupAndLibraryTest {
         }
     }
 
+    /** A value with bad base64 (only an edited file has one) is left out of its row: the row and the rest of the restore come in. */
+    @Test
+    fun badBase64IsLeftOut() {
+        val db = Db.get(context).writableDatabase
+        fun notes() =
+            db.rawQuery("SELECT text, pinned FROM notes WHERE text LIKE 'bknote-%'", null).use { c ->
+                buildList { while (c.moveToNext()) add(c.getString(0) to c.getLong(1)) }
+            }
+        try {
+            @Suppress("UNCHECKED_CAST") val data = FullBackup.export(context).toMutableMap()
+            @Suppress("UNCHECKED_CAST") val tables =
+                (data["tables"] as Map<String, Any?>).toMutableMap()
+            tables["notes"] = (tables["notes"] as List<*>) + listOf(
+                mapOf("text" to "bknote-b64", "created" to System.currentTimeMillis(), "pinned" to mapOf("base64" to "!!")),
+            )
+            data["tables"] = tables
+            // The preferences come in after the tables.
+            @Suppress("UNCHECKED_CAST") val files = (data["prefs"] as Map<String, Any?>).toMutableMap()
+            @Suppress("UNCHECKED_CAST") val saved = (files["launcher"] as? Map<String, Any?>).orEmpty()
+            files["launcher"] = saved + ("bk-after" to mapOf("b" to true))
+            data["prefs"] = files
+            FullBackup.importRaw(context, data)
+            assertEquals(listOf("bknote-b64" to 0L), notes())
+            assertTrue(Stores.LAUNCHER.open(context).getBoolean("bk-after", false))
+        } finally {
+            db.delete("notes", "text LIKE 'bknote-%'", null)
+            Stores.LAUNCHER.open(context).edit().remove("bk-after").commit()
+        }
+    }
+
     /**
      * Settings are text. A number or a switch among them (only an edited file has one) is left out
      * of a restore: read as text, it would break home at every start. One that is there anyway

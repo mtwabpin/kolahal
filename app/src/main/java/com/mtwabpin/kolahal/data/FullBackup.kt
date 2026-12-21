@@ -450,12 +450,10 @@ object FullBackup {
                 ) else put(col, v)
 
                 is Number -> put(col, v.toLong())
-                is Map<*, *> -> (v["base64"] as? String)?.let {
-                    put(
-                        col,
-                        Base64.decode(it, Base64.NO_WRAP)
-                    )
-                }
+                // Bad base64 (only an edited file has it) is left out, as an unknown column is: thrown, it would stop the restore halfway.
+                is Map<*, *> -> (v["base64"] as? String)
+                    ?.let { runCatching { Base64.decode(it, Base64.NO_WRAP) }.getOrNull() }
+                    ?.let { put(col, it) }
 
                 else -> put(col, v.toString())
             }
