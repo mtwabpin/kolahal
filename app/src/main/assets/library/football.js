@@ -2,14 +2,14 @@
 // @icon ball
 // @desc Live football scores from one league: the team option's live match as its status line, to pin at the top of home; football live lists them all, gui football opens a page of the day's matches
 // @author Kolahal
-// @version 2.9
+// @version 2.10
 // @command
 // @usage [live|<team>|match [<team>] [<YYYYMMDD>]]
 // @widget versus 4x1
 // @page match
 // @every 15m
 // @tags sport, football, soccer, live
-// @requires 0.5.38
+// @requires 1.11.0
 // @option league eng.1 The league: eng.1 (Premier League), esp.1, ger.1, ita.1, fra.1, uefa.champions, ind.1, usa.1, or another of ESPN's codes
 // @option team any The team whose live match it follows, such as Arsenal; any: the league's first live match
 // @option refresh 30 Seconds between updates while home shows the match (10 at the fastest)
@@ -34,7 +34,9 @@
 // Its widget, once you placed it on the widgets page, is the match: a row for each team with its
 // initials and its score, the minute at the top (HT, FT), the last goal, and possession as a thin
 // bar under the rows when ESPN has it. At 4x2, each team's scorers are under its name. While the
-// page shows it, it is fetched again every refresh seconds. A tap opens its page. A second widget
+// page shows it, it is fetched again every refresh seconds. A tap opens its page. With no live match
+// it is an empty card: its icon, "No live match in <league>" and, under it, the next match
+// ("Next: ARS v CHE · Today 3:00 PM") when the league's day has one. A second widget
 // can follow another team or league: its own options are for that widget only.
 //
 // Its page (a tap on the card, or gui football) shows the league's day: the followed match large,
@@ -241,10 +243,39 @@ function showMatch(event) {
   widget.show(card(event, live, every));
 }
 
-// No match to follow: no status line, and its widget says so, as one big value.
+// The league's next match to come of the team option (any: the first one) in [list], as the line under
+// "No live match" ("Next: ARS v CHE · Today 3:00 PM", up to 60 characters). It is kept with its kick-off,
+// so a run that fetched nothing (the widget's refresh) says it again until the match starts.
+const NEXT = "next" + slot;
+function rememberNext(list) {
+  const team = (options.team || "any").trim();
+  const now = Date.now() / 1000;
+  const at = (e) => Date.parse(e.date) / 1000;
+  const coming = list.filter((e) => state(e) === "pre" && at(e) > now);
+  const mine = team.toLowerCase() === "any" ? coming : matchesOf(coming, team);
+  const soonest = mine.sort((a, b) => at(a) - at(b))[0];
+  if (!soonest) return store.set(NEXT, null);
+  const text = `Next: ${homeAway(soonest).map(abbrOf).join(" v ")} · ${fmt.day(at(soonest))} ${fmt.clock(at(soonest))}`;
+  store.set(NEXT, JSON.stringify({ at: at(soonest), text: text.length > 60 ? `${text.slice(0, 59)}…` : text }));
+}
+// What rememberNext kept, while that match is still to come; else "".
+function nextText() {
+  try {
+    const n = JSON.parse(store.get(NEXT) || "null");
+    return n && n.at > Date.now() / 1000 ? n.text : "";
+  } catch (e) {
+    return "";
+  }
+}
+
+// No match to follow: no status line, and its widget says so as an empty card, with the next match
+// under the words when it's known.
 function showNone() {
   if (!slot) status(null);
-  widget.show({ kind: "stat", icon: "ball", value: "–", label: `No live match in ${league}`, tap: TAP, staleAfter: 900 });
+  const d = { kind: "list", icon: "ball", items: [], empty: `No live match in ${league}`, tap: TAP, staleAfter: 900 };
+  const next = nextText();
+  if (next) d.emptyDetail = next;
+  widget.show(d);
 }
 
 // The followed match ({ league, id, ended }).
@@ -297,6 +328,7 @@ if (!words) {
   // fetch leaves the pinned score as it was until the next run, without a line every 15 minutes.
   try {
     const all = await matches();
+    rememberNext(all);
     if (match) await update(match, all);
     if (match && !match.ended && all.some((e) => e.id === match.id && state(e) !== "post")) return;
     const team = (options.team || "any").trim();

@@ -2,14 +2,14 @@
 // @icon cricket
 // @desc Live cricket scores: the team option's live match as its status line, to pin at the top of home; cricket live lists them all, gui cricket opens a page of every match
 // @author Kolahal
-// @version 2.7
+// @version 2.8
 // @command
 // @usage [live|<team>|match [<team>]]
 // @widget versus 4x1
 // @page match
 // @every 15m
 // @tags sport, cricket, live
-// @requires 0.5.38
+// @requires 1.11.0
 // @option team any The team whose live match it follows, such as India or Mumbai; any: the first live international
 // @option refresh 30 Seconds between updates while home shows the match (10 at the fastest)
 // @connects site.web.api.espn.com
@@ -35,7 +35,9 @@
 // initials, its overs and its score, a dot by the side batting, and how the match stands (the runs
 // to win and the balls left in a chase). In a chase, the runs against the target are a thin bar
 // under the rows. While the page shows it, it is fetched again every refresh seconds. A tap opens
-// its page. A second widget can follow another team: its own options are for that widget only.
+// its page. With no live match it is an empty card: its icon, "No live match" and, under it, the
+// team's next match ("Next: IND v AUS · Sat 13 Dec 9:30 AM") when ESPN's panel lists one. A second
+// widget can follow another team: its own options are for that widget only.
 //
 // Its page (a tap on the card, or gui cricket) shows a match large, as on the card, with how it
 // stands as its last line, and the other matches ESPN's score panel has in three lists, Live,
@@ -200,8 +202,8 @@ function card(event, live, every) {
     return m ? `${m[1]} ov` : "";
   };
   const said = (event.status && event.status.summary) || "";
-  // A card of two sides needs two: without them, how the match stands as one line.
-  if (sides.length < 2) return { kind: "stat", icon: "cricket", value: "–", label: said || "No live match", tap: TAP, staleAfter: 900 };
+  // A card of two sides needs two: without them, an empty card with how the match stands.
+  if (sides.length < 2) return emptyCard(said || "No live match");
   const mark = marks(sides);
   // The chase: who chases, the target, and the runs of its innings now (the last after "&" in a Test).
   const chasing = sides.findIndex((c) => /target \d+/.test(c.score || ""));
@@ -249,10 +251,54 @@ function showMatch(event) {
   widget.show(card(event, live, every));
 }
 
-// No match to follow: no status line, and its widget says so, as one big value.
+// A match's start in seconds, or null.
+const startsAt = (event) => {
+  const t = Date.parse(event.date);
+  return Number.isFinite(t) ? t / 1000 : null;
+};
+// A start in the phone's time and clock form: "Today 09:30", "Sat 13 Dec 9:30 AM".
+const startText = (event) => {
+  const t = startsAt(event);
+  return t == null ? "" : `${fmt.day(t)} ${fmt.clock(t)}`;
+};
+
+// The next match to come of the team option (any: the next international one) in [list], as the line
+// under "No live match" ("Next: IND v AUS · Sat 13 Dec 9:30 AM", up to 60 characters). It is kept with
+// its start, so a run that fetched nothing (the widget's refresh) says it again until the match starts.
+const NEXT = "next" + slot;
+function rememberNext(list) {
+  const team = (options.team || "any").trim();
+  const now = Date.now() / 1000;
+  const coming = list.filter((m) => state(m.event) === "pre" && (startsAt(m.event) ?? 0) > now);
+  const mine = team.toLowerCase() === "any" ? coming.filter((m) => international(m.event)) : matchesOf(coming, team);
+  const soonest = mine.sort((a, b) => startsAt(a.event) - startsAt(b.event))[0];
+  if (!soonest) return store.set(NEXT, null);
+  const sides = teams(soonest.event).slice(0, 2).map((c) => (c.team && (c.team.abbreviation || c.team.shortDisplayName)) || "?");
+  const text = `Next: ${sides.join(" v ")} · ${startText(soonest.event)}`;
+  store.set(NEXT, JSON.stringify({ at: startsAt(soonest.event), text: text.length > 60 ? `${text.slice(0, 59)}…` : text }));
+}
+// What rememberNext kept, while that match is still to come; else "".
+function nextText() {
+  try {
+    const n = JSON.parse(store.get(NEXT) || "null");
+    return n && n.at > Date.now() / 1000 ? n.text : "";
+  } catch (e) {
+    return "";
+  }
+}
+
+// A card with no match: the icon and [words], and under them the next match when it's known.
+function emptyCard(words) {
+  const d = { kind: "list", icon: "cricket", items: [], empty: words, tap: TAP, staleAfter: 900 };
+  const next = nextText();
+  if (next) d.emptyDetail = next;
+  return d;
+}
+
+// No match to follow: no status line, and its widget says so, with the next match under it.
 function showNone() {
   if (!slot) status(null);
-  widget.show({ kind: "stat", icon: "cricket", value: "–", label: "No live match", tap: TAP, staleAfter: 900 });
+  widget.show(emptyCard("No live match"));
 }
 
 // The followed match ({ league, id, ended }) and what it shows now.
@@ -310,9 +356,12 @@ if (!words) {
   // fetch leaves the pinned score as it was until the next run, without a line every 15 minutes.
   try {
     if (match && !match.ended) return await update(match);
+    // The matches to come first, so an ended match's card that goes empty here knows the next one.
+    const everyMatch = await allMatches();
+    rememberNext(everyMatch);
     if (match) await update(match);
     const team = (options.team || "any").trim();
-    const live = (await allMatches()).filter((m) => state(m.event) === "in");
+    const live = everyMatch.filter((m) => state(m.event) === "in");
     const found = team.toLowerCase() === "any" ? live.find((m) => international(m.event)) : matchesOf(live, team)[0];
     if (found && (!match || found.event.id !== match.id)) follow(found.league, found.event);
     else if (!match) showNone();
@@ -330,16 +379,6 @@ const abbr = (c) => (c.team && c.team.abbreviation) || "?";
 const summary = (event) => (event.status && event.status.summary) || "";
 const about = (event) => (event.competitions && event.competitions[0] && event.competitions[0].description) || "";
 const teamName = (c) => (c.team && (c.team.shortDisplayName || c.team.displayName)) || abbr(c);
-// A match's start in seconds, or null.
-const startsAt = (event) => {
-  const t = Date.parse(event.date);
-  return Number.isFinite(t) ? t / 1000 : null;
-};
-// A start in the phone's time and clock form: "Today 09:30", "Sat 13 Dec 9:30 AM".
-const startText = (event) => {
-  const t = startsAt(event);
-  return t == null ? "" : `${fmt.day(t)} ${fmt.clock(t)}`;
-};
 
 // The matches in the page's order: live ones (internationals first), then results, then those to
 // come, the soonest first.
