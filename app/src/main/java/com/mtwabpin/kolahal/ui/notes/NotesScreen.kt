@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 11:15]
+// LAST_UPDATED: [2026-12-21 Mon 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.notes
 
@@ -89,6 +89,7 @@ import com.mtwabpin.kolahal.ui.SearchField
 import com.mtwabpin.kolahal.ui.closeOut
 import com.mtwabpin.kolahal.ui.fadeSwap
 import com.mtwabpin.kolahal.ui.fieldColors
+import com.mtwabpin.kolahal.ui.home.rememberToday
 import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.openIn
 import com.mtwabpin.kolahal.ui.produceIo
@@ -163,7 +164,9 @@ private fun NotesList(
     val words = SearchWords.of(query)
     val shown = notes?.filter { SearchWords.allIn(words, listOf(it.text)) }
     val clock24 = rememberClock24()
-    val now = remember(notes) { System.currentTimeMillis() }
+    // What "Yesterday" and a time of day are seen from: again at each write, and at midnight.
+    val today = rememberToday()
+    val now = remember(notes, today) { System.currentTimeMillis() }
 
     // While searching, the notes found go up from the field at the bottom, the latest nearest it.
     val searching = query.isNotBlank()

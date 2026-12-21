@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 12:20]
+// LAST_UPDATED: [2026-12-21 Mon 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.todo
 
@@ -113,6 +113,7 @@ import com.mtwabpin.kolahal.ui.ComposerAdd
 import com.mtwabpin.kolahal.ui.ComposerSearch
 import com.mtwabpin.kolahal.ui.DockedComposerBar
 import com.mtwabpin.kolahal.ui.composerTextPadding
+import com.mtwabpin.kolahal.ui.home.rememberToday
 import com.mtwabpin.kolahal.ui.EmptyNote
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.MenuPopup
@@ -210,7 +211,8 @@ private fun TodoList(vm: TodoViewModel, snackbar: SnackbarHostState, onClose: ()
     val tagCounts = remember(todos) { todos?.let(TodoTags::openCounts).orEmpty() }
     val known = remember(todos) { todos?.let(TodoTags::byUse).orEmpty() }
     val clock24 = rememberClock24()
-    val today = remember(read) { LocalDate.now() }
+    // Moves at midnight, as the window can stay open in Recents from one day to the next.
+    val today = rememberToday()
     val field = rememberTextFieldState()
     var menu by remember { mutableStateOf(false) }
     var sorting by remember { mutableStateOf(false) }

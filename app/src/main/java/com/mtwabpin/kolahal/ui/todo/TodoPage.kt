@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 11:07]
+// LAST_UPDATED: [2026-12-21 Mon 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.todo
 
@@ -82,6 +82,7 @@ import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.MenuPopup
 import com.mtwabpin.kolahal.ui.fieldColors
+import com.mtwabpin.kolahal.ui.home.rememberToday
 import com.mtwabpin.kolahal.ui.forms.FormDays
 import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.produceIo
@@ -159,7 +160,8 @@ internal fun TodoPage(id: Long, vm: TodoViewModel, snackbar: SnackbarHostState) 
 private fun TodoPageContent(todo: Todo, known: List<String>, vm: TodoViewModel, snackbar: SnackbarHostState) {
     val actions = vm.actions
     val id = todo.id
-    val today = remember(todo) { LocalDate.now() }
+    // Moves at midnight: Today on a page left open overnight sets the new day.
+    val today = rememberToday()
     val clock24 = rememberClock24()
     val latest by rememberUpdatedState(todo)
     val focus = LocalFocusManager.current
