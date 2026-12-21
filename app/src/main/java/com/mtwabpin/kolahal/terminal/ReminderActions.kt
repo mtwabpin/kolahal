@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:59]
+// LAST_UPDATED: [2026-12-21 Mon 14:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -65,12 +65,12 @@ class ReminderActions(context: Context, private val scope: CoroutineScope, priva
         }
     }
 
-    /** Changes [r] to [text] at [due]. Blank text changes nothing. */
+    /** Changes [r] to [text] at [due]. Blank text changes nothing. One that went off meanwhile says so ([gone]). */
     fun edit(r: Reminder, due: ReminderPhrase.When, text: String) {
         val t = text.trim()
         if (t.isEmpty()) return
         write {
-            val now = store.edit(r.id, due.at, t, due.rule, due.time) ?: return@write
+            val now = store.edit(r.id, due.at, t, due.rule, due.time) ?: return@write gone(r)
             ReminderScheduler.schedule(app, now)
             if (now != r) todos.release(r.id)
         }
@@ -79,16 +79,16 @@ class ReminderActions(context: Context, private val scope: CoroutineScope, priva
     /**
      * Moves [r] [minutes] later: from its time, or from now when that has passed. One that repeats
      * keeps its own times: this time moves, as a reminder of its own, and the next one stays as it was.
+     * One that went off meanwhile says so ([gone]).
      */
     fun snooze(r: Reminder, minutes: Int) = write {
         val now = System.currentTimeMillis()
         val at = maxOf(r.at, now) + minutes * 60_000L
         val rule = r.repeat
         if (rule == null) {
-            store.edit(r.id, at, r.text, null, null)?.let {
-                ReminderScheduler.schedule(app, it)
-                todos.release(r.id)
-            }
+            val moved = store.edit(r.id, at, r.text, null, null) ?: return@write gone(r)
+            ReminderScheduler.schedule(app, moved)
+            todos.release(r.id)
         } else {
             ReminderScheduler.schedule(app, store.add(at, r.text))
             // The rule's next time after this one. An unreadable rule leaves the reminder as it was.
@@ -103,6 +103,15 @@ class ReminderActions(context: Context, private val scope: CoroutineScope, priva
         }
         val label = TimeFormats.whenLabel(at, now, ZoneId.systemDefault(), config[Keys.CLOCK_24H])
         host.notice("Snoozed until $label: ${r.text}", undo = null)
+    }
+
+    /**
+     * What Save and Snooze say when [r] is no longer set: it went off while its sheet was open, or
+     * between a swipe and its write, and is under Past; or it was deleted.
+     */
+    private fun gone(r: Reminder) {
+        val past = runCatching { store.past().any { it.reminder == r.id } }.getOrDefault(false)
+        host.notice(if (past) "Reminder already went off\nIt is under Past" else "Reminder was deleted", undo = null)
     }
 
     /** Deletes [r] and its alarm, as `remind rm` does, with Undo. */
