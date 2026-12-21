@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 11:27]
+// LAST_UPDATED: [2026-12-21 Mon 13:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -126,7 +126,7 @@ class Db internal constructor(context: Context, name: String) :
     private fun createReminderHistory(db: SQLiteDatabase) {
         db.execSQL(
             """
-            CREATE TABLE IF NOT EXISTS reminder_history (
+            CREATE TABLE IF NOT EXISTS ${com.mtwabpin.kolahal.productivity.ReminderStore.PAST} (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 reminder INTEGER NOT NULL,
                 text TEXT NOT NULL,
@@ -232,7 +232,7 @@ class Db internal constructor(context: Context, name: String) :
 
     /** The `updated` column of `notes` (version 10), set to `created` where it is empty. A database without notes (a test's) has nothing to change. */
     private fun addNoteUpdated(db: SQLiteDatabase) {
-        if (db.number("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'notes'") == 0L) return
+        if (!hasTable(db, "notes")) return
         if (!hasColumn(db, "notes", "updated")) db.execSQL("ALTER TABLE notes ADD COLUMN updated INTEGER")
         db.execSQL("UPDATE notes SET updated = created WHERE updated IS NULL")
     }
@@ -323,7 +323,7 @@ class Db internal constructor(context: Context, name: String) :
         private const val STARRED_INDEX =
             "CREATE INDEX IF NOT EXISTS logs_starred ON logs(kind) WHERE starred = 1"
 
-        /** Run headers (`── hn · 22:40 ──`) were removed in version 5. Every line now shows its time and its script. */
+        /** Run headers (`── hn · 22:40 ──`) were removed in version 5. Every line shows its time and its script. */
         internal fun dropRunHeaders(db: SQLiteDatabase): Int =
             db.delete(
                 "logs",
@@ -337,11 +337,11 @@ class Db internal constructor(context: Context, name: String) :
 fun SQLiteDatabase.number(sql: String, vararg args: String): Long =
     rawQuery(sql, args).use { c -> if (c.moveToFirst()) c.getLong(0) else 0L }
 
-/** Whether [table] has a column named [column]. The upgrade steps check it, so each is safe to run twice. */
 /** Whether the database has the table [name]. */
 internal fun hasTable(db: SQLiteDatabase, name: String): Boolean =
     db.rawQuery("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", arrayOf(name)).use { it.moveToFirst() }
 
+/** Whether [table] has a column named [column]. The upgrade steps check it, so each is safe to run twice. */
 internal fun hasColumn(db: SQLiteDatabase, table: String, column: String): Boolean =
     db.rawQuery("PRAGMA table_info($table)", null).use { c ->
         generateSequence { if (c.moveToNext()) c.getString(c.getColumnIndexOrThrow("name")) else null }.any { it == column }
