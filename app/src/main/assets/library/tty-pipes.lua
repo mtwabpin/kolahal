@@ -1,7 +1,7 @@
 -- @title Pipes
 -- @desc Pipes grow across the whole screen and turn at random, as pipes draws them, written as a plugin
 -- @author Kolahal
--- @version 1.1
+-- @version 1.2
 -- @command
 -- @usage
 -- @uses tty
