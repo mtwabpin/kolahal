@@ -113,8 +113,9 @@ Model. Things to know:
 - The text editor's window is the screen's, so its activity and its small ViewModel are in =ui/=
   (=TextEditorActivity=, =TextEditorViewModel=). What it does with files is in the Model
   (=documents/=).
-- Notes, Todo, Reminders and Usage are windows of their own too: their activities are in =ui/= (=NotesActivity=,
-  =TodoActivity=, =RemindersActivity=, =UsageActivity=, on =WindowActivity=), their ViewModels in =terminal/=
+- Notes, Todo, Reminders, Usage, Feeds, 2FA and Agenda are windows of their own too: their activities are in =ui/=
+  (=NotesActivity=, =TodoActivity=, =RemindersActivity=, =UsageActivity=, =FeedReaderActivity=, =TotpActivity=,
+  =AgendaActivity=, on =WindowActivity=), their ViewModels in =terminal/=
   (=NotesViewModel=, =TodoViewModel=, =RemindersViewModel=), and =TerminalViewModel= has no part in them.
 - The script editor and the shader editor are windows of their own as well: their activities are in
   =ui/editor/= (=ScriptEditorActivity=, =ShaderEditorActivity=), their ViewModels and the save and
@@ -567,7 +568,7 @@ adding one back), the pages' window's for the widget picker.
 | Script manager and editor | [[src:ui/scripts/ScriptsScreen.kt::fun ScriptsScreen][ui/scripts/ScriptsScreen.kt]], [[src:ui/editor/ScriptEditor.kt::fun ScriptEditor][ui/editor/ScriptEditor.kt]]                                                                | editor logic in =EditorLogic.kt= (unit-tested)                           |
 | Shaders                   | [[src:ui/shaders/ShadersScreen.kt::fun ShadersScreen(][ui/shaders/ShadersScreen.kt]], =GetShadersScreen.kt=                                                             | home drawn under it while its eye is held, so a shader can be seen on it |
 | Text editor               | [[src:ui/TextEditorActivity.kt::class TextEditorActivity][ui/TextEditorActivity.kt]], [[src:ui/editor/TextEditorScreen.kt::fun TextEditorScreen][ui/editor/TextEditorScreen.kt]]                                                       | a window of its own; shares =CodeEditor= with the script editor          |
-| Notes, Todo, Usage, Feeds | [[src:ui/notes/NotesScreen.kt::internal fun NotesScreen][ui/notes/NotesScreen.kt]], =ui/todo/TodoScreen.kt=, =ui/usage/UsageScreen.kt=, =ui/feeds/FeedReaderScreen.kt= | a window of its own each (=gui notes=, =gui todo=, =gui usage=, =gui feeds=); see below |
+| Notes, Todo, Reminders, Usage, Feeds, Agenda | [[src:ui/notes/NotesScreen.kt::internal fun NotesScreen][ui/notes/NotesScreen.kt]], =ui/todo/TodoScreen.kt=, =ui/reminders/RemindersScreen.kt=, =ui/usage/UsageScreen.kt=, =ui/feeds/FeedReaderScreen.kt=, =ui/agenda/AgendaScreen.kt= | a window of its own each (=gui notes=, =gui todo=, =gui reminders=, =gui usage=, =gui feeds=, =gui agenda=); see below |
 | 2FA codes                 | =ui/totp/TotpActivity.kt=, =ui/totp/TotpScreen.kt= | a secure window of its own (=gui totp=, =gui 2fa=); the accounts come from =totp/TotpStore= after the unlock; see below |
 | Feeds tab, Widgets, setup, … | =FeedsScreen.kt=, =WidgetsScreen.kt=, =WidgetPickerScreen.kt=, =SetupScreen.kt=, =OnboardingScreen.kt= |                                                                          |
 | A card's settings page    | =ui/widgets/WidgetSettingsScreen.kt= | =Screen.WIDGET_SETTINGS=, from Settings in Arrange widgets; a card's color, shape, hidden parts, scene and Last updated, and Now playing's album art (None, Play button or Background), and the Agenda's days, are kept in its stored line (=PlacedWidget.color=, =shape=, =hidden=, =scene=, =shown=, =art=, =days=) |
@@ -646,7 +647,7 @@ task of its own (=taskAffinity= =.pages=, =singleTask=), with one card named Kol
 - *Questions.* The access questions ([[src:ui/home/WindowQuestions.kt::fun WindowQuestions][WindowQuestions]]) show over the window in front, so
   Setup's =allow …= asks over Setup.
 
-*** Notes, Todo, Usage and Feeds: windows of their own
+*** Notes, Todo, Reminders, Usage, Feeds, 2FA and Agenda: windows of their own
 
 The screens only =gui= opens work as separate apps would: each is a task of its own with its own
 card in Recents, so going home closes nothing, and Recents, the quick switch and split screen go
