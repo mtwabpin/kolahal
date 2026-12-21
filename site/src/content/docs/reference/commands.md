@@ -143,7 +143,8 @@ See [Productivity](/guides/productivity/), and [Text editor](/guides/text-editor
 | `edit <file>` | | open one of those by its name, or by the start of its name |
 | `remind <when> <text>` | | set a reminder: `10m`, `in 20 min`, `2h`, `1h30m`, `18:30`, `6pm`, `tomorrow 9:00`, `fri 8am`, `dec 3 10:00`. Repeating: `every day 8:00`, `every weekday`, `every mon,thu 19:00`, `every month 1st`, `every year mar 14`. The time may also come after the text when it starts with `in`, `at`, `on` or `every`, is `today`, `tomorrow` or `tonight`, or has a clock time (`remind call mom in 20 min`, `remind gym fri 8am`). A time before 6 AM asks you to confirm; `remind --yes <when> <text>` doesn't ask |
 | `reminders` / `remind rm <n>` | | list pending reminders / cancel one |
-| `gui reminders` | | open the [Reminders screen](/guides/productivity/#reminders-screen): add, edit, snooze and cancel reminders |
+| `remind past [clear\|rm <n>]` | | list the [reminders that went off](/guides/productivity/#past-reminders), the last one first (tap one to put `remind 10m <text>` in the prompt) / remove them all / remove one |
+| `gui reminders` | | open the [Reminders screen](/guides/productivity/#reminders-screen): add, edit, snooze and cancel reminders, and set again the ones that went off |
 | `timer <5m\|1h30m\|25> [<label>]` | | start a timer in the clock app (with no arguments, show timers) |
 | `alarm <HH:MM\|7am> [<label>]` | | set an alarm in the clock app (with no arguments, show alarms) |
 | `alarms` / `stopwatch` | | open the clock app |

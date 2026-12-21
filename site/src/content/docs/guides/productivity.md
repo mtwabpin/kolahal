@@ -209,6 +209,7 @@ remind dec 3 10:30 dentist    # or 3 dec, december 3rd, 2027-12-03; 9:00 without
 remind on dec 3 2027 at 10 renew passport
 reminders                 # pending, soonest first
 remind rm 1               # cancel
+remind past               # the ones that went off, the last one first
 ```
 
 A time can also come after the text, when it starts with in, at, on or every (`call mom in 20 min`, `gym on fri`,
@@ -254,6 +255,8 @@ More about reminders:
   - **Snooze 10 min** and **Snooze 1 hour** remind you one more time. A repeating reminder also keeps its schedule.
   - **Done** dismisses it.
 - Tap the log line to put a 10-minute snooze command in the prompt.
+- A reminder that goes off once is kept under **Past** until you delete it, so one you didn't act on
+  isn't lost. [Past reminders](#past-reminders) has more.
 - Reminders stay set after restarts and reboots.
 - On Android 12 and later, you can turn off exact alarms for an app. If you do, Kolahal schedules reminders
   the normal way, and they may come late, by up to an hour. `remind` prints a line you can tap to allow
@@ -262,6 +265,26 @@ More about reminders:
   them.
 - In a reminder list, tap a line to put `remind rm …` in the prompt. Long-press it for
   **Cancel**, under **Reminder**.
+
+### Past reminders
+
+A reminder that goes off once moves to the history as it goes off. A repeating reminder stays set
+for its next time and isn't kept there. Nothing is removed by itself: the history keeps them until
+you delete them.
+
+```sh
+remind past               # the ones that went off, the last one first
+remind past rm 2          # remove one from the history
+remind past clear         # remove them all
+```
+
+- Each line has the reminder's text and when it went off, such as "Today 09:00" or "Yesterday 18:30".
+- Tap a line to put `remind 10m <text>` in the prompt, to set it again. Long-press it for
+  **Remove from history**.
+- **Done** or a snooze on its notification marks it handled. One you swiped away, or never touched,
+  stays not handled. On the [Reminders screen](#reminders-screen), a handled one is dimmed.
+- Other words after `past` are a reminder's text: `remind past due bills at 18:00` and
+  `remind 10m past due bills` both set a reminder.
 
 ### Reminders screen
 
@@ -272,6 +295,7 @@ with `gui reminders` again. Typed alone, `reminders` still lists them in the log
 - Reminders are listed soonest first, under **Today**, **Tomorrow** and **Later**. Repeating
   reminders are under **Repeating**, at their next time. Each shows its text, and under it its time
   and how it repeats ("Every Mon").
+- Those that went off are under **Past**, at the end (below).
 - The **?** beside the title shows what you can type, each example with what it means right now.
 
 To add a reminder, use the bottom of the window:
@@ -306,6 +330,19 @@ To change a reminder:
   how it repeats. **Save** keeps the changes, and **Delete** deletes it, with **Undo**.
 - Snooze moves the reminder later than its time. For a repeating reminder it moves this time
   only, and the next ones stay as they were.
+
+The reminders that went off are at the end, under **Past · 5**, folded until you tap it, the last
+one first. Each shows its text and when it went off. One that was handled is dimmed. With no
+[past reminders](#past-reminders) there is no Past.
+
+- Tap one to set it again: the same sheet as Edit opens, titled **Remind again**, on its text with
+  no time chosen. Pick a time and press **Add**.
+- Swipe it right to be reminded again in 10 minutes. Swipe it left, past a third of its width, to
+  remove it from the history. **Undo** brings it back.
+- Long-press it for **Remind in 10 min**, **Remind in 1 hour**, **Remind again…** and **Remove**.
+- Setting it again, in any of these ways, marks it handled.
+- While there is history, the **⋮** beside the title has **Clear history**, which removes all of it.
+  **Undo** brings it all back.
 
 The list follows changes made from the prompt, the widget or a plugin, and reminders that go off.
 Back closes the window.
