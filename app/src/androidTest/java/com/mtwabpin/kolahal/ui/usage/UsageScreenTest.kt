@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 10:58]
+// LAST_UPDATED: [2026-12-21 Mon 13:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.usage
 
@@ -20,6 +20,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.mtwabpin.kolahal.gone
 import com.mtwabpin.kolahal.usage.AndroidBuckets
 import com.mtwabpin.kolahal.usage.AndroidBuckets.AppStat
 import com.mtwabpin.kolahal.usage.AndroidBuckets.EventStat
@@ -137,8 +138,6 @@ class UsageScreenTest {
         compose.setContent { UsageScreen(onClose = { closed = true }, source) }
     }
 
-    private fun gone(text: String) = compose.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isEmpty()
-
     private fun has(tag: String) = compose.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()
 
     private fun scrollToTag(tag: String, list: String = "usage-list") =
@@ -181,12 +180,12 @@ class UsageScreenTest {
         compose.onNodeWithText("13h screen off").assertExists()
         // The bucket before: over, so no "open", and its own app.
         tap("usage-bar-$before")
-        compose.waitFor("the bucket before is picked") { gone("UTC · open") }
+        compose.waitFor("the bucket before is picked") { compose.gone("UTC · open", substring = true) }
         compose.onNodeWithTag("usage-bar-$before").assertIsSelected()
         header.assert(hasText("UTC", substring = true) and !hasText("open", substring = true))
         compose.onNodeWithTag("usage-screen-time").assert(hasText("3h"))
         compose.waitForText("Yesterday App")
-        assertTrue("Test App 1 is shown", gone("Test App 1"))
+        assertTrue("Test App 1 is shown", compose.gone("Test App 1", substring = true))
     }
 
     /** The open bucket's eight apps most in front, then All 10 apps, which shows the rest in place. */
@@ -196,11 +195,11 @@ class UsageScreenTest {
         compose.waitForText("Test App 1")
         scrollToTag("usage-all")
         compose.onNodeWithText("All 10 apps").assertExists()
-        assertTrue("Test App 9 is shown", gone("Test App 9"))
+        assertTrue("Test App 9 is shown", compose.gone("Test App 9", substring = true))
         tap("usage-all")
         scrollToTag("usage-app-com.example.app10")
         compose.waitForText("Test App 10")
-        assertTrue("All 10 apps is still shown", gone("All 10 apps"))
+        assertTrue("All 10 apps is still shown", compose.gone("All 10 apps", substring = true))
     }
 
     /** Where the event log covers the bucket, an app says how often it was opened; in the bucket before the log, when it was last used. */
@@ -275,7 +274,7 @@ class UsageScreenTest {
         tap("usage-bar-$oldest")
         compose.waitForText("Old App")
         compose.waitFor("no timeline") { !has("usage-timeline") }
-        assertTrue("the timeline's header is shown", gone("Timeline"))
+        assertTrue("the timeline's header is shown", compose.gone("Timeline", substring = true))
     }
 
     /** Week shows Android's weeks in place of its days; Day brings them back. The choice is in the bar at the bottom, under the list. */
@@ -290,7 +289,7 @@ class UsageScreenTest {
         assertTrue("the choice is at ${at.top} of ${list.bottom}", at.top > list.bottom * 2 / 3)
         compose.onNodeWithTag("usage-interval WEEKS").performClick()
         compose.waitForText("Week App")
-        compose.waitFor("the days are gone") { gone("Test App 1") }
+        compose.waitFor("the days are gone") { compose.gone("Test App 1", substring = true) }
         compose.onNodeWithTag("usage-interval WEEKS").assertIsOn()
         assertEquals(1, compose.onAllNodes(aBar).fetchSemanticsNodes().size)
         // An interval Android has nothing for says so.
@@ -298,7 +297,7 @@ class UsageScreenTest {
         compose.waitForText("No usage data")
         compose.onNodeWithTag("usage-interval DAYS").performClick()
         compose.waitForText("Test App 1")
-        compose.waitFor("the weeks are gone") { gone("Week App") }
+        compose.waitFor("the weeks are gone") { compose.gone("Week App", substring = true) }
     }
 
     /** Without usage access: what the screen shows with it, the line and the button that asks for it, and no chart. */
@@ -309,7 +308,7 @@ class UsageScreenTest {
         compose.waitForText("Needs usage access")
         compose.onNodeWithTag("usage-no-access-line").assert(hasText(USAGE_ACCESS_LINE))
         compose.onNodeWithText("Allow usage access").assertExists()
-        assertTrue("Test App 1 is shown", gone("Test App 1"))
+        assertTrue("Test App 1 is shown", compose.gone("Test App 1", substring = true))
         assertEquals(0, compose.onAllNodes(aBar).fetchSemanticsNodes().size)
         compose.onNodeWithTag("usage-interval DAYS").assertDoesNotExist()
     }

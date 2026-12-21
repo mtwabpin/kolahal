@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 14:51]
+// LAST_UPDATED: [2026-12-21 Mon 13:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -30,6 +30,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.ConfigReset
 import com.mtwabpin.kolahal.apps.AppPrefs
+import com.mtwabpin.kolahal.pressBack
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.theme.KolahalTheme
@@ -107,8 +108,6 @@ class AliasesScreenTest {
     private val name get() = compose.onNodeWithTag("alias-name")
     private val expansion get() = compose.onNodeWithTag("alias-expansion")
     private val save get() = compose.onNodeWithText("Save")
-
-    private fun back() = compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
 
     @Test
     fun guiAliasOpensThePage() {
@@ -230,7 +229,7 @@ class AliasesScreenTest {
     fun backClosesIt() {
         show()
         add.assertIsDisplayed()
-        back()
+        compose.pressBack()
         compose.waitUntil(5_000) { vm.screen.value == Screen.TERMINAL }
         add.assertDoesNotExist()
     }

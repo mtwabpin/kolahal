@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:47]
+// LAST_UPDATED: [2026-12-21 Mon 13:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -42,6 +42,7 @@ import com.mtwabpin.kolahal.data.SettingTitles
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.theme.KolahalTheme
+import com.mtwabpin.kolahal.pressBack
 import com.mtwabpin.kolahal.withAnimations
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -104,8 +105,6 @@ class ConfigScreenTest {
 
     /** Home's `$`: there only while home is drawn under the page. */
     private val home get() = compose.onNodeWithTag("prompt-quick")
-
-    private fun back() = compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
 
     @Test
     fun guiConfigOpensThePage() {
@@ -247,7 +246,7 @@ class ConfigScreenTest {
     fun backClosesIt() {
         show()
         search.assertIsDisplayed()
-        back()
+        compose.pressBack()
         compose.waitUntil(5_000) { vm.screen.value == Screen.TERMINAL }
         search.assertDoesNotExist()
     }

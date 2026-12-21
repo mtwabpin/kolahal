@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:41]
+// LAST_UPDATED: [2026-12-21 Mon 13:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.totp
 
@@ -16,6 +16,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.mtwabpin.kolahal.gone
 import com.mtwabpin.kolahal.totp.Totp
 import com.mtwabpin.kolahal.totp.TotpAccount
 import com.mtwabpin.kolahal.totp.TotpListStyle
@@ -117,8 +118,6 @@ class TotpScreenTest {
     private fun shown(tag: String) = compose.onAllNodes(androidx.compose.ui.test.hasTestTag(tag), useUnmergedTree = true)
         .fetchSemanticsNodes().isNotEmpty()
 
-    private fun gone(text: String) = compose.onAllNodes(androidx.compose.ui.test.hasText(text)).fetchSemanticsNodes().isEmpty()
-
     /** The beta notice shows before anything else; Close closes the window, and "I understand" takes it away. */
     @Test
     fun theBetaNoticeShowsUntilAccepted() {
@@ -129,7 +128,7 @@ class TotpScreenTest {
         compose.onNodeWithText("Close").performClick()
         compose.runOnIdle { assertEquals(1, fake.closed) }
         compose.onNodeWithText("I understand").performClick()
-        compose.waitFor("the notice goes") { gone(BETA_TITLE) }
+        compose.waitFor("the notice goes") { compose.gone(BETA_TITLE) }
         compose.onNodeWithTag("totp-unlock").assertExists()
     }
 
@@ -211,19 +210,19 @@ class TotpScreenTest {
         compose.setContent { TotpScreen(ui, fake) { time } }
         compose.waitForText("Mastodon")
         compose.onNodeWithTag("totp-b").performClick()
-        compose.waitFor("the code shows") { !gone(ended) && gone(dots) }
+        compose.waitFor("the code shows") { !compose.gone(ended) && compose.gone(dots) }
 
         compose.mainClock.autoAdvance = false
         try {
             time = next
             // The list reads the time once a second.
             var frames = 0
-            while (gone(dots)) {
+            while (compose.gone(dots)) {
                 compose.mainClock.advanceTimeByFrame()
-                assertTrue("the next period's code never shows", gone(coming))
+                assertTrue("the next period's code never shows", compose.gone(coming))
                 assertTrue("the dots come back within two seconds", ++frames < 125)
             }
-            assertTrue("the code that ended is gone", gone(ended))
+            assertTrue("the code that ended is gone", compose.gone(ended))
         } finally {
             compose.mainClock.autoAdvance = true
         }
@@ -243,12 +242,12 @@ class TotpScreenTest {
         val bounds = field.fetchSemanticsNode().boundsInRoot
         assertTrue("the field is in the bottom half: $bounds in $root", bounds.top > root.height / 2)
         field.performTextInput("git")
-        compose.waitFor("only GitHub is left") { gone("Mastodon") && gone("Bank 1234") }
+        compose.waitFor("only GitHub is left") { compose.gone("Mastodon") && compose.gone("Bank 1234") }
         compose.onNodeWithText("GitHub").assertExists()
         field.performTextInput(" nothing")
         compose.waitForText("No accounts match", substring = true)
         compose.onNodeWithContentDescription("Close the search").performClick()
-        compose.waitFor("every account is back") { !gone("Mastodon") && !gone("Bank 1234") }
+        compose.waitFor("every account is back") { !compose.gone("Mastodon") && !compose.gone("Bank 1234") }
         compose.waitFor("the field closes") { !shown("totp-search") }
         compose.onNodeWithContentDescription("Search").assertExists()
     }
@@ -313,7 +312,7 @@ class TotpScreenTest {
             assertTrue("the list is gone", !shown("totp-list"))
             assertTrue("the Add sheet is gone", !shown("totp-add-secret"))
             for (a in listOf(github, mastodon, bank)) {
-                assertTrue("${a.id}'s code is gone", !shown("totp-code-${a.id}") && gone(code(a)))
+                assertTrue("${a.id}'s code is gone", !shown("totp-code-${a.id}") && compose.gone(code(a)))
             }
         } finally {
             compose.mainClock.autoAdvance = true
@@ -404,6 +403,6 @@ class TotpScreenTest {
         compose.runOnIdle { ui.task = TotpTask.ImportPassword(error = WRONG_PASSWORD) }
         compose.waitForText(WRONG_PASSWORD)
         assertEquals(asked, place())
-        assertTrue(gone("Opening the file"))
+        assertTrue(compose.gone("Opening the file"))
     }
 }

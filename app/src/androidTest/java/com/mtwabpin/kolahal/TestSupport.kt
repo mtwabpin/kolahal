@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 11:07]
+// LAST_UPDATED: [2026-12-21 Mon 13:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -26,6 +26,8 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
@@ -154,6 +156,14 @@ fun ComposeTestRule.waitForText(text: String, substring: Boolean = false, ms: Lo
     waitFor("“$text” isn't shown", ms) {
         onAllNodesWithText(text, substring).fetchSemanticsNodes().isNotEmpty()
     }
+
+/** Whether nothing shown is [text], or holds it with [substring]. */
+fun ComposeTestRule.gone(text: String, substring: Boolean = false): Boolean =
+    onAllNodes(hasText(text, substring = substring)).fetchSemanticsNodes().isEmpty()
+
+/** Back, as the system's Back does: the activity's back dispatcher, on the main thread. */
+fun AndroidComposeTestRule<*, *>.pressBack() =
+    runOnUiThread { activity.onBackPressedDispatcher.onBackPressed() }
 
 /**
  * An action on a long-press sheet, by its full words ("Star line", "Run weather now"): what a

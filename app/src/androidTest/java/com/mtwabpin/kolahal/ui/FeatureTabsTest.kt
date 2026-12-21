@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 15:27]
+// LAST_UPDATED: [2026-12-21 Mon 13:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -63,6 +63,7 @@ import com.mtwabpin.kolahal.ui.scripts.ScriptsScreen
 import com.mtwabpin.kolahal.ui.settings.SettingsOverHome
 import com.mtwabpin.kolahal.ui.settings.ShadersOverHome
 import com.mtwabpin.kolahal.ui.theme.KolahalTheme
+import com.mtwabpin.kolahal.pressBack
 import com.mtwabpin.kolahal.stays
 import com.mtwabpin.kolahal.waitFor
 import com.mtwabpin.kolahal.waitForNode
@@ -162,9 +163,6 @@ class FeatureTabsTest {
         compose.waitFor("$screen isn't open") { vm.screen.value == screen }
         compose.waitForNode(tab and isSelected() and hasText(label, substring = true))
     }
-
-    private fun back() =
-        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
 
     /**
      * The navigation bar switches sections: each of the four screens shows the four in order, with its
@@ -308,14 +306,14 @@ class FeatureTabsTest {
         open("Shaders", Screen.SHADERS)
         compose.openSearch("Search shaders", "shader-search").performTextInput("crt")
         compose.waitForNode(hasSetTextAction() and hasTestTag("shader-search") and hasText("crt"))
-        back()
+        compose.pressBack()
         compose.waitForNode(hasTestTag("feature-tabs"))
         compose.onNode(hasTestTag("shader-search")).assertDoesNotExist()
         assertEquals(Screen.SHADERS, vm.screen.value)
         compose.openSearch("Search shaders", "shader-search").assert(emptyField)
-        back()
+        compose.pressBack()
         compose.waitForNode(hasTestTag("feature-tabs"))
-        back()
+        compose.pressBack()
         compose.waitFor("Back doesn't go home") { vm.screen.value == Screen.TERMINAL }
     }
 

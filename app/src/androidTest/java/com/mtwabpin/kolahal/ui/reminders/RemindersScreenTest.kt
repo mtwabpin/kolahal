@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 11:21]
+// LAST_UPDATED: [2026-12-21 Mon 13:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reminders
 
@@ -12,7 +12,6 @@ import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasTestTag
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -33,6 +32,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.productivity.ReminderScheduler
 import com.mtwabpin.kolahal.productivity.ReminderStore
+import com.mtwabpin.kolahal.gone
 import com.mtwabpin.kolahal.stays
 import com.mtwabpin.kolahal.terminal.RemindersViewModel
 import com.mtwabpin.kolahal.waitFor
@@ -122,9 +122,6 @@ class RemindersScreenTest {
         vm = vms.reminders(app)
         compose.setContent { RemindersScreen(vm, onClose = {}) }
     }
-
-    private fun gone(text: String, substring: Boolean = false) =
-        compose.onAllNodes(hasText(text, substring = substring)).fetchSemanticsNodes().isEmpty()
 
     /** Holds the row that shows [text] and picks [item] in its menu. */
     private fun rowMenu(text: String, item: String) {
@@ -216,7 +213,7 @@ class RemindersScreenTest {
         waitUntil("it is set") { mine().map { it.text } == listOf("$MARK call mom") }
         val r = mine().single()
         assertTrue("due at ${r.at}", r.at in before + 19 * 60_000L..System.currentTimeMillis() + 20 * 60_000L)
-        compose.waitFor("the own chip goes") { gone("In 20 min") }
+        compose.waitFor("the own chip goes") { compose.gone("In 20 min") }
     }
 
     /** A typed time that is a chip's shows on that chip; a time typed last works as one typed first. */
@@ -266,7 +263,7 @@ class RemindersScreenTest {
         assertEquals(emptyList<Any>(), mine())
         // A chip takes the message away.
         tap("reminder-add-when-in1h")
-        compose.waitFor("the message goes") { gone(NO_TIME) }
+        compose.waitFor("the message goes") { compose.gone(NO_TIME) }
     }
 
     /**
@@ -318,7 +315,7 @@ class RemindersScreenTest {
         tap("reminder-add-pick-minute-more")
         tap("reminder-add-pick-minute-more")
         compose.onNodeWithTag("reminder-add-pick-done").performClick()
-        compose.waitFor("the sheet closes") { gone("Pick a time") }
+        compose.waitFor("the sheet closes") { compose.gone("Pick a time") }
         compose.onNodeWithTag("reminder-add-when-own").assertIsSelected()
         compose.onNodeWithTag("reminder-add-button").performClick()
         waitUntil("it is set") { mine().map { it.text } == listOf("$MARK dentist") }
@@ -340,7 +337,7 @@ class RemindersScreenTest {
         tap("reminder-add-more-mon")
         tap("reminder-add-more-thu")
         compose.onNodeWithTag("reminder-add-more-done").performClick()
-        compose.waitFor("the sheet closes") { gone("On these days") }
+        compose.waitFor("the sheet closes") { compose.gone("On these days") }
         compose.onNodeWithTag("reminder-add-repeat-more").assertIsSelected().assertTextContains("Every Mon and Thu")
         compose.onNodeWithTag("reminder-add-button").performClick()
         waitUntil("it is set") { mine().map { it.text } == listOf("$MARK bins") }
@@ -357,7 +354,7 @@ class RemindersScreenTest {
         compose.waitForText("every mon 19:00 bins")
         compose.waitForText("→ every Mon at", substring = true)
         compose.onNodeWithText("Close").performClick()
-        compose.waitFor("the sheet closes") { gone("What you can type") }
+        compose.waitFor("the sheet closes") { compose.gone("What you can type") }
     }
 
     /**
@@ -398,7 +395,7 @@ class RemindersScreenTest {
         assertEquals("$MARK weekly", fieldText("reminder-edit-text"))
         // Saved as it is, it stays as it was.
         compose.onNodeWithTag("reminder-edit-save").performClick()
-        compose.waitFor("the sheet closes") { gone("Edit reminder") }
+        compose.waitFor("the sheet closes") { compose.gone("Edit reminder") }
         waitUntil("saved as it was") { store.byId(r.id)?.let { it.at == r.at && it.repeat == day && it.time == "09:00" } == true }
 
         compose.onNodeWithText("$MARK once").performClick()
@@ -452,7 +449,7 @@ class RemindersScreenTest {
         compose.waitForText("$MARK to delete")
         rowMenu("$MARK to delete", "Delete")
         waitUntil("deleted") { store.byId(r.id) == null }
-        compose.waitFor("the row goes") { gone("$MARK to delete") }
+        compose.waitFor("the row goes") { compose.gone("$MARK to delete") }
         compose.waitForText("Deleted reminder: $MARK to delete")
         compose.onNodeWithText("Undo").performClick()
         // Back with its id and its time.
@@ -544,7 +541,7 @@ class RemindersScreenTest {
         openPast(p)
         compose.waitForText("$MARK folded")
         compose.onNodeWithTag(PAST_HEAD).performClick()
-        compose.waitFor("folded again") { gone("$MARK folded") }
+        compose.waitFor("folded again") { compose.gone("$MARK folded") }
     }
 
     /** The last one that went off comes first, with when it went off; a handled one is dimmed (said as Handled). */

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 19:04]
+// LAST_UPDATED: [2026-12-21 Mon 13:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -67,6 +67,7 @@ import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.theme.KolahalTheme
 import com.mtwabpin.kolahal.ui.theme.Palettes
 import com.mtwabpin.kolahal.openSearch
+import com.mtwabpin.kolahal.pressBack
 import com.mtwabpin.kolahal.withAnimations
 import com.mtwabpin.kolahal.withUsageAccess
 import com.mtwabpin.kolahal.waitForText
@@ -976,8 +977,6 @@ class SettingsScreenTest {
 
     private fun px(dp: androidx.compose.ui.unit.Dp) = with(compose.density) { dp.toPx() }
 
-    private fun back() = compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
-
     /**
      * Drags Settings' list by [dy] pixels, down when more than 0, from [fromY] in the list, slowly, and
      * holds still before lifting so nothing flings. The touch slop is added: the list is dragged by [dy].
@@ -1031,7 +1030,7 @@ class SettingsScreenTest {
         compose.waitUntil(5_000) { vm.settingsCategory.value == "look" }
         compose.waitForText("Terminal")
         val look = topOf("Terminal")
-        back()
+        compose.pressBack()
         compose.waitUntil(5_000) { vm.settingsCategory.value == null }
         compose.waitForIdle()
         assertEquals("the main page as it was", main, topOf("Look & feel"), 1f)
@@ -1047,7 +1046,7 @@ class SettingsScreenTest {
         // Down there too, then Back: the main page is at its top.
         dragList(list.height / 2, fromY = look - list.top + px(20.dp))
         assertTrue("the page's list down", topOf("Terminal") > look + px(100.dp))
-        back()
+        compose.pressBack()
         compose.waitUntil(5_000) { vm.settingsCategory.value == null }
         compose.waitForIdle()
         assertEquals("the main page at its top", main, topOf("Look & feel"), 1f)

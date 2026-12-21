@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:43]
+// LAST_UPDATED: [2026-12-21 Mon 13:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.todo
 
@@ -53,6 +53,7 @@ import com.mtwabpin.kolahal.productivity.TodoStore
 import com.mtwabpin.kolahal.terminal.TodoViewModel
 import com.mtwabpin.kolahal.ui.theme.Term
 import com.mtwabpin.kolahal.ui.theme.schemeFrom
+import com.mtwabpin.kolahal.gone
 import com.mtwabpin.kolahal.holdsFor
 import com.mtwabpin.kolahal.stays
 import com.mtwabpin.kolahal.waitFor
@@ -133,8 +134,6 @@ class TodoScreenTest {
             CompositionLocalProvider(LocalLayoutDirection provides direction) { TodoScreen(vm, onClose = {}) }
         }
     }
-
-    private fun gone(text: String) = compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isEmpty()
 
     /** Taps the checkbox of todo [id]. */
     private fun tick(id: Long) {
@@ -260,7 +259,7 @@ class TodoScreenTest {
         compose.onNodeWithTag("todo-$id").performTouchInput { click(Offset(6.dp.toPx(), centerY)) }
         waitUntil("ticked") { store.all().single { it.id == id }.done }
         assertTrue("the tap opened the todo", compose.onAllNodes(hasTestTag(TodoPageTags.PAGE)).fetchSemanticsNodes().isEmpty())
-        compose.waitFor("it goes under the fold") { gone("$MARK call the plumber") }
+        compose.waitFor("it goes under the fold") { compose.gone("$MARK call the plumber") }
         openDone()
         compose.waitForText("$MARK call the plumber")
         compose.onNodeWithContentDescription("Mark $MARK call the plumber not done").assertExists()
@@ -298,7 +297,7 @@ class TodoScreenTest {
         compose.onNodeWithTag("todo-$ticked").performTouchInput { click(Offset(before, centerY)) }
         waitUntil("a tap just before the text didn't tick it") { store.byId(ticked)?.done == true }
         assertTrue("a tap just before the text opened the todo", compose.onAllNodes(hasTestTag(TodoPageTags.PAGE)).fetchSemanticsNodes().isEmpty())
-        compose.waitFor("it goes under the fold") { gone("$MARK tick me") }
+        compose.waitFor("it goes under the fold") { compose.gone("$MARK tick me") }
 
         val inside = textStart(opened, "$MARK open me") - towardStart
         compose.onNodeWithTag("todo-$opened").performTouchInput { click(Offset(inside, centerY)) }
@@ -339,7 +338,7 @@ class TodoScreenTest {
         compose.waitForText("Pin to top")
         compose.onNodeWithText("Set date…").assertExists()
         compose.onNodeWithText("Delete").assertExists()
-        listOf("Edit", "Move up", "Move down").forEach { assertTrue("the menu has $it", gone(it)) }
+        listOf("Edit", "Move up", "Move down").forEach { assertTrue("the menu has $it", compose.gone(it)) }
     }
 
     /** Pin to top puts a todo first, with a pin and no handle; Unpin puts it back in its place. */
@@ -416,7 +415,7 @@ class TodoScreenTest {
         compose.waitFor("the handles") { handles() == 2 }
         assertTrue("a pinned todo has a handle", compose.onAllNodes(hasTestTag("drag-todo-$pinned"), useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
         compose.waitFor("the composer goes") { compose.onAllNodes(hasTestTag("todo-add")).fetchSemanticsNodes().isEmpty() }
-        assertTrue("the title isn't Reorder", !gone("Reorder"))
+        assertTrue("the title isn't Reorder", !compose.gone("Reorder"))
         assertTrue("Search is still in the title row", compose.onAllNodes(hasContentDescription("Search todos")).fetchSemanticsNodes().isEmpty())
         openTodo("$MARK a")
         compose.onNodeWithTag("todo-check-$a", useUnmergedTree = true).performClick()
@@ -471,7 +470,7 @@ class TodoScreenTest {
         compose.waitForText("$MARK only")
         compose.onNodeWithContentDescription("More options").performClick()
         compose.waitForText("Delete finished")
-        assertTrue("Reorder with one todo", gone("Reorder"))
+        assertTrue("Reorder with one todo", compose.gone("Reorder"))
     }
 
     /** Set date… opens the calendar; a day and OK give the todo that day, and its row the chip. */
@@ -523,7 +522,7 @@ class TodoScreenTest {
         compose.waitForText("$MARK to delete")
         rowMenu("$MARK to delete", "Delete")
         waitUntil("deleted") { store.all().none { it.id == id } }
-        compose.waitFor("the row goes") { gone("$MARK to delete") }
+        compose.waitFor("the row goes") { compose.gone("$MARK to delete") }
         compose.waitForText("Deleted todo")
         compose.onNodeWithText("Undo").performClick()
         // Back with its id, in its place.
@@ -550,7 +549,7 @@ class TodoScreenTest {
             compose.waitForText("Delete finished")
             compose.onNodeWithText("Delete finished").performClick()
             waitUntil("the finished one is deleted") { mine().map { it.id } == listOf(open) }
-            compose.waitFor("its row goes") { gone("$MARK finished") }
+            compose.waitFor("its row goes") { compose.gone("$MARK finished") }
             compose.onNodeWithText("$MARK still open").assertExists()
             compose.waitForText("finished todo", substring = true)
             compose.onNodeWithText("Undo").performClick()
@@ -657,7 +656,7 @@ class TodoScreenTest {
         rowMenu("$MARK deleted", "Delete")
         waitUntil("deleted") { store.all().none { it.id == deleted } }
         compose.waitForText("Deleted todo")
-        compose.waitFor("the tick's notice goes") { gone("Marked done") }
+        compose.waitFor("the tick's notice goes") { compose.gone("Marked done") }
         assertEquals(1, compose.onAllNodes(hasText("Undo")).fetchSemanticsNodes().size)
         compose.onNodeWithText("Undo").performClick()
         waitUntil("the delete taken back") { store.all().any { it.id == deleted } }
@@ -697,7 +696,7 @@ class TodoScreenTest {
         assertTrue("× isn't at the composer's end, after the search", close.left >= field.right - 1f && close.right <= now.right + 1f)
 
         search.performTextInput("MILK $MARK")
-        compose.waitFor("only the todos with milk") { gone("$MARK call the plumber") }
+        compose.waitFor("only the todos with milk") { compose.gone("$MARK call the plumber") }
         val open = compose.onNodeWithText("$MARK buy oat milk").fetchSemanticsNode().boundsInRoot
         compose.waitForText("$MARK buy milk powder")
         val finished = compose.onNodeWithText("$MARK buy milk powder").fetchSemanticsNode().boundsInRoot
@@ -803,7 +802,7 @@ class TodoScreenTest {
         store.edit(id, "$MARK edited elsewhere")
         compose.waitForText("$MARK edited elsewhere")
         store.remove(id)
-        compose.waitFor("removed elsewhere") { gone("$MARK edited elsewhere") }
+        compose.waitFor("removed elsewhere") { compose.gone("$MARK edited elsewhere") }
     }
 
     /**
@@ -857,7 +856,7 @@ class TodoScreenTest {
         }
         compose.onNodeWithTag("todo-tag-menu-tdtestwork").performClick()
         waitUntil("remembered") { store.tag() == "tdtestwork" }
-        compose.waitFor("only its todos") { gone("$MARK plain") && gone("$MARK garden") }
+        compose.waitFor("only its todos") { compose.gone("$MARK plain") && compose.gone("$MARK garden") }
         compose.onNodeWithText("$MARK report").assertExists()
         compose.onNodeWithContentDescription("Tag filter: tdtestwork").assertExists()
         openDone()
@@ -899,7 +898,7 @@ class TodoScreenTest {
         item.assertIsNotDisplayed()
         item.performScrollTo().assertIsDisplayed().performClick()
         waitUntil("picked") { store.tag() == last }
-        compose.waitFor("only its todo") { gone("$MARK ${tags.first()}") }
+        compose.waitFor("only its todo") { compose.gone("$MARK ${tags.first()}") }
         compose.onNodeWithContentDescription("Tag filter: $last").assertExists()
         // Opened again, the picked tag is in view without a scroll.
         compose.onNodeWithTag("todo-tag-picker").performClick()
@@ -939,7 +938,7 @@ class TodoScreenTest {
         onList()
         assertTrue("Back on the page closed the window", !closed)
         // Nothing changed: no notice.
-        stays("a notice with nothing changed") { gone("Saved todo") }
+        stays("a notice with nothing changed") { compose.gone("Saved todo") }
         back()
         compose.waitFor("the window closes") { closed }
     }
