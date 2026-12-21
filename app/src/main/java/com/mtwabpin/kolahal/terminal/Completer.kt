@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:35]
+// LAST_UPDATED: [2026-12-21 Mon 13:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -1608,7 +1608,7 @@ class Completer(private val context: Context, private val data: Data) {
         val numberedTodos = data.todos.mapIndexed { i, t -> i + 1 to t }
         return when (cmd) {
             "todo" -> when (sub) {
-                "done", "toggle" -> items(numberedTodos.filter { !it.second.done }
+                "done", "toggle", "due", "tag" -> items(numberedTodos.filter { !it.second.done }
                     .map { it.first to it.second.text }, R.drawable.ic_check)
 
                 "undo" -> items(numberedTodos.filter { it.second.done }
@@ -1619,13 +1619,7 @@ class Completer(private val context: Context, private val data: Data) {
                     R.drawable.ic_check
                 )
 
-                "due" -> items(numberedTodos.filter { !it.second.done }
-                    .map { it.first to it.second.text }, R.drawable.ic_check)
-
                 "pin", "unpin" -> items(numberedTodos.filter { !it.second.done && it.second.pinned == (sub == "unpin") }
-                    .map { it.first to it.second.text }, R.drawable.ic_check)
-
-                "tag" -> items(numberedTodos.filter { !it.second.done }
                     .map { it.first to it.second.text }, R.drawable.ic_check)
 
                 "untag" -> items(numberedTodos.filter { it.second.tags.isNotEmpty() }
