@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:34]
+// LAST_UPDATED: [2026-12-21 Mon 13:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -284,9 +284,9 @@ private fun RingCount(t: OwnDesigns.NextTodos, role: Color, side: Dp) {
 /**
  * The next todo's check: a Material shape in the role's container with a check in the role's color,
  * moved just far enough to read on it ([valueInk]).
- * A tap marks [todo] done, as a tap on a row's dot does in the other looks: it is a checkbox for a
- * screen reader, named by the todo. The shape is the next in turn after each tick ([rankPolygon] by
- * [done]), and settles into it. Smaller than 48 dp (a low 2×1), its touches still reach 48 dp
+ * A tap marks [todo] done, as a tap on a row's dot does in the other looks: for a screen reader it
+ * is a button named by the todo, whose click marks it done. The shape is the next in turn after
+ * each tick ([rankPolygon] by [done]), and settles into it. Smaller than 48 dp (a low 2×1), its touches still reach 48 dp
  * (Compose's minimum), as [opensList]'s do.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
