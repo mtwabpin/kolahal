@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 08:45]
+// LAST_UPDATED: [2026-12-21 Mon 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -42,13 +42,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.progressBarRangeInfo
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.setProgress
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -134,17 +128,12 @@ internal fun DotsBody(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color: Color
     val name = spec.label ?: LocalUntitled.current ?: POINTS
     // For a screen reader the calendar is an adjustable item: a step up or down picks the next or the
     // day before, and it says the day picked, today's at first.
-    val steps = if (!pickable) Modifier else Modifier.semantics(mergeDescendants = true) {
-        val count = spec.points.size
-        val at = (picked ?: (count - 1)).coerceIn(0, count - 1)
-        contentDescription = name
-        stateDescription = ChartPoints.said(ChartPoints.dotPicked(spec, at, last, today, locale))
-        progressBarRangeInfo = ProgressBarRangeInfo(at.toFloat(), 0f..(count - 1).toFloat(), steps = (count - 2).coerceAtLeast(0))
-        setProgress { target ->
-            picked = ChartPoints.step(at, target, count)
-            true
-        }
-    }.testTag(CHART_PLOT_TAG)
+    val steps = if (!pickable) Modifier else Modifier.pointSteps(
+        spec.points.size,
+        { picked },
+        name,
+        { ChartPoints.said(ChartPoints.dotPicked(spec, it, last, today, locale)) },
+    ) { picked = it }
     // The card's badge, at the end of the value's line ([BadgedLine]); a small card has none.
     val badge = spec.cardBadge
     val role = roleColor(spec.base)

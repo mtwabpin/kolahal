@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 09:26]
+// LAST_UPDATED: [2026-12-21 Mon 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -71,6 +71,29 @@ import kotlin.math.abs
 
 /** The test tag of the plot of a chart that a finger can pick on a plugin's page ([ChartBody]). */
 internal const val CHART_PLOT_TAG = "chart-plot"
+
+/**
+ * A plot of [count] points, or a calendar of as many dots, as one adjustable item for a screen
+ * reader, named [name] ([ChartBody], [DotsBody]): a step up or down picks the next or the previous
+ * point ([ChartPoints.step]), [onPick] gets it, and the item says the point [picked] gives, the last
+ * at first, in the words [said] has for its index.
+ */
+internal fun Modifier.pointSteps(
+    count: Int,
+    picked: () -> Int?,
+    name: String,
+    said: (Int) -> String,
+    onPick: (Int) -> Unit,
+): Modifier = semantics(mergeDescendants = true) {
+    val at = (picked() ?: (count - 1)).coerceIn(0, count - 1)
+    contentDescription = name
+    stateDescription = said(at)
+    progressBarRangeInfo = ProgressBarRangeInfo(at.toFloat(), 0f..(count - 1).toFloat(), steps = (count - 2).coerceAtLeast(0))
+    setProgress { target ->
+        onPick(ChartPoints.step(at, target, count))
+        true
+    }
+}.testTag(CHART_PLOT_TAG)
 
 /** What a screen reader calls such a plot, or a calendar of dots, when the chart has no label and the card no name. */
 internal const val POINTS = "Points"
@@ -198,16 +221,7 @@ internal fun ChartBody(spec: WidgetSpec.Chart, box: WidgetSizes.Box) {
                 }
                 // For a screen reader the plot is an adjustable item: a step up or down picks the next or the
                 // previous point, and it says the point picked, the latest at first ([ChartPoints.said]).
-                val steps = if (!pickable) Modifier else Modifier.semantics(mergeDescendants = true) {
-                    val at = (picked ?: (slots - 1)).coerceIn(0, slots - 1)
-                    contentDescription = label ?: POINTS
-                    stateDescription = ChartPoints.said(spec, at)
-                    progressBarRangeInfo = ProgressBarRangeInfo(at.toFloat(), 0f..(slots - 1).toFloat(), steps = (slots - 2).coerceAtLeast(0))
-                    setProgress { target ->
-                        picked = ChartPoints.step(at, target, slots)
-                        true
-                    }
-                }.testTag(CHART_PLOT_TAG)
+                val steps = if (!pickable) Modifier else Modifier.pointSteps(slots, { picked }, label ?: POINTS, { ChartPoints.said(spec, it) }) { picked = it }
                 Plot(
                     spec.points,
                     bars,
