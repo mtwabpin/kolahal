@@ -1,7 +1,6 @@
 -- ip.lua — your public IP address (api.ipify.org, no API key).
 -- @command
 -- @desc Public IP address; long-press the line to copy it
--- @connects api.ipify.org
 -- @usage
 -- @title Public IP
 -- @icon globe
@@ -10,6 +9,9 @@
 -- @requires 0.5.0
 -- @every 30m
 -- @notify
+-- @connects api.ipify.org
+-- @service ipify
+-- @content data
 --
 -- As a command it prints your IP. On a timer it logs and notifies only when the IP changes
 -- (handy for spotting VPN drops), and stays quiet otherwise, also when there is no network.
