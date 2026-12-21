@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:38]
+// LAST_UPDATED: [2026-12-21 Mon 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -307,14 +307,14 @@ class SystemCommands(
         val pages = GuiScreens.pagePlugins(plugins, offered)
         if (other == null && asked != null && offered.none { it.name == asked }) {
             pages.firstOrNull { it.name.lowercase() == asked }?.let { script ->
-                if (!script.enabled) return fix("${script.name} is off\nTap to turn it on", "plugin on ${script.name}")
+                if (!script.enabled) return pluginOff(script.name)
                 // With no words, the page that is ready shows, or the run takes the `@page` line's words.
                 ui.openPluginPage(script.name, args.drop(1).joinToString(" "))
                 return
             }
             // Its page switched off: it runs as a typed command does, so page.show gets false and it writes to the log.
             plugins.firstOrNull { s -> !s.pageOn && s.name.lowercase() == asked && ScriptMeta.page(s.code) != null }?.let { script ->
-                if (!script.enabled) return fix("${script.name} is off\nTap to turn it on", "plugin on ${script.name}")
+                if (!script.enabled) return pluginOff(script.name)
                 val words = args.drop(1).ifEmpty { FormRuns.words(ScriptMeta.page(script.code).orEmpty()) }
                 ScriptScheduler.runNow(context, script, words)
                 return

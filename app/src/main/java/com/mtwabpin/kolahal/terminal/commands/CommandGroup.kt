@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:38]
+// LAST_UPDATED: [2026-12-21 Mon 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -39,6 +39,9 @@ abstract class CommandGroup(protected val context: Context) {
     /** There is no shader [name]: the line says what lists them, and Copy gives that command. */
     protected fun noShader(name: String) =
         error("No shader '$name'\n'shader' lists them", LogContext.of(LogContext.COPY to "shader"))
+
+    /** The plugin [name] is off: a tap turns it on. */
+    protected fun pluginOff(name: String) = fix("$name is off\nTap to turn it on", "plugin on $name")
 
     /**
      * The typed line being run named an app of [profile]. When that is a private space, the line is

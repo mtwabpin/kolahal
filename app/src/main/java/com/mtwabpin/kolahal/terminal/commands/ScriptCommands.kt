@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 10:19]
+// LAST_UPDATED: [2026-12-21 Mon 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -55,7 +55,7 @@ class ScriptCommands(
         val script = scripts.byName(name)?.takeIf { ScriptMeta.isCommand(it.code) } ?: return null
         // A script that is off (for example, an import not reviewed yet) doesn't run by its name.
         if (!script.enabled) {
-            fix("${script.name} is off\nTap to turn it on", "plugin on ${script.name}")
+            pluginOff(script.name)
             return Unit
         }
         // A typed command writes to the log in either style: page.show gets false. `gui <name>` opens the page.
