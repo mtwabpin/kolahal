@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:42]
+// LAST_UPDATED: [2026-12-21 Mon 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -13,6 +13,7 @@ import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.productivity.Agenda
 import com.mtwabpin.kolahal.productivity.AgendaEvent
 import com.mtwabpin.kolahal.script.FormRequest
+import com.mtwabpin.kolahal.script.FormRuns
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.script.ScriptScheduler
 import com.mtwabpin.kolahal.widgets.WidgetRef
@@ -288,7 +289,7 @@ class WidgetActions internal constructor(
                         ScriptScheduler.runNow(
                             context,
                             s,
-                            words(args),
+                            FormRuns.words(args),
                             event(tap.label, ref.id),
                             // The widgets page is GUI in both styles, so its taps may open the plugin's page.
                             page = true,
@@ -369,10 +370,6 @@ class WidgetActions internal constructor(
     override fun ownShown(id: String) = ownData.shown(id)
 
     companion object {
-        /** The arguments of a tap, split at spaces, as a line button's are. */
-        internal fun words(args: String): List<String> =
-            args.split(Regex("\\s+")).filter { it.isNotEmpty() }
-
         /**
          * Whether a [tap] that runs the plugin turns home to the log: with `page = "log"`, and with
          * `page = "plugin"` when its page doesn't open. [openPage] opens the page, and says whether it did.

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 17:01]
+// LAST_UPDATED: [2026-12-21 Mon 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -56,6 +56,9 @@ class FormRunsOutcomeTest {
         )
         assertEquals(listOf("add", "to", "list"), FormRuns.words(request.args))
         assertEquals(emptyList<String>(), FormRuns.words(""))
+        // A tap on a card, a page's tap and `gui <plugin>` split their args so too.
+        assertEquals(listOf("add", "1"), FormRuns.words("add 1"))
+        assertEquals(listOf("add", "1"), FormRuns.words("  add \t 1 "))
         assertEquals(
             mapOf("name" to "action", "label" to "Add a thing", "widget" to "w1", "instance" to 2, "values" to mapOf("what" to "milk")),
             FormRuns.event(request, mapOf("what" to "milk")),

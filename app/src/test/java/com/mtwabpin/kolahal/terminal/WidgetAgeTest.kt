@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 19:00]
+// LAST_UPDATED: [2026-12-21 Mon 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -134,13 +134,6 @@ class WidgetAgeTest {
         assertEquals(7L, WidgetAge.last(setAt = 3, triedAt = 7))
         assertEquals(7L, WidgetAge.last(setAt = 7, triedAt = 0))
         assertEquals(0L, WidgetAge.last(setAt = 0, triedAt = 0))
-    }
-
-    @Test
-    fun aTapsArgumentsAreSplitAtSpaces() {
-        assertEquals(listOf("add", "1"), WidgetActions.words("add 1"))
-        assertEquals(listOf("add", "1"), WidgetActions.words("  add \t 1 "))
-        assertEquals(emptyList<String>(), WidgetActions.words(""))
     }
 
     @Test
