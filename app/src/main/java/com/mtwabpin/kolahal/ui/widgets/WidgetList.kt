@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 20:22]
+// LAST_UPDATED: [2026-12-21 Mon 20:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -234,10 +234,11 @@ internal fun nameShown(): Boolean = LocalUntitled.current != null || LocalCardBu
 
 /**
  * A list whose rows may be as low as this with the card's name hidden, in dp, where a tap row is
- * [TAP_ROW_DP]: the name's room goes to the rows, and a 2x2 Todos shows four. The rows touch, so a
- * whole row is still its tap.
+ * [TAP_ROW_DP]: the name's room goes to the rows, and a 2x2 Todos shows four (at 36 dp, with the
+ * "+3 more" line under them, the fourth just missed). The rows share the room and touch, so a whole
+ * row is still its tap.
  */
-internal const val NAMELESS_ROW_DP = 36
+internal const val NAMELESS_ROW_DP = 34
 
 /** From this width a list is wide, in dp: there "+3 more" ends its last row, not a line of its own. */
 internal const val WIDE_LIST_DP = 200
