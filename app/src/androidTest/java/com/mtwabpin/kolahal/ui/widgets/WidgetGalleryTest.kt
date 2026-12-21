@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-18 Fri 16:06]
+// LAST_UPDATED: [2026-12-21 Mon 20:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -59,6 +59,7 @@ import com.mtwabpin.kolahal.widgets.WidgetJson
 import com.mtwabpin.kolahal.widgets.WidgetKind
 import com.mtwabpin.kolahal.widgets.WidgetLayout
 import com.mtwabpin.kolahal.widgets.WidgetLook
+import com.mtwabpin.kolahal.widgets.WidgetParts
 import com.mtwabpin.kolahal.widgets.WidgetPlacement
 import com.mtwabpin.kolahal.widgets.WidgetShape
 import com.mtwabpin.kolahal.widgets.WidgetSize
@@ -150,6 +151,9 @@ class WidgetGalleryTest {
      * With [body] the card is one of Kolahal's own in a look of its own (Next, Stack): [spec] is
      * then only what it says.
      * With [color] the card has that color chosen for it in Arrange widgets ([LocalChosenColor]).
+     * With [hidden] the card hides those parts, as its settings page does ([LocalHiddenParts]): a
+     * `-noname` shot has its name hidden. With [add] an empty card has its button ([LocalEmptyAdd]),
+     * as Kolahal's own Todos and Reminders cards have it where they take taps.
      */
     private data class Shot(
         val name: String,
@@ -165,6 +169,8 @@ class WidgetGalleryTest {
         val color: ColorRole? = null,
         /** The Todos card's rows have dots ([DoneMark.DOT]); a plugin's list has checkboxes. */
         val doneMark: DoneMark = DoneMark.CHECK,
+        val hidden: Set<String> = emptySet(),
+        val add: String? = null,
     ) {
         val file get() = "$prefix-$name-${size.id}.png"
     }
@@ -345,6 +351,8 @@ class WidgetGalleryTest {
                             LocalBattery provides shot.battery,
                             LocalChosenColor provides shot.color,
                             LocalDoneMark provides shot.doneMark,
+                            LocalHiddenParts provides shot.hidden,
+                            LocalEmptyAdd provides shot.add?.let { EmptyAdd(it) {} },
                             // A shot with a cover shows it on play or pause, not the default None.
                             LocalAlbumArt provides AlbumArt.BUTTON
                         ) {
@@ -1176,6 +1184,38 @@ class WidgetGalleryTest {
             Shortcut("todo", "todo", "check"),
             Shortcut("maps", "maps", "pin")
         )
+        val releases = WidgetSpec.Rows(
+            base("Releases", "code", ColorRole.LINK),
+            listOf(
+                Triple("neovim/neovim", "3 days ago", "v0.11.4"),
+                Triple("junegunn/fzf", "1 week ago", "v0.65"),
+                Triple("lua/lua", "2 weeks ago", "v5.4.8")
+            )
+                .mapIndexed { i, (repo, age, tag) ->
+                    WidgetSpec.Row(
+                        repo,
+                        age,
+                        tag,
+                        tap = link(i)
+                    )
+                },
+        )
+        val noMatch = WidgetSpec.Rows(
+            base(icon = "cricket", color = ColorRole.GOOD),
+            emptyList(),
+            empty = "No live match",
+            emptyDetail = "Next: India v Australia · Sat 14:00",
+        )
+        val unlocks = WidgetSpec.Chart(
+            base("Unlocks", "unlock", ColorRole.INFO),
+            week,
+            style = "bars",
+            min = 0f,
+            max = 71f,
+            value = "46",
+            label = "unlocks today",
+            labels = ago
+        )
         return listOf(
             Shot("weather", WidgetSize.S2X1, "Tokyo", weather),
             Shot("weather", WidgetSize.S1X1, "Tokyo", weather),
@@ -1242,19 +1282,7 @@ class WidgetGalleryTest {
                 BatteryCards.spec(low),
                 battery = low
             ),
-            Shot(
-                "unlocks", WidgetSize.S2X2, "Unlocks",
-                WidgetSpec.Chart(
-                    base("Unlocks", "unlock", ColorRole.INFO),
-                    week,
-                    style = "bars",
-                    min = 0f,
-                    max = 71f,
-                    value = "46",
-                    label = "unlocks today",
-                    labels = ago
-                ),
-            ),
+            Shot("unlocks", WidgetSize.S2X2, "Unlocks", unlocks),
             Shot(
                 "webnumber", WidgetSize.S2X1, "Living room",
                 WidgetSpec.Stat(
@@ -1413,25 +1441,7 @@ class WidgetGalleryTest {
                         "GBP" to "0.79"
                     ).map { (to, rate) -> WidgetSpec.Row(to, trailing = rate) }),
             ),
-            Shot(
-                "releases", WidgetSize.S4X2, "Releases",
-                WidgetSpec.Rows(
-                    base("Releases", "code", ColorRole.LINK),
-                    listOf(
-                        Triple("neovim/neovim", "3 days ago", "v0.11.4"),
-                        Triple("junegunn/fzf", "1 week ago", "v0.65"),
-                        Triple("lua/lua", "2 weeks ago", "v5.4.8")
-                    )
-                        .mapIndexed { i, (repo, age, tag) ->
-                            WidgetSpec.Row(
-                                repo,
-                                age,
-                                tag,
-                                tap = link(i)
-                            )
-                        },
-                ),
-            ),
+            Shot("releases", WidgetSize.S4X2, "Releases", releases),
             Shot(
                 "livescore", WidgetSize.S4X1, "Live cricket",
                 // As cricket.js writes a chase: the runs against the target as the bar.
@@ -1459,6 +1469,62 @@ class WidgetGalleryTest {
                 ),
                 inView = true,
             ),
+            // With the name hidden on the card's settings page: the rows start at the top, and more show.
+            // The lists have a row more than their named shots, so the one more is seen.
+            Shot(
+                "todos-noname",
+                WidgetSize.S2X2,
+                "Todos",
+                OwnCards.todos(todos.mapIndexed { i, text -> Todo(i + 1L, text, done = false) }),
+                doneMark = DoneMark.DOT,
+                hidden = setOf(WidgetParts.NAME),
+            ),
+            Shot(
+                "releases-noname", WidgetSize.S4X2, "Releases",
+                releases.copy(items = releases.items + WidgetSpec.Row("sharkdp/bat", "3 weeks ago", "v0.25.0", tap = link(3))),
+                hidden = setOf(WidgetParts.NAME),
+            ),
+            Shot(
+                "reminders-noname",
+                WidgetSize.S2X2,
+                "Reminders",
+                OwnCards.reminders(reminders + Reminder(4, at(4, 18, 0) * 1000, "Renew insurance"), nowMs, zone, clock24 = true),
+                hidden = setOf(WidgetParts.NAME),
+            ),
+            Shot("agenda-noname", WidgetSize.S4X2, "Agenda", agenda, hidden = setOf(WidgetParts.NAME)),
+            Shot("unlocks-noname", WidgetSize.S2X2, "Unlocks", unlocks, hidden = setOf(WidgetParts.NAME)),
+            // Empty cards: the card's icon and its words, and Add todo or Add reminder on Kolahal's own.
+            Shot(
+                "todos-empty", WidgetSize.S2X2, "Todos", OwnCards.todos(emptyList()),
+                doneMark = DoneMark.DOT,
+                add = OwnCards.ADD_TODO,
+            ),
+            Shot(
+                "reminders-empty", WidgetSize.S2X2, "Reminders",
+                OwnCards.reminders(emptyList(), nowMs, zone, clock24 = true),
+                add = OwnCards.ADD_REMINDER,
+            ),
+            Shot(
+                "agenda-empty", WidgetSize.S4X2, "Agenda",
+                OwnCards.agenda(
+                    emptyList(),
+                    zone,
+                    today.atStartOfDay(zone).toInstant().toEpochMilli(),
+                    ProductivityCommands.DEFAULT_AGENDA_DAYS
+                ),
+            ),
+            Shot(
+                "releases-empty", WidgetSize.S4X2, "Releases",
+                WidgetSpec.Rows(base("Releases", "code", ColorRole.LINK), emptyList(), empty = "No releases yet"),
+            ),
+            // No `empty`: the card says "Nothing to show".
+            Shot(
+                "unused-empty", WidgetSize.S4X2, "Unused apps",
+                WidgetSpec.Rows(base("Unused apps", "moon"), emptyList()),
+            ),
+            // As cricket.js and football.js write a day with no match: an empty list with the next one under its words.
+            Shot("livescore-empty", WidgetSize.S4X1, "Live cricket", noMatch),
+            Shot("livescore-empty", WidgetSize.S2X2, "Live cricket", noMatch),
         )
     }
 
