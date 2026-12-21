@@ -466,7 +466,8 @@ private fun SplitGauge(spec: WidgetSpec.Progress, box: WidgetSizes.Box, color: C
 
 /**
  * Shape's gauge in a card that is the clover ([LocalCardShaped]), or the shape chosen for it: the
- * dial inside the shape, clear of its leaves or points, with the word under it in a 2×2.
+ * dial inside the shape, clear of its leaves or points; a 2×2 has the unit under the value and the
+ * word under the dial.
  */
 @Composable
 private fun ShapedGauge(spec: WidgetSpec.Progress, box: WidgetSizes.Box, color: Color) {
@@ -480,11 +481,13 @@ private fun ShapedGauge(spec: WidgetSpec.Progress, box: WidgetSizes.Box, color: 
                 .padding(maxWidth * (0.18f + extra)),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            // A 2×2 has the unit under the value ("US AQI"), as the other looks do.
             GaugeDial(
                 spec, color, fill, ROUND_SWEEP,
                 Modifier
                     .weight(1f)
-                    .fillMaxWidth()
+                    .fillMaxWidth(),
+                unit = box == WidgetSizes.Box.LARGE
             )
             if (box == WidgetSizes.Box.LARGE) spec.label?.let {
                 GaugeWord(it, c.content, MaterialTheme.typography.labelLarge)

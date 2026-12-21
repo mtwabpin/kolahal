@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 10:30]
+// LAST_UPDATED: [2026-12-21 Mon 22:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -20,11 +20,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -493,35 +495,100 @@ private fun SplitStat(spec: WidgetSpec.Stat, box: WidgetSizes.Box) {
     }
 }
 
-/** A stat's label and the card's title on one line: "Sunny · Tokyo". A [target] follows the label: "Steps of 8,000 · Tokyo". */
+/** A stat's label with its [target] after it: "Steps of 8,000". Shape writes the card's name after this ([DetailAndName]). */
 @Composable
-private fun labelAndTitle(label: String?, title: String?, target: String? = null): AnnotatedString? {
+private fun labelAndTarget(label: String?, target: String? = null): AnnotatedString? {
     val words = target?.let(StatTarget::words)
-    val styled = label?.let { cardText(it) }.let {
+    return label?.let { cardText(it) }.let {
         when {
             words == null -> it
             it == null -> AnnotatedString(words)
             else -> it + AnnotatedString(" $words")
         }
     }
-    return when {
-        styled != null && title != null -> styled + AnnotatedString(" · $title")
-        styled != null -> styled
-        else -> title?.let(::AnnotatedString)
+}
+
+/**
+ * Where Shape's line of a detail and a name breaks ([DetailAndName]): "Sunny · Tokyo" on one line
+ * where that [fits], else the detail over the name, so no line starts or ends at the dot and the
+ * name is never cut for the detail. Either alone is the one line. Pure, so it is unit tested.
+ */
+internal object DotJoin {
+    const val DOT = " · "
+
+    fun lines(detail: AnnotatedString?, name: String?, fits: (AnnotatedString) -> Boolean): List<AnnotatedString> {
+        if (detail == null) return listOfNotNull(name?.let(::AnnotatedString))
+        if (name == null) return listOf(detail)
+        val joined = detail + AnnotatedString("$DOT$name")
+        return if (fits(joined)) listOf(joined) else listOf(detail, AnnotatedString(name))
+    }
+}
+
+/**
+ * Shape's line of a [detail] and a [name] (a stat's label and the card's name, a countdown's label
+ * and its moment): joined with " · " where both fit on one line, else the detail over the name
+ * ([DotJoin]). It takes [maxLines] at the most, and two where it stacks: the name keeps one line,
+ * the detail the rest. With [fitted] the detail gets smaller to fit its lines ([FittedLines]). The
+ * Shape look's stat, wide and in a cookie, and its wide countdown.
+ */
+@Composable
+internal fun DetailAndName(
+    detail: AnnotatedString?,
+    name: String?,
+    style: TextStyle,
+    color: Color,
+    modifier: Modifier = Modifier,
+    maxLines: Int = 1,
+    fitted: Boolean = false,
+    textAlign: TextAlign = TextAlign.Unspecified,
+) {
+    val part: @Composable (AnnotatedString, Int, Boolean) -> Unit = { text, lines, fit ->
+        if (fit) FittedLines(text, style, color, maxLines = lines, textAlign = textAlign)
+        else Text(
+            text,
+            style = style,
+            color = color,
+            maxLines = lines,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = textAlign
+        )
+    }
+    if (detail == null || name == null) {
+        val only = DotJoin.lines(detail, name) { true }.firstOrNull() ?: return
+        Box(modifier) { part(only, maxLines, fitted) }
+        return
+    }
+    val measurer = rememberTextMeasurer()
+    BoxWithConstraints(modifier) {
+        val room = constraints.maxWidth
+        val lines = remember(detail, name, style, room, measurer) {
+            DotJoin.lines(detail, name) { measurer.measure(it, style, maxLines = 1, softWrap = false).size.width <= room }
+        }
+        Column(
+            horizontalAlignment = if (textAlign == TextAlign.Center) Alignment.CenterHorizontally else Alignment.Start
+        ) {
+            if (lines.size == 1) part(lines[0], 1, false)
+            else {
+                part(lines[0], (maxLines - 1).coerceAtLeast(1), fitted)
+                part(lines[1], 1, false)
+            }
+        }
     }
 }
 
 /**
  * Shape's stat in a card that is a cookie: the icon, the value, and "Sunny · Tokyo", with a target
- * after the label ("Steps of 8,000 · Tokyo"). A small card has the value and the label. It has no
- * badge: the card is one shape.
+ * after the label ("Steps of 8,000 · Tokyo"); where that is too long for one line, the label over
+ * the name ([DetailAndName]). A small card has the value and the label. It has no badge: the card
+ * is one shape.
  */
 @Composable
 private fun ShapedStat(spec: WidgetSpec.Stat, box: WidgetSizes.Box) {
     val type = MaterialTheme.typography
     val role = roleColor(spec.base)
     val small = box == WidgetSizes.Box.SMALL
-    val line = labelAndTitle(spec.label, LocalUntitled.current.takeIf { !small }, spec.target.takeIf { !small })
+    val detail = labelAndTarget(spec.label, spec.target.takeIf { !small })
+    val name = LocalUntitled.current.takeIf { !small }
     ShapeLines {
         if (!small) spec.base.icon?.let { WidgetIconText(it, type.titleMedium, role, size = 22.dp) }
         RollingBigText(
@@ -529,26 +596,25 @@ private fun ShapedStat(spec: WidgetSpec.Stat, box: WidgetSizes.Box) {
             if (small) type.titleLarge else type.displayMedium.copy(fontSize = 46.sp)
         )
         val ink = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f)
-        line?.let {
-            // In a large shape a long line takes the room left under the value, smaller to fit.
-            if (small) Text(
-                it,
-                style = type.labelMedium,
-                color = ink,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center
-            )
-            else FittedLines(it, type.labelMedium, ink, maxLines = LARGE_LABEL_LINES, textAlign = TextAlign.Center)
-        }
+        // In a large shape a long line takes the room left under the value, smaller to fit.
+        DetailAndName(
+            detail,
+            name,
+            type.labelMedium,
+            ink,
+            maxLines = if (small) 1 else LARGE_LABEL_LINES,
+            fitted = !small,
+            textAlign = TextAlign.Center
+        )
     }
 }
 
 /**
  * Shape's stat in a wide card: the value in a cookie (or the shape chosen for the card, [cardShape]),
- * and beside it "Sunny · Tokyo" over the smaller values. A target follows the label ("Steps of 8,000 ·
- * Tokyo"); past it the bar has its mark ([StatBar]), and a large card writes the share under it
- * ([TargetShare]). Shape has no badge.
+ * and beside it "Sunny · Tokyo" over the smaller values; where that is too long for one line, the
+ * label over the name ([DetailAndName]). A target follows the label ("Steps of 8,000 · Tokyo"); past
+ * it the bar has its mark ([StatBar]), and a large card writes the share under it ([TargetShare]).
+ * Shape has no badge.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -556,7 +622,8 @@ private fun ShapeBesideStat(spec: WidgetSpec.Stat, box: WidgetSizes.Box) {
     val type = MaterialTheme.typography
     val role = roleColor(spec.base)
     val c = lookColors(WidgetLook.SHAPE, role)
-    val head = labelAndTitle(spec.label, LocalUntitled.current, spec.target)
+    val detail = labelAndTarget(spec.label, spec.target)
+    val name = LocalUntitled.current
     val more = spec.more.joinToString(" · ") { smallLine(it) }
     val large = box == WidgetSizes.Box.LARGE
     BesideShape(cardShape(), c.shapeFill, inShape = { side ->
@@ -566,17 +633,19 @@ private fun ShapeBesideStat(spec: WidgetSpec.Stat, box: WidgetSizes.Box) {
             Modifier.padding(horizontal = side / 7)
         )
     }) {
-        head?.let {
-            // A large card's long line wraps, smaller to fit.
-            if (large) FittedLines(it, type.titleSmallEmphasized, c.content, maxLines = LARGE_LABEL_LINES)
-            else Text(
-                it,
-                style = type.titleSmallEmphasized,
-                color = c.content,
-                maxLines = if (more.isEmpty()) 2 else 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
+        // A large card's long line wraps, smaller to fit.
+        DetailAndName(
+            detail,
+            name,
+            type.titleSmallEmphasized,
+            c.content,
+            maxLines = when {
+                large -> LARGE_LABEL_LINES
+                more.isEmpty() -> 2
+                else -> 1
+            },
+            fitted = large
+        )
         if (more.isNotEmpty()) Text(
             more,
             style = type.bodySmall,

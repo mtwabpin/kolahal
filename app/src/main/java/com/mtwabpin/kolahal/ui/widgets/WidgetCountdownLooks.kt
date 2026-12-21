@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-28 Sat 00:44]
+// LAST_UPDATED: [2026-12-21 Mon 22:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -34,6 +34,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -534,14 +535,14 @@ private fun ShapeBesideCountdown(
                 }
             }
         } else {
-            val words = listOfNotNull(spec.label, moment).joinToString(" · ")
-            if (words.isNotEmpty()) Text(
-                words,
-                style = type.bodySmall,
-                color = c.muted,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 3.dp)
+            // "to 27 January · 27 Jan 2027" where it fits on one line, else the label over the moment.
+            DetailAndName(
+                spec.label?.let(::AnnotatedString),
+                moment,
+                type.bodySmall,
+                c.muted,
+                Modifier.padding(top = 3.dp),
+                maxLines = 2
             )
         }
     }
