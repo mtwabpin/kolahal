@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 11:37]
+// LAST_UPDATED: [2026-12-21 Mon 16:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -33,7 +33,9 @@ class HelpTest {
     private fun help(): List<LogEntry> = commands.lines("help")
 
     /** The commands `help` lists in the home style the test runs in ([TtyCommands]). */
+    // Help leaves out a command that is off until turned on (`t`), as it is here.
     private fun offered() = TtyCommands.offered(HomeStyles.ttyNow(Config.get(context)))
+        .filter { it.name !in com.mtwabpin.kolahal.commands.CommandsOff.UNTIL_ON }
 
     /** The left column holds only the name; what it does and its arguments are beside it, the arguments muted under. */
     @Test

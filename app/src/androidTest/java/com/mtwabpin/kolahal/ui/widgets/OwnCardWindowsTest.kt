@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 11:03]
+// LAST_UPDATED: [2026-12-21 Mon 16:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -143,8 +143,8 @@ class OwnCardWindowsTest {
         val row = inCard(WidgetSource.TODOS) and hasText("Water the plants $token") and hasClickAction()
         compose.waitForNode(row)
 
-        // A tap on the row ticks the todo, and opens nothing.
-        compose.onNode(row).performClick()
+        // A tap on the row's dot, at its start, ticks the todo, and opens nothing (its words open the todo).
+        compose.onNode(row).performTouchInput { click(Offset(20.dp.toPx(), centerY)) }
         waitUntil("the todo ticked") { todos.all().single { it.id == id }.done }
         assertEquals(0, opened.hits)
         assertTrue(events.none { it is UiEvent.OpenWindow })

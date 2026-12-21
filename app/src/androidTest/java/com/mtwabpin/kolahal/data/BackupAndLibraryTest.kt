@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:38]
+// LAST_UPDATED: [2026-12-21 Mon 16:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -720,7 +720,7 @@ class BackupAndLibraryTest {
                     it
                 ) == null
             }
-        assertNotNull(com.mtwabpin.kolahal.script.ScriptNames.clash(context, name))
+        assertNotNull(com.mtwabpin.kolahal.script.ScriptNames.appNamed(context, name))
         val file = File(context.cacheDir, "kolahal-backup-app-name.json")
         try {
             scripts.create(name, ScriptLang.LUA, "return 1")
@@ -1129,7 +1129,8 @@ class BackupAndLibraryTest {
             @Suppress("UNCHECKED_CAST") val tables =
                 (data["tables"] as Map<String, Any?>).toMutableMap()
             tables["notes"] = (tables["notes"] as List<*>) + listOf(
-                mapOf("text" to "bknote-b64", "created" to System.currentTimeMillis(), "pinned" to mapOf("base64" to "!!")),
+                // One character is no base64 at all: Android's decoder skips letters outside its alphabet, so "!!" would be an empty value.
+                mapOf("text" to "bknote-b64", "created" to System.currentTimeMillis(), "pinned" to mapOf("base64" to "A")),
             )
             data["tables"] = tables
             // The preferences come in after the tables.
