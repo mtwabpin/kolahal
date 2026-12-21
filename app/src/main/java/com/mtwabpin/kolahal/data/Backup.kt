@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:40]
+// LAST_UPDATED: [2026-12-21 Mon 14:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -338,6 +338,11 @@ class Backup(private val context: Context) {
         }
         if (data != null) {
             FullBackup.importScriptStores(context, data)
+            // The backup's reminders whose time has passed don't all go off now: Past, or their next time.
+            Quietly.run(
+                context,
+                "Filing past reminders"
+            ) { com.mtwabpin.kolahal.productivity.ReminderScheduler.passRestored(context) }
             // Home restarts after this and does them again; a failure is logged either way.
             Quietly.run(
                 context,

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 11:27]
+// LAST_UPDATED: [2026-12-21 Mon 14:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -27,7 +27,8 @@ import java.time.ZoneId
 /**
  * A reminder firing: a rule it can't read must not take the app down, at this start or the next.
  * One that fires once is kept in the history (Past), as is one whose rule can't be read; one that
- * repeats is not. Done and Snooze on the notification mark it handled.
+ * repeats is not. Done and Snooze on the notification mark it handled. After a restore, one whose
+ * time passed doesn't go off.
  */
 @RunWith(AndroidJUnit4::class)
 class ReminderFiringTest {
@@ -132,6 +133,31 @@ class ReminderFiringTest {
         fire(r.id)
         waitUntil("moved on") { store.byId(r.id)!!.at > System.currentTimeMillis() }
         assertEquals(LocalTime.of(2, 30), localTime(store.byId(r.id)!!.at))
+    }
+
+    /**
+     * After a restore ([ReminderScheduler.passRestored]): one that fires once and whose time had
+     * passed goes to Past at its own time, not handled, without going off; one that repeats moves to
+     * its next time; one still ahead stays. The times are in 1970, so the phone's own are left alone.
+     */
+    @Test
+    fun aRestoreFilesThePassedOnesWithoutSettingThemOff() {
+        val now = 100_000_000L
+        val once = store.add(5_000L, "firing-restored")
+        val daily = store.add(5_000L, "firing-restored-daily", "day", "09:00")
+        val ahead = store.add(now + 3_600_000L, "firing-restored-ahead")
+        ReminderScheduler.passRestored(context, now)
+        assertNull(store.byId(once.id))
+        val p = store.past().single { it.reminder == once.id }
+        assertEquals(5_000L, p.at)
+        assertFalse(p.handled)
+        val next = store.byId(daily.id)!!
+        assertTrue("next at ${next.at}", next.at > now)
+        assertEquals(LocalTime.of(9, 0), localTime(next.at))
+        assertTrue(store.past().none { it.reminder == daily.id })
+        assertEquals(ahead, store.byId(ahead.id))
+        // Nothing went off: no notification's log line.
+        assertTrue(logs.recent(50).none { it.id > logLines.start && it.text.startsWith("Reminder: firing-restored") })
     }
 
     /**

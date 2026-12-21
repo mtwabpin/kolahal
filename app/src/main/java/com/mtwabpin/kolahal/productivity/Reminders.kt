@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:59]
+// LAST_UPDATED: [2026-12-21 Mon 14:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -87,6 +87,28 @@ object ReminderScheduler {
         }
         ReminderStore.get(context).all().sortedBy { it.at }.take(MAX_ALARMS)
             .forEach { schedule(context, it) }
+    }
+
+    /**
+     * After a backup is restored, before [rescheduleAll]: a reminder whose time passed before [now]
+     * doesn't go off at once. One that fires once goes to Past at its own time, not handled, with
+     * no notification; one that repeats moves to its next time after [now]. One whose repeat rule
+     * can't be read goes to Past, as it would when it went off.
+     */
+    fun passRestored(context: Context, now: Long = System.currentTimeMillis()) {
+        val store = ReminderStore.get(context)
+        val zone = ZoneId.systemDefault()
+        val after = LocalDateTime.ofInstant(Instant.ofEpochMilli(now), zone)
+        for (r in store.all()) {
+            if (r.at > now) continue
+            val time = timeOf(r, Instant.ofEpochMilli(r.at).atZone(zone).toLocalDateTime())
+            val next = r.repeat?.let { rule ->
+                runCatching { Repeat.next(rule, time, after).atZone(zone).toInstant().toEpochMilli() }.getOrNull()
+            }
+            // A reminder set before 0.4.12 keeps the time it was set for, as when it goes off.
+            if (next == null) store.moveToPast(r, at = r.at)
+            else store.setAt(r.id, next, if (r.time == null) time.toString() else null)
+        }
     }
 
     /** Well below Android's limit of 500 alarms per app. */
