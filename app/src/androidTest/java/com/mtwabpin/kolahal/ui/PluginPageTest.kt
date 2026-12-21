@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 08:31]
+// LAST_UPDATED: [2026-12-21 Mon 13:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -233,6 +233,25 @@ class PluginPageTest {
                 compose.onAllNodesWithText("Owner plugin · Keys").fetchSemanticsNodes().isNotEmpty()
             }
             assertTrue("the page keeps its own title", compose.onAllNodesWithText("Settings").fetchSemanticsNodes().isNotEmpty())
+        }
+    }
+
+    /**
+     * A plugin whose `@title` is "Settings", on a page titled "Settings" with no subtitle, is named
+     * under the title by its file name, which the plugin can't make one of Kolahal's.
+     */
+    @Test
+    fun aPageTitledAsItsPluginSaysItsFile() {
+        script(
+            "ppsettings",
+            "-- @command\n-- @title Settings\n-- @page\npage.show{ title = 'Settings', cards = { { kind = 'stat', title = 'Saved', value = 1 } } }",
+        )
+        home { vm ->
+            vm.runCommand("gui ppsettings")
+            resumed(PagesActivity::class.java)
+            waitUntil("the page names its plugin's file", 30_000) {
+                compose.onAllNodesWithText("ppsettings").fetchSemanticsNodes().isNotEmpty()
+            }
         }
     }
 

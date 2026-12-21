@@ -969,8 +969,9 @@ in the pages' window. The plugin runs in =:script= and never draws; its page tra
    for no longer than =RUN_LIMIT_MS=; a page still loading then says the plugin stopped.
 5. *On screen.* =Navigation.openPluginPage= keeps the page (=pluginPage=) and opens
    =Screen.PLUGIN_PAGE= in the pages' window; =PageContent= draws it with [[src:ui/widgets/PluginPageScreen.kt::internal fun PluginPageScreen][PluginPageScreen]]: the
-   top bar, whose line under the title starts with the plugin's title ([[src:ui/widgets/PluginPageScreen.kt::internal object PluginOwner][PluginOwner]], words the
-   plugin can't set; a form that a page or a widget opened names it too), the views, the cards
+   top bar, whose line under the title starts with the plugin's title ([[src:ui/widgets/PluginPageScreen.kt::internal object PluginOwner][PluginOwner]], or its file
+   name, which the plugin can't make one of Kolahal's, when the page is titled as the plugin; a form
+   that a page or a widget opened names it too), the views, the cards
    ([[src:ui/widgets/PluginPageScreen.kt::private fun PageCards(][PageCards]], with =WidgetCard=), and the row of buttons. For a screen reader the page's title is
    a heading that no card repeats, and the page a tap's run showed is said once, through a live
    region ([[src:ui/widgets/PluginPageScreen.kt::internal object PageSaid][PageSaid]]).

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 09:26]
+// LAST_UPDATED: [2026-12-21 Mon 13:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -157,9 +157,10 @@ internal object PageSaid {
 /**
  * A plugin's page ([Screen.PLUGIN_PAGE][com.mtwabpin.kolahal.terminal.Screen.PLUGIN_PAGE]), in the
  * pages' window: what `page.show` gave ([com.mtwabpin.kolahal.widgets.PluginPage]).
- * - The top bar has Back, the page's title and, under it, the plugin's title, which the plugin can't
- *   set, before the page's subtitle ([PluginOwner.subtitle]); a page titled as its plugin, without a
- *   subtitle, has no line there until it is old. While the first run loads, the title is the plugin's. The bar folds as the cards scroll, and starts folded in a window under
+ * - The top bar has Back, the page's title and, under it, the plugin's title, before the page's
+ *   subtitle ([PluginOwner.subtitle]); a page titled as its plugin's title has the plugin's file name
+ *   there, which the plugin can't make one of Kolahal's, and one that reads as that name too, without
+ *   a subtitle, has no line there until it is old. While the first run loads, the title is the plugin's. The bar folds as the cards scroll, and starts folded in a window under
  *   [SHORT_WINDOW] high (a phone on its side). Open, its subtitle line may take two lines ([PageSubtitle]).
  * - The column of cards and the row of buttons are [PAGE_WIDTH] wide at most, in the middle of a
  *   wider window.
@@ -309,9 +310,9 @@ private fun PluginPageBody(vm: TerminalViewModel, state: PluginPageState?, snack
     val turns = rememberUpdatedState(turn)
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val swipes = remember(turns, rtl) { Modifier.tabSwipes(rtl) { turns.value } }
-    // The line under the title: none for a page titled as its plugin without a subtitle, until it is old
-    // and says its age ([PluginOwner.subtitle]).
-    val owned = page?.let { PluginOwner.subtitle(plugin, it.title, it.subtitle) }
+    // The line under the title: none for a page titled as its plugin's title and file name without a
+    // subtitle, until it is old and says its age ([PluginOwner.subtitle]).
+    val owned = if (state != null && page != null) PluginOwner.subtitle(plugin, page.title, page.subtitle, state.script) else null
     val aged = if (state != null && page != null && owned == null) rememberOld(state) else false
     // The page's views, null for none; what they showed last while they go.
     val views = page?.views?.takeIf { it.isNotEmpty() }
@@ -602,7 +603,7 @@ private fun PageSubtitleLine(state: PluginPageState, page: PluginPage, plugin: S
     val now by rememberMillis(seconds = false)
     val zone = remember { ZoneId.systemDefault() }
     val age = if (PageAge.old(state, now)) WidgetWords.updated(state.shownAt, now, zone) else null
-    PageSubtitle(listOfNotNull(PluginOwner.subtitle(plugin, page.title, page.subtitle), age).joinToString(" · "))
+    PageSubtitle(listOfNotNull(PluginOwner.subtitle(plugin, page.title, page.subtitle, state.script), age).joinToString(" · "))
 }
 
 /** Whether the page [state] shows is old ([PageAge.old]): it reads the time, and changes once. */
@@ -866,21 +867,35 @@ internal object PluginOwner {
     /**
      * The line under a page's [title]: the [plugin]'s title, a middle dot and the page's [subtitle]
      * ("Habit streak · December 2026"). The plugin's title alone when there is no subtitle, or the
-     * subtitle is the plugin's title; the subtitle alone when the page's title already is the
-     * plugin's. Null when the page's title is the plugin's and there is no other subtitle: the
-     * title says it all.
+     * subtitle is the plugin's title. When the page's title is the plugin's title, the plugin is
+     * named by its [name] ([owner]). Null when the page's title reads as the name too and there is
+     * no other subtitle: the title says it all.
      */
-    fun subtitle(plugin: String, title: String, subtitle: String?): String? = when {
-        subtitle.isNullOrBlank() || same(subtitle, plugin) -> plugin.takeUnless { same(title, plugin) }
-        same(title, plugin) -> subtitle
-        else -> "$plugin · $subtitle"
+    fun subtitle(plugin: String, title: String, subtitle: String?, name: String): String? {
+        val owner = owner(plugin, title, name)
+        return when {
+            subtitle.isNullOrBlank() || same(subtitle, plugin) || (owner != null && same(subtitle, owner)) -> owner
+            owner == null -> subtitle
+            else -> "$owner · $subtitle"
+        }
     }
 
     /**
-     * The line under a form's [title] when a page or a widget opened it: the [plugin]'s title. Null
-     * when the form's title already is the plugin's.
+     * The line under a form's [title] when a page or a widget opened it: the [plugin]'s title, or its
+     * [name] when the form's title is the plugin's title ([owner]). Null when the title reads as the
+     * name too.
      */
-    fun formLine(plugin: String, title: String): String? = plugin.takeUnless { same(title, plugin) }
+    fun formLine(plugin: String, title: String, name: String): String? = owner(plugin, title, name)
+
+    /**
+     * Who to name under [title]: the [plugin]'s title, else, when the title is the plugin's title,
+     * its file [name]. A plugin writes its `@title` itself, so a plugin titled "Settings" would
+     * otherwise show a page "Settings" with nothing under it. Its name can't be a built-in
+     * command's, so it can't pass for one of Kolahal's screens. Null when the title reads as the
+     * name as well.
+     */
+    private fun owner(plugin: String, title: String, name: String): String? =
+        if (!same(title, plugin)) plugin else name.takeUnless { same(title, it) }
 
     /** Two names that read the same: with other spaces around them, or other capitals. */
     private fun same(a: String, b: String) = a.trim().equals(b.trim(), ignoreCase = true)

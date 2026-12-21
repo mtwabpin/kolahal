@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:41]
+// LAST_UPDATED: [2026-12-21 Mon 13:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.forms
 
@@ -120,6 +120,18 @@ class FormSheetTest {
         }
         compose.waitForText("Add a thing")
         compose.onNodeWithTag(FORM_PLUGIN_TAG).assertTextEquals("Days since")
+    }
+
+    /** A plugin titled "Settings" whose form is titled "Settings" too is named by its file name under it. */
+    @Test
+    fun aFormTitledAsItsPluginNamesItsFile() {
+        val form = WidgetForm(title = "Settings", button = "Save", fields = listOf(what))
+        val request = FormRequest("fakesettings", "set", "Set", form, widget = "fakesettings", page = true)
+        compose.setContent {
+            GuiTheme { FormSheet(request, run = { FormRuns.Outcome.Done }, onClose = {}, plugin = "Settings") }
+        }
+        compose.waitForText("Settings")
+        compose.onNodeWithTag(FORM_PLUGIN_TAG).assertTextEquals("fakesettings")
     }
 
     /** A run that ends closes the sheet, with the values the script got. */

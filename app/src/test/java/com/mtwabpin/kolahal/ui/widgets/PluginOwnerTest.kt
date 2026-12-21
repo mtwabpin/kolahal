@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 09:26]
+// LAST_UPDATED: [2026-12-21 Mon 13:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -34,24 +34,45 @@ class PluginOwnerTest {
      */
     @Test
     fun theSubtitleLineNamesThePlugin() {
-        assertEquals("Habit streak · December 2026", PluginOwner.subtitle("Habit streak", "Run", "December 2026"))
-        assertEquals("Evil · Keys", PluginOwner.subtitle("Evil", "Settings", "Keys"))
+        assertEquals("Habit streak · December 2026", PluginOwner.subtitle("Habit streak", "Run", "December 2026", "habit"))
+        assertEquals("Evil · Keys", PluginOwner.subtitle("Evil", "Settings", "Keys", "evil"))
         // No subtitle: the plugin's title alone.
-        assertEquals("Habit streak", PluginOwner.subtitle("Habit streak", "Run", null))
-        assertEquals("Habit streak", PluginOwner.subtitle("Habit streak", "Run", " "))
+        assertEquals("Habit streak", PluginOwner.subtitle("Habit streak", "Run", null, "habit"))
+        assertEquals("Habit streak", PluginOwner.subtitle("Habit streak", "Run", " ", "habit"))
         // The plugin's title is said once.
-        assertEquals("Weather", PluginOwner.subtitle("Weather", "Lisbon", "weather "))
-        assertEquals("Lisbon", PluginOwner.subtitle("Weather", "Weather", "Lisbon"))
-        assertEquals("December 2026", PluginOwner.subtitle("mood", "Mood", "December 2026"))
-        // A page titled as its plugin, with no other subtitle, has no line under its title: it would repeat it.
-        assertNull(PluginOwner.subtitle("Countdowns", "Countdowns", null))
-        assertNull(PluginOwner.subtitle("Days since", "days since", "Days since"))
+        assertEquals("Weather", PluginOwner.subtitle("Weather", "Lisbon", "weather ", "weather"))
+        assertEquals("Lisbon", PluginOwner.subtitle("Weather", "Weather", "Lisbon", "weather"))
+        assertEquals("December 2026", PluginOwner.subtitle("mood", "Mood", "December 2026", "mood"))
+        // A page titled as its plugin and its file, with no other subtitle, has no line under its title: it would repeat it.
+        assertNull(PluginOwner.subtitle("Countdowns", "Countdowns", null, "countdowns"))
+        assertNull(PluginOwner.subtitle("Days since", "days since", "Days since", "days since"))
     }
 
-    /** A form opened from a page or a widget names its plugin under its title, unless that title is the plugin's. */
+    /**
+     * A plugin writes its `@title` itself: a page titled as that title is named by the plugin's file
+     * name, which can't be a built-in command's, so a plugin titled "Settings" never shows a page
+     * "Settings" with nothing under it.
+     */
+    @Test
+    fun aPageTitledAsItsPluginNamesItsFile() {
+        assertEquals("fakesettings", PluginOwner.subtitle("Settings", "Settings", null, "fakesettings"))
+        assertEquals("fakesettings", PluginOwner.subtitle("Settings", "settings ", "Settings", "fakesettings"))
+        assertEquals("fakesettings · Display", PluginOwner.subtitle("Settings", "Settings", "Display", "fakesettings"))
+        assertEquals("habit · December 2026", PluginOwner.subtitle("Habit streak", "Habit streak", "December 2026", "habit"))
+        assertEquals("habit", PluginOwner.subtitle("Habit streak", "Habit streak", "habit", "habit"))
+        // For every title of one of Kolahal's own screens, the line is never empty.
+        for (screen in listOf("Settings", "Plugins", "Widgets", "Reminders"))
+            assertEquals(screen, "plugin", PluginOwner.subtitle(screen, screen, null, "plugin"))
+    }
+
+    /**
+     * A form opened from a page or a widget names its plugin under its title: by its file name when
+     * that title is the plugin's, and not at all when it reads as the file name too.
+     */
     @Test
     fun aFormNamesItsPluginOnce() {
-        assertEquals("Countdowns", PluginOwner.formLine("Countdowns", "Remove Haircut?"))
-        assertNull(PluginOwner.formLine("Countdowns", "countdowns"))
+        assertEquals("Countdowns", PluginOwner.formLine("Countdowns", "Remove Haircut?", "countdowns"))
+        assertNull(PluginOwner.formLine("Countdowns", "countdowns", "countdowns"))
+        assertEquals("fakesettings", PluginOwner.formLine("Settings", "Settings", "fakesettings"))
     }
 }

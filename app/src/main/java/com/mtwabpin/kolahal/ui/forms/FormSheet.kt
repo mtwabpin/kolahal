@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 17:10]
+// LAST_UPDATED: [2026-12-21 Mon 13:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.forms
 
@@ -143,8 +143,8 @@ fun FormHost(vm: TerminalViewModel) {
  * both home styles: the title, the fields in order, and the button at the foot, full width, over
  * the keyboard.
  * - The title is the form's, else the action's label, else "Save". Under it, [plugin]: the title
- *   of the plugin whose page or widget opened the form, which the plugin can't set
- *   ([PluginOwner.formLine]). The button is the form's word, else "Save", red for an action that
+ *   of the plugin whose page or widget opened the form, or its file name when the form is titled
+ *   as the plugin ([PluginOwner.formLine]). The button is the form's word, else "Save", red for an action that
  *   removes something ([FormRequest.danger]). A form whose only field is a choice has no button:
  *   picking a choice saves it.
  * - An optional field's label ends with "(optional)", or with its default when it has one:
@@ -205,7 +205,7 @@ fun FormSheet(
             style = MaterialTheme.typography.headlineSmall,
             modifier = Modifier.semantics { heading() },
         )
-        plugin?.let { PluginOwner.formLine(it, title) }?.let { owner ->
+        plugin?.let { PluginOwner.formLine(it, title, request.script) }?.let { owner ->
             Text(
                 owner,
                 style = MaterialTheme.typography.bodyMedium,
