@@ -52,6 +52,7 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -225,17 +226,21 @@ private fun TodoList(vm: TodoViewModel, snackbar: SnackbarHostState, onClose: ()
     val search = rememberTextFieldState()
     val query = search.text.toString()
     var doneOpen by rememberSaveable { mutableStateOf(false) }
-    val words = SearchWords.of(query)
     // A search looks through every todo; else the list has the tag's, or all of them.
-    val shown = if (searching) todos?.filter { SearchWords.allIn(words, listOfNotNull(it.text, it.description) + it.tags) }
-    else todos?.let { TodoTags.filter(it, tag) }
+    val shown = remember(todos, searching, query, tag) {
+        val words = SearchWords.of(query)
+        if (searching) todos?.filter { SearchWords.allIn(words, listOfNotNull(it.text, it.description) + it.tags) }
+        else todos?.let { TodoTags.filter(it, tag) }
+    }
     val closeSearch = {
         searching = false
         search.clearText()
     }
     val searchFocus = remember { FocusRequester() }
     LaunchedEffect(searching) { if (searching) runCatching { searchFocus.requestFocus() } }
-    val canAdd = TodoTags.split(field.text.toString()).text.isNotBlank()
+    // The field is read only through derived state: a key typed recomposes the list only when Add
+    // turns on or off, or the tags offered change, not each row at each key.
+    val canAdd by remember { derivedStateOf { TodoTags.split(field.text.toString()).text.isNotBlank() } }
     val addTodo = {
         if (canAdd) {
             actions.add(field.text.toString(), tag)
@@ -244,9 +249,13 @@ private fun TodoList(vm: TodoViewModel, snackbar: SnackbarHostState, onClose: ()
     }
     // The tag being typed at the cursor, while the field has the focus, and the tags it may be.
     var fieldFocused by remember { mutableStateOf(false) }
-    val typing = if (searching || !fieldFocused || !field.selection.collapsed) null
-    else TodoTags.typing(field.text.toString(), field.selection.end)
-    val suggestions = typing?.let { TodoTags.suggested(known, field.text.toString(), it) }.orEmpty()
+    val suggestions by remember(known) {
+        derivedStateOf {
+            val typing = if (searching || !fieldFocused || !field.selection.collapsed) null
+            else TodoTags.typing(field.text.toString(), field.selection.end)
+            typing?.let { TodoTags.suggested(known, field.text.toString(), it) }.orEmpty()
+        }
+    }
 
     // Moves are in your order: with Sort on Custom, and no search.
     val canDrag = sort == TodoSort.CUSTOM && !searching
@@ -259,13 +268,16 @@ private fun TodoList(vm: TodoViewModel, snackbar: SnackbarHostState, onClose: ()
     LaunchedEffect(read) { if (dragging == null) dragOrder = null }
     val haptics = currentHaptics()
 
-    val pinned = shown.orEmpty().filter { !it.done && it.pinned }
-    val stored = shown.orEmpty().filter { !it.done && !it.pinned }
-    val others = dragOrder?.let { order ->
-        val byId = stored.associateBy { it.id }
-        order.mapNotNull { byId[it] } + stored.filter { it.id !in order }
-    } ?: stored
-    val finished = shown.orEmpty().filter { it.done }
+    // Made again only when the list or the drag changes, so the rows' lambdas stay the same between.
+    val pinned = remember(shown) { shown.orEmpty().filter { !it.done && it.pinned } }
+    val stored = remember(shown) { shown.orEmpty().filter { !it.done && !it.pinned } }
+    val others = remember(stored, dragOrder) {
+        dragOrder?.let { order ->
+            val byId = stored.associateBy { it.id }
+            order.mapNotNull { byId[it] } + stored.filter { it.id !in order }
+        } ?: stored
+    }
+    val finished = remember(shown) { shown.orEmpty().filter { it.done } }
     val othersIds by rememberUpdatedState(others.map { it.id })
     val storedIds by rememberUpdatedState(stored.map { it.id })
     // A drag moves the open todos that are not pinned, and only in Reorder, which ends by itself when
