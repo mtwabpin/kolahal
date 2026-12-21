@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 11:21]
+// LAST_UPDATED: [2026-12-21 Mon 14:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reminders
 
@@ -35,7 +35,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -145,32 +144,6 @@ internal fun PastReminderRow(
             color = if (p.handled) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
         )
     }
-}
-
-/**
- * The head of the past reminders, after the others: "Past · 5", and a chevron that turns as a tap
- * opens or folds them ([open]). It is the first row of their group, as the Todo page's Done · 3 is
- * (the same look, built here: that one is private to the Todo page).
- */
-@Composable
-internal fun PastHeader(count: Int, open: Boolean, shapes: ListItemShapes, modifier: Modifier, onToggle: () -> Unit) {
-    SegmentedListItem(
-        onClick = onToggle,
-        shapes = shapes,
-        colors = segColors(),
-        trailingContent = {
-            Icon(
-                painterResource(R.drawable.ic_expand_more),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.rotate(if (open) 180f else 0f),
-            )
-        },
-        modifier = modifier
-            .fillMaxWidth()
-            .semantics { stateDescription = if (open) "Expanded" else "Collapsed" }
-            .testTag("reminder-past-head"),
-    ) { Text("Past · $count", color = MaterialTheme.colorScheme.onSurfaceVariant) }
 }
 
 /**

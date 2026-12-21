@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 11:21]
+// LAST_UPDATED: [2026-12-21 Mon 14:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reminders
 
@@ -40,6 +40,7 @@ import com.mtwabpin.kolahal.terminal.ReminderActions
 import com.mtwabpin.kolahal.terminal.RemindersViewModel
 import com.mtwabpin.kolahal.ui.CommandScreen
 import com.mtwabpin.kolahal.ui.EmptyNote
+import com.mtwabpin.kolahal.ui.FoldHeader
 import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.MenuPopup
@@ -63,7 +64,7 @@ import java.time.ZoneId
  *   tap opens Edit; a swipe snoozes it or deletes it; a long press offers Snooze 10 min, Snooze 1 h,
  *   Edit and Delete ([ReminderActionsSheet]). Delete shows Undo ([ReminderActions]).
  * - Past, last: the reminders that went off once ([ReminderStore.past]), the last one first, under
- *   "Past · 5", folded until a tap opens it ([PastHeader]), as the Todo page's Done is; it stays
+ *   "Past · 5", folded until a tap opens it ([FoldHeader]), as the Todo page's Done is; it stays
  *   open or folded while the page is open, as Done does. Each row has the text and when it went
  *   off ("Today 09:00"), dimmed once handled ([PastReminderRow]). A tap opens Remind again, the
  *   same sheet as Edit, on its words ([RemindAgainSheet]); a swipe right reminds again in 10 min,
@@ -173,7 +174,9 @@ internal fun RemindersScreen(vm: RemindersViewModel, onClose: () -> Unit) {
                 val count = if (pastOpen) past.size + 1 else 1
                 item(key = "past-gap") { Spacer(Modifier.height(8.dp)) }
                 item(key = "past-head") {
-                    PastHeader(past.size, pastOpen, segShapes(0, count), Modifier.animateItem()) { pastOpen = !pastOpen }
+                    FoldHeader("Past · ${past.size}", pastOpen, segShapes(0, count), tag = "reminder-past-head", modifier = Modifier.animateItem()) {
+                        pastOpen = !pastOpen
+                    }
                 }
                 // Keys of their own: a past one's id may be a pending reminder's too.
                 if (pastOpen) itemsIndexed(past, key = { _, p -> "past-${p.id}" }) { i, p ->

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:57]
+// LAST_UPDATED: [2026-12-21 Mon 14:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -49,6 +49,7 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MediumFlexibleTopAppBar
@@ -110,6 +111,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -293,6 +295,42 @@ internal fun SectionTitle(title: String) {
         color = MaterialTheme.colorScheme.primary,
         modifier = Modifier.semantics { heading() },
     )
+}
+
+/**
+ * The head of a folded group at the end of a list: [title] ("Done · 3", "Past · 5") and a chevron
+ * that turns as a tap opens or folds it ([open], [onToggle]). It is the first row of its group,
+ * tagged [tag]. A screen reader hears Expanded or Collapsed. Off ([enabled] false) while the group
+ * shows anyway, as Todo's Done does while searching.
+ */
+@Composable
+internal fun FoldHeader(
+    title: String,
+    open: Boolean,
+    shapes: ListItemShapes,
+    tag: String,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    onToggle: () -> Unit,
+) {
+    SegmentedListItem(
+        onClick = onToggle,
+        shapes = shapes,
+        enabled = enabled,
+        colors = segColors(),
+        trailingContent = {
+            Icon(
+                painterResource(R.drawable.ic_expand_more),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.rotate(if (open) 180f else 0f),
+            )
+        },
+        modifier = modifier
+            .fillMaxWidth()
+            .semantics { stateDescription = if (open) "Expanded" else "Collapsed" }
+            .testTag(tag),
+    ) { Text(title, color = MaterialTheme.colorScheme.onSurfaceVariant) }
 }
 
 @Composable

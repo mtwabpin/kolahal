@@ -65,7 +65,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -86,7 +85,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -118,6 +116,7 @@ import com.mtwabpin.kolahal.ui.DockedComposerBar
 import com.mtwabpin.kolahal.ui.composerTextPadding
 import com.mtwabpin.kolahal.ui.home.rememberToday
 import com.mtwabpin.kolahal.ui.EmptyNote
+import com.mtwabpin.kolahal.ui.FoldHeader
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.MenuPopup
 import com.mtwabpin.kolahal.ui.NoMatchNote
@@ -132,6 +131,7 @@ import com.mtwabpin.kolahal.ui.rememberNoticeSnackbar
 import com.mtwabpin.kolahal.ui.rememberPageMotion
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.theme.navigationBarScrim
+import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
 import com.mtwabpin.kolahal.ui.widgets.rememberClock24
 import java.time.LocalDate
@@ -570,9 +570,14 @@ private fun TodoList(vm: TodoViewModel, snackbar: SnackbarHostState, onClose: ()
                             Spacer(Modifier.height(8.dp))
                         }
                         item(key = "done-head") {
-                            DoneHeader(finished.size, open, !searching, segShapes(0, count), Modifier.animateItem()) {
-                                doneOpen = !doneOpen
-                            }
+                            FoldHeader(
+                                "Done · ${finished.size}",
+                                open,
+                                segShapes(0, count),
+                                tag = "todo-done-head",
+                                modifier = Modifier.animateItem(),
+                                enabled = !searching,
+                            ) { doneOpen = !doneOpen }
                         }
                         if (open) itemsIndexed(finished, key = { _, t -> t.id }) { i, todo ->
                             row(todo, segShapes(i + 1, count), i, finished.size, Modifier.animateItem())
@@ -869,52 +874,19 @@ private fun DueChip(words: String, overdue: Boolean, bell: Boolean, modifier: Mo
 }
 
 /**
- * The head of the finished todos: "Done · 3", and a chevron that turns as a tap opens or folds them
- * ([open]). It is the first row of their group. Off while searching ([enabled]), when they show anyway.
+ * The rows' colors: those of the app's other grouped rows ([segColors]), and a finished todo ([done])
+ * on the same container, its words dimmed.
  */
 @Composable
-private fun DoneHeader(
-    count: Int,
-    open: Boolean,
-    enabled: Boolean,
-    shapes: ListItemShapes,
-    modifier: Modifier,
-    onToggle: () -> Unit,
-) {
-    SegmentedListItem(
-        onClick = onToggle,
-        shapes = shapes,
-        enabled = enabled,
-        colors = todoColors(),
-        trailingContent = {
-            Icon(
-                painterResource(R.drawable.ic_expand_more),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.rotate(if (open) 180f else 0f),
-            )
-        },
-        modifier = modifier
-            .fillMaxWidth()
-            .semantics { stateDescription = if (open) "Expanded" else "Collapsed" }
-            .testTag("todo-done-head"),
-    ) { Text("Done · $count", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-}
-
-/**
- * The rows' colors: those of the app's other grouped rows ([com.mtwabpin.kolahal.ui.theme.segColors]),
- * and a finished todo ([done]) on the same container, its words dimmed.
- */
-@Composable
-private fun todoColors(done: Boolean = false): ListItemColors {
-    val container = MaterialTheme.colorScheme.surfaceContainerHigh
+private fun todoColors(done: Boolean): ListItemColors {
+    if (!done) return segColors()
     val dim = MaterialTheme.colorScheme.onSurfaceVariant
-    return if (done) ListItemDefaults.segmentedColors(
-        containerColor = container,
+    return ListItemDefaults.segmentedColors(
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         contentColor = dim,
         leadingContentColor = dim,
         supportingContentColor = dim,
-    ) else ListItemDefaults.segmentedColors(containerColor = container)
+    )
 }
 
 /**
