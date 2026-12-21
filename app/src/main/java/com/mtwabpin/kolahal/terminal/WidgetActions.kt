@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 11:12]
+// LAST_UPDATED: [2026-12-21 Mon 13:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -269,7 +269,10 @@ class WidgetActions internal constructor(
             url != null -> host.openUrl(url)
             // The values come first: the run starts on Save, with the same event a tap gives.
             args != null && form != null -> host.openForm(
-                FormRequest(script, args, tap.label, form, tap.danger, widget, event(tap.label, ref.id), page = true)
+                FormRequest(
+                    script, args, tap.label, form, tap.danger, widget, event(tap.label, ref.id), page = true,
+                    toPage = tap.toPage, toLog = tap.toLog,
+                )
             )
 
             args != null -> {
@@ -296,6 +299,16 @@ class WidgetActions internal constructor(
             // No action on the card: a tap refreshes it.
             else -> if (taps.allow("widget:$widget")) refresh(widget)
         }
+    }
+
+    /**
+     * [request]'s form from a card was saved, and its run is about to start: with `page = "log"` home
+     * turns to the log, and with `page = "plugin"` the plugin's page opens, loading, as the same tap
+     * without a form does at once ([formTurnsToLog]). A form from a page or a log line does nothing here.
+     */
+    fun formSaved(request: FormRequest) {
+        val ref = WidgetRef.parse(request.widget) ?: return
+        if (formTurnsToLog(request) { host.showPluginPageLoading(request.script, request.args, ref.id) }) host.showLog()
     }
 
     // Some phones have no such screen. Then the log says so, as for any screen that can't open.
@@ -366,6 +379,14 @@ class WidgetActions internal constructor(
          */
         internal fun turnsToLog(tap: WidgetTap, openPage: () -> Boolean): Boolean =
             tap.toLog || (tap.toPage && !openPage())
+
+        /**
+         * Whether Save on [request]'s form turns home to the log, as [turnsToLog] for its tap: only
+         * a card's form ([FormRequest.widget]) turns or opens the page; a page's form opens its page
+         * itself ([PluginPageRuns.formSaved]). [openPage] opens the page, and says whether it did.
+         */
+        internal fun formTurnsToLog(request: FormRequest, openPage: () -> Boolean): Boolean =
+            request.widget != null && (request.toLog || (request.toPage && !openPage()))
 
         /**
          * The `event` of a run that a tap on a widget starts: a line button's event, marked as a

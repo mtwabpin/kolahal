@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 02:26]
+// LAST_UPDATED: [2026-12-21 Mon 13:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -26,7 +26,10 @@ import java.util.UUID
  *   `instance`; `name` "page" for a plugin page's); [FormRuns.run] adds `values`.
  * - [page]: the run may open the plugin's page ([ScriptScheduler.runNow]).
  * - [toPage]: the action has `page = "plugin"`. On a plugin's page, Save opens the run's page over
- *   that page, loading, as such a tap without a form opens it at once.
+ *   that page, loading, as such a tap without a form opens it at once; on a card, Save opens the
+ *   plugin's page, loading.
+ * - [toLog]: the action has `page = "log"`. On a card, Save turns home to the log, as such a tap
+ *   without a form does.
  */
 data class FormRequest(
     val script: String,
@@ -38,6 +41,7 @@ data class FormRequest(
     val event: Map<String, Any?> = emptyMap(),
     val page: Boolean = false,
     val toPage: Boolean = false,
+    val toLog: Boolean = false,
 )
 
 /**

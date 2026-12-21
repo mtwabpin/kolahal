@@ -1,13 +1,16 @@
-// LAST_UPDATED: [2026-12-12 Sat 02:29]
+// LAST_UPDATED: [2026-12-21 Mon 13:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
 import com.mtwabpin.kolahal.commands.Chains
 import com.mtwabpin.kolahal.commands.Pipes
+import com.mtwabpin.kolahal.script.FormRequest
+import com.mtwabpin.kolahal.widgets.FormField
 import com.mtwabpin.kolahal.widgets.PageCard
 import com.mtwabpin.kolahal.widgets.PageParser
 import com.mtwabpin.kolahal.widgets.PluginPage
 import com.mtwabpin.kolahal.widgets.WidgetBase
+import com.mtwabpin.kolahal.widgets.WidgetForm
 import com.mtwabpin.kolahal.widgets.WidgetSize
 import com.mtwabpin.kolahal.widgets.WidgetSpec
 import com.mtwabpin.kolahal.widgets.WidgetTap
@@ -176,6 +179,26 @@ class PluginPageRunsTest {
         var asked = false
         assertFalse(WidgetActions.turnsToLog(WidgetTap(args = "add 1")) { asked = true; false })
         assertFalse("a plain tap opens no page", asked)
+    }
+
+    /**
+     * Save on a card's form does what the same tap without a form does at the tap: `page = "log"`
+     * turns home to the log, `page = "plugin"` opens the page, and turns to the log where it can't.
+     * A page's form and a log line's form do neither here.
+     */
+    @Test
+    fun aCardsFormTurnsOrOpensThePageOnSave() {
+        val form = WidgetForm(fields = listOf(FormField.Text("what")))
+        val card = FormRequest("mood", "add", null, form, widget = "mood", toPage = true)
+        var opened = 0
+        assertFalse(WidgetActions.formTurnsToLog(card) { opened++; true })
+        assertEquals(1, opened)
+        assertTrue(WidgetActions.formTurnsToLog(card) { false })
+        assertTrue(WidgetActions.formTurnsToLog(card.copy(toPage = false, toLog = true)) { error("no page to open") })
+        assertFalse(WidgetActions.formTurnsToLog(card.copy(toPage = false)) { error("no page to open") })
+        // A page's form opens its page itself; a log line's form stays where it is.
+        assertFalse(WidgetActions.formTurnsToLog(card.copy(widget = null)) { error("no page to open") })
+        assertFalse(WidgetActions.formTurnsToLog(card.copy(widget = null, toPage = false, toLog = true)) { error("no turn") })
     }
 
     /** A page shown at [shownAt], with [refresh] and [staleAfter] as the plugin gave them. */

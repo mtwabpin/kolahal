@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:37]
+// LAST_UPDATED: [2026-12-21 Mon 13:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -1075,6 +1075,37 @@ class PluginPageTest {
             resumed(PagesActivity::class.java)
             waitUntil("the page opens at once, loading") { compose.onAllNodesWithTag(PAGE_LOADING_TAG).fetchSemanticsNodes().isNotEmpty() }
             waitUntil("the run fills it", 30_000) { subtitle(vm) == "Month" }
+        }
+    }
+
+    /**
+     * A card's tap with a form and `page = "plugin"`: Save opens the plugin's page, loading, as the
+     * tap without a form opens it at once, and the run with the form's values fills it.
+     */
+    @Test
+    fun aCardsFormOpensThePageOnSave() {
+        script(
+            "ppcardform",
+            "-- @command\n-- @page\nlocal t = os.time()\nwhile os.time() < t + 2 do end\n" +
+                "local picked = event and event.values and event.values.fruit\n" +
+                "page.show{ title = 'Picked ' .. (picked or 'none'), cards = { { kind = 'stat', value = 1 } } }",
+        )
+        val fruit = mapOf("name" to "fruit", "kind" to "choice", "label" to "Fruit", "choices" to listOf("pear", "plum"))
+        val spec = WidgetParser.parse(
+            mapOf(
+                "value" to 1,
+                "tap" to mapOf("args" to "pick", "page" to "plugin", "form" to mapOf("title" to "Pick a fruit", "fields" to listOf(fruit))),
+            ),
+            WidgetKind.STAT, { it }, { it },
+        )
+        home { vm ->
+            waitUntil("the view model reads the plugin") { vm.widgetScripts.value?.get("ppcardform") != null }
+            instrumentation.runOnMainSync { vm.widgetActions.tap("ppcardform", spec.base.tap!!) }
+            waitUntil("the form opens over home") { compose.onAllNodesWithText("Pear").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithText("Pear").performClick()
+            resumed(PagesActivity::class.java)
+            waitUntil("the page opens on Save, loading") { compose.onAllNodesWithTag(PAGE_LOADING_TAG).fetchSemanticsNodes().isNotEmpty() }
+            waitUntil("the run fills it", 30_000) { shown(vm).first == "Picked pear" }
         }
     }
 
