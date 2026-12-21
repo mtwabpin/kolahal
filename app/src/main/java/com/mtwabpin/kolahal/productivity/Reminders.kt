@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 11:27]
+// LAST_UPDATED: [2026-12-21 Mon 13:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -147,6 +147,10 @@ object ReminderScheduler {
  * ([ReminderStore.moveToPast]), kept under Past until it is deleted; one that repeats is set for its
  * next time and isn't kept. One whose repeat rule can't be read fires this once and is kept, as
  * one that fires once.
+ * - The notification comes before the writes, and a write that fails (the disk is full) is logged,
+ *   not thrown: on this bare thread it would end home's process. A one-time reminder that can't
+ *   move to Past is deleted, so the next start doesn't set it off again; one that repeats is left
+ *   as it is.
  */
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -156,7 +160,7 @@ class ReminderReceiver : BroadcastReceiver() {
         Thread {
             try {
                 val store = ReminderStore.get(context)
-                val r = store.byId(id) ?: return@Thread // canceled meanwhile
+                val r = runCatching { store.byId(id) }.getOrNull() ?: return@Thread // canceled meanwhile
                 val rule = r.repeat
                 val zone = ZoneId.systemDefault()
                 val fired = Instant.ofEpochMilli(r.at).atZone(zone).toLocalDateTime()
@@ -170,22 +174,27 @@ class ReminderReceiver : BroadcastReceiver() {
                             .toInstant().toEpochMilli()
                     }.getOrNull()
                 }
-                if (next == null) {
-                    store.moveToPast(r)
-                    if (rule != null) LogRepository.get(context).add(
-                        LogKind.ERROR,
-                        "Reminder '${r.text}' won't repeat\nIts repeat rule is invalid"
-                    )
-                } else {
-                    // A reminder set before 0.4.12 keeps the time it fired at from now on, as if the user asked for it.
-                    store.setAt(id, next, if (r.time == null) time.toString() else null)
-                    ReminderScheduler.schedule(context, r.copy(at = next))
-                }
-                // If there are more reminders than alarms, the next waiting reminder gets its alarm now.
-                if (store.all().size >= ReminderScheduler.MAX_ALARMS) ReminderScheduler.rescheduleAll(
-                    context
-                )
                 Notifier.postReminder(context, id, r.text)
+                runCatching {
+                    if (next == null) {
+                        store.moveToPast(r)
+                        if (rule != null) LogRepository.get(context).add(
+                            LogKind.ERROR,
+                            "Reminder '${r.text}' won't repeat\nIts repeat rule is invalid"
+                        )
+                    } else {
+                        // A reminder set before 0.4.12 keeps the time it fired at from now on, as if the user asked for it.
+                        store.setAt(id, next, if (r.time == null) time.toString() else null)
+                        ReminderScheduler.schedule(context, r.copy(at = next))
+                    }
+                    // If there are more reminders than alarms, the next waiting reminder gets its alarm now.
+                    if (store.all().size >= ReminderScheduler.MAX_ALARMS) ReminderScheduler.rescheduleAll(
+                        context
+                    )
+                }.onFailure { e ->
+                    if (next == null) runCatching { store.remove(id) }
+                    Quietly.report(context, "Saving a reminder that went off", e)
+                }
                 LogRepository.get(context).add(
                     LogKind.SCRIPT, "Reminder: ${r.text}", "remind",
                     // A tap puts a 10-minute snooze command in the prompt.
