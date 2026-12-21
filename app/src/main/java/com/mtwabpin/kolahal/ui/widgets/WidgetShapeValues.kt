@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 22:51]
+// LAST_UPDATED: [2026-12-21 Mon 22:52]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -34,6 +34,7 @@ import com.mtwabpin.kolahal.status.Status
 import com.mtwabpin.kolahal.ui.theme.contrastRatio
 import com.mtwabpin.kolahal.ui.home.rememberNow
 import com.mtwabpin.kolahal.ui.home.rememberToday
+import com.mtwabpin.kolahal.widgets.WidgetBase
 import com.mtwabpin.kolahal.widgets.WidgetLook
 import com.mtwabpin.kolahal.widgets.WidgetSizes
 import com.mtwabpin.kolahal.widgets.WidgetSpec
@@ -220,6 +221,28 @@ internal fun inkOn(background: Color, first: Color, second: Color, least: Float 
     return toward
 }
 
+/**
+ * The plugin's note ([WidgetBase.note]: "Done today", "42 today") as a line under a Shape card's
+ * value, where Plain and Tonal have it at the card's foot: in the card's color where that reads on
+ * [fill], else in the content color ([inkOn]). One line, cut with "…". Nothing without a note.
+ */
+@Composable
+internal fun ShapeNote(base: WidgetBase, fill: Color, modifier: Modifier = Modifier) {
+    val note = base.note ?: return
+    val role = roleColor(base)
+    val ink = if (inkContrast(role, fill) >= TEXT_MIN) role
+    else inkOn(fill, lookColors(WidgetLook.SHAPE, role).content, role, TEXT_MIN)
+    Text(
+        note,
+        style = MaterialTheme.typography.labelMedium,
+        color = ink,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        textAlign = TextAlign.Center,
+        modifier = modifier
+    )
+}
+
 // ---- a countdown's sun -------------------------------------------------------------------------
 
 /**
@@ -332,6 +355,8 @@ internal fun HabitFlower(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color: Co
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
+            // The plugin's note ("Done today") under it, where the flower has its words.
+            if (words) ShapeNote(spec.base, c.shapeFill, Modifier.padding(top = 2.dp))
         }
     }
 }

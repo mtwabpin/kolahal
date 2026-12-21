@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:40]
+// LAST_UPDATED: [2026-12-21 Mon 22:52]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -439,6 +439,7 @@ private fun SplitChart(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color: Colo
 /**
  * Shape's chart in a card that is a cookie: the value and its label. A chart without a value has
  * its plot in the cookie, or its dots ([Dots]). A habit's week is a flower instead ([HabitFlower]).
+ * A large card has the plugin's note under them ([ShapeNote]).
  */
 @Composable
 private fun ShapedChart(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color: Color) {
@@ -484,6 +485,8 @@ private fun ShapedChart(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color: Col
                 empty = ChartPoints.emptyWords(spec),
             )
         }
+        // The plugin's note ("Done today", "42 today") as the last line, where Plain has it at the foot.
+        if (!small) ShapeNote(spec.base, c.shapeFill, Modifier.padding(top = 4.dp))
     }
 }
 
@@ -518,6 +521,8 @@ private fun ShapeBesideChart(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color
                     modifier = Modifier.padding(top = 4.dp)
                 )
             }
+            // A large card has the plugin's note ("Done today") under them, where Plain has it at the foot.
+            if (large) ShapeNote(spec.base, c.shapeFill, Modifier.padding(top = 2.dp))
         }
     }) {
         if (!large) (spec.label ?: LocalUntitled.current)?.let {
