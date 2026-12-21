@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:43]
+// LAST_UPDATED: [2026-12-21 Mon 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -141,14 +141,13 @@ internal object ScriptRun {
         val event = inputData.getString(ScriptWorker.KEY_EVENT)
             ?.let { runCatching { Json.parse(it) as? Map<*, *> }.getOrNull() }
         val from = inputData.getLong(ScriptWorker.KEY_FROM, -1L).takeIf { it >= 0 }
+        // You started the run, not a timer or an event.
+        val interactive = inputData.getBoolean(ScriptWorker.KEY_INTERACTIVE, false)
         // The run may have been queued before a switch went off or the code changed. So the event (or, for
         // a notification, reading notifications and the apps its `@on` line names) is checked again when the run starts.
         val on = event?.get("name") as? String
         // A sample event run from the editor was asked for, so it always runs.
-        if (script != null && on != null && on in ScriptMeta.EVENTS && !inputData.getBoolean(
-                ScriptWorker.KEY_INTERACTIVE,
-                false
-            ) &&
+        if (script != null && on != null && on in ScriptMeta.EVENTS && !interactive &&
             (!script.grants.allows(on) || (on == "notification" && (!script.grants.allows("notifications") ||
                     !ScriptMeta.runsFor(ScriptMeta.parse(script.code).notificationApps, event?.get("pkg") as? String))))
         ) return true
@@ -165,10 +164,7 @@ internal object ScriptRun {
         // plugin's page starts is for the widget whose tap opened the page ([pageWidget]).
         val widgetId = (forWidget ?: pageWidget(event)).orEmpty()
         val refresh =
-            script != null && (on == ScriptScheduler.REFRESH || widgetRun) && !inputData.getBoolean(
-                ScriptWorker.KEY_INTERACTIVE,
-                false
-            )
+            script != null && (on == ScriptScheduler.REFRESH || widgetRun) && !interactive
         val refreshes = KvStore(ctx, Stores.WORKER)
         val refreshKey = errorKey(script?.id, widgetId)
         val lastError = if (refresh) refreshes.get(refreshKey) else null
@@ -196,7 +192,7 @@ internal object ScriptRun {
             // Its switch shows only when its code calls notify. So a script that hides the call can't post.
             notifyEnabled = script?.let { it.notify && ScriptMeta.postsNotifications(it.code) }
                 ?: true,
-            interactive = repl || inputData.getBoolean(ScriptWorker.KEY_INTERACTIVE, false),
+            interactive = repl || interactive,
             byScript = inputData.getBoolean(ScriptWorker.KEY_BY_SCRIPT, false),
             from = from,
             grants = script?.grants,
@@ -258,11 +254,7 @@ internal object ScriptRun {
                 )
             } else if (repl && host.effects == 0) {
                 logs.add(LogKind.OUTPUT, "nil", name, errorCtx)
-            } else if (script != null && host.effects == 0 && on != "action" && on != PluginPages.EVENT && inputData.getBoolean(
-                    ScriptWorker.KEY_INTERACTIVE,
-                    false
-                )
-            ) {
+            } else if (script != null && host.effects == 0 && on != "action" && on != PluginPages.EVENT && interactive) {
                 // A run you started showed nothing (hn with no new stories, say). Say it finished, so
                 // "Running hn…" isn't left without an answer. A button's run is left out: its line shows it done.
                 logs.add(LogKind.INFO, "$name ran: nothing to show", name, errorCtx)
@@ -295,9 +287,8 @@ internal object ScriptRun {
                 repl,
                 host::redact,
                 errorLine = { errorLine(it, lang, name) })
-            val asks = script != null && inputData.getBoolean(ScriptWorker.KEY_INTERACTIVE, false)
             // An item not decided yet stopped it: the offer to allow it, below, is the only line.
-            if (outcome.switchOff && askedInstead(stop, host.undecided, asks)) failed = outcome.line
+            if (outcome.switchOff && askedInstead(stop, host.undecided, asks = script != null && interactive)) failed = outcome.line
             else fail(outcome.line, if (outcome.extra.isEmpty()) errorCtx else errorCtx + outcome.extra)
             switchOff = outcome.switchOff
             outcome.status
@@ -325,11 +316,7 @@ internal object ScriptRun {
             answer.refused = host.refusal.takeIf { error == null }
         }
         // A run you started asked for things nobody has allowed yet, and got empty answers. Offer to allow them.
-        if (script != null && host.undecided.isNotEmpty() && inputData.getBoolean(
-                ScriptWorker.KEY_INTERACTIVE,
-                false
-            )
-        ) {
+        if (script != null && host.undecided.isNotEmpty() && interactive) {
             ScriptAccess.askToAllow(ctx, name, host.undecided.toList(), "needs permission for")
         }
         if (refresh && failed != lastError) refreshes.set(refreshKey, failed)
