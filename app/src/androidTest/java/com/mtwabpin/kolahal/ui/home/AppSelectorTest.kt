@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 17:16]
+// LAST_UPDATED: [2026-12-21 Mon 13:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -214,6 +214,8 @@ class AppSelectorTest {
         val shown = lettersShown().sortedBy { it.boundsInRoot.top }
             .map { it.config[androidx.compose.ui.semantics.SemanticsProperties.Text].joinToString("") }
         assertEquals(expected, shown)
+        // A screen reader stops on the strip, not on each letter.
+        assertTrue(lettersShown().all { androidx.compose.ui.semantics.SemanticsProperties.HideFromAccessibility in it.config })
         compose.onNodeWithTag("app-selector").performTouchInput { down(center) }
         compose.waitForIdle()
         assertEquals(0, lettersShown().size)

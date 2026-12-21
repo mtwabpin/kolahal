@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:36]
+// LAST_UPDATED: [2026-12-21 Mon 13:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -62,6 +62,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -449,6 +450,8 @@ private fun LetterStrip(letters: List<Char>, left: Boolean, onLetter: (Int) -> U
                     modifier = Modifier
                         .fillMaxWidth()
                         .offset { IntOffset(0, (y - letterPx / 2).roundToInt()) }
+                        // The strip is one stop for a screen reader, with its own description; a letter alone does nothing.
+                        .semantics { hideFromAccessibility() }
                         .testTag("apps-strip-letter $letter"),
                 )
             }

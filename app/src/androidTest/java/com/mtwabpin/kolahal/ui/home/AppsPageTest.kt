@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:36]
+// LAST_UPDATED: [2026-12-21 Mon 13:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -12,6 +12,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
@@ -187,6 +188,16 @@ class AppsPageTest {
         val heading = headings().first { it.first == first }.second
         val middle = list.top + list.height / 2
         assertTrue("the heading is at $heading, the middle at $middle", kotlin.math.abs(heading - middle) < list.height * 0.15f)
+    }
+
+    /** A screen reader stops on the strip, which says what it does, and not on each of its letters. */
+    @Test
+    fun theStripIsOneStopForAScreenReader() {
+        page("list")
+        compose.onNodeWithTag("apps-strip").assert(hasContentDescription("A to Z: slide to a letter"))
+        val letters = compose.onAllNodes(tagged("apps-strip-letter "), useUnmergedTree = true).fetchSemanticsNodes()
+        assertTrue(letters.isNotEmpty())
+        assertTrue(letters.all { SemanticsProperties.HideFromAccessibility in it.config })
     }
 
     /** Right to left, with the strip on the [side] edge: a press on it shows the letter bubble beside it, not across the page. */

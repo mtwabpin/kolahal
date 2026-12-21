@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 17:31]
+// LAST_UPDATED: [2026-12-21 Mon 13:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -76,6 +76,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.TextStyle
@@ -723,6 +724,8 @@ fun AppSelector(
                                     .align(edge.alignTop)
                                     .offset { IntOffset(0, (p - linePx / 2).roundToInt()) }
                                     .fromEdgePadding(edge, 3.dp)
+                                    // The strip is one stop for a screen reader, with its own description; a letter alone does nothing.
+                                    .semantics { hideFromAccessibility() }
                                     .testTag("app-selector-letter"),
                             )
                         }
