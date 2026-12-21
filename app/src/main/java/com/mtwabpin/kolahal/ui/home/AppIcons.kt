@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-27 Fri 15:14]
+// LAST_UPDATED: [2026-12-21 Mon 13:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -41,14 +41,21 @@ import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * App icons for the suggestions (`suggestions.icons`) and the app selector's list (`selector.icons`).
+ * App icons for the suggestions (`suggestions.icons`), the app selector's list (`selector.icons`) and the
+ * Apps page.
  * - They load off the main thread through LauncherApps, so work and private apps get the system's
  *   profile badge.
- * - They are kept in a memory cache, keyed by app and pixel size. The cache has room for every app
- *   in the selector's list (about 25 KB each), plus the suggestions' icons.
+ * - They are kept in a memory cache, keyed by app and pixel size, so each size in use has a copy of its own.
+ *   The cache has room for every app at two sizes ([CACHE_BYTES]): the Apps page's and the selector's.
  */
 object AppIcons {
-    private val cache = object : LruCache<String, ImageBitmap>(12 * 1024 * 1024) {
+    /**
+     * The cache's room: 150 apps at 3x density, each at the Apps page's grid size (48 dp, 83 KB) and the
+     * selector's (32 dp, 37 KB), come to about 18 MB.
+     */
+    internal const val CACHE_BYTES = 24 * 1024 * 1024
+
+    private val cache = object : LruCache<String, ImageBitmap>(CACHE_BYTES) {
         override fun sizeOf(key: String, value: ImageBitmap) = value.width * value.height * 4
     }
 
