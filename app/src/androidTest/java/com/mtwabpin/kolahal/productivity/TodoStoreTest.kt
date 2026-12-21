@@ -26,6 +26,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
+import java.util.TimeZone
 
 /**
  * The todo store: Undo of a delete, and of a change, puts a todo back with its id, its state and its place; your own
@@ -267,6 +268,35 @@ class TodoStoreTest {
 
         // A reminder no todo has releases nothing.
         assertNull(store.release(-5))
+    }
+
+    /**
+     * After a time-zone change a todo's reminder moves to the todo's due time in the new zone, as
+     * its chip shows it ([TodoStore.resyncReminders], which followZone runs). The phone's zone
+     * isn't changed: only this process's.
+     */
+    @Test
+    fun aTodosReminderFollowsANewZone() {
+        val day = LocalDate.now().plusDays(3)
+        val text = "$MARK flight"
+        store.add(text, dueDay = day, dueTime = LocalTime.of(18, 30), remind = true)
+        val before = TimeZone.getDefault()
+        val other = if (before.id == "Asia/Kolkata") "Europe/London" else "Asia/Kolkata"
+        try {
+            TimeZone.setDefault(TimeZone.getTimeZone(other))
+            store.resyncReminders()
+            assertEquals(
+                LocalDateTime.of(day, LocalTime.of(18, 30)).atZone(ZoneId.of(other)).toInstant().toEpochMilli(),
+                reminderOf(text).single().at,
+            )
+        } finally {
+            TimeZone.setDefault(before)
+            store.resyncReminders()
+        }
+        assertEquals(
+            LocalDateTime.of(day, LocalTime.of(18, 30)).atZone(before.toZoneId()).toInstant().toEpochMilli(),
+            reminderOf(text).single().at,
+        )
     }
 
     /**

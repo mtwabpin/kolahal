@@ -552,6 +552,21 @@ class TodoStore private constructor(context: Context) {
     }
 
     /**
+     * Matches each open todo's pending reminder to it again ([syncReminder]), in the phone's zone as
+     * it is now. A todo keeps its due day and time on the wall clock, as its chip shows them, so after
+     * a time-zone change its reminder moves there ([ReminderScheduler.followZone]). One that went off
+     * already, or that the todo let go ([release]), stays as it is. One write, when there were any.
+     */
+    fun resyncReminders() {
+        val ids = db.readableDatabase.rawQuery(
+            "SELECT id FROM todos WHERE done = 0 AND remind = 1 AND reminder IN (SELECT id FROM reminders)",
+            null,
+        ).use { c -> buildList { while (c.moveToNext()) add(c.getLong(0)) } }
+        ids.forEach(::syncReminder)
+        if (ids.isNotEmpty()) written.after(Unit)
+    }
+
+    /**
      * Reminder [reminder] was changed or deleted apart from its todo: on the Reminders page, or by
      * `remind rm`. It leaves the todo's care, so the todo's next change neither puts it back nor
      * makes it again: the todo's Remind me goes off, its day and time stay. Returns the todo's id,

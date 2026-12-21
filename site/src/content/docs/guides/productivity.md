@@ -115,7 +115,8 @@ Tapping a todo's row opens its page, in the same window. Back goes to the list.
 - **Due date**: **Today**, **Tomorrow**, **Pick a day…** (the calendar) or **None**.
 - **Time**, once there is a date. The clock follows the phone's 12- or 24-hour setting.
 - **Remind me**, once there is a time: a [reminder](#reminders) at that time, with the todo's text,
-  as `remind` sets one. It moves when you change the time. Removing the time, turning **Remind me**
+  as `remind` sets one. It moves when you change the time, and in another time zone it goes off at
+  the todo's time there. Removing the time, turning **Remind me**
   off, ticking the todo or deleting it cancels the reminder; unticking it or **Undo** sets
   it again while its time is still ahead.
   Snoozing, editing or deleting that reminder on the Reminders page, or with `remind rm`, turns

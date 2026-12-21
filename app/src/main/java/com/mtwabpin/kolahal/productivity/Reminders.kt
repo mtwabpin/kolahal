@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:39]
+// LAST_UPDATED: [2026-12-21 Mon 13:59]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -78,10 +78,13 @@ object ReminderScheduler {
      * force stop.
      * - Only the earliest [MAX_ALARMS] reminders get an alarm. Each fired alarm makes room for the next.
      * - If the time zone changed while Kolahal wasn't running, nothing saw the change. So this first
-     *   moves the repeating reminders to the new zone.
+     *   moves the repeating reminders, and the todos' reminders, to the new zone.
      */
     fun rescheduleAll(context: Context) {
-        if (zoneChanged(context)) moveToZone(context)
+        if (zoneChanged(context)) {
+            moveToZone(context)
+            todosToZone(context)
+        }
         ReminderStore.get(context).all().sortedBy { it.at }.take(MAX_ALARMS)
             .forEach { schedule(context, it) }
     }
@@ -99,11 +102,18 @@ object ReminderScheduler {
     /**
      * Call on a new time zone. Each future repeating reminder moves to its requested time in the new
      * zone (a 9:00 reminder set in Delhi fires at 9:00 in London). A reminder that is already due, or
-     * has no saved time, stays as it is.
+     * has no saved time, stays as it is. A todo's reminder moves to the todo's due time in the new
+     * zone, as its chip shows it ([TodoStore.resyncReminders]).
      */
     fun followZone(context: Context) {
         zoneChanged(context)
+        todosToZone(context)
         if (moveToZone(context)) rescheduleAll(context)
+    }
+
+    /** Moves the todos' reminders to the phone's zone. A failure must not stop the other reminders. */
+    private fun todosToZone(context: Context) {
+        runCatching { TodoStore.get(context).resyncReminders() }
     }
 
     /** The zone the reminders were last moved to. It is the phone's zone, unless that changed while Kolahal wasn't running. */
