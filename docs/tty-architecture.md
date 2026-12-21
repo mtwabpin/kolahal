@@ -764,8 +764,9 @@ look without it and stays a widget card scene; a required one (the bundled `phot
 (`ShaderPhotoRow`); `ShaderImages` keeps one copy per shader and image in `files/shader-images/<shader>/<image>.png`,
 its long side at most the screen's or 2048 px, which home and the TTY home (`TtyShader`), the live wallpaper (a
 process of its own, through `WallpaperWriter` and `ShaderWallpaper`), Lab's pictures and one-offs over other apps
-(`ShaderOverApps`) bind; a card's still binds none. The backup file carries the photos (`Backup`, `shaderImages`);
-Android's cloud backup leaves the folder out. `shader rm` removes a user shader's photos; `shader reset` keeps them.
+(`ShaderOverApps`) bind; a card's still binds none. The backup file carries the photos (`Backup`, `shaderImages`),
+and one restored from it with a side over 2048 px is made smaller to 2048 (`ShaderImages.restore`); Android's cloud
+backup leaves the folder out. `shader rm` removes a user shader's photos; `shader reset` keeps them.
 
 The user-facing page, `site/src/content/docs/scripting/shaders.md`, lists the same uniforms and
 types.

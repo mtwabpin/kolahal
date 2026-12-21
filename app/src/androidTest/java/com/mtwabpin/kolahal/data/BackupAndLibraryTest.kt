@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 11:27]
+// LAST_UPDATED: [2026-12-21 Mon 13:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -260,6 +260,29 @@ class BackupAndLibraryTest {
         } finally {
             com.mtwabpin.kolahal.shader.Shaders.remove(context, "bk-fine")
             file.delete()
+        }
+    }
+
+    /**
+     * A backup's photo larger than Kolahal keeps one (only an edited file has one) comes back made smaller, with its
+     * long side at [com.mtwabpin.kolahal.shader.ShaderImages.MAX_SIDE]: home and the live wallpaper decode it whole.
+     */
+    @Test
+    fun aBackupsLargePhotoComesBackSmaller() {
+        val images = com.mtwabpin.kolahal.shader.ShaderImages
+        val big = android.graphics.Bitmap.createBitmap(4096, 3072, android.graphics.Bitmap.Config.ARGB_8888)
+            .apply { eraseColor(android.graphics.Color.RED) }
+        val bytes = java.io.ByteArrayOutputStream()
+            .also { big.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+        big.recycle()
+        try {
+            assertTrue(images.restore(context, "bk-photo", "photo", bytes))
+            val kept = images.read(context, "bk-photo", "photo")!!
+            assertEquals(2048, kept.width)
+            assertEquals(1536, kept.height)
+            assertEquals(android.graphics.Color.RED, kept.getPixel(1024, 768))
+        } finally {
+            images.removeAll(context, "bk-photo")
         }
     }
 

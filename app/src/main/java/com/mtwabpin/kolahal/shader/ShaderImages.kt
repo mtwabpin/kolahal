@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 21:24]
+// LAST_UPDATED: [2026-12-21 Mon 13:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -65,6 +65,19 @@ object ShaderImages {
         if (long <= longest || longest <= 0) return width to height
         val scale = longest.toDouble() / long
         return (width * scale).roundToInt().coerceIn(1, longest) to (height * scale).roundToInt().coerceIn(1, longest)
+    }
+
+    /**
+     * The power of two a picture of [width] × [height] px is decoded at ([BitmapFactory.Options.inSampleSize]) before
+     * [fit] makes it [longest]: the largest that keeps its long side at least [longest], so the decoded picture is
+     * under twice [longest] a side. 1 for a picture that fits.
+     */
+    fun sampleSize(width: Int, height: Int, longest: Int): Int {
+        val long = maxOf(width, height)
+        if (longest <= 0 || long <= longest) return 1
+        var sample = 1
+        while (long / (sample * 2) >= longest) sample *= 2
+        return sample
     }
 
     /** Whether [shader] and [image] can name a photo: a shader's name and a uniform's. Nothing else reaches the files. */
@@ -167,15 +180,34 @@ object ShaderImages {
     }
 
     /**
-     * Saves [bytes], a picture as a backup holds it, as [shader]'s photo [image]. False, and nothing saved, when the
-     * names can't name a photo or the bytes aren't a picture.
+     * Saves [bytes], a picture as a backup holds it, as [shader]'s photo [image]. A picture with a side over [MAX_SIDE]
+     * (only an edited file has one) is made smaller to [MAX_SIDE] first ([sampleSize], [fit]), as home and the live
+     * wallpaper decode it whole. False, and nothing saved, when the names can't name a photo or the bytes aren't a
+     * picture.
      */
     fun restore(context: Context, shader: String, image: String, bytes: ByteArray): Boolean {
         if (!valid(shader, image) || bytes.size > MAX_BYTES) return false
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return false
-        return runCatching { write(file(context, shader, image)) { it.write(bytes) } }.isSuccess
+        if (maxOf(bounds.outWidth, bounds.outHeight) <= MAX_SIDE) {
+            return runCatching { write(file(context, shader, image)) { it.write(bytes) } }.isSuccess
+        }
+        return runCatching {
+            val options = BitmapFactory.Options().apply {
+                inSampleSize = sampleSize(bounds.outWidth, bounds.outHeight, MAX_SIDE)
+                inPreferredConfig = Bitmap.Config.ARGB_8888
+            }
+            val decoded = checkNotNull(BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)) { "not a picture" }
+            val (w, h) = fit(decoded.width, decoded.height, MAX_SIDE)
+            val smaller = if (w != decoded.width || h != decoded.height) Bitmap.createScaledBitmap(decoded, w, h, true) else decoded
+            try {
+                save(context, shader, image, smaller)
+            } finally {
+                if (smaller !== decoded) smaller.recycle()
+                decoded.recycle()
+            }
+        }.isSuccess
     }
 
     private fun write(target: File, body: (java.io.OutputStream) -> Unit) {

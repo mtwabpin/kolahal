@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 22:01]
+// LAST_UPDATED: [2026-12-21 Mon 13:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -133,6 +133,26 @@ class ShaderPhotoTest {
         assertEquals(800 to 600, ShaderImages.fit(800, 600, 2048))
         assertEquals(2048 to 1, ShaderImages.fit(20000, 2, 2048))
         assertEquals(0 to 0, ShaderImages.fit(0, 600, 2048))
+    }
+
+    /**
+     * A backup's photo over the limit is decoded at a power of two first: the largest that keeps its long side at least
+     * the limit, so it decodes at under twice the limit a side and [ShaderImages.fit] makes it the limit.
+     */
+    @Test
+    fun aLargePhotoIsDecodedSmallerFirst() {
+        assertEquals(1, ShaderImages.sampleSize(2048, 1536, 2048))
+        assertEquals(1, ShaderImages.sampleSize(800, 600, 2048))
+        assertEquals(1, ShaderImages.sampleSize(4000, 3000, 2048))
+        assertEquals(2, ShaderImages.sampleSize(4096, 3072, 2048))
+        assertEquals(2, ShaderImages.sampleSize(3000, 8000, 2048))
+        assertEquals(4, ShaderImages.sampleSize(8192, 6144, 2048))
+        assertEquals(16, ShaderImages.sampleSize(40000, 2, 2048))
+        assertEquals(1, ShaderImages.sampleSize(0, 0, 2048))
+        for (long in listOf(2049, 4095, 4096, 8191, 8192, 30000)) {
+            val decoded = long / ShaderImages.sampleSize(long, 10, 2048)
+            assertTrue("$long", decoded in 2048 until 4096)
+        }
     }
 
     /** Only a shader's name and a uniform's name a photo's file: nothing else reaches the folder. */
