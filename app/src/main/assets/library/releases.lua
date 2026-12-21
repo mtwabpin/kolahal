@@ -1,7 +1,6 @@
 -- releases.lua — watch GitHub repositories for new releases (Atom feeds, no API key).
 -- @command
 -- @desc GitHub release watcher: releases [add|rm owner/repo | list | repo owner/repo], and a page of the repositories
--- @connects github.com
 -- @usage [add <owner/repo>|rm <owner/repo>|list|repo <owner/repo>|check]
 -- @title GitHub releases
 -- @icon new_releases
@@ -12,6 +11,10 @@
 -- @page list
 -- @every 3h
 -- @notify
+-- @connects github.com avatars.githubusercontent.com
+-- @service GitHub
+-- @terms https://docs.github.com/en/site-policy/github-terms/github-terms-of-service
+-- @content data
 --
 -- Usage:
 --   releases                    check every watched repo now (releases check too)
