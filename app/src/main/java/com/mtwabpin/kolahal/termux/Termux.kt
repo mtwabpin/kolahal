@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:46]
+// LAST_UPDATED: [2026-12-21 Mon 13:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.termux
 
@@ -171,13 +171,14 @@ object Termux {
      * carriage return wrote over left out, so a progress bar shows its last state. No trailing line breaks,
      * no style markers of the log's own ([StyledText.strip]), and at most [MAX_SHOWN] characters: the end.
      */
-    fun shown(text: String): String {
+    fun shown(text: String): Shown {
         val clean = clean(text)
-        return if (clean.length <= MAX_SHOWN) clean else clean.takeLast(MAX_SHOWN).substringAfter('\n')
+        return if (clean.length <= MAX_SHOWN) Shown(clean, cut = false)
+        else Shown(clean.takeLast(MAX_SHOWN).substringAfter('\n'), cut = true)
     }
 
-    /** Whether [shown] cut [text] to fit the log. */
-    fun cutForLog(text: String): Boolean = clean(text).length > MAX_SHOWN
+    /** One stream as the log shows it ([shown]): its [text], and whether it was [cut] to fit. */
+    data class Shown(val text: String, val cut: Boolean)
 
     private fun clean(text: String): String {
         val plain = text.replace(OSC, "").replace(CSI, "").replace(OTHER_ESCAPE, "")

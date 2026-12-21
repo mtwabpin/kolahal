@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:40]
+// LAST_UPDATED: [2026-12-21 Mon 13:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.termux
 
@@ -115,12 +115,12 @@ class TermuxTest {
     /** The log shows the output without terminal colors, with the last state of a line a carriage return rewrote. */
     @Test
     fun theOutputIsCleanedForTheLog() {
-        assertEquals("red plain", Termux.shown("\u001B[31mred\u001B[0m plain\n\n"))
-        assertEquals("100%", Termux.shown("10%\r50%\r100%"))
-        assertEquals("a\nb", Termux.shown("a\r\nb\r\n"))
-        assertEquals("title gone", Termux.shown("\u001B]0;tab title\u0007title gone"))
+        assertEquals("red plain", Termux.shown("\u001B[31mred\u001B[0m plain\n\n").text)
+        assertEquals("100%", Termux.shown("10%\r50%\r100%").text)
+        assertEquals("a\nb", Termux.shown("a\r\nb\r\n").text)
+        assertEquals("title gone", Termux.shown("\u001B]0;tab title\u0007title gone").text)
         // The log's own style markers can't come in from outside.
-        assertEquals("bold", Termux.shown(StyledText.wrap(StyledText.Style.BOLD, "bold")))
+        assertEquals("bold", Termux.shown(StyledText.wrap(StyledText.Style.BOLD, "bold")).text)
     }
 
     /** The manifest asks for Termux's permission and may see Termux (package visibility), in every build. */
@@ -136,10 +136,10 @@ class TermuxTest {
     fun longOutputKeepsItsEnd() {
         val long = (1..20_000).joinToString("\n") { "line $it" }
         val shown = Termux.shown(long)
-        assertTrue(shown.length <= Termux.MAX_SHOWN)
-        assertTrue(shown.endsWith("line 20000"))
-        assertTrue(shown.startsWith("line "))
-        assertTrue(Termux.cutForLog(long))
-        assertFalse(Termux.cutForLog("short"))
+        assertTrue(shown.text.length <= Termux.MAX_SHOWN)
+        assertTrue(shown.text.endsWith("line 20000"))
+        assertTrue(shown.text.startsWith("line "))
+        assertTrue(shown.cut)
+        assertEquals(Termux.Shown("short", cut = false), Termux.shown("short"))
     }
 }

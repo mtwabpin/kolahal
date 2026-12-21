@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:46]
+// LAST_UPDATED: [2026-12-21 Mon 13:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -51,13 +51,13 @@ class TermuxCommands(
         val stdout = Termux.shown(outcome.stdout)
         val stderr = Termux.shown(outcome.stderr)
         // In the terminal font, so that columns line up as they do in Termux.
-        if (stdout.isNotEmpty()) out(stdout, LogContext(LogContext.ALIGNED))
+        if (stdout.text.isNotEmpty()) out(stdout.text, LogContext(LogContext.ALIGNED))
         // An output line in the error color, not an error line: a command may write to stderr and still work.
-        if (stderr.isNotEmpty()) out(
-            stderr.lines().joinToString("\n") { if (it.isEmpty()) it else StyledText.color(StyledText.ColorRole.BAD, it) },
+        if (stderr.text.isNotEmpty()) out(
+            stderr.text.lines().joinToString("\n") { if (it.isEmpty()) it else StyledText.color(StyledText.ColorRole.BAD, it) },
             LogContext(LogContext.ALIGNED),
         )
-        if (outcome.cut || Termux.cutForLog(outcome.stdout) || Termux.cutForLog(outcome.stderr)) info(TermuxMessages.CUT)
+        if (outcome.cut || stdout.cut || stderr.cut) info(TermuxMessages.CUT)
         // A non-zero exit code is an error line: the run failed.
         outcome.code?.takeIf { it != 0 }?.let { error(TermuxMessages.exitCode(it)) }
     }
