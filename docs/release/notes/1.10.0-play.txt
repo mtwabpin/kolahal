@@ -1,0 +1,10 @@
+What's new:
+• Reminders you missed aren't lost: the ones that went off are kept under Past on the Reminders page, to set again or remove.
+• Each todo has its own page: tap a todo to see and change it.
+• A Lending plugin keeps track of money you lent and what came back.
+
+Changed:
+• Only the checkbox marks a todo done, so a stray tap no longer does. Rearrange todos from the menu.
+
+Fixed:
+• A note's long title shows whole.
