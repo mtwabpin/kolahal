@@ -3,7 +3,7 @@
 -- @title Night work profile
 -- @icon work
 -- @author Kolahal
--- @version 1.3
+-- @version 1.4
 -- @requires 1.7.0
 -- @at 23:00, 07:00
 -- @uses work
@@ -24,7 +24,7 @@ local function fromNoon(t)
 end
 
 -- At a daily time: ON is the first of its daily times counting from noon, OFF the second.
--- (event.times comes with Kolahal 1.7.0. Without it, the times of its @at line.)
+-- (event.times comes with Kolahal 1.7.0. Without it, on an older Kolahal, 23:00 and 07:00.)
 local ON, OFF
 if event and event.name == "at" then
   local times = {}
