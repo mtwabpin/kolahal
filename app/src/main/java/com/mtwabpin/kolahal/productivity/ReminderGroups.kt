@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-14 Mon 12:41]
+// LAST_UPDATED: [2026-12-21 Mon 11:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -65,6 +65,28 @@ object ReminderGroups {
             (group == ReminderGroup.TODAY || group == ReminderGroup.TOMORROW) && near -> clock
             else -> TimeFormats.whenLabel(r.at, nowMs, zone, clock24, locale, capital = true)
         }
+    }
+
+    /**
+     * When a past reminder went off ([at]), on its row under Past and in `remind past`: the day and the
+     * clock, "Today 09:00", "Yesterday 18:30", "Sat 12 Dec 09:00", with the year when it isn't this
+     * one's ("Thu 31 Dec 2026 21:00"). The clock is the phone's ([clock24]).
+     */
+    fun pastLabel(
+        at: Long,
+        nowMs: Long,
+        zone: ZoneId,
+        clock24: Boolean,
+        locale: Locale = Locale.getDefault(),
+    ): String {
+        val t = Instant.ofEpochMilli(at).atZone(zone)
+        val today = Instant.ofEpochMilli(nowMs).atZone(zone).toLocalDate()
+        val day = when (t.toLocalDate()) {
+            today -> "Today"
+            today.minusDays(1) -> "Yesterday"
+            else -> t.format(TimeFormats.dayFormat(t.year, today.year, locale))
+        }
+        return "$day ${TimeFormats.clockFormat(clock24, locale).format(t)}"
     }
 
     /** How [r] repeats, for its row: "Every Mon", "Every weekday". Null for once, and for a rule that can't be read. */

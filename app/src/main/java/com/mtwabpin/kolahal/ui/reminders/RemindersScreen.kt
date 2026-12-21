@@ -1,27 +1,36 @@
-// LAST_UPDATED: [2026-12-17 Thu 11:55]
+// LAST_UPDATED: [2026-12-21 Mon 11:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reminders
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.DropdownMenuGroup
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.data.TimeFormats
+import com.mtwabpin.kolahal.productivity.PastReminder
 import com.mtwabpin.kolahal.productivity.Reminder
 import com.mtwabpin.kolahal.productivity.ReminderGroups
 import com.mtwabpin.kolahal.productivity.ReminderPhrase
@@ -33,11 +42,13 @@ import com.mtwabpin.kolahal.ui.CommandScreen
 import com.mtwabpin.kolahal.ui.EmptyNote
 import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.LabeledIconButton
+import com.mtwabpin.kolahal.ui.MenuPopup
 import com.mtwabpin.kolahal.ui.animatedItem
 import com.mtwabpin.kolahal.ui.home.rememberNow
 import com.mtwabpin.kolahal.ui.produceIo
 import com.mtwabpin.kolahal.ui.rememberNoticeSnackbar
 import com.mtwabpin.kolahal.ui.theme.navigationBarScrim
+import com.mtwabpin.kolahal.ui.theme.segShapes
 import com.mtwabpin.kolahal.ui.widgets.rememberClock24
 import java.time.ZoneId
 
@@ -51,7 +62,16 @@ import java.time.ZoneId
  * - Each row has the reminder's text, and its time and how it repeats under it ([ReminderRow]). A
  *   tap opens Edit; a swipe snoozes it or deletes it; a long press offers Snooze 10 min, Snooze 1 h,
  *   Edit and Delete ([ReminderActionsSheet]). Delete shows Undo ([ReminderActions]).
- * - The ? beside the title shows what you can type ([ReminderHelpSheet]).
+ * - Past, last: the reminders that went off once ([ReminderStore.past]), the last one first, under
+ *   "Past · 5", folded until a tap opens it ([PastHeader]), as the Todo page's Done is; it stays
+ *   open or folded while the page is open, as Done does. Each row has the text and when it went
+ *   off ("Today 09:00"), dimmed once handled ([PastReminderRow]). A tap opens Remind again, the
+ *   same sheet as Edit, on its words ([RemindAgainSheet]); a swipe right reminds again in 10 min,
+ *   a swipe left removes it with Undo; a long press offers Remind in 10 min, Remind in 1 hour,
+ *   Remind again… and Remove ([PastActionsSheet]). Setting it again marks it handled. With no
+ *   history there is no Past at all.
+ * - The ? beside the title shows what you can type ([ReminderHelpSheet]); while there is history,
+ *   a ⋮ beside it offers Clear history, which removes it all, with one Undo.
  * - The list follows writes made anywhere: the prompt, a reminder that fires, a plugin
  *   ([ReminderStore.changes]), and the groups move on with the clock.
  */
@@ -62,6 +82,7 @@ internal fun RemindersScreen(vm: RemindersViewModel, onClose: () -> Unit) {
     val store = remember { ReminderStore.get(context) }
     val changes by store.changes.collectAsStateWithLifecycle()
     val reminders by produceIo<List<Reminder>?>(null, changes, what = "Reminders") { store.all() }
+    val past by produceIo<List<PastReminder>>(emptyList(), changes, what = "Past reminders") { store.past() }
     val snackbar = rememberNoticeSnackbar(vm.notices.current)
     val clock24 = rememberClock24()
     val (minute, zoneChanges) = rememberNow()
@@ -72,7 +93,11 @@ internal fun RemindersScreen(vm: RemindersViewModel, onClose: () -> Unit) {
     val at = rememberMoment()
     var editing by remember { mutableStateOf<Reminder?>(null) }
     var holding by remember { mutableStateOf<Reminder?>(null) }
+    var again by remember { mutableStateOf<PastReminder?>(null) }
+    var holdingPast by remember { mutableStateOf<PastReminder?>(null) }
     var help by remember { mutableStateOf(false) }
+    var menu by remember { mutableStateOf(false) }
+    var pastOpen by rememberSaveable { mutableStateOf(false) }
 
     CommandScreen(
         title = { Text("Reminders") },
@@ -80,6 +105,29 @@ internal fun RemindersScreen(vm: RemindersViewModel, onClose: () -> Unit) {
         snackbar = snackbar,
         titleActions = {
             LabeledIconButton(R.drawable.ic_help, "What you can type", onClick = { help = true }, modifier = Modifier.testTag("reminder-help"))
+            // Only while there is history to clear.
+            if (past.isNotEmpty()) Box {
+                LabeledIconButton(
+                    R.drawable.ic_more_vert,
+                    "More options",
+                    onClick = { menu = true },
+                    modifier = Modifier.testTag("reminder-menu"),
+                )
+                MenuPopup(expanded = menu, onDismissRequest = { menu = false }) {
+                    DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
+                        DropdownMenuItem(
+                            text = { Text("Clear history") },
+                            leadingIcon = { Icon(painterResource(R.drawable.ic_clear_all), null) },
+                            shape = MenuDefaults.itemShape(0, 1).shape,
+                            onClick = {
+                                menu = false
+                                actions.clearPast()
+                            },
+                            modifier = Modifier.testTag("reminder-clear-history"),
+                        )
+                    }
+                }
+            }
         },
         // Docked at the bottom like a chat box: Enter or Add sets the reminder and keeps the keyboard
         // up, with the field right on it, for the next one.
@@ -121,6 +169,26 @@ internal fun RemindersScreen(vm: RemindersViewModel, onClose: () -> Unit) {
                     }
                 }
             }
+            if (groups != null && past.isNotEmpty()) {
+                val count = if (pastOpen) past.size + 1 else 1
+                item(key = "past-gap") { Spacer(Modifier.height(8.dp)) }
+                item(key = "past-head") {
+                    PastHeader(past.size, pastOpen, segShapes(0, count), Modifier.animateItem()) { pastOpen = !pastOpen }
+                }
+                // Keys of their own: a past one's id may be a pending reminder's too.
+                if (pastOpen) itemsIndexed(past, key = { _, p -> "past-${p.id}" }) { i, p ->
+                    PastReminderRow(
+                        p,
+                        ReminderGroups.pastLabel(p.at, nowMs, zone, clock24),
+                        segShapes(i + 1, count),
+                        Modifier.animateItem(),
+                        onAgain = { again = p },
+                        onHold = { holdingPast = p },
+                        onRemind = { actions.remindIn(p, 10) },
+                        onRemove = { actions.removePast(p) },
+                    )
+                }
+            }
         }
     }
 
@@ -144,6 +212,25 @@ internal fun RemindersScreen(vm: RemindersViewModel, onClose: () -> Unit) {
             onDismiss = { editing = null },
             onSave = { due, text -> actions.edit(r, due, text) },
             onDelete = { actions.cancel(r) },
+        )
+    }
+    holdingPast?.let { p ->
+        PastActionsSheet(
+            p,
+            ReminderGroups.pastLabel(p.at, System.currentTimeMillis(), zone, clock24),
+            onDismiss = { holdingPast = null },
+            onRemind = { minutes -> actions.remindIn(p, minutes) },
+            onAgain = { again = p },
+            onRemove = { actions.removePast(p) },
+        )
+    }
+    again?.let { p ->
+        RemindAgainSheet(
+            p,
+            at,
+            clock24,
+            onDismiss = { again = null },
+            onSave = { due, text -> actions.remindAgain(p, due, text) },
         )
     }
 }

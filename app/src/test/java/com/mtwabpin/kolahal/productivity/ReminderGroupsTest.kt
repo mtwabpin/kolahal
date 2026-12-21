@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-14 Mon 12:41]
+// LAST_UPDATED: [2026-12-21 Mon 11:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -11,7 +11,8 @@ import java.util.Locale
 
 /**
  * The Reminders window's groups (`gui reminders`): once under Today, Tomorrow or Later by the day it
- * is due, repeating ones under Repeating, soonest first in each, and the time on each row.
+ * is due, repeating ones under Repeating, soonest first in each, the time on each row, and when a
+ * past one went off.
  */
 class ReminderGroupsTest {
     private val zone = ZoneId.of("UTC")
@@ -99,5 +100,16 @@ class ReminderGroupsTest {
         assertNull(ReminderGroups.repeatLabel(evening))
         // A rule from a newer version, say: no words, and no crash.
         assertNull(ReminderGroups.repeatLabel(every(13, now, "fortnight")))
+    }
+
+    /** A past one says the day it went off, by name when it is near, and its clock. */
+    @Test
+    fun aPastOneSaysWhenItWentOff() {
+        fun label(at: Long, clock24: Boolean = true) = ReminderGroups.pastLabel(at, now, zone, clock24, Locale.ENGLISH)
+        assertEquals("Today 09:00", label(ms(2026, 12, 14, 9, 0)))
+        assertEquals("Yesterday 18:30", label(ms(2026, 12, 13, 18, 30)))
+        assertEquals("Sat 12 Dec 09:00", label(ms(2026, 12, 12, 9, 0)))
+        assertEquals("Wed 31 Dec 2025 21:00", label(ms(2025, 12, 31, 21, 0)))
+        assertEquals("Today 9:00 AM", label(ms(2026, 12, 14, 9, 0), clock24 = false))
     }
 }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 11:55]
+// LAST_UPDATED: [2026-12-21 Mon 11:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reminders
 
@@ -22,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import com.mtwabpin.kolahal.productivity.PastReminder
 import com.mtwabpin.kolahal.productivity.Reminder
 import com.mtwabpin.kolahal.productivity.ReminderChoice
 import com.mtwabpin.kolahal.productivity.ReminderPhrase
@@ -51,6 +52,43 @@ internal fun EditReminderSheet(
         val (time, repeats) = ReminderChoice.of(r, at.zone)
         ReminderDraft(TextFieldState(r.text), time, repeats)
     }
+    ReminderSheet(draft, at, clock24, "Edit reminder", "Save", "reminder-edit", onDismiss, onSave, onDelete)
+}
+
+/**
+ * The same sheet for a past reminder ([p], under Past): "Remind again", on its words with no time
+ * chosen yet. Add ([onSave]) sets them as a new reminder at the time chosen, as Save does above;
+ * Cancel and Back set nothing. It has no Delete: the long press and the swipe remove a past one.
+ */
+@Composable
+internal fun RemindAgainSheet(
+    p: PastReminder,
+    at: Moment,
+    clock24: Boolean,
+    onDismiss: () -> Unit,
+    onSave: (ReminderPhrase.When, String) -> Unit,
+) {
+    val draft = remember(p.id) { ReminderDraft(TextFieldState(p.text)) }
+    ReminderSheet(draft, at, clock24, "Remind again", "Add", "reminder-again", onDismiss, onSave, onDelete = null)
+}
+
+/**
+ * The body of [EditReminderSheet] and [RemindAgainSheet]: [title], the field and chips on [draft],
+ * and the buttons at the foot, Delete (when there is [onDelete]), Cancel and [save]. [tag] names
+ * its parts in tests: `<tag>-text`, `<tag>-save`, `<tag>-when-…`.
+ */
+@Composable
+private fun ReminderSheet(
+    draft: ReminderDraft,
+    at: Moment,
+    clock24: Boolean,
+    title: String,
+    save: String,
+    tag: String,
+    onDismiss: () -> Unit,
+    onSave: (ReminderPhrase.When, String) -> Unit,
+    onDelete: (() -> Unit)?,
+) {
     val look = rememberLook(draft, at)
     var sheet by remember { mutableStateOf<DraftSheet?>(null) }
     // What Save was refused on, and why: it shows until the words or the chips change.
@@ -81,14 +119,14 @@ internal fun EditReminderSheet(
         closer = closer,
         foot = {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilledTonalButton(
+                if (onDelete != null) FilledTonalButton(
                     shapes = ButtonDefaults.shapes(),
                     onClick = { closer.close(onDelete) },
                     colors = ButtonDefaults.filledTonalButtonColors(contentColor = MaterialTheme.colorScheme.error),
                     modifier = Modifier
                         .weight(1f)
                         .height(SHEET_BUTTON)
-                        .testTag("reminder-edit-delete"),
+                        .testTag("$tag-delete"),
                 ) { Text("Delete") }
                 FilledTonalButton(
                     shapes = ButtonDefaults.shapes(),
@@ -104,33 +142,33 @@ internal fun EditReminderSheet(
                     modifier = Modifier
                         .weight(1f)
                         .height(SHEET_BUTTON)
-                        .testTag("reminder-edit-save"),
-                ) { Text("Save") }
+                        .testTag("$tag-save"),
+                ) { Text(save) }
             }
         },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Edit reminder", style = MaterialTheme.typography.titleLarge)
+            Text(title, style = MaterialTheme.typography.titleLarge)
             ReminderField(
                 draft,
                 look,
                 at,
                 placeholder = null,
-                tag = "reminder-edit-text",
+                tag = "$tag-text",
                 onDone = ::save,
                 isError = error != null,
                 modifier = Modifier.fillMaxWidth(),
             )
-            WhenChips(look, at, clock24, "reminder-edit", PaddingValues(), onTime = {
+            WhenChips(look, at, clock24, tag, PaddingValues(), onTime = {
                 draft.lift(at)
                 draft.time = it
             }, onPick = { sheet = DraftSheet.PICK })
-            RepeatChips(look.repeats, look.day(at), "reminder-edit", PaddingValues(), onRepeats = {
+            RepeatChips(look.repeats, look.day(at), tag, PaddingValues(), onRepeats = {
                 draft.lift(at)
                 draft.repeats = it
             }, onMore = { sheet = DraftSheet.MORE })
-            SummaryLine(look, at, clock24, "reminder-edit-summary", error = error)
+            SummaryLine(look, at, clock24, "$tag-summary", error = error)
         }
     }
-    DraftSheets(sheet, draft, at, clock24, tag = "reminder-edit", onClose = { sheet = null })
+    DraftSheets(sheet, draft, at, clock24, tag = tag, onClose = { sheet = null })
 }

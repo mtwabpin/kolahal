@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 11:53]
+// LAST_UPDATED: [2026-12-21 Mon 11:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -7,6 +7,7 @@ import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.TimeFormats
 import com.mtwabpin.kolahal.notify.Notifier
+import com.mtwabpin.kolahal.productivity.PastReminder
 import com.mtwabpin.kolahal.productivity.Reminder
 import com.mtwabpin.kolahal.productivity.ReminderPhrase
 import com.mtwabpin.kolahal.productivity.ReminderScheduler
@@ -25,6 +26,9 @@ import java.time.ZoneId
  * - Add and Edit take words read as `remind` reads them ([ReminderPhrase]), and set the alarm.
  * - Snooze moves a reminder later; Delete ([cancel]) removes it and its alarm, with Undo, which puts
  *   it back.
+ * - A past one (under Past) is set again as a new reminder, in a while ([remindIn]) or at a time
+ *   chosen ([remindAgain]), which marks it handled; Remove ([removePast]) and Clear history
+ *   ([clearPast]) take it out of the history, with Undo.
  * - Writes run one at a time on their own thread, in the order they were asked for. The screen
  *   reads the list again on [ReminderStore.changes].
  */
@@ -107,6 +111,62 @@ class ReminderActions(context: Context, private val scope: CoroutineScope, priva
                     ReminderScheduler.schedule(app, gone)
                 }
             })
+        }
+    }
+
+    // ---- past reminders ------------------------------------------------------------------------
+
+    /**
+     * Sets [p] again as a new reminder [minutes] from now, once, and marks it handled. Its
+     * notification, if it still shows, goes.
+     */
+    fun remindIn(p: PastReminder, minutes: Int) = write {
+        val now = System.currentTimeMillis()
+        val r = store.add(now + minutes * 60_000L, p.text)
+        ReminderScheduler.schedule(app, r)
+        handled(p)
+        val label = TimeFormats.whenLabel(r.at, now, ZoneId.systemDefault(), config[Keys.CLOCK_24H])
+        host.notice("Reminder set for $label: ${p.text}", undo = null)
+    }
+
+    /**
+     * Sets [p] again as a new reminder: [text] at [due], as the sheet chose them, and marks it
+     * handled. Blank text sets nothing.
+     */
+    fun remindAgain(p: PastReminder, due: ReminderPhrase.When, text: String) {
+        val t = text.trim()
+        if (t.isEmpty()) return
+        write {
+            ReminderScheduler.schedule(app, store.add(due.at, t, due.rule, due.time))
+            handled(p)
+            if (!Notifier.canPost(app, Notifier.CHANNEL_REMINDERS)) {
+                host.notice("Notifications are off\nThe reminder will only appear in the log", undo = null)
+            }
+        }
+    }
+
+    private fun handled(p: PastReminder) {
+        store.handlePast(p.id)
+        runCatching { Notifier.cancelReminder(app, p.reminder) }
+    }
+
+    /** Removes [p] from the history, with Undo. */
+    fun removePast(p: PastReminder) {
+        scope.launch {
+            val gone = withContext(writes) { runCatching { store.removePast(p.id) }.getOrNull() } ?: return@launch
+            host.notice("Removed from history: ${gone.text}", undo = { write { store.putBack(listOf(gone)) } })
+        }
+    }
+
+    /** Removes the whole history, with one Undo that puts it all back. */
+    fun clearPast() {
+        scope.launch {
+            val gone = withContext(writes) { runCatching { store.clearPast() }.getOrNull() }
+            if (gone.isNullOrEmpty()) return@launch
+            host.notice(
+                "Cleared ${gone.size} past reminder${if (gone.size == 1) "" else "s"}",
+                undo = { write { store.putBack(gone) } },
+            )
         }
     }
 }

@@ -1,10 +1,11 @@
-// LAST_UPDATED: [2026-12-20 Sun 12:56]
+// LAST_UPDATED: [2026-12-21 Mon 11:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reminders
 
 import android.app.Application
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
@@ -20,6 +21,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
@@ -54,7 +56,9 @@ import java.time.ZoneId
  * (the time typed among the words, highlighted, on its chip); a chip that replaces a typed time;
  * Add without a time; the bar as one container with a round Add; Pick… and More…; the ? sheet; the
  * edit sheet on the reminder's own chips; and the actions: swipes to snooze and to delete with
- * Undo, and the long-press sheet. Reminders of the test hold [MARK].
+ * Undo, and the long-press sheet. Past: there only with history, folded until a tap opens it, a
+ * handled one dimmed, Remind again on a tap, the swipes, the long-press sheet, and Clear history
+ * with Undo. Reminders of the test, and past ones, hold [MARK].
  */
 @RunWith(AndroidJUnit4::class)
 class RemindersScreenTest {
@@ -82,10 +86,34 @@ class RemindersScreenTest {
         logs.recent(200).filter { it.id > logStart }.forEach { logs.delete(it.id) }
     }
 
-    /** Deletes the test's reminders and their alarms. */
-    private fun clean() = mine().forEach {
-        ReminderScheduler.cancel(app, it.id)
-        store.remove(it.id)
+    /** Deletes the test's reminders and their alarms, and its past ones. */
+    private fun clean() {
+        mine().forEach {
+            ReminderScheduler.cancel(app, it.id)
+            store.remove(it.id)
+        }
+        store.past().filter { MARK in it.text }.forEach { store.removePast(it.id) }
+    }
+
+    /** A past reminder of the test: [text] that went off at [at], handled or not. */
+    private fun past(text: String, at: Long = System.currentTimeMillis() - 60_000L, handled: Boolean = false): com.mtwabpin.kolahal.productivity.PastReminder {
+        val p = store.moveToPast(store.add(1, "$MARK $text"), at)
+        if (handled) store.markHandled(p.reminder)
+        return store.pastById(p.id)!!
+    }
+
+    /** Scrolls the list to the node [matcher] finds: Past is last, after the phone's own reminders. */
+    private fun scrollTo(matcher: SemanticsMatcher) {
+        compose.waitForNode(hasTestTag("reminder-list"))
+        compose.onNodeWithTag("reminder-list").performScrollToNode(matcher)
+    }
+
+    /** Opens Past with a tap on its head, and waits for [p]'s row. */
+    private fun openPast(p: com.mtwabpin.kolahal.productivity.PastReminder) {
+        scrollTo(hasTestTag(PAST_HEAD))
+        compose.onNodeWithTag(PAST_HEAD).performClick()
+        scrollTo(hasTestTag("reminder-past-${p.id}"))
+        compose.waitForNode(hasTestTag("reminder-past-${p.id}"))
     }
 
     private fun mine() = store.all().filter { MARK in it.text }
@@ -484,7 +512,165 @@ class RemindersScreenTest {
         stays("still there") { store.byId(r.id) == r }
     }
 
+    // ---- Past --------------------------------------------------------------------------------
+
+    /** With no history there is no Past and no ⋮ for Clear history. Whatever the phone holds comes back after. */
+    @Test
+    fun noHistoryNoPast() {
+        val before = store.clearPast()
+        try {
+            store.add(System.currentTimeMillis() + 2 * 3_600_000L, "$MARK pending")
+            show()
+            compose.waitForText("$MARK pending")
+            assertTrue(compose.onAllNodesWithTag(PAST_HEAD).fetchSemanticsNodes().isEmpty())
+            assertTrue(compose.onAllNodesWithTag("reminder-menu").fetchSemanticsNodes().isEmpty())
+            // One goes off while the page is open: Past and the ⋮ come.
+            past("went off")
+            compose.waitForNode(hasTestTag("reminder-menu"))
+            scrollTo(hasTestTag(PAST_HEAD))
+        } finally {
+            store.putBack(before)
+        }
+    }
+
+    /** Past is folded until a tap opens it, with how many under it; a second tap folds it again. */
+    @Test
+    fun pastIsFoldedUntilATapOpensIt() {
+        val p = past("folded")
+        show()
+        scrollTo(hasTestTag(PAST_HEAD))
+        compose.onNodeWithTag(PAST_HEAD).assertTextContains("Past · ${store.past().size}")
+        assertTrue(compose.onAllNodesWithTag("reminder-past-${p.id}").fetchSemanticsNodes().isEmpty())
+        openPast(p)
+        compose.waitForText("$MARK folded")
+        compose.onNodeWithTag(PAST_HEAD).performClick()
+        compose.waitFor("folded again") { gone("$MARK folded") }
+    }
+
+    /** The last one that went off comes first, with when it went off; a handled one is dimmed (said as Handled). */
+    @Test
+    fun theLastFirstAndAHandledOneDimmed() {
+        val zone = ZoneId.systemDefault()
+        val older = past("older", at = LocalDate.now().minusDays(1).atTime(18, 30).atZone(zone).toInstant().toEpochMilli(), handled = true)
+        val newer = past("newer")
+        show()
+        openPast(older)
+        scrollTo(hasTestTag("reminder-past-${newer.id}"))
+        val top = { id: Long -> compose.onNodeWithTag("reminder-past-$id").fetchSemanticsNode().boundsInRoot.top }
+        assertTrue("the newer one first", top(newer.id) < top(older.id))
+        compose.onNodeWithTag("reminder-past-${older.id}").assertTextContains("Yesterday", substring = true)
+        compose.onNodeWithTag("reminder-past-${newer.id}").assertTextContains("Today", substring = true)
+        val handled = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Handled")
+        compose.onNodeWithTag("reminder-past-${older.id}").assert(handled)
+        compose.onNodeWithTag("reminder-past-${newer.id}").assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.StateDescription))
+    }
+
+    /** A tap opens Remind again on its words; Add sets a new reminder, and the past one is handled. */
+    @Test
+    fun aTapSetsItAgain() {
+        // Fifteen minutes from now must still be today.
+        assumeTrue("too near midnight", LocalTime.now().isBefore(LocalTime.of(23, 30)))
+        val p = past("call back")
+        show()
+        openPast(p)
+        compose.onNodeWithTag("reminder-past-${p.id}").performClick()
+        compose.waitForText("Remind again")
+        assertEquals("$MARK call back", fieldText("reminder-again-text"))
+        tap("reminder-again-when-in15")
+        compose.onNodeWithTag("reminder-again-save").performClick()
+        waitUntil("set again") { mine().any { it.text == "$MARK call back" } }
+        waitUntil("handled") { store.pastById(p.id)?.handled == true }
+    }
+
+    /** A short swipe to the right reminds again in 10 minutes, as a new one; the past one stays, handled. */
+    @Test
+    fun swipeRightRemindsAgainIn10Min() {
+        val p = past("swipe again")
+        show()
+        openPast(p)
+        val before = System.currentTimeMillis()
+        compose.onNodeWithTag("reminder-past-${p.id}").performTouchInput {
+            swipeRight(startX = centerX - width / 8f, endX = centerX + width / 8f)
+        }
+        waitUntil("set again") { mine().any { it.text == "$MARK swipe again" } }
+        val r = mine().single { it.text == "$MARK swipe again" }
+        assertTrue("due at ${r.at}", r.at in before + 9 * 60_000L..System.currentTimeMillis() + 10 * 60_000L)
+        waitUntil("handled") { store.pastById(p.id)?.handled == true }
+    }
+
+    /** A long swipe to the left removes it from the history, with Undo. */
+    @Test
+    fun swipeLeftRemovesAndUndoPutsItBack() {
+        val p = past("swipe remove")
+        show()
+        openPast(p)
+        compose.onNodeWithTag("reminder-past-${p.id}").performTouchInput { swipeLeft(startX = right - 10f, endX = left + 10f) }
+        waitUntil("removed") { store.pastById(p.id) == null }
+        compose.waitForText("Removed from history: $MARK swipe remove")
+        compose.onNodeWithText("Undo").performClick()
+        waitUntil("back after Undo") { store.pastById(p.id) == p }
+    }
+
+    /** A long press offers Remind in 10 min, Remind in 1 hour, Remind again… and Remove; Remind in 1 hour sets one an hour away. */
+    @Test
+    fun theLongPressSheet() {
+        val p = past("hold")
+        show()
+        openPast(p)
+        compose.onNodeWithTag("reminder-past-${p.id}").performTouchInput { longClick() }
+        compose.waitForText("Remind in 10 min")
+        compose.onNodeWithText("Remind again…").assertExists()
+        compose.onNodeWithText("Remove").assertExists()
+        val before = System.currentTimeMillis()
+        compose.onNodeWithText("Remind in 1 hour").performClick()
+        waitUntil("set again") { mine().any { it.text == "$MARK hold" } }
+        val r = mine().single { it.text == "$MARK hold" }
+        assertTrue("due at ${r.at}", r.at in before + 59 * 60_000L..System.currentTimeMillis() + 60 * 60_000L)
+        waitUntil("handled") { store.pastById(p.id)?.handled == true }
+    }
+
+    /** Remove in the long-press sheet takes it out, with Undo. */
+    @Test
+    fun removeFromTheSheetAndUndo() {
+        val p = past("sheet remove")
+        show()
+        openPast(p)
+        compose.onNodeWithTag("reminder-past-${p.id}").performTouchInput { longClick() }
+        compose.waitForText("Remove")
+        compose.onNodeWithTag("reminder-past-action-remove").performClick()
+        waitUntil("removed") { store.pastById(p.id) == null }
+        compose.waitForText("Removed from history: $MARK sheet remove")
+        compose.onNodeWithText("Undo").performClick()
+        waitUntil("back after Undo") { store.pastById(p.id) == p }
+    }
+
+    /** Clear history in the ⋮ removes it all and hides the ⋮ and Past; one Undo puts it all back. */
+    @Test
+    fun clearHistoryAndUndo() {
+        past("one")
+        past("two")
+        val all = store.past()
+        try {
+            show()
+            compose.waitForNode(hasTestTag("reminder-menu"))
+            compose.onNodeWithTag("reminder-menu").performClick()
+            compose.waitForText("Clear history")
+            compose.onNodeWithText("Clear history").performClick()
+            waitUntil("cleared") { store.past().isEmpty() }
+            compose.waitForText("Cleared ${all.size} past reminders")
+            compose.waitFor("no ⋮") { compose.onAllNodesWithTag("reminder-menu").fetchSemanticsNodes().isEmpty() }
+            assertTrue(compose.onAllNodesWithTag(PAST_HEAD).fetchSemanticsNodes().isEmpty())
+            compose.onNodeWithText("Undo").performClick()
+            waitUntil("back after Undo") { store.past() == all }
+            compose.waitForNode(hasTestTag("reminder-menu"))
+        } finally {
+            // Whatever the phone held comes back, if a check above failed half way.
+            store.putBack(all)
+        }
+    }
+
     companion object {
         const val MARK = "rmtest"
+        const val PAST_HEAD = "reminder-past-head"
     }
 }
