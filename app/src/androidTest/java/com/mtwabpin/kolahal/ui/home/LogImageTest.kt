@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 17:09]
+// LAST_UPDATED: [2026-12-22 Tue 13:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -9,11 +9,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -22,6 +24,7 @@ import com.mtwabpin.kolahal.ui.theme.KolahalTheme
 import com.mtwabpin.kolahal.ui.theme.Palettes
 import com.mtwabpin.kolahal.ui.theme.Term
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -93,6 +96,50 @@ class LogImageTest {
             }
         } finally {
             Term.palette = before
+        }
+    }
+
+    /** A JPEG [w] by [h], red in its left half and blue in its right, whose EXIF orientation says to turn it 90° clockwise to show it. */
+    private fun turnedJpeg(w: Int, h: Int): ByteArray {
+        val stored = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).apply {
+            eraseColor(android.graphics.Color.BLUE)
+            android.graphics.Canvas(this).drawRect(0f, 0f, w / 2f, h.toFloat(), android.graphics.Paint().apply { color = android.graphics.Color.RED })
+        }
+        val jpeg = java.io.ByteArrayOutputStream().also { stored.compress(Bitmap.CompressFormat.JPEG, 95, it) }.toByteArray()
+        // An EXIF part with one entry, orientation (0x0112) 6, right after the file's first two bytes.
+        val exif = listOf(
+            0xFF, 0xE1, 0, 34, 'E'.code, 'x'.code, 'i'.code, 'f'.code, 0, 0,
+            'M'.code, 'M'.code, 0, 42, 0, 0, 0, 8, 0, 1,
+            0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, 6, 0, 0, 0, 0, 0, 0,
+        ).map { it.toByte() }.toByteArray()
+        return jpeg.copyOfRange(0, 2) + exif + jpeg.copyOfRange(2, jpeg.size)
+    }
+
+    /**
+     * A photo stored lying down with a mark that turns it: its size is the one it shows at. Very tall once turned,
+     * its place gets its top, cut from the turned picture: the stored left half, red.
+     */
+    @Test
+    fun aTurnedPhotoHasTheSizeItShowsAt() {
+        download().writeBytes(turnedJpeg(400, 200))
+        val whole = LogImages.load(context, url, 200)!!
+        assertEquals(IntSize(200, 400), LogImages.sizeOf(url))
+        assertTrue("${whole.width} by ${whole.height}", whole.height > whole.width)
+
+        val long = "https://example.com/log-turned-${System.nanoTime()}.jpg"
+        val file = downloadedPicture(long)
+        try {
+            file.writeBytes(turnedJpeg(1000, 200))
+            val top = LogImages.load(context, long, 200, place = PicturePlace(200, 200, cover = false))!!
+            assertEquals(IntSize(200, 1000), LogImages.sizeOf(long))
+            assertEquals("a square: ${top.width} by ${top.height}", top.width, top.height)
+            val shown = top.asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
+            for (y in listOf(shown.height / 4, shown.height * 3 / 4)) {
+                val c = shown.getPixel(shown.width / 2, y)
+                assertTrue("red at $y: ${Integer.toHexString(c)}", android.graphics.Color.red(c) > 200 && android.graphics.Color.blue(c) < 60)
+            }
+        } finally {
+            file.delete()
         }
     }
 

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-19 Sat 19:20]
+// LAST_UPDATED: [2026-12-22 Tue 13:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -259,24 +259,41 @@ object LogImages {
         return image
     }
 
-    /** The size of the picture in [file], from its header alone; null when the header doesn't say. */
+    /**
+     * The size of the picture in [file] as it shows, from its header alone; null when the header doesn't say. A
+     * photo whose file says to turn it (a phone's portrait, stored lying down) has its turned size, as [decode] draws it.
+     */
     private fun sourceSize(file: File): IntSize? {
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeFile(file.path, bounds)
-        return if (bounds.outWidth > 0 && bounds.outHeight > 0) IntSize(bounds.outWidth, bounds.outHeight) else null
+        var size: IntSize? = null
+        runCatching {
+            ImageDecoder.decodeBitmap(ImageDecoder.createSource(file)) { _, info, _ ->
+                size = IntSize(info.size.width, info.size.height)
+                // Only the header is wanted: this ends the decode before it reads a pixel.
+                throw java.io.IOException("only the size")
+            }
+        }
+        return size
+    }
+
+    /** Whether the pixels in [file] are stored lying across [source], the size the picture shows at ([sourceSize]). */
+    private fun storedTurned(file: File, source: IntSize): Boolean {
+        val stored = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.path, stored)
+        return stored.outWidth != source.width && stored.outWidth == source.height
     }
 
     /**
      * [part] of the picture in [file] ([source] by its header), at least [widthPx] wide where it has
      * the pixels and with at most [maxPixels] pixels ([TallPictures.sampleSize]). Only that part is
      * read: a picture 12,000 pixels tall takes what its place shows. A kind of picture that can't be
-     * read in parts (a GIF) is decoded whole, small, and the part cut from it. Null when the picture
-     * can't be read, or claims more than [MAX_SOURCE_PIXELS] pixels.
+     * read in parts (a GIF, or a photo stored turned, which such a reader doesn't turn) is decoded whole, small, and
+     * the part cut from it. Null when the picture can't be read, or claims more than [MAX_SOURCE_PIXELS] pixels.
      */
     private fun decodePart(file: File, source: IntSize, part: PicturePart, widthPx: Int, maxPixels: Long): Bitmap? {
         // A small file can claim huge dimensions. Such an image is not worth decoding at any scale.
         if (source.width.toFloat() * source.height > MAX_SOURCE_PIXELS) return null
         val sample = TallPictures.sampleSize(part.width, part.height, widthPx, maxPixels)
+        if (storedTurned(file, source)) return cutFromWhole(file, source, part, maxPixels)
         return runCatching {
             val decoder = regionDecoder(file) ?: return@runCatching null
             try {
