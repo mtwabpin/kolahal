@@ -1063,7 +1063,7 @@ const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 
 		// ---- Parameters and the other controls ---------------------------------------------------
 		const sameParams = (a: Param[], b: Param[]) =>
-			a.length === b.length && a.every((p, i) => p.name === b[i].name && p.range === b[i].range && p.title === b[i].title);
+			a.length === b.length && a.every((p, i) => p.name === b[i].name && p.range === b[i].range && p.title === b[i].title && p.default === b[i].default);
 		function drawParams(params: Param[]) {
 			const box = $('[data-params]');
 			box.replaceChildren();
@@ -1079,8 +1079,9 @@ const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 				const shown = document.createElement('output');
 				shown.htmlFor.add(id);
 				lab.append(shown);
-				const value = values.has(p.name) ? p.clean(values.get(p.name)!) : p.default;
-				values.set(p.name, value);
+				// Only what was set here is kept: a parameter left alone follows the default the code gives it.
+				if (values.has(p.name)) values.set(p.name, p.clean(values.get(p.name)!));
+				const value = values.get(p.name) ?? p.default;
 				let input: HTMLInputElement | HTMLSelectElement;
 				if (p.choices.length) {
 					const sel = document.createElement('select');
@@ -1100,7 +1101,7 @@ const json = JSON.stringify(payload).replace(/</g, '\\u003c');
 				hint.className = 'sp-hint';
 				hint.textContent = p.choices.length ? `${p.name}: ${p.choices.join(', ')}` : `${p.name}, ${p.text(p.min)} to ${p.text(p.max)}`;
 				const show = () => {
-					shown.textContent = p.text(values.get(p.name)!);
+					shown.textContent = p.text(values.get(p.name) ?? p.default);
 					if (input instanceof HTMLInputElement) input.setAttribute('aria-valuetext', shown.textContent);
 				};
 				input.addEventListener('input', () => {
