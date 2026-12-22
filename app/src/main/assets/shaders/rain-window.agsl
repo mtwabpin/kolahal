@@ -5,6 +5,7 @@
 // @image photo Photo
 // @param amount 0.0..2.0 = 1.0 Amount of rain
 // @param speed 0.5..2.0 = 1.0 Speed
+// @param lines 0.0..1.0 = 1.0 Fade toward the newest lines
 // @param fade 0.0..1.0 = 0.4 Photo fade
 // @animated
 // @fps 30
@@ -17,7 +18,8 @@
 //
 // With a photo chosen, the photo is the view: out of focus through the mist, sharper in the tracks and clear in
 // the drops. It fills the screen, cropped from the middle, and Fade gives it back to the page. It shows only
-// where the page does, never over text, pictures or cards.
+// where the page does, never over text, pictures or cards. Over the log all of it, the photo too, gives way to the
+// page lower down, as much as `lines` says.
 //
 // How it is drawn: lengths are in the screen's short side. A drop that runs has a strip of the glass to itself,
 // about as wide as a finger's tip, and may start and wander anywhere in it, so a pixel looks at two strips.
@@ -37,6 +39,7 @@ uniform float dark;
 uniform float wallpaper;
 uniform float amount;
 uniform float speed;
+uniform float lines;
 uniform float fade;
 layout(color) uniform half4 bg;
 layout(color) uniform half4 fg;
@@ -67,7 +70,8 @@ float hash(float2 p) {
     return fract((q.x + q.y) * q.z);
 }
 
-// The page is this shader's where it is the background, and the theme's own lower down, where the log ends.
+// With lines at 1, the page is this shader's where it is the background, and the theme's own lower down, where the
+// log ends.
 float ground(float y) {
     return y < 0.64 ? 0.75 * clamp((y - 0.44) / 0.20, 0.0, 1.0) : 0.75 + 0.25 * clamp((y - 0.64) / 0.20, 0.0, 1.0);
 }
@@ -303,10 +307,10 @@ half4 main(float2 xy) {
     float4 drawn = float4(content.eval(xy));
     float yy = xy.y / resolution.y;
     float hasPhoto = photoSize.x > 0.5 && photoSize.y > 0.5 ? 1.0 : 0.0;
-    // Over the log the scene fades into the page from where its lines stand; as a wallpaper, or with a photo, it
-    // fills the screen.
+    // Over the log the scene, or the photo, fades into the page from where the lines stand, as much as lines says;
+    // as a wallpaper it fills the screen.
     float full = max(wallpaper, hasPhoto);
-    float under = full < 1.0 ? ground(yy) * (1.0 - full) : 0.0;
+    float under = ground(yy) * clamp(lines, 0.0, 1.0) * (1.0 - wallpaper);
     if (under >= 1.0) return half4(drawn);
 
     // Not over text: a pixel that differs from the background is text or a line. Faint text over the scene gets
@@ -505,8 +509,8 @@ half4 main(float2 xy) {
         float lum = dot(color, float3(0.299, 0.587, 0.114));
         if (dark > 0.5 && lum > 0.26) color *= mix((0.26 + (lum - 0.26) * 0.33) / lum, 1.0, 0.6 * glint * cover);
         if (dark < 0.5 && lum < 0.70) color = mix(color, back, clamp((0.70 - lum) * 1.6, 0.0, 0.6));
-        color = mix(color, back, under);
     }
+    color = mix(color, back, under);
     // Dither, so the long gradients have no bands.
     color = clamp(color, 0.0, 1.0) + (fract(52.9829189 * fract(dot(xy, float2(0.06711056, 0.00583715)))) - 0.5) / 255.0;
     return half4(float4(mix(letters, color, clear), mix(drawn.a, 1.0, clear)));

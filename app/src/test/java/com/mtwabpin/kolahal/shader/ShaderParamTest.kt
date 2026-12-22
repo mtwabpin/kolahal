@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 16:25]
+// LAST_UPDATED: [2026-12-22 Tue 17:12]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -164,14 +164,31 @@ class ShaderParamTest {
         )
         for ((name, kept) in before) {
             val params = metas.getValue(name).params
-            assertEquals(name, kept + "fade", params.map { it.name })
+            assertEquals(name, kept + "lines" + "fade", params.map { it.name })
             val fade = params.last()
             assertEquals(name, listOf("Photo fade", "0..1"), listOf(fade.title, fade.range))
             assertEquals(name, 0.4f, fade.default)
         }
         assertEquals(
-            listOf("speed", "position", "glow", "detail", "fill", "size", "colors"),
+            listOf("speed", "position", "glow", "detail", "fill", "size", "colors", "fade"),
             metas.getValue("mandala").params.map { it.name },
         )
+    }
+
+    /** Every scene and texture that can give way to the newest lines says how much in the same words, from 0 to 1. */
+    @Test
+    fun theFadeTowardTheNewestLines() {
+        val fades = ShaderCatalog.BUNDLED.associateWith { name ->
+            ShaderMeta.parse(sourceFile("src/main/assets/shaders/$name.agsl").readText()).params.filter { "newest lines" in it.title }
+        }.filterValues { it.isNotEmpty() }
+        assertEquals(35, fades.size)
+        for ((name, params) in fades) {
+            val fade = params.single()
+            assertEquals(name, listOf("Fade toward the newest lines", "0..1"), listOf(fade.title, fade.range))
+        }
+        // With a photo, `fade` is the photo's: this one is `lines` there.
+        val withPhoto = setOf("rain", "rain-window", "snowfall", "flurries", "leaf-fall", "cherry-fall", "photo-frame")
+        assertEquals(withPhoto, fades.filterValues { it.single().name == "lines" }.keys)
+        assertEquals(setOf("fade", "lines"), fades.values.map { it.single().name }.toSet())
     }
 }

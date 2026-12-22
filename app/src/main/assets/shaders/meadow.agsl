@@ -1,6 +1,7 @@
 // @name Meadow
 // @description A meadow of tall grass under low hills and a line of trees. At dusk fireflies rise from the grass and glow on and off; on a light theme it is morning, and seeds drift in the sun
 // @suits dark good, light good, wallpaper poor
+// @param fade 0.0..1.0 = 1.0 Fade toward the newest lines
 // @animated
 // @fps 20
 //
@@ -15,20 +16,22 @@
 // the blades sway by a hair.
 //
 // How it is drawn: everything is measured in screen heights from the middle of the screen, so a wide screen
-// shows more of the meadow and nothing is stretched. Over the log the horizon is a little above the middle of
-// the screen and the grass fades into the page below it; as a live wallpaper the horizon is lower, the meadow a
-// little larger, and the grass goes down to the bottom. A ridge is a line of value noise. A row of grass has one
-// blade to a cell, bent as a whole by a slow wind that changes along it, so a pixel looks at its own cell and the
-// nearer one beside it; two far rows, two middle rows, two near rows and a row of tall stalks make the depth. The
-// fireflies and the seeds are grids too, one to a cell at most, each kept well inside its cell, so a pixel looks
-// at the cell it is in only. Every part is skipped where the pixel is above or below all it could reach, and over
-// the log nothing but the grass's ground is drawn where the page has almost covered the scene.
+// shows more of the meadow and nothing is stretched. Over the log the horizon is a little above the middle of the
+// screen and the grass fades into the page below it as much as `fade` says; as a live wallpaper the horizon is
+// lower, the meadow a little larger, and the grass goes down to the bottom. A ridge is a line of value noise. A
+// row of grass has one blade to a cell, bent as a whole by a slow wind that changes along it, so a pixel looks at
+// its own cell and the nearer one beside it; two far rows, two middle rows, two near rows and a row of tall
+// stalks make the depth. The fireflies and the seeds are grids too, one to a cell at most, each kept well inside
+// its cell, so a pixel looks at the cell it is in only. Every part is skipped where the pixel is above or below
+// all it could reach, and over the log nothing but the grass's ground is drawn where the page has almost covered
+// the scene.
 
 uniform shader content;
 uniform float2 resolution;
 uniform float time;
 uniform float dark;
 uniform float wallpaper;
+uniform float fade;
 layout(color) uniform half4 bg;
 layout(color) uniform half4 fg;
 layout(color) uniform half4 dim;
@@ -70,10 +73,10 @@ float noise(float x, float salt) {
     return sum;
 }
 
-// The page is this shader's where it is the background, and the theme's own lower down, where the log ends. As a
-// live wallpaper, with no log over it, it is this shader's all the way down.
+// The page is this shader's where it is the background, and the theme's own lower down, where the log ends,
+// as much as fade says. As a live wallpaper, with no log over it, it is this shader's all the way down.
 float ground(float y) {
-    return y < 0.64 ? 0.80 * clamp((y - 0.42) / 0.22, 0.0, 1.0) : 0.80 + 0.20 * clamp((y - 0.64) / 0.20, 0.0, 1.0);
+    return clamp(fade, 0.0, 1.0) * (y < 0.64 ? 0.80 * clamp((y - 0.42) / 0.22, 0.0, 1.0) : 0.80 + 0.20 * clamp((y - 0.64) / 0.20, 0.0, 1.0));
 }
 
 // How much c, a pixel of what is drawn on the page, belongs to a picture rather than to text: 0 on the way
@@ -235,24 +238,24 @@ float3 firefly(float2 q, float2 id, float size, float kind, float reach, float p
         + (room - spread) * float2(sin(time * (0.05 + 0.07 * h1) + 6.2832 * h2), sin(time * (0.04 + 0.06 * h2) + 6.2832 * h1));
     float d = length(local - at) * size;
     if (d >= reach) return float3(0.0);
-    float fade = 1.0 - smoothstep(0.6 * reach, reach, d);
+    float soft = 1.0 - smoothstep(0.6 * reach, reach, d);
     if (kind < 0.5) {
         float r = 0.0008 * (0.8 + 0.5 * h2);
         float core = clamp(min(r + 0.5 * px - d, 2.0 * r) / px, 0.0, 1.0);
         float glow = 0.38 * exp(-d * d / 0.0000078) + 0.05 * exp(-d * d / 0.000040);
-        return lit * float3(glow * fade, 0.30 * exp(-d * d / 0.000036) * fade, core);
+        return lit * float3(glow * soft, 0.30 * exp(-d * d / 0.000036) * soft, core);
     }
     if (kind < 1.5) {
         float r = 0.0014 * (0.8 + 0.5 * h2);
         float core = clamp(min(r + 0.5 * px - d, 2.0 * r) / px, 0.0, 1.0);
         float glow = 0.36 * exp(-d * d / 0.000032) + 0.08 * exp(-d * d / 0.00016);
-        return lit * float3(glow * fade, 0.95 * exp(-d * d / 0.00024) * fade, core);
+        return lit * float3(glow * soft, 0.95 * exp(-d * d / 0.00024) * soft, core);
     }
     float rd = 0.0085 + 0.0065 * h1;
     float disc = 1.0 - smoothstep(rd - 0.0030, rd, d);
     float fill = disc * (0.075 + 0.05 * smoothstep(0.45 * rd, 0.85 * rd, d));
     float glow = fill + 0.06 * exp(-d * d / 0.0006);
-    return lit * float3(glow * fade, 1.10 * exp(-d * d / 0.0010) * fade, 0.0);
+    return lit * float3(glow * soft, 1.10 * exp(-d * d / 0.0010) * soft, 0.0);
 }
 
 // A seed on the air by day, from a grid that drifts slowly right and up, at most one seed to a cell, bobbing well
@@ -292,7 +295,7 @@ half4 main(float2 xy) {
     float2 res = resolution;
     float4 here = float4(content.eval(xy));
     float y = xy.y / res.y;
-    if (y > 0.84 && wallpaper < 0.5) return half4(here);
+    if (y > 0.84 && wallpaper < 0.5 && fade >= 1.0) return half4(here);
 
     // Not over text: a pixel that differs from the background is text or a line. Faint text over the
     // scene gets more of its own contrast, up to the full text's, as the page behind it is busier now.
@@ -503,6 +506,25 @@ half4 main(float2 xy) {
                     else c = mix(c, float3(0.969, 0.925, 0.816), 0.55 * smoothstep(0.1, 0.9, b.z * sign(SUNX - q.x)) * smoothstep(0.3, 0.9, b.y));
                     color = mix(color, c, b.x);
                     hide *= 1.0 - b.x;
+                }
+            }
+        }
+
+        // Over the log the near grass ends above the foot of the screen. Where the page doesn't fade, two more rows
+        // stand in front of it, down to the edge.
+        float front = (1.0 - wallpaper) * min(8.0 * (1.0 - clamp(fade, 0.0, 1.0)), 1.0);
+        if (front > 0.0 && q.y > 0.27) {
+            for (int r = 0; r < 2; r++) {
+                float fr = float(r);
+                float4 b = blades(q, 0.0135 + 0.0025 * fr, 0.270 + 0.060 * fr, 0.360 + 0.070 * fr, 0.74 + 0.04 * fr, 0.0072, 0.45, 0.024, 401.0 + 23.0 * fr, px, true);
+                if (b.x > 0.0) {
+                    float3 c = night ? mix(float3(0.052, 0.049, 0.077), float3(0.082, 0.075, 0.108), b.w)
+                        : mix(float3(0.460, 0.490, 0.375), float3(0.620, 0.565, 0.395), b.w);
+                    c *= mix(0.72, 1.02, b.y);
+                    if (night) c += c * 0.8 * pool + FLY * pool * 0.55 * b.y;
+                    else c = mix(c, float3(0.969, 0.925, 0.816), 0.45 * smoothstep(0.1, 0.9, b.z * sign(SUNX - q.x)) * smoothstep(0.3, 0.9, b.y));
+                    color = mix(color, c, b.x * front);
+                    hide *= 1.0 - b.x * front;
                 }
             }
         }

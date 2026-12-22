@@ -8,6 +8,7 @@
 // @param d5 0.0..1.0 = 0.0 Two days ago @follow screen.d5
 // @param d6 0.0..1.0 = 0.0 Yesterday @follow screen.d6
 // @param d7 0.0..1.0 = 0.0 Today @follow screen.d7
+// @param fade 0.0..1.0 = 1.0 Fade toward the newest lines
 //
 // A block of seven floors seen from the street, the oldest day at the bottom and today on top, behind a
 // balcony rail in the accent color. Each floor has eight windows, and as many of them are lit as an
@@ -18,7 +19,8 @@
 // window is a room: a lamp under a curtain or a blind, the cool light of a screen, a plant or someone's
 // shadow. In a light theme it is the block by day, and a lit window is one with its blind up and its
 // room showing, against the pale blinds of the others. The street lamp lights the foot of the wall, and
-// the hour colors the sky. Only the window a pixel is in, and its neighbor, are worked out. It is still,
+// the hour colors the sky. Over the log the street gives way to the page, as much as fade says. Only the
+// window a pixel is in, and its neighbor, are worked out. It is still,
 // so it is drawn again only when a value or the minute changes.
 
 uniform shader content;
@@ -33,6 +35,7 @@ uniform float d4;
 uniform float d5;
 uniform float d6;
 uniform float d7;
+uniform float fade;
 layout(color) uniform half4 bg;
 layout(color) uniform half4 fg;
 layout(color) uniform half4 dim;
@@ -272,7 +275,8 @@ float3 roomByDay(float2 q, float hw, float hh, float kind, float tone, float eve
     return c;
 }
 
-// The page is this shader's where it is the background, and the theme's own lower down, where the log ends.
+// With fade at 1, the page is this shader's where it is the background, and the theme's own lower down,
+// where the log ends.
 // It starts lower than in other scenes, under the block's lowest floor.
 float ground(float y) {
     return y < 0.66 ? 0.80 * clamp((y - 0.50) / 0.16, 0.0, 1.0) : 0.80 + 0.20 * clamp((y - 0.66) / 0.12, 0.0, 1.0);
@@ -292,14 +296,17 @@ float picture(float3 c, float3 page, float3 ink, float3 faint) {
 half4 main(float2 xy) {
     float4 here = float4(content.eval(xy));
     float y = xy.y / resolution.y;
-    if (y > 0.78 && wallpaper < 0.5) return half4(here);
+    // How much the scene has the screen to itself: 1 as a wallpaper, and over the log 0 with fade at 1.
+    float fill = 1.0 - clamp(fade, 0.0, 1.0) * (1.0 - wallpaper);
+    if (y > 0.78 && wallpaper < 0.5 && fade >= 1.0) return half4(here);
 
     // Not over text: a pixel that differs from the background is text or a line. Faint text over the
     // scene gets more of its own contrast, up to the full text's, as the page behind it is busier now.
     float3 page = float3(bg.rgb) * here.a;
     float ink = length(here.rgb - page);
+    float under = ground(y) * (1.0 - fill);
     float full = length(float3(fg.rgb) - float3(bg.rgb));
-    float gain = 1.0 + (clamp(full * 0.85 / max(ink, 0.001), 1.0, 2.1) - 1.0) * (1.0 - ground(y) * (1.0 - wallpaper));
+    float gain = 1.0 + (clamp(full * 0.85 / max(ink, 0.001), 1.0, 2.1) - 1.0) * (1.0 - under);
     // A picture keeps its own colors: only text, on the way from the page to its color, gets more
     // contrast. Where the gain is 1, and on the bare page, there is nothing to check.
     if (gain > 1.0 && ink > 0.008) gain = mix(gain, 1.0, picture(here.rgb, page, float3(fg.rgb) * here.a, float3(dim.rgb) * here.a));
@@ -310,9 +317,10 @@ half4 main(float2 xy) {
     if (amount <= 0.0) return half4(float4(letters, here.a));
 
     // The scene is measured in its height from the middle of the screen, so a wider screen shows more of
-    // the street. On home it is smaller, so the block's floors stand above the log.
-    float unit = resolution.y * mix(0.86, 1.0, wallpaper);
-    float2 p = float2((xy.x - 0.5 * resolution.x) / unit, xy.y / unit - 0.075 * wallpaper);
+    // the street. Over the log it is smaller as far as it gives way there, so the
+    // block's floors stand above the newest lines.
+    float unit = resolution.y * mix(0.86, 1.0, fill);
+    float2 p = float2((xy.x - 0.5 * resolution.x) / unit, xy.y / unit - 0.075 * fill);
     float px = 1.0 / unit;
     float u = p.x;
     float v = p.y;
@@ -788,8 +796,8 @@ half4 main(float2 xy) {
             color = mix(color, float3(bg.rgb), clamp((want - lum) / max(lumPage - lum, 0.01), 0.0, 1.0));
         }
     }
-    // The foot: the theme's color over the log. As a live wallpaper the street is the scene's own.
-    color = mix(color, float3(bg.rgb), ground(y) * (1.0 - wallpaper));
+    // The foot: the theme's color over the log, as much as fade says. As a live wallpaper the street is the scene's own.
+    color = mix(color, float3(bg.rgb), under);
     // Dither, so the long gradients have no bands.
     color += (hash2(xy) - 0.5) / 255.0;
 

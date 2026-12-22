@@ -2,6 +2,7 @@
 // @description A candle on a table in a quiet room, after the candlelight painters, that burns down as the day's screen time is spent, beside a brass rod with a notch for a usual day
 // @suits dark good, light good, wallpaper poor
 // @param level 0.0..2.0 = 0.0 Today against a usual day @follow screen.usual
+// @param fade 0.0..1.0 = 1.0 Fade toward the newest lines
 // @animated
 // @fps 12
 //
@@ -14,8 +15,9 @@
 // usage access it stays at 0, and the candle is new. Brass shows the room and the flame as a mirror does, a
 // little blurred.
 // A light theme is a pale room by day, with the window's light on the wall moving with the hour; a dark theme
-// keeps the room dark at every hour. The flame breathes and leans, and the light follows it, 12 times a second.
-// The lower part of the page is the theme's own, where the newest lines are. It costs about what pond does.
+// keeps the room dark at every hour. The flame breathes and leans, and the light follows it, 12 times a second. Over
+// the log it gives way to the page lower down, where the newest lines are, as much as `fade` says. It costs about
+// what pond does.
 
 uniform shader content;
 uniform float2 resolution;
@@ -24,6 +26,7 @@ uniform float4 date;
 uniform float dark;
 uniform float wallpaper;
 uniform float level;
+uniform float fade;
 layout(color) uniform half4 bg;
 layout(color) uniform half4 fg;
 layout(color) uniform half4 dim;
@@ -100,9 +103,10 @@ float3 pick(float4 w, float3 a, float3 b, float3 c, float3 d) {
     return a * w.x + b * w.y + c * w.z + d * w.w;
 }
 
-// The page is this shader's where it is the background, and the theme's own lower down, where the log ends.
+// The page is this shader's where it is the background, and the theme's own lower down, where the log ends,
+// as much as fade says.
 float ground(float y) {
-    return y < 0.68 ? 0.80 * clamp((y - 0.50) / 0.18, 0.0, 1.0) : 0.80 + 0.20 * clamp((y - 0.68) / 0.16, 0.0, 1.0);
+    return clamp(fade, 0.0, 1.0) * (y < 0.68 ? 0.80 * clamp((y - 0.50) / 0.18, 0.0, 1.0) : 0.80 + 0.20 * clamp((y - 0.68) / 0.16, 0.0, 1.0));
 }
 
 // How much of the flame a place at height h sees past the candle's own top, 0 to 1, when it is D across from
@@ -223,7 +227,7 @@ half4 main(float2 xy) {
     float2 res = float2(resolution.x, resolution.y / mix(1.0, 0.80, wallpaper));
     float4 here = float4(content.eval(xy));
     float y = xy.y / res.y;
-    if (y > 0.86 && wallpaper < 0.5) return half4(here);
+    if (y > 0.86 && wallpaper < 0.5 && fade >= 1.0) return half4(here);
 
     // Not over text: a pixel that differs from the background is text or a line. Faint text over the
     // scene gets more of its own contrast, up to the full text's, as the page behind it is busier now.
@@ -240,9 +244,9 @@ half4 main(float2 xy) {
     float amount = (1.0 - clamp(ink * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, here.a));
     if (amount <= 0.0) return half4(float4(letters, here.a));
     // Low on home the page is the theme's all but a fortieth: nothing of the scene is worked out there.
-    if (y > 0.82 && wallpaper < 0.5) return half4(float4(mix(letters, float3(bg.rgb), amount), mix(here.a, 1.0, amount)));
+    if (y > 0.82 && wallpaper < 0.5 && fade >= 1.0) return half4(float4(mix(letters, float3(bg.rgb), amount), mix(here.a, 1.0, amount)));
     // Where the page has faded the table four fifths of the way, a plain board will do.
-    bool plain = y > 0.68 && wallpaper < 0.5;
+    bool plain = y > 0.68 && wallpaper < 0.5 && fade >= 1.0;
 
     // The scene is measured in heights from the middle of the screen, so a wider screen shows more of the room.
     float px = 1.0 / res.y;
@@ -345,13 +349,15 @@ half4 main(float2 xy) {
     }
     float3 color = alb * (room + warm * e);
     if (!wall) {
-        // The polish shows the candle dimly, upside down below its dish, and the flame below that.
+        // The polish shows the candle dimly, upside down below its dish, and the flame below that. Over the log, where
+        // the page doesn't fade, the candle's end melts away there instead of standing as an edge behind the text.
         float mirrored = y - base;
         float cu = (q.x - CX) / (RC * 1.15);
         if (abs(cu) < 1.0 && mirrored < top) {
             float cz = sqrt(1.0 - cu * cu);
             float3 seenWax = waxC * (amb * (0.4 + 0.6 * cz) + warm * 0.08) + float3(1.0, 0.56, 0.24) * exp(-(top - mirrored) / 0.04) * lamp.z * 0.5;
-            color = mix(color, seenWax, (0.10 + 0.08 * dark) * (1.0 - smoothstep(0.6, 1.0, abs(cu))) * (1.0 - 0.6 * seam) * smoothstep(SOCKET * 0.5, SOCKET, mirrored));
+            color = mix(color, seenWax, (0.10 + 0.08 * dark) * (1.0 - smoothstep(0.6, 1.0, abs(cu))) * (1.0 - 0.6 * seam) * smoothstep(SOCKET * 0.5, SOCKET, mirrored)
+                * (1.0 - (1.0 - wallpaper) * (1.0 - clamp(fade, 0.0, 1.0)) * smoothstep(top - 0.10, top, mirrored)));
         }
         float2 m = float2((q.x - lamp.x) / 0.012, (y - (base + lamp.y)) / (0.012 + 0.10 * lamp.y));
         if (abs(m.x) < 3.0) color += warm * lamp.z * 0.16 * exp(-dot(m, m)) * (1.0 - 0.5 * seam);

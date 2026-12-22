@@ -8,6 +8,7 @@
 // @param d5 0.0..1.0 = 0.45 Two days ago @follow unlocks.d5
 // @param d6 0.0..1.0 = 0.9 Yesterday @follow unlocks.d6
 // @param d7 0.0..1.0 = 0.4 Today @follow unlocks.d7
+// @param fade 0.0..1.0 = 1.0 Fade toward the newest lines
 //
 // The seams run down from the rim, the oldest day on the left and today on the right, each as long as its day's
 // unlocks: a day with none is a hairline at the rim, the week's highest reaches nearly to the foot. A seam is
@@ -19,7 +20,8 @@
 // window's reflection on one side and the room's on the other. The gold is drawn on the bowl's own surface, so
 // it bends with it, and only the two seams nearest a pixel are looked at. The light follows the hour: a
 // window's light on the wall by day, a lamp at night in a dark theme. Nothing moves, so it is drawn only when
-// a value or the minute changes; a frame costs about as much as pond's.
+// a value or the minute changes. Over the log the table gives way to the page lower down, where the newest
+// lines are, as much as `fade` says; a frame costs about as much as pond's.
 
 uniform shader content;
 uniform float2 resolution;
@@ -33,6 +35,7 @@ uniform float d4;
 uniform float d5;
 uniform float d6;
 uniform float d7;
+uniform float fade;
 layout(color) uniform half4 bg;
 layout(color) uniform half4 fg;
 layout(color) uniform half4 dim;
@@ -89,10 +92,10 @@ float3 pick(float4 w, float3 a, float3 b, float3 c, float3 d) {
     return a * w.x + b * w.y + c * w.z + d * w.w;
 }
 
-// The page is this shader's where it is the background, and the theme's own lower down, where the log ends. As a
-// live wallpaper, with no log over it, it is this shader's all the way down.
+// The page is this shader's where it is the background, and the theme's own lower down, where the log ends,
+// as much as fade says. As a live wallpaper, with no log over it, it is this shader's all the way down.
 float ground(float y) {
-    return y < 0.64 ? 0.80 * clamp((y - 0.42) / 0.22, 0.0, 1.0) : 0.80 + 0.20 * clamp((y - 0.64) / 0.20, 0.0, 1.0);
+    return clamp(fade, 0.0, 1.0) * (y < 0.64 ? 0.80 * clamp((y - 0.42) / 0.22, 0.0, 1.0) : 0.80 + 0.20 * clamp((y - 0.64) / 0.20, 0.0, 1.0));
 }
 
 // The outside's radius at height Y above the table: a foot ring, then a round body that rises to a straight rim.
@@ -251,7 +254,7 @@ half4 main(float2 xy) {
     float4 here = float4(content.eval(xy));
     float2 res = resolution;
     float sy = xy.y / res.y;
-    if (sy > 0.84 && wallpaper < 0.5) return half4(here);
+    if (sy > 0.84 && wallpaper < 0.5 && fade >= 1.0) return half4(here);
 
     // Not over text: a pixel that differs from the background is text or a line. Faint text over the
     // scene gets more of its own contrast, up to the full text's, as the page behind it is busier now.

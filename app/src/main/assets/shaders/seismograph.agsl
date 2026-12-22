@@ -9,6 +9,7 @@
 // @param h6 0.0..1.0 = 0.0 15:00 to 18:00 @follow screen.h6
 // @param h7 0.0..1.0 = 0.0 18:00 to 21:00 @follow screen.h7
 // @param h8 0.0..1.0 = 0.0 21:00 to 24:00 @follow screen.h8
+// @param fade 0.0..1.0 = 1.0 Fade toward the newest lines
 //
 // A pen on a long arm draws the day on a strip of paper, from midnight at the left roller to midnight at
 // the right. The line is level where the phone rested and shakes as wildly as each three hours were busy;
@@ -22,7 +23,8 @@
 // A desk lamp to the upper left lights the instrument, and by day a window's light falls on the wall and
 // the desk, moving with the hour. A dark theme's room is dim, so light text stays readable; a light theme's
 // is bright, with white paper. The strip is in the upper half of the screen, and the desk below it fades
-// into the page where the log is. A wider screen shows a longer strip, up to a limit, and more of the desk.
+// into the page where the log is, as much as fade says. A wider screen shows a longer strip, up to a limit,
+// and more of the desk.
 //
 // It isn't animated: it is drawn again when a value or the minute changes. Pixels away from each part skip
 // it, and the line is worked out only near itself, from the four samples around the pixel.
@@ -40,6 +42,7 @@ uniform float h5;
 uniform float h6;
 uniform float h7;
 uniform float h8;
+uniform float fade;
 layout(color) uniform half4 bg;
 layout(color) uniform half4 fg;
 layout(color) uniform half4 dim;
@@ -110,8 +113,8 @@ float3 pick(float4 w, float3 a, float3 b, float3 c, float3 d) {
     return a * w.x + b * w.y + c * w.z + d * w.w;
 }
 
-// The page is this shader's where it is the background, and the theme's own lower down, where the log ends. As a
-// live wallpaper, with no log over it, it is this shader's all the way down.
+// With fade at 1, the page is this shader's where it is the background, and the theme's own lower down,
+// where the log ends. As a live wallpaper, with no log over it, it is this shader's all the way down.
 float ground(float y) {
     return y < 0.64 ? 0.80 * clamp((y - 0.42) / 0.22, 0.0, 1.0) : 0.80 + 0.20 * clamp((y - 0.64) / 0.20, 0.0, 1.0);
 }
@@ -198,18 +201,21 @@ float picture(float3 c, float3 page, float3 ink, float3 faint) {
 }
 
 half4 main(float2 xy) {
-    // The wallpaper shows less of the scene's height, so less of the desk.
-    float2 res = float2(resolution.x, resolution.y / mix(1.0, 0.76, wallpaper));
+    // How much the scene has the screen to itself: 1 as a wallpaper, and over the log 0 with fade at 1. There it
+    // shows less of its height, so less of the desk.
+    float fill = 1.0 - clamp(fade, 0.0, 1.0) * (1.0 - wallpaper);
+    float2 res = float2(resolution.x, resolution.y / mix(1.0, 0.76, fill));
     float4 here = float4(content.eval(xy));
     float y = xy.y / res.y;
-    if (y > 0.84 && wallpaper < 0.5) return half4(here);
+    if (y > 0.84 && wallpaper < 0.5 && fade >= 1.0) return half4(here);
 
     // Not over text: a pixel that differs from the background is text or a line. Faint text over the
     // scene gets more of its own contrast, up to the full text's, as the page behind it is busier now.
     float3 page = float3(bg.rgb) * here.a;
     float ink = length(here.rgb - page);
+    float under = ground(xy.y / resolution.y) * (1.0 - fill);
     float full = length(float3(fg.rgb) - float3(bg.rgb));
-    float gain = 1.0 + (clamp(full * 0.85 / max(ink, 0.001), 1.0, 2.1) - 1.0) * (1.0 - ground(y) * (1.0 - wallpaper));
+    float gain = 1.0 + (clamp(full * 0.85 / max(ink, 0.001), 1.0, 2.1) - 1.0) * (1.0 - under);
     // A picture keeps its own colors: only text, on the way from the page to its color, gets more
     // contrast. Where the gain is 1, and on the bare page, there is nothing to check.
     if (gain > 1.0 && ink > 0.008) gain = mix(gain, 1.0, picture(here.rgb, page, float3(fg.rgb) * here.a, float3(dim.rgb) * here.a));
@@ -467,17 +473,17 @@ half4 main(float2 xy) {
             // Boards run away from the viewer, so their seams meet far behind the instrument. X is the place
             // across the desk and deep how far off it is.
             float3 wood = dark > 0.5 ? float3(0.40, 0.33, 0.29) : float3(0.82, 0.75, 0.66);
-            // On home the lower desk is mostly the page's color, and its grain isn't worked out there.
+            // On home, with fade at 1, the lower desk is mostly the page's color, and its grain isn't worked out there.
             float deep = 1.0 / (y - 0.30);
             float across = q.x * deep;
             bool front = y > 0.700;
             if (front) {
-                if (wallpaper > 0.5) {
-                    // The desk's front edge, low in the wallpaper: its face, in shade, with the grain running along it.
+                if (wallpaper > 0.5 || fade < 1.0) {
+                    // The desk's front edge, low on the screen: its face, in shade, with the grain running along it.
                 float g = noise1((y - 0.70) * 700.0 + 3.0 * noise1(q.x * 6.0)) * 0.6 + 0.4 * noise1(y * 2600.0 + q.x * 40.0);
                 wood *= 0.93 + 0.10 * g;
                 }
-            } else if (y < 0.64 || wallpaper > 0.5) {
+            } else if (y < 0.64 || wallpaper > 0.5 || fade < 1.0) {
                 float board = floor(across / 0.36 + 0.5);
                 float seam = abs(across - board * 0.36) / deep / px;
                 // The grain: broad figure and fine lines, each fading where it would be finer than a pixel.
@@ -650,7 +656,7 @@ half4 main(float2 xy) {
                 color = mix(color, float3(bg.rgb), clamp((want - lum) / max(lumPage - lum, 0.01), 0.0, 1.0));
             }
         }
-        color = mix(color, float3(bg.rgb), ground(y));
+        color = mix(color, float3(bg.rgb), under);
     }
     // Dither, so the long gradients have no bands.
     color += (hash2(xy) - 0.5) / 255.0;

@@ -3,6 +3,7 @@
 // @suits dark good, light good, wallpaper poor
 // @param rest 0..480 = 480 Time away @follow away * 1
 // @param speed 0.0..2.0 = 1.0 Speed
+// @param fade 0.0..1.0 = 1.0 Fade toward the newest lines
 // @animated
 // @fps 20
 //
@@ -17,7 +18,8 @@
 //
 // Every motion is a whole number of turns in ten minutes, so the clock starts again there without a jump. The pads
 // are worked out first: a pixel under one needs no water and no fish. A pixel looks at a fish only when it is near
-// it. Over the log the pond sits higher, fades into the page low down, and the fish are pale shapes in the water.
+// it. Over the log the pond sits higher, fades into the page low down as much as `fade` says, and the fish are pale
+// shapes in the water.
 
 uniform shader content;
 uniform float2 resolution;
@@ -27,6 +29,7 @@ uniform float dark;
 uniform float wallpaper;
 uniform float rest;
 uniform float speed;
+uniform float fade;
 layout(color) uniform half4 bg;
 layout(color) uniform half4 fg;
 layout(color) uniform half4 link;
@@ -363,13 +366,13 @@ half4 main(float2 xy) {
     float4 under = float4(content.eval(xy));
     float down = xy.y / resolution.y;
     float home = 1.0 - wallpaper;
-    if (home > 0.5 && down > 0.84) return half4(under);
+    if (home > 0.5 && down > 0.84 && fade >= 1.0) return half4(under);
 
     // Page or text? Kolahal draws the page a step under opaque, so a pixel at full alpha is text or a picture, and
     // so is one unlike the background. open is 1 on the page and 0 there. Text stays as it is.
     float ink = length(under.rgb - float3(bg.rgb) * under.a);
     float open = (1.0 - clamp(ink * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, under.a));
-    open *= 1.0 - home * smoothstep(0.52, 0.84, down);
+    open *= 1.0 - home * clamp(fade, 0.0, 1.0) * smoothstep(0.52, 0.84, down);
     if (open <= 0.0) return half4(under);
 
     float unit = max(min(resolution.x, resolution.y * 0.62), 1.0);

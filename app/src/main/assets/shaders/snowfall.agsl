@@ -6,6 +6,7 @@
 // @animated
 // @param amount 0.0..2.0 = 1.0 Amount of snow
 // @param size 0.5..1.5 = 1.0 Size of the flakes
+// @param lines 0.0..1.0 = 0.0 Fade toward the newest lines
 // @param fade 0.0..1.0 = 0.4 Photo fade
 //
 // Five layers of flakes: the near ones are bigger and fall faster. The snow only shows where the
@@ -18,6 +19,7 @@
 // behind it, not the theme: white over a dark part, a cold blue over a light one, and each flake has a
 // soft shadow around it, so it still reads on a busy photo. The touch and the lean move the flakes, not
 // the photo. Without a photo it draws as it always has; with one it costs a lookup a pixel.
+// lines makes all of it, the photo too, give way to the page lower down, where the newest lines are.
 
 uniform shader content;
 uniform shader photo;
@@ -31,6 +33,7 @@ uniform float dark;
 layout(color) uniform half4 bg;
 uniform float amount;
 uniform float size;
+uniform float lines;
 uniform float fade;
 
 // A number from 0 to 1 that looks random for each p (Dave Hoskins' hash without sine).
@@ -38,6 +41,12 @@ float hash(float2 p) {
     float3 q = fract(float3(p.xyx) * 0.1031);
     q += dot(q, q.yzx + 33.33);
     return fract((q.x + q.y) * q.z);
+}
+
+// With lines at 1, the page is this shader's where it is the background, and the theme's own lower down,
+// where the log ends.
+float foot(float y) {
+    return y < 0.64 ? 0.80 * clamp((y - 0.42) / 0.22, 0.0, 1.0) : 0.80 + 0.20 * clamp((y - 0.64) / 0.20, 0.0, 1.0);
 }
 
 half4 main(float2 xy) {
@@ -48,6 +57,8 @@ half4 main(float2 xy) {
     // Text and pictures (icons, photos, emoji) are opaque, and Kolahal draws the page a step under
     // opaque: a pixel at full alpha is covered, whatever its color, and the scene stays behind it.
     float text = max(clamp(length(here.rgb - float3(bg.rgb) * here.a) * 5.0, 0.0, 1.0), step(0.999, here.a));
+    // Low down all of it gives way to the page, as much as lines says.
+    text += (1.0 - text) * foot(xy.y / resolution.y) * clamp(lines, 0.0, 1.0);
     if (text >= 1.0) {
         return half4(here);
     }

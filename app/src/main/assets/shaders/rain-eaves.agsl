@@ -3,6 +3,7 @@
 // @suits dark good, light good, wallpaper poor
 // @param amount 0.0..2.0 = 1.0 Amount of rain
 // @param speed 0.5..2.0 = 1.0 Speed
+// @param fade 0.0..1.0 = 1.0 Fade toward the newest lines
 // @animated
 // @fps 30
 //
@@ -32,6 +33,7 @@ uniform float dark;
 uniform float wallpaper;
 uniform float amount;
 uniform float speed;
+uniform float fade;
 layout(color) uniform half4 bg;
 layout(color) uniform half4 fg;
 layout(color) uniform half4 info;
@@ -412,20 +414,21 @@ half4 main(float2 xy) {
     float4 under = float4(content.eval(xy));
     float down = xy.y / resolution.y;
     float home = 1.0 - wallpaper;
-    if (home > 0.5 && down > 0.86) return half4(under);
+    if (home > 0.5 && down > 0.86 && fade >= 1.0) return half4(under);
+    float low = home * clamp(fade, 0.0, 1.0);
 
     // Page or text? Kolahal draws the page a step under opaque, so a pixel at full alpha is text or a picture, and
     // so is one unlike the background. open is 1 on the page and 0 there. Text stays as it is.
     float ink = length(under.rgb - float3(bg.rgb) * under.a);
     float open = (1.0 - clamp(ink * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, under.a));
-    open *= 1.0 - home * smoothstep(0.62, 0.86, down);
+    open *= 1.0 - low * smoothstep(0.62, 0.86, down);
     if (open <= 0.0) return half4(under);
 
     // A wide screen shows more of the garden at the sides.
     float unit = max(min(resolution.x, resolution.y * 0.58), 1.0);
     float px = 1.0 / unit;
-    // Over the log the basin stands higher, above the newest lines.
-    float foot = resolution.y * px * (1.0 - 0.13 * home);
+    // Over the log the basin stands higher, above the newest lines, as much as `fade` says.
+    float foot = resolution.y * px * (1.0 - 0.13 * low);
     float2 q = float2((xy.x - 0.5 * resolution.x) * px, xy.y * px);
     float v = q.y / foot;
     float t = mod(time * speed, WRAP);

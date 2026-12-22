@@ -5,6 +5,7 @@
 // @image photo Photo
 // @animated
 // @param amount 0.25..3.0 = 1.0 Amount of snow
+// @param lines 0.0..1.0 = 0.0 Fade toward the newest lines
 // @param fade 0.0..1.0 = 0.4 Photo fade
 //
 // Four sets of columns over each other. Each column falls at its own speed, and each of its cells has one
@@ -15,6 +16,7 @@
 // reads; a light theme takes half as much again. Over the photo a flake's color follows what is behind it, not
 // the theme: white over a dark part, a deeper blue grey over a light one, and each stands on a soft shadow, so
 // it still reads on a busy photo. Without a photo it draws as it always has; with one it costs a lookup a pixel.
+// lines makes all of it, the photo too, give way to the page lower down, where the newest lines are.
 
 uniform shader content;
 uniform shader photo;
@@ -25,6 +27,7 @@ uniform float4 date;
 uniform float dark;
 layout(color) uniform half4 bg;
 uniform float amount;
+uniform float lines;
 uniform float fade;
 
 // A number from 0 to 1 that looks random for each p (Dave Hoskins' hash without sine).
@@ -43,6 +46,12 @@ float warmthAt(float h) {
     return 0.55 * max(0.0, 1.0 - min(abs(h - 6.4), abs(h - 18.7)) / 1.1);
 }
 
+// With lines at 1, the page is this shader's where it is the background, and the theme's own lower down,
+// where the log ends.
+float foot(float y) {
+    return y < 0.64 ? 0.80 * clamp((y - 0.42) / 0.22, 0.0, 1.0) : 0.80 + 0.20 * clamp((y - 0.64) / 0.20, 0.0, 1.0);
+}
+
 half4 main(float2 xy) {
     float4 here = float4(content.eval(xy));
 
@@ -50,6 +59,8 @@ half4 main(float2 xy) {
     // Text and pictures (icons, photos, emoji) are opaque, and Kolahal draws the page a step under
     // opaque: a pixel at full alpha is covered, whatever its color, and the scene stays behind it.
     float open = (1.0 - clamp(length(here.rgb - float3(bg.rgb) * here.a) * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, here.a));
+    // Low down it gives way to the page, as much as lines says.
+    open *= 1.0 - foot(xy.y / resolution.y) * clamp(lines, 0.0, 1.0);
     if (open <= 0.0) return half4(here);
 
     // Lengths are in dp, about 400 across a phone, so it looks the same on any screen.

@@ -2,6 +2,7 @@
 // @description Folded paper boats on a still canal beside an old stone quay, one for each open to-do. When a to-do is done, the farthest boat drifts away into the haze. The light follows the hour
 // @suits dark good, light good, wallpaper poor
 // @param boats 0..7 = 3 Open to-dos @follow todos
+// @param fade 0.0..1.0 = 1.0 Fade toward the newest lines
 // @animated
 // @fps 20
 //
@@ -15,7 +16,8 @@
 // the screen, so a wide screen shows more of the quay and the water. A boat is a real folded shape: its corners are turned
 // to its heading and laid on the screen, and each face is lit by the way it faces. Its reflection is the same shape
 // seen from below. A pixel works out only the boats whose box it is in. The water is two layers of noise and the
-// quay three, one of them once more for its reflection. The lower part of the page is the theme's own, where the newest lines are.
+// quay three, one of them once more for its reflection. Over the log the canal gives way to the page lower down, where
+// the newest lines are, as much as `fade` says.
 
 uniform shader content;
 uniform float2 resolution;
@@ -24,6 +26,7 @@ uniform float4 date;
 uniform float dark;
 uniform float wallpaper;
 uniform float boats;
+uniform float fade;
 layout(color) uniform half4 bg;
 layout(color) uniform half4 fg;
 layout(color) uniform half4 dim;
@@ -58,10 +61,10 @@ float noise(float2 p, float rows) {
                mix(hash2(float2(i.x, b)), hash2(float2(i.x + 1.0, b)), f.x), f.y);
 }
 
-// The page is this shader's where it is the background, and the theme's own lower down, where the log ends. As a
-// live wallpaper, with no log over it, it is this shader's all the way down.
+// The page is this shader's where it is the background, and the theme's own lower down, where the log ends,
+// as much as fade says. As a live wallpaper, with no log over it, it is this shader's all the way down.
 float ground(float y) {
-    return y < 0.64 ? 0.80 * clamp((y - 0.42) / 0.22, 0.0, 1.0) : 0.80 + 0.20 * clamp((y - 0.64) / 0.20, 0.0, 1.0);
+    return clamp(fade, 0.0, 1.0) * (y < 0.64 ? 0.80 * clamp((y - 0.42) / 0.22, 0.0, 1.0) : 0.80 + 0.20 * clamp((y - 0.64) / 0.20, 0.0, 1.0));
 }
 
 // How much c, a pixel of what is drawn on the page, belongs to a picture rather than to text: 0 on the way
@@ -213,7 +216,7 @@ float3 paperBoat(float2 q, float turn, float tip, float e) {
 half4 main(float2 xy) {
     float4 here = float4(content.eval(xy));
     float y = xy.y / resolution.y;
-    if (y > 0.84 && wallpaper < 0.5) return half4(here);
+    if (y > 0.84 && wallpaper < 0.5 && fade >= 1.0) return half4(here);
 
     // Not over text: a pixel that differs from the background is text or a line. Faint text over the
     // scene gets more of its own contrast, up to the full text's, as the page behind it is busier now.

@@ -3,13 +3,15 @@
 // @suits dark good, light good, wallpaper poor
 // @param amount 0.0..2.0 = 1.0 Amount of rain
 // @param speed 0.5..2.0 = 1.0 Speed
+// @param fade 0.0..1.0 = 1.0 Fade toward the newest lines
 // @animated
 // @fps 30
 //
 // Six wooded ridges stand behind one another, each dark along its crest and pale at its foot. Between them hang
 // curtains of rain: each has a clear front, folds, and a long soft tail, and each drifts at the pace of its
 // distance. `amount` makes them wider and thicker, and brings more of the drops that are seen one by one. At 0
-// the rain is over: mist climbs out of the trees, and the sun or the moon stands over the far ridge.
+// the rain is over: mist climbs out of the trees, and the sun or the moon stands over the far ridge. Over the log
+// the valley gives way to the page lower down, as much as `fade` says.
 //
 // Lengths are parts of the screen's shorter side, from the middle, so a wide screen shows more of the valley.
 // A pixel is worked out from the front to the back and stops at the first ridge that hides the rest. A drop is
@@ -26,6 +28,7 @@ uniform float dark;
 uniform float wallpaper;
 uniform float amount;
 uniform float speed;
+uniform float fade;
 layout(color) uniform half4 bg;
 layout(color) uniform half4 fg;
 layout(color) uniform half4 dim;
@@ -186,17 +189,17 @@ float4 ridge(float4 seen, float i, float2 p, float d, float size, float tall, fl
 
     // Dark at the crest, and into the mist below it.
     float deep = max(e, 0.0) / tall;
-    float fade = 1.0 - mix(0.82, 0.50, k) * smoothstep(0.0, mix(0.085, 0.20, k), deep);
+    float worn = 1.0 - mix(0.82, 0.50, k) * smoothstep(0.0, mix(0.085, 0.20, k), deep);
     // Trees down the near slopes, lost in the mist farther down.
     if (i > 2.5 && d > 0.0 && d < 9.0 * high) {
         float pale = firs(float2(p.x / room * 1.6 + i * 9.0, d / (high * 0.70)), i * 31.0);
-        fade *= 1.0 - 0.24 * pale * smoothstep(0.0, 0.6 * high, d) * exp(-d / (high * 3.0));
+        worn *= 1.0 - 0.24 * pale * smoothstep(0.0, 0.6 * high, d) * exp(-d / (high * 3.0));
     }
     // Mist climbs out of the trees in slow tufts, most of it when the rain has just gone.
     float puff = noise(float2(p.x * 3.4 + i * 5.0 - 0.0125 * t + 60.0, p.y * 6.5 + 0.0225 * t + i * 11.0), float2(45.0, 81.0));
-    fade *= 1.0 - smoothstep(0.48, 0.92, puff) * smoothstep(0.0, 0.05, deep) * mix(0.70, 0.45, wet.x);
+    worn *= 1.0 - smoothstep(0.48, 0.92, puff) * smoothstep(0.0, 0.05, deep) * mix(0.70, 0.45, wet.x);
     float tone = mix(0.17, 0.97, k * mix(0.80 + 0.20 * k, 1.36 - 0.36 * k, dark));
-    return over(seen, mix(mist, ink, tone * fade), body);
+    return over(seen, mix(mist, ink, tone * worn), body);
 }
 
 // The rain that hangs before ridge i, or in the sky for 0: an even veil and a curtain. `thick` is how thick each is.
@@ -239,7 +242,7 @@ float fill(float d, float px) {
     return clamp(0.5 - d / px, 0.0, 1.0);
 }
 
-// Over the log the scene goes over into the theme's page lower down, where the newest lines are.
+// Over the log, with fade at 1, the scene goes over into the theme's page lower down, where the newest lines are.
 float ground(float y) {
     return y < 0.66 ? 0.80 * clamp((y - 0.46) / 0.20, 0.0, 1.0) : 0.80 + 0.20 * clamp((y - 0.66) / 0.18, 0.0, 1.0);
 }
@@ -258,7 +261,7 @@ float picture(float3 c, float3 page, float3 ink, float3 faint) {
 half4 main(float2 xy) {
     float4 drawn = float4(content.eval(xy));
     float v = xy.y / resolution.y;
-    if (v > 0.84 && wallpaper < 0.5) return half4(drawn);
+    if (v > 0.84 && wallpaper < 0.5 && fade >= 1.0) return half4(drawn);
 
     // Not over text: a pixel that differs from the background is text or a line. Faint text over the
     // scene gets more of its own contrast, up to the full text's, as the page behind it is busier now.
@@ -266,7 +269,9 @@ half4 main(float2 xy) {
     float3 page = paper * drawn.a;
     float mark = length(drawn.rgb - page);
     float full = length(float3(fg.rgb) - paper);
-    float under = ground(v) * (1.0 - wallpaper);
+    // How much the valley has the screen to itself: 1 as a wallpaper, and over the log 0 with fade at 1.
+    float whole = 1.0 - clamp(fade, 0.0, 1.0) * (1.0 - wallpaper);
+    float under = ground(v) * (1.0 - whole);
     float3 letters = drawn.rgb;
     if (mark > 0.002) {
         float gain = 1.0 + (clamp(full * 0.85 / mark, 1.0, 2.1) - 1.0) * (1.0 - under);
@@ -288,8 +293,8 @@ half4 main(float2 xy) {
     float pour = rain * rain;
     float t = mod(time * speed, HOUR);
 
-    // Where the first and the last ridge stand: higher over the log, whose newest lines are low.
-    float2 span = tall * float2(mix(0.255, 0.415, wallpaper), mix(0.610, 0.925, wallpaper));
+    // Where the first and the last ridge stand: higher where it gives way to the newest lines.
+    float2 span = tall * float2(mix(0.255, 0.415, whole), mix(0.610, 0.925, whole));
 
     float size = min(1.0, (span.y - span.x) / 1.1);
 

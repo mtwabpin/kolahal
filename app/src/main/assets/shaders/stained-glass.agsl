@@ -2,12 +2,14 @@
 // @description A tall window of colored glass in a quiet stone hall, and the light it lays on the floor. The light follows the hour, and at night the moon takes its place
 // @suits dark good, light good, wallpaper poor
 // @param clear 0.0..1.0 = 0.85 Clear sky
+// @param fade 0.0..1.0 = 1.0 Fade toward the newest lines
 //
 // The hall is a plain box: a floor, a wall with the window on the right, a far wall and a left one. Each pixel
 // looks along a line into it and finds the face it meets. The patch of light has no drawing of its own: from a
 // place on the stone the shader looks back along the light to the window, and takes the color of the glass
 // there. So the patch turns and stretches as the sun crosses the sky. `clear` is the weather: under a
-// clouded sky the patch is a soft, faint wash.
+// clouded sky the patch is a soft, faint wash. Over the log the floor gives way to the page lower down, as much as
+// `fade` says.
 //
 // The glass is made of the theme's own colors, and every pane is a little lighter or darker than the next.
 // It stands still: it has no `time`, so it is drawn again once a minute, for the date. A pixel costs two
@@ -19,6 +21,7 @@ uniform float4 date;
 uniform float dark;
 uniform float wallpaper;
 uniform float clear;
+uniform float fade;
 layout(color) uniform half4 bg;
 layout(color) uniform half4 surface;
 layout(color) uniform half4 fg;
@@ -200,8 +203,8 @@ float picture(float3 c, float3 page, float3 ink, float3 faint) {
 half4 main(float2 xy) {
     float4 under = float4(content.eval(xy));
     float y = xy.y / resolution.y;
-    // Over the log the floor runs out into the page, where the newest lines are.
-    float shown = 1.0 - (1.0 - wallpaper) * smoothstep(0.62, 0.88, y);
+    // Over the log the floor runs out into the page, where the newest lines are, as much as fade says.
+    float shown = 1.0 - (1.0 - wallpaper) * clamp(fade, 0.0, 1.0) * smoothstep(0.62, 0.88, y);
     if (shown <= 0.0) return half4(under);
 
     // Not over text: a pixel that differs from the page is text or a line, and an opaque one is covered.

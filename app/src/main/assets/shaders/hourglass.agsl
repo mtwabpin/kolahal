@@ -2,6 +2,7 @@
 // @description An hourglass on a table: its top holds what is left of a usual day's screen time, and past a usual day the sand spills at the foot of the stand
 // @suits dark good, light good, wallpaper poor
 // @param level 0.0..2.0 = 0.0 Today against a usual day @follow screen.usual
+// @param fade 0.0..1.0 = 1.0 Fade toward the newest lines
 //
 // A turned wooden stand with three posts holds the glass, on a table against a wall, lit from the right and a
 // little from behind. The top bulb holds what is left of a usual day's screen time and the bottom one what is
@@ -14,9 +15,10 @@
 // The glass, the sand, the posts and the caps are solids turned about one upright axis, seen a little from
 // above: each pixel works out which surface it sees, from where the line of sight meets it, and how that
 // surface faces the light. The shadow on the table comes from the same shapes, with a bright ring where the
-// empty glass gathers the light. The lower part of the page is the theme's own, where the newest lines are;
-// as a wallpaper the table ends in a front edge. A frame costs about 0.85 of pond's on home and 0.8 of pond's
-// as a wallpaper: the glass and the caps are the costly part, and only their pixels pay for them.
+// empty glass gathers the light. Over the log it gives way to the page lower down, where the newest lines
+// are, as much as `fade` says; without that, and as a wallpaper, the table ends in a front edge. A frame
+// costs about 0.85 of pond's on home and 0.8 of pond's as a wallpaper: the glass and the caps are the costly
+// part, and only their pixels pay for them.
 
 uniform shader content;
 uniform float2 resolution;
@@ -24,6 +26,7 @@ uniform float4 date;
 uniform float dark;
 uniform float wallpaper;
 uniform float level;
+uniform float fade;
 layout(color) uniform half4 bg;
 layout(color) uniform half4 fg;
 layout(color) uniform half4 dim;
@@ -102,10 +105,10 @@ float3 pick(float4 w, float3 a, float3 b, float3 c, float3 d) {
     return a * w.x + b * w.y + c * w.z + d * w.w;
 }
 
-// The page is this shader's where it is the background, and the theme's own lower down, where the log ends. As a
-// live wallpaper, with no log over it, it is this shader's all the way down.
+// The page is this shader's where it is the background, and the theme's own lower down, where the log ends,
+// as much as fade says. As a live wallpaper, with no log over it, it is this shader's all the way down.
 float ground(float y) {
-    return y < 0.70 ? 0.80 * clamp((y - 0.55) / 0.15, 0.0, 1.0) : 0.80 + 0.20 * clamp((y - 0.70) / 0.16, 0.0, 1.0);
+    return clamp(fade, 0.0, 1.0) * (y < 0.70 ? 0.80 * clamp((y - 0.55) / 0.15, 0.0, 1.0) : 0.80 + 0.20 * clamp((y - 0.70) / 0.16, 0.0, 1.0));
 }
 
 // The colors of the things in the room, for a dark theme's dim room and a light theme's pale one. They are
@@ -398,10 +401,19 @@ float picture(float3 c, float3 page, float3 ink, float3 faint) {
     return smoothstep(0.015, 0.045, off);
 }
 
+// The table low down over the log in a light theme, where the page doesn't fade: what is dark gets as light as
+// dark text needs and keeps its hue. As much of it as fade is short of 1.
+float3 readable(float3 c, float y) {
+    float much = (1.0 - wallpaper) * (1.0 - dark) * (1.0 - clamp(fade, 0.0, 1.0)) * smoothstep(0.55, 0.70, y);
+    float lum = dot(c, float3(0.299, 0.587, 0.114));
+    float want = 0.62 + 0.38 * lum;
+    return mix(c, mix(min(c * want / max(lum, 0.01), 1.0), float3(bg.rgb), 0.25), much);
+}
+
 half4 main(float2 xy) {
     float yRaw = xy.y / resolution.y;
     float4 here = float4(content.eval(xy));
-    if (yRaw > 0.86 && wallpaper < 0.5) return half4(here);
+    if (yRaw > 0.86 && wallpaper < 0.5 && fade >= 1.0) return half4(here);
 
     // Not over text: a pixel that differs from the background is text or a line. Faint text over the
     // scene gets more of its own contrast, up to the full text's, as the page behind it is busier now.
@@ -439,7 +451,7 @@ half4 main(float2 xy) {
     // The room's light on the stand and the sand: more of it in a dark theme, where the room is dim.
     float3 fill = mix(amb, amb * 1.6 + lamp * 0.22, dark);
 
-    // In the wallpaper the table ends in a front edge, with the dark under it below.
+    // Low down, where the page doesn't cover it, the table ends in a front edge, with the dark under it below.
     if (y > EDGE) {
         float3 under;
         float side = 0.85 + 0.15 * clamp(x * 2.0 + 0.5, 0.0, 1.0);
@@ -451,19 +463,20 @@ half4 main(float2 xy) {
             float deep = clamp((y - EDGE) / 0.15, 0.0, 1.0);
             under = tableColor() * amb * mix(mix(0.66, 0.52, deep), mix(0.34, 0.22, deep), dark) * side;
         }
+        under = readable(under, yRaw);
         under = mix(under, float3(bg.rgb), ground(yRaw) * (1.0 - wallpaper)) + (hash2(xy) - 0.5) / 255.0;
         return half4(float4(mix(letters, under, amount), mix(here.a, 1.0, amount)));
     }
 
     // Low on home the page is nearly the theme's own: there the table is drawn plain, without its grain or
     // shadows, which would not show.
-    float fade = ground(yRaw) * (1.0 - wallpaper);
-    if (fade > 0.79) {
+    float gone = ground(yRaw) * (1.0 - wallpaper);
+    if (gone > 0.79) {
         float Z = DEPTH - DEPTH * EYE / (y - YB + EYE);
         float X = x * (DEPTH - Z) / DEPTH;
         float pool = exp(-((X - 0.12) * (X - 0.12) / 0.30 + (Z - 0.05) * (Z - 0.05) / 0.45));
         float3 plain = tableColor() * 0.95 * (amb * (0.55 + 0.45 * pool) + lamp * 1.3 * L.y * (0.20 + 0.80 * pool));
-        plain = mix(plain, float3(bg.rgb), fade) + (hash2(xy) - 0.5) / 255.0;
+        plain = mix(plain, float3(bg.rgb), gone) + (hash2(xy) - 0.5) / 255.0;
         return half4(float4(mix(letters, plain, amount), mix(here.a, 1.0, amount)));
     }
 
@@ -701,9 +714,9 @@ half4 main(float2 xy) {
     // Over the log in a light theme what is dark goes pale, so the theme's dark text reads on the wood.
     if (dark < 0.5 && wallpaper < 0.5) {
         float dim = 1.0 - smoothstep(0.25, 0.75, dot(color, float3(0.299, 0.587, 0.114)));
-        color = mix(color, float3(bg.rgb), 0.8 * dim);
+        color = mix(mix(color, float3(bg.rgb), 0.8 * dim), readable(color, yRaw), (1.0 - clamp(fade, 0.0, 1.0)) * smoothstep(0.55, 0.70, yRaw));
     }
-    color = mix(color, float3(bg.rgb), fade);
+    color = mix(color, float3(bg.rgb), gone);
     // Dither, so the long gradients have no bands.
     color += (hash2(xy) - 0.5) / 255.0;
 

@@ -8,6 +8,7 @@
 // @param d5 0.0..1.0 = 0.0 Two days ago @follow screen.d5
 // @param d6 0.0..1.0 = 0.0 Yesterday @follow screen.d6
 // @param d7 0.0..1.0 = 0.0 Today @follow screen.d7
+// @param fade 0.0..1.0 = 1.0 Fade toward the newest lines
 // @animated
 // @fps 10
 //
@@ -21,8 +22,9 @@
 // the record turns: only the label's print shows it turning, and a slight warp lifts the arm a hair once
 // a turn. The label is in the accent color. The hour sets the light: a dark theme is a room under the
 // lamp, a light one a pale table in daylight, and there the record is pale over the log, so dark text
-// reads on it. Over the log the lower part of the page is the theme's; as a wallpaper the table goes
-// on, with a record's sleeve on it. The wood costs the most: its grain is worked out for every pixel.
+// reads on it. Over the log the lower part of the page is the theme's, as much as fade says; at 0,
+// and as a wallpaper, the table goes on, with a record's sleeve on it. The wood costs the most: its
+// grain is worked out for every pixel.
 
 uniform shader content;
 uniform float2 resolution;
@@ -37,6 +39,7 @@ uniform float d4;
 uniform float d5;
 uniform float d6;
 uniform float d7;
+uniform float fade;
 layout(color) uniform half4 bg;
 layout(color) uniform half4 fg;
 layout(color) uniform half4 dim;
@@ -106,7 +109,8 @@ float3 pick(float4 w, float3 a, float3 b, float3 c, float3 d) {
     return a * w.x + b * w.y + c * w.z + d * w.w;
 }
 
-// The page is this shader's where it is the background, and the theme's own lower down, where the log ends.
+// With fade at 1, the page is this shader's where it is the background, and the theme's own lower down,
+// where the log ends.
 float ground(float y) {
     return y < 0.64 ? 0.80 * clamp((y - 0.42) / 0.22, 0.0, 1.0) : 0.80 + 0.20 * clamp((y - 0.64) / 0.20, 0.0, 1.0);
 }
@@ -190,7 +194,7 @@ float picture(float3 c, float3 page, float3 ink, float3 faint) {
 half4 main(float2 xy) {
     float4 here = float4(content.eval(xy));
     float y = xy.y / resolution.y;
-    if (y > 0.84 && wallpaper < 0.5) return half4(here);
+    if (y > 0.84 && wallpaper < 0.5 && fade >= 1.0) return half4(here);
 
     // The scene is measured in screen heights from the top middle, so a wider screen shows more of the table.
     float px = 1.0 / resolution.y;
@@ -203,8 +207,9 @@ half4 main(float2 xy) {
     // scene gets more of its own contrast, up to the full text's.
     float3 page = float3(bg.rgb) * here.a;
     float ink = length(here.rgb - page);
+    float under = ground(y) * clamp(fade, 0.0, 1.0) * (1.0 - wallpaper);
     float full = length(float3(fg.rgb) - float3(bg.rgb));
-    float gain = 1.0 + (clamp(full * 0.85 / max(ink, 0.001), 1.0, 2.1) - 1.0) * (1.0 - ground(y) * (1.0 - wallpaper));
+    float gain = 1.0 + (clamp(full * 0.85 / max(ink, 0.001), 1.0, 2.1) - 1.0) * (1.0 - under);
     // A picture keeps its own colors: only text, on the way from the page to its color, gets more
     // contrast. Where the gain is 1, and on the bare page, there is nothing to check.
     if (gain > 1.0 && ink > 0.008) gain = mix(gain, 1.0, picture(here.rgb, page, float3(fg.rgb) * here.a, float3(dim.rgb) * here.a));
@@ -243,9 +248,9 @@ half4 main(float2 xy) {
     float3 light = lampColor * strength * lampAt(p, spread);
     // Light through a window falls on the table in front: two panes and the bar between them. It comes
     // from the left in the morning and from the right in the evening, warm at sunset, and at night it is
-    // the moon's, faint and blue. Only the wallpaper has it: over the log this part is the theme's.
+    // the moon's, faint and blue. Over the log, with fade at 1, this part is the theme's.
     float3 sun = float3(0.0);
-    if (p.y > 0.58 && wallpaper > 0.5) {
+    if (p.y > 0.58 && (wallpaper > 0.5 || fade < 1.0)) {
         float lean = 0.70 * (w.z - w.x);
         float2 s = p - float2(-0.16 * (w.z - w.x), 0.82);
         float2 pane = float2(s.x - s.y * lean, s.y);
@@ -316,10 +321,10 @@ half4 main(float2 xy) {
 
         // A record's sleeve lying on the table in front of the turntable, turned a little: a field of
         // color with a pale disc and a few lines printed on it, worn pale at its edges.
-        // Only the wallpaper has it: over the log this part of the page is the theme's.
+        // Over the log, with fade at 1, this part of the page is the theme's.
         float2 s = p - float2(-0.165, 0.870);
         float2 sq = float2(0.955 * s.x + 0.296 * s.y, -0.296 * s.x + 0.955 * s.y);
-        float sleeveAt = wallpaper > 0.5 && p.y > 0.6 ? box(sq, float2(0.163), 0.003) : 1.0;
+        float sleeveAt = (wallpaper > 0.5 || fade < 1.0) && p.y > 0.6 ? box(sq, float2(0.163), 0.003) : 1.0;
         if (sleeveAt < 0.012) color *= 0.72 + 0.28 * smoothstep(-0.002, 0.012, box(sq - float2(-0.002, 0.007), float2(0.163), 0.004));
         if (sleeveAt < px) {
             float2 c = sq / 0.163;
@@ -589,8 +594,8 @@ half4 main(float2 xy) {
             color = mix(color, float3(bg.rgb), clamp((want - lum) / max(lumPage - lum, 0.01), 0.0, 1.0));
         }
     }
-    // The foot: the theme's color over the log.
-    color = mix(color, float3(bg.rgb), ground(y) * (1.0 - wallpaper));
+    // The foot: the theme's color over the log, as much as fade says.
+    color = mix(color, float3(bg.rgb), under);
     // Dither, so the long gradients have no bands.
     color += (hash2(xy) - 0.5) / 255.0;
 

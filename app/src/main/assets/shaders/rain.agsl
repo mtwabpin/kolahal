@@ -7,6 +7,7 @@
 // @fps 30
 // @param amount 0.0..2.0 = 1.0 Amount of rain
 // @param speed 0.5..3.0 = 1.0 Speed
+// @param lines 0.0..1.0 = 0.0 Fade toward the newest lines
 // @param fade 0.0..1.0 = 0.4 Photo fade
 //
 // Rain and light, and no place at all. A drop is seen because it bends the light behind it: pale on a
@@ -22,7 +23,8 @@
 // The scene shows only where the page does, never over text or pictures; on a card, only the drops do.
 // With a photo chosen it rains in front of that instead of the light: the photo fills the screen,
 // cropped from the middle, and fade gives it back to the page, on a light theme half as much again. The
-// drops are pale over a dark part of it and deep over a light one.
+// drops are pale over a dark part of it and deep over a light one. `lines` makes all of it, the photo too,
+// give way to the page lower down, where the newest lines are.
 //
 // Its clock starts again each hour, and every motion fits a whole number of times in one, so nothing
 // jumps there. What it costs: one soft noise a pixel and at most one random number for each depth of drops.
@@ -49,6 +51,7 @@ layout(color) uniform half4 link;
 layout(color) uniform half4 warn;
 uniform float amount;
 uniform float speed;
+uniform float lines;
 uniform float fade;
 
 // A number from 0 to 1 that looks random for each p (Dave Hoskins' hash without sine).
@@ -154,6 +157,12 @@ float splashes(float x, float up, float t, float pixel, float share) {
     return sum;
 }
 
+// With lines at 1, the page is this shader's where it is the background, and the theme's own lower down,
+// where the log ends. As a live wallpaper, with no log over it, it is this shader's all the way down.
+float foot(float y) {
+    return y < 0.64 ? 0.80 * clamp((y - 0.42) / 0.22, 0.0, 1.0) : 0.80 + 0.20 * clamp((y - 0.64) / 0.20, 0.0, 1.0);
+}
+
 half4 main(float2 xy) {
     float4 here = float4(content.eval(xy));
     // Not over text: a pixel that differs from the page and from a card is text or a line. Where it
@@ -163,10 +172,12 @@ half4 main(float2 xy) {
     // Text and pictures (icons, photos, emoji) are opaque, and Kolahal draws the page a step under
     // opaque: a pixel at full alpha is covered, whatever its color, and the scene stays behind it.
     float covered = step(0.999, here.a);
-    float clear = (1.0 - clamp(d * 5.0, 0.0, 1.0)) * (1.0 - covered);
+    // Low down all of it gives way to the page, as much as lines says; not as a live wallpaper.
+    float rest = 1.0 - foot(xy.y / resolution.y) * clamp(lines, 0.0, 1.0) * (1.0 - wallpaper);
+    float clear = (1.0 - clamp(d * 5.0, 0.0, 1.0)) * (1.0 - covered) * rest;
     if (clear <= 0.0) return half4(here);
     // The light and the photo are on the bare page only.
-    float page = (1.0 - clamp(off * 5.0, 0.0, 1.0)) * (1.0 - covered);
+    float page = (1.0 - clamp(off * 5.0, 0.0, 1.0)) * (1.0 - covered) * rest;
 
     // Lengths are in units of the screen's shorter side, or half its height if that is less. On a small
     // picture, such as a card, a unit is not less than some lines of text, so a drop is still one.

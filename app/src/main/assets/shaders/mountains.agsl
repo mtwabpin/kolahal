@@ -2,11 +2,12 @@
 // @description Mountain ridges in mist, after woodblock prints, that breathe slowly and follow the hour. The sun or the moon is over them
 // @suits dark good, light good, wallpaper poor
 // @param birds 0..7 = 5 Birds
+// @param fade 0.0..1.0 = 1.0 Fade toward the newest lines
 // @animated
 // @fps 20
 //
-// Flat shapes with one soft gradient each, far ones pale and near ones deep. The lower part of the page is
-// the theme's own, where the newest lines are.
+// Flat shapes with one soft gradient each, far ones pale and near ones deep. Over the log they give
+// way to the page lower down, where the newest lines are, as much as `fade` says.
 
 uniform shader content;
 uniform float2 resolution;
@@ -16,6 +17,7 @@ uniform float2 tilt;
 uniform float dark;
 uniform float wallpaper;
 uniform float birds;
+uniform float fade;
 layout(color) uniform half4 bg;
 layout(color) uniform half4 fg;
 layout(color) uniform half4 dim;
@@ -89,10 +91,10 @@ float3 ridgeColor(int i, float4 w, float3 haze) {
     return mix(nearColor(w), haze, mix(0.40, 0.0, dark));
 }
 
-// The page is this shader's where it is the background, and the theme's own lower down, where the log ends. As a
-// live wallpaper, with no log over it, it is this shader's all the way down.
+// The page is this shader's where it is the background, and the theme's own lower down, where the log ends,
+// as much as fade says. As a live wallpaper, with no log over it, it is this shader's all the way down.
 float ground(float y) {
-    return y < 0.64 ? 0.80 * clamp((y - 0.42) / 0.22, 0.0, 1.0) : 0.80 + 0.20 * clamp((y - 0.64) / 0.20, 0.0, 1.0);
+    return clamp(fade, 0.0, 1.0) * (y < 0.64 ? 0.80 * clamp((y - 0.42) / 0.22, 0.0, 1.0) : 0.80 + 0.20 * clamp((y - 0.64) / 0.20, 0.0, 1.0));
 }
 
 // How much c, a pixel of what is drawn on the page, belongs to a picture rather than to text: 0 on the way
@@ -111,7 +113,7 @@ half4 main(float2 xy) {
     float2 res = float2(resolution.x, resolution.y / mix(1.0, 0.80, wallpaper));
     float4 here = float4(content.eval(xy));
     float y = xy.y / res.y;
-    if (y > 0.84 && wallpaper < 0.5) return half4(here);
+    if (y > 0.84 && wallpaper < 0.5 && fade >= 1.0) return half4(here);
 
     // Not over text: a pixel that differs from the background is text or a line. Faint text over the
     // scene gets more of its own contrast, up to the full text's, as the page behind it is busier now.
@@ -288,17 +290,14 @@ half4 main(float2 xy) {
         color += behind * through;
     }
 
-    // The foot: the theme's color over the log, and a quiet one of the scene's own in the wallpaper.
-    // The upper part of the page has none of it.
-    float under = mix(ground(y), 0.92 * smoothstep(0.52, 0.84, y), wallpaper);
-    if (under > 0.0) {
-        float3 foot = float3(bg.rgb);
-        if (wallpaper > 0.0) {
-            float3 near = mix(nearColor(w), haze, mix(0.40, 0.0, dark));
-            foot = mix(foot, mix(mix(haze, float3(0.94, 0.92, 0.89), 0.6), mix(float3(0.059, 0.086, 0.149), near, 0.55), dark), wallpaper);
-        }
-        color = mix(color, foot, under);
+    // The foot: a quiet one of the scene's own, in the wallpaper and over the log where fade is under 1, and
+    // over the log the theme's color as much as fade says. The upper part of the page has none of it.
+    float own = mix(1.0 - clamp(fade, 0.0, 1.0), 1.0, wallpaper) * 0.92 * smoothstep(0.52, 0.84, y);
+    if (own > 0.0) {
+        float3 near = mix(nearColor(w), haze, mix(0.40, 0.0, dark));
+        color = mix(color, mix(mix(haze, float3(0.94, 0.92, 0.89), 0.6), mix(float3(0.059, 0.086, 0.149), near, 0.55), dark), own);
     }
+    color = mix(color, float3(bg.rgb), ground(y) * (1.0 - wallpaper));
     // Dither, so the long gradients have no bands.
     color += (hash2(xy) - 0.5) / 255.0;
 

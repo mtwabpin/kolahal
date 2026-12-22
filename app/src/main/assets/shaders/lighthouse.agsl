@@ -3,6 +3,7 @@
 // @suits dark good, light good, wallpaper poor
 // @param lamp 0..100 = 80 Lamp @follow battery
 // @param speed 0.0..2.0 = 1.0 Speed
+// @param fade 0.0..1.0 = 1.0 Fade toward the newest lines
 // @animated
 // @fps 20
 //
@@ -16,6 +17,8 @@
 // seen in perspective, which is one straight line on the screen for each direction of the lamp. Everything that
 // moves repeats after an hour: the noise repeats over as many cells as it moves in that time.
 //
+// Over the log the sea gives way to the page lower down, where the newest lines are, as much as `fade` says.
+//
 // Cost: a pixel of the sky takes three to nine values of noise, one of the sea five. The tower, the pier, the ship
 // and the stars are worked out only near where they stand.
 
@@ -27,6 +30,7 @@ uniform float dark;
 uniform float wallpaper;
 uniform float lamp;
 uniform float speed;
+uniform float fade;
 layout(color) uniform half4 bg;
 layout(color) uniform half4 fg;
 layout(color) uniform half4 dim;
@@ -137,9 +141,9 @@ float shipShape(float2 s) {
     return min(d, max(abs(s.x - 0.012) - 0.0006, max(-s.y, s.y - 0.0165)));
 }
 
-// Over the log the scene goes over into the theme's page lower down, where the newest lines are.
+// Over the log the scene goes over into the theme's page lower down, where the newest lines are, as much as fade says.
 float ground(float y) {
-    return y < 0.66 ? 0.80 * clamp((y - 0.45) / 0.21, 0.0, 1.0) : 0.80 + 0.20 * clamp((y - 0.66) / 0.18, 0.0, 1.0);
+    return clamp(fade, 0.0, 1.0) * (y < 0.66 ? 0.80 * clamp((y - 0.45) / 0.21, 0.0, 1.0) : 0.80 + 0.20 * clamp((y - 0.66) / 0.18, 0.0, 1.0));
 }
 
 // How much c, a pixel of what is drawn on the page, belongs to a picture rather than to text: 0 on the way
@@ -156,7 +160,7 @@ float picture(float3 c, float3 page, float3 ink, float3 faint) {
 half4 main(float2 xy) {
     float4 drawn = float4(content.eval(xy));
     float y = xy.y / resolution.y;
-    if (y > 0.84 && wallpaper < 0.5) return half4(drawn);
+    if (y > 0.84 && wallpaper < 0.5 && fade >= 1.0) return half4(drawn);
 
     // Not over text: a pixel that differs from the background is text or a line. Faint text over the
     // scene gets more of its own contrast, up to the full text's, as the page behind it is busier now.
@@ -259,19 +263,19 @@ half4 main(float2 xy) {
     } else {
         // The open sea. The side of a wave toward you is deep, the side away from you has the sky in it.
         float down = -q.y;
-        float fade = smoothstep(0.0, 0.06, down);
+        float calm = smoothstep(0.0, 0.06, down);
         float row = 60.0 - log(down + 0.02) * 13.0;
         float x = q.x / (down + 0.06);
         float wave = swell(x, row, t);
-        float slope = (wave - swell(x, row + 0.55, t)) * fade;
+        float slope = (wave - swell(x, row + 0.55, t)) * calm;
         // Small ripples on the waves close by.
         if (down > 0.05) slope += (noise(float2(x * 9.0 + 0.09 * t, row * 4.3 + 0.36 * t), float2(324.0, 1296.0)) - 0.5) * 0.24 * smoothstep(0.05, 0.25, down);
-        wave = mix(0.5, wave, fade);
+        wave = mix(0.5, wave, calm);
         float3 deep = mix(mix(mix(paper, blue, 0.60), mix(paper, mix(clear, cool, 0.6), 0.46), day), mix(paper * 0.72, cool, 0.05 + 0.10 * day), dark);
-        color = mix(low, deep, 0.25 * fade + 0.65 * smoothstep(0.0, 0.34, down));
+        color = mix(low, deep, 0.25 * calm + 0.65 * smoothstep(0.0, 0.34, down));
         color = mix(color, low, clamp(slope * 2.2, 0.0, 1.0) * mix(0.75, 0.60, dark) * exp(-down * 0.9));
         color = mix(color, deep * mix(0.90, 0.72, dark), clamp(-slope * 2.4, 0.0, 1.0) * 0.60);
-        color = mix(color, low, smoothstep(0.60, 0.82, wave) * 0.22 * fade);
+        color = mix(color, low, smoothstep(0.60, 0.82, wave) * 0.22 * calm);
 
         // The pier and the tower in the water, broken by the swell.
         float foot = pierFoot(q.x);

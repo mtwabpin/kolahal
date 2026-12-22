@@ -5,10 +5,12 @@
 // @fps 20
 // @settles 10
 // @param amount 0.3..2.0 = 1.0 Number of lights
+// @param fade 0.0..1.0 = 0.0 Fade toward the newest lines
 //
 // Two layers of flies, one in each square of its layer. They only show where the page does, so
 // text stays as it is. On a light theme, where a light can't show, they are motes in the sun: soft
 // round patches of warm color with a finer rim, out of focus, that drift and fade the same way.
+// fade makes them give way to the page lower down, where the newest lines are.
 
 uniform shader content;
 uniform float2 resolution;
@@ -23,6 +25,7 @@ layout(color) uniform half4 fg;
 layout(color) uniform half4 warn;
 layout(color) uniform half4 good;
 uniform float amount;
+uniform float fade;
 
 // A rate in radians a second, made a whole number of thousandths so it repeats at the time's wrap.
 float thousandths(float rate) {
@@ -36,6 +39,12 @@ float hash(float2 p) {
     return fract((q.x + q.y) * q.z);
 }
 
+// With fade at 1, the page is this shader's where it is the background, and the theme's own lower down,
+// where the log ends.
+float ground(float y) {
+    return y < 0.64 ? 0.80 * clamp((y - 0.42) / 0.22, 0.0, 1.0) : 0.80 + 0.20 * clamp((y - 0.64) / 0.20, 0.0, 1.0);
+}
+
 half4 main(float2 xy) {
     float4 here = float4(content.eval(xy));
 
@@ -45,6 +54,8 @@ half4 main(float2 xy) {
     // Text and pictures (icons, photos, emoji) are opaque, and Kolahal draws the page a step under
     // opaque: a pixel at full alpha is covered, whatever its color, and the scene stays behind it.
     float open = (1.0 - clamp(page * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, here.a));
+    // Low down it gives way to the page, as much as fade says.
+    open *= 1.0 - ground(xy.y / resolution.y) * clamp(fade, 0.0, 1.0);
     if (open <= 0.0) return half4(here);
 
     // Time, wrapped so it stays exact for days. The wrap is 2 pi times 1000 s, and every rate below

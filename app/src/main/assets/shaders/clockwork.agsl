@@ -2,6 +2,7 @@
 // @description A clockmaker's bench from above: a brass gear train ticks once a second, its largest wheel points at the hour, and the mainspring shows the battery
 // @suits dark good, light good, wallpaper poor
 // @param spring 0..100 = 70 Mainspring @follow battery
+// @param fade 0.0..1.0 = 1.0 Fade toward the newest lines
 // @animated
 // @fps 10
 //
@@ -13,8 +14,8 @@
 // mainspring: wound tight around the middle when `spring` is 100, slack along the wall when it is 0.
 //
 // The hour sets the light: a cool window by day and a warm lamp after dark, which sways a little.
-// Over the log the train lies higher, is dimmer and sinks into the felt toward the newest lines. As a
-// live wallpaper it is full metal in the lower half.
+// Over the log the train lies higher, is dimmer and sinks into the page toward the newest lines, as
+// much as `fade` says. As a live wallpaper it is full metal in the lower half.
 //
 // What it costs: a pixel first asks each wheel how far away it is, and starts to paint at the topmost
 // wheel that covers it, so metal that is hidden costs nothing. A tick takes a third of a second: ten
@@ -27,6 +28,7 @@ uniform float4 date;
 uniform float dark;
 uniform float wallpaper;
 uniform float spring;
+uniform float fade;
 layout(color) uniform half4 bg;
 layout(color) uniform half4 fg;
 layout(color) uniform half4 accent;
@@ -218,15 +220,15 @@ float hand(float2 h, float start, float tip, float wide) {
     return max((abs(h.y) - reach) * 0.95, max(start - h.x, h.x - tip));
 }
 
-// How much of the page is the theme's own toward the newest lines, over the log.
+// How much of the page is the theme's own toward the newest lines, over the log, with fade counted in.
 float ground(float y) {
-    return smoothstep(0.32, 0.80, y);
+    return clamp(fade, 0.0, 1.0) * smoothstep(0.32, 0.80, y);
 }
 
 half4 main(float2 xy) {
     float4 under = float4(content.eval(xy));
     float y = xy.y / resolution.y;
-    if (y > 0.84 && wallpaper < 0.5) return half4(under);
+    if (y > 0.84 && wallpaper < 0.5 && fade >= 1.0) return half4(under);
     // Text and pictures are opaque, and Kolahal draws the page a step under opaque. The color test keeps
     // the soft edges of letters. Nothing is drawn over either.
     float3 page = float3(bg.rgb) * under.a;

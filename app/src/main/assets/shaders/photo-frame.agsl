@@ -10,6 +10,7 @@
 // @param mat 0.0..0.3 = 0.08 Mat
 // @param fade 0.0..1.0 = 0.2 Fade
 // @param angle -4.0..4.0 = 0.0 Tilt
+// @param lines 0.0..1.0 = 1.0 Fade toward the newest lines
 //
 // One framed photo hangs on the page as on a wall, lit from the top left. The frame is walnut with its grain
 // along each of the four mitred pieces, a carved gilt moulding with a soft sheen and a row of beads, a plain
@@ -24,7 +25,7 @@
 // every position, and leaning by up to 4 degrees, the frame stays whole on the screen. Fade gives the photo
 // back to the page, so text over it reads; a light theme takes half as much again. In a dark theme the room
 // is dim, so the mat and the frame are too. Low on the screen, where the newest lines are, it all gives way
-// to the page a little.
+// to the page a little, as much as lines says.
 //
 // It draws only where the page is, never over text or pictures. Nothing moves, so it is drawn only when a
 // value changes. Pixels away from the frame and its shadow return at once; the photo costs four lookups a
@@ -43,6 +44,7 @@ uniform float position;
 uniform float mat;
 uniform float fade;
 uniform float angle;
+uniform float lines;
 layout(color) uniform half4 bg;
 layout(color) uniform half4 surface;
 layout(color) uniform half4 fg;
@@ -169,9 +171,9 @@ half4 main(float2 xy) {
     }
     if (amount <= 0.0) return half4(float4(letters, here.a));
 
-    // Low on the screen, over the newest lines, all of it gives way to the page a little. As a live
-    // wallpaper there is no log, and it stays as it is.
-    float low = smoothstep(0.66, 0.92, xy.y / H) * 0.6 * (1.0 - wallpaper);
+    // Low on the screen, over the newest lines, all of it gives way to the page a little, as much as lines
+    // says. As a live wallpaper there is no log, and it stays as it is.
+    float low = smoothstep(0.66, 0.92, xy.y / H) * 0.6 * clamp(lines, 0.0, 1.0) * (1.0 - wallpaper);
 
     // The wall: the frame's shadow, soft and down to the right, and a closer, darker one along its edge. It
     // darkens whatever the page is, also the phone's wallpaper where it shows through.

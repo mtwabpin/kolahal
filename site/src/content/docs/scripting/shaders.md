@@ -132,6 +132,10 @@ nothing while the screen is still.
 | `northern-lights` | a [one-off](#one-off-shaders): a curtain of soft color falls from the top edge, its folds drifting slowly, and fades like northern lights. Its colors can be changed. It can play [over other apps](#over-other-apps) |
 | `photo-frame` | a photo you pick, in a frame on the wall behind the text: walnut, gilt, white, black or the theme's card color, with a mat around the photo, glass with a faint sheen over it, and a soft shadow on the wall. The photo fills the opening, cropped from the middle. The frame, the opening's shape, its size, its place from top to bottom, the mat, how much the photo fades and a slight tilt can be changed. It stands still |
 
+Many of the scenes and textures have a slider, **Fade toward the newest lines**: how much the picture gives way
+low on the screen, where the newest lines are. At 0 it fills the screen to the bottom. The parameter is `fade`,
+or `lines` in a shader that can show a photo: `shader set koi fade 0`.
+
 On the **Shaders** tab, a tap on a shader opens its details, with a preview: swipe left or right for the
 others, and hold the eye to see your own home with it, without turning it on.
 The full screen button beside the eye shows the shader alone over the whole screen, as on an empty home: swipe left or

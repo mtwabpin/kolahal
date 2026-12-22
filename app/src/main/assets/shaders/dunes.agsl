@@ -2,11 +2,12 @@
 // @description A long dune crest after woodblock prints, with ranges of dunes and far mesas behind it and a caravan that climbs it once an hour. It follows the hour
 // @suits dark good, light good, wallpaper poor
 // @param camels 0..7 = 5 Camels in the caravan
+// @param fade 0.0..1.0 = 1.0 Fade toward the newest lines
 //
 // Flat shapes with one soft gradient each. Every dune has a long side against the wind and a short one
 // behind it; one is in the light and the other in the shade, and they change places as the sun or the moon
 // crosses the sky. The scene is measured by the screen's height, so a wider screen shows more of the
-// desert. The lower part of the page is the theme's own, where the newest lines are.
+// desert. Over the log it gives way to the page lower down, where the newest lines are, as much as `fade` says.
 //
 // It stands still: it has no `time`, so it is drawn again once a minute, for the date, and when something it
 // shows changes. The caravan's place is the minute of the hour.
@@ -17,6 +18,7 @@ uniform float4 date;
 uniform float dark;
 uniform float wallpaper;
 uniform float camels;
+uniform float fade;
 // The arrangement of the dunes: 0 on home and as the live wallpaper, another number in a picture.
 uniform float seed;
 layout(color) uniform half4 bg;
@@ -70,10 +72,10 @@ float3 pick(float4 w, float3 a, float3 b, float3 c, float3 d) {
     return a * w.x + b * w.y + c * w.z + d * w.w;
 }
 
-// The page is this shader's where it is the background, and the theme's own lower down, where the log ends. As a
-// live wallpaper, with no log over it, it is this shader's all the way down.
+// The page is this shader's where it is the background, and the theme's own lower down, where the log ends,
+// as much as fade says. As a live wallpaper, with no log over it, it is this shader's all the way down.
 float ground(float y) {
-    return y < 0.64 ? 0.80 * clamp((y - 0.42) / 0.22, 0.0, 1.0) : 0.80 + 0.20 * clamp((y - 0.64) / 0.20, 0.0, 1.0);
+    return clamp(fade, 0.0, 1.0) * (y < 0.64 ? 0.80 * clamp((y - 0.42) / 0.22, 0.0, 1.0) : 0.80 + 0.20 * clamp((y - 0.64) / 0.20, 0.0, 1.0));
 }
 
 // A dune's outline from its foot against the wind (0) over its top (at) to its foot behind it (1), 0 to 1:
@@ -215,7 +217,7 @@ half4 main(float2 xy) {
     float2 res = float2(resolution.x, resolution.y / mix(1.0, 0.78, wallpaper));
     float4 here = float4(content.eval(xy));
     float y = xy.y / res.y;
-    if (y > 0.84 && wallpaper < 0.5) return half4(here);
+    if (y > 0.84 && wallpaper < 0.5 && fade >= 1.0) return half4(here);
 
     // Not over text: a pixel that differs from the background is text or a line. Faint text over the
     // scene gets more of its own contrast, up to the full text's, as the page behind it is busier now.
@@ -262,7 +264,8 @@ half4 main(float2 xy) {
 
     // The scene is worked out from the front: what a nearer dune hides is not drawn. First the nearest range's
     // top line, then the long dune's outline. It climbs from the left to its top and falls away behind it.
-    bool nearHere = y > 0.422 && y < 0.832;
+    // Where the page doesn't fade all the way, the range's own ground goes on to the foot.
+    bool nearHere = y > 0.422 && (y < 0.832 || fade < 1.0);
     float4 nearTop = float4(0.0);
     bool behind = false;
     if (nearHere) {

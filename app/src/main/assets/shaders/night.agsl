@@ -2,12 +2,14 @@
 // @description Stars behind the text that twinkle slowly, a pale band across the sky, and a meteor now and then; on a light theme, an engraved star chart
 // @suits dark good, light fair, wallpaper fair
 // @param stars 0.2..2.0 = 1.0 Number of stars
+// @param fade 0.0..1.0 = 0.0 Fade toward the newest lines
 // @animated
 // @fps 20
 //
 // Two layers of stars, each a soft dot of a few pixels, never a single one. They only show where
 // the page does. As the phone leans, the near stars shift a few pixels and the far ones less.
 // The number of stars changes one star at a time: each has its place, and more of them show.
+// fade makes the sky give way to the page lower down, where the newest lines are.
 // On a light theme, where stars can't shine, it is a star chart engraved on the page: fine circles
 // and hour lines, ink stars sized by brightness, and lines that join some into constellations.
 
@@ -18,6 +20,7 @@ uniform float time;
 uniform float2 tilt;
 uniform float dark;
 uniform float stars;
+uniform float fade;
 layout(color) uniform half4 bg;
 layout(color) uniform half4 surface;
 layout(color) uniform half4 fg;
@@ -163,6 +166,12 @@ float4 chart(float2 xy, float t) {
     return float4(color, amount);
 }
 
+// With fade at 1, the page is this shader's where it is the background, and the theme's own lower down,
+// where the log ends.
+float ground(float y) {
+    return y < 0.64 ? 0.80 * clamp((y - 0.42) / 0.22, 0.0, 1.0) : 0.80 + 0.20 * clamp((y - 0.64) / 0.20, 0.0, 1.0);
+}
+
 half4 main(float2 xy) {
     float4 here = float4(content.eval(xy));
 
@@ -177,6 +186,8 @@ half4 main(float2 xy) {
     // Text and pictures (icons, photos, emoji) are opaque, and Kolahal draws the page a step under
     // opaque: a pixel at full alpha is covered, whatever its color, and the scene stays behind it.
     float open = (1.0 - clamp(page * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, here.a));
+    // Low down it gives way to the page, as much as fade says.
+    open *= 1.0 - ground(xy.y / resolution.y) * clamp(fade, 0.0, 1.0);
     if (open <= 0.0) return half4(here);
 
     // A light theme has the chart instead of the sky.

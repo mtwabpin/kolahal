@@ -12,6 +12,7 @@
 // @param fill 0.0..1.0 = 0.5 Color fill
 // @param size 1.5..3.5 = 2.5 Silhouette size
 // @param colors theme|temple|rangoli|diya|haldi = theme Colors
+// @param fade 0.0..1.0 = 0.0 Fade toward the newest lines
 //
 // A mandala behind the text. From the middle out it has these rings:
 // - the bindu, a red dot;
@@ -31,6 +32,7 @@
 // - detail: how many of the fine lines and dots are drawn, from 0 (none) to 1 (all).
 // - fill: how much color the petals have. Their outlines are always drawn.
 // - size: how large the silhouette is, against the mandala.
+// - fade: how much it gives way to the page lower down, where the newest lines are.
 // - Two things are set in the code below, not as parameters: PETALS (24) and SILHOUETTE, how
 //   strong the large shape behind is (0.2; 0 turns it off).
 // - colors: theme takes the theme's colors: warn for the lines, error to accent for the petals,
@@ -72,6 +74,7 @@ uniform float detail;
 uniform float fill;
 uniform float size;
 uniform float colors;
+uniform float fade;
 
 const float PI = 3.14159265;
 const float TAU = 6.28318531;
@@ -176,6 +179,12 @@ float3 within(float3 c, float lo, float hi) {
     return c;
 }
 
+// With fade at 1, the page is this shader's where it is the background, and the theme's own lower down,
+// where the log ends. As a live wallpaper, with no log over it, it is this shader's all the way down.
+float ground(float y) {
+    return y < 0.64 ? 0.80 * clamp((y - 0.42) / 0.22, 0.0, 1.0) : 0.80 + 0.20 * clamp((y - 0.64) / 0.20, 0.0, 1.0);
+}
+
 half4 main(float2 xy) {
     float4 here = float4(content.eval(xy));
 
@@ -183,6 +192,8 @@ half4 main(float2 xy) {
     // cards. open: 1 on the page, 0 on text.
     float d0 = min(length(here.rgb - float3(bg.rgb) * here.a), length(here.rgb - float3(surface.rgb) * here.a));
     float open = (1.0 - clamp(d0 * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, here.a));
+    // Low down it gives way to the page, as much as fade says; not as a live wallpaper.
+    open *= 1.0 - ground(xy.y / resolution.y) * clamp(fade, 0.0, 1.0) * (1.0 - wallpaper);
     if (open <= 0.0) return half4(here);
 
     // How far things have turned, wrapped so it stays exact when the shader is on for days. The wrap is

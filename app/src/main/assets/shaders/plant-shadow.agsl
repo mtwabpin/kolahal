@@ -2,6 +2,7 @@
 // @description Sunlight from a window on a plain wall, with the soft shadow of a potted plant in it. The light follows the hour, and at night it is the moon's
 // @suits dark good, light good, wallpaper poor
 // @param leaves 0.0..1.0 = 0.75 Leaves
+// @param fade 0.0..1.0 = 1.0 Fade toward the newest lines
 //
 // Neither the window nor the plant is in the picture, only what they do to the light on the wall. A shadow is
 // sharp when the thing that casts it is near the wall and soft when it is far, so the pot is nearly crisp,
@@ -9,6 +10,8 @@
 // morning, stands upright at noon, and is warm and leans the other way in the evening. `leaves` is how far the
 // plant has grown: one young cane with three leaves at 0, three canes with thirteen at 1. A wider screen shows more of the
 // wall, and the light of a second window.
+//
+// Over the log the wall gives way to the page lower down, where the newest lines are, as much as `fade` says.
 //
 // It stands still: it has no `time`, so it is drawn again once a minute, for the date, and when something it
 // shows changes. A pixel costs six calls of noise, and only one in the light works out the plant.
@@ -19,6 +22,7 @@ uniform float4 date;
 uniform float dark;
 uniform float wallpaper;
 uniform float leaves;
+uniform float fade;
 layout(color) uniform half4 bg;
 layout(color) uniform half4 surface;
 layout(color) uniform half4 fg;
@@ -50,9 +54,9 @@ float noise(float2 p) {
                mix(hash2(i + float2(0.0, 1.0)), hash2(i + float2(1.0, 1.0)), f.x), f.y);
 }
 
-// How much of the page's own color is under the newest lines, down the screen.
+// How much of the page's own color is under the newest lines, down the screen, with fade counted in.
 float ground(float y) {
-    return 0.55 * smoothstep(0.48, 0.70, y) + 0.45 * smoothstep(0.66, 0.84, y);
+    return clamp(fade, 0.0, 1.0) * (0.55 * smoothstep(0.48, 0.70, y) + 0.45 * smoothstep(0.66, 0.84, y));
 }
 
 // 1 where a color is a picture's, 0 where it is text's: on the way from the page to the text's colors.
@@ -157,7 +161,7 @@ float plant(float2 v, float px) {
 half4 main(float2 xy) {
     float4 seen = float4(content.eval(xy));
     float down = xy.y / resolution.y;
-    if (down > 0.84 && wallpaper < 0.5) return half4(seen);
+    if (down > 0.84 && wallpaper < 0.5 && fade >= 1.0) return half4(seen);
 
     // Not over text: a pixel that differs from the background is text or a line. Faint text over the
     // scene gets more of its own contrast, up to the full text's, as the page behind it is busier now.

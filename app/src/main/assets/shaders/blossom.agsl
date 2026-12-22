@@ -1,6 +1,7 @@
 // @name Blossom
 // @description A branch of cherry blossom reaching in from the top, over far hills, with petals drifting down. It follows the hour
 // @suits dark good, light good, wallpaper poor
+// @param fade 0.0..1.0 = 1.0 Fade toward the newest lines
 // @animated
 // @fps 20
 //
@@ -16,7 +17,8 @@
 // mass of blossom is a few circles joined with soft seams, paler on the side of the light and deeper away from
 // it, with a paler mass inside it. Every part is tested against a box or a circle around it first, so a pixel
 // below the branch draws only the sky, the hills and the petals. The petals are a grid that falls and drifts,
-// one petal at most to a cell. The lower part of the page is the theme's own, where the newest lines are.
+// one petal at most to a cell. Over the log the scene gives way to the page lower down, where the newest lines are,
+// as much as `fade` says.
 
 uniform shader content;
 uniform float2 resolution;
@@ -24,6 +26,7 @@ uniform float time;
 uniform float4 date;
 uniform float dark;
 uniform float wallpaper;
+uniform float fade;
 layout(color) uniform half4 bg;
 layout(color) uniform half4 fg;
 layout(color) uniform half4 dim;
@@ -121,10 +124,10 @@ float3 deepColor(float4 w) {
     return dark > 0.5 ? pick(w, float3(0.410, 0.290, 0.400), float3(0.420, 0.290, 0.380), float3(0.430, 0.270, 0.330), float3(0.345, 0.278, 0.373)) : pick(w, float3(0.816, 0.600, 0.678), float3(0.784, 0.561, 0.647), float3(0.800, 0.533, 0.580), float3(0.706, 0.596, 0.718));
 }
 
-// The page is this shader's where it is the background, and the theme's own lower down, where the log ends. As a
-// live wallpaper, with no log over it, it is this shader's all the way down.
+// The page is this shader's where it is the background, and the theme's own lower down, where the log ends,
+// as much as fade says. As a live wallpaper, with no log over it, it is this shader's all the way down.
 float ground(float y) {
-    return y < 0.64 ? 0.80 * clamp((y - 0.42) / 0.22, 0.0, 1.0) : 0.80 + 0.20 * clamp((y - 0.64) / 0.20, 0.0, 1.0);
+    return clamp(fade, 0.0, 1.0) * (y < 0.64 ? 0.80 * clamp((y - 0.42) / 0.22, 0.0, 1.0) : 0.80 + 0.20 * clamp((y - 0.64) / 0.20, 0.0, 1.0));
 }
 
 // How much c, a pixel of what is drawn on the page, belongs to a picture rather than to text: 0 on the way
@@ -180,7 +183,9 @@ float2 falling(float2 p, float px) {
     if (hash2(at + 51.1) >= 0.6) return float2(0.0);
     float2 c = (at + 0.2 + 0.6 * float2(hash2(at + 52.3), hash2(at + 53.9))) * cell + moved;
     float size = 0.0075 * (0.8 + 0.4 * hash2(at + 57.1));
-    if (abs(p.y - c.y) > size || c.y > 0.70) return float2(0.0);
+    // Over the log, where the page doesn't fade, they fall on over the haze below the hills.
+    float low = 0.70 + 0.45 * (1.0 - wallpaper) * (1.0 - clamp(fade, 0.0, 1.0));
+    if (abs(p.y - c.y) > size || c.y > low) return float2(0.0);
     float ph = 6.2832 * hash2(at + 56.9);
     c.x += 0.008 * (0.5 + 0.5 * hash2(at + 54.7)) * sin(time * (0.4 + 0.5 * hash2(at + 55.3)) + ph);
     if (abs(p.x - c.x) > size) return float2(0.0);
@@ -188,7 +193,7 @@ float2 falling(float2 p, float px) {
     float turn = cos(time * (1.0 + 1.4 * hash2(at + 58.3)) + ph * 2.0);
     float spin = 6.2832 * hash2(at + 59.9) + time * (hash2(at + 60.7) - 0.5) * 1.2;
     float cover = petal(p, c, size, spin, max(0.15, abs(turn)), 1.0, px);
-    return float2(turn >= 0.0 ? 0.65 : 0.4, 0.9 * cover * (1.0 - smoothstep(0.60, 0.70, c.y)));
+    return float2(turn >= 0.0 ? 0.65 : 0.4, 0.9 * cover * (1.0 - smoothstep(low - 0.10, low, c.y)));
 }
 
 // The rest is drawn in the branch's frame: 390 across and 844 down, x from the left of a phone's screen pinned
@@ -396,7 +401,7 @@ half4 main(float2 xy) {
     float2 res = float2(resolution.x, resolution.y / mix(1.0, 0.86, wallpaper));
     float4 here = float4(content.eval(xy));
     float y = xy.y / res.y;
-    if (y > 0.84 && wallpaper < 0.5) return half4(here);
+    if (y > 0.84 && wallpaper < 0.5 && fade >= 1.0) return half4(here);
 
     // Not over text: a pixel that differs from the background is text or a line. Faint text over the
     // scene gets more of its own contrast, up to the full text's, as the page behind it is busier now.
@@ -507,6 +512,8 @@ half4 main(float2 xy) {
             }
             if (nearCover > 0.0) {
                 color = mix(color, mix(nearColor(w), hz, smoothstep(0.640, 0.720, y)), nearCover);
+                // Over the log, where the page doesn't fade, the haze deepens again toward the foot.
+                color = mix(color, farColor(w), 0.55 * (1.0 - wallpaper) * (1.0 - clamp(fade, 0.0, 1.0)) * smoothstep(0.70, 1.0, y));
             }
         }
         color = onBranch.rgb + color * (1.0 - onBranch.a);

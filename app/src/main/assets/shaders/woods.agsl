@@ -1,6 +1,7 @@
 // @name Woods
 // @description Tall trunks at a wood's edge in mist, with leaves in the top corners and grass and ferns below. At night fireflies drift between the trunks and glow on and off; on a light theme it is morning, and motes drift in shafts of sun
 // @suits dark good, light good, wallpaper poor
+// @param fade 0.0..1.0 = 1.0 Fade toward the newest lines
 // @animated
 // @fps 20
 //
@@ -19,14 +20,15 @@
 // whose foot is nearest, and only works it out inside its box. The leaves are pinned to the top corners: clumps on a grid,
 // a pixel looking at its cell and the eight around it, and only in the corners. The lights are a grid of cells
 // for each depth, one light at most to a cell, wandering well inside it. The grass is three rows of blades, one
-// to a narrow cell, a pixel looking at three. The lower part of the page is the theme's own, where the newest
-// lines are.
+// to a narrow cell, a pixel looking at three. Over the log the lower part of the page is the theme's own,
+// where the newest lines are, as much as fade says.
 
 uniform shader content;
 uniform float2 resolution;
 uniform float time;
 uniform float dark;
 uniform float wallpaper;
+uniform float fade;
 layout(color) uniform half4 bg;
 layout(color) uniform half4 fg;
 layout(color) uniform half4 dim;
@@ -68,8 +70,8 @@ float3 pick(float3 night, float3 day) {
     return dark > 0.5 ? night : day;
 }
 
-// The page is this shader's where it is the background, and the theme's own lower down, where the log ends. As a
-// live wallpaper, with no log over it, it is this shader's all the way down.
+// With fade at 1, the page is this shader's where it is the background, and the theme's own lower down,
+// where the log ends. As a live wallpaper, with no log over it, it is this shader's all the way down.
 float ground(float y) {
     return y < 0.64 ? 0.80 * clamp((y - 0.42) / 0.22, 0.0, 1.0) : 0.80 + 0.20 * clamp((y - 0.64) / 0.20, 0.0, 1.0);
 }
@@ -335,14 +337,17 @@ half4 main(float2 xy) {
     float2 res = float2(resolution.x, resolution.y);
     float4 here = float4(content.eval(xy));
     float y = xy.y / res.y;
-    if (y > 0.84 && wallpaper < 0.5) return half4(here);
+    // How much the scene has the screen to itself: 1 as a wallpaper, and over the log 0 with fade at 1.
+    float fill = 1.0 - clamp(fade, 0.0, 1.0) * (1.0 - wallpaper);
+    if (y > 0.84 && wallpaper < 0.5 && fade >= 1.0) return half4(here);
 
     // Not over text: a pixel that differs from the background is text or a line. Faint text over the
     // scene gets more of its own contrast, up to the full text's, as the page behind it is busier now.
     float3 page = float3(bg.rgb) * here.a;
     float ink = length(here.rgb - page);
+    float under = ground(y) * (1.0 - fill);
     float full = length(float3(fg.rgb) - float3(bg.rgb));
-    float gain = 1.0 + (clamp(full * 0.85 / max(ink, 0.001), 1.0, 2.1) - 1.0) * (1.0 - ground(y) * (1.0 - wallpaper));
+    float gain = 1.0 + (clamp(full * 0.85 / max(ink, 0.001), 1.0, 2.1) - 1.0) * (1.0 - under);
     // A picture keeps its own colors: only text, on the way from the page to its color, gets more
     // contrast. Where the gain is 1, and on the bare page, there is nothing to check.
     if (gain > 1.0 && ink > 0.008) gain = mix(gain, 1.0, picture(here.rgb, page, float3(fg.rgb) * here.a, float3(dim.rgb) * here.a));
@@ -352,14 +357,13 @@ half4 main(float2 xy) {
     float amount = (1.0 - clamp(ink * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, here.a));
     if (amount <= 0.0) return half4(float4(letters, here.a));
 
-    // Over the log the scene fades into the page from where its lines stand; as a wallpaper it fills the screen,
-    // its ground lower down.
-    float under = ground(y) * (1.0 - wallpaper);
+    // Over the log the scene fades into the page from where its lines stand, as much as fade says; as a wallpaper
+    // it fills the screen, its ground lower down.
     float3 color = float3(bg.rgb);
     if (under < 1.0) {
         float2 p = float2((xy.x - 0.5 * res.x) / res.y, y);
         float px = 1.0 / res.y;
-        float g = mix(0.60, 0.86, wallpaper);
+        float g = mix(0.60, 0.86, fill);
         float night = dark > 0.5 ? 1.0 : 0.0;
         // Time as it is, not wrapped: the lights' rates don't repeat at a wrap, so every light would jump
         // to another place at once there. A float keeps these slow drifts smooth for weeks of movement.
@@ -379,7 +383,7 @@ half4 main(float2 xy) {
         color = mix(sky, glowColor, glow * mix(0.70, 0.75, night));
 
         // The lights, in three depths. At night they are fireflies; by day motes, which shine where a shaft is.
-        float band = mix(mix(0.50, 0.70, wallpaper), mix(0.36, 0.52, wallpaper), night);
+        float band = mix(mix(0.50, 0.70, fill), mix(0.36, 0.52, fill), night);
         float4 farL = float4(0.0);
         float4 midL = float4(0.0);
         float4 nearL = float4(0.0);
