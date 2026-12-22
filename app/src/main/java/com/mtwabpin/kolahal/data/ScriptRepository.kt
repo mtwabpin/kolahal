@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 22:38]
+// LAST_UPDATED: [2026-12-22 Tue 23:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -7,6 +7,7 @@ import android.content.Context
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import androidx.core.database.sqlite.transaction
+import com.mtwabpin.kolahal.script.PluginDb
 import com.mtwabpin.kolahal.script.PluginFolders
 import com.mtwabpin.kolahal.script.PluginParts
 import com.mtwabpin.kolahal.script.PluginWallpaper
@@ -704,6 +705,7 @@ class ScriptRepository private constructor(private val context: Context) {
         // By its id, which the next plugin may get. After its row is gone, so no run of it finds them again.
         PluginFolders.clear(context, id)
         PluginWallpaper.forget(context, id)
+        PluginDb.delete(context, id)
         version.incrementAndGet()
     }
 

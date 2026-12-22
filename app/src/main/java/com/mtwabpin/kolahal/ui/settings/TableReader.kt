@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 23:12]
+// LAST_UPDATED: [2026-12-22 Tue 23:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -7,6 +7,7 @@ import android.database.DatabaseErrorHandler
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteException
 import com.mtwabpin.kolahal.data.ScriptRepository
+import com.mtwabpin.kolahal.script.DbGate
 import java.io.Closeable
 import java.io.File
 
@@ -29,6 +30,8 @@ internal class DatabaseSummary(
 /**
  * Reads the database [database] for Lab's Tables, in a connection of its own that can only read: it never makes or
  * upgrades one, and as they are in WAL mode a read holds up no write. It opens at the first read.
+ * - A plugin's is open only while a read runs, and only as [DbGate] allows, as in the plugin's own runs: a backup, an
+ *   import and Clear data wait until nobody has the file open.
  * - Every call blocks: not on the main thread. They go one after another, and [close] waits for the one running.
  * - After [close] a read throws. So does one of a table that a plugin has changed or deleted meanwhile.
  * - Android deletes a database it finds damaged, unless it is told not to: the error handler here does nothing.
@@ -40,14 +43,17 @@ internal class TableReader(private val context: Context, private val database: S
     @Synchronized
     private fun <T> read(block: (SQLiteDatabase) -> T): T {
         check(!closed) { "Closed" }
-        val open = db ?: SQLiteDatabase.openDatabase(
-            file(context, database).path,
-            null,
-            SQLiteDatabase.OPEN_READONLY,
-            DatabaseErrorHandler { },
-        ).also { db = it }
-        return block(open)
+        val plugin = plugin(database) ?: return block(db ?: open().also { db = it })
+        check(DbGate.enter(context, plugin, GATE_MS)) { "The database is in use\nTry again in a moment" }
+        try {
+            return open().use(block)
+        } finally {
+            DbGate.leave(plugin)
+        }
     }
+
+    private fun open(): SQLiteDatabase =
+        SQLiteDatabase.openDatabase(file(context, database).path, null, SQLiteDatabase.OPEN_READONLY, DatabaseErrorHandler { })
 
     @Synchronized
     override fun close() {
@@ -144,6 +150,9 @@ internal class TableReader(private val context: Context, private val database: S
     private fun bound(words: List<String>): Array<String> = Array(words.size) { TableSql.pattern(words[it]) }
 
     companion object {
+        /** How long a read waits for a backup or an import that has a plugin's database. */
+        private const val GATE_MS = 5_000L
+
         /** Kolahal's own database with almost everything in it. */
         private const val MAIN = "kolahal.db"
 

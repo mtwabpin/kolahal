@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 22:38]
+// LAST_UPDATED: [2026-12-22 Tue 23:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -510,14 +510,14 @@ private fun ScriptSheetPage(
             }
         }
 
-        // How much it keeps with store.set, counted again after a run and after Clear data or its Undo. A tap slides
+        // How much it keeps with store.set and in its database, counted again after a run and after Clear data or its Undo. A tap slides
         // the sheet down and opens its Stored data page, as Edit opens the editor. A plugin that keeps nothing
         // has no row: there is nothing to see.
         val dataVersion by vm.scriptActions.dataVersion.collectAsStateWithLifecycle()
         val stored by produceIo<PluginData.Size?>(null, s.id, s.lastRun, dataVersion, what = "Reading a plugin's stored data") {
             PluginData.size(context, s)
         }
-        stored?.takeIf { it.keys > 0 }?.let { size ->
+        stored?.takeIf { !it.isNone }?.let { size ->
             Spacer(Modifier.height(16.dp))
             ValueRow(
                 STORED_DATA,

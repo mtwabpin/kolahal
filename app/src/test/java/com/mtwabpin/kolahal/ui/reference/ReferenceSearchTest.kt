@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 22:25]
+// LAST_UPDATED: [2026-12-22 Tue 23:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reference
 
@@ -41,7 +41,7 @@ class ReferenceSearchTest {
         }
         val http = ReferenceSearch.groups(ScriptLang.LUA).single { it.name == "http" }
         assertEquals(
-            listOf("http.get", "http.cached", "http.request"),
+            listOf("http.get", "http.cached", "http.request", "http.base64"),
             http.entries.map { it.name })
     }
 

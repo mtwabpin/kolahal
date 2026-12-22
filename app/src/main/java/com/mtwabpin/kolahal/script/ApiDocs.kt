@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 22:38]
+// LAST_UPDATED: [2026-12-22 Tue 23:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -81,6 +81,17 @@ object ApiDocs {
     }
 
     // The words below are the same for Lua and JavaScript: a call with an entry for each shares them.
+
+    /** What `db.query` and `db.exec` take. */
+    private val SQL_FIELDS = listOf(
+        f("sql", "One statement, with a ? for each value"),
+        f("values", "A list: text, numbers, true and false (1 and 0), and nil/null for NULL. A list or table goes in as JSON text"),
+    )
+
+    /** The `save` of the calls that make a file. */
+    private const val MADE_SAVE = "A name for the plugin's folder (needs @uses files), or true for a file that this run alone has"
+
+    private const val LEFT = "The names of plugins whose database couldn't be read, so it isn't in the backup. Keep your last copy of databases/<name>.db. Empty when all are there"
 
     private const val WIDGET_SHOW =
         "Fill this plugin's widget, which needs an @widget line. true when you placed it, false when it was only checked. " +
@@ -610,6 +621,13 @@ object ApiDocs {
             fields = REQUEST_FIELDS,
         ),
 
+        ApiDoc(
+            "http.base64",
+            "http.base64(file) -> string",
+            "A placeholder for a request's body, where the file goes as Base64 when the request is sent. For sites that take a file inside JSON. Only in a body",
+            fields = listOf(f("file", "The file of an answer saved with http.request, or a name in the plugin's folder (needs @uses files)")),
+        ),
+
         ApiDoc("rss", "rss", "Feeds: fetch, fresh, parse", kind = NS),
         ApiDoc(
             "rss.fetch",
@@ -646,6 +664,44 @@ object ApiDocs {
         ApiDoc("store", "store", "Persistent per-plugin strings: get, set", kind = NS),
         ApiDoc("store.get", "store.get(key) -> string?", "Read a stored string"),
         ApiDoc("store.set", "store.set(key, value)", "Store a string; nil/null deletes it"),
+        ApiDoc("db", "db", "This plugin's own SQLite database: query, exec, batch, transaction, size, export", kind = NS),
+        ApiDoc(
+            "db.query",
+            "db.query(sql, values?) -> { row }",
+            "The rows of a SELECT, each with its values by column name. Up to 10,000 rows and 8 MB. Without a database yet, it reads an empty one",
+            fields = SQL_FIELDS + f("row", "Such as row.day. A column without a value is nil/null. A blob is an error: select hex(column)"),
+        ),
+        ApiDoc(
+            "db.exec",
+            "db.exec(sql, values?) -> { changes, id }",
+            "Run one statement that changes something: CREATE TABLE, INSERT, UPDATE, DELETE. The first one makes the database, which holds up to 64 MB",
+            fields = SQL_FIELDS + listOf(
+                f("changes", "How many rows it changed"),
+                f("id", "The rowid of the last row it added, or nil/null"),
+            ),
+        ),
+        ApiDoc(
+            "db.batch",
+            "db.batch(sql, rows) -> number",
+            "Run one INSERT, UPDATE or DELETE for each list of values, all or none. How many rows changed. Much faster than db.exec for each",
+            fields = listOf(
+                f("sql", "One statement, with a ? for each value"),
+                f("rows", "A list of lists of values"),
+            ),
+        ),
+        ApiDoc(
+            "db.transaction",
+            "db.transaction(function) -> what the function gives",
+            "Run a function whose changes are kept together when it returns, and undone when it raises an error. Not one inside another",
+            fields = listOf(f("function", "Keep it short, and make requests before it. In JavaScript, not an async one")),
+        ),
+        ApiDoc("db.size", "db.size() -> number", "How much of the phone the database takes, in bytes; 0 without one"),
+        ApiDoc(
+            "db.export",
+            "db.export(save) -> file",
+            "Save the database as one file, for http.request, files.zip or your folder. Not in db.transaction",
+            fields = listOf(f("save", MADE_SAVE)),
+        ),
         ApiDoc("secrets", "secrets", "API keys and tokens you set for this plugin: get", kind = NS),
         ApiDoc(
             "secrets.get",
@@ -911,12 +967,34 @@ object ApiDocs {
             fields = TERMUX_FIELDS,
         ),
 
-        ApiDoc("backup", "backup", "Your full backup: text", kind = NS),
+        ApiDoc("backup", "backup", "Your full backup: text, zip, files", kind = NS),
         ApiDoc(
             "backup.text",
             "backup.text() -> string",
-            "The whole backup as JSON text, made now: what Export everything in Settings → Backup saves. Once a run. The run stops when the switch is off or the backup is too big to import again (needs @uses backup)",
+            "The backup as JSON text, made now, without the plugins' databases: backup.zip has those. One backup call a run. The run stops when the switch is off or the backup is too big to import again (needs @uses backup)",
             fields = listOf(f("http.request", "Uploads it. JavaScript passes no text over 4 MB, so send a larger backup from Lua")),
+        ),
+        ApiDoc(
+            "backup.zip",
+            "backup.zip() -> { file, size, left }",
+            "The backup as one zip, made now: what Export everything in Settings → Backup saves. One backup call a run. The run stops when the switch is off (needs @uses backup)",
+            fields = listOf(
+                f("file", "For http.request's file. It is there for this run only, and can be up to 256 MB"),
+                f("size", "Its size in bytes"),
+                f("left", LEFT),
+            ),
+        ),
+        ApiDoc(
+            "backup.files",
+            "backup.files() -> { files = { { name, file, size } }, left }",
+            "What backup.zip has in it, as one file each, for a site that keeps every version of a file. One backup call a run (needs @uses backup)",
+            fields = listOf(
+                f("files", "kolahal.json first, then the plugins' databases"),
+                f("files.name", "Such as kolahal.json or databases/weight.db"),
+                f("files.file", "For http.request's file or http.base64, in this run only"),
+                f("files.size", "Its size in bytes"),
+                f("left", LEFT),
+            ),
         ),
 
         ApiDoc("schedule", "schedule", "This plugin's own next runs: at, list, cancel", kind = NS),
@@ -948,7 +1026,7 @@ object ApiDocs {
             fields = listOf(f("id", "The run to cancel. Without it, all of them")),
         ),
 
-        ApiDoc("files", "files", "Files in the folder you picked for this plugin: list, read, write, delete", kind = NS),
+        ApiDoc("files", "files", "Files in the folder you picked for this plugin: list, read, write, delete; zip", kind = NS),
         ApiDoc(
             "files.list",
             "files.list() -> { { name, size, changed } }",
@@ -977,6 +1055,18 @@ object ApiDocs {
             "files.delete",
             "files.delete(name) -> bool",
             "Delete a file in the plugin's folder; true when there was one (needs @uses files)"
+        ),
+        ApiDoc(
+            "files.zip",
+            "files.zip(save, entries) -> file",
+            "Make a zip of files and texts, up to 64 MB. Only names in the plugin's folder need @uses files",
+            fields = listOf(
+                f("save", MADE_SAVE),
+                f("entries", "A list: a file, or a table of name with file or text"),
+                f("name", "The name in the zip, with / between folders, such as notes/today.txt"),
+                f("file", "The file of an answer saved with http.request, another file of this run, or a name in the plugin's folder"),
+                f("text", "What a text file in the zip holds, in place of file"),
+            )
         ),
 
         ApiDoc("wallpaper", "wallpaper", "The phone's wallpaper: set", kind = NS),

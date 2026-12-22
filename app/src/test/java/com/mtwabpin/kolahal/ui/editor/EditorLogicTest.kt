@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 18:30]
+// LAST_UPDATED: [2026-12-22 Tue 23:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
@@ -163,7 +163,7 @@ class EditorLogicTest {
 
     @Test
     fun completesNamespaceMembers() {
-        assertEquals(listOf("http.get", "http.cached", "http.request"), names("local r = http."))
+        assertEquals(listOf("http.get", "http.base64", "http.cached", "http.request"), names("local r = http."))
         assertEquals(listOf("http.get"), names("http.g"))
     }
 

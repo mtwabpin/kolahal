@@ -1,0 +1,523 @@
+// LAST_UPDATED: [2026-12-22 Tue 23:45]
+// REVIEWED: no
+package com.mtwabpin.kolahal.script
+
+import android.content.Context
+import android.database.Cursor
+import android.database.CursorWindow
+import android.database.sqlite.SQLiteBlobTooBigException
+import android.database.sqlite.SQLiteConstraintException
+import android.database.sqlite.SQLiteCursor
+import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteDatabaseCorruptException
+import android.database.sqlite.SQLiteDatabaseLockedException
+import android.database.sqlite.SQLiteDatatypeMismatchException
+import android.database.sqlite.SQLiteDiskIOException
+import android.database.sqlite.SQLiteException
+import android.database.sqlite.SQLiteFullException
+import android.database.sqlite.SQLiteOutOfMemoryException
+import android.database.sqlite.SQLiteProgram
+import android.os.CancellationSignal
+import android.os.OperationCanceledException
+import java.io.File
+import java.util.concurrent.Callable
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.Future
+import java.util.concurrent.ScheduledExecutorService
+import java.util.concurrent.ScheduledThreadPoolExecutor
+import java.util.concurrent.ThreadFactory
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
+
+/**
+ * One run's use of its plugin's database ([PluginDb]): `db.query`, `db.exec`, `db.batch` and `db.transaction`.
+ * - Every statement passes [SqlCheck] first, and SQLite gets what that gives back, never the plugin's own text.
+ * - All of it happens on a thread of the run's own. Android ties a transaction to a thread, and the end of a run, which
+ *   rolls one back, may come from any.
+ * - The file is made at the first statement that writes. Until then a plugin reads an empty database in memory.
+ * - The connection is closed when no call follows for a moment, and at once when home waits for the file ([DbGate]). So
+ *   each run has one of its own, and a run that waits for a web site keeps nobody from a backup.
+ * - A statement still going when the run's time is up is stopped, so the process needn't be killed for it.
+ *
+ * [id]: the plugin, or [PluginDb.PROMPT]. [exists]: whether the plugin is still there. [remaining]: the time left in the
+ * run, which throws when there is none.
+ */
+internal class RunDb(private val context: Context, private val id: Long, private val exists: () -> Boolean, private val remaining: () -> Long) {
+    private val file: File get() = PluginDb.file(context, id)
+
+    @Volatile
+    private var closed = false
+
+    @Volatile
+    private var signal: CancellationSignal? = null
+    private var thread: ScheduledExecutorService? = null
+
+    // These belong to the thread.
+    private var db: SQLiteDatabase? = null
+    private var window: CursorWindow? = null
+    private var idle: Future<*>? = null
+
+    /** Whether the open connection has the database's largest size ([beginWrite]). */
+    private var limited = false
+
+    /** What the plugin set with `PRAGMA foreign_keys`, for each connection of the run. */
+    private var foreignKeys = false
+
+    /**
+     * How often the open connection changed the tables themselves. Android's other connections to the file, and the
+     * statements it keeps, still have the columns from before: [fresh] helps within a transaction, and after it the
+     * database is opened anew ([rest]).
+     */
+    private var changed = 0
+
+    /** Whether a `db.transaction` is open. */
+    @Volatile
+    var inTransaction = false
+        private set
+
+    /** Why the open transaction can't go on, once a failure in it has undone it. */
+    private var undone: String? = null
+
+    // ---- the calls -------------------------------------------------------------------------
+
+    /**
+     * `db.query`: the rows of a statement that gives some, each by column name. [params] are its values; with [pad], ones
+     * missing at the end are NULL ([values]).
+     */
+    fun query(sql: String, params: List<Any?>, pad: Boolean): List<Map<String, Any?>> {
+        val statement = SqlCheck.statement(sql, inTransaction)
+        if (statement.kind != SqlCheck.Kind.READ && !statement.returning) throw IllegalArgumentException("db.query takes a statement that gives rows\nUse db.exec for this one")
+        val values = values(params, statement.params, pad)
+        return call {
+            if (statement.kind == SqlCheck.Kind.READ) {
+                val db = open(create = false)
+                if (db != null) rows(db, statement, values)
+                else PluginDb.openEmpty().use { rows(it, statement, values) }
+            } else change { rows(it, statement, values) }
+        }
+    }
+
+    /** What `db.exec` did: how many rows it changed, and the rowid of the last one it added, or null. */
+    class Done(val changes: Long, val id: Long?)
+
+    /** `db.exec`: runs a statement that changes something. */
+    fun exec(sql: String, params: List<Any?>, pad: Boolean): Done {
+        val statement = SqlCheck.statement(sql, inTransaction)
+        if (statement.kind == SqlCheck.Kind.READ || statement.returning) throw IllegalArgumentException("db.exec gives no rows\nUse db.query for this statement")
+        val values = values(params, statement.params, pad)
+        return call {
+            when (statement.kind) {
+                SqlCheck.Kind.FOREIGN_KEYS -> {
+                    if (inTransaction) throw IllegalStateException("PRAGMA foreign_keys does nothing in a transaction\nSet it before db.transaction")
+                    foreignKeys = statement.on
+                    db?.setForeignKeyConstraintsEnabled(foreignKeys)
+                    Done(0, null)
+                }
+                SqlCheck.Kind.OTHER -> change {
+                    // CREATE TABLE IF NOT EXISTS, which many plugins begin with, mostly changes nothing.
+                    val before = schema(it)
+                    rows(it, statement, values)
+                    if (schema(it) != before) changed++
+                    Done(0, null)
+                }
+                else -> change { db ->
+                    rows(db, statement, values)
+                    // On the same connection and before the commit, so these are of this statement.
+                    cursor(db, "SELECT changes(), last_insert_rowid()", emptyList()).use { c ->
+                        c.moveToFirst()
+                        val changes = c.getLong(0)
+                        Done(changes, c.getLong(1).takeIf { statement.inserts && changes > 0 })
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * `db.batch`: runs one statement for each of [rows], all of them or none. Returns how many rows changed. Inside a
+     * `db.transaction`, a batch that fails undoes that transaction.
+     */
+    fun batch(sql: String, rows: List<List<Any?>>, pad: Boolean): Long {
+        val statement = SqlCheck.statement(sql, inTransaction)
+        if (statement.kind != SqlCheck.Kind.CHANGE || statement.returning) {
+            throw IllegalArgumentException("db.batch takes INSERT, REPLACE, UPDATE or DELETE\nWithout RETURNING")
+        }
+        // All of them before the first runs.
+        val all = rows.mapIndexed { i, row ->
+            try {
+                values(row, statement.params, pad)
+            } catch (e: IllegalArgumentException) {
+                throw IllegalArgumentException("db.batch: row ${i + 1}: ${e.message}")
+            }
+        }
+        if (all.isEmpty()) return 0
+        return call {
+            change(whole = true) { db ->
+                db.compileStatement("SELECT changes()").use { changes ->
+                    all.sumOf { row ->
+                        // Android's own way to run a change can't be stopped, and one row may take forever.
+                        cursor(db, statement.sql, row).use { it.count }
+                        changes.simpleQueryForLong()
+                    }
+                }
+            }
+        }
+    }
+
+    /** `db.transaction`: the engines run the plugin's function between these ([LuaEngine], [JsEngine]). */
+    fun begin() {
+        if (inTransaction) throw IllegalStateException("db.transaction can't be used inside another one")
+        call {
+            beginWrite(open(create = true)!!)
+            undone = null
+            inTransaction = true
+        }
+    }
+
+    fun commit() {
+        if (!inTransaction) return
+        call {
+            inTransaction = false
+            undone?.let { throw IllegalStateException(it) }
+            val db = db ?: throw IllegalStateException("The transaction was undone")
+            try {
+                db.setTransactionSuccessful()
+                db.endTransaction()
+            } catch (e: RuntimeException) {
+                // Android takes it for ended, SQLite may not. Closing the connection undoes it for certain.
+                disconnect()
+                throw e
+            }
+        }
+    }
+
+    /** Undoes the open transaction. Works also when the run's time is up, and never fails. */
+    fun rollback() {
+        if (!inTransaction) return
+        runCatching { thread().submit(Runnable { undo() }).get(CLOSE_MS, TimeUnit.MILLISECONDS) }
+    }
+
+    /** `db.size()`. */
+    fun size(): Long = PluginDb.bytes(context, id)
+
+    /**
+     * Before [call], which needs the whole file, or makes home need it. It would wait for this very run, so an open
+     * transaction is an error, and an open connection is closed.
+     */
+    fun release(call: String) {
+        if (inTransaction) throw IllegalStateException("$call can't be used inside db.transaction\nCall it after the transaction")
+        if (thread != null) call { disconnect() }
+    }
+
+    /** The run is over: stops what is still going, undoes an open transaction and closes the connection. */
+    fun close() {
+        val thread = synchronized(this) {
+            closed = true
+            thread ?: return
+        }
+        signal?.cancel()
+        runCatching {
+            val done = thread.submit(Runnable {
+                undo()
+                disconnect()
+            })
+            thread.shutdown()
+            // A statement that can't be stopped goes on for a while: the gate stays closed to others until it ends.
+            done.get(CLOSE_MS, TimeUnit.MILLISECONDS)
+        }
+    }
+
+    // ---- on the thread ---------------------------------------------------------------------
+
+    private fun thread(): ScheduledExecutorService = synchronized(this) {
+        if (closed) throw IllegalStateException(OVER)
+        thread ?: ScheduledThreadPoolExecutor(1, ThreadFactory { work -> Thread(work, "plugin-db").apply { isDaemon = true } }).also { thread = it }
+    }
+
+    /** Runs [block] on the thread, for as long as the run has. Its errors come in words for the plugin. */
+    private fun <T> call(block: () -> T): T {
+        val left = remaining()
+        val cancel = CancellationSignal()
+        val work = thread().submit(Callable {
+            idle?.cancel(false)
+            signal = cancel
+            try {
+                block()
+            } catch (e: RuntimeException) {
+                throw told(e)
+            } finally {
+                signal = null
+                rest()
+            }
+        })
+        try {
+            return work.get(left, TimeUnit.MILLISECONDS)
+        } catch (_: TimeoutException) {
+            cancel.cancel()
+            runCatching { work.get(STOP_MS, TimeUnit.MILLISECONDS) }
+            // Throws, as there is no time left.
+            remaining()
+            throw IllegalStateException("The statement took too long")
+        } catch (e: ExecutionException) {
+            // One of its own here: the first was thrown on the other thread.
+            throw e.cause ?: e
+        }
+    }
+
+    /** After a call: the connection goes at once when somebody waits for the file or a table changed, else when no other call follows. */
+    private fun rest() {
+        if (db == null || inTransaction) return
+        if (changed > 0 || DbGate.wanted(context, id)) disconnect()
+        else idle = runCatching { thread().schedule(Runnable { if (!inTransaction) disconnect() }, IDLE_MS, TimeUnit.MILLISECONDS) }.getOrNull()
+    }
+
+    /** The database, opened if it isn't. Null when there is no file and [create] is false. */
+    private fun open(create: Boolean): SQLiteDatabase? {
+        if (inTransaction) undone?.let { throw IllegalStateException(it) }
+        db?.let { return it }
+        if (!DbGate.enter(context, id, minOf(remaining(), ENTER_MS))) throw IllegalStateException("The database is in use\nKolahal is copying or restoring it")
+        var opened: SQLiteDatabase? = null
+        try {
+            // The next plugin may get the id of a deleted one, so nothing is made for a plugin that is gone.
+            if (id != PluginDb.PROMPT && !exists()) throw IllegalStateException("This plugin was deleted")
+            if (PluginDb.gone(context, id)) throw IllegalStateException("The database is in use\nTry again in a moment")
+            if (!create && !file.exists()) return null
+            opened = PluginDb.open(file)
+            if (foreignKeys) opened.setForeignKeyConstraintsEnabled(true)
+            db = opened
+            return opened
+        } finally {
+            if (db == null) {
+                opened?.let { runCatching { it.close() } }
+                DbGate.leave(id)
+            }
+        }
+    }
+
+    /**
+     * Begins a transaction that writes, on Android's one connection for that.
+     * - Android waits 2.5 seconds for another run that writes, so this asks twice.
+     * - The database's largest size is a setting of the connection, not of the file. In WAL mode Android has more than one,
+     *   and sends a PRAGMA that writes nothing to one that only reads. Within the transaction it goes to this one.
+     */
+    private fun beginWrite(db: SQLiteDatabase) {
+        try {
+            db.beginTransactionNonExclusive()
+        } catch (_: SQLiteDatabaseLockedException) {
+            signal?.throwIfCanceled()
+            db.beginTransactionNonExclusive()
+        }
+        if (limited) return
+        try {
+            db.setMaximumSize(PluginDb.MAX_BYTES)
+            limited = true
+        } finally {
+            if (!limited) db.endTransaction()
+        }
+    }
+
+    private fun disconnect() {
+        limited = false
+        changed = 0
+        window?.close()
+        window = null
+        val open = db ?: return
+        db = null
+        try {
+            // Android closes a connection that is in a transaction only once that has ended.
+            while (open.inTransaction()) if (runCatching { open.endTransaction() }.isFailure) break
+            runCatching { open.close() }
+        } finally {
+            DbGate.leave(id)
+        }
+    }
+
+    private fun undo() {
+        if (!inTransaction) return
+        inTransaction = false
+        undone = null
+        val open = db ?: return
+        if (runCatching { open.endTransaction() }.isFailure) disconnect() else rest()
+    }
+
+    /**
+     * Runs [block], which changes the database: in the plugin's transaction, or in one of its own.
+     * - One of its own waits for the database when it begins, and is either whole or not there.
+     * - In the plugin's, SQLite undoes a statement that breaks a rule and goes on. Some failures undo everything before it
+     *   too, and Android isn't told. After those ([undoes]) the transaction is over, and every call in it says so. With
+     *   [whole], any failure is one: what [block] did before it can't be taken back alone.
+     */
+    private fun <T> change(whole: Boolean = false, block: (SQLiteDatabase) -> T): T {
+        val db = open(create = true)!!
+        if (inTransaction) return try {
+            block(db)
+        } catch (e: Throwable) {
+            if (whole || e !is RuntimeException || undoes(e)) {
+                val why = if (e is RuntimeException) told(e).message.orEmpty().substringBefore('\n') else "Out of memory"
+                undone = "The transaction was undone\n$why"
+                disconnect()
+            }
+            throw e
+        }
+        try {
+            beginWrite(db)
+            val result = try {
+                block(db).also { db.setTransactionSuccessful() }
+            } catch (e: Throwable) {
+                // SQLite may have undone it already, as when the database is full. Then this fails, and [e] is the reason to tell.
+                if (runCatching { db.endTransaction() }.isFailure) disconnect()
+                throw e
+            }
+            db.endTransaction()
+            return result
+        } catch (e: RuntimeException) {
+            // A commit that failed, or a rollback SQLite did by itself, leaves Android's idea of the connection wrong.
+            if (undoes(e)) disconnect()
+            throw e
+        }
+    }
+
+    /** Whether SQLite may have ended the transaction by itself. Only a broken rule, a wrong statement and our own words are sure not to have. */
+    private fun undoes(e: RuntimeException): Boolean = when (e) {
+        is SQLiteFullException, is SQLiteDiskIOException, is SQLiteOutOfMemoryException, is SQLiteDatabaseCorruptException,
+        is SQLiteDatabaseLockedException, is SQLiteBlobTooBigException, is OperationCanceledException -> true
+        // A rule that is checked at the commit (DEFERRABLE) keeps the transaction open.
+        is SQLiteConstraintException -> !inTransaction
+        is SQLiteDatatypeMismatchException -> false
+        is SQLiteException -> e.javaClass != SQLiteException::class.java
+        // Such as TooMuch: the rows were changed, and the plugin gets an error for it.
+        else -> e !is IllegalArgumentException
+    }
+
+    /** More rows, or larger ones, than a call gives. The statement itself ran. */
+    private class TooMuch(message: String) : IllegalStateException(message)
+
+    // ---- a statement -----------------------------------------------------------------------
+
+    /**
+     * Runs [statement] and reads its rows. Android's cursor runs it once, to its end, when it is asked for the count, and
+     * can be stopped then ([CancellationSignal]), which its other ways to run a statement can't.
+     */
+    private fun rows(db: SQLiteDatabase, statement: SqlCheck.Statement, values: List<Any?>): List<Map<String, Any?>> =
+        cursor(db, fresh(statement), values).use { c ->
+            val count = c.count
+            if (count == 0) return@use emptyList()
+            if (count > MAX_ROWS) throw TooMuch("Over 10,000 rows\nAdd LIMIT to the query")
+            // Rows that don't fit are left out of the window without a word.
+            val fit = c.window.numRows
+            if (fit == 0) throw TooMuch(ROW)
+            if (fit < count) throw TooMuch("The rows are over $MAX_MB MB\nAdd LIMIT, or select fewer columns")
+            val names = c.columnNames
+            names.groupBy { it }.values.firstOrNull { it.size > 1 }?.let {
+                throw TooMuch("Two columns are named ${it[0]}\nName one with AS")
+            }
+            ArrayList<Map<String, Any?>>(count).also { rows ->
+                while (c.moveToNext()) {
+                    val row = LinkedHashMap<String, Any?>()
+                    for (i in names.indices) row[names[i]] = when (c.getType(i)) {
+                        Cursor.FIELD_TYPE_NULL -> null
+                        Cursor.FIELD_TYPE_INTEGER -> c.getLong(i)
+                        Cursor.FIELD_TYPE_FLOAT -> c.getDouble(i)
+                        Cursor.FIELD_TYPE_BLOB -> throw TooMuch("${names[i]} is a blob, not text\nSelect hex(${names[i]})")
+                        else -> c.getString(i)
+                    }
+                    rows += row
+                }
+            }
+        }
+
+    /** The number that SQLite counts up each time a table, an index, a view or a trigger is made, changed or dropped. */
+    private fun schema(db: SQLiteDatabase): Long = cursor(db, "PRAGMA schema_version", emptyList()).use { c ->
+        c.moveToFirst()
+        c.getLong(0)
+    }
+
+    private fun cursor(db: SQLiteDatabase, sql: String, values: List<Any?>): SQLiteCursor {
+        val cursor = db.rawQueryWithFactory({ _, driver, table, query ->
+            bind(query, values)
+            SQLiteCursor(driver, table, query)
+        }, sql, emptyArray<String>(), "", signal) as SQLiteCursor
+        // One window for all statements of the connection. The cursor closes it, so each gets a reference of its own.
+        val shared = window ?: CursorWindow("plugin-db", WINDOW).also { window = it }
+        shared.acquireReference()
+        cursor.window = shared
+        return cursor
+    }
+
+    /**
+     * Android keeps prepared statements with their column names. After the run changed a table, `SELECT *` would come with
+     * the names and the number of columns from before. A comment makes it another statement.
+     * Only a statement that gives rows gets one: SQLite writes the text of an `ALTER TABLE … ADD COLUMN` into the
+     * table's definition, to its very end, and a comment there would hide the rest of it.
+     */
+    private fun fresh(statement: SqlCheck.Statement) =
+        if (changed == 0 || statement.kind != SqlCheck.Kind.READ && !statement.returning) statement.sql else "${statement.sql}\n--$changed"
+
+    private fun bind(program: SQLiteProgram, values: List<Any?>) = values.forEachIndexed { i, value ->
+        when (value) {
+            null -> program.bindNull(i + 1)
+            is Long -> program.bindLong(i + 1, value)
+            is Double -> program.bindDouble(i + 1, value)
+            else -> program.bindString(i + 1, value as String)
+        }
+    }
+
+    /** [e] in words for the plugin's log line. */
+    private fun told(e: RuntimeException): RuntimeException = when (e) {
+        is OperationCanceledException -> IllegalStateException(if (closed) OVER else "The statement took too long")
+        is SQLiteBlobTooBigException -> IllegalStateException(ROW, e)
+        is SQLiteException -> IllegalStateException(PluginDb.words(e, file), e)
+        is IllegalStateException, is IllegalArgumentException -> e
+        // Android's own, when it has no memory for a window.
+        else -> IllegalStateException(PluginDb.plain(e.message, file.path), e)
+    }
+
+    companion object {
+        /** The most rows and bytes a query gives. */
+        const val MAX_ROWS = 10_000
+        private const val MAX_MB = 8
+        private const val WINDOW = MAX_MB * 1024L * 1024
+
+        /** How long the connection stays open for a next call. */
+        private const val IDLE_MS = 300L
+
+        /** How long a call waits for home. */
+        private const val ENTER_MS = 15_000L
+
+        /** How long the end of a run, and a call out of time, wait for a statement to stop. */
+        private const val CLOSE_MS = 2_000L
+        private const val STOP_MS = 500L
+
+        private const val ROW = "A row is over $MAX_MB MB\nSelect fewer columns, or a part with substr()"
+        private const val OVER = "the plugin has finished running"
+
+        /** The largest whole number that a Double, and so JavaScript, has exactly. */
+        const val MAX_WHOLE = 9_007_199_254_740_991L
+
+        /**
+         * [params] as SQLite gets them, for a statement with [wanted] `?`. With [pad], values missing at the end are NULL:
+         * a Lua list ends before a nil that is its last value.
+         */
+        internal fun values(params: List<Any?>, wanted: Int, pad: Boolean): List<Any?> {
+            if (params.size > wanted || params.size < wanted && !pad) throw IllegalArgumentException(
+                "The SQL has $wanted ${if (wanted == 1) "?" else "? marks"}, and got ${params.size} ${if (params.size == 1) "value" else "values"}"
+            )
+            return params.map(::value) + List(wanted - params.size) { null }
+        }
+
+        /** One value: null, a Long, a Double or a String. Lua and JavaScript give a whole number as a Double at times: it is stored as whole. */
+        private fun value(value: Any?): Any? = when (value) {
+            null, is String, is Long -> value
+            is Boolean -> if (value) 1L else 0L
+            is Int -> value.toLong()
+            is Number -> value.toDouble().let { d ->
+                when {
+                    d.isNaN() -> throw IllegalArgumentException("A value isn't a number (NaN)\nUse NULL for a missing one")
+                    d == Math.rint(d) && Math.abs(d) <= MAX_WHOLE -> d.toLong()
+                    else -> d
+                }
+            }
+            else -> throw IllegalArgumentException("A list or a table can't be a value\nStore it as text, with json.encode")
+        }
+    }
+}

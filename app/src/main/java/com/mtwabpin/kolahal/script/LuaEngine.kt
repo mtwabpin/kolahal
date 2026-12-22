@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 22:38]
+// LAST_UPDATED: [2026-12-22 Tue 23:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -239,6 +239,8 @@ class LuaEngine : ScriptEngine {
                 )
                 1
             },
+            // A mark for a request's body: the file goes there as Base64 when the request is sent.
+            "base64" to { l: Lua -> l.push(host.httpBase64(l.args().firstOrNull())); 1 },
         )
         lua.table(
             "clipboard",
@@ -295,8 +297,24 @@ class LuaEngine : ScriptEngine {
         lua.table("launcher", "run" to { l: Lua -> l.push(host.runCommand(l.checkString())); 1 })
         // termux.run(line, { timeout = 30 }): it waits for Termux, and gives { stdout, stderr, code }.
         lua.table("termux", "run" to { l: Lua -> l.pushValue(host.termuxRun(l.checkString(), l.mapArg(2))); 1 })
-        // backup.text(): the whole backup as one string, once a run. It waits for home to make it.
-        lua.table("backup", "text" to { l: Lua -> l.push(host.backupText()); 1 })
+        // The whole backup, once a run: as one string, as a zip, or as the files of the zip. It waits for home to make it.
+        lua.table(
+            "backup",
+            "text" to { l: Lua -> l.push(host.backupText()); 1 },
+            "zip" to { l: Lua -> l.pushValue(host.backupZip()); 1 },
+            "files" to { l: Lua -> l.pushValue(host.backupFiles()); 1 },
+        )
+        // The plugin's own SQLite database (RunDb). A list of values goes with its numbers as they are, and with its nils.
+        lua.table(
+            "db",
+            "query" to { l: Lua -> l.pushValue(host.dbQuery(l.checkString(), l.values(2, "db.query"), pad = true)); 1 },
+            "exec" to { l: Lua -> l.pushValue(host.dbExec(l.checkString(), l.values(2, "db.exec"), pad = true)); 1 },
+            "batch" to { l: Lua -> l.push(host.dbBatch(l.checkString(), l.rows(2), pad = true)); 1 },
+            // The prelude puts these steps around the script's function: db.transaction(fn).
+            "transaction" to { l: Lua -> host.dbTransaction(l.checkString()); 0 },
+            "size" to { l: Lua -> l.push(host.dbSize()); 1 },
+            "export" to { l: Lua -> l.push(host.dbExport(l.args().firstOrNull())); 1 },
+        )
         // The plugin's own next runs (PlannedRuns). at takes the time and { id, args }: the arguments go as they are, and what is wrong with them is said there.
         lua.table(
             "schedule",
@@ -311,6 +329,7 @@ class LuaEngine : ScriptEngine {
             "read" to { l: Lua -> l.push(host.filesRead(l.checkString())); 1 },
             "write" to { l: Lua -> host.filesWrite(l.checkString(), l.str(2)); 0 },
             "delete" to { l: Lua -> l.push(host.filesDelete(l.checkString())); 1 },
+            "zip" to { l: Lua -> l.args().let { a -> l.push(host.filesZip(a.getOrNull(0), a.getOrNull(1))) }; 1 },
         )
         lua.table(
             "wallpaper",
@@ -490,6 +509,57 @@ class LuaEngine : ScriptEngine {
         }
     }
 
+    /**
+     * Argument [index] as the values of an SQL statement, or null without one. Not as [args] reads a list:
+     * - A whole number stays whole. As a double, one over 2^53 would be another number.
+     * - A nil in the list stays, as NULL. Lua keeps no nil at the end of a list, so [RunDb] adds those.
+     */
+    private fun Lua.values(index: Int, call: String): List<Any?>? {
+        if (top < index || isNil(index)) return null
+        if (!isTable(index)) throw IllegalArgumentException("$call takes its values as a list: { \"2026-12-22\", 71.4 }")
+        return items(index, call) { i ->
+            when (type(i)) {
+                Lua.LuaType.NUMBER -> if (isInteger(i)) toInteger(i) else toNumber(i)
+                Lua.LuaType.STRING -> toString(i)
+                Lua.LuaType.BOOLEAN -> toBoolean(i)
+                Lua.LuaType.NIL -> null
+                // Its own error says what to do with a table.
+                else -> emptyMap<String, Any?>()
+            }
+        }
+    }
+
+    /** Argument [index] as the rows of `db.batch`: a list of lists. */
+    private fun Lua.rows(index: Int): List<List<Any?>> {
+        val bad = "db.batch takes a list of rows, each a list of values"
+        if (top < index || !isTable(index)) throw IllegalArgumentException(bad)
+        return items(index, "db.batch") { i ->
+            if (!isTable(i)) throw IllegalArgumentException(bad)
+            values(i, "db.batch").orEmpty()
+        }
+    }
+
+    /** What [read] makes of each item of the list at [index], up to its last one, with the gaps between them. */
+    private fun <T> Lua.items(index: Int, call: String, read: (Int) -> T): List<T> {
+        var last = 0L
+        pushNil()
+        while (next(index) != 0) {
+            pop(1)
+            // The key stays on the stack for next, so it is read as it is: toString would change it.
+            val key = if (type(-1) == Lua.LuaType.NUMBER && isInteger(-1)) toInteger(-1) else 0
+            if (key < 1 || key > MAX_ITEMS) throw IllegalArgumentException(
+                if (key < 1) "$call takes a list, not a table with names" else "$call takes at most $MAX_ITEMS items at once"
+            )
+            if (key > last) last = key
+        }
+        return (1..last.toInt()).map { n ->
+            rawGetI(index, n)
+            val item = read(top)
+            pop(1)
+            item
+        }
+    }
+
     private fun Lua.mapArg(index: Int): Map<*, *>? =
         if (top >= index && isTable(index)) Json.normalizeLua(toMap(index)) as? Map<*, *> else null
 
@@ -505,6 +575,9 @@ class LuaEngine : ScriptEngine {
     private companion object {
         /** Native memory a run may add before the watchdog stops it: twice the Lua cap (64 MB). */
         const val NATIVE_LIMIT_MB = 128L
+
+        /** The most values or rows of a list for `db`, as in JavaScript. */
+        const val MAX_ITEMS = 100_000
 
         /** Held around every plugin's call of the real os.date, in every Lua state of the process ([lockedDate]). */
         val DATE_LOCK = Any()
@@ -643,6 +716,21 @@ class LuaEngine : ScriptEngine {
               local t = table.pack(...)
               for i = 1, t.n do t[i] = tostring(t[i]) end
               log(table.concat(t, "\t"))
+            end
+
+            -- db.transaction(fn): what fn does is done when it returns, and undone when it raises. The error goes on as
+            -- it was, one that stops the run included. rawpcall, so the undoing comes first.
+            local step = db.transaction
+            db.transaction = function(fn)
+              if type(fn) ~= "function" then error("db.transaction expects a function\nSuch as db.transaction(function() … end)", 2) end
+              step("begin")
+              local res = pack(rawpcall(fn))
+              if not res[1] then
+                step("rollback")
+                error(res[2], 0)
+              end
+              step("commit")
+              return unpack(res, 2, res.n)
             end
 
             -- tty.screen: the script's functions stay here, and what is data goes to the host, which checks

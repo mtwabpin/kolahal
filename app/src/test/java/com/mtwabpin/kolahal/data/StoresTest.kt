@@ -1,9 +1,11 @@
-// LAST_UPDATED: [2026-11-21 Sat 14:05]
+// LAST_UPDATED: [2026-12-22 Tue 23:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
 import com.mtwabpin.kolahal.sourceFile
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -52,6 +54,16 @@ class StoresTest {
         assertEquals(notToCloud, excluded("data_extraction_rules.xml", "cloud-backup"))
         // Android 11 and older read backup_rules.xml instead.
         assertEquals(notToCloud, excluded("backup_rules.xml", null))
+    }
+
+    /** The plugins' databases are a folder beside kolahal.db, and go where it goes: to a new phone, not to the cloud. */
+    @Test
+    fun thePluginsDatabasesStayOutOfTheCloud() {
+        val rule = """<exclude domain="database" path="plugins" />"""
+        val rules = sourceFile("src/main/res/xml/data_extraction_rules.xml").readText()
+        assertTrue(rule in rules.substringBefore("</cloud-backup>"))
+        assertFalse(rule in rules.substringAfter("<device-transfer>"))
+        assertTrue(rule in sourceFile("src/main/res/xml/backup_rules.xml").readText())
     }
 
     @Test

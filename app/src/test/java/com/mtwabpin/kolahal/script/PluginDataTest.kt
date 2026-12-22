@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:53]
+// LAST_UPDATED: [2026-12-22 Tue 23:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -31,6 +31,22 @@ class PluginDataTest {
         assertEquals("12 keys · 3 kB", PluginData.summary(PluginData.Size(12, 3_000)))
         assertEquals("12 keys · 3.5 kB", PluginData.summary(PluginData.Size(12, 3_456)))
         assertEquals("1000 keys · 16 MB", PluginData.summary(PluginData.Size(1000, 16_000_000)))
+    }
+
+    /** The tables a plugin made are one item with a size. */
+    @Test
+    fun theSummaryHasTheDatabase() {
+        assertEquals("12 keys · 3 kB · database 1.2 MB", PluginData.summary(PluginData.Size(12, 3_000, 1_200_000)))
+        assertEquals("Database 1.2 MB", PluginData.summary(PluginData.Size(0, 0, 1_200_000)))
+        assertTrue(PluginData.Size(0, 0).isNone)
+        assertFalse(PluginData.Size(0, 0, 1).isNone)
+        assertEquals("12 keys and its database", PluginData.what(12, true))
+        assertEquals("its database", PluginData.what(0, true))
+        assertEquals("1 key", PluginData.what(1, false))
+        assertEquals(
+            "Clears what weight keeps, its database. Its code and settings stay.",
+            PluginData.clearText("weight", 0, database = true),
+        )
     }
 
     @Test

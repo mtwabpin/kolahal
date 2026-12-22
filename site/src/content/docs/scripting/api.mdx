@@ -102,10 +102,17 @@ each function. A tap on an example copies it, or puts it in the plugin you are e
 | [`page.log(page)`](#pagelogpage) | nothing; writes the same page to the log as one line |
 | [`http.get(url, headers?)`](#httpgeturl-headers) | `{ status, ok, body, headers }` |
 | [`http.request(opts)`](#httprequestopts) | same as `http.get`, plus `file` and `size` when it saved the answer |
+| [`http.base64(file)`](#httpbase64file) | a placeholder for a request's body, where the file goes as Base64 |
 | [`http.cached(url, seconds?)`](#httpcachedurl-seconds) | same, plus `cached` |
 | [`rss.fetch(url)`](#rssfetchurl) / [`rss.parse(xml)`](#rssparsexml) | `{ title, link, icon, items }` |
 | [`rss.fresh(url)`](#rssfreshurl) | same, only unseen items |
 | [`store.get(key)` / `store.set(key, value)`](#storegetkey--storesetkey-value) | string or nil |
+| [`db.query(sql, values?)`](#dbquerysql-values) | the rows of a `SELECT` in the plugin's own [database](#database) |
+| [`db.exec(sql, values?)`](#dbexecsql-values) | `{ changes, id }`; runs a statement that changes something |
+| [`db.batch(sql, rows)`](#dbbatchsql-rows) | how many rows changed; one statement for each list of values |
+| [`db.transaction(fn)`](#dbtransactionfn) | what `fn` returns; keeps all of its changes, or none |
+| [`db.size()`](#dbsize) | the size of the database in bytes |
+| [`db.export(save)`](#dbexportsave) | the database as a file |
 | [`secrets.get(name)`](#secretsgetname) | string or nil |
 | [`json.encode(v)` / `json.decode(s)`](#jsonencodev--jsondecodes) | Lua only |
 | [`schedule.at(time, opts?)`](#scheduleattime-opts) | nothing; sets one run of this plugin at a time |
@@ -115,6 +122,7 @@ each function. A tap on an example copies it, or puts it in the plugin you are e
 | [`files.read(name)`](#filesreadname) | the text of a file in its folder |
 | [`files.write(name, text)`](#fileswritename-text) | nothing; writes a text file in its folder |
 | [`files.delete(name)`](#filesdeletename) | `true` if there was such a file |
+| [`files.zip(save, entries)`](#fileszipsave-entries) | a zip of files and texts, as a file |
 | [`wallpaper.set(file, opts?)`](#wallpapersetfile-opts) | nothing; sets a picture as the wallpaper |
 | [`clipboard.get()` / `clipboard.set(text)`](#clipboardget--clipboardsettext) | string or nil |
 | [`device.battery()`](#devicebattery) | `{ level, charging }` |
@@ -138,7 +146,9 @@ each function. A tap on an example copies it, or puts it in the plugin you are e
 | [`launcher.run(command)`](#launcherruncommand) | `true` if sent |
 | [`web.open(url)`](#webopenurl) | `true` if the link went to open |
 | [`termux.run(line, opts?)`](#termuxrunline-opts) | `{ stdout, stderr, code }` of a command line run in Termux |
-| [`backup.text()`](#backuptext) | your whole backup as JSON text |
+| [`backup.text()`](#backuptext) | your backup as JSON text, without databases |
+| [`backup.zip()`](#backupzip) | `{ file, size, left }`: your whole backup as a zip |
+| [`backup.files()`](#backupfiles) | `{ files = [{ name, file, size }], left }`: the files of that zip |
 | [`sleep(ms)`](#sleepms) | nothing |
 | [`args`, `argline`](#args-and-argline) | arguments of a command run |
 | [`event`](#event) | what started an event run |
@@ -8344,7 +8354,8 @@ file in the plugin's folder, which needs `@uses files`. Set a `method` that send
 The type comes from the file's name, or from the answer it was saved from, unless `contentType` gives it.
 
 - A file can have 64 MB, and the files a run saves with `save = true` can have 256 MB together. When there is
-  more, the download stops, the part that arrived is deleted, and an error says the limit.
+  more, the download stops, the part that arrived is deleted, and an error says the limit. The file of
+  [`backup.zip`](#backupzip) can be larger than 64 MB.
 - Without a `timeout`, such a request can take as long as the run has left, not 30 seconds. A run has one minute.
   With `timeout = 60` the run is made longer, as for any request.
 - Needs Kolahal 1.13.0. A plugin that uses either has `@requires 1.13.0`.
@@ -8396,6 +8407,46 @@ const up = await http.request({
 });
 if (!up.ok) throw new Error("HTTP " + up.status);
 log("Uploaded photo.jpg");
+```
+</TabItem>
+</Tabs>
+
+### http.base64(file)
+
+Puts a file in a request's JSON, as Base64, for a site that takes files that way, such as GitHub's API. `file` is a file
+of this run, such as a saved answer's `file`, or the name of a file in the plugin's folder, which needs `@uses files`.
+
+- It returns a placeholder, not the Base64 text. Kolahal puts the file there while it sends the request, so a large
+  file works in JavaScript too.
+- Use it in the `body` of `http.request` only. Anywhere else it stays a placeholder, and in the address, the headers or
+  `auth` it stops the run.
+- It needs no `await`. Needs Kolahal 1.13.0: add `@requires 1.13.0`.
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- @connects httpbin.org
+-- @requires 1.13.0
+local zip = files.zip(true, { { name = "hello.txt", text = "Hello" } })
+local r = http.request{
+  url = "https://httpbin.org/post",
+  method = "POST",
+  body = { name = "hello.zip", content = http.base64(zip) },
+}
+if not r.ok then error("HTTP " .. r.status) end
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// @connects httpbin.org
+// @requires 1.13.0
+const zip = files.zip(true, [{ name: "hello.txt", text: "Hello" }]);
+const r = await http.request({
+  url: "https://httpbin.org/post",
+  method: "POST",
+  body: { name: "hello.zip", content: http.base64(zip) },
+});
+if (!r.ok) throw new Error("HTTP " + r.status);
 ```
 </TabItem>
 </Tabs>
@@ -8552,7 +8603,8 @@ for (const item of feed.items.slice(0, 5)) log(item.title, { url: item.link });
 
 ### store.get(key) / store.set(key, value)
 
-Strings that are kept between runs. Each plugin has its own private store.
+Strings that are kept between runs. Each plugin has its own private store. For many rows, use the plugin's
+[database](#database).
 
 - `store.get` returns `nil` / `null` for a missing key.
 - `store.set(key, nil)` deletes the key.
@@ -8649,6 +8701,215 @@ Lua only. JavaScript has the built-in `JSON`.
 local data = json.decode('{"ip":"203.0.113.7"}')
 return json.encode({ ip = data.ip, ok = true })
 ```
+
+## Database
+
+A plugin can have one SQLite database of its own, for many rows: a history, readings, a long list to search. For a
+few values, such as a count or a switch, [`store`](#storegetkey--storesetkey-value) is simpler.
+
+- No `@uses` line and no permission: only this plugin can read it, and it can read nothing else with SQL.
+- The first `db.exec` makes it. Before that, `db.query` reads an empty database.
+- It holds up to 64 MB. Then a change stops the plugin with `The database is full`.
+- It goes into your [backup file](/guides/backup/) and is deleted with the plugin. **Clear data** on the plugin's
+  [Stored data](/scripting/overview/#stored-data) page clears it too, with **Undo**.
+- Code typed at the prompt has a database that all of it shares. It is in no backup.
+- These calls need no `await`.
+- Needs Kolahal 1.13.0. A plugin that uses it has `@requires 1.13.0`.
+
+**Values.** Write a plain `?` for each value in the SQL, and give the values as a list in the same order. Never join a
+value into the SQL: a quote in it would break the statement, or change what it does.
+
+- Text, numbers, true and false (stored as 1 and 0), and `nil` / `null` for NULL. A whole number is stored as one.
+- A list or a table isn't a value: store it as text, with `json.encode` or `JSON.stringify`.
+- A [secret](#secretsgetname) is refused, because the database is included in backups.
+
+**What SQL can do.** One statement a call: `SELECT`, `INSERT`, `REPLACE`, `UPDATE`, `DELETE`, `WITH`, `EXPLAIN`, and
+`CREATE`, `ALTER` and `DROP` for tables, indexes, views and triggers.
+
+- `PRAGMA user_version` keeps a number of your own, for the version of your tables. `PRAGMA foreign_keys = ON` lasts
+  until the run ends. `PRAGMA table_info(name)` and the ones for indexes and foreign keys work too.
+- `ATTACH`, `VACUUM`, `BEGIN`, `COMMIT`, `ROLLBACK`, temporary tables and other PRAGMAs stop the plugin with an error.
+  So does a function that isn't one of SQLite's usual ones.
+- For text search, use `CREATE VIRTUAL TABLE … USING fts4(…)`, which every phone has. Other virtual tables, such as
+  `fts5`, can't be created. Text search keeps tables of its own, so a table whose name ends in `_segdir`, `_segments`,
+  `_docsize` or `_stat` can only be read.
+
+**SQLite's version** is the phone's: 3.22 on Android 9, and newer on newer phones. `SELECT sqlite_version()` says which.
+
+| SQL | From |
+| --- | --- |
+| `INSERT … ON CONFLICT … DO UPDATE` | Android 11 |
+| `… RETURNING` | Android 14 |
+
+`INSERT OR REPLACE` works on every phone. `json_extract` and the other JSON functions aren't on every phone.
+
+**Several runs at once** can use the database. One waits up to 5 seconds while another writes, and then stops with
+`The database is busy`. A run that is stopped in the middle of a change leaves nothing of that change behind.
+
+### db.query(sql, values?)
+
+Returns the rows of a `SELECT` as a list. Each row has its values by column name, such as `row.day`.
+
+- Up to 10,000 rows and 8 MB. More is an error: add `LIMIT`, or select fewer columns.
+- A column that is NULL is `null` in JavaScript, and missing from the row in Lua.
+- Two columns can't have the same name. Name one with `AS`.
+- A blob is an error. Select `hex(column)`.
+- A whole number over 2^53 is an error in JavaScript, which can't hold it. Select `CAST(column AS TEXT)`.
+- It also takes a change with `RETURNING`.
+
+### db.exec(sql, values?)
+
+Runs one statement that changes something. Returns `{ changes, id }`: how many rows it changed, and the rowid of the
+last row it added, or `nil` / no `id` when it added none.
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- @command
+-- @desc Saves a weight and lists the last seven
+-- @requires 1.13.0
+db.exec("CREATE TABLE IF NOT EXISTS weight (day TEXT PRIMARY KEY, kg REAL)")
+local kg = tonumber(args[1])
+if kg then
+  db.exec("INSERT OR REPLACE INTO weight VALUES (?, ?)", { os.date("%Y-%m-%d"), kg })
+end
+local rows = db.query("SELECT day, kg FROM weight ORDER BY day DESC LIMIT ?", { 7 })
+for _, row in ipairs(rows) do log(row.day, row.kg .. " kg") end
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// @command
+// @desc Saves a weight and lists the last seven
+// @requires 1.13.0
+db.exec("CREATE TABLE IF NOT EXISTS weight (day TEXT PRIMARY KEY, kg REAL)");
+const kg = Number(args[0]);
+if (kg) {
+  const day = new Date().toISOString().slice(0, 10);
+  db.exec("INSERT OR REPLACE INTO weight VALUES (?, ?)", [day, kg]);
+}
+const rows = db.query("SELECT day, kg FROM weight ORDER BY day DESC LIMIT ?", [7]);
+for (const row of rows) log(row.day, row.kg + " kg");
+```
+</TabItem>
+</Tabs>
+
+### db.batch(sql, rows)
+
+Runs one `INSERT`, `REPLACE`, `UPDATE` or `DELETE` for each list of values in `rows`, and returns how many rows changed.
+All of them are kept, or none when one fails. It is much faster than `db.exec` for each row. A list has at most
+100,000 items.
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- @requires 1.13.0
+db.exec("CREATE TABLE IF NOT EXISTS steps (day TEXT PRIMARY KEY, n INTEGER)")
+local n = db.batch("INSERT OR REPLACE INTO steps VALUES (?, ?)", {
+  { "2026-12-20", 8120 },
+  { "2026-12-21", 6540 },
+})
+log(n .. " days saved")
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// @requires 1.13.0
+db.exec("CREATE TABLE IF NOT EXISTS steps (day TEXT PRIMARY KEY, n INTEGER)");
+const n = db.batch("INSERT OR REPLACE INTO steps VALUES (?, ?)", [
+  ["2026-12-20", 8120],
+  ["2026-12-21", 6540],
+]);
+log(n + " days saved");
+```
+</TabItem>
+</Tabs>
+
+### db.transaction(fn)
+
+Runs a function. What it changes is kept when the function returns, and undone when it raises an error. The error then
+goes on as usual. It returns what the function returns.
+
+- Keep it short, as other runs of the plugin wait for it. Make requests before it, not in it.
+- In JavaScript, the function can't be `async`.
+- One can't be inside another. `db.export`, `backup.text`, `backup.zip` and `backup.files` can't be used inside one.
+- A `db.batch` that fails inside one undoes the whole transaction, also when the plugin catches the error.
+
+With `PRAGMA user_version`, a newer version of a plugin changes its tables once:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- @requires 1.13.0
+local version = db.query("PRAGMA user_version")[1].user_version
+if version < 1 then
+  db.transaction(function()
+    db.exec("CREATE TABLE rides (day TEXT, km REAL)")
+    db.exec("PRAGMA user_version = 1")
+  end)
+end
+if version < 2 then
+  db.transaction(function()
+    db.exec("ALTER TABLE rides ADD COLUMN note TEXT")
+    db.exec("PRAGMA user_version = 2")
+  end)
+end
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// @requires 1.13.0
+const version = db.query("PRAGMA user_version")[0].user_version;
+if (version < 1) {
+  db.transaction(() => {
+    db.exec("CREATE TABLE rides (day TEXT, km REAL)");
+    db.exec("PRAGMA user_version = 1");
+  });
+}
+if (version < 2) {
+  db.transaction(() => {
+    db.exec("ALTER TABLE rides ADD COLUMN note TEXT");
+    db.exec("PRAGMA user_version = 2");
+  });
+}
+```
+</TabItem>
+</Tabs>
+
+### db.size()
+
+Returns how much of the phone the database takes, in bytes. 0 when there is none. Rows you delete leave room that new
+ones use, so it doesn't get smaller.
+
+### db.export(save)
+
+Saves the database as one SQLite file and returns the file, for [`http.request`](#save-an-answer-send-a-file)'s
+`file` or [`files.zip`](#fileszipsave-entries).
+
+- `true` keeps it for this run only. A name, such as `"weight.db"`, puts it in the plugin's [folder](#files), which
+  needs `@uses files`.
+- It is an error when there is no database yet.
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- @command
+-- @uses files
+-- @requires 1.13.0
+db.export("weight.db")
+log("Saved weight.db", db.size() .. " bytes")
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// @command
+// @uses files
+// @requires 1.13.0
+db.export("weight.db");
+log("Saved weight.db", db.size() + " bytes");
+```
+</TabItem>
+</Tabs>
 
 ## Schedule
 
@@ -8853,6 +9114,7 @@ A plugin can keep files in one folder that you pick for it, such as `Pictures/Wa
   nothing outside it.
 - [`http.request`](#save-an-answer-send-a-file) saves an answer there and sends a file from there, and
   [`wallpaper.set`](#wallpapersetfile-opts) takes a picture from there.
+- [`files.zip`](#fileszipsave-entries) and [`db.export`](#dbexportsave) can put what they make there.
 - These calls need no `await`.
 
 A file's name:
@@ -8988,6 +9250,46 @@ log(was and "Deleted" or "It wasn't there")
 // @requires 1.13.0
 const was = files.delete("battery.txt");
 log(was ? "Deleted" : "It wasn't there");
+```
+</TabItem>
+</Tabs>
+
+### files.zip(save, entries)
+
+Makes a zip and returns the file, for [`http.request`](#save-an-answer-send-a-file)'s `file`.
+
+- `save`: `true` keeps the zip for this run only. A name, such as `"notes.zip"`, puts it in the plugin's folder.
+- `entries` is a list. Each entry is a file, or `{ name, file }`, or `{ name, text }` for a text file with that text.
+- A `file` is a file of this run, such as a saved answer's `file` or what `db.export(true)` gave, or a name in the
+  plugin's folder.
+- `name` is the name in the zip. A `/` makes folders: `notes/today.txt`. A saved answer has no name of its own, so
+  it needs one.
+- The zip can have 64 MB.
+- It needs `@uses files` only when `save` or a `file` is a name in the folder.
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- @command
+-- @uses files
+-- @requires 1.13.0
+files.zip("notes.zip", {
+  { name = "today.txt", text = "Water the plants" },
+  { name = "old/list.txt", text = "Milk, bread" },
+})
+log("Saved notes.zip")
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// @command
+// @uses files
+// @requires 1.13.0
+files.zip("notes.zip", [
+  { name: "today.txt", text: "Water the plants" },
+  { name: "old/list.txt", text: "Milk, bread" },
+]);
+log("Saved notes.zip");
 ```
 </TabItem>
 </Tabs>
@@ -10135,8 +10437,8 @@ log(r.stdout);
 
 ### backup.text()
 
-Returns your whole backup as one string of JSON: what **Settings → Backup → Export everything** saves,
-made at that moment. A plugin uses it to keep your backup somewhere else, such as a WebDAV server: it
+Returns your backup as one string of JSON, made at that moment: what **Settings → Backup → Export everything** saves,
+but without the plugins' [databases](#database). [`backup.zip`](#backupzip) has those too. A plugin uses it to keep your backup somewhere else, such as a WebDAV server: it
 sends the text with [`http.request`](#httprequestopts). Needs `@uses backup`, and its switch, **Your full
 backup**, on the plugin's sheet.
 
@@ -10144,16 +10446,16 @@ backup**, on the plugin's sheet.
   plugin and what each one saved, your to-dos, notes, reminders and feeds, the log (without notification
   and call lines), which apps you open and when, themes, shaders with their photos, and an imported font.
   Plugin secrets and 2FA codes are never in it.
-- Kolahal itself makes it, so it is the same text as Export everything's file, and **Import a backup**
+- Kolahal itself makes it, so it is the same text as `kolahal.json` in Export everything's zip, and **Import a backup**
   reads it back.
-- Once a run: a second call stops the run. Keep the text in a variable.
+- Once a run: a second call, or one of `backup.zip` or `backup.files`, stops the run. Keep the text in a variable.
 - It waits for nothing the plugin could do meanwhile, so JavaScript needs no `await`. The time it takes
   is added to the run, as for a request's wait.
 - With its switch off, the run stops and says so, as it does with **Internet** off. A backup too big to
   import again (64 MB) stops the run with what Export everything says about it.
 - An imported font and shader photos make a backup large. JavaScript passes Kolahal no string over
-  4 MB, so a JavaScript plugin can send a backup of up to 4 MB. Lua has no such limit: write a plugin for
-  a large backup in Lua.
+  4 MB, so a JavaScript plugin can send a text of up to 4 MB. Lua has no such limit, and
+  neither has [`backup.zip`](#backupzip), in either language.
 - Making a backup near the 64 MB limit can run out of memory, as Export everything can. Then the run
   stops and says so.
 - Give the upload a `timeout` (up to 60 seconds): a large backup takes a while on a slow connection.
@@ -10203,6 +10505,97 @@ const r = await http.request({
 });
 if (!r.ok) throw new Error("HTTP " + r.status);
 log("Backup uploaded");
+```
+</TabItem>
+</Tabs>
+
+### backup.zip()
+
+Makes your whole backup as one zip, what **Settings → Backup → Export everything** saves, and returns
+`{ file, size, left }`. Send `file` with [`http.request`](#save-an-answer-send-a-file).
+
+- The zip has `kolahal.json`, the text `backup.text` gives, and each plugin's [database](#database) as
+  `databases/<plugin>.db`. **Import a backup** reads it back.
+- `size` is in bytes. The file is there for this run only. It can have up to 256 MB, all that a run can keep. A
+  larger one stops the run with an error.
+- `left` lists the plugins whose database couldn't be read, so it isn't in the zip. It is empty when all of them are.
+- As for `backup.text`, it needs `@uses backup` and its switch. JavaScript has no 4 MB limit here.
+- One backup call a run: `backup.text`, `backup.zip` and `backup.files` count together.
+- Needs Kolahal 1.13.0: add `@requires 1.13.0`.
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- @desc Uploads your backup to a WebDAV folder every day
+-- @uses backup
+-- @every 1d
+-- @option url https://dav.example.com/kolahal/ The folder's address, ending in /
+-- @option user "" Your user name
+-- @secret DAV_PASSWORD dav.example.com Your password
+-- @requires 1.13.0
+local r = http.request{
+  url = options.url .. "kolahal-backup.zip",
+  method = "PUT",
+  file = backup.zip().file,
+  auth = { user = options.user, password = secrets.get("DAV_PASSWORD") },
+  timeout = 60,
+}
+if not r.ok then error("HTTP " .. r.status) end
+log("Backup uploaded")
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// @desc Uploads your backup to a WebDAV folder every day
+// @uses backup
+// @every 1d
+// @option url https://dav.example.com/kolahal/ The folder's address, ending in /
+// @option user "" Your user name
+// @secret DAV_PASSWORD dav.example.com Your password
+// @requires 1.13.0
+const r = await http.request({
+  url: options.url + "kolahal-backup.zip",
+  method: "PUT",
+  file: backup.zip().file,
+  auth: { user: options.user, password: secrets.get("DAV_PASSWORD") },
+  timeout: 60,
+});
+if (!r.ok) throw new Error("HTTP " + r.status);
+log("Backup uploaded");
+```
+</TabItem>
+</Tabs>
+
+### backup.files()
+
+The same backup, as the files of the zip: `{ files, left }`. `files` is a list of `{ name, file, size }`, with
+`kolahal.json` first and then the databases. Use it for a site that keeps every version of a file, such as a GitHub
+repository, where one zip would be stored whole each time. Send each file with `http.request`'s `file` or with
+[`http.base64`](#httpbase64file).
+
+- `left` has the names of plugins whose database couldn't be read. Don't delete your last copy of
+  `databases/<name>.db` for those: the database is still on the phone.
+- Everything else is as for [`backup.zip`](#backupzip).
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- @command
+-- @uses backup
+-- @requires 1.13.0
+local b = backup.files()
+for _, f in ipairs(b.files) do log(f.name, f.size .. " bytes") end
+for _, name in ipairs(b.left) do log("Not in the backup", name) end
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// @command
+// @uses backup
+// @requires 1.13.0
+const b = backup.files();
+for (const f of b.files) log(f.name, f.size + " bytes");
+for (const name of b.left) log("Not in the backup", name);
 ```
 </TabItem>
 </Tabs>

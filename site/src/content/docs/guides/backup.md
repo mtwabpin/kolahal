@@ -1,14 +1,19 @@
 ---
 title: Backup & restore
-description: Back up everything to one JSON file — settings, apps, plugins, todos, notes, reminders, feeds and the log — or sync plugins with a folder.
+description: Back up everything to one zip file — settings, apps, plugins, todos, notes, reminders, feeds, the log and plugin databases — or sync plugins with a folder.
 ---
 
 You can keep your setup safe, or move it to another phone, in four ways.
 
 ## Backup file
 
-**Settings → Backup → Export everything** saves one file, `kolahal-backup.json`. You choose where with
-the system file picker. The file contains:
+**Settings → Backup → Export everything** saves one file, `kolahal-backup.zip`. You choose where with
+the system file picker. The zip contains:
+
+- `kolahal.json`: everything in the list below
+- `databases/<plugin name>.db`: the database of each plugin that has one, as it is
+
+`kolahal.json` holds:
 
 - settings you changed from the default
 - [themes you made](/guides/themes-and-settings/#your-own-themes)
@@ -28,7 +33,11 @@ the system file picker. The file contains:
   - app launch history and unlock history
   - notification and trigger settings
 
-The file is plain JSON, so you can edit it on a computer. Use **Import a backup** to load it on any phone.
+If the database of a plugin can't be copied, for example because it is damaged, the backup is saved without it, and Kolahal
+names the plugin, now and when you import the file.
+
+`kolahal.json` is plain JSON, so you can unpack the zip on a computer, edit it, and make a zip of the files again. The
+databases are SQLite files, which many programs can open. Use **Import a backup** to load the zip on any phone.
 
 ```json
 { "kolahal": 3,
@@ -43,11 +52,20 @@ The file is plain JSON, so you can edit it on a computer. Use **Import a backup*
 
 When you import a file:
 
+- Kolahal takes the zip, or a `.json` file from Kolahal 1.12 or older. The file's name doesn't matter.
+- In a zip, `kolahal.json` can be at the top or in a folder, with `databases` beside it. So a zip that GitHub made of a
+  repository works as it is. Other files in the zip are ignored.
+- Kolahal reads and checks the whole file first. If it is damaged or incomplete, nothing on the phone changes.
+- Each database replaces the one that the plugin with its name has. A plugin with no database in the file keeps its own.
+- A database is left out if it is damaged, if its plugin isn't in the file, or if its plugin was skipped. The result
+  names each one and says why. The rest is restored.
+- `kolahal.json` can be up to 64 MB, each database up to 64 MB, and all of them together up to 1 GB.
 - The `data` section **replaces** what is on the phone: todos, notes, reminders, feeds, the log and so on.
   After that, Kolahal applies the readable sections above. So if you edited those sections by hand, your edits win.
 - Plugin stores are matched to their plugin by name.
 - Kolahal schedules reminders, feeds and timers again, and then restarts to load everything.
 - Older backups without a `data` section still import as before.
+- Kolahal 1.12 and older can't import the zip. To use a backup there, unpack it and import `kolahal.json`, which has everything but the databases.
 - Unknown or invalid settings are skipped and listed. So is an entry under `data` that doesn't fit, such as an item of a feed
   that you took out of the file.
 - If the import can't finish, for example because the phone's storage is full, Kolahal says so and restarts. Some of what was
@@ -111,13 +129,17 @@ backup dir             # pick the folder
 
 How it works:
 
-- Each file name has the date it was saved, for example `kolahal-backup-2026-10-27.json`.
+- Each file name has the date it was saved, for example `kolahal-backup-2026-10-27.zip`.
   A second backup on the same day replaces that day's file.
 - Kolahal keeps the newest 7 files and deletes older ones. To keep more, use `config set backup.keep 30`.
+  The `.json` files that Kolahal 1.12 and older saved there count too.
   Other files in the folder are not changed.
 - If you haven't set a folder, turning backups on asks you to pick one. `backup` also asks you to pick one, then saves the backup.
 - **Backup folder** in Settings shows where backups go and when the last one was saved.
 - If a backup fails (for example, because the folder was deleted), a line in the log lets you pick the folder again.
+  The earlier files stay.
+- If a plugin's database can't be copied, the backup is saved without it, and a line in the log names the plugin. Such a
+  file has `-incomplete` in its name and never replaces a complete backup. The next complete backup deletes it.
 
 If you lose your phone, you still want your backup. So pick a folder that is copied off the phone, such as a
 folder your cloud drive app syncs, or a memory card.
@@ -128,17 +150,18 @@ A plugin can send the backup file to a server of yours. The **WebDAV backup** pl
 **Plugins → Add plugin → Get more plugins**, uploads it to a WebDAV folder on its
 timer. Set the folder's address and your user name in its sheet, and your password as its secret.
 
-**GitHub backup**, in the same place, keeps the file in a private GitHub repository of yours, where each
-backup is a commit. Set the repository in its sheet, and an access token as its secret.
+**GitHub backup**, in the same place, keeps `kolahal.json` and the databases as files in a private GitHub
+repository of yours, where each backup is a commit. Set the repository in its sheet, and an access token as its secret.
+To restore one, open the repository on GitHub, choose **Code → Download ZIP**, then use **Import a backup** with that zip.
 
 Such a plugin asks for **Your full backup** ([`@uses backup`](/scripting/api/#backuptext)). It gets the
-same text as Export everything, and can send it to the internet, so its sheet warns you. Only allow it
-for a plugin you trust, and send the file only to a server you trust.
+same as Export everything saves, other plugins' databases included, and can send it to the internet, so its sheet warns
+you. Only allow it for a plugin you trust, and send the file only to a server you trust.
 
 ## Moving to a new phone
 
 On Android 12 and newer, Android can transfer your data from your old phone to the new one, over a cable or Wi-Fi.
-This carries your settings and everything else: plugins, todos, notes, reminders, feeds and the log.
+This carries your settings and everything else: plugins and their databases, todos, notes, reminders, feeds and the log.
 
 Plugin secrets don't work on the new phone, because only the old phone's Keystore can read them. Set them again.
 

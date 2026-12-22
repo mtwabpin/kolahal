@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 22:38]
+// LAST_UPDATED: [2026-12-22 Tue 23:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -649,6 +649,121 @@ object ApiExamples {
             """,
         )
         add(
+            "http.base64",
+            lua = """
+            -- @connects httpbin.org
+            local zip = files.zip(true, {
+              { name = "hello.txt", text = "Hello" },
+            })
+            local r = http.request{
+              url = "https://httpbin.org/post",
+              method = "POST",
+              body = { name = "hello.zip",
+                content = http.base64(zip) },
+            }
+            log(r.ok and "Sent" or "HTTP " .. r.status)
+            """,
+            js = """
+            // @connects httpbin.org
+            const zip = files.zip(true, [
+              { name: "hello.txt", text: "Hello" },
+            ]);
+            const r = await http.request({
+              url: "https://httpbin.org/post",
+              method: "POST",
+              body: { name: "hello.zip",
+                content: http.base64(zip) },
+            });
+            log(r.ok ? "Sent" : "HTTP " + r.status);
+            """,
+        )
+        add(
+            "db.query", "db.exec",
+            lua = """
+            db.exec("CREATE TABLE IF NOT EXISTS weight" ..
+              " (day TEXT PRIMARY KEY, kg REAL)")
+            db.exec("INSERT OR REPLACE INTO weight" ..
+              " VALUES (?, ?)", { os.date("%Y-%m-%d"), 71.4 })
+            local rows = db.query("SELECT day, kg FROM weight" ..
+              " ORDER BY day DESC LIMIT ?", { 7 })
+            for _, r in ipairs(rows) do
+              log(r.day, r.kg .. " kg")
+            end
+            """,
+            js = """
+            db.exec("CREATE TABLE IF NOT EXISTS weight" +
+              " (day TEXT PRIMARY KEY, kg REAL)");
+            const day = new Date().toISOString().slice(0, 10);
+            db.exec("INSERT OR REPLACE INTO weight" +
+              " VALUES (?, ?)", [day, 71.4]);
+            const rows = db.query("SELECT day, kg FROM weight" +
+              " ORDER BY day DESC LIMIT ?", [7]);
+            for (const r of rows) log(r.day, r.kg + " kg");
+            """,
+        )
+        add(
+            "db.batch",
+            lua = """
+            db.exec("CREATE TABLE IF NOT EXISTS steps" ..
+              " (day TEXT PRIMARY KEY, n INTEGER)")
+            local n = db.batch(
+              "INSERT OR REPLACE INTO steps VALUES (?, ?)",
+              { { "2026-12-20", 8120 },
+                { "2026-12-21", 6540 } })
+            log(n .. " days saved")
+            """,
+            js = """
+            db.exec("CREATE TABLE IF NOT EXISTS steps" +
+              " (day TEXT PRIMARY KEY, n INTEGER)");
+            const n = db.batch(
+              "INSERT OR REPLACE INTO steps VALUES (?, ?)",
+              [["2026-12-20", 8120], ["2026-12-21", 6540]]);
+            log(n + " days saved");
+            """,
+        )
+        add(
+            "db.transaction",
+            lua = """
+            -- Changes a table once, for a newer version.
+            local v = db.query("PRAGMA user_version")[1]
+            if v.user_version < 1 then
+              db.transaction(function()
+                db.exec("CREATE TABLE rides (km REAL)")
+                db.exec("PRAGMA user_version = 1")
+              end)
+            end
+            log("Ready")
+            """,
+            js = """
+            // Changes a table once, for a newer version.
+            const v = db.query("PRAGMA user_version")[0];
+            if (v.user_version < 1) {
+              db.transaction(() => {
+                db.exec("CREATE TABLE rides (km REAL)");
+                db.exec("PRAGMA user_version = 1");
+              });
+            }
+            log("Ready");
+            """,
+        )
+        add(
+            "db.size", "db.export",
+            lua = """
+            -- @command
+            -- @uses files
+            db.exec("CREATE TABLE IF NOT EXISTS seen (id TEXT)")
+            db.export("seen.db")
+            log("Saved seen.db", db.size() .. " bytes")
+            """,
+            js = """
+            // @command
+            // @uses files
+            db.exec("CREATE TABLE IF NOT EXISTS seen (id TEXT)");
+            db.export("seen.db");
+            log("Saved seen.db", db.size() + " bytes");
+            """,
+        )
+        add(
             "store.get", "store.set",
             lua = """
             local runs = tonumber(store.get("runs")) or 0
@@ -1208,6 +1323,62 @@ object ApiExamples {
             """,
         )
         add(
+            "backup.zip",
+            lua = """
+            -- @uses backup
+            -- @secret DAV_PASSWORD dav.example.com Password
+            local r = http.request{
+              url = "https://dav.example.com/backup.zip",
+              method = "PUT",
+              file = backup.zip().file,
+              auth = { user = "me",
+                password = secrets.get("DAV_PASSWORD") },
+              timeout = 60,
+            }
+            if not r.ok then error("HTTP " .. r.status) end
+            log("Backup uploaded")
+            """,
+            js = """
+            // @uses backup
+            // @secret DAV_PASSWORD dav.example.com Password
+            const r = await http.request({
+              url: "https://dav.example.com/backup.zip",
+              method: "PUT",
+              file: backup.zip().file,
+              auth: { user: "me",
+                password: secrets.get("DAV_PASSWORD") },
+              timeout: 60,
+            });
+            if (!r.ok) throw new Error("HTTP " + r.status);
+            log("Backup uploaded");
+            """,
+        )
+        add(
+            "backup.files",
+            lua = """
+            -- @command
+            -- @uses backup
+            local b = backup.files()
+            for _, f in ipairs(b.files) do
+              log(f.name, f.size .. " bytes")
+            end
+            for _, name in ipairs(b.left) do
+              log("Not in the backup", name)
+            end
+            """,
+            js = """
+            // @command
+            // @uses backup
+            const b = backup.files();
+            for (const f of b.files) {
+              log(f.name, f.size + " bytes");
+            }
+            for (const name of b.left) {
+              log("Not in the backup", name);
+            }
+            """,
+        )
+        add(
             "schedule.at",
             lua = """
             -- @command
@@ -1340,6 +1511,27 @@ object ApiExamples {
             // @uses files
             const was = files.delete("battery.txt");
             log(was ? "Deleted" : "It wasn't there");
+            """,
+        )
+        add(
+            "files.zip",
+            lua = """
+            -- @command
+            -- @uses files
+            files.zip("notes.zip", {
+              { name = "today.txt", text = "Water the plants" },
+              { name = "old/list.txt", text = "Milk, bread" },
+            })
+            log("Saved notes.zip")
+            """,
+            js = """
+            // @command
+            // @uses files
+            files.zip("notes.zip", [
+              { name: "today.txt", text: "Water the plants" },
+              { name: "old/list.txt", text: "Milk, bread" },
+            ]);
+            log("Saved notes.zip");
             """,
         )
         add(

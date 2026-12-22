@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 22:38]
+// LAST_UPDATED: [2026-12-22 Tue 23:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -60,6 +60,7 @@ class JsEngine : ScriptEngine {
                 filename = "args.js",
             )
             js.evaluate<Any?>(GUARD, filename = "guard.js")
+            js.evaluate<Any?>(TRANSACTION, filename = "transaction.js")
             js.evaluate<Any?>(SCREEN, filename = "screen.js")
             // A REPL line that ends with log(…) has its line's handle as its value, which reads as {}: it prints nothing.
             if (repl) {
@@ -172,6 +173,8 @@ class JsEngine : ScriptEngine {
                     ?: throw IllegalArgumentException("http.request expects an options object")
                 io { toJs(host.httpRequest(opts)) }
             }
+            // A mark for a request's body: the file goes there as Base64 when the request is sent. No await.
+            function("base64") { args -> host.httpBase64(args.getOrNull(0)) }
         }
         js.define("clipboard") {
             function("get") { host.clipboardGet() }
@@ -223,8 +226,26 @@ class JsEngine : ScriptEngine {
         js.define("termux") {
             asyncFunction("run") { args -> io { toJs(host.termuxRun(args.req(), args.getOrNull(1) as? Map<*, *>)) } }
         }
-        // backup.text(): the whole backup as one string, once a run. No await: like notes.list, it gives the text at once.
-        js.define("backup") { function("text") { host.backupText() } }
+        // The whole backup, once a run: as one string, as a zip, or as the files of the zip. No await: like notes.list, it gives it at once.
+        js.define("backup") {
+            function("text") { host.backupText() }
+            function("zip") { toJs(host.backupZip()) }
+            function("files") { toJs(host.backupFiles()) }
+        }
+        // The plugin's own SQLite database (RunDb). No await, so nothing else of the plugin runs in the middle of a transaction.
+        js.define("db") {
+            function("query") { args -> toJs(host.dbQuery(args.req(), args.values("db.query")).also(::exact)) }
+            function("exec") { args -> toJs(host.dbExec(args.req(), args.values("db.exec")).filterValues { it !is Long || isExact(it) }) }
+            function("batch") { args ->
+                val bad = "db.batch takes a list of rows, each a list of values"
+                val rows = (args.getOrNull(1) as? List<*>)?.map { it as? List<*> ?: throw IllegalArgumentException(bad) }
+                host.dbBatch(args.req(), rows ?: throw IllegalArgumentException(bad))
+            }
+            // transaction.js puts these steps around the script's function: db.transaction(fn).
+            function("transaction") { args -> host.dbTransaction(args.req()) }
+            function("size") { host.dbSize() }
+            function("export") { args -> host.dbExport(args.getOrNull(0)) }
+        }
         // The plugin's own next runs (PlannedRuns). No await: they only write to the database.
         js.define("schedule") {
             function("at") { args -> host.scheduleAt(args.getOrNull(0), args.getOrNull(1)) }
@@ -237,6 +258,7 @@ class JsEngine : ScriptEngine {
             function("read") { args -> host.filesRead(args.req()) }
             function("write") { args -> host.filesWrite(args.req(), args.str(1)) }
             function("delete") { args -> host.filesDelete(args.req()) }
+            function("zip") { args -> host.filesZip(args.getOrNull(0), args.getOrNull(1)) }
         }
         js.define("wallpaper") { function("set") { args -> host.wallpaperSet(args.getOrNull(0), args.getOrNull(1)) } }
         // form.error(message, field?): in a form's run it refuses the values, elsewhere it logs an error line. It returns nothing.
@@ -400,6 +422,21 @@ class JsEngine : ScriptEngine {
 
     private fun Array<Any?>.str(i: Int): String? = getOrNull(i)?.let { it as? String ?: render(it) }
 
+    /** The second argument as the values of an SQL statement for [call], or null without one. */
+    private fun Array<Any?>.values(call: String): List<Any?>? = getOrNull(1)?.let {
+        it as? List<*> ?: throw IllegalArgumentException("$call takes its values as a list: [\"2026-12-22\", 71.4]")
+    }
+
+    /** Whether JavaScript has the whole number [n] exactly: its numbers are doubles. */
+    private fun isExact(n: Long) = n in -RunDb.MAX_WHOLE..RunDb.MAX_WHOLE
+
+    /** Throws for a whole number that JavaScript would change without a word. */
+    private fun exact(rows: List<Map<String, Any?>>) {
+        for (row in rows) for ((name, value) in row) {
+            if (value is Long && !isExact(value)) throw IllegalStateException("$name has a number too large for JavaScript\nSelect CAST($name AS TEXT)")
+        }
+    }
+
     private fun Array<Any?>.req(): String =
         str(0) ?: throw IllegalArgumentException("argument 1 is required")
 
@@ -504,11 +541,11 @@ class JsEngine : ScriptEngine {
               const g = globalThis;
               for (const name of ["log", "logs", "status", "allowed", "notify", "__kolahal_done", "__kolahal_set", "__kolahal_screen_done"]) install(g, name, false);
               install(g, "sleep", true);
-              const spaces = ["console", "http", "clipboard", "device", "apps", "notifications", "launcher", "termux", "backup", "schedule", "files", "wallpaper", "web", "form", "rss", "store", "md", "fmt", "secrets", "widget", "page", "todos", "notes", "reminders", "calendar", "feeds", "usage", "shader", "tty", "__kolahal_grid"];
+              const spaces = ["console", "http", "clipboard", "device", "apps", "notifications", "launcher", "termux", "backup", "db", "schedule", "files", "wallpaper", "web", "form", "rss", "store", "md", "fmt", "secrets", "widget", "page", "todos", "notes", "reminders", "calendar", "feeds", "usage", "shader", "tty", "__kolahal_grid"];
               for (const ns of spaces) {
                 const o = g[ns];
                 const ks = names(o);
-                for (let i = 0; i < ks.length; i++) install(o, ks[i], ns === "http" || ns === "termux" || (ns === "rss" && ks[i] !== "parse"));
+                for (let i = 0; i < ks.length; i++) install(o, ks[i], (ns === "http" && ks[i] !== "base64") || ns === "termux" || (ns === "rss" && ks[i] !== "parse"));
               }
               // log and md.log return the line they logged, as a handle: line.set(title, body?, ctx?)
               // changes it in place. A handle has no properties of its own (set is on its prototype,
@@ -536,6 +573,39 @@ class JsEngine : ScriptEngine {
               wrap(g, "log", false);
               wrap(g.md, "log", true);
               define(g, "__kolahal_out", { value: (v) => (v !== null && typeof v === "object" && lines.has(v) ? undefined : v) });
+            })();
+        """.trimIndent()
+
+        /**
+         * Runs after [GUARD]. It makes `db.transaction(fn)` of the steps the host has ([HostApi.dbTransaction]): what fn does is
+         * done when it returns, and undone when it throws. An async function would go on after the transaction's end, so
+         * it is an error. What is used here is taken now.
+         */
+        val TRANSACTION = """
+            (() => {
+              "use strict";
+              const o = globalThis.db, TypeErr = TypeError, define = Object.defineProperty;
+              const d = Object.getOwnPropertyDescriptor(o, "transaction"), step = d.value;
+              const ignore = () => {};
+              const transaction = (fn) => {
+                if (typeof fn !== "function") throw new TypeErr("db.transaction expects a function\nSuch as db.transaction(() => { … })");
+                step("begin");
+                let out;
+                try {
+                  out = fn();
+                  if (out !== null && typeof out === "object" && typeof out.then === "function") {
+                    out.then(ignore, ignore);
+                    throw new TypeErr("db.transaction takes a plain function, not an async one\nMake requests before it");
+                  }
+                } catch (e) {
+                  step("rollback");
+                  throw e;
+                }
+                step("commit");
+                return out;
+              };
+              define(o, "transaction", { value: transaction, writable: d.writable, enumerable: d.enumerable, configurable: d.configurable });
+              if (o.transaction !== transaction) throw new Error("transaction.js: could not wrap db.transaction");
             })();
         """.trimIndent()
 

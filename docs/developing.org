@@ -323,6 +323,7 @@ Background sources (scripts, feeds, notifications, app events) write to the log 
 | Log, scripts, key-value scopes, todos, notes, reminders | =kolahal.db= (=data/Db.kt=: tables =logs=, =scripts=, =kv=, =todos=, =notes=, =reminders=, =planned_runs=), shared by both processes (WAL)                                                                  |
 | A script's switches                                     | the =access= column of its row in =scripts= (=data/ScriptRepository.kt=)                                                                                                                    |
 | A script's store and options                            | =KvStore= scopes =script:<id>= and =option:<name>=                                                                                                                                          |
+| A script's own SQL database                             | =databases/plugins/<id>.db= (=script/PluginDb.kt=, =script/RunDb.kt=), made by its first =db.exec=; in a backup's zip as =databases/<name>.db=                                                |
 | Script secrets                                          | =KvStore= scope =secret:<name>=, AES-GCM with a Keystore key (=script/SecretStore.kt=); never backed up                                                                                     |
 | Feeds and their items                                   | =feeds.db= (=feeds/FeedDb.kt=: tables =feeds=, =items=; a feed removed with saved items keeps its row, marked =removed=)                                                                    |
 | App preferences, aliases, pins, launches                | preferences =apps=, =aliases= and =app_usage= (=apps/AppPrefs.kt=)                                                                                                                          |
@@ -347,8 +348,9 @@ Background sources (scripts, feeds, notifications, app events) write to the log 
 Every preferences file and key-value scope is declared in =data/Stores.kt=, with whether it goes
 into Kolahal's backup, Android's cloud backup and a transfer to a new phone.
 
-A backup (=Settings → Backup → Export everything=, or the =backup= command) is one JSON file
-(=data/Backup.kt=): the changed settings, aliases, hidden, renamed and pinned apps, scripts with
+A backup (=Settings → Backup → Export everything=, or the =backup= command) is one zip
+(=data/BackupZip.kt=): a copy of each plugin's database, and =kolahal.json=, the only file in backups from
+Kolahal 1.12 and older (=data/Backup.kt=): the changed settings, aliases, hidden, renamed and pinned apps, scripts with
 their timers, the widgets to add again, custom themes, the imported font, the user's shaders and
 added script sources. Its =data= section (=data/FullBackup.kt=) holds every preferences file marked
 =inBackup= and the tables =logs=, =kv=, =todos=, =notes=, =reminders=, =feeds= and =items=. It

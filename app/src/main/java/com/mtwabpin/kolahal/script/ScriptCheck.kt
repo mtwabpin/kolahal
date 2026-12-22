@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 22:38]
+// LAST_UPDATED: [2026-12-22 Tue 23:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -87,7 +87,7 @@ object ScriptCheck {
         "tty" to Regex("""(?<![.\w])tty\s*\.\s*screen\b"""),
         "effects" to Regex("""(?<![.\w])shader\s*\.\s*play\b"""),
         "termux" to Regex("""(?<![.\w])termux\s*\.\s*run\b"""),
-        "backup" to Regex("""(?<![.\w])backup\s*\.\s*text\b"""),
+        "backup" to Regex("""(?<![.\w])backup\s*\.\s*(text|zip|files)\b"""),
         PlannedRuns.USES to Regex("""(?<![.\w])schedule\s*\.\s*(at|list|cancel)\b"""),
         PluginFolders.USES to Regex("""(?<![.\w])files\s*\.\s*(list|read|write|delete)\b"""),
         PluginWallpaper.USES to Regex("""(?<![.\w])wallpaper\s*\.\s*set\b"""),
@@ -95,16 +95,28 @@ object ScriptCheck {
 
     private val request = Regex("""(?<![.\w])http\s*\.\s*request\s*[({]""")
     private val tableInCall = Regex("""^\(\s*\{""")
-    private val setWallpaper = Regex("""(?<![.\w])wallpaper\s*\.\s*set\b""")
+
+    /** The calls whose first argument may be the name of a file in the folder. */
+    private val takesFile = listOf("wallpaper" to "set", "http" to "base64", "files" to "zip", "db" to "export")
+        .associate { (space, name) -> "$space.$name" to Regex("""(?<![.\w])$space\s*\.\s*$name\b""") }
     private val firstIsText = Regex("""^\s*\(?\s*["'`]""")
 
     /** `save = "` or `file: "` in the options of `http.request`. The first group is the sign between the two. */
     private val namesFile = listOf("save", "file").associateWith { Regex("""(?<![.\w$])["']?$it["']?\s*([:=])(?!=)\s*["'`]""") }
 
     /**
-     * Where [code] names a file of the plugin's folder outside `files`, which needs `@uses files` too: `http.request`
-     * with a `save` or `file` that is a text, and `wallpaper.set` with one. `save = true` and an answer's own `file`
-     * need no folder. A name in a variable can't be told from those, so the run says it. [body] is [codeOnly]'s, whose
+     * An entry of `files.zip`'s list that is a name: a text alone between the list's separators, or the `file` of one.
+     * Its `name` and its `text` are no files.
+     */
+    private val zipsFile = listOf(
+        Regex("""[{\[,]\s*(["'`])(?:\\.|(?!\1)[^\\\n])*\1\s*[,;}\]]"""),
+        Regex("""(?<![.\w$])["']?file["']?\s*[:=](?!=)\s*["'`]"""),
+    )
+
+    /**
+     * Where [code] names a file of the plugin's folder outside `files.list` and its like, which needs `@uses files` too:
+     * `http.request` with a `save` or `file` that is a text, the calls of [takesFile] with one, and `files.zip` with an
+     * entry that is one. `save = true` and a run's own file need no folder. A name in a variable can't be told from those, so the run says it. [body] is [codeOnly]'s, whose
      * offsets are [code]'s. kolahal-scripts' tools/rules.mjs says the same.
      */
     private fun namedFiles(code: String, body: String): List<Pair<Int, String>> {
@@ -130,9 +142,29 @@ object ScriptCheck {
                 if (hit) out += call.range.first to "http.request's $name with a name"
             }
         }
-        setWallpaper.findAll(body).firstOrNull { firstIsText.containsMatchIn(code.substring(it.range.last + 1)) }
-            ?.let { out += it.range.first to "wallpaper.set with a name" }
+        for ((call, regex) in takesFile) {
+            regex.findAll(body).firstOrNull { firstIsText.containsMatchIn(code.substring(it.range.last + 1)) }
+                ?.let { out += it.range.first to "$call with a name" }
+        }
+        for (call in takesFile.getValue("files.zip").findAll(body)) {
+            val open = body.indexOf('(', call.range.last)
+            if (open < 0 || body.substring(call.range.last + 1, open).isNotBlank()) continue
+            val arguments = code.substring(open, closing(body, open))
+            if (zipsFile.any { it.containsMatchIn(arguments) }) out += call.range.first to "files.zip with a file's name"
+        }
         return out
+    }
+
+    /** Where the bracket at [open] in [body] closes, or the end of [body]. */
+    private fun closing(body: String, open: Int): Int {
+        var depth = 0
+        for (k in open until body.length) {
+            when (body[k]) {
+                '(', '{', '[' -> depth++
+                ')', '}', ']' -> if (--depth == 0) return k + 1
+            }
+        }
+        return body.length
     }
 
     /** The `@` lines a script with a screen of its own can't have ([ScriptMeta.isScreen]). */

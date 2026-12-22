@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 22:38]
+// LAST_UPDATED: [2026-12-22 Tue 23:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -773,7 +773,7 @@ class ScriptCommands(
     /**
      * `plugin data <name> [clear]` ([PluginData]):
      * - Alone, what the plugin keeps, as a table of keys and values sorted by key, each value on one
-     *   line. The line above says how much, and how to clear it.
+     *   line. The line above says how much, its database included, and how to clear it.
      * - `clear` clears it. The log offers Undo under it for a few seconds ([TerminalUi.offerUndo]), as
      *   `clear` does, which puts back exactly what was there. Its code and settings stay.
      */
@@ -782,26 +782,44 @@ class ScriptCommands(
             PluginData.Ask.Usage -> error("Usage: plugin data <name> [clear]")
             is PluginData.Ask.Show -> withScript(ask.name) { s ->
                 val all = PluginData.read(context, s)
-                if (all.isEmpty()) return info("${s.name} keeps no data", scriptCtx(s))
+                val size = PluginData.size(context, s)
+                if (size.isNone) return info("${s.name} keeps no data", scriptCtx(s))
                 info(
-                    "What ${s.name} keeps: ${PluginData.summary(PluginData.size(all))}\n'plugin data ${s.name} clear' clears it",
+                    "What ${s.name} keeps: ${PluginData.summary(size)}\n'plugin data ${s.name} clear' clears it",
                     scriptCtx(s) + copy("plugin data ${s.name} clear").values,
                 )
+                if (all.isEmpty()) return
                 val rows = listOf(listOf("Key", "Value")) + all.map { (k, v) -> listOf(StyledText.strip(k), PluginData.oneLine(v)) }
                 out(StyledText.table(rows, header = true), scriptCtx(s))
             }
 
             is PluginData.Ask.Clear -> withScript(ask.name) { s ->
-                val kept = PluginData.clear(context, s)
-                ScriptActions.dataChanged()
-                if (kept.isEmpty()) return info("${s.name} keeps no data", scriptCtx(s))
-                info("Cleared what ${s.name} keeps, ${PluginData.keys(kept.size)}\nIts code and settings stay", scriptCtx(s))
-                ui.offerUndo("${s.name}'s data cleared") {
-                    PluginData.restore(context, s, kept)
-                    ScriptActions.dataChanged()
-                    info("Put back what ${s.name} keeps, ${PluginData.keys(kept.size)}", scriptCtx(s))
+                val kept = try {
+                    PluginData.clear(context, s)
+                } catch (e: java.io.IOException) {
+                    return error(e.message.orEmpty())
                 }
+                ScriptActions.dataChanged()
+                if (kept.isEmpty) return info("${s.name} keeps no data", scriptCtx(s))
+                info("Cleared what ${s.name} keeps, ${kept.what}\nIts code and settings stay", scriptCtx(s))
+                offerBack(s, kept)
             }
+        }
+    }
+
+    /** Undo for `plugin data <name> clear`. While a run of the plugin uses its database it says so, and is offered again. */
+    private fun offerBack(s: Script, kept: PluginData.Kept) {
+        ui.offerUndo("${s.name}'s data cleared") {
+            try {
+                PluginData.restore(context, s, kept)
+                info("Put back what ${s.name} keeps, ${kept.what}", scriptCtx(s))
+            } catch (e: com.mtwabpin.kolahal.script.PluginDb.Busy) {
+                error(e.message.orEmpty())
+                offerBack(s, kept)
+            } catch (e: java.io.IOException) {
+                error(e.message.orEmpty())
+            }
+            ScriptActions.dataChanged()
         }
     }
 

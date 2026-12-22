@@ -193,7 +193,7 @@ See [Productivity](/guides/productivity/), and [Text editor](/guides/text-editor
 | `plugin pin\|unpin <name>` | show the plugin's status line in the [pinned header](/getting-started/basics/#the-pinned-header), or stop showing it |
 | `plugin secret <name> [<NAME> [--clear]]` | list the plugin's [secrets](/scripting/overview/#api-keys-and-other-secrets) and whether each is set. With a secret's name, open a box to set it (`--clear` deletes it) |
 | `plugin set <name> [<option> [<value>\|--reset]]` | list the plugin's [options](/scripting/overview/#options) and their values. With an option and a value, set it (`--reset` restores the default) |
-| `plugin data <name> [clear]` | list what the plugin [keeps](/scripting/overview/#stored-data), one key and value to a line, sorted by key. With `clear`, clear it: the log offers **Undo** for a few seconds. Its code and settings stay |
+| `plugin data <name> [clear]` | list what the plugin [keeps](/scripting/overview/#stored-data), one key and value to a line, sorted by key, and how much its database takes. With `clear`, clear it: the log offers **Undo** for a few seconds. Its code and settings stay |
 | `plugin mv <name> <new-name>` | [rename the plugin](/scripting/overview/#renaming-a-plugin) (alias `rename`) |
 | `plugin rm <name>` | delete the plugin with its timers, data and status line (alias `delete`) |
 | `plugin dir` | pick a sync folder |
@@ -211,7 +211,7 @@ The old forms `script` and `gui scripts` still work when typed in full.
 | `help [<command>]` | `?` | show every command in its section: its name, what it does, and its arguments in a muted line under that. Each section heading says how many commands it has. With a command, show that command in full: what it does, each way to use it, its other names, and a link here |
 | `history` | | recent commands (tap one to use it again) |
 | `clear [history\|all]` | `cls` | clear the screen, the ↑ history, or both |
-| `backup [now\|every daily\|weekly\|off\|dir]` | | write the [backup file](/guides/backup/#automatic-backups) to your backup folder now, set automatic backups, or pick the folder |
+| `backup [now\|every daily\|weekly\|off\|dir]` | | write the [backup file](/guides/backup/#automatic-backups), a zip, to your backup folder now, set automatic backups, or pick the folder |
 | `log only <name\|kind>` / `log all` | | show only the lines of one plugin, feed or app, or of one kind (`commands`, `plugins`, `feeds`, `notifications`, `apps`, `calls`, `reminders`, `starred`). This lasts until `log all`, ✕, Back or another command |
 | `fresh` | | show a clean screen now, like `log.fresh`. Nothing is deleted: "▴ N earlier lines" brings it back. Not added to the log |
 | `scramble [on\|off]` | | scramble home for a [screen recording](/reference/privacy/#screen-recordings): every line keeps its shape and colors but none of its text, and pictures show as plain blocks, until `scramble off`. Nothing stored changes |

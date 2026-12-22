@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 22:38]
+// LAST_UPDATED: [2026-12-22 Tue 23:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -34,6 +34,7 @@ import com.mtwabpin.kolahal.productivity.ReminderScheduler
 import com.mtwabpin.kolahal.productivity.ReminderStore
 import com.mtwabpin.kolahal.productivity.StartScheduling
 import com.mtwabpin.kolahal.productivity.TodoStore
+import com.mtwabpin.kolahal.script.PluginDb
 import com.mtwabpin.kolahal.script.PluginUpdates
 import com.mtwabpin.kolahal.script.RunFiles
 import com.mtwabpin.kolahal.script.ScriptAccess
@@ -200,6 +201,8 @@ class LauncherApp : Application(), Configuration.Provider {
             runCatching { CrashReports.announce(this) }
             // Files of plugins' runs whose process was killed: each run deletes its own.
             runCatching { RunFiles.clean(this) }
+            // Databases of plugins that are gone, and those kept for an Undo of an earlier process.
+            runCatching { PluginDb.sweep(this) }
             // These must not stop each other, but a failure is logged (once a day): a reminder not set again stays unseen otherwise.
             val quietly = Quietly
             // Library scripts that nobody edited are updated to the app's library.

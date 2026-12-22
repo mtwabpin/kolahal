@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 22:38]
+// LAST_UPDATED: [2026-12-22 Tue 23:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reference
 
@@ -43,7 +43,10 @@ class ApiExamplesRunTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val logs = LogRepository.get(context)
     private val name = "apiex${System.nanoTime()}"
-    private val id = 940_000_000L + System.nanoTime() % 1_000_000
+    private val scripts = ScriptRepository.get(context)
+
+    /** A plugin that is there: `db` makes no database for one that was deleted. */
+    private val id = scripts.create(name, ScriptLang.LUA, "return 1").id
     private val store = KvStore(context, ScriptRepository.scopeOf(id))
 
     private fun lines(): List<LogEntry> =
@@ -55,7 +58,10 @@ class ApiExamplesRunTest {
     }
 
     @After
-    fun tearDown() = clean()
+    fun tearDown() {
+        clean()
+        scripts.delete(id)
+    }
 
     /** Runs [example]'s code in [lang] as a saved plugin's, with [args], and returns the lines it logs. */
     private fun run(example: String, lang: ScriptLang, args: List<String> = emptyList()): List<LogEntry> {
@@ -69,6 +75,7 @@ class ApiExamplesRunTest {
         )
         runBlocking { ScriptEngine.forLang(lang).run(code, name, host, 10_000, false, args, null) }
         host.flush()
+        host.finish()
         return lines().filter { it.id !in before }
     }
 
@@ -136,7 +143,7 @@ class ApiExamplesRunTest {
         val NOT_RUN = setOf(
             // The network, or a site that isn't there.
             "http.get", "http.cached", "http.request", "rss.fetch", "rss.fresh", "rss.parse",
-            "secrets.get", "backup.text",
+            "secrets.get", "backup.text", "backup.zip", "backup.files", "http.base64",
             // Another app, or a page or screen over this one.
             "termux.run", "web.open", "launcher.run", "page.show", "page.log", "tty.screen",
             // Changes the phone or what you copied.
@@ -145,7 +152,7 @@ class ApiExamplesRunTest {
             "notifications.recent", "todos.list", "todos.setDone", "notes.list", "reminders.list",
             "calendar.events", "feeds.unread", "usage.today", "usage.days", "usage.data",
             "usage.unused", "usage.summary", "schedule.at", "schedule.list", "schedule.cancel",
-            "files.list", "files.read", "files.write", "files.delete", "wallpaper.set",
+            "files.list", "files.read", "files.write", "files.delete", "files.zip", "db.size", "db.export", "wallpaper.set",
             "widget.clear", "shader.play",
             // Leaves a status line or a shader value for the plugin, which is only this test's.
             "status", "allowed", "shader.give",

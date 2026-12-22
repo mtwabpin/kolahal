@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 22:38]
+// LAST_UPDATED: [2026-12-22 Tue 23:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -10,7 +10,7 @@ import androidx.core.net.toUri
 import androidx.core.os.bundleOf
 import androidx.lifecycle.lifecycleScope
 import com.mtwabpin.kolahal.contacts.ContactPicker
-import com.mtwabpin.kolahal.data.Backup
+import com.mtwabpin.kolahal.data.BackupZip
 import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.terminal.Navigation
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
@@ -81,7 +81,7 @@ class WindowAsks(
     }
 
     private val exportBackup =
-        activity.registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { vm().backupActions.exportBackup(it) }
+        activity.registerForActivityResult(ActivityResultContracts.CreateDocument(BackupZip.MIME)) { vm().backupActions.exportBackup(it) }
 
     private val importBackup =
         activity.registerForActivityResult(ActivityResultContracts.OpenDocument()) { vm().backupActions.importBackup(it) }
@@ -169,11 +169,10 @@ class WindowAsks(
 
             UiEvent.PickScriptFolder -> launchPicker(activity) { pickFolder.launch(null) }
             is UiEvent.PickPluginFolder -> askPluginFolder(event.id)
-            UiEvent.ExportBackup -> launchPicker(activity) { exportBackup.launch(Backup.FILE_NAME) }
-            UiEvent.ImportBackup -> {
-                val types = arrayOf("application/json", "text/*", "application/octet-stream")
-                launchPicker(activity) { importBackup.launch(types) }
-            }
+            UiEvent.ExportBackup -> launchPicker(activity) { exportBackup.launch(BackupZip.FILE_NAME) }
+            // Any file: the backup is a zip, an older one is JSON, and a browser or a file manager may give either
+            // another type or none. The import tells them by what is in them.
+            UiEvent.ImportBackup -> launchPicker(activity) { importBackup.launch(arrayOf("*/*")) }
 
             UiEvent.ImportScripts -> launchPicker(activity) { importScripts.launch(arrayOf("*/*")) }
             is UiEvent.ExportScript -> exportScriptFile(event.script)

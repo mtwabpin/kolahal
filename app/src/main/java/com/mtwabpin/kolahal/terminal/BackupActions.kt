@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:54]
+// LAST_UPDATED: [2026-12-22 Tue 23:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -6,6 +6,7 @@ import android.content.Context
 import android.net.Uri
 import com.mtwabpin.kolahal.apps.AppRepository
 import com.mtwabpin.kolahal.data.Backup
+import com.mtwabpin.kolahal.data.BackupZip
 import com.mtwabpin.kolahal.terminal.commands.reason
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -23,7 +24,20 @@ class BackupActions(
     fun exportBackup(uri: Uri?) {
         if (uri == null) return
         fileOp("backup") {
-            notice("Backup saved\nSettings, apps, ${Backup(context).export(uri)} plugins, todos, notes, reminders, feeds and the log\nWithout notifications and calls")
+            val saved = Backup(context).export(uri)
+            notice(
+                listOfNotNull(
+                    "Backup saved",
+                    "Settings, apps, ${saved.plugins} plugins, todos, notes, reminders, feeds and the log",
+                    when (saved.databases) {
+                        0 -> null
+                        1 -> "With the database of 1 plugin"
+                        else -> "With the databases of ${saved.databases} plugins"
+                    },
+                    "Without notifications and calls",
+                    BackupZip.without(saved.leftOut),
+                ).joinToString("\n")
+            )
         }
     }
 
@@ -31,7 +45,7 @@ class BackupActions(
         if (uri == null) return
         fileOp("import") {
             val r = try {
-                Backup(context).import(uri)
+                Backup(context).import(uri, restarts = true)
             } catch (e: Backup.StoppedPartway) {
                 host.notice(
                     "Import stopped partway, restarting\n${e.reason()}\nSome of what was here is replaced\nImport the file again to finish",
@@ -50,6 +64,7 @@ class BackupActions(
                     if (r.full) "Backup imported, restarting to load it all" else "Backup imported",
                     "${count(r.settings, "setting")}, ${count(r.aliases, "alias", "aliases")}, ${count(r.scripts, "plugin")}" +
                             (if (r.shaders > 0) ", ${count(r.shaders, "shader")}" else "") +
+                            (if (r.databases > 0) ", ${count(r.databases, "plugin database")}" else "") +
                             if (r.full) ", ${r.restored} saved items (todos, notes, reminders, feeds, log…)" else "",
                     when {
                         r.disabled == 1 -> "1 new plugin is off: turn it on in Plugins"
@@ -119,8 +134,14 @@ class BackupActions(
     }
 
     private fun backUp() {
-        val name = com.mtwabpin.kolahal.data.AutoBackup.backUp(context)
+        val saved = com.mtwabpin.kolahal.data.AutoBackup.backUp(context)
         _backupVersion.value++
-        notice("Backed up: $name\nFolder: ${com.mtwabpin.kolahal.data.AutoBackup.folderName(context) ?: "the backup folder"}")
+        notice(
+            listOfNotNull(
+                "Backed up: ${saved.name}",
+                "Folder: ${com.mtwabpin.kolahal.data.AutoBackup.folderName(context) ?: "the backup folder"}",
+                BackupZip.without(saved.leftOut),
+            ).joinToString("\n")
+        )
     }
 }

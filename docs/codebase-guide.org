@@ -390,6 +390,11 @@ Every preferences file and every =kv= scope is declared once in [[src:data/Store
 travels (backups, the cloud, a new phone). Code opens a file only with =Stores.X.open(context)=
 and names a scope only by a constant there; =StoresTest= checks both.
 
+A backup is a zip: =kolahal.json= ([[src:data/Backup.kt::class Backup][Backup]], with the raw half from [[src:data/FullBackup.kt::object FullBackup][FullBackup]]) and a copy of each
+plugin's database, as =databases/<plugin name>.db=. [[src:data/BackupZip.kt::object BackupZip][BackupZip]] writes and reads it. An import reads and
+checks the whole zip in a folder of its own before anything changes, restores the JSON, and puts the
+databases in place last. Backups from Kolahal 1.12 and older are the JSON alone, and still import.
+
 *** Settings, a small complete example
 
 [[src:data/Keys.kt::sealed class ConfigKey][data/Keys.kt]] is long, but each entry is short. Each setting is a typed =ConfigKey=
@@ -493,7 +498,7 @@ which the ViewModel fills with an =object= when it builds the helper:
 | [[src:terminal/RequestActions.kt::class RequestActions][RequestActions]]       | permissions, pickers, notification access, the text editor's files               | =RequestActions.Host=: the queue, file operations, notices, events                  |
 | [[src:terminal/ScriptActions.kt::class ScriptActions][ScriptActions]]        | what the script screens do to scripts                                            | =ScriptActions.Host=: the queue, notices, opening the editor                        |
 | [[src:terminal/ShaderActions.kt::class ShaderActions][ShaderActions]]        | the Shaders screen and Get more shaders                                          | the same =Host=, and =ScriptActions= for the shared lists                           |
-| [[src:terminal/BackupActions.kt::class BackupActions][BackupActions]]        | backup files and the folder automatic ones go to                                 | the same =Host=, and =ScriptActions= for after an import                            |
+| [[src:terminal/BackupActions.kt::class BackupActions][BackupActions]]        | backup files (zips) and the folder automatic ones go to                          | the same =Host=, and =ScriptActions= for after an import                            |
 | [[src:terminal/ScriptScreenRequests.kt::internal class ScriptScreenRequests][ScriptScreenRequests]] | hears a script that opens a screen of its own                                    | one function: show a screen by name                                                 |
 | [[src:terminal/Completer.kt::class Completer][Completer]]            | suggestions for what's typed                                                     | =Completer.Data=: history, scripts, command names, todos, feeds, ...                |
 | [[src:terminal/OwnWidgets.kt::internal class OwnData][OwnData]], [[src:terminal/WidgetActions.kt::class WidgetFeed][WidgetFeed]]  | Kolahal's own data for the built-in widgets; what a card reads                   | nothing: a coroutine scope, and the flows it reads                                  |
@@ -1310,6 +1315,10 @@ what it's about, long after the command that wrote it has finished.
    - =http.request= with =save= or =file= streams through [[src:script/RunFiles.kt::class RunFiles][RunFiles]]: the run's own folder in the cache,
      which goes at =HostApi.finish()=. A killed process leaves it behind, so the next run or start of
      the app clears it (=RunFiles.clean=).
+   - =db.*= goes to [[src:script/RunDb.kt::internal class RunDb][RunDb]], the run's own connection to the script's own file, =databases/plugins/<id>.db=
+     ([[src:script/PluginDb.kt::object PluginDb][PluginDb]]). Every statement passes [[src:script/SqlCheck.kt::internal object SqlCheck][SqlCheck]] first: Android has no authorizer, so this list of what
+     is allowed is all that keeps a script's SQL in its own file. Home copies, moves and deletes the file only while
+     no run has it open, which [[src:script/DbGate.kt::internal object DbGate][DbGate]] arranges between the two processes.
    - =wallpaper.set= goes to [[src:script/PluginWallpaper.kt::object PluginWallpaper][PluginWallpaper]], which reads the picture's size before it decodes any of it
      and keeps the 15 minutes between changes of runs nobody started.
 4. The script calls =log("...")=. [[src:script/HostApi.kt::fun log(raw: String][HostApi.log()]] masks secrets and checks links, and hands the line to
@@ -1449,6 +1458,8 @@ Some JVM tests read the source and fail on a rule, not on behavior. You will mee
   instead.
 - =StoresTest=: every preferences file is opened through =Stores= and every =kv= scope is named
   there, and the backup rules in =res/xml= leave out exactly the files =Stores= says.
+- =BackupZipTest=: what is read of a backup's zip, with hostile ones: names that lead out, false sizes,
+  a zip cut short. =BackupZipRestoreTest= does the round trip with real databases on a device.
 - =ApiDocsTest=: the editor's reference (=ApiDocs=) lists every function the Lua and JavaScript
   engines bind and every directive the editor accepts.
 - The script library: =LibraryFilesTest= reads every bundled script as the editor does,

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 14:17]
+// LAST_UPDATED: [2026-12-22 Tue 23:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -369,7 +369,7 @@ class WidgetInstancesTest {
         val entries = listOf(t.entry(first)!!, t.entry(second)!!)
         val file = File(context.cacheDir, "kolahal-backup-winst.json")
         try {
-            Backup(context).export(Uri.fromFile(file))
+            file.writeText(Backup(context).text())
             // The file has both entries by their sources, and the widget's own option scope. The
             // phone's copies of the placed list and what the widgets show stay out of it.
             val text = file.readText()

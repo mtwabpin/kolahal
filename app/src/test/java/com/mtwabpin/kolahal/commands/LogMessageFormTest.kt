@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 19:04]
+// LAST_UPDATED: [2026-12-22 Tue 23:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -43,7 +43,7 @@ class LogMessageFormTest {
 
     /** Single files, the texts of a backup and a crash among them. */
     private val single = listOf(
-        "data/AutoBackup.kt", "data/Backup.kt", "data/FullBackup.kt", "data/HomeScramble.kt", "data/Themes.kt",
+        "data/AutoBackup.kt", "data/Backup.kt", "data/BackupZip.kt", "data/FullBackup.kt", "data/HomeScramble.kt", "data/Themes.kt",
         "CrashReports.kt",
     )
 

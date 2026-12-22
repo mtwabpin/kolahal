@@ -23,6 +23,8 @@
         <exclude domain="database" path="androidx.work.workdb-journal" />
         <exclude domain="database" path="androidx.work.workdb-wal" />
         <exclude domain="database" path="androidx.work.workdb-shm" />
+        <!-- The plugins' own databases (db.exec), a folder of them: what they hold is theirs, as their stores are. -->
+        <exclude domain="database" path="plugins" />
         <exclude domain="sharedpref" path="logs.xml" />
         <!-- Which apps you open and when, how often you unlock, and which app played last: not for the cloud. -->
         <exclude domain="sharedpref" path="app_usage.xml" />

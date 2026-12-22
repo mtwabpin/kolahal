@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 22:38]
+// LAST_UPDATED: [2026-12-22 Tue 23:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -12,20 +12,28 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import com.mtwabpin.kolahal.script.Files
 import com.mtwabpin.kolahal.script.PluginFolders
 import java.time.LocalDate
 import java.util.concurrent.TimeUnit
 
 /**
- * Automatic backups (`backup.auto`). It writes the [Backup] file, `kolahal-backup-2026-10-27.json`,
+ * Automatic backups (`backup.auto`). It writes the backup's zip ([BackupZip]), `kolahal-backup-2026-10-27.zip`,
  * every day or every week to a folder you pick, and keeps the newest `backup.keep` files. A backup
- * written on the same day replaces that day's file.
+ * written on the same day replaces that day's file. Kolahal 1.12 and older wrote `.json` files, which count as the
+ * others do.
  */
 object AutoBackup {
     private const val KEY_FOLDER = "folder"
     private const val KEY_LAST = "last"
     private const val WORK = "auto-backup"
-    private val NAME = Regex("""^kolahal-backup-\d{4}-\d{2}-\d{2}\.json$""")
+    private val NAME = Regex("""^kolahal-backup-\d{4}-\d{2}-\d{2}(-incomplete)?\.(json|zip)$""")
+
+    /** A backup being written. One that stays was cut off, or its folder couldn't give it its name. */
+    private val UNFINISHED = Regex("""^kolahal-backup-\d{4}-\d{2}-\d{2}(-incomplete)?\.tmp\.(json|zip)$""")
+
+    /** In the name of a backup without a database that couldn't be copied ([BackupZip.Made.leftOut]). */
+    private const val INCOMPLETE = "-incomplete"
 
     private fun prefs(context: Context) = Stores.AUTO_BACKUP.open(context)
 
@@ -49,7 +57,7 @@ object AutoBackup {
         PluginFolders.noteOwn(context)
         // Release the previous folder's grant, unless the script folder is also there.
         old?.takeIf { it != tree }
-            ?.let { com.mtwabpin.kolahal.script.Files.releaseFolder(context, it) }
+            ?.let { Files.releaseFolder(context, it) }
     }
 
     /**
@@ -59,11 +67,11 @@ object AutoBackup {
     fun clearFolder(context: Context) {
         val old = folder(context) ?: return
         prefs(context).edit { remove(KEY_FOLDER) }
-        com.mtwabpin.kolahal.script.Files.releaseFolder(context, old)
+        Files.releaseFolder(context, old)
         PluginFolders.noteOwn(context)
     }
 
-    /** Whether [name] is what an automatic backup is called. */
+    /** Whether [name] is what an automatic backup is called, an older one's `.json` too. */
     internal fun isBackup(name: String): Boolean = NAME.matches(name)
 
     /**
@@ -94,37 +102,53 @@ object AutoBackup {
         )
     }
 
-    /** Writes today's backup to the folder and deletes the oldest ones past `backup.keep`. Returns the file's name. */
-    fun backUp(context: Context): String {
+    /** A backup in the folder: its file's name, and the plugins whose database couldn't be copied into it. */
+    class Saved(val name: String, val leftOut: List<String>)
+
+    /**
+     * Writes today's backup to the folder and deletes the oldest ones past `backup.keep`. One at a time: a second one
+     * (`backup` typed while the automatic one is written) would take the first one's unfinished file away.
+     *
+     * A backup without some database has a name of its own, so it takes the place of no complete one: that may be the last
+     * with the database in it.
+     */
+    @Synchronized
+    fun backUp(context: Context): Saved {
         val tree =
             folder(context) ?: throw IllegalStateException("no backup folder: run 'backup dir'")
         val dir = DocumentFile.fromTreeUri(context, tree)
         if (dir == null || !dir.canWrite()) throw IllegalStateException("the backup folder can't be written: run 'backup dir'")
-        // Build the text before any file exists, so a backup too big to save leaves nothing behind.
-        val text = Backup(context).text()
-        val saved = saveTo(
-            dir,
-            "kolahal-backup-${LocalDate.now()}.json",
-            Config.get(context)[Keys.BACKUP_KEEP]
-        ) { uri ->
-            com.mtwabpin.kolahal.script.Files.writeText(context, uri, text)
+        // The zip is made whole before any file exists, so a backup too big to save leaves nothing behind.
+        return BackupZip.make(context) { file, made ->
+            val saved = saveTo(
+                dir,
+                "kolahal-backup-${LocalDate.now()}${if (made.leftOut.isEmpty()) "" else INCOMPLETE}.zip",
+                Config.get(context)[Keys.BACKUP_KEEP],
+                whole = { uri -> Files.sizeOf(context, uri).let { it == null || it == file.length() } },
+            ) { uri -> Files.writeFile(context, uri, file) }
+            prefs(context).edit { putLong(KEY_LAST, System.currentTimeMillis()) }
+            Saved(saved, made.leftOut)
         }
-        prefs(context).edit { putLong(KEY_LAST, System.currentTimeMillis()) }
-        return saved
     }
 
     /**
-     * Writes [name] in [dir] with [write], then deletes the oldest backups past [keep]. It writes to a
-     * separate file first, so a failure leaves nothing new and loses nothing. Writing directly over
-     * the day's earlier backup would empty it before the first byte.
+     * Writes [name], a zip, in [dir] with [write], then deletes the oldest backups past [keep] and an older version's
+     * `.json` of the same day. It writes to a separate file first, so a failure leaves nothing new and loses nothing.
+     * Writing directly over the day's earlier backup would empty it before the first byte. [whole] says whether a file
+     * just written holds all of it, as far as its provider tells.
      */
-    internal fun saveTo(dir: DocumentFile, name: String, keep: Int, write: (Uri) -> Unit): String {
-        val tempName = name.removeSuffix(".json") + ".tmp.json"
+    internal fun saveTo(dir: DocumentFile, name: String, keep: Int, whole: (Uri) -> Boolean = { true }, write: (Uri) -> Unit): String {
+        fun writeWhole(uri: Uri) {
+            write(uri)
+            if (!whole(uri)) throw IllegalStateException("$name wasn't saved whole")
+        }
+
+        val tempName = name.removeSuffix(".zip") + ".tmp.zip"
         dir.findFile(tempName)?.delete()
-        val temp = dir.createFile("application/json", tempName)
+        val temp = dir.createFile(BackupZip.MIME, tempName)
             ?: throw IllegalStateException("can't create $name")
         try {
-            write(temp.uri)
+            writeWhole(temp.uri)
         } catch (e: Exception) {
             runCatching { temp.delete() }
             throw e
@@ -132,36 +156,58 @@ object AutoBackup {
         val earlier = dir.findFile(name)
         if ((earlier != null && !earlier.delete()) || !temp.renameTo(name)) {
             // The provider can't delete or rename, so write the file again under its name. Keep the copy until that is done.
-            val file = dir.findFile(name) ?: dir.createFile("application/json", name)
+            val file = dir.findFile(name) ?: dir.createFile(BackupZip.MIME, name)
             ?: throw IllegalStateException("can't create $name")
-            write(file.uri)
+            try {
+                writeWhole(file.uri)
+            } catch (e: Exception) {
+                // Part of a backup must not pass for one. The copy beside it is whole, and stays.
+                runCatching { file.delete() }
+                throw e
+            }
             temp.delete()
         }
-        val files = dir.listFiles().filter { NAME.matches(it.name.orEmpty()) }
-            .associateBy { it.name.orEmpty() }
+        // The new backup is in place: only now may another go.
+        val files = dir.listFiles()
+        val backups = files.filter { NAME.matches(it.name.orEmpty()) }.associateBy { it.name.orEmpty() }
         expired(
-            files.mapValues { it.value.length() },
+            backups.mapValues { it.value.length() },
             name,
             keep
-        ).forEach { old -> runCatching { files[old]?.delete() } }
+        ).forEach { old -> runCatching { backups[old]?.delete() } }
+        // What a backup of an earlier day left when Kolahal was stopped while it wrote.
+        files.filter { f -> f.name.orEmpty().let { UNFINISHED.matches(it) && dayOf(it) < dayOf(name) } }
+            .forEach { runCatching { it.delete() } }
         return name
     }
 
+    /** The name of a backup or an unfinished one, up to its day: `kolahal-backup-2026-10-27`. */
+    private fun dayOf(name: String): String = name.substringBefore('.').removeSuffix(INCOMPLETE)
+
+    private fun isIncomplete(name: String): Boolean = name.substringBefore('.').endsWith(INCOMPLETE)
+
     /**
      * Returns the automatic backups to delete: those past the newest [keep].
-     * - [sizes] maps each backup's name to the size it reads as. The names sort by date.
-     * - [written] counts as one of the backups kept.
+     * - [sizes] maps each backup's name to the size it reads as. The names sort by date, whether `.json` or `.zip`.
+     * - [written] counts as one of the backups kept. Another of its day, a `.json`, is replaced by it.
      * - A file that reads as empty doesn't count toward [keep]. An earlier failure could have left
      *   it, and it would push a real backup out.
      * - An empty file is not deleted just for being empty: a provider that reports no size makes
      *   every file read as empty.
+     * - An incomplete backup counts only among the incomplete ones, and sends no complete one away. A complete one does
+     *   away with every incomplete one up to its day.
      */
     internal fun expired(sizes: Map<String, Long>, written: String, keep: Int): List<String> {
         var counted = 0
         return buildList {
             for (name in sizes.keys.filter(NAME::matches).sortedDescending()) {
+                if (isIncomplete(name) != isIncomplete(written)) {
+                    if (isIncomplete(name) && dayOf(name) <= dayOf(written)) add(name)
+                    continue
+                }
                 when {
                     name == written -> counted++
+                    dayOf(name) == dayOf(written) -> add(name)
                     counted >= keep -> add(name)
                     sizes.getValue(name) > 0 -> counted++
                 }
@@ -170,11 +216,15 @@ object AutoBackup {
     }
 }
 
-/** Writes an automatic backup. A failure becomes a line in the log that says how to fix it. */
+/** Writes an automatic backup. A failure becomes a line in the log that says how to fix it, and so does a database left out. */
 class AutoBackupWorker(context: Context, params: WorkerParameters) :
     CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
-        runCatching { AutoBackup.backUp(applicationContext) }.onFailure {
+        runCatching { AutoBackup.backUp(applicationContext) }.onSuccess { saved ->
+            BackupZip.without(saved.leftOut)?.let {
+                LogRepository.get(applicationContext).add(LogKind.ERROR, "Automatic backup is incomplete\n$it")
+            }
+        }.onFailure {
             val (text, ctx) = AutoBackup.failure(it)
             LogRepository.get(applicationContext).add(LogKind.ERROR, text, ctx = ctx)
         }

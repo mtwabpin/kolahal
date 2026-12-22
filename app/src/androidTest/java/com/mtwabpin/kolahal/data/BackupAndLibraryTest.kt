@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:54]
+// LAST_UPDATED: [2026-12-22 Tue 23:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -303,7 +303,7 @@ class BackupAndLibraryTest {
         try {
             catalog.add(owner)
             catalog.add(site)
-            Backup(context).export(Uri.fromFile(file))
+            file.writeText(Backup(context).text())
             assertEquals(
                 listOf(owner.index, site.index),
                 (com.mtwabpin.kolahal.script.Json.parse(file.readText()) as Map<*, *>)["scriptSources"]
@@ -369,13 +369,13 @@ class BackupAndLibraryTest {
 
         val file = File(context.cacheDir, "kolahal-backup-test.json")
         val uri = Uri.fromFile(file)
-        assertEquals(scripts.all().size, Backup(context).export(uri))
+        assertEquals(scripts.all().size, Backup(context).export(uri).plugins)
+        val json = Backup(context).text()
 
         // Change everything, then add a new script only present in the file.
         config.reset(Keys.THEME)
         config.reset(Keys.LOG_SPACING)
         prefs.setAlias("bk", null)
-        val json = file.readText()
         val withNew = json.replace(
             "\"scripts\":[",
             "\"scripts\":[{\"name\":\"bknew\",\"lang\":\"lua\",\"code\":\"return 2\",\"every\":5,\"enabled\":true},",
@@ -415,7 +415,7 @@ class BackupAndLibraryTest {
 
         val file = File(context.cacheDir, "kolahal-backup-parts.json")
         try {
-            Backup(context).export(Uri.fromFile(file))
+            file.writeText(Backup(context).text())
             val entry = (Json.parse(file.readText()) as Map<*, *>)["scripts"].let { it as List<*> }
                 .map { it as Map<*, *> }.first { it["name"] == "bktest" }
             assertEquals(false, entry["widget"])
@@ -462,7 +462,7 @@ class BackupAndLibraryTest {
         val file = File(context.cacheDir, "kolahal-backup-eager-test.json")
         val uri = Uri.fromFile(file)
         try {
-            Backup(context).export(uri)
+            file.writeText(Backup(context).text())
             val root = org.json.JSONObject(file.readText())
             val eager = root.getJSONArray("eagerAliases").let { a -> (0 until a.length()).map(a::getString) }
             assertTrue(eager.toString(), "bk" in eager)
@@ -966,7 +966,7 @@ class BackupAndLibraryTest {
             ctx = LogContext.of(LogContext.PHONE to "5550100")
         )
         try {
-            Backup(context).export(Uri.fromFile(file))
+            file.writeText(Backup(context).text())
             val text = file.readText()
             for (line in kept) assertTrue(line, text.contains(line))
             assertTrue(text.contains("bkline-command"))
@@ -1399,7 +1399,7 @@ class BackupAndLibraryTest {
         packages.set("bk-device", "this phone")
         val file = File(context.cacheDir, "kolahal-backup-device.json")
         try {
-            Backup(context).export(Uri.fromFile(file))
+            file.writeText(Backup(context).text())
             assertFalse(file.readText().contains("bk-device"))
             Backup(context).import(Uri.fromFile(file))
             assertEquals("this phone", packages.get("bk-device"))

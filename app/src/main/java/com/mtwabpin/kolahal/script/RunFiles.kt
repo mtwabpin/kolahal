@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 22:38]
+// LAST_UPDATED: [2026-12-22 Tue 23:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -8,15 +8,17 @@ import android.os.Process
 import android.system.ErrnoException
 import android.system.OsConstants
 import java.io.File
+import java.io.FilterOutputStream
 import java.io.IOException
 import java.io.InputStream
+import java.io.OutputStream
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 
 /**
- * The files of one run, in the app's cache: what `http.request` saved with `save = true`, and a file on its way to
- * or from the plugin's folder.
+ * The files of one run, in the app's cache: what `http.request`, `files.zip` and `db.export` saved with `true`, a
+ * backup (`backup.zip`, `backup.files`), and a file on its way to or from the plugin's folder.
  * - They are in a folder of the run's own ([dir]), which goes when the run ends, however it ends ([close]).
  * - What a killed process left goes at the next start of a run or of the app ([clean]).
  * - A script holds a name that this made up ([keep]), never a path. The name works only in the run that saved the
@@ -26,14 +28,14 @@ internal class RunFiles(private val root: File, private val name: String, privat
     /** The most bytes of one file, and of all the files one run keeps here. */
     class Limits(val file: Long = MAX_FILE, val run: Long = MAX_RUN)
 
-    /** A file the run saved, with the type its site gave it. */
-    class Saved(val file: File, val type: String?)
+    /** A file the run saved, with the type its site gave it, and the name it has in a zip, if it has one of its own. */
+    class Saved(val file: File, val type: String?, val name: String? = null)
 
     private val dir = File(root, name)
     private val saved = ConcurrentHashMap<String, Saved>()
     private val count = AtomicInteger()
 
-    /** The bytes of the files the script keeps ([receive]), those still arriving included. JavaScript can save several at once. */
+    /** The bytes of the files the script keeps ([receive], [count]), those still arriving included. JavaScript can save several at once. */
     private val kept = AtomicLong()
 
     @Volatile
@@ -71,9 +73,7 @@ internal class RunFiles(private val root: File, private val name: String, privat
                     if (size > limits.file) throw tooLarge()
                     if (keep) {
                         counted += n
-                        if (kept.addAndGet(n.toLong()) > limits.run) throw IOException(
-                            "This run's saved files are over ${megabytes(limits.run)}\nGive save a name to keep a file in the plugin's folder"
-                        )
+                        if (kept.addAndGet(n.toLong()) > limits.run) throw tooMuch()
                     }
                     if (closed) throw IOException(OVER)
                     out.write(buffer, 0, n)
@@ -92,8 +92,54 @@ internal class RunFiles(private val root: File, private val name: String, privat
         }
     }
 
-    /** Remembers [file] as one the script saved. Returns the name the script gets for it. */
-    fun keep(file: File, type: String?): String = "$KEPT${file.name}".also { saved[it] = Saved(file, type) }
+    /**
+     * A new file with what [write] writes to it, up to the limit of one file. [going] is asked before each part. Whatever
+     * fails, the part that was written is deleted.
+     */
+    fun write(going: () -> Unit = {}, write: (OutputStream) -> Unit): File {
+        val file = create()
+        var done = false
+        try {
+            file.outputStream().use { out ->
+                val counted = object : FilterOutputStream(out) {
+                    private var size = 0L
+                    override fun write(b: Int) = write(byteArrayOf(b.toByte()), 0, 1)
+                    override fun write(b: ByteArray, off: Int, len: Int) {
+                        going()
+                        size += len
+                        if (size > limits.file) throw tooLarge()
+                        if (closed) throw IOException(OVER)
+                        out.write(b, off, len)
+                    }
+                }
+                val buffered = counted.buffered(BUFFER)
+                write(buffered)
+                buffered.flush()
+            }
+            if (closed) throw IOException(OVER)
+            done = true
+            return file
+        } catch (e: IOException) {
+            throw plain(e)
+        } finally {
+            if (!done) file.delete()
+        }
+    }
+
+    /**
+     * Counts [file], which something else wrote, toward the run's limit: the script is about to keep it. Its own size has
+     * no other limit here, as a backup may be larger than any other file. Over the limit it is deleted, and this throws.
+     */
+    fun count(file: File) {
+        val size = file.length()
+        if (kept.addAndGet(size) <= limits.run) return
+        kept.addAndGet(-size)
+        file.delete()
+        throw tooMuch()
+    }
+
+    /** Remembers [file] as one the script saved. Returns the name the script gets for it. [name]: what it is called in a zip ([Saved]). */
+    fun keep(file: File, type: String?, name: String? = null): String = "$KEPT${file.name}".also { saved[it] = Saved(file, type, name) }
 
     /** The file the script knows as [name], when this run saved it. */
     fun saved(name: String): Saved? = saved[name]
@@ -107,6 +153,9 @@ internal class RunFiles(private val root: File, private val name: String, privat
             live -= dir.path
         }
     }
+
+    private fun tooMuch() =
+        IOException("This run's saved files are over ${megabytes(limits.run)}\nGive save a name to keep a file in the plugin's folder")
 
     private fun tooLarge() = IOException("The file is over ${megabytes(limits.file)}\nThat is the most a plugin can save or send at once")
 

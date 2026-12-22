@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 22:38]
+// LAST_UPDATED: [2026-12-22 Tue 23:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -13,6 +13,7 @@ import com.mtwabpin.kolahal.commands.TtyCommands
 import com.mtwabpin.kolahal.data.Backup.Companion.REVIEW
 import com.mtwabpin.kolahal.script.Files
 import com.mtwabpin.kolahal.script.Json
+import com.mtwabpin.kolahal.script.PluginDb
 import com.mtwabpin.kolahal.script.ScriptCatalog
 import com.mtwabpin.kolahal.script.ScriptImport
 import com.mtwabpin.kolahal.script.ScriptScheduler
@@ -26,9 +27,12 @@ import com.mtwabpin.kolahal.shader.WallpaperChoice
 import com.mtwabpin.kolahal.widgets.Shortcuts
 
 /**
- * One JSON file with everything a user customizes: settings, aliases, hidden/renamed apps and
+ * One file with everything a user customizes: settings, aliases, hidden/renamed apps and
  * all scripts (code + timers). It is written and read through the Storage Access Framework, so it
  * can be kept on a computer, edited there, and imported again.
+ *
+ * The file is a zip ([BackupZip]): the JSON below as `kolahal.json`, and the plugins' databases as they are. Kolahal
+ * 1.12 and older wrote the JSON alone, and [import] still takes it.
  *
  * ```
  * { "kolahal": 3,
@@ -55,13 +59,19 @@ class Backup(private val context: Context) {
     private val prefs = AppPrefs.get(context)
     private val scripts = ScriptRepository.get(context)
 
-    fun export(uri: Uri): Int {
-        Files.writeText(context, uri, text())
-        return scripts.all().size
+    /** What [export] saved: how many plugins, how many of their databases, and the plugins whose database couldn't be copied. */
+    class Exported(val plugins: Int, val databases: Int, val leftOut: List<String>)
+
+    /** Writes the backup to [uri]. It is made whole on the phone first, so a failure to make it leaves [uri] as it was. */
+    fun export(uri: Uri): Exported = BackupZip.make(context) { file, made ->
+        Files.writeFile(context, uri, file)
+        Exported(scripts.all().size, made.parts.count { it.name != BackupZip.JSON }, made.leftOut)
     }
 
-    /** The whole backup as the file holds it. Throws when it's too big to import again. */
-    internal fun text(): String {
+    /** The backup's JSON, without the plugins' databases. Throws when it's too big to import again. */
+    internal fun text(): String = settled(::textNow)
+
+    private fun textNow(): String {
         val all = scripts.all()
         val isPrivate = ProfileMemory.privateCheck(context)
         // The photos picked for shaders ([ShaderImages]), as their files hold them.
@@ -178,16 +188,36 @@ class Backup(private val context: Context) {
         val newer: Boolean = false,
         /** The shaders the file brought. */
         val shaders: Int = 0,
+        /** The plugins' databases put in place. Those that weren't are in [skipped]. */
+        val databases: Int = 0,
     )
 
-    /** Imports the file at [uri]. Throws [StoppedPartway] when it fails after a full restore began. */
-    fun import(uri: Uri): Result {
-        val text = Files.readText(context, uri, Files.MAX_BACKUP_BYTES)
+    /**
+     * Imports the file at [uri], a zip or an older JSON. All of it is read and checked, the databases too, before
+     * anything here changes. Throws [StoppedPartway] when it fails after a full restore began.
+     *
+     * No backup is made while it runs ([settled]). [restarts]: the caller starts Kolahal again after a full restore, and no
+     * backup is made until then either.
+     */
+    fun import(uri: Uri, restarts: Boolean = false): Result = BackupZip.work(context) { folder ->
+        val stream = context.contentResolver.openInputStream(uri) ?: throw IllegalStateException("can't open the file")
+        val file = stream.use { BackupZip.read(it, folder, check = PluginDb::check) }
+        synchronized(lock) {
+            try {
+                restoreFrom(file).also { if (it.full) awaitsRestart = restarts }
+            } catch (e: StoppedPartway) {
+                awaitsRestart = restarts
+                throw e
+            }
+        }
+    }
+
+    private fun restoreFrom(file: BackupZip.Read): Result {
         val root =
-            Json.parse(text) as? Map<*, *> ?: throw IllegalStateException("not a Kolahal backup")
+            Json.parse(file.text) as? Map<*, *> ?: throw IllegalStateException("not a Kolahal backup")
         if (root["kolahal"] == null) throw IllegalStateException("not a Kolahal backup (missing \"kolahal\")")
         return try {
-            restore(root)
+            restore(root, file)
         } catch (e: Throwable) {
             if (root["data"] !is Map<*, *>) throw e
             // The log's marks may be the file's while its lines aren't, or the other way: none may hide the next lines.
@@ -196,7 +226,7 @@ class Backup(private val context: Context) {
         }
     }
 
-    private fun restore(root: Map<*, *>): Result {
+    private fun restore(root: Map<*, *>, file: BackupZip.Read): Result {
         // A newer format still imports as far as this version understands it: unknown settings, columns and
         // sections are skipped. The result says so, rather than refusing the whole file.
         val newer = ((root["kolahal"] as? Number)?.toInt() ?: 0) > VERSION
@@ -287,6 +317,8 @@ class Backup(private val context: Context) {
         var disabled = 0
         // One for this import: it keeps a later entry with the same name from switching the script on.
         val importer = ScriptImport(context)
+        // The file's plugins that came in. Any other plugin here isn't the file's, whatever its name, and keeps its own database.
+        val taken = HashSet<String>()
         (root["scripts"] as? List<*>)?.filterIsInstance<Map<*, *>>()?.forEach { m ->
             val name = m["name"]?.toString()?.lowercase()
             val lang = m["lang"]?.toString()?.let(ScriptLang::of)
@@ -299,12 +331,15 @@ class Backup(private val context: Context) {
             // The entry holds the script's timers and switch. Access that was switched off travels with a
             // backup too; what a script may use is only allowed on this phone.
             when (val outcome = importer.add(name, lang, code, settings = m, accessOff = true)) {
-                is ScriptImport.Outcome.Skipped -> skipped += when (val why = outcome.why) {
-                    is ScriptImport.Why.NeedsNewer -> "plugin $name (needs Kolahal ${why.version})"
-                    is ScriptImport.Why.OtherLanguage -> "plugin $name (language differs)"
+                is ScriptImport.Outcome.Skipped -> {
+                    skipped += when (val why = outcome.why) {
+                        is ScriptImport.Why.NeedsNewer -> "plugin $name (needs Kolahal ${why.version})"
+                        is ScriptImport.Why.OtherLanguage -> "plugin $name (language differs)"
+                    }
                 }
 
                 is ScriptImport.Outcome.Imported -> {
+                    taken += name
                     // New or changed scripts from a backup arrive switched off. Review them before they run.
                     if (outcome.off) disabled++
                     if (outcome.timersFailed) skipped += "timers of plugin $name"
@@ -351,8 +386,11 @@ class Backup(private val context: Context) {
                 }
                 .onFailure { skipped += "widgets" }
         }
+        if (data != null) FullBackup.importScriptStores(context, data)
+        // The last thing replaced, and before the timers are set again below: a plugin's next run finds all of its data.
+        val databases = putDatabases(file.databases, taken, skipped)
+        skipped += file.leftOut
         if (data != null) {
-            FullBackup.importScriptStores(context, data)
             // The backup's reminders whose time has passed don't all go off now: Past, or their next time.
             Quietly.run(
                 context,
@@ -400,11 +438,56 @@ class Backup(private val context: Context) {
             full = data != null,
             review = review,
             newer = newer,
-            shaders = shaders
+            shaders = shaders,
+            databases = databases,
         )
     }
 
+    /**
+     * The last data a restore replaces: each database goes in place of the one that the plugin of its name has, when that
+     * plugin came from the file too ([taken]). A plugin
+     * without one in the file keeps its own. One that can't be put in place stops nothing: the plugin keeps what it
+     * had, and [skipped] names it. Returns how many were put in place.
+     */
+    private fun putDatabases(databases: List<BackupZip.Database>, taken: Set<String>, skipped: MutableList<String>): Int =
+        databases.count { database ->
+            val plugin = scripts.byName(database.name)
+            val why = when {
+                plugin == null -> "no plugin of that name"
+                database.name !in taken -> "its plugin wasn't imported"
+                else -> try {
+                    PluginDb.put(context, plugin.id, database.file)
+                    null
+                } catch (e: Exception) {
+                    // Its first line: the names of what was skipped share one line.
+                    (e.message ?: e.javaClass.simpleName).substringBefore('\n')
+                }
+            }
+            if (why != null) skipped += "database of ${database.name} ($why)"
+            why == null
+        }
+
     companion object {
+        /** Held while an import replaces what is here, and while a backup is made of it. */
+        private val lock = Any()
+
+        /** A full restore is done, or stopped partway, and Kolahal is about to start again: what it has in memory isn't what it has stored. */
+        @Volatile
+        private var awaitsRestart = false
+
+        /**
+         * Runs [make], which makes a backup, while no import is under way: a backup of a half-imported Kolahal would take
+         * the place of a good one. After a full import Kolahal starts again, and this doesn't return.
+         */
+        internal fun <T> settled(make: () -> T): T {
+            synchronized(lock) { if (!awaitsRestart) return make() }
+            Thread.sleep(RESTART_MS)
+            throw IllegalStateException("Kolahal is restarting after an import")
+        }
+
+        /** Longer than a restart takes to begin. */
+        private const val RESTART_MS = 10_000L
+
         /**
          * The settings from a file that are worth a look when they aren't the defaults: where searches go, the
          * commands that a gesture or a tap on a header module runs, and the commands turned on (`t` runs any line
@@ -492,7 +575,6 @@ class Backup(private val context: Context) {
             else "Lower log.keep-lines or run 'clear all', then export again"
 
         const val VERSION = 3
-        const val FILE_NAME = "kolahal-backup.json"
     }
 }
 

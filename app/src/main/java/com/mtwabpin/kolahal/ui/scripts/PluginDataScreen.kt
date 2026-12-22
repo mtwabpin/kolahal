@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:46]
+// LAST_UPDATED: [2026-12-22 Tue 23:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -85,7 +85,8 @@ private class DataViews(val of: String, val beautified: String?, val parsed: Str
 
 /**
  * A plugin's Stored data ([PluginData]), opened from its sheet: what it keeps with `store.set`, and
- * what Kolahal keeps for it there (the items `rss.fresh` saw, `http.cached`'s responses).
+ * what Kolahal keeps for it there (the items `rss.fresh` saw, `http.cached`'s responses), and how large its
+ * database is.
  * - Each key, sorted, in the code font, with its value as text under it. A long value shows its first
  *   lines; a tap on its row shows all of it, and another tap its first lines again. A long-press opens
  *   a menu: Copy, and for stringified JSON Beautify as JSON or Parse and beautify as JSON, which show
@@ -111,6 +112,9 @@ internal fun PluginDataScreen(vm: TerminalViewModel) {
     val data by produceIo<Map<String, String>?>(null, s.id, s.lastRun, version, what = "Reading a plugin's stored data") {
         vm.scriptActions.storedData(s)
     }
+    val database by produceIo(0L, s.id, s.lastRun, version, what = "Reading the size of a plugin's database") {
+        vm.scriptActions.databaseBytes(s)
+    }
     var confirm by rememberSaveable { mutableStateOf(false) }
     val title = remember(s.code, s.name) { ScriptMeta.title(s.code) ?: s.name }
 
@@ -118,7 +122,7 @@ internal fun PluginDataScreen(vm: TerminalViewModel) {
         val snackbar = rememberNoticeSnackbar(vm)
         val shown = data
         // Counted once a read, not at each recomposition: every key and value is encoded to count it.
-        val size = remember(shown) { shown?.let { PluginData.size(it) } }
+        val size = remember(shown, database) { shown?.let { PluginData.size(it).copy(database = database) } }
         GuiListPage(
             title = { Text(STORED_DATA) },
             subtitle = {
@@ -131,14 +135,14 @@ internal fun PluginDataScreen(vm: TerminalViewModel) {
             snackbar = snackbar,
             actions = {
                 Spacer(Modifier.weight(1f))
-                ErrorTextButton(onClick = { confirm = true }, enabled = !shown.isNullOrEmpty()) {
+                ErrorTextButton(onClick = { confirm = true }, enabled = size?.isNone == false) {
                     IconLabel(R.drawable.ic_delete, "Clear data")
                 }
             },
         ) {
             when {
                 shown == null -> Unit
-                shown.isEmpty() -> animatedItem(key = "none") { EmptyNote(PluginData.NONE) }
+                shown.isEmpty() -> if (database == 0L) animatedItem(key = "none") { EmptyNote(PluginData.NONE) }
                 else -> {
                     val entries = shown.entries.toList()
                     // The prefix keeps the plugin's keys apart from the page's own ("about").
@@ -147,9 +151,12 @@ internal fun PluginDataScreen(vm: TerminalViewModel) {
                     }
                 }
             }
+            if (database > 0) animatedItem(key = "database") {
+                PageHint("Its database takes ${PluginData.bytes(database)}: the tables it made with db.exec.")
+            }
             animatedItem(key = "about") {
                 PageHint(
-                    "What the plugin keeps between runs, with store.set. Clear data leaves its code, options, " +
+                    "What the plugin keeps between runs, with store.set and db.exec. Clear data leaves its code, options, " +
                             "secrets and timers. Terminal: plugin data ${s.name} · plugin data ${s.name} clear",
                 )
             }
@@ -157,7 +164,7 @@ internal fun PluginDataScreen(vm: TerminalViewModel) {
 
         if (confirm) ConfirmDialog(
             "Clear data?",
-            PluginData.clearText(title, shown?.size ?: 0),
+            PluginData.clearText(title, shown?.size ?: 0, database > 0),
             "Clear",
             icon = R.drawable.ic_delete,
             onDismiss = { confirm = false },

@@ -15,6 +15,8 @@
     <exclude domain="database" path="androidx.work.workdb-journal" />
     <exclude domain="database" path="androidx.work.workdb-wal" />
     <exclude domain="database" path="androidx.work.workdb-shm" />
+    <!-- The plugins' own databases (db.exec), a folder of them: what they hold is theirs, as their stores are. -->
+    <exclude domain="database" path="plugins" />
     <exclude domain="sharedpref" path="logs.xml" />
     <exclude domain="sharedpref" path="app_usage.xml" />
     <exclude domain="sharedpref" path="shader_words.xml" />

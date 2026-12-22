@@ -749,9 +749,9 @@ your wallpaper and the work profile only if it asks for them with a
 | `tty` | [`tty.screen`](/scripting/api/#ttyscreenspec): a full-screen screen of its own over home, with the taps and keys there, when you start the plugin. Such a plugin is a command, with no timer, event or widget |
 | `effects` | [`shader.play`](/scripting/api/#shaderplayname-seconds): a one-off shader, such as hearts, over home for some seconds |
 | `termux` | [`termux.run`](/scripting/api/#termux): a command line run in [Termux](/guides/termux/), with what it prints. Its switch is **Run commands in Termux**, and Kolahal also needs Termux's permission |
-| `backup` | [`backup.text`](/scripting/api/#backuptext): your whole backup as JSON, what Export everything saves, to upload somewhere. Its switch is **Your full backup** |
+| `backup` | [`backup.text`, `backup.zip` and `backup.files`](/scripting/api/#your-backup): your whole backup, what Export everything saves, to upload somewhere. Its switch is **Your full backup** |
 | `schedule` | [`schedule.at`, `schedule.list` and `schedule.cancel`](/scripting/api/#schedule): setting its own next runs, such as 10 minutes before a match. Its switch is **Choose when it runs** |
-| `files` | [`files.list`, `files.read`, `files.write` and `files.delete`](/scripting/api/#files), and a file name in [`http.request`](/scripting/api/#save-an-answer-send-a-file) or `wallpaper.set`: files in one folder you pick. Its switch is **A folder for its files** |
+| `files` | [`files.list`, `files.read`, `files.write` and `files.delete`](/scripting/api/#files), and a file name in [`http.request`](/scripting/api/#save-an-answer-send-a-file), `http.base64`, `files.zip`, `db.export` or `wallpaper.set`: files in one folder you pick. Its switch is **A folder for its files** |
 | `wallpaper` | [`wallpaper.set`](/scripting/api/#wallpapersetfile-opts): setting a picture as the wallpaper of the home screen, the lock screen or both. Its switch is **Change your wallpaper** |
 | `work` | [`device.work` and `device.setWork`](/scripting/api/#devicework--devicesetworkon): reading, pausing and resuming the work profile |
 
@@ -975,19 +975,20 @@ Your values are stored apart from the code, by plugin name.
 
 A plugin keeps what it needs between runs with [`store.set`](/scripting/api/#storegetkey--storesetkey-value):
 a count, the last value it saw, whether a switch is on. Kolahal also keeps there what `rss.fresh` has
-already seen and the responses `http.cached` saved. Each plugin sees only its own.
+already seen and the responses `http.cached` saved. For many rows, a plugin can have a
+[database](/scripting/api/#database) with `db.exec`. Each plugin sees only its own.
 
 To see it, open the plugin's sheet (Plugins → tap the plugin). **Stored data** says how much it keeps,
-such as "12 keys · 3 kB"; a plugin that keeps nothing has no such row. Tap it for a page with each key
+such as "12 keys · 3 kB" or "12 keys · 3 kB · database 1.2 MB"; a plugin that keeps nothing has no such row. Tap it for a page with each key
 and its value, sorted by key. A long value shows its first lines: tap it to see all of it. Long-press
 a value for **Copy**; a value that is stringified JSON also offers **Beautify as JSON**, or **Parse and
 beautify as JSON** for JSON stored inside a JSON string, to show it indented.
 
-**Clear data**, at the bottom of that page, empties it, for a plugin that is stuck on an old value or
+**Clear data**, at the bottom of that page, empties it, the database included, for a plugin that is stuck on an old value or
 to start it over. It asks first. Its code, options, secrets, access and timers stay; its widget and
 status line show what they showed until its next run. **Undo** puts back what was there.
 
-From the terminal, `plugin data <name>` lists the keys and values, and `plugin data <name> clear`
+From the terminal, `plugin data <name>` lists the keys and values, and the size of the database, and `plugin data <name> clear`
 clears them, with **Undo** under the log for a few seconds.
 
 Stored data goes into the [backup file](/guides/backup/) and is deleted with the plugin.

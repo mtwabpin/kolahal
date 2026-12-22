@@ -1,4 +1,4 @@
-// Copied from mtwabpin/kolahal-scripts (1.13.0, 12d0be07c93f), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
+// Copied from mtwabpin/kolahal-scripts (1.13.0, dee11c1a076c), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
 // The rules a Kolahal script (Lua or JavaScript) or shader (AGSL) is checked by, as plain functions of its
 // text: no file system, no compiler, no dependencies. It runs in Node and in a browser.
 //
@@ -49,7 +49,7 @@ export const NEEDS = [
   ['tty', /(?<![.\w])tty\s*\.\s*screen\b/],
   ['effects', /(?<![.\w])shader\s*\.\s*play\b/],
   ['termux', /(?<![.\w])termux\s*\.\s*run\b/],
-  ['backup', /(?<![.\w])backup\s*\.\s*text\b/],
+  ['backup', /(?<![.\w])backup\s*\.\s*(text|zip|files)\b/],
   ['schedule', /(?<![.\w])schedule\s*\.\s*(at|list|cancel)\b/],
   ['files', /(?<![.\w])files\s*\.\s*(list|read|write|delete)\b/],
   ['wallpaper', /(?<![.\w])wallpaper\s*\.\s*set\b/],
@@ -192,6 +192,9 @@ const SINCE = {
   schedule: '1.12.0', // @uses schedule, schedule.at, schedule.list, schedule.cancel
   files: '1.13.0', // @uses files, files.list, files.read, files.write, files.delete
   wallpaper: '1.13.0', // @uses wallpaper, wallpaper.set
+  db: '1.13.0', // db.query, db.exec, db.batch, db.transaction, db.size, db.export
+  zip: '1.13.0', // backup.zip, backup.files, files.zip
+  base64: '1.13.0', // http.base64
   requestFiles: '1.13.0', // http.request's save and file: an older Kolahal leaves them out
   requestAuth: '1.12.0', // http.request's auth: an older Kolahal sends the request without it
   widgetKinds: '1.12.0', // the widget kinds of KINDS_NEW, and a countdown's since
@@ -809,8 +812,8 @@ const givesField = (name) => new RegExp(`(?<![.\\w$])["']?${name}["']?\\s*[:=](?
 
 /**
  * Where [code] names a file of the plugin's folder outside `files`, which needs `@uses files` too, as [index, what]
- * pairs: `http.request` with a `save` or `file` that is a text, and `wallpaper.set` with a text. `save = true` and an
- * answer's own `file` need no folder. A name in a variable can't be told from those, so Kolahal says it in the run.
+ * pairs: `http.request` with a `save` or `file` that is a text, `wallpaper.set`, `http.base64`, `files.zip` and
+ * `db.export` with a text, and `files.zip` with an entry that is one. `save = true` and a run's own file need no folder. A name in a variable can't be told from those, so Kolahal says it in the run.
  */
 function namedFiles(code, lang) {
   const out = [];
@@ -824,8 +827,21 @@ function namedFiles(code, lang) {
       if (field && /["'`]/.test(own[field.index + field[0].length] ?? '')) out.push([at(index), `http.request's ${name} with a name`]);
     }
   }
-  const set = /(?<![.\w])wallpaper\s*\.\s*set\s*\(\s*["'`]/.exec(body);
-  if (set) out.push([at(set.index), 'wallpaper.set with a name']);
+  for (const [call, what] of [
+    [/(?<![.\w])wallpaper\s*\.\s*set\s*\(\s*["'`]/, 'wallpaper.set'],
+    [/(?<![.\w])http\s*\.\s*base64\s*\(\s*["'`]/, 'http.base64'],
+    [/(?<![.\w])files\s*\.\s*zip\s*\(\s*["'`]/, 'files.zip'],
+    [/(?<![.\w])db\s*\.\s*export\s*\(\s*["'`]/, 'db.export'],
+  ]) {
+    const hit = call.exec(body);
+    if (hit) out.push([at(hit.index), `${what} with a name`]);
+  }
+  // An entry that is a name, alone in the list or as an entry's `file`. Its `name` and `text` aren't files.
+  for (const { index, text } of callArguments(body, /(?<![.\w])files\s*\.\s*zip\s*\(/g)) {
+    if (/[{[,]\s*(["'`])(?:\\.|(?!\1)[^\\\n])*\1\s*[,;}\]]/.test(text) || new RegExp(`${givesField('file').source}["'\`]`).test(text)) {
+      out.push([at(index), 'files.zip with a file\'s name']);
+    }
+  }
   return out;
 }
 
@@ -1114,6 +1130,15 @@ function libraryIssues(name, code, lang) {
   if (options.length || read.size) needs(options[0]?.line ?? [...read.values()][0], 'It has options', SINCE.options);
   const webOpen = firstHit(/(?<![.\w])web\s*\.\s*open\b/);
   if (webOpen) needs(webOpen, 'It calls web.open', SINCE.webOpen);
+  for (const [ns, names, version] of [
+    ['db', 'query|exec|batch|transaction|size|export', SINCE.db],
+    ['backup', 'zip|files', SINCE.zip],
+    ['files', 'zip', SINCE.zip],
+    ['http', 'base64', SINCE.base64],
+  ]) {
+    const hit = new RegExp(`(?<![.\\w])${ns}\\s*\\.\\s*(${names})\\b`).exec(body);
+    if (hit) needs(lineAt(body, hit.index), `It calls ${ns}.${hit[1]}`, version);
+  }
   const unlockLimit = firstHit(/(?<![.\w])device\s*\.\s*unlockLimit\b/);
   if (unlockLimit) needs(unlockLimit, 'It calls device.unlockLimit', SINCE.unlockLimit);
   const linkButton = firstHit(/(?<![.\w$])["']?style["']?\s*[:=]\s*["'`]link["'`]/);

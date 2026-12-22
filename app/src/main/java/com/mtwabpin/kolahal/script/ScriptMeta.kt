@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 22:38]
+// LAST_UPDATED: [2026-12-22 Tue 23:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -117,9 +117,9 @@ object ScriptMeta {
      * - `tty`: tty.screen (a full-screen screen of its own over home). It makes the script a command only ([isScreen])
      * - `effects`: shader.play (a one-off shader over home, for some seconds)
      * - `termux`: termux.run (a command line run in Termux)
-     * - `backup`: backup.text (the whole backup, as Export everything writes it, to upload somewhere)
+     * - `backup`: backup.text, backup.zip and backup.files (the whole backup, as Export everything writes it, to upload somewhere)
      * - `schedule`: schedule.at, schedule.list and schedule.cancel (the script sets its own next runs, [PlannedRuns])
-     * - `files`: files.*, and a name in http.request's save and file or in wallpaper.set (one folder you pick, [PluginFolders])
+     * - `files`: files.*, and a name in http.request's save and file, in wallpaper.set, http.base64, files.zip or db.export (one folder you pick, [PluginFolders])
      * - `wallpaper`: wallpaper.set (a picture as the wallpaper, [PluginWallpaper])
      * The user allows each one ([ScriptAccess]).
      *

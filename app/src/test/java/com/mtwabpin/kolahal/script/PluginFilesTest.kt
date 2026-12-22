@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 22:38]
+// LAST_UPDATED: [2026-12-22 Tue 23:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -114,6 +114,31 @@ class PluginFilesTest {
             listOf(1 to "wallpaper.set needs a `-- @uses wallpaper` line"),
             issues("wallpaper.set(r.file)"),
         )
+    }
+
+    /** The calls that make and send files take a name too. The plugins repository's checker says the same words. */
+    @Test
+    fun theCallsThatMakeFilesNeedTheLineForAName() {
+        fun lua(what: String) = listOf(1 to "$what needs a `-- @uses files` line")
+        fun js(what: String) = listOf(1 to "$what needs a `// @uses files` line")
+        assertEquals(lua("files.zip with a name"), issues("files.zip('a.zip', { { name = 'b', text = 'c' } })"))
+        assertEquals(lua("files.zip with a file's name"), issues("local z = files.zip(true, { 'a.txt' })"))
+        assertEquals(lua("files.zip with a file's name"), issues("local z = files.zip(true, { { name = 'b', file = 'a.txt' } })"))
+        assertEquals(js("files.zip with a file's name"), issues("const z = files.zip(true, [\"a.txt\"]);", ScriptLang.JS))
+        assertEquals(lua("db.export with a name"), issues("db.export('a.db')"))
+        assertEquals(js("http.base64 with a name"), issues("const b = http.base64(\"a.png\");", ScriptLang.JS))
+        for (code in listOf(
+            "local z = files.zip(true, { { name = 'a.txt', text = 'b.txt' }, { name = 'c', file = r.file }, r.file })",
+            "local f = db.export(true)",
+            "local b = http.base64(r.file)",
+            "-- @uses files\nfiles.zip('a.zip', { 'a.txt' })",
+        )) assertEquals(code, emptyList<Pair<Int, String>>(), issues(code))
+    }
+
+    @Test
+    fun theBackupsZipNeedsTheBackupLine() {
+        assertEquals(listOf(1 to "backup.zip needs a `-- @uses backup` line"), issues("local b = backup.zip()"))
+        assertEquals(listOf(1 to "backup.files needs a `// @uses backup` line"), issues("const b = backup.files();", ScriptLang.JS))
     }
 
     @Test

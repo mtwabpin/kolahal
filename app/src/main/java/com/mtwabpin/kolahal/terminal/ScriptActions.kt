@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 22:38]
+// LAST_UPDATED: [2026-12-22 Tue 23:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -17,6 +17,7 @@ import com.mtwabpin.kolahal.data.StatusLines
 import com.mtwabpin.kolahal.data.Stores
 import com.mtwabpin.kolahal.script.PlannedRuns
 import com.mtwabpin.kolahal.script.PluginData
+import com.mtwabpin.kolahal.script.PluginDb
 import com.mtwabpin.kolahal.script.PluginFolders
 import com.mtwabpin.kolahal.script.PluginParts
 import com.mtwabpin.kolahal.script.ScriptAccess
@@ -42,6 +43,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.IOException
 
 private const val KEY_PENDING_EXPORT = "pending_export"
 private const val KEY_BANNER_HIDDEN = "banner_hidden"
@@ -535,22 +537,41 @@ class ScriptActions(
     /** What [s] keeps ([PluginData]), sorted by key. Off the main thread. */
     fun storedData(s: Script): Map<String, String> = PluginData.read(context, s)
 
+    /** How much of the phone the database of [s] takes, in bytes: 0 without one. Off the main thread. */
+    fun databaseBytes(s: Script): Long = PluginDb.bytes(context, s.id)
+
     /**
      * Clear data on the Stored data page: clears what [s] keeps, and says so with Undo, which puts back
-     * exactly what was there. Its code, options and secrets stay. Nothing is said when it kept nothing.
+     * exactly what was there. Its code, options and secrets stay. Nothing is said when it kept nothing. While a run
+     * keeps its database for long, nothing is cleared and the page says so.
      */
     fun clearData(s: Script) {
         io {
-            val kept = PluginData.clear(context, s)
+            val kept = try {
+                PluginData.clear(context, s)
+            } catch (e: IOException) {
+                return@io host.notice(e.message.orEmpty(), error = true)
+            }
             dataChanged()
-            if (kept.isEmpty()) return@io
-            host.notice("Cleared what ${s.name} keeps, ${PluginData.keys(kept.size)}", undo = {
-                io {
-                    PluginData.restore(context, s, kept)
-                    dataChanged()
-                }
-            })
+            if (kept.isEmpty) return@io
+            offerBack(s, kept, "Cleared what ${s.name} keeps, ${kept.what}")
         }
+    }
+
+    /** Says [text] with Undo, which puts [kept] back. While a run uses the database that can't be done, and Undo is offered again. */
+    private fun offerBack(s: Script, kept: PluginData.Kept, text: String) {
+        host.notice(text, undo = {
+            io {
+                try {
+                    PluginData.restore(context, s, kept)
+                } catch (e: PluginDb.Busy) {
+                    offerBack(s, kept, e.message.orEmpty())
+                } catch (e: IOException) {
+                    host.notice(e.message.orEmpty(), error = true)
+                }
+                dataChanged()
+            }
+        })
     }
 
     // ---- script options ------------------------------------------------------------------

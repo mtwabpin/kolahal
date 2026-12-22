@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:53]
+// LAST_UPDATED: [2026-12-22 Tue 23:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -13,14 +13,20 @@ import com.mtwabpin.kolahal.data.takeWhole
  * What a plugin keeps: its store ([com.mtwabpin.kolahal.data.Stores.SCRIPT_PREFIX], "script:<id>"),
  * as a plugin's sheet, its Stored data page and `plugin data` show it. That is every key it set with
  * `store.set`, and what Kolahal keeps there for it: the items `rss.fresh` has seen (`rss.seen:…`)
- * and the responses `http.cached` keeps (`http.cache:…`).
+ * and the responses `http.cached` keeps (`http.cache:…`). With it goes its database, the tables it made with
+ * `db.exec` ([PluginDb]), as one item with a size.
  *
  * Clearing it leaves everything else: its code, options, secrets, access, on or off, timers and
  * times, its widget's last card and its status line. A run makes those last two again.
  */
 object PluginData {
-    /** How much a plugin keeps: [keys], and [bytes] of keys and values as stored (UTF-8), as its limits count them. */
-    data class Size(val keys: Int, val bytes: Long)
+    /**
+     * How much a plugin keeps: [keys], and [bytes] of keys and values as stored (UTF-8), as its limits count them.
+     * [database]: what its database takes on the phone, 0 without one.
+     */
+    data class Size(val keys: Int, val bytes: Long, val database: Long = 0) {
+        val isNone get() = keys == 0 && database == 0L
+    }
 
     /** The size of [data], counted as the store counts toward its limits ([KvStore.MAX_SCOPE]). */
     fun size(data: Map<String, String>): Size =
@@ -29,9 +35,17 @@ object PluginData {
     /** "1 key", "12 keys". */
     fun keys(n: Int): String = if (n == 1) "1 key" else "$n keys"
 
-    /** The sheet's summary: "12 keys · 3 kB", or "None" for an empty store. */
-    fun summary(size: Size): String =
-        if (size.keys == 0) NONE else "${keys(size.keys)} · ${bytes(size.bytes)}"
+    /** The sheet's summary: "12 keys · 3 kB", "12 keys · 3 kB · database 1.2 MB", "Database 1.2 MB", or "None". */
+    fun summary(size: Size): String {
+        val store = if (size.keys == 0) null else "${keys(size.keys)} · ${bytes(size.bytes)}"
+        val database = if (size.database == 0L) null else "database ${bytes(size.database)}"
+        return listOfNotNull(store, if (store == null) database?.replaceFirstChar { it.uppercase() } else database)
+            .joinToString(" · ").ifEmpty { NONE }
+    }
+
+    /** What is cleared or put back: "12 keys", "12 keys and its database", "its database". */
+    fun what(keys: Int, database: Boolean): String =
+        listOfNotNull(keys(keys).takeIf { keys > 0 || !database }, "its database".takeIf { database }).joinToString(" and ")
 
     /** [n] bytes as Android writes a size, in units of 1000: "980 B", "3 kB", "4.5 MB". */
     fun bytes(n: Long): String {
@@ -49,8 +63,8 @@ object PluginData {
     private val UNITS = listOf("B", "kB", "MB", "GB")
 
     /** What Clear data's dialog says: what goes, and what stays. */
-    fun clearText(title: String, keys: Int): String =
-        "Clears what $title keeps, ${keys(keys)}. Its code and settings stay."
+    fun clearText(title: String, keys: Int, database: Boolean = false): String =
+        "Clears what $title keeps, ${what(keys, database)}. Its code and settings stay."
 
     /**
      * [value] on one line for the log's table: each run of line breaks and tabs is one space, and a
@@ -102,18 +116,38 @@ object PluginData {
 
     /**
      * How much [script] keeps, as [size] counts it, counted by the database ([KvStore.size]) without
-     * reading what it keeps. Off the main thread.
+     * reading what it keeps, and the size of its own database. Off the main thread.
      */
-    fun size(context: Context, script: Script): Size = store(context, script).size().let { (keys, bytes) -> Size(keys, bytes) }
+    fun size(context: Context, script: Script): Size =
+        store(context, script).size().let { (keys, bytes) -> Size(keys, bytes, PluginDb.bytes(context, script.id)) }
 
     /** What [script] keeps, sorted by key. Off the main thread: it reads the database. */
     fun read(context: Context, script: Script): Map<String, String> = store(context, script).all()
 
-    /** Clears what [script] keeps, and returns what it held, for [restore]. Off the main thread. */
-    fun clear(context: Context, script: Script): Map<String, String> = store(context, script).takeAll()
+    /** What [clear] took away: the keys and their values, and the database, moved aside. */
+    class Kept internal constructor(internal val store: Map<String, String>, internal val database: PluginDb.Aside?) {
+        val isEmpty get() = store.isEmpty() && database == null
 
-    /** Puts back exactly [kept], what [clear] returned: keys set since go. Off the main thread. */
-    fun restore(context: Context, script: Script, kept: Map<String, String>) = store(context, script).replaceAll(kept)
+        /** As [PluginData.what]. */
+        val what: String get() = what(store.size, database != null)
+    }
+
+    /**
+     * Clears what [script] keeps, and returns what it held, for [restore]. Off the main thread. Throws, with nothing
+     * cleared, when a run of the plugin keeps the database for longer than this waits.
+     */
+    fun clear(context: Context, script: Script): Kept {
+        // The database first: it is the one that can be in use.
+        val database = PluginDb.clear(context, script.id)
+        return Kept(store(context, script).takeAll(), database)
+    }
+
+    /** Puts back exactly [kept], what [clear] returned: what the plugin kept since goes. Off the main thread. Throws as [clear] does. */
+    fun restore(context: Context, script: Script, kept: Kept) {
+        if (kept.database == null) PluginDb.delete(context, script.id)
+        else if (!PluginDb.restore(context, script.id, kept.database)) throw java.io.IOException("The database of ${script.name} is no longer kept")
+        store(context, script).replaceAll(kept.store)
+    }
 
     /** The summary of a store that holds nothing. */
     const val NONE = "None"

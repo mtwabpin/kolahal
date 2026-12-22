@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 22:38]
+// LAST_UPDATED: [2026-12-22 Tue 23:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -396,8 +396,12 @@ class SystemCommands(
                 info("Pick a folder for backups\nThe backup is written there")
                 ui.askBackupFolder(thenBackUp = true)
             } else background("backup") {
-                val name = auto.backUp(context)
-                val saved = "Backed up: $name\nFolder: ${auto.folderName(context) ?: "the backup folder"}"
+                val backup = auto.backUp(context)
+                val saved = listOfNotNull(
+                    "Backed up: ${backup.name}",
+                    "Folder: ${auto.folderName(context) ?: "the backup folder"}",
+                    com.mtwabpin.kolahal.data.BackupZip.without(backup.leftOut),
+                ).joinToString("\n")
                 when (val every = conf[Keys.BACKUP_AUTO].takeIf { it != "off" }) {
                     null -> info(
                         "$saved\n'backup every daily' automates it",

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 22:38]
+// LAST_UPDATED: [2026-12-22 Tue 23:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -64,9 +64,14 @@ import kotlin.time.Duration.Companion.milliseconds
  *   widget.show(desc) / widget.clear() -> this script's widget on the widgets page
  *   web.open(url)               -> open a web link, in a run you started ([WebOpen])
  *   termux.run(line, opts)      -> { stdout, stderr, code }: a command line run in Termux ([termuxRun])
+ *   http.base64(file)           -> a mark for a request's body, where the file goes as Base64 ([httpBase64])
+ *   db.query(sql, params) / db.exec(sql, params) / db.batch(sql, rows) / db.transaction(fn) / db.size() / db.export(save)
+ *                               -> this script's own SQLite database ([RunDb])
  *   backup.text()               -> the whole backup as JSON text, once a run ([backupText])
+ *   backup.zip() / backup.files() -> the backup with the plugins' databases, as a zip or as its files ([backupZip])
  *   schedule.at(t, opts) / schedule.list() / schedule.cancel(id) -> this script's own next runs ([scheduleAt])
  *   files.list() / files.read(name) / files.write(name, text) / files.delete(name) -> this script's own folder ([filesList])
+ *   files.zip(save, entries)    -> a zip of files and texts, in its folder or for this run ([filesZip])
  *   wallpaper.set(file, opts)   -> a picture as the wallpaper ([wallpaperSet])
  *   json.encode(v) / json.decode(s)
  */
@@ -204,10 +209,11 @@ class HostApi(
     var over = false
         private set
 
-    /** The run is over. Its files go, and a request that saves or sends one ends. Called more than once: the engine may call it before the worker. */
+    /** The run is over. Its files go, a request that saves or sends one ends, and a transaction still open is undone. Called more than once: the engine may call it before the worker. */
     fun finish() {
         over = true
         fileCalls.forEach { it.cancel() }
+        runDb.close()
         runFiles.close()
     }
 
@@ -219,6 +225,13 @@ class HostApi(
 
     /** What this run saved for itself, and files on their way to or from its folder ([RunFiles]). */
     private val runFiles = RunFiles.of(context)
+
+    /** The files that stand in for `http.base64`'s marks. */
+    private val fileMarks = FileMarks()
+
+    /** This run's use of its plugin's own database ([RunDb]). Code typed at the prompt has one for all of it, as it has a store. */
+    private val dbId = scriptId ?: PluginDb.PROMPT
+    private val runDb = RunDb(context, dbId, exists = { ScriptRepository.get(context).accessOf(dbId) != null }, remaining = ::remainingMs)
 
     /** The requests under way that save or send a file. They may take as long as the run, so its end stops them. */
     private val fileCalls: MutableSet<okhttp3.Call> = ConcurrentHashMap.newKeySet()
@@ -600,6 +613,9 @@ class HostApi(
             val folder = folder("http.request's save with a name")
             opened { folder.clearParts() }
         }
+        if ((listOf(url, contentType.orEmpty()) + listOfNotNull(auth?.first, auth?.second) + Json.toStringMap(headers).flatMap { listOf(it.key, it.value) }).any(fileMarks::isIn)) {
+            throw IllegalArgumentException(ONLY_IN_BODY)
+        }
         val sending = file?.let { sendingOf(it) }
         // From here on, the request holds the values, so anything it throws is masked.
         try {
@@ -646,7 +662,9 @@ class HostApi(
             ?.takeIf { realBody != null || sending != null }
         val type = contentType ?: typeHeader?.let { h.remove(it) } ?: sending?.type
         ?: if (bodyIsJson) "application/json; charset=utf-8" else "text/plain; charset=utf-8"
-        val reqBody = realBody?.toRequestBody(type.toMediaTypeOrNull())
+        // The files of `http.base64` go in where the script put their marks.
+        val marked = realBody?.let { fileMarks.body(it, type.toMediaTypeOrNull()) }
+        val reqBody = marked ?: realBody?.toRequestBody(type.toMediaTypeOrNull())
             ?: sending?.file?.asRequestBody(type.toMediaTypeOrNull())
             ?: if (m in METHODS_REQUIRING_BODY) ByteArray(0).toRequestBody() else null
         val request = Request.Builder()
@@ -655,7 +673,7 @@ class HostApi(
             .method(m, if (m != "GET" && m != "HEAD") reqBody else null)
             .build()
         // What the body carries of its secrets: the text itself, or those found in the file.
-        val inBody = listOf(realBody.orEmpty()) + sending?.let { runSecrets.carriedIn(it.file) }.orEmpty()
+        val inBody = listOf(realBody.orEmpty()) + (listOfNotNull(sending?.file) + marked?.files.orEmpty()).flatMap(runSecrets::carriedIn)
         runSecrets.check(
             request.url.host,
             listOf(request.url.toString()) + inBody + h.values,
@@ -668,7 +686,7 @@ class HostApi(
             .readTimeout(timeoutMs, TimeUnit.MILLISECONDS).build()
         // No longer than the time the run has left (the client's own limit is 30 s), redirects included.
         // One that saves or sends a file may take all of that, as its size is what takes the time.
-        val files = save != null || sending != null
+        val files = save != null || sending != null || marked != null
         val ends = System.currentTimeMillis() + minOf(remainingMs(), timeoutMs ?: if (files) MAX_RUN_MS else Net.CALL_TIMEOUT_MS)
         val calls = ArrayList<okhttp3.Call>()
         // Redirects too: every hop is checked, with what it carries, before its host is looked up.
@@ -841,6 +859,154 @@ class HostApi(
     /** The file this run saved with `save = true` and calls [name]. */
     private fun keptFile(name: String): RunFiles.Saved =
         runFiles.saved(name) ?: throw IllegalStateException("There is no file $name\nWhat save = true saved is there only in the run that saved it")
+
+    /**
+     * Where `files.zip` and `db.export` put what they make, from their `save`: a name in its folder, or true for this run
+     * only. A name and the folder are checked first, before the work.
+     */
+    private fun saveOfCall(call: String, value: Any?): Save {
+        val save = when (value) {
+            true -> Save.ForTheRun
+            is String -> Save.Named(value)
+            else -> throw IllegalArgumentException("$call expects a file name, or true\nWith true, the file is there for this run only")
+        }
+        if (save is Save.Named) {
+            PluginFiles.nameProblem(save.name)?.let { throw IllegalArgumentException(it) }
+            val folder = folder("$call with a name")
+            opened { folder.clearParts() }
+        }
+        return save
+    }
+
+    /** Puts [file], which this run made, where [save] says. Returns what the script calls it. [name] is what it is called in a zip. */
+    private fun saveMade(call: String, save: Save, file: File, type: String, name: String?): String {
+        if (save !is Save.Named) {
+            runFiles.count(file)
+            return runFiles.keep(file, type, name)
+        }
+        try {
+            putInFolder("$call with a name", save.name, file)
+        } finally {
+            file.delete()
+        }
+        return save.name
+    }
+
+    /**
+     * `files.zip(save, entries)`: makes a zip of files and texts ([PluginZip.Entry]), in its folder or for this run only.
+     * Returns the file, as `http.request` and `wallpaper.set` take one. Only names need the folder.
+     */
+    fun filesZip(save: Any?, entries: Any?): String {
+        live()
+        val list = PluginZip.entries(entries)
+        val to = saveOfCall("files.zip", save)
+        runWidget.goesOn()
+        flush() // show what was logged before the wait
+        val copies = ArrayList<File>()
+        try {
+            val parts = list.map { entry ->
+                val file = entry.file
+                val kept = file?.takeIf(RunFiles::isKept)?.let(::keptFile)
+                val name = entry.name ?: (if (kept != null) kept.name else file)
+                    ?: throw IllegalArgumentException("files.zip: a file of this run needs a name\nWrite { name = \"report.pdf\", file = … }")
+                PluginZip.nameProblem(name)?.let { throw IllegalArgumentException(it) }
+                // The zip may go to your folder, or to a site.
+                require(redact(name) == name && (entry.text == null || redact(entry.text) == entry.text)) { "files.zip refused $name\nIt contains one of this plugin's secrets" }
+                val content = kept?.file ?: file?.let { fromFolder("files.zip with a file's name", it).also(copies::add) }
+                // Packed, it couldn't be found any more when the zip is sent ([httpRequest]).
+                require(content == null || runSecrets.carriedIn(content).isEmpty()) { "files.zip refused $name\nIt contains one of this plugin's secrets" }
+                PluginZip.Part(name, entry.text, content)
+            }
+            PluginZip.distinct(parts.map { it.name })
+            val zip = runFiles.write(::goesOn) { PluginZip.write(parts, it, ::goesOn) }
+            return saveMade("files.zip", to, zip, ZIP, null)
+        } finally {
+            copies.forEach { it.delete() }
+        }
+    }
+
+    /**
+     * `http.base64(file)`: a mark for a request's body, where [file] goes as Base64 ([FileMarks]). [file] is a file of
+     * this run, or a name in its folder: then it is the file as it is now.
+     */
+    fun httpBase64(file: Any?): String {
+        live()
+        val name = file as? String ?: throw IllegalArgumentException("http.base64 expects a file\nA saved answer's file, or a name in the plugin's folder")
+        if (RunFiles.isKept(name)) return fileMarks.mark(keptFile(name).file)
+        val copy = fromFolder("http.base64 with a name", name)
+        runFiles.count(copy)
+        return fileMarks.mark(copy)
+    }
+
+    // ---- its database --------------------------------------------------------------------
+
+    /** Throws when a secret is in [sql] or in what goes with it: the database goes into backups, as a store does. */
+    private fun noSecrets(call: String, sql: String, values: Any?) {
+        fun holds(v: Any?): Boolean = when (v) {
+            is String -> redact(v) != v
+            is List<*> -> v.any(::holds)
+            else -> false
+        }
+        require(!holds(sql) && !holds(values)) { "$call refused the SQL or a value\nIt contains one of this plugin's secrets" }
+    }
+
+    /**
+     * `db.query(sql, params?)`: the rows, each by column name. [params] is null when the script gave none. [pad]: a list
+     * may be shorter than the statement's `?`, as a Lua list ends before a nil at its end.
+     */
+    fun dbQuery(sql: String, params: List<Any?>?, pad: Boolean = false): List<Map<String, Any?>> {
+        live()
+        noSecrets("db.query", sql, params)
+        return runDb.query(sql, params.orEmpty(), pad && params != null)
+    }
+
+    /** `db.exec(sql, params?)`: `{ changes, id }`, where id is the last row's that it added, and nothing without one. */
+    fun dbExec(sql: String, params: List<Any?>?, pad: Boolean = false): Map<String, Any?> {
+        live()
+        noSecrets("db.exec", sql, params)
+        val done = runDb.exec(sql, params.orEmpty(), pad && params != null)
+        return buildMap {
+            put("changes", done.changes)
+            done.id?.let { put("id", it) }
+        }
+    }
+
+    /** `db.batch(sql, rows)`: one statement for each list of values, all or none. How many rows changed. */
+    fun dbBatch(sql: String, rows: List<List<Any?>>, pad: Boolean = false): Long {
+        live()
+        noSecrets("db.batch", sql, rows)
+        return runDb.batch(sql, rows, pad)
+    }
+
+    /** The steps of `db.transaction`, which the bindings put around the script's function: begin, commit or rollback. */
+    fun dbTransaction(step: String) = when (step) {
+        "begin" -> {
+            live()
+            runDb.begin()
+        }
+        "commit" -> runDb.commit()
+        else -> runDb.rollback()
+    }
+
+    /** `db.size()`: what its database takes on the phone, in bytes. */
+    fun dbSize(): Long {
+        live()
+        return runDb.size()
+    }
+
+    /** `db.export(save)`: its database as one whole file, in its folder or for this run only. Returns the file. */
+    fun dbExport(save: Any?): String {
+        live()
+        runDb.release("db.export")
+        val to = saveOfCall("db.export", save)
+        if (!PluginDb.file(context, dbId).exists()) throw IllegalStateException("There is no database yet\ndb.exec makes it")
+        runWidget.goesOn()
+        flush() // show what was logged before the wait
+        val copy = runFiles.create()
+        PluginDb.copy(context, dbId, copy)
+        val name = "$scriptName.db".takeIf { scriptId != null && PluginZip.nameProblem(it) == null } ?: "database.db"
+        return saveMade("db.export", to, copy, SQLITE, name)
+    }
 
     /**
      * `wallpaper.set(file, opts?)`: sets a picture as the wallpaper ([PluginWallpaper]). [file] is a saved answer's
@@ -1634,7 +1800,7 @@ class HostApi(
         }
     }
 
-    /** Whether this run had its backup already: `backup.text` gives it once a run ([backupText]). */
+    /** Whether this run had its backup already: `backup.text`, `backup.zip` and `backup.files` give it once a run ([backup]). */
     private var backupTaken = false
 
     /**
@@ -1642,21 +1808,56 @@ class HostApi(
      * ([com.mtwabpin.kolahal.data.PluginBackup]), so that a plugin can upload it. It needs `@uses backup`.
      * - Its switch off, the run stops with an error that names it: an empty text would look like an empty backup.
      * - A backup too big to import again stops the run with what [com.mtwabpin.kolahal.data.Backup.TooBig] says.
-     * - Once a run. A second call is an error: the text is tens of MB at most, and the plugin keeps the first.
+     * - Once a run, with the calls below. A second one is an error: it takes home's time, and the plugin keeps the first.
+     * - It has no databases: those are in the zip ([backupZip]).
      * The run makes room for the wait as for a request's ([BACKUP_WAIT_MS]).
      */
     fun backupText(): String {
+        return backup("backup.text", BACKUP_WAIT_MS) { com.mtwabpin.kolahal.data.PluginBackup.text(context) }
+    }
+
+    /**
+     * `backup.zip()`: the backup as Export everything writes it, with the plugins' databases, in a file for this run only:
+     * `{ file, size, left }`. It may be as large as all of a run's files together. `left` names the plugins whose database
+     * couldn't be read, so that a plugin which keeps its own copies doesn't take one for deleted.
+     */
+    fun backupZip(): Map<String, Any?> = backup("backup.zip", BACKUP_FILES_WAIT_MS) {
+        val file = runFiles.create()
+        val left = com.mtwabpin.kolahal.data.PluginBackup.zip(context, file)
+        val size = file.length()
+        runFiles.count(file)
+        mapOf("file" to runFiles.keep(file, ZIP, com.mtwabpin.kolahal.data.BackupZip.FILE_NAME), "size" to size, "left" to left)
+    }
+
+    /** `backup.files()`: what `backup.zip` has in it, one file each: `{ files = { { name, file, size }, … }, left }`. */
+    fun backupFiles(): Map<String, Any?> = backup("backup.files", BACKUP_FILES_WAIT_MS) {
+        val made = com.mtwabpin.kolahal.data.PluginBackup.files(context, runFiles::create)
+        val files = made.parts.map { part ->
+            val size = part.file.length()
+            runFiles.count(part.file)
+            val type = if (part.name.endsWith(".json")) "application/json" else SQLITE
+            mapOf("name" to part.name, "file" to runFiles.keep(part.file, type, part.name.substringAfterLast('/')), "size" to size)
+        }
+        mapOf("files" to files, "left" to made.leftOut)
+    }
+
+    /**
+     * One of the calls that give the backup, [call], around [make]. A backup copies the plugin's own database too, which
+     * waits for the run's transaction: inside one it is an error at once.
+     */
+    private fun <T> backup(call: String, waitMs: Long, make: () -> T): T {
         live()
         runWidget.goesOn()
-        if (!may(BACKUP, "backup.text")) deny(BACKUP, "Your full backup is off for this plugin")
+        if (!may(BACKUP, call)) deny(BACKUP, "Your full backup is off for this plugin")
+        runDb.release(call)
         synchronized(this) {
-            if (backupTaken) throw IllegalStateException("backup.text works once a run\nKeep the text the first call gave")
+            if (backupTaken) throw IllegalStateException("$call works once a run\nbackup.text, backup.zip and backup.files count together")
             backupTaken = true
         }
         flush() // show what was logged before the wait
-        stretchFor(BACKUP_WAIT_MS)
+        stretchFor(waitMs)
         return try {
-            com.mtwabpin.kolahal.data.PluginBackup.text(context)
+            make()
         } catch (e: com.mtwabpin.kolahal.data.Backup.TooBig) {
             // Its own words, which say what to make smaller ("the backup would be 70 MB, more than …").
             throw IllegalStateException(e.message.orEmpty().replaceFirstChar { it.uppercase() })
@@ -1889,6 +2090,9 @@ class HostApi(
 
         /** The type of a file whose own isn't known. */
         private const val BYTES = "application/octet-stream"
+        private const val ZIP = "application/zip"
+        private const val SQLITE = "application/vnd.sqlite3"
+        private const val ONLY_IN_BODY = "http.base64 goes in a request's body only\nNot in its address, headers or auth"
 
         /** `http.request`'s `save`: true for this run only, or a name in its folder. Null without one, or with false. */
         internal fun saveOf(value: Any?): Save? = when (value) {
@@ -1910,7 +2114,7 @@ class HostApi(
             return out.toByteArray()
         }
 
-        /** The `@uses` item of `backup.text`. */
+        /** The `@uses` item of `backup.text`, `backup.zip` and `backup.files`. */
         const val BACKUP = "backup"
 
         /**
@@ -1918,6 +2122,9 @@ class HostApi(
          * request's wait ([stretchFor]): the time goes to Kolahal's work, not the plugin's.
          */
         const val BACKUP_WAIT_MS = 30_000L
+
+        /** The same for `backup.zip` and `backup.files`, which copy the databases too. */
+        const val BACKUP_FILES_WAIT_MS = 90_000L
 
         /**
          * `http.request`'s `auth` as its user and password, still with their secrets' marks: null without one.

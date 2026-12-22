@@ -44,7 +44,7 @@ Header lines are comments at the top: `-- @name value` in Lua, `// @name value` 
 
 ### Runs
 
-Each run starts fresh: keep what must last in `store`.
+Each run starts fresh: keep what must last in `store`, or many rows in `db`.
 
 `event` says what started the run; `nil` / `null` for a run typed at the prompt or by `plugin run`.
 
@@ -67,7 +67,7 @@ For its second or later widget, `event.instance` is that widget's number as text
 
 ### Plugin API
 
-`?` marks an optional argument. In JavaScript, write `await` before `http.*`, `rss.fetch`, `rss.fresh`, `termux.run` and `sleep`.
+`?` marks an optional argument. In JavaScript, write `await` before `http.*` (not `http.base64`), `rss.fetch`, `rss.fresh`, `termux.run` and `sleep`.
 
 #### Output
 
@@ -113,11 +113,17 @@ Each returns styled text to join with other text. Roles: `accent`, `link`, `info
 | `http.get(url, headers?)` | → `{ status, ok, body, headers }`. `ok` is true for 2xx; header names are lowercase; up to 4 MB of body is read. |
 | `http.cached(url, seconds?)` | A GET that reuses its stored response while younger than `seconds` (600); adds `cached`. Only successful bodies are kept. |
 | `http.request{ url, method, body, contentType, headers, timeout, auth, save, file }` | Any method (JS: `http.request({ … })`). A string body goes as text, a table / object as JSON. `timeout`: up to 60 s. `auth = { user, password }`: Basic auth. `save = true` puts an ok answer in a file for this run (the answer's `file` and `size`; its `body` is empty), `save = "a.jpg"` in its folder; `file` sends one. Up to 64 MB. |
+| `http.base64(file)` | → a placeholder for `http.request`'s body, where the file goes as Base64: `body = { content = http.base64(f) }`. |
 | `rss.fetch(url)` | → `{ title, link, icon, items }`, each item `{ title, link, id, date, summary, image, author, duration, comments, time }`. |
 | `rss.fresh(url)` | Like `rss.fetch`, only items this plugin hasn't had; marked seen when the run succeeds. |
 | `rss.parse(xml)` | Parses feed XML you have (no `await`). |
 | `store.get(key)` | → string or nil/null. Its own store, kept between runs. |
 | `store.set(key, value)` | Stores a string; nil/null deletes it. Up to 1 MB a value, 1,000 keys and 16 MB a plugin. |
+| `db.query(sql, values?)` | → the rows of a SELECT, each by column name, up to 10,000 and 8 MB. See "Its database". |
+| `db.exec(sql, values?)` | Runs one statement that changes something → `{ changes, id }`. |
+| `db.batch(sql, rows)` | One INSERT, UPDATE or DELETE for each list of values, all or none → rows changed. |
+| `db.transaction(fn)` | Keeps all that `fn` changes, or none if it raises. No requests in it; not async. |
+| `db.size()`, `db.export(save)` | → bytes; saves the database as a file (`save` as for `files.zip`) → the file. |
 | `secrets.get(name)` | → a placeholder for an `@secret` key, or nil/null until set. Put it in a URL, header, body or `auth`; Kolahal fills it in only in https requests to its site. |
 | `json.encode(value)`, `json.decode(text)` | Lua only (JavaScript has `JSON`): a table to JSON text, and back (arrays start at 1; bad JSON is an error, so `pcall` web text). |
 | `sleep(ms)` | Waits, up to 5000 ms a call. |
@@ -125,8 +131,23 @@ Each returns styled text to join with other text. Roles: `accent`, `link`, `info
 | `schedule.list()`, `schedule.cancel(id?)` | → its waiting runs, `[{ id, at, args }]`; cancels one, or all without `id` → bool. |
 | `files.list()`, `files.read(name)` | → its folder's files, `[{ name, size, changed }]`; the text of one, up to 4 MB. |
 | `files.write(name, text)`, `files.delete(name)` | Writes a text file; deletes one → bool. |
+| `files.zip(save, entries)` | Makes a zip, up to 64 MB → the file. `save`: a name in its folder, or true for this run. Entries: a file, or `{ name, file }` or `{ name, text }`. |
 
 A network failure raises an error (JS: rejects); an HTTP error status doesn't, so check `ok`. A JavaScript run makes 4 requests at a time.
+
+#### Its database
+
+SQLite, one database of its own, made by the first `db.exec`, up to 64 MB. No `@uses`. For a few values `store` is simpler.
+
+```lua
+db.exec("CREATE TABLE IF NOT EXISTS weight (day TEXT PRIMARY KEY, kg REAL)")
+db.exec("INSERT OR REPLACE INTO weight VALUES (?, ?)", { "2026-12-22", 71.4 })
+local rows = db.query("SELECT day, kg FROM weight WHERE kg > ? ORDER BY day", { 70 })
+```
+
+- One statement a call, a plain `?` for each value. `nil` / `null` is NULL; true and false are 1 and 0; a table goes in as JSON text.
+- Not allowed: ATTACH, VACUUM, BEGIN and COMMIT, temporary tables, and most PRAGMAs. `PRAGMA user_version` numbers the schema; `PRAGMA foreign_keys = ON` lasts for the run.
+- The phone's SQLite: 3.22 on Android 9. `ON CONFLICT … DO UPDATE` needs Android 11, `RETURNING` Android 14. Text search: `fts4`.
 
 #### The phone
 
@@ -146,7 +167,9 @@ A network failure raises an error (JS: rejects); an HTTP error status doesn't, s
 | `web.open(url)` | → bool. Opens an http(s) link in a user-started run; 3 a run, no secret |
 | `termux.run(line, opts?)` | → `{ stdout, stderr, code }` of the line run in Termux; `opts.timeout` s (30). |
 | `wallpaper.set(file, { where? })` | Sets a picture, an answer's `file` or a name in its folder. `where`: `"lock"` (default), `"home"` or `"both"`. On a timer or event, once in 15 minutes. |
-| `backup.text()` | → the whole backup as JSON; once a run. |
+| `backup.text()` | → the backup as JSON, without databases. One backup call a run. |
+| `backup.zip()` | → `{ file, size, left }`: the whole backup, for `http.request`'s `file`. `left`: plugins whose database couldn't be read. |
+| `backup.files()` | → `{ files = [{ name, file, size }], left }`: what the zip has in it. |
 | `device.work()` | → `"on"`, `"paused"`, or nil without a work profile. |
 | `device.setWork(on)` | Resumes (true) or pauses (false) the work profile; → false if Android refuses (only in the foreground). |
 
@@ -205,8 +228,8 @@ Internet has no `@uses` line: code mentioning `http`, `rss`, `url`, `image`, `we
 | `tty` | `tty.screen` | |
 | `effects` | `shader.play` | |
 | `termux` | `termux.run` | Termux |
-| `backup` | `backup.text` | |
+| `backup` | every `backup` call | |
 | `schedule` | every `schedule` call | |
-| `files` | every `files` call; a name in `save`, `file` or `wallpaper.set` | a folder the user picks |
+| `files` | every `files` call but `files.zip(true, …)`; a file's name in any other call | a folder the user picks |
 | `wallpaper` | `wallpaper.set` | |
 | `work` | `device.work`, `device.setWork` | a work profile |

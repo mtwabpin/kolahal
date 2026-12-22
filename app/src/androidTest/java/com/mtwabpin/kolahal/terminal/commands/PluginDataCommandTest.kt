@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 10:19]
+// LAST_UPDATED: [2026-12-22 Tue 23:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -12,10 +12,12 @@ import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
+import com.mtwabpin.kolahal.script.PluginDb
 import com.mtwabpin.kolahal.script.ScriptOptions
 import com.mtwabpin.kolahal.script.ScriptScheduler
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -100,6 +102,23 @@ class PluginDataCommandTest {
         assertEquals("$PREFIX's data cleared", text)
         undo()
         assertEquals(before, store(s).all())
+    }
+
+    /** The tables a plugin made go and come back with its keys, also when it has no keys. */
+    @Test
+    fun itsDatabaseIsClearedAndPutBackToo() {
+        val s = create()
+        val file = PluginDb.file(context, s.id)
+        PluginDb.open(file).use { it.execSQL("CREATE TABLE weight (day TEXT)") }
+        val shown = commands.run("plugin data $PREFIX").single()
+        assertTrue(shown, shown.startsWith("What $PREFIX keeps: Database "))
+
+        assertEquals(listOf("Cleared what $PREFIX keeps, its database\nIts code and settings stay"), commands.run("plugin data $PREFIX clear"))
+        assertFalse(file.exists())
+        offered.single().second()
+        PluginDb.open(file).use { db ->
+            assertTrue(db.rawQuery("SELECT name FROM sqlite_master WHERE name = 'weight'", null).use { it.moveToFirst() })
+        }
     }
 
     @Test

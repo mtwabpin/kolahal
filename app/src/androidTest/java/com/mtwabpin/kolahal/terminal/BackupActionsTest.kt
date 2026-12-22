@@ -1,8 +1,9 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:54]
+// LAST_UPDATED: [2026-12-22 Tue 23:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
 import android.content.Context
+import android.database.sqlite.SQLiteDatabase
 import android.net.Uri
 import androidx.core.content.edit
 import androidx.lifecycle.SavedStateHandle
@@ -16,6 +17,7 @@ import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.ScriptRepository
+import com.mtwabpin.kolahal.script.PluginDb
 import com.mtwabpin.kolahal.script.ScriptScheduler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -31,6 +33,9 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
 
 /** Settings' Backup page: a file saved or imported says what it holds, and Back up now asks for a folder or says what is wrong with it. */
 @RunWith(AndroidJUnit4::class)
@@ -72,7 +77,7 @@ class BackupActionsTest {
         scope.cancel()
         listOf("ba-al", "ba-al2", "help").forEach { prefs.setAlias(it, null) }
         listOf("ba-bk", "ba-bk2").forEach { n ->
-            repo.byName(n)?.let { ScriptScheduler.cancel(context, it.id); repo.delete(it.id) }
+            repo.byName(n)?.let { ScriptScheduler.cancel(context, it.id); PluginDb.delete(context, it.id); repo.delete(it.id) }
         }
         files.deleteRecursively()
         autoBackup.edit(commit = true) {
@@ -94,15 +99,39 @@ class BackupActionsTest {
         actions.exportBackup(null)
         assertTrue(host.notices.isEmpty())
 
-        val out = file("kolahal-backup.json")
+        val out = file("kolahal-backup.zip")
         actions.exportBackup(Uri.fromFile(out))
-        assertTrue(
-            out.readText(),
-            out.readText().startsWith("{") && "\"kolahal\":3" in out.readText()
-        )
+        val text = ZipFile(out).use { zip -> zip.getInputStream(zip.getEntry("kolahal.json")).reader().readText() }
+        assertTrue(text, text.startsWith("{") && "\"kolahal\":3" in text)
         assertEquals(
             RecordingHost.Notice(
                 "Backup saved\nSettings, apps, ${repo.all().size} plugins, todos, notes, reminders, feeds and the log\nWithout notifications and calls",
+                false,
+            ),
+            host.lastNotice(),
+        )
+    }
+
+    /** A zip's databases are counted, and one that was left out is named with why, in the line of what was skipped. */
+    @Test
+    fun importSaysWhatCameOfTheDatabases() {
+        val sound = file("sound.db").also { f ->
+            SQLiteDatabase.openOrCreateDatabase(f, null).use { it.execSQL("CREATE TABLE t (n INTEGER)") }
+        }
+        val out = file("databases.zip")
+        ZipOutputStream(out.outputStream()).use { zip ->
+            fun add(name: String, bytes: ByteArray) {
+                zip.putNextEntry(ZipEntry(name)); zip.write(bytes); zip.closeEntry()
+            }
+            add("kolahal.json", """{"kolahal":3,"scripts":[{"name":"ba-bk","lang":"lua","code":"return 1"}]}""".toByteArray())
+            add("databases/ba-bk.db", sound.readBytes())
+            add("databases/ba-gone.db", sound.readBytes())
+        }
+        actions.importBackup(Uri.fromFile(out))
+        assertEquals(
+            RecordingHost.Notice(
+                "Backup imported\n0 settings, 0 aliases, 1 plugin, 1 plugin database\n1 new plugin is off: turn it on in Plugins" +
+                        "\nSkipped database of ba-gone (no plugin of that name)",
                 false,
             ),
             host.lastNotice(),

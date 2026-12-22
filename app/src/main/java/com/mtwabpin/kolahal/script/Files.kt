@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 22:38]
+// LAST_UPDATED: [2026-12-22 Tue 23:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -12,7 +12,7 @@ object Files {
     /** Large enough for any script. The limit protects against picking a huge file by mistake. */
     const val MAX_BYTES = 2 * 1024 * 1024
 
-    /** The largest full backup allowed. It holds the log, feed items, script stores and an imported font. */
+    /** The largest text of a backup allowed. It holds the log, feed items, script stores and an imported font. */
     const val MAX_BACKUP_BYTES = 64 * 1024 * 1024
 
     fun readText(context: Context, uri: Uri, maxBytes: Int = MAX_BYTES): String {
@@ -55,14 +55,33 @@ object Files {
             }
     }.getOrNull()
 
+    fun writeText(context: Context, uri: Uri, text: String) =
+        openToWrite(context, uri).use { it.write(text.toByteArray()) }
+
+    /** Writes [file] to [uri], a part at a time. When this returns, all of it is written and [uri] is closed. */
+    fun writeFile(context: Context, uri: Uri, file: java.io.File) = openToWrite(context, uri).use { out ->
+        file.inputStream().use { it.copyTo(out, 64 * 1024) }
+        out.flush()
+        // Onto the disk, where the provider gives a real file. One that passes the bytes on has nothing to sync.
+        if (out is java.io.FileOutputStream) runCatching { out.fd.sync() }
+        Unit
+    }
+
     /** Some providers reject the truncate mode "wt", so this falls back to "w". */
-    fun writeText(context: Context, uri: Uri, text: String) {
+    private fun openToWrite(context: Context, uri: Uri): java.io.OutputStream {
         val resolver = context.contentResolver
-        val stream = runCatching { resolver.openOutputStream(uri, "wt") }.getOrNull()
+        return runCatching { resolver.openOutputStream(uri, "wt") }.getOrNull()
             ?: resolver.openOutputStream(uri, "w")
             ?: throw IllegalStateException("can't write the file")
-        stream.use { it.write(text.toByteArray()) }
     }
+
+    /**
+     * How many bytes the file at [uri] holds, or null when its provider doesn't say: it passes the bytes on as they
+     * come, or reports an empty file.
+     */
+    fun sizeOf(context: Context, uri: Uri): Long? = runCatching {
+        context.contentResolver.openFileDescriptor(uri, "r")?.use { it.statSize }
+    }.getOrNull()?.takeIf { it > 0 }
 
     /**
      * Releases the grant to [old], a folder picked earlier, unless something still uses it ([inUse]): one

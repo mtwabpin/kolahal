@@ -27,7 +27,7 @@ Kolahal is young, and its code is still being reviewed. Treat it as beta softwar
   - It can read your todos, notes, reminders, calendar and feeds only in the same way: an `@uses` line for each list,
     and your approval for each. The only thing it can change there is whether a todo is done.
   - It can read your whole backup, what Export everything saves (your lists, the log, settings and what other plugins
-    saved, but no secrets or 2FA codes), only with `@uses backup` and your approval of **Your full backup**.
+    saved, their databases included, but no secrets or 2FA codes), only with `@uses backup` and your approval of **Your full backup**.
   - It can show a full-screen screen of its own, and see your taps and keys there, only with `@uses tty` and your
     approval, and only when you start it: never by a timer, an event or another plugin. Back always closes it.
   - It can set its own next runs only with `@uses schedule` and your approval of **Choose when it runs**. That reads
@@ -35,6 +35,9 @@ Kolahal is young, and its code is still being reviewed. Treat it as beta softwar
   - It can save, read and delete files only in one folder that you pick for it, with `@uses files` and your approval of
     **A folder for its files**. It can't reach another folder, and it can't have the one where Kolahal keeps your plugins
     or backups. Switching it off, or deleting the plugin, takes the folder's permission away.
+  - It can keep a [database](/scripting/api/#database) of its own without asking, up to 64 MB. Kolahal checks each SQL
+    statement before it runs and refuses what could reach another file: a plugin's SQL can't read Kolahal's data or
+    another plugin's.
   - It can change your wallpaper only with `@uses wallpaper` and your approval of **Change your wallpaper**, and at most
     once every 15 minutes when you didn't start it. It can't read the wallpaper you have.
   - It gets internet access only if its code uses the internet. A command it runs in Termux counts, as
@@ -48,6 +51,9 @@ Kolahal is young, and its code is still being reviewed. Treat it as beta softwar
   app list, lists, app usage, what a command in Termux prints, your full backup, the files in its folder or the work profile's status, and can also use the internet, could send what it reads off the
   phone. Its sheet, its card and the dialogs that give it access say so, and name what it can read
   ([internet and private data](/scripting/overview/#internet-and-private-data)). It is a warning: nothing is blocked.
+- **A backup is checked before it is imported.** Kolahal reads the whole zip first and takes only `kolahal.json` and the
+  plugins' databases from it. A zip that is damaged or too large changes nothing on the phone. A database with SQL that a
+  plugin couldn't have written isn't taken.
 - **Imported plugins start switched off.** A plugin from a file, a folder or a backup asks for permission before it runs.
   If an update asks for more (including internet access), the new access starts off.
 - **Only kolahal-scripts is reviewed.** Get more plugins can also read

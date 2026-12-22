@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 22:38]
+// LAST_UPDATED: [2026-12-22 Tue 23:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -70,6 +70,32 @@ class RunFilesTest {
         // One on its way to the plugin's folder doesn't count.
         run.receive(bytes(100))
         assertEquals(4, left())
+        run.close()
+    }
+
+    /** What a call makes itself, such as a zip: the limit of one file holds while it is written. */
+    @Test
+    fun aFileThatIsMadeHasTheLimitOfOneFile() {
+        val run = run()
+        assertEquals(100L, run.write { it.write(ByteArray(100)) }.length())
+        assertTrue(refused { run.write { out -> repeat(101) { out.write(1) } } }.startsWith("The file is over "))
+        assertEquals("time is up", refused { run.write({ throw IllegalStateException("time is up") }) { it.write(ByteArray(10)) } })
+        assertEquals(1, left())
+        run.close()
+        assertNotNull(refused { run.write { it.write(1) } })
+    }
+
+    /** A backup's zip may be larger than any other file, up to all that a run keeps. */
+    @Test
+    fun aFileMadeElsewhereCountsForTheRunAlone() {
+        val run = run()
+        fun made(size: Int) = run.create().apply { writeBytes(ByteArray(size)) }
+        run.count(made(200))
+        assertTrue(refused { run.count(made(60)) }.startsWith("This run's saved files are over "))
+        assertEquals("the one over the limit is gone", 1, left())
+        // What was refused doesn't count.
+        run.count(made(50))
+        assertEquals("kolahal.zip", run.saved(run.keep(made(0), "application/zip", "kolahal.zip"))?.name)
         run.close()
     }
 

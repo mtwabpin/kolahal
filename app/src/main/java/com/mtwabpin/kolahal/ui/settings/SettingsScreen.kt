@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 22:49]
+// LAST_UPDATED: [2026-12-22 Tue 23:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -443,13 +443,13 @@ fun SettingsScreen(vm: TerminalViewModel) {
                                         Action(
                                             R.drawable.ic_download,
                                             "Export everything",
-                                            "Settings, apps, plugins, todos, notes, reminders, feeds and the log in one file (notification and call lines stay on the phone)",
+                                            "Settings, apps, plugins with their databases, todos, notes, reminders, feeds and the log in one zip file (notification and call lines stay on the phone)",
                                             onClick = vm::requestBackupExport
                                         ),
                                         Action(
                                             R.drawable.ic_upload,
                                             "Import a backup",
-                                            "Restores everything (replaces todos, notes, feeds and the log)",
+                                            "Restores everything from a zip or an older JSON file (replaces todos, notes, feeds, the log and plugin databases)",
                                             onClick = vm::requestBackupImport
                                         ),
                                     )
