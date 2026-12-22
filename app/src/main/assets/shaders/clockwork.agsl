@@ -1,0 +1,355 @@
+// @name Clockwork
+// @description A clockmaker's bench from above: a brass gear train ticks once a second, its largest wheel points at the hour, and the mainspring shows the battery
+// @suits dark good, light good, wallpaper poor
+// @param spring 0..100 = 70 Mainspring @follow battery
+// @animated
+// @fps 10
+//
+// The train is geared as a real clock's: 30 teeth on the seconds wheel, and then four steps, each a
+// small steel pinion that drives a brass wheel: 12 to 48, 10 to 50, 10 to 60 and 12 to 72. That is
+// 4 x 5 x 6 x 6 = 720 turns of the seconds wheel for one of the hour wheel, a minute against twelve
+// hours. Both have a bright hand along one spoke, with 12 at the top. All wheels are set by the clock
+// (`date`), so they show the right time also after a pause. In the open barrel at the left lies the
+// mainspring: wound tight around the middle when `spring` is 100, slack along the wall when it is 0.
+//
+// The hour sets the light: a cool window by day and a warm lamp after dark, which sways a little.
+// Over the log the train lies higher, is dimmer and sinks into the felt toward the newest lines. As a
+// live wallpaper it is full metal in the lower half.
+//
+// What it costs: a pixel first asks each wheel how far away it is, and starts to paint at the topmost
+// wheel that covers it, so metal that is hidden costs nothing. A tick takes a third of a second: ten
+// frames a second show it turn, where fewer would only show it jump.
+
+uniform shader content;
+uniform float2 resolution;
+uniform float time;
+uniform float4 date;
+uniform float dark;
+uniform float wallpaper;
+uniform float spring;
+layout(color) uniform half4 bg;
+layout(color) uniform half4 fg;
+layout(color) uniform half4 accent;
+
+const float TAU = 6.2831853;
+
+// Where the arbors are, in widths of the bench from its bottom middle, y down. Two wheels that mesh are
+// as far apart as their two radii together.
+const float2 HOUR = float2(0.08, -0.84);               // 72 teeth, radius 0.36
+const float2 BARREL = float2(-0.351992, -0.423607);    // 48 teeth, 0.24
+const float2 FIRST = float2(0.409229, -0.579216);      // pinion 12, 0.06; wheel 60, 0.25
+const float2 SECOND = float2(0.321734, -0.300982);     // pinion 10, 0.041667; wheel 50, 0.19
+const float2 THIRD = float2(0.100568, -0.245576);      // pinion 10, 0.038; wheel 48, 0.15
+const float2 SECONDS = float2(-0.040191, -0.121709);   // pinion 12, 0.0375; wheel 30, 0.13
+
+// The kinds of gear: a wheel with five spokes, a solid pinion, the open barrel.
+const float WHEEL = 0.0;
+const float PINION = 1.0;
+const float DRUM = 2.0;
+
+// A number from 0 to 1 that looks random for each p (Dave Hoskins' hash without sine).
+float hash2(float2 p) {
+    float3 q = fract(float3(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
+// Smooth noise, 0 to 1.
+float noise(float2 p) {
+    float2 i = floor(p);
+    float2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash2(i), hash2(i + float2(1.0, 0.0)), f.x),
+        mix(hash2(i + float2(0.0, 1.0)), hash2(i + float2(1.0, 1.0)), f.x), f.y);
+}
+
+float2 turned(float2 v, float a) {
+    float s = sin(a);
+    float c = cos(a);
+    return float2(c * v.x + s * v.y, c * v.y - s * v.x);
+}
+
+// The larger of two, with a soft corner k wide between them.
+float softMax(float a, float b, float k) {
+    float h = max(k - abs(a - b), 0.0) / k;
+    return max(a, b) + h * h * k * 0.25;
+}
+
+// How far v, from the arbor, is outside a gear's outline: below 0 on its metal. `radius` is where two
+// gears meet, halfway up the teeth, and `at` the angle it is turned to, in radians.
+float outline(float2 v, float radius, float count, float at, float kind) {
+    float r = length(v);
+    float m = 2.0 * radius / count;
+    float d = r - (radius - 1.25 * m);
+    if (r > radius + 4.0 * m) return d - 2.13 * m;
+    if (r > radius - 3.0 * m) {
+        // The teeth taper from root to tip, with a little play, so a tooth always has room in its gap.
+        float n = (atan(v.y, v.x) - at) * count / TAU;
+        float across = abs(fract(n + 0.5) - 0.5) * TAU / count * r;
+        float side = (across - (0.65 * m - (r - radius) * 0.42)) * 0.92;
+        d = min(d, softMax(side, r - (radius + 0.88 * m), 0.35 * m));
+    }
+    if (kind != WHEEL) return d;
+    float rim = 0.875 * radius - 1.25 * m;
+    float hub = 0.25 * radius;
+    if (r > rim + 0.03 || r < hub - 0.03) return d;
+    float fifth = TAU / 5.0;
+    float a = (fract((atan(v.y, v.x) - at) / fifth + 0.5) - 0.5) * fifth;
+    float spoke = abs(sin(a)) * r - radius * 0.075 + 0.030 * r;
+    float hole = softMax(softMax(r - rim, hub - r, 0.03 * radius), -spoke, 0.12 * radius);
+    return max(d, -hole);
+}
+
+// Brushed metal at q, v from its arbor. The fine grooves run round the arbor, so light gathers in a fan
+// that points at the lamp. `lean` tilts the surface: a bevel, a turned step.
+float3 metal(float2 q, float2 v, float at, float2 lean, float3 base, float3 lamp) {
+    float r = max(length(v), 0.0001);
+    float2 away = v / r;
+    float2 along = float2(-away.y, away.x);
+    float3 toLamp = normalize(float3(lamp.xy - q, lamp.z));
+    float3 between = normalize(toLamp + float3(0.0, 0.0, 1.0));
+    float2 g = turned(away, at);
+    float groove = noise(float2(r * 560.0, g.x * 3.0 + g.y * 2.0 + 20.0)) - 0.5;
+    float t = dot(along, between.xy) + 0.06 * groove + dot(lean, along) * 0.6;
+    float s = max(1.0 - t * t, 0.0);
+    float wide = pow(s, 14.0);
+    float tight = pow(s, 110.0);
+    float facing = 0.62 + 0.38 * dot(away, normalize(lamp.xy - q));
+    float lit = max(dot(normalize(float3(lean, 1.0)), toLamp), 0.0);
+    float edge = dot(lean, toLamp.xy);
+    float3 c = base * (0.13 + 0.25 * lit * lit + 0.11 * groove + 0.42 * wide * facing);
+    c += mix(base, float3(1.0), 0.45) * tight * facing * (0.34 + 0.20 * groove);
+    c += mix(base, float3(1.0), 0.5) * max(edge, 0.0) * 0.95;
+    return c * (1.0 + 0.75 * min(edge, 0.0));
+}
+
+// The barrel's inside. The wound turns lie packed around the arbor and the slack ones along the wall; a
+// loose coil joins them. The strip's length stays the same, however it is wound.
+float3 coil(float2 q, float2 v, float at, float3 brass, float3 steel, float3 lamp, float px) {
+    const float ARBOR = 0.044;
+    const float WALL = 0.192;
+    const float STRIP = 0.0088;
+    const float AREA = 0.0215;
+    const float LOOSE = 1.6;
+    float wound = clamp(spring / 100.0, 0.0, 1.0);
+    float r = length(v);
+    float inner = sqrt(ARBOR * ARBOR + wound * AREA);
+    float outer = sqrt(WALL * WALL - (1.0 - wound) * AREA);
+    // How many turns lie inside of r, then the turn whose strip is nearest, and how far r is from its middle.
+    float gap = (outer - inner) / LOOSE;
+    float turns = r < inner ? (r - inner) / STRIP : (r < outer ? (r - inner) / gap : LOOSE + (r - outer) / STRIP);
+    float angle = (atan(v.y, v.x) - at) / TAU;
+    float turn = floor(turns - angle) + 0.5 + angle;
+    float middle = turn < 0.0 ? inner + turn * STRIP : (turn < LOOSE ? inner + turn * gap : outer + (turn - LOOSE) * STRIP);
+    float off = abs(r - middle);
+    float on = clamp(0.5 - (off - 0.38 * STRIP) / px, 0.0, 1.0) * step(ARBOR, r);
+    float2 away = v / max(r, 0.0001);
+    float2 toLamp = normalize(lamp.xy - q);
+    // The floor is brass in the shade, darkest under the wall that stands toward the lamp.
+    float shade = smoothstep(-0.055, 0.0, dot(v, toLamp) * 0.35 + r - WALL - 0.035);
+    float3 c = brass * (0.16 + 0.10 * abs(dot(away, toLamp))) * mix(0.62, 0.24, shade);
+    c *= 0.55 + 0.45 * smoothstep(0.3 * STRIP, 1.7 * STRIP, off);
+    // Blued steel, seen on its edge: a fan of light, as on a record.
+    float fan = pow(abs(dot(away, toLamp)), 9.0);
+    float rib = 1.0 - smoothstep(0.0, 0.42 * STRIP, off);
+    float3 strip = steel * (0.26 + 0.34 * rib) + mix(steel, float3(1.0), 0.5) * fan * (0.18 + 0.62 * rib);
+    return mix(c, strip * (1.0 - 0.45 * shade), on);
+}
+
+// Lays one gear on the picture: its shadow on what is below it, then its metal. `under` is the color so far
+// and, in w, how high that is. d is the pixel's distance from the gear's outline, and high its top.
+float4 lay(float4 under, float d, float2 q, float2 arbor, float radius, float count, float at, float high, float kind,
+    float3 base, float3 steel, float3 light, float3 lamp, float px) {
+    float2 v = q - arbor;
+    float r = length(v);
+    if (r > 1.1 * radius + 0.17) return under;
+    float3 color = under.rgb;
+    if (d > -px) {
+        float drop = max(high - under.w, 0.0);
+        float soft = 0.005 + 0.24 * drop;
+        float thrown = 1.0 - smoothstep(-soft, soft, outline(v + (lamp.xy - q) / lamp.z * drop, radius, count, at, kind));
+        float close = 1.0 - smoothstep(-0.004, 0.022, d);
+        float3 tone = mix(float3(0.90, 1.0, 1.12), float3(1.0), dark);
+        color *= 1.0 - mix(0.40, 0.74, dark) * tone * max(thrown, 0.45 * close);
+    }
+    float cover = clamp(0.5 - d / px, 0.0, 1.0);
+    if (cover <= 0.0) return float4(color, under.w);
+
+    float2 away = v / max(r, 0.0001);
+    float2 lean = float2(0.0);
+    float bevel = max(0.0042, 1.6 * px);
+    if (d > -bevel) {
+        const float E = 0.0012;
+        float2 g = float2(outline(v + float2(E, 0.0), radius, count, at, kind), outline(v + float2(0.0, E), radius, count, at, kind)) - d;
+        lean = g / max(length(g), 0.00001) * 0.85 * smoothstep(-bevel, -0.25 * bevel, d);
+    }
+    // Turned steps: a collar around the arbor, and a groove inside the rim.
+    lean += away * 0.7 * (1.0 - smoothstep(0.0, 0.0032, abs(r - (kind == PINION ? 0.52 : 0.17) * radius)));
+    if (kind == WHEEL) lean -= away * 0.45 * (1.0 - smoothstep(0.0, 0.0024, abs(r - 0.97 * radius + 2.5 * radius / count)));
+
+    float inside = kind == DRUM ? clamp(0.5 - (r - 0.192) / px, 0.0, 1.0) : 0.0;
+    if (kind == DRUM && r < 0.200) lean = -away * 0.8;
+    float3 c = float3(0.0);
+    if (inside < 1.0) c = metal(q, v, at, lean, base, lamp);
+    if (inside > 0.0) c = mix(c, coil(q, v, at, base, steel, lamp, px), inside);
+
+    // The arbor's polished end, a small steel dome.
+    float end = kind == DRUM ? 0.038 : (kind == PINION ? 0.30 * radius : 0.075 * radius + 0.004);
+    float dome = clamp(0.5 - (r - end) / px, 0.0, 1.0);
+    if (dome > 0.0) {
+        float3 toLamp = normalize(float3(lamp.xy - q, lamp.z));
+        float3 n = normalize(float3(v / end * 0.9, 1.0));
+        float spark = pow(max(dot(n, normalize(toLamp + float3(0.0, 0.0, 1.0))), 0.0), 60.0);
+        float lit = max(dot(n, toLamp), 0.0);
+        c = mix(c, float3(0.66, 0.67, 0.72) * (0.10 + 0.45 * lit * lit * lit) + spark * 0.75, dome);
+    }
+    c *= light;
+    // A highlight runs to white instead of a pure yellow, and never clips.
+    c += 0.5 * max(max(c.r, c.g) - 0.85, 0.0);
+    c -= max(c - 0.75, 0.0) * 0.6;
+    return float4(mix(color, c, cover), mix(under.w, high, cover));
+}
+
+// A hand laid in a wheel's spoke, h from the arbor along it: how far a pixel is outside it. It widens from
+// `start` to its shoulder and ends in a point at `tip`.
+float hand(float2 h, float start, float tip, float wide) {
+    float x = clamp((h.x - start) / (tip - start), 0.0, 1.0);
+    float reach = wide * (x < 0.72 ? 0.30 + 0.70 * x * x / 0.5184 : (1.0 - x) / 0.28);
+    return max((abs(h.y) - reach) * 0.95, max(start - h.x, h.x - tip));
+}
+
+// How much of the page is the theme's own toward the newest lines, over the log.
+float ground(float y) {
+    return smoothstep(0.32, 0.80, y);
+}
+
+half4 main(float2 xy) {
+    float4 under = float4(content.eval(xy));
+    float y = xy.y / resolution.y;
+    if (y > 0.84 && wallpaper < 0.5) return half4(under);
+    // Text and pictures are opaque, and Kolahal draws the page a step under opaque. The color test keeps
+    // the soft edges of letters. Nothing is drawn over either.
+    float3 page = float3(bg.rgb) * under.a;
+    float amount = (1.0 - clamp(length(under.rgb - page) * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, under.a));
+    if (amount <= 0.0) return half4(under);
+
+    // The bench is as wide as a phone, and keeps to the right on a wide screen. Over the log it lies higher.
+    float unit = min(resolution.x, resolution.y * 0.62);
+    float px = 1.0 / unit;
+    float foot = wallpaper > 0.5 ? resolution.y - 0.035 * unit : 0.085 * resolution.y + 1.23 * unit;
+    float2 q = (xy - float2(resolution.x - 0.5 * unit, foot)) * px;
+
+    // The light: a cool window at the upper left by day, a warm lamp at the upper right after dark.
+    float h = date.w / 3600.0;
+    float day = smoothstep(6.0, 9.5, h) * (1.0 - smoothstep(16.5, 20.0, h));
+    float sway = mod(time, 120.0) / 120.0 * TAU;
+    float3 lamp = mix(float3(0.52, -1.60, 1.35), float3(-0.50, -1.90, 1.75), day);
+    lamp.xy += float2(0.035 * sin(2.0 * sway), 0.02 * sin(3.0 * sway)) * (1.0 - day);
+    float2 p = (q - mix(float2(0.10, -0.60), float2(-0.05, -0.68), day)) * float2(0.95, 1.0);
+    float pool = exp(-dot(p, p) * mix(1.9, 1.15, day));
+    float3 tone = mix(float3(1.0, 0.84, 0.63), float3(0.92, 0.96, 1.0), 0.75 * day);
+    float3 light = mix(mix(float3(1.0), tone, 0.35) * (0.86 + 0.30 * pool),
+        tone * (0.20 + 1.30 * pool) * mix(1.0, 0.82, day), dark);
+
+    // The felt: short fibers, a soft nap and the pool of light.
+    float nap = noise(q * 7.0 + 30.0) - 0.5;
+    float fiber = noise(q * float2(210.0, 74.0) + nap * 6.0 + 400.0) + noise(q.yx * float2(231.0, 84.0) + 431.0) - 1.0;
+    float3 felt = float3(bg.rgb);
+    if (dark > 0.5) {
+        felt = felt * (0.78 + 0.25 * pool) + mix(float3(accent.rgb), tone, 0.6) * 0.085 * pool * (1.0 + 0.55 * fiber + 0.5 * nap);
+    } else {
+        felt = mix(felt, felt * mix(float3(1.0, 0.95, 0.87), float3(0.97, 0.98, 1.0), day), pool);
+        felt *= 0.985 + (0.022 * fiber + 0.02 * nap) * (0.3 + pool);
+    }
+    float3 color = felt;
+    float mark = 0.0;
+
+    if (q.y > -1.25 && q.x > -0.78) {
+        // One soft tick a second, and where each wheel is: its share of a turn, from the angle at which its
+        // teeth meet its neighbor's at midnight. Every wheel makes whole turns in a day, so none jumps then.
+        float tick = floor(date.w) - 1.0 + smoothstep(0.0, 0.32, fract(date.w));
+        float atSeconds = TAU * (fract(tick / 60.0) - 0.25);
+        float atThird = 4.13757 - TAU * fract(tick / 240.0);
+        float atSecond = 1.95669 + TAU * fract(tick / 1200.0);
+        float atFirst = 1.28598 - TAU * fract(tick / 7200.0);
+        float atHour = TAU * (fract(tick / 43200.0) - 0.25);
+        float atBarrel = 5.08560 - TAU * fract(tick / 28800.0);
+
+        // Which wheels the pixel is on, from the felt up. Each pinion stands level with the wheel it drives.
+        float d0 = outline(q - THIRD, 0.150, 48.0, atThird, WHEEL);
+        float d1 = outline(q - SECONDS, 0.0375, 12.0, atSeconds, PINION);
+        float d2 = outline(q - SECOND, 0.190, 50.0, atSecond, WHEEL);
+        float d3 = outline(q - THIRD, 0.038, 10.0, atThird, PINION);
+        float d4 = outline(q - SECONDS, 0.130, 30.0, atSeconds, WHEEL);
+        float d5 = outline(q - FIRST, 0.250, 60.0, atFirst, WHEEL);
+        float d6 = outline(q - SECOND, 0.041667, 10.0, atSecond, PINION);
+        float d7 = outline(q - BARREL, 0.240, 48.0, atBarrel, DRUM);
+        float d8 = outline(q - HOUR, 0.360, 72.0, atHour, WHEEL);
+        float d9 = outline(q - FIRST, 0.060, 12.0, atFirst, PINION);
+        float top = 0.0;
+        if (d0 < -px) top = 0.0;
+        if (d1 < -px) top = 1.0;
+        if (d2 < -px) top = 2.0;
+        if (d3 < -px) top = 3.0;
+        if (d4 < -px) top = 4.0;
+        if (d5 < -px) top = 5.0;
+        if (d6 < -px) top = 6.0;
+        if (d7 < -px) top = 7.0;
+        if (d8 < -px) top = 8.0;
+        if (d9 < -px) top = 9.0;
+
+        // On a light theme the metal is paler.
+        float pale = 1.0 - dark;
+        float gain = 1.0 + 0.60 * pale;
+        float3 brass = mix(float3(0.93, 0.73, 0.38), float3(1.0, 0.87, 0.62), 0.40 * pale) * gain;
+        float3 straw = mix(float3(0.95, 0.76, 0.46), float3(1.0, 0.92, 0.76), 0.40 * pale) * gain;
+        float3 rose = mix(float3(0.92, 0.62, 0.36), float3(1.0, 0.84, 0.68), 0.40 * pale) * gain;
+        float3 iron = float3(0.70, 0.71, 0.76) * gain;
+        float3 blued = mix(float3(0.40, 0.60, 1.10), float3(0.48, 0.70, 1.16), pale);
+
+        float4 c = float4(felt, 0.0);
+        if (top < 0.5) c = lay(c, d0, q, THIRD, 0.150, 48.0, atThird, 0.018, WHEEL, rose, blued, light, lamp, px);
+        if (top < 1.5) c = lay(c, d1, q, SECONDS, 0.0375, 12.0, atSeconds, 0.018, PINION, iron, blued, light, lamp, px);
+        if (top < 2.5) c = lay(c, d2, q, SECOND, 0.190, 50.0, atSecond, 0.036, WHEEL, brass, blued, light, lamp, px);
+        if (top < 3.5) c = lay(c, d3, q, THIRD, 0.038, 10.0, atThird, 0.036, PINION, iron, blued, light, lamp, px);
+        if (top < 4.5) c = lay(c, d4, q, SECONDS, 0.130, 30.0, atSeconds, 0.050, WHEEL, straw, blued, light, lamp, px);
+        if (top < 5.5) c = lay(c, d5, q, FIRST, 0.250, 60.0, atFirst, 0.060, WHEEL, straw, blued, light, lamp, px);
+        if (top < 6.5) c = lay(c, d6, q, SECOND, 0.041667, 10.0, atSecond, 0.060, PINION, iron, blued, light, lamp, px);
+        if (top < 7.5) c = lay(c, d7, q, BARREL, 0.240, 48.0, atBarrel, 0.085, DRUM, rose, blued, light, lamp, px);
+        if (top < 8.5) c = lay(c, d8, q, HOUR, 0.360, 72.0, atHour, 0.085, WHEEL, brass, blued, light, lamp, px);
+        c = lay(c, d9, q, FIRST, 0.060, 12.0, atFirst, 0.085, PINION, iron, blued, light, lamp, px);
+        color = c.rgb;
+
+        // The two hands: enamel in the accent's color, in a dark bed.
+        float2 v = q - HOUR;
+        float at = 1.0;
+        if (dot(v, v) < 0.15) {
+            at = hand(turned(v, atHour), 0.075, 0.345, 0.0165);
+        } else {
+            v = q - SECONDS;
+            if (dot(v, v) < 0.02) at = hand(turned(v, atSeconds), 0.022, 0.121, 0.0075);
+        }
+        if (at < 0.03) {
+            float3 enamel = dark > 0.5 ? mix(float3(accent.rgb), float3(1.0, 0.98, 0.94), 0.62) : float3(accent.rgb) * 0.82;
+            mark = clamp(0.5 - at / px, 0.0, 1.0);
+            color *= 1.0 - 0.75 * (1.0 - smoothstep(0.0, 0.006, at));
+            color = mix(color, enamel * (0.86 + 0.14 * smoothstep(-0.010, 0.0, -at - 0.004)), mark);
+            color += float3(accent.rgb) * 0.14 * dark * exp(-max(at, 0.0) * 110.0) * (1.0 - mark);
+        }
+    }
+
+    if (wallpaper < 0.5) {
+        // Behind text the metal keeps its shapes but not its contrast, and the hands a little more of it. It
+        // is never bright under light text or dark under dark text, and it sinks into the page lower down.
+        float3 back = float3(bg.rgb);
+        float3 over = (color - felt) * mix(mix(0.36, 0.40, dark), 0.60, mark);
+        float l = max(dot(over, float3(0.30, 0.59, 0.11)), 0.0);
+        color = max(back + over / (1.0 + 1.5 * l * dark), 0.0);
+        color += (felt - back) * 0.5;
+        // Fades to the very page below, so no edge shows where the scene ends.
+        amount *= 1.0 - ground(y);
+    }
+    // Dither, so the long gradients have no bands.
+    color += (hash2(xy) - 0.5) / 255.0;
+    return half4(float4(mix(under.rgb, clamp(color, 0.0, 1.0), amount), mix(under.a, 1.0, amount)));
+}
