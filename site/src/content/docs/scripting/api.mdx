@@ -4569,6 +4569,7 @@ A feed is returned as `{ title, link, icon, items }`. Each item is
   in seconds. `comments` is the comment count, where the feed gives one.
 - An item without a title takes the start of its text (a Mastodon post).
 - Each of them is nil (null in JavaScript) when the feed gave none.
+- `items` has the feed's first 300 items at most, and `summary` is cut at 280 characters.
 
 `rss.fetch` and `rss.fresh` raise an error when the HTTP request fails. To show a friendly message,
 wrap them in `pcall` / `try`.
@@ -4585,8 +4586,7 @@ Parses feed XML that you already have. It is synchronous in both languages.
 
 Works like `rss.fetch`, but returns only the items this plugin hasn't seen before.
 
-- Items are matched by their id. Kolahal remembers the last 500 ids for each URL. For a longer feed
-  it remembers more: the feed's item count plus 100.
+- Items are matched by their id. Kolahal remembers the last 500 ids for each URL.
 - Items are marked as seen only **if the run succeeds**. So if a plugin fails halfway, it gets the
   same items next time.
 

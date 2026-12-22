@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:53]
+// LAST_UPDATED: [2026-12-22 Tue 13:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -674,14 +674,9 @@ class HostApi(
             val seen = (pendingSeen[key] ?: readSeen(key)).map(::redact)
             val seenSet = seen.toHashSet()
             feed.items.filter { redact(it.id) !in seenSet }.also { fresh ->
-                // Never forget an id that the feed still lists. Otherwise a feed longer than MAX_SEEN would
-                // push its own old items out and report them as new on the next run.
-                pendingSeen[key] = (fresh.map { redact(it.id) } + seen).take(
-                    maxOf(
-                        MAX_SEEN,
-                        feed.items.size + 100
-                    )
-                )
+                // MAX_SEEN is well over the most items a feed is read to (RssParser.MAX_ITEMS), so a feed's own old
+                // items aren't pushed out and reported as new on the next run.
+                pendingSeen[key] = (fresh.map { redact(it.id) } + seen).take(MAX_SEEN)
             }
         }
         return feed.copy(items = fresh).toMap()
