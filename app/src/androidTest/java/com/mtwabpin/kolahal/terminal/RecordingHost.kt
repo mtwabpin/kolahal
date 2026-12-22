@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-24 Tue 23:23]
+// LAST_UPDATED: [2026-12-22 Tue 13:50]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -30,13 +30,26 @@ internal class RecordingHost : ScriptActions.Host {
     var commandList: List<Script>? = null
         private set
 
-    override fun io(block: suspend () -> Unit) = runBlocking { block() }
+    /** Whether the work running now is on the serial command queue, where nothing may wait for the network. */
+    @Volatile
+    var onQueue = false
+        private set
 
-    override fun fileOp(label: String, block: suspend () -> Unit) {
-        runBlocking {
-            runCatching { block() }.onFailure {
-                failures += label to (it.message ?: it.javaClass.simpleName)
-            }
+    override fun io(block: suspend () -> Unit) = running(queue = true, block)
+
+    override fun fileOp(label: String, block: suspend () -> Unit) = running(queue = false) {
+        runCatching { block() }.onFailure {
+            failures += label to (it.message ?: it.javaClass.simpleName)
+        }
+    }
+
+    private fun running(queue: Boolean, block: suspend () -> Unit) {
+        val before = onQueue
+        onQueue = queue
+        try {
+            runBlocking { block() }
+        } finally {
+            onQueue = before
         }
     }
 

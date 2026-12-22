@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 16:11]
+// LAST_UPDATED: [2026-12-22 Tue 13:50]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -604,14 +604,17 @@ class ScriptActions(
         io {
             if (!scriptCatalog.add(source)) return@io notice("${source.name} is a source already")
             _shared.value = SharedScripts(scriptCatalog.kept()).copy(loading = true)
-            val read = scriptCatalog.listing(source)
-            _shared.value =
-                SharedScripts(scriptCatalog.kept().map { if (it.source == source) read else it })
-            notice(
-                if (read.error != null) "Added ${source.name}\nCan't read it: ${read.error}"
-                else "Added ${source.name}\n${ScriptSources.scriptCount(read.entries.size).replaceFirstChar { it.uppercase() }}",
-                error = read.error != null,
-            )
+            // Reading it uses the network, so it runs outside the serial command queue: commands don't wait for a slow site.
+            fileOp("add source") {
+                val read = scriptCatalog.listing(source)
+                _shared.value =
+                    SharedScripts(scriptCatalog.kept().map { if (it.source == source) read else it })
+                notice(
+                    if (read.error != null) "Added ${source.name}\nCan't read it: ${read.error}"
+                    else "Added ${source.name}\n${ScriptSources.scriptCount(read.entries.size).replaceFirstChar { it.uppercase() }}",
+                    error = read.error != null,
+                )
+            }
         }
     }
 

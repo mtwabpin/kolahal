@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:56]
+// LAST_UPDATED: [2026-12-22 Tue 13:50]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -25,6 +25,7 @@ import com.mtwabpin.kolahal.script.ScriptCatalog
 import com.mtwabpin.kolahal.script.ScriptLibrary
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.script.ScriptScheduler
+import com.mtwabpin.kolahal.script.ScriptSources
 import com.mtwabpin.kolahal.script.ScriptTemplates
 import com.mtwabpin.kolahal.waitUntil
 import kotlinx.coroutines.CoroutineScope
@@ -579,6 +580,24 @@ class ScriptActionsTest {
         assertEquals(emptyList<Any>(), shared.failed)
         assertEquals(listOf("sa-shared"), shared.entries.map { it.name })
         assertEquals("Shared test", shared.entries.single().title)
+    }
+
+    private val added = (ScriptSources.parse("saowner/plugins") as ScriptSources.Parsed.Ok).source
+
+    /** A source's list comes over the network, so adding one reads it off the queue the commands run on. */
+    @Test
+    fun aSourceIsReadOffTheCommandQueue() {
+        val queued = java.util.concurrent.CopyOnWriteArrayList<Boolean>()
+        ScriptCatalog.reader = { queued += host.onQueue; catalog("sa-shared", sha = "a".repeat(64)).toByteArray() }
+        try {
+            actions.addSource(added)
+            assertEquals(RecordingHost.Notice("Added saowner/plugins\n1 plugin", false), host.lastNotice())
+            assertEquals(listOf(false), queued.toList())
+            assertFalse(actions.sharedScripts.value.loading)
+        } finally {
+            ScriptCatalog.reader = null
+            ScriptCatalog(context).remove(added.name)
+        }
     }
 
     /**
