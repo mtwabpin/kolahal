@@ -179,7 +179,8 @@ float3 brass(float3 p, float3 n, float4 lamp, float top, float3 amb, float3 alb,
     float lit = mix(0.55, 1.0, seen(p.y, length(p.xz - float2(lamp.x, CZ)), top)) * lamp.z * CZ * CZ / d2;
     float3 r = 2.0 * dot(v, n) * n - v;
     float3 shows = mirror(p, r, lamp, top, amb, wallC, woodC, waxC, warm);
-    float fres = 0.55 + 0.45 * pow(1.0 - max(dot(n, v), 0.0), 3.0);
+    // v is a hair longer than 1, and a power of a number below 0 is undefined.
+    float fres = 0.55 + 0.45 * pow(clamp(1.0 - dot(n, v), 0.0, 1.0), 3.0);
     // Brass is not a perfect mirror: the flame's glint spreads a little, and the lit room around gives it a glow.
     float sheen = pow(max(dot(n, normalize(l + v)), 0.0), 24.0) * max(lit, 0.12 * lamp.z);
     return alb * (amb * 0.30 + warm * (lit * max(dot(n, l), 0.0) * 0.5 + 0.05 * lamp.z)) + mix(alb, float3(1.0), 0.2) * shows * fres
@@ -337,7 +338,8 @@ half4 main(float2 xy) {
         seam = 1.0 - smoothstep(0.0, 0.0012 + 1.5 * px / SLANT, (0.5 - abs(fract(plank) - 0.5)) * 0.24);
         float wander = 1.5 * sin(q.x * 3.1 + floor(plank) * 7.0) + 0.8 * sin(q.x * 7.3 + floor(plank) * 3.0);
         float grain = noise1(P.z * 70.0 + wander + q.x * 0.8);
-        float fine = 0.5 + 0.5 * sin(P.z * 1900.0 + wander * 4.0 + grain * 9.0);
+        // The finest grain fades out where its lines are too close for the screen's rows, which would show false bands.
+        float fine = 0.5 + 0.5 * sin(P.z * 700.0 + wander * 4.0 + grain * 9.0) * (1.0 - smoothstep(1.0, 2.2, 700.0 * px / SLANT));
         alb = woodC * (0.84 + 0.18 * grain + 0.06 * fine + 0.08 * hash(floor(plank))) * (1.0 - 0.18 * seam);
         alb *= (0.80 + 0.20 * smoothstep(0.0, 0.05, P.z)) * (1.0 + 0.25 * (1.0 - smoothstep(0.0, 2.5 * px, y - WALL - px)));
     }
