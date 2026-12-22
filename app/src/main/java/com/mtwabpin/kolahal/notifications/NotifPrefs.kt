@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-21 Sat 14:05]
+// LAST_UPDATED: [2026-12-22 Tue 13:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.notifications
 
@@ -6,6 +6,7 @@ import android.content.Context
 import androidx.core.content.edit
 import com.mtwabpin.kolahal.data.Singleton
 import com.mtwabpin.kolahal.data.Stores
+import com.mtwabpin.kolahal.data.readOrNull
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -17,11 +18,11 @@ import kotlinx.coroutines.flow.asStateFlow
 class NotifPrefs private constructor(context: Context) {
     private val prefs = Stores.NOTIF_PREFS.open(context)
 
-    private val _muted = MutableStateFlow(prefs.getStringSet(KEY_MUTED, emptySet())!!.toSet())
+    private val _muted = MutableStateFlow(prefs.readOrNull { getStringSet(KEY_MUTED, null) }.orEmpty().toSet())
     val muted: StateFlow<Set<String>> = _muted.asStateFlow()
 
     var logToTerminal: Boolean
-        get() = prefs.getBoolean(KEY_LOG, true)
+        get() = prefs.readOrNull { getBoolean(KEY_LOG, true) } ?: true
         set(value) = prefs.edit { putBoolean(KEY_LOG, value) }
 
     fun isMuted(pkg: String): Boolean = pkg in _muted.value

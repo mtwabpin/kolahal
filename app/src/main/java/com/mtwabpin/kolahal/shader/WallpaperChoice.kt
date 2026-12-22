@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-25 Wed 02:07]
+// LAST_UPDATED: [2026-12-22 Tue 13:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -10,6 +10,7 @@ import android.os.Build
 import android.service.wallpaper.WallpaperService
 import androidx.core.content.edit
 import com.mtwabpin.kolahal.data.Stores
+import com.mtwabpin.kolahal.data.readOrNull
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -33,7 +34,7 @@ object WallpaperChoice {
     val supported: Boolean get() = Build.VERSION.SDK_INT >= Shaders.MIN_SDK
 
     fun load(context: Context) {
-        _name.value = Stores.WALLPAPER_SHADER.open(context).getString(KEY, null)
+        _name.value = Stores.WALLPAPER_SHADER.open(context).readOrNull { getString(KEY, null) }
     }
 
     fun set(context: Context, name: String?) {

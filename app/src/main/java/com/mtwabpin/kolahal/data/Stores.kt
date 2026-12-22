@@ -1,9 +1,20 @@
-// LAST_UPDATED: [2026-12-14 Mon 12:56]
+// LAST_UPDATED: [2026-12-22 Tue 13:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
 import android.content.Context
 import android.content.SharedPreferences
+
+/**
+ * The value that [read] gets from the file, or null when what is stored there is of another kind: Android throws then.
+ * Only an edited backup brings such a value, onto a phone that didn't have the key yet ([FullBackup] leaves it out
+ * of the others), and one bad value must not stop what reads the whole file, such as the app list.
+ */
+internal fun <T> SharedPreferences.readOrNull(read: SharedPreferences.() -> T?): T? = try {
+    read()
+} catch (_: ClassCastException) {
+    null
+}
 
 /**
  * Every preferences file and key-value scope Kolahal keeps, and where each one travels. Code opens a

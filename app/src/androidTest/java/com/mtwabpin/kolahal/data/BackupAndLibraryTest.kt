@@ -1294,6 +1294,30 @@ class BackupAndLibraryTest {
         }
     }
 
+    /**
+     * On a new phone, which has no such key yet, a value of another kind comes in. It reads as not set: the app list
+     * and home read every app's flag and name at each load.
+     */
+    @Test
+    fun anAppsValueOfAnotherKindReadsAsNotSet() {
+        val apps = Stores.APPS.open(context)
+        val key = "com.example.bkkind/.Main#0"
+        val pinned = apps.getString(AppPrefs.PINNED, null)
+        try {
+            apps.edit().putString("hidden:$key", "true").putBoolean("label:$key", true).putBoolean(AppPrefs.PINNED, true).commit()
+            assertFalse(prefs.isHidden(key))
+            assertFalse(key in prefs.hiddenKeys())
+            assertNull(prefs.label(key))
+            assertEquals(emptyList<String>(), prefs.pinned())
+            // Set again, it is of the right kind.
+            prefs.setHidden(key, true)
+            assertTrue(prefs.isHidden(key))
+            assertTrue(key in prefs.hiddenKeys())
+        } finally {
+            apps.edit().remove("hidden:$key").remove("label:$key").putString(AppPrefs.PINNED, pinned).commit()
+        }
+    }
+
     /** The boot `@on boot` last fired for is this phone's: restored, an older one would read as a new boot. */
     @Test
     fun theLastBootStaysOutOfBackups() {

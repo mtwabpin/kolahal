@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 14:08]
+// LAST_UPDATED: [2026-12-22 Tue 13:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.apps
 
@@ -7,6 +7,7 @@ import androidx.core.content.edit
 import com.mtwabpin.kolahal.apps.AppPrefs.Companion.HALF_LIFE_DAYS
 import com.mtwabpin.kolahal.data.Singleton
 import com.mtwabpin.kolahal.data.Stores
+import com.mtwabpin.kolahal.data.readOrNull
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -60,14 +61,14 @@ class AppPrefs private constructor(context: Context) {
 
     // ---- hidden / labels ------------------------------------------------------------------
 
-    fun isHidden(key: String) = apps.getBoolean("hidden:$key", false)
+    fun isHidden(key: String) = apps.readOrNull { getBoolean("hidden:$key", false) } == true
 
     fun setHidden(key: String, hidden: Boolean) {
         apps.edit { if (hidden) putBoolean("hidden:$key", true) else remove("hidden:$key") }
         _version.update { it + 1 }
     }
 
-    fun label(key: String): String? = apps.getString("label:$key", null)
+    fun label(key: String): String? = apps.readOrNull { getString("label:$key", null) }
 
     fun setLabel(key: String, label: String?) {
         apps.edit {
@@ -80,7 +81,7 @@ class AppPrefs private constructor(context: Context) {
     }
 
     fun hiddenKeys(): List<String> =
-        apps.all.keys.filter { it.startsWith("hidden:") }.map { it.removePrefix("hidden:") }
+        apps.all.filter { (k, v) -> k.startsWith("hidden:") && v == true }.keys.map { it.removePrefix("hidden:") }
             .sorted()
 
     fun labels(): Map<String, String> = apps.all.mapNotNull { (k, v) ->
@@ -90,7 +91,7 @@ class AppPrefs private constructor(context: Context) {
     // ---- favorites ------------------------------------------------------------------------
 
     /** Pinned app keys in the user's order. They show first in the idle suggestion strip. */
-    fun pinned(): List<String> = parsePinned(apps.getString(PINNED, null))
+    fun pinned(): List<String> = parsePinned(apps.readOrNull { getString(PINNED, null) })
 
     fun setPinned(key: String, pinned: Boolean) {
         val list = pinned().filter { it != key }.let { if (pinned) it + key else it }
