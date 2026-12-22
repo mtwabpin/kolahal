@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:04]
+// LAST_UPDATED: [2026-12-22 Tue 13:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -6,6 +6,7 @@ import android.content.Context
 import android.net.Uri
 import com.mtwabpin.kolahal.apps.AppRepository
 import com.mtwabpin.kolahal.data.Backup
+import com.mtwabpin.kolahal.terminal.commands.reason
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -29,7 +30,16 @@ class BackupActions(
     fun importBackup(uri: Uri?) {
         if (uri == null) return
         fileOp("import") {
-            val r = Backup(context).import(uri)
+            val r = try {
+                Backup(context).import(uri)
+            } catch (e: Backup.StoppedPartway) {
+                host.notice(
+                    "Import stopped partway, restarting\n${e.reason()}\nSome of what was here is replaced\nImport the file again to finish",
+                    error = true,
+                )
+                com.mtwabpin.kolahal.LauncherApp.restart(context, afterMs = 2_000)
+                return@fileOp
+            }
             AppRepository.get(context).refresh()
             scripts.refreshScriptCaches()
             fun count(n: Int, one: String, many: String = one + "s") =

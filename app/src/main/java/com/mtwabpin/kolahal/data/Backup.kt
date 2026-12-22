@@ -153,6 +153,12 @@ class Backup(private val context: Context) {
     /** A backup bigger than an import accepts. A smaller log or fewer shader photos fix it; another folder doesn't. */
     class TooBig(message: String) : IllegalStateException(message)
 
+    /**
+     * A restore that failed after it began to replace what is on the phone: some of it is the file's now, and what is
+     * kept in memory no longer fits it. The app must start again.
+     */
+    class StoppedPartway(cause: Throwable) : Exception(cause.message ?: cause.javaClass.simpleName, cause)
+
     data class Result(
         val settings: Int,
         val aliases: Int,
@@ -173,11 +179,23 @@ class Backup(private val context: Context) {
         val shaders: Int = 0,
     )
 
+    /** Imports the file at [uri]. Throws [StoppedPartway] when it fails after a full restore began. */
     fun import(uri: Uri): Result {
         val text = Files.readText(context, uri, Files.MAX_BACKUP_BYTES)
         val root =
             Json.parse(text) as? Map<*, *> ?: throw IllegalStateException("not a Kolahal backup")
         if (root["kolahal"] == null) throw IllegalStateException("not a Kolahal backup (missing \"kolahal\")")
+        return try {
+            restore(root)
+        } catch (e: Throwable) {
+            if (root["data"] !is Map<*, *>) throw e
+            // The log's marks may be the file's while its lines aren't, or the other way: none may hide the next lines.
+            runCatching { LogRepository.get(context).let { it.marks.restored(it.maxId()) } }
+            throw StoppedPartway(e)
+        }
+    }
+
+    private fun restore(root: Map<*, *>): Result {
         // A newer format still imports as far as this version understands it: unknown settings, columns and
         // sections are skipped. The result says so, rather than refusing the whole file.
         val newer = ((root["kolahal"] as? Number)?.toInt() ?: 0) > VERSION
@@ -188,7 +206,7 @@ class Backup(private val context: Context) {
 
         // Raw data first, so the readable sections below (which people edit by hand) win.
         val data = root["data"] as? Map<*, *>
-        val restored = data?.let { FullBackup.importRaw(context, it) } ?: 0
+        val restored = data?.let { FullBackup.importRaw(context, it, skipped) } ?: 0
 
         // Themes before settings, because `theme.name` may name one of them.
         (root["themes"] as? Map<*, *>)?.forEach { (name, roles) ->

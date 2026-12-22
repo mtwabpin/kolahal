@@ -1183,6 +1183,60 @@ class BackupAndLibraryTest {
     }
 
     /**
+     * A row its table refuses (only an edited file has one: an item whose feed was taken out, a note without its text)
+     * is left out, and the import says so. Everything else comes back.
+     */
+    @Test
+    fun rowsThatDontFitAreLeftOut() {
+        val db = Db.get(context).writableDatabase
+        fun notes() = db.rawQuery("SELECT text FROM notes WHERE text LIKE 'bknote-%'", null).use { c ->
+            buildList { while (c.moveToNext()) add(c.getString(0)) }
+        }
+        val feeds = com.mtwabpin.kolahal.feeds.FeedRepository.get(context)
+        val feed = feeds.add("https://example.com/bk-feed-orphan.xml")
+        val now = System.currentTimeMillis()
+        try {
+            @Suppress("UNCHECKED_CAST") val data = FullBackup.export(context).toMutableMap()
+            @Suppress("UNCHECKED_CAST") val tables = (data["tables"] as Map<String, Any?>).toMutableMap()
+            fun item(guid: String, of: Long) =
+                mapOf("feed_id" to of, "guid" to guid, "title" to guid, "fetched_at" to now)
+            tables["items"] = listOf(item("bk-orphan", 987_654_321L), item("bk-kept", feed.id)) + (tables["items"] as List<*>)
+            tables["notes"] = listOf(
+                mapOf("created" to now),
+                mapOf("unknown" to "column"),
+                mapOf("text" to "bknote-kept", "created" to now),
+            ) + (tables["notes"] as List<*>)
+            data["tables"] = tables
+            val skipped = ArrayList<String>()
+            FullBackup.importRaw(context, data, skipped)
+            assertEquals(listOf("2 of the file's notes", "1 of the file's feed items"), skipped)
+            assertEquals(listOf("bknote-kept"), notes())
+            assertEquals(listOf("bk-kept"), feeds.items(feed.id).map { it.guid })
+        } finally {
+            db.delete("notes", "text LIKE 'bknote-%'", null)
+            dropFeeds("bk-feed-orphan")
+        }
+    }
+
+    /** A restore that can't go on (a full disk) says that it stopped partway, so home starts again; a file of settings alone doesn't. */
+    @Test
+    fun aRestoreThatFailsSaysItStoppedPartway() {
+        val db = Db.get(context).writableDatabase
+        val file = File(context.cacheDir, "kolahal-backup-partway.json")
+        com.mtwabpin.kolahal.productivity.NoteStore.get(context).add("bk note")
+        try {
+            Backup(context).export(Uri.fromFile(file))
+            // Any note written now fails, with an error that isn't about the row.
+            db.execSQL("CREATE TEMP TRIGGER bk_fail BEFORE INSERT ON notes BEGIN SELECT abs(-9223372036854775807 - 1); END")
+            val failure = runCatching { Backup(context).import(Uri.fromFile(file)) }.exceptionOrNull()
+            assertTrue("$failure", failure is Backup.StoppedPartway)
+        } finally {
+            db.execSQL("DROP TRIGGER IF EXISTS bk_fail")
+            file.delete()
+        }
+    }
+
+    /**
      * Settings are text. A number or a switch among them (only an edited file has one) is left out
      * of a restore: read as text, it would break home at every start. One that is there anyway
      * reads as not set, and the next start drops it.

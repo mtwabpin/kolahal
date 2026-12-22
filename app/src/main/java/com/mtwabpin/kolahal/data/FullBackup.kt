@@ -5,7 +5,9 @@ package com.mtwabpin.kolahal.data
 import android.content.ContentValues
 import android.content.Context
 import android.database.Cursor
+import android.database.sqlite.SQLiteConstraintException
 import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteDatatypeMismatchException
 import android.util.Base64
 import androidx.core.content.edit
 import androidx.core.database.sqlite.transaction
@@ -39,18 +41,19 @@ object FullBackup {
     /** The preferences files copied as they are ([Stores.Prefs.inBackup]), by name. */
     private val PREFS = Stores.PREFS.filter { it.inBackup }.associateBy { it.name }
 
-    private class Table(val db: (Context) -> SQLiteDatabase, val name: String)
+    /** A table, and [what] its rows are, for what a restore says it skipped. */
+    private class Table(val db: (Context) -> SQLiteDatabase, val name: String, val what: String)
 
     private val TABLES = listOf(
-        Table({ Db.get(it).writableDatabase }, "logs"),
-        Table({ Db.get(it).writableDatabase }, "kv"),
-        Table({ Db.get(it).writableDatabase }, "todos"),
-        Table({ Db.get(it).writableDatabase }, "notes"),
-        Table({ Db.get(it).writableDatabase }, "reminders"),
+        Table({ Db.get(it).writableDatabase }, "logs", "log lines"),
+        Table({ Db.get(it).writableDatabase }, "kv", "stored values"),
+        Table({ Db.get(it).writableDatabase }, "todos", "todos"),
+        Table({ Db.get(it).writableDatabase }, "notes", "notes"),
+        Table({ Db.get(it).writableDatabase }, "reminders", "reminders"),
         // The reminders that went off (Past). A backup made before 1.10 has none: a restore of it keeps this phone's.
-        Table({ Db.get(it).writableDatabase }, com.mtwabpin.kolahal.productivity.ReminderStore.PAST),
-        Table({ FeedDb.get(it).writableDatabase }, "feeds"),
-        Table({ FeedDb.get(it).writableDatabase }, "items"),
+        Table({ Db.get(it).writableDatabase }, com.mtwabpin.kolahal.productivity.ReminderStore.PAST, "past reminders"),
+        Table({ FeedDb.get(it).writableDatabase }, "feeds", "feeds"),
+        Table({ FeedDb.get(it).writableDatabase }, "items", "feed items"),
     )
 
     fun export(context: Context): Map<String, Any?> {
@@ -97,8 +100,11 @@ object FullBackup {
         )
     }
 
-    /** Replaces preferences and tables with the backup's. Returns how many rows were restored. */
-    fun importRaw(context: Context, data: Map<*, *>): Int {
+    /**
+     * Replaces preferences and tables with the backup's. Returns how many rows were restored. A row that its
+     * table doesn't take is left out, and [skipped] says how many there were.
+     */
+    fun importRaw(context: Context, data: Map<*, *>, skipped: MutableList<String> = ArrayList()): Int {
         var rows = 0
         val tables = data["tables"] as? Map<*, *>
         // A mark changed just before (leaving home) must not reach the database after the backup's.
@@ -114,6 +120,7 @@ object FullBackup {
                         .let { s -> s.startsWith(Stores.SECRET_PREFIX) || s.startsWith(Stores.SCRIPT_PREFIX) || s in Stores.THIS_PHONE }
                 } ?: continue
             val db = t.db(context)
+            var refused = 0
             db.transaction {
                 if (t.name == "kv") {
                     // Keep this device's script stores (attached again by name afterwards) and script secrets.
@@ -146,17 +153,12 @@ object FullBackup {
                     // A value too big to read back would break home for good: every row must fit the 2 MB
                     // window a query reads through. Kolahal never writes such a value, so only an edited file has one.
                     if (oversized(t.name, clean)) continue
-                    if (db.insertWithOnConflict(
-                            t.name,
-                            null,
-                            values(clean, columns),
-                            SQLiteDatabase.CONFLICT_REPLACE
-                        ) != -1L
-                    ) rows++
+                    if (insert(db, t.name, values(clean, columns))) rows++ else refused++
                 }
                 // A backup made before todos had places (1.2) puts them in the order they were made.
                 if (t.name == "todos") Db.placeTodos(db)
             }
+            if (refused > 0) skipped += "$refused of the file's ${t.what}"
         }
         (data["prefs"] as? Map<*, *>)?.forEach { (file, entries) ->
             if (file !is String || file !in PREFS || entries !is Map<*, *>) return@forEach
@@ -179,6 +181,18 @@ object FullBackup {
         // The same clean-up as after an update, in case an older file holds what a limit now refuses.
         runCatching { KvStore.repairOversized(context) }
         return rows
+    }
+
+    /**
+     * Adds a row from a file. False for one that [table] refuses, which only an edited file has: without a value it
+     * must have, or an item of a feed that isn't in the file. Any other failure (a full disk) is thrown on.
+     */
+    private fun insert(db: SQLiteDatabase, table: String, row: ContentValues): Boolean = try {
+        row.size() > 0 && db.insertWithOnConflict(table, null, row, SQLiteDatabase.CONFLICT_REPLACE) != -1L
+    } catch (_: SQLiteConstraintException) {
+        false
+    } catch (_: SQLiteDatatypeMismatchException) {
+        false
     }
 
     /**
