@@ -1,9 +1,12 @@
-// LAST_UPDATED: [2026-11-25 Wed 15:59]
+// LAST_UPDATED: [2026-12-22 Tue 22:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.sourceFile
+import com.mtwabpin.kolahal.widgets.PageParser
+import com.mtwabpin.kolahal.widgets.WidgetField
+import com.mtwabpin.kolahal.widgets.WidgetFields
 import com.mtwabpin.kolahal.widgets.WidgetKind
 import com.mtwabpin.kolahal.widgets.WidgetParser
 import org.junit.Assert.assertEquals
@@ -140,48 +143,135 @@ class ApiDocsTest {
         }
     }
 
-    /**
-     * The reference's text for `widget.show` names every field the parser reads, and every word a
-     * field takes ([WidgetParser.fieldsOf], [WidgetParser.choicesOf]). A kind's fields are in its own
-     * part ("stat: value, label, …."). The common fields, a tap's and `shape`'s words are in the part
-     * before the kinds or the one after them ("Every kind: …").
-     */
+    /** The names [fields] are listed by, without their path and arguments: `items.title` is title, `start(g)` is start. */
+    private fun names(fields: List<ApiDoc.Field>): Set<String> = fields.flatMap { it.name.split(", ") }
+        .map { it.substringBefore('(').substringAfterLast('.') }.toSet()
+
+    /** The entries called [name], one for both languages or one each, all with the same fields. */
+    private fun fieldsOf(name: String): List<ApiDoc.Field> {
+        val lists = ApiDocs.all.filter { it.name == name }.map { it.fields }
+        assertTrue("no $name", lists.isNotEmpty())
+        assertEquals("$name differs between the languages", 1, lists.distinct().size)
+        return lists.first()
+    }
+
+    private fun assertListed(name: String, options: Collection<String>) {
+        assertTrue("no options read for $name", options.isNotEmpty())
+        assertEquals("missing in $name", emptyList<String>(), options - names(fieldsOf(name)))
+    }
+
+    /** The words in quotes in the list called [name] in [file]: `val OPTIONS = listOf("id", "args")`. */
+    private fun listIn(file: String, name: String): List<String> {
+        val list = Regex("val $name\\b[^=]*= (?:listOf|setOf)\\(([^)]*)\\)").find(source(file).joinToString("\n"))
+        assertTrue("no $name in $file", list != null)
+        return Regex("\"(\\w+)\"").findAll(list!!.groupValues[1]).map { it.groupValues[1] }.toList()
+    }
+
+    /** Every option an engine takes is in its entry's fields. Those with a list that isn't public are read from the source. */
     @Test
-    fun widgetShowNamesEveryFieldTheParserReads() {
-        val doc = ApiDocs.find("widget.show", ScriptLang.LUA)!!.doc
-        assertEquals(doc, ApiDocs.find("widget.show", ScriptLang.JS)!!.doc)
-        val kinds = WidgetKind.forScripts
-        val starts = kinds.map { kind ->
-            doc.indexOf(". ${kind.id}: ").also { assertTrue("no part for ${kind.id}: $doc", it >= 0) }
+    fun everyOptionTheEnginesTakeIsAField() {
+        assertListed("log", HostApi.ACTION_FIELDS)
+        val ctx = Regex("val SCRIPT_CTX = setOf\\(([^)]*)\\)").find(source("HostApi.kt").joinToString("\n"))!!.groupValues[1]
+        val keys = Regex("LogContext\\.(\\w+)").findAll(ctx).map { it.groupValues[1].lowercase() }.toList()
+        assertListed("log", keys + "actions")
+        assertListed("status", listIn("HostApi.kt", "STATUS_OPTIONS"))
+        assertListed("schedule.at", listIn("PlannedRuns.kt", "OPTIONS"))
+        assertListed(
+            "http.request",
+            source("HostApi.kt").flatMap { line -> Regex("\\bopts\\[\"(\\w+)\"]").findAll(line).map { it.groupValues[1] } }.distinct()
+                .filter { it !in listIn("HostApi.kt", "STATUS_OPTIONS") },
+        )
+        assertListed("page.show", PageParser.FIELDS + PageParser.BUTTON_FIELDS + PageParser.VIEW_FIELDS + PageParser.TURN_FIELDS + "size")
+        assertListed("tty.screen", listOf("fps", "title") + ScreenSession.Spec.FUNCTIONS + ScreenDrawing.CALLS + listOf("cols", "rows"))
+        val style = fieldsOf("tty.screen").single { it.name == "style" }.doc
+        for (flag in ScreenFrame.FLAGS.keys + setOf("color", "bg")) assertTrue("$flag: $style", Regex("\\b$flag\\b").containsMatchIn(style))
+    }
+
+    /** What stands in braces in [signature]: the options a call takes and the fields it gives. */
+    private fun inBraces(signature: String): List<String> {
+        var depth = 0
+        val inside = StringBuilder()
+        for (c in signature) {
+            if (c == '}') depth--
+            inside.append(if (depth > 0 || c == '{') c else ' ')
+            if (c == '{') depth++
         }
-        val every = doc.indexOf("Every kind:")
-        assertTrue("no part for every kind: $doc", every > starts.last())
-        assertEquals("the kinds are out of order", starts.sorted(), starts)
-        val common = doc.take(starts.first()) + " " + doc.substring(every)
-        fun names(text: String, word: String) = Regex("\\b${Regex.escape(word)}\\b").containsMatchIn(text)
+        return Regex("\\w+").findAll(inside).map { it.value }.toList()
+    }
+
+    /** Every name in a signature's braces is explained in the entry's fields. */
+    @Test
+    fun everyNameInASignatureIsAField() {
+        // These two give what rss.fetch gives, and say so.
+        val like = mapOf("rss.fresh" to "rss.fetch", "rss.parse" to "rss.fetch")
         val missing = mutableListOf<String>()
-        kinds.forEachIndexed { i, kind ->
-            val part = doc.substring(starts[i], starts.getOrElse(i + 1) { every })
-            for (field in WidgetParser.fieldsOf(kind)) {
-                if (!names(part, field)) missing += "${kind.id}: $field"
+        for (entry in ApiDocs.all) {
+            like[entry.name]?.let { assertTrue(entry.doc, it in entry.doc) }
+            val fields = like[entry.name]?.let(::fieldsOf) ?: entry.fields
+            val all = fields.joinToString("\n") { "${it.name}: ${it.doc}" }
+            for (name in inBraces(entry.signature)) {
+                if (!Regex("\\b$name\\b").containsMatchIn(all)) missing += "${entry.name}: $name"
             }
-            for ((field, words) in WidgetParser.choicesOf(kind)) for (word in words) {
-                if (!names(if (field == "shape") common else part, word)) missing += "${kind.id}: $field $word"
-            }
-        }
-        for (field in WidgetParser.COMMON_FIELDS + WidgetParser.TAP_FIELDS) {
-            if (!names(common, field)) missing += "every kind: $field"
         }
         assertEquals(emptyList<String>(), missing.distinct())
     }
 
-    /** `allowed(what)` takes every `@uses` item, and its text names them all. */
+    /** An entry's text is one to three sentences: what doesn't fit is a field. Each field has a text, and none is longer. */
     @Test
-    fun allowedNamesEveryUsesItem() {
-        val doc = ApiDocs.find("allowed", ScriptLang.LUA)!!.doc
-        for (item in ScriptMeta.USES) assertTrue(
-            "$item is not in: $doc",
-            Regex("\\b$item\\b").containsMatchIn(doc)
-        )
+    fun noTextIsAWallOfWords() {
+        val texts = ApiDocs.all.map { it.name to it.doc } + ApiDocs.directives.map { "@${it.name}" to it.doc }
+        val lists = ApiDocs.all.map { it.name to it.fields } + ApiDocs.directives.map { "@${it.name}" to it.fields } +
+                WidgetKind.forScripts.map { it.id to ApiDocs.widgetFields(it) + ApiDocs.everyKindFields(it) }
+        val every = texts + lists.flatMap { (name, fields) -> fields.map { "$name ${it.name}" to it.doc } }
+        assertEquals(emptyList<String>(), every.filter { it.second.isBlank() }.map { it.first })
+        assertEquals(emptyList<String>(), every.filter { it.second.length > 240 }.map { "${it.first}: ${it.second.length}" }.distinct())
+        assertEquals(emptyList<String>(), every.filter { '—' in it.second || Regex("\\bscripts?\\b", RegexOption.IGNORE_CASE).containsMatchIn(it.second) }.map { it.first }.distinct())
+        // A field is listed once.
+        assertEquals(emptyList<String>(), lists.filter { (_, fields) -> fields.map { it.name }.let { it != it.distinct() } }.map { it.first }.distinct() - WidgetKind.forScripts.map { it.id }.toSet())
+    }
+
+    /** The fields of [fields] and of the tables they hold, at every level. */
+    private fun withInner(fields: List<WidgetField>): List<WidgetField> = fields + WidgetFields.innerOf(fields)
+
+    /**
+     * A widget's page lists every field its kind's parser reads ([WidgetParser.fieldsOf]), then the
+     * common ones the kind takes, and names every word that a field takes ([WidgetField.choices]).
+     */
+    @Test
+    fun aWidgetsPageListsEveryFieldOfItsKind() {
+        fun lastNames(fields: List<ApiDoc.Field>) = fields.map { it.name.substringAfterLast('.') }.sorted()
+        for (kind in WidgetKind.forScripts) {
+            val own = ApiDocs.widgetFields(kind)
+            val every = ApiDocs.everyKindFields(kind)
+            assertEquals(kind.id, WidgetParser.fieldsOf(kind).sorted(), lastNames(own))
+            assertEquals(kind.id, withInner(WidgetFields.commonOf(kind)).map { it.name }.sorted(), lastNames(every))
+            for ((declared, listed) in listOf(WidgetFields.ownOf(kind) to own, WidgetFields.commonOf(kind) to every)) {
+                for (field in withInner(declared)) for (word in field.choices) assertTrue(
+                    "${kind.id}: ${field.name} $word",
+                    listed.any { it.name.substringAfterLast('.') == field.name && Regex("\\b$word\\b").containsMatchIn(it.doc) }
+                )
+            }
+        }
+    }
+
+    /** `widget.show` lists the fields every kind takes, a tap's too, and sends the reader to the kinds' pages for theirs. */
+    @Test
+    fun widgetShowListsTheCommonFields() {
+        val show = ApiDocs.find("widget.show", ScriptLang.LUA)!!
+        assertEquals(show.doc, ApiDocs.find("widget.show", ScriptLang.JS)!!.doc)
+        assertTrue(show.doc, "on its page in the Widgets tab" in show.doc)
+        val expected = WidgetParser.COMMON_FIELDS.flatMap { name ->
+            listOf(name) + if (name == "tap") WidgetParser.TAP_FIELDS.map { "tap.$it" } else emptyList()
+        }
+        assertEquals(expected, fieldsOf("widget.show").map { it.name })
+    }
+
+    /** `allowed(what)` and `@uses` name every `@uses` item, and `@on` every event. */
+    @Test
+    fun everyAccessAndEventIsNamed() {
+        assertTrue(names(fieldsOf("allowed")).containsAll(ScriptMeta.USES + listOf("internet", "header", "widget")))
+        fun directive(name: String) = ApiDocs.directives.single { it.name == name }.fields.map { it.name }
+        assertEquals(ScriptMeta.USES, directive("uses"))
+        assertEquals(ScriptMeta.EVENTS, directive("on"))
     }
 }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 17:58]
+// LAST_UPDATED: [2026-12-22 Tue 22:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -664,23 +664,14 @@ class ScriptMetaTest {
         // Every kind for scripts is found by its name, and no other is.
         WidgetKind.entries.forEach { assertEquals(it.takeIf { k -> k.script }, WidgetKind.named(it.id)) }
         // The reference lists what a script can write, and no more.
-        val line = ApiDocs.directives.single { it.name == "widget" }.doc
-        assertTrue(
-            line,
-            line.contains(
-                "Kinds: stat text list progress chart countdown buttons toggles clock agenda image versus sky " +
-                        "tiles columns table code terminal choice counter share trip deck."
-            )
+        val line = ApiDocs.directives.single { it.name == "widget" }.fields.single { it.name == "<kind>" }.doc
+        assertEquals(
+            "stat, text, list, progress, chart, countdown, buttons, toggles, clock, agenda, image, versus, sky, " +
+                    "tiles, columns, table, code, terminal, choice, counter, share, trip or deck",
+            line
         )
-        assertFalse(line, line.contains("media"))
-        val show = ApiDocs.all.first { it.name == "widget.show" }.doc
-        WidgetKind.forScripts.forEach {
-            assertTrue(
-                "${it.id} in: $show",
-                show.contains("${it.id}: ")
-            )
-        }
-        assertFalse(show, show.contains("media"))
+        val show = ApiDocs.all.first { it.name == "widget.show" }.fields.single { it.name == "kind" }.doc
+        assertTrue(show, show.startsWith("$line. "))
     }
 
     /** The widgets page item is off until the widget is placed, and nothing asks for it: placing is the user's act. */

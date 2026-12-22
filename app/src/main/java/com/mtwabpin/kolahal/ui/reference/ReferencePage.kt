@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 21:53]
+// LAST_UPDATED: [2026-12-22 Tue 22:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reference
 
@@ -456,7 +456,7 @@ private fun GroupHead(g: ReferenceSearch.Group, onPick: (ApiDoc) -> Unit) {
 }
 
 /**
- * An API entry: its signature and its line, with [words] marked, and its example in [lang]
+ * An API entry: its signature, its line and its fields, with [words] marked, and its example in [lang]
  * ([ApiExamples]). A `fmt` function has its sample's code there, and under it the line that makes,
  * as the log draws it. A tap on the example gives its code to [onExample]; a tap anywhere else, the
  * drawn line too, gives the entry to [onPick].
@@ -483,6 +483,7 @@ private fun EntryRow(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+        FieldList(d.fields, Modifier.padding(top = 6.dp), words)
         (sample?.code(lang) ?: ApiExamples.of(d.name, lang))?.let { code ->
             ExampleCode(code, Modifier.testTag("api-example ${d.name}"), onExample)
         }
@@ -520,7 +521,7 @@ private fun ExampleCode(code: String, modifier: Modifier, onExample: (String) ->
 }
 
 /**
- * A directive: its comment line and what it does, with [words] marked, and the line as a plugin
+ * A directive: its comment line, what it does and the words it takes, with [words] marked, and the line as a plugin
  * has it when that says more. A tap gives the line to [onDirective].
  */
 @Composable
@@ -544,6 +545,7 @@ private fun DirectiveRow(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+        FieldList(d.fields, Modifier.padding(top = 6.dp), words)
         // A line without arguments is its own example.
         if (d.args.isNotEmpty()) Text(
             "$comment ${d.example}",
@@ -773,7 +775,8 @@ private fun Results(
             item { ResultsHead(RefTab.WIDGETS, found.widgets.size) }
             items(found.widgets, key = { "widget ${it.name}" }) { w ->
                 val name = w.heading + (w.variant?.let { " · $it" } ?: "")
-                val line = ReferenceSearch.lineWith(w.code(lang), words) ?: w.line
+                val line = ReferenceSearch.lineWith(w.code(lang), words)
+                    ?: ReferenceSearch.fieldWith(w, words) ?: w.line
                 WidgetExampleRow(w, marked(name, words), marked(line, words)) { onWidget(w) }
             }
         }

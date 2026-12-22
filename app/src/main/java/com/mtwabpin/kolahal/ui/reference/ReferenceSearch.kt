@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 17:58]
+// LAST_UPDATED: [2026-12-22 Tue 22:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reference
 
@@ -66,7 +66,8 @@ internal object ReferenceSearch {
 
     /**
      * Everything in the reference that has every word of [query] ([SearchWords]): an entry's name,
-     * signature or line; a directive's name or line; an example's name, variant or code in [lang]; a
+     * signature, line or fields; a directive's name, line or fields; an example's name, variant or
+     * code in [lang], and for the first example of a kind, the kind's own fields ([ownFields]); a
      * form entry's group, name, code in [lang] or line ([ReferenceForms]); a log example's lines; an
      * icon's name, Kolahal's or a Material Symbol's. A blank query finds nothing.
      */
@@ -83,15 +84,16 @@ internal object ReferenceSearch {
         fun has(vararg texts: String?) = SearchWords.allIn(words, texts.filterNotNull())
         return Results(
             functions = ApiDocs.forLang(lang)
-                .filter { it.kind != ApiDoc.Kind.KEYWORD && has(it.name, it.signature, it.doc) },
-            directives = ApiDocs.directives.filter { has("@${it.name}", it.args, it.doc) },
+                .filter { it.kind != ApiDoc.Kind.KEYWORD && has(it.name, it.signature, it.doc, *texts(it.fields)) },
+            directives = ApiDocs.directives.filter { has("@${it.name}", it.args, it.doc, *texts(it.fields)) },
             widgets = allWidgets.filter {
                 has(
                     it.heading,
                     it.variant,
                     it.title,
                     it.line,
-                    it.code(lang)
+                    it.code(lang),
+                    *texts(ownFields(it)),
                 )
             },
             forms = ReferenceForms.entries.filter { has(it.group, it.name, it.code(lang), it.doc) },
@@ -107,6 +109,25 @@ internal object ReferenceSearch {
             icons = (WidgetIcons.NAMES + MaterialSymbols.all()).filter { has(it) },
         )
     }
+
+    /** The names and the texts of [fields]. */
+    private fun texts(fields: List<ApiDoc.Field>): Array<String> =
+        fields.flatMap { listOf(it.name, it.doc) }.toTypedArray()
+
+    /**
+     * The first example of each kind, by its name, with the fields that are the kind's own
+     * ([ApiDocs.widgetFields]). One example stands for the kind, so a field's name doesn't find all of
+     * its examples and variants. The fields every kind takes are found at `widget.show`.
+     */
+    private val fieldsByExample: Map<String, List<ApiDoc.Field>> =
+        ReferenceExamples.widgets.distinctBy { it.kind }.associate { it.name to ApiDocs.widgetFields(it.kind) }
+
+    /** The fields a search finds [widget] by: its kind's own, for the kind's first example; none for another. */
+    fun ownFields(widget: ReferenceExamples.Widget): List<ApiDoc.Field> = fieldsByExample[widget.name].orEmpty()
+
+    /** The first of [widget]'s fields ([ownFields]) that has one of [words], as "name: text"; null when none has. */
+    fun fieldWith(widget: ReferenceExamples.Widget, words: List<String>): String? =
+        ownFields(widget).firstNotNullOfOrNull { lineWith("${it.name}: ${it.doc}", words) }
 
     /** The first line of [text] that has one of [words], trimmed; null when no line has one. */
     fun lineWith(text: String, words: List<String>): String? =

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 21:01]
+// LAST_UPDATED: [2026-12-22 Tue 22:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reference
 
@@ -125,6 +125,21 @@ class ReferenceStyleTest {
         compose.onNodeWithTag("widget-view buttons").assertExists()
         compose.onNodeWithTag("style buttons GUI").assertDoesNotExist()
         compose.onNodeWithTag("style buttons TTY").assertDoesNotExist()
+    }
+
+    /** Under its code, a widget's page lists its kind's fields, then those every kind takes. */
+    @Test
+    fun aWidgetsPageListsItsFields() {
+        show("gui")
+        tab("Widgets")
+        compose.onNodeWithTag("reference-list").performScrollToNode(hasTestTag("widget-row buttons"))
+        compose.onNodeWithTag("widget-row buttons").performClick()
+        fun field(list: String, name: String) =
+            compose.onNode(hasText(name, substring = true) and hasAnyAncestor(hasTestTag(list)), useUnmergedTree = true)
+        field("fields", "items.label").performScrollTo().assertExists()
+        field("every-kind-fields", "staleAfter").performScrollTo().assertExists()
+        // Buttons take no badge.
+        field("every-kind-fields", "badge").assertDoesNotExist()
     }
 
     /** When home is on the grid, a log example starts on TTY, its lines drawn on the grid. */

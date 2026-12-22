@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 21:53]
+// LAST_UPDATED: [2026-12-22 Tue 22:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reference
 
@@ -70,9 +70,13 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextIndent
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -81,6 +85,8 @@ import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.StyledText
+import com.mtwabpin.kolahal.script.ApiDoc
+import com.mtwabpin.kolahal.script.ApiDocs
 import com.mtwabpin.kolahal.terminal.TimeMode
 import com.mtwabpin.kolahal.ui.BackButton
 import com.mtwabpin.kolahal.ui.MenuPopup
@@ -88,6 +94,7 @@ import com.mtwabpin.kolahal.ui.copyText
 import com.mtwabpin.kolahal.ui.inViewAtOpen
 import com.mtwabpin.kolahal.ui.turned
 import com.mtwabpin.kolahal.ui.home.LogLine
+import com.mtwabpin.kolahal.ui.home.markMatches
 import com.mtwabpin.kolahal.ui.home.rememberLineIndents
 import com.mtwabpin.kolahal.ui.theme.Term
 import com.mtwabpin.kolahal.ui.tty.TtyLinesShown
@@ -234,6 +241,37 @@ private fun CardThumb(ex: ReferenceExamples.Widget) {
     }
 }
 
+/**
+ * The options or fields of an entry, a directive or a kind of widget ([ApiDoc.Field]), one under
+ * another: each its name in the terminal's font, then what it is, with [words] marked. A field that
+ * takes more than one line has the others set in, so the names stand out. Without [fields], nothing.
+ */
+@Composable
+internal fun FieldList(fields: List<ApiDoc.Field>, modifier: Modifier = Modifier, words: List<String> = emptyList()) {
+    if (fields.isEmpty()) return
+    val name = codeStyle().toSpanStyle().copy(color = MaterialTheme.colorScheme.onSurface)
+    val style = MaterialTheme.typography.bodySmall.copy(
+        lineHeight = 18.sp,
+        textIndent = TextIndent(restLine = 12.sp),
+    )
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        fields.forEach { field ->
+            Text(
+                markMatches(fieldText(field, name), words),
+                style = style,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/** A field's line: its name in [name]'s style, and what it is. */
+private fun fieldText(field: ApiDoc.Field, name: SpanStyle): AnnotatedString = buildAnnotatedString {
+    withStyle(name) { append(field.name) }
+    append("  ")
+    append(field.doc)
+}
+
 /** A thin line under a row of the reference, so each row reads as one at a glance. */
 @Composable
 internal fun RowDivider() =
@@ -345,11 +383,13 @@ internal fun LogExampleRow(
 
 /**
  * A widget example's own view: its card, large, and what an author can try on it, each one tap,
- * then its code, with Copy and Insert at the bottom.
+ * then its code and the fields its kind takes, with Copy and Insert at the bottom.
  * - Example: the guide's example and its variants ([ReferenceExamples.variantsOf]), in a dropdown
  *   (there are too many for one row), [variant] chosen first. Only for an example with variants.
  * - Size: the sizes its kind is made for ([com.mtwabpin.kolahal.widgets.WidgetKind.sizes]).
  * - Look: the looks its kind offers ([WidgetLook.offeredFor]).
+ * - Fields: those of the kind ([ApiDocs.widgetFields]); Every kind: those it shares with the others
+ *   ([ApiDocs.everyKindFields]).
  * The card, the code, Copy and Insert follow what is chosen. [onInsert] gets the code; without one
  * (the reference over home) there is only Copy.
  */
@@ -404,6 +444,10 @@ internal fun WidgetExampleView(
             }
             ChoiceLabel("Code")
             CodeBlock(code)
+            ChoiceLabel("Fields")
+            FieldList(remember(ex) { ApiDocs.widgetFields(ex.kind) }, Modifier.testTag("fields"))
+            ChoiceLabel("Every kind")
+            FieldList(remember(ex) { ApiDocs.everyKindFields(ex.kind) }, Modifier.testTag("every-kind-fields"))
             Spacer(Modifier.height(16.dp))
         }
     }
@@ -464,7 +508,7 @@ private fun PreviewFrame(content: @Composable () -> Unit) {
     ) { content() }
 }
 
-/** The name over a row of choices, or over the code. */
+/** The name over a row of choices, over the code or over a list of fields. */
 @Composable
 private fun ChoiceLabel(text: String) {
     Text(

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 21:01]
+// LAST_UPDATED: [2026-12-22 Tue 22:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reference
 
@@ -167,6 +167,38 @@ class ReferenceSearchTest {
         )
         assertNull(ReferenceSearch.lineWith("local a = 1", listOf("store")))
         assertNull(ReferenceSearch.lineWith("local a = 1", listOf("")))
+    }
+
+    /** An entry and a directive are found by their fields' names and texts too. */
+    @Test
+    fun entriesAreFoundByTheirFields() {
+        fun functions(query: String) = ReferenceSearch.find(query, ScriptLang.LUA).functions.map { it.name }
+        assertEquals(listOf("http.request"), functions("contentType"))
+        assertEquals(listOf("tty.screen"), functions("g.box"))
+        assertTrue("page.show" in functions("staleAfter older"))
+        assertTrue("widget.show" in functions("staleAfter toggles"))
+        assertEquals(
+            listOf("on"),
+            ReferenceSearch.find("headset connects", ScriptLang.LUA).directives.map { it.name })
+    }
+
+    /** A widget is found by its kind's own fields, at the kind's first example, whose row then shows the field. */
+    @Test
+    fun aWidgetIsFoundByItsKindsFields() {
+        for (kind in WidgetKind.forScripts) {
+            val first = ReferenceExamples.widgets.first { it.kind == kind }
+            assertEquals(ApiDocs.widgetFields(kind), ReferenceSearch.ownFields(first))
+            for (field in ReferenceSearch.ownFields(first)) assertTrue(
+                "${kind.id}: ${field.name}",
+                first in ReferenceSearch.find(field.name, ScriptLang.LUA).widgets
+            )
+            ReferenceSearch.allWidgets.filter { it.kind == kind && it !== first }
+                .forEach { assertEquals(it.name, emptyList<ApiDoc.Field>(), ReferenceSearch.ownFields(it)) }
+        }
+        val words = listOf("24 h 50")
+        val sky = ReferenceExamples.widgets.first { it.kind == WidgetKind.SKY }
+        assertTrue(ReferenceSearch.fieldWith(sky, words)!!.startsWith("sets: "))
+        assertNull(ReferenceSearch.fieldWith(sky, listOf("zzzz")))
     }
 
     @Test

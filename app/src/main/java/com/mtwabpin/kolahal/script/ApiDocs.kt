@@ -1,15 +1,19 @@
-// LAST_UPDATED: [2026-12-22 Tue 22:03]
+// LAST_UPDATED: [2026-12-22 Tue 22:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
 import com.mtwabpin.kolahal.data.ScriptLang
+import com.mtwabpin.kolahal.data.StatusLines
+import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.termux.Termux
 import com.mtwabpin.kolahal.widgets.PageParser
 import com.mtwabpin.kolahal.widgets.PluginPage
+import com.mtwabpin.kolahal.widgets.WidgetField
 import com.mtwabpin.kolahal.widgets.WidgetFields
 import com.mtwabpin.kolahal.widgets.WidgetKind
 import com.mtwabpin.kolahal.widgets.WidgetParser
 import com.mtwabpin.kolahal.widgets.WidgetSize
+import com.mtwabpin.kolahal.widgets.wordsOf
 import java.util.Locale
 
 /**
@@ -20,10 +24,14 @@ data class ApiDoc(
     /** Full dotted name, e.g. `http.get`. */
     val name: String,
     val signature: String,
+    /** What it does and what it gives back, in one to three sentences. The editor shows it on one line. */
     val doc: String,
     val langs: Set<ScriptLang> = BOTH,
     val kind: Kind = Kind.FUNCTION,
-    /** Its options or fields, listed under [doc]. */
+    /**
+     * Its options, the fields of what it takes and of what it gives back, listed under [doc]. A field of
+     * a field has its path as its name: `actions.label`.
+     */
     val fields: List<Field> = emptyList(),
 ) {
     enum class Kind { FUNCTION, NAMESPACE, VALUE, KEYWORD }
@@ -48,78 +56,214 @@ object ApiDocs {
     private val NS = ApiDoc.Kind.NAMESPACE
     private val VALUE = ApiDoc.Kind.VALUE
 
-    /**
-     * What `widget.show` does, the same words for Lua and JavaScript. The editor shows the start
-     * on one line, so what the call does and returns comes first. Then comes `kind`, which a script
-     * may leave out: the parser ([com.mtwabpin.kolahal.widgets.WidgetParser.parse]) then takes the
-     * kind of the `@widget` line. The fields of each kind come last.
-     */
-    private val WIDGET_SHOW =
-        "Fill this plugin's widget (it needs an @widget line); true when you placed it, false when it was only checked. " +
-                "kind is the card to draw; without it, the kind on the @widget line. The Widgets tab has an example of each kind. " +
-                WidgetKind.forScripts.joinToString(" ") { "${it.id}: ${widgetFields(it)}." } + " " +
-                "Every kind: " + WidgetFields.COMMON.drop(1).joinToString { it.described } + ". " +
-                "An unknown field is an error"
+    private fun f(name: String, doc: String) = ApiDoc.Field(name, doc)
+
+    /** The theme's colors, as a script names them: "accent, link, info, muted, text, good, warn or bad". */
+    private val ROLES = wordsOf(StyledText.ColorRole.entries.map { it.role })
 
     /**
-     * The fields of a [kind] widget, as the reference lists them, from their one declaration
-     * ([WidgetFields]). Only the kinds a script can use are asked for.
+     * The fields of a [kind] widget that are its own, for its page in the reference, from their one
+     * declaration ([WidgetFields.ownOf]). Only the kinds a script can use are asked for.
      */
-    private fun widgetFields(kind: WidgetKind): String =
-        WidgetFields.ownOf(kind).joinToString { it.described }
+    fun widgetFields(kind: WidgetKind): List<ApiDoc.Field> = listed(WidgetFields.ownOf(kind))
 
-    /** What `tty.screen` does, the same words for Lua and JavaScript: the editor shows the start on one line. */
-    private val TTY_SCREEN =
-        "Open a full-screen screen over home once the plugin has run, only when you start it. " +
-                "Give it start(g) or frame(g, t, dt), or both. frame runs fps times a second " +
-                "(0 to ${ScreenSession.MAX_FPS}, ${ScreenSession.DEFAULT_FPS} by default; with 0, only start, key and tap draw); " +
-                "t and dt are milliseconds. key(k) gets each key (\"a\", \"up\", \"down\", \"left\", \"right\", \"enter\", \"space\", \"escape\", " +
-                "\"tab\", \"delete\"), tap(col, row) each tap. resize(g) runs when the size changes, stop() when it closes. " +
-                "A function that returns false closes the screen; without key a key closes it, without tap a tap does, and Back always does. " +
-                "g.cols and g.rows are the size in cells, counted from 0. Draw with g.put(col, row, text, style?), g.fill(col, row, width, height, char?, style?), " +
-                "g.clear(style?), g.box(col, row, width, height, style?) and g.bar(col, row, width, value, style?); style is a color role or " +
-                "{ color, bg, bold, faint, italic, underline, strike, inverse }. Each call has ${ScreenSession.CALL_MS / 1000} s; " +
-                "the screen stays for as long as you leave it open. A plugin with @uses tty is a command, with no timer, event or widget (needs @uses tty)"
+    /** The fields a [kind] widget has as the other kinds do ([WidgetFields.commonOf]), for the same page. */
+    fun everyKindFields(kind: WidgetKind): List<ApiDoc.Field> = listed(WidgetFields.commonOf(kind))
 
     /**
-     * What `page.show` does, the same words for Lua and JavaScript, in the order of the guide's Pages
-     * section: what it does and returns (the editor shows the start on one line), its fields, its
-     * cards, its frame, its taps, a page over a page, and a run that shows none.
+     * [fields] as the reference lists them, each followed by those of the table it holds, with [path]
+     * before their names: `items`, `items.title`. A field that takes one of a few words names them first.
      */
-    private val PAGE_SHOW =
-        "Open this plugin's page in the pages' window once the run ends, only in a run you started; true when it opens, " +
-                "false where none can (its page switched off on its sheet, a typed command or a line's button, a run another plugin started): " +
-                "then write to the log with page.log; gui <name> opens the page. On a timer or an event it is an error. " +
-                "title (needed, ${WidgetParser.MAX_TITLE}), subtitle (${PageParser.MAX_SUBTITLE}: under the title, after the plugin's title), " +
-                "cards (1 to ${PageParser.MAX_CARDS}, top to bottom, each a widget's description with its kind, as widget.show takes it, " +
-                "and size: ${PageParser.SIZES.joinToString { it.id }}; a table takes no size: it is as tall as its rows), buttons (up to ${PageParser.MAX_BUTTONS} { label, icon, args, url, page, form, danger } " +
-                "in one row at the bottom: args runs the plugin, url opens a link), refresh ({ args }: Refresh in the title row and a drag down), " +
-                "staleAfter (seconds, as a card's: an older page says its age, and runs its refresh once as it comes back), " +
-                "previous and next ({ label, args } each: the ends of the row of buttons, and a sideways swipe; with either, " +
-                "buttons holds ${PageParser.MAX_BUTTONS_WITH_TURNS} at most), views (${PageParser.MIN_VIEWS} to ${PageParser.MAX_VIEWS} " +
-                "{ label, args, on } under the title, exactly one with on = true). More cards or buttons is an error, not a cut. " +
-                "On a page a list keeps ${WidgetParser.MAX_PAGE_ITEMS} rows and a text ${WidgetParser.MAX_PAGE_TEXT} characters; " +
-                "a list is as tall as its rows, and a text, a stat and an agenda show all they hold, with size their least height; a card's own title names it, and one without has none. " +
-                "A tap on a button, a card, a row, a menu's entry, a view, previous or next runs the plugin with its args, " +
-                "event.name \"${PluginPages.EVENT}\" and event.label its label (\"${PluginPage.REFRESH}\" for Refresh); " +
-                "a page.show in that run changes the page in place, else the page says the run's first line " +
-                "(a page still loading shows its lines, with Try again). Quick taps count, as on a card. " +
-                "With page = \"plugin\" the run's page opens over this one, and Back returns to the page under it as it was; four at most. " +
-                "A page a widget's tap opened is that widget's: its runs have that widget's options and event.instance. " +
-                "A run that ends after you left Kolahal, or while another page shows, leaves a line to open it"
+    private fun listed(fields: List<WidgetField>, path: String = ""): List<ApiDoc.Field> = fields.flatMap { field ->
+        val words = field.choices.takeIf { it.isNotEmpty() }?.let(::wordsOf)
+        val said = listOfNotNull(words, field.about.ifEmpty { null }).joinToString(". ")
+        listOf(f(path + field.name, said)) + listed(field.inner, "$path${field.name}.")
+    }
 
-    /** What `page.log` does, the same words for Lua and JavaScript: the editor shows the start on one line. */
-    private val PAGE_LOG =
-        "Write the page page.show takes to the log as one line, for where page.show returns false; it never opens a page. " +
-                "The title and subtitle are the line's title; each card follows in the log's form: its title in bold, " +
-                "a stat as big numbers, a list as a table of title, detail and trailing, a table as fmt.table writes it, a chart as its summary, " +
-                "times as Kolahal writes them; buttons with args are the line's buttons. A page page.show refuses is an error here too"
+    // The words below are the same for Lua and JavaScript: a call with an entry for each shares them.
+
+    private const val WIDGET_SHOW =
+        "Fill this plugin's widget, which needs an @widget line. true when you placed it, false when it was only checked. " +
+                "Each kind's own fields are on its page in the Widgets tab. An unknown field is an error"
+
+    /** The fields every kind takes, with every kind's name at `kind`. */
+    private val WIDGET_FIELDS: List<ApiDoc.Field> = listed(WidgetFields.COMMON).map { field ->
+        if (field.name == "kind") f("kind", wordsOf(WidgetKind.forScripts.map { it.id }) + ". " + field.doc) else field
+    }
+
+    private const val TTY_SCREEN =
+        "Open a screen over home, drawn on a grid of cells, once the plugin's code has run. Only when you start it: " +
+                "a plugin with @uses tty is a command, with no timer, event or widget (needs @uses tty)"
+
+    private val SCREEN_FIELDS = listOf(
+        f("fps", "How often frame runs, in times a second: 0 to ${ScreenSession.MAX_FPS}, ${ScreenSession.DEFAULT_FPS} without it. With 0, only start, key and tap draw"),
+        f("title", "What a screen reader says for the screen. Without it, the plugin's name"),
+        f("start(g)", "Runs once, when the screen opens. It needs start, frame or both"),
+        f("frame(g, t, dt)", "Runs for each frame. t is the time since the screen opened, dt since the last frame, in milliseconds"),
+        f("key(k)", "Runs for each key: the character typed, or up, down, left, right, enter, space, escape, tab or delete. Without it, a key closes the screen"),
+        f("tap(col, row)", "Runs for each tap, with its cell. Without it, a tap closes the screen"),
+        f("resize(g)", "Runs when the size of the grid changes"),
+        f("stop()", "Runs when the screen closes"),
+        f("return false", "In any of these functions, closes the screen. Back always closes it; otherwise it stays open. Each call has ${ScreenSession.CALL_MS / 1000} second"),
+        f("g.cols, g.rows", "The size of the grid in cells. Columns and rows count from 0"),
+        f("g.put(col, row, text, style?)", "Writes text from a cell"),
+        f("g.fill(col, row, width, height, char?, style?)", "Fills a rectangle with a character, or with blank cells"),
+        f("g.clear(style?)", "Blanks every cell"),
+        f("g.box(col, row, width, height, style?)", "Draws a frame of lines"),
+        f("g.bar(col, row, width, value, style?)", "Draws a bar, filled to value, from 0 to 1"),
+        f("style", "A color role ($ROLES), or { ${(listOf("color", "bg") + ScreenFrame.FLAGS.keys).joinToString()} }: two color roles, the others true or false"),
+    )
+
+    private const val PAGE_SHOW =
+        "Open this plugin's page when the run ends, only in a run you started. true when it opens, false where it can't: then use page.log. " +
+                "On a timer or an event it is an error. gui <name> opens the page too"
+
+    private val PAGE_FIELDS = listOf(
+        f("title", "Needed. The page's name, up to ${WidgetParser.MAX_TITLE} characters"),
+        f("subtitle", "A line under the title, after the plugin's title, up to ${PageParser.MAX_SUBTITLE} characters"),
+        f("cards", "Needed. 1 to ${PageParser.MAX_CARDS} cards, top to bottom, each with a kind and its fields, as widget.show takes them. A list keeps ${WidgetParser.MAX_PAGE_ITEMS} rows here, a text ${WidgetParser.MAX_PAGE_TEXT} characters"),
+        f("cards.title", "The card's name, shown over it. Without one, the card has none"),
+        f("cards.size", "${wordsOf(PageParser.SIZES.map { it.id })}. A list, a text, a stat and an agenda grow to show all they hold, with the size as their least height. Not on a table, which is as tall as its rows"),
+        f("buttons", "Up to ${PageParser.MAX_BUTTONS} in a row at the bottom, or ${PageParser.MAX_BUTTONS_WITH_TURNS} with previous or next. More is an error, as with cards"),
+        f("buttons.label", "Needed. The button's text, up to ${WidgetParser.MAX_TAP_LABEL} characters"),
+        f("buttons.icon", "An icon's name, or an emoji or a letter"),
+        f("buttons.args", "What the plugin runs again with, up to ${WidgetParser.MAX_ARGS} characters"),
+        f("buttons.url", "In place of args: a web link to open"),
+        f("buttons.page", "plugin, with args: the run's page opens over this one, and Back returns to this one as it was. Up to four at once"),
+        f("buttons.form", "With args: a form to fill in before the run. The Forms tab has its fields"),
+        f("buttons.danger", "true: it removes something, so its form's button is red"),
+        f("refresh", "{ args }: what the plugin runs with for Refresh in the title row, and for a drag down. args may be empty"),
+        f("staleAfter", "How many seconds the page counts as current, ${WidgetParser.MIN_STALE} to ${WidgetParser.MAX_STALE}, an hour without it. An older page says its age, and runs its refresh once when it comes back"),
+        f("previous", "{ label, args }: the first button of the bottom row, and a swipe sideways. Both are needed"),
+        f("next", "{ label, args }: the last button of the bottom row, and a swipe the other way. Both are needed"),
+        f("views", "${PageParser.MIN_VIEWS} to ${PageParser.MAX_VIEWS} choices under the title, such as Today and Weeks"),
+        f("views.label", "Needed. Its text, up to ${PageParser.MAX_VIEW_LABEL} characters"),
+        f("views.args", "Needed. What the plugin runs with to show it"),
+        f("views.on", "true on the one that shows: exactly one"),
+        f("event", "A tap on a button, a card, a row, a menu entry, a view, previous or next runs the plugin with its args: event.name is \"${PluginPages.EVENT}\", event.label what was tapped (\"${PluginPage.REFRESH}\" for Refresh). Quick taps count, as on a card"),
+        f("event.instance", "A page that a widget's tap opened has that widget's options and instance in its runs"),
+        f("page.show", "In the run of a tap, changes the page in place. Without it, the page says the run's first line, or all of its lines with Try again if it was still loading"),
+        f("true", "The page opens. If you left Kolahal or another page shows by then, a line in the log opens it"),
+        f("false", "The page is switched off on the plugin's sheet, or the run came from a typed command, a line's button or another plugin"),
+    )
+
+    private const val PAGE_LOG =
+        "Write the page that page.show takes to the log as one line, for where page.show returns false. " +
+                "It never opens a page. A page that page.show refuses is an error here too"
+
+    private val PAGE_LOG_FIELDS = listOf(
+        f("title, subtitle", "The line's title"),
+        f("cards", "One after the other, each under its title in bold. Times are written as Kolahal writes them"),
+        f("stat", "Big numbers, as fmt.stats"),
+        f("list", "A table of title, detail and trailing"),
+        f("table", "As fmt.table writes it"),
+        f("chart", "Its summary"),
+        f("buttons", "Those with args are the line's buttons"),
+    )
+
+    private val LOG_FIELDS = listOf(
+        f("ctx.url", "A web link. A tap on the line opens it"),
+        f("ctx.copy", "What Copy text copies: a part of what the line shows, or its url. Anything else is dropped"),
+        f("ctx.image", "A web link to a picture, shown under the line"),
+        f("ctx.actions", "Up to ${HostApi.MAX_ACTIONS} buttons under the line. A tap runs this plugin again. Only on the lines of a saved plugin"),
+        f("ctx.actions.label", "Needed. The button's text, up to ${HostApi.MAX_ACTION_LABEL} characters"),
+        f("ctx.actions.args", "What the plugin runs with, up to ${HostApi.MAX_ACTION_ARGS} characters"),
+        f("ctx.actions.form", "With args: a form to fill in before the run. The Forms tab has its fields"),
+        f("ctx.actions.danger", "true: it removes something, so its form's button is red"),
+        f("ctx.actions.style", "button or link. Without it, button"),
+        f("ctx.gap", "true: a small space above the line, to start a new item of a list"),
+        f("ctx.mono", "\"1\": the line keeps the terminal font"),
+        f("line.set(title, body?, ctx?)", "Changes the line in place while the plugin runs, up to ${HostApi.MAX_SETS_PER_RUN} times a run"),
+    )
+
+    private val EVENT_FIELDS = listOf(
+        f("name", "An @on event (${wordsOf(ScriptMeta.EVENTS)}), or one of the names in quotes below"),
+        f("\"every\"", "The plugin's timer"),
+        f("\"at\"", "One of its daily times"),
+        f("\"schedule\"", "A run it set itself with schedule.at"),
+        f("\"action\"", "A tap on its widget or on a button under its line"),
+        f("\"page\"", "A tap on its page"),
+        f("\"refresh\"", "The refresh of its status line, pinned at the top"),
+        f("\"widget\"", "The widgets page asks for new content"),
+        f("time", "at: the daily time, such as 07:30. notification: when it came, in milliseconds"),
+        f("times", "at: all its daily times, the earliest first"),
+        f("id", "schedule: the id of the run"),
+        f("at", "schedule: the time the run was set for, in seconds"),
+        f("label", "action and page: the label of what was tapped, if it has one"),
+        f("widget", "action: true for a tap on its widget"),
+        f("values", "A form's values by field name: text, numbers, true or false. An empty optional field is left out, or gets its default"),
+        f("instance", "The number of a further widget of this plugin, as text: \"2\", \"3\". The first has none"),
+        f("level", "charger and unplug: the battery, in percent"),
+        f("plug", "charger and unplug, while plugged in: ac, usb, wireless or other"),
+        f("app", "notification: the app's name"),
+        f("pkg", "notification: the app's package name"),
+        f("title", "notification: its title"),
+        f("text", "notification: its text, cut at 2,000 characters"),
+        f("network", "wifi: \"wifi\""),
+        f("type", "headset: its kind, such as wired"),
+        f("device", "headset: its name"),
+        f("mic", "headset: whether it has a microphone"),
+        f("uptime", "boot: how long the phone has been on, in seconds"),
+    )
+
+    private val RESPONSE_FIELDS = listOf(
+        f("status", "The HTTP status, such as 200"),
+        f("ok", "true for a status of 200 to 299"),
+        f("body", "The text of the answer, up to ${HostApi.MAX_BODY / (1024 * 1024)} MB"),
+        f("headers", "The headers of the answer, their names in lowercase. As the second argument: headers to send"),
+    )
+
+    private val CACHED_FIELDS = listOf(
+        f("seconds", "How long a stored response is reused, 600 without it"),
+        f("cached", "true for a stored response, which has status 200 and no headers. false for one just fetched"),
+    )
+
+    private const val REQUEST =
+        "Send a request with any method. The response is the one http.get gives. " +
+                "A PUT, PATCH or DELETE isn't followed on a 301, 302 or 303 redirect: that is its answer, with ok false"
+
+    private val REQUEST_FIELDS = listOf(
+        f("url", "Needed. An http or https address"),
+        f("method", "GET without it"),
+        f("body", "Text is sent as it is, a table or an object as JSON"),
+        f("contentType", "The type of the body, in place of text or JSON"),
+        f("headers", "Headers to send, by name"),
+        f("timeout", "How many seconds to wait for the answer, 1 to ${HostApi.MAX_REQUEST_TIMEOUT_S}"),
+        f("auth", "{ user, password }: HTTP Basic auth. Either may be what secrets.get gives. Not with an Authorization header, and no colon (:) in user"),
+    )
+
+    private val FEED_FIELDS = listOf(
+        f("title", "The feed's name"),
+        f("link", "The address of its site"),
+        f("icon", "The https address of its icon"),
+        f("items", "Its items, each with the fields below. One that the feed doesn't give is nil/null"),
+        f("items.title", "The item's title"),
+        f("items.link", "Its address"),
+        f("items.id", "Its id, which stays the same"),
+        f("items.date", "Its date, as the feed writes it"),
+        f("items.time", "Its date in seconds"),
+        f("items.summary", "The start of its text"),
+        f("items.image", "The https address of its picture"),
+        f("items.author", "Who wrote it"),
+        f("items.duration", "The length of an episode or a video, in seconds"),
+        f("items.comments", "How many comments it has"),
+    )
+
+    private val TERMUX_FIELDS = listOf(
+        f("line", "The command line. It can reach any site, so it counts as internet use. One with a secret of the plugin stops the run"),
+        f("timeout", "How many seconds to wait, 1 to ${HostApi.MAX_REQUEST_TIMEOUT_S}, ${Termux.PLUGIN_WAIT_MS / 1000} without it"),
+        f("stdout", "What it printed"),
+        f("stderr", "What it printed as errors"),
+        f("code", "Its exit code, or nil/null when Termux gives none"),
+        f("allow-external-apps", "Termux's setting to take commands from other apps. Without it, without Termux or without its permission for Kolahal, the run stops"),
+    )
 
     val all: List<ApiDoc> = listOf(
         ApiDoc(
             "log",
             "log(title, body?, ctx?) -> line",
-            "Append a line to the terminal: the title bold, the body muted under it; ctx.url makes it a tappable link, ctx.copy is what Copy text copies, ctx.image shows an image under it, ctx.actions puts up to 3 buttons under it that run this plugin again (style = \"link\" shows one as a link), ctx.gap = true puts a small space above it to start a new item of a list, ctx.mono = \"1\" keeps it in the terminal font. line.set(title, body?, ctx?) changes it in place while the plugin runs"
+            "Append a line to the log: the title, bold when there is a body, and the body muted under it. Returns the line. ctx, a table or an object, may come second when there is no body",
+            fields = LOG_FIELDS,
         ),
         ApiDoc(
             "logs",
@@ -137,7 +281,16 @@ object ApiDocs {
         ApiDoc(
             "md.log",
             "md.log(title, body?, ctx?) -> line",
-            "Like log, reading Markdown: **bold**, *italic*, ~~strike~~, ++underline++, `code`, [text](https://…) links; lists (- item, 1. item) in the body"
+            "Like log, reading Markdown in the title and the body",
+            fields = listOf(
+                f("**bold**", "Bold"),
+                f("*italic*", "Italic"),
+                f("~~strike~~", "Struck through"),
+                f("++underline++", "Underlined"),
+                f("`code`", "Code"),
+                f("[text](https://…)", "A link"),
+                f("- item, 1. item", "A list, in the body"),
+            ),
         ),
         ApiDoc(
             "md.escape",
@@ -170,7 +323,8 @@ object ApiDocs {
         ApiDoc(
             "fmt.color",
             "fmt.color(role, text) -> string",
-            "Text in one of the theme's colors: accent, link, info, muted, text, good, warn, bad"
+            "Text in one of the theme's colors",
+            fields = listOf(f("role", ROLES)),
         ),
         ApiDoc(
             "fmt.list",
@@ -180,37 +334,63 @@ object ApiDocs {
         ApiDoc(
             "fmt.table",
             "fmt.table(rows, {header?, align?}) -> string",
-            "A table for a body: rows of cells; header names the columns; align is one letter a column, l or r"
+            "A table for a body",
+            fields = listOf(
+                f("rows", "Lists of cells, up to ${StyledText.TABLE_COLUMNS} columns and ${StyledText.TABLE_ROWS} rows besides the header"),
+                f("header", "true: the first row names the columns"),
+                f("align", "A letter for each column, l or r, such as lrr"),
+            ),
         ),
         ApiDoc(
             "fmt.tag",
             "fmt.tag(role?, text) -> string",
-            "A short label on a shaded chip in one of the theme's colors (accent without a role): LIVE, NEW, v1.2. A widget's list row draws it in its title, detail and trailing; other widget texts show its words"
+            "A short label on a shaded chip, such as LIVE, NEW or v1.2. A widget's list row draws it in its title, detail and trailing. Other widget texts show only its words",
+            fields = listOf(f("role", "$ROLES. Without it, accent")),
         ),
         ApiDoc(
             "fmt.link",
             "fmt.link(text, url) -> string",
-            "Text that opens url when tapped; a line can have several. Web links only, like ctx.url"
+            "Text that opens a link when tapped. A line can have several",
+            fields = listOf(f("url", "A web link, as log's ctx.url")),
         ),
         ApiDoc(
             "fmt.bar",
             "fmt.bar(value, {max?, color?}) -> string",
-            "A bar as wide as the line, for a body: value out of max (1 by default), in a color role"
+            "A bar as wide as the line, for a body",
+            fields = listOf(
+                f("value", "How far the bar is filled, out of max"),
+                f("max", "The full bar, 1 without it"),
+                f("color", "A color role: $ROLES"),
+            ),
         ),
         ApiDoc(
             "fmt.bars",
             "fmt.bars(rows, {max?, color?, unit?}) -> string",
-            "A bar for each row, all on one scale, for a body. A row is a list in this order: label, value, text?, as { \"Mon\", 42 }"
+            "A bar for each row, all on one scale, for a body",
+            fields = listOf(
+                f("rows", "Each row a list in this order: label, value, text?, as { \"Mon\", 42 } in Lua"),
+                f("max", "The full bar. Without it, the largest value"),
+                f("color", "A color role: $ROLES"),
+                f("unit", "Written after each value"),
+            ),
         ),
         ApiDoc(
             "fmt.ranges",
             "fmt.ranges(rows, {min?, max?, color?, unit?}) -> string",
-            "A bar from low to high for each row, all on one scale, for a body: a forecast's days. A row is a list in this order: label, low, high, lowText?, highText?"
+            "A bar from low to high for each row, all on one scale, for a body, such as a forecast's days",
+            fields = listOf(
+                f("rows", "Each row a list in this order: label, low, high, lowText?, highText?"),
+                f("min", "The start of the scale. Without it, the lowest low"),
+                f("max", "The end of the scale. Without it, the highest high"),
+                f("color", "A color role: $ROLES"),
+                f("unit", "Written after each number"),
+            ),
         ),
         ApiDoc(
             "fmt.stats",
             "fmt.stats(items) -> string",
-            "A line of big numbers for a body: the first big, the rest smaller, each label under its number. An item is a list in this order: value, label. Up to 5"
+            "A line of big numbers for a body, the first big and the rest smaller, each with its label under it",
+            fields = listOf(f("items", "Up to ${StyledText.STATS_MAX}, each a list in this order: value, label")),
         ),
         ApiDoc(
             "fmt.plain",
@@ -221,17 +401,20 @@ object ApiDocs {
         ApiDoc(
             "fmt.clock",
             "fmt.clock(t) -> string",
-            "A time of day as Kolahal writes it: 15:00, or 3:00 PM with clock.24h off. t is in seconds since 1970, as the API gives times (a notification's time is in milliseconds)"
+            "A time of day as Kolahal writes it: 15:00, or 3:00 PM with clock.24h off",
+            fields = listOf(f("t", "In seconds since 1970, as the API gives times. Only a notification's time is in milliseconds")),
         ),
         ApiDoc(
             "fmt.day",
             "fmt.day(t) -> string",
-            "A day as the Agenda card heads it: Today, Tomorrow, Yesterday, else Tue 20 Oct, with the year when it isn't this one. t is in seconds"
+            "A day as the Agenda card heads it: Today, Tomorrow, Yesterday, else Tue 20 Oct, with the year when it isn't this one",
+            fields = listOf(f("t", "A time in seconds")),
         ),
         ApiDoc(
             "fmt.ago",
             "fmt.ago(t) -> string",
-            "How long ago t (seconds) was, as the Feeds page says it: now, 12 min, 2 h, 3 d, then the day (3 Dec)"
+            "How long ago a time was, as the Feeds page says it: now, 12 min, 2 h, 3 d, then the day (3 Dec)",
+            fields = listOf(f("t", "A time in seconds")),
         ),
         ApiDoc(
             "fmt.duration",
@@ -241,20 +424,30 @@ object ApiDocs {
         ApiDoc(
             "notify",
             "notify(title, body, ctx?) -> bool",
-            "Post a notification if this plugin's notifications are on; true when it was posted. ctx.url opens on tap; at most 10 a run"
+            "Post a notification if this plugin's notifications are on. true when it was posted. At most ${HostApi.MAX_NOTIFY_PER_RUN} a run",
+            fields = listOf(f("ctx.url", "A web link that a tap opens")),
         ),
         ApiDoc(
             "status",
             "status(text, opts?)",
-            "This plugin's status line (the first line of text, up to ${HostApi.STATUS_MAX} characters), in its card and status, and at the top of home once you pin the plugin; opts.progress (0 to 1) adds a bar there, opts.color (a role: good, warn, bad…) is the bar's color, opts.refresh (seconds, 10 at the fastest) runs it again that often while it shows; status(nil) or status(null) clears it; ${HostApi.MAX_STATUS_PER_RUN} changes a run"
+            "Set this plugin's status line, shown in its card and in status, and at the top of home once you pin the plugin. nil or null clears it. ${HostApi.MAX_STATUS_PER_RUN} changes a run",
+            fields = listOf(
+                f("text", "Its first line is used, up to ${HostApi.STATUS_MAX} characters"),
+                f("opts.progress", "0 to 1: a bar under the line at the top"),
+                f("opts.color", "The bar's color role: $ROLES. Without it, accent"),
+                f("opts.refresh", "Runs the plugin again every so many seconds while the line shows at the top, ${StatusLines.MIN_REFRESH} to ${StatusLines.MAX_REFRESH}"),
+            ),
         ),
-        // Every `@uses` item is named, from the list itself: a new item can't be left out here.
         ApiDoc(
             "allowed",
             "allowed(what) -> bool",
-            "Whether this plugin may use `what`: internet, header, widget (true once you placed its widget), ${
-                ScriptMeta.USES.joinToString(", ")
-            } or an @on event"
+            "Whether this plugin may use what you name: one of these, or an @on event such as unlock",
+            // Every `@uses` item is named, from the list itself: a new item can't be left out here.
+            fields = listOf(
+                f(ScriptAccess.INTERNET, "Going online"),
+                f(ScriptAccess.HEADER, "Its status line at the top of home, once you pin it"),
+                f(ScriptAccess.WIDGET, "Its widget: true once you placed it"),
+            ) + ScriptMeta.USES.map { f(it, ScriptAccess.label(it)) },
         ),
         ApiDoc(
             "widget",
@@ -262,38 +455,95 @@ object ApiDocs {
             "This plugin's widget on the widgets page: show, clear",
             kind = NS
         ),
-        ApiDoc("widget.show", "widget.show{ kind, title, … } -> bool", WIDGET_SHOW, LUA),
-        ApiDoc("widget.show", "widget.show({ kind, title, … }) -> bool", WIDGET_SHOW, JS),
+        ApiDoc(
+            "widget.show",
+            "widget.show{ kind, title, … } -> bool",
+            WIDGET_SHOW,
+            LUA,
+            fields = WIDGET_FIELDS,
+        ),
+        ApiDoc(
+            "widget.show",
+            "widget.show({ kind, title, … }) -> bool",
+            WIDGET_SHOW,
+            JS,
+            fields = WIDGET_FIELDS,
+        ),
         ApiDoc(
             "widget.clear",
             "widget.clear()",
             "Remove the widget's content; its card then has nothing to show"
         ),
         ApiDoc("page", "page", "This plugin's page of cards and buttons, opened when you run it: show, log", kind = NS),
-        ApiDoc("page.show", "page.show{ title, subtitle, cards, buttons } -> bool", PAGE_SHOW, LUA),
-        ApiDoc("page.show", "page.show({ title, subtitle, cards, buttons }) -> bool", PAGE_SHOW, JS),
-        ApiDoc("page.log", "page.log{ title, subtitle, cards, buttons }", PAGE_LOG, LUA),
-        ApiDoc("page.log", "page.log({ title, subtitle, cards, buttons })", PAGE_LOG, JS),
+        ApiDoc(
+            "page.show",
+            "page.show{ title, subtitle, cards, buttons } -> bool",
+            PAGE_SHOW,
+            LUA,
+            fields = PAGE_FIELDS,
+        ),
+        ApiDoc(
+            "page.show",
+            "page.show({ title, subtitle, cards, buttons }) -> bool",
+            PAGE_SHOW,
+            JS,
+            fields = PAGE_FIELDS,
+        ),
+        ApiDoc(
+            "page.log",
+            "page.log{ title, subtitle, cards, buttons }",
+            PAGE_LOG,
+            LUA,
+            fields = PAGE_LOG_FIELDS,
+        ),
+        ApiDoc(
+            "page.log",
+            "page.log({ title, subtitle, cards, buttons })",
+            PAGE_LOG,
+            JS,
+            fields = PAGE_LOG_FIELDS,
+        ),
         ApiDoc("form", "form", "The run of a form that a widget's action or a line's button opened: error", kind = NS),
         ApiDoc(
             "form.error",
             "form.error(message, field?)",
-            "In a form's run, refuse its values: the form stays open with the message under the field named field, or under its title, and your values; the last call counts, and the plugin goes on unless it returns. In any other run, an error line in the log"
+            "Refuse the values of a form in the run it started: the form stays open with your values and the message. The plugin goes on unless it returns. In any other run, an error line in the log",
+            fields = listOf(
+                f("message", "What is wrong, up to ${HostApi.MAX_REFUSAL} characters. The last call counts"),
+                f("field", "The name of the field it shows under. Without it, under the form's title"),
+            ),
         ),
         ApiDoc("shader", "shader", "Values that shaders' parameters can follow, and one-off shaders: give, play", kind = NS),
         ApiDoc(
             "shader.give",
             "shader.give(name, value)",
-            "Give a value under a name from @gives: a number from 0 to 1, or a word; nil/null takes it away. A shader's parameter follows it when you pick it there"
+            "Give a value that a shader's parameter follows when you pick it there",
+            fields = listOf(
+                f("name", "A name from the plugin's @gives line"),
+                f("value", "A number, usually from 0 to 1, or a word. nil/null takes it away"),
+            ),
         ),
         ApiDoc(
             "shader.play",
             "shader.play(name, seconds?)",
-            "Play a one-off shader, such as hearts, over home once, for seconds (1 to 10) or its own time; one a run (needs @uses effects)"
+            "Play a one-off shader, such as hearts, over home once. One a run (needs @uses effects)",
+            fields = listOf(f("seconds", "How long it plays, 1 to 10. Without it, the shader's own time")),
         ),
         ApiDoc("tty", "tty", "A full-screen screen of its own over home, drawn on the character grid: screen", kind = NS),
-        ApiDoc("tty.screen", "tty.screen{ fps, title, start, frame, key, tap, resize, stop }", TTY_SCREEN, LUA),
-        ApiDoc("tty.screen", "tty.screen({ fps, title, start, frame, key, tap, resize, stop })", TTY_SCREEN, JS),
+        ApiDoc(
+            "tty.screen",
+            "tty.screen{ fps, title, start, frame, key, tap, resize, stop }",
+            TTY_SCREEN,
+            LUA,
+            fields = SCREEN_FIELDS,
+        ),
+        ApiDoc(
+            "tty.screen",
+            "tty.screen({ fps, title, start, frame, key, tap, resize, stop })",
+            TTY_SCREEN,
+            JS,
+            fields = SCREEN_FIELDS,
+        ),
         ApiDoc("sleep", "sleep(ms)", "Pause up to ${HostApi.SLEEP_MAX_MS} ms", LUA),
         ApiDoc("sleep", "await sleep(ms)", "Pause up to ${HostApi.SLEEP_MAX_MS} ms (async)", JS),
         ApiDoc("print", "print(...)", "Log the values joined by tabs", LUA),
@@ -302,8 +552,9 @@ object ApiDocs {
         ApiDoc(
             "event",
             "event",
-            "What started this run, an @on event, its timer (every), an @at time (at), a run it set itself (schedule), a button under its line or a tap on its widget (action), a tap on its page (page), a pinned status line's refresh (refresh) or the widgets page asking for new content (widget) (event.name, time and times, label, widget, instance, values, app, title, text, level…); a form's run has its values by field name in event.values (text, numbers, true/false; an empty optional field is left out, or gets its default); nil/null otherwise",
-            kind = VALUE
+            "What started this run: an event, a timer or a tap, as its name says. nil/null in any other run, such as one you typed",
+            kind = VALUE,
+            fields = EVENT_FIELDS,
         ),
         ApiDoc(
             "options",
@@ -316,69 +567,77 @@ object ApiDocs {
         ApiDoc(
             "http.get",
             "http.get(url, headers?) -> { status, ok, body, headers }",
-            "HTTP GET; ok is true for 2xx, header names are lowercase, and up to ${HostApi.MAX_BODY / (1024 * 1024)} MB of the body is read",
-            LUA
+            "HTTP GET. Returns the response",
+            LUA,
+            fields = RESPONSE_FIELDS,
         ),
         ApiDoc(
             "http.get",
             "await http.get(url, headers?) -> { status, ok, body, headers }",
-            "HTTP GET (async); ok is true for 2xx, header names are lowercase, and up to ${HostApi.MAX_BODY / (1024 * 1024)} MB of the body is read",
-            JS
+            "HTTP GET (async). Returns the response",
+            JS,
+            fields = RESPONSE_FIELDS,
         ),
         ApiDoc(
             "http.cached",
             "http.cached(url, seconds?=600) -> response",
-            "GET, reusing this plugin's stored response while fresh; adds `cached`",
-            LUA
+            "GET, reusing this plugin's stored response while it is fresh. The response is the one http.get gives, with cached. Only one with ok true is stored",
+            LUA,
+            fields = CACHED_FIELDS,
         ),
         ApiDoc(
             "http.cached",
             "await http.cached(url, seconds?=600) -> response",
-            "GET, reusing this plugin's stored response while fresh; adds `cached`",
-            JS
+            "GET (async), reusing this plugin's stored response while it is fresh. The response is the one http.get gives, with cached. Only one with ok true is stored",
+            JS,
+            fields = CACHED_FIELDS,
         ),
         ApiDoc(
             "http.request",
             "http.request{ url, method, body, contentType, headers, timeout, auth } -> response",
-            "Any method; a table body is sent as JSON; timeout: seconds to wait, up to ${HostApi.MAX_REQUEST_TIMEOUT_S}; auth = { user, password }: HTTP Basic auth, where either may be a secrets.get mark (not with an Authorization header; no : in user); a PUT, PATCH or DELETE isn't followed on a 301, 302 or 303 redirect: that is its answer, with ok false",
-            LUA
+            REQUEST,
+            LUA,
+            fields = REQUEST_FIELDS,
         ),
         ApiDoc(
             "http.request",
             "await http.request({ url, method, body, contentType, headers, timeout, auth }) -> response",
-            "Any method; an object body is sent as JSON; timeout: seconds to wait, up to ${HostApi.MAX_REQUEST_TIMEOUT_S}; auth: { user, password }: HTTP Basic auth, where either may be a secrets.get mark (not with an Authorization header; no : in user); a PUT, PATCH or DELETE isn't followed on a 301, 302 or 303 redirect: that is its answer, with ok false",
-            JS
+            REQUEST,
+            JS,
+            fields = REQUEST_FIELDS,
         ),
 
         ApiDoc("rss", "rss", "Feeds: fetch, fresh, parse", kind = NS),
         ApiDoc(
             "rss.fetch",
             "rss.fetch(url) -> { title, link, icon, items }",
-            "Download and parse an RSS/Atom feed",
-            LUA
+            "Download and read an RSS or Atom feed",
+            LUA,
+            fields = FEED_FIELDS,
         ),
         ApiDoc(
             "rss.fetch",
             "await rss.fetch(url) -> { title, link, icon, items }",
-            "Download and parse an RSS/Atom feed",
-            JS
+            "Download and read an RSS or Atom feed (async)",
+            JS,
+            fields = FEED_FIELDS,
         ),
         ApiDoc(
             "rss.fresh",
             "rss.fresh(url) -> { title, link, icon, items }",
-            "Only items not returned before; marked seen if the run succeeds",
-            LUA
+            "Like rss.fetch, with only the items not returned before. They count as seen if the run succeeds",
+            LUA,
         ),
         ApiDoc(
             "rss.fresh",
             "await rss.fresh(url) -> { title, link, icon, items }",
-            "Only items not returned before; marked seen if the run succeeds",
-            JS
+            "Like rss.fetch (async), with only the items not returned before. They count as seen if the run succeeds",
+            JS,
         ),
         ApiDoc(
             "rss.parse",
             "rss.parse(xml) -> { title, link, icon, items = [{ title, link, id, date, summary, image, author, duration, comments, time }] }",
-            "Parse feed XML. image and icon are https addresses; duration and time are seconds; date is the feed's own text"
+            "Read the XML of a feed you already have. It gives what rss.fetch gives",
         ),
 
         ApiDoc("store", "store", "Persistent per-plugin strings: get, set", kind = NS),
@@ -412,17 +671,22 @@ object ApiDocs {
         ApiDoc(
             "device.battery",
             "device.battery() -> { level, charging }",
-            "Battery percent (nil/null when unknown) and charging state"
+            "The battery",
+            fields = listOf(
+                f("level", "Percent, or nil/null when unknown"),
+                f("charging", "true while it charges"),
+            ),
         ),
         ApiDoc(
             "device.network",
             "device.network() -> string",
-            "\"wifi\", \"cell\", \"eth\", \"vpn\", \"net\" or \"offline\""
+            "What the phone is connected to: \"wifi\", \"cell\", \"eth\", \"vpn\", \"net\" (another network) or \"offline\"",
         ),
         ApiDoc(
             "device.unlocks",
             "device.unlocks(days?) -> number | list",
-            "Today's unlock count; with days (1 to $MAX_UNLOCK_DAYS), a list of the counts of the last days instead, the oldest first: one a day up to today's, the last, 0 for a day with none; the days before the first with a count are left out"
+            "How many times you unlocked the phone today, or with days, a list of the last days' counts",
+            fields = listOf(f("days", "1 to $MAX_UNLOCK_DAYS. The list has the oldest day first and today last, 0 for a day with none. The days before the first with a count are left out")),
         ),
         ApiDoc(
             "device.unlockLimit",
@@ -432,12 +696,13 @@ object ApiDocs {
         ApiDoc(
             "device.dnd",
             "device.dnd() -> string?",
-            "Do Not Disturb: \"off\", \"priority\", \"alarms\" or \"none\" (needs @uses dnd)"
+            "The state of Do Not Disturb: \"off\", \"priority\", \"alarms\" or \"none\" (needs @uses dnd)",
         ),
         ApiDoc(
             "device.setDnd",
             "device.setDnd(mode) -> bool",
-            "Set Do Not Disturb to \"off\", \"on\" (or \"priority\"), \"alarms\" or \"none\"; false without Do Not Disturb access (needs @uses dnd)"
+            "Set Do Not Disturb. false without Do Not Disturb access (needs @uses dnd)",
+            fields = listOf(f("mode", "\"off\", \"on\" (or \"priority\"), \"alarms\" or \"none\"")),
         ),
         ApiDoc(
             "device.work",
@@ -447,57 +712,112 @@ object ApiDocs {
         ApiDoc(
             "device.setWork",
             "device.setWork(on) -> bool",
-            "Resume (true or \"on\") or pause (false or \"off\") the work profile; false if Android refuses (needs @uses work)"
+            "Resume or pause the work profile. false if Android refuses (needs @uses work)",
+            fields = listOf(f("on", "true or \"on\" resumes it, false or \"off\" pauses it")),
         ),
 
         ApiDoc("apps", "apps", "Installed apps: list", kind = NS),
         ApiDoc(
             "apps.list",
             "apps.list() -> [{ label, pkg, profile }]",
-            "Launchable apps across profiles, by label; profile is \"personal\" or \"other\"; a paused profile and the private space are left out (needs @uses apps)"
+            "The apps you can open, in every profile, by label. A paused profile and the private space are left out (needs @uses apps)",
+            fields = listOf(
+                f("label", "The app's name"),
+                f("pkg", "Its package name"),
+                f("profile", "\"personal\" or \"other\""),
+            ),
         ),
 
         ApiDoc("notifications", "notifications", "Recent notifications: recent", kind = NS),
         ApiDoc(
             "notifications.recent",
             "notifications.recent(n?=20) -> [{ pkg, app, title, text, time }]",
-            "Newest first, up to ${HostApi.MAX_NOTIFICATIONS}, dismissed ones too; time is in milliseconds (needs @uses notifications and notification access)"
+            "Your recent notifications, newest first, dismissed ones too (needs @uses notifications and notification access)",
+            fields = listOf(
+                f("n", "How many, up to ${HostApi.MAX_NOTIFICATIONS}, ${HostApi.DEFAULT_NOTIFICATIONS} without it"),
+                f("pkg", "The app's package name"),
+                f("app", "The app's name"),
+                f("title", "Its title"),
+                f("text", "Its text"),
+                f("time", "When it came, in milliseconds"),
+            ),
         ),
 
         ApiDoc("todos", "todos", "Your to-do list: list, setDone", kind = NS),
         ApiDoc(
             "todos.list",
             "todos.list() -> [{ id, text, done, pinned, tags, description, due, allDay }]",
-            "Your todos in the list's order, the open ones first (pinned on top), then the done ones, as the todo command lists them; tags a list of words (work, not #work); due in seconds, allDay for a day alone; up to ${HostData.MAX_TODOS} (needs @uses todos)"
+            "Your todos as the todo command lists them: the open ones first, pinned on top, then the done ones. Up to ${HostData.MAX_TODOS} (needs @uses todos)",
+            fields = listOf(
+                f("id", "A number, which todos.setDone takes"),
+                f("text", "The todo"),
+                f("done", "true or false"),
+                f("pinned", "true or false"),
+                f("tags", "A list of words: work, not #work. Empty without tags"),
+                f("description", "Its description, if it has one"),
+                f("due", "When it is due, in seconds, if it has a date"),
+                f("allDay", "With due: true for a day alone, false for a day with a time"),
+            ),
         ),
         ApiDoc(
             "todos.setDone",
             "todos.setDone(id, done) -> bool",
-            "Mark the todo with this id done (true) or open again (false); true when it changed; at most ${HostData.MAX_TODO_CHANGES} per run (needs @uses todos)"
+            "Mark a todo done or open again. true when it changed. At most ${HostData.MAX_TODO_CHANGES} a run (needs @uses todos)",
+            fields = listOf(
+                f("id", "The todo's id, from todos.list"),
+                f("done", "true for done, false for open"),
+            ),
         ),
         ApiDoc("notes", "notes", "Your notes: list", kind = NS),
         ApiDoc(
             "notes.list",
             "notes.list(n?=10) -> [{ id, text, created, pinned }]",
-            "Your notes, pinned ones first, then newest first, up to ${HostData.MAX_NOTES}; created is a time in seconds; pinned is whether it is pinned to the top of Notes (needs @uses notes)"
+            "Your notes, pinned ones first, then newest first (needs @uses notes)",
+            fields = listOf(
+                f("n", "How many, up to ${HostData.MAX_NOTES}, ${HostData.DEFAULT_NOTES} without it"),
+                f("id", "Its id"),
+                f("text", "The note"),
+                f("created", "When you wrote it, in seconds"),
+                f("pinned", "true when it is pinned to the top of Notes"),
+            ),
         ),
         ApiDoc("reminders", "reminders", "Your reminders: list", kind = NS),
         ApiDoc(
             "reminders.list",
             "reminders.list() -> [{ id, text, at, repeats }]",
-            "The reminders that are set, soonest first, up to ${HostData.MAX_REMINDERS}; at is a time in seconds; repeats says how one repeats, and is nil/null for one that doesn't (needs @uses reminders)"
+            "The reminders that are set, soonest first, up to ${HostData.MAX_REMINDERS} (needs @uses reminders)",
+            fields = listOf(
+                f("id", "Its id"),
+                f("text", "The reminder"),
+                f("at", "When it goes off, in seconds"),
+                f("repeats", "How it repeats, in words, or nil/null when it doesn't"),
+            ),
         ),
         ApiDoc("calendar", "calendar", "The phone's calendar: events", kind = NS),
         ApiDoc(
             "calendar.events",
             "calendar.events(days?=3) -> [{ id, title, starts, ends, allDay }]",
-            "The events of the next days (1 to ${HostData.MAX_CALENDAR_DAYS}), up to ${HostData.MAX_EVENTS}, with times in seconds as an agenda widget takes them; an event that has ended is left out; empty without the calendar permission (needs @uses calendar)"
+            "The events of the next days that haven't ended, up to ${HostData.MAX_EVENTS}. An agenda widget takes them as they are. Empty without the calendar permission (needs @uses calendar)",
+            fields = listOf(
+                f("days", "How many days, 1 to ${HostData.MAX_CALENDAR_DAYS}, ${HostData.DEFAULT_CALENDAR_DAYS} without it"),
+                f("id", "Its id"),
+                f("title", "The event's name"),
+                f("starts", "In seconds"),
+                f("ends", "In seconds"),
+                f("allDay", "true or false"),
+            ),
         ),
         ApiDoc("feeds", "feeds", "The feeds you follow: unread", kind = NS),
         ApiDoc(
             "feeds.unread",
             "feeds.unread(n?=10) -> [{ id, feed, title, link, date, summary, image, author, duration, comments, time }]",
-            "The unread items of your feeds, newest first, up to ${HostData.MAX_FEED_ITEMS}, as Kolahal fetched them: no request is made, and nothing is marked read (needs @uses feeds)"
+            "The unread items of your feeds, newest first, as Kolahal fetched them. It makes no request and marks nothing read (needs @uses feeds)",
+            fields = listOf(
+                f("n", "How many, up to ${HostData.MAX_FEED_ITEMS}, ${HostData.DEFAULT_FEED_ITEMS} without it"),
+                f("id", "The item's id"),
+                f("feed", "The name of its feed"),
+                f("title, link, date, summary, image, author, duration, comments, time", "As in the items of rss.fetch. One that an item doesn't have is nil/null"),
+            ),
         ),
 
         ApiDoc(
@@ -509,79 +829,128 @@ object ApiDocs {
         ApiDoc(
             "usage.today",
             "usage.today(n?=10) -> { total, limit, color, apps = [{ app, pkg, minutes }] }",
-            "Today's screen time in minutes since midnight, and the n apps used most, biggest first, up to 30. limit is your daily limit in minutes (nil: none), color \"warn\" from it and \"bad\" from one and a half times it (needs @uses usage)"
+            "Today's screen time since midnight, and the apps you used most (needs @uses usage)",
+            fields = listOf(
+                f("n", "How many apps, up to ${HostData.MAX_USAGE_APPS}, ${HostData.DEFAULT_USAGE_APPS} without it"),
+                f("total", "The screen time in minutes"),
+                f("limit", "Your daily limit in minutes, or nil/null without one"),
+                f("color", "\"warn\" from the limit, \"bad\" from one and a half times it, else nil/null"),
+                f("apps", "The most used first, each { app, pkg, minutes }"),
+            ),
         ),
         ApiDoc(
             "usage.days",
             "usage.days(n?=7) -> [minutes]",
-            "The screen time of each of the last n days (1 to ${HostData.MAX_USAGE_DAYS}), oldest first: one a day up to today, the last, 0 for a day with no use; the days before Android's data starts are left out (needs @uses usage)"
+            "The screen time of each of the last days, in minutes (needs @uses usage)",
+            fields = listOf(f("n", "How many days, 1 to ${HostData.MAX_USAGE_DAYS}, ${HostData.DEFAULT_USAGE_DAYS} without it. The oldest comes first and today last, 0 for a day with no use. The days before Android's data starts are left out")),
         ),
         ApiDoc(
             "usage.data",
             "usage.data(since?) -> { mobile, wifi }",
-            "The bytes of mobile and Wi-Fi data used since a time in seconds (by default, midnight); \"month\" gives your data plan's month instead, adding since, plan, pace and daysLeft; mobile is nil/null on Android 9 (needs @uses usage)"
+            "The mobile and Wi-Fi data used since a time (needs @uses usage)",
+            fields = listOf(
+                f("since", "A time in seconds, or \"month\" for the month of your data plan. Without it, midnight"),
+                f("mobile", "Bytes, or nil/null on Android 9"),
+                f("wifi", "Bytes"),
+                f("since, plan, pace, daysLeft", "Only with \"month\": when it began, in seconds, your plan in bytes (nil/null without one), the mobile data it comes to at this rate, and the days left, today too"),
+            ),
         ),
         ApiDoc(
             "usage.unused",
             "usage.unused(days?=30) -> [{ app, pkg, days, bytes }]",
-            "The apps not opened for days days or more (${HostData.UNUSED_DAYS.first} to ${HostData.UNUSED_DAYS.last}), up to ${HostData.MAX_UNUSED}; days is nil when no use is recorded, bytes the app's size, nil when Android doesn't tell (needs @uses usage)"
+            "The apps you haven't opened for some days, up to ${HostData.MAX_UNUSED} (needs @uses usage)",
+            fields = listOf(
+                f("days", "How many days or more, ${HostData.UNUSED_DAYS.first} to ${HostData.UNUSED_DAYS.last}, ${HostData.DEFAULT_UNUSED_DAYS} without it. In a row: the days since you opened the app, nil/null when no use is recorded"),
+                f("app", "The app's name"),
+                f("pkg", "Its package name"),
+                f("bytes", "Its size, or nil/null when Android doesn't tell"),
+            ),
         ),
         ApiDoc(
             "usage.summary",
             "usage.summary(period, app?) -> { perDay, rows = [{ from, to, minutes, perDay, unlocks, current }], top }",
-            "Screen time over Android's weeks, months or years (\"week\", \"month\", \"year\"), all apps or one package, oldest first, as usage week, month and year show it; times in seconds; top is the 5 apps with the most time, { app, pkg, minutes }, nil/null for one package (needs @uses usage)"
+            "Screen time over Android's weeks, months or years, as usage week, month and year show it (needs @uses usage)",
+            fields = listOf(
+                f("period", "\"week\", \"month\" or \"year\""),
+                f("app", "The package name of one app. Without it, all apps"),
+                f("perDay", "The minutes a day over all the rows that count"),
+                f("rows", "The oldest first"),
+                f("rows.from, rows.to", "Its dates, in seconds"),
+                f("rows.minutes", "Its screen time"),
+                f("rows.perDay", "Its minutes a day"),
+                f("rows.unlocks", "Its unlocks a day, or nil/null for one app or when Android has no count"),
+                f("rows.current", "true for the one still going"),
+                f("top", "The ${HostData.MAX_SUMMARY_TOP} apps with the most time, each { app, pkg, minutes }. nil/null for one app"),
+            ),
         ),
 
         ApiDoc("launcher", "launcher", "Drive the launcher: run", kind = NS),
         ApiDoc(
             "launcher.run",
             "launcher.run(command) -> bool",
-            "Run a terminal command (needs @uses commands); only when started from the prompt, at most ${HostApi.MAX_COMMANDS_PER_RUN} per run"
+            "Run a terminal command, only in a run you started, not one another plugin started. At most ${HostApi.MAX_COMMANDS_PER_RUN} a run (needs @uses commands)",
+            fields = listOf(f("command", "As you would type it. A sensitive command, such as clear or uninstall, and one with a secret of the plugin don't run")),
         ),
 
         ApiDoc("termux", "termux", "Termux, the terminal app: run", kind = NS),
         ApiDoc(
             "termux.run",
             "termux.run(line, { timeout }?) -> { stdout, stderr, code }",
-            "Run a command line in Termux's shell, in the background, and wait for it; code is the exit code; timeout: seconds to wait, up to ${HostApi.MAX_REQUEST_TIMEOUT_S}, ${Termux.PLUGIN_WAIT_MS / 1000} by default. It stops the run when Termux isn't installed or doesn't take commands from other apps (allow-external-apps), or Kolahal lacks its permission. Never with one of its secrets (needs @uses termux, and the internet: a command reaches any site)",
-            LUA
+            "Run a command line in Termux's shell, in the background, and wait for it (needs @uses termux, and the internet)",
+            LUA,
+            fields = TERMUX_FIELDS,
         ),
         ApiDoc(
             "termux.run",
             "await termux.run(line, { timeout }?) -> { stdout, stderr, code }",
-            "Run a command line in Termux's shell, in the background, and wait for it (async); code is the exit code; timeout: seconds to wait, up to ${HostApi.MAX_REQUEST_TIMEOUT_S}, ${Termux.PLUGIN_WAIT_MS / 1000} by default. It stops the run when Termux isn't installed or doesn't take commands from other apps (allow-external-apps), or Kolahal lacks its permission. Never with one of its secrets (needs @uses termux, and the internet: a command reaches any site)",
-            JS
+            "Run a command line in Termux's shell, in the background, and wait for it (async, needs @uses termux, and the internet)",
+            JS,
+            fields = TERMUX_FIELDS,
         ),
 
         ApiDoc("backup", "backup", "Your full backup: text", kind = NS),
         ApiDoc(
             "backup.text",
             "backup.text() -> string",
-            "The whole backup as JSON text, what Settings → Backup → Export everything saves, made now; for a plugin that uploads it (with http.request). Once a run. It stops the run when the switch is off, or when the backup is too big to import again. JavaScript passes no string over 4 MB, so send a large one from Lua (needs @uses backup)"
+            "The whole backup as JSON text, made now: what Export everything in Settings → Backup saves. Once a run. The run stops when the switch is off or the backup is too big to import again (needs @uses backup)",
+            fields = listOf(f("http.request", "Uploads it. JavaScript passes no text over 4 MB, so send a larger backup from Lua")),
         ),
 
         ApiDoc("schedule", "schedule", "This plugin's own next runs: at, list, cancel", kind = NS),
         ApiDoc(
             "schedule.at",
             "schedule.at(time, { id, args }?)",
-            "Run this plugin once at time, in seconds as os.time() and Date.now() / 1000 give it. id: text of up to ${PlannedRuns.MAX_ID} characters, \"${PlannedRuns.DEFAULT_ID}\" without one; a waiting run with the same id is replaced. args: the words the run starts with, up to ${HostApi.MAX_ACTION_ARGS} characters. The run's event is { name = \"schedule\", id, at }. To repeat, set the next run in each run. At most ${PlannedRuns.MAX} waiting, 5 minutes apart, up to 366 days ahead; a run missed while the phone was off runs late. It stops the run when the switch is off (needs @uses schedule)"
+            "Run this plugin once at a time. To repeat, set the next run in each run. One missed while the phone was off runs late. With the switch off, the call stops the run (needs @uses schedule)",
+            fields = listOf(
+                f("time", "In seconds, as os.time() and Date.now() / 1000 give it, up to 366 days ahead. At most ${PlannedRuns.MAX} runs wait, 5 minutes apart"),
+                f("id", "Text of up to ${PlannedRuns.MAX_ID} characters, \"${PlannedRuns.DEFAULT_ID}\" without it. It replaces a waiting run with the same id"),
+                f("args", "The words the run starts with, up to ${HostApi.MAX_ACTION_ARGS} characters"),
+                f("event", "In that run: { name = \"schedule\", id, at }"),
+            ),
         ),
         ApiDoc(
             "schedule.list",
             "schedule.list() -> { { id, at, args } }",
-            "The runs this plugin set that are still waiting, the earliest first; at is in seconds; empty when the switch is off (needs @uses schedule)"
+            "The runs this plugin set that are still waiting, the earliest first. Empty when the switch is off (needs @uses schedule)",
+            fields = listOf(
+                f("id", "The run's id"),
+                f("at", "When it runs, in seconds"),
+                f("args", "The words it starts with, or nil/null without any"),
+            ),
         ),
         ApiDoc(
             "schedule.cancel",
             "schedule.cancel(id?) -> bool",
-            "Cancel the waiting run with this id, or all of them without one; true when there was one (needs @uses schedule)"
+            "Cancel waiting runs of this plugin. true when there was one (needs @uses schedule)",
+            fields = listOf(f("id", "The run to cancel. Without it, all of them")),
         ),
 
         ApiDoc("web", "web", "Web links: open", kind = NS),
         ApiDoc(
             "web.open",
             "web.open(url) -> bool",
-            "Open a web link (http or https, up to ${WebOpen.MAX_LENGTH} characters) in your browser or the app for it; true when it went to open. Only in a run you started (not by another plugin), at most ${WebOpen.MAX_PER_RUN} per run, never with one of its secrets; needs the internet"
+            "Open a web link in your browser or the app for it. true when it went to open. Only in a run you started, not one another plugin started, and at most ${WebOpen.MAX_PER_RUN} a run. It needs the internet",
+            fields = listOf(f("url", "http or https, up to ${WebOpen.MAX_LENGTH} characters, never with a secret of the plugin")),
         ),
 
         ApiDoc("json", "json", "JSON: encode, decode", LUA, NS),
@@ -680,9 +1049,28 @@ object ApiDocs {
     /**
      * A comment line at the top of a script ([ScriptMeta]). [args] is the text after its name, or
      * empty if there is none. [example] is the line as a script has it, without the comment mark:
-     * `@every 30m`.
+     * `@every 30m`. [fields] are the words it takes, listed under [doc], for a line that takes one of a few.
      */
-    data class Directive(val name: String, val args: String, val doc: String, val example: String)
+    data class Directive(
+        val name: String,
+        val args: String,
+        val doc: String,
+        val example: String,
+        val fields: List<ApiDoc.Field> = emptyList(),
+    )
+
+    /** What each `@on` event is. One that isn't here has the words the plugin's sheet has ([ScriptAccess.help]). */
+    private fun onEvent(event: String): String = when (event) {
+        "unlock" -> "You unlock the phone"
+        "charger" -> "The phone starts charging"
+        "unplug" -> "The charger is unplugged"
+        "wifi" -> "The phone connects to Wi-Fi"
+        "offline" -> "The phone loses its network"
+        "notification" -> "A notification comes. Package names after it limit it to those apps: @on notification com.example.chat org.example.mail, unlock"
+        "boot" -> "The phone has restarted"
+        "headset" -> "A headset connects"
+        else -> ScriptAccess.help(event)
+    }
 
     /** Every `@` line, for the editor's reference. Each line says what the script is, how it runs or what it may use. */
     val directives: List<Directive> = listOf(
@@ -691,31 +1079,34 @@ object ApiDocs {
         Directive("usage", "[<args>]", "Its arguments, like a usage line in help: [<city>]", example = "@usage [<city>]"),
         Directive(
             "widget", "<kind> [<size>]",
-            "It has a widget for the widgets page, filled with widget.show. Kinds: " + WidgetKind.forScripts.joinToString(
-                " "
-            ) { it.id } +
-                    ". Sizes: " + WidgetSize.entries.joinToString(" ") { it.id },
+            "It has a widget for the widgets page, filled with widget.show",
             example = "@widget list 4x2",
+            fields = listOf(
+                f("<kind>", wordsOf(WidgetKind.forScripts.map { it.id })),
+                f("<size>", wordsOf(WidgetSize.entries.map { it.id }) + ". Without it, the kind's own size"),
+            ),
         ),
         Directive("page", "[<args>]", "It has a page (page.show): gui <name> runs it with these arguments to open it", example = "@page list"),
         Directive(
             "on",
             "<event>, …",
-            "Run on these events: " + ScriptMeta.EVENTS.joinToString(" ") +
-                    ". After notification, package names limit it to those apps: @on notification com.example.chat org.example.mail, unlock",
+            "Run on these events",
             example = "@on charger, unplug",
+            fields = ScriptMeta.EVENTS.map { f(it, onEvent(it)) },
         ),
         Directive(
             "uses",
             "<what>, …",
-            "What it may use, if you allow it: " + ScriptMeta.USES.joinToString(" "),
+            "What it may use, if you allow it",
             example = "@uses todos, reminders",
+            fields = ScriptMeta.USES.map { f(it, ScriptAccess.help(it)) },
         ),
         Directive(
             "option",
             "<name> <default> <description>",
-            "A setting you change without editing the code, read as options.<name>; a default of a|b|c offers a choice",
+            "A setting you change without editing the code, read as options.<name>",
             example = "@option city Tokyo The city to show",
+            fields = listOf(f("<default>", "Its value until you set one. a|b|c offers a choice")),
         ),
         Directive(
             "secret",
@@ -726,12 +1117,24 @@ object ApiDocs {
         Directive(
             "connects",
             "<host> …",
-            "The hosts its requests and pictures go to: api.example.com, *.example.com for its subdomains, or * for any; a request to another one stops the run",
+            "The hosts its requests and pictures go to. A request to another one stops the run",
             example = "@connects api.example.com *.example.org",
+            fields = listOf(
+                f("api.example.com", "This host"),
+                f("*.example.com", "Its subdomains"),
+                f("*", "Any host"),
+            ),
         ),
         Directive("service", "<name>", "The outside service it talks to, for About this service: Urban Dictionary", example = "@service Example Weather"),
         Directive("terms", "<https URL>", "The service's terms or privacy page, linked in About this service", example = "@terms https://example.com/terms"),
-        Directive("content", "ai|people|data", "What the service's answers are: written by an AI, by people on the web, or facts (data, the default)", example = "@content data"),
+        Directive(
+            "content", "ai|people|data", "What the service's answers are", example = "@content data",
+            fields = listOf(
+                f("ai", "Written by an AI"),
+                f("people", "Written by people on the web"),
+                f("data", "Facts. The default"),
+            ),
+        ),
         Directive("gives", "<name>, …", "The values it gives with shader.give, for shaders' parameters to follow", example = "@gives battery, steps"),
         Directive("every", "<15m|1h|1d>", "The timer it suggests, set when it is added: 15m at the shortest, a week at most, or off", example = "@every 30m"),
         Directive("at", "<HH:mm>, …", "The daily times it suggests", example = "@at 07:30, 21:00"),
