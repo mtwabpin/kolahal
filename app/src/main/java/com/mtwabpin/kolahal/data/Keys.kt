@@ -694,6 +694,7 @@ object Keys {
             "clockwork" to "Brass clock gears that tick; the mainspring shows the battery",
             "koi" to "Koi among lily pads, more of them the longer the phone rested",
             "rain-window" to "A misted window: drops run down it, over soft lights or your photo",
+            "rain-valley" to "Curtains of rain drift through a wooded valley, over one lit window",
             "mandala" to "A temple mandala of lotus rings and a yantra, turning slowly",
             "contour" to "A map's contour lines, slowly changing, and a touch raises a hill",
             "ink" to "A touch drops a faint cloud of ink that spreads and fades",

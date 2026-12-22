@@ -245,7 +245,7 @@ class ShaderMetaTest {
         }
         // Only the ones that say they move are drawn over and over.
         assertEquals(
-            listOf("mountains", "pond", "blossom", "rain", "snowfall", "flurries", "leaf-fall", "cherry-fall", "aurora", "night", "fireflies", "meadow", "woods", "trails", "paper-boats", "lighthouse", "clockwork", "koi", "rain-window", "mandala", "contour", "ink", "aura", "lanterns", "record", "candle", "hearts",
+            listOf("mountains", "pond", "blossom", "rain", "snowfall", "flurries", "leaf-fall", "cherry-fall", "aurora", "night", "fireflies", "meadow", "woods", "trails", "paper-boats", "lighthouse", "clockwork", "koi", "rain-window", "rain-valley", "mandala", "contour", "ink", "aura", "lanterns", "record", "candle", "hearts",
                 "hearts-fountain", "hearts-falling", "hearts-stream", "hearts-poppers", "hearts-fireworks", "hearts-bounce", "pulse", "comet", "breath", "scan-line", "spill", "trace", "northern-lights"),
             ShaderCatalog.BUNDLED.filter { ShaderMeta.parse(sourceFile("src/main/assets/shaders/$it.agsl").readText()).animated },
         )
