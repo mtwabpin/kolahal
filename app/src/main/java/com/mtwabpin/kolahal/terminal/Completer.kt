@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:48]
+// LAST_UPDATED: [2026-12-22 Tue 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -722,10 +722,6 @@ class Completer(private val context: Context, private val data: Data) {
             .map { Suggestion.Completion(it, it, ownFrom = afterCommand(it)) }
             .toList()
     }
-
-    /** Where the words after an earlier line's command start: after its first word, or after `=`. */
-    private fun afterCommand(line: String): Int =
-        if (line.startsWith('=')) 1 else line.indexOf(' ').let { if (it < 0) line.length else it + 1 }
 
     /** Returns the literal options at this argument position in the command's usage line (`apps [work|personal|…]`). */
     private fun usageOptions(cmd: String, parts: List<String>): List<Suggestion.Completion> {
@@ -1829,3 +1825,7 @@ internal class ReadAtVersion<T : Any> {
         at = At(version, (if (now.version == version) now.byName else emptyMap()) + (name to value))
     }
 }
+
+/** Where the words after an earlier line's command start: after its first word, or after `=`. */
+internal fun afterCommand(line: String): Int =
+    if (line.startsWith('=')) 1 else line.indexOf(' ').let { if (it < 0) line.length else it + 1 }

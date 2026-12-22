@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:36]
+// LAST_UPDATED: [2026-12-22 Tue 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -574,7 +574,13 @@ private fun RingOverlay(
     val corner = with(density) { CORNER.toPx() }
     val margin = with(density) { (GAP / 2 + PAD).toPx() }
     val sections = state.sections
-    val items = state.shown.first
+    // While home is scrambled, the ring and a slide's chip show no words of yours.
+    val shown = state.shown.first
+    val chosen = sections.getOrNull(state.section)?.label.orEmpty()
+    val scramble = LocalScramble.current
+    val items = remember(shown, chosen, scramble) {
+        if (scramble == null) shown else shown.mapIndexed { i, item -> scrambledItem(item, chosen, i, scramble) }
+    }
     val slots = state.slots
     val hover = state.hover
     val slotLabels = (0 until slots).map { items.getOrNull(it)?.label ?: "More…" }
@@ -684,7 +690,7 @@ private fun RingOverlay(
         }
         // A slide's chip, above the finger: the line that letting go runs, in the terminal's font.
         val finger = state.finger
-        val line = (hover as? RingHit.Slot)?.let { state.item(it.index)?.line }
+        val line = (hover as? RingHit.Slot)?.let { items.getOrNull(it.index)?.line }
         if (finger != null && line != null) {
             val at = ring.center + finger - Offset(0f, with(density) { 72.dp.toPx() })
             val shape = RoundedCornerShape(50)

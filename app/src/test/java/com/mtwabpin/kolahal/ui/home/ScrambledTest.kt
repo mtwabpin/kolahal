@@ -1,7 +1,8 @@
-// LAST_UPDATED: [2026-11-24 Tue 00:50]
+// LAST_UPDATED: [2026-12-22 Tue 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
+import com.mtwabpin.kolahal.terminal.QuickMenu
 import com.mtwabpin.kolahal.terminal.Scramble
 import com.mtwabpin.kolahal.terminal.Suggestion
 import org.junit.Assert.assertEquals
@@ -44,5 +45,23 @@ class ScrambledTest {
         assertSame(kind, scrambledSuggestion(kind, 2, scramble))
         val command = Suggestion.Completion("torch", "torch ")
         assertSame(command, scrambledSuggestion(command, 3, scramble))
+    }
+
+    /** Lab's quick menu: a line you typed keeps its command alone, an alias's name is scrambled, and the rest stays. */
+    @Test
+    fun theQuickMenuShowsNoWordsOfYours() {
+        val line = QuickMenu.Item("note buy milk", "note buy milk")
+        val shown = scrambledItem(line, "Commands", 0, scramble)
+        assertTrue(shown.label, shown.label.startsWith("note "))
+        assertEquals(line.label.length, shown.label.length)
+        for ((a, b) in line.label.split(' ').drop(1).zip(shown.label.split(' ').drop(1))) assertNotEquals(shown.label, a, b)
+        // A slide's chip shows the line.
+        assertEquals(shown.label, shown.line)
+        val alias = QuickMenu.Item("mortgage", "mortgage")
+        assertNotEquals("mortgage", scrambledItem(alias, "Aliases", 1, scramble).label)
+        for (own in QuickMenu.FILL.map { QuickMenu.Item(it, it) }) assertSame(own, scrambledItem(own, "Commands", 2, scramble))
+        val page = QuickMenu.Item("Notes", "gui notes")
+        assertSame(page, scrambledItem(page, "Screens", 3, scramble))
+        assertSame(QuickMenu.NONE, scrambledItem(QuickMenu.NONE, "Aliases", 0, scramble))
     }
 }
