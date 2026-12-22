@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 02:41]
+// LAST_UPDATED: [2026-12-22 Tue 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -51,13 +51,12 @@ class ScriptSecretsTest {
     }
 
     /**
-     * The key is deleted, and every value with it, only when the Keystore can't read the key any
-     * more: not on an error that may pass, or that is about the Keystore rather than the key.
-     * (Android's own Keystore error, which says which it is, can't be made in a test: its
-     * constructors are hidden.)
+     * An error without Android's own Keystore error in it counts as the key's, and a value reads back.
+     * (Android's error can't be made in a test, as its constructors are hidden. SecretStoreTest has what
+     * is done with what it says.)
      */
     @Test
-    fun onlyTheKeysOwnFailureStartsOver() {
+    fun anErrorAndroidDoesntExplainIsTheKeys() {
         assertFalse(SecretStore.mayPass(java.security.UnrecoverableKeyException("the key is damaged")))
         assertFalse(SecretStore.mayPass(java.io.IOException("something else")))
         store.set("secrets-test", "KEY", value, key.hosts)

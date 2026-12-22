@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 16:59]
+// LAST_UPDATED: [2026-12-22 Tue 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -42,6 +42,9 @@ class SecretStore(private val context: Context) {
         fun covers(secret: ScriptMeta.Secret): Boolean =
             if (hosts == null) secret.hosts.isEmpty() else secret.hosts.all { it in hosts }
     }
+
+    /** What Android says of a Keystore error: it may pass ([transient]), or it is the Keystore's and not the key's ([system]). */
+    internal class KeystoreFault(val transient: Boolean, val system: Boolean)
 
     fun get(script: String, name: String): Stored? =
         KvStore(context, scope(script)).get(name)
@@ -158,10 +161,13 @@ class SecretStore(private val context: Context) {
          * Whether [e] comes from a Keystore error that may pass on its own, or that is about the Keystore rather than
          * the key. Only Android 13 and newer say so; before, every such error counts as the key's.
          */
-        internal fun mayPass(e: Throwable): Boolean =
-            Build.VERSION.SDK_INT >= 33 && generateSequence(e) { it.cause }.take(8).any {
-                it is android.security.KeyStoreException && (it.isTransientFailure || it.isSystemError)
-            }
+        internal fun mayPass(e: Throwable, read: (Throwable) -> KeystoreFault? = ::keystoreFault): Boolean =
+            generateSequence(e) { it.cause }.take(8).mapNotNull(read).any { it.transient || it.system }
+
+        private fun keystoreFault(e: Throwable): KeystoreFault? =
+            if (Build.VERSION.SDK_INT >= 33 && e is android.security.KeyStoreException) {
+                KeystoreFault(e.isTransientFailure, e.isSystemError)
+            } else null
 
         fun scope(script: String) = Stores.SECRET_PREFIX + script
 
