@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 17:58]
+// LAST_UPDATED: [2026-12-22 Tue 23:12]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -49,6 +49,9 @@ import com.mtwabpin.kolahal.ui.PagesActivity
 import com.mtwabpin.kolahal.ui.WindowAsks
 import com.mtwabpin.kolahal.ui.editor.ScriptEditorActivity
 import com.mtwabpin.kolahal.ui.editor.ShaderEditorActivity
+import com.mtwabpin.kolahal.ui.CONFIG_ASSETS_PATHS
+import com.mtwabpin.kolahal.ui.barIcons
+import com.mtwabpin.kolahal.ui.barIconsAgain
 import com.mtwabpin.kolahal.ui.hideBars
 import com.mtwabpin.kolahal.ui.home.HomeClock
 import com.mtwabpin.kolahal.ui.home.HomeScreenOverlay
@@ -364,15 +367,12 @@ class MainActivity : ComponentActivity(), HidesBars {
 
     /** Applies `screen.hide-bars`: none, status (the status bar only) or both (the status and navigation bars). */
     private fun applyBars() {
-        val controller =
-            androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
-        // Dark icons on a light theme.
-        val light = Term.bg.luminance() > 0.5f
-        controller.isAppearanceLightStatusBars = light
-        controller.isAppearanceLightNavigationBars = light
+        window.barIcons(dark = lightPage())
         // A swipe from the edge shows hidden bars for a moment, then they hide again.
         window.hideBars(hiddenBars)
     }
+
+    private fun lightPage(): Boolean = Term.bg.luminance() > 0.5f
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
@@ -391,6 +391,7 @@ class MainActivity : ComponentActivity(), HidesBars {
         applyPhoneColors()
         // Other apps' widgets took their colors from the configuration their views were made in.
         val changed = shownConfig?.diff(newConfig) ?: 0
+        window.barIconsAgain(shownConfig, newConfig, ::lightPage)
         shownConfig = android.content.res.Configuration(newConfig)
         if (changed and (android.content.pm.ActivityInfo.CONFIG_UI_MODE or CONFIG_ASSETS_PATHS) != 0) WidgetHost.get(
             this
@@ -799,5 +800,3 @@ private object StayOnPage : androidx.compose.foundation.gestures.BringIntoViewSp
         0f
 }
 
-/** ActivityInfo.CONFIG_ASSETS_PATHS (hidden): new resource overlays, as a new wallpaper's colors bring. */
-private const val CONFIG_ASSETS_PATHS = Int.MIN_VALUE // 0x80000000

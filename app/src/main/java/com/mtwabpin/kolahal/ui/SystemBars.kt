@@ -1,7 +1,8 @@
-// LAST_UPDATED: [2026-12-10 Thu 23:35]
+// LAST_UPDATED: [2026-12-22 Tue 23:12]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
+import android.content.res.Configuration
 import android.view.Window
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.WindowInsets
@@ -43,6 +44,35 @@ fun Window.hideBars(bars: HiddenBars) {
     if (bars.status) controller.hide(status) else controller.show(status)
     if (bars.navigation) controller.hide(nav) else controller.show(nav)
 }
+
+/** The icons of Android's bars over this window: dark ones for a light page, or light ones. */
+fun Window.barIcons(dark: Boolean) {
+    val controller = WindowCompat.getInsetsController(this, decorView)
+    controller.isAppearanceLightStatusBars = dark
+    controller.isAppearanceLightNavigationBars = dark
+}
+
+/**
+ * Asks for dark icons once more, after a configuration change from [before] to [now] that brought new system colors
+ * (a new wallpaper's). Android then makes its status bar anew and forgets what the window in front asked for: the icons
+ * are white on a light page until another window comes. An activity that starts again asks again, but Kolahal's stay.
+ * The same request twice isn't sent, so it is taken back for a moment first.
+ */
+fun Window.barIconsAgain(before: Configuration?, now: Configuration, dark: () -> Boolean) {
+    if (before == null || before.diff(now) and CONFIG_ASSETS_PATHS == 0) return
+    decorView.postDelayed({
+        if (!dark()) return@postDelayed
+        barIcons(false)
+        decorView.postDelayed({ barIcons(dark()) }, ICONS_BACK_MS)
+    }, ICONS_AGAIN_MS)
+}
+
+/** ActivityInfo.CONFIG_ASSETS_PATHS (hidden): new resource overlays, as a new wallpaper's colors bring. */
+const val CONFIG_ASSETS_PATHS = Int.MIN_VALUE // 0x80000000
+
+/** How long Android takes to make its status bar anew, and how long the request is taken back for. */
+private const val ICONS_AGAIN_MS = 1_000L
+private const val ICONS_BACK_MS = 50L
 
 /** An activity whose sheets and dialogs hide the bars it hides ([DialogBars]). */
 interface HidesBars {

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:39]
+// LAST_UPDATED: [2026-12-22 Tue 23:12]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -14,7 +14,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.graphics.drawable.toDrawable
-import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -66,6 +65,7 @@ abstract class WindowActivity : ComponentActivity(), HidesBars {
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
+        shownConfig = Configuration(resources.configuration)
         applyPhoneColors()
         // A StateFlow gives its value at once, so this applies the theme at each start too.
         lifecycleScope.launch {
@@ -93,9 +93,14 @@ abstract class WindowActivity : ComponentActivity(), HidesBars {
         )
     }
 
+    /** The configuration the window last had, so [onConfigurationChanged] can tell what changed. */
+    private var shownConfig: Configuration? = null
+
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         applyPhoneColors()
+        window.barIconsAgain(shownConfig, newConfig, ::lightPage)
+        shownConfig = Configuration(newConfig)
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -131,11 +136,9 @@ abstract class WindowActivity : ComponentActivity(), HidesBars {
 
     /** The bars' icons, dark on a light theme, and the bars that [hiddenBars] hides. */
     private fun applyBars() {
-        val light = Term.bg.luminance() > 0.5f
-        WindowCompat.getInsetsController(window, window.decorView).apply {
-            isAppearanceLightStatusBars = light
-            isAppearanceLightNavigationBars = light
-        }
+        window.barIcons(dark = lightPage())
         window.hideBars(hiddenBars)
     }
+
+    private fun lightPage(): Boolean = Term.bg.luminance() > 0.5f
 }
