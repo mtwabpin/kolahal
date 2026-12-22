@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:50]
+// LAST_UPDATED: [2026-12-22 Tue 17:58]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -1780,72 +1780,77 @@ class LibraryScriptsTest {
         assertEquals(listOf(1.0), (shown() as Map<*, *>)["points"])
     }
 
-    /** Daily counter's Undo button, as the script sends it. */
-    private val counterUndo = mapOf(
-        "label" to "Undo",
-        "color" to "muted",
-        "tap" to mapOf("args" to "undo", "label" to "Undo")
-    )
-
-    /** Daily counter's first button: today's [count], with a tap that adds one, said as [add]. */
-    private fun counterAdd(count: String, add: String = "Add 1 glass", icon: String? = "drop") =
-        listOfNotNull(
-            "label" to count,
-            icon?.let { "icon" to it },
-            "tap" to mapOf("args" to "add", "label" to add)
-        ).toMap()
+    /** Daily counter's card, as the script sends it, without its staleAfter: today's [count], and the words − and + run it with. */
+    private fun counterCard(
+        count: Int,
+        title: String = "Water",
+        icon: String? = "drop",
+        goal: Int? = 8,
+        unit: String? = "glasses",
+        color: String? = null,
+    ) = listOfNotNull(
+        "title" to title,
+        icon?.let { "icon" to it },
+        color?.let { "color" to it },
+        "value" to count.toDouble(),
+        "min" to 0.0,
+        goal?.let { "goal" to it.toDouble() },
+        unit?.let { "unit" to it },
+        "tap" to mapOf("args" to "set ${LocalDate.now()}"),
+        "menu" to listOf(mapOf("label" to "Month", "args" to "month", "page" to "plugin")),
+    ).toMap()
 
     /**
-     * Daily counter with its target, 8 glasses of water: the first button shows "5 of 8", and a tap
-     * on it adds one; Undo takes one back, down to 0. At the target the card is in the good color.
-     * Taps log nothing. Typed, it adds and logs today's count and the last 7 days. Each day starts
-     * at 0, and only the last 7 days are kept.
+     * Daily counter with its target, 8 glasses of water: − and + set today's count. A card placed
+     * before still runs add and undo, down to 0. At the target the card is in the good color. Taps log
+     * nothing. Typed, it adds and logs today's count and the last 7 days. Each day starts at 0, also
+     * for a tap on a card that still shows the day before.
      */
     @Test
     fun counterCountsTowardItsTarget() {
         val today = LocalDate.now()
         fun card() = shown() as Map<*, *>
-        fun tap(label: String) = mapOf("name" to "action", "label" to label, "widget" to true)
+        fun tap(label: String?) = listOfNotNull("name" to "action", label?.let { "label" to it }, "widget" to true).toMap()
+        fun set(words: String) = run("counter.lua", "set $words", event = tap(null), before = luaKeepsShown)
 
         // Placed: nothing counted yet today. The card is old after 15 minutes, or at midnight if that comes first. Its menu opens the month.
         run("counter.lua", event = forWidget, before = luaKeepsShown)
         assertEquals(emptyList<LogEntry>(), lines())
         val placed = card()
-        assertEquals(
-            mapOf(
-                "title" to "Water",
-                "icon" to "drop",
-                "staleAfter" to placed["staleAfter"],
-                "menu" to listOf(mapOf("label" to "Month", "args" to "month", "page" to "plugin")),
-                "items" to listOf(counterAdd("0 of 8"), counterUndo)
-            ),
-            placed,
-        )
+        assertEquals(counterCard(0), placed - "staleAfter")
         assertTrue("${placed["staleAfter"]}", (placed["staleAfter"] as Double) in 60.0..900.0)
 
-        // Three taps, then Undo: 2 of 8, kept for today. Nothing is logged.
+        // − and + send the new count, after the day they counted on. It is kept for today, and nothing is logged.
+        set("$today 5")
+        assertEquals(emptyList<LogEntry>(), lines())
+        assertEquals(counterCard(5), card() - "staleAfter")
+        assertEquals("$today=5", store.get("days"))
+        // A card that still shows yesterday's 6 was tapped to 8: today has the two taps, and yesterday stays.
+        store.set("days", "${today.minusDays(1)}=6")
+        set("${today.minusDays(1)} 8")
+        assertEquals(counterCard(2), card() - "staleAfter")
+        assertEquals("${today.minusDays(1)}=6 $today=2", store.get("days"))
+        // Back to 0: the day isn't kept.
+        store.set("days", "$today=2")
+        set("$today 0")
+        assertEquals(counterCard(0), card() - "staleAfter")
+        assertNull(store.get("days"))
+
+        // A card placed before has add and undo: three taps, then Undo. Undo stops at 0.
         repeat(3) { run("counter.lua", "add", event = tap("Add 1 glass"), before = luaKeepsShown) }
         run("counter.lua", "undo", event = tap("Undo"), before = luaKeepsShown)
         assertEquals(emptyList<LogEntry>(), lines())
-        assertEquals(
-            listOf(null, listOf(counterAdd("2 of 8"), counterUndo)),
-            card().let { listOf(it["color"], it["items"]) })
+        assertEquals(counterCard(2), card() - "staleAfter")
         assertEquals("$today=2", store.get("days"))
-
-        // Undo down to 0, and once more: the count stays at 0, and nothing is kept.
         repeat(3) { run("counter.lua", "undo", event = tap("Undo"), before = luaKeepsShown) }
-        assertEquals(listOf(counterAdd("0 of 8"), counterUndo), card()["items"])
+        assertEquals(counterCard(0), card() - "staleAfter")
         assertNull(store.get("days"))
 
         // The target reached: the good color. Past it, the count goes on.
-        repeat(8) { run("counter.lua", "add", event = tap("Add 1 glass"), before = luaKeepsShown) }
-        assertEquals(
-            listOf("good", listOf(counterAdd("8 of 8"), counterUndo)),
-            card().let { listOf(it["color"], it["items"]) })
-        run("counter.lua", "add", event = tap("Add 1 glass"), before = luaKeepsShown)
-        assertEquals(
-            listOf("good", listOf(counterAdd("9 of 8"), counterUndo)),
-            card().let { listOf(it["color"], it["items"]) })
+        set("$today 8")
+        assertEquals(counterCard(8, color = "good"), card() - "staleAfter")
+        set("$today 9")
+        assertEquals(counterCard(9, color = "good"), card() - "staleAfter")
 
         // Typed, it adds one and logs: today's count large, then each of the last 7 days with its bar,
         // on the scale of the target. A day 9 days back is kept, for the page, but not in the week.
@@ -1869,46 +1874,37 @@ class LibraryScriptsTest {
         )
         assertEquals("${today.minusDays(9)}=5 ${today.minusDays(2)}=7 $today=10", store.get("days"))
 
-        // A word it doesn't know.
-        run("counter.lua", "drink")
-        assertEquals(Triple("Usage: counter [add|undo|month [YYYY-MM]]", null, StyledText.ColorRole.MUTED), only())
+        // Typed, set makes the count a number, and logs it as add does.
+        run("counter.lua", "set 4")
+        assertEquals("$today=4", store.get("days")!!.substringAfterLast(' '))
+        assertEquals("4 of 8 glasses Today", plainOnly().second!!.lines().first())
+
+        // A word it doesn't know, and set without a number: how to use it, and the count stays.
+        for (words in listOf("drink", "set", "set many", "set -1")) {
+            run("counter.lua", words)
+            assertEquals(words, Triple("Usage: counter [add|undo|set <number>|month [YYYY-MM]]", null, StyledText.ColorRole.MUTED), only())
+        }
+        assertEquals("$today=4", store.get("days")!!.substringAfterLast(' '))
     }
 
     /**
-     * Without a target the first button shows the count with its unit, "1 cup", "3 cups", and the
-     * card is never in the good color. With no unit it is the number alone. Each placed widget
-     * keeps its own count: a run for the second widget leaves the first one's alone.
+     * Without a target the card has the unit under the count, "cup" for one and "cups" for more, and is
+     * never in the good color. With no unit it is the number alone. Each placed widget keeps its own
+     * count: a run for the second widget leaves the first one's alone.
      */
     @Test
     fun counterWithoutATargetAndForEachWidget() {
         val today = LocalDate.now()
-        fun card() = shown() as Map<*, *>
+        fun card() = (shown() as Map<*, *>) - "staleAfter"
         val coffee =
             mapOf("name" to "Coffee", "unit" to "cups", "target" to "0", "icon" to "coffee")
-        val tap = mapOf("name" to "action", "label" to "Add 1 cup", "widget" to true)
+        val tap = mapOf("name" to "action", "widget" to true)
+        fun cups(count: Int, unit: String) = counterCard(count, "Coffee", "coffee", goal = null, unit = unit)
 
-        run("counter.lua", "add", event = tap, options = coffee, before = luaKeepsShown)
-        assertEquals(
-            mapOf(
-                "title" to "Coffee",
-                "icon" to "coffee",
-                "menu" to listOf(mapOf("label" to "Month", "args" to "month", "page" to "plugin")),
-                "items" to listOf(counterAdd("1 cup", "Add 1 cup", "coffee"), counterUndo)
-            ),
-            card() - "staleAfter",
-        )
-        repeat(2) {
-            run(
-                "counter.lua",
-                "add",
-                event = tap,
-                options = coffee,
-                before = luaKeepsShown
-            )
-        }
-        assertEquals(
-            listOf(null, listOf(counterAdd("3 cups", "Add 1 cup", "coffee"), counterUndo)),
-            card().let { listOf(it["color"], it["items"]) })
+        run("counter.lua", "set $today 1", event = tap, options = coffee, before = luaKeepsShown)
+        assertEquals(cups(1, "cup"), card())
+        run("counter.lua", "set $today 3", event = tap, options = coffee, before = luaKeepsShown)
+        assertEquals(cups(3, "cups"), card())
 
         // An empty target is no target either. With no unit and no icon, the count is the number alone.
         run(
@@ -1917,25 +1913,17 @@ class LibraryScriptsTest {
             options = mapOf("name" to "Push-ups", "unit" to "", "target" to "", "icon" to ""),
             before = luaKeepsShown
         )
-        assertEquals(
-            listOf(
-                "Push-ups",
-                null,
-                listOf(counterAdd("3", "Add 1", icon = null), counterUndo)
-            ), card().let { listOf(it["title"], it["icon"], it["items"]) })
+        assertEquals(counterCard(3, "Push-ups", icon = null, goal = null, unit = null), card())
 
         // A second widget of the script, with its own options: its own count.
         run(
             "counter.lua",
-            "add",
+            "set $today 1",
             event = tap + ("instance" to "2"),
             options = coffee,
             before = luaKeepsShown
         )
-        assertEquals(
-            listOf(counterAdd("1 cup", "Add 1 cup", "coffee"), counterUndo),
-            card()["items"]
-        )
+        assertEquals(cups(1, "cup"), card())
         assertEquals(listOf("$today=3", "$today=1"), listOf(store.get("days"), store.get("days2")))
     }
 
@@ -2001,7 +1989,7 @@ class LibraryScriptsTest {
      * Placed on the widgets page, the new scripts that need no access fill their widget as it is
      * done for real: the run that placing asks for, in the `:script` process, stores what it shows.
      * A tap's run on Habit streak then marks today done, and a second one takes the mark back. On
-     * Daily counter, a tap on its count adds one and Undo takes it back.
+     * Daily counter, the run after a few taps sets today's count.
      */
     @Test
     fun placedTheNewScriptsFillTheirWidgets() {
@@ -2036,7 +2024,7 @@ class LibraryScriptsTest {
                     workDataOf(
                         ScriptWorker.KEY_SCRIPT_ID to id,
                         ScriptWorker.KEY_INTERACTIVE to true,
-                        ScriptWorker.KEY_ARGS to arrayOf(args),
+                        ScriptWorker.KEY_ARGS to args.split(' ').toTypedArray(),
                         ScriptWorker.KEY_EVENT to "{\"name\":\"action\",\"label\":\"$label\",\"widget\":true}",
                     ),
                 )
@@ -2056,32 +2044,23 @@ class LibraryScriptsTest {
             assertEquals(WidgetTap(args = "done", label = "Done today"), chart().base.tap)
 
             val counter = t.place(t.create("counter", code("counter.lua")))
-            fun buttons() = t.stored(counter.name).spec as WidgetSpec.Buttons
             assertNull(t.stored(counter.name).error)
-            val undo = WidgetSpec.Button(
-                "Undo",
-                WidgetTap(args = "undo", label = "Undo"),
-                color = StyledText.ColorRole.MUTED
+            val set = "set ${LocalDate.now()}"
+            fun shown() = t.stored(counter.name).spec as WidgetSpec.Counter
+            assertEquals(
+                WidgetSpec.Counter(shown().base, value = 0.0, min = 0.0, goal = 8.0, unit = "glasses"),
+                shown()
             )
             assertEquals(
-                listOf(
-                    WidgetSpec.Button(
-                        "0 of 8",
-                        WidgetTap(args = "add", label = "Add 1 glass"),
-                        icon = "drop"
-                    ), undo
-                ), buttons().items
-            )
-            assertEquals(
-                listOf("Water", "drop", null),
-                buttons().base.let { listOf(it.title, it.icon, it.color) })
-            tap(counter.id, "add", "Add 1 glass")
-            tap(counter.id, "add", "Add 1 glass")
+                listOf("Water", "drop", null, WidgetTap(args = set)),
+                shown().base.let { listOf(it.title, it.icon, it.color, it.tap) })
+            tap(counter.id, "$set 2", "")
             assertNull(t.stored(counter.name).error)
-            assertEquals(listOf("2 of 8", "Undo"), buttons().items.map { it.label })
+            assertEquals(2.0, shown().value, 0.0)
+            // A card placed before: its Undo.
             tap(counter.id, "undo", "Undo")
             assertNull(t.stored(counter.name).error)
-            assertEquals(listOf("1 of 8", "Undo"), buttons().items.map { it.label })
+            assertEquals(1.0, shown().value, 0.0)
         } finally {
             t.close()
         }

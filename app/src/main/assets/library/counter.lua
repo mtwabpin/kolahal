@@ -1,33 +1,34 @@
--- counter.lua — a count for each day, such as glasses of water, on a widget with Undo, and a page of a month. No network.
+-- counter.lua — a count for each day, such as glasses of water, on a widget with − and +, and a page of a month. No network.
 -- @command
 -- @desc A count for each day, such as glasses of water, toward a target if you set one: a widget. gui counter opens a page of the month
--- @usage [add|undo|month [YYYY-MM]]
+-- @usage [add|undo|set <number>|month [YYYY-MM]]
 -- @title Daily counter
 -- @icon exposure_plus_1
 -- @author Kolahal
--- @version 1.7
--- @widget buttons 2x1
+-- @version 1.8
+-- @widget counter 2x1
 -- @page month
 -- @option name Water What you count
 -- @option unit glasses What you count it in, such as glasses or cups; empty for none
 -- @option target 8 How many a day; 0 for no target
 -- @option icon drop The widget's icon: a name such as drop or coffee, or an emoji
 -- @tags counter, water, tally
--- @requires 0.5.38
+-- @requires 1.12.0
 --
 -- Usage:
 --   counter                     today's count and the last 7 days
 --   counter add                 add one
 --   counter undo                take one back
+--   counter set 7               make today's count 7
 --   counter month               this month's days
 --   counter month 2026-11       another month
 --   gui counter                 this month's page
 --
--- Its widget, once you placed it on the widgets page, has two buttons. The first shows today's
--- count, "5 of 8" with a target or "5 glasses" without one, and a tap on it adds one. Undo takes
--- one back, so a tap by mistake is easy to fix. Once the count reaches the target, the widget is
--- in the theme's good color. Each day starts again at 0. A long-press shows Month, which opens
--- the month's page at once.
+-- Its widget, once you placed it on the widgets page, shows today's count between − and +, with the
+-- target under it ("of 8 glasses"), or the unit without one. Quick taps add up on the card, and this
+-- plugin runs once, a moment after the last one, with the new count. Once the count reaches the
+-- target, the widget is in the theme's good color. Each day starts again at 0. A long-press shows
+-- Month, which opens the month's page at once.
 --
 -- The page shows a month: a bar for each day's count, in the good color from the target, with the
 -- target as a dashed line, and today's count with the average day and the days at the target (a
@@ -46,9 +47,20 @@
 -- ("page"), or you (nil).
 local started = event and event.name
 
+-- The largest count that can be set.
+local MOST = 999999
+
 local word = (args or {})[1]
-if word ~= nil and word ~= "add" and word ~= "undo" and word ~= "month" then
-  return log(fmt.color("muted", "Usage: counter [add|undo|month [YYYY-MM]]"))
+-- counter set 7: the new count. − and + write the day they counted on before it: "set 2026-11-21 7".
+local setDay, setTo
+if word == "set" then
+  setDay, setTo = args[2], args[3]
+  if setTo == nil then setDay, setTo = nil, args[2] end
+  setTo = tostring(setTo or ""):match("^%d+$") and tonumber(setTo)
+end
+if (word ~= nil and word ~= "add" and word ~= "undo" and word ~= "set" and word ~= "month")
+  or (word == "set" and not (setTo and setTo <= MOST)) then
+  return log(fmt.color("muted", "Usage: counter [add|undo|set <number>|month [YYYY-MM]]"))
 end
 -- The word after the first: a month ("2026-11").
 local askedMonth = (args or {})[2]
@@ -76,9 +88,17 @@ local counts = {}
 for d, n in (store.get(key) or ""):gmatch("(%d+%-%d+%-%d+)=(%d+)") do counts[d] = tonumber(n) end
 local count = counts[day(0)] or 0
 
--- add counts one more. undo takes one back, down to 0: with nothing to take back it changes nothing.
-if word == "add" or (word == "undo" and count > 0) then
-  count = count + (word == "add" and 1 or -1)
+-- add counts one more. undo takes one back, down to 0. set makes the count a number. A card still on
+-- an earlier day at midnight sends that day's count and the taps after it: only the taps count today.
+local new = count
+if word == "add" then new = count + 1 end
+if word == "undo" then new = math.max(0, count - 1) end
+if word == "set" then
+  new = setTo
+  if setDay and setDay ~= day(0) then new = math.max(0, count + setTo - (counts[setDay] or 0)) end
+end
+if new ~= count then
+  count = new
   counts[day(0)] = count
   -- Every day is kept, but a day with 0 isn't.
   local keep = {}
@@ -112,14 +132,13 @@ local function counted(n)
   return n .. " " .. (n == 1 and one(unit) or unit)
 end
 
--- Today's count as the widget shows it: "5 of 8" with a target, "5 glasses" without one.
+-- Today's count as the page and the log show it: "5 of 8" with a target, "5 glasses" without one.
 local shown = target and (count .. " of " .. target) or counted(count)
 local reached = target ~= nil and count >= target
 
--- Its widget: two buttons. The first shows today's count, and a tap on it runs this plugin again
--- with "add". Undo, in the muted color, runs it with "undo": a tap by mistake is taken back. Once
--- the count reaches the target, the widget is in the theme's good color. A long-press shows Month,
--- which opens this card's page at once.
+-- Its widget: today's count with − and +. A moment after the last tap, this plugin runs again with the
+-- words of tap and the new count, such as "set 2026-11-21 7". Once the count reaches the target, the
+-- widget is in the theme's good color. A long-press shows Month, which opens this card's page at once.
 -- The widget counts as old after 15 minutes, and at midnight at the latest: the widgets page then
 -- runs this plugin again when it shows it, so the new day starts at 0.
 if widget then
@@ -129,10 +148,11 @@ if widget then
     icon = icon,
     color = reached and "good" or nil,
     staleAfter = math.max(60, math.min(900, midnight - os.time())),
-    items = {
-      { label = shown, icon = icon, tap = { args = "add", label = "Add " .. counted(1) } },
-      { label = "Undo", color = "muted", tap = { args = "undo", label = "Undo" } },
-    },
+    value = count,
+    min = 0,
+    goal = target,
+    unit = unit ~= "" and ((target or count) == 1 and one(unit) or unit) or nil,
+    tap = { args = "set " .. day(0) },
     menu = { { label = "Month", args = "month", page = "plugin" } },
   }
 end
@@ -272,9 +292,9 @@ if word == "month" or ((word == "add" or word == "undo") and started == "page") 
   return
 end
 
--- A run by hand, counter, counter add and counter undo: today's count large, and the last 7 days,
--- each with its bar, on the target's scale when there is one. A run for the widgets page or for a
--- tap logs nothing.
+-- A run by hand, counter, counter add, counter undo and counter set: today's count large, and the
+-- last 7 days, each with its bar, on the target's scale when there is one. A run for the widgets page
+-- or for a tap logs nothing.
 if started == nil then
   local week = {}
   for back = DAYS - 1, 0, -1 do

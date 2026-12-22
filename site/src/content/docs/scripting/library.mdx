@@ -227,7 +227,7 @@ Twenty-four plugins have a [widget](/scripting/overview/#widgets): a card on the
 | [data-month](#data-month) | your mobile data this month, as a bar toward your plan | opens its [page](#pages) |
 | [unused-apps](#unused-apps) | the apps you haven't opened for 30 days, each with its icon, the days and its size | opens its [page](#pages) |
 | [habit](#habit) | your streak in days, over a dot for each day, a row for each week | marks today done; once today is done, takes the mark away again |
-| [counter](#counter) | today's count, toward a target if you set one, and **Undo** | on the count: adds one; on **Undo**: takes one back |
+| [counter](#counter) | today's count, toward a target if you set one, with **−** and **+** | on **+**: adds one; on **−**: takes one back |
 | [world-clocks](#world-clocks) | the time in up to 4 places you list | refreshes the card |
 | [quick-toggles](#quick-toggles) | switches for Do Not Disturb and the work profile | on a switch: turns it on or off |
 | [webnumber](#webnumber) | one number from a JSON address you choose | opens its [page](#pages) |
@@ -743,12 +743,14 @@ it needs no access.
 counter                      # today's count and the last 7 days
 counter add                  # add one
 counter undo                 # take one back
+counter set 7                # make today's count 7
 ```
 
-- The card has two buttons. The first shows today's count, and a tap on it adds one. **Undo** takes
-  one back, so a tap by mistake is easy to fix.
-- With a target, the count is "5 of 8", and the card turns to the theme's good color once you
-  reach the target. Without one, it is the count with its unit: "5 glasses".
+- The card shows today's count between **−** and **+**. Quick taps add up on the card, and the plugin
+  runs once, a moment after the last one.
+- With a target, the card says "of 8 glasses" under the count, and turns to the theme's good color once
+  you reach the target. Without one, it has the unit there: "glasses".
+- A `1x1` card has no room for the buttons: a tap on it adds one.
 - Its options say what it counts:
   - `name`: the card's title (Water).
   - `unit`: what you count it in (glasses). Leave it empty for a number alone.
@@ -759,8 +761,8 @@ counter undo                 # take one back
   shows the change at once.
 - To count two things, place the widget twice. For the second one, open **Arrange widgets**,
   select it and tap **Settings**. Each widget keeps its own count.
-- Two quick taps on a button count as two: a tap within 2 seconds of the last one waits, and runs when the 2 seconds are over. A third quick tap is ignored.
 - Typed, `counter` logs today's count large, and the last 7 days, each with its bar.
+- It works in Kolahal 1.12.0 and later.
 
 ## world-clocks
 
