@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-27 Fri 17:03]
+// LAST_UPDATED: [2026-12-22 Tue 13:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -136,6 +136,21 @@ class ArrangeUndoTest {
         assertEquals(page[2].topDp, back.first { it.key == page[2].key }.topDp)
         assertNull(back.firstOrNull { it.key == page[1].key })
         assertEquals(6 to 0, back.first { it.source == WidgetSource.script("d") }.let { it.column to it.topDp })
+    }
+
+    /** A widget added since, where Undo puts another back: they don't end up on top of each other. */
+    @Test
+    fun restoredMakesRoomForAWidgetAddedSince() {
+        val before = listOf(script("a", 0, 0, span = 12, height = 100), script("b", 0, 200, span = 12, height = 100, order = 1))
+        val packed = WidgetPlacement.closeGaps(before)
+        val added = script("p", 0, 0, span = 12, height = 100, order = 2)
+        val now = WidgetPlacement.settle(packed + added, added.key)
+        val back = ArrangeUndo.restored(now, before)
+        assertEquals(3, back.size)
+        val tops = back.sortedBy { it.topDp }
+        tops.zipWithNext { upper, lower ->
+            assertTrue("${lower.source} is over ${upper.source}", lower.topDp >= upper.topDp + upper.heightDp)
+        }
     }
 
     /** Undo never puts a widget on a page that was removed since: it stays where it is now. */

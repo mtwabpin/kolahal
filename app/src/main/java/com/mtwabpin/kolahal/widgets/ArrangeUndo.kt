@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-27 Fri 17:03]
+// LAST_UPDATED: [2026-12-22 Tue 13:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -69,7 +69,8 @@ class ArrangeUndo {
          * Its look, color and the rest stay as they are now. A widget added since stays where it is;
          * one removed since stays removed. Entries waiting to be added again are left as they are.
          * A widget whose page then is no longer one of [pages] (null: every page is still there) stays
-         * where it is now.
+         * where it is now. Where one that stayed is in the way, the lower of the two moves down
+         * ([WidgetPlacement.settle]): no two widgets end up in the same place.
          */
         fun restored(
             now: List<PlacedWidget>,
@@ -77,7 +78,7 @@ class ArrangeUndo {
             pages: Set<String>? = null,
         ): List<PlacedWidget> {
             val was = before.associateBy { it.key }
-            return now.map { w ->
+            val back = now.map { w ->
                 // An entry waiting to be added again has no place; its key holds its order.
                 val b = was[w.key]?.takeUnless { w.pending }
                     ?.takeIf { pages == null || it.location in pages } ?: return@map w
@@ -90,6 +91,7 @@ class ArrangeUndo {
                     order = b.order,
                 )
             }
+            return WidgetPlacement.settle(back, null)
         }
     }
 }
