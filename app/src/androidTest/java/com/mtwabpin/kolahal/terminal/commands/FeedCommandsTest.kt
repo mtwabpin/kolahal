@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:54]
+// LAST_UPDATED: [2026-12-22 Tue 14:32]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -501,7 +501,8 @@ class FeedCommandsTest {
         assertNull(feeds.byId(f.id))
         assertEquals(2, feeds.itemCount(f.id))
         assertTrue(run("feed").none { "rm-saved" in it })
-        assertEquals(listOf("Nothing unread"), run("feed read ${f.id}"))
+        assertEquals(listOf("No feed #${f.id}\n'feeds' lists them"), run("feed read ${f.id}"))
+        assertTrue(run("feed read all").none { "rm-saved" in it })
         assertEquals(listOf("No feed #${f.id}\n'feeds' lists them"), run("feed rm ${f.id}"))
     }
 

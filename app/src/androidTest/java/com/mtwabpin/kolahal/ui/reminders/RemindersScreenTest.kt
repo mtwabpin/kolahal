@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:54]
+// LAST_UPDATED: [2026-12-22 Tue 14:32]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reminders
 
@@ -483,7 +483,7 @@ class RemindersScreenTest {
         compose.waitForText("$MARK to delete")
         rowMenu("$MARK to delete", "Delete")
         waitUntil("deleted") { store.byId(r.id) == null }
-        assertFalse("its alarm is still set", alarmSet(r.id))
+        waitUntil("its alarm is gone") { !alarmSet(r.id) }
         compose.waitFor("the row goes") { compose.gone("$MARK to delete") }
         compose.waitForText("Deleted reminder: $MARK to delete")
         compose.onNodeWithText("Undo").performClick()
