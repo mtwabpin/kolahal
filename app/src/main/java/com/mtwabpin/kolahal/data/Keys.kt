@@ -688,6 +688,7 @@ object Keys {
             "trails" to "Fireflies as a long exposure shows them: looping trails of dashes",
             "starry" to "A still sky of countless faint stars, or ink dots on a light theme",
             "plant-shadow" to "A potted plant's shadow in the window's light, or the moon's",
+            "stained-glass" to "Colored light from a tall window, on a stone floor",
             "mandala" to "A temple mandala of lotus rings and a yantra, turning slowly",
             "contour" to "A map's contour lines, slowly changing, and a touch raises a hill",
             "ink" to "A touch drops a faint cloud of ink that spreads and fades",
