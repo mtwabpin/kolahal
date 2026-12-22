@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 02:06]
+// LAST_UPDATED: [2026-12-22 Tue 13:43]
 // REVIEWED: no
 @file:OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
 
@@ -239,6 +239,42 @@ class HomePagesTest {
             compose.waitForIdle()
             instrumentation.runOnMainSync { vm.onHomePressed() }
             waitFor(shown = true)
+        }
+    }
+
+    /**
+     * Text left at the prompt stays there while home shows a widgets page: Done in Arrange widgets lays home out
+     * again on that page, and it stays. A further key typed there brings the log, as the first one does.
+     */
+    @Test
+    fun aDraftAtThePromptKeepsThePageUntilAnotherKey() {
+        instrumentation.targetContext.getSharedPreferences("launcher", android.content.Context.MODE_PRIVATE)
+            .edit().putBoolean("intro_shown", true).commit()
+        config.set(Keys.WIDGETS_SHOW, "on")
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            lateinit var vm: TerminalViewModel
+            scenario.onActivity {
+                vm = SharedTerminal.of(it)
+                vm.onHomePressed()
+            }
+            waitFor(shown = false)
+            instrumentation.runOnMainSync { vm.onInputChange(TextFieldValue("note bu")) }
+            compose.waitForIdle()
+            compose.onNodeWithTag("home-pager").performCustomAccessibilityActionWithLabel("Widgets")
+            waitFor(shown = true)
+            compose.waitUntil(5_000) { vm.homePageShown == "widgets" }
+            instrumentation.runOnMainSync { vm.openScreen(Screen.WIDGETS) }
+            compose.waitForIdle()
+            instrumentation.runOnMainSync { vm.closeScreen() }
+            waitFor(shown = true)
+            com.mtwabpin.kolahal.holdsFor {
+                compose.waitForIdle()
+                widgetsPage().assertIsDisplayed()
+            }
+            assertEquals("note bu", vm.input.text)
+            instrumentation.runOnMainSync { vm.onInputChange(TextFieldValue("note buy")) }
+            waitFor(shown = false)
+            instrumentation.runOnMainSync { vm.onInputChange(TextFieldValue("")) }
         }
     }
 

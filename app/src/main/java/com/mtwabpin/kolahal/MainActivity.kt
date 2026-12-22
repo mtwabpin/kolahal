@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:42]
+// LAST_UPDATED: [2026-12-22 Tue 13:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -71,6 +71,7 @@ import com.mtwabpin.kolahal.ui.widgets.WidgetsStrip
 import com.mtwabpin.kolahal.ui.widgets.WidgetsScreen
 import com.mtwabpin.kolahal.widgets.WidgetBinder
 import com.mtwabpin.kolahal.widgets.WidgetHost
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
 /**
@@ -662,10 +663,13 @@ private fun HomePages(
         androidx.compose.runtime.SideEffect { vm.onHomePageShown(log = true, opened = false) }
     }
     // The prompt keeps the focus on the other pages, so a key typed on one goes into the prompt, whichever page
-    // comes first. Then the log page comes in to show it. This turn has its own coroutine too, for the same reason.
+    // comes first. Then the log page comes in to show it. Text that is there already as home is laid out
+    // (a draft, on the way back from Arrange widgets) turns nothing. This turn has its own coroutine too, for the same reason.
     androidx.compose.runtime.LaunchedEffect(pager, terminalPage) {
-        androidx.compose.runtime.snapshotFlow { vm.input.text.isNotEmpty() }.collect { typed ->
-            if (typed && pager.currentPage != terminalPage) this@LaunchedEffect.launch {
+        androidx.compose.runtime.snapshotFlow { vm.input.text }.drop(1).collect { text ->
+            // A turn to the log that a key before this one began goes on.
+            val away = pager.currentPage != terminalPage && pager.targetPage != terminalPage
+            if (text.isNotEmpty() && away) this@LaunchedEffect.launch {
                 pager.animateScrollToPage(
                     terminalPage
                 )
