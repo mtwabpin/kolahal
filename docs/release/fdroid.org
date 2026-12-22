@@ -8,7 +8,8 @@ Kolahal from it. It isn't F-Droid's own repository (f-droid.org), which builds a
 
 * How it is made
 
-1. After the release job, the Release run starts its =fdroid= job (=.github/workflows/fdroid.yml=).
+1. After the release job, the Release run starts the F-Droid workflow (=.github/workflows/fdroid.yml=) on
+   the tag, as a run of its own: it takes its keys from the =release= environment itself.
 2. =tools/fdroid-repo.sh= downloads the full APK of the last three releases and checks that each
    carries =RELEASE_CERT_SHA256=. It dates each one when its release came out and puts the listing
    together (below). Then fdroidserver's =fdroid update= writes the index and signs it with the repo key.
@@ -21,7 +22,7 @@ fdroidserver is Ubuntu's package, at the version of the runner image the workflo
 holds the repo key.
 
 To run it again, on a release's tag and with that tag's files: =gh workflow run fdroid.yml --ref
-vX.Y.Z=, or rerun the =fdroid= job of its Release run. A change to the listing goes out with the
+vX.Y.Z=, or rerun the F-Droid run. A change to the listing goes out with the
 next release.
 
 The repository has a GitHub repository of its own because a GitHub repository has one Pages

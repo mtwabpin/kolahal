@@ -302,15 +302,19 @@ jobs:
           gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" -n "kolahal-$version-play" -D "$RUNNER_TEMP/play"
           tools/play-upload.sh "$RUNNER_TEMP/play/out/kolahal-$version-play.aab" "docs/release/notes/$version-play.txt" "$version"
 
-  # Kolahal's F-Droid repository, once the release and its APKs are out (.github/workflows/fdroid.yml).
-  # It needs the GitHub release alone, not Google Play. When it fails: rerun this job, or run
-  # gh workflow run fdroid.yml --ref vX.Y.Z.
+  # Kolahal's F-Droid repository, once the release and its APKs are out: this starts fdroid.yml on the tag, as
+  # a run of its own, which reads its keys from the release environment as the release job does. It needs the
+  # GitHub release alone, not Google Play. When that run fails, rerun it.
   fdroid:
     needs: release
+    if: github.repository == 'mtwabpin/kolahal'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
-      contents: read
-    uses: ./.github/workflows/fdroid.yml
-    secrets:
-      FDROID_KEYSTORE_BASE64: ${{ secrets.FDROID_KEYSTORE_BASE64 }}
-      FDROID_KEYSTORE_PASSWORD: ${{ secrets.FDROID_KEYSTORE_PASSWORD }}
-      FDROID_DEPLOY_KEY: ${{ secrets.FDROID_DEPLOY_KEY }}
+      # To start a workflow.
+      actions: write
+    steps:
+      - name: Start the F-Droid run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run fdroid.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME"

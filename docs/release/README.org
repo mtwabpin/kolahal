@@ -148,7 +148,7 @@ version bump + notes/X.Y.Z.md ── commit, tag vX.Y.Z ── push branch, mast
    By hand, when the upload isn't set up or failed: download the bundle (=gh run download <run
    id> -n kolahal-X.Y.Z-play=), upload it in Play Console, and paste the notes.
 8. Check the website deployed (the Website workflow) and its install button works, and that the
-   Release run's =fdroid= job put the new version in the F-Droid repository ([[file:fdroid.org][fdroid.org]]).
+   F-Droid run, which the Release run starts, put the new version in the F-Droid repository ([[file:fdroid.org][fdroid.org]]).
 9. The post, when there is one: a page of the website, =site/src/content/docs/blog/X-Y-Z.mdx= (dashes:
    the site drops dots from addresses), with a =date= in its front matter, its pictures under
    =site/src/assets/blog/X-Y-Z/= shown with =Shots=, and =prev: false= in its front matter. Its line

@@ -1,7 +1,7 @@
 name: F-Droid
 
-# Kolahal's F-Droid repository, https://mtwabpin.github.io/kolahal-fdroid/repo. The Release run calls
-# this once the release is out; by hand it runs on a release's tag alone
+# Kolahal's F-Droid repository, https://mtwabpin.github.io/kolahal-fdroid/repo. The Release run starts
+# this once the release is out, on the release's tag, the only place it can run; so it is by hand too
 # (gh workflow run fdroid.yml --ref vX.Y.Z), with that tag's files. tools/fdroid-repo.sh builds the
 # repository from the full APKs of the last three releases and signs its index with the repo key;
 # then it replaces the gh-pages branch of mtwabpin/kolahal-fdroid, which GitHub Pages serves. The
@@ -13,16 +13,6 @@ name: F-Droid
 # push to mtwabpin/kolahal-fdroid. Variable: RELEASE_CERT_SHA256, which every APK must carry.
 # How it all fits together: docs/release/fdroid.org.
 on:
-  # The caller names each secret. The values are the release environment's, which this job is in; the
-  # caller, outside it, has none to give.
-  workflow_call:
-    secrets:
-      FDROID_KEYSTORE_BASE64:
-        required: false
-      FDROID_KEYSTORE_PASSWORD:
-        required: false
-      FDROID_DEPLOY_KEY:
-        required: false
   workflow_dispatch:
 
 permissions:
@@ -62,7 +52,7 @@ jobs:
           FDROID_KEYSTORE_PASSWORD: ${{ secrets.FDROID_KEYSTORE_PASSWORD }}
         run: |
           if [ -z "$FDROID_KEYSTORE_BASE64" ] || [ -z "$FDROID_KEYSTORE_PASSWORD" ]; then
-            echo "::error::This run has no repo key. If tools/make-fdroid-key.sh --secrets has stored it, run: gh workflow run fdroid.yml --ref "
+            echo "::error::This run has no repo key: tools/make-fdroid-key.sh --secrets stores it"
             exit 1
           fi
           if [ -z "$RELEASE_CERT_SHA256" ]; then echo "::error::RELEASE_CERT_SHA256 isn't set."; exit 1; fi
