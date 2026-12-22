@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 19:05]
+// LAST_UPDATED: [2026-12-22 Tue 12:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -177,8 +177,9 @@ object ScriptCheck {
             )
         }
 
-        // The code with its comment lines emptied, because a note about `http.get` is not a call.
-        val body = lines.joinToString("\n") { if (it.trimStart().startsWith(comment)) "" else it }
+        // The code without its comments and the text of its strings ([codeOnly]): a note about `http.get`
+        // is not a call, and neither is "kolahal-backup.json" or "notes.txt".
+        val body = codeOnly(code, lang)
         fun lineOf(offset: Int) = body.substring(0, offset).count { it == '\n' } + 1
         val uses = ScriptMeta.uses(code)
         for ((use, call) in NEEDS) {
@@ -212,5 +213,104 @@ object ScriptCheck {
             }
         }
         return out.distinct().sortedBy { it.line }
+    }
+
+    /**
+     * [code] with its comments and string literals turned into spaces, so that [check] looks for calls
+     * in code only. Line breaks stay where they are, so every offset keeps its line.
+     * - Lua: `-- …` to the end of the line, `--[[ … ]]` and `--[==[ … ]==]`; '…' and "…", where a
+     *   backslash escapes the next character; long strings `[[ … ]]` and `[==[ … ]==]`.
+     * - JavaScript: `// …` to the end of the line and `/* … */`; '…' and "…" as in Lua; template
+     *   literals `…`, whose `${ … }` parts are code again, with strings and templates of their own.
+     * - A quoted string that no quote closes ends at the end of its line, as the languages read it.
+     *   So a quote that starts no string (in a regular expression, `/'/`) hides only the rest of its line.
+     * - A long string, long comment, block comment or template that never closes runs to the end.
+     */
+    internal fun codeOnly(code: String, lang: ScriptLang): String {
+        val out = code.toCharArray()
+        val n = code.length
+        fun blank(from: Int, to: Int) {
+            for (k in from until minOf(to, n)) if (out[k] != '\n') out[k] = ' '
+        }
+        // Where a quoted string that starts at [start] ends: after its closing quote, or at its line's end.
+        fun quotedEnd(start: Int): Int {
+            val quote = code[start]
+            var k = start + 1
+            while (k < n) {
+                when (code[k]) {
+                    '\\' -> k += 2
+                    quote -> return k + 1
+                    '\n' -> return k
+                    else -> k++
+                }
+            }
+            return n
+        }
+
+        fun lineEnd(start: Int): Int = code.indexOf('\n', start).let { if (it < 0) n else it }
+        if (lang == ScriptLang.LUA) {
+            // The level of a Lua long bracket at [start] (`[[` is 0, `[==[` is 2), or -1 when there is none.
+            fun level(start: Int): Int {
+                if (start >= n || code[start] != '[') return -1
+                var k = start + 1
+                while (k < n && code[k] == '=') k++
+                return if (k < n && code[k] == '[') k - start - 1 else -1
+            }
+
+            fun longEnd(start: Int, level: Int): Int {
+                val close = "]" + "=".repeat(level) + "]"
+                val k = code.indexOf(close, start + level + 2)
+                return if (k < 0) n else k + close.length
+            }
+
+            var i = 0
+            while (i < n) {
+                val c = code[i]
+                val end = when {
+                    c == '-' && i + 1 < n && code[i + 1] == '-' ->
+                        level(i + 2).let { if (it >= 0) longEnd(i + 2, it) else lineEnd(i) }
+                    c == '[' -> level(i).let { if (it >= 0) longEnd(i, it) else -1 }
+                    c == '"' || c == '\'' -> quotedEnd(i)
+                    else -> -1
+                }
+                if (end < 0) i++ else {
+                    blank(i, end); i = end
+                }
+            }
+            return String(out)
+        }
+        // For each `${ … }` open around this point: the braces opened inside it and not closed yet.
+        val subs = ArrayList<Int>()
+        var inTemplate = false
+        var i = 0
+        while (i < n) {
+            val c = code[i]
+            val next = if (i + 1 < n) code[i + 1] else ' '
+            if (inTemplate) {
+                when {
+                    c == '\\' -> { blank(i, i + 2); i += 2 }
+                    c == '`' -> { blank(i, i + 1); i++; inTemplate = false }
+                    c == '$' && next == '{' -> { blank(i, i + 2); i += 2; subs += 0; inTemplate = false }
+                    else -> { blank(i, i + 1); i++ }
+                }
+                continue
+            }
+            when {
+                c == '/' && next == '/' -> lineEnd(i).let { blank(i, it); i = it }
+                c == '/' && next == '*' -> code.indexOf("*/", i + 2).let { if (it < 0) n else it + 2 }.let { blank(i, it); i = it }
+                c == '"' || c == '\'' -> quotedEnd(i).let { blank(i, it); i = it }
+                c == '`' -> { blank(i, i + 1); i++; inTemplate = true }
+                c == '{' -> { if (subs.isNotEmpty()) subs[subs.lastIndex]++; i++ }
+                c == '}' && subs.isNotEmpty() -> {
+                    // The `}` that closes a `${`: what follows is the template's text again.
+                    if (subs.last() == 0) {
+                        subs.removeAt(subs.lastIndex); blank(i, i + 1); inTemplate = true
+                    } else subs[subs.lastIndex]--
+                    i++
+                }
+                else -> i++
+            }
+        }
+        return String(out)
     }
 }

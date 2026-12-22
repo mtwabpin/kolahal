@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 02:31]
+// LAST_UPDATED: [2026-12-22 Tue 12:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -190,5 +190,92 @@ class ScriptCheckTest {
             "widget.shwo isn't in the API: widget.show?",
             lua("widget.shwo{}").single().text
         )
+    }
+
+    private fun js(code: String) = ScriptCheck.check(code.trimIndent(), ScriptLang.JS)
+
+    /** Text in a string is no call: a file's name ("kolahal-backup.json", "notes.txt") names no API. */
+    @Test
+    fun aStringIsNoCall() {
+        assertEquals(
+            emptyList<ScriptCheck.Issue>(),
+            lua(
+                """
+                local name = "kolahal-backup.json"
+                local other = 'notes.txt'
+                local long = [[see notes.list and http.gte]]
+                local longer = [==[ clipboard.get ]] still inside ]==]
+                log("say \"notes.txt\" twice", 'it\'s notes.txt')
+                """
+            ),
+        )
+        assertEquals(
+            emptyList<ScriptCheck.Issue>(),
+            js(
+                """
+                const name = "kolahal-backup.json";
+                const other = 'notes.txt';
+                const t = `saved to notes.txt and backup.json`;
+                log("say \"notes.txt\"", 'it\'s notes.txt');
+                """
+            ),
+        )
+        // What follows a string is code again, on the same line and the next.
+        assertEquals(
+            listOf(ScriptCheck.Issue(1, "http.gte isn't in the API: http.get?"), ScriptCheck.Issue(2, "notes.lst isn't in the API: notes.list?")),
+            lua("local a = 'notes.txt' .. http.gte('x')\nlocal b = [[x]] .. notes.lst()"),
+        )
+        assertEquals(
+            listOf(ScriptCheck.Issue(1, "http.gte isn't in the API: http.get?")),
+            js("const a = \"notes.txt\" + await http.gte('x');"),
+        )
+    }
+
+    /** A template's `${ … }` is code, with strings and templates of its own; the text around it isn't. */
+    @Test
+    fun aTemplatesPlacesAreCode() {
+        assertEquals(
+            listOf("notes.list needs a `// @uses notes` line"),
+            js("const t = `in notes.txt: ${'$'}{notes.list().length} notes`;").map { it.text },
+        )
+        assertEquals(
+            listOf(ScriptCheck.Issue(1, "http.gte isn't in the API: http.get?")),
+            js("const t = `a ${'$'}{ { k: `b ${'$'}{'notes.txt'} c` }.k } d ${'$'}{http.gte}` + 'notes.txt';"),
+        )
+        // A template across lines keeps every line where it is.
+        assertEquals(
+            listOf(ScriptCheck.Issue(3, "http.gte isn't in the API: http.get?")),
+            js("const t = `one notes.txt\ntwo backup.json`;\nhttp.gte('x');"),
+        )
+    }
+
+    /** A comment is no call either: one at the end of a line, and a long or block one over lines. */
+    @Test
+    fun aCommentIsNoCall() {
+        assertEquals(
+            emptyList<ScriptCheck.Issue>(),
+            lua("local x = 1 -- like notes.txt\n--[[ http.gte\nnotes.lst ]]\n--[==[ backup.json ]==]\nlog(x)"),
+        )
+        assertEquals(
+            emptyList<ScriptCheck.Issue>(),
+            js("const x = 1; // like notes.txt\n/* http.gte\nnotes.lst */\nlog(x);"),
+        )
+        // A quote in a comment opens no string: the code after the comment is still read.
+        assertEquals(listOf(3), lua("-- don't\nlocal x = 1\nhttp.gte('x')").map { it.line })
+        assertEquals(listOf(2), js("// it's\nhttp.gte('x');").map { it.line })
+    }
+
+    /** What is turned into spaces keeps its length and its line breaks, so every issue keeps its line. */
+    @Test
+    fun codeOnlyKeepsEveryOffset() {
+        val code = "local a = \"x.y\" -- c\nlocal b = [[\nz.w]]\n"
+        val out = ScriptCheck.codeOnly(code, ScriptLang.LUA)
+        assertEquals(code.length, out.length)
+        assertEquals(code.indices.filter { code[it] == '\n' }, out.indices.filter { out[it] == '\n' })
+        fun spaces(n: Int) = " ".repeat(n)
+        assertEquals("local a =${spaces(11)}\nlocal b =${spaces(3)}\n${spaces(5)}\n", out)
+        // A string that no quote closes ends with its line, as Lua and JavaScript read it.
+        assertEquals("local a =${spaces(5)}\nnotes.lst()", ScriptCheck.codeOnly("local a = 'x.y\nnotes.lst()", ScriptLang.LUA))
+        assertEquals("const a =${spaces(5)}\nnotes.lst()", ScriptCheck.codeOnly("const a = \"x.y\nnotes.lst()", ScriptLang.JS))
     }
 }
