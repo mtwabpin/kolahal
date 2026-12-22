@@ -1,4 +1,4 @@
-// Copied from mtwabpin/kolahal-scripts (1.12.0, cee9097f7f40), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
+// Copied from mtwabpin/kolahal-scripts (1.12.0, ed0f9b80f82a), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
 // The rules a Kolahal script (Lua or JavaScript) or shader (AGSL) is checked by, as plain functions of its
 // text: no file system, no compiler, no dependencies. It runs in Node and in a browser.
 //
@@ -268,7 +268,7 @@ const SHADER_NAME = /^[a-z0-9][a-z0-9_-]{0,39}$/;
 export const SHADER_WORDS = ['ls', 'use', 'on', 'off', 'set', 'reset', 'follow', 'values', 'play', 'words', 'get', 'check', 'reload', 'save', 'edit', 'rm', 'delete'];
 export const SHADER_BUNDLED = [
   'crt', 'lcd', 'eink', 'paper', 'riso', 'graph', 'foil', 'lamp', 'dusk', 'frost',
-  'mountains', 'pond', 'dunes', 'blossom', 'rain', 'snowfall', 'flurries', 'leaf-fall', 'cherry-fall', 'aurora', 'night', 'fireflies', 'meadow', 'woods', 'trails', 'starry', 'mandala',
+  'mountains', 'pond', 'dunes', 'blossom', 'rain', 'snowfall', 'flurries', 'leaf-fall', 'cherry-fall', 'aurora', 'night', 'fireflies', 'meadow', 'woods', 'trails', 'starry', 'plant-shadow', 'stained-glass', 'paper-boats', 'lighthouse', 'clockwork', 'koi', 'mandala',
   'contour', 'ink', 'aura', 'day-ring', 'lanterns', 'kintsugi', 'record', 'candle', 'hourglass', 'windows',
   'seismograph', 'hearts', 'hearts-fountain', 'hearts-falling', 'hearts-stream', 'hearts-poppers', 'hearts-fireworks',
   'hearts-bounce', 'pulse', 'comet', 'breath', 'scan-line', 'spill', 'trace', 'northern-lights', 'photo-frame',
@@ -305,8 +305,8 @@ const USAGE_VALUES = [
   'screen', 'screen.usual', ...[1, 2, 3, 4, 5, 6, 7].map((d) => `screen.d${d}`),
   ...[1, 2, 3, 4, 5, 6, 7, 8].map((h) => `screen.h${h}`), 'away',
 ];
-const OWN_VALUES = ['battery', 'charging', 'day', 'night', ...USAGE_VALUES];
-const VALUE_GROUPS = ['unlocks', 'screen'];
+const OWN_VALUES = ['battery', 'charging', 'day', 'night', 'todos', ...USAGE_VALUES];
+const VALUE_GROUPS = ['unlocks', 'screen', 'todos'];
 const VALUE_ID = /[a-z0-9_][a-z0-9_-]*\.[a-z][a-z0-9_-]*|[a-z][a-z0-9_]*/g;
 // As Kolahal's ShaderClock.FPS and IDLE_MS, and ShaderMeta.MIN_SETTLES and MAX_STILL.
 const FPS_MAX = 30;
