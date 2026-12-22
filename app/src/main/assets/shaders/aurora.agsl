@@ -4,7 +4,8 @@
 // @animated
 // @fps 20
 //
-// Three curtains in the theme's green, blue and accent, each a band that folds and drifts. They
+// Three curtains in the theme's green, blue and accent, each a band that folds and drifts. Each has a
+// brighter hem and turns to another of the theme's colors toward its top, as the real ones do. They
 // only show where the page does, so text stays as it is.
 
 uniform shader content;
@@ -16,6 +17,12 @@ layout(color) uniform half4 surface;
 layout(color) uniform half4 accent;
 layout(color) uniform half4 good;
 layout(color) uniform half4 info;
+layout(color) uniform half4 link;
+
+// How far a curtain's color turns at its top, by what height that is done, and how much brighter its hem is.
+const float TURN = 0.85;
+const float TURNED = 0.65;
+const float HEM = 0.25;
 
 // A number from 0 to 1 that looks random for each n (Dave Hoskins' hash without sine).
 float hash(float n) {
@@ -42,19 +49,21 @@ float rays(float x) {
 
 // One curtain: how bright it is at p (x in screen widths, y in screen heights). Its lower edge is
 // at `base` and waves; the light is sharp at that edge and fades upward over `height`.
-float curtain(float2 p, float base, float height, float seed, float t) {
+// The second number is how far its color has turned at p.
+float2 curtain(float2 p, float base, float height, float seed, float t) {
     float edge = base
         + 0.045 * sin(p.x * 5.1 + t * 0.21 + seed)
         + 0.030 * sin(p.x * 11.3 - t * 0.33 + seed * 2.3)
         + 0.012 * sin(p.x * 23.0 + t * 0.52 + seed * 4.1);
     float up = (edge - p.y) / height;
     // Well below its edge a curtain has no light.
-    if (up <= -0.16) return 0.0;
+    if (up <= -0.16) return float2(0.0);
     float band = smoothstep(-0.16, 0.02, up) * exp(-2.6 * max(up, 0.0));
+    band *= 1.0 + HEM * (1.0 - smoothstep(0.02, 0.16, up));
     // Thin rays that drift sideways with the folds.
     float ray = 0.55 + 0.45 * rays(p.x * 46.0 + 3.0 * sin(p.x * 4.0 + t * 0.15 + seed) + seed * 7.0);
     // The whole curtain breathes.
-    return band * ray * (0.75 + 0.25 * sin(t * 0.17 + seed * 1.7));
+    return float2(band * ray * (0.75 + 0.25 * sin(t * 0.17 + seed * 1.7)), TURN * smoothstep(0.0, TURNED, up));
 }
 
 half4 main(float2 xy) {
@@ -77,11 +86,13 @@ half4 main(float2 xy) {
     // stays exact when the shader is on for days.
     float t = mod(time, 62831.853);
 
-    float a = curtain(p, 0.38, 0.30, 0.0, t);
-    float b = curtain(p, 0.29, 0.26, 2.1, t * 1.13);
-    float c = curtain(p, 0.21, 0.20, 4.4, t * 0.9);
-    float3 light = float3(good.rgb) * a + float3(info.rgb) * b + float3(accent.rgb) * c;
-    float sum = a + b + c;
+    float2 a = curtain(p, 0.38, 0.30, 0.0, t);
+    float2 b = curtain(p, 0.29, 0.26, 2.1, t * 1.13);
+    float2 c = curtain(p, 0.21, 0.20, 4.4, t * 0.9);
+    float3 light = mix(float3(good.rgb), float3(accent.rgb), a.y) * a.x
+        + mix(float3(info.rgb), float3(accent.rgb), b.y) * b.x
+        + mix(float3(accent.rgb), float3(link.rgb), c.y) * c.x;
+    float sum = a.x + b.x + c.x;
     if (sum <= 0.0) {
         return half4(here);
     }
