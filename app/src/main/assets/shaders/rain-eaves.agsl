@@ -1,0 +1,915 @@
+// @name Rain from the eaves
+// @description You stand dry under an old roof. Drops gather along its edge, swell, let go and fall into a stone basin, in front of a wet garden. It follows the hour
+// @suits dark good, light good, wallpaper poor
+// @param amount 0.0..2.0 = 1.0 Amount of rain
+// @param speed 0.5..2.0 = 1.0 Speed
+// @animated
+// @fps 30
+//
+// Three things rain here. Along the roof each place has a clock of its own: a drop gathers, swells, stretches and
+// lets go, one or two smaller ones follow it, and then the place rests while its neighbours run. Behind them the
+// far rain is a haze with a few short streaks in it. In a downpour threads of water pour from the roof too, and
+// break into drops on their way down.
+//
+// A drop falls from rest, so how long ago it let go says how far down it is, and the other way round: a pixel asks
+// which drop let go just long enough ago to be passing it. The basin asks the same clocks, so each ring begins
+// where and when its drop lands. Rings are slopes: they bend what the water mirrors and catch the light on a side.
+//
+// amount is how much it rains: at 0 the rain is over, and a last drop falls now and then. A drop whose turn comes
+// or goes as amount changes grows or shrinks in its place. Every clock runs a whole number of turns in twenty
+// minutes, so nothing jumps when time starts again there.
+//
+// To keep it cheap, every part asks first what costs nothing. The roof and the basin hide the garden, so it isn't
+// drawn there. A clock tells most pixels that no drop is due, before anything is known of the drop. The rings ask
+// the places to each side, but only on the water, and only between a turn's last ring and its first. Each pixel
+// knows which leaves can reach it. The large soft shapes are waves, not noise.
+
+uniform shader content;
+uniform float2 resolution;
+uniform float time;
+uniform float4 date;
+uniform float dark;
+uniform float wallpaper;
+uniform float amount;
+uniform float speed;
+layout(color) uniform half4 bg;
+layout(color) uniform half4 fg;
+layout(color) uniform half4 info;
+layout(color) uniform half4 good;
+layout(color) uniform half4 warn;
+layout(color) uniform half4 error;
+
+// Places are in the widths of a phone's screen from the middle of the top edge, y down.
+const float WRAP = 1200.0;     // seconds until every clock is back where it began
+const float G = 1.55;          // how fast a drop gains speed
+const float ROOM = 0.040;      // the room a place has along the roof
+const float DROP = 0.0074;     // half the width of the biggest drops
+const float2 WATER = float2(0.335, 0.098);  // half the size of the water in the basin
+const float2 STONE = float2(0.405, 0.132);  // and of the basin's rim
+const float SQUASH = 3.42;     // how much flatter than a circle the water looks
+
+// ---- Numbers that look random -------------------------------------------------------------------
+
+float hash(float2 p) {
+    float3 q = fract(float3(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
+// Four such numbers. The last three are the first one's later digits.
+float4 hash4(float2 p) {
+    return fract(hash(p) * float4(1.0, 37.7, 113.3, 271.9));
+}
+
+// The hash at the four corners of a square, blended. The corners share most of the work.
+float noise(float2 p) {
+    float2 at = floor(p);
+    float2 f = p - at;
+    f = f * f * (3.0 - 2.0 * f);
+    float2 cx = fract(float2(at.x, at.x + 1.0) * 0.1031);
+    float2 cy = fract(float2(at.y, at.y + 1.0) * 0.1031);
+    float4 x = cx.xyxy;
+    float4 y = cy.xxyy;
+    float4 d = x * (2.0 * y + x + 66.66) + 33.33 * y;
+    float4 h = fract((x + y + 2.0 * d) * (x + d));
+    float2 row = mix(h.xz, h.yw, f.x);
+    return mix(row.x, row.y, f.y);
+}
+
+// Close to a sine and to exp(-x), and far cheaper: this shader asks for many of both.
+float wave(float x) {
+    float a = abs(2.0 * fract(x * 0.159155 - 0.25) - 1.0);
+    return a * a * (6.0 - 4.0 * a) - 1.0;
+}
+
+float bell(float x) {
+    float a = max(1.0 - 0.125 * x, 0.0);
+    a *= a;
+    a *= a;
+    return a * a;
+}
+
+// Large soft shapes from 0 to 1: as good as noise where all is a blur, and cheaper.
+float soft(float2 p) {
+    return 0.5 + 0.25 * (wave(p.x + 1.4 * wave(0.8 * p.y + 1.0)) + wave(1.1 * p.y - 0.6 * p.x));
+}
+
+// A line that wanders between 0 and 1, the same again after a whole number of steps.
+float wander(float seed, float y, float steps) {
+    float at = floor(y);
+    float f = y - at;
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(hash(float2(seed, mod(at, steps))), hash(float2(seed, mod(at + 1.0, steps))), f);
+}
+
+float bump(float x, float m, float w) {
+    float d = (x - m) / w;
+    return bell(d * d);
+}
+
+// ---- The rain -----------------------------------------------------------------------------------
+
+// The wind in the garden, 0 to 1: lulls and slow gusts.
+float gustAt(float t) {
+    float turn = 6.2832 * t / WRAP;
+    float s = 0.5 + 0.5 * wave(turn * 71.0 + 1.9 * wave(turn * 29.0));
+    return s * s * (3.0 - 2.0 * s);
+}
+
+// How far the wind has carried a drop that has been falling for so long.
+float carried(float falling, float t) {
+    return falling * falling * (0.003 + 0.017 * gustAt(t - 0.5 * falling));
+}
+
+// The line of the roof's lower edge. Beyond a phone's width it levels out.
+float roofLine(float x) {
+    float s = x / (1.0 + abs(x));
+    return 0.136 - 0.072 * s - 0.09 * s * s;
+}
+
+// How much higher or lower the edge itself is there.
+float uneven(float x) {
+    return 0.008 * (wander(1.0, x * 13.0 + 40.0, 4096.0) - 0.5);
+}
+
+// One turn of a place along the roof: how long the turn has run, how long it lasts, where its drops hang, when each
+// lets go, how big they are, and two more numbers of its own.
+struct Turn {
+    float age;
+    float span;
+    float x;
+    float3 go;
+    float3 big;
+    float2 own;
+    float n;
+    float4 a;
+};
+
+// The turn that place c is in at time t, as far as it costs next to nothing: how long it has run, and how long it is.
+Turn turnOf(float c, float t) {
+    // Steps of these sizes never come close to an earlier one, so no two neighbours keep the same time.
+    float2 r = fract(float2(0.7549, 0.5698) * c + 0.31);
+    float count = floor(mix(200.0, 262.0, r.x));
+    float at = t * count / WRAP + r.y;
+    float n = floor(at);
+    Turn o;
+    o.span = WRAP / count;
+    o.age = (at - n) * o.span;
+    // t is never more than one round out, so this is all a mod has to do.
+    o.n = n < 0.0 ? n + count : (n >= count ? n - count : n);
+    o.a = float4(0.0);
+    o.x = 0.0;
+    o.go = float3(0.0);
+    o.big = float3(0.0);
+    o.own = float2(0.0);
+    return o;
+}
+
+// Can a drop of this turn have let go between low and high seconds ago? Asked first, it spares most pixels the rest.
+bool due(Turn o, float low, float high) {
+    return o.age > 0.30 * o.span + low && o.age < 0.46 * o.span + high;
+}
+
+// The same turn with where its drops hang, and when the first one lets go.
+Turn placed(Turn o, float c) {
+    o.a = hash4(float2(c, o.n + 11.0));
+    o.x = (c + 0.5 + 0.62 * (o.a.x - 0.5)) * ROOM;
+    o.go = float3(o.span * mix(0.30, 0.46, o.a.z));
+    o.own.x = fract(o.a.z * 41.0);
+    return o;
+}
+
+// The same turn with all its drops. much: how likely a turn is to have any, 0 to 1.
+Turn filled(Turn o, float c, float much) {
+    float4 a = o.a;
+    float2 b = hash4(float2(c, o.n + 511.0)).xy;
+    // Slow waves along the roof hand the drops from one stretch to the next.
+    float u = 6.2832 * o.n * o.span / WRAP;
+    float tide = 0.5 + 0.5 * wave(c * 0.55 + 2.2 * wave(u * 17.0) + 2.0 * wave(u * 41.0 - 0.21 * c));
+    float want = much * (0.58 + 0.90 * tide);
+    float3 there = smoothstep(float3(0.0), float3(0.10), float3(want) - float3(a.y, max(a.y, 0.95 * b.x), max(a.y, 0.12 + 1.15 * b.y)));
+    o.go.y = o.go.x + 0.10 + 0.22 * fract(b.x * 17.0);
+    o.go.z = o.go.y + 0.14 + 0.34 * fract(b.y * 23.0);
+    // Most are small, some are heavy; the ones that follow the first are smaller.
+    o.big = there * mix(0.48, 1.10, a.w) * float3(1.0, 0.68 + 0.30 * fract(a.w * 13.0), 0.55 + 0.30 * fract(a.w * 29.0));
+    o.own.y = fract(b.x * 5.0 + b.y * 7.0);
+    return o;
+}
+
+// One drop: dx across, up the way back up to its middle, in screen widths. Its speed draws it out into a fading
+// tail. x is how much it covers, y how much of that is its bright core.
+float2 dropAt(float dx, float up, float rad, float vel, float px) {
+    float w = max(rad * (1.06 - 0.08 * min(vel, 2.5)), 1.1 * px);
+    float l = up > 0.0 ? rad * 1.6 + vel * 0.040 : max(rad, 1.1 * px);
+    float a = abs(up) / l;
+    if (a >= 1.0 || abs(dx) > 1.3 * w) return float2(0.0);
+    float side = abs(dx) / (w * (up > 0.0 ? 1.0 - 0.80 * a * (2.0 - a) : sqrt(max(1.0 - a * a, 0.02))));
+    float cover = 1.0 - smoothstep(0.45, 1.05, side);
+    float tail = up > 0.0 ? (1.0 - a) * (1.0 - 0.45 * a) : 1.0 - smoothstep(0.7, 1.0, a);
+    return float2(cover * tail, (1.0 - smoothstep(0.0, 0.62, side)) * (up > 0.0 ? 1.0 - smoothstep(0.0, 0.75, a) : 1.0));
+}
+
+// The drops of a place at a pixel y below the roof, which takes a drop fallen seconds.
+float2 fallingAt(Turn o, float dx, float y, float fallen, float rad, float px) {
+    float2 sum = float2(0.0);
+    float3 since = float3(o.age + fallen) - o.go;
+    for (int i = 0; i < 3; i++) {
+        float s = i == 0 ? since.x : (i == 1 ? since.y : since.z);
+        float big = i == 0 ? o.big.x : (i == 1 ? o.big.y : o.big.z);
+        if (big <= 0.02 || s <= 0.0) continue;
+        sum = max(sum, dropAt(dx, 0.5 * G * s * s - y, rad * big, G * s, px) * min(big * 3.0, 1.0) * (0.62 + 0.38 * min(big, 1.0)));
+    }
+    return sum;
+}
+
+// How big the drop that hangs at a place is, 0 to 1, and how far it is stretched.
+float2 hangingAt(Turn o) {
+    float a = o.age / o.go.x;
+    float big = o.big.x;
+    float least = 0.0;
+    if (o.age > o.go.x) {
+        a = (o.age - o.go.x) / (o.go.y - o.go.x);
+        big = o.big.y;
+        least = 0.3;
+    }
+    if (o.age > o.go.y) {
+        a = (o.age - o.go.y) / (o.go.z - o.go.y);
+        big = o.big.z;
+    }
+    if (o.age > o.go.z) {
+        // What stays behind draws back into the wet edge.
+        return float2(0.3 * o.big.x * (1.0 - smoothstep(0.0, 1.2, o.age - o.go.z)), 0.0);
+    }
+    return float2(big * mix(least, 1.0, a * a * (3.0 - 2.0 * a) * (0.6 + 0.4 * a)), smoothstep(0.80, 1.0, a) * step(0.02, big));
+}
+
+// Where a drop lands that comes down at x: x is the height, y is 1 in the water, 0.5 on the stone, 0 on the ground.
+float2 landing(float x, float own, float basin, float foot) {
+    float d = (x + 0.07) / WATER.x;
+    if (abs(d) < 0.90) return float2(basin + (own - 0.5) * 1.3 * WATER.y * sqrt(1.0 - d * d), 1.0);
+    if (abs(x + 0.07) < STONE.x - 0.01) return float2(basin + 0.012, 0.5);
+    return float2(foot - 0.100 + 0.055 * own, 0.0);
+}
+
+// The slope of a ring since seconds after its drop landed: a packet of two or three waves that widens as it runs.
+// d: from the middle, on water seen from straight above.
+float2 ringAt(float2 d, float since, float life) {
+    float l = length(d);
+    float z = (l - 0.008 - 0.125 * since) / (0.014 + 0.011 * since);
+    if (since <= 0.0 || since >= life || abs(z) > 2.6) return float2(0.0);
+    float fade = 1.0 - since / life;
+    return d / max(l, 0.004) * wave(z * 2.6) * bell(0.6 * z * z) * fade * (0.4 + 0.6 * fade) * smoothstep(0.0, 0.06, since);
+}
+
+// What the drops of the places near a pixel do where they land. xy is the slope of the rings, z the splash.
+// q: the pixel. wet: is it water. much: how likely a turn is to have drops.
+float3 landed(float2 q, bool wet, float t, float much, float roof, float basin, float foot, float px) {
+    float3 sum = float3(0.0);
+    // How long a drop falls to the middle of the water, and how far the wind carries it.
+    float about = sqrt(2.0 * (basin - roof - 0.004) / G);
+    float blown = carried(about, t);
+    float life = 1.5;
+    float shown = wet ? life : 0.40;
+    float c0 = floor((q.x - 0.03) / ROOM);
+    for (int i = -5; i <= 5; i++) {
+        if (!wet && (i < -2 || i > 2)) continue;
+        float c = c0 + float(i);
+        float near1 = (c + 0.5) * ROOM;
+        float away = abs(q.x - near1 - 0.03);
+        // Off the water only a splash shows, so a place further away can't be seen.
+        if (!wet && away > 0.4 * ROOM + 0.07) continue;
+        Turn o = turnOf(c, t - about);
+        // Its last drop is at most 0.8 seconds behind the first: is any of them down, and not yet gone? And has the
+        // oldest ring had time to come this far?
+        if (!due(o, -0.12, shown + 0.92) || away > 0.4 * ROOM + max(0.07, 0.045 + 0.155 * (o.age - 0.30 * o.span + 0.12))) continue;
+        o = placed(o, c);
+        float2 to = landing(o.x + 0.03, o.own.x, basin, foot);
+        float more = (to.x - basin) / (G * about);
+        float2 at = float2(o.x + blown * (1.0 + 2.0 * more / about), to.x);
+        float2 d = (q - at) * float2(1.0, SQUASH);
+        float first = o.age - more - o.go.x;
+        if (first < 0.0 || first > shown + 0.80) continue;
+        // Only a pixel between the turn's last ring and its first has more to ask, or one close to a splash.
+        float l = length(d);
+        bool ring = wet && to.y > 0.75 && l < 0.044 + 0.154 * first && l > 0.125 * (first - 0.80) - 0.04;
+        bool crown = first < 1.2 && abs(q.x - at.x) < 0.07 && abs(q.y - at.y) < 0.07;
+        if (!ring && !crown) continue;
+        o = filled(o, c, much);
+        for (int k = 0; k < 3; k++) {
+            float since = o.age - more - (k == 0 ? o.go.x : (k == 1 ? o.go.y : o.go.z));
+            float big = k == 0 ? o.big.x : (k == 1 ? o.big.y : o.big.z);
+            if (since <= 0.0 || since > shown || big <= 0.02) continue;
+            if (ring) sum.xy += ringAt(d, since, life) * (0.15 + 1.05 * big);
+            float2 e = q - at;
+            if (crown && since < 0.40) {
+                // The crown: small drops thrown up and out, and one that jumps up from the middle a little later.
+                float n = fract(o.own.y * (7.0 + float(k)));
+                float gone = 1.0 - smoothstep(0.24, 0.40, since);
+                float4 g = fract(n * float4(3.7, 9.0, 14.3, 19.6) + float4(0.0, 0.31, 0.62, 0.93));
+                float4 late = float4(float3(since), max(since - 0.07, 0.0));
+                float4 ex = e.x - float4((float3(-1.0, 0.0, 1.0) + 0.8 * (g.xyz - 0.5)) * 0.115, 0.05 * (g.w - 0.5)) * late;
+                float4 ey = e.y + float4(0.20 + 0.14 * g.xyz, 0.36) * late * (0.6 + 0.4 * big) - late * late;
+                float4 r = (0.0016 + 0.0014 * g) * (0.5 + 0.5 * big) + 0.6 * px;
+                sum.z += gone * dot(1.0 - smoothstep(0.35 * r, r, sqrt(ex * ex + ey * ey)), step(float4(0.001), late));
+                // The white of the hit itself.
+                float2 h = e / float2(0.011 + 0.05 * since, 0.0045 + 0.012 * since);
+                sum.z += 0.55 * bell(dot(h, h)) * (1.0 - smoothstep(0.02, 0.22, since)) * big;
+            }
+        }
+    }
+    return sum;
+}
+
+// Small rings of the rain itself, one at a time in each square of a bent net. Their slope.
+float2 pocks(float2 p, float t, float seed, float much) {
+    float2 at = floor(p);
+    float4 r = hash4(at + seed);
+    float count = floor(mix(700.0, 1100.0, r.x));
+    float beat = t * count / WRAP + r.y;
+    float n = floor(beat);
+    float age = beat - n;
+    float4 a = hash4(at + float2(seed + 17.0, mod(n, count)));
+    float there = smoothstep(0.0, 0.1, much - a.x);
+    if (there <= 0.0) return float2(0.0);
+    float2 d = p - at - 0.5 - 0.36 * (a.yz - 0.5);
+    float l = length(d);
+    float z = (l - 0.30 * age) / 0.055;
+    return d / max(l, 0.02) * wave(z * 2.4) * bell(0.7 * z * z) * (1.0 - age) * (1.0 - age) * there * smoothstep(0.0, 0.08, age);
+}
+
+// ---- The maple ----------------------------------------------------------------------------------
+
+// A maple leaf, its tip along +y before turning: about the distance to its edge, less than 0 inside. y: how near a vein.
+float2 leafAt(float2 d, float size, float turn) {
+    float s = sin(turn);
+    float c = cos(turn);
+    d = float2(c * d.x - s * d.y, s * d.x + c * d.y);
+    float r = length(d);
+    float a = r > 0.00001 ? abs(atan(d.x, d.y)) : 0.0;
+    float k = min(floor(a / 0.80 + 0.5), 3.0);
+    float off = min(abs(a - k * 0.80) / 0.40, 1.0);
+    float len = k < 0.5 ? 1.0 : (k < 1.5 ? 0.92 : (k < 2.5 ? 0.68 : 0.34));
+    float edge = len * mix(1.0, 0.36, pow(off, 0.72));
+    return float2((r - edge * size) * 0.55, 1.0 - smoothstep(0.0, 0.0022, off * 0.40 * r));
+}
+
+// The branch's middle line: t from 0 at the side of the screen to 1 at its tip.
+float2 branchAt(float t, float side, float top, float sway) {
+    float bent = t > 0.0 ? t * t : -t * t / (1.0 - 1.5 * t);
+    return float2(side - 0.66 * t, top + 0.05 * t + (0.20 + sway) * bent);
+}
+
+float swayAt(float t) {
+    float turn = 6.2832 * t / WRAP;
+    float gust = gustAt(t - 0.8);
+    return 0.005 * wave(turn * 86.0) + 0.020 * (gust - 0.3) + 0.004 * gust * wave(turn * 331.0);
+}
+
+// Two numbers for each leaf, chosen for how the branch looks.
+float2 leafHash(int i) {
+    float4 q = fract(float4(float(i) + 3.0, 8.0, float(i) + 3.0, 8.0) * float4(0.1031, 0.1030, 0.0973, 0.1099));
+    q += dot(q, q.wzxy + 33.33);
+    return fract((q.xx + q.yz) * q.zy);
+}
+
+// Where leaf i grows on the branch. The first twelve are all a phone shows.
+float leafRoot(int i, float r) {
+    float n = float(i);
+    return i < 12 ? 0.10 + 0.90 * (n + 0.6 * r) / 12.0 : -0.145 * (n - 11.4);
+}
+
+// Leaf i on its place root: xy its middle, z its size, w how it is turned. r: two numbers of its own.
+float4 leafPlace(int i, float2 r, float2 root, float t, float gust) {
+    float n = float(i);
+    float turn = 6.2832 * t / WRAP;
+    float bob = (0.05 + 0.10 * gust) * wave(turn * floor(105.0 + 60.0 * r.x) + n * 2.1)
+        + 0.03 * gust * wave(turn * floor(420.0 + 130.0 * r.y) + n);
+    float hang = mod(n, 3.0) < 0.5 && i < 11 ? -0.35 : 1.0;
+    float2 mid = root + float2(-0.020 + 0.040 * (r.y - 0.5) + 0.05 * bob, hang * (0.040 + 0.042 * r.x));
+    return float4(mid, mix(0.046, 0.074, r.y), (r.x - 0.5) * 1.5 + 0.35 + bob);
+}
+
+// The drop of the last leaf, which gathers on its tip and lets go now and then. x: how long ago the one let go that
+// has been falling for so long, less than 0 while it gathers. y: how far it has gathered. z: how big it is, 0 for none.
+// w: a number of its own.
+float4 leafDrop(float t, float falling, float some) {
+    float at = (t - falling) * 104.0 / WRAP;
+    float n = floor(at);
+    float4 r = hash4(float2(mod(n, 104.0), 900.0));
+    float age = (at - n) * WRAP / 104.0;
+    float go = 4.0 + 3.0 * r.x;
+    return float4(age + falling - go, clamp(age / go, 0.0, 1.0), smoothstep(0.0, 0.15, 0.45 + 0.45 * some - r.y), r.z);
+}
+
+// The tip of the last leaf, where that drop hangs.
+float2 tipAt(float t, float side, float top) {
+    float2 r = leafHash(11);
+    float4 leaf = leafPlace(11, r, branchAt(leafRoot(11, r.x), side, top, swayAt(t)), t, gustAt(t));
+    return leaf.xy + 0.96 * leaf.z * float2(sin(leaf.w), cos(leaf.w));
+}
+
+half4 main(float2 xy) {
+    float4 under = float4(content.eval(xy));
+    float down = xy.y / resolution.y;
+    float home = 1.0 - wallpaper;
+    if (home > 0.5 && down > 0.86) return half4(under);
+
+    // Page or text? Kolahal draws the page a step under opaque, so a pixel at full alpha is text or a picture, and
+    // so is one unlike the background. open is 1 on the page and 0 there. Text stays as it is.
+    float ink = length(under.rgb - float3(bg.rgb) * under.a);
+    float open = (1.0 - clamp(ink * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, under.a));
+    open *= 1.0 - home * smoothstep(0.62, 0.86, down);
+    if (open <= 0.0) return half4(under);
+
+    // A wide screen shows more of the garden at the sides.
+    float unit = max(min(resolution.x, resolution.y * 0.58), 1.0);
+    float px = 1.0 / unit;
+    // Over the log the basin stands higher, above the newest lines.
+    float foot = resolution.y * px * (1.0 - 0.13 * home);
+    float2 q = float2((xy.x - 0.5 * resolution.x) * px, xy.y * px);
+    float v = q.y / foot;
+    float t = mod(time * speed, WRAP);
+    float some = clamp(amount, 0.0, 1.0);
+    float pour = clamp(amount - 1.0, 0.0, 1.0);
+    float gust = gustAt(t);
+
+    // What hides the garden comes first: under the roof and the basin nothing else is worked out.
+    float line1 = roofLine(q.x);
+    float edge = q.y < 0.22 ? line1 + uneven(q.x) : line1;
+    float up = edge - q.y;
+    float basin = foot - 0.285;
+    float2 b = q - float2(-0.07, basin);
+    float under1 = clamp(b.y / 0.30, 0.0, 1.0);
+    float rim = 1.0;
+    float half1 = STONE.x;
+    float stone = 0.0;
+    float ring1 = 2.0;
+    if (b.y > -STONE.y - 0.08 && abs(b.x) < STONE.x + 0.25) {
+        half1 = STONE.x * (0.972 - 0.28 * pow(under1, 1.9));
+        rim = (length(b / STONE) - 1.0) * STONE.y;
+        stone = 1.0 - smoothstep(-px, 1.5 * px, min(rim, b.y > 0.0 ? abs(b.x) - half1 : 1.0));
+        ring1 = length(b / WATER);
+    }
+    bool seen = up < px && stone < 1.0;
+    // The maple branch grows in from here.
+    float side = 0.5;
+    float top = 0.485 * foot;
+
+    // The light: by day, and low and warm in the morning and the evening.
+    float h = date.w / 3600.0;
+    float day = smoothstep(5.0, 8.5, h) * (1.0 - smoothstep(16.5, 20.0, h));
+    float warm = clamp(bump(h, 6.5, 1.3) + bump(h, 18.0, 1.6), 0.0, 1.0);
+    float3 page = float3(bg.rgb);
+    float3 cool = float3(info.rgb);
+    float3 deep;
+    float3 air;
+    float3 lamp;
+    float3 green;
+    float3 moss;
+    if (dark > 0.5) {
+        deep = mix(page * 0.42, cool * 0.18, 0.18);
+        air = mix(page, mix(cool, float3(fg.rgb), 0.25), 0.12 + 0.15 * day);
+        lamp = mix(mix(cool, float3(fg.rgb), 0.5), mix(float3(warn.rgb), float3(fg.rgb), 0.2), max(warm, 0.5 * day));
+        green = mix(mix(page, float3(good.rgb), 0.22), float3(0.17, 0.27, 0.20), 0.62) * mix(0.62, 1.0, day);
+        moss = mix(green, float3(0.27, 0.31, 0.20), 0.5) * mix(0.72, 1.0, day);
+    } else {
+        deep = mix(mix(cool, float3(0.24, 0.33, 0.30), 0.6), page, mix(0.30, 0.22, day));
+        air = mix(mix(page, float3(0.86, 0.90, 0.86), 0.72), mix(page, cool, 0.24), 0.75 * (1.0 - day));
+        lamp = mix(float3(1.0, 1.0, 0.97), float3(warn.rgb) * 0.4 + 0.6, 0.55 * warm);
+        green = mix(float3(0.56, 0.68, 0.52), cool, 0.30 * (1.0 - day) + 0.08);
+        moss = mix(green, float3(0.58, 0.65, 0.44), 0.6);
+    }
+
+    float3 red = mix(mix(float3(error.rgb), float3(warn.rgb), 0.22), page, dark > 0.5 ? 0.30 : 0.16);
+
+    // ---- The garden, out of focus: an opening of light at the left, trees, shrubs, wet leaves.
+    float2 dl = (q - float2(-0.20, 0.54 * foot)) * float2(1.0, 0.78);
+    float glow = bell(6.0 * dot(dl, dl));
+    float3 color = mix(page, air, smoothstep(0.05, 0.42, v));
+    float n1 = soft(q * float2(3.743, 3.271) + float2(2.37, 28.16));
+    float crest = 0.0;
+    float n2 = 0.5;
+    float leafy = 0.5;
+    float2 tq = float2(0.80 * q.x - 0.60 * q.y, 0.60 * q.x + 0.80 * q.y);
+    float aside = abs(q.x + 0.20);
+    // The finer shapes are only in the shrubs and below them, and in the moss on the roof.
+    if (v > 0.40 || up > -px) n2 = mix(0.5, noise(q * float2(6.7, 5.3) + 21.0), up > -px ? 1.0 : smoothstep(0.40, 0.48, v));
+    if (v > 0.44) {
+        crest = 0.675 + 0.055 * wave(q.x * 6.1 + 0.9) + 0.030 * wave(q.x * 14.3 + 2.0) - 0.12 * min(aside * aside, 0.5) + 0.05 * (n2 - 0.5);
+        // Turned and bent, so the net of the noise doesn't show.
+        if (v > crest - 0.030 && ring1 > 0.97) leafy = noise(tq * 18.0 + 3.0 + 1.6 * float2(n2, n1));
+    }
+    // The grain of whatever is close: the roof's wood, the basin's stone, the grass.
+    float grain = 0.5;
+    if ((up > 0.0 || b.y > -0.14) && ring1 > 0.97) {
+        float2 at = tq * float2(70.0, 44.0) + 2.0 * n2;
+        if (stone > 0.0) at = float2(50.0 * q.x + 19.0 * q.y, 50.0 * q.y - 19.0 * q.x) + 1.8 * float2(n2, leafy);
+        if (up > 0.0) at = float2(q.x * 170.0 + 9.0 * floor(up / 0.034), up * 16.0);
+        grain = noise(at);
+    }
+    // How far the branch dips now, where it or its mirror image can be seen.
+    float s = (side - q.x) / 0.66;
+    float sc = min(s, 1.0);
+    float2 mid = branchAt(sc, side, top, 0.0);
+    bool leaves1 = s < 1.18 && q.y > mid.y - 0.21 && q.y < mid.y + 0.24;
+    float sway = leaves1 || ring1 < 1.02 ? swayAt(t) : 0.0;
+    if (seen) {
+    // Trees far off, pale in the air, two trunks among them.
+    float trees = smoothstep(0.24, 0.66, v + 0.42 * (n1 - 0.5) + 0.10 * (n2 - 0.5) + 0.26 * min(aside, 0.8) - 0.10 * glow);
+    color = mix(color, mix(air, green, dark > 0.5 ? 0.62 : 0.50), trees * 0.85);
+    if (v > 0.20) {
+        // One trunk in each stretch of the garden, not where the light comes in.
+        float k = floor((q.x + 0.03 * v) / 0.40 - 0.25);
+        float n = fract(k * 0.618 + 0.80);
+        float x = (k + 0.75 + 0.36 * (n - 0.5)) * 0.40 - 0.03 * v;
+        color = mix(color, mix(air, deep, 0.55), bump(q.x, x, 0.016 + 0.014 * n) * (1.0 - glow) * 0.42 * smoothstep(0.20, 0.45, v));
+    }
+    color = mix(color, lamp, glow * (dark > 0.5 ? 0.30 : 0.72) * (1.0 - 0.35 * some * (0.4 + 0.6 * pour)));
+    // Shrubs, rounded and nearer, their leaves in soft lumps that catch the light from the opening.
+    float shrubs = v > 0.44 ? smoothstep(-0.030, 0.045, v - crest) : 0.0;
+    if (shrubs > 0.0) {
+        float lit = smoothstep(0.42, 0.85, 0.55 * leafy + 0.45 * n2 + 0.10 - 0.8 * (v - crest));
+        float3 leaves = mix(mix(green, deep, 0.50), mix(green, moss, 0.6), 0.25 + 0.75 * lit);
+        leaves = mix(leaves, lamp, (dark > 0.5 ? 0.16 : 0.34) * lit * (0.25 + 0.75 * bell(5.0 * aside * aside)));
+        color = mix(color, mix(leaves, air, dark > 0.5 ? 0.26 : 0.34), shrubs * 0.88);
+    }
+    // Wet leaves far out of focus: round lights, few and faint.
+    if (v > 0.34 && v < 0.86 && glow > 0.06) {
+        float2 b = float2(q.x + 0.3 * q.y, q.y) * 9.0;
+        float2 at = floor(b);
+        float4 r = fract(at.x * float4(0.7549, 0.5698, 0.3713, 0.8191) + at.y * float4(0.3247, 0.6180, 0.7071, 0.2360) + 0.4);
+        r = fract(r * (r.yzwx + 17.3));
+        if (r.w > 0.60) {
+            float size = 0.10 + 0.14 * r.z;
+            float e = length(b - at - 0.5 - 0.5 * (r.xy - 0.5));
+            float disc = (1.0 - smoothstep(size - 0.05, size + 0.03, e)) * (0.65 + 0.35 * smoothstep(0.3 * size, size, e));
+            float blink = 0.6 + 0.4 * wave(6.2832 * (t * floor(60.0 + 90.0 * r.y) / WRAP + r.x));
+            color = mix(color, lamp, disc * blink * (dark > 0.5 ? 0.13 : 0.34) * smoothstep(0.34, 0.5, v) * min(1.4 * glow - 0.08, 1.0) * (1.0 - 0.7 * pour));
+        }
+    }
+
+    // ---- The far rain: a haze that comes in sheets, thicker low down, and short streaks in it.
+    if (some > 0.0) {
+        float slow = 6.2832 * t / WRAP;
+        float sheet = soft(q * float2(4.0, 2.8) + float2(1.5 + 2.6 * wave(slow * 11.0), 0.0));
+        float haze = some * (0.10 + 0.24 * sheet + 0.10 * gust) + pour * (0.30 + 0.30 * sheet);
+        color = mix(color, mix(air, lamp, (dark > 0.5 ? 0.10 : 0.25) + 0.14 * glow), clamp(haze * smoothstep(0.10, 0.60, v), 0.0, 0.85));
+        // Each streak has its own distance: the nearer, the longer, wider and clearer. Each column has its own pace.
+        float at = (q.x + 0.050 * q.y) / 0.0150;
+        float col = floor(at);
+        float2 r = fract(float2(0.7549, 0.5698) * col + 0.17);
+        float gap = 0.225;
+        float count = floor(mix(0.52, 1.05, r.x) / gap * WRAP);
+        float y = q.y / gap - t * count / WRAP + 7.0 * r.y;
+        float cell = floor(y);
+        float4 a = hash4(float2(col, 40.0 + (cell < 0.0 ? cell + count : cell)));
+        float len = (0.034 + 0.034 * a.y + 0.022 * pour) / gap;
+        float u = (y - cell - 0.05 - (0.90 - len) * a.z) / len;
+        float few = some * 0.20 + pour * 0.52 - a.x;
+        if (few > 0.0 && u > 0.0 && u < 1.0) {
+            float n = clamp(1.3 * r.x - 0.4 + 0.5 * a.y, 0.0, 1.0);
+            float w = max(0.0010 + 0.0005 * n, 0.9 * px);
+            float off = abs(at - col - 0.17 - 0.66 * a.w) * 0.0150;
+            float streak = min(few / 0.12, 1.0) * (1.0 - smoothstep(0.2 * w, 1.4 * w, off)) * u * u * (1.0 - smoothstep(0.88, 1.0, u)) * (0.5 + 0.5 * fract(a.y * 9.0)) * (0.7 + 0.3 * n);
+            float3 thin = dark > 0.5 ? mix(lamp, float3(fg.rgb), 0.4) : mix(deep, cool, 0.4);
+            color = mix(color, thin, streak * (dark > 0.5 ? 0.30 : 0.42) * smoothstep(0.06, 0.40, v) * (0.6 + 0.6 * sheet));
+        }
+    }
+
+    // ---- The maple branch, a little out of focus. It dips when a gust has passed.
+    if (leaves1) {
+        mid = branchAt(sc, side, top, sway);
+        float slope = (0.05 + 0.40 * clamp(sc, 0.0, 1.0)) / 0.66;
+        float dist = max(abs(q.y - mid.y) / sqrt(1.0 + slope * slope), (s - 1.0) * 0.66);
+        // It thins toward the tip, a little knotted.
+        float thick = mix(0.0085, 0.0018, clamp(sc, -0.6, 1.0)) * (1.0 + 0.25 * wave(q.x * 47.0) * wave(q.x * 19.0));
+        float fuzz = 0.0030 + px;
+        float wood = 1.0 - smoothstep(max(thick - fuzz, 0.0), thick + fuzz, dist);
+        if (wood > 0.0) {
+            float3 bark = mix(mix(deep, red, 0.12), lamp, 0.28 * smoothstep(0.1, 0.9, (mid.y - q.y) / thick) * (dark > 0.5 ? 0.7 : 1.0));
+            color = mix(color, bark, wood * 0.9);
+        }
+        // Leaves grow in order along it, so the few that can reach this pixel are known: six of a phone's, and
+        // three of those further out.
+        int first = int(ceil((s - 0.29) * 13.33 - 0.6));
+        int more = int(ceil(11.4 - (s + 0.12) / 0.145));
+        for (int k = 0; k < 9; k++) {
+            if (k > 5 && s > 0.25) break;
+            int i = k < 6 ? first + k : more + k - 6;
+            if (k < 6 ? (i < 0 || i > 11) : (i < 12 || i > 21)) continue;
+            if (abs(q.x + 0.02 - side + 0.66 * leafRoot(i, 0.5)) > 0.115) continue;
+            float2 r = leafHash(i);
+            if (i > 11 && resolution.x * px < 1.02) continue;
+            float2 root = branchAt(leafRoot(i, r.x), side, top, sway);
+            float y = q.y - root.y;
+            if (abs(q.x - root.x + 0.02) > 0.10 || y < -0.11 || y > 0.16) continue;
+            float4 leaf = leafPlace(i, r, root, t, gust);
+            float2 d = q - leaf.xy;
+            if (dot(d, d) > 0.0110) continue;
+            float2 ab = leaf.xy - root;
+            float along = clamp(dot(q - root, ab) / max(dot(ab, ab), 0.00001), 0.0, 1.0);
+            float stem = 1.0 - smoothstep(0.0, 0.0022 + px, length(q - root - ab * along));
+            color = mix(color, mix(deep, red, 0.4), stem * 0.6);
+            if (dot(d, d) > 1.12 * leaf.z * leaf.z) continue;
+            float2 e = leafAt(d, leaf.z, leaf.w);
+            float cover = 1.0 - smoothstep(-0.0025 - px, 0.0025 + px, e.x);
+            if (cover <= 0.0) continue;
+            // Lit through from the opening at the left; the ones behind are darker.
+            float3 skin = mix(red, deep, 0.10 + 0.36 * r.y * (1.0 - glow));
+            skin = mix(skin, mix(float3(warn.rgb), lamp, 0.3), 0.32 * glow + 0.10 * r.x);
+            skin = mix(skin, lamp, 0.14 * e.y + 0.10 * (1.0 - smoothstep(-0.03, 0.02, d.y)));
+            color = mix(color, skin, cover * 0.88 * (1.0 - 0.30 * pour * (1.0 - glow)));
+        }
+    }
+
+    // ---- The ground: moss, and grass at the foot of the shrubs.
+    float ground = 0.0;
+    if (b.y > -0.07) {
+        float tuft = 0.05 * n2 + 0.030 * wander(2.0, q.x * 34.0 + 5.0 * q.y, 4096.0) + 0.05 * smoothstep(0.30, 0.55, abs(b.x));
+        ground = smoothstep(-0.012, 0.030, b.y - 0.085 + tuft);
+    }
+    if (ground > 0.0) {
+        float3 turf = mix(mix(moss, deep, dark > 0.5 ? 0.45 : 0.18), moss, smoothstep(0.22, 0.88, 0.45 * leafy + 0.55 * grain));
+        turf = mix(turf, deep, 0.45 * smoothstep(0.05, 0.30, b.y) + 0.35 * (1.0 - smoothstep(0.02, 0.22, abs(b.x) - 0.26)) * step(0.0, b.y));
+        color = mix(color, turf, ground * 0.92);
+    }
+    }
+
+    // ---- The basin.
+    float2 slope = float2(0.0);
+    float splash = 0.0;
+    float much = 0.045 + 0.93 * some + 0.22 * pour;
+    bool wet1 = ring1 < 1.0;
+    // Where a splash can be: over the far half of the water, on the rim's two ends, and on the ground beside the basin.
+    float end = max(1.0 - b.x * b.x / (WATER.x * WATER.x), 0.0);
+    float zone = 0.064 * sqrt(end);
+    if (wet1 || (abs(b.x) < STONE.x + 0.06 && b.y > -zone - 0.05 && b.y < zone + 0.02)
+        || (abs(b.x) > STONE.x - 0.09 && b.y > 0.140 && b.y < 0.255)) {
+        float3 l = landed(q, wet1, t, much, line1, basin, foot, px);
+        slope = l.xy;
+        splash = l.z;
+    }
+    // The drop of the last leaf, and its ring. The leaf is asked for where it was when the drop let go.
+    float2 drop = float2(0.0);
+    float hang = 0.0;
+    float shine = 0.0;
+    if (wet1 || (abs(q.x + 0.12) < 0.06 && q.y > top + 0.26 && q.y < basin)) {
+        float fell = sqrt(2.0 * max((wet1 ? basin : q.y) - top - 0.345, 0.0) / G);
+        float4 one = leafDrop(t, fell, some);
+        if (one.z > 0.0 && one.x < fell + 1.9 && (one.x > 0.0 || fell < 0.25)) {
+            float2 tip = tipAt(t - max(one.x, 0.0), side, top);
+            float2 at = float2(tip.x + carried(min(one.x, 1.1), t), basin + (one.w - 0.5) * 0.06);
+            float since = one.x - sqrt(2.0 * max(at.y - tip.y, 0.0) / G);
+            if (wet1) slope += ringAt((q - at) * float2(1.0, SQUASH), since, 1.9) * one.z;
+            if (one.x > 0.0 && since < 0.0) {
+                drop = dropAt(q.x - at.x, 0.5 * G * one.x * one.x - (q.y - tip.y), 0.0056, G * one.x, px) * one.z;
+            } else if (one.x <= 0.0) {
+                float g = 0.0054 * one.z * smoothstep(0.35, 1.0, one.y);
+                hang = (1.0 - smoothstep(0.7, 1.1, length((q - tip) / float2(1.0, 1.25)) / max(g, 0.5 * px))) * min(g * 500.0, 1.0);
+                shine = 0.7;
+            }
+        }
+    }
+    if (stone > 0.0) {
+        float3 made = deep;
+        float water = 1.0 - smoothstep(-px, px, (ring1 - 1.0) * WATER.y);
+        if (water < 1.0) {
+        float across = clamp(b.x / half1, -1.0, 1.0);
+        float3 rock = dark > 0.5 ? mix(deep, mix(page, float3(0.55, 0.56, 0.54), 0.42), 0.55 + 0.25 * day) : mix(float3(0.74, 0.74, 0.69), cool, 0.12 + 0.14 * (1.0 - day));
+        float onTop = 1.0 - smoothstep(-px, 2.0 * px, rim);
+        float3 flank = rock;
+        float3 wet = rock;
+        if (onTop < 1.0) {
+            // The side is round: light from the upper left, the dark side to the right, a little light back from the ground.
+            float round1 = sqrt(max(1.0 - across * across, 0.0));
+            float lit = clamp(-0.62 * across + 0.52 * round1 - 0.55 * under1 + 0.25, 0.0, 1.0);
+            flank = mix(mix(rock, deep, 0.78), rock, lit);
+            flank = mix(flank, lamp, 0.22 * lit * lit * (dark > 0.5 ? 0.6 : 1.0));
+            flank = mix(flank, moss, 0.22 * (1.0 - round1) * under1);
+            // Where water has run over the rim for years it is dark and wet, and moss has grown below.
+            float run = noise(float2(across * 15.0 + 0.6 * n2, 3.0 + b.y * 2.0));
+            float wetness = smoothstep(0.52, 0.75, run) * (1.0 - smoothstep(0.2, 1.0, under1 + 0.4 * grain));
+            flank = mix(flank, deep, 0.42 * wetness);
+            if (wetness * some > 0.01) flank = mix(flank, lamp, wetness * 0.20 * some * smoothstep(0.1, 0.8, wave(across * 170.0 + 9.0 * n2)) * lit);
+            float grown = smoothstep(0.44, 0.94, 0.62 * under1 + 0.32 * n2 + 0.25 * leafy + 0.32 * (grain - 0.5) + 0.12 * run);
+            flank = mix(flank, mix(moss, deep, dark > 0.5 ? 0.42 - 0.30 * lit : 0.34 - 0.34 * lit), 0.62 * grown);
+        }
+        if (onTop > 0.0) {
+            // The rim, wet, takes the light of the sky, most at the left. Its two edges are rounded.
+            float out1 = clamp(-rim / 0.030, 0.0, 1.0);
+            wet = mix(rock, mix(air, lamp, 0.5), 0.26 + 0.34 * bump(across, -0.45, 0.55));
+            wet = mix(wet, deep, 0.30 * (1.0 - smoothstep(0.0, 0.5, out1)) * smoothstep(0.0, 0.08, b.y) + 0.20 * smoothstep(0.1, 1.0, across));
+            wet = mix(wet, moss, 0.55 * smoothstep(0.54, 0.76, 0.5 * n2 + 0.5 * leafy + 0.45 * (grain - 0.5) + 0.14 * across));
+        }
+        made = mix(flank, wet, onTop) * (1.0 + 0.18 * (grain - 0.5));
+        // The shadow just under the rim.
+        made = mix(made, deep, 0.35 * (1.0 - onTop) * (1.0 - smoothstep(0.0, 0.030, rim)));
+
+        }
+        if (water > 0.0) {
+            float2 flat1 = float2(b.x, b.y * SQUASH);
+            // The rain roughens it: small rings, and in a downpour many of them.
+            if (some > 0.0) {
+                slope += (0.80 + 0.5 * pour) * pocks(flat1 * 7.0 + 0.12 * n2 + 20.0, t, 5.0, 0.36 * some + 0.7 * pour);
+            }
+            slope.x += 0.05 * wave(6.2832 * (t * 190.0 / WRAP) + flat1.y * 21.0 + 3.0 * n2) * (0.4 + gust);
+            // Across the water the mirror goes from the garden's light, far, to the dark under the roof, close by.
+            float2 m = b / WATER + float2(0.16, 0.30) * slope;
+            float farness = 0.5 - 0.5 * clamp(m.y, -1.0, 1.0);
+            float3 mirror = mix(mix(deep, air, dark > 0.5 ? 0.20 : 0.42), mix(air, green, 0.35), smoothstep(0.10, 0.95, farness));
+            float open1 = bell(7.0 * (m.x + 0.34) * (m.x + 0.34)) * smoothstep(-1.0, -0.1, -m.y) * (1.0 - smoothstep(0.35, 1.0, -m.y) * 0.4);
+            mirror = mix(mirror, lamp, open1 * (dark > 0.5 ? 0.42 : 0.75) * (1.0 - 0.35 * pour));
+            // The branch, upside down: from the near right to its tip in the middle, a few leaves on it.
+            float2 r = float2(m.x, m.y);
+            if (r.x > -0.42) {
+                s = clamp((1.0 - r.x) / 1.25, 0.0, 1.0);
+                float line = 0.62 - 0.30 * s - 0.52 * s * s + 3.0 * sway * s;
+                float twig = (1.0 - smoothstep(0.0, 0.10, abs(r.y - line))) * smoothstep(-0.26, 0.10, r.x);
+                float3 shade = dark > 0.5 ? mix(mix(page, air, 0.6), red, 0.30) : mix(deep, red, 0.35);
+                mirror = mix(mirror, shade, 0.55 * twig);
+                // The two leaves nearest to this pixel.
+                float n0 = floor(((1.0 - r.x) / 1.25 - 0.14) / 0.165);
+                for (int i = 0; i < 2; i++) {
+                    float n = n0 + float(i);
+                    if (n < 0.0 || n > 5.0) continue;
+                    float g = fract(n * 0.618 + 0.2);
+                    float s1 = 0.14 + 0.165 * n;
+                    float2 at = float2(1.0 - 1.25 * s1 + 0.05 * g, 0.62 - 0.30 * s1 - 0.52 * s1 * s1 + 3.0 * sway * s1 + (n == 1.0 || n == 4.0 ? 0.10 : -0.13 - 0.10 * g));
+                    float2 d = (r - at) * float2(WATER.x, WATER.x * 0.55);
+                    if (dot(d, d) < 0.004) {
+                        float e = leafAt(d, 0.046 + 0.018 * g, 2.4 + 1.4 * g).x;
+                        mirror = mix(mirror, mix(red, deep, 0.34 + 0.2 * g), (1.0 - smoothstep(-0.018, 0.012, e)) * 0.66 * (1.0 - 0.4 * pour));
+                    }
+                }
+            }
+            // Rings: the side turned to the light is bright, the other dark.
+            float turned = dot(slope, float2(-0.72, -0.69));
+            mirror = mix(mirror, turned > 0.0 ? mix(lamp, air, 0.15) : deep, clamp(abs(turned) * (dark > 0.5 ? 0.62 : 0.80), 0.0, 0.72));
+            // The far wall of the basin stands in shade over the water, and the water holds a thin light at the near edge.
+            mirror = mix(mirror, deep, 0.60 * smoothstep(0.84, 1.0, ring1 - 0.10 * smoothstep(-0.2, 1.0, b.y / WATER.y)) * (1.0 - smoothstep(-0.3, 0.5, b.y / WATER.y)));
+            mirror = mix(mirror, lamp, 0.35 * smoothstep(0.955, 0.985, ring1) * smoothstep(0.1, 0.9, b.y / WATER.y));
+            // One red leaf that has fallen in, rocked by the rings.
+            float2 fl = b - float2(0.125 + 0.006 * wave(6.2832 * t * 40.0 / WRAP), 0.034 + 0.002 * wave(6.2832 * t * 63.0 / WRAP)) + float2(0.003, 0.0012) * slope;
+            fl.y *= SQUASH * 0.72;
+            if (dot(fl, fl) < 0.0060) {
+                float turn = 2.2 + 0.12 * wave(6.2832 * t * 32.0 / WRAP);
+                mirror = mix(mirror, deep, 0.34 * (1.0 - smoothstep(0.018, 0.052, length(fl - float2(0.004, 0.012)))));
+                float2 f = leafAt(fl, 0.054, turn);
+                float3 fallen1 = mix(mix(float3(error.rgb), float3(warn.rgb), 0.18), page, dark > 0.5 ? 0.18 : 0.05);
+                fallen1 = mix(fallen1, lamp, 0.20 * f.y + 0.14 * (1.0 - smoothstep(-0.04, 0.02, fl.x)));
+                mirror = mix(mirror, fallen1, 1.0 - smoothstep(-px, 1.5 * px, f.x));
+            }
+            made = mix(made, mirror, water);
+        }
+        color = mix(color, made, stone);
+    }
+
+    // Mist where the rain breaks on the stone and on the ground.
+    if (some > 0.0) {
+        float low = smoothstep(0.02, 0.26, b.y) * 0.5 + bump(rim, 0.012, 0.024) * smoothstep(-0.06, 0.02, abs(b.x) - 0.10) * 0.5;
+        color = mix(color, mix(air, lamp, 0.2), low * (0.10 * some + 0.38 * pour) * (0.45 + 0.8 * n1));
+    }
+
+    // ---- The drops in front: heavy ones, small ones, and in a downpour threads.
+    if (up < 0.016) {
+        // How long a drop has been falling that passes here, and how far the wind has carried it.
+        float y = q.y - line1 - 0.004;
+        float falling = sqrt(2.0 * max(y, 0.0) / G);
+        float drift = carried(falling, t);
+        float c = floor((q.x - drift) / ROOM);
+        // Close to the roof the drop that hangs and the one that has just let go are of one turn.
+        float ago = y < 0.030 ? 0.0 : falling;
+        Turn o = turnOf(c, t - ago);
+        // Beside the drops' way, or none of them due here: that is most pixels, and they are done.
+        bool close = y < 0.030;
+        if (close || due(o, -0.13, 0.92)) {
+            o = placed(o, c);
+        }
+        float dx = q.x - drift - o.x;
+        if (o.go.x > 0.0 && abs(dx) < 1.5 * DROP + px) {
+            o = filled(o, c, much);
+            float at = line1 + uneven((c + 0.5) * ROOM) + 0.004;
+            float stop = landing(o.x + 0.03, o.own.x, basin, foot).x;
+            float2 d = fallingAt(o, dx, q.y - at, ago, DROP, px) * (1.0 - smoothstep(stop - 0.003, stop + 0.003, q.y));
+            drop = max(drop, d);
+            // The drop that still hangs there. It is drawn out just before it lets go.
+            float2 g = close ? hangingAt(o) : float2(0.0);
+            float r = DROP * g.x;
+            float2 k = float2(q.x - o.x, q.y - at - 0.35 * r * g.y);
+            k.y /= k.y < 0.0 ? 1.5 + 0.9 * g.y : 1.05;
+            float e = length(k) / max(r, 0.5 * px);
+            float cover = (1.0 - smoothstep(0.75, 1.10, e)) * min(g.x * 4.0, 1.0);
+            if (cover > hang) {
+                hang = cover;
+                shine = smoothstep(-0.2, 0.9, k.y / max(r, px)) + 0.8 * (1.0 - smoothstep(0.10, 0.34, length(k / max(r, px) - float2(-0.30, -0.25))));
+            }
+        }
+        if (pour > 0.0) {
+            // A thread of water: whole near the roof, then beads, then loose drops. It runs for some seconds, thins
+            // out from the top down and starts again at another place. when: the moment this water left the roof.
+            float when = t - falling;
+            float c = floor((q.x - drift) / 0.118);
+            float turns = floor(100.0 + 50.0 * fract(0.618 * c + 0.13));
+            float run = when * turns / WRAP + 0.37 * c;
+            float n = floor(run);
+            run -= n;
+            float4 r = hash4(float2(c + 700.0, n < 0.0 ? n + turns : (n >= turns ? n - turns : n)));
+            float x = (c + 0.24 + 0.52 * r.x) * 0.118;
+            float dx = q.x - drift - x;
+            float stop = landing(x + 0.03, r.z, basin, foot).x;
+            bool hits = abs(q.y - stop) < 0.013 && abs(dx) < 0.060;
+            // As far to the side as it can swing here, or where it breaks on the water. No thread runs where r.y is high.
+            if (r.y < 1.2 * pour - 0.30 && (hits || abs(dx) < 0.007 + 0.014 * falling)) {
+                float flow = smoothstep(0.0, 0.10, 1.2 * pour - 0.30 - r.y) * smoothstep(0.02, 0.18, run) * (1.0 - smoothstep(0.72, 0.96, run));
+                // It swings a little where it leaves the roof, and the swing travels down with the water and grows.
+                float swing = 0.40 * wave(6.2832 * when * 0.71 + 2.0 * c + 1.6 * wave(6.2832 * when * 0.19)) + 0.22 * wave(6.2832 * when * 1.31 + 3.0 * c);
+                dx -= swing * (0.0015 + 0.020 * falling);
+                if (abs(dx) < 0.006) {
+                    float beads = wander(c * 3.0 + 600.0, when * 21.0, 25200.0);
+                    float fine = 0.5 + 0.5 * wave(6.2832 * when * 3.17 + 5.0 * swing);
+                    float part = smoothstep(0.05, 0.62, falling);
+                    // It necks in more and more until it parts; the pieces are of every length and weight.
+                    float w = (0.0016 + 0.0014 * r.w) * flow * mix(0.80 + 0.4 * beads, 1.8 * smoothstep(0.40, 0.95, 0.62 * beads + 0.50 * fine), part);
+                    float cover = min(w / px, 1.0) * (1.0 - smoothstep(0.30, 1.0, abs(dx) / max(w, px)));
+                    cover *= 1.0 - smoothstep(stop - 0.003, stop + 0.003, q.y);
+                    drop = max(drop, float2(cover * mix(0.34, 0.62, part * beads), cover * 0.7));
+                }
+                if (hits) {
+                    float2 e = float2(dx / (0.010 + 0.004 * wave(t * 6.2832 * 7.0)), (q.y - stop) / 0.0045);
+                    splash += 0.55 * flow * bell(dot(e, e));
+                }
+            }
+        }
+    }
+
+    // Light through water: a bright core, and on a light page a dark edge to be seen by.
+    float3 bright = dark > 0.5 ? mix(mix(cool, float3(fg.rgb), 0.65), lamp, 0.40) : float3(1.0);
+    float3 body = dark > 0.5 ? mix(air, bright, 0.62) : mix(deep, cool, 0.35);
+    if (drop.x + splash > 0.0) {
+        float lit1 = 0.62 + 0.38 * smoothstep(0.0, 0.6, glow + 0.3 * v);
+        float cover = drop.x * lit1 * mix(0.55, 1.0, smoothstep(0.12, 0.45, v));
+        color = mix(color, mix(body, bright, drop.y * (dark > 0.5 ? 1.0 : 0.72)), cover * (dark > 0.5 ? 0.88 : 0.78));
+        color = mix(color, dark > 0.5 ? bright : mix(float3(1.0), cool, 0.15), clamp(splash, 0.0, 1.0) * (dark > 0.5 ? 0.62 : 0.85));
+    }
+
+    // ---- The roof, from its wet lower edge up into the page.
+    if (up > -0.012) {
+        float solid = smoothstep(-px, px, up);
+        // It is lost in the page at the very top, so no hard band lies under the clock.
+        float shown = smoothstep(0.012, 0.115, q.y);
+        if (solid > 0.0) {
+            // Courses of split shingles, each cut a little higher or lower than its neighbours. A course lies over
+            // the one below it and shades it.
+            float course = up / 0.034;
+            float n = floor(course);
+            float at = q.x / 0.034;
+            at += 0.5 * mod(n, 2.0) + 0.30 * wave(at * 1.7 + n * 2.4);
+            float one = floor(at);
+            float4 r = hash4(float2(one, n + 5.0));
+            float joint = min(at - one, one + 1.0 - at) * 0.034;
+            float in1 = course - n - (r.z - 0.5) * 0.30 * step(0.5, n);
+            if (in1 < 0.0) {
+                // Under a shingle cut short the one below still shows, in its shade.
+                in1 = 0.98;
+                r.x = 0.4;
+            }
+            float3 wood = dark > 0.5 ? mix(page * 0.55, mix(deep, float3(0.24, 0.20, 0.19), 0.5), 0.55) : mix(page, mix(deep, float3(0.52, 0.42, 0.34), 0.75), 0.42);
+            wood *= 0.92 + 0.09 * r.x + 0.12 * (grain - 0.5);
+            wood = mix(wood, moss, (dark > 0.5 ? 0.30 : 0.55) * smoothstep(0.50, 0.80, n2 + 0.2 * (grain - 0.5) + 0.25 * in1));
+            wood = mix(wood, mix(air, lamp, 0.4), (dark > 0.5 ? 0.16 : 0.34) * (1.0 - smoothstep(0.0, 0.16, in1)) * (0.45 + 0.55 * bell(4.0 * (q.x + 0.2) * (q.x + 0.2))));
+            wood = mix(wood, deep, (dark > 0.5 ? 0.75 : 0.34) * smoothstep(0.45, 1.0, in1));
+            wood = mix(wood, deep, (dark > 0.5 ? 0.40 : 0.16) * (1.0 - smoothstep(0.0, 0.0022 + px, joint)));
+            color = mix(color, mix(page, wood, shown), solid);
+        }
+        if (up < 0.008) {
+        // Water along the edge: a thin wet line, and small beads of every size.
+        float bead1 = floor(q.x / 0.019);
+        float2 r = hash4(float2(bead1, 61.0)).xy;
+        float size = mix(0.0010, 0.0036, r.x * r.x) * (0.4 + 0.6 * some);
+        float2 d = float2(q.x - (bead1 + 0.3 + 0.4 * r.y) * 0.019, -up - 0.0005);
+        float bead = (1.0 - smoothstep(0.6, 1.1, length(d / float2(size, size * 1.2)))) * 0.75;
+        float line = (1.0 - smoothstep(0.0, 0.0016 + px, abs(up - 0.0008))) * 0.30;
+        color = mix(color, mix(air, bright, 0.55), max(line, bead) * shown * (dark > 0.5 ? 0.60 : 0.80));
+        if (dark < 0.5) color = mix(color, deep, 0.45 * bead * (1.0 - smoothstep(-0.0015, 0.001, -up)));
+        }
+    }
+    // The hanging drops hold the garden upside down: its light low in them, the dark of the roof on top.
+    if (hang > 0.0) {
+        float3 held = mix(mix(deep, air, 0.35), bright, clamp(shine, 0.0, 1.0));
+        color = mix(color, held, hang * (dark > 0.5 ? 0.82 : 0.85));
+    }
+
+    // Over the log a light page stays light under dark text, and a dark one dark under light text.
+    if (home > 0.5) {
+        float light = dot(color, float3(0.299, 0.587, 0.114));
+        if (dark > 0.5) {
+            color *= min(1.0, (0.24 + 0.35 * max(light - 0.24, 0.0)) / max(light, 0.001));
+            color = mix(color, page, 0.28);
+        } else {
+            color = mix(color, page, clamp(0.30 + 0.75 * max(0.78 - light, 0.0), 0.0, 0.85));
+        }
+    }
+    // Less than a step of noise, so the slow shades have no bands.
+    color = clamp(color + (fract(52.983 * fract(dot(xy, float2(0.06711, 0.00584)))) - 0.5) / 255.0, 0.0, 1.0);
+    return half4(float4(mix(under.rgb, color, open), mix(under.a, 1.0, open)));
+}

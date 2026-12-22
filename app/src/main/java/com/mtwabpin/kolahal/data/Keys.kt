@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 16:25]
+// LAST_UPDATED: [2026-12-22 Tue 16:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -695,6 +695,7 @@ object Keys {
             "koi" to "Koi among lily pads, more of them the longer the phone rested",
             "rain-window" to "A misted window: drops run down it, over soft lights or your photo",
             "rain-valley" to "Curtains of rain drift through a wooded valley, over one lit window",
+            "rain-eaves" to "Drops from an old roof into a stone basin, under a maple branch",
             "mandala" to "A temple mandala of lotus rings and a yantra, turning slowly",
             "contour" to "A map's contour lines, slowly changing, and a touch raises a hill",
             "ink" to "A touch drops a faint cloud of ink that spreads and fades",

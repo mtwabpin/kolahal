@@ -319,7 +319,7 @@ PLUGINS IN LUA OR JAVASCRIPT
 • Each plugin has a switch for each thing it uses, and runs sandboxed in a separate process.
 
 A SCENE BEHIND IT
-• On Android 13 and newer, 59 shaders draw on home: rain, snowfall, mountains in mist, a pond, an old CRT and more.
+• On Android 13 and newer, 62 shaders draw on home: rain, snowfall, mountains in mist, a pond, an old CRT and more.
 • Some are drawn from your screen time and unlocks, such as a candle that burns down through the day.
 • Sliders change a shader, or follow the battery, the time of day or a plugin.
 • A scene can also be your phone's live wallpaper, and you can write shaders of your own.
