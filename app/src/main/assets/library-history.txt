@@ -421,6 +421,7 @@ template-command-js.js 591d94bf8fcf06e5
 template-command-js.js 718bc48a04864cab
 template-command.lua 616e257346d966f1
 template-command.lua 6881a9842637a8c1
+template-command.lua 72f765f6743eea9c
 template-command.lua 809996016950e4bd
 template-command.lua a8aab768539137b3
 template-event-js.js 1c28ed1d8faf09ce
