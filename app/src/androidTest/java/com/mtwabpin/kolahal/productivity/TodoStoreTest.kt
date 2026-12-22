@@ -486,6 +486,36 @@ class TodoStoreTest {
         assertTrue(store.setTags(id, emptyList()))
     }
 
+    /**
+     * A backup's todo whose reminder went off holds an id that another reminder can get on a new
+     * phone. After a restore ([ReminderScheduler.passRestored]) the todo has let it go, so its next
+     * change leaves that other reminder alone. One whose reminder is still to come keeps it.
+     */
+    @Test
+    fun afterARestoreATodoLeavesAnothersReminderAlone() {
+        val nine = LocalTime.of(9, 0)
+        val gone = store.add("$MARK call bank", dueDay = LocalDate.now().plusDays(1), dueTime = nine, remind = true)
+        val old = reminderOf("$MARK call bank").single()
+        // As it went off, on the old phone.
+        reminders.moveToPast(old)
+        val pending = store.add("$MARK pay rent", dueDay = LocalDate.now().plusDays(1), dueTime = nine, remind = true)
+        val kept = reminderOf("$MARK pay rent").single()
+
+        FullBackup.importRaw(context, FullBackup.export(context))
+        // In 1970, so no reminder of the phone's own has passed.
+        ReminderScheduler.passRestored(context, 100_000_000L)
+        // The new phone gives the id to another reminder.
+        val dentist = Reminder(old.id, System.currentTimeMillis() + 2 * 24 * 60 * 60_000L, "$MARK dentist")
+        reminders.restore(dentist)
+        store.edit(gone, "$MARK call the bank")
+        store.setDone(gone, true)
+        assertEquals(dentist, reminders.byId(old.id))
+
+        // The other todo's reminder is still its own.
+        store.setDone(pending, true)
+        assertNull(reminders.byId(kept.id))
+    }
+
     /** Updating from version 13: the `tags` column comes, empty for every todo. Safe to run twice. */
     @Test
     fun theUpdateFrom13AddsTags() {

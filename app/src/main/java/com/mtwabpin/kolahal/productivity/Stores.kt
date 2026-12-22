@@ -573,6 +573,23 @@ class TodoStore private constructor(context: Context) {
     }
 
     /**
+     * After a backup is restored: each todo whose reminder isn't among the reminders to come lets it
+     * go. A todo keeps the id of a reminder that went off, and ids are used once on one phone. A
+     * restore on another phone starts them again after the highest one in the backup, so a later
+     * reminder there could get that id, and the todo's next change would cancel it.
+     */
+    fun forgetGoneReminders() {
+        written.after(
+            db.writableDatabase.update(
+                "todos",
+                ContentValues().apply { putNull("reminder") },
+                "reminder IS NOT NULL AND reminder NOT IN (SELECT id FROM reminders)",
+                null,
+            )
+        )
+    }
+
+    /**
      * Reminder [reminder] was changed or deleted apart from its todo: on the Reminders page, or by
      * `remind rm`. It leaves the todo's care, so the todo's next change neither puts it back nor
      * makes it again: the todo's Remind me goes off, its day and time stay. Returns the todo's id,

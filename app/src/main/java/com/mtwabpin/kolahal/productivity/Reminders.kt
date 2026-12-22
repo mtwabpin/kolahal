@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 14:00]
+// LAST_UPDATED: [2026-12-22 Tue 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -105,8 +105,11 @@ object ReminderScheduler {
      * doesn't go off at once. One that fires once goes to Past at its own time, not handled, with
      * no notification; one that repeats moves to its next time after [now]. One whose repeat rule
      * can't be read goes to Past, as it would when it went off.
+     *
+     * First the todos let go of reminders the backup doesn't have ([TodoStore.forgetGoneReminders]).
      */
     fun passRestored(context: Context, now: Long = System.currentTimeMillis()) {
+        TodoStore.get(context).forgetGoneReminders()
         val store = ReminderStore.get(context)
         val zone = ZoneId.systemDefault()
         val after = LocalDateTime.ofInstant(Instant.ofEpochMilli(now), zone)
