@@ -3,16 +3,19 @@
 // @suits dark good, light fair, wallpaper fair
 // @animated
 // @fps 20
-// @param shift 0.0..1.0 = 0.5 Color change
+// @param glow 0.0..2.0 = 1.0 Brightness
+// @param shift 0.0..1.0 = 0.7 Color change
 //
-// Three curtains in the theme's green, blue and accent, each a band that folds and drifts. Each has a
-// brighter hem and turns to another of the theme's colors toward its top, as the real ones do. Color
-// change is how much of both: at 0, each keeps one color. They only show where the page does, so text stays as it is.
+// Three curtains, green at the hem and violet toward the top as the real ones are, each a band that folds
+// and drifts. The theme's green, blue, accent and link colors tint them. Brightness is how strong the light is.
+// Color change is how much the color turns and the hem stands out: at 0, each keeps one color. They only show
+// where the page does, so text stays as it is.
 
 uniform shader content;
 uniform float2 resolution;
 uniform float time;
 uniform float dark;
+uniform float glow;
 uniform float shift;
 layout(color) uniform half4 bg;
 layout(color) uniform half4 surface;
@@ -22,8 +25,12 @@ layout(color) uniform half4 info;
 layout(color) uniform half4 link;
 
 // By what height a curtain's color has turned, and how much brighter its hem is at 1.
-const float TURNED = 0.45;
+const float TURNED = 0.40;
 const float HEM = 0.5;
+// How much deeper than the theme's colors the light is, and how strong it gets on a dark theme and a light one.
+const float DEEPER = 1.9;
+const float GLOW = 0.60;
+const float WASH = 0.32;
 
 // A number from 0 to 1 that looks random for each n (Dave Hoskins' hash without sine).
 float hash(float n) {
@@ -38,6 +45,14 @@ float hash2(float2 p) {
     float3 q = fract(float3(p.xyx) * 0.1031);
     q += dot(q, q.yzx + 33.33);
     return fract((q.x + q.y) * q.z);
+}
+
+// A theme's color as light: its own hue, but deeper, as pastel light over a dark page looks grey, and
+// most of the way to a color the real lights have.
+float3 vivid(float3 c, float3 sky) {
+    float grey = dot(c, float3(0.299, 0.587, 0.114));
+    float3 deep = clamp(grey + (c - grey) * DEEPER, float3(0.0), float3(1.0));
+    return mix(deep / max(max(deep.r, max(deep.g, deep.b)), 0.001), sky, 0.7);
 }
 
 // Rays: smooth random stripes along x.
@@ -59,12 +74,12 @@ float2 curtain(float2 p, float base, float height, float seed, float t) {
     float up = (edge - p.y) / height;
     // Well below its edge a curtain has no light.
     if (up <= -0.16) return float2(0.0);
-    float band = smoothstep(-0.16, 0.02, up) * exp(-2.6 * max(up, 0.0));
+    float band = smoothstep(-0.16, 0.02, up) * exp(-2.0 * max(up, 0.0));
     band *= 1.0 + HEM * shift * (1.0 - smoothstep(0.02, 0.16, up));
     // Thin rays that drift sideways with the folds.
-    float ray = 0.55 + 0.45 * rays(p.x * 46.0 + 3.0 * sin(p.x * 4.0 + t * 0.15 + seed) + seed * 7.0);
+    float ray = 0.30 + 0.70 * rays(p.x * 46.0 + 3.0 * sin(p.x * 4.0 + t * 0.15 + seed) + seed * 7.0);
     // The whole curtain breathes.
-    return float2(band * ray * (0.75 + 0.25 * sin(t * 0.17 + seed * 1.7)), shift * smoothstep(0.0, TURNED, up));
+    return float2(band * ray * (0.75 + 0.25 * sin(t * 0.17 + seed * 1.7)), shift * smoothstep(0.05, TURNED, up));
 }
 
 half4 main(float2 xy) {
@@ -90,19 +105,22 @@ half4 main(float2 xy) {
     float2 a = curtain(p, 0.38, 0.30, 0.0, t);
     float2 b = curtain(p, 0.29, 0.26, 2.1, t * 1.13);
     float2 c = curtain(p, 0.21, 0.20, 4.4, t * 0.9);
-    float3 light = mix(float3(good.rgb), float3(accent.rgb), a.y) * a.x
-        + mix(float3(info.rgb), float3(accent.rgb), b.y) * b.x
-        + mix(float3(accent.rgb), float3(link.rgb), c.y) * c.x;
+    float3 green = vivid(float3(good.rgb), float3(0.10, 1.00, 0.45));
+    float3 blue = vivid(float3(info.rgb), float3(0.05, 0.85, 0.75));
+    float3 rose = vivid(float3(accent.rgb), float3(0.95, 0.05, 0.70));
+    float3 violet = vivid(float3(link.rgb), float3(0.48, 0.05, 1.00));
+    float3 light = (mix(green, violet, a.y) * a.x + mix(blue, violet, b.y) * b.x + mix(green, rose, c.y) * c.x) * glow;
     float sum = a.x + b.x + c.x;
     if (sum <= 0.0) {
         return half4(here);
     }
 
-    // Light over the page: stronger on a dark theme, a wash of color on a light one.
-    float amount = clamp(sum, 0.0, 1.0) * mix(0.20, 0.34, dark);
-    float3 color = light / max(sum, 0.001);
-    amount *= open;
-    float4 lit = here * (1.0 - amount) + float4(color * amount, amount);
+    // On a dark theme the curtains add their light to the page, so where two cross it is brighter, not greyer.
+    // On a light one they are a wash of color.
+    float3 lift = 1.0 - exp(-light * GLOW);
+    float wash = clamp(sum * glow, 0.0, 1.0) * WASH * (1.0 - dark) * open;
+    float4 lit = here * (1.0 - wash) + float4(light / max(sum * glow, 0.001) * wash, wash);
+    lit.rgb += (float3(lit.a) - lit.rgb) * lift * dark * open;
     // A little noise, less than one step of a color, hides the bands a slow fade would show.
     lit.rgb = clamp(lit.rgb + (hash2(xy) - 0.5) / 255.0 * open, float3(0.0), float3(lit.a));
     return half4(lit);

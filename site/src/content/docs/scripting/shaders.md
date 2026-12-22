@@ -89,7 +89,7 @@ nothing while the screen is still.
 | `flurries` | small, crisp flakes fall and wander slowly behind the text, and dim with the hour. With a photo you pick, they fall over the photo. Their amount, and how much the photo fades, can be changed. It moves |
 | `leaf-fall` | a few orange, gold and rust leaves turn as they drift down, and dim with the hour. With a photo you pick, they fall over the photo. Their number, and how much the photo fades, can be changed. It moves |
 | `cherry-fall` | cherry blossom petals and a few whole flowers turn as they drift down, fallen ones lie gathered along the bottom, and they dim with the hour. With a photo you pick, they fall over the photo. The number of petals, the height of the fallen ones and how much the photo fades can be changed. It moves |
-| `aurora` | curtains of northern lights in the top of the screen, behind the text, each changing color toward its top. How much can be changed. It moves |
+| `aurora` | curtains of northern lights in the top of the screen, behind the text, green at the hem and violet toward the top. Their brightness, and how much the color changes, can be changed. It moves |
 | `night` | stars that twinkle slowly and shift a little as the phone leans, and a meteor now and then; on a light theme, an engraved star chart. Their number can be changed. It moves |
 | `fireflies` | small lights wander behind the text, and a touch draws them near; on a light theme, soft motes in the sun. Their number can be changed. It moves |
 | `meadow` | a meadow of tall grass under low hills and a line of trees, at dusk, with fireflies that rise from the grass and glow on and off; on a light theme it is morning, and seeds drift in the sun. It moves |
