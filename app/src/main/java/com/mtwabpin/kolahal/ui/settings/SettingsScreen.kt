@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:46]
+// LAST_UPDATED: [2026-12-22 Tue 22:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -161,8 +161,8 @@ fun SettingsScreen(vm: TerminalViewModel) {
             ""
         )
     }
-    // Crash reports open from About, so Back returns to About; the haptics test returns to Lab.
-    val closePage = { openId = if (now.crash) ABOUT_PAGE else if (now.haptics) LAB_CATEGORY else null }
+    // Crash reports open from About, so Back returns to About; a page of Lab's returns to Lab.
+    val closePage = { openId = if (now.crash) ABOUT_PAGE else if (now.inLab) LAB_CATEGORY else null }
     // For Look & feel → Your themes.
     val customThemes by CustomThemes.themes.collectAsStateWithLifecycle()
     val ownThemes = remember(customThemes) { customThemes.keys.sorted() }
@@ -198,6 +198,9 @@ fun SettingsScreen(vm: TerminalViewModel) {
     }
     // Lab's haptics test: its taps and marks are kept while Settings is open, and the phone is asked once a visit.
     val haptics = remember { HapticsTestState() }
+    // For Lab → Folder access: read again after one is removed, which asks first.
+    var grantReads by remember { mutableIntStateOf(0) }
+    var removing by remember { mutableStateOf<FolderAccess.Grant?>(null) }
     // For About → Crash reports. They are read off the main thread, and read again after a delete.
     var crashReads by remember { mutableIntStateOf(0) }
     var openCrash by remember { mutableStateOf<CrashRow?>(null) }
@@ -248,8 +251,8 @@ fun SettingsScreen(vm: TerminalViewModel) {
                 }
             }
             val labPage = now.open?.id == LAB_CATEGORY
-            LaunchedEffect(labOn, labPage, now.haptics) {
-                if ((labPage || now.haptics) && !labOn) {
+            LaunchedEffect(labOn, labPage, now.inLab) {
+                if ((labPage || now.inLab) && !labOn) {
                     openId = null
                     hint("Lab is off")
                 }
@@ -281,6 +284,12 @@ fun SettingsScreen(vm: TerminalViewModel) {
                     LazyListState()
                 }
                 LaunchedEffect(searching, query) { if (searching) listState.scrollToItem(0) }
+                val foldersPage = page.folders
+                val grants by produceIo<List<FolderAccess.Grant>?>(null, foldersPage, grantReads, what = "Reading the folders Kolahal can open") {
+                    if (foldersPage) FolderAccess.read(context) else null
+                }
+                // Read here, not in the list's content below, as [applicableKeys] is.
+                val grantList = grants
                 val hapticSupport = remember { if (hapticsPage) readHapticSupport(context) else emptyList() }
                 GuiListPage(
                     title = { Text(page.title) },
@@ -432,6 +441,7 @@ fun SettingsScreen(vm: TerminalViewModel) {
                                 // Make a picture is in a scene's details, on the Shaders tab.
                                 Lab.Feature.PICTURE -> vm.switchTab(Screen.SHADERS)
                                 Lab.Feature.HAPTICS -> { openId = HAPTICS_PAGE }
+                                Lab.Feature.FOLDERS -> { openId = FOLDERS_PAGE }
                                 Lab.Feature.QUICK_MENU -> Unit
                             }
                         }
@@ -499,6 +509,11 @@ fun SettingsScreen(vm: TerminalViewModel) {
 
                     if (hapticsPage) {
                         if (labOn) hapticsPage(haptics, hapticSupport)
+                        return@GuiListPage
+                    }
+
+                    if (foldersPage) {
+                        if (labOn) folderAccessPage(grantList) { removing = it }
                         return@GuiListPage
                     }
 
@@ -606,6 +621,16 @@ fun SettingsScreen(vm: TerminalViewModel) {
                     say = say
                 )
             }
+            removing?.let { grant ->
+                RemoveAccessDialog(grant, onDismiss = { removing = null }) {
+                    removing = null
+                    tapScope.launch {
+                        withContext(Dispatchers.IO) { FolderAccess.remove(context, grant.uri) }
+                        grantReads++
+                        snackbar.showSnackbar("Removed access to ${grant.name}")
+                    }
+                }
+            }
             if (askingDeleteAll) {
                 val count = crashList?.size ?: 0
                 ConfirmDialog(
@@ -638,15 +663,21 @@ private class SettingsPage(id: String?) {
     // Lab's haptics test opens from Lab's page.
     val haptics = id == HAPTICS_PAGE
 
-    /** The main page: the navigation bar at the bottom, and the search behind its button. */
-    val main = open == null && !about && !crash && !haptics
+    // So does Folder access.
+    val folders = id == FOLDERS_PAGE
 
-    /** The main page 0, a page opened from it 1, and Crash reports (from About) and the haptics test (from Lab) 2. */
-    val depth = if (main) 0 else if (crash || haptics) 2 else 1
-    val title = open?.title ?: if (crash) "Crash reports" else if (haptics) "Haptics test" else if (about) "About" else "Settings"
+    /** A page that opens from Lab's. */
+    val inLab = haptics || folders
+
+    /** The main page: the navigation bar at the bottom, and the search behind its button. */
+    val main = open == null && !about && !crash && !inLab
+
+    /** The main page 0, a page opened from it 1, and Crash reports (from About) and Lab's pages 2. */
+    val depth = if (main) 0 else if (crash || inLab) 2 else 1
+    val title = open?.title ?: if (crash) "Crash reports" else if (haptics) "Haptics test" else if (folders) "Folder access" else if (about) "About" else "Settings"
     val subtitle = open?.subtitle ?: when {
         crash -> "Kept on this phone"
-        haptics -> "Lab"
+        inLab -> "Lab"
         about -> "Kolahal"
         else -> null
     }

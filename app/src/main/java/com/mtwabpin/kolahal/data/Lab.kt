@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:46]
+// LAST_UPDATED: [2026-12-22 Tue 22:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -39,6 +39,12 @@ object Lab {
             Build.VERSION_CODES.P,
         ),
 
+        /** Folder access: a page, opened from Settings' Lab page, of the folders and files Kolahal may open, each with a way to remove it. */
+        FOLDERS(
+            Row("Folder access", "The folders and files Kolahal can open, what uses each one, and removing access"),
+            Build.VERSION_CODES.P,
+        ),
+
         /**
          * The quick menu: a button on home, in both styles, that opens a ring of screens, commands, aliases and scripts.
          * Its switch ([Keys.LAB_QUICK_MENU]) is on the Lab page, in place of a row.
@@ -65,7 +71,7 @@ object Lab {
     fun features(config: Config): List<Feature> = features(on(config), Build.VERSION.SDK_INT).filter {
         when (it) {
             Feature.QUICK_MENU -> config[Keys.LAB_QUICK_MENU]
-            Feature.PICTURE, Feature.HAPTICS -> true
+            Feature.PICTURE, Feature.HAPTICS, Feature.FOLDERS -> true
         }
     }
 

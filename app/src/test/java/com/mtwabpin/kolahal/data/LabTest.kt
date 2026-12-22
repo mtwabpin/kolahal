@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:46]
+// LAST_UPDATED: [2026-12-22 Tue 22:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -57,10 +57,10 @@ class LabTest {
     fun aFeatureIsOnOnlyWithLabOnAndAnAndroidNewEnough() {
         assertEquals(emptyList<Lab.Feature>(), Lab.features(on = false, sdk = 36))
         assertEquals(
-            listOf(Lab.Feature.PICTURE, Lab.Feature.HAPTICS, Lab.Feature.QUICK_MENU),
+            listOf(Lab.Feature.PICTURE, Lab.Feature.HAPTICS, Lab.Feature.FOLDERS, Lab.Feature.QUICK_MENU),
             Lab.features(on = true, sdk = 36),
         )
-        assertEquals(listOf(Lab.Feature.HAPTICS, Lab.Feature.QUICK_MENU), Lab.features(on = true, sdk = 28))
+        assertEquals(listOf(Lab.Feature.HAPTICS, Lab.Feature.FOLDERS, Lab.Feature.QUICK_MENU), Lab.features(on = true, sdk = 28))
         assertTrue(Lab.has(on = true, Lab.Feature.PICTURE, sdk = 33))
         assertFalse(Lab.has(on = true, Lab.Feature.PICTURE, sdk = 32))
         assertFalse(Lab.has(on = false, Lab.Feature.PICTURE, sdk = 36))

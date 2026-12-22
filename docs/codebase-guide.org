@@ -1043,6 +1043,10 @@ value of =Lab.Feature= (=data/Lab.kt=), asked with =Lab.has=; a switch of its ow
 =lab.= in =Keys=, and a word it adds to a command goes through =LabCommands=, so that nothing of it
 shows while Lab is off.
 
+Folder access (=ui/settings/FolderAccess.kt=) lists the folders and files Android lets Kolahal use, from
+=ContentResolver.persistedUriPermissions=, and what uses each. Whatever keeps a picked folder or file must
+be in =FolderAccess.uses=, or the page calls it unused.
+
 ** The Assistant
 
 A page beside home, placed by =home.pages=, outermost by default (=assistant.page=, full build only: =BuildConfig.ASSISTANT=), where the
