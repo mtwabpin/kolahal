@@ -4,6 +4,7 @@
 // @requires 1.4.0
 // @image photo Photo
 // @animated
+// @fps 20
 // @param amount 0.25..3.0 = 1.0 Number of leaves
 // @param fade 0.0..1.0 = 0.4 Photo fade
 //
