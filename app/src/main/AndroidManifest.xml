@@ -387,6 +387,13 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/update_paths" />
         </provider>
+        <!-- backup.text for plugins: a run in :script asks home's process for the backup, which only home can make
+             (its settings files and memory), and gets it as a file in the cache. Only this app reaches it. -->
+        <provider
+            android:name=".data.BackupProvider"
+            android:authorities="${applicationId}.backup"
+            android:exported="false" />
+
         <!-- Shares Lab's pictures with other apps and with Android's crop-and-set screen. In both builds. -->
         <provider
             android:name=".ui.wallpaper.PictureProvider"

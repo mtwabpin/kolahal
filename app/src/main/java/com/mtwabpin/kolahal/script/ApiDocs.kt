@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:51]
+// LAST_UPDATED: [2026-12-22 Tue 12:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -335,14 +335,14 @@ object ApiDocs {
         ),
         ApiDoc(
             "http.request",
-            "http.request{ url, method, body, contentType, headers, timeout } -> response",
-            "Any method; a table body is sent as JSON; timeout: seconds to wait, up to ${HostApi.MAX_REQUEST_TIMEOUT_S}",
+            "http.request{ url, method, body, contentType, headers, timeout, auth } -> response",
+            "Any method; a table body is sent as JSON; timeout: seconds to wait, up to ${HostApi.MAX_REQUEST_TIMEOUT_S}; auth = { user, password }: HTTP Basic auth, where either may be a secrets.get mark (not with an Authorization header; no : in user)",
             LUA
         ),
         ApiDoc(
             "http.request",
-            "await http.request({ url, method, body, contentType, headers, timeout }) -> response",
-            "Any method; an object body is sent as JSON; timeout: seconds to wait, up to ${HostApi.MAX_REQUEST_TIMEOUT_S}",
+            "await http.request({ url, method, body, contentType, headers, timeout, auth }) -> response",
+            "Any method; an object body is sent as JSON; timeout: seconds to wait, up to ${HostApi.MAX_REQUEST_TIMEOUT_S}; auth: { user, password }: HTTP Basic auth, where either may be a secrets.get mark (not with an Authorization header; no : in user)",
             JS
         ),
 
@@ -547,6 +547,13 @@ object ApiDocs {
             "await termux.run(line, { timeout }?) -> { stdout, stderr, code }",
             "Run a command line in Termux's shell, in the background, and wait for it (async); code is the exit code; timeout: seconds to wait, up to ${HostApi.MAX_REQUEST_TIMEOUT_S}, ${Termux.PLUGIN_WAIT_MS / 1000} by default. It stops the run when Termux isn't installed or doesn't take commands from other apps (allow-external-apps), or Kolahal lacks its permission. Never with one of its secrets (needs @uses termux, and the internet: a command reaches any site)",
             JS
+        ),
+
+        ApiDoc("backup", "backup", "Your full backup: text", kind = NS),
+        ApiDoc(
+            "backup.text",
+            "backup.text() -> string",
+            "The whole backup as JSON text, what Settings → Backup → Export everything saves, made now; for a plugin that uploads it (with http.request). Once a run. It stops the run when the switch is off, or when the backup is too big to import again. JavaScript passes no string over 4 MB, so send a large one from Lua (needs @uses backup)"
         ),
 
         ApiDoc("web", "web", "Web links: open", kind = NS),

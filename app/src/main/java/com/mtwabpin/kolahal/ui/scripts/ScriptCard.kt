@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:57]
+// LAST_UPDATED: [2026-12-22 Tue 12:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -772,4 +772,5 @@ internal val PILL_ICONS = mapOf(
     "tty" to R.drawable.ic_terminal,
     "effects" to R.drawable.ic_palette,
     "termux" to R.drawable.ic_code,
+    "backup" to R.drawable.ic_download,
 )

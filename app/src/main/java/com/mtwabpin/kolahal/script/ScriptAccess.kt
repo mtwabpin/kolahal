@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:45]
+// LAST_UPDATED: [2026-12-22 Tue 12:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -89,6 +89,7 @@ object ScriptAccess {
         "tty" -> "Full screen"
         "effects" -> "Effects"
         "termux" -> "Run commands in Termux"
+        "backup" -> "Your full backup"
         else -> "Runs on $item"
     }
 
@@ -111,6 +112,7 @@ object ScriptAccess {
         "tty" -> "Draws on the whole of home when you start it, and reads your taps and keys there until it closes; when off, it can't"
         "effects" -> "Plays a one-off shader, such as hearts, over home for some seconds; when off, it plays none"
         "termux" -> "Runs shell commands in Termux and reads their output, which can hold your Termux files; when off, it can't"
+        "backup" -> "Reads a full backup, everything Export everything saves; when off, a run that asks for it stops"
         else -> "Runs when this happens (@on $item)"
     }
 
@@ -247,6 +249,14 @@ object ScriptAccess {
         "feeds" to Reads("feeds", "The sites you follow, and what you haven't read"),
         "usage" to Reads("app usage", "Your screen time per app, your data use and the apps you don't open"),
         "termux" to Reads("Termux files", "A command in Termux reads its files, and the shared storage when Termux has it, and the plugin gets the output"),
+        // What Backup.text holds (data/Backup.kt, data/FullBackup.kt). Notification and call lines, secrets and
+        // 2FA codes never go into a backup, so a plugin can't get them this way either.
+        "backup" to Reads(
+            "full backup",
+            "Everything Export everything saves: your notes, to-dos, reminders, the log (without its notification and call lines), " +
+                "the feeds you follow, your settings, which apps you open and when, and what every other plugin saved, which a plugin can't read otherwise. " +
+                "Plugin secrets and 2FA codes stay out",
+        ),
     )
 
     /** The accesses that read nothing about you, with why. Each access is here or in [PRIVATE]. */

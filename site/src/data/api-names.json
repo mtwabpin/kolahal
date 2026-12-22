@@ -6,6 +6,8 @@
       "apps.list",
       "argline",
       "args",
+      "backup",
+      "backup.text",
       "calendar",
       "calendar.events",
       "clipboard",
@@ -106,6 +108,7 @@
     ],
     "namespaces": [
       "apps",
+      "backup",
       "calendar",
       "clipboard",
       "device",
@@ -139,6 +142,8 @@
       "apps.list",
       "argline",
       "args",
+      "backup",
+      "backup.text",
       "calendar",
       "calendar.events",
       "clipboard",
@@ -238,6 +243,7 @@
     ],
     "namespaces": [
       "apps",
+      "backup",
       "calendar",
       "clipboard",
       "console",

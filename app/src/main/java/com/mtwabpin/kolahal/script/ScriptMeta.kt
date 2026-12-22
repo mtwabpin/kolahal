@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:39]
+// LAST_UPDATED: [2026-12-22 Tue 12:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -111,6 +111,8 @@ object ScriptMeta {
      * - `usage`: usage.* (your screen time, data use and unused apps)
      * - `tty`: tty.screen (a full-screen screen of its own over home). It makes the script a command only ([isScreen])
      * - `effects`: shader.play (a one-off shader over home, for some seconds)
+     * - `termux`: termux.run (a command line run in Termux)
+     * - `backup`: backup.text (the whole backup, as Export everything writes it, to upload somewhere)
      * The user allows each one ([ScriptAccess]).
      *
      * A new name here also needs:
@@ -137,7 +139,8 @@ object ScriptMeta {
         "usage",
         "tty",
         "effects",
-        "termux"
+        "termux",
+        "backup"
     )
 
     /** Known names from every `@uses` line. Unknown names are ignored. */

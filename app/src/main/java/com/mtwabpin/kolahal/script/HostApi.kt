@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:51]
+// LAST_UPDATED: [2026-12-22 Tue 12:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -45,7 +45,7 @@ import kotlin.time.Duration.Companion.milliseconds
  *   logs(titles)                -> one title line per item
  *   notify(title, body, ctx)    -> post a notification (if enabled for the script)
  *   http.get(url, headers)      -> { status, ok, body, headers }
- *   http.request(opts)          -> same, opts = { url, method, body, headers, contentType }
+ *   http.request(opts)          -> same, opts = { url, method, body, headers, contentType, timeout, auth }
  *   rss.fetch(url) / rss.parse(xml) -> { title, link, icon, items = [{ title, link, id, date, summary,
  *                                    image, author, duration, comments, time }] }
  *   rss.fresh(url)              -> like fetch, but only items that no earlier call returned
@@ -56,6 +56,7 @@ import kotlin.time.Duration.Companion.milliseconds
  *   widget.show(desc) / widget.clear() -> this script's widget on the widgets page
  *   web.open(url)               -> open a web link, in a run you started ([WebOpen])
  *   termux.run(line, opts)      -> { stdout, stderr, code }: a command line run in Termux ([termuxRun])
+ *   backup.text()               -> the whole backup as JSON text, once a run ([backupText])
  *   json.encode(v) / json.decode(s)
  */
 class HostApi(
@@ -529,6 +530,8 @@ class HostApi(
         headers: Map<*, *>? = null,
         /** How long the request may wait, from `timeout` ([requestTimeoutMs]). Null: as long as any request. */
         timeoutMs: Long? = null,
+        /** `auth`'s user and password ([basicAuth]), still with their secrets' marks. Null: no HTTP Basic auth. */
+        auth: Pair<String, String>? = null,
     ): Map<String, Any?> {
         live()
         flush() // show what was logged before a slow request
@@ -546,7 +549,7 @@ class HostApi(
         reach(target.host)
         // From here on, the request holds the values, so anything it throws is masked.
         try {
-            return sendFilled(url, target, method, body, bodyIsJson, contentType, headers, timeoutMs)
+            return sendFilled(url, target, method, body, bodyIsJson, contentType, headers, timeoutMs, auth)
         } catch (e: Exception) {
             throw masked(e)
         }
@@ -562,11 +565,15 @@ class HostApi(
         contentType: String?,
         headers: Map<*, *>?,
         timeoutMs: Long?,
+        auth: Pair<String, String>?,
     ): Map<String, Any?> {
         // The secrets' values go in now, where the script put their marks, and only for their sites.
         val realUrl = fillSecrets(url, target)
         val realBody = body?.let { fillSecrets(it, target) }
         val h = Json.toStringMap(headers).mapValues { fillSecrets(it.value, target) }.toMutableMap()
+        // HTTP Basic auth from `auth`: its marks are filled as a header's are, under the same rules, before they are
+        // joined and encoded. A script can't encode a secret itself, as it only ever holds the mark ([basicAuth]).
+        auth?.let { (user, password) -> h["Authorization"] = basicHeader(fillSecrets(user, target), fillSecrets(password, target)) }
         if (h.keys.none { it.equals("User-Agent", ignoreCase = true) }) h["User-Agent"] =
             Net.USER_AGENT
         val m = method.uppercase()
@@ -623,7 +630,10 @@ class HostApi(
 
     fun httpGet(url: String, headers: Map<*, *>? = null) = httpRequest(url, headers = headers)
 
-    /** `http.request(opts)`: `{ url, method, body, headers, contentType, timeout }`. A body that isn't text is sent as JSON. */
+    /**
+     * `http.request(opts)`: `{ url, method, body, headers, contentType, timeout, auth }`. A body that isn't text is
+     * sent as JSON. `auth = { user, password }` sends HTTP Basic auth ([basicAuth]).
+     */
     fun httpRequest(opts: Map<*, *>): Map<String, Any?> = httpRequest(
         url = opts["url"]?.toString() ?: throw IllegalArgumentException("url is required"),
         method = opts["method"]?.toString() ?: "GET",
@@ -632,6 +642,7 @@ class HostApi(
         contentType = opts["contentType"]?.toString(),
         headers = opts["headers"] as? Map<*, *>,
         timeoutMs = requestTimeoutMs(opts["timeout"]),
+        auth = basicAuth(opts["auth"], opts["headers"] as? Map<*, *>),
     )
 
     fun rssParse(xml: String): Map<String, Any?> = RssParser.parse(xml).toMap()
@@ -1369,6 +1380,34 @@ class HostApi(
         }
     }
 
+    /** Whether this run had its backup already: `backup.text` gives it once a run ([backupText]). */
+    private var backupTaken = false
+
+    /**
+     * `backup.text()`: the whole backup as JSON text, as Settings → Backup → Export everything writes it, made now
+     * ([com.mtwabpin.kolahal.data.PluginBackup]), so that a plugin can upload it. It needs `@uses backup`.
+     * - Its switch off, the run stops with an error that names it: an empty text would look like an empty backup.
+     * - A backup too big to import again stops the run with what [com.mtwabpin.kolahal.data.Backup.TooBig] says.
+     * - Once a run. A second call is an error: the text is tens of MB at most, and the plugin keeps the first.
+     * The run makes room for the wait as for a request's ([BACKUP_WAIT_MS]).
+     */
+    fun backupText(): String {
+        live()
+        if (!may(BACKUP, "backup.text")) deny(BACKUP, "Your full backup is off for this plugin")
+        synchronized(this) {
+            if (backupTaken) throw IllegalStateException("backup.text works once a run\nKeep the text the first call gave")
+            backupTaken = true
+        }
+        flush() // show what was logged before the wait
+        stretchFor(BACKUP_WAIT_MS)
+        return try {
+            com.mtwabpin.kolahal.data.PluginBackup.text(context)
+        } catch (e: com.mtwabpin.kolahal.data.Backup.TooBig) {
+            // Its own words, which say what to make smaller ("the backup would be 70 MB, more than …").
+            throw IllegalStateException(e.message.orEmpty().replaceFirstChar { it.uppercase() })
+        }
+    }
+
     /** This run's links for `web.open`: when it may open one, and how many it has ([WebOpen.Turns]). */
     private val webOpens = WebOpen.Turns(started = interactive, byScript = byScript)
 
@@ -1550,6 +1589,50 @@ class HostApi(
          */
         fun termuxTimeoutMs(value: Any?): Long =
             timeoutMs("termux.run", value) ?: com.mtwabpin.kolahal.termux.Termux.PLUGIN_WAIT_MS
+
+        /** The `@uses` item of `backup.text`. */
+        const val BACKUP = "backup"
+
+        /**
+         * How long `backup.text` may wait for home to make the backup. The run makes room for it as for a
+         * request's wait ([stretchFor]): the time goes to Kolahal's work, not the plugin's.
+         */
+        const val BACKUP_WAIT_MS = 30_000L
+
+        /**
+         * `http.request`'s `auth` as its user and password, still with their secrets' marks: null without one.
+         * HTTP Basic is the only kind, so `auth` takes `user` and `password`, both text, and nothing else.
+         * What can't be sent as asked is an error, not a quiet choice: an `auth` of another shape, a user with
+         * a colon (Basic joins the two with one, so the server would split them elsewhere), and `auth` beside
+         * an Authorization header of the script's own.
+         */
+        fun basicAuth(auth: Any?, headers: Map<*, *>?): Pair<String, String>? {
+            if (auth == null) return null
+            val bad = "http.request: auth is { user, password }, both text"
+            val m = auth as? Map<*, *> ?: throw IllegalArgumentException(bad)
+            if (m.keys.any { it != "user" && it != "password" }) {
+                throw IllegalArgumentException("http.request: auth takes only user and password\nIt sends HTTP Basic auth, no other kind")
+            }
+            val user = m["user"] as? String ?: throw IllegalArgumentException(bad)
+            val password = m["password"] as? String ?: throw IllegalArgumentException(bad)
+            if (':' in user) throw IllegalArgumentException(USER_COLON)
+            if (headers?.keys?.any { it.toString().equals("Authorization", ignoreCase = true) } == true) {
+                throw IllegalArgumentException("http.request: auth and an Authorization header can't go together\nRemove one of them")
+            }
+            return user to password
+        }
+
+        /**
+         * The Authorization header of HTTP Basic auth: `Basic ` and base64 of `user:password` in UTF-8. [user] and
+         * [password] are the values, after their marks were filled; a user that its secret filled with a colon is an
+         * error, as one written so is ([basicAuth]).
+         */
+        fun basicHeader(user: String, password: String): String {
+            if (':' in user) throw IllegalArgumentException(USER_COLON)
+            return okhttp3.Credentials.basic(user, password, Charsets.UTF_8)
+        }
+
+        private const val USER_COLON = "http.request: auth's user can't have a colon (:)"
 
         /**
          * The `timeout` of [call], in seconds, as milliseconds: from 1 to [MAX_REQUEST_TIMEOUT_S]. Null

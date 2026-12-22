@@ -122,7 +122,9 @@ An error message can contain a bit of what you were doing (a command, a file nam
 :::note[Android's own backup]
 The app allows Android's system backup. If device backup is on in your Android settings, Android
 can include Kolahal's data in it, as it does for other apps. Kolahal's own
-[backup file](/guides/backup/) is separate. Kolahal writes it only where you choose.
+[backup file](/guides/backup/) is separate. Kolahal writes it only where you choose. A plugin gets the same text only
+with `@uses backup` and your approval of **Your full backup** ([`backup.text`](/scripting/api/#backuptext)), and sends it
+where its code says, so allow that only for a plugin you trust.
 :::
 
 ## Screen recordings

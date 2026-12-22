@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:47]
+// LAST_UPDATED: [2026-12-22 Tue 12:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -220,6 +220,8 @@ class JsEngine : ScriptEngine {
         js.define("termux") {
             asyncFunction("run") { args -> io { toJs(host.termuxRun(args.req(), args.getOrNull(1) as? Map<*, *>)) } }
         }
+        // backup.text(): the whole backup as one string, once a run. No await: like notes.list, it gives the text at once.
+        js.define("backup") { function("text") { host.backupText() } }
         // form.error(message, field?): in a form's run it refuses the values, elsewhere it logs an error line. It returns nothing.
         js.define("form") { function("error") { args -> host.formError(args.str(0).orEmpty(), args.str(1)) } }
         js.define("web") { function("open") { args -> host.webOpen(args.req()) } }
@@ -485,7 +487,7 @@ class JsEngine : ScriptEngine {
               const g = globalThis;
               for (const name of ["log", "logs", "status", "allowed", "notify", "__kolahal_done", "__kolahal_set", "__kolahal_screen_done"]) install(g, name, false);
               install(g, "sleep", true);
-              const spaces = ["console", "http", "clipboard", "device", "apps", "notifications", "launcher", "termux", "web", "form", "rss", "store", "md", "fmt", "secrets", "widget", "page", "todos", "notes", "reminders", "calendar", "feeds", "usage", "shader", "tty", "__kolahal_grid"];
+              const spaces = ["console", "http", "clipboard", "device", "apps", "notifications", "launcher", "termux", "backup", "web", "form", "rss", "store", "md", "fmt", "secrets", "widget", "page", "todos", "notes", "reminders", "calendar", "feeds", "usage", "shader", "tty", "__kolahal_grid"];
               for (const ns of spaces) {
                 const o = g[ns];
                 const ks = names(o);

@@ -115,6 +115,16 @@ How it works:
 If you lose your phone, you still want your backup. So pick a folder that is copied off the phone, such as a
 folder your cloud drive app syncs, or a memory card.
 
+### To a server, with a plugin
+
+A plugin can send the backup file to a server of yours. The **WebDAV backup** plugin, in
+**Plugins → Add plugin → Get more plugins**, uploads it to a WebDAV folder on its
+timer. Set the folder's address and your user name in its sheet, and your password as its secret.
+
+Such a plugin asks for **Your full backup** ([`@uses backup`](/scripting/api/#backuptext)). It gets the
+same text as Export everything, and can send it to the internet, so its sheet warns you. Only allow it
+for a plugin you trust, and send the file only to a server you trust.
+
 ## Moving to a new phone
 
 On Android 12 and newer, Android can transfer your data from your old phone to the new one, over a cable or Wi-Fi.

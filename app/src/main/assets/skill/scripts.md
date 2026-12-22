@@ -9,7 +9,7 @@
 return "hello, " .. (argline ~= "" and argline or "world")
 ```
 
-Saved as `hello`, `hello Asha` prints the line. What a run returns is printed. An error stops the run with a red line; a tap on it opens the editor at the failing line.
+Saved as `hello`, `hello Asha` prints the line. What a run returns is printed. An error stops the run with a red line; a tap opens the editor at that line.
 
 Lua and JavaScript have the same API. In Lua every call blocks. In JavaScript the code runs in an async function, so top-level `await` and `return` work, and `Promise.all` runs requests at once. No `require`, file, process or network access but the API below.
 
@@ -28,7 +28,7 @@ Header lines are comments at the top: `-- @name value` in Lua, `// @name value` 
 | `@at 07:30, 18:00` | Daily times, HH:mm. On the minute when Kolahal may set exact alarms (`allow alarms`), else within the hour. |
 | `@widget <kind> [<size>]` | It fills a card on the widgets page: see "Widgets". |
 | `@option <name> <default> <description>` | A setting the user changes without editing code, read as `options.<name>` (always text). |
-| `@secret <NAME> <site> <description>` | An API key the user sets on the phone, read with `secrets.get`, sent only to that site. |
+| `@secret <NAME> <site> <description>` | An API key the user sets, read with `secrets.get`, sent only to that site. |
 | `@connects <host> …` | Hosts it may request: `a.com`, `*.a.com`, `*`. |
 | `@service <name>`, `@terms <url>`, `@content ai\|people\|data` | For About this service. |
 | `@gives <name>, …` | Values it gives shaders with `shader.give` (up to 8): small letters, digits, `-` and `_`, at most 20. |
@@ -38,13 +38,13 @@ Header lines are comments at the top: `-- @name value` in Lua, `// @name value` 
 | `@author <name>`, `@version <x.y>`, `@tags <word>, …` | Who wrote it; its version; search words. |
 | `@requires <x.y.z>` | The oldest Kolahal it works with. |
 
-- `@option`: the name (a letter, then letters, digits, `_`; at most 32); the default is one word, `"several words"` or `""`; a default like `metric|imperial` offers a choice, and its first word is the default. Set in its sheet or with `plugin set <name> <option> <value>`. Convert numbers with `tonumber` / `Number()`.
+- `@option`: the name (a letter, then letters, digits, `_`; at most 32); the default is one word, `"several words"` or `""`; a default like `metric|imperial` offers a choice, and its first word is the default. Set in its sheet or with `plugin set <name> <option> <value>`.
 - `@secret OWM_KEY api.openweathermap.org Your OpenWeather key`: the name (a letter, then letters, digits, `_`), the site (subdomains included; several with commas; `*` is any site), a description. Set in its sheet or with `plugin secret <name> <NAME>`.
 - A plugin with `@uses tty` is a command only: `@every`, `@at`, `@on` and `@widget` don't work in it.
 
 ### Runs
 
-A plugin runs when typed as a command or by `plugin run`, on its timer or daily times, on an `@on` event, for its widget, on a tap on its widget or a button, and when a pinned status line refreshes. Each run starts fresh: keep what must last in `store`.
+A plugin runs when typed as a command or by `plugin run`, on its timer or daily times, on an `@on` event, for its widget, on a tap on it or a button, and when a pinned status line refreshes. Each run starts fresh: keep what must last in `store`.
 
 `event` says what started the run; `nil` / `null` for a run typed at the prompt or by `plugin run`.
 
@@ -82,7 +82,7 @@ For its second or later widget, `event.instance` is that widget's number as text
 | `status(text, opts?)` | Sets its status line (first line, 80 characters): on its card, in `status`, and at the top of home once pinned. `opts.progress` (0 to 1) adds a bar, `opts.color` is its role, `opts.refresh` (10 to 3600 s) runs it again while shown. `status(nil)` clears it. 20 changes a run. |
 | `allowed(what)` | → bool: may it use `what`: `"internet"`, `"header"` (pinned), `"widget"` (placed), an `@uses` item or an `@on` event. |
 
-`ctx` (a table): `url` (a tap opens it), `copy` (what Copy text copies: part of what the line shows, or its url), `image` (a picture's http(s) link, shown under the line), `mono = "1"` (terminal font, for columns), `gap = true` (a small space above: a new item of a list), `actions` (up to 3 buttons, each `{ "Snooze", "snooze 30" }`: label, then the words this plugin runs with on a tap; or `{ label, args, form }`). Other keys are dropped.
+`ctx` (a table): `url` (a tap opens it), `copy` (what Copy text copies: part of what the line shows, or its url), `image` (a picture's http(s) link, shown under the line), `mono = "1"` (terminal font, for columns), `gap = true` (a small space above), `actions` (up to 3 buttons, each `{ "Snooze", "snooze 30" }`: label, then the words this plugin runs with on a tap; or `{ label, args, form }`). Other keys are dropped.
 
 A run logs at most 500 lines and 256K characters. `line.set` works 300 times a run.
 
@@ -103,7 +103,7 @@ Each returns styled text to join with other text in a title or body. Roles: `acc
 | `fmt.bars(rows, {max?, color?, unit?})` | a bar a row, one scale; each row a list `{ label, value, text? }`: `{ "Mon", 42 }` |
 | `fmt.ranges(rows, {min?, max?, color?, unit?})` | a bar from low to high a row; each row a list `{ label, low, high, lowText?, highText? }` |
 | `fmt.stats(items)` | a line of big numbers; each item a list `{ value, label }`: `{ "25°C", "sunny" }`. Up to 5 |
-| `fmt.plain(text)` | the text without styles, before storing or sending it |
+| `fmt.plain(text)` | the text without styles |
 | `fmt.clock(t)`, `fmt.day`, `fmt.ago`, `fmt.duration(s)` | plain text, `t` and `s` in seconds: `3:00 PM` (per `clock.24h`), `Today`, `12 min`, `4h 12m` |
 
 #### Web and data
@@ -112,13 +112,13 @@ Each returns styled text to join with other text in a title or body. Roles: `acc
 | --- | --- |
 | `http.get(url, headers?)` | → `{ status, ok, body, headers }`. `ok` is true for 2xx; header names are lowercase; up to 4 MB of body is read. |
 | `http.cached(url, seconds?)` | A GET that reuses this plugin's stored response while younger than `seconds` (600); adds `cached`. Only successful bodies are kept. |
-| `http.request{ url, method, body, contentType, headers, timeout }` | Any method (JS: `http.request({ … })`). A string body goes as text, a table / object as JSON. `timeout`: up to 60 s. |
+| `http.request{ url, method, body, contentType, headers, timeout, auth }` | Any method (JS: `http.request({ … })`). A string body goes as text, a table / object as JSON. `timeout`: up to 60 s. `auth = { user, password }`: Basic auth. |
 | `rss.fetch(url)` | → `{ title, link, icon, items }`, each item `{ title, link, id, date, summary, image, author, duration, comments, time }`. |
 | `rss.fresh(url)` | Like `rss.fetch`, only items this plugin hasn't had; marked seen when the run succeeds. |
 | `rss.parse(xml)` | Parses feed XML you have (no `await`). |
 | `store.get(key)` | → string or nil/null. This plugin's own store, kept between runs. |
 | `store.set(key, value)` | Stores a string; nil/null deletes it. Up to 1 MB a value, 1,000 keys and 16 MB a plugin. |
-| `secrets.get(name)` | → a placeholder for the key named on an `@secret` line, or nil/null until set. Put it in a URL, header or body; Kolahal fills it in only in https requests to that site. |
+| `secrets.get(name)` | → a placeholder for an `@secret` key, or nil/null until set. Put it in a URL, header, body or `auth`; Kolahal fills it in only in https requests to its site. |
 | `json.encode(value)`, `json.decode(text)` | Lua only (JavaScript has `JSON`): a table to JSON text, and back (arrays start at 1; bad JSON is an error, so `pcall` web text). |
 | `sleep(ms)` | Waits, up to 5000 ms a call. |
 
@@ -141,6 +141,7 @@ A network failure raises an error (JS: rejects); an HTTP error status doesn't, s
 | `launcher.run(command)` | → bool. Runs a command as typed, built-in or a plugin's. Only in a run started from the prompt, 10 a run; commands that change things (`clear`, `plugin`…) are refused. `@uses commands`. |
 | `web.open(url)` | → bool. Opens an http(s) link in a user-started run; 3 a run, no secret |
 | `termux.run(line, opts?)` | → `{ stdout, stderr, code }` of the line run in Termux; `opts.timeout` s (30). `@uses termux`. |
+| `backup.text()` | → the whole backup as JSON, as Export everything saves it; once a run. `@uses backup`. |
 | `device.work()` | → `"on"`, `"paused"`, or nil without a work profile. `@uses work`. |
 | `device.setWork(on)` | Resumes (true) or pauses (false) the work profile; → false if Android refuses (only in the foreground). `@uses work`. |
 
@@ -154,7 +155,7 @@ Times are seconds since 1970 (`os.time()` in Lua, `Date.now() / 1000` in JS). No
 | `todos.setDone(id, done)` | Marks it done (true) or open (false); `id` may be text; → true if changed. 20 a run. |
 | `notes.list(n?)` | → `[{ id, text, created, pinned }]`, pinned, then newest first, 10 (up to 50). |
 | `reminders.list()` | → `[{ id, text, at, repeats }]`, soonest first; `repeats` is words, or nil. |
-| `calendar.events(days?)` | → `[{ id, title, starts, ends, allDay }]` for 3 days (1 to 30), up to 100; fits an agenda widget's `events`. |
+| `calendar.events(days?)` | → `[{ id, title, starts, ends, allDay }]` for 3 days (1 to 30), up to 100. |
 | `feeds.unread(n?)` | → unread feed items as `rss.fetch`'s, plus `feed`, 10 (up to 50); no request. |
 | `usage.today(n?)` | → `{ total, limit, color, apps = [{ app, pkg, minutes }] }`: today's screen time, its daily limit and role (`warn`, `bad`) or nil, and the `n` (10, up to 30) apps used most. |
 | `usage.days(n?)` | → `[minutes]` for the last `n` days (7, up to 30), oldest first; only days Android has. |
@@ -199,6 +200,7 @@ Internet has no `@uses` line: code mentioning `http`, `rss`, `url`, `image`, `we
 | `tty` | `tty.screen` | |
 | `effects` | `shader.play` | |
 | `termux` | `termux.run` | Termux |
+| `backup` | `backup.text` | |
 | `work` | `device.work`, `device.setWork` | a work profile |
 
 Write them on one line: `-- @uses notifications, effects`.

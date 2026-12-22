@@ -117,6 +117,7 @@ In the descriptions below, a Lua table and a JS object mean the same thing. For 
 | [`launcher.run(command)`](#launcherruncommand) | `true` if sent |
 | [`web.open(url)`](#webopenurl) | `true` if the link went to open |
 | [`termux.run(line, opts?)`](#termuxrunline-opts) | `{ stdout, stderr, code }` of a command line run in Termux |
+| [`backup.text()`](#backuptext) | your whole backup as JSON text |
 | [`sleep(ms)`](#sleepms) | nothing |
 | [`args`, `argline`](#args-and-argline) | arguments of a command run |
 | [`event`](#event) | what started an event run |
@@ -1092,7 +1093,7 @@ Returns whether this plugin may use `what`. `what` is one of:
 
 - `"internet"`, `"header"`, `"widget"`,
 - an `@uses` item: `"notifications"`, `"clipboard"`, `"apps"`, `"commands"`, `"dnd"`, `"todos"`,
-  `"notes"`, `"reminders"`, `"calendar"`, `"feeds"`, `"usage"`, `"tty"`, `"effects"`, `"termux"`, `"work"`,
+  `"notes"`, `"reminders"`, `"calendar"`, `"feeds"`, `"usage"`, `"tty"`, `"effects"`, `"termux"`, `"backup"`, `"work"`,
 - an `@on` event, such as `"unlock"`.
 
 You switch these on and off for each plugin
@@ -4445,7 +4446,7 @@ return JSON.parse(r.body).stargazers_count;
 
 ### http.request(opts)
 
-Sends a request with any method. `opts` is `{ url, method, body, contentType, headers, timeout }`.
+Sends a request with any method. `opts` is `{ url, method, body, contentType, headers, timeout, auth }`.
 
 - Only `url` is required.
 - `method` defaults to `GET`.
@@ -4458,6 +4459,12 @@ Sends a request with any method. `opts` is `{ url, method, body, contentType, he
   less time left, it is made longer: the wait plus 10 seconds, and at most 120 seconds for the
   whole run. In a call of a [screen's](#screen-limits) function, the call keeps its 1 second. Needs
   Kolahal 0.5.23; add `@requires 0.5.23`, as an older one waits as without it.
+- `auth` is `{ user, password }`, both text: Kolahal sends them as HTTP Basic auth, an
+  `Authorization: Basic …` header. Either may be a [secret](#secretsgetname) from `secrets.get`:
+  Kolahal fills it in first, under the secret's rules (only https, only its site), so the plugin never
+  holds the password. These stop the run with an error: `auth` beside an `Authorization` header of your
+  own, a `user` with a colon (`:`), and an `auth` that isn't a table / object with text in both. Basic is
+  the only kind. Needs Kolahal 1.12.0; add `@requires 1.12.0`, as an older one sends no `auth`.
 
 <Tabs syncKey="lang">
 <TabItem label="Lua">
@@ -4475,6 +4482,14 @@ local r2 = http.request{
   contentType = "application/json",
   headers = { Authorization = "Bearer " .. store.get("token") },
 }
+
+-- With `-- @secret DAV_PASSWORD dav.example.com Your password` in the header.
+local r3 = http.request{
+  url = "https://dav.example.com/files/notes.txt",
+  method = "PUT",
+  body = "hello",
+  auth = { user = options.user, password = secrets.get("DAV_PASSWORD") },
+}
 ```
 </TabItem>
 <TabItem label="JavaScript">
@@ -4487,6 +4502,14 @@ const r2 = await http.request({
   body: { hello: "world" },
   contentType: "application/json",
   headers: { Authorization: "Bearer " + store.get("token") },
+});
+
+// With `// @secret DAV_PASSWORD dav.example.com Your password` in the header.
+const r3 = await http.request({
+  url: "https://dav.example.com/files/notes.txt",
+  method: "PUT",
+  body: "hello",
+  auth: { user: options.user, password: secrets.get("DAV_PASSWORD") },
 });
 ```
 </TabItem>
@@ -5331,6 +5354,82 @@ log(r.stdout)
 const r = await termux.run("uptime -p");
 if (r.code !== 0) throw new Error(r.stderr);
 log(r.stdout);
+```
+</TabItem>
+</Tabs>
+
+## Your backup
+
+### backup.text()
+
+Returns your whole backup as one string of JSON: what **Settings → Backup → Export everything** saves,
+made at that moment. A plugin uses it to keep your backup somewhere else, such as a WebDAV server: it
+sends the text with [`http.request`](#httprequestopts). Needs `@uses backup`, and its switch, **Your full
+backup**, on the plugin's sheet.
+
+- It holds what a [backup](/guides/backup/) holds: your settings and aliases, your apps' names, every
+  plugin and what each one saved, your to-dos, notes, reminders and feeds, the log (without notification
+  and call lines), which apps you open and when, themes, shaders with their photos, and an imported font.
+  Plugin secrets and 2FA codes are never in it.
+- Kolahal itself makes it, so it is the same text as Export everything's file, and **Import a backup**
+  reads it back.
+- Once a run: a second call stops the run. Keep the text in a variable.
+- It waits for nothing the plugin could do meanwhile, so JavaScript needs no `await`. The time it takes
+  is added to the run, as for a request's wait.
+- With its switch off, the run stops and says so, as it does with **Internet** off. A backup too big to
+  import again (64 MB) stops the run with what Export everything says about it.
+- An imported font and shader photos make a backup large. JavaScript passes Kolahal no string over
+  4 MB, so a JavaScript plugin can send a backup of up to 4 MB. Lua has no such limit: write a plugin for
+  a large backup in Lua.
+- Making a backup near the 64 MB limit can run out of memory, as Export everything can. Then the run
+  stops and says so.
+- Give the upload a `timeout` (up to 60 seconds): a large backup takes a while on a slow connection.
+- What it reads is private, so with the internet on too, the plugin's sheet
+  [warns](/scripting/overview/#internet-and-private-data) that it can read your full backup and use the
+  internet. Only allow both for a plugin you trust.
+- It needs Kolahal 1.12.0 or newer. A plugin that calls it has `@requires 1.12.0`.
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- @desc Uploads your backup to a WebDAV folder every day
+-- @uses backup
+-- @every 1d
+-- @option url https://dav.example.com/kolahal/ The folder's address, ending in /
+-- @option user "" Your user name
+-- @secret DAV_PASSWORD dav.example.com Your password
+-- @requires 1.12.0
+local r = http.request{
+  url = options.url .. "kolahal-backup.json",
+  method = "PUT",
+  body = backup.text(),
+  contentType = "application/json",
+  auth = { user = options.user, password = secrets.get("DAV_PASSWORD") },
+  timeout = 60,
+}
+if not r.ok then error("HTTP " .. r.status) end
+log("Backup uploaded")
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// @desc Uploads your backup to a WebDAV folder every day
+// @uses backup
+// @every 1d
+// @option url https://dav.example.com/kolahal/ The folder's address, ending in /
+// @option user "" Your user name
+// @secret DAV_PASSWORD dav.example.com Your password
+// @requires 1.12.0
+const r = await http.request({
+  url: options.url + "kolahal-backup.json",
+  method: "PUT",
+  body: backup.text(),
+  contentType: "application/json",
+  auth: { user: options.user, password: secrets.get("DAV_PASSWORD") },
+  timeout: 60,
+});
+if (!r.ok) throw new Error("HTTP " + r.status);
+log("Backup uploaded");
 ```
 </TabItem>
 </Tabs>
