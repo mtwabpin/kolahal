@@ -1,6 +1,8 @@
-// LAST_UPDATED: [2026-12-17 Thu 22:01]
+// LAST_UPDATED: [2026-12-22 Tue 13:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
+
+import com.mtwabpin.kolahal.data.StyledText
 
 /**
  * What a shader file (AGSL) says about itself, read from its text without compiling it:
@@ -212,8 +214,9 @@ class ShaderMeta private constructor(
 
         fun parse(source: String): ShaderMeta {
             val tags = directives(source)
+            // Its words reach Kolahal's own lines, so a shared shader can't put a link or a tag in them.
             fun said(vararg names: String) =
-                names.firstNotNullOfOrNull { tags[it] }?.takeIf { it.isNotEmpty() }
+                names.firstNotNullOfOrNull { tags[it] }?.let { StyledText.strip(it).trim() }?.takeIf { it.isNotEmpty() }
             val once = said("once")?.toFloatOrNull()?.takeIf { it.isFinite() }?.coerceIn(ShaderPlay.MIN_SECONDS, ShaderPlay.MAX_SECONDS)
             // The scripts' words for the same (`@title`, `@desc`) are read too.
             return ShaderMeta(
