@@ -86,7 +86,8 @@ local function save() store.set("notes", json.encode(notes)) end
 
 local n = argline:match("^rm%s+(%d+)$")
 if n then
-  local removed = table.remove(notes, tonumber(n))
+  local i = tonumber(n)
+  local removed = notes[i] and table.remove(notes, i)
   save()
   return removed and ("removed: " .. removed) or "no note #" .. n
 end
