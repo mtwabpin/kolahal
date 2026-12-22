@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 22:49]
+// LAST_UPDATED: [2026-12-22 Tue 23:12]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -179,7 +179,11 @@ class TablesPageTest {
             val database = found.single { it.id == "plugins/$PLUGIN" }
             assertEquals(PLUGIN, database.title)
             assertTrue(database.plugin)
-            assertTrue("Kolahal's own come first", found.indexOf(database) > found.indexOfLast { !it.plugin })
+            // Kolahal's own come first, the main one before the rest. WorkManager's comes last.
+            val work = "androidx.work.workdb"
+            assertTrue(found.indexOf(database) > found.indexOfLast { !it.plugin && it.id != work })
+            assertTrue(found.indexOfFirst { it.id == "kolahal.db" } <= 0)
+            assertTrue(found.none { it.id == work } || found.last().id == work)
             assertEquals(listOf("a/b:c", "words"), database.tables.map { it.name })
         } finally {
             File(plugins, "notes.db").delete()

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 22:49]
+// LAST_UPDATED: [2026-12-22 Tue 23:12]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -144,6 +144,9 @@ internal class TableReader(private val context: Context, private val database: S
     private fun bound(words: List<String>): Array<String> = Array(words.size) { TableSql.pattern(words[it]) }
 
     companion object {
+        /** Kolahal's own database with almost everything in it. */
+        private const val MAIN = "kolahal.db"
+
         /** WorkManager's database, which it keeps in the no-backup folder. */
         private const val WORK = "androidx.work.workdb"
 
@@ -151,7 +154,7 @@ internal class TableReader(private val context: Context, private val database: S
         private val BESIDE = listOf("-journal", "-wal", "-shm", "-wipecheck", ".lck")
 
         /** The folder of the plugins' own databases: `<script id>.db` for each plugin that has one. It may not be there. */
-        internal fun pluginsFolder(context: Context): File = File(context.getDatabasePath("kolahal.db").parentFile, Tables.PLUGINS)
+        internal fun pluginsFolder(context: Context): File = File(context.getDatabasePath(MAIN).parentFile, Tables.PLUGINS)
 
         /** The id of the plugin that the database [id] belongs to, or null for one of Kolahal's own. */
         private fun plugin(id: String): Long? =
@@ -163,14 +166,15 @@ internal class TableReader(private val context: Context, private val database: S
             else -> context.getDatabasePath(id)
         }
 
-        /** Every database: Kolahal's own by name, then the plugins' by the plugin's name. Not on the main thread. */
+        /** Every database: Kolahal's main one, its others by name, the plugins' by the plugin's name, and WorkManager's. Not on the main thread. */
         fun databases(context: Context): List<DatabaseSummary> {
             // The list has everything in the folder, the plugins' folder too.
-            val own = context.databaseList().filter { name -> BESIDE.none(name::endsWith) && context.getDatabasePath(name).isFile } +
-                    listOf(WORK).filter { File(context.noBackupFilesDir, it).isFile }
+            val own = context.databaseList().filter { name -> BESIDE.none(name::endsWith) && context.getDatabasePath(name).isFile && name != WORK }
+            val work = listOf(WORK).filter { File(context.noBackupFilesDir, it).isFile }
             val plugins = pluginsFolder(context).list().orEmpty().filter { Tables.pluginOf(it) != null }.map { "${Tables.PLUGINS}/$it" }
-            return own.distinct().sorted().map { summary(context, it, plugin = false) } +
-                    plugins.map { summary(context, it, plugin = true) }.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.title })
+            return own.sortedWith(compareBy({ it != MAIN }, { it })).map { summary(context, it, plugin = false) } +
+                    plugins.map { summary(context, it, plugin = true) }.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.title }) +
+                    work.map { summary(context, it, plugin = false) }
         }
 
         private fun summary(context: Context, id: String, plugin: Boolean): DatabaseSummary = TableReader(context, id).use { reader ->
