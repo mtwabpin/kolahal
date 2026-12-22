@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 15:41]
+// LAST_UPDATED: [2026-12-22 Tue 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -509,9 +509,10 @@ class TodoStore private constructor(context: Context) {
 
     /**
      * Makes todo [id]'s reminder match it: one at its due day and time while it is open, has Remind me
-     * and the time is ahead, with its text; else none. A reminder it had that no longer matches is
-     * canceled. The table's `reminder` holds the one it has now. Not counted as a write: its caller
-     * counts one.
+     * and the time is ahead, with its text; else none. [TodoReminder.plan] says what to do, and this
+     * does it. The table's `reminder` holds the one the todo has now. Not counted as a write: its
+     * caller counts one.
+     * - One whose time has passed and whose alarm is still to come stays, and goes off.
      * - One that went off already (it is under Past) stays the todo's, and its notification stays,
      *   while the todo is changed: done takes the notification away, and a time still ahead makes a
      *   new reminder.
@@ -521,33 +522,33 @@ class TodoStore private constructor(context: Context) {
      */
     private fun syncReminder(id: Long, passedFires: Boolean = false) {
         val w = db.writableDatabase
-        val row = w.rawQuery(
-            "SELECT text, done, due_day, due_time, remind, reminder FROM todos WHERE id = ?",
-            arrayOf(id.toString()),
-        ).use { c ->
-            if (!c.moveToFirst()) null
-            else Pending(
-                c.getString(0),
-                c.getInt(1) != 0,
-                TodoDue.day(c.getStringOrNull(2)),
-                TodoDue.time(c.getIntOrNull(3)),
-                c.getInt(4) != 0,
-                c.getLongOrNull(5),
-            )
-        } ?: return
-        val wanted = row.time?.takeIf { !row.done && row.remind }
-            ?.let { time -> row.day?.let { TodoDue.at(it, time, ZoneId.systemDefault()) } }
-            ?.takeIf { passedFires || it > System.currentTimeMillis() }
-        if (row.reminder == null && wanted == null) return
-        val had = row.reminder?.let { runCatching { reminders.byId(it) }.getOrNull() }
-        if (had != null && had.at == wanted && had.text == row.text) return
-        if (had != null) cancelReminder(had.id)
-        else if (row.done) row.reminder?.let { gone -> runCatching { Notifier.cancelReminder(app, gone) } }
-        else if (wanted == null) return
-        val made = wanted?.let { at ->
-            runCatching {
-                reminders.add(at, row.text).also { ReminderScheduler.schedule(app, it) }.id
-            }.getOrNull()
+        val (todo, reminder) = w.rawQuery("SELECT $COLUMNS, reminder FROM todos WHERE id = ?", arrayOf(id.toString()))
+            .use { c -> if (c.moveToFirst()) todoOf(c) to c.getLongOrNull(10) else null } ?: return
+        val had = reminder?.let { runCatching { reminders.byId(it) }.getOrNull() }
+        val now = System.currentTimeMillis()
+        val made = when (val plan = TodoReminder.plan(todo, reminder != null, had, now, ZoneId.systemDefault(), passedFires)) {
+            TodoReminder.Plan.Keep -> return
+            TodoReminder.Plan.Retext -> {
+                if (had != null) reminders.edit(had.id, had.at, todo.text, null, null)
+                return
+            }
+
+            TodoReminder.Plan.Cancel -> {
+                if (had != null) cancelReminder(had.id)
+                null
+            }
+
+            TodoReminder.Plan.TakeNotification -> {
+                if (reminder != null) runCatching { Notifier.cancelReminder(app, reminder) }
+                null
+            }
+
+            is TodoReminder.Plan.SetAt -> {
+                if (had != null) cancelReminder(had.id)
+                runCatching {
+                    reminders.add(plan.at, todo.text).also { ReminderScheduler.schedule(app, it) }.id
+                }.getOrNull()
+            }
         }
         w.update("todos", ContentValues().apply {
             if (made != null) put("reminder", made) else putNull("reminder")
@@ -606,16 +607,6 @@ class TodoStore private constructor(context: Context) {
         if (rows > 0) written.after(Unit)
     }
 
-    /** What [syncReminder] reads of a todo. */
-    private class Pending(
-        val text: String,
-        val done: Boolean,
-        val day: LocalDate?,
-        val time: LocalTime?,
-        val remind: Boolean,
-        val reminder: Long?,
-    )
-
     /** Cancels reminder [id]: its alarm, its row, and its notification if it is showing. */
     private fun cancelReminder(id: Long) {
         runCatching { ReminderScheduler.cancel(app, id) }
@@ -632,7 +623,7 @@ class TodoStore private constructor(context: Context) {
          */
         const val ACTION_CHANGED = "com.mtwabpin.kolahal.TODOS_CHANGED"
 
-        /** The columns [todoOf] reads, in its order. */
+        /** The columns [todoOf] reads, in its order. [syncReminder] reads one more after them. */
         private const val COLUMNS = "id, text, done, description, due_day, due_time, remind, pinned, position, tags"
 
         /** The columns [keptOf] reads, in its order: a [Kept]. */

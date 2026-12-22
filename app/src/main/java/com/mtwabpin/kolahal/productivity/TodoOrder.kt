@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-14 Mon 12:56]
+// LAST_UPDATED: [2026-12-22 Tue 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -152,4 +152,63 @@ object TodoDue {
 
     /** The day [text] (`2026-12-19`, as the table keeps it), or null. */
     fun day(text: String?): LocalDate? = text?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+}
+
+/**
+ * What becomes of a todo's reminder when the todo changes. [TodoStore] keeps one reminder for a todo
+ * with a due time and Remind me, and carries out the [Plan]. Pure.
+ */
+object TodoReminder {
+    /** What to do with a todo's reminder. */
+    sealed interface Plan {
+        /** Nothing: the reminder matches the todo, went off already, or there is none and none is due. */
+        data object Keep : Plan
+
+        /** The reminder is at the todo's time: it takes the todo's text, and its alarm stays as it was set. */
+        data object Retext : Plan
+
+        /** A reminder at [at], in milliseconds, in place of the one still to come, if there is one. */
+        data class SetAt(val at: Long) : Plan
+
+        /** The reminder still to come goes, its alarm too. */
+        data object Cancel : Plan
+
+        /** The todo is done and its reminder went off already: the notification goes. */
+        data object TakeNotification : Plan
+    }
+
+    /** When [todo]'s reminder is due in [zone], in milliseconds. Null when it is done, or has no time or no Remind me. */
+    fun due(todo: Todo, zone: ZoneId): Long? {
+        if (todo.done || !todo.remind) return null
+        val day = todo.dueDay ?: return null
+        val time = todo.dueTime ?: return null
+        return TodoDue.at(day, time, zone)
+    }
+
+    /**
+     * What to do with [todo]'s reminder at [now] (milliseconds).
+     * - [hasOne]: the todo has a reminder, one still to come or one that went off.
+     * - [pending]: that reminder while it is still to come, else null.
+     * - A pending one at the todo's time stays, also when that time has passed: its alarm may come
+     *   late (Android delays one that isn't exact, or while the phone is idle), and it still goes off.
+     * - Else a time ahead of [now] makes a reminder, and one that has passed makes none. With
+     *   [passedFires] it makes one too, which goes off at once.
+     */
+    fun plan(
+        todo: Todo,
+        hasOne: Boolean,
+        pending: Reminder?,
+        now: Long,
+        zone: ZoneId,
+        passedFires: Boolean = false,
+    ): Plan {
+        val due = due(todo, zone)
+        if (pending != null && pending.at == due) return if (pending.text == todo.text) Plan.Keep else Plan.Retext
+        return when {
+            due != null && (passedFires || due > now) -> Plan.SetAt(due)
+            pending != null -> Plan.Cancel
+            hasOne && todo.done -> Plan.TakeNotification
+            else -> Plan.Keep
+        }
+    }
 }

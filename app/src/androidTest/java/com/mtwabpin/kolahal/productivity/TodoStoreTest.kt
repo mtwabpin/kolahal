@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 14:01]
+// LAST_UPDATED: [2026-12-22 Tue 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -197,6 +197,34 @@ class TodoStoreTest {
         // A time already past makes none.
         store.update(id, TodoStore.Fields(text, dueDay = LocalDate.now().minusDays(1), dueTime = LocalTime.of(10, 0), remind = true))
         assertTrue(reminderOf(text).isEmpty())
+    }
+
+    /**
+     * A reminder whose time has passed and whose alarm is still to come (Android delays one that isn't
+     * exact) stays while the todo is changed, with the todo's text. Done cancels it.
+     */
+    @Test
+    fun aLateReminderOutlastsAChangeToItsTodo() {
+        val text = "$MARK take pills"
+        val nine = LocalTime.of(9, 0)
+        val id = store.add(text, dueDay = LocalDate.now().plusDays(1), dueTime = nine, remind = true)
+        val r = reminderOf(text).single()
+        // Both at one passed time. The alarm stays where it was: still to come.
+        val yesterday = LocalDate.now().minusDays(1)
+        val passed = TodoDue.at(yesterday, nine, ZoneId.systemDefault())
+        reminders.setAt(r.id, passed)
+        Db.get(context).writableDatabase.execSQL("UPDATE todos SET due_day = ? WHERE id = ?", arrayOf<Any>(yesterday.toString(), id))
+
+        store.update(id, TodoStore.Fields(text, description = "2 of them", dueDay = yesterday, dueTime = nine, remind = true))
+        assertEquals(r.copy(at = passed), reminders.byId(r.id))
+        assertTrue("its alarm is gone", reminderAlarmSet(context, r.id))
+        store.edit(id, "$text, both")
+        assertEquals(r.copy(at = passed, text = "$text, both"), reminders.byId(r.id))
+        assertTrue("its alarm is gone", reminderAlarmSet(context, r.id))
+
+        store.setDone(id, true)
+        assertNull(reminders.byId(r.id))
+        assertFalse("its alarm is still set", reminderAlarmSet(context, r.id))
     }
 
     /**
