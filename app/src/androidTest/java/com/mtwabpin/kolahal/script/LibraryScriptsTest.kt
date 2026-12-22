@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:49]
+// LAST_UPDATED: [2026-12-22 Tue 13:50]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -527,7 +527,7 @@ class LibraryScriptsTest {
             lines().map { StyledText.plain(it.text) })
     }
 
-    /** Weather: the place as the title, then big numbers; a timer run keeps "Tokyo: ☀️ 25°C" as its status line. */
+    /** Weather: the place as the title, then big numbers; a run with no arguments keeps "Tokyo: ☀️ 25°C" as its status line. */
     @Test
     fun weatherShowsBigNumbers() {
         val answer = "Tokyo|☀️ |Sunny|+25°C|36%|←9km/h|3"
@@ -544,6 +544,10 @@ class LibraryScriptsTest {
         assertNull(status.get(name))
         run("weather.lua", before = luaStandIns(answer.replace("+25", "-3")))
         assertEquals("Tokyo: ☀️ -3°C", status.get(name))
+        // On its timer it sets the status line and logs nothing.
+        run("weather.lua", event = onTimer, before = luaStandIns(answer))
+        assertEquals("Tokyo: ☀️ 25°C", status.get(name))
+        assertEquals(emptyList<LogEntry>(), lines())
         // Not the line it expects: a failure that says so.
         run("weather.lua", "Tokyo", before = luaStandIns("Tokyo: ☀️ +25°C"))
         assertEquals("No weather", only().first)

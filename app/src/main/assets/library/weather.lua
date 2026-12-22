@@ -6,7 +6,7 @@
 -- @title Weather
 -- @icon cloud
 -- @author Kolahal
--- @version 1.11
+-- @version 1.12
 -- @requires 0.5.38
 -- @widget stat 2x1
 -- @page today
@@ -25,7 +25,7 @@
 --   gui weather             a page of today and the next days
 --   gui weather today Paris the page for Paris
 --
--- On a timer (no arguments) it sets the result as its status line; pin it
+-- On a timer (no arguments) it sets the result as its status line and logs nothing; pin it
 -- (plugin pin weather) to see it at the top of home. It also fills its widget, once you
 -- placed it on the widgets page: the temperature, the sky, humidity and wind. And it gives
 -- shaders how hard it rains and snows: a shader's parameter can follow them. A second or later
@@ -327,7 +327,8 @@ if widget and line == "" then
     staleAfter = 2 * 3600,
   }
 end
-if quiet then return end
+-- A run for the widget or on the timer (event.name "every") logs nothing.
+if quiet or (event and event.name == "every") then return end
 -- The place is the title; under it, the temperature big, with the sky under it, then humidity,
 -- wind and the UV index, smaller.
 log(place, fmt.stats({
