@@ -88,17 +88,18 @@ uniform float shape;
 | --- | --- |
 | `battery` | 0 to 100 |
 | `charging` | 0, or 1 while plugged in |
-| `day` | the time of day in hours, 0 to 24 |
-| `night` | 0 by day, 1 at night, with a dusk and a dawn |
+| `day` | time in hours, 0 to 24 |
+| `night` | 0 by day, 1 at night, with dusk and dawn |
+| `todos` | open to-dos, not spread: 3 is 3 |
 | `unlocks` | today's unlocks (100 is a parameter's most) |
 | `unlocks.usual` | today's unlocks against a usual day: 0 none, 1 as many, 2 at most |
 | `screen` | today's screen time in minutes (480 is the most) |
-| `screen.usual` | today's screen time against a usual day |
-| `away` | minutes the phone was locked before the last unlock (240 is the most) |
+| `screen.usual` | screen time, as `unlocks.usual` |
+| `away` | minutes locked before the last unlock (240 is the most) |
 | `unlocks.d1` … `unlocks.d7` | each of the last 7 days' unlocks, `d7` today, 0 to 1 (1: the busiest day) |
 | `screen.d1` … `screen.d7` | the same for screen time |
-| `screen.h1` … `screen.h8` | each three hours of today from midnight, 0 to 1: how much the screen was on |
-| `<plugin>.<name>` | a value a plugin gives with `shader.give` (`weather.rain`) |
+| `screen.h1` … `screen.h8` | each three hours of today from midnight, 0 to 1: the part with the screen on |
+| `<plugin>.<name>` | what a plugin gives with `shader.give` (`weather.rain`) |
 
 Screen time and `away` need usage access (`allow usage`).
 

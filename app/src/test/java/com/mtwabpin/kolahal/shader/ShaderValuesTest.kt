@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-24 Tue 00:50]
+// LAST_UPDATED: [2026-12-22 Tue 14:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -223,6 +223,40 @@ class ShaderValuesTest {
         assertEquals(1f, followed("screen.usual"))
         assertEquals(1.5f, followed("unlocks", "unlocks / 100"))
         assertNull(followed("away"))
+    }
+
+    /** The open to-dos: a parameter takes the count itself, in its range, where a battery is spread over it. */
+    @Test
+    fun theOpenTodosAreTheCountItself() {
+        assertTrue(ShaderValues.own("todos"))
+        assertEquals("Open to-dos", ShaderValues.label("todos"))
+        assertEquals("3", ShaderValues.shown("todos", "3"))
+        val stones = ShaderParam.read("stones 0..7 = 5 Stones @follow todos")!!
+        assertEquals("todos" to null, stones.follow to stones.formula)
+        val kind = ShaderParam.read("kind none|one|many = none Kind")!!
+        fun followed(param: ShaderParam, open: Int, formula: String? = null): Float? {
+            try {
+                ShaderValues.setUse(mapOf("todos" to "$open"))
+                return ShaderParams.followed(param, "todos", formula, phone())
+            } finally {
+                ShaderValues.setUse(emptyMap())
+            }
+        }
+        assertEquals(listOf(0f, 1f, 3f, 7f, 7f), listOf(0, 1, 3, 7, 40).map { followed(stones, it) })
+        assertEquals(listOf(0f, 1f, 2f, 2f), listOf(0, 1, 2, 9).map { followed(kind, it) })
+        assertEquals(4f, followed(stones, 20, "todos / 5"))
+        // Not counted yet: no value, so the slider counts.
+        assertNull(ShaderParams.followed(stones, "todos", null, phone()))
+    }
+
+    /** A script can be named `todos`, which is no command: what it gives isn't Kolahal's count, and is dropped. */
+    @Test
+    fun noScriptPassesForTheTodos() {
+        assertEquals(setOf("unlocks", "screen", "todos"), ShaderValues.KEPT)
+        assertEquals(
+            mapOf("weather.rain" to "0.25"),
+            ShaderValues.scripts(mapOf("todos" to """{"open":"9"}""", "weather" to """{"rain":"0.25"}""")),
+        )
     }
 
     /** A one-word id that is also the first word of others: each formula has its own. */

@@ -832,8 +832,11 @@ refused.
   kept yet, once a day). Screen time and `away` need usage access. They are kept with the scripts'
   values in `ShaderValues.given` (`setUse`, only when they changed), so they reach the live wallpaper
   in its state, and in the scripts' store under `@use`, no script's name (`keepUse`), so the next start
-  begins with them rather than the sliders; what a script named `unlocks` or `screen` gives is dropped. The Follow
-  menu lists `unlocks`, `unlocks.usual`, `screen`, `screen.usual` and `away`, not the rows of days and
+  begins with them rather than the sliders; what a script named `unlocks`, `screen` or `todos` gives is dropped (`ShaderValues.KEPT`).
+  `todos`, how many to-dos are open, goes the same way: `UsageWatch` counts them when it reads, and alone
+  after each write (`TodoStore.changes`, which a script's `todos.setDone` in `:script` and a restored backup
+  raise too). Without a formula a parameter takes the count itself, in its range. The Follow
+  menu lists `todos`, `unlocks`, `unlocks.usual`, `screen`, `screen.usual` and `away`, not the rows of days and
   blocks; `shader values` puts each row on one line. Scripts give more
   with `shader.give(name, value)` under an `@gives` line, named `<script>.<name>` (at most 8 a
   script, kept in a store, gone when the script is off or deleted). A number is spread over the

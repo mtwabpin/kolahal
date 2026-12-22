@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-25 Wed 13:21]
+// LAST_UPDATED: [2026-12-22 Tue 14:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -34,7 +34,7 @@ class AccessNeedsTest {
         for (id in listOf("unlocks", "unlocks.usual", "unlocks.d7", "screen", "screen.usual", "screen.d1", "screen.h8", "away")) {
             assertEquals(id, Accesses.USAGE, AccessNeeds.ofValue(id))
         }
-        for (id in listOf("battery", "charging", "weather.rain", "unlocksx")) assertNull(id, AccessNeeds.ofValue(id))
+        for (id in listOf("battery", "charging", "todos", "weather.rain", "unlocksx")) assertNull(id, AccessNeeds.ofValue(id))
     }
 
     /** What a shader's parameters follow: what its header says, or what was picked in its place. */

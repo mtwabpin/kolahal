@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 11:25]
+// LAST_UPDATED: [2026-12-22 Tue 14:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -788,7 +788,7 @@ object CommandCatalog {
                 "shader set <name> <parameter> <value>" to "change a shader, such as the amount of snow; without a value, what it can be",
                 "shader set <name> <image> none" to "remove a shader's photo; without none, where to choose it",
                 "shader reset <name>" to "reset its parameters to their defaults",
-                "shader follow <name> <parameter> <value>" to "make a parameter follow a value, such as battery or one a plugin gives, or a formula, such as battery / 20; off ends it",
+                "shader follow <name> <parameter> <value>" to "make a parameter follow a value, such as battery, todos or one a plugin gives, or a formula, such as battery / 20; off ends it",
                 "shader values" to "the values there are to follow",
                 "shader play <name>" to "play a one-off shader, such as hearts, once over home",
                 "shader words <name> <words>" to "play it when a notification has one of the words, with commas between; off ends it",

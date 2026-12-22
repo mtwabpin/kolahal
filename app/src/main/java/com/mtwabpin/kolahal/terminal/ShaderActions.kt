@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 22:01]
+// LAST_UPDATED: [2026-12-22 Tue 14:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -444,19 +444,20 @@ class ShaderActions(
 
         /**
          * The values there are to follow: Kolahal's, the rows of days and blocks of the phone's use with [series], and
-         * those of the scripts that are on. [fresh]: the phone's use is read now where no shader follows it, for a list
+         * those of the scripts that are on. [fresh]: the phone's use and the open to-dos are read now where no shader follows it, for a list
          * that shows the values ([UsageWatch] reads it only for what is followed). Reads scripts: not on the main thread.
          */
         fun sources(context: Context, series: Boolean = true, fresh: Boolean = false): List<ShaderValues.Source> {
             val phone = phone(context)
             val followed = ShaderValues.given.value
-            val given = if (fresh && UsageValues.IDS.any { it !in followed }) {
-                runCatching { UsageWatch.values(context, UsageValues.IDS) }.getOrDefault(emptyMap()) + followed
+            val worked = UsageValues.IDS + ShaderValues.TODOS
+            val given = if (fresh && worked.any { it !in followed }) {
+                runCatching { UsageWatch.values(context, worked) }.getOrDefault(emptyMap()) + followed
             } else followed
-            val scripts = ScriptRepository.get(context).all().filter { it.enabled && it.name !in UsageValues.GROUPS }
+            val scripts = ScriptRepository.get(context).all().filter { it.enabled && it.name !in ShaderValues.KEPT }
                 .flatMap { s -> ScriptMeta.parse(s.code).gives.map { ShaderValues.id(s.name, it) } }.sorted()
             val use = if (series) UsageValues.IDS else UsageValues.LISTED.keys
-            return (ShaderValues.BUILT_IN.keys + use + scripts).map { id ->
+            return (ShaderValues.BUILT_IN.keys + ShaderValues.TODOS + use + scripts).map { id ->
                 ShaderValues.Source(id, ShaderValues.label(id), ShaderValues.of(id, given, phone))
             }
         }

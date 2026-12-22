@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:44]
+// LAST_UPDATED: [2026-12-22 Tue 14:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -191,7 +191,7 @@ class MainActivity : ComponentActivity(), HidesBars {
         if (WallpaperChoice.supported) lifecycleScope.launch {
             WallpaperWriter.run(applicationContext)
         }
-        // Unlocks and screen time for the shaders that follow them, here and in the live wallpaper.
+        // Unlocks, screen time and the open to-dos for the shaders that follow them, here and in the live wallpaper.
         if (Shaders.supported) lifecycleScope.launch {
             UsageWatch.run(applicationContext, lifecycle)
         }

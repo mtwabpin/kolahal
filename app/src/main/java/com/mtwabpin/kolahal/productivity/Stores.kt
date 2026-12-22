@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:54]
+// LAST_UPDATED: [2026-12-22 Tue 14:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -183,6 +183,9 @@ class TodoStore private constructor(context: Context) {
     }
 
     fun open(): List<Todo> = all().filter { !it.done }
+
+    /** How many todos are open, without reading them. */
+    fun openCount(): Int = db.readableDatabase.number("SELECT COUNT(*) FROM todos WHERE done = 0").toInt()
 
     /** Todo [id], or null when there is no such todo: what a todo's page shows. */
     fun byId(id: Long): Todo? = all().firstOrNull { it.id == id }

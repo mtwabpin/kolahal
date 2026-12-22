@@ -883,7 +883,8 @@ The facts are in =shader/=, part of the Model and plain Kotlin where it can be:
   away. =UsageWatch= works them out in the main process, only while a shader in use follows one, or
   one that the Shaders tab lists while it is open (=UsageWatch.list=) (after an unlock, and at
   most every five minutes while home is in front), and keeps them with the
-  scripts' values, so the live wallpaper gets them in its state.
+  scripts' values, so the live wallpaper gets them in its state. It counts the open to-dos
+  (=ShaderValues.TODOS=) in the same way, after each change of the list.
 - =ShaderPlay=: one-off shaders (=@once=) that play for some seconds over home (=shader play=, a
   script's =shader.play=); =ShaderWords= plays one when a notification has its words.
 - [[src:shader/ShaderOverApps.kt::object ShaderOverApps][ShaderOverApps]]: a word's one-off over the app in front (=screen.shader-over-apps=), in both

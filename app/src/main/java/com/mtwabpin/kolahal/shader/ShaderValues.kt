@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-01 Tue 22:35]
+// LAST_UPDATED: [2026-12-22 Tue 14:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -27,6 +27,7 @@ import kotlin.math.roundToInt
  *   first words are kept from scripts: a script's value under one is dropped ([give], [scripts]), whether or not it is a command. As
  *   they were last worked out, they are kept with the scripts' values too ([keepUse]), so a parameter that
  *   follows one starts there at the next start, rather than at its slider.
+ * - [TODOS], how many to-dos are open, is counted, handed over and kept in the same way.
  * - A value is a number, or a word. Kolahal's numbers are in their own units: `battery` from 0 to 100 ([unit]).
  * - A script's values go when it is switched off, changed from outside or deleted. They stay over a restart.
  */
@@ -38,6 +39,12 @@ object ShaderValues {
         "day" to "Time of day",
         "night" to "Night",
     )
+
+    /** How many to-dos are open. A parameter takes the count itself, in its range ([ShaderParams.followed]). */
+    const val TODOS = "todos"
+
+    /** The names whose scripts give nothing: their values would pass for Kolahal's. */
+    val KEPT: Set<String> = UsageValues.GROUPS + TODOS
 
     /** A value's name, after the script's. */
     val NAME = Regex("[a-z][a-z0-9_-]{0,19}")
@@ -56,10 +63,10 @@ object ShaderValues {
 
     private val _given = MutableStateFlow<Map<String, String>>(emptyMap())
 
-    /** What scripts gave, by id, and Kolahal's values from the phone's use ([UsageValues]) while a shader follows them. */
+    /** What scripts gave, by id, and Kolahal's values from the phone's use ([UsageValues]) and [TODOS] while a shader follows them. */
     val given: StateFlow<Map<String, String>> = _given.asStateFlow()
 
-    /** What scripts gave, as [load] read it, and Kolahal's values from the phone's use, as [UsageWatch] worked them out. */
+    /** What scripts gave, as [load] read it, and Kolahal's values from the phone's use and [TODOS], as [UsageWatch] worked them out. */
     private var fromScripts: Map<String, String> = emptyMap()
     private var fromUse: Map<String, String> = emptyMap()
 
@@ -71,14 +78,14 @@ object ShaderValues {
 
     fun id(script: String, name: String) = "$script.$name"
 
-    /** Whether [id] is Kolahal's own value: one of [BUILT_IN], or one from the phone's use ([UsageValues]). */
-    fun own(id: String): Boolean = id in BUILT_IN || UsageValues.has(id)
+    /** Whether [id] is Kolahal's own value: one of [BUILT_IN], [TODOS], or one from the phone's use ([UsageValues]). */
+    fun own(id: String): Boolean = id in BUILT_IN || id == TODOS || UsageValues.has(id)
 
     /** What the value [id] is called. */
-    fun label(id: String): String = BUILT_IN[id] ?: UsageValues.label(id) ?: id.replace(".", " · ")
+    fun label(id: String): String = BUILT_IN[id] ?: UsageValues.label(id) ?: "Open to-dos".takeIf { id == TODOS } ?: id.replace(".", " · ")
 
     /**
-     * The value [id] as people read it: a battery in percent, charging as yes or no, unlocks as a whole number,
+     * The value [id] as people read it: a battery in percent, charging as yes or no, unlocks and open to-dos as a whole number,
      * screen time and time away in whole minutes, other numbers with two decimals at most.
      */
     fun shown(id: String, value: String): String {
@@ -86,7 +93,7 @@ object ShaderValues {
         return when (id) {
             "battery" -> "${n.roundToInt()}%"
             "charging" -> if (n > 0.5f) "yes" else "no"
-            UsageValues.UNLOCKS -> "${n.roundToInt()}"
+            UsageValues.UNLOCKS, TODOS -> "${n.roundToInt()}"
             UsageValues.SCREEN, UsageValues.AWAY -> "${n.roundToInt()} min"
             else -> String.format(Locale.ROOT, "%.2f", n).trimEnd('0').trimEnd('.')
         }
@@ -107,12 +114,13 @@ object ShaderValues {
 
     /** What scripts gave, by id, of [all] that the store keeps ([load]). */
     internal fun scripts(all: Map<String, String>): Map<String, String> =
-        // A script named `unlocks` or `screen` (one can be restored from a backup, and `screen` is no command): its values would pass for Kolahal's.
-        all.filterKeys { it !in UsageValues.GROUPS && it != USE }
+        // A script named `unlocks`, `screen` or `todos` (one can be restored from a backup, and the last two are no
+        // commands): its values would pass for Kolahal's.
+        all.filterKeys { it !in KEPT && it != USE }
             .flatMap { (script, raw) -> read(raw).map { (name, value) -> id(script, name) to value } }.toMap()
 
     /**
-     * Kolahal's values from the phone's use are [values] now ([UsageWatch]); those that aren't there have none. True
+     * Kolahal's values from the phone's use, and [TODOS], are [values] now ([UsageWatch]); those that aren't there have none. True
      * when that changed something, and only then is [given] another, so the live wallpaper's state is written again.
      */
     @Synchronized
@@ -124,7 +132,11 @@ object ShaderValues {
         return true
     }
 
-    /** Keeps [values] from the phone's use for the next start ([load]). Not on the main thread. */
+    /** The values that [setUse] took last, or that were kept from before. */
+    @Synchronized
+    fun use(): Map<String, String> = fromUse
+
+    /** Keeps [values], as [setUse] took them, for the next start ([load]). Not on the main thread. */
     fun keepUse(context: Context, values: Map<String, String>) = write(KvStore(context, Stores.SHADER_VALUES), USE, values)
 
     /** What home handed over, in the live wallpaper's process. */
@@ -213,11 +225,11 @@ object ShaderValues {
 
     /**
      * Keeps [script]'s value [name], and tells home. Null takes it away. True when that changed something. Any process.
-     * A script named as one of [UsageValues.GROUPS] (`screen` is no command, so a script can have its name) gives
+     * A script named as one of [KEPT] (`screen` and `todos` are no commands, so a script can have their names) gives
      * nothing: its values would pass for Kolahal's.
      */
     fun give(context: Context, script: String, name: String, value: String?): Boolean {
-        if (script in UsageValues.GROUPS) return false
+        if (script in KEPT) return false
         val store = KvStore(context, Stores.SHADER_VALUES)
         val before = read(store.get(script))
         if (before[name] == value) return false

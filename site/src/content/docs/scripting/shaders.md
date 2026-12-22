@@ -160,7 +160,7 @@ list of live wallpapers, for a phone whose wallpaper settings don't link to it.
 
 - It is apart from the shader over home: both can be on, or one of them.
 - Its parameters, and what they follow, are the same as on home. The theme's colors are Kolahal's.
-- Kolahal works out the values it follows (your screen time, your unlocks, what plugins give) while it is your home
+- Kolahal works out the values it follows (your screen time, your unlocks, your open to-dos, what plugins give) while it is your home
   app or open. Behind another launcher they stay as they were when Kolahal was last open.
 - It moves only while you can see it: behind an app and with the screen off its frames stop. In battery saver, with **Remove
   animations** on, when the phone is hot or nearly out of battery, and after a minute without a touch unless it charges, a moving
@@ -481,6 +481,7 @@ A parameter can follow a value instead of its slider: tap **Follow** under it. K
 | `charging` | 0, or 1 while the phone is plugged in |
 | `day` | the time of day in hours, from 0 to 24 |
 | `night` | 0 by day and 1 at night, with a dusk and a dawn |
+| `todos` | how many of your [to-dos](/guides/productivity/) are open. A parameter takes the count itself |
 | `unlocks` | how often you unlocked the phone today. 100 is a parameter's most |
 | `unlocks.usual` | today's unlocks against a usual day, the average of the six days before: 0 for none, 1 for as many, 2 at most |
 | `screen` | today's screen time, in minutes. 480 is a parameter's most |
@@ -502,13 +503,16 @@ says "Needs usage access" on the **Shaders** tab and has an **Allow usage access
 **Follow** menu says "needs usage access" beside these values. The shader still draws, on the values it was set to. A `usual` value needs a day before today. Kolahal works these
 values out only while a shader on home or the live wallpaper follows one, or while the **Shaders** tab is open for the
 shaders it lists: after you unlock the phone, when home comes back after five minutes or more, and every five minutes
-while home stays in front.
+while home stays in front. Your open to-dos are counted only then too, and again each time the list changes: on the
+Todo page, in a widget, with `todo` or by a plugin. They need no permission.
 
 Plugins give more, with [`shader.give`](/scripting/api/#shadergivename-value). The library's `weather` gives `weather.rain` and
 `weather.snow`: let the amount of `rain` follow `weather.rain`, and it rains on home as hard as it rains outside.
 
 - A number is spread over the parameter's range: a full battery is its most and an empty one its least. A plugin's number
   from 0 to 1 is spread the same way. The parameter glides there in two seconds.
+- `todos` isn't spread: the parameter is the count, taken into its range. With `0..7`, 3 open to-dos are 3, and 12 are 7. A
+  parameter with words takes the word at that place, the first for none. For more to-dos than the range has, use a formula, such as `todos / 5`.
 - Or add a **formula** for it, with **Add formula** in its **Follow** menu: with `battery / 20`, a caravan has 5 camels at 100% and 2 at 40%. The result is the
   parameter's value, taken into its range. The value is in it by its name, and the rest is what the
   [calculator](/guides/web-and-calculator/) knows: `+ - * /`, parentheses, `min`, `max`, `round` and more.
