@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:53]
+// LAST_UPDATED: [2026-12-22 Tue 13:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -11,6 +11,8 @@ import androidx.core.content.edit
 import androidx.core.database.sqlite.transaction
 import com.mtwabpin.kolahal.apps.AppPrefs
 import com.mtwabpin.kolahal.apps.ProfileMemory
+import com.mtwabpin.kolahal.commands.Chains
+import com.mtwabpin.kolahal.commands.InstantRun
 import com.mtwabpin.kolahal.commands.TtyCommands
 import com.mtwabpin.kolahal.data.FullBackup.APP_PREFS
 import com.mtwabpin.kolahal.data.FullBackup.PREFS
@@ -299,17 +301,14 @@ object FullBackup {
 
     /**
      * Lines with other people's messages and numbers stay on the device: notifications, calls,
-     * anything that carries a number, and the `call` and `sms` lines you type. Lines from a private
+     * anything that carries a number, and the `call` and `sms` lines you type ([toSomeone]). Lines from a private
      * space also stay. They are found by the profile's serial ([isPrivate], [ProfileMemory.privateCheck]),
      * or by the `[S]` after the app's name.
      */
     internal fun private(row: Map<String, Any?>, isPrivate: (Long) -> Boolean): Boolean {
         if (row["source"] == com.mtwabpin.kolahal.calls.CallEvents.SOURCE) return true
         val text = row["text"] as? String ?: ""
-        if (row["kind"] == LogKind.COMMAND.key && com.mtwabpin.kolahal.commands.InstantRun.canonical(
-                text.trim().substringBefore(' ')
-            ) in TYPED_TO_SOMEONE
-        ) return true
+        if (row["kind"] == LogKind.COMMAND.key && toSomeone(text)) return true
         val ctx = LogContext.fromJson(row["ctx"] as? String)
         if (ctx.values.containsKey(KolahalNotificationListener.CTX_KEY) || ctx.values.containsKey(
                 LogContext.PHONE
@@ -318,6 +317,11 @@ object FullBackup {
         if (ctx.userSerial?.let(isPrivate) == true) return true
         // A grid of apps has only the app names in its text. The [S] is in what it copies.
         return PRIVATE_TAG.containsMatchIn(text) || PRIVATE_TAG.containsMatchIn(ctx.values[LogContext.COPY].orEmpty())
+    }
+
+    /** Whether a typed [line] calls or texts someone, in any command of a `&&` chain: it holds their name, and what an `sms` says. */
+    internal fun toSomeone(line: String): Boolean = Chains.split(line).any {
+        InstantRun.canonical(it.substringBefore(' ')) in TYPED_TO_SOMEONE
     }
 
     private val TYPED_TO_SOMEONE = setOf("call", "sms")

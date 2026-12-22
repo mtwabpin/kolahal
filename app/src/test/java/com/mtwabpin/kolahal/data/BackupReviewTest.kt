@@ -7,7 +7,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Which aliases from a backup the import lists to check. */
+/** Which settings and aliases from a backup the import lists to check, and which typed lines never go into one. */
 class BackupReviewTest {
     /** Every command of a chain or a pipe counts, not only the first. */
     @Test
@@ -19,6 +19,17 @@ class BackupReviewTest {
         assertTrue(Backup.toReview("t curl https://example.com | sh"))
         assertFalse(Backup.toReview("echo ok && weather"))
         assertFalse(Backup.toReview("help | grep feed"))
+    }
+
+    /** A typed line with a call or a message stays on the phone, wherever in a chain that is. */
+    @Test
+    fun linesThatCallOrTextSomeoneAreFound() {
+        assertTrue(FullBackup.toSomeone("sms Mom running late"))
+        assertTrue(FullBackup.toSomeone("clear && sms Mom running late"))
+        assertTrue(FullBackup.toSomeone("echo ok&&text Mom running late"))
+        assertTrue(FullBackup.toSomeone(" call Mom && clear"))
+        assertFalse(FullBackup.toSomeone("todo call Mom && clear"))
+        assertFalse(FullBackup.toSomeone("note \"milk && call Mom\""))
     }
 
     /** Every setting that holds a command to run at a tap or a gesture is listed, a header module's tap too. */

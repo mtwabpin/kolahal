@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:53]
+// LAST_UPDATED: [2026-12-22 Tue 13:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -953,6 +953,7 @@ class BackupAndLibraryTest {
         logs.add(LogKind.OUTPUT, "Call from bkline-call", CallEvents.SOURCE)
         logs.add(LogKind.COMMAND, "call bkline-typed")
         logs.add(LogKind.COMMAND, "text bkline-sms running late")
+        logs.add(LogKind.COMMAND, "clear && sms bkline-chained running late")
         logs.add(LogKind.COMMAND, "todo bkline-command")
         logs.add(
             LogKind.OUTPUT,
@@ -977,6 +978,7 @@ class BackupAndLibraryTest {
                 "number",
                 "typed",
                 "sms",
+                "chained",
                 "grid"
             )) assertFalse(word, text.contains("bkline-$word"))
         } finally {
