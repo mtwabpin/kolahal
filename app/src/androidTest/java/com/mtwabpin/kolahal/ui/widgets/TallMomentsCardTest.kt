@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 21:48]
+// LAST_UPDATED: [2026-12-23 Wed 01:17]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -200,6 +200,20 @@ class TallMomentsCardTest {
         for (look in looks) for (width in listOf(88.dp, 184.dp)) {
             show(clock, look, width)
             says("$look at $width", "Tokyo", "London", "Lima")
+        }
+    }
+
+    /**
+     * The names stay whole while a place is on another day, which adds the day's name. At every moment one of these
+     * two is: their clocks are 25 hours apart.
+     */
+    @Test
+    fun aPlaceOnAnotherDayKeepsItsName() {
+        val zones = listOf("Tokyo" to "Asia/Tokyo", "London" to "Pacific/Midway", "Madrid" to "Pacific/Kiritimati")
+        val clock = WidgetSpec.Clock(WidgetBase(title = "World"), zones.map { (label, zone) -> WidgetSpec.Zone(zone, label) })
+        for (look in looks) for (width in listOf(88.dp, 184.dp)) {
+            show(clock, look, width)
+            says("$look at $width", "Tokyo", "London", "Madrid")
         }
     }
 

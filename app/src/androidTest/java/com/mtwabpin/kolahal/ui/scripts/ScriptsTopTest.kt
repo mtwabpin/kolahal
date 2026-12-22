@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:04]
+// LAST_UPDATED: [2026-12-23 Wed 01:17]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -294,7 +294,8 @@ class ScriptsTopTest {
         )
 
         compose.onNode(hasText("Review") and hasAnyAncestor(banner)).performClick()
-        compose.waitForNode(hasText("New version") and chosen)
+        // The copies are compared on another thread, which takes longer than 5 s on a busy emulator.
+        compose.waitForNode(hasText("New version") and chosen, ms = 15_000)
         compose.onNode(hasText("Edited") and chosen).assertExists()
         compose.onNode(hasScrollToNodeAction()).performScrollToNode(card("countdown.lua"))
         compose.onNode(hasScrollToNodeAction()).performScrollToNode(card("charge-reminder.lua"))

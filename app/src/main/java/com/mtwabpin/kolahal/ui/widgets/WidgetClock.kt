@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 21:48]
+// LAST_UPDATED: [2026-12-23 Wed 01:17]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -914,6 +914,14 @@ private fun BoldClock(
                 val type = MaterialTheme.typography
                 val big = WidgetWords.clockTextDp((width * BOLD_WIDTH).toInt(), chars, 80)
                 val small = WidgetWords.clockTextDp(width, chars, 16)
+                val others = times.drop(1)
+                val line = linesDp(type.labelSmall)
+                val part = line + small * 5 / 4 + 1
+                val days = placeDays(
+                    others, type.labelSmall, constraints.maxWidth,
+                    under = (linesDp(type.labelMediumEmphasized) + linesDp(type.labelMedium)) * 2 + big + 32 +
+                            others.sumOf { part + 8 + if (it.day != null) line else 0 } <= height
+                )
                 StackWords(first.label, type.labelMediumEmphasized, MaterialTheme.colorScheme.onSurface, rank = 1)
                 Box(Modifier.narrowPart(8, linesDp(type.labelMedium).dp)) {
                     DateOf(zone, now, type.labelMedium, lookColors().muted, lines = 2)
@@ -922,7 +930,8 @@ private fun BoldClock(
                 Box(Modifier.narrowPart(0, big.dp)) { ClockTime(time(0), big, accent, bold = true) }
                 NarrowSpace()
                 for (i in 1..times.lastIndex) key(i) {
-                    SmallPlace(times[i], time(i), Modifier.narrowPart(1 + i, (linesDp(type.labelSmall) + small * 5 / 4 + 1).dp), small)
+                    val tall = part + if (days == PlaceDay.UNDER && times[i].day != null) line else 0
+                    SmallPlace(times[i], time(i), Modifier.narrowPart(1 + i, tall.dp), small, days)
                 }
             } else Column(Modifier.fillMaxSize()) {
                 BadgedLine(badge, accent) { PlaceAndDate(first, zone, now) }
@@ -1004,16 +1013,52 @@ private fun DateOf(
     Text(text, style = style, color = color, maxLines = lines, softWrap = lines > 1)
 }
 
-/** One of the other places of a clock, small: its name dim over its time. */
+/** Where a tall card has the day of a place that is on another day than here ([placeDays]). */
+private enum class PlaceDay { BESIDE, UNDER, NONE }
+
+/**
+ * Where a tall card has the days of its [places], whose names are in [style] on a line of [room] pixels. A name
+ * isn't cut for its day: where one place has no room for both, the days go [under] the names, on a card long
+ * enough for that, or no place has its day. One alone would read as if the rest were today.
+ */
+@Composable
+private fun placeDays(places: List<WidgetWords.ZoneTime>, style: TextStyle, room: Int, under: Boolean): PlaceDay {
+    val measurer = rememberTextMeasurer()
+    fun width(text: String) = measurer.measure(text, style, maxLines = 1, softWrap = false).size.width
+    return when {
+        places.all { it.day == null || width(it.label) + width(" · ") + width(it.dayName ?: it.day) <= room } -> PlaceDay.BESIDE
+        under -> PlaceDay.UNDER
+        else -> PlaceDay.NONE
+    }
+}
+
+/** A place's name, dim, with its day where [days] says. A [badge] in [role] is at the end of the name's line. */
+@Composable
+private fun PlaceName(place: WidgetWords.ZoneTime, days: PlaceDay, badge: String? = null, role: Color = Color.Unspecified) {
+    if (days == PlaceDay.BESIDE) return BadgedLine(badge, role) { PlaceLabel(place) }
+    @Composable
+    fun line(words: String) = Text(
+        words,
+        style = MaterialTheme.typography.labelSmall,
+        color = lookColors().muted,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis
+    )
+    BadgedLine(badge, role) { line(place.label) }
+    if (days == PlaceDay.UNDER && place.day != null) line(place.dayName ?: place.day)
+}
+
+/** One of the other places of a clock, small: its name dim over its time, and its day where [days] says. */
 @Composable
 private fun SmallPlace(
     place: WidgetWords.ZoneTime,
     time: () -> String,
     modifier: Modifier = Modifier,
-    sizeDp: Int = 16
+    sizeDp: Int = 16,
+    days: PlaceDay = PlaceDay.BESIDE
 ) {
     Column(modifier) {
-        PlaceLabel(place)
+        PlaceName(place, days)
         ClockTime(time, sizeDp)
     }
 }
@@ -1042,6 +1087,13 @@ private fun SplitClock(
                 // A tall card has the places' tiles one under the other, as many as its height holds.
                 val tileDp = linesDp(MaterialTheme.typography.labelSmall) + 34
                 val others = (times.size - 1).coerceAtMost(((height - tileDp * 5 / 4) / (tileDp + 4)).coerceAtLeast(0)).coerceAtMost(3)
+                // The room of a tile's name is between its 12 dp sides. The lowest tile is a share of 1 to the first one's 1.25.
+                val days = placeDays(
+                    times.take(others + 1),
+                    MaterialTheme.typography.labelSmall,
+                    constraints.maxWidth - with(LocalDensity.current) { 24.dp.roundToPx() },
+                    under = (height - 4 * others) / (others + 1.25f) >= tileDp + linesDp(MaterialTheme.typography.labelSmall)
+                )
                 Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(gap)) {
                     for (i in 0..others) key(i) {
                         SplitPlace(
@@ -1053,7 +1105,8 @@ private fun SplitClock(
                             Modifier.fillMaxWidth().weight(if (i == 0) 1.25f else 1f),
                             start = true,
                             badge = badge.takeIf { i == 0 },
-                            role = role
+                            role = role,
+                            days = days
                         )
                     }
                 }
@@ -1187,7 +1240,8 @@ private fun SplitPlace(
     modifier: Modifier,
     start: Boolean = false,
     badge: String? = null,
-    role: Color = Color.Unspecified
+    role: Color = Color.Unspecified,
+    days: PlaceDay = PlaceDay.BESIDE
 ) {
     Column(
         modifier
@@ -1198,7 +1252,7 @@ private fun SplitPlace(
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = if (start) Alignment.Start else Alignment.CenterHorizontally,
     ) {
-        BadgedLine(badge, role) { PlaceLabel(place) }
+        PlaceName(place, days, badge, role)
         ClockTime(time, sizeDp)
     }
 }
