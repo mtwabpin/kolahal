@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 15:41]
+// LAST_UPDATED: [2026-12-22 Tue 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -17,7 +17,8 @@ import kotlinx.coroutines.isActive
 
 /**
  * While a row of [list] is held in a drag, the list scrolls when the row is near its top or bottom
- * edge, so the row can go past the rows on screen. Feeds, Arrange the header and Todo's Reorder use it.
+ * edge, so the row can go past the rows on screen. Feeds, Arrange the header, Page order
+ * and Todo's Reorder use it.
  * - [held] gives the key of the row being dragged, or null: the screen's own state, read each frame.
  * - Within 56 dp of an edge the list moves 6 dp a frame. What it scrolls goes into the row's
  *   [offset] from where the list lays it out, so the row stays under the finger. It stops where the

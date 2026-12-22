@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 15:41]
+// LAST_UPDATED: [2026-12-22 Tue 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -47,6 +47,7 @@ import com.mtwabpin.kolahal.data.HomeEntry
 import com.mtwabpin.kolahal.data.HomeOrder
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
+import com.mtwabpin.kolahal.ui.DragEdgeScroll
 import com.mtwabpin.kolahal.ui.GuiListPage
 import com.mtwabpin.kolahal.ui.keepPlace
 import com.mtwabpin.kolahal.ui.PageBack
@@ -59,7 +60,8 @@ import com.mtwabpin.kolahal.widgets.WidgetHost
 /**
  * Page order (`home.pages`): home's pages from left to right, the log, the widgets pages and the
  * Assistant's (and the Apps page while it is on), in the order home shows them now ([HomeOrder]).
- * - Each page has a handle: drag it up or down, as in Arrange the header ([HeaderPartsScreen]).
+ * - Each page has a handle: drag it up or down, as in Arrange the header ([HeaderPartsScreen]). Held near
+ *   the top or bottom of the list, it scrolls the list ([DragEdgeScroll]).
  * - For screen readers, every page has Move up and Move down.
  * - A move applies at once. Reset to default empties the setting: the default order again. The
  *   snackbar offers Undo, which puts the order back.
@@ -114,6 +116,9 @@ internal fun HomePagesScreen(vm: TerminalViewModel) {
         offset.floatValue += item.offset - under.offset
         haptics.play(Haptic.STEP)
     }
+
+    // While a page is held near the top or bottom of the list, the list scrolls.
+    DragEdgeScroll(list, { dragging }, offset) { follow() }
 
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val snackbar = remember { SnackbarHostState() }
