@@ -67,8 +67,9 @@ half4 main(float2 xy) {
     if (progress <= 0.0 || progress >= 1.0) return half4(here);
 
     float T = progress * 6.5;
-    float W = resolution.x;
     float H = resolution.y;
+    // What the hearts and sparks are measured by: the width, or less on a wide screen, so each heart fits it.
+    float W = min(resolution.x, 0.6 * H);
     float3 color = float3(0.0);
     float cover = 0.0;
     for (int i = 0; i < 3; i++) {
