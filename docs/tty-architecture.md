@@ -663,8 +663,8 @@ Screens, is the reference).
   template does (`ShaderCommands.fromTemplate`).
 - *Editor*: `shader edit <name>` and Edit in a shader's sheet open its code in `ui/editor/ShaderEditor.kt`, a screen
   around the editing core the script and text editors share (`CodeEditor`), with AGSL's colors (`Syntax.AGSL`: its
-  types, the word of a header line, and the names Kolahal sets) and Save and Close only. `ShaderActions.editing` says
-  which is open; `MainActivity` shows it in place of the pages, as it does the script editor. Save goes through
+  types, the word of a header line, and the names Kolahal sets) and Save and Close only. It is a
+  window of its own (`ui/editor/ShaderEditorActivity.kt`), as the script editor is. Save goes through
   `Shaders.save`, so `Shaders.version` grows and home and the live wallpaper read it again, then runs
   `Shaders.check`: the message line has its problem, with the compiler's line (`Shaders.Check.line`) to go to. A
   shader that fails is saved all the same. One that comes with Kolahal (`ShaderCatalog.Edit.COPY`) is saved as
@@ -806,7 +806,7 @@ Android 13 or newer" (`Shaders.NEEDS`) and lists the shaders, and nothing is dra
 
 ### 7.6 Parameters and the values they follow
 
-A shader can have up to 8 parameters (`ShaderParam.MAX`), each a header line
+A shader can have up to 24 parameters (`ShaderParam.MAX`), each a header line
 `// @param amount 0.0..2.0 = 1.0 Amount of snow` (a range: a slider, whole numbers when no value
 has a decimal point) or `// @param shape round|star = round Shape` (2 to 8 words: buttons, up to four in a row; the
 uniform gets the word's place). Its value is a `float` uniform of its name; a name of `KNOWN` is

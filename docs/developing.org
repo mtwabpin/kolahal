@@ -235,6 +235,7 @@ kolahal/
 ├── baselineprofile/            macrobenchmark module that generates the baseline profile
 ├── docs/                       notes for whoever works on the code (README.org lists them), and release/ on publishing
 ├── gradle/libs.versions.toml   every dependency version in one place
+├── fdroid/                     Kolahal's F-Droid repository: its settings, details and page (docs/release/fdroid.org)
 ├── site/                       the website and user guide (Astro + Starlight, pnpm); see site/README.md
 ├── tools/coverage.pl           test coverage, in total and by package (README.org → Tests quotes the total)
 ├── tools/device-tests.sh       the device tests on one or two emulators, each running half
@@ -243,6 +244,8 @@ kolahal/
 ├── tools/check-play-build.sh   checks the Play build leaves out what Play's policy rules out
 ├── tools/play-graphics.sh      renders the Play store icon, feature graphic and screenshots (docs/release/graphics/)
 ├── tools/play-upload.sh        uploads the Play bundle to Google Play (the release workflow runs it)
+├── tools/fdroid-repo.sh        builds the F-Droid repository from the last three releases (the F-Droid workflow runs it)
+├── tools/make-fdroid-key.sh    the F-Droid repository's key, and the GitHub secrets for it
 ├── tools/widget-sheets.sh      pictures of the widgets to share, from the website's card renders
 ├── tools/discord-graphics.sh   the Discord server's pictures, in a theme (docs/discord/)
 ├── tools/export-themes.mjs     writes site/src/data/themes.json: the app's themes, for every picture
@@ -250,7 +253,7 @@ kolahal/
 ├── tools/scenes/               the scene renderer: a shader drawn off-screen, as the app draws it
 ├── tools/site-palette.mjs      the website's copy of the app's palette (--k-* in site.css)
 ├── tools/site-scenes.sh        every still of the app's scenes the project uses (docs/pictures.org)
-├── .github/workflows/          build.yml (pushes that change the app, pull requests), release.yml (version tags), site.yml (the website)
+├── .github/workflows/          build.yml (pushes that change the app, pull requests), release.yml (version tags), fdroid.yml (after a release), site.yml (the website)
 ├── .github/ISSUE_TEMPLATE/     the bug report and feature request forms, and links to security, Discord and the guide
 └── README.org                  the front page: links, status, help, the AI policy and the test coverage
 #+end_example
