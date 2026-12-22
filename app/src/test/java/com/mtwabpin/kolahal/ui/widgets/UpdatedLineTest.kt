@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-27 Fri 02:39]
+// LAST_UPDATED: [2026-12-22 Tue 17:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -117,5 +117,16 @@ class UpdatedLineTest {
         assertEquals(Place.NONE, place(stat, WidgetLook.PLAIN, wide, asked = false))
         assertEquals(Place.NONE, place(match, WidgetLook.PLAIN, row, asked = false))
         assertEquals(Place.NONE, place(stat, WidgetLook.BOLD, large, asked = false))
+    }
+
+    /** A card draws as Plain after a failed run only where it can then say so: a small Bold one stays Bold. */
+    @Test
+    fun aFailedRunIsSaidOnlyWhereThereIsRoom() {
+        fun says(spec: WidgetSpec, size: Pair<Int, Int>, asked: Boolean) = UpdatedLine.saysFailed(spec, size.first, size.second, asked)
+        assertEquals(true, says(stat, large, asked = false))
+        assertEquals(false, says(stat, wide, asked = false))
+        assertEquals(true, says(stat, wide, asked = true))
+        assertEquals(false, says(stat, small, asked = true))
+        assertEquals(false, says(match, wide, asked = true))
     }
 }

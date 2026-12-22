@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 17:00]
+// LAST_UPDATED: [2026-12-22 Tue 17:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -63,6 +63,13 @@ internal object UpdatedLine {
         if (!asked || why(spec, kind, look, widthDp, heightDp) != null) return Place.NONE
         return if (kind == WidgetKind.VERSUS) Place.BODY else Place.CARD
     }
+
+    /**
+     * Whether a card showing [spec] has room to say that its last run failed ("Failed 10:42"), once it
+     * draws as Plain to say it. One that hasn't keeps its look.
+     */
+    fun saysFailed(spec: WidgetSpec?, widthDp: Int, heightDp: Int, asked: Boolean): Boolean =
+        place(spec, WidgetLook.PLAIN, widthDp, heightDp, asked) != Place.NONE
 
     /**
      * Where a card showing [spec] in [look] (as drawn), [widthDp] by [heightDp], writes the script's

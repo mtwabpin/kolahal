@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 16:44]
+// LAST_UPDATED: [2026-12-22 Tue 17:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -432,7 +432,9 @@ internal fun WidgetCard(
         // the card's own title, else the page's ([PageCards]).
         val named = (if (onPage) spec?.base?.title else title)?.takeUnless { WidgetParts.NAME in hidden }
         // A built-in card's look of its own ([body]) is drawn on a Plain card.
-        val look = if (body != null) WidgetLook.PLAIN else drawnLook(LocalWidgetLook.current, shown, note, footer)
+        val look = if (body != null) WidgetLook.PLAIN else drawnLook(LocalWidgetLook.current, shown, note) {
+            footer?.failed == true && UpdatedLine.saysFailed(shown, widthDp, heightDp, footer.asked)
+        }
         // The Shape look draws no badge, as Poster and a 1×1 don't: the shapes are the card. A versus
         // card keeps its own ([cardBadge]).
         val drawn = if (look == WidgetLook.SHAPE && shown?.base?.badge != null) {
@@ -565,8 +567,9 @@ internal fun Modifier.fadesInOnChange(key: Any?, fadesFrom: (Any?) -> Boolean = 
 
 /**
  * The look [chosen] for a card, as it can be drawn. A look shows only on content: a card with a
- * [note] (loading, failed, off) or a failed run ("Failed 10:42") has that to say first, and draws
- * as Plain, or Tonal when that is the choice. Old content keeps the look: a card whose
+ * [note] (loading, failed, off) or a failed run it has room to name ([saysFailed]: "Failed 10:42")
+ * has that to say first, and draws as Plain, or Tonal when that is the choice. A card too small for
+ * that line keeps its look: a change of look alone says nothing. Old content keeps it too: a card whose
  * content counts as old after a minute (Quick toggles) would change its look on most visits, until
  * its run fills it again. A look the kind doesn't offer draws Plain.
  */
@@ -574,10 +577,10 @@ private fun drawnLook(
     chosen: WidgetLook,
     spec: WidgetSpec?,
     note: CardNote?,
-    footer: WidgetWords.Footer?
+    saysFailed: () -> Boolean
 ): WidgetLook = when {
     chosen == WidgetLook.PLAIN || chosen == WidgetLook.TONAL -> chosen
-    note != null || spec == null || footer?.failed == true -> WidgetLook.PLAIN
+    note != null || spec == null || saysFailed() -> WidgetLook.PLAIN
     // A look this kind doesn't offer draws Plain ([WidgetLook.offeredFor]).
     else -> chosen.drawnFor(WidgetJson.kindOf(spec))
 }
