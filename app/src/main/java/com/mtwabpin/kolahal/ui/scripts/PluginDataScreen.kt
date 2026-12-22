@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:57]
+// LAST_UPDATED: [2026-12-22 Tue 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -141,7 +141,8 @@ internal fun PluginDataScreen(vm: TerminalViewModel) {
                 shown.isEmpty() -> animatedItem(key = "none") { EmptyNote(PluginData.NONE) }
                 else -> {
                     val entries = shown.entries.toList()
-                    animatedItemsIndexed(entries, key = { _, e -> e.key }) { i, e ->
+                    // The prefix keeps the plugin's keys apart from the page's own ("about").
+                    animatedItemsIndexed(entries, key = { _, e -> "key:" + e.key }) { i, e ->
                         DataRow(e.key, e.value, i, entries.size)
                     }
                 }

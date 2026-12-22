@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:57]
+// LAST_UPDATED: [2026-12-22 Tue 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -137,6 +137,17 @@ class PluginDataScreenTest {
         val top = { key: String -> compose.onNodeWithTag("$DATA_ROW_TAG $key").fetchSemanticsNode().boundsInRoot.top }
         assertTrue("alpha comes before zeta", top("alpha") < top("zeta"))
         compose.waitForText("$NAME.lua · 2 keys", substring = true)
+    }
+
+    /** A plugin may store any key, also one the page uses for a row of its own. */
+    @Test
+    fun aKeyNamedAboutShowsBesideTheHint() {
+        val s = create()
+        store(s).set("about", "the about value")
+        showPage(s)
+        compose.waitForText("the about value")
+        compose.onNodeWithTag("$DATA_ROW_TAG about").assertExists()
+        compose.waitForText("What the plugin keeps between runs", substring = true)
     }
 
     @Test
