@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:53]
+// LAST_UPDATED: [2026-12-22 Tue 13:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -25,7 +25,7 @@ internal fun <T : Any> rememberLoaded(
     cached: () -> T? = { null },
     onLoaded: (T?) -> Unit = {},
     load: () -> T?,
-): T? = key(*keys) {
+): T? = key(keys.asList()) {
     val told by rememberUpdatedState(onLoaded)
     val shown by produceState(cached(), again) {
         val read = cached() ?: withContext(Dispatchers.IO) { load() }
