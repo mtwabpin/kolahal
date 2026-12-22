@@ -1,11 +1,14 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:41]
+// LAST_UPDATED: [2026-12-22 Tue 13:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
@@ -54,7 +57,7 @@ class AppsPagePagerTest {
         runCatching { rightOf() == label }.getOrDefault(false)
     }
 
-    private fun appsPages() = compose.onAllNodes(androidx.compose.ui.test.hasTestTag("apps-page")).fetchSemanticsNodes().size
+    private fun appsPages() = compose.onAllNodes(hasTestTag("apps-page")).fetchSemanticsNodes().size
 
     /** Home with the widgets pages on (so there is a pager), on the log. */
     private fun start(): ActivityScenario<MainActivity> {
@@ -116,6 +119,26 @@ class AppsPagePagerTest {
             scenario.onActivity { SharedTerminal.of(it).onInputChange(TextFieldValue("m", TextRange(1))) }
             waitForRight("Apps")
             scenario.onActivity { SharedTerminal.of(it).onInputChange(TextFieldValue("")) }
+        }
+    }
+
+    /** The Apps page's search field lets go of the focus as home turns to the log; with a hardware keyboard, the prompt has it again. */
+    @Test
+    fun leavingTheAppsPageGivesThePromptTheFocus() {
+        config.set(Keys.APPS_PAGE, "on")
+        start().use {
+            fun focused(tag: String) = compose.onAllNodes(hasTestTag(tag) and isFocused()).fetchSemanticsNodes().isNotEmpty()
+            waitForRight("Apps")
+            compose.onNodeWithTag("home-pager").performSemanticsAction(SemanticsActions.PageRight)
+            waitForRight(null)
+            compose.waitForIdle()
+            compose.onNodeWithTag("apps-search").performClick()
+            compose.waitUntil(5_000) { focused("apps-search") }
+            compose.onNodeWithTag("home-pager").performSemanticsAction(SemanticsActions.PageLeft)
+            waitForRight("Apps")
+            compose.waitUntil(5_000) { !focused("apps-search") }
+            val keys = instrumentation.targetContext.resources.configuration.keyboard
+            if (keys != android.content.res.Configuration.KEYBOARD_NOKEYS) compose.waitUntil(5_000) { focused("prompt") }
         }
     }
 }

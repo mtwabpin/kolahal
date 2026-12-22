@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:47]
+// LAST_UPDATED: [2026-12-22 Tue 13:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -24,6 +24,7 @@ import androidx.compose.ui.platform.InterceptPlatformTextInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.PlatformTextInputInterceptor
 import androidx.compose.ui.platform.PlatformTextInputMethodRequest
@@ -323,16 +324,20 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
             null
         )
     }
+    // Puts the focus in the prompt without bringing up the on-screen keyboard ([PromptInput]).
+    fun focusPromptQuietly() {
+        promptInput.quiet = !state.promptFocused
+        runCatching { state.focus.requestFocus() }
+        // Not focused: no input starts, and the next one, a tap's, brings the keyboard up as always.
+        if (!state.promptFocused) promptInput.quiet = false
+    }
     // Keyboard-first: take focus at once when a physical keyboard is attached. Home built again
     // after Arrange widgets keeps the on-screen keyboard as it was left: the prompt taking the focus
     // brought it up (its bar), for a moment over the widgets page. So the prompt's input then
     // starts quiet ([PromptInput]).
     if (preview == null) LaunchedEffect(hasHardwareKeyboard) {
         if (!hasHardwareKeyboard) return@LaunchedEffect
-        promptInput.quiet = returning == false && !state.promptFocused
-        runCatching { state.focus.requestFocus() }
-        // Not focused: no input starts, and the next one, a tap's, brings the keyboard up as always.
-        if (!state.promptFocused) promptInput.quiet = false
+        if (returning == false) focusPromptQuietly() else runCatching { state.focus.requestFocus() }
     }
     // The widgets page has no prompt, so the on-screen keyboard is hidden over it. The prompt keeps
     // the focus, so a hardware keyboard still types into it. A page with fields of its own
@@ -342,6 +347,20 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
     val imeUp = WindowInsets.isImeVisible
     if (preview == null) LaunchedEffect(terminalShown, pageTypes, imeUp) {
         if (!terminalShown && !pageTypes && imeUp) currentKeyboard?.hide()
+    }
+    // Home left a page with fields of its own (Ask, the Apps page's search) for one without. A field tapped
+    // there still has the focus, or nothing has it: what is typed on the log would go into a field out of
+    // sight, or nowhere. So the keyboard goes down and that field lets go of the focus. With a hardware
+    // keyboard the prompt takes it, quietly. A prompt that has the focus keeps it and the keyboard. A screen
+    // over the log (`matrix`) keeps the focus too: its keys are its own.
+    val focusManager = LocalFocusManager.current
+    val currentPageTypes by rememberUpdatedState(pageTypes)
+    if (preview == null) LaunchedEffect(Unit) {
+        snapshotFlow { currentPageTypes }.drop(1).collect { types ->
+            if (types || state.promptFocused || vm.ttyScreen.value != null) return@collect
+            currentKeyboard?.hide()
+            if (currentHasHardwareKeyboard) focusPromptQuietly() else focusManager.clearFocus()
+        }
     }
     // Arrange widgets takes home's place: home leaves whether the keyboard was up on the log, as of
     // its last frame, for when it is built again.

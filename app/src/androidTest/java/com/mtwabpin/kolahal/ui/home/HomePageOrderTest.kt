@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 01:45]
+// LAST_UPDATED: [2026-12-22 Tue 13:45]
 // REVIEWED: no
 @file:OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
 
@@ -9,6 +9,8 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -228,6 +230,42 @@ class HomePageOrderTest {
             Thread.sleep(1_500)
             compose.waitForIdle()
             assertTrue("the keyboard stays up on the Assistant's page", imeUp())
+        }
+    }
+
+    /**
+     * Leaving the Assistant's page with the keyboard up in one of its fields: on the log the keyboard is down and
+     * that field has let go of the focus, so nothing typed goes into it unseen. With a hardware keyboard, as the
+     * emulator has, the prompt has the focus again.
+     */
+    @Test
+    fun leavingTheAssistantLetsGoOfItsField() {
+        assumeTrue(BuildConfig.ASSISTANT)
+        config.set(Keys.WIDGETS_SHOW, "on")
+        config.set(Keys.ASSISTANT_PAGE, "on")
+        config.set(Keys.HOME_PAGES, "widgets,assistant,log")
+        val (scenario, vm) = start()
+        scenario.use {
+            vm.waitForLog()
+            compose.onNodeWithTag("home-pager").performCustomAccessibilityActionWithLabel("Assistant")
+            waitForNeighbors("Widgets", "Log")
+            lateinit var view: View
+            scenario.onActivity { view = it.window.decorView }
+            val field = listOf("assistant-key", "assistant-ask").first { tag ->
+                runCatching { compose.onNodeWithTag(tag).assertExists() }.isSuccess
+            }
+            fun focused(tag: String) = compose.onAllNodes(hasTestTag(tag) and isFocused()).fetchSemanticsNodes().isNotEmpty()
+            compose.onNodeWithTag(field).performClick()
+            compose.waitUntil(5_000) { focused(field) }
+            val ime = WindowInsetsCompat.Type.ime()
+            fun imeUp() = ViewCompat.getRootWindowInsets(view)?.isVisible(ime) == true
+            compose.waitUntil(10_000) { imeUp() }
+            compose.onNodeWithTag("home-pager").performCustomAccessibilityActionWithLabel("Log")
+            waitForNeighbors("Assistant", null)
+            compose.waitUntil(5_000) { !imeUp() && !focused(field) }
+            val keys = instrumentation.targetContext.resources.configuration.keyboard
+            if (keys != android.content.res.Configuration.KEYBOARD_NOKEYS) compose.waitUntil(5_000) { focused("prompt") }
+            com.mtwabpin.kolahal.stays("the keyboard is up on the log") { !imeUp() }
         }
     }
 
