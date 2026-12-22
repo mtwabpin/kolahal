@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:44]
+// LAST_UPDATED: [2026-12-22 Tue 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -172,8 +172,11 @@ internal object ScriptRun {
         // A switch that is off for the script stopped the run ([RunOutcome.switchOff]).
         var switchOff = false
         fun fail(text: String, context: LogContext) {
-            failed = text
-            if (text != lastError) logs.add(LogKind.ERROR, text, name, context)
+            // A timeout after a timeout is the same error, though the seconds the run had may differ ([limitSeconds]).
+            val timedOut = "$name: timed out after "
+            val same = text == lastError || (text.startsWith(timedOut) && lastError?.startsWith(timedOut) == true)
+            failed = if (same) lastError else text
+            if (!same) logs.add(LogKind.ERROR, text, name, context)
         }
         // A script with a screen of its own is a command only. Something still queued by itself (a timer set
         // before it declared the screen) doesn't run.
@@ -268,7 +271,7 @@ internal object ScriptRun {
                 stopped = true
                 throw e
             }
-            fail("$name: timed out after ${ScriptWorker.TIMEOUT_MS / 1000}s", errorCtx)
+            fail("$name: timed out after ${limitSeconds(started, host.stretchedTo)}s", errorCtx)
             "timeout"
         } catch (e: Throwable) {
             host.flush()
@@ -286,7 +289,8 @@ internal object ScriptRun {
                 stop,
                 repl,
                 host::redact,
-                errorLine = { errorLine(it, lang, name) })
+                errorLine = { errorLine(it, lang, name) },
+                timeoutS = limitSeconds(started, host.stretchedTo))
             // An item not decided yet stopped it: the offer to allow it, below, is the only line.
             if (outcome.switchOff && askedInstead(stop, host.undecided, asks = script != null && interactive)) failed = outcome.line
             else fail(outcome.line, if (outcome.extra.isEmpty()) errorCtx else errorCtx + outcome.extra)

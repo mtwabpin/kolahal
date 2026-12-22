@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:43]
+// LAST_UPDATED: [2026-12-22 Tue 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -43,6 +43,7 @@ internal data class RunOutcome(
  *   `error("script timed out")` stopped nothing, so its run is an error like any other.
  * - A denial counts only when [error] is the one it threw. A script can catch the denial and go on,
  *   then fail for another reason.
+ * - [timeoutS] is how long the run had, in seconds ([limitSeconds]).
  * - [redact] masks what the message may quote (a URL, a header). [errorLine] finds the script's
  *   line in [error]. A REPL run has no line to edit.
  * - A Lua error starts with where it happened (`hn:12: bad value`). That start is left out: the
@@ -130,6 +131,13 @@ internal fun subdomainsOf(host: String, listed: List<String>): String? {
  */
 internal fun askedInstead(stop: RunStop?, undecided: Set<String>, asks: Boolean): Boolean =
     asks && stop is RunStop.Denied && stop.item in undecided
+
+/**
+ * The seconds a run that began at [startedAt] had, for the line that says it timed out: the usual limit, or
+ * more when a request, a command in Termux or the backup asked to wait longer ([stretchedTo], [HostApi.stretchedTo]).
+ */
+internal fun limitSeconds(startedAt: Long, stretchedTo: Long): Long =
+    maxOf(ScriptWorker.TIMEOUT_MS, stretchedTo - startedAt) / 1000
 
 /** How many lines under its first line an error's log line keeps ([runOutcome]). */
 private const val MORE_LINES = 2

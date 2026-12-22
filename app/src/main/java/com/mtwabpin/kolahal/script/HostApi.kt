@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:46]
+// LAST_UPDATED: [2026-12-22 Tue 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -138,6 +138,7 @@ class HostApi(
         if (to > deadline) {
             deadline = to
             stretchedTo = to
+            timeoutS = (to - startedAt) / 1000
         }
     }
 

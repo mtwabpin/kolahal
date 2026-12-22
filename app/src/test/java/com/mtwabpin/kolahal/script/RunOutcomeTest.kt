@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:43]
+// LAST_UPDATED: [2026-12-22 Tue 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -76,6 +76,18 @@ class RunOutcomeTest {
     fun aTimeoutSaysSo() {
         val o = outcome(IllegalStateException("plugin timed out after 60s"), RunStop.Timeout)
         assertEquals(RunOutcome("hn: timed out after 60s", "timeout"), o)
+    }
+
+    /** A request that asked for more time gives the run up to 120 s, and the line names the time it had. */
+    @Test
+    fun aTimeoutNamesTheTimeTheRunHad() {
+        val start = 1_000_000L
+        assertEquals(60L, limitSeconds(start, 0L))
+        assertEquals(100L, limitSeconds(start, start + 100_000))
+        // The host's clock starts a moment after the run's.
+        assertEquals(120L, limitSeconds(start, start + 7 + HostApi.MAX_RUN_MS))
+        val o = runOutcome("hn", RuntimeException("x"), RunStop.Timeout, false, { it }, { null }, limitSeconds(start, start + 120_000))
+        assertEquals(RunOutcome("hn: timed out after 120s", "timeout"), o)
     }
 
     @Test
