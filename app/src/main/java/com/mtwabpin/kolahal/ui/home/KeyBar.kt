@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 01:08]
+// LAST_UPDATED: [2026-12-22 Tue 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -41,6 +41,10 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -134,6 +138,11 @@ private fun KeyRow(
             modifier = modifier
                 .fillMaxHeight()
                 .indication(source, LocalIndication.current)
+                // A service that lists what can be pressed (Switch Access, Voice Access) finds the key; its press is a tap.
+                .semantics(mergeDescendants = true) {
+                    role = Role.Button
+                    onClick { press(named, token); true }
+                }
                 .pointerInput(named, token) {
                     awaitEachGesture {
                         val down = awaitFirstDown()
