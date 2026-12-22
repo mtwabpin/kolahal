@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 23:45]
+// LAST_UPDATED: [2026-12-23 Wed 02:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -91,6 +91,7 @@ object ScriptCheck {
         PlannedRuns.USES to Regex("""(?<![.\w])schedule\s*\.\s*(at|list|cancel)\b"""),
         PluginFolders.USES to Regex("""(?<![.\w])files\s*\.\s*(list|read|write|delete)\b"""),
         PluginWallpaper.USES to Regex("""(?<![.\w])wallpaper\s*\.\s*set\b"""),
+        PluginItems.USES to Regex("""(?<![.\w])(todos|notes|reminders)\s*\.\s*add\b"""),
     )
 
     private val request = Regex("""(?<![.\w])http\s*\.\s*request\s*[({]""")

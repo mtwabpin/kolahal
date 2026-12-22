@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 22:38]
+// LAST_UPDATED: [2026-12-23 Wed 02:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -40,7 +40,7 @@ class ScriptUsesTest {
                 "commands",
                 "dnd",
                 "work"
-            ) + lists + "usage" + "tty" + "effects" + "termux" + "backup" + "schedule" + "files" + "wallpaper", ScriptMeta.USES
+            ) + lists + "usage" + "tty" + "effects" + "termux" + "backup" + "schedule" + "files" + "wallpaper" + "add", ScriptMeta.USES
         )
     }
 
@@ -153,6 +153,9 @@ class ScriptUsesTest {
             "reminders.list()" to "reminders",
             "calendar.events()" to "calendar",
             "feeds.unread(20)" to "feeds",
+            "todos.add('x')" to "add",
+            "notes.add('x')" to "add",
+            "reminders.add('x', 1)" to "add",
         )
         for ((call, item) in calls) {
             val name = call.substringBefore('(')

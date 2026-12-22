@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 22:38]
+// LAST_UPDATED: [2026-12-23 Wed 02:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -810,4 +810,5 @@ internal val PILL_ICONS = mapOf(
     "schedule" to R.drawable.ic_timer,
     "files" to R.drawable.ic_folder,
     "wallpaper" to R.drawable.ic_wallpaper,
+    "add" to R.drawable.ic_add,
 )

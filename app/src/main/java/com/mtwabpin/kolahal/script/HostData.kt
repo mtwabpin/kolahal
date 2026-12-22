@@ -1,10 +1,8 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:51]
+// LAST_UPDATED: [2026-12-23 Wed 02:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
 import android.content.Context
-import android.content.Intent
-import com.mtwabpin.kolahal.data.Singleton
 import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.data.takeWhole
 import com.mtwabpin.kolahal.feeds.FeedItem
@@ -19,6 +17,7 @@ import com.mtwabpin.kolahal.productivity.ShownEvent
 import com.mtwabpin.kolahal.productivity.Todo
 import com.mtwabpin.kolahal.productivity.TodoDue
 import com.mtwabpin.kolahal.productivity.TodoStore
+import com.mtwabpin.kolahal.productivity.tellHome
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.time.Instant
 import java.time.ZoneId
@@ -75,7 +74,7 @@ internal class HostData(
      * - It needs `@uses todos`, the same item as reading: who may read the list may tick it.
      * - It works in any run: a timer, an event, a tap on a widget.
      * - A run may call it [MAX_TODO_CHANGES] times. Later calls change nothing, and the first of them says so.
-     * - It never adds, edits or deletes a todo.
+     * - It never adds, edits or deletes a todo. `todos.add` adds one, with an item of its own ([PluginItems]).
      *
      * A script runs in the `:script` process, and home counts the todo store's writes in its own.
      * So a change made here is told to home with a message ([TodoStore.ACTION_CHANGED]). Home then
@@ -91,9 +90,7 @@ internal class HostData(
             return false
         }
         val changed = TodoStore.get(context).mark(todo, to)
-        if (changed && Singleton.inScriptProcess) {
-            runCatching { context.sendBroadcast(Intent(TodoStore.ACTION_CHANGED).setPackage(context.packageName)) }
-        }
+        if (changed) tellHome(context, TodoStore.ACTION_CHANGED)
         return changed
     }
 

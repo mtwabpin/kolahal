@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 14:00]
+// LAST_UPDATED: [2026-12-23 Wed 02:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.todo
 
@@ -65,6 +65,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.data.TimeFormats
 import com.mtwabpin.kolahal.productivity.Todo
+import com.mtwabpin.kolahal.productivity.TodoFields
 import com.mtwabpin.kolahal.productivity.TodoStore
 import com.mtwabpin.kolahal.productivity.TodoTags
 import com.mtwabpin.kolahal.terminal.TodoActions
@@ -177,9 +178,9 @@ private fun TodoPageContent(todo: Todo, known: List<String>, vm: TodoViewModel, 
             textTyped = false
             val typed = text.text
             val now = latest
-            val shown = TodoActions.kept(
-                TodoActions.fieldsOf(now),
-                TodoActions.fieldsOf(now).copy(text = typed),
+            val shown = TodoFields.kept(
+                TodoFields.fieldsOf(now),
+                TodoFields.fieldsOf(now).copy(text = typed),
             ).text
             text = TextFieldValue(shown, TextRange(shown.length))
             actions.keep(id) { it.copy(text = typed) }

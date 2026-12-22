@@ -1321,6 +1321,8 @@ what it's about, long after the command that wrote it has finished.
      no run has it open, which [[src:script/DbGate.kt::internal object DbGate][DbGate]] arranges between the two processes.
    - =wallpaper.set= goes to [[src:script/PluginWallpaper.kt::object PluginWallpaper][PluginWallpaper]], which reads the picture's size before it decodes any of it
      and keeps the 15 minutes between changes of runs nobody started.
+   - =todos.add=, =notes.add= and =reminders.add= go to [[src:script/PluginItems.kt::object PluginItems][PluginItems]], which checks what they were given with the code
+     of the app's own pages, writes with their stores, and tells home with =tellHome= (in =Stores.kt=).
 4. The script calls =log("...")=. [[src:script/HostApi.kt::fun log(raw: String][HostApi.log()]] masks secrets and checks links, and hands the line to
    the run's =RunLog=, which writes the run's lines to the log in batches of about 300 ms.
 5. This =LogRepository= instance lives in =:script=, so =changed()= broadcasts

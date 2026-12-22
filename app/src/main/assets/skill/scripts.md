@@ -183,6 +183,9 @@ Times are seconds since 1970 (`os.time()` in Lua, `Date.now() / 1000` in JS).
 | `todos.setDone(id, done)` | Marks it done (true) or open (false); `id` may be text; → true if changed. 20 a run. |
 | `notes.list(n?)` | → `[{ id, text, created, pinned }]`, pinned, then newest first, 10 (up to 50). |
 | `reminders.list()` | → `[{ id, text, at, repeats }]`, soonest first; `repeats` is words, or nil. |
+| `todos.add(text, opts?)` | → its id. `opts`: `description`, `due`, `allDay` (the day alone), `pinned`, `tags`. |
+| `notes.add(text, opts?)` | → its id. `opts`: `title` (its first line), `pinned`. |
+| `reminders.add(text, time, opts?)` | → its id. `opts.repeats`: `"every day"`, `"every mon,thu"`, `"every month 15"`… 50 `add` calls a run, all together. |
 | `calendar.events(days?)` | → `[{ id, title, starts, ends, allDay }]` for 3 days (1 to 30), up to 100. |
 | `feeds.unread(n?)` | → unread feed items as `rss.fetch`'s, plus `feed`, 10 (up to 50); no request. |
 | `usage.today(n?)` | → `{ total, limit, color, apps = [{ app, pkg, minutes }] }`: today's screen time, its daily limit and role (`warn`, `bad`) or nil, and the `n` (10, up to 30) apps used most. |
@@ -232,4 +235,5 @@ Internet has no `@uses` line: code mentioning `http`, `rss`, `url`, `image`, `we
 | `schedule` | every `schedule` call | |
 | `files` | every `files` call but `files.zip(true, …)`; a file's name in any other call | a folder the user picks |
 | `wallpaper` | `wallpaper.set` | |
+| `add` | `todos.add`, `notes.add`, `reminders.add` | |
 | `work` | `device.work`, `device.setWork` | a work profile |

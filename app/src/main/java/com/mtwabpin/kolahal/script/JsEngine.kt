@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 23:45]
+// LAST_UPDATED: [2026-12-23 Wed 02:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -271,9 +271,17 @@ class JsEngine : ScriptEngine {
         js.define("todos") {
             function("list") { toJs(data.todosList()) }
             function("setDone") { args -> data.todosSetDone(args.getOrNull(0), args.getOrNull(1)) }
+            // The three add calls are PluginItems', behind `@uses add`.
+            function("add") { args -> host.todosAdd(args.getOrNull(0), args.getOrNull(1)) }
         }
-        js.define("notes") { function("list") { args -> toJs(data.notesList(args.getOrNull(0))) } }
-        js.define("reminders") { function("list") { toJs(data.remindersList()) } }
+        js.define("notes") {
+            function("list") { args -> toJs(data.notesList(args.getOrNull(0))) }
+            function("add") { args -> host.notesAdd(args.getOrNull(0), args.getOrNull(1)) }
+        }
+        js.define("reminders") {
+            function("list") { toJs(data.remindersList()) }
+            function("add") { args -> host.remindersAdd(args.getOrNull(0), args.getOrNull(1), args.getOrNull(2)) }
+        }
         js.define("calendar") {
             function("events") { args ->
                 toJs(

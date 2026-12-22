@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 23:45]
+// LAST_UPDATED: [2026-12-23 Wed 02:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -73,6 +73,7 @@ import kotlin.time.Duration.Companion.milliseconds
  *   files.list() / files.read(name) / files.write(name, text) / files.delete(name) -> this script's own folder ([filesList])
  *   files.zip(save, entries)    -> a zip of files and texts, in its folder or for this run ([filesZip])
  *   wallpaper.set(file, opts)   -> a picture as the wallpaper ([wallpaperSet])
+ *   todos.add(text, opts) / notes.add(text, opts) / reminders.add(text, time, opts) -> the new one's id ([PluginItems])
  *   json.encode(v) / json.decode(s)
  */
 class HostApi(
@@ -1031,6 +1032,36 @@ class HostApi(
         } finally {
             if (!kept) picture.delete()
         }
+    }
+
+    /** How many todos, notes and reminders this run has added, all together. */
+    private var added = 0
+
+    /** `todos.add(text, opts?)`: adds a todo ([PluginItems.todo]) and returns its id. */
+    fun todosAdd(text: Any?, opts: Any?): Long = adding("todos.add") { PluginItems.addTodo(context, text, opts, ::redact) }
+
+    /** `notes.add(text, opts?)`: adds a note ([PluginItems.note]) and returns its id. */
+    fun notesAdd(text: Any?, opts: Any?): Long = adding("notes.add") { PluginItems.addNote(context, text, opts, ::redact) }
+
+    /** `reminders.add(text, time, opts?)`: sets a reminder ([PluginItems.reminder]) and returns its id. */
+    fun remindersAdd(text: Any?, time: Any?, opts: Any?): Long =
+        adding("reminders.add") { PluginItems.addReminder(context, text, time, opts, ::redact) }
+
+    /**
+     * Runs [add] for [call], when `@uses add` is allowed and the run has added fewer than [PluginItems.MAX]. With its
+     * switch off, the run stops with an error that names it: there is no id to give, and a plugin that went on would
+     * believe that the item is there.
+     */
+    private fun adding(call: String, add: () -> Long): Long {
+        live()
+        if (!may(PluginItems.USES, call)) deny(PluginItems.USES, PluginItems.OFF)
+        // The switch as it is now: it may have gone off since the run started.
+        if (scriptId != null && ScriptRepository.get(context).accessOf(scriptId)?.get(PluginItems.USES) != true) deny(PluginItems.USES, PluginItems.OFF)
+        check(added < PluginItems.MAX) { "$call: this run has added ${PluginItems.MAX} already\nThat is the most, todos, notes and reminders together" }
+        val id = add()
+        added++
+        effects++
+        return id
     }
 
     fun httpGet(url: String, headers: Map<*, *>? = null) = httpRequest(url, headers = headers)

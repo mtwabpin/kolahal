@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 23:45]
+// LAST_UPDATED: [2026-12-23 Wed 02:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -30,6 +30,7 @@ import com.mtwabpin.kolahal.data.Stores
 import com.mtwabpin.kolahal.feeds.FeedScheduler
 import com.mtwabpin.kolahal.notifications.NotifIcons
 import com.mtwabpin.kolahal.notify.Notifier
+import com.mtwabpin.kolahal.productivity.NoteStore
 import com.mtwabpin.kolahal.productivity.ReminderScheduler
 import com.mtwabpin.kolahal.productivity.ReminderStore
 import com.mtwabpin.kolahal.productivity.StartScheduling
@@ -261,18 +262,19 @@ class LauncherApp : Application(), Configuration.Provider {
             IntentFilter(WidgetStates.ACTION_CHANGED),
             ContextCompat.RECEIVER_NOT_EXPORTED
         )
-        // A script that ticks a todo (todos.setDone) writes in :script, to the todo and to its reminder. Home counts only
-        // its own writes, so the script's write says so in a message. The Todos widget and the todo list, and the
-        // Reminders page and card, then read their lists again.
+        // A script that ticks a todo (todos.setDone) or adds a todo, a note or a reminder writes in :script, to a todo's
+        // reminder too. Home counts only its own writes, so the script's write says so in a message. The widgets, pages
+        // and lists that show them then read them again: the notes on their own message, the todos and reminders on theirs.
         ContextCompat.registerReceiver(
             this,
             object : BroadcastReceiver() {
                 override fun onReceive(context: Context, intent: Intent) {
+                    if (intent.action == NoteStore.ACTION_CHANGED) return NoteStore.get(this@LauncherApp).changedElsewhere()
                     TodoStore.get(this@LauncherApp).changedElsewhere()
                     ReminderStore.get(this@LauncherApp).changedElsewhere()
                 }
             },
-            IntentFilter(TodoStore.ACTION_CHANGED),
+            IntentFilter(TodoStore.ACTION_CHANGED).apply { addAction(NoteStore.ACTION_CHANGED) },
             ContextCompat.RECEIVER_NOT_EXPORTED
         )
         return logs

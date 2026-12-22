@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 23:45]
+// LAST_UPDATED: [2026-12-23 Wed 02:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -121,6 +121,7 @@ object ScriptMeta {
      * - `schedule`: schedule.at, schedule.list and schedule.cancel (the script sets its own next runs, [PlannedRuns])
      * - `files`: files.*, and a name in http.request's save and file, in wallpaper.set, http.base64, files.zip or db.export (one folder you pick, [PluginFolders])
      * - `wallpaper`: wallpaper.set (a picture as the wallpaper, [PluginWallpaper])
+     * - `add`: todos.add, notes.add and reminders.add (it adds and reads nothing, [PluginItems])
      * The user allows each one ([ScriptAccess]).
      *
      * A new name here also needs:
@@ -151,7 +152,8 @@ object ScriptMeta {
         "backup",
         PlannedRuns.USES,
         PluginFolders.USES,
-        PluginWallpaper.USES
+        PluginWallpaper.USES,
+        PluginItems.USES,
     )
 
     /** Known names from every `@uses` line. Unknown names are ignored. */

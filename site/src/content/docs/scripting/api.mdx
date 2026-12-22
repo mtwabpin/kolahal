@@ -134,8 +134,11 @@ each function. A tap on an example copies it, or puts it in the plugin you are e
 | [`notifications.recent(n?)`](#notificationsrecentn) | `[{ pkg, app, title, text, time }]` |
 | [`todos.list()`](#todoslist) | `[{ id, text, done, pinned, tags, description, due, allDay }]` |
 | [`todos.setDone(id, done)`](#todossetdoneid-done) | `true` if that todo changed |
+| [`todos.add(text, opts?)`](#todosaddtext-opts) | the new todo's id |
 | [`notes.list(n?)`](#noteslistn) | `[{ id, text, created, pinned }]` |
+| [`notes.add(text, opts?)`](#notesaddtext-opts) | the new note's id |
 | [`reminders.list()`](#reminderslist) | `[{ id, text, at, repeats }]` |
+| [`reminders.add(text, time, opts?)`](#remindersaddtext-time-opts) | the new reminder's id |
 | [`calendar.events(days?)`](#calendareventsdays) | `[{ id, title, starts, ends, allDay }]` |
 | [`feeds.unread(n?)`](#feedsunreadn) | `[{ id, feed, title, link, date, summary, image, author, duration, comments, time }]` |
 | [`usage.today(n?)`](#usagetodayn) | `{ total, limit, color, apps = [{ app, pkg, minutes }] }` |
@@ -1171,7 +1174,7 @@ Returns whether this plugin may use `what`. `what` is one of:
 - `"internet"`, `"header"`, `"widget"`,
 - an `@uses` item: `"notifications"`, `"clipboard"`, `"apps"`, `"commands"`, `"dnd"`, `"todos"`,
   `"notes"`, `"reminders"`, `"calendar"`, `"feeds"`, `"usage"`, `"tty"`, `"effects"`, `"termux"`, `"backup"`,
-  `"schedule"`, `"files"`, `"wallpaper"`, `"work"`,
+  `"schedule"`, `"files"`, `"wallpaper"`, `"add"`, `"work"`,
 - an `@on` event, such as `"unlock"`.
 
 You switch these on and off for each plugin
@@ -9622,17 +9625,21 @@ for (const n of notifications.recent(5)) {
 
 A plugin can read the lists you keep in Kolahal: your todos, notes and reminders, the phone's
 calendar, and the unread items of your feeds. Its [widget](#widgets) can then show them your way.
+With an item of its own, it can also [add todos, notes and reminders](#adding-todos-notes-and-reminders).
 
 | Call | Needs | Returns |
 | --- | --- | --- |
 | [`todos.list()`](#todoslist) | `@uses todos` | `[{ id, text, done, pinned, tags, description, due, allDay }]` |
 | [`todos.setDone(id, done)`](#todossetdoneid-done) | `@uses todos` | `true` if that todo changed |
+| [`todos.add(text, opts?)`](#todosaddtext-opts) | `@uses add` | the new todo's id |
 | [`notes.list(n?)`](#noteslistn) | `@uses notes` | `[{ id, text, created, pinned }]` |
+| [`notes.add(text, opts?)`](#notesaddtext-opts) | `@uses add` | the new note's id |
 | [`reminders.list()`](#reminderslist) | `@uses reminders` | `[{ id, text, at, repeats }]` |
+| [`reminders.add(text, time, opts?)`](#remindersaddtext-time-opts) | `@uses add` | the new reminder's id |
 | [`calendar.events(days?)`](#calendareventsdays) | `@uses calendar` | `[{ id, title, starts, ends, allDay }]` |
 | [`feeds.unread(n?)`](#feedsunreadn) | `@uses feeds` | `[{ id, feed, title, link, date, summary, image, author, duration, comments, time }]` |
 
-What is true for all of them:
+What is true for all of them, but for the three that add, which have [rules of their own](#adding-todos-notes-and-reminders):
 
 - Each list has its own [`@uses` item](/scripting/overview/#what-a-plugin-may-use), with a switch
   of its own. A plugin that may read your notes can't read your calendar.
@@ -9713,7 +9720,7 @@ Marks a todo done with `true`, or open again with `false`.
 - It works in every run: a timer, an event, a tap on a widget.
 - A run can call it 20 times. Later calls change nothing, and the first of them logs an error.
 - Any other `id`, and a `done` that isn't `true` or `false`, is an error. Nothing is ticked then.
-- It can't add, change or delete a todo.
+- It can't change a todo in another way or delete it. [`todos.add`](#todosaddtext-opts) adds one.
 - The [Todos widget](/guides/widgets/#todos) and the `todo` list show the change.
 
 This widget lists your open todos. A tap on a row ticks its todo.
@@ -9818,6 +9825,179 @@ end
 const next = reminders.list()[0];
 if (next) widget.show({ kind: "countdown", to: next.at, label: next.text, style: "clock" });
 else widget.clear();
+```
+</TabItem>
+</Tabs>
+
+### Adding todos, notes and reminders
+
+`todos.add`, `notes.add` and `reminders.add` need `@uses add`, whose switch is **Add todos, notes and
+reminders**. What they add is like any other: it shows at once in its list, on its page and in the
+widgets, and you can change or delete it there.
+
+- They only add. No call edits or deletes a todo, a note or a reminder, and `@uses add` doesn't let a
+  plugin read those you have: that takes `@uses todos`, `@uses notes` or `@uses reminders`.
+- Each returns the `id` of the new one, a number, as `todos.list`, `notes.list` and `reminders.list` give it.
+- When the switch is off, the plugin stops, with a line you can tap to allow it.
+  [`allowed("add")`](#allowedwhat) tells a plugin before it calls one.
+- A run can add 50 at most, all three together. One more is an error.
+- They work in every run: a timer, an event, a tap on a widget. A plugin on a timer adds again at each run,
+  so keep what it has added in the [store](#storage), as the second example does.
+- An option that a call doesn't know is an error that lists its options, and nothing is added.
+- A text is kept plain: styles are taken out, and the value of a secret is masked.
+- They don't wait. In JavaScript they need no `await`.
+- Needs Kolahal 1.14.0. A plugin that uses them has `@requires 1.14.0`.
+
+### todos.add(text, opts?)
+
+Needs `@uses add`. Adds a [todo](/guides/productivity/#todos) and returns its id.
+
+- `text` is the todo, up to 4,000 characters. It is kept on one line. A `#tag` in it becomes a
+  [tag](/guides/productivity/#tags), as when you type it.
+
+| `opts` | what it is |
+| --- | --- |
+| `description` | more about the todo, which can have several lines, up to 150,000 characters |
+| `due` | when it is due, in seconds. The todo has that day and that time, to the minute |
+| `allDay` | with `due`, `true` for the day alone, without a time |
+| `pinned` | `true` pins it to the top of the list |
+| `tags` | a list of tags, without `#`: `{ "home" }` in Lua, `["home"]` in JavaScript. A todo has 8 at most, those in its text too |
+
+- `due` sets no reminder. Add one with [`reminders.add`](#remindersaddtext-time-opts).
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- @title Water bill
+-- @requires 1.14.0
+-- @uses add
+local id = todos.add("Pay the water bill", {
+  due = os.time() + 86400,
+  allDay = true,
+  tags = { "home" },
+})
+log("Added todo " .. id)
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// @title Water bill
+// @requires 1.14.0
+// @uses add
+const id = todos.add("Pay the water bill", {
+  due: Date.now() / 1000 + 86400,
+  allDay: true,
+  tags: ["home"],
+});
+log(`Added todo ${id}`);
+```
+</TabItem>
+</Tabs>
+
+This one runs every morning and adds a todo on the first of the month, once:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- @title Rent
+-- @requires 1.14.0
+-- @at 08:00
+-- @uses add
+local month = os.date("%Y-%m")
+if os.date("%d") == "01" and store.get("added") ~= month then
+  todos.add("Pay the rent #home", { due = os.time(), allDay = true })
+  store.set("added", month)
+end
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// @title Rent
+// @requires 1.14.0
+// @at 08:00
+// @uses add
+const now = new Date();
+const month = `${now.getFullYear()}-${now.getMonth() + 1}`;
+if (now.getDate() === 1 && store.get("added") !== month) {
+  todos.add("Pay the rent #home", { due: Date.now() / 1000, allDay: true });
+  store.set("added", month);
+}
+```
+</TabItem>
+</Tabs>
+
+### notes.add(text, opts?)
+
+Needs `@uses add`. Adds a [note](/guides/productivity/#notes) and returns its id.
+
+- `text` is the note. It keeps its line breaks; spaces and empty lines around the whole are taken off.
+- `opts.title` is put above the text as the note's first line, which is a note's title. It has 4,000 characters at most.
+- `opts.pinned`, when `true`, pins the note to the top of the Notes screen.
+- A note has 150,000 characters at most, title and text together. A longer one is an error, and so is an empty one.
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- @title Standup
+-- @requires 1.14.0
+-- @uses add
+notes.add("- release is out\n- docs next", { title = "Standup" })
+log("Note added")
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// @title Standup
+// @requires 1.14.0
+// @uses add
+notes.add("- release is out\n- docs next", { title: "Standup" });
+log("Note added");
+```
+</TabItem>
+</Tabs>
+
+### reminders.add(text, time, opts?)
+
+Needs `@uses add`. Sets a [reminder](/guides/productivity/#reminders) and returns its id. It goes off as one
+you set yourself does, with a notification and a line in the log.
+
+- `text` is the reminder, up to 4,000 characters, kept on one line.
+- `time` is when it goes off, in seconds. A time that has passed is an error, and so is one more than 100
+  years ahead.
+- `opts.repeats` makes it repeat, in the words of [`remind`](/guides/productivity/#repeating-reminders):
+  `"every day"`, `"every weekday"`, `"every weekend"`, `"every mon,thu"`, `"every week"`, `"every month 15"`,
+  `"every year 3 dec"`. The words that `reminders.list` gives work too.
+- One that repeats first goes off on the first of its days at or after `time`, at `time`'s hour and minute. So
+  `"every month 1"` with a `time` on 1 March at 9:00 starts that morning, and `"every mon"` with a `time` on a
+  Wednesday starts the Monday after. A `time` with seconds counts as the next minute.
+- With 400 reminders set, one more is an error: Android limits how many alarms an app can have.
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- @title Tea
+-- @requires 1.14.0
+-- @uses add
+reminders.add("Tea is ready", os.time() + 4 * 60)
+
+-- Every Monday and Thursday at 19:00, from tomorrow on.
+local evening = os.date("*t")
+evening.day, evening.hour, evening.min, evening.sec = evening.day + 1, 19, 0, 0
+reminders.add("Take the bins out", os.time(evening), { repeats = "every mon,thu" })
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// @title Tea
+// @requires 1.14.0
+// @uses add
+reminders.add("Tea is ready", Date.now() / 1000 + 4 * 60);
+
+// Every Monday and Thursday at 19:00, from tomorrow on.
+const evening = new Date();
+evening.setDate(evening.getDate() + 1);
+evening.setHours(19, 0, 0, 0);
+reminders.add("Take the bins out", evening.getTime() / 1000, { repeats: "every mon,thu" });
 ```
 </TabItem>
 </Tabs>

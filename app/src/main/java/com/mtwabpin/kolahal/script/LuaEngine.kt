@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 23:45]
+// LAST_UPDATED: [2026-12-23 Wed 02:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -347,11 +347,19 @@ class LuaEngine : ScriptEngine {
             "setDone" to { l: Lua ->
                 l.args().let { a -> l.push(data.todosSetDone(a.getOrNull(0), a.getOrNull(1))) }; 1
             },
+            // The three add calls are PluginItems', behind `@uses add`.
+            "add" to { l: Lua -> l.args().let { a -> l.push(host.todosAdd(a.getOrNull(0), a.getOrNull(1))) }; 1 },
         )
         lua.table(
             "notes",
-            "list" to { l: Lua -> l.pushValue(data.notesList(l.args().firstOrNull())); 1 })
-        lua.table("reminders", "list" to { l: Lua -> l.pushValue(data.remindersList()); 1 })
+            "list" to { l: Lua -> l.pushValue(data.notesList(l.args().firstOrNull())); 1 },
+            "add" to { l: Lua -> l.args().let { a -> l.push(host.notesAdd(a.getOrNull(0), a.getOrNull(1))) }; 1 },
+        )
+        lua.table(
+            "reminders",
+            "list" to { l: Lua -> l.pushValue(data.remindersList()); 1 },
+            "add" to { l: Lua -> l.args().let { a -> l.push(host.remindersAdd(a.getOrNull(0), a.getOrNull(1), a.getOrNull(2))) }; 1 },
+        )
         lua.table(
             "calendar",
             "events" to { l: Lua -> l.pushValue(data.calendarEvents(l.args().firstOrNull())); 1 })

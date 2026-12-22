@@ -725,7 +725,7 @@ Plugins run in a separate `:script` process. If an engine crashes, the home scre
 
 Some things need permission. A plugin can use your notifications, the clipboard, the list of your
 apps, running commands, Do Not Disturb, your own lists (todos, notes, reminders, the calendar,
-feeds), your app usage, a full-screen screen, Termux, your full backup, choosing when it runs, a folder for its files,
+feeds), adding to your todos, notes and reminders, your app usage, a full-screen screen, Termux, your full backup, choosing when it runs, a folder for its files,
 your wallpaper and the work profile only if it asks for them with a
 `@uses` line at the top:
 
@@ -753,13 +753,14 @@ your wallpaper and the work profile only if it asks for them with a
 | `schedule` | [`schedule.at`, `schedule.list` and `schedule.cancel`](/scripting/api/#schedule): setting its own next runs, such as 10 minutes before a match. Its switch is **Choose when it runs** |
 | `files` | [`files.list`, `files.read`, `files.write` and `files.delete`](/scripting/api/#files), and a file name in [`http.request`](/scripting/api/#save-an-answer-send-a-file), `http.base64`, `files.zip`, `db.export` or `wallpaper.set`: files in one folder you pick. Its switch is **A folder for its files** |
 | `wallpaper` | [`wallpaper.set`](/scripting/api/#wallpapersetfile-opts): setting a picture as the wallpaper of the home screen, the lock screen or both. Its switch is **Change your wallpaper** |
+| `add` | [`todos.add`](/scripting/api/#todosaddtext-opts), [`notes.add`](/scripting/api/#notesaddtext-opts) and [`reminders.add`](/scripting/api/#remindersaddtext-time-opts): adding todos, notes and reminders, without reading those you have. Its switch is **Add todos, notes and reminders** |
 | `work` | [`device.work` and `device.setWork`](/scripting/api/#devicework--devicesetworkon): reading, pausing and resuming the work profile |
 
 - If a plugin calls one of these without its `@uses` line, it stops with an error. The error says
   what to add.
 - Each item is separate. A plugin with `@uses notes` can't read your todos or your calendar.
-- `todos` is the only list a plugin can change, and only in one way: it can mark a todo done or
-  open again. It can't add, change or delete one.
+- With `todos` a plugin can also mark a todo done or open again. With `add` it can add todos, notes
+  and reminders. It can't edit or delete one, and `add` doesn't let it read any.
 - Code you type at the prompt (`lua`, `js`, `=`) may use everything.
 - Internet access has no `@uses` line. With
   [`@connects`](#the-sites-a-plugin-reaches) lines it covers only the hosts they list. Without the
@@ -811,7 +812,7 @@ When a switch is off, a call returns nothing if that is a valid result. Otherwis
 | Internet | stops at its first `http`, `rss`, `termux.run` or `web.open` call, with a line you can tap to allow it again. Its lines have no links or pictures. |
 | Pinned at the top | is off until you pin it. Its `status()` line shows only on its card and in `status`, not at the top of home. |
 | Post notifications | runs as before. `notify()` returns false. |
-| An `@uses` item | gets nothing. `apps.list()`, `notifications.recent()` and the calls for [your lists](/scripting/api/#your-lists) return empty lists, `clipboard.get()` returns nil, `clipboard.set()` does nothing, and `launcher.run`, `todos.setDone` and `schedule.cancel` return false. `schedule.list()` returns an empty list, and the runs the plugin set are cancelled. `backup.text`, `schedule.at`, `termux.run`, `tty.screen`, `wallpaper.set` and the calls for [files](/scripting/api/#files) stop the plugin, with a line you can tap to allow it again. Switching **A folder for its files** off also gives the folder up, and the files in it stay. |
+| An `@uses` item | gets nothing. `apps.list()`, `notifications.recent()` and the calls for [your lists](/scripting/api/#your-lists) return empty lists, `clipboard.get()` returns nil, `clipboard.set()` does nothing, and `launcher.run`, `todos.setDone` and `schedule.cancel` return false. `schedule.list()` returns an empty list, and the runs the plugin set are cancelled. `backup.text`, `schedule.at`, `termux.run`, `tty.screen`, `wallpaper.set`, `todos.add`, `notes.add`, `reminders.add` and the calls for [files](/scripting/api/#files) stop the plugin, with a line you can tap to allow it again. Switching **A folder for its files** off also gives the folder up, and the files in it stay. |
 | An `@on` event | doesn't run on that event. |
 
 - A plugin's [widget](#widgets) has no access switch. Placing the widget on the widgets page turns it on,
@@ -868,7 +869,7 @@ access switches, and names what it can read:
 - A plugin that runs commands in Termux can send what it reads to any site, whatever its
   `@connects` lines list.
 
-Running commands, Do Not Disturb, a full-screen screen, effects, events, choosing when it runs, changing your wallpaper, pinning, widgets and
+Running commands, Do Not Disturb, a full-screen screen, effects, events, choosing when it runs, changing your wallpaper, adding todos, notes and reminders, pinning, widgets and
 posting notifications don't count: they read nothing about you. `launcher.run` returns only true or
 false, never what a command shows.
 

@@ -1,9 +1,10 @@
-// LAST_UPDATED: [2026-12-22 Tue 14:39]
+// LAST_UPDATED: [2026-12-23 Wed 02:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
 import android.content.ContentValues
 import android.content.Context
+import android.content.Intent
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import androidx.core.database.getIntOrNull
@@ -104,10 +105,11 @@ fun <T> pickRef(ref: String?, list: List<T>, id: (T) -> Long): T? {
 
 /**
  * Counts the writes of one store, so that whoever shows its items knows when to read them again.
- * - It counts in this process only. The main process makes every write but one: a script's
- *   `todos.setDone` writes in the `:script` process, to the todo and to its reminder. That write
- *   tells the main process with a message ([TodoStore.ACTION_CHANGED]), and both counts rise there
- *   too ([TodoStore.changedElsewhere], [ReminderStore.changedElsewhere]).
+ * - It counts in this process only. The main process makes every write but a script's: `todos.setDone`
+ *   writes in the `:script` process, to the todo and to its reminder, and so do `todos.add`, `notes.add`
+ *   and `reminders.add`. Such a write tells the main process with a message ([tellHome]), and the
+ *   counts rise there too ([TodoStore.changedElsewhere], [ReminderStore.changedElsewhere],
+ *   [NoteStore.changedElsewhere]).
  * - A write that goes past the store (a backup that is restored) does not count.
  */
 private class Changes {
@@ -116,6 +118,14 @@ private class Changes {
 
     /** Counts one write, and hands [result] back: what the write returned. */
     fun <T> after(result: T): T = result.also { count.update { it + 1 } }
+}
+
+/**
+ * Tells home that a script's run changed a list in the `:script` process: [action] is
+ * [TodoStore.ACTION_CHANGED] or [NoteStore.ACTION_CHANGED]. In any other process it does nothing.
+ */
+internal fun tellHome(context: Context, action: String) {
+    if (Singleton.inScriptProcess) runCatching { context.sendBroadcast(Intent(action).setPackage(context.packageName)) }
 }
 
 /**
@@ -144,7 +154,7 @@ class TodoStore private constructor(context: Context) {
     val changes: StateFlow<Int> get() = written.flow
 
     /**
-     * A script changed a todo in the `:script` process ([ACTION_CHANGED]). The count of writes rises
+     * A script changed or added a todo in the `:script` process ([ACTION_CHANGED]). The count of writes rises
      * here too, so home reads the list again. LauncherApp calls this in the main process.
      */
     fun changedElsewhere() {
@@ -640,7 +650,8 @@ class TodoStore private constructor(context: Context) {
 
     companion object : Singleton<TodoStore>(::TodoStore) {
         /**
-         * Sent inside the app when a script changed a todo in the `:script` process (`todos.setDone`),
+         * Sent inside the app when a script changed a todo in the `:script` process (`todos.setDone`), or added
+         * a todo or a reminder there (`todos.add`, `reminders.add`),
          * as [com.mtwabpin.kolahal.widgets.WidgetStates.ACTION_CHANGED] is for a widget. LauncherApp
          * receives it and calls [changedElsewhere], and [ReminderStore.changedElsewhere] for the todo's reminder.
          * It carries nothing: home reads the lists again.
@@ -670,8 +681,19 @@ class NoteStore private constructor(context: Context) {
     private val db = Db.get(context)
     private val written = Changes()
 
-    /** Rises on every write, in this process. The Notes widget and the Notes screen read the notes again when it does. */
+    /**
+     * Rises on every write: one made in this process, and a note a script added in the `:script` process
+     * ([changedElsewhere]). The Notes widget and the Notes screen read the notes again when it does.
+     */
     val changes: StateFlow<Int> get() = written.flow
+
+    /**
+     * A script added a note in the `:script` process ([ACTION_CHANGED]). The count of writes rises here too, so
+     * home reads the notes again. LauncherApp calls this in the main process.
+     */
+    fun changedElsewhere() {
+        written.after(Unit)
+    }
 
     /**
      * Every note, the pinned ones first, then the most recently edited. [byCreated]: the pinned ones
@@ -690,12 +712,13 @@ class NoteStore private constructor(context: Context) {
         db.readableDatabase.rawQuery("SELECT $COLUMNS FROM notes WHERE id = ?", arrayOf(id.toString()))
             .use { c -> if (c.moveToFirst()) note(c) else null }
 
-    /** Adds a note, made and edited at [at], and returns its id. Throws when it can't be stored. */
-    fun add(text: String, at: Long = System.currentTimeMillis()): Long =
+    /** Adds a note, made and edited at [at], on top of the list when [pinned], and returns its id. Throws when it can't be stored. */
+    fun add(text: String, at: Long = System.currentTimeMillis(), pinned: Boolean = false): Long =
         written.after(db.writableDatabase.insertOrThrow("notes", null, ContentValues().apply {
             put("text", text)
             put("created", at)
             put("updated", at)
+            put("pinned", if (pinned) 1 else 0)
         }))
 
     /** Sets note [id]'s text, and its edit time to [at]. Whether there was such a note. */
@@ -729,6 +752,12 @@ class NoteStore private constructor(context: Context) {
         written.after(db.writableDatabase.delete("notes", "id = ?", arrayOf(id.toString())))
 
     companion object : Singleton<NoteStore>(::NoteStore) {
+        /**
+         * Sent inside the app when a script added a note in the `:script` process (`notes.add`), as
+         * [TodoStore.ACTION_CHANGED] is for a todo. LauncherApp receives it and calls [changedElsewhere].
+         */
+        const val ACTION_CHANGED = "com.mtwabpin.kolahal.NOTES_CHANGED"
+
         private const val COLUMNS = "id, text, created, COALESCE(updated, created), pinned"
 
         private fun note(c: Cursor) =
@@ -755,8 +784,8 @@ class ReminderStore private constructor(context: Context) {
     val changes: StateFlow<Int> get() = written.flow
 
     /**
-     * A script ticked or unticked a todo in the `:script` process, which cancels or sets its reminder there
-     * ([TodoStore.ACTION_CHANGED]). The count of writes rises here too, so the Reminders page and card read
+     * A script ticked or unticked a todo in the `:script` process, which cancels or sets its reminder there,
+     * or added a reminder ([TodoStore.ACTION_CHANGED]). The count of writes rises here too, so the Reminders page and card read
      * the list again. LauncherApp calls this in the main process.
      */
     fun changedElsewhere() {

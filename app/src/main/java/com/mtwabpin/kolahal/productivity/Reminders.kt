@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:54]
+// LAST_UPDATED: [2026-12-23 Wed 02:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -16,10 +16,12 @@ import com.mtwabpin.kolahal.data.Quietly
 import com.mtwabpin.kolahal.data.RunOnce
 import com.mtwabpin.kolahal.data.Stores
 import com.mtwabpin.kolahal.notify.Notifier
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
+import java.time.ZoneOffset
 
 /** Schedules `remind` alarms with AlarmManager. They are exact when allowed, otherwise inexact (allowed while idle). */
 object ReminderScheduler {
@@ -182,15 +184,32 @@ object ReminderScheduler {
             if (at <= now) continue
             // At its time here already. Its next time may be one further on, as after a snooze.
             if (Instant.ofEpochMilli(at).atZone(zone).toLocalTime() == time) continue
-            val next = runCatching {
-                Repeat.next(rule, time, LocalDateTime.ofInstant(Instant.ofEpochMilli(now), zone))
-                    .atZone(zone).toInstant().toEpochMilli()
-            }.getOrNull() ?: continue
+            val next = runCatching { inZone(rule, time, at, now, zone) }.getOrNull() ?: continue
             if (next == at) continue
             store.setAt(id, next)
             moved = true
         }
         return moved
+    }
+
+    /**
+     * When a reminder that repeats by [rule] at [time], and was to go off at [at], goes off in [zone]: the next of its
+     * days after [now]. One that was to start on a later day than its next (a plugin's `reminders.add` can say so)
+     * keeps that day. All moments are in milliseconds.
+     *
+     * The zone it was set in isn't kept, but [at] was [time] o'clock there. That gives how far it was from UTC, but
+     * for a whole day: -11 and +13 hours read the same. It is taken as -10:59 to +13:00, which has nearly everybody.
+     */
+    internal fun inZone(rule: String, time: LocalTime, at: Long, now: Long, zone: ZoneId): Long {
+        val utc = Instant.ofEpochMilli(at).atOffset(ZoneOffset.UTC).toLocalTime()
+        val day = 24 * 60
+        val ahead = Math.floorMod(Duration.between(utc, time).toMinutes().toInt() + 11 * 60 - 1, day) - 11 * 60 + 1
+        val old = ZoneOffset.ofTotalSeconds(ahead * 60)
+        val first = LocalDateTime.ofInstant(Instant.ofEpochMilli(at), old)
+        val startsLater = Repeat.next(rule, time, LocalDateTime.ofInstant(Instant.ofEpochMilli(now), old)).isBefore(first)
+        val here = LocalDateTime.ofInstant(Instant.ofEpochMilli(now), zone)
+        val after = if (startsLater) maxOf(here, first.minusNanos(1)) else here
+        return Repeat.next(rule, time, after).atZone(zone).toInstant().toEpochMilli()
     }
 }
 

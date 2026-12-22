@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 23:45]
+// LAST_UPDATED: [2026-12-23 Wed 02:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -1043,6 +1043,25 @@ object ApiExamples {
             """,
         )
         add(
+            "todos.add",
+            lua = """
+            -- @uses add
+            local tomorrow = os.time() + 86400
+            todos.add("Pay the water bill", {
+              due = tomorrow, allDay = true, tags = { "home" },
+            })
+            log("Added", fmt.day(tomorrow))
+            """,
+            js = """
+            // @uses add
+            const tomorrow = Date.now() / 1000 + 86400;
+            todos.add("Pay the water bill", {
+              due: tomorrow, allDay: true, tags: ["home"],
+            });
+            log("Added", fmt.day(tomorrow));
+            """,
+        )
+        add(
             "notes.list",
             lua = """
             -- @uses notes
@@ -1057,6 +1076,21 @@ object ApiExamples {
               const first = n.text.split("\n")[0];
               log(first || "Empty", fmt.day(n.created));
             }
+            """,
+        )
+        add(
+            "notes.add",
+            lua = """
+            -- @uses add
+            local text = "- release is out\n- docs next"
+            notes.add(text, { title = "Standup" })
+            log("Note added")
+            """,
+            js = """
+            // @uses add
+            const text = "- release is out\n- docs next";
+            notes.add(text, { title: "Standup" });
+            log("Note added");
             """,
         )
         add(
@@ -1079,6 +1113,21 @@ object ApiExamples {
               if (r.repeats) at += ", " + r.repeats;
               log(r.text, at);
             }
+            """,
+        )
+        add(
+            "reminders.add",
+            lua = """
+            -- @uses add
+            local at = os.time() + 3600
+            reminders.add("Take the bread out", at)
+            log("Reminder set", fmt.clock(at))
+            """,
+            js = """
+            // @uses add
+            const at = Date.now() / 1000 + 3600;
+            reminders.add("Take the bread out", at);
+            log("Reminder set", fmt.clock(at));
             """,
         )
         add(

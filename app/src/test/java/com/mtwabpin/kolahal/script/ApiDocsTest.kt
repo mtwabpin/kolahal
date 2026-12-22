@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 22:25]
+// LAST_UPDATED: [2026-12-23 Wed 02:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -113,8 +113,11 @@ class ApiDocsTest {
         val lists = setOf(
             "todos.list",
             "todos.setDone",
+            "todos.add",
             "notes.list",
+            "notes.add",
             "reminders.list",
+            "reminders.add",
             "calendar.events",
             "feeds.unread"
         )
@@ -124,7 +127,7 @@ class ApiDocsTest {
 
     /**
      * A call that reads private data says which `@uses` line it needs, in the editor's reference.
-     * The line has the name of the call's namespace, and the editor's check knows the call too.
+     * The line has the name of the call's namespace, or `add` for one that adds, and the editor's check knows the call too.
      */
     @Test
     fun aListCallSaysWhichUsesLineItNeeds() {
@@ -133,10 +136,11 @@ class ApiDocsTest {
             val calls = ApiDocs.all.filter { it.qualifier == ns }
             assertTrue("$ns has no calls", calls.isNotEmpty())
             for (call in calls) {
-                assertTrue("${call.name}: ${call.doc}", call.doc.endsWith("(needs @uses $ns)"))
+                val item = if (call.name.endsWith(".add")) PluginItems.USES else ns
+                assertTrue("${call.name}: ${call.doc}", call.doc.endsWith("(needs @uses $item)"))
                 assertTrue(
                     "the editor doesn't know ${call.name}",
-                    ScriptCheck.NEEDS.getValue(ns).containsMatchIn("${call.name}()")
+                    ScriptCheck.NEEDS.getValue(item).containsMatchIn("${call.name}()")
                 )
                 assertEquals(setOf(ScriptLang.LUA, ScriptLang.JS), call.langs)
             }
@@ -176,6 +180,9 @@ class ApiDocsTest {
         assertListed("log", keys + "actions")
         assertListed("status", listIn("HostApi.kt", "STATUS_OPTIONS"))
         assertListed("schedule.at", listIn("PlannedRuns.kt", "OPTIONS"))
+        assertListed("todos.add", PluginItems.TODO_OPTIONS)
+        assertListed("notes.add", PluginItems.NOTE_OPTIONS)
+        assertListed("reminders.add", PluginItems.REMINDER_OPTIONS)
         assertListed(
             "http.request",
             source("HostApi.kt").flatMap { line -> Regex("\\bopts\\[\"(\\w+)\"]").findAll(line).map { it.groupValues[1] } }.distinct()

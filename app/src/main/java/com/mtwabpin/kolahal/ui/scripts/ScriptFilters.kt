@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 22:38]
+// LAST_UPDATED: [2026-12-23 Wed 02:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -37,6 +37,7 @@ internal val USES_SHORT = mapOf(
     "schedule" to "own schedule",
     "files" to "files",
     "wallpaper" to "wallpaper",
+    "add" to "adding items",
 )
 
 /** Where a script came from. */

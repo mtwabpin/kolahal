@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 23:45]
+// LAST_UPDATED: [2026-12-23 Wed 02:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reference
 
@@ -150,6 +150,7 @@ class ApiExamplesRunTest {
             "clipboard.get", "clipboard.set", "device.dnd", "device.setDnd", "device.work", "device.setWork",
             // Your own lists, access you give, and runs set for later.
             "notifications.recent", "todos.list", "todos.setDone", "notes.list", "reminders.list",
+            "todos.add", "notes.add", "reminders.add",
             "calendar.events", "feeds.unread", "usage.today", "usage.days", "usage.data",
             "usage.unused", "usage.summary", "schedule.at", "schedule.list", "schedule.cancel",
             "files.list", "files.read", "files.write", "files.delete", "files.zip", "db.size", "db.export", "wallpaper.set",

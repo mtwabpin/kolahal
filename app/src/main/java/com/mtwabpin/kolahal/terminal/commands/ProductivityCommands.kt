@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:54]
+// LAST_UPDATED: [2026-12-23 Wed 02:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -23,6 +23,7 @@ import com.mtwabpin.kolahal.productivity.Repeat
 import com.mtwabpin.kolahal.productivity.TimeSpec
 import com.mtwabpin.kolahal.productivity.Todo
 import com.mtwabpin.kolahal.productivity.TodoDue
+import com.mtwabpin.kolahal.productivity.TodoFields
 import com.mtwabpin.kolahal.productivity.TodoStore
 import com.mtwabpin.kolahal.productivity.TodoTags
 import com.mtwabpin.kolahal.productivity.pickRef
@@ -138,9 +139,9 @@ class ProductivityCommands(context: Context, private val ui: TerminalUi) : Comma
                 val now = t.copy(dueDay = due.day, dueTime = due.time, remind = t.remind && due.time != null)
                 todoLine(now, null, info = true)
                 // Its Remind me moved to a time that has passed: say that none goes off. A done one has none.
-                val passed = TodoActions.remindPassed(
-                    TodoActions.fieldsOf(t),
-                    TodoActions.fieldsOf(now),
+                val passed = TodoFields.remindPassed(
+                    TodoFields.fieldsOf(t),
+                    TodoFields.fieldsOf(now),
                     System.currentTimeMillis(),
                     ZoneId.systemDefault(),
                 )

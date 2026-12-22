@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 22:38]
+// LAST_UPDATED: [2026-12-23 Wed 02:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -50,7 +50,7 @@ class ScriptPrivacyTest {
             listOf("notifications", "clipboard", "apps", "work", "todos", "notes", "reminders", "calendar", "feeds", "usage", "termux", "backup", "files"),
             ScriptAccess.PRIVATE.keys.toList(),
         )
-        for (item in listOf("commands", "dnd", "tty", "effects", "schedule", "wallpaper", "notification", ScriptAccess.INTERNET)) {
+        for (item in listOf("commands", "dnd", "tty", "effects", "schedule", "wallpaper", "add", "notification", ScriptAccess.INTERNET)) {
             assertFalse(item, item in ScriptAccess.PRIVATE)
         }
     }

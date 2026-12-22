@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 23:45]
+// LAST_UPDATED: [2026-12-23 Wed 02:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -802,7 +802,7 @@ object ApiDocs {
             ),
         ),
 
-        ApiDoc("todos", "todos", "Your to-do list: list, setDone", kind = NS),
+        ApiDoc("todos", "todos", "Your to-do list: list, setDone, add", kind = NS),
         ApiDoc(
             "todos.list",
             "todos.list() -> [{ id, text, done, pinned, tags, description, due, allDay }]",
@@ -827,7 +827,20 @@ object ApiDocs {
                 f("done", "true for done, false for open"),
             ),
         ),
-        ApiDoc("notes", "notes", "Your notes: list", kind = NS),
+        ApiDoc(
+            "todos.add",
+            "todos.add(text, { description, due, allDay, pinned, tags }?) -> id",
+            "Add a todo. A #tag in the text is a tag. Up to ${PluginItems.MAX} todos, notes and reminders a run. It stops the run when the switch is off (needs @uses add)",
+            fields = listOf(
+                f("text", "The todo, on one line, up to ${PluginItems.MAX_TEXT} characters"),
+                f("description", "More about it, which can have several lines"),
+                f("due", "When it is due, in seconds: that day and time, to the minute"),
+                f("allDay", "With due: true for the day alone, without a time"),
+                f("pinned", "true pins it to the top of the list"),
+                f("tags", "A list of words: work, not #work"),
+            ),
+        ),
+        ApiDoc("notes", "notes", "Your notes: list, add", kind = NS),
         ApiDoc(
             "notes.list",
             "notes.list(n?=10) -> [{ id, text, created, pinned }]",
@@ -840,7 +853,17 @@ object ApiDocs {
                 f("pinned", "true when it is pinned to the top of Notes"),
             ),
         ),
-        ApiDoc("reminders", "reminders", "Your reminders: list", kind = NS),
+        ApiDoc(
+            "notes.add",
+            "notes.add(text, { title, pinned }?) -> id",
+            "Add a note. Up to ${PluginItems.MAX} todos, notes and reminders a run. It stops the run when the switch is off (needs @uses add)",
+            fields = listOf(
+                f("text", "The note, which can have several lines"),
+                f("title", "Its first line, above the text"),
+                f("pinned", "true pins it to the top of Notes"),
+            ),
+        ),
+        ApiDoc("reminders", "reminders", "Your reminders: list, add", kind = NS),
         ApiDoc(
             "reminders.list",
             "reminders.list() -> [{ id, text, at, repeats }]",
@@ -850,6 +873,16 @@ object ApiDocs {
                 f("text", "The reminder"),
                 f("at", "When it goes off, in seconds"),
                 f("repeats", "How it repeats, in words, or nil/null when it doesn't"),
+            ),
+        ),
+        ApiDoc(
+            "reminders.add",
+            "reminders.add(text, time, { repeats }?) -> id",
+            "Set a reminder. Up to ${PluginItems.MAX} todos, notes and reminders a run. It stops the run when the switch is off (needs @uses add)",
+            fields = listOf(
+                f("text", "The reminder, on one line, up to ${PluginItems.MAX_TEXT} characters"),
+                f("time", "When it goes off, in seconds. It must be ahead"),
+                f("repeats", "\"every day\", \"every weekday\", \"every mon,thu\", \"every month 15\", \"every year 3 dec\". The first is the first such day at or after time, at its hour and minute"),
             ),
         ),
         ApiDoc("calendar", "calendar", "The phone's calendar: events", kind = NS),

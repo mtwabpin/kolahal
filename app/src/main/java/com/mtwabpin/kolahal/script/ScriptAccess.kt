@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 22:38]
+// LAST_UPDATED: [2026-12-23 Wed 02:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -30,7 +30,7 @@ import com.mtwabpin.kolahal.data.Stores
  * - Each `@on` event: on unless switched off.
  * When an item is off, the script gets an empty answer where that is honest (no apps, no
  * notifications, no clipboard, no todos, notes, reminders, events or feed items). Where it isn't
- * honest (the internet, Termux, a screen of its own, its files, the wallpaper), the run stops.
+ * honest (the internet, Termux, a screen of its own, its files, the wallpaper, adding an item), the run stops.
  * Posting notifications has its own switch ([com.mtwabpin.kolahal.data.Script.notify]). It is shown
  * for a script that calls `notify` ([ScriptMeta.postsNotifications]).
  */
@@ -94,6 +94,7 @@ object ScriptAccess {
         PlannedRuns.USES -> "Choose when it runs"
         PluginFolders.USES -> "A folder for its files"
         PluginWallpaper.USES -> "Change your wallpaper"
+        PluginItems.USES -> "Add todos, notes and reminders"
         else -> "Runs on $item"
     }
 
@@ -120,6 +121,7 @@ object ScriptAccess {
         PlannedRuns.USES -> "Sets its own next runs, such as 10 minutes before a match; when off, those waiting are cancelled and it can't set any"
         PluginFolders.USES -> "Saves, reads and deletes files in one folder you pick; when off, a run that needs it stops"
         PluginWallpaper.USES -> "Sets a picture as the wallpaper of the home screen, the lock screen or both, which Android can't undo; when off, a run that asks for it stops"
+        PluginItems.USES -> "Adds todos, notes and reminders, and can't read, change or delete those you have; when off, a run that adds one stops"
         else -> "Runs when this happens (@on $item)"
     }
 
@@ -280,6 +282,7 @@ object ScriptAccess {
         "effects" to "Plays a shader over home; reads nothing",
         PlannedRuns.USES to "Sets when it runs next; the event carries only what it set itself",
         PluginWallpaper.USES to "Sets a picture as the wallpaper; it can't read the one you have",
+        PluginItems.USES to "Adds todos, notes and reminders; it gets the new one's id and reads none",
         "unlock" to "Starts a run when you unlock the phone; the event carries nothing",
         "charger" to "Starts a run on charging; the event carries the battery level",
         "unplug" to "Starts a run when unplugged; the event carries the battery level",
