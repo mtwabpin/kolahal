@@ -1,5 +1,5 @@
 # Kolahal's details in its F-Droid repository. The description is put together by
-# tools/fdroid-repo.sh: the Play listing's (docs/release/google-play.org), then full-build.txt.
+# tools/fdroid-repo.sh: full-build.txt, then the Play listing's (docs/release/google-play.org).
 Categories:
   - System
   - Theming

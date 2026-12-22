@@ -33,11 +33,16 @@ to carry the F-Droid files too.
 | Part                                         | From                                                                                                   |
 |----------------------------------------------+--------------------------------------------------------------------------------------------------------|
 | name, summary, links, license, categories    | =fdroid/com.mtwabpin.kolahal.yml=                                                                      |
-| description                                  | the Play listing's full description ([[file:google-play.org][google-play.org]] → Store listing text), then =fdroid/full-build.txt= |
+| description                                  | =fdroid/full-build.txt=, then the Play listing's full description ([[file:google-play.org][google-play.org]] → Store listing text) |
 | What's new                                   | the newest release's =notes/X.Y.Z-play.txt=                                                            |
 | icon                                         | =graphics/icon.svg=, as on Play                                                                        |
 | screenshots                                  | eight of the website's (=site/src/assets/shots/=): Play's are made by =tools/play-graphics.sh=, outside git |
 | the repository's name, description and icon  | =fdroid/config.yml=, and the same icon                                                                 |
+
+fdroidserver cuts a description at 4000 characters and says nothing, and Play's has almost that many.
+So the full build's part comes first, and =tools/fdroid-repo.sh= leaves out a few of Play's lines (it
+names them) and stops when the whole is still over 4000. A longer =full-build.txt= needs another line
+left out there.
 
 * The repo key
 

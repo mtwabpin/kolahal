@@ -1,4 +1,3 @@
 THE FULL BUILD
-• This repository has Kolahal's full build, the same APKs as on GitHub.
-• It shows calls in the log, finds people in your contacts, and has the Assistant, where you chat with Claude, Gemini or ChatGPT using your own API key. The Play build leaves these out.
-• Installs from here, GitHub and Google Play share one signing key, so each can update the others. An update from here turns a Play install into the full build.
+• The same APKs as on GitHub, with what the Play build leaves out: calls in the log, people found in your contacts, and the Assistant, where you chat with Claude, Gemini or ChatGPT using your own API key.
+• Installs from here, GitHub and Google Play can update each other. An update from here turns a Play install into the full build.

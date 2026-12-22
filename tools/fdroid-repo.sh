@@ -6,7 +6,7 @@
 # <folder> must hold keystore.p12, the repo key (tools/make-fdroid-key.sh), and
 # FDROID_KEYSTORE_PASSWORD must be its password. When it is done, <folder>/repo is the repository,
 # ready to publish. The F-Droid workflow (.github/workflows/fdroid.yml) runs it after each release.
-# It needs fdroidserver, apksigner (or APKSIGNER, its path), rsvg-convert, git with the release tags,
+# It needs fdroidserver, jq, apksigner (or APKSIGNER, its path), rsvg-convert, git with the release tags,
 # and gh, logged in or with GH_TOKEN. RELEASE_CERT_SHA256 is the release key's fingerprint.
 # docs/release/fdroid.org has the rest.
 set -euo pipefail
@@ -35,19 +35,32 @@ rsvg-convert -w 512 -h 512 "$root/docs/release/graphics/icon.svg" -o "$out/icon.
 cp "$out/icon.png" "$out/repo/icons/icon.png"
 cp "$out/icon.png" "$listing/images/icon.png"
 
-# The listing: the app's details, the Play listing's full description, then what the full build
-# adds. The screenshots are the website's: Play's are made by tools/play-graphics.sh, outside git.
+# The listing: the app's details, what the full build adds, then the Play listing's full
+# description. The screenshots are the website's: Play's are made by tools/play-graphics.sh,
+# outside git.
 cp "$root/fdroid/$app.yml" "$out/metadata/$app.yml"
 awk '/^Full description:/ { f = 1; next }
      f && /^#\+begin_example/ { p = 1; next }
      p && /^#\+end_example/ { exit }
-     p' "$root/docs/release/google-play.org" > "$listing/full_description.txt"
-if ! grep -q '^Kolahal is' "$listing/full_description.txt"; then
+     p' "$root/docs/release/google-play.org" > "$out/play.txt"
+if ! grep -q '^Kolahal is' "$out/play.txt"; then
     echo "No full description found in docs/release/google-play.org." >&2
     exit 1
 fi
-printf '\n' >> "$listing/full_description.txt"
-cat "$root/fdroid/full-build.txt" >> "$listing/full_description.txt"
+# fdroid cuts a description at 4000 characters without a word, and Play's fills them. These lines of
+# Play's make room for the full build's part: the contact picker is the Play build's way, F-Droid
+# shows the links itself, and the other three are details.
+play=$(grep -v -e '^• Call and text people by name: pick them once' -e '^The guide: ' -e '^The source code: ' \
+    -e '^• Off by default: a word in a notification' \
+    -e '^• Each widget has its size' -e '^• Settings that show your home screen' "$out/play.txt")
+rm "$out/play.txt"
+{ cat "$root/fdroid/full-build.txt"; printf '\n%s\n' "$play"; } > "$listing/full_description.txt"
+length=$(jq -Rrs length "$listing/full_description.txt")
+if [ "$length" -gt 4000 ]; then
+    echo "The F-Droid description has $length characters, and fdroid keeps 4000. Shorten" >&2
+    echo "fdroid/full-build.txt, or leave out more of Play's lines in tools/fdroid-repo.sh." >&2
+    exit 1
+fi
 n=1
 for shot in hero/pond-dark typing/home selector/slide log/answers widget-options/arrange-pages \
     access/switches shaders/candle tty/home; do
