@@ -267,18 +267,24 @@ float4 twig(float2 q, float2 a, float2 m, float2 b, float wa, float wb, float px
 
 // How far d, from a mass's middle, is outside a mass of blossom about r across from its middle (less than 0 inside):
 // a middle circle and seven lobes around it, uneven in size and place, joined with soft seams that make its scallops.
-// seed makes each one's lobes its own. It reaches about r from its middle, never past 1.03 r.
-float lobes(float2 d, float r, float seed) {
+// seed makes each one's lobes its own. It reaches about r from its middle, never past 1.03 r. Farther in than enough
+// the exact distance makes no difference: a lobe only makes it smaller, so the rest is left out there.
+float lobes(float2 d, float r, float seed, float enough) {
     float k = 0.05 * r;
     float s = length(d - float2(0.0, 0.06 * r)) - 0.52 * r;
+    if (s < -enough) return s;
+    // Where the pixel lies around the middle, in turns. Only the lobes within a quarter turn of it can reach it.
+    float way = atan(d.y / 0.9, d.x) / 6.2832 - seed;
     for (int j = 0; j < 7; j++) {
         float fj = float(j);
+        if (abs(fract(fj / 7.0 - way + 0.5) - 0.5) > 0.25) continue;
         float a = 6.2832 * (seed + fj / 7.0) + 0.6 * (hash(seed * 17.0 + fj) - 0.5);
         float2 at = float2(cos(a), 0.9 * sin(a)) * r * (0.50 + 0.12 * hash(seed * 23.0 + fj + 3.0));
         float e = length(d - at) - r * (0.30 + 0.10 * hash(seed * 29.0 + fj + 7.0));
         // A smooth minimum: where two lobes meet, the seam between them is filled in a little.
         float g = clamp(0.5 + 0.5 * (e - s) / k, 0.0, 1.0);
         s = mix(e, s, g) - k * g * (1.0 - g);
+        if (s < -enough) return s;
     }
     return s;
 }
@@ -289,7 +295,7 @@ float lobes(float2 d, float r, float seed) {
 float4 mass(float2 q, float2 c, float r, float seed, float pxd, float3 pale, float3 deep) {
     float2 d = q - c;
     if (dot(d, d) > (1.03 * r + pxd) * (1.03 * r + pxd)) return float4(0.0);
-    float edge = lobes(d, r, seed);
+    float edge = lobes(d, r, seed, max(0.16 * r, 0.5 * pxd));
     float cover = clamp(0.5 - edge / pxd, 0.0, 1.0);
     if (cover <= 0.0) return float4(0.0);
     float along = dot(d, LIGHT) / r;
@@ -298,7 +304,7 @@ float4 mass(float2 q, float2 c, float r, float seed, float pxd, float3 pale, flo
     if (r > 18.0) {
         float ri = 0.52 * r;
         float2 e = d - LIGHT * 0.18 * r;
-        float inner = clamp(0.5 - lobes(e, ri, seed + 0.37) / (pxd + 0.04 * r), 0.0, 1.0);
+        float inner = clamp(0.5 - lobes(e, ri, seed + 0.37, 0.5 * (pxd + 0.04 * r)) / (pxd + 0.04 * r), 0.0, 1.0);
         if (inner > 0.0) color = mix(color, mix(mix(deep, pale, 0.5), pale, clamp(0.5 + 0.6 * dot(e, LIGHT) / ri, 0.0, 1.0)), inner);
     }
     return float4(color, cover);
@@ -419,14 +425,15 @@ half4 main(float2 xy) {
     float3 color = float3(bg.rgb);
     if (under < 1.0) {
         // The branch, in its own frame, pinned to the top right corner and measured in screen heights. It shrinks
-        // only where the screen is narrower than the frame. A pixel outside its box has none of it.
+        // only where the screen is narrower than the frame. A pixel outside its box has none of it, and neither has
+        // one in the box's lower right or upper left corner, which the branch leaves empty.
         float fit = min(1.0, resolution.x / resolution.y / 0.462);
         float pxd = 844.0 / (resolution.y * fit);
         float2 q = float2(390.0 - (resolution.x - xy.x) * pxd, xy.y * pxd);
         float4 onBranch = float4(0.0);
         // How much of the pixel is the sun's or the moon's disc, with nothing in front of it.
         float sunFace = 0.0;
-        if (q.y < 275.0 && q.x > 18.0) onBranch = branch(q, pxd, w);
+        if (q.y < 275.0 && q.x > 18.0 && (q.x < 182.0 || q.y < 180.0) && (q.x > 118.0 || q.y > 150.0)) onBranch = branch(q, pxd, w);
 
         if (onBranch.a < 1.0) {
             float3 hz = hazeColor(w);
