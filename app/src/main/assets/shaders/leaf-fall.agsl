@@ -30,7 +30,7 @@ uniform float amount;
 uniform float fade;
 
 // How much darker the vein is, and how far the two halves of a leaf differ.
-const float VEIN = 0.28;
+const float VEIN = 0.42;
 const float HALVES = 0.16;
 
 // A number from 0 to 1 that looks random for each p (Dave Hoskins' hash without sine).
@@ -116,9 +116,9 @@ half4 main(float2 xy) {
             float turn = -mod(1.5 * time, 6.2832) - 6.2832 * fract(r2 * 5.0 + r3);
             float2 q = float2(off.x * cos(turn) - off.y * sin(turn), off.x * sin(turn) + off.y * cos(turn));
             float u = q.x / 3.0;
-            float taper = 1.0 - 0.25 * u;
+            float taper = 1.0 - 0.4 * u;
             float wide = 1.5 * (1.0 - u * u) * taper;
-            float lean = 0.5 * (-2.0 * u * taper - 0.25 * (1.0 - u * u));
+            float lean = 0.5 * (-2.0 * u * taper - 0.4 * (1.0 - u * u));
             float d = (abs(q.y) - wide) / sqrt(1.0 + lean * lean);
             // The stem, 0.8 past the wide end.
             d = min(d, max(abs(q.x + 3.3) - 0.5, abs(q.y) - 0.2));

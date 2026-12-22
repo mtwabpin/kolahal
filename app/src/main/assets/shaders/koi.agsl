@@ -5,7 +5,6 @@
 // @param speed 0.0..2.0 = 1.0 Speed
 // @animated
 // @fps 20
-// @still 12
 //
 // A pond from straight above. rest is how many minutes the phone was left alone before the last unlock. After a
 // short while one shy koi is out, clearest near the lily pads; after some hours a second is up with it, and after a

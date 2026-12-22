@@ -3,15 +3,17 @@
 // @suits dark good, light fair, wallpaper fair
 // @animated
 // @fps 20
+// @param shift 0.0..1.0 = 0.5 Color change
 //
 // Three curtains in the theme's green, blue and accent, each a band that folds and drifts. Each has a
-// brighter hem and turns to another of the theme's colors toward its top, as the real ones do. They
-// only show where the page does, so text stays as it is.
+// brighter hem and turns to another of the theme's colors toward its top, as the real ones do. Color
+// change is how much of both: at 0, each keeps one color. They only show where the page does, so text stays as it is.
 
 uniform shader content;
 uniform float2 resolution;
 uniform float time;
 uniform float dark;
+uniform float shift;
 layout(color) uniform half4 bg;
 layout(color) uniform half4 surface;
 layout(color) uniform half4 accent;
@@ -19,10 +21,9 @@ layout(color) uniform half4 good;
 layout(color) uniform half4 info;
 layout(color) uniform half4 link;
 
-// How far a curtain's color turns at its top, by what height that is done, and how much brighter its hem is.
-const float TURN = 0.85;
-const float TURNED = 0.65;
-const float HEM = 0.25;
+// By what height a curtain's color has turned, and how much brighter its hem is at 1.
+const float TURNED = 0.45;
+const float HEM = 0.5;
 
 // A number from 0 to 1 that looks random for each n (Dave Hoskins' hash without sine).
 float hash(float n) {
@@ -59,11 +60,11 @@ float2 curtain(float2 p, float base, float height, float seed, float t) {
     // Well below its edge a curtain has no light.
     if (up <= -0.16) return float2(0.0);
     float band = smoothstep(-0.16, 0.02, up) * exp(-2.6 * max(up, 0.0));
-    band *= 1.0 + HEM * (1.0 - smoothstep(0.02, 0.16, up));
+    band *= 1.0 + HEM * shift * (1.0 - smoothstep(0.02, 0.16, up));
     // Thin rays that drift sideways with the folds.
     float ray = 0.55 + 0.45 * rays(p.x * 46.0 + 3.0 * sin(p.x * 4.0 + t * 0.15 + seed) + seed * 7.0);
     // The whole curtain breathes.
-    return float2(band * ray * (0.75 + 0.25 * sin(t * 0.17 + seed * 1.7)), TURN * smoothstep(0.0, TURNED, up));
+    return float2(band * ray * (0.75 + 0.25 * sin(t * 0.17 + seed * 1.7)), shift * smoothstep(0.0, TURNED, up));
 }
 
 half4 main(float2 xy) {

@@ -78,8 +78,8 @@ nothing while the screen is still.
 | `graph` | squared paper behind the text |
 | `foil` | plain text stamped in foil: bands of the theme's colors that slide with your finger and as the phone leans |
 | `lamp` | a soft pool of light where you last touched, and the rest of the page a little dimmer |
-| `dusk` | a sky behind the text that follows the phone's clock: night, dawn, daylight and dusk |
-| `frost` | ice grows in from the edges and corners, and melts under your finger. The amount of ice can be changed |
+| `dusk` | a sky behind the text that follows the phone's clock: night, dawn, daylight and dusk, with a few stars at night on a dark theme. The stars can be changed |
+| `frost` | ice grows in from the edges and corners, and melts under your finger. The amount of ice, and how bright its needles are, can be changed |
 | `mountains` | flat mountain ridges in mist, after woodblock prints. They breathe slowly, follow the hour, and shift a little as the phone leans. The number of birds can be changed. It moves |
 | `pond` | a still pond under far hills, after woodblock prints, with rings of rain and a path of light. It follows the hour. The number of birds can be changed. It moves |
 | `dunes` | a long dune after woodblock prints, with ranges of dunes and far mesas behind it, and a caravan that climbs it once an hour. It follows the hour, and a wider screen shows more of the desert. The number of camels can be changed. It stands still, drawn again once a minute |
@@ -89,7 +89,7 @@ nothing while the screen is still.
 | `flurries` | small, crisp flakes fall and wander slowly behind the text, and dim with the hour. With a photo you pick, they fall over the photo. Their amount, and how much the photo fades, can be changed. It moves |
 | `leaf-fall` | a few orange, gold and rust leaves turn as they drift down, and dim with the hour. With a photo you pick, they fall over the photo. Their number, and how much the photo fades, can be changed. It moves |
 | `cherry-fall` | cherry blossom petals and a few whole flowers turn as they drift down, fallen ones lie gathered along the bottom, and they dim with the hour. With a photo you pick, they fall over the photo. The number of petals, the height of the fallen ones and how much the photo fades can be changed. It moves |
-| `aurora` | curtains of northern lights in the top of the screen, behind the text. It moves |
+| `aurora` | curtains of northern lights in the top of the screen, behind the text, each changing color toward its top. How much can be changed. It moves |
 | `night` | stars that twinkle slowly and shift a little as the phone leans, and a meteor now and then; on a light theme, an engraved star chart. Their number can be changed. It moves |
 | `fireflies` | small lights wander behind the text, and a touch draws them near; on a light theme, soft motes in the sun. Their number can be changed. It moves |
 | `meadow` | a meadow of tall grass under low hills and a line of trees, at dusk, with fireflies that rise from the grass and glow on and off; on a light theme it is morning, and seeds drift in the sun. It moves |
@@ -103,7 +103,7 @@ nothing while the screen is still.
 | `clockwork` | a clockmaker's bench seen from above: a brass gear train, geared as a real clock's, ticks once a second. A hand on the largest wheel points at the hour, and one on the smallest at the seconds. The mainspring is wound as tight as the battery is full. It moves |
 | `koi` | koi seen from above among lily pads and a lotus bud: one shy fish after a short while away from the phone, three in open water after a night. It follows the hour. The speed can be changed. It moves |
 | `mandala` | a temple mandala, turning slowly behind the text: a red bindu, a yantra of nine triangles loosely after the Sri Yantra, a small lotus, a ring of beads, a large lotus of two layers and filigree, each ring turning its own way, before a larger silhouette of itself. The speed, its place from top to bottom, the glow, the detail, how much color the petals have and the silhouette's size can be changed; its colors follow the theme or are one of four fixed sets (`temple`, `rangoli`, `diya`, `haldi`), or come from a photo you pick, which wins over both. It moves |
-| `contour` | the contour lines of a map, slowly changing; a touch raises a hill. It moves |
+| `contour` | the contour lines of a map, slowly changing; a touch raises a hill. The shading on the hills can be changed. It moves |
 | `hearts` | a [one-off](#one-off-shaders): hearts rise from the bottom of the screen, sway and fade. Their number and the [style of the heart](#the-hearts-style) can be changed. It can play [over other apps](#over-other-apps) |
 | `hearts-fountain` | a [one-off](#one-off-shaders): hearts burst from one point at the bottom, fan up and out, slow under gravity and fade near the top of their arcs. Their number and the [style of the heart](#the-hearts-style) can be changed. It can play [over other apps](#over-other-apps) |
 | `hearts-falling` | a [one-off](#one-off-shaders): hearts drift down from the top like petals, swaying and turning, in three depths. Their number and the [style of the heart](#the-hearts-style) can be changed. It can play [over other apps](#over-other-apps) |

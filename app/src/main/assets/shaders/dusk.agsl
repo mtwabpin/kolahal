@@ -1,15 +1,17 @@
 // @name Dusk
 // @description A sky behind the text that follows the day: night, dawn, daylight and dusk
 // @suits dark good, light good, wallpaper fair
+// @param stars 0.0..1.5 = 1.0 Stars
 //
 // The sky only shows where the page does. It reads the phone's time once a minute; the sun rises at
 // six and sets at six in the evening, whatever the season. On a dark theme a few small stars come out
-// once it is well down.
+// once it is well down: how many and how bright can be changed, and at 0 there are none.
 
 uniform shader content;
 uniform float2 resolution;
 uniform float4 date;
 uniform float dark;
+uniform float stars;
 layout(color) uniform half4 bg;
 layout(color) uniform half4 surface;
 layout(color) uniform half4 info;
@@ -17,9 +19,9 @@ layout(color) uniform half4 link;
 layout(color) uniform half4 warn;
 layout(color) uniform half4 error;
 
-// The brightest a star gets, and the share of the squares that have none.
+// The brightest a star gets, and the share of the squares that have one, at 1.
 const float STARS = 0.45;
-const float EMPTY = 0.80;
+const float FULL = 0.20;
 
 // A number from 0 to 1 that looks random for each p (Dave Hoskins' hash without sine).
 float hash(float2 p) {
@@ -78,11 +80,12 @@ half4 main(float2 xy) {
         float2 at = xy / (min(resolution.x, resolution.y) * 0.052);
         float2 id = floor(at);
         float s = hash(id);
-        if (s >= EMPTY) {
+        float full = FULL * stars;
+        if (s > 1.0 - full) {
             float2 off = fract(at) - (0.2 + 0.6 * float2(hash(id + 7.1), hash(id + 3.7)));
-            float own = (s - EMPTY) / (1.0 - EMPTY);
+            float own = (s - 1.0 + full) / max(full, 0.001);
             float star = 1.0 - smoothstep(0.012, 0.034 + 0.022 * own, length(off));
-            star *= STARS * (0.45 + 0.55 * own) * smoothstep(0.1, 0.5, -sun) * (1.0 - smoothstep(0.45, 1.0, toward)) * open;
+            star *= STARS * (0.5 + 0.5 * stars) * (0.45 + 0.55 * own) * smoothstep(0.1, 0.5, -sun) * (1.0 - smoothstep(0.45, 1.0, toward)) * open;
             page = page * (1.0 - star) + float4(mix(high, float3(1.0), 0.7) * star, star);
         }
     }

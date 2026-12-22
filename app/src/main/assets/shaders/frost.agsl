@@ -2,11 +2,13 @@
 // @description Ice grows in from the edges and corners of the screen. It melts under your finger
 // @suits dark good, light good, wallpaper good
 // @param amount 0.0..2.0 = 1.0 Amount of ice
+// @param veins 0.0..1.5 = 1.0 Veins
 //
 // Its needles are thin bright veins with finer ones branching off to both sides.
 // The middle of the screen stays clear. Under the ice the page is tinted and text is bent by a
 // fifth of a cell at most, so it stays readable and a tap lands on what it shows. The amount is
-// how far in the ice reaches: at 2, twice as far; at 0, there is none.
+// how far in the ice reaches: at 2, twice as far; at 0, there is none. Veins is how
+// bright the needles and their branches are: at 0, plain ice.
 
 uniform shader content;
 uniform float2 resolution;
@@ -15,11 +17,12 @@ uniform float2 touch;
 uniform float pressed;
 uniform float dark;
 uniform float amount;
+uniform float veins;
 layout(color) uniform half4 bg;
 layout(color) uniform half4 surface;
 layout(color) uniform half4 info;
 
-// How bright the veins are, and how far the branches lean from the needle (0.577 is 30 degrees).
+// How bright the veins are at 1, and how far the branches lean from the needle (0.577 is 30 degrees).
 const float VEINS = 0.24;
 const float LEAN = 0.577;
 
@@ -90,7 +93,7 @@ half4 main(float2 xy) {
     // White frost on a dark theme, a blue-grey one on a light theme, where white would not show.
     float3 frost = mix(mix(float3(info.rgb), float3(0.35, 0.45, 0.60), 0.5), mix(float3(info.rgb), float3(1.0), 0.75), dark);
     float vein = ice * max(needle, 0.6 * fine);
-    float cover = ice * mix(0.10, 0.12, dark) + vein * VEINS * mix(0.8, 1.0, dark) + crystal * mix(0.18, 0.20, dark) + glint * 0.4 * dark;
+    float cover = ice * mix(0.10, 0.12, dark) + vein * VEINS * veins * mix(0.8, 1.0, dark) + crystal * mix(0.18, 0.20, dark) + glint * 0.4 * dark;
 
     // Not over text: a pixel that differs from the page is text or a line.
     float d = min(length(here.rgb - float3(bg.rgb) * here.a), length(here.rgb - float3(surface.rgb) * here.a));
