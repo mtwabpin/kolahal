@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 22:38]
+// LAST_UPDATED: [2026-12-22 Tue 13:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -237,8 +237,8 @@ private const val SEEK_HOLD_MS = 3_000L
  * - With nothing playing ([WidgetSpec.Media.lastPlayed]): "Last played" over the last track, and
  *   Play alone, which hands `resume` over. A large card has Play with its word, at the start.
  * - The three buttons hand `prev`, `toggle` and `next` to [onTap]. A tap elsewhere is the card's.
- * - The position moves every second only while something plays, its length is known and the page
- *   is in view. While something plays, the bar is a wave that moves on every frame while the card is
+ * - The position moves every second only while something plays and the page is in view. Split and
+ *   Shape show it for a stream with no known length too; the others have no bar then, and no times. While something plays, the bar is a wave that moves on every frame while the card is
  *   seen ([LevelBar]); paused, it is flat.
  * - Tonal: play or pause in the card's color, the other two on the look's tile.
  * - Split and Shape have layouts of their own ([SplitMedia], [ShapeMedia]).
@@ -944,7 +944,8 @@ private fun SplitMedia(
         if (LocalOverArt.current) artScrim(looks.tile, box) else SolidColor(looks.tile)
     val title = WidgetWords.mediaTitle(spec)
     val line = WidgetWords.mediaLine(spec)
-    val now = rememberMillis(seconds = spec.playing && spec.duration > 0)
+    // The position ticks for a stream with no known length too ([MediaPositionOf]).
+    val now = rememberMillis(seconds = spec.playing)
     val seek = rememberSeek(spec, onTap)
     val step by remember(spec) {
         derivedStateOf {
@@ -1225,7 +1226,8 @@ private fun ShapeMedia(
         }
         val title = WidgetWords.mediaTitle(spec)
         val line = WidgetWords.mediaLine(spec)
-        val now = rememberMillis(seconds = spec.playing && spec.duration > 0)
+        // The position ticks for a stream with no known length too ([MediaPositionOf]).
+        val now = rememberMillis(seconds = spec.playing)
         val seek = rememberSeek(spec, onTap)
         val step by remember(spec) {
             derivedStateOf {

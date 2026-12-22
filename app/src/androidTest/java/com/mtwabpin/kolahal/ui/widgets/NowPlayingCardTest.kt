@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:54]
+// LAST_UPDATED: [2026-12-22 Tue 13:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -238,6 +238,36 @@ class NowPlayingCardTest {
         }
         compose.waitForNode(inCard and hasText("Gymnopédie No. 1"))
         compose.onAllNodes(seekBar).assertCountEquals(0)
+    }
+
+    /** A radio stream has no length, so no bar: Split and Shape still count its position each second. */
+    @Test
+    fun aStreamsPositionMovesEachSecond() {
+        val position = SemanticsMatcher("a position") { node ->
+            node.config.getOrNull(SemanticsProperties.Text)?.any { Regex("\\d+:\\d\\d").matches(it.text) } == true
+        }
+        playing.value = track(canSeek = false).copy(state = PlaybackState.STATE_PLAYING, position = 5_000, duration = 0)
+        look = WidgetLook.SPLIT
+        compose.setContent {
+            KolahalTheme {
+                GuiTheme {
+                    CompositionLocalProvider(LocalWidgetLook provides look, LocalWidgetsShown provides true) {
+                        Box(Modifier.width(size.first)) { OwnWidget(WidgetSource.MEDIA, size.second, actions, feed) }
+                    }
+                }
+            }
+        }
+        fun shown() = compose.onAllNodes(inCard and position, useUnmergedTree = true).fetchSemanticsNodes()
+            .flatMap { it.config[SemanticsProperties.Text] }.map { it.text }.toSet()
+        for (l in listOf(WidgetLook.SPLIT, WidgetLook.SHAPE)) {
+            compose.runOnIdle { look = l }
+            // Three positions: a minute's tick alone can bring only a second one.
+            val seen = mutableSetOf<String>()
+            compose.waitFor("${l.id} shows only $seen", ms = 10_000) {
+                seen += shown()
+                seen.size >= 3
+            }
+        }
     }
 
     /** A drag that starts on the bar moves the track, and the page stays. One that starts beside it turns the page. */
