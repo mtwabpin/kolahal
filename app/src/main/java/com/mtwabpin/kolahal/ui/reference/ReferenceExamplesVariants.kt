@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:47]
+// LAST_UPDATED: [2026-12-22 Tue 17:58]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reference
 
@@ -1544,6 +1544,42 @@ internal object ReferenceExamplesVariants {
             )
         },
         Widget(
+            "countdown-since", WidgetKind.COUNTDOWN, WidgetSize.S2X1, "Countdown",
+            lua = """
+            -- An hour before this hour.
+            local start = os.time() // 3600 * 3600 - 3600
+
+            widget.show{
+              kind = "countdown",
+              title = "Client work",
+              label = "On this task",
+              style = "clock",
+              since = start,
+            }
+            """,
+            js = """
+            // An hour before this hour.
+            const start = Math.floor(Date.now() / 3600000) * 3600 - 3600;
+
+            widget.show({
+              kind: "countdown",
+              title: "Client work",
+              label: "On this task",
+              style: "clock",
+              since: start,
+            });
+            """,
+            of = "countdown", variant = "Counting up",
+        ) { now, _ ->
+            WidgetSpec.Countdown(
+                WidgetBase(title = "Client work"),
+                to = now / 3600 * 3600 - 3600,
+                label = "On this task",
+                style = "clock",
+                up = true,
+            )
+        },
+        Widget(
             "countdown-dots", WidgetKind.COUNTDOWN, WidgetSize.S2X1, "Countdown",
             lua = """
             -- 26 days to go, from a trip booked
@@ -2725,6 +2761,120 @@ internal object ReferenceExamplesVariants {
                     WidgetSpec.Phase(0.5f, waxing = false, at = on(10, 9, 0)),
                     WidgetSpec.Phase(0f, waxing = false, at = on(17, 22, 0)),
                 ),
+            )
+        },
+        Widget(
+            "deck-words", WidgetKind.DECK, WidgetSize.S4X1, "Deck",
+            lua = """
+            widget.show{
+              kind = "deck",
+              title = "Portuguese",
+              items = {
+                {
+                  title = "a janela",
+                  back = "the window",
+                },
+                {
+                  title = "a chave",
+                  back = "the key",
+                },
+                {
+                  title = "o comboio",
+                  text = "In Brazil: o trem",
+                  back = "the train",
+                },
+              },
+            }
+            """,
+            js = """
+            widget.show({
+              kind: "deck",
+              title: "Portuguese",
+              items: [
+                {
+                  title: "a janela",
+                  back: "the window",
+                },
+                {
+                  title: "a chave",
+                  back: "the key",
+                },
+                {
+                  title: "o comboio",
+                  text: "In Brazil: o trem",
+                  back: "the train",
+                },
+              ],
+            });
+            """,
+            of = "deck", variant = "With a back",
+        ) { _, _ ->
+            WidgetSpec.Deck(
+                WidgetBase(title = "Portuguese"),
+                listOf(
+                    WidgetSpec.DeckCard("a janela", back = "the window"),
+                    WidgetSpec.DeckCard("a chave", back = "the key"),
+                    WidgetSpec.DeckCard("o comboio", "In Brazil: o trem", "the train"),
+                ),
+            )
+        },
+        Widget(
+            "code-barcode", WidgetKind.CODE, WidgetSize.S2X2, "Code",
+            lua = """
+            widget.show{
+              kind = "code",
+              title = "Library card",
+              format = "ean13",
+              value = "4006381333931",
+            }
+            """,
+            js = """
+            widget.show({
+              kind: "code",
+              title: "Library card",
+              format: "ean13",
+              value: "4006381333931",
+            });
+            """,
+            of = "code", variant = "A barcode",
+        ) { _, _ ->
+            WidgetSpec.Code(WidgetBase(title = "Library card"), "4006381333931", format = "ean13")
+        },
+        Widget(
+            "trip-parcel", WidgetKind.TRIP, WidgetSize.S4X2, "Trip",
+            lua = """
+            widget.show{
+              kind = "trip",
+              title = "Parcel",
+              icon = "parcel",
+              from = { name = "Porto" },
+              to = { name = "Home" },
+              progress = 0.8,
+              left = "3 stops away",
+              status = "Out for delivery",
+            }
+            """,
+            js = """
+            widget.show({
+              kind: "trip",
+              title: "Parcel",
+              icon: "parcel",
+              from: { name: "Porto" },
+              to: { name: "Home" },
+              progress: 0.8,
+              left: "3 stops away",
+              status: "Out for delivery",
+            });
+            """,
+            of = "trip", variant = "A parcel, by its progress",
+        ) { _, _ ->
+            WidgetSpec.Trip(
+                WidgetBase(title = "Parcel", icon = "parcel"),
+                from = WidgetSpec.Stop("Porto"),
+                to = WidgetSpec.Stop("Home"),
+                progress = 0.8f,
+                left = "3 stops away",
+                status = "Out for delivery",
             )
         },
     )

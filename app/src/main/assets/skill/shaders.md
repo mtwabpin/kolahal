@@ -34,10 +34,7 @@ Comments at the top, all optional:
 | `// @fps 10` | Frames a second when animated, 1 to 30, for slow scenes. |
 | `// @settles 4` | Seconds a touch changes it, 0.5 to 60 (60). One whose only clock is `touchAge` stops after that until the next touch. |
 | `// @once 3` | A one-off: plays for this many seconds (1 to 10) over the shader that is on, then goes. Start and end with nothing. |
-| `// @author …` | Who made it. |
-| `// @version 1.0` | Its version. |
-| `// @license MIT` | Its license. |
-| `// @tags glow, rain` | Search words. |
+| `// @author …`, `// @version 1.0`, `// @license MIT`, `// @tags glow, rain` | Who made it; search words. |
 | `// @requires 0.5.17` | The oldest Kolahal it works with. |
 | `// @image photo Photo` | An optional photo (a last word `required`: it must have one): `uniform shader photo;`, `uniform float2 photoSize;` (0, 0: none); `@requires 1.4.0`. |
 
@@ -81,27 +78,7 @@ uniform float shape;
 - `@param <name> <min>..<max> = <default> <title>`: a slider; with no decimal point in it (`1..8 = 3`), whole numbers. The default must be in the range.
 - `@param <name> a|b|c = a <title>`: 2 to 8 words (letters, digits, `-`), shown as buttons; the uniform gets the word's place, 0 for the first.
 - Each needs `uniform float <name>;`. Up to 24 parameters (over 8: `@requires 1.3.0`); a name can't be a uniform Kolahal sets.
-- People change them in its details or with `shader set <name> <param> <value>`.
-- **Following a value**: end the line with `@follow <value>` (or a formula such as `@follow battery / 20`), and the parameter follows it until the user picks another. A number from Kolahal is spread over the range (a full battery is `max`); a formula's result is the value itself, kept in the range.
-
-| Value | What it is |
-| --- | --- |
-| `battery` | 0 to 100 |
-| `charging` | 0, or 1 while plugged in |
-| `day` | time in hours, 0 to 24 |
-| `night` | 0 by day, 1 at night, with dusk and dawn |
-| `todos` | open to-dos, not spread: 3 is 3 |
-| `unlocks` | today's unlocks (100 is a parameter's most) |
-| `unlocks.usual` | today's unlocks against a usual day: 0 none, 1 as many, 2 at most |
-| `screen` | today's screen time in minutes (480 is the most) |
-| `screen.usual` | screen time, as `unlocks.usual` |
-| `away` | minutes locked before the last unlock (240 is the most) |
-| `unlocks.d1` … `unlocks.d7` | each of the last 7 days' unlocks, `d7` today, 0 to 1 (1: the busiest day) |
-| `screen.d1` … `screen.d7` | the same for screen time |
-| `screen.h1` … `screen.h8` | each three hours of today from midnight, 0 to 1: the part with the screen on |
-| `<plugin>.<name>` | what a plugin gives with `shader.give` (`weather.rain`) |
-
-Screen time and `away` need usage access (`allow usage`).
+- **Following a value**: end the line with `@follow <value>`, and the parameter follows it: `battery`, `charging`, `day` (hours), `night` (0 to 1), `todos`, `unlocks`, `screen` (minutes), or what a plugin gives (`weather.rain`). More in `skill.md shaders`.
 
 ### Writing AGSL that compiles
 
@@ -109,20 +86,12 @@ Screen time and `away` need usage access (`allow usage`).
 - Every number in float math has a decimal point: `2.0`, `0.5`, never `2`.
 - Convert types explicitly: `float4 here = float4(content.eval(xy));`, `half4(here)`, `float3(accent.rgb)`, `float(i)`.
 - Loops are `for (int i = 0; i < 5; i++)` with a fixed number as the bound; `break` may leave early. No `while`, `switch`, arrays or `%`; use `mod()` for remainders.
-- Built-ins used: `mix`, `smoothstep`, `clamp`, `min`, `max`, `abs`, `fract`, `floor`, `mod`, `length`, `dot`, `normalize`, `sin`, `cos`, `atan`, `exp`, `exp2`, `pow`, `sqrt`, `step`. For noise, Kolahal's shaders use this hash: `float hash(float2 p) { float3 q = fract(float3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }`.
-- Before the compiler, Kolahal refuses a file without `uniform shader content;`, another `uniform shader`, a known uniform of the wrong type or as an array, a `@param` without its `uniform float`, more than 24 parameters, and a file over 64 KB.
-- A compile error reads `line 12: unknown identifier 'x'`: fix that line.
+- Built-ins used: `mix`, `smoothstep`, `clamp`, `min`, `max`, `abs`, `fract`, `floor`, `mod`, `length`, `dot`, `normalize`, `sin`, `cos`, `atan`, `exp`, `exp2`, `pow`, `sqrt`, `step`.
 
 ### Behind the text, and cost
 
-Most shaders draw only where the page shows; the bare page is a step under opaque, so text, icons and pictures are what is unlike `bg` and `surface` or fully opaque:
-
-```text
-float d = min(length(here.rgb - float3(bg.rgb) * here.a), length(here.rgb - float3(surface.rgb) * here.a));
-float open = (1.0 - clamp(d * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, here.a));   // 1 on the page
-```
+Most shaders draw only where the page shows; the bare page is a step under opaque, so text, icons and pictures are what is unlike `bg` and `surface` or fully opaque. The Mist example works that out as `open`, 1 on the page.
 
 - Use the theme's color uniforms, never fixed colors, so it fits every theme; take less on a light theme (`mix(0.75, 1.0, dark)`), and check `wallpaper`.
-- Return early for pixels you don't change. Read a few pixels around each one at most.
 - An `@animated` shader works out every pixel every frame: use `@fps 10` for slow motion, and `@settles` with `touchAge` for touch effects.
-- Don't move pixels more than half a cell: a tap would miss what it shows.
+- Return early for pixels you don't change, and don't move any more than half a cell.

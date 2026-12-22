@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 20:22]
+// LAST_UPDATED: [2026-12-22 Tue 17:58]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -142,6 +142,8 @@ class WidgetFieldsTest {
                 "to" to 1_797_000_000L, "from" to 1_790_000_000L, "label" to "Goa trip", "style" to "days",
                 "reached" to "Today!",
             ),
+            // Counting up, in place of to.
+            mapOf("since" to 1_790_000_000L, "label" to "Without sugar", "style" to "clock"),
         ),
         WidgetKind.BUTTONS to listOf(
             base + mapOf(
@@ -192,6 +194,68 @@ class WidgetFieldsTest {
             base + mapOf(
                 "rises" to 1_800_000_000L, "sets" to 1_800_040_000L, "phase" to 0.78, "waxing" to true,
                 "phases" to listOf(mapOf("phase" to 1, "waxing" to true, "at" to 1_800_300_000L)),
+            ),
+        ),
+        WidgetKind.TILES to listOf(
+            base + mapOf(
+                "items" to listOf(
+                    mapOf(
+                        "label" to "Steps", "value" to "6,240", "unit" to "today", "icon" to "walk", "color" to "good", "trend" to "up",
+                        "tap" to mapOf("args" to "steps"),
+                    ),
+                ),
+            ),
+        ),
+        WidgetKind.COLUMNS to listOf(
+            base + mapOf(
+                "items" to listOf(
+                    mapOf("top" to "14:00", "icon" to "sun", "value" to "21°", "detail" to "40%", "level" to 0.5, "color" to "warn", "now" to true),
+                ),
+            ),
+        ),
+        WidgetKind.TABLE to listOf(
+            base + mapOf(
+                "rows" to listOf(listOf("Team", "Points"), listOf("Lisbon", "41")), "header" to true, "align" to "lr", "mark" to 1, "strong" to 2,
+            ),
+        ),
+        WidgetKind.CODE to listOf(base - "tap" + mapOf("value" to "KOLAHAL-1", "format" to "code128", "label" to "Library card")),
+        WidgetKind.TERMINAL to listOf(base + mapOf("lines" to listOf("$ make", "  done"), "running" to true)),
+        WidgetKind.CHOICE to listOf(
+            base + mapOf(
+                "items" to listOf(
+                    mapOf("label" to "Car", "tap" to mapOf("args" to "car"), "icon" to "car", "value" to "24 min"),
+                    mapOf("label" to "Bike", "tap" to mapOf("args" to "bike")),
+                ),
+                "selected" to 2,
+            ),
+        ),
+        WidgetKind.COUNTER to listOf(
+            base + mapOf(
+                "value" to 1.5, "step" to 0.5, "min" to 0, "max" to 10, "goal" to 3, "unit" to "l", "label" to "Water",
+            ),
+        ),
+        WidgetKind.SHARE to listOf(
+            base + mapOf(
+                "items" to listOf(mapOf("label" to "Rent", "value" to 800, "text" to "€ 800", "color" to "info")),
+                "value" to "€ 1,240", "unit" to "spent", "label" to "December",
+            ),
+        ),
+        WidgetKind.TRIP to listOf(
+            base + mapOf(
+                "from" to mapOf("name" to "Lisbon", "code" to "LIS", "at" to 1_800_000_000L),
+                "to" to mapOf("name" to "Tokyo", "code" to "HND", "at" to 1_800_050_000L),
+                "progress" to 0.25, "left" to "9h 40m", "status" to "On time", "statusColor" to "good",
+                "facts" to listOf(mapOf("label" to "Gate", "value" to "B22")),
+            ),
+        ),
+        WidgetKind.DECK to listOf(
+            base - "tap" + mapOf(
+                "items" to listOf(
+                    mapOf(
+                        "title" to "Capital of Portugal?", "text" to "Geography", "back" to "Lisbon", "icon" to "star", "color" to "info",
+                        "button" to mapOf("icon" to "check", "tap" to mapOf("args" to "known 1", "label" to "I knew it")),
+                    ),
+                ),
             ),
         ),
     )

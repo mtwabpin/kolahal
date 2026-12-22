@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:45]
+// LAST_UPDATED: [2026-12-22 Tue 17:58]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -6,6 +6,8 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlin.math.roundToInt
 
 /**
  * The words a card and its line in the log (`page.log`, [PageText]) share, so a page says the same
@@ -43,6 +45,22 @@ object CardWords {
         val sec = (s % 60).toString().padStart(2, '0')
         return if (h > 0) "$h:${m.toString().padStart(2, '0')}:$sec" else "$m:$sec"
     }
+
+    /**
+     * The time from [since] to [now], both in seconds, as a card that counts up shows it: a number and
+     * its unit. In [style] "clock" it is hours, minutes and seconds, "1:24:07", with no unit, and the
+     * hours go on past a day; else whole days, "12" and "days". Before [since] it is 0.
+     */
+    fun passed(since: Long, now: Long, style: String?): Pair<String, String?> {
+        val passed = (now - since).coerceAtLeast(0)
+        if (style == "clock") return String.format(Locale.ROOT, "%d:%02d:%02d", passed / 3600, passed / 60 % 60, passed % 60) to null
+        val days = passed / 86_400
+        return "$days" to if (days == 1L) "day" else "days"
+    }
+
+    /** A share's part in words: its own `text`, else its percent of the [sum] of all parts. */
+    fun partText(part: WidgetSpec.Part, sum: Float): String? =
+        part.text ?: if (sum > 0f) "${(part.value / sum * 100).roundToInt()}%" else null
 
     /** One day of an agenda, its [date], with its [events] in the order they show. */
     data class AgendaEvents(val date: LocalDate, val events: List<WidgetSpec.Event>)

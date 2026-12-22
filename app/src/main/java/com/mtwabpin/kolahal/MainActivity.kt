@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 14:39]
+// LAST_UPDATED: [2026-12-22 Tue 17:58]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -52,6 +52,8 @@ import com.mtwabpin.kolahal.ui.editor.ShaderEditorActivity
 import com.mtwabpin.kolahal.ui.hideBars
 import com.mtwabpin.kolahal.ui.home.HomeClock
 import com.mtwabpin.kolahal.ui.home.HomeScreenOverlay
+import com.mtwabpin.kolahal.ui.home.HomeWindow
+import com.mtwabpin.kolahal.ui.home.LocalHomeWindow
 import com.mtwabpin.kolahal.ui.home.LocalTerminalShown
 import com.mtwabpin.kolahal.ui.home.ResumeProfileDialog
 import com.mtwabpin.kolahal.ui.home.TerminalScreen
@@ -766,7 +768,10 @@ private fun HomePages(
                         // The pager keeps the pages next to the one shown composed. A page's cards move and ask
                         // for runs only while the pager has settled on it. Until its turn ([rememberPagesComposed])
                         // the page is empty: it is off screen then.
-                        androidx.compose.runtime.CompositionLocalProvider(LocalWidgetsShown provides (pager.settledPage == page)) {
+                        androidx.compose.runtime.CompositionLocalProvider(
+                            LocalWidgetsShown provides (pager.settledPage == page),
+                            LocalHomeWindow provides { close -> HomeWindow(vm, close) },
+                        ) {
                             WidgetPanel(vm, entry.page.location)
                         }
                     }

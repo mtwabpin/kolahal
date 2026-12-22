@@ -93,7 +93,7 @@ written/versus/hand-base-badge	{"v":1,"kind":"versus","badge":"base","sides":[],
 written/sky/least	{"v":1,"kind":"sky","rises":1800000000,"sets":1800036000}	Sky(base=WidgetBase(title=null, icon=null, color=null, shape=null, tap=null, staleAfter=null, refresh=null, note=null, badge=null, footer=null), rises=1800000000, sets=1800036000, phase=null, waxing=false, phases=[])
 written/sky/full	{"v":1,"kind":"sky","title":"Tokyo","icon":"☀","color":"warn","shape":"sun","tap":{"args":"now","label":"Refresh","page":"log"},"staleAfter":7200,"refresh":600,"note":"Done today","badge":"live","footer":"City sensors","rises":1800000000,"sets":1800089000,"phase":1,"waxing":true,"phases":[{"phase":1,"waxing":true,"at":1800300000},{"phase":0,"at":1800900000},{"phase":0.25,"at":1},{"phase":0.5,"at":2}]}	Sky(base=WidgetBase(title=Tokyo, icon=☀, color=WARN, shape=SUN, tap=WidgetTap(args=now, url=null, label=Refresh, toLog=true), staleAfter=7200, refresh=600, note=Done today, badge=live, footer=City sensors), rises=1800000000, sets=1800089000, phase=1.0, waxing=true, phases=[Phase(phase=1.0, waxing=true, at=1800300000), Phase(phase=0.0, waxing=false, at=1800900000), Phase(phase=0.25, waxing=false, at=1), Phase(phase=0.5, waxing=false, at=2)])
 written/sky/hand	{"v":1,"kind":"sky","rises":10,"sets":5,"waxing":true,"phases":[{"phase":0,"at":-1}]}	null
-written/table/hand	{"v":1,"kind":"table","title":"Habits","rows":[["Habit","Streak"],["Floss","4 days",""]],"header":true,"align":"lr"}	null
+written/table/hand	{"v":1,"kind":"table","title":"Habits","rows":[["Habit","Streak"],["Floss","4 days",""]],"header":true,"align":"lr"}	Table(base=WidgetBase(title=Habits, icon=null, color=null, shape=null, tap=null, staleAfter=null, refresh=null, note=null, badge=null, footer=null), rows=[[Habit, Streak], [Floss, 4 days, ]], header=true, align=lr)
 written/media/never		null
 rubbish/0		null
 rubbish/1	 	null
@@ -425,3 +425,68 @@ chart/zones-hex	{"v":1,"kind":"chart","points":[1],"style":"bars","zones":[{"fro
 chart/zones-falling	{"v":1,"kind":"chart","points":[1],"style":"dots","zones":[{"from":3,"color":"bad"},{"from":1,"color":"good"}]}	Chart(base=WidgetBase(title=null, icon=null, color=null, shape=null, tap=null, staleAfter=null, refresh=null, note=null, badge=null, footer=null), points=[1.0], style=dots, min=null, max=null, value=null, label=null, labels=[], summary=null, marks=[], goal=null, series=[], zones=[GaugeZone(from=3.0, color=BAD), GaugeZone(from=1.0, color=GOOD)], last=null)
 chart/last-line	{"v":1,"kind":"chart","points":[1],"last":"2026-11-30"}	Chart(base=WidgetBase(title=null, icon=null, color=null, shape=null, tap=null, staleAfter=null, refresh=null, note=null, badge=null, footer=null), points=[1.0], style=line, min=null, max=null, value=null, label=null, labels=[], summary=null, marks=[], goal=null, series=[], zones=[], last=2026-11-30)
 chart/last-odd	{"v":1,"kind":"chart","points":[1],"style":"dots","last":"30 Nov"}	null
+written/countdown/since	{"v":1,"kind":"countdown","since":1790000000,"label":"Without sugar","style":"clock"}	Countdown(base=WidgetBase(title=null, icon=null, color=null, shape=null, tap=null, staleAfter=null, refresh=null, note=null, badge=null, footer=null), to=1790000000, from=null, label=Without sugar, style=clock, reached=null, up=true)
+written/tiles/full	{"v":1,"kind":"tiles","title":"Tokyo","icon":"☀","color":"warn","shape":"sun","tap":{"args":"now","label":"Refresh","page":"log"},"staleAfter":7200,"refresh":600,"note":"Done today","badge":"live","footer":"City sensors","items":[{"label":"Steps","value":"6240","unit":"today","icon":"walk","color":"good","trend":"up","tap":{"args":"steps"}},{"label":"Sleep","value":"7h"}]}	Tiles(base=WidgetBase(title=Tokyo, icon=☀, color=WARN, shape=SUN, tap=WidgetTap(args=now, url=null, label=Refresh, toLog=true), staleAfter=7200, refresh=600, note=Done today, badge=live, footer=City sensors), items=[Tile(label=Steps, value=6240, unit=today, icon=walk, color=GOOD, trend=up, tap=WidgetTap(args=steps, url=null, label=null, toLog=false)), Tile(label=Sleep, value=7h, unit=null, icon=null, color=null, trend=null, tap=null)])
+written/columns/full	{"v":1,"kind":"columns","items":[{"top":"14:00","icon":"sun","value":"21°","detail":"40%","level":0.5,"color":"warn","now":true},{"top":"15:00","level":1}]}	Columns(base=WidgetBase(title=null, icon=null, color=null, shape=null, tap=null, staleAfter=null, refresh=null, note=null, badge=null, footer=null), items=[Moment(top=14:00, icon=sun, value=21°, detail=40%, level=0.5, color=WARN, now=true), Moment(top=15:00, icon=null, value=null, detail=null, level=1.0, color=null, now=false)])
+written/table/marked	{"v":1,"kind":"table","rows":[["Team","Points"],["Lisbon","41"]],"header":true,"align":"lr","mark":1,"strong":2}	Table(base=WidgetBase(title=null, icon=null, color=null, shape=null, tap=null, staleAfter=null, refresh=null, note=null, badge=null, footer=null), rows=[[Team, Points], [Lisbon, 41]], header=true, align=lr, mark=1, strong=2)
+written/code/full	{"v":1,"kind":"code","value":"one\ntwo","format":"qr","label":"My card"}	Code(base=WidgetBase(title=null, icon=null, color=null, shape=null, tap=null, staleAfter=null, refresh=null, note=null, badge=null, footer=null), value=one\ntwo, format=qr, label=My card)
+written/terminal/full	{"v":1,"kind":"terminal","lines":["$ make","  done",""],"running":true}	Terminal(base=WidgetBase(title=null, icon=null, color=null, shape=null, tap=null, staleAfter=null, refresh=null, note=null, badge=null, footer=null), lines=[$ make,   done, ], running=true)
+written/choice/full	{"v":1,"kind":"choice","items":[{"label":"Car","tap":{"args":"car"},"icon":"car","value":"24 min"},{"label":"Bike","tap":{"args":"bike"}}],"selected":2}	Choice(base=WidgetBase(title=null, icon=null, color=null, shape=null, tap=null, staleAfter=null, refresh=null, note=null, badge=null, footer=null), items=[Option(label=Car, tap=WidgetTap(args=car, url=null, label=null, toLog=false), icon=car, value=24 min), Option(label=Bike, tap=WidgetTap(args=bike, url=null, label=null, toLog=false), icon=null, value=null)], selected=2)
+written/counter/least	{"v":1,"kind":"counter","value":3}	Counter(base=WidgetBase(title=null, icon=null, color=null, shape=null, tap=null, staleAfter=null, refresh=null, note=null, badge=null, footer=null), value=3.0, step=1.0, min=null, max=null, goal=null, unit=null, label=null)
+written/counter/full	{"v":1,"kind":"counter","value":0.3,"step":0.1,"min":0,"max":5,"goal":2.5,"unit":"l","label":"Water"}	Counter(base=WidgetBase(title=null, icon=null, color=null, shape=null, tap=null, staleAfter=null, refresh=null, note=null, badge=null, footer=null), value=0.3, step=0.1, min=0.0, max=5.0, goal=2.5, unit=l, label=Water)
+written/share/full	{"v":1,"kind":"share","items":[{"label":"Rent","value":800,"text":"\u20ac 800","color":"info"},{"label":"Food","value":0}],"value":"\u20ac 460","unit":"left","label":"December"}	Share(base=WidgetBase(title=null, icon=null, color=null, shape=null, tap=null, staleAfter=null, refresh=null, note=null, badge=null, footer=null), items=[Part(label=Rent, value=800.0, text=€ 800, color=INFO), Part(label=Food, value=0.0, text=null, color=null)], value=€ 460, unit=left, label=December)
+written/trip/full	{"v":1,"kind":"trip","from":{"name":"Lisbon","code":"LIS","at":1800000000},"to":{"code":"HND","at":1800050000},"progress":0.25,"left":"9h 40m","status":"On time","statusColor":"good","facts":[{"label":"Gate","value":"B22"}]}	Trip(base=WidgetBase(title=null, icon=null, color=null, shape=null, tap=null, staleAfter=null, refresh=null, note=null, badge=null, footer=null), from=Stop(name=Lisbon, code=LIS, at=1800000000), to=Stop(name=null, code=HND, at=1800050000), progress=0.25, left=9h 40m, status=On time, statusColor=GOOD, facts=[Fact(label=Gate, value=B22)])
+written/deck/full	{"v":1,"kind":"deck","items":[{"title":"Capital of Portugal?","text":"Geography","back":"Lisbon","icon":"star","color":"info","button":{"icon":"check","tap":{"args":"known 1","label":"I knew it"}}},{"title":"Second"}]}	Deck(base=WidgetBase(title=null, icon=null, color=null, shape=null, tap=null, staleAfter=null, refresh=null, note=null, badge=null, footer=null), items=[DeckCard(title=Capital of Portugal?, text=Geography, back=Lisbon, icon=star, color=INFO, button=WidgetButton(icon=check, tap=WidgetTap(args=known 1, url=null, label=I knew it, toLog=false))), DeckCard(title=Second, text=null, back=null, icon=null, color=null, button=null)])
+countdown/since-and-to	{"v":1,"kind":"countdown","since":1,"to":2}	null
+countdown/since-text	{"v":1,"kind":"countdown","since":"today"}	null
+tiles/none	{"v":1,"kind":"tiles","items":[]}	null
+tiles/missing	{"v":1,"kind":"tiles"}	null
+tiles/no-value	{"v":1,"kind":"tiles","items":[{"label":"a"}]}	null
+tiles/trend-odd	{"v":1,"kind":"tiles","items":[{"label":"a","value":"1","trend":"Up"}]}	null
+tiles/value-number	{"v":1,"kind":"tiles","items":[{"label":"a","value":1}]}	null
+tiles/nine	{"v":1,"kind":"tiles","items":[{"label":"A","value":"1"},{"label":"A","value":"1"},{"label":"A","value":"1"},{"label":"A","value":"1"},{"label":"A","value":"1"},{"label":"A","value":"1"},{"label":"A","value":"1"},{"label":"A","value":"1"},{"label":"A","value":"1"}]}	null
+columns/none	{"v":1,"kind":"columns","items":[]}	null
+columns/missing	{"v":1,"kind":"columns"}	null
+columns/no-top	{"v":1,"kind":"columns","items":[{"value":"1"}]}	null
+columns/level-text	{"v":1,"kind":"columns","items":[{"top":"a","level":"1"}]}	null
+columns/level-over	{"v":1,"kind":"columns","items":[{"top":"a","level":2}]}	Columns(base=WidgetBase(title=null, icon=null, color=null, shape=null, tap=null, staleAfter=null, refresh=null, note=null, badge=null, footer=null), items=[Moment(top=a, icon=null, value=null, detail=null, level=1.0, color=null, now=false)])
+table/no-rows	{"v":1,"kind":"table","rows":[]}	Table(base=WidgetBase(title=null, icon=null, color=null, shape=null, tap=null, staleAfter=null, refresh=null, note=null, badge=null, footer=null), rows=[], header=false, align=null)
+table/rows-missing	{"v":1,"kind":"table","header":true}	null
+table/row-text	{"v":1,"kind":"table","rows":["a"]}	null
+table/mark-0	{"v":1,"kind":"table","rows":[["a"]],"mark":0}	null
+table/mark-past	{"v":1,"kind":"table","rows":[["a"]],"mark":2,"strong":2}	Table(base=WidgetBase(title=null, icon=null, color=null, shape=null, tap=null, staleAfter=null, refresh=null, note=null, badge=null, footer=null), rows=[[a]], header=false, align=null)
+code/no-value	{"v":1,"kind":"code","label":"a"}	null
+code/value-empty	{"v":1,"kind":"code","value":""}	null
+code/ean-wrong	{"v":1,"kind":"code","value":"5901234123450","format":"ean13"}	null
+code/format-odd	{"v":1,"kind":"code","value":"a","format":"aztec"}	null
+code/no-format	{"v":1,"kind":"code","value":"a"}	Code(base=WidgetBase(title=null, icon=null, color=null, shape=null, tap=null, staleAfter=null, refresh=null, note=null, badge=null, footer=null), value=a, format=qr, label=null)
+terminal/none	{"v":1,"kind":"terminal","lines":[]}	Terminal(base=WidgetBase(title=null, icon=null, color=null, shape=null, tap=null, staleAfter=null, refresh=null, note=null, badge=null, footer=null), lines=[], running=false)
+terminal/missing	{"v":1,"kind":"terminal","running":true}	null
+terminal/number	{"v":1,"kind":"terminal","lines":[1]}	null
+terminal/map	{"v":1,"kind":"terminal","lines":{}}	null
+terminal/blanks	{"v":1,"kind":"terminal","lines":["  a ",""]}	Terminal(base=WidgetBase(title=null, icon=null, color=null, shape=null, tap=null, staleAfter=null, refresh=null, note=null, badge=null, footer=null), lines=[  a , ], running=false)
+choice/one	{"v":1,"kind":"choice","items":[{"label":"A","tap":{"args":"a"}}]}	null
+choice/none	{"v":1,"kind":"choice","items":[]}	null
+choice/selected-3	{"v":1,"kind":"choice","items":[{"label":"A","tap":{"args":"a"}},{"label":"B","tap":{"args":"b"}}],"selected":3}	null
+choice/selected-0	{"v":1,"kind":"choice","items":[{"label":"A","tap":{"args":"a"}},{"label":"B","tap":{"args":"b"}}],"selected":0}	null
+choice/url	{"v":1,"kind":"choice","items":[{"label":"A","tap":{"url":"https://e.example"}},{"label":"B","tap":{"args":"b"}}]}	null
+counter/missing	{"v":1,"kind":"counter","step":1}	null
+counter/value-text	{"v":1,"kind":"counter","value":"1"}	null
+counter/step-0	{"v":1,"kind":"counter","value":1,"step":0}	null
+counter/min-over-max	{"v":1,"kind":"counter","value":1,"min":3,"max":2}	null
+counter/value-over	{"v":1,"kind":"counter","value":9,"max":5}	Counter(base=WidgetBase(title=null, icon=null, color=null, shape=null, tap=null, staleAfter=null, refresh=null, note=null, badge=null, footer=null), value=5.0, step=1.0, min=null, max=5.0, goal=null, unit=null, label=null)
+share/none	{"v":1,"kind":"share","items":[]}	null
+share/missing	{"v":1,"kind":"share","value":"1"}	null
+share/negative	{"v":1,"kind":"share","items":[{"label":"A","value":-1}]}	null
+share/value-missing	{"v":1,"kind":"share","items":[{"label":"A"}]}	null
+share/zero	{"v":1,"kind":"share","items":[{"label":"A","value":0}]}	Share(base=WidgetBase(title=null, icon=null, color=null, shape=null, tap=null, staleAfter=null, refresh=null, note=null, badge=null, footer=null), items=[Part(label=A, value=0.0, text=null, color=null)], value=null, unit=null, label=null)
+trip/no-from	{"v":1,"kind":"trip","to":{"name":"B"}}	null
+trip/no-name	{"v":1,"kind":"trip","from":{"at":1},"to":{"name":"B"}}	null
+trip/backwards	{"v":1,"kind":"trip","from":{"name":"A","at":2},"to":{"name":"B","at":1}}	null
+trip/color-odd	{"v":1,"kind":"trip","from":{"name":"A"},"to":{"name":"B"},"statusColor":"pink"}	null
+trip/least	{"v":1,"kind":"trip","from":{"name":"A"},"to":{"code":"B"}}	Trip(base=WidgetBase(title=null, icon=null, color=null, shape=null, tap=null, staleAfter=null, refresh=null, note=null, badge=null, footer=null), from=Stop(name=A, code=null, at=null), to=Stop(name=null, code=B, at=null), progress=null, left=null, status=null, statusColor=null, facts=[])
+deck/none	{"v":1,"kind":"deck","items":[]}	null
+deck/missing	{"v":1,"kind":"deck"}	null
+deck/no-title	{"v":1,"kind":"deck","items":[{"text":"a"}]}	null
+deck/button-no-tap	{"v":1,"kind":"deck","items":[{"title":"a","button":{"icon":"add"}}]}	null
+deck/link	{"v":1,"kind":"deck","items":[{"title":"a","button":{"icon":"add","tap":{"url":"https://e.example","label":"Open"}}}]}	Deck(base=WidgetBase(title=null, icon=null, color=null, shape=null, tap=null, staleAfter=null, refresh=null, note=null, badge=null, footer=null), items=[DeckCard(title=a, text=null, back=null, icon=null, color=null, button=WidgetButton(icon=add, tap=WidgetTap(args=null, url=https://e.example, label=Open, toLog=false)))])

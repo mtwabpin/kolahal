@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 15:18]
+// LAST_UPDATED: [2026-12-22 Tue 17:58]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -465,6 +465,12 @@ class ScriptMetaTest {
         assertTrue(ScriptMeta.setsStatus("if (line) status(`Sun ${'$'}{rise}`);"))
         assertFalse(ScriptMeta.setsStatus("local r = http.get(u)\nif r.status ~= 200 then return end"))
         assertFalse(ScriptMeta.setsStatus("const ok = res.status === 200;"))
+        // A table's own field, as a trip has: not the header line's name.
+        assertFalse(ScriptMeta.setsStatus("widget.show{ kind = \"trip\", status = \"On time\" }"))
+        assertFalse(ScriptMeta.setsStatus("widget.show({\n  kind: \"trip\",\n  status: \"On time\",\n});"))
+        assertTrue(ScriptMeta.setsStatus("local ok = status == nil"))
+        assertTrue(ScriptMeta.setsStatus("const show = pinned ? status : log;"))
+        assertTrue(ScriptMeta.setsStatus("local show = status\nshow(\"3 new\")"))
         assertTrue(ScriptMeta.setsStatus("status(\"NZ 136/8\", { progress = 0.66, refresh = 30 })"))
 
         assertTrue(ScriptMeta.postsNotifications("notify(\"Battery\", \"low\")"))
@@ -600,7 +606,16 @@ class ScriptMetaTest {
                 "image",
                 "versus",
                 "sky",
+                "tiles",
+                "columns",
                 "table",
+                "code",
+                "terminal",
+                "choice",
+                "counter",
+                "share",
+                "trip",
+                "deck",
                 "media"
             ), WidgetKind.entries.map { it.id })
         assertEquals(WidgetSize.S4X1, WidgetSize.named(" 4X1 "))
@@ -631,28 +646,31 @@ class ScriptMetaTest {
                 "agenda",
                 "image",
                 "versus",
-                "sky"
+                "sky",
+                "tiles",
+                "columns",
+                "table",
+                "code",
+                "terminal",
+                "choice",
+                "counter",
+                "share",
+                "trip",
+                "deck"
             ), WidgetKind.forScripts.map { it.id })
         assertEquals(listOf(WidgetKind.MEDIA), WidgetKind.entries.filterNot { it.script })
         assertNull(WidgetKind.named("media"))
         assertNull(WidgetKind.named("MEDIA"))
-        // Every kind for scripts is found by its name, and no other is. A kind only a page has is
-        // found only for a page's card.
-        WidgetKind.entries.forEach {
-            assertEquals(
-                it.takeIf { k -> k.script && !k.pageOnly },
-                WidgetKind.named(it.id)
-            )
-            assertEquals(it.takeIf { k -> k.script }, WidgetKind.named(it.id, page = true))
-        }
-        assertEquals(listOf(WidgetKind.TABLE), WidgetKind.entries.filter { it.pageOnly })
-        assertNull(WidgetKind.named("table"))
-        assertEquals(WidgetKind.forScripts + WidgetKind.TABLE, WidgetKind.forPages)
+        // Every kind for scripts is found by its name, and no other is.
+        WidgetKind.entries.forEach { assertEquals(it.takeIf { k -> k.script }, WidgetKind.named(it.id)) }
         // The reference lists what a script can write, and no more.
         val line = ApiDocs.directives.single { it.name == "widget" }.doc
         assertTrue(
             line,
-            line.contains("Kinds: stat text list progress chart countdown buttons toggles clock agenda image versus sky.")
+            line.contains(
+                "Kinds: stat text list progress chart countdown buttons toggles clock agenda image versus sky " +
+                        "tiles columns table code terminal choice counter share trip deck."
+            )
         )
         assertFalse(line, line.contains("media"))
         val show = ApiDocs.all.first { it.name == "widget.show" }.doc

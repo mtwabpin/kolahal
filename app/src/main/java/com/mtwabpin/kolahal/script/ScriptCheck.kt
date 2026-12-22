@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 12:42]
+// LAST_UPDATED: [2026-12-22 Tue 17:58]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -33,7 +33,7 @@ object ScriptCheck {
 
     /**
      * What is wrong with a `@widget <kind> [<size>]` line, whose text after `@widget` is [rest]. Null
-     * when it reads well. A kind only a page has (a table) says where it goes.
+     * when it reads well.
      */
     private fun widgetIssue(rest: String): String? {
         val words = rest.trim().split(Regex("\\s+"))
@@ -41,7 +41,6 @@ object ScriptCheck {
         val size = words.getOrNull(1)
         return when {
             kind.isEmpty() -> "@widget needs a kind: ${WidgetKind.forScripts.joinToString(", ") { it.id }}"
-            WidgetKind.named(kind, page = true)?.pageOnly == true -> "@widget $kind is for a plugin's page: show it with page.show"
             WidgetKind.named(kind) == null -> "@widget $kind isn't a kind: ${
                 WidgetKind.forScripts.joinToString(
                     ", "

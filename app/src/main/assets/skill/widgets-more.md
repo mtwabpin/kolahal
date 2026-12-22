@@ -17,10 +17,20 @@ The `@widget` size is where a card starts; the user picks any of the six sizes a
 | `image` | 2x1, 2x2, 4x2, 4x4 | Plain, Tonal, Shape |
 | `versus` | 2x1, 2x2, 4x1, 4x2 | Plain, Tonal, Bold, Split |
 | `sky` | 2x1, 2x2 | Plain, Tonal, Bold, Split, Shape |
+| `tiles` | 2x2, 4x1, 4x2, 4x4 | Plain, Tonal |
+| `columns` | 2x2, 4x1, 4x2, 4x4 | Plain, Tonal |
+| `table` | 4x2, 2x2, 4x4 | Plain, Tonal |
+| `code` | 2x2, 4x1, 4x2 | Plain, Tonal |
+| `terminal` | 2x2, 4x1, 4x2, 4x4 | Plain, Tonal |
+| `choice` | 2x1, 2x2, 4x1 | Plain, Tonal |
+| `counter` | 2x1, 2x2, 4x1 | Plain, Tonal |
+| `share` | 2x2, 4x1, 4x2, 4x4 | Plain, Tonal |
+| `trip` | 2x2, 4x1, 4x2 | Plain, Tonal |
+| `deck` | 2x2, 4x1, 4x2 | Plain, Tonal |
 
 Plain is the default. Tonal fills the card with its `color`; Bold makes the main value large; Split draws connected tiles; Shape puts the main value in a shape; Poster crops a huge value at the edge; Now shows an agenda's event now and the free time after. While a card has a `note` or its last run failed, any look but Tonal draws as Plain; a `footer` doesn't.
 
-A shape the user picks wins over `shape`. It is left out for `countdown`, `sky`, `list`, `agenda`, `buttons`, `toggles`, `versus` and progress bars; a clock, a gauge and rings skip `slanted`, `arch`, `ghost` and `pill`. In a square card (1x1, 2x2) the shape is the whole card; in a wide one the main value sits in it.
+A shape the user picks wins over `shape`. It is left out for `countdown`, `sky`, `list`, `agenda`, `buttons`, `toggles`, `versus`, the kinds with only Plain and Tonal, and progress bars; a clock, a gauge and rings skip `slanted`, `arch`, `ghost` and `pill`. In a square card (1x1, 2x2) the shape is the whole card; in a wide one the main value sits in it.
 
 ### What a card shows at each size
 
@@ -36,6 +46,15 @@ A card draws for the space it gets: **small** (1x1), **wide** (one row: 2x1, 4x1
 - `clock`: small, or one zone: one large time. Wide: zones side by side. Large: a row a zone.
 - `image`: `caption` on large only. Cropped (`fit = "crop"`, the default), the picture covers a wide or large card.
 - `agenda`: as many events as fit, then "+3 more".
+- `tiles`: as many as fit, the first ones first. `columns`: from the one before `now`; `level` and `detail` on large only.
+- `table`: as many rows as fit, always with the marked one; columns that don't fit are left out, the last first.
+- `terminal`: the newest lines that fit, each on one line; spaces at a line's start and empty lines stay.
+- `choice`: the chosen option always shows. A tap fills it at once; with no answer in 10 s the old one is back.
+- `counter`: quick taps add up, then one run with the final number. At 1x1 a tap is +. The `goal` bar is on large.
+- `share`: a ring with `value` in it at 2x2, else a bar with `label` over it.
+- `trip`: `facts` at 4x2 and up. Without `left` the card writes it: "Leaves in 2h 5m", "3h left", "Arrived". Its `icon` moves on the line.
+- `deck`: one card at a time, its place kept across runs. A card's `button` (its `tap` needs a `label`) acts on the card that shows; the deck's own actions go in `menu`.
+- `code`: with `label` where there is room. A tap opens it full screen and bright; own actions go in `menu`.
 
 ### Options of a card
 
@@ -77,7 +96,7 @@ Where its Page switch is off, `page.show` returns false and opens nothing, so lo
 
 - `page.show{ title, subtitle, cards, buttons, refresh, staleAfter, previous, next, views }` (JS: `page.show({ … })`) opens the plugin's page in Kolahal's pages window when the run ends, only where the user asked for it: `gui <name>`, a widget's tap or menu entry, or a tap on the page. Elsewhere it returns false (a typed command, a button under a line, a run another plugin started); on a timer or an event it is an error.
 - `title` (needed, 40); `subtitle` (80: the line under the title starts with the plugin's title, which the page can't set; without a subtitle it is that title alone); `cards`: 1 to 8, top to bottom, each a description as `widget.show` takes it, with its `kind` (needed) and a `size` of `4x1`, `4x2` or `4x4` (else the kind's 4-wide size, or `4x2`); `buttons`: up to 3 `{ label, icon, args, url, page, form, danger }` in one row at the bottom, `label` (24) and `args` or `url` needed, `page` only `"plugin"`; `refresh = { args }`: Refresh in the title row and a drag down; `staleAfter` (60 to 604800 s, an hour without it): older, the page says its age and runs `refresh` once as it comes back; `previous` and `next` (`{ label, args }`): the ends of the button row and a sideways swipe, one left out at an end, and with either `buttons` holds 1; `views`: 2 to 4 `{ label, args, on }` (label 16) under the title, exactly one `on = true`. Too many is an error, never a cut; errors start with `page:`; a page is at most 64 KB.
-- A card only a page has: `kind = "table"`, with `rows` (needed: rows of cells, text or numbers; 50 rows and 8 columns kept), `header` (true: the first row names the columns), `align` (`"lrr"`: `l` or `r` a column) and `title`; no `size` (as tall as its rows) and no taps.
+- A `table` on a page (0.5.38; `mark`, `strong` and a `tap` from 1.12.0) takes no `size`: it is as tall as its rows, 50 and 8 columns at most.
 - On a page: a list keeps 60 rows and is as tall as they are, a row's title takes two lines, and its `footer` is under the rows; a `text` keeps 2000 characters; a text is as tall as its lines; a stat and agenda show all they hold, `size` their least height; a card's own `title` (and `badge`) names it, one without has no name; a card without `tap` does nothing on a tap.
 - A tap on a button, card, row, menu entry, view, previous or next runs the plugin with its `args`, `event.name` `"page"` and `event.label` its label (`"Refresh"` for Refresh, a tap's own `label` on a card or row); a `page.show` in that run changes the page in place, and without one the page stays and shows the run's first log line. Quick taps count. Keep state in `args` and `store`.
 - `page = "plugin"` on a widget's tap or menu entry (with `args`) opens the page at once, loading; its run fills it. On a page, a tap with it opens the run's page over this one, and Back returns to the one under it as it was (4 deep at most).

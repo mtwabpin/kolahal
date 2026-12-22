@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-18 Fri 16:06]
+// LAST_UPDATED: [2026-12-22 Tue 17:58]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -56,6 +56,12 @@ enum class WidgetLook(val id: String, val label: String) {
         private val forPictures = listOf(PLAIN, TONAL, SHAPE)
         private val withoutShape = entries - SHAPE
 
+        /** The kinds with one drawing, which a look only colors. */
+        private val ofTheirOwn = listOf(
+            WidgetKind.TILES, WidgetKind.COLUMNS, WidgetKind.TABLE, WidgetKind.CODE, WidgetKind.TERMINAL,
+            WidgetKind.CHOICE, WidgetKind.COUNTER, WidgetKind.SHARE, WidgetKind.TRIP, WidgetKind.DECK,
+        )
+
         /**
          * The looks that change how a card of [kind] looks, so the only ones offered for it. All of
          * them but [NOW] when the kind isn't known yet (a widget that has shown nothing).
@@ -63,6 +69,8 @@ enum class WidgetLook(val id: String, val label: String) {
          *   cuts the picture to a shape: Plain, Tonal and Shape.
          * - Buttons, switches and media controls have no main value to make large: no Bold.
          * - A versus card draws each side's mark on a Material shape in every look: no Shape.
+         * - The kinds that are drawn as one thing of their own (tiles, columns, a table, a code, a
+         *   terminal, a choice, a counter, a share, a trip, a deck): Plain and Tonal, the card's color alone.
          * - Only a stat, a countdown and a clock have Poster ([withPoster]).
          * - Next and Stack are only for one of Kolahal's own widgets, by its id [builtin] ([ownLooks]).
          * - Only an agenda has Now.
@@ -71,6 +79,7 @@ enum class WidgetLook(val id: String, val label: String) {
             WidgetKind.IMAGE -> forPictures
             WidgetKind.BUTTONS, WidgetKind.TOGGLES, WidgetKind.MEDIA -> withoutBold
             WidgetKind.VERSUS -> withoutShape
+            in ofTheirOwn -> listOf(PLAIN, TONAL)
             else -> entries
         }.let { if (kind == null || kind in withPoster) it else it - POSTER }
             .let { ownLooks(it - ownOnly, builtin) }

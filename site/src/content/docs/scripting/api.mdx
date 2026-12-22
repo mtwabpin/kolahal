@@ -42,6 +42,16 @@ import wStyles from '../../../assets/widgets/example-styles-4x1.png';
 import wWater from '../../../assets/widgets/example-water-2x1.png';
 import wVersus from '../../../assets/widgets/example-versus-2x2.png';
 import wSky from '../../../assets/widgets/example-sky-2x2.png';
+import wTiles from '../../../assets/widgets/example-tiles-4x2.png';
+import wColumns from '../../../assets/widgets/example-columns-4x2.png';
+import wTable from '../../../assets/widgets/example-table-4x2.png';
+import wCode from '../../../assets/widgets/example-code-2x2.png';
+import wTerminal from '../../../assets/widgets/example-terminal-4x2.png';
+import wChoice from '../../../assets/widgets/example-choice-4x1.png';
+import wCounter from '../../../assets/widgets/example-counter-2x2.png';
+import wShare from '../../../assets/widgets/example-share-4x2.png';
+import wTrip from '../../../assets/widgets/example-trip-4x2.png';
+import wDeck from '../../../assets/widgets/example-deck-4x1.png';
 import wGauge from '../../../assets/widgets/bold-kind-gauge-2x2.png';
 import wRings from '../../../assets/widgets/bold-kind-rings-4x2.png';
 import wStages from '../../../assets/widgets/split-kind-stages-4x1.png';
@@ -1217,7 +1227,7 @@ widget.show({
 | `list` | rows | `4x2` |
 | `progress` | a ring or a bar, up to 4 bars or rings, a gauge, or stages | `2x1` |
 | `chart` | numbers over time, as a line, as bars or as a dot for each day | `2x2` |
-| `countdown` | the time to a moment. Kolahal counts it down, with no run | `2x1` |
+| `countdown` | the time to a moment, or since one. Kolahal counts it, with no run | `2x1` |
 | `buttons` | 1 to 8 buttons | `4x1` |
 | `toggles` | 1 to 6 switches, each on or off | `4x1` |
 | `clock` | the time in up to 4 places. Kolahal moves the clocks, with no run | `2x1` |
@@ -1225,6 +1235,16 @@ widget.show({
 | `image` | a picture from the web, with a caption | `2x2` |
 | `versus` | two sides and the score between them, for a match or a game | `4x1` |
 | `sky` | the sun's path from its rise to its set, or the moon's. Kolahal moves it, with no run | `2x2` |
+| `tiles` | 1 to 8 values, each on its own tile | `4x2` |
+| `columns` | moments side by side, such as the hours ahead | `4x2` |
+| `table` | rows and columns that line up | `4x2` |
+| `code` | a QR code or a barcode. A tap shows it full screen | `2x2` |
+| `terminal` | the newest lines a program wrote | `4x2` |
+| `choice` | 2 to 6 options, one of them chosen | `4x1` |
+| `counter` | a number with − and + | `2x2` |
+| `share` | the parts of a whole, such as a budget | `4x2` |
+| `trip` | something on its way from one place to another. Kolahal moves it, with no run | `4x2` |
+| `deck` | up to 10 small cards in one place. A tap turns to the next | `4x1` |
 
 Kolahal has one more kind, `media`, for its own
 [Now playing widget](/guides/widgets/#kolahals-own-widgets). A plugin can't use it: it is an error
@@ -2027,16 +2047,17 @@ widget.show({
 </TabItem>
 </Tabs>
 
-**`countdown`**: the time to a moment. The plugin gives the moment once, and Kolahal counts. No
+**`countdown`**: the time to a moment, or since one. The plugin gives the moment once, and Kolahal counts. No
 run is needed as time passes.
 
 | Field | Value | What it is |
 | --- | --- | --- |
-| `to` | a time in seconds | Needed. The moment: `os.time{…}` in Lua, `Date.now() / 1000` in JavaScript. |
+| `to` | a time in seconds | Needed, unless the card has `since`. The moment: `os.time{…}` in Lua, `Date.now() / 1000` in JavaScript. |
 | `from` | a time in seconds, before `to` | Where the wait started. With it, the card has a bar from the start to the moment. A large card writes both dates under the bar. |
 | `label` | text, up to 60 | What the moment is. |
 | `style` | `days`, `clock`, `dots` or `page` | `days` says "12 days", `clock` says "03:25:10". Without it: days while the moment is more than 48 hours away, a clock after that. `dots` draws a dot a day, and `page` the date as a calendar page (below). |
 | `reached` | text, up to 60 | What the card says on the day, once the moment has passed. Without it: "Today". |
+| `since` | a time in seconds | In place of `to`: the card counts up from this moment ([below](#counting-up)). Needs Kolahal 1.12.0. |
 
 - After that day, the card says how long ago the moment was.
 - In the **Shape** look, a `1x1` or `2x2` card is a sun with a ray for each step of the wait that
@@ -2255,6 +2276,48 @@ widget.show({
   { src: wProgress, alt: 'A 2×1 progress card called Tokyo air: 168 in a shape filled in amber, and Unhealthy', size: '2x1', caption: 'progress' },
   { src: wCountdown, alt: 'A 2×1 countdown card called Goa trip, with the days to go', size: '2x1', caption: 'countdown' },
 ]} />
+
+#### Counting up
+
+With `since`, a countdown shows the time since a moment: days without sugar, the time on a task.
+Needs Kolahal 1.12.0.
+
+- `style` is `days` ("12 days", also without a `style`) or `clock` ("1:24:10").
+- `to`, `from` and `reached` don't go with `since`: each is an error.
+- For a moment still to come, the card shows 0.
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- countdown: the time on a task so far, counted up
+-- An hour before this hour.
+local start = os.time() // 3600 * 3600 - 3600
+
+widget.show{
+  kind = "countdown",
+  title = "Client work",
+  label = "On this task",
+  style = "clock",
+  since = start,
+}
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// countdown: the time on a task so far, counted up
+// An hour before this hour.
+const start = Math.floor(Date.now() / 3600000) * 3600 - 3600;
+
+widget.show({
+  kind: "countdown",
+  title: "Client work",
+  label: "On this task",
+  style: "clock",
+  since: start,
+});
+```
+</TabItem>
+</Tabs>
 
 **`buttons`**: 1 to 8 buttons. Each button has its own tap.
 
@@ -3351,6 +3414,958 @@ widget.show({
 
 <Cards items={[{ src: wSky, alt: 'A 2×2 sky card for Lisbon in the Shape look: the sun on its arc over the horizon, 17:20 large and Sunset in 1h 31m', size: '2x2', caption: 'sky' }]} />
 
+**`tiles`**: 1 to 8 values of equal weight, each on its own tile: a home's sensors, the day's
+figures. Needs Kolahal 1.12.0.
+
+| Field | Value | What it is |
+| --- | --- | --- |
+| `items` | a list of tiles | Needed: 1 to 8. More is an error. |
+
+Each tile is `{ label, value, unit, icon, color, trend, tap }`. `label` and `value` are needed.
+
+| Field | Value | What it is |
+| --- | --- | --- |
+| `label` | text, up to 24 | What the value is. |
+| `value` | text or a number, up to 12 | The value, as large as the tile lets it be. |
+| `unit` | text, up to 12 | Its unit, small after it. |
+| `icon` | an [icon](#icons) | Before the label. A narrow tile leaves it out. |
+| `color` | a role | The tile's color, in place of the card's. With `warn` or `bad`, the value has it too. |
+| `trend` | `up`, `down` or `flat` | An arrow after the value, for `up` and `down`. |
+| `tap` | an [action](#taps) | The tile's own tap. A tile without one takes the card's. |
+
+- Made for `2x2`, `4x1`, `4x2` and `4x4`. A card shows as many tiles as fit, the first ones first, so
+  put the most important first. A screen reader says them all.
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- tiles: a home's sensors, one of them with a tap of its own
+widget.show{
+  kind = "tiles",
+  title = "Home",
+  items = {
+    {
+      label = "Living room",
+      value = "21.4",
+      unit = "°C",
+      icon = "temp",
+      trend = "up",
+    },
+    {
+      label = "Air",
+      value = 912,
+      unit = "ppm",
+      icon = "wind",
+      color = "warn",
+      tap = {
+        args = "air",
+        label = "read the air again",
+      },
+    },
+    {
+      label = "Humidity",
+      value = 48,
+      unit = "%",
+      icon = "drop",
+      color = "link",
+    },
+    {
+      label = "Power",
+      value = 340,
+      unit = "W",
+      icon = "bolt",
+      trend = "down",
+    },
+  },
+}
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// tiles: a home's sensors, one of them with a tap of its own
+widget.show({
+  kind: "tiles",
+  title: "Home",
+  items: [
+    {
+      label: "Living room",
+      value: "21.4",
+      unit: "°C",
+      icon: "temp",
+      trend: "up",
+    },
+    {
+      label: "Air",
+      value: 912,
+      unit: "ppm",
+      icon: "wind",
+      color: "warn",
+      tap: {
+        args: "air",
+        label: "read the air again",
+      },
+    },
+    {
+      label: "Humidity",
+      value: 48,
+      unit: "%",
+      icon: "drop",
+      color: "link",
+    },
+    {
+      label: "Power",
+      value: 340,
+      unit: "W",
+      icon: "bolt",
+      trend: "down",
+    },
+  ],
+});
+```
+</TabItem>
+</Tabs>
+
+<Cards items={[{ src: wTiles, alt: 'A 4×2 tiles card called Home with four tiles: Living room 21.4 °C going up, Air 912 ppm in the warning color, Humidity 48 % and Power 340 W going down', size: '4x2', caption: 'tiles' }]} />
+
+**`columns`**: a few moments side by side, such as the hours or the days ahead, with the current one
+filled. Needs Kolahal 1.12.0.
+
+| Field | Value | What it is |
+| --- | --- | --- |
+| `items` | a list of columns | Needed: 1 to 12, the earliest first. |
+
+Each column is `{ top, icon, level, value, detail, color, now }`. Only `top` is needed.
+
+| Field | Value | What it is |
+| --- | --- | --- |
+| `top` | text, up to 12 | What names the column: `14`, `Sat`. |
+| `icon` | an [icon](#icons) | Under the name. A low card with a `value` leaves it out. |
+| `level` | a number, 0 to 1 | How high the column's bar stands. When one column has a level, all have a bar. Large cards only. |
+| `value` | text or a number, up to 12 | The column's value, `9°`. |
+| `detail` | text, up to 12 | A small line under it, `70%`. Large cards only. |
+| `color` | a role | The color of the icon and the bar, in place of the card's. |
+| `now` | true or false | The column of this moment: it is filled in the card's color. Give it to one. |
+
+- Made for `2x2`, `4x1`, `4x2` and `4x4`. Where not all columns fit, the card starts at the one before
+  `now`. A screen reader says them all.
+- A tap is the card's own `tap`: a column has none.
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- columns: the weather by the hour, this hour filled
+widget.show{
+  kind = "columns",
+  title = "Weather",
+  items = {
+    {
+      top = "14",
+      icon = "sun",
+      color = "warn",
+      level = 0.9,
+      value = "9°",
+      detail = "5%",
+    },
+    {
+      top = "15",
+      icon = "sun",
+      color = "warn",
+      level = 1,
+      value = "10°",
+      detail = "5%",
+      now = true,
+    },
+    {
+      top = "16",
+      icon = "cloud",
+      color = "muted",
+      level = 0.7,
+      value = "8°",
+      detail = "20%",
+    },
+    {
+      top = "17",
+      icon = "rain",
+      color = "link",
+      level = 0.5,
+      value = "6°",
+      detail = "70%",
+    },
+    {
+      top = "18",
+      icon = "rain",
+      color = "link",
+      level = 0.4,
+      value = "5°",
+      detail = "80%",
+    },
+  },
+}
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// columns: the weather by the hour, this hour filled
+widget.show({
+  kind: "columns",
+  title: "Weather",
+  items: [
+    {
+      top: "14",
+      icon: "sun",
+      color: "warn",
+      level: 0.9,
+      value: "9°",
+      detail: "5%",
+    },
+    {
+      top: "15",
+      icon: "sun",
+      color: "warn",
+      level: 1,
+      value: "10°",
+      detail: "5%",
+      now: true,
+    },
+    {
+      top: "16",
+      icon: "cloud",
+      color: "muted",
+      level: 0.7,
+      value: "8°",
+      detail: "20%",
+    },
+    {
+      top: "17",
+      icon: "rain",
+      color: "link",
+      level: 0.5,
+      value: "6°",
+      detail: "70%",
+    },
+    {
+      top: "18",
+      icon: "rain",
+      color: "link",
+      level: 0.4,
+      value: "5°",
+      detail: "80%",
+    },
+  ],
+});
+```
+</TabItem>
+</Tabs>
+
+<Cards items={[{ src: wColumns, alt: 'A 4×2 columns card called Weather with five hours, 14 to 18: each has a weather icon, a bar, a temperature and the chance of rain, and 15 is filled in the accent', size: '4x2', caption: 'columns' }]} />
+
+**`table`**: rows and columns that line up, such as a league or the times of a bus, from the rows and
+options that [`fmt.table`](#tables) takes. As a widget, and with `mark` or `strong`, it needs Kolahal
+1.12.0; [on a page](#a-table-on-a-page) it needs 0.5.38.
+
+| Field | Value | What it is |
+| --- | --- | --- |
+| `rows` | a list of rows, each a list of cells | Needed. A cell is text or a number, one line of up to 80 characters; `nil` or `null` is an empty cell. Cells take bold, italic, underline, strike and the colors, as a list row's texts do. Up to 8 columns and 50 rows besides the header: later ones are left out. |
+| `header` | true or false | `true`: the first row names the columns, small and muted. |
+| `align` | text, such as `"lrr"` | One letter for each column, `l` (left) or `r` (right), so numbers line up on the right. Columns without a letter are on the left. Any other letter is an error. |
+| `mark` | a whole number, from 1 | The row to fill in the card's color, such as your own team's. 1 is the first row after the header. |
+| `strong` | a whole number, from 1 | The column to write in bold. |
+
+- Made for `4x2`, `2x2` and `4x4`. A card shows as many rows as fit, always with the marked one. Where
+  the columns don't fit, those of words are cut with "…"; then columns are left out, the last first,
+  and the first and the strong one stay the longest.
+- A tap is the card's own `tap`. Rows that do something are a `list`.
+- A screen reader says every row with its columns' names.
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- table: a league, with your team's row marked and the points in bold
+widget.show{
+  kind = "table",
+  title = "League",
+  header = true,
+  align = "lrrr",
+  mark = 3,
+  strong = 4,
+  rows = {
+    { "Team", "P", "GD", "Pts" },
+    { "Harbor City", 17, "+21", 39 },
+    { "Eastfield", 17, "+14", 35 },
+    { "Mill Rovers", 17, "+9", 33 },
+    { "Northgate", 16, "+6", 29 },
+  },
+}
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// table: a league, with your team's row marked and the points in bold
+widget.show({
+  kind: "table",
+  title: "League",
+  header: true,
+  align: "lrrr",
+  mark: 3,
+  strong: 4,
+  rows: [
+    ["Team", "P", "GD", "Pts"],
+    ["Harbor City", 17, "+21", 39],
+    ["Eastfield", 17, "+14", 35],
+    ["Mill Rovers", 17, "+9", 33],
+    ["Northgate", 16, "+6", 29],
+  ],
+});
+```
+</TabItem>
+</Tabs>
+
+<Cards items={[{ src: wTable, alt: 'A 4×2 table card called League: four teams with games played, goal difference and points, the points in bold and the row of Mill Rovers filled in the accent', size: '4x2', caption: 'table' }]} />
+
+**`code`**: a QR code or a barcode for a scanner to read: the guest Wi-Fi, a loyalty card. The phone
+makes it, with no internet. Needs Kolahal 1.12.0.
+
+| Field | Value | What it is |
+| --- | --- | --- |
+| `value` | text | Needed. What the code holds. It is never cut: one that makes no code of its format is an error that says why, and so is one with a [secret](#secretsgetname) in it. |
+| `format` | `qr`, `ean13` or `code128` | `qr` without it: up to 213 bytes. `ean13`: 12 digits, or 13 with the right last digit. `code128`: up to 40 letters without accents, digits, spaces and signs. |
+| `label` | text, up to 60 | A line with the code. A large barcode without one has its value there. |
+
+- A tap shows the code full screen, at the screen's highest brightness. Another tap, or Back, closes
+  it. So this kind takes no `tap`: it is an error. Put the plugin's own actions in the card's
+  [`menu`](/scripting/forms/#menus).
+- Made for `2x2`, `4x1` and `4x2`. It is black on white in every theme, as scanners need it.
+- Anyone who sees the card can scan it.
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- code: a QR code that joins the guest Wi-Fi
+widget.show{
+  kind = "code",
+  title = "Guest Wi-Fi",
+  value = "WIFI:T:WPA;S:Guest;P:morning-tea;;",
+  label = "Scan to join",
+}
+
+-- code: the barcode of a library card
+widget.show{
+  kind = "code",
+  title = "Library card",
+  format = "ean13",
+  value = "4006381333931",
+}
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// code: a QR code that joins the guest Wi-Fi
+widget.show({
+  kind: "code",
+  title: "Guest Wi-Fi",
+  value: "WIFI:T:WPA;S:Guest;P:morning-tea;;",
+  label: "Scan to join",
+});
+
+// code: the barcode of a library card
+widget.show({
+  kind: "code",
+  title: "Library card",
+  format: "ean13",
+  value: "4006381333931",
+});
+```
+</TabItem>
+</Tabs>
+
+<Cards items={[{ src: wCode, alt: 'A 2×2 code card: a QR code, black on white, with Scan to join under it', size: '2x2', caption: 'code' }]} />
+
+**`terminal`**: the newest lines a program wrote, in the terminal's font: a build, a server's log.
+Needs Kolahal 1.12.0.
+
+| Field | Value | What it is |
+| --- | --- | --- |
+| `lines` | a list of texts, up to 200 each | Needed, the newest last; it may be empty. The newest 60 are kept. They take bold, italic, underline, strike and the [colors](#styles-fmt). |
+| `running` | true or false | `true`: a cursor blinks after the last line. |
+
+- A line keeps the spaces at its start, and an empty line stays. A tab is four spaces. A text with
+  line breaks becomes several lines.
+- Made for `2x2`, `4x1`, `4x2` and `4x4`. A card shows the newest lines that fit. Each stays on one
+  line, and a longer one ends in "…".
+- A tap is the card's own `tap`. To add lines while the plugin runs, call `widget.show` after each
+  step, with a `sleep` or a request between: 20 times a run at most.
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- terminal: a build that still runs, with a cursor after its last line
+widget.show{
+  kind = "terminal",
+  title = "Release build",
+  running = true,
+  lines = {
+    fmt.color("muted", "$ make release"),
+    "Compiling 214 files",
+    fmt.color("warn", "2 unused imports"),
+    "Running 1,204 tests",
+  },
+}
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// terminal: a build that still runs, with a cursor after its last line
+widget.show({
+  kind: "terminal",
+  title: "Release build",
+  running: true,
+  lines: [
+    fmt.color("muted", "$ make release"),
+    "Compiling 214 files",
+    fmt.color("warn", "2 unused imports"),
+    "Running 1,204 tests",
+  ],
+});
+```
+</TabItem>
+</Tabs>
+
+<Cards items={[{ src: wTerminal, alt: 'A 4×2 terminal card called Release build with four lines in the terminal’s font, the third in the warning color, and a cursor after the last', size: '4x2', caption: 'terminal' }]} />
+
+**`choice`**: one of a few options, the chosen one filled: a heating mode, a playlist. Needs Kolahal
+1.12.0.
+
+| Field | Value | What it is |
+| --- | --- | --- |
+| `items` | a list of options | Needed: 2 to 6. Fewer or more is an error. |
+| `selected` | a whole number, from 1 | The place of the chosen option. Without it, none is. |
+
+Each option is `{ label, tap, icon, value }`. `label` and `tap` are needed.
+
+| Field | Value | What it is |
+| --- | --- | --- |
+| `label` | text, up to 24 | The option's name. |
+| `tap` | an [action](#taps) with `args` | What the plugin runs with when it is chosen. It takes no `url` and no `form`. |
+| `icon` | an [icon](#icons) | Over the label, or before it. |
+| `value` | text, up to 12 | A short text with the label: `17°`. A low cell leaves it out. |
+
+- A tap fills the option at once and runs the plugin, which keeps the choice and shows it with
+  `selected`. When the run ends, the card shows what the plugin says. With no answer in 10 seconds,
+  the old option is back.
+- A tap on the chosen option does nothing.
+- Made for `2x1`, `2x2` and `4x1`. Where not all options fit, the chosen one is always there.
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- choice: the heating's mode, kept by the plugin
+local mode = tonumber(store.get("mode")) or 3
+if args[1] == "mode" then
+  mode = tonumber(args[2]) or mode
+  store.set("mode", tostring(mode))
+end
+
+widget.show{
+  kind = "choice",
+  title = "Heating",
+  selected = mode,
+  items = {
+    {
+      label = "Off",
+      icon = "power_settings_new",
+      tap = { args = "mode 1" },
+    },
+    {
+      label = "Eco",
+      icon = "leaf",
+      value = "17°",
+      tap = { args = "mode 2" },
+    },
+    {
+      label = "Home",
+      icon = "home",
+      value = "20°",
+      tap = { args = "mode 3" },
+    },
+    {
+      label = "Boost",
+      icon = "bolt",
+      value = "1 h",
+      tap = { args = "mode 4" },
+    },
+  },
+}
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// choice: the heating's mode, kept by the plugin
+let mode = Number(store.get("mode")) || 3;
+if (args[0] === "mode") {
+  mode = Number(args[1]) || mode;
+  store.set("mode", String(mode));
+}
+
+widget.show({
+  kind: "choice",
+  title: "Heating",
+  selected: mode,
+  items: [
+    {
+      label: "Off",
+      icon: "power_settings_new",
+      tap: { args: "mode 1" },
+    },
+    {
+      label: "Eco",
+      icon: "leaf",
+      value: "17°",
+      tap: { args: "mode 2" },
+    },
+    {
+      label: "Home",
+      icon: "home",
+      value: "20°",
+      tap: { args: "mode 3" },
+    },
+    {
+      label: "Boost",
+      icon: "bolt",
+      value: "1 h",
+      tap: { args: "mode 4" },
+    },
+  ],
+});
+```
+</TabItem>
+</Tabs>
+
+<Cards items={[{ src: wChoice, alt: 'A 4×1 choice card with four options side by side: Off, Eco 17°, Home 20° and Boost 1 h. Home is filled in the accent', size: '4x1', caption: 'choice' }]} />
+
+**`counter`**: a number with − and +: glasses of water, a volume, a score. Needs Kolahal 1.12.0.
+
+| Field | Value | What it is |
+| --- | --- | --- |
+| `value` | a number | Needed. The number now. |
+| `step` | a number above 0 | What one tap adds or takes away. Without it: 1. |
+| `min`, `max` | a number | The lowest and the highest it goes, `min` below `max`. At a limit, that button is dim. |
+| `goal` | a number above 0 | The number to reach: "of 8", and a bar toward it on a large card. |
+| `unit` | text, up to 12 | Its unit: `glasses`. |
+| `label` | text, up to 60 | What the number is. |
+| `tap` | `{ args }` | What − and + run: the plugin gets these words and the new number, so `{ args = "set" }` runs it with `set 7`. Without it, the card only shows the number. It takes no `url` and no `form`. |
+
+- Quick taps add up on the card, and the plugin runs once, about a second after the last one, with
+  the final number. It keeps the number and shows it. With no answer in 10 seconds, the card has the
+  old number again.
+- A tap beside the buttons refreshes the card. A `1x1` card has no buttons: a tap on it is +.
+- Made for `2x1`, `2x2` and `4x1`.
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- counter: glasses of water; after the taps the plugin runs once, with "set 7"
+local n = tonumber(store.get("glasses")) or 5
+if args[1] == "set" then
+  n = tonumber(args[2]) or n
+  store.set("glasses", tostring(n))
+end
+
+widget.show{
+  kind = "counter",
+  title = "Water",
+  label = "Today",
+  value = n,
+  unit = "glasses",
+  goal = 8,
+  step = 1,
+  min = 0,
+  max = 20,
+  tap = { args = "set" },
+}
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// counter: glasses of water; after the taps the plugin runs once, with "set 7"
+let n = Number(store.get("glasses") ?? 5);
+if (args[0] === "set") {
+  n = Number(args[1]);
+  store.set("glasses", String(n));
+}
+
+widget.show({
+  kind: "counter",
+  title: "Water",
+  label: "Today",
+  value: n,
+  unit: "glasses",
+  goal: 8,
+  step: 1,
+  min: 0,
+  max: 20,
+  tap: { args: "set" },
+});
+```
+</TabItem>
+</Tabs>
+
+<Cards items={[{ src: wCounter, alt: 'A 2×2 counter card called Water: a large 5, of 8 glasses, Today, a bar toward the goal, and the buttons − and +', size: '2x2', caption: 'counter' }]} />
+
+**`share`**: the parts of a whole, each as long as its share: a budget, the phone's storage. Needs
+Kolahal 1.12.0.
+
+| Field | Value | What it is |
+| --- | --- | --- |
+| `items` | a list of parts | Needed: 1 to 6. More is an error. |
+| `value` | text or a number, up to 40 | The figure in the middle of the ring: the whole, or what is left. |
+| `unit` | text, up to 12 | Its unit. |
+| `label` | text, up to 60 | A few words about the whole, over the bar: `€1,840 of €2,300`. |
+
+Each part is `{ label, value, text, color }`. `label` and `value` are needed.
+
+| Field | Value | What it is |
+| --- | --- | --- |
+| `label` | text, up to 24 | The part's name. |
+| `value` | a number, 0 or more | Its size. Kolahal works out the shares from the sum of all. |
+| `text` | text, up to 24 | The value in words: `€410`. |
+| `color` | a role | Without it, the next color no other part has. `muted` suits what is left. |
+
+- Made for `2x2`, `4x1`, `4x2` and `4x4`. A `2x2` and a `4x4` card have a ring with `value` and `unit`
+  in it; the others have a bar. All but `2x2` have `label` at the top.
+- A tap is the card's own `tap`: a part has none.
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- share: a month's budget by what it went on
+widget.show{
+  kind = "share",
+  title = "December budget",
+  label = "€1,840 of €2,300",
+  value = "€460",
+  unit = "left",
+  items = {
+    {
+      label = "Rent",
+      value = 950,
+      text = "€950",
+    },
+    {
+      label = "Food",
+      value = 410,
+      text = "€410",
+    },
+    {
+      label = "Fun",
+      value = 480,
+      text = "€480",
+    },
+    {
+      label = "Left",
+      value = 460,
+      text = "€460",
+      color = "muted",
+    },
+  },
+}
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// share: a month's budget by what it went on
+widget.show({
+  kind: "share",
+  title: "December budget",
+  label: "€1,840 of €2,300",
+  value: "€460",
+  unit: "left",
+  items: [
+    {
+      label: "Rent",
+      value: 950,
+      text: "€950",
+    },
+    {
+      label: "Food",
+      value: 410,
+      text: "€410",
+    },
+    {
+      label: "Fun",
+      value: 480,
+      text: "€480",
+    },
+    {
+      label: "Left",
+      value: 460,
+      text: "€460",
+      color: "muted",
+    },
+  ],
+});
+```
+</TabItem>
+</Tabs>
+
+<Cards items={[{ src: wShare, alt: 'A 4×2 share card called December budget, €1,840 of €2,300: one bar in four parts, and under it Rent €950, Food €410, Fun €480 and Left €460', size: '4x2', caption: 'share' }]} />
+
+**`trip`**: something on its way from one place to another: a flight, a train, a parcel. Kolahal moves
+it by the clock, with no run. Needs Kolahal 1.12.0.
+
+| Field | Value | What it is |
+| --- | --- | --- |
+| `from`, `to` | `{ name, code, at }` | Needed: where it starts and where it ends. Each needs a `name` (up to 24) or a `code` (up to 8, such as `LIS`); a card draws the code large where there is one. `at` is its time there, in seconds; that of `to` must be the later one. |
+| `progress` | a number, 0 to 1 | How far along it is. Without it, the clock moves it from the time of `from` to the time of `to`. |
+| `left` | text, up to 24 | What is left, in words: `3 stops away`. Without it, the card writes it from the clock: "Leaves in 2h 5m", "3h left", "Arrived". |
+| `status` | text, up to 24 | A word or two: `On time`, `Delayed`. |
+| `statusColor` | a role | The status's color, in place of the card's. |
+| `facts` | a list of `{ label, value }` | Up to 4 small figures, such as the gate and the seat. Each text is up to 24, and both are needed. |
+
+- The card's `icon` moves along the line: `plane`, `train`, `bus`, `car`, `parcel`. Without one, a dot
+  does.
+- Made for `2x2`, `4x1` and `4x2`. The facts are along the bottom of a `4x2` card; the others have one
+  line of words.
+- A tap is the card's own `tap`. A time in milliseconds is an error that says to divide it by 1000.
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- trip: a flight on its way, moved by the clock
+-- It left an hour before this hour, and takes 4.
+local hour = os.time() // 3600 * 3600
+
+widget.show{
+  kind = "trip",
+  title = "NA 482",
+  icon = "plane",
+  from = {
+    code = "LIS",
+    name = "Lisbon",
+    at = hour - 3600,
+  },
+  to = {
+    code = "ARN",
+    name = "Stockholm",
+    at = hour + 3 * 3600,
+  },
+  status = "On time",
+  statusColor = "good",
+  facts = {
+    { label = "Gate", value = "B14" },
+    { label = "Seat", value = "21A" },
+  },
+}
+
+-- trip: a parcel, as far as its progress says
+widget.show{
+  kind = "trip",
+  title = "Parcel",
+  icon = "parcel",
+  from = { name = "Porto" },
+  to = { name = "Home" },
+  progress = 0.8,
+  left = "3 stops away",
+  status = "Out for delivery",
+}
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// trip: a flight on its way, moved by the clock
+// It left an hour before this hour, and takes 4.
+const hour = Math.floor(Date.now() / 3600000) * 3600;
+
+widget.show({
+  kind: "trip",
+  title: "NA 482",
+  icon: "plane",
+  from: {
+    code: "LIS",
+    name: "Lisbon",
+    at: hour - 3600,
+  },
+  to: {
+    code: "ARN",
+    name: "Stockholm",
+    at: hour + 3 * 3600,
+  },
+  status: "On time",
+  statusColor: "good",
+  facts: [
+    { label: "Gate", value: "B14" },
+    { label: "Seat", value: "21A" },
+  ],
+});
+
+// trip: a parcel, as far as its progress says
+widget.show({
+  kind: "trip",
+  title: "Parcel",
+  icon: "parcel",
+  from: { name: "Porto" },
+  to: { name: "Home" },
+  progress: 0.8,
+  left: "3 stops away",
+  status: "Out for delivery",
+});
+```
+</TabItem>
+</Tabs>
+
+<Cards items={[{ src: wTrip, alt: 'A 4×2 trip card called NA 482, On time: from LIS to ARN with the time at each end, a plane part of the way along the line, the time left, Gate B14 and Seat 21A', size: '4x2', caption: 'trip' }]} />
+
+**`deck`**: up to ten small cards in one place: the day's things, words to learn. A tap turns to the next,
+with no run. Needs Kolahal 1.12.0.
+
+| Field | Value | What it is |
+| --- | --- | --- |
+| `items` | a list of cards | Needed: 1 to 10. More is an error. |
+
+Each card is `{ title, text, back, icon, color, button }`. Only `title` is needed.
+
+| Field | Value | What it is |
+| --- | --- | --- |
+| `title` | text, up to 80 | What the card says, large. |
+| `text` | text, up to 120 | A small line under it. |
+| `back` | text, up to 120 | The card's other side: a tap turns to it first, and the next tap goes on. |
+| `icon` | an [icon](#icons) | Before the words. A narrow card leaves it out. |
+| `color` | a role | The icon's color, in place of the card's. |
+| `button` | `{ icon, tap }` | A button at the end, for the card that shows. Its `tap` is an [action](#taps) with `args` or `url`, and needs a `label`. |
+
+- After the last card comes the first. The deck stays where it was when the plugin runs again.
+- The deck takes no `tap` of its own: it is an error. Put actions in a card's `button` or in the
+  [`menu`](/scripting/forms/#menus).
+- Made for `2x2`, `4x1` and `4x2`. A large card has the title over it and dots under it.
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- deck: the day's things; a tap turns to the next, a button acts on the one that shows
+widget.show{
+  kind = "deck",
+  title = "Your day",
+  items = {
+    {
+      icon = "calendar",
+      title = "Lunch with Asha",
+      text = "13:00 to 14:00",
+    },
+    {
+      icon = "check",
+      title = "Book the dentist",
+      text = "Due today",
+      button = {
+        icon = "check",
+        tap = {
+          args = "done 12",
+          label = "Mark as done",
+        },
+      },
+    },
+    {
+      icon = "feed",
+      color = "link",
+      title = "A comet you can see this week",
+      text = "Sky news",
+      button = {
+        icon = "link",
+        tap = {
+          url = "https://example.com/comet",
+          label = "Open",
+        },
+      },
+    },
+  },
+}
+
+-- deck: words to learn; a tap shows the meaning, the next tap the next word
+widget.show{
+  kind = "deck",
+  title = "Portuguese",
+  items = {
+    {
+      title = "a janela",
+      back = "the window",
+    },
+    {
+      title = "a chave",
+      back = "the key",
+    },
+    {
+      title = "o comboio",
+      text = "In Brazil: o trem",
+      back = "the train",
+    },
+  },
+}
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// deck: the day's things; a tap turns to the next, a button acts on the one that shows
+widget.show({
+  kind: "deck",
+  title: "Your day",
+  items: [
+    {
+      icon: "calendar",
+      title: "Lunch with Asha",
+      text: "13:00 to 14:00",
+    },
+    {
+      icon: "check",
+      title: "Book the dentist",
+      text: "Due today",
+      button: {
+        icon: "check",
+        tap: {
+          args: "done 12",
+          label: "Mark as done",
+        },
+      },
+    },
+    {
+      icon: "feed",
+      color: "link",
+      title: "A comet you can see this week",
+      text: "Sky news",
+      button: {
+        icon: "link",
+        tap: {
+          url: "https://example.com/comet",
+          label: "Open",
+        },
+      },
+    },
+  ],
+});
+
+// deck: words to learn; a tap shows the meaning, the next tap the next word
+widget.show({
+  kind: "deck",
+  title: "Portuguese",
+  items: [
+    {
+      title: "a janela",
+      back: "the window",
+    },
+    {
+      title: "a chave",
+      back: "the key",
+    },
+    {
+      title: "o comboio",
+      text: "In Brazil: o trem",
+      back: "the train",
+    },
+  ],
+});
+```
+</TabItem>
+</Tabs>
+
+<Cards items={[{ src: wDeck, alt: 'A 4×1 deck card: a calendar icon, Lunch with Asha, 13:00 to 14:00, and 1 of 3 at the end', size: '4x1', caption: 'deck' }]} />
+
 ### Limits
 
 What a description keeps, and what it refuses.
@@ -3390,6 +4405,15 @@ What a description keeps, and what it refuses.
 | `versus`: a side's `clock` | 0 to 359999 seconds (under 100 hours) | an error |
 | `sky`: `sets` | less than a day after `rises`, 24 h 50 min for the moon | an error |
 | `sky`: `phases` | 4 phases | the first 4 are kept |
+| `tiles`: `items` | 1 to 8 tiles | an error, as for none |
+| `columns`: `items` | 1 to 12 columns | the first 12 are kept; none is an error |
+| `table`: `rows` | 50 rows besides the header, 8 columns | the first ones are kept |
+| `code`: `value` | 213 bytes for `qr`, 13 digits for `ean13`, 40 characters for `code128` | an error: it is never cut |
+| `terminal`: `lines` | 60 lines | the last 60 are kept: the newest |
+| `choice`: `items` | 2 to 6 options | an error, as for 1 |
+| `share`: `items` | 1 to 6 parts | an error, as for none |
+| `trip`: `facts` | 4 facts | the first 4 are kept |
+| `deck`: `items` | 1 to 10 cards | an error, as for none |
 | `staleAfter` | 60 to 604800 seconds | held between them |
 | `refresh` | 10 to 3600 seconds | held between them |
 | A tap's `args` | 200 characters | an error: args are never cut; keep the long part in `store` |
@@ -4073,7 +5097,7 @@ tty.screen({
 A plugin can open a page of its own in Kolahal's pages window: a title with a line under it, a
 column of cards, and one row of buttons at the bottom. A page is for more than a widget holds, such
 as a month of a habit, a full table or every item of a list. The cards are the widget kinds, drawn
-at the page's width, and a [table](#a-table-on-a-page), which only a page has; the plugin places
+at the page's width, and a [table](#a-table-on-a-page) with all its rows; the plugin places
 nothing else.
 
 A page opens only when you ask for it: with `gui <plugin>`, a tap or a menu entry on the plugin's
@@ -4218,9 +5242,8 @@ with these differences:
 
 ### A table on a page
 
-A page's card can be a table, which no widget has: `kind = "table"`, with the rows and options
-that [`fmt.table`](#tables) takes. So one list of rows serves the page and, where no page opens,
-the log.
+A page's card can be a `table` too: `kind = "table"`, with the rows and options that
+[`fmt.table`](#tables) takes. So one list of rows serves the page and, where no page opens, the log.
 
 | Field | Value | What it is |
 | --- | --- | --- |
@@ -4229,14 +5252,14 @@ the log.
 | `header` | `true` or `false` | `true`: the first row names the columns. It shows small and muted, with a line under it. |
 | `align` | text, such as `"lrr"` | One letter for each column, `l` (left) or `r` (right), so numbers line up on the right. Columns without a letter are on the left. Any other letter is an error. |
 
-- A table takes no `size`: its card is as tall as its rows. It has no taps; rows that do
-  something are a `list`.
+- A table takes no `size`: its card is as tall as its rows. Rows that do something are a `list`.
+- `mark`, `strong` and the fields every card takes, such as `tap` and `footer`, need Kolahal 1.12.0
+  ([`table`](#kinds-and-their-fields)).
 - A header wider than its column's cells, and then a cell too long for its column, take a second
   line, between words, before the table grows wider than the page; a cell then ends in "…". A column
   is never narrower than its longest word: a table that is still too wide scrolls sideways inside its
   card.
 - TalkBack says each row with its columns' names: "Habit Floss, Streak 4 days".
-- `widget.show` refuses a table: it needs a page's width.
 
 <Tabs syncKey="lang">
 <TabItem label="Lua">
@@ -4418,6 +5441,15 @@ a timer's too. It returns nothing. Needs Kolahal 0.5.38.
 | `image` | its `alt` and its caption |
 | `versus` | the sides and the score, each side's own figures, and its last line |
 | `table` | the table, as [`fmt.table`](#tables) writes it |
+| `tiles` | a table: each label with its value |
+| `columns` | a table: a row for each column, with its value and detail |
+| `code` | its label, and the text the code holds |
+| `terminal` | its lines |
+| `choice` | its options, the chosen one marked |
+| `counter` | the number, with its goal |
+| `share` | the value or the label, and a table of the parts |
+| `trip` | the two stops with their times, the status and what is left, a bar, and the facts |
+| `deck` | every card: its title, text and back |
 | `buttons` | nothing: a line's text has nothing to tap |
 
 <Tabs syncKey="lang">

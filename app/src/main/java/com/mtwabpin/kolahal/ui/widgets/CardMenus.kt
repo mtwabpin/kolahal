@@ -1,9 +1,11 @@
-// LAST_UPDATED: [2026-12-22 Tue 14:16]
+// LAST_UPDATED: [2026-12-22 Tue 17:58]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -158,6 +160,30 @@ internal fun Modifier.partPress(
             onClick = { if (tap != null) onTap(tap) else cardTap?.invoke() },
         )
         .then(if (shown != null && menus != null) Modifier.menuActions(shown, menus) else Modifier)
+}
+
+/**
+ * The press of a part of a card that does something of its own, not one action of the script: a
+ * choice's option, a counter's + ([onClick]). A long-press is the card's ([LocalCardLongPress]). With a
+ * null [onClick] it takes no press, and the card does.
+ */
+@Composable
+internal fun Modifier.partTap(
+    label: String? = null,
+    role: Role = Role.Button,
+    source: MutableInteractionSource? = null,
+    onClick: (() -> Unit)?,
+): Modifier {
+    val longPress = LocalCardLongPress.current
+    if (onClick == null) return this
+    return combinedClickable(
+        interactionSource = source,
+        indication = LocalIndication.current,
+        onClickLabel = label,
+        role = role,
+        onLongClick = longPress,
+        onClick = onClick,
+    )
 }
 
 /**

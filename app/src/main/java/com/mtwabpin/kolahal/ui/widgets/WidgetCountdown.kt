@@ -1,9 +1,10 @@
-// LAST_UPDATED: [2026-12-21 Mon 22:50]
+// LAST_UPDATED: [2026-12-22 Tue 17:58]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -27,8 +28,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.ui.home.rememberNow
+import com.mtwabpin.kolahal.widgets.CardWords
 import com.mtwabpin.kolahal.widgets.WidgetLook
 import com.mtwabpin.kolahal.widgets.WidgetSizes
 import com.mtwabpin.kolahal.widgets.WidgetSpec
@@ -55,6 +58,9 @@ import java.time.ZoneId
  *   leaves it out.
  * - With no label the card's name is the label. With one, a large card has the name small over the
  *   number ([NameOverLabel]).
+ * - One that counts up ([WidgetSpec.Countdown.up]) has the time that has passed ([CountUp]) and no
+ *   bar. Plain and Tonal lay it out their own way ([CountUpBody]); the other looks draw it as they
+ *   draw a wait without a start, with the day it began as the moment.
  */
 @Composable
 internal fun CountdownBody(spec: WidgetSpec.Countdown, box: WidgetSizes.Box) {
@@ -64,12 +70,13 @@ internal fun CountdownBody(spec: WidgetSpec.Countdown, box: WidgetSizes.Box) {
     val zone = remember(zoneChanges) { ZoneId.systemDefault() }
     // The time now, in seconds. Only what changes with it reads it: the count and the bar's step.
     val now = remember { mutableLongStateOf(System.currentTimeMillis() / 1000) }
-    // The minute's tick. It also comes when home is back on screen, and when the clock is set.
-    LaunchedEffect(minute) { now.longValue = System.currentTimeMillis() / 1000 }
-    val count = remember(spec.to, spec.style, spec.reached, zone) {
+    // The minute's tick. It also comes when home is back on screen, and when the clock is set. A new moment is counted from at once.
+    LaunchedEffect(minute, spec.to) { now.longValue = System.currentTimeMillis() / 1000 }
+    val count = remember(spec.to, spec.style, spec.reached, spec.up, zone) {
         derivedStateOf {
+            if (spec.up) CountUp.count(spec.to, now.longValue, spec.style)
             // Poster on a dot a day or a page counts days on the calendar, as the style's other looks do.
-            if (CountdownDays.counts(spec.style)) CountdownDays.count(spec.to, now.longValue, zone, spec.reached, left = false)
+            else if (CountdownDays.counts(spec.style)) CountdownDays.count(spec.to, now.longValue, zone, spec.reached, left = false)
             else WidgetWords.countdown(
                 spec.to,
                 now.longValue,
@@ -113,6 +120,10 @@ internal fun CountdownBody(spec: WidgetSpec.Countdown, box: WidgetSizes.Box) {
     }
     if (look.untitled()) {
         CountdownLook(spec, box, look, count, bar, ends?.second, ends.takeIf { from != null }, now)
+        return
+    }
+    if (spec.up) {
+        CountUpBody(spec, box, count)
         return
     }
     Column(
@@ -212,6 +223,105 @@ private fun CountdownValue(count: State<WidgetWords.Count>, large: Boolean, box:
                 maxLines = 1,
                 softWrap = false,
                 modifier = Modifier
+                    .padding(start = 4.dp)
+                    .alignByBaseline()
+            )
+        }
+    }
+}
+
+// ---- counting up -----------------------------------------------------------------------------
+
+/** The time since a moment, for a countdown that counts up ([WidgetSpec.Countdown.up]). Pure, so it is unit tested. */
+internal object CountUp {
+    /**
+     * The time from [since] to [now], both in seconds. In [style] "clock" it is hours, minutes and
+     * seconds, "1:24:07", and the hours go on past a day; else whole days, "12" and "days". Before
+     * [since] it is 0.
+     */
+    fun count(since: Long, now: Long, style: String?): WidgetWords.Count {
+        val (value, unit) = CardWords.passed(since, now, style)
+        return WidgetWords.Count(value, unit, ticks = style == "clock")
+    }
+}
+
+/**
+ * Plain and Tonal's countdown that counts up:
+ * - Large: the icon and the name at the top, the time at the bottom with the label under it.
+ * - A long row: the icon, the name over the label, and the time at the end.
+ * - Narrower: the name over the time, in the middle on a small card.
+ * A badge is at the end of the name's line ([BadgedLine]); a small card has none.
+ */
+@Composable
+private fun CountUpBody(spec: WidgetSpec.Countdown, box: WidgetSizes.Box, count: State<WidgetWords.Count>) {
+    val type = MaterialTheme.typography
+    val muted = lookColors().muted
+    val role = roleColor(spec.base)
+    val small = box == WidgetSizes.Box.SMALL
+    val name: @Composable (Modifier) -> Unit = { modifier ->
+        BadgedLine(spec.cardBadge.takeIf { !small }, role, modifier) { CardName() }
+    }
+    val icon: @Composable () -> Unit = {
+        spec.base.icon?.let { WidgetIconText(it, type.titleMedium, role, 24.dp) }
+    }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val width = maxWidth
+        val named = maxHeight >= 44.dp
+        when {
+            box == WidgetSizes.Box.LARGE -> Column(Modifier.fillMaxSize()) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    icon()
+                    name(Modifier.weight(1f))
+                }
+                Spacer(Modifier.weight(1f))
+                CountUpValue(count, 56)
+                spec.label?.let { OneLine(it, type.bodyMedium, muted) }
+            }
+
+            width >= 240.dp -> Row(
+                Modifier.fillMaxSize(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                icon()
+                Column(Modifier.weight(1f)) {
+                    name(Modifier.fillMaxWidth())
+                    spec.label?.let { OneLine(it, type.bodySmall, muted) }
+                }
+                Box(Modifier.widthIn(max = width * 0.6f)) { CountUpValue(count, 40) }
+            }
+
+            else -> Column(
+                Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = if (small) Alignment.CenterHorizontally else Alignment.Start
+            ) {
+                if (named) name(if (small) Modifier else Modifier.fillMaxWidth())
+                CountUpValue(count, if (small) 24 else 36)
+            }
+        }
+    }
+}
+
+/** The time that has passed, [size] sp at most, and its unit small after it. It alone is drawn again at each tick. */
+@Composable
+private fun CountUpValue(count: State<WidgetWords.Count>, size: Int) {
+    val type = MaterialTheme.typography
+    val now = count.value
+    Row {
+        BigText(
+            now.value,
+            type.displayMedium.copy(fontSize = size.sp, lineHeight = (size * 1.12f).sp),
+            Modifier
+                .weight(1f, fill = false)
+                .alignByBaseline()
+        )
+        now.unit?.let {
+            OneLine(
+                it,
+                type.titleMedium,
+                lookColors().muted,
+                Modifier
                     .padding(start = 4.dp)
                     .alignByBaseline()
             )

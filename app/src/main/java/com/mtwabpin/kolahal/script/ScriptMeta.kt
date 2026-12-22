@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 15:18]
+// LAST_UPDATED: [2026-12-22 Tue 17:58]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -222,7 +222,9 @@ object ScriptMeta {
     fun opensScreen(code: String) = screenCall.containsMatchIn(code)
 
     private val internetRef = Regex("""\b(http|rss|url|image|web)\b|\b(launcher|termux)\s*(\.\s*run\b|\?\.|\[)|[=(,]\s*(launcher|termux)\b""")
-    private val statusRef = Regex("""(?<![.:\w])status\b""")
+
+    // Not the name of a table's field: `status = "On time"` in Lua, `status: "On time"` after `{` or `,` in JavaScript.
+    private val statusRef = Regex("""(?<![.:\w])(?:status\b(?!\s*(?::|=(?!=)))|(?<![{,]\s{0,60})status\s*:)""")
     private val notifyRef = Regex("""(?<![.:\w@])notify\b""")
 
     /**
@@ -235,7 +237,8 @@ object ScriptMeta {
      * - its header line, for `status`,
      * - posting notifications, for `notify`.
      * Any mention of the name counts (a comment, `local status`, `const {open} = web`), so a script that
-     * calls one by name always has it. A field such as `res.status`, or the `@notify` line, doesn't count.
+     * calls one by name always has it. A field such as `res.status`, a table's own
+     * (`status = "On time"`, as a trip has), or the `@notify` line, doesn't count.
      * `launcher` and `termux` are words in prose too: each counts as `launcher.run`, `launcher?.`,
      * `launcher[`, or after `=`, `(` or `,` (`const {run} = launcher`), and the same for `termux`.
      */

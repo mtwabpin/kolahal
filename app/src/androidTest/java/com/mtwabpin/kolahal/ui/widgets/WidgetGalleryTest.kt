@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 21:45]
+// LAST_UPDATED: [2026-12-22 Tue 17:58]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -47,6 +47,7 @@ import com.mtwabpin.kolahal.status.Status
 import com.mtwabpin.kolahal.terminal.commands.ProductivityCommands
 import com.mtwabpin.kolahal.ui.DocsExamples
 import com.mtwabpin.kolahal.ui.home.LogImages
+import com.mtwabpin.kolahal.ui.reference.ReferenceExamples
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.theme.KolahalTheme
 import com.mtwabpin.kolahal.ui.theme.Palettes
@@ -1008,7 +1009,12 @@ class WidgetGalleryTest {
         Shot("kind-sky-night", WidgetSize.S2X2, "Lisbon", sunAtNight),
         Shot("kind-sky-moon", WidgetSize.S2X2, "Moon", moon),
         Shot("kind-sky-moon", WidgetSize.S2X1, "Moon", moon),
-    )
+    ) + everySize()
+
+    /** The kinds of Kolahal 1.12.0 from tiles on, and a countdown's `since`: the reference's own examples, at every size their kind has. */
+    private fun everySize(): List<Shot> = (ReferenceExamples.widgets + ReferenceExamples.variants)
+        .filter { it.kind >= WidgetKind.TILES && it.kind != WidgetKind.MEDIA || it.name == "countdown-since" }
+        .flatMap { ex -> ex.kind.sizes.map { size -> Shot("kind-${ex.name}", size, ex.title, ex.spec(now, zone)) } }
 
     /** A game of blitz: Black to move, its clock running. */
     private val chess = WidgetSpec.Versus(
@@ -1602,8 +1608,9 @@ class WidgetGalleryTest {
             WidgetKind.IMAGE -> WidgetLook.TONAL
             WidgetKind.VERSUS -> WidgetLook.BOLD
             WidgetKind.SKY -> WidgetLook.SHAPE
-            // Only a plugin's page has a table, and a page draws Plain.
-            WidgetKind.TABLE -> WidgetLook.PLAIN
+            // The kinds with one drawing, which a look only colors.
+            WidgetKind.TILES, WidgetKind.COLUMNS, WidgetKind.TABLE, WidgetKind.CODE, WidgetKind.TERMINAL, WidgetKind.CHOICE,
+            WidgetKind.COUNTER, WidgetKind.SHARE, WidgetKind.TRIP, WidgetKind.DECK -> WidgetLook.PLAIN
         }
     }
 }

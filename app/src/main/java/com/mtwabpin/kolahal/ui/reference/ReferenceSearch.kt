@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:19]
+// LAST_UPDATED: [2026-12-22 Tue 17:58]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reference
 
@@ -126,7 +126,7 @@ internal object ReferenceSearch {
         WidgetKind.LIST -> "Rows, each with a title and more"
         WidgetKind.PROGRESS -> "A ring or a bar, up to 4 bars or rings, a gauge, or stages"
         WidgetKind.CHART -> "Numbers over time, as a line, bars or dots"
-        WidgetKind.COUNTDOWN -> "The time to a moment, as a number, a dot a day or a calendar page"
+        WidgetKind.COUNTDOWN -> "The time to a moment or since one, as a number, a dot a day or a calendar page"
         WidgetKind.BUTTONS -> "1 to 8 buttons"
         WidgetKind.TOGGLES -> "1 to 6 switches, each on or off"
         WidgetKind.CLOCK -> "The time in up to 4 places"
@@ -134,7 +134,16 @@ internal object ReferenceSearch {
         WidgetKind.IMAGE -> "A picture from the web, with a caption"
         WidgetKind.VERSUS -> "Two sides and the score between them"
         WidgetKind.SKY -> "The sun's path from its rise to its set, or the moon's"
-        WidgetKind.TABLE -> "Rows and columns, on a plugin's page"
+        WidgetKind.TILES -> "1 to 8 values, each on its own tile"
+        WidgetKind.COLUMNS -> "Up to 12 columns side by side, such as the hours ahead"
+        WidgetKind.TABLE -> "Rows and columns"
+        WidgetKind.CODE -> "A QR code or a barcode to scan"
+        WidgetKind.TERMINAL -> "The last lines a program wrote"
+        WidgetKind.CHOICE -> "2 to 6 options, one of them selected"
+        WidgetKind.COUNTER -> "A number with buttons to lower and raise it"
+        WidgetKind.SHARE -> "The parts of a whole, as a bar or a ring"
+        WidgetKind.TRIP -> "A trip from one stop to another, and how far along it is"
+        WidgetKind.DECK -> "Up to 10 cards in one: a tap turns to the next"
         WidgetKind.MEDIA -> "What is playing"
     }
 }

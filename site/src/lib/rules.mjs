@@ -1,4 +1,4 @@
-// Copied from mtwabpin/kolahal-scripts (1.12.0, c49043a8cc87), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
+// Copied from mtwabpin/kolahal-scripts (1.12.0, 94273b5a1a05), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
 // The rules a Kolahal script (Lua or JavaScript) or shader (AGSL) is checked by, as plain functions of its
 // text: no file system, no compiler, no dependencies. It runs in Node and in a browser.
 //
@@ -59,14 +59,15 @@ export const ACCESS_LABELS = {
   tty: 'Full screen', effects: 'Effects', termux: 'Run commands in Termux', backup: 'Your full backup',
 };
 // As Kolahal's WidgetKind.forScripts, in its order, and WidgetSize.
-export const WIDGET_KINDS = ['stat', 'text', 'list', 'progress', 'chart', 'countdown', 'buttons', 'toggles', 'clock', 'agenda', 'image', 'versus', 'sky'];
+export const WIDGET_KINDS = ['stat', 'text', 'list', 'progress', 'chart', 'countdown', 'buttons', 'toggles', 'clock', 'agenda', 'image', 'versus', 'sky',
+  'tiles', 'columns', 'table', 'code', 'terminal', 'choice', 'counter', 'share', 'trip', 'deck'];
 export const WIDGET_SIZES = ['1x1', '2x1', '2x2', '4x1', '4x2', '4x4'];
-// As Kolahal's WidgetKind.pageOnly: the kinds of a plugin's page alone, which no `@widget` line names.
-export const PAGE_KINDS = ['table'];
 // As Kolahal's WidgetKind.size: the size a kind gets when its `@widget` line names none.
 export const WIDGET_SIZE_OF = {
   stat: '2x1', text: '2x2', list: '4x2', progress: '2x1', chart: '2x2', countdown: '2x1', buttons: '4x1',
   toggles: '4x1', clock: '2x1', agenda: '4x2', image: '2x2', versus: '4x1', sky: '2x2',
+  tiles: '4x2', columns: '4x2', table: '4x2', code: '2x2', terminal: '4x2', choice: '4x1', counter: '2x2', share: '4x2', trip: '4x2',
+  deck: '4x1',
 };
 // As Kolahal's WidgetKind.sizes: the sizes each kind is made for. Kolahal takes any of WIDGET_SIZES on the
 // line, so another one is a warning, not an error.
@@ -84,6 +85,16 @@ export const WIDGET_SIZES_OF = {
   image: ['2x1', '2x2', '4x2', '4x4'],
   versus: ['2x1', '2x2', '4x1', '4x2'],
   sky: ['2x1', '2x2'],
+  tiles: ['2x2', '4x1', '4x2', '4x4'],
+  columns: ['2x2', '4x1', '4x2', '4x4'],
+  table: ['4x2', '2x2', '4x4'],
+  code: ['2x2', '4x1', '4x2'],
+  terminal: ['2x2', '4x1', '4x2', '4x4'],
+  choice: ['2x1', '2x2', '4x1'],
+  counter: ['2x1', '2x2', '4x1'],
+  share: ['2x2', '4x1', '4x2', '4x4'],
+  trip: ['2x2', '4x1', '4x2'],
+  deck: ['2x2', '4x1', '4x2'],
 };
 // As Kolahal's ShaderValues: a value's name on a `@gives` line, and how many a script may give.
 const GIVES_NAME = /^[a-z][a-z0-9_-]{0,19}$/;
@@ -175,6 +186,7 @@ const SINCE = {
   listEmptyDetail: '1.11.0', // a list's emptyDetail, LIST_FIELDS_EMPTY_DETAIL: an older Kolahal refuses the field
   backup: '1.12.0', // @uses backup, backup.text
   requestAuth: '1.12.0', // http.request's auth: an older Kolahal sends the request without it
+  widgetKinds: '1.12.0', // the widget kinds of KINDS_NEW, and a countdown's since
 };
 // Widgets of Kolahal 0.5.17: the versus and sky kinds, a progress widget's gauge, rings and stages, and a
 // stat's scene, each found in the code with its kind or field. A stat's `points` and a ring's `unit` and
@@ -187,14 +199,46 @@ const WIDGETS_NEW = [
   [new RegExp(`${NOT_DECLARED}stages["']?\\s*[:=](?!=)`), 'a progress widget\'s stages'],
   [new RegExp(`${NOT_DECLARED}scene["']?\\s*[:=](?!=)`), 'a stat\'s scene'],
 ];
+// The widget kinds of Kolahal 1.12.0. An older one refuses their names. A table was a card of
+// a plugin's page before, and still is one there, so only an `@widget` line that names it needs the newer Kolahal.
+const KINDS_NEW = ['tiles', 'columns', 'table', 'code', 'terminal', 'choice', 'counter', 'share', 'trip', 'deck'];
+const KINDS_OLD = WIDGET_KINDS.filter((k) => !KINDS_NEW.includes(k));
+// The same kinds named in the code, on a widget or a page's card. A form's field can be of kind "choice" too
+// (Kolahal 0.5.33), so that one counts only on the `@widget` line, as a table does.
+const KIND_NAMED = new RegExp(`${NOT_DECLARED}kind["']?\\s*[:=]\\s*["'\`]\\s*(${KINDS_NEW.filter((k) => !['table', 'choice'].includes(k)).join('|')})\\s*["'\`]`, 'gi');
+// A countdown's since, the moment it counts up from: Kolahal 1.12.0 too. An older one refuses it: "a countdown
+// widget has no field 'since'". It is looked for in a script whose @widget line names countdown, as it is a common word.
+const COUNTS_UP = new RegExp(`${NOT_DECLARED}since["']?\\s*[:=](?!=)`);
+// A table's mark and strong, 1.12.0's too, on a page as on a widget. They are looked for only between
+// the braces of a table card itself, as `mark` is also a versus side's field and a common name for a variable.
+const TABLE_NAMED = new RegExp(`${NOT_DECLARED}kind["']?\\s*[:=]\\s*["'\`]\\s*table\\s*["'\`]`, 'gi');
+const TABLE_MARK = new RegExp(`${NOT_DECLARED}mark["']?\\s*[:=](?!=)`);
+const TABLE_STRONG = new RegExp(`${NOT_DECLARED}strong["']?\\s*[:=](?!=)`);
+/** The fields of the object around offset [at] of [text]: what is between its braces, without the strings and the objects in it. */
+function fieldsAround(text, at) {
+  const bare = text.replace(/"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'/g, (s) => ' '.repeat(s.length));
+  let from = at;
+  for (let depth = 0; from > 0; from--) {
+    const c = bare[from - 1];
+    if (c === '}') depth++;
+    else if (c === '{' && depth-- === 0) break;
+  }
+  let out = '';
+  for (let i = from, depth = 0; i < bare.length; i++) {
+    if (bare[i] === '{') depth++;
+    else if (bare[i] === '}' && depth-- === 0) break;
+    else if (depth === 0) out += bare[i];
+  }
+  return out;
+}
 // Widgets of Kolahal 0.5.22: a footer on every kind, a badge on every kind but buttons and toggles (a versus
 // card had one before), a stat's target, a progress widget's details and a versus side's detail, each found in
 // the code with its field, in a script whose @widget line names a kind that takes it, as their names are also
 // common words (counter's target) or older fields' (a list row's detail). A button's and a toggle's `value` are
 // 0.5.22's too, but the name is also older fields' (a stat's value), so they aren't looked for.
 const WIDGET_FIELDS_NEW = [
-  [new RegExp(`${NOT_DECLARED}footer["']?\\s*[:=](?!=)`), 'a footer', WIDGET_KINDS],
-  [new RegExp(`${NOT_DECLARED}badge["']?\\s*[:=](?!=)`), 'a badge', WIDGET_KINDS.filter((k) => !['buttons', 'toggles', 'versus'].includes(k))],
+  [new RegExp(`${NOT_DECLARED}footer["']?\\s*[:=](?!=)`), 'a footer', KINDS_OLD],
+  [new RegExp(`${NOT_DECLARED}badge["']?\\s*[:=](?!=)`), 'a badge', KINDS_OLD.filter((k) => !['buttons', 'toggles', 'versus'].includes(k))],
   [new RegExp(`${NOT_DECLARED}target["']?\\s*[:=](?!=)`), 'a stat\'s target', ['stat']],
   [new RegExp(`${NOT_DECLARED}details["']?\\s*[:=](?!=)`), 'a progress widget\'s details', ['progress']],
   [new RegExp(`${NOT_DECLARED}detail["']?\\s*[:=](?!=)`), 'a versus side\'s detail', ['versus']],
@@ -483,7 +527,6 @@ function widgetIssue(rest) {
   const kind = words[0];
   const size = words[1];
   if (!kind) return `@widget needs a kind: ${WIDGET_KINDS.join(', ')}`;
-  if (PAGE_KINDS.includes(kind.toLowerCase())) return `@widget ${kind} is for a plugin's page: show it with page.show`;
   if (!WIDGET_KINDS.includes(kind.toLowerCase())) return `@widget ${kind} isn't a kind: ${WIDGET_KINDS.join(', ')}`;
   if (size !== undefined && !WIDGET_SIZES.includes(size.toLowerCase().replace('×', 'x'))) return `@widget ${kind} ${size} isn't a size: ${WIDGET_SIZES.join(', ')}`;
   return null;
@@ -967,6 +1010,22 @@ function libraryIssues(name, code, lang) {
       if (listDetail.length) needs(widget.line, `It uses ${listDetail.join(', ')}`, SINCE.listEmptyDetail);
     }
   }
+
+  // The widget kinds of Kolahal 1.12.0, on the @widget line or in the code, a countdown that counts up, and a
+  // page's table with a marked row or a strong column.
+  const lineKind = widget?.rest.trim().split(/\s+/)[0].toLowerCase();
+  const named = [...body.matchAll(KIND_NAMED)];
+  const newer = [
+    ...new Set([...(KINDS_NEW.includes(lineKind) ? [lineKind] : []), ...named.map((m) => m[1].toLowerCase())]),
+  ].map((k) => `a ${k} widget`);
+  const up = lineKind === 'countdown' ? COUNTS_UP.exec(body) : null;
+  if (up) newer.push('a countdown\'s since');
+  const tables = lineKind === 'table' ? [] : [...body.matchAll(TABLE_NAMED)].map((m) => ({ index: m.index, fields: fieldsAround(body, m.index) }));
+  const marked = tables.find((t) => TABLE_MARK.test(t.fields));
+  const strong = tables.find((t) => TABLE_STRONG.test(t.fields));
+  if (marked) newer.push('a table\'s mark');
+  if (strong) newer.push('a table\'s strong');
+  if (newer.length) needs(widget?.line ?? lineAt(body, (named[0] ?? marked ?? strong).index), `It uses ${newer.join(', ')}`, SINCE.widgetKinds);
 
   // API keys: named with @secret, sent only to a site it names, read with secrets.get.
   const secrets = every(code, 'secret').map(({ line, rest }) => ({ line, words: rest.trim().split(/\s+/) }));

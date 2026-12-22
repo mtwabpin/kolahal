@@ -1,20 +1,23 @@
-// LAST_UPDATED: [2026-12-09 Wed 14:22]
+// LAST_UPDATED: [2026-12-22 Tue 17:58]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Rect
@@ -36,6 +39,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -263,6 +267,20 @@ internal fun SheetShown(vm: TerminalViewModel) {
         vm.sheetShown(true)
         onDispose { vm.sheetShown(false) }
     }
+}
+
+/**
+ * What a card's own full screen window calls while it is open, with what closes it: on home it counts as a
+ * sheet and closes on a Home press ([HomeWindow]). Nothing elsewhere: a plugin's page, the editor's reference.
+ */
+internal val LocalHomeWindow = staticCompositionLocalOf<@Composable (onClose: () -> Unit) -> Unit> { { _ -> } }
+
+/** Counts a window over home as open while this is composed ([SheetShown]), and closes it on a Home press. */
+@Composable
+internal fun HomeWindow(vm: TerminalViewModel, onClose: () -> Unit) {
+    SheetShown(vm)
+    val close by rememberUpdatedState(onClose)
+    LaunchedEffect(vm) { vm.sheetCloses.drop(1).collect { close() } }
 }
 
 /**

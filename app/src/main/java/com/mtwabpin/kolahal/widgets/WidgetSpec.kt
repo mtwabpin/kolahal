@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 20:22]
+// LAST_UPDATED: [2026-12-22 Tue 17:58]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -39,10 +39,8 @@ enum class WidgetSize(val id: String, val cells: Int, val rows: Int) {
  * The kinds of card Kolahal draws. [size] is the size a kind gets when its `@widget` line names none.
  * - A kind with [script] can be a script's widget: its `@widget` line names it and `widget.show` fills it.
  * - A kind without it is filled by Kolahal only. A script can't name it, and it is never stored.
- * - A kind with [pageOnly] is a card of a plugin's page alone (`page.show`): no `@widget` line names
- *   it, and `widget.show` refuses it. It is stored only within a page ([WidgetJson.decode]).
  */
-enum class WidgetKind(val id: String, val size: WidgetSize, val script: Boolean = true, val pageOnly: Boolean = false) {
+enum class WidgetKind(val id: String, val size: WidgetSize, val script: Boolean = true) {
     STAT("stat", WidgetSize.S2X1),
     TEXT("text", WidgetSize.S2X2),
     LIST("list", WidgetSize.S4X2),
@@ -63,8 +61,35 @@ enum class WidgetKind(val id: String, val size: WidgetSize, val script: Boolean 
     /** The sun's path across the sky from its rise to its set, or the moon's. Kolahal moves it as time passes. */
     SKY("sky", WidgetSize.S2X2),
 
-    /** Rows and columns, as `fmt.table` writes them in the log. Only a plugin's page has it: it needs the page's width. */
-    TABLE("table", WidgetSize.S4X2, pageOnly = true),
+    /** A few values side by side, each on its own small tile: today's steps, water and sleep. */
+    TILES("tiles", WidgetSize.S4X2),
+
+    /** One column for each moment, side by side: the hours ahead with their weather. */
+    COLUMNS("columns", WidgetSize.S4X2),
+
+    /** Rows and columns, as `fmt.table` writes them in the log. */
+    TABLE("table", WidgetSize.S4X2),
+
+    /** A QR code or a barcode, for a scanner to read. */
+    CODE("code", WidgetSize.S2X2),
+
+    /** The last lines a program wrote, in the log's own type. */
+    TERMINAL("terminal", WidgetSize.S4X2),
+
+    /** One of a few options: a tap picks another. */
+    CHOICE("choice", WidgetSize.S4X1),
+
+    /** A number with a button to lower it and one to raise it. */
+    COUNTER("counter", WidgetSize.S2X2),
+
+    /** The parts of a whole: a budget by what it went on. */
+    SHARE("share", WidgetSize.S4X2),
+
+    /** A journey from one place to another, and how far along it is. */
+    TRIP("trip", WidgetSize.S4X2),
+
+    /** Several cards in one, one at a time: a tap turns to the next. */
+    DECK("deck", WidgetSize.S4X1),
 
     /** What is playing. A script can't see that and may not send media commands, so only Kolahal fills it. */
     MEDIA("media", WidgetSize.S4X1, script = false);
@@ -88,25 +113,22 @@ enum class WidgetKind(val id: String, val size: WidgetSize, val script: Boolean 
             IMAGE -> listOf(WidgetSize.S2X1, WidgetSize.S2X2, WidgetSize.S4X2, WidgetSize.S4X4)
             VERSUS -> listOf(WidgetSize.S2X1, WidgetSize.S2X2, WidgetSize.S4X1, WidgetSize.S4X2)
             SKY -> listOf(WidgetSize.S2X1, WidgetSize.S2X2)
-            // A page's width; it is as tall as its rows there.
-            TABLE -> listOf(WidgetSize.S4X2)
+            // On a page it has the page's width, and is as tall as its rows.
+            TABLE -> listOf(WidgetSize.S4X2, WidgetSize.S2X2, WidgetSize.S4X4)
+            TILES, COLUMNS, TERMINAL, SHARE -> listOf(WidgetSize.S2X2, WidgetSize.S4X1, WidgetSize.S4X2, WidgetSize.S4X4)
+            CODE, TRIP, DECK -> listOf(WidgetSize.S2X2, WidgetSize.S4X1, WidgetSize.S4X2)
+            CHOICE, COUNTER -> listOf(WidgetSize.S2X1, WidgetSize.S2X2, WidgetSize.S4X1)
             MEDIA -> listOf(WidgetSize.S2X1, WidgetSize.S4X1, WidgetSize.S4X2)
         }
 
     companion object {
-        /** The kinds a script's widget can have, in the order the docs list them. */
-        val forScripts: List<WidgetKind> = entries.filter { it.script && !it.pageOnly }
+        /** The kinds a script's widget, or a card of its page, can have, in the order the docs list them. */
+        val forScripts: List<WidgetKind> = entries.filter { it.script }
 
-        /** The kinds a card of a plugin's page can have: a widget's, and those only a page has ([pageOnly]). */
-        val forPages: List<WidgetKind> = entries.filter { it.script }
-
-        /**
-         * The kind a script can use with this name, in any case: one of [forScripts], or on a [page]
-         * one of [forPages]. Null for anything else, and for a kind only Kolahal fills.
-         */
-        fun named(id: String?, page: Boolean = false): WidgetKind? {
+        /** The kind a script can use with this name, in any case: one of [forScripts]. Null for anything else, and for a kind only Kolahal fills. */
+        fun named(id: String?): WidgetKind? {
             val wanted = id?.trim()?.lowercase() ?: return null
-            return (if (page) forPages else forScripts).firstOrNull { it.id == wanted }
+            return forScripts.firstOrNull { it.id == wanted }
         }
     }
 }
@@ -384,7 +406,8 @@ sealed interface WidgetSpec {
     /**
      * Kind `countdown`: the time to or since a moment. [to] and [from] are in seconds since 1970.
      * [style] is `days`, `clock`, `dots` (a dot a day) or `page` (a calendar page). [reached] is what
-     * to say on the day.
+     * to say on the day. With [up], [to] is the moment it counts from (the script's `since`): the card
+     * shows the time that has passed, in days or as a clock, and has no [from] and no [reached].
      */
     data class Countdown(
         override val base: WidgetBase,
@@ -393,6 +416,7 @@ sealed interface WidgetSpec {
         val label: String? = null,
         val style: String? = null,
         val reached: String? = null,
+        val up: Boolean = false,
     ) : WidgetSpec
 
     /** One button of [Buttons]. [value] is a short text under its label: a reading such as "21°". */
@@ -543,7 +567,7 @@ sealed interface WidgetSpec {
     ) : WidgetSpec
 
     /**
-     * Kind `table`, a card of a plugin's page alone: [rows] of cells, as `fmt.table` takes them
+     * Kind `table`: [rows] of cells, as `fmt.table` takes them
      * ([StyledText.table]), and the parser has kept them by its rules: up to [StyledText.TABLE_ROWS]
      * rows besides the header, up to [StyledText.TABLE_COLUMNS] cells in a row.
      * - A cell is one line, with the styles a card draws ([StyledText.inline]). A row may have fewer
@@ -551,13 +575,158 @@ sealed interface WidgetSpec {
      * - With [header], the first row names the columns.
      * - [align] has a letter for each column, `l` or `r` (numbers, which line up at the right). A
      *   column after its last letter is on the left. Null for none.
+     * - [mark] is the row the card draws as the chosen one, such as the user's own team: from 1, the
+     *   first row after the header. [strong] is the column drawn bold, from 1.
      */
     data class Table(
         override val base: WidgetBase,
         val rows: List<List<String>>,
         val header: Boolean = false,
         val align: String? = null,
+        val mark: Int? = null,
+        val strong: Int? = null,
     ) : WidgetSpec
+
+    /**
+     * One tile of [Tiles]: a [value] with its small [unit], and a [label]. [trend] is a stat's: `up`,
+     * `down` or `flat`. A tile with a [tap] is a button of its own; elsewhere the card's own tap counts.
+     */
+    data class Tile(
+        val label: String,
+        val value: String,
+        val unit: String? = null,
+        val icon: String? = null,
+        val color: StyledText.ColorRole? = null,
+        val trend: String? = null,
+        val tap: WidgetTap? = null,
+    )
+
+    /** Kind `tiles`: 1 to 8 values, each on a tile. A small card draws fewer tiles, never smaller ones. */
+    data class Tiles(override val base: WidgetBase, val items: List<Tile>) : WidgetSpec
+
+    /**
+     * One column of [Columns]: [top] names it ("14:00"), then its [icon], its [value] ("21°") and a
+     * [detail] ("40%"). [level], 0 to 1, is how high its bar stands. [now] marks the column of this moment.
+     */
+    data class Moment(
+        val top: String,
+        val icon: String? = null,
+        val value: String? = null,
+        val detail: String? = null,
+        val level: Float? = null,
+        val color: StyledText.ColorRole? = null,
+        val now: Boolean = false,
+    )
+
+    /** Kind `columns`: 1 to 12 moments side by side. A narrow card draws fewer, from the one before the current one. */
+    data class Columns(override val base: WidgetBase, val items: List<Moment>) : WidgetSpec
+
+    /**
+     * Kind `code`: [value] as a code to scan. [format] is `qr`, `ean13` or `code128`, and the parser has
+     * checked that the value makes one ([codePicture]). [label] is the line under it. The card has no tap
+     * of its own: a tap shows the code full screen.
+     */
+    data class Code(
+        override val base: WidgetBase,
+        val value: String,
+        val format: String = "qr",
+        val label: String? = null,
+    ) : WidgetSpec
+
+    /**
+     * Kind `terminal`: the newest [lines] a program wrote, the oldest first, each with the styles a
+     * card draws ([StyledText.inline]). While it is [running], a cursor blinks after the last one.
+     */
+    data class Terminal(override val base: WidgetBase, val lines: List<String>, val running: Boolean = false) : WidgetSpec
+
+    /** One option of a [Choice]. Its [tap] always has `args`. [value] is a short text under its label: "24 min". */
+    data class Option(val label: String, val tap: WidgetTap, val icon: String? = null, val value: String? = null)
+
+    /**
+     * Kind `choice`: 2 to 6 options, one of them chosen. [selected] is its place, from 1; null for none.
+     * A tap on another runs the script, and the script reports which is chosen.
+     */
+    data class Choice(override val base: WidgetBase, val items: List<Option>, val selected: Int? = null) : WidgetSpec
+
+    /**
+     * Kind `counter`: a number with a button to lower it and one to raise it by [step], held between
+     * [min] and [max]. With a [goal], how far along it is. A press runs the script with the card's tap
+     * arguments, a space and the new number. Without a tap the card only shows the number.
+     */
+    data class Counter(
+        override val base: WidgetBase,
+        val value: Double,
+        val step: Double = 1.0,
+        val min: Double? = null,
+        val max: Double? = null,
+        val goal: Double? = null,
+        val unit: String? = null,
+        val label: String? = null,
+    ) : WidgetSpec
+
+    /** One part of a [Share]: [value] is its size, 0 or more, and [text] the same in words ("€ 420"). */
+    data class Part(
+        val label: String,
+        val value: Float,
+        val text: String? = null,
+        val color: StyledText.ColorRole? = null,
+    )
+
+    /**
+     * Kind `share`: 1 to 6 parts of a whole, each as large as its part of their sum. [value] is a
+     * few words for all of it, such as the whole ("€ 1,240") or what is left, with its [unit] and a [label].
+     */
+    data class Share(
+        override val base: WidgetBase,
+        val items: List<Part>,
+        val value: String? = null,
+        val unit: String? = null,
+        val label: String? = null,
+    ) : WidgetSpec
+
+    /** One end of a [Trip]: a [name] ("Lisbon"), a short [code] ("LIS") or both, and its time [at], in seconds since 1970. */
+    data class Stop(val name: String? = null, val code: String? = null, val at: Long? = null)
+
+    /** A small figure under a [Trip], with its name: "Gate", "B22". */
+    data class Fact(val label: String, val value: String)
+
+    /**
+     * Kind `trip`: a journey [from] one stop [to] another.
+     * - [progress], 0 to 1, is how far along it is. Without it, the clock moves the trip from the first
+     *   stop's time to the last one's, with no run.
+     * - [left] is what remains, in words ("1h 20m"). [status] is a word or two ("On time"), in [statusColor].
+     * - [facts] are up to 4 small figures: a gate, a seat.
+     */
+    data class Trip(
+        override val base: WidgetBase,
+        val from: Stop,
+        val to: Stop,
+        val progress: Float? = null,
+        val left: String? = null,
+        val status: String? = null,
+        val statusColor: StyledText.ColorRole? = null,
+        val facts: List<Fact> = emptyList(),
+    ) : WidgetSpec
+
+    /**
+     * One card of a [Deck]: its [title] and a [text] under it. [back] is what is on its other side: an
+     * answer. [button] acts on this card alone; its tap has `args` or a `url`, and a label.
+     */
+    data class DeckCard(
+        val title: String,
+        val text: String? = null,
+        val back: String? = null,
+        val icon: String? = null,
+        val color: StyledText.ColorRole? = null,
+        val button: WidgetButton? = null,
+    )
+
+    /**
+     * Kind `deck`: 1 to 10 cards in one, one at a time. A tap turns the card in place, with no run: to
+     * its back where it has one, else to the next card, and after the last to the first. So the widget
+     * has no tap of its own.
+     */
+    data class Deck(override val base: WidgetBase, val items: List<DeckCard>) : WidgetSpec
 
     /**
      * Kind `media`: what is playing, with its controls. Made by Kolahal only; never parsed, never stored.
@@ -613,14 +782,13 @@ sealed interface WidgetSpec {
  *   is brought into it. The parser has done both already, so this changes nothing it wrote.
  * - Where `widget.show` refuses and does not cut, this refuses too: no buttons or more than
  *   [WidgetParser.MAX_BUTTONS], no switches or more than [WidgetParser.MAX_TOGGLES], a switch whose
- *   tap is not `{ args }`, no zones, a zone that `java.time.ZoneId.of` does not know, a row's range
+ *   tap is not `{ args }`, a choice with fewer than 2 options or more than
+ *   [WidgetParser.MAX_OPTIONS], a code whose value makes none, no zones, a zone that `java.time.ZoneId.of` does not know, a row's range
  *   whose low is above its high.
  * - A rule `widget.show` added later is not held again: a description an older version stored
  *   reads back as it did.
  * - A kind only Kolahal fills (`media`) is never written and never read: [encode] gives "" for it,
  *   and [decode] gives null. So the :script process can't hand one to the main process.
- * - A kind only a page has (`table`, [WidgetKind.pageOnly]) is read back only as a card of a page
- *   ([PageJson]), never as a widget's.
  * - Unknown keys are skipped.
  */
 object WidgetJson {
@@ -657,8 +825,7 @@ object WidgetJson {
 
     /**
      * The description stored as [text]. Null for anything that isn't one: it never throws. With [page],
-     * a card of a plugin's page ([PageJson]): a list keeps [WidgetParser.MAX_PAGE_ITEMS] rows there, and
-     * a kind only a page has is read ([WidgetKind.forPages]).
+     * a card of a plugin's page ([PageJson]): a list keeps [WidgetParser.MAX_PAGE_ITEMS] rows there.
      */
     fun decode(text: String?, page: Boolean = false): WidgetSpec? {
         if (text.isNullOrEmpty() || text.length > MAX_JSON) return null
@@ -687,7 +854,16 @@ object WidgetJson {
         is WidgetSpec.Image -> WidgetKind.IMAGE
         is WidgetSpec.Versus -> WidgetKind.VERSUS
         is WidgetSpec.Sky -> WidgetKind.SKY
+        is WidgetSpec.Tiles -> WidgetKind.TILES
+        is WidgetSpec.Columns -> WidgetKind.COLUMNS
         is WidgetSpec.Table -> WidgetKind.TABLE
+        is WidgetSpec.Code -> WidgetKind.CODE
+        is WidgetSpec.Terminal -> WidgetKind.TERMINAL
+        is WidgetSpec.Choice -> WidgetKind.CHOICE
+        is WidgetSpec.Counter -> WidgetKind.COUNTER
+        is WidgetSpec.Share -> WidgetKind.SHARE
+        is WidgetSpec.Trip -> WidgetKind.TRIP
+        is WidgetSpec.Deck -> WidgetKind.DECK
         is WidgetSpec.Media -> WidgetKind.MEDIA
     }
 
@@ -736,7 +912,7 @@ object WidgetJson {
     private fun json(value: Any?, inner: List<WidgetField>): Any? = when (value) {
         null, is String, is Boolean, is Int, is Long -> value
         is Float -> number(value)
-        // A form's number, kept as the script gave it.
+        // A form's number or a counter's, kept as the script gave it.
         is Double -> value.takeIf { it.isFinite() }
         is StyledText.ColorRole -> value.role
         is WidgetShape -> value.id
@@ -774,8 +950,8 @@ object WidgetJson {
 
     private fun fromMap(m: Map<*, *>, page: Boolean): WidgetSpec? {
         if ((m["v"] as? Number)?.toDouble() != FORMAT.toDouble()) return null
-        // Only a kind a script can fill is ever stored, and one only a page has only in a page.
-        val kind = (if (page) WidgetKind.forPages else WidgetKind.forScripts).firstOrNull { it.id == m["kind"] } ?: return null
+        // Only a kind a script can fill is ever stored.
+        val kind = WidgetKind.forScripts.firstOrNull { it.id == m["kind"] } ?: return null
         return WidgetParser.read(m, kind, page)
     }
 }

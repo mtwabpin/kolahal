@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:46]
+// LAST_UPDATED: [2026-12-22 Tue 17:58]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -431,7 +431,15 @@ internal object WidgetWords {
                     if (spec.summary == null) add(marksSummary(spec))
                 }
 
-                is WidgetSpec.Countdown -> {
+                is WidgetSpec.Countdown -> if (spec.up) {
+                    // As the card shows it, but a running clock by its hours and minutes.
+                    add(
+                        if (spec.style == "clock") hoursAndMinutesSaid(((now - spec.to).coerceAtLeast(0) / 60).coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
+                            .ifEmpty { "under a minute" }
+                        else CountUp.count(spec.to, now, spec.style).text
+                    )
+                    add(spec.label)
+                } else {
                     add(CountdownDays.said(spec, now, zone, locale) ?: countdown(spec.to, now, "days", spec.reached, zone).text)
                     add(spec.label)
                 }
@@ -483,6 +491,58 @@ internal object WidgetWords {
                 is WidgetSpec.Sky -> addAll(SkyWords.said(spec, now, zone, clock24, locale))
                 // Each row with its columns' names, as the log's table is said: "Habit Floss, Streak 4 days".
                 is WidgetSpec.Table -> add(spokenTable(tableRows(spec)).ifEmpty { NOTHING })
+                // Each value after its name: "Steps 6,240 up".
+                is WidgetSpec.Tiles -> spec.items.forEach { add(words(it.label, joined(it.value, it.unit), trendWord(it.trend))) }
+                // "14:00 21° 40%, now 15:00 22° 10%". A column with a bar alone says how high it stands.
+                is WidgetSpec.Columns -> spec.items.forEach {
+                    val level = it.level.takeIf { _ -> it.value == null && it.detail == null }?.let { l -> percent(l, 1f) }
+                    add(words("now".takeIf { _ -> it.now }, it.top, it.value, it.detail, level))
+                }
+                // What it is and what it is for. The text a QR code holds is for a scanner; a barcode's number is written on the card.
+                is WidgetSpec.Code -> {
+                    add(if (spec.format == "qr") "QR code" else "Barcode")
+                    add(spec.label ?: spec.value.takeIf { spec.format != "qr" })
+                }
+
+                is WidgetSpec.Terminal -> {
+                    if (spec.running) add("running")
+                    val lines = spec.lines.map { it.trim() }.filter { it.isNotEmpty() }
+                    if (lines.isEmpty() && !spec.running) add("No output yet")
+                    addAll(lines)
+                }
+                // Each option is an item of its own for a screen reader too. The card says which is chosen.
+                is WidgetSpec.Choice -> spec.items.forEachIndexed { i, it ->
+                    add(listOfNotNull(it.label, it.value, "selected".takeIf { spec.selected == i + 1 }).joinToString(", "))
+                }
+
+                is WidgetSpec.Counter -> {
+                    add(joined(counted(spec.value), spec.unit))
+                    add(spec.label)
+                    spec.goal?.let { add("goal ${counted(it)}") }
+                }
+                // What it says of the whole, then each part: "Rent € 800".
+                is WidgetSpec.Share -> {
+                    val sum = spec.items.map { it.value }.sum()
+                    spec.value?.let { add(joined(it, spec.unit)) }
+                    add(spec.label)
+                    if (sum > 0f) spec.items.forEach { add(words(it.label, CardWords.partText(it, sum))) } else add(NOTHING)
+                }
+
+                is WidgetSpec.Trip -> {
+                    val format = DateTimeFormatter.ofPattern(clockPattern(clock24, seconds = false), locale)
+                    fun stop(s: WidgetSpec.Stop) =
+                        words(s.name ?: s.code, s.at?.let { Instant.ofEpochSecond(it).atZone(zone).format(format) })
+                    add("from ${stop(spec.from)} to ${stop(spec.to)}")
+                    add(spec.status)
+                    // What the card says of it now ([TripWords]); with nothing to say, how far along it is.
+                    add(TripWords.left(spec, now) ?: TripWords.along(spec, now)?.let { "${percent(it, 1f)} of the way" })
+                    spec.facts.forEach { add(words(it.label, it.value)) }
+                }
+                // The card that shows is an item of its own, with its place and what a tap does. This names what is in the deck.
+                is WidgetSpec.Deck -> {
+                    add(if (spec.items.size == 1) "1 card" else "${spec.items.size} cards")
+                    spec.items.forEach { add(listOfNotNull(it.title, it.text).joinToString(", ")) }
+                }
 
                 is WidgetSpec.Media -> {
                     add(spec.title)
@@ -508,13 +568,16 @@ internal object WidgetWords {
         return if (heading.isEmpty()) said else "$heading: $said"
     }
 
+    /** A counter's number as its card writes it ([CounterNumbers.exact]). */
+    private fun counted(n: Double): String = CounterNumbers.exact(n)?.toPlainString() ?: StyledText.number(n)
+
     /**
      * True for a kind whose words change as time passes: the card's description for a screen reader
      * is then made again every minute, with the moment. For any other kind the moment is not read.
      */
     fun timed(spec: WidgetSpec?): Boolean =
         spec is WidgetSpec.Countdown || spec is WidgetSpec.Clock || spec is WidgetSpec.Agenda ||
-                spec is WidgetSpec.Sky
+                spec is WidgetSpec.Sky || spec is WidgetSpec.Trip
 
     /** What an image card says while its picture is on its way. */
     const val PICTURE_LOADING = "Loading picture…"

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:45]
+// LAST_UPDATED: [2026-12-22 Tue 17:58]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -271,5 +271,66 @@ class PageTextTest {
             StyledText.table(rows, header = true, align = "lr").split('\n'),
             body(WidgetSpec.Table(WidgetBase(), rows, header = true, align = "lr")),
         )
+    }
+
+    /** Each of the kinds that came with 1.12.0 has its words in the log's forms. */
+    @Test
+    fun theOtherKindsHaveTheirWords() {
+        val base = WidgetBase()
+        assertEquals(
+            StyledText.table(listOf(listOf("Steps", "↑ 6,240"), listOf("Water", "2 l")), header = false, align = "lr").split('\n'),
+            body(WidgetSpec.Tiles(base, listOf(WidgetSpec.Tile("Steps", "6,240", trend = "up"), WidgetSpec.Tile("Water", "2", "l")))),
+        )
+        // A part no column has makes no column of the table.
+        assertEquals(
+            StyledText.table(listOf(listOf("14:00", "21°"), listOf("15:00", "")), header = false).split('\n'),
+            body(WidgetSpec.Columns(base, listOf(WidgetSpec.Moment("14:00", value = "21°"), WidgetSpec.Moment("15:00", level = 0.5f)))),
+        )
+        assertEquals(listOf("Library card", "KOLAHAL-1"), body(WidgetSpec.Code(base, "KOLAHAL-1", "code128", "Library card")))
+        assertEquals(listOf("$ make", "  done"), body(WidgetSpec.Terminal(base, listOf("$ make", "  done"))))
+        val tap = WidgetTap(args = "a")
+        assertEquals(
+            listOf("Car, 24 min", "Bike, selected"),
+            body(WidgetSpec.Choice(base, listOf(WidgetSpec.Option("Car", tap, value = "24 min"), WidgetSpec.Option("Bike", tap)), selected = 2)),
+        )
+        assertEquals(
+            listOf(StyledText.stats(listOf("1.5 of 3 l" to "Water"))),
+            body(WidgetSpec.Counter(base, 1.5, goal = 3.0, unit = "l", label = "Water")),
+        )
+        assertEquals(
+            listOf(StyledText.stats(listOf("€ 460 left" to "December"))) +
+                    StyledText.table(listOf(listOf("Rent", "€ 800"), listOf("Food", "20%")), header = false, align = "lr").split('\n'),
+            body(WidgetSpec.Share(base, listOf(WidgetSpec.Part("Rent", 800f, "€ 800"), WidgetSpec.Part("Food", 200f)), "€ 460", "left", "December")),
+        )
+        assertEquals(
+            listOf("Which way?", "Left · A hint · The back"),
+            body(WidgetSpec.Deck(base, listOf(WidgetSpec.DeckCard("Which way?"), WidgetSpec.DeckCard("Left", "A hint", "The back")))),
+        )
+    }
+
+    @Test
+    fun aTripHasItsStopsWithTheirTimes() {
+        val leaves = noon.toEpochSecond()
+        assertEquals(
+            listOf("Lisbon 15:00 to HND 17:30", "On time, 2h 30m") +
+                    StyledText.table(listOf(listOf("Gate", "B22")), header = false, align = "lr").split('\n'),
+            body(
+                WidgetSpec.Trip(
+                    WidgetBase(), WidgetSpec.Stop("Lisbon", "LIS", leaves), WidgetSpec.Stop(code = "HND", at = leaves + 9_000),
+                    left = "2h 30m", status = "On time", facts = listOf(WidgetSpec.Fact("Gate", "B22")),
+                )
+            ),
+        )
+    }
+
+    /** A countdown that counts up says the time that has passed, as its card does. */
+    @Test
+    fun aCountUpSaysTheTimePassed() {
+        val now = noon.toEpochSecond()
+        assertEquals(
+            listOf("Without sugar, 12 days"),
+            body(WidgetSpec.Countdown(WidgetBase(), to = now - 12 * 86_400 - 60, label = "Without sugar", up = true)),
+        )
+        assertEquals(listOf("1:24:07"), body(WidgetSpec.Countdown(WidgetBase(), to = now - 5_047, style = "clock", up = true)))
     }
 }

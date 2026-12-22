@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 20:22]
+// LAST_UPDATED: [2026-12-22 Tue 17:58]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -17,12 +17,13 @@ import java.time.LocalDate
  *   pass unseen.
  * - Bounded. Text is cut with "…" at its limit, an icon without one. A list keeps its first items. Buttons and switches
  *   are the exception: more than their limit is an error, because one that is cut is a tap the
- *   user can't make. So are stages, whose last one is the goal.
+ *   user can't make. So are tiles, a choice's options, a deck's cards, a share's parts, whose sum is the whole, and
+ *   stages, whose last one is the goal.
  * - A field with no value (`nil`, `null`, `undefined`) counts as left out.
  * - Plain, with a few exceptions. A text loses its styles (`fmt.bold`, `fmt.color`, …). Only the
  *   fields read with `styled = true` keep them: a text's text and caption, a list row's title,
- *   detail and trailing, a stat's label, an image's and a versus card's caption, and a table's
- *   cells. They keep bold, italic, underline, strike and the color roles; a row's three keep its
+ *   detail and trailing, a stat's label, an image's and a versus card's caption, a table's cells, and
+ *   a terminal's lines. They keep bold, italic, underline, strike and the color roles; a row's three keep its
  *   tags too (`fmt.tag`), drawn as chips. A link, a code chip, a table, a bar and any other tag
  *   are for the log: there too they lose their marks and keep their words.
  *
@@ -166,6 +167,29 @@ object WidgetParser {
     const val MAX_BUTTONS = 8
     const val MAX_TOGGLES = 6
 
+    /** A tiles widget has 1 to [MAX_TILES] tiles. More is an error: nothing is cut. */
+    const val MAX_TILES = 8
+
+    /** A columns widget keeps its first [MAX_MOMENTS] columns. The texts in one have [MAX_MOMENT_TEXT] characters: a column is narrow. */
+    const val MAX_MOMENTS = 12
+    const val MAX_MOMENT_TEXT = 12
+
+    /** A terminal keeps its newest [MAX_LINES] lines, each cut at [MAX_LINE] characters. */
+    const val MAX_LINES = 60
+    const val MAX_LINE = 200
+
+    /** A choice has [MIN_OPTIONS] to [MAX_OPTIONS] options, and a share 1 to [MAX_PARTS] parts. More is an error: nothing is cut. */
+    const val MIN_OPTIONS = 2
+    const val MAX_OPTIONS = 6
+    const val MAX_PARTS = 6
+
+    /** A trip keeps its first [MAX_FACTS] facts. A stop's code has [MAX_STOP_CODE] characters: "LIS". */
+    const val MAX_FACTS = 4
+    const val MAX_STOP_CODE = 8
+
+    /** A deck has 1 to [MAX_DECK] cards. More is an error: nothing is cut. */
+    const val MAX_DECK = 10
+
     /** A clock keeps its first [MAX_ZONES] places, and an agenda its first [MAX_EVENTS] events. */
     const val MAX_ZONES = 4
     const val MAX_EVENTS = 20
@@ -209,6 +233,13 @@ object WidgetParser {
     private val EVENT = WidgetFields.namesOf(WidgetFields.EVENT)
     private val SIDE = WidgetFields.namesOf(WidgetFields.SIDE)
     private val PHASE = WidgetFields.namesOf(WidgetFields.PHASE)
+    private val TILE = WidgetFields.namesOf(WidgetFields.TILE)
+    private val MOMENT = WidgetFields.namesOf(WidgetFields.MOMENT)
+    private val OPTION = WidgetFields.namesOf(WidgetFields.OPTION)
+    private val PART = WidgetFields.namesOf(WidgetFields.PART)
+    private val STOP = WidgetFields.namesOf(WidgetFields.STOP)
+    private val FACT = WidgetFields.namesOf(WidgetFields.FACT)
+    private val DECK_CARD = WidgetFields.namesOf(WidgetFields.DECK_CARD)
 
     // An action's: a menu's actions, the card's button, a form, its fields and a choice's.
     private val MENU = WidgetFields.namesOf(WidgetFields.MENU)
@@ -237,6 +268,10 @@ object WidgetParser {
     private val CHART_STYLES = words(WidgetKind.CHART, "style")
     private val COUNTDOWN_STYLES = words(WidgetKind.COUNTDOWN, "style")
     private val FITS = words(WidgetKind.IMAGE, "fit")
+    private val CODE_FORMATS = words(WidgetKind.CODE, "format")
+
+    /** The styles of a countdown that counts up (`since`): the others draw the days that are left. */
+    private val SINCE_STYLES = listOf("days", "clock")
 
     /** The fields every kind takes. The editor's reference names each one: ApiDocsTest checks it. */
     val COMMON_FIELDS: List<String> = WidgetFields.namesOf(WidgetFields.COMMON)
@@ -266,10 +301,10 @@ object WidgetParser {
 
     /**
      * Every field name a description can have, at any level. No name may be a Lua keyword (a script
-     * writes `{ title = … }`), and none may be `status` or `notify`: those words in a script's code
-     * switch on access items ([com.mtwabpin.kolahal.script.ScriptMeta.setsStatus]). A test checks this.
-     * A form's names are among them: its own, its fields' and a choice's. A widget's, so not those of
-     * a kind only a page has ([WidgetKind.pageOnly]); TableCardTest holds those to the same rules.
+     * writes `{ title = … }`), and none may be `notify`: that word in a script's code switches on an
+     * access item ([com.mtwabpin.kolahal.script.ScriptMeta.postsNotifications]). `status`, a trip's, is
+     * such a word too, but not as a field's name ([com.mtwabpin.kolahal.script.ScriptMeta.setsStatus]).
+     * A test checks this. A form's names are among them: its own, its fields' and a choice's.
      */
     val FIELDS: Set<String> =
         (COMMON_FIELDS + TAP + WidgetKind.forScripts.flatMap { fieldsOf(it) } + MENU + CARD_BUTTON + FORM + FORM_FIELD + CHOICE).toSet()
@@ -294,8 +329,7 @@ object WidgetParser {
      * - [picture] is called after [link] for a picture's link alone, which home fetches without a
      *   tap. It returns the link, or throws for one that is refused.
      * - [page]: the description is a card of a plugin's page ([PageParser]), where a list keeps
-     *   [MAX_PAGE_ITEMS] rows, a text [MAX_PAGE_TEXT] characters, and the kind may be one only a page
-     *   has ([WidgetKind.forPages]). A widget's refuses such a kind, and says where it goes.
+     *   [MAX_PAGE_ITEMS] rows and a text [MAX_PAGE_TEXT] characters.
      */
     fun parse(
         raw: Map<*, *>,
@@ -306,16 +340,19 @@ object WidgetParser {
         page: Boolean = false,
     ): WidgetSpec {
         val kind = raw["kind"]?.let {
-            WidgetKind.named(it as? String, page = true)
-                ?: throw IllegalArgumentException(
-                    "widget: no kind ${shown(it)}; use ${(if (page) WidgetKind.forPages else WidgetKind.forScripts).joinToString { k -> k.id }}"
-                )
+            WidgetKind.named(it as? String)
+                ?: throw IllegalArgumentException("widget: no kind ${shown(it)}; use ${WidgetKind.forScripts.joinToString { k -> k.id }}")
         } ?: default
-        if (kind.pageOnly && !page) throw IllegalArgumentException("widget: a ${kind.id} is for a plugin's page: show it with page.show")
-        // "an image widget", "an agenda widget"; "a table card", which no widget is.
+        if (raw["tap"] != null) when (kind) {
+            WidgetKind.CODE ->
+                throw IllegalArgumentException("widget: a code takes no tap: a tap shows it full screen. Give this plugin's own actions in menu")
+            WidgetKind.DECK ->
+                throw IllegalArgumentException("widget: a deck takes no tap: a tap turns to the next card. Give a card a button, or the actions in menu")
+            else -> Unit
+        }
+        // "an image widget", "an agenda widget".
         val a = if (kind.id.first() in "aeiou") "an" else "a"
-        val what = if (kind.pageOnly) "card" else "widget"
-        return spec(Table(raw, "", "$a ${kind.id} $what has no field", common(kind) + own(kind), text, link, pictureLink = picture), kind, page)
+        return spec(Table(raw, "", "$a ${kind.id} widget has no field", common(kind) + own(kind), text, link, pictureLink = picture), kind, page)
     }
 
     /**
@@ -378,7 +415,16 @@ object WidgetParser {
             // A versus card has had its badge since before every kind had one: it keeps it as its own.
             WidgetKind.VERSUS -> versus(t, base.copy(badge = null), base.badge)
             WidgetKind.SKY -> sky(t, base)
+            WidgetKind.TILES -> tiles(t, base)
+            WidgetKind.COLUMNS -> columns(t, base)
             WidgetKind.TABLE -> table(t, base)
+            WidgetKind.CODE -> code(t, base)
+            WidgetKind.TERMINAL -> terminal(t, base)
+            WidgetKind.CHOICE -> choice(t, base)
+            WidgetKind.COUNTER -> counter(t, base)
+            WidgetKind.SHARE -> share(t, base)
+            WidgetKind.TRIP -> trip(t, base)
+            WidgetKind.DECK -> deck(t, base)
             WidgetKind.MEDIA -> notForScripts(kind)
         }
     }
@@ -387,8 +433,8 @@ object WidgetParser {
     const val MAX_CELL = MAX_ROW_TITLE
 
     /**
-     * A table on a plugin's page, by the rules of `fmt.table` ([StyledText.table]), so the rows a
-     * plugin writes to the log serve its page too.
+     * A table, by the rules of `fmt.table` ([StyledText.table]), so the rows a plugin writes to the log
+     * serve its widget and its page too.
      * - `rows` is needed: a list of rows, each a list of cells. The first [StyledText.TABLE_ROWS] rows
      *   are kept, and the header besides; of each row, its first [StyledText.TABLE_COLUMNS] cells.
      *   No rows is a table with nothing to show.
@@ -397,6 +443,8 @@ object WidgetParser {
      * - `header`: the first row names the columns.
      * - `align`: a letter for each column, `l` or `r`, up to [StyledText.TABLE_COLUMNS] kept. Any
      *   other letter is an error, where `fmt.table` takes it as `l`: a typo shouldn't pass unseen.
+     * - `mark` and `strong`: a row and a column to stand out, each from 1; a row counts after the
+     *   header. One past the rows or the columns kept marks nothing.
      */
     private fun table(t: Table, base: WidgetBase): WidgetSpec.Table {
         val header = t.flag("header")
@@ -407,7 +455,186 @@ object WidgetParser {
         val align = t.text("align", MAX_SHORT)?.let { if (t.stored) it else it.lowercase() }?.also { a ->
             if (a.any { it != 'l' && it != 'r' }) t.fail("align must be a letter for each column, l or r, such as \"lrr\", not ${shown(a)}")
         }?.take(StyledText.TABLE_COLUMNS)?.takeIf { it.isNotEmpty() }
-        return WidgetSpec.Table(base, rows, header, align)
+        return WidgetSpec.Table(
+            base, rows, header, align,
+            mark = t.place("mark", "the row to mark", last = rows.size - if (header) 1 else 0),
+            strong = t.place("strong", "the column to draw bold", last = rows.maxOfOrNull { it.size } ?: 0),
+        )
+    }
+
+    /** 1 to [MAX_TILES] tiles, each with a label and a value. */
+    private fun tiles(t: Table, base: WidgetBase): WidgetSpec.Tiles {
+        val shape = "{ ${TILE.joinToString()} }"
+        count(t, "items", MAX_TILES, "tiles", shape)
+        return WidgetSpec.Tiles(
+            base,
+            items = t.items("items", MAX_TILES, shape, TILE).map { i ->
+                WidgetSpec.Tile(
+                    label = StyledText.capitalized(i.need("label", MAX_SHORT, "what the value is")),
+                    value = i.need("value", MAX_ITEM_VALUE, "the value, as text or a number"),
+                    unit = i.text("unit", MAX_UNIT),
+                    icon = i.icon(),
+                    color = i.color(),
+                    trend = i.choice("trend", TRENDS),
+                    tap = i.tap(),
+                )
+            },
+        )
+    }
+
+    /** Moments side by side: the first [MAX_MOMENTS]. Each needs its `top`. A `level` is held between 0 and 1. */
+    private fun columns(t: Table, base: WidgetBase): WidgetSpec.Columns {
+        val shape = "{ ${MOMENT.joinToString()} }"
+        val items = t.items("items", MAX_MOMENTS, shape, MOMENT).map { m ->
+            WidgetSpec.Moment(
+                top = m.need("top", MAX_MOMENT_TEXT, "what names the column, such as \"14:00\""),
+                icon = m.icon(),
+                value = m.text("value", MAX_MOMENT_TEXT),
+                detail = m.text("detail", MAX_MOMENT_TEXT),
+                level = m.number("level", "a number from 0 to 1")?.coerceIn(0.0, 1.0)?.let(::float),
+                color = m.color(),
+                now = m.flag("now"),
+            )
+        }
+        if (items.isEmpty()) t.fail("items is needed: 1 to $MAX_MOMENTS columns, each $shape")
+        return WidgetSpec.Columns(base, items)
+    }
+
+    /**
+     * A code to scan. Its `value` is never cut and keeps its line breaks: a code of another text is
+     * another code. One that makes no code in its `format` is an error that says why ([codeProblem]),
+     * and so is one with a secret in it, which would be masked: the code would not work.
+     */
+    private fun code(t: Table, base: WidgetBase): WidgetSpec.Code {
+        val format = t.choice("format", CODE_FORMATS) ?: "qr"
+        val value = t.need("value", Int.MAX_VALUE, "the text the code holds", lines = true)
+        if (t.masks("value")) t.fail("value has a secret in it: a code would show it to anyone who scans the card")
+        codeProblem(format, value)?.let { t.fail("value $it") }
+        return WidgetSpec.Code(base, value, format, label = t.label("label", MAX_LABEL))
+    }
+
+    /** The newest [MAX_LINES] lines, each with the styles a card draws and its blanks at the start ([Table.linesOf]). */
+    private fun terminal(t: Table, base: WidgetBase): WidgetSpec.Terminal {
+        val all = t.list("lines", "texts") ?: t.fail("lines is needed: a list of texts, the newest last")
+        return WidgetSpec.Terminal(base, lines = t.linesOf("lines", all, MAX_LINES, MAX_LINE), running = t.flag("running"))
+    }
+
+    /**
+     * [MIN_OPTIONS] to [MAX_OPTIONS] options, each with a label and a tap that runs the script again, as
+     * a switch's does: the script reports which is chosen. `selected` is its place, from 1.
+     */
+    private fun choice(t: Table, base: WidgetBase): WidgetSpec.Choice {
+        val shape = "{ ${OPTION.joinToString()} }"
+        count(t, "items", MAX_OPTIONS, "options", shape, min = MIN_OPTIONS)
+        val items = t.items("items", MAX_OPTIONS, shape, OPTION).map { o ->
+            val label = StyledText.capitalized(o.need("label", MAX_SHORT, "the option's text"))
+            val tap = o.tap() ?: o.fail("tap is needed: { args }, the arguments that choose it")
+            if (tap.args == null) o.fail("tap must be { args }, not { url }: an option runs this plugin again")
+            if (tap.form != null) o.fail("tap takes no form on an option: an option runs this plugin at once")
+            WidgetSpec.Option(label, tap, icon = o.icon(), value = o.text("value", MAX_ITEM_VALUE))
+        }
+        val selected = t.place("selected", "the option chosen")
+        if (selected != null && selected > items.size) t.fail("selected must be from 1 to ${items.size}, not $selected")
+        return WidgetSpec.Choice(base, items, selected)
+    }
+
+    /**
+     * A number and what its two buttons do to it: `step` above 0, `min` below `max`, and a `goal` above
+     * 0. The value is held between `min` and `max`. The card's `tap` is what a press runs, with the
+     * new number after its args, so it has args and no form.
+     */
+    private fun counter(t: Table, base: WidgetBase): WidgetSpec.Counter {
+        val value = t.exact("value", "a number") ?: t.fail("value is needed: the number to show")
+        val step = t.exactAbove0("step") ?: 1.0
+        val min = t.exact("min", "a number")
+        val max = t.exact("max", "a number")
+        if (min != null && max != null && min >= max) t.fail("min must be below max")
+        base.tap?.let {
+            if (it.args == null) t.fail("tap must be { args }, not { url }: − and + run this plugin with the new number")
+            if (it.form != null) t.fail("tap takes no form on a counter: − and + run this plugin with the new number")
+        }
+        return WidgetSpec.Counter(
+            base,
+            value = value.coerceIn(min ?: -Double.MAX_VALUE, max ?: Double.MAX_VALUE),
+            step = step,
+            min = min,
+            max = max,
+            goal = t.exactAbove0("goal"),
+            unit = t.text("unit", MAX_UNIT),
+            label = t.label("label", MAX_LABEL),
+        )
+    }
+
+    /** 1 to [MAX_PARTS] parts of a whole, each with a label and a value of 0 or more. */
+    private fun share(t: Table, base: WidgetBase): WidgetSpec.Share {
+        val shape = "{ ${PART.joinToString()} }"
+        count(t, "items", MAX_PARTS, "parts", shape)
+        return WidgetSpec.Share(
+            base,
+            items = t.items("items", MAX_PARTS, shape, PART).map { p ->
+                val value = p.number("value", "a number, 0 or more") ?: p.fail("value is needed: how large the part is, a number")
+                if (value < 0) p.fail("value must be 0 or more, not ${shown(value)}")
+                WidgetSpec.Part(
+                    label = StyledText.capitalized(p.need("label", MAX_SHORT, "what the part is")),
+                    value = float(value),
+                    text = p.text("text", MAX_SHORT),
+                    color = p.color(),
+                )
+            },
+            value = t.text("value", MAX_VALUE),
+            unit = t.text("unit", MAX_UNIT),
+            label = t.label("label", MAX_LABEL),
+        )
+    }
+
+    /** A trip from one stop to another ([stop]). `progress` is held between 0 and 1. The first [MAX_FACTS] facts are kept. */
+    private fun trip(t: Table, base: WidgetBase): WidgetSpec.Trip {
+        val from = stop(t, "from")
+        val to = stop(t, "to")
+        if (from.at != null && to.at != null && to.at <= from.at) t.fail("to's at must be after from's at")
+        return WidgetSpec.Trip(
+            base,
+            from = from,
+            to = to,
+            progress = t.number("progress", "a number from 0 to 1")?.coerceIn(0.0, 1.0)?.let(::float),
+            left = t.text("left", MAX_SHORT),
+            status = t.label("status", MAX_SHORT),
+            statusColor = t.color("statusColor"),
+            facts = t.items("facts", MAX_FACTS, "{ ${FACT.joinToString()} }", FACT).map { f ->
+                WidgetSpec.Fact(
+                    label = StyledText.capitalized(f.need("label", MAX_SHORT, "what the fact is, such as \"Gate\"")),
+                    value = f.need("value", MAX_SHORT, "the fact, as text or a number"),
+                )
+            },
+        )
+    }
+
+    /** 1 to [MAX_DECK] cards, each with a title. A card's button runs the script or opens a link ([Table.itemButton]). */
+    private fun deck(t: Table, base: WidgetBase): WidgetSpec.Deck {
+        val shape = "{ ${DECK_CARD.joinToString()} }"
+        count(t, "items", MAX_DECK, "cards", shape)
+        return WidgetSpec.Deck(
+            base,
+            items = t.items("items", MAX_DECK, shape, DECK_CARD).map { c ->
+                WidgetSpec.DeckCard(
+                    title = c.need("title", MAX_ROW_TITLE, "the card's text"),
+                    text = c.label("text", MAX_DETAIL),
+                    back = c.text("back", MAX_DETAIL),
+                    icon = c.icon(),
+                    color = c.color(),
+                    button = c.itemButton(),
+                )
+            },
+        )
+    }
+
+    /** One end of a trip, the table [key]: a `name`, a `code` or both, and when it is, `at`. */
+    private fun stop(t: Table, key: String): WidgetSpec.Stop {
+        val shape = "{ ${STOP.joinToString()} }"
+        val s = t.table(key, shape, STOP) ?: t.fail("$key is needed: $shape, with a name, a code or both")
+        val stop = WidgetSpec.Stop(name = s.text("name", MAX_SHORT), code = s.text("code", MAX_STOP_CODE), at = s.time("at"))
+        if (stop.name.isNullOrBlank() && stop.code.isNullOrBlank()) s.fail("name or code is needed: the place, such as \"Lisbon\" or \"LIS\"")
+        return stop
     }
 
     /**
@@ -625,13 +852,14 @@ object WidgetParser {
     }
 
     /**
-     * The number of items in the list [key], which must have 1 to [max]. More is an error, not a cut:
+     * The number of items in the list [key], which must have [min] to [max]. More is an error, not a cut:
      * a button that silently went missing would be a tap the user can't make. [things] names the
      * items ("buttons"), and [shape] shows one.
      */
-    private fun count(t: Table, key: String, max: Int, things: String, shape: String) {
+    private fun count(t: Table, key: String, max: Int, things: String, shape: String, min: Int = 1) {
         val all = t.list(key, shape) ?: t.fail("$key is needed: a list of $things, each $shape")
-        if (all.isEmpty()) t.fail("$key is empty: give 1 to $max $things")
+        if (all.isEmpty()) t.fail("$key is empty: give $min to $max $things")
+        if (all.size < min) t.fail("$key has ${all.size} ${things.removeSuffix("s")}: give $min at least")
         if (all.size > max) t.fail("$key has ${all.size} $things: give $max at most")
     }
 
@@ -1017,20 +1245,24 @@ object WidgetParser {
         }
     }
 
-    /** The time to a moment. The script gives the moment once, and Kolahal counts. */
+    /**
+     * The time to a moment, or with `since` in place of `to`, the time since one: `from`, `reached` and
+     * the styles that draw the days left go with `to` alone. The script gives the moment once, and
+     * Kolahal counts.
+     */
     private fun countdown(t: Table, base: WidgetBase): WidgetSpec.Countdown {
+        val style = t.choice("style", COUNTDOWN_STYLES)
+        val label = t.label("label", MAX_LABEL)
+        t.time("since")?.let { since ->
+            listOf("to", "from", "reached").firstOrNull(t::has)?.let { t.fail("$it goes with a countdown to a moment, not with since") }
+            if (style != null && style !in SINCE_STYLES) t.fail("style must be ${wordsOf(SINCE_STYLES)} with since, not '$style'")
+            return WidgetSpec.Countdown(base, to = since, label = label, style = style, up = true)
+        }
         val to = t.time("to")
-            ?: t.fail("to is needed: the moment, as a time in seconds (os.time() in Lua, Date.now() / 1000 in JavaScript)")
+            ?: t.fail("to is needed: the moment, as a time in seconds (os.time() in Lua, Date.now() / 1000 in JavaScript); or since, to count up from one")
         val from = t.time("from")
         if (from != null && from >= to) t.failOnShow("from must be before to")
-        return WidgetSpec.Countdown(
-            base,
-            to = to,
-            from = from,
-            label = t.label("label", MAX_LABEL),
-            style = t.choice("style", COUNTDOWN_STYLES),
-            reached = t.label("reached", MAX_LABEL),
-        )
+        return WidgetSpec.Countdown(base, to = to, from = from, label = label, style = style, reached = t.label("reached", MAX_LABEL))
     }
 
     /**
@@ -1211,6 +1443,58 @@ object WidgetParser {
             }
         }
 
+        /**
+         * The last [keep] lines of [items], taken from the list [key], for a terminal: each cut at [max],
+         * with the styles a card draws.
+         * - A text with line breaks is several lines. One at its end only ends its last line.
+         * - The blanks a line starts with stay, as output is lined up with them; those at its end go. An
+         *   empty line stays. A tab is four blanks.
+         */
+        fun linesOf(key: String, items: List<Any?>, keep: Int, max: Int): List<String> {
+            // Each item is one line at least, so the items before the last [keep] can't show.
+            val last = items.takeLast(keep)
+            if (stored) return last.map { textOf(key, it, max, styled = true) }
+            return last.flatMap { item ->
+                val given = when (item) {
+                    is String -> item
+                    is Number -> numberText(item)
+                    else -> fail("$key must be a list of texts; one of them is ${shown(item)}")
+                }
+                // Masked whole, before it is split: a secret may have a line break in it.
+                val text = styledClean(given, tags = false).replace("\r\n", "\n").replace('\r', '\n').replace("\t", "    ")
+                StyledText.lines(text.removeSuffix("\n")).map { StyledText.take(lineOf(it.spans), max) }
+            }.takeLast(keep)
+        }
+
+        /** [spans] as text with their styles, without the blanks at the end. */
+        private fun lineOf(spans: List<StyledText.Span>): String {
+            val kept = spans.dropLastWhile { it.text.isBlank() }
+            return kept.mapIndexed { i, span ->
+                val words = if (i == kept.lastIndex) span.text.trimEnd() else span.text
+                val styled = span.styles.fold(words) { s, style -> StyledText.wrap(style, s) }
+                span.color?.let { StyledText.color(it, styled) } ?: styled
+            }.joinToString("")
+        }
+
+        /**
+         * Whether [key]'s text has a secret in it, which [clean] masks. For a text that is of no use
+         * masked: a code's value.
+         */
+        fun masks(key: String): Boolean {
+            val given = values[key] as? String ?: return false
+            return !stored && StyledText.plain(given).let { clean(it) != it }
+        }
+
+        /**
+         * A place in a list, a whole number from 1: a table's `mark`, a choice's `selected`. [what] says
+         * what is there. Null for one past [last]: nothing is there.
+         */
+        fun place(key: String, what: String, last: Int = Int.MAX_VALUE): Int? {
+            val n = number(key, "a whole number from 1, $what") ?: return null
+            if (n != kotlin.math.floor(n) || n < 1) fail("$key must be a whole number from 1, $what, not ${shown(n)}")
+            return n.toInt().takeIf { it <= last }
+        }
+
         /** [items], taken from the list [key], each as a text cut at [max]. An empty text stays, so the others keep their places. */
         fun textsOf(key: String, items: List<Any?>, max: Int): List<String> = items.map { textOf(key, it, max) }
 
@@ -1294,10 +1578,10 @@ object WidgetParser {
                 )
         }
 
-        /** `color`: a color by its role. A script never gives a color value. A stored one is the role as it is. */
-        fun color(): StyledText.ColorRole? {
-            val v = values["color"] ?: return null
-            val role = if (stored) textOf("color", v, 0).let { r -> StyledText.ColorRole.entries.firstOrNull { it.role == r } }
+        /** `color`, or the field [key]: a color by its role. A script never gives a color value. A stored one is the role as it is. */
+        fun color(key: String = "color"): StyledText.ColorRole? {
+            val v = values[key] ?: return null
+            val role = if (stored) textOf(key, v, 0).let { r -> StyledText.ColorRole.entries.firstOrNull { it.role == r } }
             else (v as? String)?.let(StyledText.ColorRole::named)
             return role ?: fail("no color ${shown(v)}; use ${StyledText.ColorRole.entries.joinToString { it.role }}")
         }
@@ -1476,14 +1760,27 @@ object WidgetParser {
         fun cardButton(kind: WidgetKind): WidgetButton? {
             if (!has("button")) return null
             if (kind !in TITLED) {
-                failOnShow("button needs a card with a title row (${wordsOf(TITLED.map { it.id })}); use tap")
+                val instead = when (kind) {
+                    WidgetKind.CODE -> "use menu"
+                    WidgetKind.DECK -> "give one of its cards a button"
+                    else -> "use tap"
+                }
+                failOnShow("button needs a card with a title row (${wordsOf(TITLED.map { it.id })}); $instead")
                 return null
             }
+            return buttonOf(links = false)
+        }
+
+        /** The `button` of one card of a deck: as [cardButton]'s, and its tap may open a link too. */
+        fun itemButton(): WidgetButton? = buttonOf(links = true)
+
+        /** The field `button`, `{ icon, tap }`. With [links] its tap may be `{ url }`. */
+        private fun buttonOf(links: Boolean): WidgetButton? {
             val b = table("button", "{ ${CARD_BUTTON.joinToString()} }", CARD_BUTTON) ?: return null
             val icon = b.icon() ?: b.fail("icon is needed: an icon name, such as add, or an emoji")
             val tap = b.tap() ?: b.fail("tap is needed: { args, label }, what the button does")
             if (!stored) {
-                if (tap.args == null) b.fail("tap must be { args }, not { url }: the button runs this plugin")
+                if (tap.args == null && !links) b.fail("tap must be { args }, not { url }: the button runs this plugin")
                 if (tap.label == null) b.fail("tap needs a label: what a screen reader says for the button, such as \"Add a thing\"")
             }
             return WidgetButton(icon, tap)
@@ -1693,11 +1990,15 @@ object WidgetParser {
             return given
         }
 
-        /** A number as it is given, not as a card's float: a form's bound or value. */
-        private fun exact(key: String, what: String): Double? {
+        /** A number as it is given, not as a card's float: a form's bound or value, a counter's numbers. */
+        fun exact(key: String, what: String): Double? {
             val v = values[key] ?: return null
             return (v as? Number)?.toDouble()?.takeIf { it.isFinite() } ?: fail("$key must be $what, not ${shown(v)}")
         }
+
+        /** A number above 0 as it is given ([exact]): a counter's step and goal. */
+        fun exactAbove0(key: String): Double? =
+            exact(key, "a number above 0")?.also { if (it <= 0) fail("$key must be a number above 0, not ${shown(it)}") }
 
         /** A whole number from [min] to [max]. */
         private fun whole(key: String, min: Int, max: Int): Int? {

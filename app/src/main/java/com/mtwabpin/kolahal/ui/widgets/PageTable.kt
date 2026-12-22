@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:46]
+// LAST_UPDATED: [2026-12-22 Tue 17:58]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -19,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
@@ -32,6 +33,8 @@ import androidx.compose.ui.platform.LocalFontFamilyResolver
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.MultiParagraphIntrinsics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -145,25 +148,36 @@ private fun cutColumns(natural: List<Int>, room: Int, gaps: Int, least: Int, wor
     return natural.mapIndexed { c, w -> minOf(w, maxOf(width, words.getOrElse(c) { 0 })) }
 }
 
+/** The style of the cell in row [r], column [c] of [spec]: [head] in the header, else [cell], bold in the marked row and the strong column. Pure. */
+private fun tableStyle(spec: WidgetSpec.Table, r: Int, c: Int, head: TextStyle, cell: TextStyle): TextStyle = when {
+    spec.header && r == 0 -> head
+    r == markedRow(spec) || c + 1 == spec.strong -> cell.copy(fontWeight = FontWeight.Bold)
+    else -> cell
+}
+
+/** The room at each side of the rows of [spec], in dp: a marked row's fill reaches past its words. None without one. Pure. */
+private fun tableSideDp(spec: WidgetSpec.Table): Int = if (markedRow(spec) != null) CELL_SIDE_DP else 0
+
 /**
  * The height of table card [spec] on a plugin's page, [widthDp] wide, in dp: as tall as its rows,
  * with no more room at the foot. Counted at the phone's font size, as [TableBody] places it: the
- * card's room, the name line when the card is [named], the header and the line under it, and each
- * row, two lines tall where a cell of a cut column takes two ([tableColumns], [CELL_LINES]); or the
- * one line that says the table has nothing to show.
+ * card's room, the name line ([pageNameDp]), the header and the line under it, and each row, two
+ * lines tall where a cell of a cut column takes two ([tableColumns], [CELL_LINES]), or the one line
+ * that says the table has nothing to show; and the foot line with the plugin's note or footer
+ * ([pageFootDp]).
  */
 @Composable
-internal fun pageTableDp(spec: WidgetSpec.Table, named: Boolean, widthDp: Int): Int {
+internal fun pageTableDp(spec: WidgetSpec.Table, widthDp: Int): Int {
     val type = MaterialTheme.typography
-    val name = if (named) linesDp(type.labelMedium) + NAME_GAP_DP else 0
+    val name = pageNameDp(spec.base).let { if (it > 0) it + NAME_GAP_DP else 0 }
     val line = linesDp(type.bodyMedium)
     val body = tableBody(spec)
-    val lines = tableLines(spec, (widthDp - PAGE_SIDES_DP).dp)
+    val lines = tableLines(spec, (widthDp - PAGE_SIDES_DP - 2 * tableSideDp(spec)).dp)
     val rows = if (body.isEmpty()) tableRowDp(line, ROW_DP) else {
         val head = if (spec.header) tableRowDp(lines.first() * linesDp(type.bodySmall), HEAD_DP) + RULE_DP else 0
         head + lines.drop(if (spec.header) 1 else 0).sumOf { tableRowDp(it * line, ROW_DP) }
     }
-    return PAGE_EDGES_DP + name + rows + PAGE_SPARE_DP
+    return PAGE_EDGES_DP + name + rows + pageFootDp(spec.base) + PAGE_SPARE_DP
 }
 
 /**
@@ -182,14 +196,14 @@ private fun tableLines(spec: WidgetSpec.Table, room: Dp): List<Int> {
         val cell = type.bodyMedium.copy(fontFeatureSettings = "tnum")
         val head = type.bodySmall.copy(fontFeatureSettings = "tnum")
         val texts = spec.rows.map { row -> List(columns) { c -> widgetText(row.getOrNull(c).orEmpty()) } }
-        fun style(r: Int) = if (spec.header && r == 0) head else cell
+        fun style(r: Int, c: Int) = tableStyle(spec, r, c, head, cell)
         // Each cell is measured once on one line, and once for its longest word: the widths below
         // all come from these.
         val oneLine = texts.mapIndexed { r, row ->
-            row.map { text -> measurer.measure(text, style(r), maxLines = 1, softWrap = false).size.width }
+            row.mapIndexed { c, text -> measurer.measure(text, style(r, c), maxLines = 1, softWrap = false).size.width }
         }
         val longestWord = texts.mapIndexed { r, row ->
-            row.map { text -> ceil(MultiParagraphIntrinsics(text, style(r), emptyList(), density, fonts).minIntrinsicWidth).toInt() }
+            row.mapIndexed { c, text -> ceil(MultiParagraphIntrinsics(text, style(r, c), emptyList(), density, fonts).minIntrinsicWidth).toInt() }
         }
         val natural = List(columns) { c -> texts.indices.maxOf { r -> oneLine[r][c] } }
         // The longest word of each column, as a cell's least width without breaking one.
@@ -202,7 +216,7 @@ private fun tableLines(spec: WidgetSpec.Table, room: Dp): List<Int> {
         }
         texts.indices.map { r ->
             (0 until columns).maxOf { c ->
-                measurer.measure(texts[r][c], style(r), maxLines = CELL_LINES, constraints = Constraints(maxWidth = widths[c])).lineCount
+                measurer.measure(texts[r][c], style(r, c), maxLines = CELL_LINES, constraints = Constraints(maxWidth = widths[c])).lineCount
             }
         }
     }
@@ -213,6 +227,7 @@ private fun tableLines(spec: WidgetSpec.Table, room: Dp): List<Int> {
  * the log's table lines them up ([StyledText.table]), in the page's type.
  * - The header is quiet and small, with a line under it. A cell's digits are of one width, so numbers
  *   line up; a column whose letter in `align` is `r` lines up at the right.
+ * - The marked row is filled in the card's color, and the strong column is bold, as on a widget ([CardTableBody]).
  * - A header wider than its column's cells, and then a long cell, take a second line before the
  *   table grows wider than the card, and a cell then ends in "…" ([tableColumns]). A table still too
  *   wide scrolls sideways inside the card, and its edge fades while there is more to see.
@@ -224,8 +239,8 @@ private fun tableLines(spec: WidgetSpec.Table, room: Dp): List<Int> {
 @Composable
 internal fun TableBody(spec: WidgetSpec.Table) {
     Column(Modifier.fillMaxSize()) {
-        if (LocalUntitled.current != null) {
-            NameLine(spec.base.badge, roleColor(spec.base), Modifier.padding(bottom = NAME_GAP_DP.dp))
+        if (LocalUntitled.current != null || spec.base.badge != null) {
+            NameLine(spec.base.badge, roleColor(spec.base), Modifier.padding(start = tableSideDp(spec).dp, bottom = NAME_GAP_DP.dp))
         }
         if (tableBody(spec).isEmpty()) {
             Box(
@@ -244,7 +259,9 @@ internal fun TableBody(spec: WidgetSpec.Table) {
 private fun TableColumns(spec: WidgetSpec.Table) {
     val type = MaterialTheme.typography
     val columns = tableColumnCount(spec)
-    val muted = lookColors().muted
+    val role = cardRoleColor(spec.base)
+    val colors = lookColors(role = role)
+    val mark = markedRow(spec)
     val rule = MaterialTheme.colorScheme.outlineVariant
     // Digits of one width, so a column of numbers lines up.
     val cellStyle = remember(type) { type.bodyMedium.copy(fontFeatureSettings = "tnum") }
@@ -254,11 +271,15 @@ private fun TableColumns(spec: WidgetSpec.Table) {
     val headPx = with(density) { tableRowDp(linesDp(type.bodySmall), HEAD_DP).dp.roundToPx() }
     // The header's height as laid out, taller where a header takes two lines: the line under it is drawn there.
     val headShown = remember { mutableIntStateOf(0) }
+    // The marked row's top and height as laid out: its fill is drawn there.
+    val markTop = remember { mutableIntStateOf(0) }
+    val markShown = remember { mutableIntStateOf(0) }
+    val sidePx = with(density) { tableSideDp(spec).dp.roundToPx() }
     val rulePx = with(density) { RULE_DP.dp.roundToPx() }
     val roomPx = with(density) { ROW_ROOM_DP.dp.roundToPx() }
     val scroll = rememberScrollState()
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val room = constraints.maxWidth
+        val room = constraints.maxWidth - 2 * sidePx
         Box(
             Modifier
                 .testTag(PAGE_TABLE_TAG)
@@ -271,10 +292,10 @@ private fun TableColumns(spec: WidgetSpec.Table) {
                         val header = spec.header && r == 0
                         for (c in 0 until columns) {
                             Text(
-                                cardText(row.getOrNull(c).orEmpty()),
-                                style = if (header) headStyle else cellStyle,
-                                color = if (header) muted else Color.Unspecified,
-                                textAlign = if (spec.align?.getOrNull(c) == 'r') TextAlign.End else TextAlign.Start,
+                                tableCellText(row.getOrNull(c).orEmpty(), marked = r == mark),
+                                style = tableStyle(spec, r, c, headStyle, cellStyle),
+                                color = if (header) colors.muted else if (r == mark) colors.onAccent else Color.Unspecified,
+                                textAlign = if (atRight(spec, c)) TextAlign.End else TextAlign.Start,
                                 // A cut column's long cell, or a header wider than its column, takes a second line before
                                 // it ends in "…" ([pageTableDp]).
                                 maxLines = CELL_LINES,
@@ -287,6 +308,12 @@ private fun TableColumns(spec: WidgetSpec.Table) {
                     // The card's description says the table, row by row: the cells are no items of their own.
                     .clearAndSetSemantics {}
                     .drawBehind {
+                        if (mark != null) drawRoundRect(
+                            role,
+                            Offset(0f, markTop.intValue.toFloat()),
+                            Size(size.width, markShown.intValue.toFloat()),
+                            CornerRadius(MARK_CORNER.toPx()),
+                        )
                         if (spec.header) drawLine(
                             rule,
                             Offset(0f, headShown.intValue + rulePx / 2f),
@@ -324,10 +351,14 @@ private fun TableColumns(spec: WidgetSpec.Table) {
                 }
                 headShown.intValue = heights.firstOrNull() ?: 0
                 val ruled = if (spec.header) rulePx else 0
-                layout(widths.sum() + gap * (columns - 1), heights.sum() + ruled) {
+                if (mark != null) {
+                    markTop.intValue = heights.take(mark).sum() + ruled
+                    markShown.intValue = heights[mark]
+                }
+                layout(widths.sum() + gap * (columns - 1) + 2 * sidePx, heights.sum() + ruled) {
                     var y = 0
                     for (r in 0 until count) {
-                        var x = 0
+                        var x = sidePx
                         for (c in 0 until columns) {
                             val cell = cells[r * columns + c]
                             // Centered in its row: a symbol from a fallback font can be taller.

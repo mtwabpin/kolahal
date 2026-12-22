@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:19]
+// LAST_UPDATED: [2026-12-22 Tue 17:58]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -71,6 +71,15 @@ class ShapeChoiceTest {
         WidgetSpec.Sky(base, rises = 1_000L, sets = 40_000L),
         WidgetSpec.Sky(base, rises = 1_000L, sets = 40_000L, phase = 0.5f),
         WidgetSpec.Table(base, listOf(listOf("Habit", "Streak"), listOf("Floss", "4 days")), header = true),
+        WidgetSpec.Tiles(base, listOf(WidgetSpec.Tile("Steps", "6,240"))),
+        WidgetSpec.Columns(base, listOf(WidgetSpec.Moment("14:00"))),
+        WidgetSpec.Code(base, "HELLO"),
+        WidgetSpec.Terminal(base, listOf("$ make")),
+        WidgetSpec.Choice(base, listOf(WidgetSpec.Option("Car", WidgetTap(args = "car")), WidgetSpec.Option("Bike", WidgetTap(args = "bike")))),
+        WidgetSpec.Counter(base, 3.0),
+        WidgetSpec.Share(base, listOf(WidgetSpec.Part("Rent", 800f))),
+        WidgetSpec.Trip(base, WidgetSpec.Stop("Lisbon"), WidgetSpec.Stop("Porto")),
+        WidgetSpec.Deck(base, listOf(WidgetSpec.DeckCard("Which way?"))),
         WidgetSpec.Media(base, "Song", "Band", "com.a", true, 0L, 0L, 1f, 1000L),
     )
 

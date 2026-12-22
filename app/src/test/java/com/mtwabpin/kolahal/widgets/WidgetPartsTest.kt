@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-27 Fri 02:39]
+// LAST_UPDATED: [2026-12-22 Tue 17:58]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -99,6 +99,11 @@ class WidgetPartsTest {
         assertEquals(name, WidgetParts.offered(WidgetKind.TEXT, quote, WidgetLook.SPLIT))
         val wait = WidgetSpec.Countdown(WidgetBase(icon = "plane"), to = 2_000_000_000L)
         assertEquals(both, WidgetParts.offered(WidgetKind.COUNTDOWN, wait, WidgetLook.SPLIT))
+        val code = WidgetSpec.Code(WidgetBase(icon = "wifi"), "HELLO")
+        assertEquals(both, WidgetParts.offered(WidgetKind.CODE, code, WidgetLook.PLAIN))
+        // A trip's icon moves along its line: no switch for it.
+        val trip = WidgetSpec.Trip(WidgetBase(icon = "plane"), WidgetSpec.Stop("Lisbon"), WidgetSpec.Stop("Porto"))
+        assertEquals(name, WidgetParts.offered(WidgetKind.TRIP, trip, WidgetLook.PLAIN))
         // A built-in card's look of its own writes no name.
         listOf(WidgetLook.NEXT, WidgetLook.STACK, WidgetLook.NOW)
             .forEach { assertEquals(it.id, emptyList<String>(), WidgetParts.offered(WidgetKind.LIST, null, it)) }

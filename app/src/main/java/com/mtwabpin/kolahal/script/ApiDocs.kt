@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:44]
+// LAST_UPDATED: [2026-12-22 Tue 17:58]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -87,8 +87,7 @@ object ApiDocs {
                 "then write to the log with page.log; gui <name> opens the page. On a timer or an event it is an error. " +
                 "title (needed, ${WidgetParser.MAX_TITLE}), subtitle (${PageParser.MAX_SUBTITLE}: under the title, after the plugin's title), " +
                 "cards (1 to ${PageParser.MAX_CARDS}, top to bottom, each a widget's description with its kind, as widget.show takes it, " +
-                "and size: ${PageParser.SIZES.joinToString { it.id }}; or kind \"table\", which only a page has: title, and rows, header and align " +
-                "as fmt.table takes them, with no size), buttons (up to ${PageParser.MAX_BUTTONS} { label, icon, args, url, page, form, danger } " +
+                "and size: ${PageParser.SIZES.joinToString { it.id }}; a table takes no size: it is as tall as its rows), buttons (up to ${PageParser.MAX_BUTTONS} { label, icon, args, url, page, form, danger } " +
                 "in one row at the bottom: args runs the plugin, url opens a link), refresh ({ args }: Refresh in the title row and a drag down), " +
                 "staleAfter (seconds, as a card's: an older page says its age, and runs its refresh once as it comes back), " +
                 "previous and next ({ label, args } each: the ends of the row of buttons, and a sideways swipe; with either, " +

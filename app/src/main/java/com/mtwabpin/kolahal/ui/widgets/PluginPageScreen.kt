@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:50]
+// LAST_UPDATED: [2026-12-22 Tue 17:58]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -511,7 +511,7 @@ private fun PageCards(
                             if (spec is WidgetSpec.Rows) pageListWords(own, spec)
                             else WidgetWords.description(own, spec, now, zone, clock24, lastIsToday = lastIsToday)
                         }
-                        val tap = spec.base.tap
+                        val tap = spec.cardTap
                         // A list and a table are as tall as their rows, and a text as its lines, whatever their size. A
                         // stat and an agenda show every value and event, and their size is their least height. A chart grows
                         // with a larger font. Any other card is as tall as its size, and a picture that shows whole as
@@ -519,7 +519,7 @@ private fun PageCards(
                         val sizeDp = WidgetSizes.pageHeightDp(card.size)
                         val heightDp = when (spec) {
                             is WidgetSpec.Rows -> pageListDp(spec, pageDp)
-                            is WidgetSpec.Table -> pageTableDp(spec, named = !spec.base.title.isNullOrEmpty(), widthDp = pageDp)
+                            is WidgetSpec.Table -> pageTableDp(spec, widthDp = pageDp)
                             is WidgetSpec.Text -> pageTextDp(spec, pageDp)
                             is WidgetSpec.Stat -> pageStatDp(spec, pageDp, sizeDp)
                             is WidgetSpec.Agenda -> pageAgendaDp(spec, pageDp, sizeDp)

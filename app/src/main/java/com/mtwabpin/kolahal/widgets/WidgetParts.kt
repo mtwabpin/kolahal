@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:19]
+// LAST_UPDATED: [2026-12-22 Tue 17:58]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -53,6 +53,12 @@ object WidgetParts {
         WidgetKind.COUNTDOWN to setOf(WidgetLook.SPLIT),
         WidgetKind.TEXT to setOf(WidgetLook.SHAPE),
         WidgetKind.IMAGE to setOf(WidgetLook.SHAPE),
+        // Beside the card's name. A trip's icon moves along its line, and the line is never without one.
+        WidgetKind.CODE to setOf(WidgetLook.PLAIN, WidgetLook.TONAL),
+        WidgetKind.TERMINAL to setOf(WidgetLook.PLAIN, WidgetLook.TONAL),
+        WidgetKind.CHOICE to setOf(WidgetLook.PLAIN, WidgetLook.TONAL),
+        WidgetKind.COUNTER to setOf(WidgetLook.PLAIN, WidgetLook.TONAL),
+        WidgetKind.DECK to setOf(WidgetLook.PLAIN, WidgetLook.TONAL),
     )
 
     /**
@@ -110,7 +116,16 @@ object WidgetSpecs {
         is WidgetSpec.Image -> spec.copy(base = base)
         is WidgetSpec.Versus -> spec.copy(base = base)
         is WidgetSpec.Sky -> spec.copy(base = base)
+        is WidgetSpec.Tiles -> spec.copy(base = base)
+        is WidgetSpec.Columns -> spec.copy(base = base)
         is WidgetSpec.Table -> spec.copy(base = base)
+        is WidgetSpec.Code -> spec.copy(base = base)
+        is WidgetSpec.Terminal -> spec.copy(base = base)
+        is WidgetSpec.Choice -> spec.copy(base = base)
+        is WidgetSpec.Counter -> spec.copy(base = base)
+        is WidgetSpec.Share -> spec.copy(base = base)
+        is WidgetSpec.Trip -> spec.copy(base = base)
+        is WidgetSpec.Deck -> spec.copy(base = base)
         is WidgetSpec.Media -> spec.copy(base = base)
     }
 }

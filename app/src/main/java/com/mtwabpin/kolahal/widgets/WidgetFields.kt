@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 20:22]
+// LAST_UPDATED: [2026-12-22 Tue 17:58]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -199,7 +199,7 @@ object WidgetFields {
             f(
                 "tap",
                 "{ args } runs this plugin again, { url } opens a link; label is what a screen reader says, " +
-                        "page = \"log\" turns home to the log after the run, page = \"plugin\" opens the plugin's page",
+                        "page = \"log\" turns home to the log after the run, page = \"plugin\" opens the plugin's page; not on code or deck",
                 inner = TAP, many = false
             ) { it.tap },
             f("staleAfter", "seconds") { it.staleAfter },
@@ -331,7 +331,9 @@ object WidgetFields {
 
     val COUNTDOWN: List<WidgetField> = of<WidgetSpec.Countdown> {
         listOf(
-            f("to", "a time in seconds") { it.to }, f("from", "a time in seconds") { it.from }, f("label") { it.label },
+            f("to", "a time in seconds") { c -> c.to.takeIf { !c.up } }, f("from", "a time in seconds") { it.from },
+            f("since", "a time in seconds, in place of to, from and reached: the card counts up from it, in days or as a clock") { c -> c.to.takeIf { c.up } },
+            f("label") { it.label },
             f("style", "dots: a dot a day, page: a calendar page", choices = listOf("days", "clock", "dots", "page")) { it.style },
             f("reached") { it.reached },
         )
@@ -434,8 +436,8 @@ object WidgetFields {
     }
 
     /**
-     * A table on a plugin's page: what `fmt.table` takes, its rows and its options. A row is a list of
-     * cells, each a text or a number.
+     * A table: what `fmt.table` takes, its rows and its options, and what a card marks in it. A row is
+     * a list of cells, each a text or a number.
      */
     val TABLE: List<WidgetField> = of<WidgetSpec.Table> {
         listOf(
@@ -447,16 +449,134 @@ object WidgetFields {
             ) { it.rows },
             f("header", "true: the first row names the columns") { it.header },
             f("align", "a letter for each column, l or r; r lines numbers up at the right") { it.align },
+            f("mark", "the row to mark, from 1 after the header") { it.mark },
+            f("strong", "the column drawn bold, from 1") { it.strong },
         )
+    }
+
+    /** One tile. */
+    val TILE: List<WidgetField> = of<WidgetSpec.Tile> {
+        listOf(
+            f("label") { it.label }, f("value") { it.value }, f("unit") { it.unit }, f("icon") { it.icon }, f("color") { it.color },
+            f("trend", choices = listOf("up", "down", "flat")) { it.trend }, f("tap") { it.tap },
+        )
+    }
+
+    val TILES: List<WidgetField> = of<WidgetSpec.Tiles> {
+        listOf(f("items", "1 to ${WidgetParser.MAX_TILES}", inner = TILE, always = true) { it.items })
+    }
+
+    /** One column of a columns widget. */
+    val MOMENT: List<WidgetField> = of<WidgetSpec.Moment> {
+        listOf(
+            f("top", "what names the column, such as 14:00") { it.top }, f("icon") { it.icon }, f("value") { it.value },
+            f("detail") { it.detail }, f("level", "0 to 1: how high its bar stands") { it.level }, f("color") { it.color },
+            f("now", "true: the column of this moment") { it.now },
+        )
+    }
+
+    val COLUMNS: List<WidgetField> = of<WidgetSpec.Columns> {
+        listOf(f("items", "1 to ${WidgetParser.MAX_MOMENTS}", inner = MOMENT, always = true) { it.items })
+    }
+
+    val CODE: List<WidgetField> = of<WidgetSpec.Code> {
+        listOf(
+            f("value", "what the code holds; never a secret") { it.value },
+            f("format", "qr without one", choices = listOf("qr", "ean13", "code128")) { it.format },
+            f("label", "a line under the code") { it.label },
+        )
+    }
+
+    val TERMINAL: List<WidgetField> = of<WidgetSpec.Terminal> {
+        listOf(
+            f("lines", "texts, the newest last; the newest ${WidgetParser.MAX_LINES} are kept", always = true) { it.lines },
+            f("running", "true: a cursor after the last line") { it.running },
+        )
+    }
+
+    /** One option of a choice widget. */
+    val OPTION: List<WidgetField> = of<WidgetSpec.Option> {
+        listOf(
+            f("label") { it.label }, f("tap") { it.tap }, f("icon") { it.icon },
+            f("value", "a short text under the label, such as 21°") { it.value },
+        )
+    }
+
+    /** A choice widget's fields. A form's `choice` field has its own ([CHOICE]). */
+    val OPTIONS: List<WidgetField> = of<WidgetSpec.Choice> {
+        listOf(
+            f(
+                "items",
+                "${WidgetParser.MIN_OPTIONS} to ${WidgetParser.MAX_OPTIONS}; the tap is { args }, and the run shows the new choice",
+                inner = OPTION,
+                always = true,
+            ) { it.items },
+            f("selected", "the one chosen, from 1") { it.selected },
+        )
+    }
+
+    val COUNTER: List<WidgetField> = of<WidgetSpec.Counter> {
+        listOf(
+            f("value", "a number; − and + run this plugin with the tap's args, a space and the new number") { it.value },
+            // 1 is no step of its own.
+            f("step", "1 without one") { c -> c.step.takeIf { it != 1.0 } },
+            f("min") { it.min }, f("max") { it.max }, f("goal") { it.goal }, f("unit") { it.unit }, f("label") { it.label },
+        )
+    }
+
+    /** One part of a share widget. */
+    val PART: List<WidgetField> = of<WidgetSpec.Part> {
+        listOf(
+            f("label") { it.label }, f("value", "a number, 0 or more") { it.value },
+            f("text", "the value in words, such as € 420") { it.text }, f("color") { it.color },
+        )
+    }
+
+    val SHARE: List<WidgetField> = of<WidgetSpec.Share> {
+        listOf(
+            f("items", "the parts, 1 to ${WidgetParser.MAX_PARTS}", inner = PART, always = true) { it.items },
+            f("value", "a few words for all of it, such as € 1,240") { it.value }, f("unit") { it.unit }, f("label") { it.label },
+        )
+    }
+
+    /** One end of a trip. */
+    val STOP: List<WidgetField> = of<WidgetSpec.Stop> {
+        listOf(f("name") { it.name }, f("code", "a short one, such as LIS") { it.code }, f("at", "a time in seconds") { it.at })
+    }
+
+    /** A small figure under a trip. */
+    val FACT: List<WidgetField> = of<WidgetSpec.Fact> { listOf(f("label") { it.label }, f("value") { it.value }) }
+
+    val TRIP: List<WidgetField> = of<WidgetSpec.Trip> {
+        listOf(
+            f("from", "a name, a code or both", inner = STOP, many = false) { it.from },
+            f("to", "a name, a code or both", inner = STOP, many = false) { it.to },
+            f("progress", "0 to 1; without it the clock moves the trip from one time to the other") { it.progress },
+            f("left", "what remains, in words") { it.left }, f("status") { it.status }, f("statusColor", "a color role") { it.statusColor },
+            f("facts", "up to ${WidgetParser.MAX_FACTS}", inner = FACT) { it.facts },
+        )
+    }
+
+    /** One card of a deck. */
+    val DECK_CARD: List<WidgetField> = of<WidgetSpec.DeckCard> {
+        listOf(
+            f("title") { it.title }, f("text") { it.text }, f("back", "the words on its other side, such as an answer") { it.back },
+            f("icon") { it.icon }, f("color") { it.color },
+            f("button", "acts on this card; its tap needs a label", inner = CARD_BUTTON, many = false) { it.button },
+        )
+    }
+
+    val DECK: List<WidgetField> = of<WidgetSpec.Deck> {
+        listOf(f("items", "the cards, 1 to ${WidgetParser.MAX_DECK}; a tap turns to the next", inner = DECK_CARD, always = true) { it.items })
     }
 
     /**
      * The fields every [kind] widget takes: [COMMON], but a badge on buttons and switches, whose every
-     * cell is a tap. A table, which only a page has, takes its `title` alone: no tap, menu or look.
+     * cell is a tap, and a tap on a code, which a tap shows full screen, and on a deck, which it turns.
      */
     fun commonOf(kind: WidgetKind): List<WidgetField> = when (kind) {
         WidgetKind.BUTTONS, WidgetKind.TOGGLES -> COMMON.filter { it.name != "badge" }
-        WidgetKind.TABLE -> COMMON.filter { it.name == "kind" || it.name == "title" }
+        WidgetKind.CODE, WidgetKind.DECK -> COMMON.filter { it.name != "tap" }
         else -> COMMON
     }
 
@@ -475,7 +595,16 @@ object WidgetFields {
         WidgetKind.IMAGE -> IMAGE
         WidgetKind.VERSUS -> VERSUS
         WidgetKind.SKY -> SKY
+        WidgetKind.TILES -> TILES
+        WidgetKind.COLUMNS -> COLUMNS
         WidgetKind.TABLE -> TABLE
+        WidgetKind.CODE -> CODE
+        WidgetKind.TERMINAL -> TERMINAL
+        WidgetKind.CHOICE -> OPTIONS
+        WidgetKind.COUNTER -> COUNTER
+        WidgetKind.SHARE -> SHARE
+        WidgetKind.TRIP -> TRIP
+        WidgetKind.DECK -> DECK
         WidgetKind.MEDIA -> throw IllegalArgumentException("widget: a plugin can't fill a ${kind.id} widget")
     }
 

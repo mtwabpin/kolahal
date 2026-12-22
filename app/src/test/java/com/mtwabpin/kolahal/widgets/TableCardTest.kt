@@ -1,9 +1,8 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:19]
+// LAST_UPDATED: [2026-12-22 Tue 17:58]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
 import com.mtwabpin.kolahal.data.StyledText
-import com.mtwabpin.kolahal.script.ApiDocs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -12,9 +11,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * A table on a plugin's page (`kind = "table"`, [WidgetSpec.Table]): what `fmt.table` takes, kept by
- * its rules, on a page alone. `widget.show` refuses it, and the stored form reads it back only
- * within a page ([PageJson]).
+ * A table (`kind = "table"`, [WidgetSpec.Table]), as a widget and as a card of a plugin's page: what
+ * `fmt.table` takes, kept by its rules, and the row and the column it marks.
  */
 class TableCardTest {
     private fun page(vararg cards: Map<String, Any?>) =
@@ -100,51 +98,58 @@ class TableCardTest {
         )
         assertEquals("page: card 1: header must be true or false, not 'yes'", refused("rows" to habits, "header" to "yes"))
         assertEquals("page: card 1: a table takes no size: it is as tall as its rows", refused("rows" to habits, "size" to "4x2"))
-        // Its title and nothing else of a widget's: no tap, menu or look.
+    }
+
+    /** A page's table takes the fields every card has. */
+    @Test
+    fun itTakesTheCommonFields() {
+        val base = table(
+            "title" to "Habits", "rows" to habits, "badge" to "3", "note" to "Today", "footer" to "This month", "tap" to mapOf("args" to "all"),
+            "menu" to listOf(mapOf("label" to "Clear", "args" to "clear")),
+        ).base
+        assertEquals("3", base.badge)
+        assertEquals("Today", base.note)
+        assertEquals("This month", base.footer)
+        assertEquals(WidgetTap(args = "all"), base.tap)
+        assertEquals("Clear", base.menu.single().label)
+    }
+
+    /** `mark` is a row from 1 after the header, `strong` a column from 1. One that isn't there marks nothing. */
+    @Test
+    fun itMarksARowAndAColumn() {
+        val spec = table("rows" to habits, "header" to true, "mark" to 2, "strong" to 3)
+        assertEquals(2, spec.mark)
+        assertEquals(3, spec.strong)
+        assertNull(table("rows" to habits, "header" to true, "mark" to 3).mark)
+        assertEquals(3, table("rows" to habits, "mark" to 3).mark)
+        assertNull(table("rows" to habits, "strong" to 4).strong)
+        assertEquals("page: card 1: mark must be a whole number from 1, the row to mark, not 0", refused("rows" to habits, "mark" to 0))
         assertEquals(
-            "page: card 1: a table card has no field 'tap'; use kind, title, rows, header, align",
-            refused("rows" to habits, "tap" to mapOf("args" to "a")),
+            "page: card 1: strong must be a whole number from 1, the column to draw bold, not 1.5",
+            refused("rows" to habits, "strong" to 1.5),
         )
     }
 
-    /** A widget can't be a table, whether its description or its `@widget` line names it. */
+    /** A widget may be a table, named by its description or by its `@widget` line. */
     @Test
-    fun aWidgetRefusesATable() {
-        val raw = mapOf("kind" to "table", "rows" to habits)
-        assertEquals(
-            "widget: a table is for a plugin's page: show it with page.show",
-            assertThrows(IllegalArgumentException::class.java) { WidgetParser.parse(raw, WidgetKind.STAT, { it }, { it }) }.message,
-        )
-        assertEquals(
-            "widget: a table is for a plugin's page: show it with page.show",
-            assertThrows(IllegalArgumentException::class.java) { WidgetParser.parse(raw - "kind", WidgetKind.TABLE, { it }, { it }) }.message,
-        )
-        assertNull(WidgetKind.named("table"))
-        assertEquals(WidgetKind.TABLE, WidgetKind.named("Table", page = true))
-        assertFalse(WidgetKind.TABLE in WidgetKind.forScripts)
+    fun aWidgetMayBeATable() {
+        val raw = mapOf("kind" to "table", "rows" to habits, "header" to true)
+        val spec = WidgetParser.parse(raw, WidgetKind.STAT, { it }, { it })
+        assertEquals(WidgetSpec.Table(WidgetBase(), habits, header = true), spec)
+        assertEquals(spec, WidgetParser.parse(raw - "kind", WidgetKind.TABLE, { it }, { it }))
+        assertEquals(WidgetKind.TABLE, WidgetKind.named("Table"))
+        assertTrue(WidgetKind.TABLE in WidgetKind.forScripts)
     }
 
-    /** A page keeps its table through its stored form; a widget's stored state never reads one back. */
+    /** It reads back from a page's stored form and from a widget's. */
     @Test
-    fun onlyAPageReadsATableBack() {
+    fun itsStoredFormReadsBack() {
         val shown = page(
             mapOf("kind" to "stat", "value" to 4),
-            mapOf("kind" to "table", "title" to "Days", "rows" to habits, "header" to true, "align" to "lr"),
+            mapOf("kind" to "table", "title" to "Days", "rows" to habits, "header" to true, "align" to "lr", "mark" to 1, "strong" to 2),
         )
         assertEquals(shown, PageJson.decode(PageJson.encode(shown)))
         val spec = shown.cards[1].spec
-        val stored = WidgetJson.encode(spec)
-        assertTrue(stored.isNotEmpty())
-        assertNull(WidgetJson.decode(stored))
-        assertEquals(spec, WidgetJson.decode(stored, page = true))
-    }
-
-    /** Its field names keep the rules every widget's field name keeps ([WidgetParser.FIELDS]). */
-    @Test
-    fun itsFieldNamesAreNoKeywords() {
-        val names = WidgetFields.namesOf(WidgetFields.commonOf(WidgetKind.TABLE) + WidgetFields.ownOf(WidgetKind.TABLE))
-        assertEquals(listOf("kind", "title", "rows", "header", "align"), names)
-        assertEquals(emptySet<String>(), names.toSet() intersect (ApiDocs.luaKeywords + listOf("status", "notify")).toSet())
-        assertTrue(names.all { Regex("[a-z][A-Za-z]*").matches(it) })
+        assertEquals(spec, WidgetJson.decode(WidgetJson.encode(spec)))
     }
 }

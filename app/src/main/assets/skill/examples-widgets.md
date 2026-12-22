@@ -240,3 +240,185 @@ if (!r.ok) throw new Error(`HTTP ${r.status}`);
 const d = JSON.parse(r.body).results;
 widget.show({ rises: Date.parse(d.sunrise) / 1000, sets: Date.parse(d.sunset) / 1000 });
 ```
+
+### Widget: `tiles`
+
+```lua
+-- @title Phone today
+-- @widget tiles 4x2
+-- @requires 1.12.0
+-- @uses usage
+-- @every 1h
+
+local use, b = usage.today(1), device.battery()
+widget.show{
+  items = {
+    { label = "Screen", value = use and use.total or "?", unit = "min", icon = "phone" },
+    { label = "Unlocks", value = device.unlocks() or "?", icon = "unlock" },
+    { label = "Battery", value = b.level or "?", unit = "%", icon = "battery" },
+  },
+}
+```
+
+### Widget: `columns`
+
+```lua
+-- @title Unlocks by day
+-- @widget columns 4x2
+-- @requires 1.12.0
+-- @every 1h
+
+local days, items, most = device.unlocks(7), {}, 1
+for _, n in ipairs(days) do most = math.max(most, n) end
+for i, n in ipairs(days) do
+  local at = os.time() - (#days - i) * 86400
+  items[i] = { top = os.date("%a", at), value = n, level = n / most, now = i == #days }
+end
+widget.show{ items = items }
+```
+
+### Widget: `table`
+
+```lua
+-- @title Top apps
+-- @widget table 4x2
+-- @requires 1.12.0
+-- @uses usage
+-- @every 1h
+
+local use = usage.today(8)
+local rows = { { "App", "Minutes" } }
+for _, a in ipairs(use and use.apps or {}) do rows[#rows + 1] = { a.app, a.minutes } end
+widget.show{ rows = rows, header = true, align = "lr", strong = 2 }
+```
+
+### Widget: `code`
+
+```lua
+-- @title Guest Wi-Fi
+-- @widget code 2x2
+-- @requires 1.12.0
+-- @option name Guest The network's name
+-- @option password "morning-tea" Its password
+
+widget.show{
+  value = "WIFI:T:WPA;S:" .. options.name .. ";P:" .. options.password .. ";;",
+  label = "Scan to join",
+  staleAfter = 604800,
+}
+```
+
+### Widget: `terminal`
+
+```lua
+-- @title Server log
+-- @widget terminal 4x2
+-- @requires 1.12.0
+-- @uses termux
+
+local r = termux.run("tail -n 40 ~/server.log")
+local lines = {}
+for l in r.stdout:gmatch("[^\n]+") do
+  lines[#lines + 1] = l:find("error") and fmt.color("bad", l) or l
+end
+widget.show{ lines = lines, staleAfter = 300 }
+```
+
+### Widget: `choice`
+
+```lua
+-- @title Do not disturb
+-- @widget choice 4x1
+-- @requires 1.12.0
+-- @uses dnd
+
+if event and event.name == "action" then device.setDnd(args[1]) end
+local modes = { off = 1, priority = 2, alarms = 3 }
+widget.show{
+  selected = modes[device.dnd()],
+  items = {
+    { label = "Off", tap = { args = "off" } },
+    { label = "Priority", tap = { args = "on" } },
+    { label = "Alarms", tap = { args = "alarms" } },
+  },
+}
+```
+
+### Widget: `counter`
+
+```lua
+-- @title Coffee
+-- @widget counter 2x2
+-- @requires 1.12.0
+-- @at 00:01
+
+local key = os.date("%Y-%m-%d")
+if args[1] == "set" then store.set(key, args[2]) end
+widget.show{
+  value = tonumber(store.get(key)) or 0,
+  min = 0,
+  goal = 3,
+  unit = "cups",
+  tap = { args = "set" },
+}
+```
+
+### Widget: `share`
+
+```lua
+-- @title Data this month
+-- @widget share 4x2
+-- @requires 1.12.0
+-- @uses usage
+-- @every 6h
+
+local d = usage.data("month")
+if not d then return widget.clear() end
+local function gb(n) return string.format("%.1f GB", n / 1e9) end
+widget.show{
+  label = gb(d.mobile + d.wifi),
+  items = {
+    { label = "Mobile", value = d.mobile, text = gb(d.mobile) },
+    { label = "Wi-Fi", value = d.wifi, text = gb(d.wifi) },
+  },
+}
+```
+
+### Widget: `trip`
+
+```lua
+-- @title Next train
+-- @widget trip 4x2
+-- @requires 1.12.0
+-- @option leaves 08:10 When it leaves, HH:MM
+-- @option minutes 95 How long it takes
+
+local h, m = options.leaves:match("(%d+):(%d+)")
+local t = os.date("*t")
+local leaves = os.time{ year = t.year, month = t.month, day = t.day, hour = tonumber(h), min = tonumber(m) }
+widget.show{
+  icon = "train",
+  from = { name = "Home", at = leaves },
+  to = { name = "Office", at = leaves + tonumber(options.minutes) * 60 },
+}
+```
+
+### Widget: `deck`
+
+```lua
+-- @title To do next
+-- @widget deck 4x1
+-- @requires 1.12.0
+-- @uses todos
+-- @every 1h
+
+if event and event.name == "action" and args[1] == "done" then todos.setDone(args[2], true) end
+local items = {}
+for _, t in ipairs(todos.list()) do
+  if not t.done and #items < 10 then
+    items[#items + 1] = { title = t.text, button = { icon = "check", tap = { args = "done " .. t.id, label = "Mark as done" } } }
+  end
+end
+if #items == 0 then items[1] = { title = "Nothing open" } end
+widget.show{ items = items }
+```

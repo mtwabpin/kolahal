@@ -451,7 +451,8 @@ widget.show{
 - The `@widget` line says that the plugin has a widget, which kind of card it is, and how large it
   starts: `@widget <kind> [<size>]`.
   - The kinds are `stat`, `text`, `list`, `progress`, `chart`, `countdown`, `buttons`, `toggles`,
-    `clock`, `agenda`, `image`, `versus` and `sky`.
+    `clock`, `agenda`, `image`, `versus`, `sky`, `tiles`, `columns`, `table`, `code`, `terminal`,
+    `choice`, `counter`, `share`, `trip` and `deck`.
   - The sizes are `1x1`, `2x1`, `2x2`, `4x1`, `4x2` and `4x4`, in cells of a 4-column grid.
 - `widget.show{…}` fills the card. Each kind has its own fields:
   [the API reference](/scripting/api/#widgets) lists them.

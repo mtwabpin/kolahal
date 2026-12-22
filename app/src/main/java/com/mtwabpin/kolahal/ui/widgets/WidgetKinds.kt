@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 22:50]
+// LAST_UPDATED: [2026-12-22 Tue 17:58]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -76,7 +76,7 @@ internal val STILL: (Float) -> Float = { 0f }
  * - [onTap] gets the action of a row, a button, a switch or an event. With null, nothing inside
  *   the content takes a tap (the Widgets screen).
  * - [stamp] is a number that changes when the content was filled again, also with the same
- *   description. A switch that waits for its script watches it. 0 for a card that has none.
+ *   description. A switch, a choice and a counter that wait for their script watch it. 0 for a card that has none.
  */
 @Composable
 internal fun KindBody(
@@ -99,8 +99,17 @@ internal fun KindBody(
         is WidgetSpec.Image -> ImageBody(spec, box)
         is WidgetSpec.Versus -> VersusBody(spec, box)
         is WidgetSpec.Sky -> SkyBody(spec, box)
-        // Only a plugin's page has one: it is as tall as its rows there.
-        is WidgetSpec.Table -> TableBody(spec)
+        is WidgetSpec.Tiles -> TilesBody(spec, box, onTap)
+        is WidgetSpec.Columns -> ColumnsBody(spec, box)
+        // On a plugin's page it is as tall as its rows.
+        is WidgetSpec.Table -> if (LocalOnPage.current) TableBody(spec) else CardTableBody(spec, box)
+        is WidgetSpec.Code -> CodeBody(spec, box)
+        is WidgetSpec.Terminal -> TerminalBody(spec, box)
+        is WidgetSpec.Choice -> ChoiceBody(spec, box, onTap, stamp)
+        is WidgetSpec.Counter -> CounterBody(spec, box, onTap, stamp)
+        is WidgetSpec.Share -> ShareBody(spec, box)
+        is WidgetSpec.Trip -> TripBody(spec, box)
+        is WidgetSpec.Deck -> DeckBody(spec, box, onTap)
         is WidgetSpec.Media -> MediaBody(spec, box, onTap)
     }
 }

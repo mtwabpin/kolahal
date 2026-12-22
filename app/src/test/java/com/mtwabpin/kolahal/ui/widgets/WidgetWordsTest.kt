@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:46]
+// LAST_UPDATED: [2026-12-22 Tue 17:58]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -2125,5 +2125,69 @@ class WidgetWordsTest {
         assertEquals("É", WidgetWords.badgeLetter("été"))
         assertNull(WidgetWords.badgeLetter("☀ · ·"))
         assertNull(WidgetWords.badgeLetter(""))
+    }
+
+    /** What a screen reader hears for the kinds of 1.12.0. */
+    @Test
+    fun theOtherKindsAreSaidInWords() {
+        val now = at(12, 15)
+        fun said(spec: WidgetSpec, title: String? = null) =
+            WidgetWords.description(title, spec, now, utc, clock24 = true, locale = Locale.US)
+
+        assertEquals(
+            "Today: Steps 6,240 up, Water 2 l",
+            said(WidgetSpec.Tiles(base, listOf(WidgetSpec.Tile("Steps", "6,240", trend = "up"), WidgetSpec.Tile("Water", "2", "l"))), "Today"),
+        )
+        assertEquals(
+            "now 14:00 21° 40%, 15:00 50%",
+            said(
+                WidgetSpec.Columns(
+                    base, listOf(WidgetSpec.Moment("14:00", value = "21°", detail = "40%", level = 0.2f, now = true), WidgetSpec.Moment("15:00", level = 0.5f))
+                )
+            ),
+        )
+        assertEquals("QR code, Guest Wi-Fi", said(WidgetSpec.Code(base, "WIFI:S:Home;;", label = "Guest Wi-Fi")))
+        // The text in a QR code may be a password: it isn't said. A barcode's number is on the card.
+        assertEquals("QR code", said(WidgetSpec.Code(base, "WIFI:S:Home;;")))
+        assertEquals("Barcode, 5901234123457", said(WidgetSpec.Code(base, "5901234123457", "ean13")))
+        assertEquals("running, $ make, done", said(WidgetSpec.Terminal(base, listOf("$ make", "", "  done"), running = true)))
+        assertEquals("No output yet", said(WidgetSpec.Terminal(base, emptyList())))
+        val tap = WidgetTap(args = "a")
+        assertEquals(
+            "Car, 24 min, Bike, selected",
+            said(WidgetSpec.Choice(base, listOf(WidgetSpec.Option("Car", tap, value = "24 min"), WidgetSpec.Option("Bike", tap)), selected = 2)),
+        )
+        assertEquals("1.5 l, Water, goal 3", said(WidgetSpec.Counter(base, 1.5, goal = 3.0, unit = "l", label = "Water")))
+        val rent = WidgetSpec.Part("Rent", 800f, "€ 800")
+        assertEquals("€ 460 left, December, Rent € 800, Food 20%", said(WidgetSpec.Share(base, listOf(rent, WidgetSpec.Part("Food", 200f)), "€ 460", "left", "December")))
+        assertEquals(WidgetWords.NOTHING, said(WidgetSpec.Share(base, listOf(WidgetSpec.Part("Rent", 0f)))))
+        // The backs aren't said: they may be answers.
+        assertEquals("2 cards, Which way?, Left, A hint", said(WidgetSpec.Deck(base, listOf(WidgetSpec.DeckCard("Which way?"), WidgetSpec.DeckCard("Left", "A hint", "Back")))))
+    }
+
+    /** A trip says its stops, its status and what is left of it, as its card does, and is said again each minute. */
+    @Test
+    fun aTripIsSaidByTheClock() {
+        val trip = WidgetSpec.Trip(
+            base, WidgetSpec.Stop("Lisbon", "LIS", at(12, 14)), WidgetSpec.Stop(code = "HND", at = at(12, 18)),
+            status = "On time", facts = listOf(WidgetSpec.Fact("Gate", "B22")),
+        )
+        assertEquals(
+            "from Lisbon 14:00 to HND 18:00, On time, 3h left, Gate B22",
+            WidgetWords.description(null, trip, at(12, 15), utc, clock24 = true, locale = Locale.US),
+        )
+        assertTrue(WidgetWords.timed(trip))
+        assertFalse(WidgetWords.timed(WidgetSpec.Counter(base, 1.0)))
+    }
+
+    /** The time since a moment, never as a running clock. */
+    @Test
+    fun aCountUpIsSaidInWords() {
+        val now = at(12, 15)
+        fun said(passed: Long, style: String?) =
+            WidgetWords.description(null, WidgetSpec.Countdown(base, to = now - passed, label = "Without sugar", style = style, up = true), now, utc)
+        assertEquals("12 days, Without sugar", said(12 * 86_400L + 60, null))
+        assertEquals("1 hour 24 minutes, Without sugar", said(5_047, "clock"))
+        assertEquals("under a minute, Without sugar", said(7, "clock"))
     }
 }

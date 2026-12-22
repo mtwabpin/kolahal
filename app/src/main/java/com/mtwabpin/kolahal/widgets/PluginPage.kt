@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 02:00]
+// LAST_UPDATED: [2026-12-22 Tue 17:58]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -62,8 +62,7 @@ data class PageCard(val spec: WidgetSpec, val size: WidgetSize)
  * - `title` is needed: the page's name in its top bar. `subtitle` is a line under it.
  * - `cards`: 1 to [MAX_CARDS], top to bottom. Each is a widget's description with its `kind`
  *   ([WidgetParser.parse]), and a `size`: one of [SIZES], 4 columns wide. Without it, the kind's
- *   own 4-wide size ([sizeOf]). A card may also be of a kind only a page has ([WidgetKind.forPages]):
- *   a `table`, which takes no size, as it is as tall as its rows.
+ *   own 4-wide size ([sizeOf]). A `table` takes no size here, as it is as tall as its rows.
  * - `buttons`: up to [MAX_BUTTONS] `{ label, icon, args, url, page, form, danger }`, in one row at
  *   the bottom. Each runs the plugin again with its `args`, or opens its `url`, a link checked as a
  *   card's tap's is ([WidgetParser.pageButton]). With `page = "plugin"` its run's page opens over
@@ -205,9 +204,9 @@ object PageParser {
         picture: (String) -> String,
     ): PageCard {
         val map = raw as? Map<*, *> ?: fail("${at}must be a widget's description, such as { kind = \"stat\", value = 5 }, not ${shown(raw)}")
-        val kindName = map["kind"] ?: fail("${at}kind is needed: ${WidgetKind.forPages.joinToString { it.id }}")
-        val kind = WidgetKind.named(kindName as? String, page = true)
-            ?: fail("${at}no kind ${shown(kindName)}; use ${WidgetKind.forPages.joinToString { it.id }}")
+        val kindName = map["kind"] ?: fail("${at}kind is needed: ${WidgetKind.forScripts.joinToString { it.id }}")
+        val kind = WidgetKind.named(kindName as? String)
+            ?: fail("${at}no kind ${shown(kindName)}; use ${WidgetKind.forScripts.joinToString { it.id }}")
         // A table is as tall as its rows: a size would say nothing.
         if (kind == WidgetKind.TABLE && map["size"] != null) fail("${at}a table takes no size: it is as tall as its rows")
         val size = map["size"]?.let { s ->

@@ -1,15 +1,18 @@
-// LAST_UPDATED: [2026-12-12 Sat 09:26]
+// LAST_UPDATED: [2026-12-22 Tue 17:58]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -20,6 +23,7 @@ import com.mtwabpin.kolahal.ui.theme.KolahalTheme
 import com.mtwabpin.kolahal.widgets.WidgetBase
 import com.mtwabpin.kolahal.widgets.WidgetSpec
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -58,14 +62,16 @@ class PageTableCardTest {
                 GuiTheme {
                     val spec = table
                     // A page's card on a phone 360 dp wide: 328 dp between the page's sides.
-                    Box(Modifier.width(328.dp)) {
-                        WidgetCard(
-                            title = "The last 30 days",
-                            height = pageTableDp(spec, named = true, widthDp = 328).dp,
-                            spec = spec,
-                            note = null,
-                            description = WidgetWords.description("The last 30 days", spec, 0L, ZoneId.systemDefault()),
-                        )
+                    CompositionLocalProvider(LocalOnPage provides true) {
+                        Box(Modifier.width(328.dp)) {
+                            WidgetCard(
+                                title = "The last 30 days",
+                                height = pageTableDp(spec, widthDp = 328).dp,
+                                spec = spec,
+                                note = null,
+                                description = WidgetWords.description("The last 30 days", spec, 0L, ZoneId.systemDefault()),
+                            )
+                        }
                     }
                 }
             }
@@ -138,6 +144,23 @@ class PageTableCardTest {
         val row = List(8) { "Wednesday $it" }
         show(WidgetSpec.Table(WidgetBase(title = "Week"), rows = listOf(row, row)))
         assertTrue("it scrolls", scrolls() > 0f)
+    }
+
+    /** The marked row is filled, the others are not, and the card still holds every row without scrolling. */
+    @Test
+    fun theMarkedRowIsFilled() {
+        show(habits.copy(mark = 2, strong = 2))
+        val card = compose.onNodeWithTag("widget-card", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val node = compose.onNodeWithTag(PAGE_TABLE_TAG, useUnmergedTree = true)
+        assertTrue("the rows end inside the card", node.fetchSemanticsNode().boundsInRoot.bottom <= card.bottom)
+        assertEquals(0f, scrolls())
+        val pixels = node.captureToImage().toPixelMap()
+        // Beside the words, in the middle of a row 32 dp tall, counted from the table's foot.
+        fun ground(fromFoot: Int) = with(compose.density) {
+            pixels[3.dp.roundToPx(), pixels.height - (32 * fromFoot + 16).dp.roundToPx()]
+        }
+        assertEquals("Floss and Stretch have no fill", ground(2), ground(0))
+        assertNotEquals("Read is filled", ground(0), ground(1))
     }
 
     /** A screen reader hears the card's name, then each row with its columns' names. */

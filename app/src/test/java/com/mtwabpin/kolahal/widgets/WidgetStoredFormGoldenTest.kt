@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 22:47]
+// LAST_UPDATED: [2026-12-22 Tue 17:58]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -353,11 +353,73 @@ class WidgetStoredFormGoldenTest {
         )
         h("sky/hand", WidgetSpec.Sky(bare, rises = 10, sets = 5, phase = Float.NaN, waxing = true, phases = listOf(WidgetSpec.Phase(-0f, false, -1))))
 
-        // A table is stored only within a page: read as a widget's, it is refused.
+        // The kinds and fields of 1.12.0. A table was a page's alone before it.
         h(
             "table/hand", WidgetSpec.Table(
                 WidgetBase(title = "Habits"), rows = listOf(listOf("Habit", "Streak"), listOf("Floss", "4 days", "")),
                 header = true, align = "lr",
+            )
+        )
+
+        p("countdown/since", WidgetKind.COUNTDOWN, mapOf("since" to 1_790_000_000L, "label" to "without sugar", "style" to "clock"))
+        p(
+            "tiles/full", WidgetKind.TILES, badged + mapOf(
+                "items" to listOf(
+                    mapOf(
+                        "label" to "steps", "value" to 6240, "unit" to "today", "icon" to "walk", "color" to "good", "trend" to "up",
+                        "tap" to mapOf("args" to "steps"),
+                    ),
+                    mapOf("label" to "Sleep", "value" to "7h"),
+                ),
+            )
+        )
+        p(
+            "columns/full", WidgetKind.COLUMNS, mapOf(
+                "items" to listOf(
+                    mapOf("top" to "14:00", "icon" to "sun", "value" to "21°", "detail" to "40%", "level" to 0.5, "color" to "warn", "now" to true),
+                    mapOf("top" to "15:00", "level" to 3),
+                ),
+            )
+        )
+        p(
+            "table/marked", WidgetKind.TABLE,
+            mapOf("rows" to listOf(listOf("Team", "Points"), listOf("Lisbon", 41)), "header" to true, "align" to "lr", "mark" to 1, "strong" to 2)
+        )
+        p("code/full", WidgetKind.CODE, mapOf("value" to "one\ntwo", "label" to "my card"))
+        p("terminal/full", WidgetKind.TERMINAL, mapOf("lines" to listOf("$ make", "  done", ""), "running" to true))
+        p(
+            "choice/full", WidgetKind.CHOICE, mapOf(
+                "items" to listOf(
+                    mapOf("label" to "Car", "tap" to mapOf("args" to "car"), "icon" to "car", "value" to "24 min"),
+                    mapOf("label" to "bike", "tap" to mapOf("args" to "bike")),
+                ),
+                "selected" to 2,
+            )
+        )
+        p("counter/least", WidgetKind.COUNTER, mapOf("value" to 3))
+        p("counter/full", WidgetKind.COUNTER, mapOf("value" to 0.3, "step" to 0.1, "min" to 0, "max" to 5, "goal" to 2.5, "unit" to "l", "label" to "water"))
+        p(
+            "share/full", WidgetKind.SHARE, mapOf(
+                "items" to listOf(mapOf("label" to "Rent", "value" to 800, "text" to "€ 800", "color" to "info"), mapOf("label" to "Food", "value" to 0)),
+                "value" to "€ 460", "unit" to "left", "label" to "December",
+            )
+        )
+        p(
+            "trip/full", WidgetKind.TRIP, mapOf(
+                "from" to mapOf("name" to "Lisbon", "code" to "LIS", "at" to 1_800_000_000L), "to" to mapOf("code" to "HND", "at" to 1_800_050_000L),
+                "progress" to 0.25, "left" to "9h 40m", "status" to "on time", "statusColor" to "good",
+                "facts" to listOf(mapOf("label" to "Gate", "value" to "B22")),
+            )
+        )
+        p(
+            "deck/full", WidgetKind.DECK, mapOf(
+                "items" to listOf(
+                    mapOf(
+                        "title" to "Capital of Portugal?", "text" to "geography", "back" to "Lisbon", "icon" to "star", "color" to "info",
+                        "button" to mapOf("icon" to "check", "tap" to mapOf("args" to "known 1", "label" to "I knew it")),
+                    ),
+                    mapOf("title" to "Second"),
+                ),
             )
         )
 
@@ -748,6 +810,61 @@ class WidgetStoredFormGoldenTest {
         r("sky/fractions", s("sky", "'rises':1.9,'sets':-1.5"))
         r("sky/fractions-ok", s("sky", "'rises':-1.5,'sets':1.9"))
         r("sky/rises-missing", s("sky", "'sets':10"))
+
+        // The kinds and fields of 1.12.0.
+        r("countdown/since-and-to", s("countdown", "'since':1,'to':2"))
+        r("countdown/since-text", s("countdown", "'since':'today'"))
+        r("tiles/none", s("tiles", "'items':[]"))
+        r("tiles/missing", s("tiles", ""))
+        r("tiles/no-value", s("tiles", "'items':[{'label':'a'}]"))
+        r("tiles/trend-odd", s("tiles", "'items':[{'label':'a','value':'1','trend':'Up'}]"))
+        r("tiles/value-number", s("tiles", "'items':[{'label':'a','value':1}]"))
+        r("tiles/nine", s("tiles", "'items':[{'label':'A','value':'1'},{'label':'A','value':'1'},{'label':'A','value':'1'},{'label':'A','value':'1'},{'label':'A','value':'1'},{'label':'A','value':'1'},{'label':'A','value':'1'},{'label':'A','value':'1'},{'label':'A','value':'1'}]"))
+        r("columns/none", s("columns", "'items':[]"))
+        r("columns/missing", s("columns", ""))
+        r("columns/no-top", s("columns", "'items':[{'value':'1'}]"))
+        r("columns/level-text", s("columns", "'items':[{'top':'a','level':'1'}]"))
+        r("columns/level-over", s("columns", "'items':[{'top':'a','level':2}]"))
+        r("table/no-rows", s("table", "'rows':[]"))
+        r("table/rows-missing", s("table", "'header':true"))
+        r("table/row-text", s("table", "'rows':['a']"))
+        r("table/mark-0", s("table", "'rows':[['a']],'mark':0"))
+        r("table/mark-past", s("table", "'rows':[['a']],'mark':2,'strong':2"))
+        r("code/no-value", s("code", "'label':'a'"))
+        r("code/value-empty", s("code", "'value':''"))
+        r("code/ean-wrong", s("code", "'value':'5901234123450','format':'ean13'"))
+        r("code/format-odd", s("code", "'value':'a','format':'aztec'"))
+        r("code/no-format", s("code", "'value':'a'"))
+        r("terminal/none", s("terminal", "'lines':[]"))
+        r("terminal/missing", s("terminal", "'running':true"))
+        r("terminal/number", s("terminal", "'lines':[1]"))
+        r("terminal/map", s("terminal", "'lines':{}"))
+        r("terminal/blanks", s("terminal", "'lines':['  a ','']"))
+        r("choice/one", s("choice", "'items':[{'label':'A','tap':{'args':'a'}}]"))
+        r("choice/none", s("choice", "'items':[]"))
+        r("choice/selected-3", s("choice", "'items':[{'label':'A','tap':{'args':'a'}},{'label':'B','tap':{'args':'b'}}],'selected':3"))
+        r("choice/selected-0", s("choice", "'items':[{'label':'A','tap':{'args':'a'}},{'label':'B','tap':{'args':'b'}}],'selected':0"))
+        r("choice/url", s("choice", "'items':[{'label':'A','tap':{'url':'https://e.example'}},{'label':'B','tap':{'args':'b'}}]"))
+        r("counter/missing", s("counter", "'step':1"))
+        r("counter/value-text", s("counter", "'value':'1'"))
+        r("counter/step-0", s("counter", "'value':1,'step':0"))
+        r("counter/min-over-max", s("counter", "'value':1,'min':3,'max':2"))
+        r("counter/value-over", s("counter", "'value':9,'max':5"))
+        r("share/none", s("share", "'items':[]"))
+        r("share/missing", s("share", "'value':'1'"))
+        r("share/negative", s("share", "'items':[{'label':'A','value':-1}]"))
+        r("share/value-missing", s("share", "'items':[{'label':'A'}]"))
+        r("share/zero", s("share", "'items':[{'label':'A','value':0}]"))
+        r("trip/no-from", s("trip", "'to':{'name':'B'}"))
+        r("trip/no-name", s("trip", "'from':{'at':1},'to':{'name':'B'}"))
+        r("trip/backwards", s("trip", "'from':{'name':'A','at':2},'to':{'name':'B','at':1}"))
+        r("trip/color-odd", s("trip", "'from':{'name':'A'},'to':{'name':'B'},'statusColor':'pink'"))
+        r("trip/least", s("trip", "'from':{'name':'A'},'to':{'code':'B'}"))
+        r("deck/none", s("deck", "'items':[]"))
+        r("deck/missing", s("deck", ""))
+        r("deck/no-title", s("deck", "'items':[{'text':'a'}]"))
+        r("deck/button-no-tap", s("deck", "'items':[{'title':'a','button':{'icon':'add'}}]"))
+        r("deck/link", s("deck", "'items':[{'title':'a','button':{'icon':'add','tap':{'url':'https://e.example','label':'Open'}}}]"))
     }
 
     // ---- the fixtures -------------------------------------------------------------------------
@@ -766,7 +883,7 @@ class WidgetStoredFormGoldenTest {
 
     /**
      * What [text] reads back as. The fields that came after 0.5.30 (a tap's form and danger, a card's
-     * button, the menus, a chart's and a series' `texts`, a chart's `empty`, a row's app and its mark tap) are left out where they hold nothing, as 0.5.30 had none: the recorded lines stay as they were.
+     * button, the menus, a chart's and a series' `texts`, a chart's `empty`, a row's app and its mark tap, a countdown's `up`, a table's marks) are left out where they hold nothing, as 0.5.30 had none: the recorded lines stay as they were.
      */
     private fun read(text: String): String = escaped(
         (WidgetJson.decode(text)?.toString() ?: "null")
@@ -783,6 +900,9 @@ class WidgetStoredFormGoldenTest {
             .replace(Regex(", last=([^,)]*), texts=\\[\\], empty=null\\)"), ", last=\$1)")
             .replace(", texts=[])", ")")
             .replace(", zones=[], last=null)", ")")
+            // A countdown that counts up, and a table's marks (1.12.0).
+            .replace(", up=false)", ")")
+            .replace(", mark=null, strong=null)", ")")
     )
 
     /** The lines of the fixture [name], split at tabs; none when it isn't there. */

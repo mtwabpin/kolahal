@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 02:28]
+// LAST_UPDATED: [2026-12-22 Tue 17:58]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -879,11 +879,11 @@ class WidgetParserTest {
     @Test
     fun aScriptCantFillAMediaWidget() {
         assertEquals(
-            "widget: no kind 'media'; use stat, text, list, progress, chart, countdown, buttons, toggles, clock, agenda, image, versus, sky",
+            "widget: no kind 'media'; use stat, text, list, progress, chart, countdown, buttons, toggles, clock, agenda, image, versus, sky, tiles, columns, table, code, terminal, choice, counter, share, trip, deck",
             refused(mapOf("kind" to "media", "title" to "Song"))
         )
         assertEquals(
-            "widget: no kind 'Media'; use stat, text, list, progress, chart, countdown, buttons, toggles, clock, agenda, image, versus, sky",
+            "widget: no kind 'Media'; use stat, text, list, progress, chart, countdown, buttons, toggles, clock, agenda, image, versus, sky, tiles, columns, table, code, terminal, choice, counter, share, trip, deck",
             refused(mapOf("kind" to "Media"))
         )
         assertEquals(
@@ -907,11 +907,11 @@ class WidgetParserTest {
             parse(mapOf("kind" to null, "value" to 1), WidgetKind.STAT)
         )
         assertEquals(
-            "widget: no kind 'graph'; use stat, text, list, progress, chart, countdown, buttons, toggles, clock, agenda, image, versus, sky",
+            "widget: no kind 'graph'; use stat, text, list, progress, chart, countdown, buttons, toggles, clock, agenda, image, versus, sky, tiles, columns, table, code, terminal, choice, counter, share, trip, deck",
             refused(mapOf("kind" to "graph"))
         )
         assertEquals(
-            "widget: no kind 3; use stat, text, list, progress, chart, countdown, buttons, toggles, clock, agenda, image, versus, sky",
+            "widget: no kind 3; use stat, text, list, progress, chart, countdown, buttons, toggles, clock, agenda, image, versus, sky, tiles, columns, table, code, terminal, choice, counter, share, trip, deck",
             refused(mapOf("kind" to 3))
         )
     }
@@ -1195,7 +1195,7 @@ class WidgetParserTest {
     fun whatACountdownRefuses() {
         fun no(vararg fields: Pair<String, Any?>) = refused(mapOf(*fields), WidgetKind.COUNTDOWN)
         assertEquals(
-            "widget: to is needed: the moment, as a time in seconds (os.time() in Lua, Date.now() / 1000 in JavaScript)",
+            "widget: to is needed: the moment, as a time in seconds (os.time() in Lua, Date.now() / 1000 in JavaScript); or since, to count up from one",
             no("label" to "x")
         )
         // Date.now() without the division.
@@ -2219,7 +2219,7 @@ class WidgetParserTest {
     fun noFieldIsALuaKeywordOrAnAccessWord() {
         assertEquals(
             emptySet<String>(),
-            WidgetParser.FIELDS intersect (ApiDocs.luaKeywords + listOf("status", "notify")).toSet()
+            WidgetParser.FIELDS intersect (ApiDocs.luaKeywords + "notify").toSet()
         )
         assertTrue(
             WidgetParser.FIELDS.containsAll(
@@ -2325,6 +2325,26 @@ class WidgetParserTest {
                 mapOf("rises" to 1000, "sets" to 2000, "phase" to 0.5, "phases" to listOf(mapOf("nope" to 1))),
                 WidgetKind.SKY
             ),
+            refused(mapOf("nope" to 1), WidgetKind.TILES),
+            refused(mapOf("items" to listOf(mapOf("nope" to 1))), WidgetKind.TILES),
+            refused(mapOf("nope" to 1), WidgetKind.COLUMNS),
+            refused(mapOf("items" to listOf(mapOf("nope" to 1))), WidgetKind.COLUMNS),
+            refused(mapOf("nope" to 1), WidgetKind.TABLE),
+            refused(mapOf("nope" to 1), WidgetKind.CODE),
+            refused(mapOf("nope" to 1), WidgetKind.TERMINAL),
+            refused(mapOf("nope" to 1), WidgetKind.CHOICE),
+            refused(mapOf("items" to listOf(mapOf("nope" to 1), mapOf("label" to "b"))), WidgetKind.CHOICE),
+            refused(mapOf("nope" to 1), WidgetKind.COUNTER),
+            refused(mapOf("nope" to 1), WidgetKind.SHARE),
+            refused(mapOf("items" to listOf(mapOf("nope" to 1))), WidgetKind.SHARE),
+            refused(mapOf("nope" to 1), WidgetKind.TRIP),
+            refused(mapOf("from" to mapOf("nope" to 1)), WidgetKind.TRIP),
+            refused(
+                mapOf("from" to mapOf("name" to "a"), "to" to mapOf("name" to "b"), "facts" to listOf(mapOf("nope" to 1))),
+                WidgetKind.TRIP
+            ),
+            refused(mapOf("nope" to 1), WidgetKind.DECK),
+            refused(mapOf("items" to listOf(mapOf("nope" to 1))), WidgetKind.DECK),
             // A menu's action, the card's button, a form, a form's field, a choice.
             refused(mapOf("value" to 1, "menu" to listOf(mapOf("nope" to 1)))),
             refused(mapOf("text" to "a", "button" to mapOf("nope" to 1)), WidgetKind.TEXT),

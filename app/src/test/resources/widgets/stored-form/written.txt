@@ -94,6 +94,18 @@ sky/least	{"v":1,"kind":"sky","rises":1800000000,"sets":1800036000}
 sky/full	{"v":1,"kind":"sky","title":"Tokyo","icon":"☀","color":"warn","shape":"sun","tap":{"args":"now","label":"Refresh","page":"log"},"staleAfter":7200,"refresh":600,"note":"Done today","badge":"live","footer":"City sensors","rises":1800000000,"sets":1800089000,"phase":1,"waxing":true,"phases":[{"phase":1,"waxing":true,"at":1800300000},{"phase":0,"at":1800900000},{"phase":0.25,"at":1},{"phase":0.5,"at":2}]}
 sky/hand	{"v":1,"kind":"sky","rises":10,"sets":5,"waxing":true,"phases":[{"phase":0,"at":-1}]}
 table/hand	{"v":1,"kind":"table","title":"Habits","rows":[["Habit","Streak"],["Floss","4 days",""]],"header":true,"align":"lr"}
+countdown/since	{"v":1,"kind":"countdown","since":1790000000,"label":"Without sugar","style":"clock"}
+tiles/full	{"v":1,"kind":"tiles","title":"Tokyo","icon":"☀","color":"warn","shape":"sun","tap":{"args":"now","label":"Refresh","page":"log"},"staleAfter":7200,"refresh":600,"note":"Done today","badge":"live","footer":"City sensors","items":[{"label":"Steps","value":"6240","unit":"today","icon":"walk","color":"good","trend":"up","tap":{"args":"steps"}},{"label":"Sleep","value":"7h"}]}
+columns/full	{"v":1,"kind":"columns","items":[{"top":"14:00","icon":"sun","value":"21°","detail":"40%","level":0.5,"color":"warn","now":true},{"top":"15:00","level":1}]}
+table/marked	{"v":1,"kind":"table","rows":[["Team","Points"],["Lisbon","41"]],"header":true,"align":"lr","mark":1,"strong":2}
+code/full	{"v":1,"kind":"code","value":"one\ntwo","format":"qr","label":"My card"}
+terminal/full	{"v":1,"kind":"terminal","lines":["$ make","  done",""],"running":true}
+choice/full	{"v":1,"kind":"choice","items":[{"label":"Car","tap":{"args":"car"},"icon":"car","value":"24 min"},{"label":"Bike","tap":{"args":"bike"}}],"selected":2}
+counter/least	{"v":1,"kind":"counter","value":3}
+counter/full	{"v":1,"kind":"counter","value":0.3,"step":0.1,"min":0,"max":5,"goal":2.5,"unit":"l","label":"Water"}
+share/full	{"v":1,"kind":"share","items":[{"label":"Rent","value":800,"text":"\u20ac 800","color":"info"},{"label":"Food","value":0}],"value":"\u20ac 460","unit":"left","label":"December"}
+trip/full	{"v":1,"kind":"trip","from":{"name":"Lisbon","code":"LIS","at":1800000000},"to":{"code":"HND","at":1800050000},"progress":0.25,"left":"9h 40m","status":"On time","statusColor":"good","facts":[{"label":"Gate","value":"B22"}]}
+deck/full	{"v":1,"kind":"deck","items":[{"title":"Capital of Portugal?","text":"Geography","back":"Lisbon","icon":"star","color":"info","button":{"icon":"check","tap":{"args":"known 1","label":"I knew it"}}},{"title":"Second"}]}
 media/never	
 chart/zones-and-last	{"v":1,"kind":"chart","points":[0,1,3,5,4],"style":"dots","zones":[{"from":1,"color":"bad"},{"from":3,"color":"muted"},{"from":5,"color":"good"}],"last":"2026-11-30"}
 chart/zones-bars	{"v":1,"kind":"chart","points":[2,9],"style":"bars","zones":[{"from":8,"color":"warn"}]}

@@ -1020,10 +1020,9 @@ reader the plot is an adjustable item. A month's dots there have the day under e
 picked the same way. A picture that shows whole tells the page its shape once it has loaded
 ([[src:ui/widgets/WidgetImage.kt::internal class PagePictures][PagePictures]]), and its card takes that height.
 
-A table (=kind = "table"=) is a card only a page has: =WidgetKind.TABLE= is =pageOnly=, so it is
-in =WidgetKind.forPages= and not in =forScripts=. =PageParser= reads a card with =page = true=, and
-=widget.show= refuses the kind; the stored form reads it back only within a page
-(=WidgetJson.decode(…, page = true)=, from =PageJson=). Its rows follow =fmt.table='s rules (the
+A table (=kind = "table"=) has two drawings. On a widget,
+[[src:ui/widgets/WidgetCardTable.kt::internal fun CardTableBody][CardTableBody]] shows the rows that fit, the marked one always among them. On a page, =TableBody=
+(below) shows them all. Its rows follow =fmt.table='s rules (the
 =StyledText.TABLE_ROWS= and =TABLE_COLUMNS= limits, one line a cell), and the screen reader hears
 them as the log's table is said (=spokenTable=). [[src:ui/widgets/PageTable.kt::internal fun TableBody][TableBody]] draws it: each column as wide
 as its widest cell, the widest cut with "…" before the table grows wider than the card

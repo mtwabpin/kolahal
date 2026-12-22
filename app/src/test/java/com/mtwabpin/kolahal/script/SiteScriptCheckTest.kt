@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:53]
+// LAST_UPDATED: [2026-12-22 Tue 17:58]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -100,13 +100,12 @@ class SiteScriptCheckTest {
 
     /**
      * The names no shared plugin may take: the built-in commands and their other names, the screens' too, but
-     * `t`, a command only once it is turned on (a plugin may have the name until then). And the cards that are
-     * for a page alone, and the size of a plugin's file that Get more plugins downloads.
+     * `t`, a command only once it is turned on (a plugin may have the name until then). And the size of a
+     * plugin's file that Get more plugins downloads.
      */
     @Test
-    fun theRulesHaveTheReservedNamesAndThePagesCards() {
+    fun theRulesHaveTheReservedNamesAndTheLargestFile() {
         assertEquals("RESERVED", TtyCommands.reserved(tty = true, turnedOn = emptySet()).sorted(), list("RESERVED").sorted())
-        assertEquals("PAGE_KINDS", WidgetKind.entries.filter { it.pageOnly }.map { it.id }, list("PAGE_KINDS"))
         assertEquals("MAX_BYTES", ScriptCatalog.MAX_SCRIPT, number("MAX_BYTES").toLong())
     }
 

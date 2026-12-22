@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:45]
+// LAST_UPDATED: [2026-12-22 Tue 17:58]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -25,9 +25,16 @@ import kotlin.math.roundToInt
  *     `emptyDetail` under it;
  *   - progress: a bar each, with its label and text; with stages, the stage it is at;
  *   - chart: its summary, else its value and label;
- *   - countdown, clock, agenda and sky: their times as the app writes them at [TimeFormats.Now];
+ *   - countdown, clock, agenda and sky: their times as the app writes them at [TimeFormats.Now]; a
+ *     countdown that counts up: the time that has passed;
  *   - switches: each one on or off; a picture: what it shows (`alt`) and its caption; versus: the
- *     sides and the score, each side's own figures, and its last line.
+ *     sides and the score, each side's own figures, and its last line;
+ *   - table: its rows (`fmt.table`); tiles and columns: a table with a row for each;
+ *   - code: its label and the text it holds; terminal: its lines;
+ *   - choice: each option, the chosen one marked; counter: its number and its goal;
+ *   - share: what it says of the whole, and its parts with their values;
+ *   - trip: its stops with their times, its status and what is left, and its facts;
+ *   - deck: every card, its text and its back.
  *   - buttons: nothing, as a line's text has nothing to tap. Nor does a kind this file doesn't name.
  * - The words a card and this line both write come from one place ([CardWords]): an empty list's
  *   and an empty agenda's, a value with its unit, a change's arrow, and an agenda's days and times.
@@ -84,9 +91,65 @@ object PageText {
         is WidgetSpec.Image -> listOfNotNull(spec.alt, spec.caption)
         is WidgetSpec.Versus -> versus(spec)
         is WidgetSpec.Sky -> listOf(sky(spec, now))
-        is WidgetSpec.Table -> listOfNotNull(StyledText.table(spec.rows, spec.header, spec.align.orEmpty()).takeIf { it.isNotEmpty() })
+        is WidgetSpec.Table -> table(spec.rows, spec.header, spec.align.orEmpty())
+        is WidgetSpec.Tiles -> table(
+            spec.items.map { listOf(it.label, listOfNotNull(CardWords.arrow(it.trend), CardWords.joined(it.value, it.unit)).joinToString(" ")) },
+            align = "lr",
+        )
+        is WidgetSpec.Columns -> columns(spec)
+        is WidgetSpec.Code -> listOfNotNull(spec.label, spec.value)
+        is WidgetSpec.Terminal -> spec.lines
+        is WidgetSpec.Choice -> spec.items.mapIndexed { i, o ->
+            listOfNotNull(o.label, o.value, "selected".takeIf { spec.selected == i + 1 }).joinToString(", ")
+        }
+        is WidgetSpec.Counter -> listOf(
+            StyledText.stats(
+                listOf(
+                    CardWords.joined(
+                        listOfNotNull(spec.value, spec.goal).joinToString(" of ") { StyledText.number(it) },
+                        spec.unit,
+                    ) to spec.label.orEmpty()
+                )
+            )
+        )
+        is WidgetSpec.Share -> share(spec)
+        is WidgetSpec.Trip -> trip(spec, now)
+        is WidgetSpec.Deck -> spec.items.map { listOfNotNull(it.title, it.text, it.back).joinToString(" · ") }
         // Buttons are for a tap: the page's own buttons go under the line. A media card is Kolahal's only.
-        else -> emptyList()
+        is WidgetSpec.Buttons, is WidgetSpec.Media -> emptyList()
+    }
+
+    /** [rows] as a table of the log, or nothing when there are none. */
+    private fun table(rows: List<List<String>>, header: Boolean = false, align: String = ""): List<String> =
+        listOfNotNull(StyledText.table(rows, header, align).takeIf { it.isNotEmpty() })
+
+    /** A row for each column: what names it, its value and its detail, where any column has one. */
+    private fun columns(c: WidgetSpec.Columns): List<String> {
+        val values = c.items.any { it.value != null }
+        val details = c.items.any { it.detail != null }
+        return table(
+            c.items.map { m ->
+                listOfNotNull(m.top, if (values) m.value.orEmpty() else null, if (details) m.detail.orEmpty() else null)
+            }
+        )
+    }
+
+    /** The share's value with its label as a big number, and its parts in a table: "Rent  € 800". */
+    private fun share(s: WidgetSpec.Share): List<String> {
+        val sum = s.items.map { it.value }.sum()
+        val value = s.value?.let { StyledText.stats(listOf(CardWords.joined(it, s.unit) to s.label.orEmpty())) } ?: s.label
+        return listOfNotNull(value) + table(s.items.map { listOf(it.label, CardWords.partText(it, sum).orEmpty()) }, align = "lr")
+    }
+
+    /** "Lisbon 14:05 to Porto 17:10", its status and what is left on a line, how far along it is as a bar, and its facts. */
+    private fun trip(t: WidgetSpec.Trip, now: TimeFormats.Now): List<String> {
+        fun stop(s: WidgetSpec.Stop) = listOfNotNull(s.name ?: s.code, s.at?.let { at(it, now.zone).format(clock(now)) }).joinToString(" ")
+        return listOf("${stop(t.from)} to ${stop(t.to)}") +
+                listOfNotNull(
+                    listOfNotNull(t.status, t.left).joinToString(", ").takeIf { it.isNotEmpty() },
+                    t.progress?.let { StyledText.bar(it.toDouble(), color = t.base.color) },
+                ) +
+                table(t.facts.map { listOf(it.label, it.value) }, align = "lr")
     }
 
     private fun stat(s: WidgetSpec.Stat): List<String> {
@@ -145,8 +208,15 @@ object PageText {
         return listOf(StyledText.meter(0.0, filled, p.base.color, label = p.label.orEmpty(), end = end))
     }
 
-    /** "Christmas, Fri 25 Dec", the time added when it isn't midnight; its `reached` words once it has come. */
+    /**
+     * "Christmas, Fri 25 Dec", the time added when it isn't midnight; its `reached` words once it has
+     * come. One that counts up: "Without sugar, 12 days".
+     */
     private fun countdown(c: WidgetSpec.Countdown, now: TimeFormats.Now): String {
+        if (c.up) {
+            val (value, unit) = CardWords.passed(c.to, now.ms / 1000, c.style)
+            return listOfNotNull(c.label, listOfNotNull(value, unit).joinToString(" ")).joinToString(", ")
+        }
         val reached = c.reached
         if (reached != null && c.to * 1000 <= now.ms) return listOfNotNull(c.label, reached).joinToString(", ")
         val moment = at(c.to, now.zone)

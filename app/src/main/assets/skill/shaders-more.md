@@ -22,6 +22,29 @@
 
 ### Parameters, more
 
+- People change them in its details or with `shader set <name> <param> <value>`.
+
+To follow a value, end the line with `@follow <value>` (or a formula such as `@follow battery / 20`), and the parameter follows it until the user picks another. A number from Kolahal is spread over the range (a full battery is `max`); a formula's result is the value itself, kept in the range.
+
+| Value | What it is |
+| --- | --- |
+| `battery` | 0 to 100 |
+| `charging` | 0, or 1 while plugged in |
+| `day` | time in hours, 0 to 24 |
+| `night` | 0 by day, 1 at night, with dusk and dawn |
+| `todos` | open to-dos, not spread: 3 is 3 |
+| `unlocks` | today's unlocks (100 is a parameter's most) |
+| `unlocks.usual` | today's unlocks against a usual day: 0 none, 1 as many, 2 at most |
+| `screen` | today's screen time in minutes (480 is the most) |
+| `screen.usual` | screen time, as `unlocks.usual` |
+| `away` | minutes locked before the last unlock (240 is the most) |
+| `unlocks.d1` … `unlocks.d7` | each of the last 7 days' unlocks, `d7` today, 0 to 1 (1: the busiest day) |
+| `screen.d1` … `screen.d7` | the same for screen time |
+| `screen.h1` … `screen.h8` | each three hours of today from midnight, 0 to 1: the part with the screen on |
+| `<plugin>.<name>` | what a plugin gives with `shader.give` (`weather.rain`) |
+
+Screen time and `away` need usage access (`allow usage`).
+
 - A name is a letter or `_`, then up to 39 letters, digits or `_`. Without a title, the name is the title, `_` as spaces.
 - A range needs its minimum under its maximum.
 - A choice word starts with a letter or digit and has at most 20 characters; no two are the same in any case; the default is one of them written exactly.
@@ -55,6 +78,8 @@ Kolahal turns a shader off at the next start if Kolahal stopped or hung while it
 
 ### Mistakes to avoid
 
+- Reading more than a few pixels around each one: it is slow. Moving pixels more than half a cell: a tap would miss what it shows.
+- For noise, use the hash that Kolahal's shaders use: `float hash(float2 p) { float3 q = fract(float3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }`.
 - Writing GLSL or Shadertoy code: `void main()`, `gl_FragCoord`, `fragColor`, `iTime`, `iResolution`, `texture(...)`, `sampler2D`. The entry point is `half4 main(float2 xy)`, the input is `content.eval(xy)`, and the uniforms are the ones in the table: any other name stays 0.
 - Forms other than those under "Writing AGSL that compiles", above all a whole number in float math (`2` for `2.0`) and `%` for `mod()`.
 - Using `time` without `@animated` (it stands still), or for the time of day (use `date`).

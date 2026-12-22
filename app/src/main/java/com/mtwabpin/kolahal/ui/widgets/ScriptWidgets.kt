@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 17:04]
+// LAST_UPDATED: [2026-12-22 Tue 17:58]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -159,18 +159,18 @@ internal val LocalCardLongPress = compositionLocalOf<(() -> Unit)?> { null }
  *   finger on it picks a point ([ChartBody]); dots write each day under its dot where there is room,
  *   and a finger picks one ([DotsBody]);
  * - a card's name is its own title, and a card without one has no name ([WidgetCard]).
- * A picture that shows whole is as tall as its shape through [LocalPagePictures], and a table, a
- * card of a page alone, is as tall as its rows ([pageTableDp]).
+ * A picture that shows whole is as tall as its shape through [LocalPagePictures], and a table
+ * is as tall as its rows ([pageTableDp]).
  */
 internal val LocalOnPage = compositionLocalOf { false }
 
 /**
- * Whether a card of [spec] on a plugin's page is as tall as its content: a list, a text or an agenda.
+ * Whether a card of [spec] on a plugin's page is as tall as its content: a list, a table, a text or an agenda.
  * [WidgetCard] lays such a card out as a large one at any height, the layout its height was counted
  * for. A stat is not one: it keeps its wide layout while every value fits in it ([pageStatDp]).
  */
 internal fun growsOnPage(spec: WidgetSpec?): Boolean =
-    spec is WidgetSpec.Rows || spec is WidgetSpec.Text || spec is WidgetSpec.Agenda
+    spec is WidgetSpec.Rows || spec is WidgetSpec.Table || spec is WidgetSpec.Text || spec is WidgetSpec.Agenda
 
 /** The least height [WidgetSizes.box] lays out as large, in dp: a card that [growsOnPage] is laid out at this height or more. */
 internal const val LARGE_LAYOUT_DP = 150
@@ -1446,7 +1446,7 @@ private fun ScriptWidget(
         }
         if (footer == null) content else "$content. ${footer.said}"
     }
-    val tap = spec?.base?.tap
+    val tap = spec?.cardTap
     val onClick: (() -> Unit)? = remember(actions, key, tap, missing, toScripts) {
         actions?.let { a ->
             when {

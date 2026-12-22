@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-24 Tue 23:42]
+// LAST_UPDATED: [2026-12-22 Tue 17:58]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -32,6 +32,12 @@ class WidgetLookTest {
             WidgetKind.SKY
         )
             .forEach { assertEquals(it.id, all - WidgetLook.POSTER, WidgetLook.offeredFor(it)) }
+        // Drawn as one thing of their own: a look only colors them.
+        listOf(
+            WidgetKind.TILES, WidgetKind.COLUMNS, WidgetKind.TABLE, WidgetKind.CODE, WidgetKind.TERMINAL, WidgetKind.CHOICE,
+            WidgetKind.COUNTER, WidgetKind.SHARE, WidgetKind.TRIP, WidgetKind.DECK
+        )
+            .forEach { assertEquals(it.id, listOf(WidgetLook.PLAIN, WidgetLook.TONAL), WidgetLook.offeredFor(it)) }
         assertEquals(
             all - WidgetLook.POSTER + WidgetLook.NOW,
             WidgetLook.offeredFor(WidgetKind.AGENDA)
