@@ -472,10 +472,6 @@ class Completer(private val context: Context, private val data: Data) {
      * - `gesture.*` settings (a word or any command), number and text settings;
      * - command scripts' own arguments: a script decides what it takes.
      */
-    /** The names of the plugins whose page `gui` opens ([GuiScreens.pagePlugins]). */
-    private fun pagePlugins(scripts: List<Script>, offered: List<GuiScreens.Entry>): List<String> =
-        GuiScreens.pagePlugins(scripts, offered).map { it.name }
-
     private fun choiceAt(cmd: String, parts: List<String>, scripts: List<Script>): FixedList? {
         val place = parts.size - 1
         val sub = parts.getOrNull(1)?.lowercase()
@@ -546,6 +542,10 @@ class Completer(private val context: Context, private val data: Data) {
             else -> null
         }
     }
+
+    /** The names of the plugins whose page `gui` opens ([GuiScreens.pagePlugins]). */
+    private fun pagePlugins(scripts: List<Script>, offered: List<GuiScreens.Entry>): List<String> =
+        GuiScreens.pagePlugins(scripts, offered).map { it.name }
 
     /** `config …`: the subcommands and keys, then a key's value when it is on/off or one of a few choices. `config reset` is left out. */
     private fun configChoice(parts: List<String>): FixedList? {
