@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 12:42]
+// LAST_UPDATED: [2026-12-22 Tue 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -43,6 +43,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
@@ -247,7 +248,13 @@ internal fun ScriptCard(
                     onClick = onExpand,
                     iconModifier = Modifier.turned(expanded),
                 )
-                Switch(checked = s.enabled, onCheckedChange = onEnabled, enabled = !ttyOnly)
+                // Named after the plugin, as a feed's switch is: a screen reader reads it apart from the card's text.
+                Switch(
+                    checked = s.enabled,
+                    onCheckedChange = onEnabled,
+                    modifier = Modifier.semantics { contentDescription = info.title ?: s.name },
+                    enabled = !ttyOnly,
+                )
             }
             Row(
                 verticalAlignment = Alignment.CenterVertically,

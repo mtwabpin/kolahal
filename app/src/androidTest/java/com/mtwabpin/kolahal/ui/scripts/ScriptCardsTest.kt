@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 11:54]
+// LAST_UPDATED: [2026-12-22 Tue 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -525,6 +525,15 @@ class ScriptCardsTest {
         assertEquals("Command · Never run", summary())
         compose.onNode(hasText("Run") and hasAnyAncestor(scCard)).assertExists()
         compose.onNode(isToggleable() and hasAnyAncestor(scCard)).assertIsEnabled()
+    }
+
+    /** A screen reader hears whose switch it is: the plugin's title. */
+    @Test
+    fun theSwitchIsNamedAfterItsPlugin() {
+        scripts.create("scpills", ScriptLang.LUA, "-- @title Pill box\nlog(\"hi\")")
+        show(details = false)
+        compose.waitForNode(scCard)
+        compose.onNode(isToggleable() and hasAnyAncestor(scCard) and hasContentDescription("Pill box")).assertExists()
     }
 
     /** Each part of the summary starts with a capital, and so does each part of the line about when it runs. */
