@@ -42,6 +42,14 @@ half4 main(float2 xy) {
         return half4(here);
     }
 
+    // Not over text: a pixel that differs from the page is text or a line, and where it differs fully there is
+    // nothing to draw.
+    float d = min(length(here.rgb - float3(bg.rgb) * here.a), length(here.rgb - float3(surface.rgb) * here.a));
+    // Text and pictures (icons, photos, emoji) are opaque, and Kolahal draws the page a step under
+    // opaque: a pixel at full alpha is covered, whatever its color, and the scene stays behind it.
+    float page = (1.0 - clamp(d * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, here.a));
+    if (page <= 0.0) return half4(here);
+
     // The cloud is a disc whose edge the water pushes about: the pixel is moved by slow noise before
     // its distance is taken, which gives the edge its fingers. The noise creeps as the ink spreads.
     float2 p = from / (cell.y * 2.2) + touch * 0.37;
@@ -53,12 +61,6 @@ half4 main(float2 xy) {
     float body = 1.0 - smoothstep(radius * 0.55, radius, far);
     float rim = body * smoothstep(radius * 0.25, radius * 0.75, far);
     float life = smoothstep(0.0, 0.12, touchAge) * pow(1.0 - touchAge / 4.0, 1.5);
-    float amount = (0.55 * body + 0.45 * rim) * life * mix(0.15, 0.20, dark);
-
-    // Not over text: a pixel that differs from the page is text or a line.
-    float d = min(length(here.rgb - float3(bg.rgb) * here.a), length(here.rgb - float3(surface.rgb) * here.a));
-    // Text and pictures (icons, photos, emoji) are opaque, and Kolahal draws the page a step under
-    // opaque: a pixel at full alpha is covered, whatever its color, and the scene stays behind it.
-    amount *= (1.0 - clamp(d * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, here.a));
+    float amount = (0.55 * body + 0.45 * rim) * life * mix(0.15, 0.20, dark) * page;
     return half4(here * (1.0 - amount) + float4(float3(accent.rgb) * amount, amount));
 }
