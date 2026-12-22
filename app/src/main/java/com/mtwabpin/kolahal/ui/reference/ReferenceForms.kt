@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:04]
+// LAST_UPDATED: [2026-12-22 Tue 21:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reference
 
@@ -109,21 +109,27 @@ internal object ReferenceForms {
             "form.error(message, field?): the sheet stays open with the message under the field. Elsewhere: an error line in the log"),
     )
 
-    /** A short example in [lang]: a card's + that adds a row, and the run that Save starts. */
+    /** A short example in [lang]: a card's + that adds a row, the run that Save starts, and the rows it keeps in store. */
     fun example(lang: ScriptLang): String = if (lang == ScriptLang.LUA) LUA else JS
 
     private val LUA = """
-        local names = { "Watered the plants" }
-        if event and event.values and args[1] == "add" then
-          local v = event.values
-          if #names >= 12 then return form.error("The list is full", "what") end
-          names[#names + 1] = v.what
+        -- @widget list
+        local things = json.decode(store.get("things") or "[]")
+        local v = event and event.values
+        if v and args[1] == "add" then
+          if #things >= 12 then return form.error("The list is full", "what") end
+          things[#things + 1] = { what = v.what, since = v.since }
+          store.set("things", json.encode(things))
         end
-        local rows = {}
-        for i, name in ipairs(names) do rows[i] = { title = name } end
+        local rows, names = {}, {}
+        for i, t in ipairs(things) do
+          rows[i] = { title = t.what, detail = "Since " .. t.since }
+          names[i] = t.what
+        end
         widget.show{
           kind = "list",
           items = rows,
+          empty = "Nothing yet",
           button = { icon = "add", tap = {
             args = "add", label = "Add a thing",
             form = { button = "Add", fields = {
@@ -135,15 +141,19 @@ internal object ReferenceForms {
     """.trimIndent()
 
     private val JS = """
-        const names = ["Watered the plants"];
-        if (event && event.values && args[0] === "add") {
-          const v = event.values;
-          if (names.length >= 12) return form.error("The list is full", "what");
-          names.push(v.what);
+        // @widget list
+        const things = JSON.parse(store.get("things") ?? "[]");
+        const v = event && event.values;
+        if (v && args[0] === "add") {
+          if (things.length >= 12) return form.error("The list is full", "what");
+          things.push({ what: v.what, since: v.since });
+          store.set("things", JSON.stringify(things));
         }
+        const names = things.map((t) => t.what);
         widget.show({
           kind: "list",
-          items: names.map((title) => ({ title })),
+          items: things.map((t) => ({ title: t.what, detail: "Since " + t.since })),
+          empty: "Nothing yet",
           button: { icon: "add", tap: {
             args: "add", label: "Add a thing",
             form: { button: "Add", fields: [

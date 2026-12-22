@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 18:30]
+// LAST_UPDATED: [2026-12-22 Tue 21:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -51,7 +51,7 @@ object ApiDocs {
      */
     private val WIDGET_SHOW =
         "Fill this plugin's widget (it needs an @widget line); true when you placed it, false when it was only checked. " +
-                "kind is the card to draw; without it, the kind on the @widget line. " +
+                "kind is the card to draw; without it, the kind on the @widget line. The Widgets tab has an example of each kind. " +
                 WidgetKind.forScripts.joinToString(" ") { "${it.id}: ${widgetFields(it)}." } + " " +
                 "Every kind: " + WidgetFields.COMMON.drop(1).joinToString { it.described } + ". " +
                 "An unknown field is an error"
@@ -672,60 +672,70 @@ object ApiDocs {
     fun isNamespace(name: String, lang: ScriptLang) =
         find(name, lang)?.kind == ApiDoc.Kind.NAMESPACE
 
-    /** A comment line at the top of a script ([ScriptMeta]). [args] is the text after its name, or empty if there is none. */
-    data class Directive(val name: String, val args: String, val doc: String)
+    /**
+     * A comment line at the top of a script ([ScriptMeta]). [args] is the text after its name, or
+     * empty if there is none. [example] is the line as a script has it, without the comment mark:
+     * `@every 30m`.
+     */
+    data class Directive(val name: String, val args: String, val doc: String, val example: String)
 
     /** Every `@` line, for the editor's reference. Each line says what the script is, how it runs or what it may use. */
     val directives: List<Directive> = listOf(
-        Directive("command", "", "Run it by its name from the prompt"),
-        Directive("desc", "<text>", "One-line description, in help, suggestions and Plugins"),
-        Directive("usage", "[<args>]", "Its arguments, like a usage line in help: [<city>]"),
+        Directive("command", "", "Run it by its name from the prompt", example = "@command"),
+        Directive("desc", "<text>", "One-line description, in help, suggestions and Plugins", example = "@desc The weather in one city"),
+        Directive("usage", "[<args>]", "Its arguments, like a usage line in help: [<city>]", example = "@usage [<city>]"),
         Directive(
             "widget", "<kind> [<size>]",
             "It has a widget for the widgets page, filled with widget.show. Kinds: " + WidgetKind.forScripts.joinToString(
                 " "
             ) { it.id } +
                     ". Sizes: " + WidgetSize.entries.joinToString(" ") { it.id },
+            example = "@widget list 4x2",
         ),
-        Directive("page", "[<args>]", "It has a page (page.show): gui <name> runs it with these arguments to open it"),
+        Directive("page", "[<args>]", "It has a page (page.show): gui <name> runs it with these arguments to open it", example = "@page list"),
         Directive(
             "on",
             "<event>, …",
             "Run on these events: " + ScriptMeta.EVENTS.joinToString(" ") +
-                    ". After notification, package names limit it to those apps: @on notification com.example.chat org.example.mail, unlock"
+                    ". After notification, package names limit it to those apps: @on notification com.example.chat org.example.mail, unlock",
+            example = "@on charger, unplug",
         ),
         Directive(
             "uses",
             "<what>, …",
-            "What it may use, if you allow it: " + ScriptMeta.USES.joinToString(" ")
+            "What it may use, if you allow it: " + ScriptMeta.USES.joinToString(" "),
+            example = "@uses todos, reminders",
         ),
         Directive(
             "option",
             "<name> <default> <description>",
-            "A setting you change without editing the code, read as options.<name>; a default of a|b|c offers a choice"
+            "A setting you change without editing the code, read as options.<name>; a default of a|b|c offers a choice",
+            example = "@option city Tokyo The city to show",
         ),
         Directive(
             "secret",
             "<NAME> <site> <description>",
-            "A key you set in its sheet, never in the code; read with secrets.get, sent only to that site"
+            "A key you set in its sheet, never in the code; read with secrets.get, sent only to that site",
+            example = "@secret API_KEY api.example.com Your key",
         ),
         Directive(
             "connects",
             "<host> …",
-            "The hosts its requests and pictures go to: api.example.com, *.example.com for its subdomains, or * for any; a request to another one stops the run"
+            "The hosts its requests and pictures go to: api.example.com, *.example.com for its subdomains, or * for any; a request to another one stops the run",
+            example = "@connects api.example.com *.example.org",
         ),
-        Directive("service", "<name>", "The outside service it talks to, for About this service: Urban Dictionary"),
-        Directive("terms", "<https URL>", "The service's terms or privacy page, linked in About this service"),
-        Directive("content", "ai|people|data", "What the service's answers are: written by an AI, by people on the web, or facts (data, the default)"),
-        Directive("gives", "<name>, …", "The values it gives with shader.give, for shaders' parameters to follow"),
-        Directive("every", "<15m|1h|1d>", "The timer it suggests, set when it is added: 15m at the shortest, a week at most, or off"),
-        Directive("at", "<HH:mm>, …", "The daily times it suggests"),
-        Directive("notify", "", "Suggests allowing notifications"),
-        Directive("title", "<text>", "Display name, shown in Plugins"),
-        Directive("icon", "<name>", "An icon name, as a widget's icon: its log lines end with the icon in place of its name"),
-        Directive("author", "<name>", "Who wrote it"),
-        Directive("version", "<x.y>", "Raise it when sharing an update"),
-        Directive("tags", "<word>, …", "Search keywords"),
-        Directive("requires", "<x.y.z>", "Minimum Kolahal version"),
+        Directive("service", "<name>", "The outside service it talks to, for About this service: Urban Dictionary", example = "@service Example Weather"),
+        Directive("terms", "<https URL>", "The service's terms or privacy page, linked in About this service", example = "@terms https://example.com/terms"),
+        Directive("content", "ai|people|data", "What the service's answers are: written by an AI, by people on the web, or facts (data, the default)", example = "@content data"),
+        Directive("gives", "<name>, …", "The values it gives with shader.give, for shaders' parameters to follow", example = "@gives battery, steps"),
+        Directive("every", "<15m|1h|1d>", "The timer it suggests, set when it is added: 15m at the shortest, a week at most, or off", example = "@every 30m"),
+        Directive("at", "<HH:mm>, …", "The daily times it suggests", example = "@at 07:30, 21:00"),
+        Directive("notify", "", "Suggests allowing notifications", example = "@notify"),
+        Directive("title", "<text>", "Display name, shown in Plugins", example = "@title Weather"),
+        Directive("icon", "<name>", "An icon name, as a widget's icon: its log lines end with the icon in place of its name", example = "@icon sun"),
+        Directive("author", "<name>", "Who wrote it", example = "@author Your name"),
+        Directive("version", "<x.y>", "Raise it when sharing an update", example = "@version 1.0"),
+        Directive("tags", "<word>, …", "Search keywords", example = "@tags weather, forecast"),
+        Directive("requires", "<x.y.z>", "Minimum Kolahal version", example = "@requires 1.12.0"),
     )
 }

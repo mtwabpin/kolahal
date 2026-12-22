@@ -70,6 +70,9 @@ Both languages have the same API.
 In the descriptions below, a Lua table and a JS object mean the same thing. For example,
 `{ status, ok }` means a table with those keys in Lua, and an object with those properties in JS.
 
+The `api` command and the plugin editor open the same reference on the phone, with a short example under
+each function. A tap on an example copies it, or puts it in the plugin you are editing.
+
 ## Quick list
 
 | Call | Returns |
@@ -477,6 +480,27 @@ log(
 
 <Cards items={[{ src: logStyles, alt: 'Styled lines in the log: a bold score, a numbered list with code, and a teal change', width: 360 }]} />
 
+The other styles work the same way, and `fmt.plain` takes them all out again:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+local title = "Read the " .. fmt.underline("terms")
+log(title, fmt.italic("Changed on 1 December"))
+-- Kept without the styles: "Read the terms".
+store.set("last-title", fmt.plain(title))
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+const title = "Read the " + fmt.underline("terms");
+log(title, fmt.italic("Changed on 1 December"));
+// Kept without the styles: "Read the terms".
+store.set("last-title", fmt.plain(title));
+```
+</TabItem>
+</Tabs>
+
 ### Tables
 
 `fmt.table(rows, opts?)` makes a table to use as a line's body. Each row is a list of cells.
@@ -805,7 +829,10 @@ log(
   "Arsenal v Chelsea",
   fmt.day(kickoff) .. " " .. fmt.clock(kickoff)
 )
-log("Screen time today", fmt.duration(15120))
+log("Screen time today", fmt.duration(15120)) -- 4h 12m
+
+local saved = os.time() - 12 * 60
+log("Last backup", fmt.ago(saved)) -- 12 min
 ```
 </TabItem>
 <TabItem label="JavaScript">
@@ -815,7 +842,10 @@ log(
   "Arsenal v Chelsea",
   `${fmt.day(kickoff)} ${fmt.clock(kickoff)}`,
 );
-log("Screen time today", fmt.duration(15120));
+log("Screen time today", fmt.duration(15120)); // 4h 12m
+
+const saved = Date.now() / 1000 - 12 * 60;
+log("Last backup", fmt.ago(saved)); // 12 min
 ```
 </TabItem>
 </Tabs>
@@ -846,6 +876,9 @@ if event and event.name == "action" then
   if args[1] == "snooze" then store.set("until", tostring(os.time() + tonumber(args[2]) * 60)) end
   return log("Snoozed for " .. args[2] .. " min")
 end
+-- Quiet until the snooze is over.
+if os.time() < (tonumber(store.get("until")) or 0) then return end
+
 log(
   "Battery at 92%",
   "Unplug the charger.",
@@ -864,6 +897,9 @@ if (event && event.name === "action") {
   if (args[0] === "snooze") store.set("until", String(Date.now() + Number(args[1]) * 60000));
   return log(`Snoozed for ${args[1]} min`);
 }
+// Quiet until the snooze is over.
+if (Date.now() < Number(store.get("until") ?? 0)) return;
+
 log(
   "Battery at 92%",
   "Unplug the charger.",
@@ -944,6 +980,7 @@ in place, where it is in the log. In Lua, `line:set(…)` works too.
 <Tabs syncKey="lang">
 <TabItem label="Lua">
 ```lua
+local sites = { "https://example.com", "https://example.org" }
 local line = log(fmt.color("muted", "Checking…"))
 local up = 0
 for i, site in ipairs(sites) do
@@ -956,6 +993,7 @@ line.set(up .. " of " .. #sites .. " sites up")
 </TabItem>
 <TabItem label="JavaScript">
 ```js
+const sites = ["https://example.com", "https://example.org"];
 const line = log(fmt.color("muted", "Checking…"));
 let up = 0;
 for (const [i, site] of sites.entries()) {
@@ -1064,14 +1102,22 @@ Gives a value that [shaders' parameters can follow](/scripting/shaders/#values-t
 <Tabs syncKey="lang">
 <TabItem label="Lua">
 ```lua
--- @gives rain
-shader.give("rain", 0.25)
+-- @gives battery
+-- @on charger, unplug
+local b = device.battery()
+if b.level then
+  shader.give("battery", b.level / 100)
+end
 ```
 </TabItem>
 <TabItem label="JavaScript">
 ```js
-// @gives rain
-shader.give("rain", 0.25);
+// @gives battery
+// @on charger, unplug
+const b = device.battery();
+if (b.level !== null) {
+  shader.give("battery", b.level / 100);
+}
 ```
 </TabItem>
 </Tabs>
@@ -1127,12 +1173,22 @@ can do something else instead.
 <Tabs syncKey="lang">
 <TabItem label="Lua">
 ```lua
-if allowed("header") then status(text) else log(text) end
+local text = "Tokyo: 24°C"
+if allowed("header") then
+  status(text) -- pinned at the top of home
+else
+  log(text)
+end
 ```
 </TabItem>
 <TabItem label="JavaScript">
 ```js
-if (allowed("header")) status(text); else log(text);
+const text = "Tokyo: 24°C";
+if (allowed("header")) {
+  status(text); // pinned at the top of home
+} else {
+  log(text);
+}
 ```
 </TabItem>
 </Tabs>
@@ -1319,10 +1375,11 @@ No card has a title line: the content has the card's room. A large card's last l
 the footer and the content's age or "Failed 10:42". A wide or small card has no room for that
 line, and a screen reader says them all the same.
 
+A badge at the top, here a count of the rows:
+
 <Tabs syncKey="lang">
 <TabItem label="Lua">
 ```lua
--- a badge at the top: a count, here of the rows
 widget.show{
   kind = "list",
   title = "Inbox",
@@ -1345,20 +1402,10 @@ widget.show{
     },
   },
 }
-
--- a footer: a quiet line on a large card's last line
-widget.show{
-  kind = "text",
-  title = "Quote of the day",
-  text = "Begin anywhere. The middle will find you on the way.",
-  caption = "Proverb",
-  footer = "A new quote each morning",
-}
 ```
 </TabItem>
 <TabItem label="JavaScript">
 ```js
-// a badge at the top: a count, here of the rows
 widget.show({
   kind: "list",
   title: "Inbox",
@@ -1381,8 +1428,26 @@ widget.show({
     },
   ],
 });
+```
+</TabItem>
+</Tabs>
 
-// a footer: a quiet line on a large card's last line
+A footer, a quiet line at the bottom of a large card:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+widget.show{
+  kind = "text",
+  title = "Quote of the day",
+  text = "Begin anywhere. The middle will find you on the way.",
+  caption = "Proverb",
+  footer = "A new quote each morning",
+}
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
 widget.show({
   kind: "text",
   title: "Quote of the day",
@@ -1432,10 +1497,11 @@ A plugin's `@icon` line takes the same names, without emoji or letters: its log 
 | `scene` | a shader's name | A still of that shader as the card's ground, under a scrim that keeps the figures readable ([scenes](#a-stats-scene)). Needs Kolahal 0.5.17. |
 | `target` | text, up to 16 | The number the value is measured against: with `8,000`, the card shows "6,240 of 8,000", after the value on a `4x1` and a `2x2` card, under the label on a `2x1`. A `1x1` card and **Poster** leave it out. Kolahal never reads a number out of a text: give `progress` too, the value over the target. Needs Kolahal 0.5.22. |
 
+A value with its unit and a bar under it, a wave while it charges, and a sun in the **Shape** look:
+
 <Tabs syncKey="lang">
 <TabItem label="Lua">
 ```lua
--- a value with its unit and a bar under it, a wave while it charges; a sun in the Shape look
 widget.show{
   kind = "stat",
   title = "Battery",
@@ -1447,20 +1513,10 @@ widget.show{
   progress = 0.68,
   moving = true,
 }
-
--- a target: "6,240 of 8,000", and the bar to it
-widget.show{
-  kind = "stat",
-  value = "6,240",
-  label = "Steps today",
-  target = "8,000",
-  progress = 6240 / 8000,
-}
 ```
 </TabItem>
 <TabItem label="JavaScript">
 ```js
-// a value with its unit and a bar under it, a wave while it charges; a sun in the Shape look
 widget.show({
   kind: "stat",
   title: "Battery",
@@ -1472,14 +1528,75 @@ widget.show({
   progress: 0.68,
   moving: true,
 });
+```
+</TabItem>
+</Tabs>
 
-// a target: "6,240 of 8,000", and the bar to it
+A target, "6,240 of 8,000", and the bar to it:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+widget.show{
+  kind = "stat",
+  value = "6,240",
+  label = "Steps today",
+  target = "8,000",
+  progress = 6240 / 8000,
+}
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
 widget.show({
   kind: "stat",
   value: "6,240",
   label: "Steps today",
   target: "8,000",
   progress: 6240 / 8000,
+});
+```
+</TabItem>
+</Tabs>
+
+A value kept up to date, with `refresh` while the card is on screen and `staleAfter` for when the page opens:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- It runs each minute while the card is on
+-- screen, and when the page opens with a
+-- value over 5 minutes old.
+local b = device.battery()
+
+widget.show{
+  kind = "stat",
+  title = "Battery",
+  value = b.level,
+  unit = "%",
+  label = b.charging and "Charging"
+    or "On battery",
+  refresh = 60,
+  staleAfter = 300,
+}
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// It runs each minute while the card is on
+// screen, and when the page opens with a
+// value over 5 minutes old.
+const b = device.battery();
+
+widget.show({
+  kind: "stat",
+  title: "Battery",
+  value: b.level,
+  unit: "%",
+  label: b.charging ? "Charging"
+    : "On battery",
+  refresh: 60,
+  staleAfter: 300,
 });
 ```
 </TabItem>
@@ -1591,29 +1708,154 @@ picture or the icon: the row's words say what it is.
 A checkbox is for a todo or a habit. It only shows a state: Kolahal doesn't change it. Give the
 row a `tap` with `args`, and let that run change the thing and call `widget.show` again.
 
+Habits, with a checkbox and an icon on each row, those still to do in the warning color:
+
 <Tabs syncKey="lang">
 <TabItem label="Lua">
 ```lua
--- habits: a checkbox and an icon on each row, the one still to do in the warning color
+-- A tap on a row ticks it for today, or
+-- takes the tick away.
+local today = os.date("%Y-%m-%d")
+if args[1] == "tick" then
+  local id = args[2]
+  if store.get(id) == today then
+    store.set(id, nil)
+  else
+    store.set(id, today)
+  end
+end
+
+local habits = {
+  {
+    id = "stretch",
+    title = "Stretch",
+    icon = "walk",
+  },
+  {
+    id = "read",
+    title = "Read 20 pages",
+    icon = "book",
+  },
+  {
+    id = "water",
+    title = "Water the plants",
+    icon = "drop",
+  },
+}
+local items = {}
+for i, habit in ipairs(habits) do
+  local done = store.get(habit.id) == today
+  items[i] = {
+    title = habit.title,
+    icon = habit.icon,
+    color = not done and "warn" or nil,
+    done = done,
+    tap = { args = "tick " .. habit.id },
+  }
+end
+
 widget.show{
   kind = "list",
   title = "Habits",
-  items = {
-    {
-      title = "Stretch",
-      icon = "walk",
-      done = true,
-    },
-    {
-      title = "Read 20 pages",
-      icon = "book",
-      done = true,
-    },
-    {
-      title = "Water the plants",
-      icon = "drop",
-      color = "warn",
-      done = false,
+  items = items,
+}
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// A tap on a row ticks it for today, or
+// takes the tick away.
+const today = new Date().toDateString();
+if (args[0] === "tick") {
+  const id = args[1];
+  if (store.get(id) === today) {
+    store.set(id, null);
+  } else {
+    store.set(id, today);
+  }
+}
+
+const habits = [
+  {
+    id: "stretch",
+    title: "Stretch",
+    icon: "walk",
+  },
+  {
+    id: "read",
+    title: "Read 20 pages",
+    icon: "book",
+  },
+  {
+    id: "water",
+    title: "Water the plants",
+    icon: "drop",
+  },
+];
+const items = habits.map((habit) => {
+  const done = store.get(habit.id) === today;
+  return {
+    title: habit.title,
+    icon: habit.icon,
+    color: done ? null : "warn",
+    done: done,
+    tap: { args: "tick " + habit.id },
+  };
+});
+
+widget.show({
+  kind: "list",
+  title: "Habits",
+  items: items,
+});
+```
+</TabItem>
+</Tabs>
+
+A button in the title row that asks for an item in a form:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- The button asks for an item, and the run
+-- it starts gets it in event.values.
+local list = store.get("list")
+list = list and json.decode(list) or {
+  "Rice",
+  "Milk",
+  "Coffee",
+}
+local given = event and event.values
+if args[1] == "add" and given then
+  table.insert(list, given.item)
+  store.set("list", json.encode(list))
+end
+
+local items = {}
+for i, name in ipairs(list) do
+  items[i] = { title = name }
+end
+
+widget.show{
+  kind = "list",
+  title = "Shopping",
+  items = items,
+  button = {
+    icon = "add",
+    tap = {
+      args = "add",
+      label = "Add an item",
+      form = {
+        button = "Add",
+        fields = {
+          {
+            name = "item",
+            kind = "text",
+            label = "Item",
+            hint = "Olive oil",
+          },
+        },
+      },
     },
   },
 }
@@ -1621,28 +1863,370 @@ widget.show{
 </TabItem>
 <TabItem label="JavaScript">
 ```js
-// habits: a checkbox and an icon on each row, the one still to do in the warning color
+// The button asks for an item, and the run
+// it starts gets it in event.values.
+const kept = store.get("list");
+const list = kept ? JSON.parse(kept) : [
+  "Rice",
+  "Milk",
+  "Coffee",
+];
+const given = event && event.values;
+if (args[0] === "add" && given) {
+  list.push(given.item);
+  store.set("list", JSON.stringify(list));
+}
+
 widget.show({
   kind: "list",
-  title: "Habits",
-  items: [
-    {
-      title: "Stretch",
-      icon: "walk",
-      done: true,
+  title: "Shopping",
+  items: list.map((name) => ({
+    title: name,
+  })),
+  button: {
+    icon: "add",
+    tap: {
+      args: "add",
+      label: "Add an item",
+      form: {
+        button: "Add",
+        fields: [
+          {
+            name: "item",
+            kind: "text",
+            label: "Item",
+            hint: "Olive oil",
+          },
+        ],
+      },
     },
-    {
-      title: "Read 20 pages",
-      icon: "book",
-      done: true,
+  },
+});
+```
+</TabItem>
+</Tabs>
+
+A menu on each row, and one on the card:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- A long-press on a row shows the row's
+-- menu; anywhere else, the card's.
+local list = store.get("list")
+list = list and json.decode(list) or {
+  "How tides work",
+  "A better bread crust",
+  "Planning a small garden",
+}
+local n = tonumber(args[2])
+if args[1] == "top" and list[n] then
+  local title = table.remove(list, n)
+  table.insert(list, 1, title)
+elseif args[1] == "remove" and list[n] then
+  table.remove(list, n)
+elseif args[1] == "clear" then
+  list = {}
+end
+store.set("list", json.encode(list))
+
+local items = {}
+for i, title in ipairs(list) do
+  items[i] = {
+    title = title,
+    menu = {
+      {
+        label = "Move to the top",
+        args = "top " .. i,
+      },
+      {
+        label = "Remove",
+        args = "remove " .. i,
+        danger = true,
+      },
     },
+  }
+end
+
+widget.show{
+  kind = "list",
+  title = "Reading list",
+  items = items,
+  empty = "Nothing to read",
+  menu = {
     {
-      title: "Water the plants",
-      icon: "drop",
-      color: "warn",
-      done: false,
+      label = "Clear the list",
+      args = "clear",
+      danger = true,
+      -- A form with no fields asks first.
+      form = {
+        title = "Clear the list?",
+        button = "Clear",
+      },
+    },
+  },
+}
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// A long-press on a row shows the row's
+// menu; anywhere else, the card's.
+const kept = store.get("list");
+let list = kept ? JSON.parse(kept) : [
+  "How tides work",
+  "A better bread crust",
+  "Planning a small garden",
+];
+const n = Number(args[1]) - 1;
+if (args[0] === "top" && list[n]) {
+  const [title] = list.splice(n, 1);
+  list.unshift(title);
+} else if (args[0] === "remove" && list[n]) {
+  list.splice(n, 1);
+} else if (args[0] === "clear") {
+  list = [];
+}
+store.set("list", JSON.stringify(list));
+
+widget.show({
+  kind: "list",
+  title: "Reading list",
+  items: list.map((title, i) => ({
+    title: title,
+    menu: [
+      {
+        label: "Move to the top",
+        args: "top " + (i + 1),
+      },
+      {
+        label: "Remove",
+        args: "remove " + (i + 1),
+        danger: true,
+      },
+    ],
+  })),
+  empty: "Nothing to read",
+  menu: [
+    {
+      label: "Clear the list",
+      args: "clear",
+      danger: true,
+      // A form with no fields asks first.
+      form: {
+        title: "Clear the list?",
+        button: "Clear",
+      },
     },
   ],
+});
+```
+</TabItem>
+</Tabs>
+
+A big line over the rows, here their total:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+widget.show{
+  kind = "list",
+  title = "Spent this week",
+  lead = {
+    value = "3,420",
+    unit = "₹",
+    label = "In 4 payments",
+  },
+  items = {
+    {
+      title = "Groceries",
+      trailing = "1,240",
+    },
+    {
+      title = "Fuel",
+      trailing = "1,500",
+    },
+    {
+      title = "Lunch",
+      trailing = "380",
+    },
+    {
+      title = "Books",
+      trailing = "300",
+    },
+  },
+}
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+widget.show({
+  kind: "list",
+  title: "Spent this week",
+  lead: {
+    value: "3,420",
+    unit: "₹",
+    label: "In 4 payments",
+  },
+  items: [
+    {
+      title: "Groceries",
+      trailing: "1,240",
+    },
+    {
+      title: "Fuel",
+      trailing: "1,500",
+    },
+    { title: "Lunch", trailing: "380" },
+    { title: "Books", trailing: "300" },
+  ],
+});
+```
+</TabItem>
+</Tabs>
+
+A picture at the start of each row, round with avatars:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+widget.show{
+  kind = "list",
+  title = "Calls",
+  avatars = true,
+  items = {
+    {
+      title = "Sam",
+      detail = "Missed · mobile",
+      trailing = "09:12",
+      image = "https://example.com/people/sam.jpg",
+    },
+    {
+      title = "Ana",
+      detail = "12m · work",
+      trailing = "08:40",
+      image = "https://example.com/people/ana.jpg",
+    },
+    {
+      title = "Lee",
+      detail = "3m · mobile",
+      trailing = "Mon",
+      image = "https://example.com/people/lee.jpg",
+    },
+  },
+}
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+widget.show({
+  kind: "list",
+  title: "Calls",
+  avatars: true,
+  items: [
+    {
+      title: "Sam",
+      detail: "Missed · mobile",
+      trailing: "09:12",
+      image: "https://example.com/people/sam.jpg",
+    },
+    {
+      title: "Ana",
+      detail: "12m · work",
+      trailing: "08:40",
+      image: "https://example.com/people/ana.jpg",
+    },
+    {
+      title: "Lee",
+      detail: "3m · mobile",
+      trailing: "Mon",
+      image: "https://example.com/people/lee.jpg",
+    },
+  ],
+});
+```
+</TabItem>
+</Tabs>
+
+Apps, each with its icon:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+widget.show{
+  kind = "list",
+  title = "Screen time",
+  items = {
+    {
+      title = "Settings",
+      trailing = "1h 12m",
+      app = "com.android.settings",
+    },
+    {
+      title = "Files",
+      trailing = "48m",
+      app = "com.android.documentsui",
+    },
+    {
+      title = "Phone",
+      trailing = "14m",
+      app = "com.android.dialer",
+    },
+  },
+}
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+widget.show({
+  kind: "list",
+  title: "Screen time",
+  items: [
+    {
+      title: "Settings",
+      trailing: "1h 12m",
+      app: "com.android.settings",
+    },
+    {
+      title: "Files",
+      trailing: "48m",
+      app: "com.android.documentsui",
+    },
+    {
+      title: "Phone",
+      trailing: "14m",
+      app: "com.android.dialer",
+    },
+  ],
+});
+```
+</TabItem>
+</Tabs>
+
+What the card says when there are no rows:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+widget.show{
+  kind = "list",
+  title = "Live cricket",
+  icon = "cricket",
+  items = {},
+  empty = "No live match",
+  emptyDetail = "Next: India v Australia · Sat 14:00",
+}
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+widget.show({
+  kind: "list",
+  title: "Live cricket",
+  icon: "cricket",
+  items: [],
+  empty: "No live match",
+  emptyDetail: "Next: India v Australia · Sat 14:00",
 });
 ```
 </TabItem>
@@ -1752,10 +2336,76 @@ water, sleep. Needs Kolahal 0.5.17.
 - `stages` has 2 to 6 names: more is an error, as the last stage is the goal. `stage` must be one
   of them. Stages take no `items` and no `style`.
 
+Bars, each on its own scale:
+
 <Tabs syncKey="lang">
 <TabItem label="Lua">
 ```lua
--- a gauge: the arc in good, warn and bad from where each zone starts
+widget.show{
+  kind = "progress",
+  title = "Phone",
+  items = {
+    {
+      label = "Battery",
+      value = 72,
+      max = 100,
+      text = "72%",
+      color = "good",
+    },
+    {
+      label = "Storage",
+      value = 96,
+      max = 128,
+      text = "96 / 128 GB",
+      color = "warn",
+    },
+    {
+      label = "Data",
+      value = 1.4,
+      max = 2,
+      text = "1.4 / 2 GB",
+    },
+  },
+}
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+widget.show({
+  kind: "progress",
+  title: "Phone",
+  items: [
+    {
+      label: "Battery",
+      value: 72,
+      max: 100,
+      text: "72%",
+      color: "good",
+    },
+    {
+      label: "Storage",
+      value: 96,
+      max: 128,
+      text: "96 / 128 GB",
+      color: "warn",
+    },
+    {
+      label: "Data",
+      value: 1.4,
+      max: 2,
+      text: "1.4 / 2 GB",
+    },
+  ],
+});
+```
+</TabItem>
+</Tabs>
+
+A gauge, its arc in `good`, `warn` and `bad` from where each zone starts:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
 widget.show{
   kind = "progress",
   title = "Air · Nairobi",
@@ -1770,8 +2420,33 @@ widget.show{
     { from = 151, color = "bad" },
   },
 }
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+widget.show({
+  kind: "progress",
+  title: "Air · Nairobi",
+  style: "gauge",
+  value: 118,
+  max: 300,
+  unit: "US AQI",
+  label: "Unhealthy for some",
+  zones: [
+    { from: 0, color: "good" },
+    { from: 51, color: "warn" },
+    { from: 151, color: "bad" },
+  ],
+});
+```
+</TabItem>
+</Tabs>
 
--- a gauge from below 0: min is its lowest value
+A gauge from below 0, with `min` as its lowest value:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
 widget.show{
   kind = "progress",
   title = "Outside",
@@ -1787,8 +2462,34 @@ widget.show{
     { from = 30, color = "bad" },
   },
 }
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+widget.show({
+  kind: "progress",
+  title: "Outside",
+  style: "gauge",
+  value: 4,
+  min: -10,
+  max: 40,
+  unit: "°C",
+  label: "Cold",
+  zones: [
+    { from: -10, color: "info" },
+    { from: 10, color: "good" },
+    { from: 30, color: "bad" },
+  ],
+});
+```
+</TabItem>
+</Tabs>
 
--- rings: steps still moving, water and sleep
+Rings, here steps still moving, water and sleep:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
 widget.show{
   kind = "progress",
   style = "rings",
@@ -1798,8 +2499,28 @@ widget.show{
     { label = "Sleep", value = 7.2, max = 8, text = "7:10", unit = "h", color = "warn" },
   },
 }
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+widget.show({
+  kind: "progress",
+  style: "rings",
+  items: [
+    { label: "Steps", value: 6240, max: 8000, text: "6,240", color: "accent", moving: true },
+    { label: "Water", value: 5, max: 8, unit: "glasses", color: "link" },
+    { label: "Sleep", value: 7.2, max: 8, text: "7:10", unit: "h", color: "warn" },
+  ],
+});
+```
+</TabItem>
+</Tabs>
 
--- stages: at the third, 40% of the way to the fourth
+Stages, at the third and 40% of the way to the fourth:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
 widget.show{
   kind = "progress",
   title = "Parcel",
@@ -1808,8 +2529,27 @@ widget.show{
   value = 0.4,
   label = "Arrives Thursday",
 }
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+widget.show({
+  kind: "progress",
+  title: "Parcel",
+  stages: ["Ordered", "Shipped", "On its way", "Delivered"],
+  stage: 3,
+  value: 0.4,
+  label: "Arrives Thursday",
+});
+```
+</TabItem>
+</Tabs>
 
--- stages with details: a line under each stage's name on a 4x2 card
+Stages with `details`, a line under each stage's name on a `4x2` card:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
 widget.show{
   kind = "progress",
   title = "Parcel",
@@ -1828,88 +2568,10 @@ widget.show{
     "Today 07:05",
   },
 }
-
--- style = "bar": one bar, whatever the card's size
-widget.show{
-  kind = "progress",
-  title = "Water",
-  style = "bar",
-  value = 5,
-  max = 8,
-  text = "5 / 8",
-  label = "Glasses today",
-}
-
--- style = "ring": one ring, here a wave while the day goes on
-widget.show{
-  kind = "progress",
-  title = "Water",
-  style = "ring",
-  value = 5,
-  max = 8,
-  text = "5 / 8",
-  color = "link",
-  moving = true,
-}
 ```
 </TabItem>
 <TabItem label="JavaScript">
 ```js
-// a gauge: the arc in good, warn and bad from where each zone starts
-widget.show({
-  kind: "progress",
-  title: "Air · Nairobi",
-  style: "gauge",
-  value: 118,
-  max: 300,
-  unit: "US AQI",
-  label: "Unhealthy for some",
-  zones: [
-    { from: 0, color: "good" },
-    { from: 51, color: "warn" },
-    { from: 151, color: "bad" },
-  ],
-});
-
-// a gauge from below 0: min is its lowest value
-widget.show({
-  kind: "progress",
-  title: "Outside",
-  style: "gauge",
-  value: 4,
-  min: -10,
-  max: 40,
-  unit: "°C",
-  label: "Cold",
-  zones: [
-    { from: -10, color: "info" },
-    { from: 10, color: "good" },
-    { from: 30, color: "bad" },
-  ],
-});
-
-// rings: steps still moving, water and sleep
-widget.show({
-  kind: "progress",
-  style: "rings",
-  items: [
-    { label: "Steps", value: 6240, max: 8000, text: "6,240", color: "accent", moving: true },
-    { label: "Water", value: 5, max: 8, unit: "glasses", color: "link" },
-    { label: "Sleep", value: 7.2, max: 8, text: "7:10", unit: "h", color: "warn" },
-  ],
-});
-
-// stages: at the third, 40% of the way to the fourth
-widget.show({
-  kind: "progress",
-  title: "Parcel",
-  stages: ["Ordered", "Shipped", "On its way", "Delivered"],
-  stage: 3,
-  value: 0.4,
-  label: "Arrives Thursday",
-});
-
-// stages with details: a line under each stage's name on a 4x2 card
 widget.show({
   kind: "progress",
   title: "Parcel",
@@ -1928,8 +2590,28 @@ widget.show({
     "Today 07:05",
   ],
 });
+```
+</TabItem>
+</Tabs>
 
-// style: "bar": one bar, whatever the card's size
+The style `bar`, one bar whatever the card's size:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+widget.show{
+  kind = "progress",
+  title = "Water",
+  style = "bar",
+  value = 5,
+  max = 8,
+  text = "5 / 8",
+  label = "Glasses today",
+}
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
 widget.show({
   kind: "progress",
   title: "Water",
@@ -1939,8 +2621,29 @@ widget.show({
   text: "5 / 8",
   label: "Glasses today",
 });
+```
+</TabItem>
+</Tabs>
 
-// style: "ring": one ring, here a wave while the day goes on
+The style `ring`, one ring, here a wave while the day goes on:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+widget.show{
+  kind = "progress",
+  title = "Water",
+  style = "ring",
+  value = 5,
+  max = 8,
+  text = "5 / 8",
+  color = "link",
+  moving = true,
+}
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
 widget.show({
   kind: "progress",
   title: "Water",
@@ -2012,10 +2715,11 @@ Needs Kolahal 0.5.16.
   "35 days, from 26 to 62, today 42". Where the last dot isn't today's, it says "Done on 23 of 35
   days", or "35 days, from 26 to 62, the latest 42".
 
+A line on a fixed scale, from 15 to 30, so a small change looks small, with a note on a large card:
+
 <Tabs syncKey="lang">
 <TabItem label="Lua">
 ```lua
--- a line on a fixed scale, from 15 to 30, so a small change looks small; a note on a large card
 widget.show{
   kind = "chart",
   title = "Bedroom",
@@ -2033,7 +2737,6 @@ widget.show{
 </TabItem>
 <TabItem label="JavaScript">
 ```js
-// a line on a fixed scale, from 15 to 30, so a small change looks small; a note on a large card
 widget.show({
   kind: "chart",
   title: "Bedroom",
@@ -2046,6 +2749,275 @@ widget.show({
   max: 30,
   value: "21°",
   label: "Over the day",
+});
+```
+</TabItem>
+</Tabs>
+
+A goal as a dashed line, and two points called out:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+widget.show{
+  kind = "chart",
+  title = "Spending",
+  points = {
+    0, 40, 95, 120, 610, 640, 690,
+    720, 760, 830, 870, 905, 960, 1010,
+    1060, 1100, 1150, 1240,
+  },
+  value = "1,240",
+  label = "Spent in November",
+  goal = { value = 1500, label = "Budget" },
+  marks = {
+    { at = 5, label = "Rent" },
+    { at = 15, label = "Trip" },
+  },
+}
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+widget.show({
+  kind: "chart",
+  title: "Spending",
+  points: [
+    0, 40, 95, 120, 610, 640, 690,
+    720, 760, 830, 870, 905, 960, 1010,
+    1060, 1100, 1150, 1240,
+  ],
+  value: "1,240",
+  label: "Spent in November",
+  goal: { value: 1500, label: "Budget" },
+  marks: [
+    { at: 5, label: "Rent" },
+    { at: 15, label: "Trip" },
+  ],
+});
+```
+</TabItem>
+</Tabs>
+
+Two series, to compare this week with the last:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+widget.show{
+  kind = "chart",
+  title = "Steps",
+  value = "8,210",
+  label = "Steps today",
+  labels = { "Mon", "Sun" },
+  series = {
+    {
+      label = "This week",
+      points = {
+        6100, 7400, 5200, 9100,
+        8800, 4300, 8210,
+      },
+    },
+    {
+      label = "Last week",
+      color = "info",
+      points = {
+        5800, 6900, 7000, 6400,
+        9600, 5100, 7700,
+      },
+    },
+  },
+}
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+widget.show({
+  kind: "chart",
+  title: "Steps",
+  value: "8,210",
+  label: "Steps today",
+  labels: ["Mon", "Sun"],
+  series: [
+    {
+      label: "This week",
+      points: [
+        6100, 7400, 5200, 9100,
+        8800, 4300, 8210,
+      ],
+    },
+    {
+      label: "Last week",
+      color: "info",
+      points: [
+        5800, 6900, 7000, 6400,
+        9600, 5100, 7700,
+      ],
+    },
+  ],
+});
+```
+</TabItem>
+</Tabs>
+
+A dot a day, for a habit:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- Five weeks of a habit, the oldest day
+-- first: 1 for a day done, 0 for a day
+-- missed.
+local days = "11011111011101110111111011011110111"
+local points = {}
+for i = 1, #days do
+  points[i] = tonumber(days:sub(i, i))
+end
+
+widget.show{
+  kind = "chart",
+  title = "Exercise",
+  style = "dots",
+  points = points,
+  value = 3,
+  label = "Days in a row",
+}
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// Five weeks of a habit, the oldest day
+// first: 1 for a day done, 0 for a day
+// missed.
+const days = "11011111011101110111111011011110111";
+
+widget.show({
+  kind: "chart",
+  title: "Exercise",
+  style: "dots",
+  points: [...days].map(Number),
+  value: 3,
+  label: "Days in a row",
+});
+```
+</TabItem>
+</Tabs>
+
+A dot a day, each in the color of its value:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- A mood a day in November, from 1
+-- (awful) to 5 (great); 0 is a day
+-- with none. Each dot takes the color
+-- of its zone, a role of the theme.
+local days = "345503442105543345534250443354"
+local points = {}
+for i = 1, #days do
+  points[i] = tonumber(days:sub(i, i))
+end
+
+widget.show{
+  kind = "chart",
+  title = "Mood",
+  style = "dots",
+  points = points,
+  last = "2026-11-30",
+  min = 1,
+  max = 5,
+  zones = {
+    { from = 1, color = "bad" },
+    { from = 2, color = "warn" },
+    { from = 3, color = "muted" },
+    { from = 4, color = "text" },
+    { from = 5, color = "good" },
+  },
+  label = "November",
+}
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// A mood a day in November, from 1
+// (awful) to 5 (great); 0 is a day
+// with none. Each dot takes the color
+// of its zone, a role of the theme.
+const days = "345503442105543345534250443354";
+
+widget.show({
+  kind: "chart",
+  title: "Mood",
+  style: "dots",
+  points: [...days].map(Number),
+  last: "2026-11-30",
+  min: 1,
+  max: 5,
+  zones: [
+    { from: 1, color: "bad" },
+    { from: 2, color: "warn" },
+    { from: 3, color: "muted" },
+    { from: 4, color: "text" },
+    { from: 5, color: "good" },
+  ],
+  label: "November",
+});
+```
+</TabItem>
+</Tabs>
+
+A name and words for each point:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- Minutes a day this week, Monday first,
+-- with a name and words for each day.
+-- Until there are two, the card says its
+-- empty words in the plot's place.
+widget.show{
+  kind = "chart",
+  title = "Screen time",
+  style = "bars",
+  points = { 192, 245, 131, 312, 208, 96, 221 },
+  min = 0,
+  value = "3h 41m",
+  label = "Today",
+  labels = {
+    "Mon", "Tue", "Wed", "Thu",
+    "Fri", "Sat", "Sun",
+  },
+  texts = {
+    "3h 12m", "4h 5m", "2h 11m", "5h 12m",
+    "3h 28m", "1h 36m", "3h 41m",
+  },
+  empty = "The bars start tomorrow",
+}
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// Minutes a day this week, Monday first,
+// with a name and words for each day.
+// Until there are two, the card says its
+// empty words in the plot's place.
+widget.show({
+  kind: "chart",
+  title: "Screen time",
+  style: "bars",
+  points: [192, 245, 131, 312, 208, 96, 221],
+  min: 0,
+  value: "3h 41m",
+  label: "Today",
+  labels: [
+    "Mon", "Tue", "Wed", "Thu",
+    "Fri", "Sat", "Sun",
+  ],
+  texts: [
+    "3h 12m", "4h 5m", "2h 11m", "5h 12m",
+    "3h 28m", "1h 36m", "3h 41m",
+  ],
+  empty: "The bars start tomorrow",
 });
 ```
 </TabItem>
@@ -2071,10 +3043,11 @@ run is needed as time passes.
   a plain circle.
 - A time in milliseconds is an error that says to divide it by 1000.
 
+A countdown in days, never a clock. Once the moment has passed, it shows `reached`:
+
 <Tabs syncKey="lang">
 <TabItem label="Lua">
 ```lua
--- countdown: in days, never a clock; on the day, once the moment has passed, it shows reached
 -- Midnight today: the moment has
 -- passed, so the card shows reached.
 local t = os.date("*t")
@@ -2095,7 +3068,6 @@ widget.show{
 </TabItem>
 <TabItem label="JavaScript">
 ```js
-// countdown: in days, never a clock; on the day, once the moment has passed, it shows reached
 // Midnight today: the moment has
 // passed, so the card shows reached.
 const t = new Date();
@@ -2109,6 +3081,99 @@ widget.show({
     t.getFullYear(),
     t.getMonth(),
     t.getDate(),
+  ).getTime() / 1000,
+});
+```
+</TabItem>
+</Tabs>
+
+A dot for each day:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- 26 days to go, from a trip booked
+-- 14 days ago: a dot a day.
+local t = os.date("*t")
+
+widget.show{
+  kind = "countdown",
+  title = "Paris",
+  label = "A dot a day",
+  style = "dots",
+  from = os.time({
+    year = t.year,
+    month = t.month,
+    day = t.day - 14,
+    hour = 0,
+  }),
+  to = os.time({
+    year = t.year,
+    month = t.month,
+    day = t.day + 26,
+    hour = 0,
+  }),
+}
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// 26 days to go, from a trip booked
+// 14 days ago: a dot a day.
+const t = new Date();
+
+widget.show({
+  kind: "countdown",
+  title: "Paris",
+  label: "A dot a day",
+  style: "dots",
+  from: new Date(
+    t.getFullYear(),
+    t.getMonth(),
+    t.getDate() - 14,
+  ).getTime() / 1000,
+  to: new Date(
+    t.getFullYear(),
+    t.getMonth(),
+    t.getDate() + 26,
+  ).getTime() / 1000,
+});
+```
+</TabItem>
+</Tabs>
+
+A calendar page:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+local t = os.date("*t")
+
+widget.show{
+  kind = "countdown",
+  title = "Goa trip",
+  style = "page",
+  to = os.time({
+    year = t.year,
+    month = t.month,
+    day = t.day + 26,
+    hour = 0,
+  }),
+}
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+const t = new Date();
+
+widget.show({
+  kind: "countdown",
+  title: "Goa trip",
+  style: "page",
+  to: new Date(
+    t.getFullYear(),
+    t.getMonth(),
+    t.getDate() + 26,
   ).getTime() / 1000,
 });
 ```
@@ -2137,38 +3202,127 @@ moment's time. A large card has the bar from `from`. Needs Kolahal 0.5.17.
   { src: wPage, alt: 'A 2×1 countdown in the page style: a calendar page for 20 December beside Paris trip, In 26 days and Sunday', size: '2x1', caption: '<code>page</code>' },
 ]} />
 
+A list. A tap on a row opens its article:
+
 <Tabs syncKey="lang">
 <TabItem label="Lua">
 ```lua
--- a list: each row opens a link
 widget.show{
   kind = "list",
   title = "Reading list",
   items = {
     {
-      title = "Kolahal's guide",
-      trailing = "docs",
+      title = "How tides work",
+      detail = "Sea Notes",
+      trailing = "6 min",
       tap = {
-        url = "https://mtwabpin.github.io/kolahal/",
+        url = "https://example.com/tides",
       },
     },
     {
-      title = "No link here",
-      detail = "A row needs only its title",
+      title = "A better bread crust",
+      detail = "Home Baking",
+      trailing = "4 min",
+      tap = {
+        url = "https://example.com/bread",
+      },
+    },
+    {
+      title = "The night sky this month",
+      detail = "Sky Watch",
+      trailing = "9 min",
+      tap = {
+        url = "https://example.com/sky",
+      },
+    },
+    {
+      title = "Planning a small garden",
+      detail = "Green Corner",
+      trailing = "12 min",
+      tap = {
+        url = "https://example.com/garden",
+      },
     },
   },
   empty = "Nothing to read",
 }
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+widget.show({
+  kind: "list",
+  title: "Reading list",
+  items: [
+    {
+      title: "How tides work",
+      detail: "Sea Notes",
+      trailing: "6 min",
+      tap: {
+        url: "https://example.com/tides",
+      },
+    },
+    {
+      title: "A better bread crust",
+      detail: "Home Baking",
+      trailing: "4 min",
+      tap: {
+        url: "https://example.com/bread",
+      },
+    },
+    {
+      title: "The night sky this month",
+      detail: "Sky Watch",
+      trailing: "9 min",
+      tap: {
+        url: "https://example.com/sky",
+      },
+    },
+    {
+      title: "Planning a small garden",
+      detail: "Green Corner",
+      trailing: "12 min",
+      tap: {
+        url: "https://example.com/garden",
+      },
+    },
+  ],
+  empty: "Nothing to read",
+});
+```
+</TabItem>
+</Tabs>
 
--- text: a few lines, and a caption
+Text, a few lines and a caption:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
 widget.show{
   kind = "text",
   title = "Word of the day",
   text = "serendipity\nFinding something good without looking for it.",
   caption = "From Wiktionary",
 }
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+widget.show({
+  kind: "text",
+  title: "Word of the day",
+  text: "serendipity\nFinding something good without looking for it.",
+  caption: "From Wiktionary",
+});
+```
+</TabItem>
+</Tabs>
 
--- progress: in the warning color
+Progress, in the warning color:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
 widget.show{
   kind = "progress",
   title = "Tokyo air",
@@ -2178,8 +3332,28 @@ widget.show{
   label = "Unhealthy",
   color = "warn",
 }
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+widget.show({
+  kind: "progress",
+  title: "Tokyo air",
+  value: 168,
+  max: 300,
+  text: "168",
+  label: "Unhealthy",
+  color: "warn",
+});
+```
+</TabItem>
+</Tabs>
 
--- chart: seven days as bars
+A chart, seven days as bars:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
 widget.show{
   kind = "chart",
   title = "Unlocks",
@@ -2189,8 +3363,28 @@ widget.show{
   label = "Unlocks today",
   labels = { "Sun", "Today" },
 }
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+widget.show({
+  kind: "chart",
+  title: "Unlocks",
+  points: [12, 30, 0, 45, 7, 1, 8],
+  style: "bars",
+  value: 8,
+  label: "Unlocks today",
+  labels: ["Sun", "Today"],
+});
+```
+</TabItem>
+</Tabs>
 
--- countdown: Kolahal counts the days
+A countdown. Kolahal counts the days:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
 local t = os.date("*t")
 
 widget.show{
@@ -2207,57 +3401,6 @@ widget.show{
 </TabItem>
 <TabItem label="JavaScript">
 ```js
-// a list: each row opens a link
-widget.show({
-  kind: "list",
-  title: "Reading list",
-  items: [
-    {
-      title: "Kolahal's guide",
-      trailing: "docs",
-      tap: {
-        url: "https://mtwabpin.github.io/kolahal/",
-      },
-    },
-    {
-      title: "No link here",
-      detail: "A row needs only its title",
-    },
-  ],
-  empty: "Nothing to read",
-});
-
-// text: a few lines, and a caption
-widget.show({
-  kind: "text",
-  title: "Word of the day",
-  text: "serendipity\nFinding something good without looking for it.",
-  caption: "From Wiktionary",
-});
-
-// progress: in the warning color
-widget.show({
-  kind: "progress",
-  title: "Tokyo air",
-  value: 168,
-  max: 300,
-  text: "168",
-  label: "Unhealthy",
-  color: "warn",
-});
-
-// chart: seven days as bars
-widget.show({
-  kind: "chart",
-  title: "Unlocks",
-  points: [12, 30, 0, 45, 7, 1, 8],
-  style: "bars",
-  value: 8,
-  label: "Unlocks today",
-  labels: ["Sun", "Today"],
-});
-
-// countdown: Kolahal counts the days
 const t = new Date();
 
 widget.show({
@@ -2274,7 +3417,7 @@ widget.show({
 </Tabs>
 
 <Cards items={[
-  { src: wList, alt: 'A 4×2 list card called Reading list, with two rows: Kolahal’s guide, and No link here', size: '4x2', caption: 'list' },
+  { src: wList, alt: 'A 4×2 list card called Reading list: articles, each with where it is from and how long it takes to read', size: '4x2', caption: 'list' },
   { src: wText, alt: 'A 2×2 text card called Word of the day: serendipity, its meaning, and From Wiktionary', size: '2x2', caption: 'text' },
   { src: wChart, alt: 'A 2×2 chart card called Unlocks: 8 unlocks today over seven bars from Sun to Today', size: '2x2', caption: 'chart' },
   { src: wProgress, alt: 'A 2×1 progress card called Tokyo air: 168 in a shape filled in amber, and Unhealthy', size: '2x1', caption: 'progress' },
@@ -2574,16 +3717,33 @@ needed.
   [`calendar.events`](#calendareventsdays) are shifted already.
 - A time in milliseconds is an error that says to divide it by 1000.
 
+Buttons. Start and Stop run the plugin again with their own arguments, and Help opens a link:
+
 <Tabs syncKey="lang">
 <TabItem label="Lua">
 ```lua
--- buttons: each one runs this plugin again with its own arguments
+-- A work timer: Start keeps the time, and
+-- Stop logs how long it ran.
+local started = tonumber(store.get("started"))
+if args[1] == "start" and not started then
+  started = os.time()
+  store.set("started", tostring(started))
+elseif args[1] == "stop" and started then
+  log(
+    "Time worked",
+    fmt.duration(os.time() - started)
+  )
+  started = nil
+  store.set("started", nil)
+end
+
 widget.show{
   kind = "buttons",
   items = {
     {
       label = "Start",
       icon = "play",
+      value = started and "Running" or nil,
       tap = { args = "start" },
     },
     {
@@ -2600,8 +3760,70 @@ widget.show{
     },
   },
 }
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// A work timer: Start keeps the time, and
+// Stop logs how long it ran.
+const now = Math.floor(Date.now() / 1000);
+let started = Number(store.get("started"));
+if (args[0] === "start" && !started) {
+  started = now;
+  store.set("started", String(started));
+} else if (args[0] === "stop" && started) {
+  log(
+    "Time worked",
+    fmt.duration(now - started),
+  );
+  started = 0;
+  store.set("started", null);
+}
 
--- buttons: a reading under the middle button's label
+widget.show({
+  kind: "buttons",
+  items: [
+    {
+      label: "Start",
+      icon: "play",
+      value: started ? "Running" : null,
+      tap: { args: "start" },
+    },
+    {
+      label: "Stop",
+      icon: "pause",
+      color: "bad",
+      tap: { args: "stop" },
+    },
+    {
+      label: "Help",
+      tap: {
+        url: "https://example.com/help",
+      },
+    },
+  ],
+});
+```
+</TabItem>
+</Tabs>
+
+A reading under the middle button's label:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- A tap changes the temperature by 1. One on
+-- the room sets it back to 21.
+local temp = tonumber(store.get("temp")) or 21
+if args[1] == "colder" then
+  temp = temp - 1
+elseif args[1] == "warmer" then
+  temp = temp + 1
+elseif args[1] == "room" then
+  temp = 21
+end
+store.set("temp", tostring(temp))
+
 widget.show{
   kind = "buttons",
   title = "Heating",
@@ -2614,7 +3836,7 @@ widget.show{
     {
       label = "Living room",
       icon = "temp",
-      value = "21°",
+      value = temp .. "°",
       tap = { args = "room" },
     },
     {
@@ -2624,15 +3846,69 @@ widget.show{
     },
   },
 }
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// A tap changes the temperature by 1. One on
+// the room sets it back to 21.
+let temp = Number(store.get("temp") ?? 21);
+if (args[0] === "colder") {
+  temp -= 1;
+} else if (args[0] === "warmer") {
+  temp += 1;
+} else if (args[0] === "room") {
+  temp = 21;
+}
+store.set("temp", String(temp));
 
--- toggles: the plugin changes the thing, then reports the new state
--- The plugin needs @uses dnd.
-if event and event.name == "action"
-    and args[1] == "dnd" then
-  device.setDnd(
-    device.dnd() == "off" and "on"
-      or "off"
-  )
+widget.show({
+  kind: "buttons",
+  title: "Heating",
+  items: [
+    {
+      label: "Colder",
+      icon: "down",
+      tap: { args: "colder" },
+    },
+    {
+      label: "Living room",
+      icon: "temp",
+      value: temp + "°",
+      tap: { args: "room" },
+    },
+    {
+      label: "Warmer",
+      icon: "up",
+      tap: { args: "warmer" },
+    },
+  ],
+});
+```
+</TabItem>
+</Tabs>
+
+Toggles. The plugin changes the thing a switch is for, then reports the new state:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- The plugin needs @uses dnd. The other two
+-- switches are its own, kept in its store.
+if event and event.name == "action" then
+  local key = args[1]
+  if key == "dnd" then
+    device.setDnd(
+      device.dnd() == "off" and "on"
+        or "off"
+    )
+  else
+    store.set(
+      key,
+      store.get(key) == "on" and "off"
+        or "on"
+    )
+  end
 end
 
 widget.show{
@@ -2643,10 +3919,71 @@ widget.show{
       on = device.dnd() ~= "off",
       tap = { args = "dnd" },
     },
+    {
+      label = "Rain alerts",
+      on = store.get("rain") == "on",
+      tap = { args = "rain" },
+    },
+    {
+      label = "Daily summary",
+      on = store.get("summary") == "on",
+      tap = { args = "summary" },
+    },
   },
 }
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// The plugin needs @uses dnd. The other two
+// switches are its own, kept in its store.
+if (event && event.name === "action") {
+  const key = args[0];
+  if (key === "dnd") {
+    device.setDnd(
+      device.dnd() === "off"
+        ? "on"
+        : "off",
+    );
+  } else {
+    store.set(
+      key,
+      store.get(key) === "on"
+        ? "off"
+        : "on",
+    );
+  }
+}
 
--- toggles: each switch with an icon, its state kept in the plugin's store
+widget.show({
+  kind: "toggles",
+  items: [
+    {
+      label: "Do Not Disturb",
+      on: device.dnd() !== "off",
+      tap: { args: "dnd" },
+    },
+    {
+      label: "Rain alerts",
+      on: store.get("rain") === "on",
+      tap: { args: "rain" },
+    },
+    {
+      label: "Daily summary",
+      on: store.get("summary") === "on",
+      tap: { args: "summary" },
+    },
+  ],
+});
+```
+</TabItem>
+</Tabs>
+
+Toggles with icons, their state kept in the plugin's store:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
 -- Each switch is a setting in the
 -- plugin's store: a tap flips it.
 if event and event.name == "action" then
@@ -2675,173 +4012,10 @@ widget.show{
     },
   },
 }
-
--- toggles: a value in place of On, here the heating's temperature
--- Each switch is a setting in the
--- plugin's store: a tap flips it.
-if event and event.name == "action" then
-  store.set(
-    args[1],
-    store.get(args[1]) == "on" and "off"
-      or "on"
-  )
-end
-
-widget.show{
-  kind = "toggles",
-  title = "Home",
-  items = {
-    {
-      label = "Heating",
-      icon = "temp",
-      value = "21°",
-      on = store.get("Heating") == "on",
-      tap = { args = "Heating" },
-    },
-    {
-      label = "Fan",
-      icon = "wind",
-      on = store.get("Fan") == "on",
-      tap = { args = "Fan" },
-    },
-  },
-}
-
--- clock: Kolahal moves the clocks
-widget.show{
-  kind = "clock",
-  title = "Clocks",
-  staleAfter = 604800,
-  zones = {
-    {
-      zone = "Asia/Tokyo",
-      label = "Tokyo",
-    },
-    { zone = "America/New_York" },
-  },
-}
-
--- clock: one place, with the seconds
-widget.show{
-  kind = "clock",
-  title = "Tokyo",
-  staleAfter = 604800,
-  seconds = true,
-  zones = {
-    { zone = "Asia/Tokyo" },
-  },
-}
-
--- agenda: lunch tomorrow and a trip the day after, in the days from today to the day after tomorrow
-local t = os.date("*t")
-local lunch = os.time({
-  year = t.year,
-  month = t.month,
-  day = t.day + 1,
-  hour = 13,
-})
-local trip = os.time({
-  year = t.year,
-  month = t.month,
-  day = t.day + 2,
-  hour = 0,
-})
-
-widget.show{
-  kind = "agenda",
-  title = "Plans",
-  days = 3,
-  empty = "Nothing planned",
-  events = {
-    {
-      title = "Lunch with Asha",
-      starts = lunch,
-      ends = lunch + 3600,
-      where = "Cafe Goodluck",
-    },
-    {
-      title = "Goa trip",
-      starts = trip,
-      allDay = true,
-      color = "good",
-    },
-  },
-}
 ```
 </TabItem>
 <TabItem label="JavaScript">
 ```js
-// buttons: each one runs this plugin again with its own arguments
-widget.show({
-  kind: "buttons",
-  items: [
-    {
-      label: "Start",
-      icon: "play",
-      tap: { args: "start" },
-    },
-    {
-      label: "Stop",
-      icon: "pause",
-      color: "bad",
-      tap: { args: "stop" },
-    },
-    {
-      label: "Help",
-      tap: {
-        url: "https://example.com/help",
-      },
-    },
-  ],
-});
-
-// buttons: a reading under the middle button's label
-widget.show({
-  kind: "buttons",
-  title: "Heating",
-  items: [
-    {
-      label: "Colder",
-      icon: "down",
-      tap: { args: "colder" },
-    },
-    {
-      label: "Living room",
-      icon: "temp",
-      value: "21°",
-      tap: { args: "room" },
-    },
-    {
-      label: "Warmer",
-      icon: "up",
-      tap: { args: "warmer" },
-    },
-  ],
-});
-
-// toggles: the plugin changes the thing, then reports the new state
-// The plugin needs @uses dnd.
-if (event && event.name === "action"
-    && args[0] === "dnd") {
-  device.setDnd(
-    device.dnd() === "off"
-      ? "on"
-      : "off",
-  );
-}
-
-widget.show({
-  kind: "toggles",
-  items: [
-    {
-      label: "Do Not Disturb",
-      on: device.dnd() !== "off",
-      tap: { args: "dnd" },
-    },
-  ],
-});
-
-// toggles: each switch with an icon, its state kept in the plugin's store
 // Each switch is a setting in the
 // plugin's store: a tap flips it.
 if (event && event.name === "action") {
@@ -2871,8 +4045,48 @@ widget.show({
     },
   ],
 });
+```
+</TabItem>
+</Tabs>
 
-// toggles: a value in place of On, here the heating's temperature
+Toggles with a value in place of On, here the heating's temperature:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- Each switch is a setting in the
+-- plugin's store: a tap flips it.
+if event and event.name == "action" then
+  store.set(
+    args[1],
+    store.get(args[1]) == "on" and "off"
+      or "on"
+  )
+end
+
+widget.show{
+  kind = "toggles",
+  title = "Home",
+  items = {
+    {
+      label = "Heating",
+      icon = "temp",
+      value = "21°",
+      on = store.get("Heating") == "on",
+      tap = { args = "Heating" },
+    },
+    {
+      label = "Fan",
+      icon = "wind",
+      on = store.get("Fan") == "on",
+      tap = { args = "Fan" },
+    },
+  },
+}
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
 // Each switch is a setting in the
 // plugin's store: a tap flips it.
 if (event && event.name === "action") {
@@ -2903,8 +4117,31 @@ widget.show({
     },
   ],
 });
+```
+</TabItem>
+</Tabs>
 
-// clock: Kolahal moves the clocks
+Clocks. Kolahal moves them:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+widget.show{
+  kind = "clock",
+  title = "Clocks",
+  staleAfter = 604800,
+  zones = {
+    {
+      zone = "Asia/Tokyo",
+      label = "Tokyo",
+    },
+    { zone = "America/New_York" },
+  },
+}
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
 widget.show({
   kind: "clock",
   title: "Clocks",
@@ -2917,8 +4154,28 @@ widget.show({
     { zone: "America/New_York" },
   ],
 });
+```
+</TabItem>
+</Tabs>
 
-// clock: one place, with the seconds
+A clock for one place, with the seconds:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+widget.show{
+  kind = "clock",
+  title = "Tokyo",
+  staleAfter = 604800,
+  seconds = true,
+  zones = {
+    { zone = "Asia/Tokyo" },
+  },
+}
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
 widget.show({
   kind: "clock",
   title: "Tokyo",
@@ -2928,20 +4185,78 @@ widget.show({
     { zone: "Asia/Tokyo" },
   ],
 });
+```
+</TabItem>
+</Tabs>
 
-// agenda: lunch tomorrow and a trip the day after, in the days from today to the day after tomorrow
+An agenda with two events tomorrow and a trip the day after:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+local t = os.date("*t")
+
+-- A time on the day `day` days from today.
+local function at(day, hour, min)
+  return os.time({
+    year = t.year,
+    month = t.month,
+    day = t.day + day,
+    hour = hour,
+    min = min,
+  })
+end
+
+widget.show{
+  kind = "agenda",
+  title = "Plans",
+  days = 3,
+  empty = "Nothing planned",
+  events = {
+    {
+      title = "Dentist",
+      starts = at(1, 9, 30),
+      ends = at(1, 10, 15),
+      where = "Main Street",
+    },
+    {
+      title = "Lunch with Asha",
+      starts = at(1, 13),
+      ends = at(1, 14),
+      where = "Cafe Goodluck",
+      tap = {
+        url = "https://example.com/cafe",
+        label = "open the menu",
+      },
+    },
+    {
+      title = "Goa trip",
+      starts = at(2, 0),
+      allDay = true,
+      color = "good",
+    },
+    {
+      title = "Train to Goa",
+      starts = at(2, 8, 15),
+      where = "Platform 4",
+    },
+  },
+}
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
 const t = new Date();
-const lunch = new Date(
-  t.getFullYear(),
-  t.getMonth(),
-  t.getDate() + 1,
-  13,
-).getTime() / 1000;
-const trip = new Date(
-  t.getFullYear(),
-  t.getMonth(),
-  t.getDate() + 2,
-).getTime() / 1000;
+
+// A time on the day `day` days from today.
+const at = (day, hour, min = 0) =>
+  new Date(
+    t.getFullYear(),
+    t.getMonth(),
+    t.getDate() + day,
+    hour,
+    min,
+  ).getTime() / 1000;
 
 widget.show({
   kind: "agenda",
@@ -2950,16 +4265,31 @@ widget.show({
   empty: "Nothing planned",
   events: [
     {
+      title: "Dentist",
+      starts: at(1, 9, 30),
+      ends: at(1, 10, 15),
+      where: "Main Street",
+    },
+    {
       title: "Lunch with Asha",
-      starts: lunch,
-      ends: lunch + 3600,
+      starts: at(1, 13),
+      ends: at(1, 14),
       where: "Cafe Goodluck",
+      tap: {
+        url: "https://example.com/cafe",
+        label: "open the menu",
+      },
     },
     {
       title: "Goa trip",
-      starts: trip,
+      starts: at(2, 0),
       allDay: true,
       color: "good",
+    },
+    {
+      title: "Train to Goa",
+      starts: at(2, 8, 15),
+      where: "Platform 4",
     },
   ],
 });
@@ -2967,11 +4297,172 @@ widget.show({
 </TabItem>
 </Tabs>
 
+An agenda over more days, with a menu on an event:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+local t = os.date("*t")
+
+-- A time on the day `day` days from
+-- today.
+local function at(day, hour, min)
+  return os.time({
+    year = t.year,
+    month = t.month,
+    day = t.day + day,
+    hour = hour,
+    min = min,
+  })
+end
+
+widget.show{
+  kind = "agenda",
+  title = "This week",
+  days = 4,
+  events = {
+    {
+      title = "Dentist",
+      starts = at(1, 9, 30),
+      ends = at(1, 10),
+      where = "Main Street",
+      menu = {
+        {
+          label = "Open the booking",
+          url = "https://example.com/booking",
+        },
+      },
+    },
+    {
+      title = "Team lunch",
+      starts = at(1, 13),
+      ends = at(1, 14),
+    },
+    {
+      title = "Gym",
+      starts = at(2, 7),
+      ends = at(2, 8),
+      color = "good",
+    },
+    {
+      title = "Call with Lee",
+      starts = at(2, 18),
+    },
+    {
+      title = "Mira's birthday",
+      starts = at(3, 0),
+      allDay = true,
+      color = "accent",
+    },
+    {
+      title = "Flight to Delhi",
+      starts = at(3, 21, 15),
+      where = "Terminal 2",
+      color = "warn",
+    },
+  },
+}
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+const t = new Date();
+
+// A time on the day `day` days from
+// today.
+const at = (day, hour, min = 0) =>
+  new Date(
+    t.getFullYear(),
+    t.getMonth(),
+    t.getDate() + day,
+    hour,
+    min,
+  ).getTime() / 1000;
+
+widget.show({
+  kind: "agenda",
+  title: "This week",
+  days: 4,
+  events: [
+    {
+      title: "Dentist",
+      starts: at(1, 9, 30),
+      ends: at(1, 10),
+      where: "Main Street",
+      menu: [
+        {
+          label: "Open the booking",
+          url: "https://example.com/booking",
+        },
+      ],
+    },
+    {
+      title: "Team lunch",
+      starts: at(1, 13),
+      ends: at(1, 14),
+    },
+    {
+      title: "Gym",
+      starts: at(2, 7),
+      ends: at(2, 8),
+      color: "good",
+    },
+    {
+      title: "Call with Lee",
+      starts: at(2, 18),
+    },
+    {
+      title: "Mira's birthday",
+      starts: at(3, 0),
+      allDay: true,
+      color: "accent",
+    },
+    {
+      title: "Flight to Delhi",
+      starts: at(3, 21, 15),
+      where: "Terminal 2",
+      color: "warn",
+    },
+  ],
+});
+```
+</TabItem>
+</Tabs>
+
+The events of the phone's calendar:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- The plugin needs @uses calendar.
+widget.show{
+  kind = "agenda",
+  title = "Next 3 days",
+  days = 3,
+  empty = "Nothing planned",
+  events = calendar.events(3),
+}
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// The plugin needs @uses calendar.
+widget.show({
+  kind: "agenda",
+  title: "Next 3 days",
+  days: 3,
+  empty: "Nothing planned",
+  events: calendar.events(3),
+});
+```
+</TabItem>
+</Tabs>
+
 <Cards items={[
   { src: wButtons, alt: 'A 4×1 buttons card: Start, a red Stop and Help', size: '4x1', caption: 'buttons' },
-  { src: wToggles, alt: 'A 4×1 toggles card: Do Not Disturb, on', size: '4x1', caption: 'toggles' },
+  { src: wToggles, alt: 'A 4×1 toggles card: Do Not Disturb and Rain alerts on, Daily summary off', size: '4x1', caption: 'toggles' },
   { src: wClock, alt: 'A 2×1 clock card called Clocks: the time in Tokyo and in New York', size: '2x1', caption: 'clock' },
-  { src: wAgenda, alt: 'A 4×2 agenda card called Plans: Lunch with Asha at 13:00 tomorrow at Cafe Goodluck, and the Goa trip all day after it', size: '4x2', caption: 'agenda' },
+  { src: wAgenda, alt: 'A 4×2 agenda card called Plans: the dentist and Lunch with Asha tomorrow, and the Goa trip all day after it', size: '4x2', caption: 'agenda' },
 ]} />
 
 **`image`**: a picture from the web. The plugin gives the picture's link, and home fetches the
@@ -3016,14 +4507,27 @@ picture.
 -- @title Picture of the day
 -- @widget image 4x2
 
-local res = http.cached("https://example.com/today.json", 3600)
+-- The address answers with the picture of
+-- the day: its url, title, description and
+-- page.
+local res = http.cached(
+  "https://example.com/today.json",
+  3600
+)
+if not res.ok then
+  error("HTTP " .. res.status)
+end
 local today = json.decode(res.body)
+
 widget.show{
   kind = "image",
-  image = today.url,                 -- "https://example.com/pictures/1432.jpg"
-  alt = today.description,           -- "Hills at sunrise"
+  image = today.url,
+  alt = today.description,
   caption = today.title,
-  tap = { url = today.page, label = "open the page" },
+  tap = {
+    url = today.page,
+    label = "open the page",
+  },
 }
 ```
 </TabItem>
@@ -3032,14 +4536,84 @@ widget.show{
 // @title Picture of the day
 // @widget image 4x2
 
-const res = await http.cached("https://example.com/today.json", 3600);
+// The address answers with the picture of
+// the day: its url, title, description and
+// page.
+const res = await http.cached(
+  "https://example.com/today.json",
+  3600,
+);
+if (!res.ok) {
+  throw new Error("HTTP " + res.status);
+}
 const today = JSON.parse(res.body);
+
 widget.show({
   kind: "image",
-  image: today.url,                  // "https://example.com/pictures/1432.jpg"
-  alt: today.description,            // "Hills at sunrise"
+  image: today.url,
+  alt: today.description,
   caption: today.title,
-  tap: { url: today.page, label: "open the page" },
+  tap: {
+    url: today.page,
+    label: "open the page",
+  },
+});
+```
+</TabItem>
+</Tabs>
+
+A whole comic, not cropped:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- The latest xkcd comic. "fit" shows all of
+-- it, where a card without it crops.
+local res = http.cached(
+  "https://xkcd.com/info.0.json",
+  3600
+)
+if not res.ok then
+  error("HTTP " .. res.status)
+end
+local comic = json.decode(res.body)
+
+widget.show{
+  kind = "image",
+  image = comic.img,
+  alt = comic.alt,
+  caption = comic.safe_title,
+  fit = "fit",
+  tap = {
+    url = "https://xkcd.com/",
+    label = "open the comic",
+  },
+}
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// The latest xkcd comic. "fit" shows all of
+// it, where a card without it crops.
+const res = await http.cached(
+  "https://xkcd.com/info.0.json",
+  3600,
+);
+if (!res.ok) {
+  throw new Error("HTTP " + res.status);
+}
+const comic = JSON.parse(res.body);
+
+widget.show({
+  kind: "image",
+  image: comic.img,
+  alt: comic.alt,
+  caption: comic.safe_title,
+  fit: "fit",
+  tap: {
+    url: "https://xkcd.com/",
+    label: "open the comic",
+  },
 });
 ```
 </TabItem>
@@ -3089,10 +4663,11 @@ Each side is `{ name, mark, color, value, text, detail, score, clock, lines }`. 
 - A screen reader says the badge; each side as its name, its score, its small figure or clock and
   its detail, with whose turn it is after the side to move, then the side's lines; and the caption.
 
+A match, with possession as the bar between the sides:
+
 <Tabs syncKey="lang">
 <TabItem label="Lua">
 ```lua
--- versus: a match, with possession as the bar between the sides
 widget.show{
   kind = "versus",
   title = "League",
@@ -3112,8 +4687,38 @@ widget.show{
   },
   caption = "64' Goal",
 }
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+widget.show({
+  kind: "versus",
+  title: "League",
+  badge: "67'",
+  score: "2–1",
+  sides: [
+    {
+      name: "Lisbon",
+      value: 58,
+      text: "58%",
+    },
+    {
+      name: "Paris",
+      value: 42,
+      text: "42%",
+    },
+  ],
+  caption: "64' Goal",
+});
+```
+</TabItem>
+</Tabs>
 
--- versus: each side with its mark in its own color
+Each side with its mark in its own color:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
 widget.show{
   kind = "versus",
   title = "Cup final",
@@ -3137,8 +4742,42 @@ widget.show{
   },
   caption = "Penalties next",
 }
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+widget.show({
+  kind: "versus",
+  title: "Cup final",
+  badge: "FT",
+  score: "1–1",
+  sides: [
+    {
+      name: "Rivertown",
+      mark: "R",
+      color: "bad",
+      value: 55,
+      text: "55%",
+    },
+    {
+      name: "Hillside",
+      mark: "H",
+      color: "good",
+      value: 45,
+      text: "45%",
+    },
+  ],
+  caption: "Penalties next",
+});
+```
+</TabItem>
+</Tabs>
 
--- versus: each side's place in the table under its name
+Each side's place in the table under its name:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
 widget.show{
   kind = "versus",
   title = "League",
@@ -3158,7 +4797,38 @@ widget.show{
   },
   caption = "Second half",
 }
--- versus: a game of chess, each side's clock counting down while it is to move
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+widget.show({
+  kind: "versus",
+  title: "League",
+  badge: "67'",
+  score: "2–1",
+  sides: [
+    {
+      name: "North",
+      color: "info",
+      detail: "3rd · 41 pts",
+    },
+    {
+      name: "South",
+      color: "warn",
+      detail: "7th · 33 pts",
+    },
+  ],
+  caption: "Second half",
+});
+```
+</TabItem>
+</Tabs>
+
+A game of chess. Each side's clock counts down while it is to move:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
 widget.show{
   kind = "versus",
   title = "Blitz",
@@ -3181,8 +4851,41 @@ widget.show{
   },
   caption = "31. Nf3",
 }
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+widget.show({
+  kind: "versus",
+  title: "Blitz",
+  badge: "3+2",
+  turn: 2,
+  moving: true,
+  sides: [
+    {
+      name: "Iris Novak",
+      mark: "IN",
+      clock: 252,
+      detail: "2214 · White",
+    },
+    {
+      name: "Tomas Brandt",
+      mark: "TB",
+      clock: 238,
+      detail: "2187 · Black",
+    },
+  ],
+  caption: "31. Nf3",
+});
+```
+</TabItem>
+</Tabs>
 
--- versus: each side's own score, its overs and its batters
+Each side's own score, its overs and its batters:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
 widget.show{
   kind = "versus",
   title = "Cup final",
@@ -3209,97 +4912,6 @@ widget.show{
 </TabItem>
 <TabItem label="JavaScript">
 ```js
-// versus: a match, with possession as the bar between the sides
-widget.show({
-  kind: "versus",
-  title: "League",
-  badge: "67'",
-  score: "2–1",
-  sides: [
-    {
-      name: "Lisbon",
-      value: 58,
-      text: "58%",
-    },
-    {
-      name: "Paris",
-      value: 42,
-      text: "42%",
-    },
-  ],
-  caption: "64' Goal",
-});
-
-// versus: each side with its mark in its own color
-widget.show({
-  kind: "versus",
-  title: "Cup final",
-  badge: "FT",
-  score: "1–1",
-  sides: [
-    {
-      name: "Rivertown",
-      mark: "R",
-      color: "bad",
-      value: 55,
-      text: "55%",
-    },
-    {
-      name: "Hillside",
-      mark: "H",
-      color: "good",
-      value: 45,
-      text: "45%",
-    },
-  ],
-  caption: "Penalties next",
-});
-
-// versus: each side's place in the table under its name
-widget.show({
-  kind: "versus",
-  title: "League",
-  badge: "67'",
-  score: "2–1",
-  sides: [
-    {
-      name: "North",
-      color: "info",
-      detail: "3rd · 41 pts",
-    },
-    {
-      name: "South",
-      color: "warn",
-      detail: "7th · 33 pts",
-    },
-  ],
-  caption: "Second half",
-});
-// versus: a game of chess, each side's clock counting down while it is to move
-widget.show({
-  kind: "versus",
-  title: "Blitz",
-  badge: "3+2",
-  turn: 2,
-  moving: true,
-  sides: [
-    {
-      name: "Iris Novak",
-      mark: "IN",
-      clock: 252,
-      detail: "2214 · White",
-    },
-    {
-      name: "Tomas Brandt",
-      mark: "TB",
-      clock: 238,
-      detail: "2187 · Black",
-    },
-  ],
-  caption: "31. Nf3",
-});
-
-// versus: each side's own score, its overs and its batters
 widget.show({
   kind: "versus",
   title: "Cup final",
@@ -3370,10 +4982,11 @@ Each phase is `{ phase, waxing, at }`. `phase` and `at` are needed.
   and for the moon its phase, how much of it is lit and its next phases.
 - A time in milliseconds is an error that says to divide it by 1000.
 
+The sun of today, from 07:38 to 17:20:
+
 <Tabs syncKey="lang">
 <TabItem label="Lua">
 ```lua
--- sky: the sun of today, from 07:38 to 17:20
 local t = os.date("*t")
 local function today(hour, min)
   return os.time({
@@ -3389,6 +5002,7 @@ widget.show{
   kind = "sky",
   title = "Lisbon",
   color = "warn",
+  staleAfter = 86400,
   rises = today(7, 38),
   sets = today(17, 20),
 }
@@ -3396,7 +5010,6 @@ widget.show{
 </TabItem>
 <TabItem label="JavaScript">
 ```js
-// sky: the sun of today, from 07:38 to 17:20
 const t = new Date();
 const today = (hour, min) => new Date(
   t.getFullYear(),
@@ -3410,8 +5023,90 @@ widget.show({
   kind: "sky",
   title: "Lisbon",
   color: "warn",
+  staleAfter: 86400,
   rises: today(7, 38),
   sets: today(17, 20),
+});
+```
+</TabItem>
+</Tabs>
+
+The moon, with its next phases:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+local t = os.date("*t")
+local function on(day, hour, min)
+  return os.time({
+    year = t.year,
+    month = t.month,
+    day = t.day + day,
+    hour = hour,
+    min = min,
+  })
+end
+
+widget.show{
+  kind = "sky",
+  title = "Lisbon",
+  color = "link",
+  rises = on(0, 13, 50),
+  sets = on(1, 3, 12),
+  phase = 0.78,
+  waxing = true,
+  phases = {
+    {
+      phase = 1,
+      waxing = true,
+      at = on(3, 4, 0),
+    },
+    {
+      phase = 0.5,
+      at = on(10, 9, 0),
+    },
+    {
+      phase = 0,
+      at = on(17, 22, 0),
+    },
+  },
+}
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+const t = new Date();
+const on = (day, hour, min) => new Date(
+  t.getFullYear(),
+  t.getMonth(),
+  t.getDate() + day,
+  hour,
+  min,
+).getTime() / 1000;
+
+widget.show({
+  kind: "sky",
+  title: "Lisbon",
+  color: "link",
+  rises: on(0, 13, 50),
+  sets: on(1, 3, 12),
+  phase: 0.78,
+  waxing: true,
+  phases: [
+    {
+      phase: 1,
+      waxing: true,
+      at: on(3, 4, 0),
+    },
+    {
+      phase: 0.5,
+      at: on(10, 9, 0),
+    },
+    {
+      phase: 0,
+      at: on(17, 22, 0),
+    },
+  ],
 });
 ```
 </TabItem>
@@ -3441,10 +5136,11 @@ Each tile is `{ label, value, unit, icon, color, trend, tap }`. `label` and `val
 - Made for `2x2`, `4x1`, `4x2` and `4x4`. A card shows as many tiles as fit, the first ones first, so
   put the most important first. A screen reader says them all.
 
+A home's sensors, one of them with a tap of its own:
+
 <Tabs syncKey="lang">
 <TabItem label="Lua">
 ```lua
--- tiles: a home's sensors, one of them with a tap of its own
 widget.show{
   kind = "tiles",
   title = "Home",
@@ -3463,8 +5159,8 @@ widget.show{
       icon = "wind",
       color = "warn",
       tap = {
-        args = "air",
-        label = "read the air again",
+        url = "https://example.com/air",
+        label = "open the air's history",
       },
     },
     {
@@ -3487,7 +5183,6 @@ widget.show{
 </TabItem>
 <TabItem label="JavaScript">
 ```js
-// tiles: a home's sensors, one of them with a tap of its own
 widget.show({
   kind: "tiles",
   title: "Home",
@@ -3506,8 +5201,8 @@ widget.show({
       icon: "wind",
       color: "warn",
       tap: {
-        args: "air",
-        label: "read the air again",
+        url: "https://example.com/air",
+        label: "open the air's history",
       },
     },
     {
@@ -3523,6 +5218,86 @@ widget.show({
       unit: "W",
       icon: "bolt",
       trend: "down",
+    },
+  ],
+});
+```
+</TabItem>
+</Tabs>
+
+A tap on each:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- A tap on a tile adds a point. A long-press
+-- starts the game again.
+local names = { "Asha", "Lee", "Mira", "Sam" }
+if args[1] == "point" then
+  local n = tonumber(store.get(args[2])) or 0
+  store.set(args[2], tostring(n + 1))
+elseif args[1] == "reset" then
+  for _, name in ipairs(names) do
+    store.set(name, nil)
+  end
+end
+
+local items = {}
+for i, name in ipairs(names) do
+  items[i] = {
+    label = name,
+    value = store.get(name) or "0",
+    tap = {
+      args = "point " .. name,
+      label = "add a point",
+    },
+  }
+end
+
+widget.show{
+  kind = "tiles",
+  title = "Game night",
+  items = items,
+  menu = {
+    {
+      label = "Start again",
+      args = "reset",
+      danger = true,
+    },
+  },
+}
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// A tap on a tile adds a point. A long-press
+// starts the game again.
+const names = ["Asha", "Lee", "Mira", "Sam"];
+if (args[0] === "point") {
+  const n = Number(store.get(args[1]));
+  store.set(args[1], String(n + 1));
+} else if (args[0] === "reset") {
+  for (const name of names) {
+    store.set(name, null);
+  }
+}
+
+widget.show({
+  kind: "tiles",
+  title: "Game night",
+  items: names.map((name) => ({
+    label: name,
+    value: store.get(name) ?? "0",
+    tap: {
+      args: "point " + name,
+      label: "add a point",
+    },
+  })),
+  menu: [
+    {
+      label: "Start again",
+      args: "reset",
+      danger: true,
     },
   ],
 });
@@ -3555,10 +5330,11 @@ Each column is `{ top, icon, level, value, detail, color, now }`. Only `top` is 
   `now`. A screen reader says them all.
 - A tap is the card's own `tap`: a column has none.
 
+The weather by the hour, this hour filled:
+
 <Tabs syncKey="lang">
 <TabItem label="Lua">
 ```lua
--- columns: the weather by the hour, this hour filled
 widget.show{
   kind = "columns",
   title = "Weather",
@@ -3610,7 +5386,6 @@ widget.show{
 </TabItem>
 <TabItem label="JavaScript">
 ```js
-// columns: the weather by the hour, this hour filled
 widget.show({
   kind: "columns",
   title: "Weather",
@@ -3662,6 +5437,107 @@ widget.show({
 </TabItem>
 </Tabs>
 
+The days ahead, without bars:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- A day a column: its high as the value and
+-- its low under it.
+widget.show{
+  kind = "columns",
+  title = "This week",
+  items = {
+    {
+      top = "Today",
+      icon = "sun",
+      color = "warn",
+      value = "11°",
+      detail = "4°",
+      now = true,
+    },
+    {
+      top = "Wed",
+      icon = "cloud",
+      color = "muted",
+      value = "9°",
+      detail = "3°",
+    },
+    {
+      top = "Thu",
+      icon = "rain",
+      color = "link",
+      value = "7°",
+      detail = "2°",
+    },
+    {
+      top = "Fri",
+      icon = "snow",
+      color = "info",
+      value = "2°",
+      detail = "-3°",
+    },
+    {
+      top = "Sat",
+      icon = "sun",
+      color = "warn",
+      value = "4°",
+      detail = "-1°",
+    },
+  },
+}
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// A day a column: its high as the value and
+// its low under it.
+widget.show({
+  kind: "columns",
+  title: "This week",
+  items: [
+    {
+      top: "Today",
+      icon: "sun",
+      color: "warn",
+      value: "11°",
+      detail: "4°",
+      now: true,
+    },
+    {
+      top: "Wed",
+      icon: "cloud",
+      color: "muted",
+      value: "9°",
+      detail: "3°",
+    },
+    {
+      top: "Thu",
+      icon: "rain",
+      color: "link",
+      value: "7°",
+      detail: "2°",
+    },
+    {
+      top: "Fri",
+      icon: "snow",
+      color: "info",
+      value: "2°",
+      detail: "-3°",
+    },
+    {
+      top: "Sat",
+      icon: "sun",
+      color: "warn",
+      value: "4°",
+      detail: "-1°",
+    },
+  ],
+});
+```
+</TabItem>
+</Tabs>
+
 <Cards items={[{ src: wColumns, alt: 'A 4×2 columns card called Weather with five hours, 14 to 18: each has a weather icon, a bar, a temperature and the chance of rain, and 15 is filled in the accent', size: '4x2', caption: 'columns' }]} />
 
 **`table`**: rows and columns that line up, such as a league or the times of a bus, from the rows and
@@ -3682,10 +5558,11 @@ options that [`fmt.table`](#tables) takes. As a widget, and with `mark` or `stro
 - A tap is the card's own `tap`. Rows that do something are a `list`.
 - A screen reader says every row with its columns' names.
 
+A league, with your team's row marked and the points in bold:
+
 <Tabs syncKey="lang">
 <TabItem label="Lua">
 ```lua
--- table: a league, with your team's row marked and the points in bold
 widget.show{
   kind = "table",
   title = "League",
@@ -3705,7 +5582,6 @@ widget.show{
 </TabItem>
 <TabItem label="JavaScript">
 ```js
-// table: a league, with your team's row marked and the points in bold
 widget.show({
   kind: "table",
   title: "League",
@@ -3719,6 +5595,112 @@ widget.show({
     ["Eastfield", 17, "+14", 35],
     ["Mill Rovers", 17, "+9", 33],
     ["Northgate", 16, "+6", 29],
+  ],
+});
+```
+</TabItem>
+</Tabs>
+
+No header, and the row of today marked:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- Opening hours, with today's row marked.
+-- wday counts from 1, a Sunday.
+local day = os.date("*t").wday
+
+widget.show{
+  kind = "table",
+  title = "Library",
+  align = "lr",
+  mark = (day + 5) % 7 + 1,
+  rows = {
+    { "Monday", "10:00–18:00" },
+    { "Tuesday", "10:00–18:00" },
+    { "Wednesday", "10:00–20:00" },
+    { "Thursday", "10:00–18:00" },
+    { "Friday", "10:00–16:00" },
+    { "Saturday", "11:00–15:00" },
+    { "Sunday", "Closed" },
+  },
+}
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// Opening hours, with today's row marked.
+// getDay counts from 0, a Sunday.
+const day = new Date().getDay();
+
+widget.show({
+  kind: "table",
+  title: "Library",
+  align: "lr",
+  mark: (day + 6) % 7 + 1,
+  rows: [
+    ["Monday", "10:00–18:00"],
+    ["Tuesday", "10:00–18:00"],
+    ["Wednesday", "10:00–20:00"],
+    ["Thursday", "10:00–18:00"],
+    ["Friday", "10:00–16:00"],
+    ["Saturday", "11:00–15:00"],
+    ["Sunday", "Closed"],
+  ],
+});
+```
+</TabItem>
+</Tabs>
+
+Colors in the cells:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+widget.show{
+  kind = "table",
+  title = "Departures",
+  header = true,
+  align = "llr",
+  rows = {
+    { "Line", "To", "At", "Status" },
+    {
+      "12", "Harbor", "14:05",
+      fmt.color("good", "On time"),
+    },
+    {
+      "7", "Airport", "14:12",
+      fmt.color("warn", "4 min late"),
+    },
+    {
+      "31", "Old Town", fmt.strike("14:20"),
+      fmt.color("bad", "Canceled"),
+    },
+  },
+}
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+widget.show({
+  kind: "table",
+  title: "Departures",
+  header: true,
+  align: "llr",
+  rows: [
+    ["Line", "To", "At", "Status"],
+    [
+      "12", "Harbor", "14:05",
+      fmt.color("good", "On time"),
+    ],
+    [
+      "7", "Airport", "14:12",
+      fmt.color("warn", "4 min late"),
+    ],
+    [
+      "31", "Old Town", fmt.strike("14:20"),
+      fmt.color("bad", "Canceled"),
+    ],
   ],
 });
 ```
@@ -3742,18 +5724,36 @@ makes it, with no internet. Needs Kolahal 1.12.0.
 - Made for `2x2`, `4x1` and `4x2`. It is black on white in every theme, as scanners need it.
 - Anyone who sees the card can scan it.
 
+A QR code that joins the guest Wi-Fi:
+
 <Tabs syncKey="lang">
 <TabItem label="Lua">
 ```lua
--- code: a QR code that joins the guest Wi-Fi
 widget.show{
   kind = "code",
   title = "Guest Wi-Fi",
   value = "WIFI:T:WPA;S:Guest;P:morning-tea;;",
   label = "Scan to join",
 }
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+widget.show({
+  kind: "code",
+  title: "Guest Wi-Fi",
+  value: "WIFI:T:WPA;S:Guest;P:morning-tea;;",
+  label: "Scan to join",
+});
+```
+</TabItem>
+</Tabs>
 
--- code: the barcode of a library card
+The barcode of a library card:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
 widget.show{
   kind = "code",
   title = "Library card",
@@ -3764,20 +5764,40 @@ widget.show{
 </TabItem>
 <TabItem label="JavaScript">
 ```js
-// code: a QR code that joins the guest Wi-Fi
-widget.show({
-  kind: "code",
-  title: "Guest Wi-Fi",
-  value: "WIFI:T:WPA;S:Guest;P:morning-tea;;",
-  label: "Scan to join",
-});
-
-// code: the barcode of a library card
 widget.show({
   kind: "code",
   title: "Library card",
   format: "ean13",
   value: "4006381333931",
+});
+```
+</TabItem>
+</Tabs>
+
+A barcode with letters, for a ticket:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- code128 takes letters and signs too.
+widget.show{
+  kind = "code",
+  title = "Museum ticket",
+  format = "code128",
+  value = "MUSEUM-0417",
+  label = "Friday, 11:00",
+}
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// code128 takes letters and signs too.
+widget.show({
+  kind: "code",
+  title: "Museum ticket",
+  format: "code128",
+  value: "MUSEUM-0417",
+  label: "Friday, 11:00",
 });
 ```
 </TabItem>
@@ -3800,10 +5820,11 @@ Needs Kolahal 1.12.0.
 - A tap is the card's own `tap`. To add lines while the plugin runs, call `widget.show` after each
   step, with a `sleep` or a request between: 20 times a run at most.
 
+A build that still runs, with a cursor after its last line:
+
 <Tabs syncKey="lang">
 <TabItem label="Lua">
 ```lua
--- terminal: a build that still runs, with a cursor after its last line
 widget.show{
   kind = "terminal",
   title = "Release build",
@@ -3819,7 +5840,6 @@ widget.show{
 </TabItem>
 <TabItem label="JavaScript">
 ```js
-// terminal: a build that still runs, with a cursor after its last line
 widget.show({
   kind: "terminal",
   title: "Release build",
@@ -3831,6 +5851,106 @@ widget.show({
     "Running 1,204 tests",
   ],
 });
+```
+</TabItem>
+</Tabs>
+
+A program that ended with a failure:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- Without running there is no cursor: the
+-- program has ended.
+widget.show{
+  kind = "terminal",
+  title = "Nightly backup",
+  badge = "Failed",
+  color = "bad",
+  lines = {
+    fmt.color("muted", "$ backup photos"),
+    "Copied 312 of 480 files",
+    fmt.color("bad", "The drive is full"),
+    fmt.bold("Stopped after 4m 12s"),
+  },
+  tap = {
+    url = "https://example.com/backups",
+    label = "open the backups",
+  },
+}
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// Without running there is no cursor: the
+// program has ended.
+widget.show({
+  kind: "terminal",
+  title: "Nightly backup",
+  badge: "Failed",
+  color: "bad",
+  lines: [
+    fmt.color("muted", "$ backup photos"),
+    "Copied 312 of 480 files",
+    fmt.color("bad", "The drive is full"),
+    fmt.bold("Stopped after 4m 12s"),
+  ],
+  tap: {
+    url: "https://example.com/backups",
+    label: "open the backups",
+  },
+});
+```
+</TabItem>
+</Tabs>
+
+Lines added while the plugin runs:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- The card shows each line while the plugin
+-- still runs. Put your own work in place of
+-- each sleep.
+local lines = {}
+local function say(line, running)
+  lines[#lines + 1] = line
+  widget.show{
+    kind = "terminal",
+    title = "Photos",
+    running = running,
+    lines = lines,
+  }
+end
+
+say("Looking for new photos", true)
+sleep(1000)
+say("48 found, copying", true)
+sleep(1000)
+say(fmt.color("good", "48 copied"), false)
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// The card shows each line while the plugin
+// still runs. Put your own work in place of
+// each sleep.
+const lines = [];
+function say(line, running) {
+  lines.push(line);
+  widget.show({
+    kind: "terminal",
+    title: "Photos",
+    running: running,
+    lines: lines,
+  });
+}
+
+say("Looking for new photos", true);
+await sleep(1000);
+say("48 found, copying", true);
+await sleep(1000);
+say(fmt.color("good", "48 copied"), false);
 ```
 </TabItem>
 </Tabs>
@@ -3860,10 +5980,11 @@ Each option is `{ label, tap, icon, value }`. `label` and `tap` are needed.
 - A tap on the chosen option does nothing.
 - Made for `2x1`, `2x2` and `4x1`. Where not all options fit, the chosen one is always there.
 
+The heating's mode, kept by the plugin:
+
 <Tabs syncKey="lang">
 <TabItem label="Lua">
 ```lua
--- choice: the heating's mode, kept by the plugin
 local mode = tonumber(store.get("mode")) or 3
 if args[1] == "mode" then
   mode = tonumber(args[2]) or mode
@@ -3904,7 +6025,6 @@ widget.show{
 </TabItem>
 <TabItem label="JavaScript">
 ```js
-// choice: the heating's mode, kept by the plugin
 let mode = Number(store.get("mode")) || 3;
 if (args[0] === "mode") {
   mode = Number(args[1]) || mode;
@@ -3945,6 +6065,128 @@ widget.show({
 </TabItem>
 </Tabs>
 
+Words alone:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- The choice is kept by its name.
+local ways = { "Walk", "Bike", "Bus" }
+if args[1] == "way" then
+  store.set("way", args[2])
+end
+local way = store.get("way") or "Bike"
+
+local items, selected = {}, nil
+for i, name in ipairs(ways) do
+  items[i] = {
+    label = name,
+    tap = { args = "way " .. name },
+  }
+  if name == way then selected = i end
+end
+
+widget.show{
+  kind = "choice",
+  title = "To work",
+  selected = selected,
+  items = items,
+}
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// The choice is kept by its name.
+const ways = ["Walk", "Bike", "Bus"];
+if (args[0] === "way") {
+  store.set("way", args[1]);
+}
+const way = store.get("way") || "Bike";
+
+widget.show({
+  kind: "choice",
+  title: "To work",
+  selected: ways.indexOf(way) + 1,
+  items: ways.map((name) => ({
+    label: name,
+    tap: { args: "way " + name },
+  })),
+});
+```
+</TabItem>
+</Tabs>
+
+None chosen until the first tap:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- One answer a day: until there is one,
+-- selected is nil and no option is filled.
+local today = os.date("%Y-%m-%d")
+if args[1] == "mood" then
+  store.set(today, args[2])
+end
+
+widget.show{
+  kind = "choice",
+  title = "How was today?",
+  selected = tonumber(store.get(today)),
+  items = {
+    {
+      label = "Bad",
+      icon = "rain",
+      tap = { args = "mood 1" },
+    },
+    {
+      label = "Fine",
+      icon = "cloud",
+      tap = { args = "mood 2" },
+    },
+    {
+      label = "Good",
+      icon = "sun",
+      tap = { args = "mood 3" },
+    },
+  },
+}
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// One answer a day: until there is one,
+// selected is null and no option is filled.
+const today = new Date().toDateString();
+if (args[0] === "mood") {
+  store.set(today, args[1]);
+}
+
+widget.show({
+  kind: "choice",
+  title: "How was today?",
+  selected: Number(store.get(today)) || null,
+  items: [
+    {
+      label: "Bad",
+      icon: "rain",
+      tap: { args: "mood 1" },
+    },
+    {
+      label: "Fine",
+      icon: "cloud",
+      tap: { args: "mood 2" },
+    },
+    {
+      label: "Good",
+      icon: "sun",
+      tap: { args: "mood 3" },
+    },
+  ],
+});
+```
+</TabItem>
+</Tabs>
+
 <Cards items={[{ src: wChoice, alt: 'A 4×1 choice card with four options side by side: Off, Eco 17°, Home 20° and Boost 1 h. Home is filled in the accent', size: '4x1', caption: 'choice' }]} />
 
 **`counter`**: a number with − and +: glasses of water, a volume, a score. Needs Kolahal 1.12.0.
@@ -3965,14 +6207,19 @@ widget.show({
 - A tap beside the buttons refreshes the card. A `1x1` card has no buttons: a tap on it is +.
 - Made for `2x1`, `2x2` and `4x1`.
 
+Glasses of water:
+
 <Tabs syncKey="lang">
 <TabItem label="Lua">
 ```lua
--- counter: glasses of water; after the taps the plugin runs once, with "set 7"
-local n = tonumber(store.get("glasses")) or 5
+-- After the taps the plugin runs once, with
+-- "set" and the new number. Each day starts
+-- at 0.
+local today = os.date("%Y-%m-%d")
+local n = tonumber(store.get(today)) or 0
 if args[1] == "set" then
   n = tonumber(args[2]) or n
-  store.set("glasses", tostring(n))
+  store.set(today, tostring(n))
 end
 
 widget.show{
@@ -3991,11 +6238,14 @@ widget.show{
 </TabItem>
 <TabItem label="JavaScript">
 ```js
-// counter: glasses of water; after the taps the plugin runs once, with "set 7"
-let n = Number(store.get("glasses") ?? 5);
+// After the taps the plugin runs once, with
+// "set" and the new number. Each day starts
+// at 0.
+const today = new Date().toDateString();
+let n = Number(store.get(today));
 if (args[0] === "set") {
   n = Number(args[1]);
-  store.set("glasses", String(n));
+  store.set(today, String(n));
 }
 
 widget.show({
@@ -4009,6 +6259,119 @@ widget.show({
   min: 0,
   max: 20,
   tap: { args: "set" },
+});
+```
+</TabItem>
+</Tabs>
+
+Without a goal:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- No goal, so no bar. A long-press starts
+-- the count again.
+local n = tonumber(store.get("rows")) or 0
+if args[1] == "set" then
+  n = tonumber(args[2]) or n
+elseif args[1] == "reset" then
+  n = 0
+end
+store.set("rows", tostring(n))
+
+widget.show{
+  kind = "counter",
+  title = "Knitting",
+  label = "Rows done",
+  value = n,
+  min = 0,
+  tap = { args = "set" },
+  menu = {
+    {
+      label = "Start again",
+      args = "reset",
+      danger = true,
+    },
+  },
+}
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// No goal, so no bar. A long-press starts
+// the count again.
+let n = Number(store.get("rows"));
+if (args[0] === "set") {
+  n = Number(args[1]);
+} else if (args[0] === "reset") {
+  n = 0;
+}
+store.set("rows", String(n));
+
+widget.show({
+  kind: "counter",
+  title: "Knitting",
+  label: "Rows done",
+  value: n,
+  min: 0,
+  tap: { args: "set" },
+  menu: [
+    {
+      label: "Start again",
+      args: "reset",
+      danger: true,
+    },
+  ],
+});
+```
+</TabItem>
+</Tabs>
+
+Half a degree a tap:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+local temp = tonumber(store.get("temp"))
+  or 20.5
+if args[1] == "heat" then
+  temp = tonumber(args[2]) or temp
+  store.set("temp", tostring(temp))
+end
+
+widget.show{
+  kind = "counter",
+  title = "Heating",
+  label = "Living room",
+  value = temp,
+  unit = "°C",
+  step = 0.5,
+  min = 16,
+  max = 24,
+  tap = { args = "heat" },
+}
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+let temp = Number(
+  store.get("temp") ?? 20.5,
+);
+if (args[0] === "heat") {
+  temp = Number(args[1]);
+  store.set("temp", String(temp));
+}
+
+widget.show({
+  kind: "counter",
+  title: "Heating",
+  label: "Living room",
+  value: temp,
+  unit: "°C",
+  step: 0.5,
+  min: 16,
+  max: 24,
+  tap: { args: "heat" },
 });
 ```
 </TabItem>
@@ -4039,10 +6402,11 @@ Each part is `{ label, value, text, color }`. `label` and `value` are needed.
   in it; the others have a bar. All but `2x2` have `label` at the top.
 - A tap is the card's own `tap`: a part has none.
 
+A month's budget by what it went on:
+
 <Tabs syncKey="lang">
 <TabItem label="Lua">
 ```lua
--- share: a month's budget by what it went on
 widget.show{
   kind = "share",
   title = "December budget",
@@ -4077,7 +6441,6 @@ widget.show{
 </TabItem>
 <TabItem label="JavaScript">
 ```js
-// share: a month's budget by what it went on
 widget.show({
   kind: "share",
   title: "December budget",
@@ -4112,6 +6475,169 @@ widget.show({
 </TabItem>
 </Tabs>
 
+A color for each part:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+widget.show{
+  kind = "share",
+  title = "Phone storage",
+  label = "105 of 128 GB used",
+  value = 23,
+  unit = "GB free",
+  items = {
+    {
+      label = "Photos",
+      value = 48,
+      text = "48 GB",
+      color = "link",
+    },
+    {
+      label = "Apps",
+      value = 31,
+      text = "31 GB",
+      color = "good",
+    },
+    {
+      label = "System",
+      value = 14,
+      text = "14 GB",
+      color = "warn",
+    },
+    {
+      label = "Music",
+      value = 12,
+      text = "12 GB",
+      color = "info",
+    },
+    {
+      label = "Free",
+      value = 23,
+      text = "23 GB",
+      color = "muted",
+    },
+  },
+}
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+widget.show({
+  kind: "share",
+  title: "Phone storage",
+  label: "105 of 128 GB used",
+  value: 23,
+  unit: "GB free",
+  items: [
+    {
+      label: "Photos",
+      value: 48,
+      text: "48 GB",
+      color: "link",
+    },
+    {
+      label: "Apps",
+      value: 31,
+      text: "31 GB",
+      color: "good",
+    },
+    {
+      label: "System",
+      value: 14,
+      text: "14 GB",
+      color: "warn",
+    },
+    {
+      label: "Music",
+      value: 12,
+      text: "12 GB",
+      color: "info",
+    },
+    {
+      label: "Free",
+      value: 23,
+      text: "23 GB",
+      color: "muted",
+    },
+  ],
+});
+```
+</TabItem>
+</Tabs>
+
+Parts added up from a list:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- Each payment adds to the part it is of.
+local payments = {
+  { "Food", 42 },
+  { "Travel", 30 },
+  { "Food", 18 },
+  { "Fun", 25 },
+  { "Travel", 15 },
+}
+local items, parts, total = {}, {}, 0
+for _, payment in ipairs(payments) do
+  local name, sum = payment[1], payment[2]
+  local part = parts[name]
+  if not part then
+    part = { label = name, value = 0 }
+    parts[name] = part
+    items[#items + 1] = part
+  end
+  part.value = part.value + sum
+  part.text = "€" .. part.value
+  total = total + sum
+end
+
+widget.show{
+  kind = "share",
+  title = "Spent this week",
+  label = #payments .. " payments",
+  value = "€" .. total,
+  items = items,
+}
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// Each payment adds to the part it is of.
+const payments = [
+  ["Food", 42],
+  ["Travel", 30],
+  ["Food", 18],
+  ["Fun", 25],
+  ["Travel", 15],
+];
+const items = [];
+let total = 0;
+for (const [name, sum] of payments) {
+  let part = items.find(
+    (p) => p.label === name,
+  );
+  if (!part) {
+    part = { label: name, value: 0 };
+    items.push(part);
+  }
+  part.value += sum;
+  part.text = "€" + part.value;
+  total += sum;
+}
+
+widget.show({
+  kind: "share",
+  title: "Spent this week",
+  label: payments.length + " payments",
+  value: "€" + total,
+  items: items,
+});
+```
+</TabItem>
+</Tabs>
+
 <Cards items={[{ src: wShare, alt: 'A 4×2 share card called December budget, €1,840 of €2,300: one bar in four parts, and under it Rent €950, Food €410, Fun €480 and Left €460', size: '4x2', caption: 'share' }]} />
 
 **`trip`**: something on its way from one place to another: a flight, a train, a parcel. Kolahal moves
@@ -4132,10 +6658,11 @@ it by the clock, with no run. Needs Kolahal 1.12.0.
   line of words.
 - A tap is the card's own `tap`. A time in milliseconds is an error that says to divide it by 1000.
 
+A flight on its way, moved by the clock:
+
 <Tabs syncKey="lang">
 <TabItem label="Lua">
 ```lua
--- trip: a flight on its way, moved by the clock
 -- It left an hour before this hour, and takes 4.
 local hour = os.time() // 3600 * 3600
 
@@ -4160,23 +6687,10 @@ widget.show{
     { label = "Seat", value = "21A" },
   },
 }
-
--- trip: a parcel, as far as its progress says
-widget.show{
-  kind = "trip",
-  title = "Parcel",
-  icon = "parcel",
-  from = { name = "Porto" },
-  to = { name = "Home" },
-  progress = 0.8,
-  left = "3 stops away",
-  status = "Out for delivery",
-}
 ```
 </TabItem>
 <TabItem label="JavaScript">
 ```js
-// trip: a flight on its way, moved by the clock
 // It left an hour before this hour, and takes 4.
 const hour = Math.floor(Date.now() / 3600000) * 3600;
 
@@ -4201,8 +6715,29 @@ widget.show({
     { label: "Seat", value: "21A" },
   ],
 });
+```
+</TabItem>
+</Tabs>
 
-// trip: a parcel, as far as its progress says
+A parcel, as far as its progress says:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+widget.show{
+  kind = "trip",
+  title = "Parcel",
+  icon = "parcel",
+  from = { name = "Porto" },
+  to = { name = "Home" },
+  progress = 0.8,
+  left = "3 stops away",
+  status = "Out for delivery",
+}
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
 widget.show({
   kind: "trip",
   title: "Parcel",
@@ -4242,10 +6777,18 @@ Each card is `{ title, text, back, icon, color, button }`. Only `title` is neede
   [`menu`](/scripting/forms/#menus).
 - Made for `2x2`, `4x1` and `4x2`. A large card has the title over it and dots under it.
 
+The day's things. A tap turns to the next, and a button acts on the one that shows:
+
 <Tabs syncKey="lang">
 <TabItem label="Lua">
 ```lua
--- deck: the day's things; a tap turns to the next, a button acts on the one that shows
+-- The second card's button runs this plugin
+-- with "done".
+if args[1] == "done" then
+  store.set("dentist", "done")
+end
+local done = store.get("dentist") == "done"
+
 widget.show{
   kind = "deck",
   title = "Your day",
@@ -4258,14 +6801,14 @@ widget.show{
     {
       icon = "check",
       title = "Book the dentist",
-      text = "Due today",
-      button = {
+      text = done and "Done" or "Due today",
+      button = not done and {
         icon = "check",
         tap = {
-          args = "done 12",
+          args = "done",
           label = "Mark as done",
         },
-      },
+      } or nil,
     },
     {
       icon = "feed",
@@ -4282,8 +6825,62 @@ widget.show{
     },
   },
 }
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// The second card's button runs this plugin
+// with "done".
+if (args[0] === "done") {
+  store.set("dentist", "done");
+}
+const done = store.get("dentist") === "done";
 
--- deck: words to learn; a tap shows the meaning, the next tap the next word
+widget.show({
+  kind: "deck",
+  title: "Your day",
+  items: [
+    {
+      icon: "calendar",
+      title: "Lunch with Asha",
+      text: "13:00 to 14:00",
+    },
+    {
+      icon: "check",
+      title: "Book the dentist",
+      text: done ? "Done" : "Due today",
+      button: done ? null : {
+        icon: "check",
+        tap: {
+          args: "done",
+          label: "Mark as done",
+        },
+      },
+    },
+    {
+      icon: "feed",
+      color: "link",
+      title: "A comet you can see this week",
+      text: "Sky news",
+      button: {
+        icon: "link",
+        tap: {
+          url: "https://example.com/comet",
+          label: "Open",
+        },
+      },
+    },
+  ],
+});
+```
+</TabItem>
+</Tabs>
+
+Words to learn. A tap shows the meaning, and the next tap the next word:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
 widget.show{
   kind = "deck",
   title = "Portuguese",
@@ -4307,45 +6904,6 @@ widget.show{
 </TabItem>
 <TabItem label="JavaScript">
 ```js
-// deck: the day's things; a tap turns to the next, a button acts on the one that shows
-widget.show({
-  kind: "deck",
-  title: "Your day",
-  items: [
-    {
-      icon: "calendar",
-      title: "Lunch with Asha",
-      text: "13:00 to 14:00",
-    },
-    {
-      icon: "check",
-      title: "Book the dentist",
-      text: "Due today",
-      button: {
-        icon: "check",
-        tap: {
-          args: "done 12",
-          label: "Mark as done",
-        },
-      },
-    },
-    {
-      icon: "feed",
-      color: "link",
-      title: "A comet you can see this week",
-      text: "Sky news",
-      button: {
-        icon: "link",
-        tap: {
-          url: "https://example.com/comet",
-          label: "Open",
-        },
-      },
-    },
-  ],
-});
-
-// deck: words to learn; a tap shows the meaning, the next tap the next word
 widget.show({
   kind: "deck",
   title: "Portuguese",
@@ -4501,6 +7059,18 @@ widget.show{
       trailing = fmt.strike("520")
         .. " 480",
     },
+    {
+      title = fmt.bold("Electricity"),
+      detail = "Late by "
+        .. fmt.color("bad", "1 day"),
+      trailing = "64",
+    },
+    {
+      title = fmt.bold("Internet"),
+      detail = fmt.color("good", "Paid")
+        .. " on Monday",
+      trailing = "35",
+    },
   },
 }
 ```
@@ -4519,13 +7089,25 @@ widget.show({
       trailing: fmt.strike("520")
         + " 480",
     },
+    {
+      title: fmt.bold("Electricity"),
+      detail: "Late by "
+        + fmt.color("bad", "1 day"),
+      trailing: "64",
+    },
+    {
+      title: fmt.bold("Internet"),
+      detail: fmt.color("good", "Paid")
+        + " on Monday",
+      trailing: "35",
+    },
   ],
 });
 ```
 </TabItem>
 </Tabs>
 
-<Cards items={[{ src: wStyles, alt: 'A 4×1 list card called Bills: Rent in bold to Asha, due in 2 days in amber, and 520 struck out before 480', size: '4x1' }]} />
+<Cards items={[{ src: wStyles, alt: 'A 4×1 list card called Bills, its first row: Rent in bold to Asha, due in 2 days in amber, and 520 struck out before 480', size: '4x1' }]} />
 
 ### Taps
 
@@ -4751,10 +7333,6 @@ widget.show{
   to = os.time{ year = y, month = m, day = d, hour = 0 },
   label = options.what,
 }
-
--- A counter that each widget keeps for itself.
-local key = "seen" .. (event and event.instance or "")
-store.set(key, tostring((tonumber(store.get(key)) or 0) + 1))
 ```
 </TabItem>
 <TabItem label="JavaScript">
@@ -4771,8 +7349,21 @@ widget.show({
   to: new Date(y, m - 1, d).getTime() / 1000,
   label: options.what,
 });
+```
+</TabItem>
+</Tabs>
 
-// A counter that each widget keeps for itself.
+A counter that each widget keeps for itself:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+local key = "seen" .. (event and event.instance or "")
+store.set(key, tostring((tonumber(store.get(key)) or 0) + 1))
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
 const key = "seen" + ((event && event.instance) || "");
 store.set(key, String((Number(store.get(key)) || 0) + 1));
 ```
@@ -5153,25 +7744,32 @@ it writes to the log.
 ```lua
 -- @command
 -- @page month
+-- Each day's mood, from 1 to 5.
+local months = {
+  { id = "2026-11", name = "November", last = "2026-11-30", points = { 4, 4, 2, 3, 5 } },
+  { id = "2026-12", name = "December", last = "2026-12-05", points = { 3, 4, 4, 5, 2 } },
+}
 if args[1] == "month" then
-  local shown = page.show{
+  local n = #months
+  for i, m in ipairs(months) do if m.id == args[2] then n = i end end
+  local m, before, after = months[n], months[n - 1], months[n + 1]
+  local p = {
     title = "Mood",
-    subtitle = "December 2026",
+    subtitle = m.name .. " 2026",
     cards = {
       { kind = "chart", size = "4x4", style = "dots",
-        points = { 3, 4, 0, 5, 2 }, min = 1, max = 5,
-        last = "2026-12-05",
+        points = m.points, min = 1, max = 5, last = m.last,
         zones = {
           { from = 1, color = "bad" },
           { from = 3, color = "muted" },
           { from = 5, color = "good" },
         } },
-      { kind = "stat", value = "4 days", label = "Current streak" },
+      { kind = "stat", value = #m.points .. " days", label = "Written down" },
     },
-    previous = { label = "November", args = "month 2026-11" },
-    next = { label = "January", args = "month 2027-01" },
+    previous = before and { label = before.name, args = "month " .. before.id },
+    next = after and { label = after.name, args = "month " .. after.id },
   }
-  if not shown then log("Mood in December", "3, 4, 5, 2") end
+  if not page.show(p) then page.log(p) end
 end
 ```
 </TabItem>
@@ -5179,25 +7777,32 @@ end
 ```js
 // @command
 // @page month
+// Each day's mood, from 1 to 5.
+const months = [
+  { id: "2026-11", name: "November", last: "2026-11-30", points: [4, 4, 2, 3, 5] },
+  { id: "2026-12", name: "December", last: "2026-12-05", points: [3, 4, 4, 5, 2] },
+];
 if (args[0] === "month") {
-  const shown = page.show({
+  const asked = months.findIndex((m) => m.id === args[1]);
+  const n = asked < 0 ? months.length - 1 : asked;
+  const m = months[n], before = months[n - 1], after = months[n + 1];
+  const p = {
     title: "Mood",
-    subtitle: "December 2026",
+    subtitle: `${m.name} 2026`,
     cards: [
       { kind: "chart", size: "4x4", style: "dots",
-        points: [3, 4, 0, 5, 2], min: 1, max: 5,
-        last: "2026-12-05",
+        points: m.points, min: 1, max: 5, last: m.last,
         zones: [
           { from: 1, color: "bad" },
           { from: 3, color: "muted" },
           { from: 5, color: "good" },
         ] },
-      { kind: "stat", value: "4 days", label: "Current streak" },
+      { kind: "stat", value: `${m.points.length} days`, label: "Written down" },
     ],
-    previous: { label: "November", args: "month 2026-11" },
-    next: { label: "January", args: "month 2027-01" },
-  });
-  if (!shown) log("Mood in December", "3, 4, 5, 2");
+  };
+  if (before) p.previous = { label: before.name, args: `month ${before.id}` };
+  if (after) p.next = { label: after.name, args: `month ${after.id}` };
+  if (!page.show(p)) page.log(p);
 }
 ```
 </TabItem>
@@ -5641,48 +8246,76 @@ Sends a request with any method. `opts` is `{ url, method, body, contentType, he
 <Tabs syncKey="lang">
 <TabItem label="Lua">
 ```lua
-local r = http.request{
-  url = "https://ntfy.sh/my-topic",
-  method = "POST",
-  body = "backup done",
-}
+-- @secret API_TOKEN api.example.com Your token
+-- @secret DAV_PASSWORD dav.example.com Your password
+-- @option user "" Your user name
+-- @requires 1.12.0
+local function check(r)
+  if not r.ok then error("HTTP " .. r.status) end
+  return r
+end
 
-local r2 = http.request{
-  url = "https://httpbin.org/post",
-  method = "POST",
-  body = { hello = "world" },
-  contentType = "application/json",
-  headers = { Authorization = "Bearer " .. store.get("token") },
-}
+-- A text, sent as it is.
+check(http.request{ url = "https://ntfy.sh/my-topic", method = "POST", body = "Backup done" })
 
--- With `-- @secret DAV_PASSWORD dav.example.com Your password` in the header.
-local r3 = http.request{
+-- A table, sent as JSON, with a token in a header.
+local token = secrets.get("API_TOKEN")
+if not token then return "set API_TOKEN in the plugin's sheet" end
+local r = check(http.request{
+  url = "https://api.example.com/tasks",
+  method = "POST",
+  body = { title = "Water the plants", tags = { "home" } },
+  headers = { Authorization = "Bearer " .. token },
+})
+log("Added", json.decode(r.body).title)
+
+-- A file, with a user name and a password.
+local password = secrets.get("DAV_PASSWORD")
+if not password then return "set DAV_PASSWORD in the plugin's sheet" end
+check(http.request{
   url = "https://dav.example.com/files/notes.txt",
   method = "PUT",
-  body = "hello",
-  auth = { user = options.user, password = secrets.get("DAV_PASSWORD") },
-}
+  body = "Water the plants",
+  auth = { user = options.user, password = password },
+})
+log("Saved notes.txt")
 ```
 </TabItem>
 <TabItem label="JavaScript">
 ```js
-await http.request({ url: "https://ntfy.sh/my-topic", method: "POST", body: "backup done" });
+// @secret API_TOKEN api.example.com Your token
+// @secret DAV_PASSWORD dav.example.com Your password
+// @option user "" Your user name
+// @requires 1.12.0
+const check = (r) => {
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  return r;
+};
 
-const r2 = await http.request({
-  url: "https://httpbin.org/post",
+// A text, sent as it is.
+check(await http.request({ url: "https://ntfy.sh/my-topic", method: "POST", body: "Backup done" }));
+
+// An object, sent as JSON, with a token in a header.
+const token = secrets.get("API_TOKEN");
+if (!token) return "set API_TOKEN in the plugin's sheet";
+const r = check(await http.request({
+  url: "https://api.example.com/tasks",
   method: "POST",
-  body: { hello: "world" },
-  contentType: "application/json",
-  headers: { Authorization: "Bearer " + store.get("token") },
-});
+  body: { title: "Water the plants", tags: ["home"] },
+  headers: { Authorization: "Bearer " + token },
+}));
+log("Added", JSON.parse(r.body).title);
 
-// With `// @secret DAV_PASSWORD dav.example.com Your password` in the header.
-const r3 = await http.request({
+// A file, with a user name and a password.
+const password = secrets.get("DAV_PASSWORD");
+if (!password) return "set DAV_PASSWORD in the plugin's sheet";
+check(await http.request({
   url: "https://dav.example.com/files/notes.txt",
   method: "PUT",
-  body: "hello",
-  auth: { user: options.user, password: secrets.get("DAV_PASSWORD") },
-});
+  body: "Water the plants",
+  auth: { user: options.user, password },
+}));
+log("Saved notes.txt");
 ```
 </TabItem>
 </Tabs>
@@ -5704,12 +8337,26 @@ old (default 600).
 <Tabs syncKey="lang">
 <TabItem label="Lua">
 ```lua
-local r = http.cached("https://open.er-api.com/v6/latest/USD", 6 * 3600)
+-- One request every 6 hours at most.
+local r = http.cached(
+  "https://open.er-api.com/v6/latest/USD",
+  6 * 3600
+)
+if not r.ok then error("HTTP " .. r.status) end
+local rates = json.decode(r.body).rates
+log("1 USD", rates.JPY .. " JPY")
 ```
 </TabItem>
 <TabItem label="JavaScript">
 ```js
-const r = await http.cached("https://open.er-api.com/v6/latest/USD", 6 * 3600);
+// One request every 6 hours at most.
+const r = await http.cached(
+  "https://open.er-api.com/v6/latest/USD",
+  6 * 3600,
+);
+if (!r.ok) throw new Error("HTTP " + r.status);
+const { rates } = JSON.parse(r.body);
+log("1 USD", `${rates.JPY} JPY`);
 ```
 </TabItem>
 </Tabs>
@@ -5738,9 +8385,62 @@ wrap them in `pcall` / `try`.
 
 Downloads and parses a feed.
 
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+local ok, feed = pcall(rss.fetch,
+  "https://lobste.rs/rss")
+if not ok then
+  return log("Couldn't load the feed", feed)
+end
+for i, item in ipairs(feed.items) do
+  if i > 5 then break end
+  log(item.title, { url = item.link })
+end
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+try {
+  const feed = await rss.fetch(
+    "https://lobste.rs/rss",
+  );
+  for (const item of feed.items.slice(0, 5)) {
+    log(item.title, { url: item.link });
+  }
+} catch (e) {
+  log("Couldn't load the feed", e.message);
+}
+```
+</TabItem>
+</Tabs>
+
 ### rss.parse(xml)
 
 Parses feed XML that you already have. It is synchronous in both languages.
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- The feed, loaded once an hour at most.
+local r = http.cached(
+  "https://lobste.rs/rss", 3600)
+if not r.ok then error("HTTP " .. r.status) end
+local feed = rss.parse(r.body)
+log(feed.title, #feed.items .. " stories")
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// The feed, loaded once an hour at most.
+const r = await http.cached(
+  "https://lobste.rs/rss", 3600);
+if (!r.ok) throw new Error("HTTP " + r.status);
+const feed = rss.parse(r.body);
+log(feed.title, `${feed.items.length} stories`);
+```
+</TabItem>
+</Tabs>
 
 ### rss.fresh(url)
 
@@ -5792,16 +8492,28 @@ Limits:
 <Tabs syncKey="lang">
 <TabItem label="Lua">
 ```lua
-local n = tonumber(store.get("runs") or "0") + 1
-store.set("runs", tostring(n))
-store.set("list", json.encode({ "a", "b" }))
+-- A number, as text.
+local runs = (tonumber(store.get("runs")) or 0) + 1
+store.set("runs", tostring(runs))
+
+-- A list, as JSON.
+local list = json.decode(store.get("list") or "[]")
+list[#list + 1] = "milk"
+store.set("list", json.encode(list))
+log("Shopping, run " .. runs, fmt.list(list))
 ```
 </TabItem>
 <TabItem label="JavaScript">
 ```js
-const n = Number(store.get("runs") ?? 0) + 1;
-store.set("runs", String(n));
-store.set("list", JSON.stringify(["a", "b"]));
+// A number, as text.
+const runs = Number(store.get("runs") ?? 0) + 1;
+store.set("runs", String(runs));
+
+// A list, as JSON.
+const list = JSON.parse(store.get("list") ?? "[]");
+list.push("milk");
+store.set("list", JSON.stringify(list));
+log(`Shopping, run ${runs}`, fmt.list(list));
 ```
 </TabItem>
 </Tabs>
@@ -5829,6 +8541,8 @@ returns the value itself. Until you set the value, it returns `nil` / `null`.
 local token = secrets.get("GH_TOKEN")
 if not token then return "set GH_TOKEN in the plugin's sheet" end
 local r = http.get("https://api.github.com/notifications", { Authorization = "Bearer " .. token })
+if not r.ok then error("HTTP " .. r.status) end
+log(#json.decode(r.body) .. " unread on GitHub")
 ```
 </TabItem>
 <TabItem label="JavaScript">
@@ -5837,6 +8551,8 @@ local r = http.get("https://api.github.com/notifications", { Authorization = "Be
 const token = secrets.get("GH_TOKEN");
 if (!token) return "set GH_TOKEN in the plugin's sheet";
 const r = await http.get("https://api.github.com/notifications", { Authorization: "Bearer " + token });
+if (!r.ok) throw new Error("HTTP " + r.status);
+log(`${JSON.parse(r.body).length} unread on GitHub`);
 ```
 </TabItem>
 </Tabs>
@@ -6023,6 +8739,29 @@ Cancels the waiting run with that id, or all of this plugin's waiting runs witho
 times. An id that is nil (null or undefined in JavaScript) is an error, so a missing value can't cancel
 them all.
 
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- @command
+-- @uses schedule
+if args[1] == "stop" then
+  local was = schedule.cancel("laundry")
+  log(was and "Cancelled" or "Nothing was set")
+end
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// @command
+// @uses schedule
+if (args[0] === "stop") {
+  const was = schedule.cancel("laundry");
+  log(was ? "Cancelled" : "Nothing was set");
+}
+```
+</TabItem>
+</Tabs>
+
 ## Device
 
 ### clipboard.get() / clipboard.set(text)
@@ -6034,19 +8773,83 @@ Needs `@uses clipboard` ([what a plugin may use](/scripting/overview/#what-a-plu
 - `clipboard.get()` returns `nil` for a copy marked sensitive, such as a 2FA code or a password.
 - `clipboard.set` works at any time, for up to 100,000 characters. It rejects a secret.
 
+<Tabs syncKey="lang">
+<TabItem label="Lua">
 ```lua
+-- @command
 -- @uses clipboard
-clipboard.set("copied by a plugin")
+local text = clipboard.get()
+if not text then
+  return log("Nothing to change", "Copy a text first")
+end
+clipboard.set(text:upper())
+log("Copied in capitals")
 ```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// @command
+// @uses clipboard
+const text = clipboard.get();
+if (!text) {
+  return log("Nothing to change", "Copy a text first");
+}
+clipboard.set(text.toUpperCase());
+log("Copied in capitals");
+```
+</TabItem>
+</Tabs>
 
 ### device.battery()
 
 Returns `{ level, charging }`. `level` is 0–100 (or nil if unknown). `charging` is true when the
 phone is plugged in.
 
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+local b = device.battery()
+log(
+  "Battery " .. (b.level or "?") .. "%",
+  b.charging and "Charging" or "On battery"
+)
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+const b = device.battery();
+log(
+  `Battery ${b.level ?? "?"}%`,
+  b.charging ? "Charging" : "On battery",
+);
+```
+</TabItem>
+</Tabs>
+
 ### device.network()
 
 Returns the active network: `"wifi"`, `"cell"`, `"eth"`, `"vpn"`, `"net"` (any other kind) or `"offline"`. The header names it the same way.
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+if device.network() == "wifi" then
+  log("On Wi-Fi", "Loading the pictures too")
+else
+  log("Not on Wi-Fi", "Loading the text only")
+end
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+if (device.network() === "wifi") {
+  log("On Wi-Fi", "Loading the pictures too");
+} else {
+  log("Not on Wi-Fi", "Loading the text only");
+}
+```
+</TabItem>
+</Tabs>
 
 ### device.unlocks(days?)
 
@@ -6055,15 +8858,12 @@ Without an argument, it returns how many times you unlocked the phone today, as 
 <Tabs syncKey="lang">
 <TabItem label="Lua">
 ```lua
-local b = device.battery()
-return string.format("%d%% %s · %s · %d unlocks", b.level or -1,
-  b.charging and "charging" or "", device.network(), device.unlocks())
+log(device.unlocks() .. " unlocks today")
 ```
 </TabItem>
 <TabItem label="JavaScript">
 ```js
-const b = device.battery();
-return `${b.level}% ${b.charging ? "charging" : ""} · ${device.network()} · ${device.unlocks()} unlocks`;
+log(`${device.unlocks()} unlocks today`);
 ```
 </TabItem>
 </Tabs>
@@ -6108,14 +8908,24 @@ a whole number, or nil (`null` in JavaScript) when none is set.
 <Tabs syncKey="lang">
 <TabItem label="Lua">
 ```lua
-local limit = device.unlockLimit()  -- 40, or nil
-local left = limit and limit - device.unlocks()
+local limit = device.unlockLimit()
+if limit then
+  local left = limit - device.unlocks()
+  log(math.max(left, 0) .. " unlocks left today")
+else
+  log("No unlock limit is set")
+end
 ```
 </TabItem>
 <TabItem label="JavaScript">
 ```js
-const limit = device.unlockLimit(); // 40, or null
-const left = limit !== null ? limit - device.unlocks() : null;
+const limit = device.unlockLimit();
+if (limit !== null) {
+  const left = limit - device.unlocks();
+  log(`${Math.max(left, 0)} unlocks left today`);
+} else {
+  log("No unlock limit is set");
+}
 ```
 </TabItem>
 </Tabs>
@@ -6154,11 +8964,33 @@ Needs `@uses apps`. Returns the apps you can launch, sorted by label: `[{ label,
 - `profile` is `"personal"` or `"other"`.
 - It leaves out apps in a paused profile or in the private space.
 
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- @uses apps
+local all, other = apps.list(), 0
+for _, app in ipairs(all) do
+  if app.profile == "other" then
+    other = other + 1
+  end
+end
+log(#all .. " apps", other .. " in other profiles")
+```
+</TabItem>
+<TabItem label="JavaScript">
 ```js
 // @uses apps
-const work = apps.list().filter(a => a.profile !== "personal");
-return `${work.length} apps outside the personal profile`;
+const all = apps.list();
+const other = all.filter(
+  (app) => app.profile === "other",
+);
+log(
+  `${all.length} apps`,
+  `${other.length} in other profiles`,
+);
 ```
+</TabItem>
+</Tabs>
 
 ### notifications.recent(n?)
 
@@ -6174,12 +9006,28 @@ Returns the most recent notifications, newest first: `[{ pkg, app, title, text, 
   once.
 - `text` is cut at 2,000 characters.
 
+<Tabs syncKey="lang">
+<TabItem label="Lua">
 ```lua
 -- @uses notifications
 for _, n in ipairs(notifications.recent(5)) do
-  log(n.app .. ": " .. (n.title or "") .. " " .. (n.text or ""))
+  -- Its time is in milliseconds.
+  local at = fmt.clock(n.time // 1000)
+  log(at .. " " .. n.app, n.title)
 end
 ```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// @uses notifications
+for (const n of notifications.recent(5)) {
+  // Its time is in milliseconds.
+  const at = fmt.clock(n.time / 1000);
+  log(`${at} ${n.app}`, n.title);
+}
+```
+</TabItem>
+</Tabs>
 
 ## Your lists
 
@@ -6239,14 +9087,28 @@ Needs `@uses todos`. Returns your [todos](/guides/productivity/#todos):
 - `tags` needs Kolahal 1.3. An older one leaves it out.
 - It returns 200 todos at most.
 
+<Tabs syncKey="lang">
+<TabItem label="Lua">
 ```lua
 -- @uses todos
-local open = 0
 for _, t in ipairs(todos.list()) do
-  if not t.done then open = open + 1 end
+  if not t.done then
+    log(t.text, t.due and fmt.day(t.due))
+  end
 end
-return open .. " open"
 ```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// @uses todos
+for (const t of todos.list()) {
+  if (!t.done) {
+    log(t.text, t.due ? fmt.day(t.due) : null);
+  }
+}
+```
+</TabItem>
+</Tabs>
 
 ### todos.setDone(id, done)
 
@@ -6317,12 +9179,24 @@ then the newest first: `[{ id, text, created, pinned }]`.
 - `pinned` is `true` for a note pinned to the top of the Notes screen.
 - `n` is how many: 10 without it, 50 at most.
 
+<Tabs syncKey="lang">
+<TabItem label="Lua">
 ```lua
 -- @uses notes
 -- @widget text
 local newest = notes.list(1)[1]
 widget.show{ kind = "text", text = newest and newest.text or "No notes yet" }
 ```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// @uses notes
+// @widget text
+const newest = notes.list(1)[0];
+widget.show({ kind: "text", text: newest ? newest.text : "No notes yet" });
+```
+</TabItem>
+</Tabs>
 
 ### reminders.list()
 
@@ -6335,6 +9209,20 @@ the soonest first: `[{ id, text, at, repeats }]`.
 - A reminder that fired and doesn't repeat is no longer in the list.
 - It returns 200 reminders at most.
 
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- @uses reminders
+-- @widget countdown
+local next_one = reminders.list()[1]
+if next_one then
+  widget.show{ kind = "countdown", to = next_one.at, label = next_one.text, style = "clock" }
+else
+  widget.clear()
+end
+```
+</TabItem>
+<TabItem label="JavaScript">
 ```js
 // @uses reminders
 // @widget countdown
@@ -6342,6 +9230,8 @@ const next = reminders.list()[0];
 if (next) widget.show({ kind: "countdown", to: next.at, label: next.text, style: "clock" });
 else widget.clear();
 ```
+</TabItem>
+</Tabs>
 
 ### calendar.events(days?)
 
@@ -6401,6 +9291,8 @@ the newest first: `[{ id, feed, title, link, date, summary, image, author, durat
 - `n` is how many: 10 without it, 50 at most.
 - A row's `tap` with a `url`, like any link, needs the plugin's internet access.
 
+<Tabs syncKey="lang">
+<TabItem label="Lua">
 ```lua
 -- @title Unread
 -- @uses feeds
@@ -6412,6 +9304,18 @@ for _, item in ipairs(feeds.unread(12)) do
 end
 widget.show{ kind = "list", items = rows, empty = "Nothing unread" }
 ```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// @title Unread
+// @uses feeds
+// @widget list
+
+const rows = feeds.unread(12).map((item) => ({ title: item.title, detail: item.feed }));
+widget.show({ kind: "list", items: rows, empty: "Nothing unread" });
+```
+</TabItem>
+</Tabs>
 
 ## Your app usage
 
@@ -6441,12 +9345,87 @@ JavaScript) when you set none. `color` is the role Kolahal gives `total` against
 colors it: `"warn"` from the limit, `"bad"` from one and a half times it, nil under it or without a limit. A card can take it as
 its `color`: the library's **screen-time** card does. Kolahal before 0.5.17 gives neither.
 
+This card shows today's screen time, or says why it can't:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- @title Screen time
+-- @uses usage
+-- @widget stat
+
+local today = usage.today(3)
+if not today then
+  return widget.show{ kind = "stat", value = "–", label = "No usage access" }
+end
+local top = today.apps[1]
+widget.show{
+  kind = "stat",
+  value = fmt.duration(today.total * 60),
+  label = top and "Most: " .. top.app or "Screen time today",
+  color = today.color,
+}
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// @title Screen time
+// @uses usage
+// @widget stat
+
+const today = usage.today(3);
+if (!today) {
+  return widget.show({ kind: "stat", value: "–", label: "No usage access" });
+}
+const top = today.apps[0];
+widget.show({
+  kind: "stat",
+  value: fmt.duration(today.total * 60),
+  label: top ? "Most: " + top.app : "Screen time today",
+  color: today.color,
+});
+```
+</TabItem>
+</Tabs>
+
 ### usage.days(n?)
 
 The screen time of each of the last `n` days, in minutes, the oldest first: 7 without `n`, 30 at
 most. The days run without a gap up to today: today is the last, yesterday the one before it, and
 a day with no use is 0. The days before Android's data starts are left out: on a phone that keeps
 about 10 days, `usage.days(30)` has about 10.
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- @uses usage
+local days = usage.days(7)
+if not days or #days == 0 then
+  return log("No usage data")
+end
+local total = 0
+for _, minutes in ipairs(days) do
+  total = total + minutes
+end
+log("Screen time a day",
+  fmt.duration(total * 60 // #days))
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// @uses usage
+const days = usage.days(7);
+if (!days || days.length === 0) {
+  return log("No usage data");
+}
+const total = days.reduce((a, m) => a + m, 0);
+log(
+  "Screen time a day",
+  fmt.duration(total * 60 / days.length),
+);
+```
+</TabItem>
+</Tabs>
 
 ### usage.data(since?)
 
@@ -6459,6 +9438,34 @@ The mobile and Wi-Fi data used since `since`, in bytes: `{ mobile, wifi }`.
   rate so far; `daysLeft` counts today.
 - `mobile` is nil on Android 9, which doesn't tell it.
 
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- @uses usage
+local today = usage.data()
+if not today then
+  return log("No usage access")
+end
+local function gb(bytes)
+  return string.format("%.2f GB", (bytes or 0) / 1e9)
+end
+log("Data today", "Mobile " .. gb(today.mobile)
+  .. ", Wi-Fi " .. gb(today.wifi))
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// @uses usage
+const today = usage.data();
+if (!today) return log("No usage access");
+const gb = (bytes) =>
+  ((bytes ?? 0) / 1e9).toFixed(2) + " GB";
+log("Data today", `Mobile ${gb(today.mobile)}`
+  + `, Wi-Fi ${gb(today.wifi)}`);
+```
+</TabItem>
+</Tabs>
+
 ### usage.unused(days?)
 
 The apps you haven't opened for `days` days or more (30 without it, 7 to 365), up to 50: those
@@ -6466,14 +9473,34 @@ Android has no use recorded for first, then the longest unused. Each is `{ app, 
 `days` is nil for an app with no use recorded, and `bytes` its size (the app and its data), nil
 when Android doesn't tell. An app installed less than `days` ago is not in the list.
 
+<Tabs syncKey="lang">
+<TabItem label="Lua">
 ```lua
--- @title Screen time
 -- @uses usage
--- @widget stat
-
-local today = usage.today(3)
-widget.show{ kind = "stat", value = fmt.duration(today.total * 60), label = "Screen time today" }
+local unused = usage.unused(60)
+if not unused then
+  return log("No usage access")
+end
+for _, a in ipairs(unused) do
+  log(a.app, a.days
+    and "Not opened for " .. a.days .. " days"
+    or "No use recorded")
+end
 ```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// @uses usage
+const unused = usage.unused(60);
+if (!unused) return log("No usage access");
+for (const a of unused) {
+  log(a.app, a.days !== null
+    ? `Not opened for ${a.days} days`
+    : "No use recorded");
+}
+```
+</TabItem>
+</Tabs>
 
 ### usage.summary(period, app?)
 
@@ -6493,6 +9520,8 @@ for that app alone; without it, for all apps. It gives `{ perDay, rows, top }`:
 These are Android's own totals, so they are about right, not exact. A year counts each app at
 least as much as the months inside it hold.
 
+<Tabs syncKey="lang">
+<TabItem label="Lua">
 ```lua
 -- @title Screen time by month
 -- @uses usage
@@ -6505,7 +9534,23 @@ if s then
   widget.show{ kind = "chart", value = fmt.duration((s.perDay or 0) * 60), label = "A day", points = points, style = "bars" }
 end
 ```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// @title Screen time by month
+// @uses usage
+// @widget chart
 
+const s = usage.summary("month");
+if (s) {
+  widget.show({
+    kind: "chart", value: fmt.duration((s.perDay ?? 0) * 60), label: "A day",
+    points: s.rows.map((r) => r.perDay), style: "bars",
+  });
+}
+```
+</TabItem>
+</Tabs>
 
 ## Launcher
 
@@ -6526,6 +9571,8 @@ Runs a terminal command as if you typed it. This includes another plugin's comma
   These send the words to a site.
 - A run sends at most 10 commands. A plugin started this way by another plugin can't send any.
 
+<Tabs syncKey="lang">
+<TabItem label="Lua">
 ```lua
 -- @command
 -- @desc Morning: the weather, then the news app
@@ -6533,6 +9580,17 @@ Runs a terminal command as if you typed it. This includes another plugin's comma
 launcher.run("weather")
 launcher.run("open news")
 ```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// @command
+// @desc Morning: the weather, then the news app
+// @uses commands
+launcher.run("weather");
+launcher.run("open news");
+```
+</TabItem>
+</Tabs>
 
 ### web.open(url)
 
@@ -6575,6 +9633,29 @@ web.open("https://example.org");
 
 Pauses for up to 5000 ms per call. In JS, use `await sleep(1000)`.
 
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+local line = log("Starting…")
+for left = 3, 1, -1 do
+  line.set("Starting in " .. left .. " s")
+  sleep(1000)
+end
+line.set("Started")
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+const line = log("Starting…");
+for (let left = 3; left > 0; left--) {
+  line.set(`Starting in ${left} s`);
+  await sleep(1000);
+}
+line.set("Started");
+```
+</TabItem>
+</Tabs>
+
 ### args and argline
 
 When a plugin runs as a command:
@@ -6585,11 +9666,34 @@ When a plugin runs as a command:
 A [button](#buttons), a [tap](#taps) or a [page](#taps-on-a-page) that runs the plugin passes its
 `args` the same way. Both are empty in timer runs.
 
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- @command
+-- @usage [add <text>]
+if args[1] == "add" then
+  local idea = table.concat(args, " ", 2)
+  store.set("idea", idea)
+  log("Saved", idea)
+else
+  log("Last idea", store.get("idea") or "None")
+end
+```
+</TabItem>
+<TabItem label="JavaScript">
 ```js
 // @command
-// @desc Greet: greet <name>
-return `hello, ${argline || "world"} (${args.length} args)`;
+// @usage [add <text>]
+if (args[0] === "add") {
+  const idea = args.slice(1).join(" ");
+  store.set("idea", idea);
+  log("Saved", idea);
+} else {
+  log("Last idea", store.get("idea") ?? "None");
+}
 ```
+</TabItem>
+</Tabs>
 
 ### options
 
@@ -6600,10 +9704,24 @@ the prompt, `options` is empty.
 In a run for a [further widget](#several-widgets-from-one-plugin) of the plugin, each value is
 the one you set for that widget, or else the plugin's value, or else the default.
 
+<Tabs syncKey="lang">
+<TabItem label="Lua">
 ```lua
--- @option city London The city to show
-log("Weather for " .. options.city)
+-- @option city Tokyo The city to show
+-- @option days 3 How many days
+local days = tonumber(options.days) or 3
+log(options.city, days .. " days")
 ```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// @option city Tokyo The city to show
+// @option days 3 How many days
+const days = Number(options.days) || 3;
+log(options.city, `${days} days`);
+```
+</TabItem>
+</Tabs>
 
 ### event
 
@@ -6652,6 +9770,29 @@ Other runs:
   that a tap on that card starts, and in a run that a tap on a page that card opened starts. For
   the plugin's first widget, `event.instance` is not there.
 - All other runs get nil (null in JavaScript).
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- @on charger, unplug
+if event and event.name == "charger" then
+  log("Charging from " .. event.level .. "%")
+elseif event and event.name == "unplug" then
+  log("Unplugged at " .. event.level .. "%")
+end
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// @on charger, unplug
+if (event && event.name === "charger") {
+  log(`Charging from ${event.level}%`);
+} else if (event && event.name === "unplug") {
+  log(`Unplugged at ${event.level}%`);
+}
+```
+</TabItem>
+</Tabs>
 
 ## Termux
 

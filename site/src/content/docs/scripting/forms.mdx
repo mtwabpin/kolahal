@@ -178,9 +178,26 @@ A form's run is a run that a tap starts: `event.name` is `"action"` (`"page"` on
 `true` on a card, and `args` holds the action's arguments.
 `event.values` holds the values by field name:
 
+<Tabs syncKey="lang">
+<TabItem label="Lua">
 ```lua
-{ what = "Watered the plants", since = "2026-12-05", every = 30 }
+-- { what = "Watered the plants", since = "2026-12-05", every = 30 }
+local v = event and event.values
+if v then
+  log(v.what, "Since " .. v.since .. ", every " .. v.every .. " days")
+end
 ```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// { what: "Watered the plants", since: "2026-12-05", every: 30 }
+const v = event && event.values;
+if (v) {
+  log(v.what, `Since ${v.since}, every ${v.every} days`);
+}
+```
+</TabItem>
+</Tabs>
 
 - A `text` is the text without spaces around it.
 - A `number` is a number: a whole number when `decimals` is 0.
@@ -198,10 +215,38 @@ A form's run is a run that a tap starts: `event.name` is `"action"` (`"page"` on
 Some things only the plugin can check: the list is full, there is no such repository. `form.error`
 refuses the values:
 
+<Tabs syncKey="lang">
+<TabItem label="Lua">
 ```lua
-if #list >= 12 then return form.error("The list has 12 things already") end
-if not found then return form.error("No such repository", "repo") end
+-- The form has a text field named "repo", such as neovim/neovim.
+local v = event and event.values
+if v then
+  local list = json.decode(store.get("repos") or "[]")
+  if #list >= 12 then return form.error("The list has 12 repositories already") end
+  local r = http.get("https://api.github.com/repos/" .. v.repo)
+  if r.status == 404 then return form.error("No such repository", "repo") end
+  if not r.ok then error("HTTP " .. r.status) end
+  list[#list + 1] = v.repo
+  store.set("repos", json.encode(list))
+end
 ```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// The form has a text field named "repo", such as neovim/neovim.
+const v = event && event.values;
+if (v) {
+  const list = JSON.parse(store.get("repos") ?? "[]");
+  if (list.length >= 12) return form.error("The list has 12 repositories already");
+  const r = await http.get("https://api.github.com/repos/" + v.repo);
+  if (r.status === 404) return form.error("No such repository", "repo");
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  list.push(v.repo);
+  store.set("repos", JSON.stringify(list));
+}
+```
+</TabItem>
+</Tabs>
 
 - In a form's run, the sheet stays open with the message under the field named `field`, or under
   the title without one, and with the values filled in. Save is on again.

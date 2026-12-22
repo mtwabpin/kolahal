@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:21]
+// LAST_UPDATED: [2026-12-22 Tue 21:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reference
 
@@ -22,7 +22,8 @@ import java.time.ZoneId
  *   draw them. Device tests (ReferenceCardsTest, ReferenceLinesTest) run both codes and check that
  *   they make this card and these lines.
  * - The website's pictures come from the Lua code (DocsExamples, WidgetGalleryTest, LogGalleryTest).
- * - The picture example and the picture line aren't here: drawing them would fetch the picture.
+ * - A picture example's card has its `alt` words where the picture goes: the reference fetches nothing.
+ *   The picture line of the log isn't here: drawing it would fetch the picture.
  */
 internal object ReferenceExamples {
     class Widget(
@@ -68,7 +69,7 @@ internal object ReferenceExamples {
      * languages, and ReferenceCardsTest runs it as it runs the guide's. [Widget.of] names the example
      * it varies; every name is unique among all the examples. The guide has only some of them, so
      * ReferenceExamplesTest doesn't look for them there. It checks that the examples and variants
-     * together show each kind, each style and each field that changes what a card draws.
+     * together show each kind, each style and each field a script writes.
      */
     val variants: List<Widget> = ReferenceExamplesVariants.variants
 

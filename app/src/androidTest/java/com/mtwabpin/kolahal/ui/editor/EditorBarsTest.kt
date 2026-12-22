@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:52]
+// LAST_UPDATED: [2026-12-22 Tue 21:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
@@ -326,7 +326,8 @@ class EditorBarsTest {
         openReference()
         compose.onNodeWithText("Lua").assertExists()
         list().performScrollToNode(hasText("log(title, body?, ctx?) -> line"))
-        compose.onNodeWithText("log(title, body?, ctx?) -> line").performClick()
+        // Its signature: the entry's middle is its example, which a tap puts in instead.
+        compose.onNodeWithText("log(title, body?, ctx?) -> line", useUnmergedTree = true).performClick()
         referenceClosed()
         assertEquals("apple pie\nlog(banana apple\nApple cider", text())
     }
@@ -341,7 +342,7 @@ class EditorBarsTest {
         cursorAt(10)
         openReference()
         list().performScrollToNode(hasText("log(title, body?, ctx?) -> line"))
-        val row = compose.onNodeWithText("log(title, body?, ctx?) -> line")
+        val row = compose.onNodeWithText("log(title, body?, ctx?) -> line", useUnmergedTree = true)
         compose.mainClock.autoAdvance = false
         try {
             row.performClick()
@@ -424,7 +425,7 @@ class EditorBarsTest {
         compose.onNodeWithTag("namespace store").performClick()
         compose.onNodeWithTag("namespace store").assertIsSelected()
         compose.onNodeWithText("Persistent", substring = true).assertExists()
-        compose.onNodeWithText("store.get", substring = true).assertExists()
+        compose.onNodeWithText("store.get(key)", substring = true).assertExists()
         compose.onNodeWithText("log(title, body?, ctx?) -> line").assertDoesNotExist()
         compose.onNodeWithText("http.get", substring = true).assertDoesNotExist()
         compose.onNodeWithTag("namespaces").performScrollToNode(hasTestTag("namespace All"))
@@ -638,8 +639,9 @@ class EditorBarsTest {
         openReference()
         compose.onNodeWithTag("reference-search").performTextInput("store")
         compose.waitForText("FUNCTIONS · ", substring = true)
-        compose.onNodeWithText("WIDGETS · ", substring = true).assertExists()
         compose.onNodeWithTag("tab Functions").assertDoesNotExist()
+        // The functions found come first, each with its example.
+        compose.onNodeWithTag("reference-results").performScrollToNode(hasText("WIDGETS · ", substring = true))
         compose.onNodeWithTag("reference-results")
             .performScrollToNode(hasTestTag("widget-row toggles-2"))
         compose.onNodeWithTag("widget-row toggles-2").performClick()
@@ -662,7 +664,7 @@ class EditorBarsTest {
         openReference()
         compose.onNodeWithTag("reference-search").performTextInput("store.set")
         compose.waitForText("FUNCTIONS · 1")
-        compose.onNodeWithText("store.set(key, value)").performClick()
+        compose.onNodeWithText("store.set(key, value)", useUnmergedTree = true).performClick()
         referenceClosed()
         assertEquals("apple pie\nstore.set(banana apple\nApple cider", text())
     }

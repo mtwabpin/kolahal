@@ -1,8 +1,9 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:04]
+// LAST_UPDATED: [2026-12-22 Tue 21:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reference
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -63,6 +64,7 @@ import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.SearchWords
 import com.mtwabpin.kolahal.script.ApiDoc
 import com.mtwabpin.kolahal.script.ApiDocs
+import com.mtwabpin.kolahal.script.ApiExamples
 import com.mtwabpin.kolahal.ui.NoMatchNote
 import com.mtwabpin.kolahal.ui.SearchField
 import com.mtwabpin.kolahal.ui.editor.EditorLogic
@@ -252,7 +254,9 @@ internal fun ReferencePage(
                                 { ref.namespace = it },
                                 state,
                                 bottom,
-                                onPick
+                                copying,
+                                onPick,
+                                onExample
                             )
 
                             RefTab.DIRECTIVES -> RefList(state, bottom) {
@@ -376,7 +380,9 @@ private fun FunctionsTab(
     onNamespace: (String?) -> Unit,
     state: LazyListState,
     bottom: Dp,
+    copying: Boolean,
     onPick: (ApiDoc) -> Unit,
+    onExample: (String) -> Unit,
 ) {
     val groups = remember(lang) { ReferenceSearch.groups(lang) }
     val shown = if (namespace == null) groups else groups.filter { it.name == namespace }
@@ -413,10 +419,13 @@ private fun FunctionsTab(
             }
         }
         RefList(state, bottom) {
+            if (namespace == null) item {
+                TabHint(if (copying) "Tap a function to copy its name. Tap an example to copy it." else "Tap a function to insert its name. Tap an example to insert it.")
+            }
             shown.forEach { g ->
                 // No keys: a key would keep the list at the same group when the chips change it.
                 item { GroupHead(g, onPick) }
-                items(g.entries) { EntryRow(it, emptyList(), onPick) }
+                items(g.entries) { EntryRow(it, lang, emptyList(), onPick, onExample) }
             }
         }
     }
@@ -447,11 +456,20 @@ private fun GroupHead(g: ReferenceSearch.Group, onPick: (ApiDoc) -> Unit) {
 }
 
 /**
- * An API entry: its signature and its line, with [words] marked. A `fmt` function also shows what
- * it makes, as the log draws it. A tap anywhere on it, the sample too, gives it to [onPick].
+ * An API entry: its signature and its line, with [words] marked, and its example in [lang]
+ * ([ApiExamples]). A `fmt` function has its sample's code there, and under it the line that makes,
+ * as the log draws it. A tap on the example gives its code to [onExample]; a tap anywhere else, the
+ * drawn line too, gives the entry to [onPick].
  */
 @Composable
-private fun EntryRow(d: ApiDoc, words: List<String>, onPick: (ApiDoc) -> Unit) {
+private fun EntryRow(
+    d: ApiDoc,
+    lang: ScriptLang,
+    words: List<String>,
+    onPick: (ApiDoc) -> Unit,
+    onExample: (String) -> Unit,
+) {
+    val sample = ReferenceExamples.fmtSample(d.name)
     Column(
         Modifier
             .fillMaxWidth()
@@ -465,9 +483,12 @@ private fun EntryRow(d: ApiDoc, words: List<String>, onPick: (ApiDoc) -> Unit) {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        ReferenceExamples.fmtSample(d.name)?.let { sample ->
+        (sample?.code(lang) ?: ApiExamples.of(d.name, lang))?.let { code ->
+            ExampleCode(code, Modifier.testTag("api-example ${d.name}"), onExample)
+        }
+        sample?.let {
             LinesPreview(
-                sample,
+                it,
                 Modifier
                     .padding(top = 6.dp)
                     .clip(RoundedCornerShape(8.dp))
@@ -479,7 +500,29 @@ private fun EntryRow(d: ApiDoc, words: List<String>, onPick: (ApiDoc) -> Unit) {
     RowDivider()
 }
 
-/** A directive: its comment line and what it does, with [words] marked. A tap gives the line to [onDirective]. */
+/** An entry's example on a surface of its own, its long lines wrapped. A tap gives [code] to [onExample]. */
+@Composable
+private fun ExampleCode(code: String, modifier: Modifier, onExample: (String) -> Unit) {
+    Box(
+        Modifier
+            .padding(top = 8.dp)
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .clickable(onClickLabel = "${LocalTapVerb.current} the example") { onExample(code) }
+            .then(modifier)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Text(code, style = codeStyle().copy(fontSize = 12.sp, lineHeight = 18.sp))
+    }
+}
+
+/**
+ * A directive: its comment line and what it does, with [words] marked, and the line as a plugin
+ * has it when that says more. A tap gives the line to [onDirective].
+ */
 @Composable
 private fun DirectiveRow(
     d: ApiDocs.Directive,
@@ -500,6 +543,12 @@ private fun DirectiveRow(
             marked(d.doc, words),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        // A line without arguments is its own example.
+        if (d.args.isNotEmpty()) Text(
+            "$comment ${d.example}",
+            style = codeStyle().copy(fontSize = 12.sp, lineHeight = 18.sp),
+            modifier = Modifier.padding(top = 4.dp),
         )
     }
     RowDivider()
@@ -687,7 +736,7 @@ private fun ResultsHead(tab: RefTab, count: Int) {
 /**
  * What the search found ([found]), by tab, each group under its name and count, with [words] marked.
  * A tap does what it does in the tab: it puts an entry, a directive or an icon in, or opens an
- * example ([onWidget], [onLog]). [tty]: the log examples' lines are on the grid.
+ * example ([onWidget], [onLog]). [onForm] also gets the code of an entry's example. [tty]: the log examples' lines are on the grid.
  */
 @Composable
 private fun Results(
@@ -714,7 +763,7 @@ private fun Results(
         if (found.count == 0) item { NoMatchNote("Nothing found") }
         if (found.functions.isNotEmpty()) {
             item { ResultsHead(RefTab.FUNCTIONS, found.functions.size) }
-            items(found.functions) { EntryRow(it, words, onPick) }
+            items(found.functions) { EntryRow(it, lang, words, onPick, onForm) }
         }
         if (found.directives.isNotEmpty()) {
             item { ResultsHead(RefTab.DIRECTIVES, found.directives.size) }

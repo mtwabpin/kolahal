@@ -513,7 +513,9 @@ Add `@command` in a comment, and the plugin becomes a terminal command with the 
 -- @desc Current weather: weather [city]
 -- @usage [<city>]
 local city = argline ~= "" and argline or "London"
-return (http.get("https://wttr.in/" .. city .. "?format=3").body:gsub("%s+$", ""))
+local r = http.get("https://wttr.in/" .. city .. "?format=3")
+if not r.ok then error("HTTP " .. r.status) end
+log((r.body:gsub("%s+$", "")))
 ```
 
 ```sh
@@ -556,7 +558,7 @@ event. Some events add [more details](/scripting/api/#event).
 -- @on charger
 -- @on unplug
 local b = device.battery()
-status((b.charging and "charging " or "on battery ") .. tostring(b.level) .. "%")
+status((b.charging and "charging " or "on battery ") .. (b.level or "?") .. "%")
 ```
 
 ### Notifications from some apps
@@ -874,7 +876,9 @@ with an `@secret` line, and you set the value on the phone:
 -- @secret OWM_KEY api.openweathermap.org Your OpenWeather API key
 local key = secrets.get("OWM_KEY")
 if not key then return "set OWM_KEY in the plugin's sheet" end
-local r = http.get("https://api.openweathermap.org/data/2.5/weather?q=Tokyo&appid=" .. key)
+local r = http.get("https://api.openweathermap.org/data/2.5/weather?q=Tokyo&units=metric&appid=" .. key)
+if not r.ok then error("HTTP " .. r.status) end
+log("Tokyo", json.decode(r.body).main.temp .. "°C")
 ```
 
 The `@secret` line gives:
@@ -929,6 +933,8 @@ them.
 -- @option city London The city to show
 -- @option units metric|imperial Units for temperatures
 local r = http.get("https://wttr.in/" .. options.city .. "?format=3&" .. (options.units == "metric" and "m" or "u"))
+if not r.ok then error("HTTP " .. r.status) end
+log((r.body:gsub("%s+$", "")))
 ```
 
 The `@option` line gives:

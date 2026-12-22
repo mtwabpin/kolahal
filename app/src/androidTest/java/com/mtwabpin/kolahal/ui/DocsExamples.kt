@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-28 Sat 00:44]
+// LAST_UPDATED: [2026-12-22 Tue 21:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -21,7 +21,7 @@ import kotlinx.coroutines.runBlocking
 /**
  * The examples of the scripting guide (site/src/content/docs/scripting/api.mdx) that the website
  * shows as pictures. Each [code] is the guide's Lua code, as it is there: change both together.
- * The widget examples are the editor reference's ([ReferenceExamples]), and the picture example.
+ * The widget examples are the editor reference's ([ReferenceExamples]).
  * [before] is code run first that the guide leaves out, such as a stand-in for the network.
  */
 object DocsExamples {
@@ -44,12 +44,41 @@ object DocsExamples {
     /** The xkcd link of the log example's picture line. The gallery puts a drawing there. */
     const val COMIC = "https://imgs.xkcd.com/comics/exploits_of_a_mom.png"
 
+    /** What the picture example's address answers with. */
+    private const val TODAY =
+        """{"url":"$PICTURE","description":"Hills at sunrise","title":"Sunrise over the ghats","page":"https://example.com/pictures/1432"}"""
+
+    /** What xkcd.com answers with, as far as the example of a whole picture reads it. */
+    private const val LATEST =
+        """{"num":327,"img":"$COMIC","alt":"A phone call from the school","safe_title":"Exploits of a Mom"}"""
+
     /**
      * What an example needs before its code, to run here: Do Not Disturb on, five glasses of water so
-     * far, some reminders on, the porch light on.
+     * far, some reminders on, the porch light on, a stand-in for the network, the battery and the calendar.
      */
     val luaBefore = mapOf(
-        "toggles" to "device = { dnd = function() return \"priority\" end, setDnd = function() end }\n",
+        "toggles" to "device = { dnd = function() return \"priority\" end, setDnd = function() end }; store.set(\"rain\", \"on\")\n",
+        "counter" to "store.set(os.date(\"%Y-%m-%d\"), \"5\")\n",
+        "counter-plain" to "store.set(\"rows\", \"34\")\n",
+        "buttons-1" to "store.set(os.date(\"%Y-%m-%d\"), \"2\")\n",
+        "list-checks" to "store.set(\"stretch\", os.date(\"%Y-%m-%d\")); store.set(\"read\", os.date(\"%Y-%m-%d\"))\n",
+        "tiles-points" to "store.set(\"Asha\", \"12\"); store.set(\"Lee\", \"9\"); store.set(\"Mira\", \"14\")\n",
+        "steps-live" to "device = { battery = function() return { level = 68, charging = false } end }\n",
+        "image" to "http = { cached = function() return { ok = true, status = 200, body = [[$TODAY]] } end }\n",
+        "image-whole" to "http = { cached = function() return { ok = true, status = 200, body = [[$LATEST]] } end }\n",
+        "agenda-calendar" to """
+            do
+              local t = os.date("*t")
+              local function at(day, hour)
+                return os.time({ year = t.year, month = t.month, day = t.day + day, hour = hour })
+              end
+              calendar = { events = function() return {
+                { id = 1, title = "Team lunch", starts = at(1, 13), ends = at(1, 14), allDay = false },
+                { id = 2, title = "Mira's birthday", starts = at(2, 0), ends = at(3, 0), allDay = true },
+                { id = 3, title = "Call with Lee", starts = at(2, 18), ends = at(2, 19), allDay = false },
+              } end }
+            end
+        """.trimIndent() + "\n",
         "water" to "store.set(os.date(\"%Y-%m-%d\"), \"5\")\n",
         "toggles-2" to "store.set(\"Morning\", \"on\")\n",
         "toggles-4" to "store.set(\"Morning\", \"on\"); store.set(\"Evening\", \"on\")\n",
@@ -59,7 +88,26 @@ object DocsExamples {
 
     /** [luaBefore] for the JavaScript code. */
     val jsBefore = mapOf(
-        "toggles" to "const device = { dnd: () => \"priority\", setDnd: () => {} };\n",
+        "toggles" to "const device = { dnd: () => \"priority\", setDnd: () => {} }; store.set(\"rain\", \"on\");\n",
+        "counter" to "store.set(new Date().toDateString(), \"5\");\n",
+        "counter-plain" to "store.set(\"rows\", \"34\");\n",
+        "buttons-1" to "store.set(new Date().toDateString(), \"2\");\n",
+        "list-checks" to "store.set(\"stretch\", new Date().toDateString()); store.set(\"read\", new Date().toDateString());\n",
+        "tiles-points" to "store.set(\"Asha\", \"12\"); store.set(\"Lee\", \"9\"); store.set(\"Mira\", \"14\");\n",
+        "steps-live" to "const device = { battery: () => ({ level: 68, charging: false }) };\n",
+        "image" to "const http = { cached: async () => ({ ok: true, status: 200, body: '$TODAY' }) };\n",
+        "image-whole" to "const http = { cached: async () => ({ ok: true, status: 200, body: '$LATEST' }) };\n",
+        "agenda-calendar" to """
+            const calendar = { events: () => {
+              const t = new Date();
+              const at = (day, hour) => new Date(t.getFullYear(), t.getMonth(), t.getDate() + day, hour).getTime() / 1000;
+              return [
+                { id: 1, title: "Team lunch", starts: at(1, 13), ends: at(1, 14), allDay: false },
+                { id: 2, title: "Mira's birthday", starts: at(2, 0), ends: at(3, 0), allDay: true },
+                { id: 3, title: "Call with Lee", starts: at(2, 18), ends: at(2, 19), allDay: false },
+              ];
+            } };
+        """.trimIndent() + "\n",
         "water" to "{ const d0 = new Date(); store.set(d0.getFullYear() + \"-\" + (d0.getMonth() + 1) + \"-\" + d0.getDate(), \"5\"); }\n",
         "toggles-2" to "store.set(\"Morning\", \"on\");\n",
         "toggles-4" to "store.set(\"Morning\", \"on\"); store.set(\"Evening\", \"on\");\n",
@@ -70,10 +118,7 @@ object DocsExamples {
     /** The options an example's code reads. */
     val optionsOf = mapOf("water" to mapOf("goal" to "8"))
 
-    /**
-     * The widget examples: the editor reference's ([ReferenceExamples]), with their Lua code, and
-     * the picture example, which the reference leaves out because drawing it fetches.
-     */
+    /** The widget examples: the editor reference's ([ReferenceExamples]), with their Lua code. */
     val widgets: List<Widget> = ReferenceExamples.widgets.map { ex ->
         Widget(
             ex.name,
@@ -84,25 +129,7 @@ object DocsExamples {
             before = luaBefore[ex.name].orEmpty(),
             options = optionsOf[ex.name].orEmpty()
         )
-    } + listOf(
-        Widget(
-            "image", WidgetKind.IMAGE, WidgetSize.S4X2, "Picture of the day",
-            """
-            local res = http.cached("https://example.com/today.json", 3600)
-            local today = json.decode(res.body)
-            widget.show{
-              kind = "image",
-              image = today.url,                 -- "https://example.com/pictures/1432.jpg"
-              alt = today.description,           -- "Hills at sunrise"
-              caption = today.title,
-              tap = { url = today.page, label = "open the page" },
-            }
-            """,
-            before = "http = { cached = function() return { ok = true, status = 200, body = [[" +
-                    """{"url":"$PICTURE","description":"Hills at sunrise","title":"Sunrise over the ghats","page":"https://example.com/pictures/1432"}""" +
-                    "]] } end }\n",
-        ),
-    )
+    }
 
     /** The rest of the guide's first log example. */
     private val LOG_REST = """

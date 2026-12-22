@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:57]
+// LAST_UPDATED: [2026-12-22 Tue 21:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reference
 
@@ -108,7 +108,7 @@ import kotlin.math.min
  *
  * A card or a line here takes no touch ([Untouchable]), and TalkBack reads it as one description,
  * with none of its buttons or rows. So it runs nothing, opens no link, and fetches nothing
- * ([LocalWidgetsShown] is false, and the picture example isn't here).
+ * ([LocalWidgetsShown] is false: a picture's card has its `alt` words in the picture's place).
  */
 
 /** The size of a card's picture in its row, in dp. */

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 17:58]
+// LAST_UPDATED: [2026-12-22 Tue 21:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reference
 
@@ -84,15 +84,36 @@ internal object ReferenceExamplesWidgets {
               title = "Reading list",
               items = {
                 {
-                  title = "Kolahal's guide",
-                  trailing = "docs",
+                  title = "How tides work",
+                  detail = "Sea Notes",
+                  trailing = "6 min",
                   tap = {
-                    url = "https://mtwabpin.github.io/kolahal/",
+                    url = "https://example.com/tides",
                   },
                 },
                 {
-                  title = "No link here",
-                  detail = "A row needs only its title",
+                  title = "A better bread crust",
+                  detail = "Home Baking",
+                  trailing = "4 min",
+                  tap = {
+                    url = "https://example.com/bread",
+                  },
+                },
+                {
+                  title = "The night sky this month",
+                  detail = "Sky Watch",
+                  trailing = "9 min",
+                  tap = {
+                    url = "https://example.com/sky",
+                  },
+                },
+                {
+                  title = "Planning a small garden",
+                  detail = "Green Corner",
+                  trailing = "12 min",
+                  tap = {
+                    url = "https://example.com/garden",
+                  },
                 },
               },
               empty = "Nothing to read",
@@ -104,30 +125,55 @@ internal object ReferenceExamplesWidgets {
               title: "Reading list",
               items: [
                 {
-                  title: "Kolahal's guide",
-                  trailing: "docs",
+                  title: "How tides work",
+                  detail: "Sea Notes",
+                  trailing: "6 min",
                   tap: {
-                    url: "https://mtwabpin.github.io/kolahal/",
+                    url: "https://example.com/tides",
                   },
                 },
                 {
-                  title: "No link here",
-                  detail: "A row needs only its title",
+                  title: "A better bread crust",
+                  detail: "Home Baking",
+                  trailing: "4 min",
+                  tap: {
+                    url: "https://example.com/bread",
+                  },
+                },
+                {
+                  title: "The night sky this month",
+                  detail: "Sky Watch",
+                  trailing: "9 min",
+                  tap: {
+                    url: "https://example.com/sky",
+                  },
+                },
+                {
+                  title: "Planning a small garden",
+                  detail: "Green Corner",
+                  trailing: "12 min",
+                  tap: {
+                    url: "https://example.com/garden",
+                  },
                 },
               ],
               empty: "Nothing to read",
             });
             """,
         ) { _, _ ->
+            fun row(title: String, detail: String, trailing: String, page: String) = WidgetSpec.Row(
+                title,
+                detail = detail,
+                trailing = trailing,
+                tap = WidgetTap(url = "https://example.com/$page")
+            )
             WidgetSpec.Rows(
                 WidgetBase(title = "Reading list"),
                 listOf(
-                    WidgetSpec.Row(
-                        "Kolahal's guide",
-                        trailing = "docs",
-                        tap = WidgetTap(url = "https://mtwabpin.github.io/kolahal/")
-                    ),
-                    WidgetSpec.Row("No link here", detail = "A row needs only its title"),
+                    row("How tides work", "Sea Notes", "6 min", "tides"),
+                    row("A better bread crust", "Home Baking", "4 min", "bread"),
+                    row("The night sky this month", "Sky Watch", "9 min", "sky"),
+                    row("Planning a small garden", "Green Corner", "12 min", "garden"),
                 ),
                 empty = "Nothing to read",
             )
@@ -238,12 +284,28 @@ internal object ReferenceExamplesWidgets {
         Widget(
             "buttons", WidgetKind.BUTTONS, WidgetSize.S4X1, "Buttons",
             lua = """
+            -- A work timer: Start keeps the time, and
+            -- Stop logs how long it ran.
+            local started = tonumber(store.get("started"))
+            if args[1] == "start" and not started then
+              started = os.time()
+              store.set("started", tostring(started))
+            elseif args[1] == "stop" and started then
+              log(
+                "Time worked",
+                fmt.duration(os.time() - started)
+              )
+              started = nil
+              store.set("started", nil)
+            end
+
             widget.show{
               kind = "buttons",
               items = {
                 {
                   label = "Start",
                   icon = "play",
+                  value = started and "Running" or nil,
                   tap = { args = "start" },
                 },
                 {
@@ -262,12 +324,29 @@ internal object ReferenceExamplesWidgets {
             }
             """,
             js = """
+            // A work timer: Start keeps the time, and
+            // Stop logs how long it ran.
+            const now = Math.floor(Date.now() / 1000);
+            let started = Number(store.get("started"));
+            if (args[0] === "start" && !started) {
+              started = now;
+              store.set("started", String(started));
+            } else if (args[0] === "stop" && started) {
+              log(
+                "Time worked",
+                fmt.duration(now - started),
+              );
+              started = 0;
+              store.set("started", null);
+            }
+
             widget.show({
               kind: "buttons",
               items: [
                 {
                   label: "Start",
                   icon: "play",
+                  value: started ? "Running" : null,
                   tap: { args: "start" },
                 },
                 {
@@ -303,13 +382,22 @@ internal object ReferenceExamplesWidgets {
         Widget(
             "toggles", WidgetKind.TOGGLES, WidgetSize.S4X1, "Toggles",
             lua = """
-            -- The plugin needs @uses dnd.
-            if event and event.name == "action"
-                and args[1] == "dnd" then
-              device.setDnd(
-                device.dnd() == "off" and "on"
-                  or "off"
-              )
+            -- The plugin needs @uses dnd. The other two
+            -- switches are its own, kept in its store.
+            if event and event.name == "action" then
+              local key = args[1]
+              if key == "dnd" then
+                device.setDnd(
+                  device.dnd() == "off" and "on"
+                    or "off"
+                )
+              else
+                store.set(
+                  key,
+                  store.get(key) == "on" and "off"
+                    or "on"
+                )
+              end
             end
 
             widget.show{
@@ -320,18 +408,38 @@ internal object ReferenceExamplesWidgets {
                   on = device.dnd() ~= "off",
                   tap = { args = "dnd" },
                 },
+                {
+                  label = "Rain alerts",
+                  on = store.get("rain") == "on",
+                  tap = { args = "rain" },
+                },
+                {
+                  label = "Daily summary",
+                  on = store.get("summary") == "on",
+                  tap = { args = "summary" },
+                },
               },
             }
             """,
             js = """
-            // The plugin needs @uses dnd.
-            if (event && event.name === "action"
-                && args[0] === "dnd") {
-              device.setDnd(
-                device.dnd() === "off"
-                  ? "on"
-                  : "off",
-              );
+            // The plugin needs @uses dnd. The other two
+            // switches are its own, kept in its store.
+            if (event && event.name === "action") {
+              const key = args[0];
+              if (key === "dnd") {
+                device.setDnd(
+                  device.dnd() === "off"
+                    ? "on"
+                    : "off",
+                );
+              } else {
+                store.set(
+                  key,
+                  store.get(key) === "on"
+                    ? "off"
+                    : "on",
+                );
+              }
             }
 
             widget.show({
@@ -342,19 +450,27 @@ internal object ReferenceExamplesWidgets {
                   on: device.dnd() !== "off",
                   tap: { args: "dnd" },
                 },
+                {
+                  label: "Rain alerts",
+                  on: store.get("rain") === "on",
+                  tap: { args: "rain" },
+                },
+                {
+                  label: "Daily summary",
+                  on: store.get("summary") === "on",
+                  tap: { args: "summary" },
+                },
               ],
             });
             """,
         ) { _, _ ->
-            // A switch counts as old after a minute when the code gives no staleAfter.
+            // Rain alerts is on, Daily summary off. A switch counts as old after a minute when the code gives no staleAfter.
             WidgetSpec.Toggles(
                 WidgetBase(staleAfter = 60),
                 listOf(
-                    WidgetSpec.Toggle(
-                        "Do Not Disturb",
-                        on = true,
-                        tap = WidgetTap(args = "dnd")
-                    )
+                    WidgetSpec.Toggle("Do Not Disturb", on = true, tap = WidgetTap(args = "dnd")),
+                    WidgetSpec.Toggle("Rain alerts", on = true, tap = WidgetTap(args = "rain")),
+                    WidgetSpec.Toggle("Daily summary", on = false, tap = WidgetTap(args = "summary")),
                 )
             )
         },
@@ -398,18 +514,17 @@ internal object ReferenceExamplesWidgets {
             "agenda", WidgetKind.AGENDA, WidgetSize.S4X2, "Agenda",
             lua = """
             local t = os.date("*t")
-            local lunch = os.time({
-              year = t.year,
-              month = t.month,
-              day = t.day + 1,
-              hour = 13,
-            })
-            local trip = os.time({
-              year = t.year,
-              month = t.month,
-              day = t.day + 2,
-              hour = 0,
-            })
+
+            -- A time on the day `day` days from today.
+            local function at(day, hour, min)
+              return os.time({
+                year = t.year,
+                month = t.month,
+                day = t.day + day,
+                hour = hour,
+                min = min,
+              })
+            end
 
             widget.show{
               kind = "agenda",
@@ -418,33 +533,47 @@ internal object ReferenceExamplesWidgets {
               empty = "Nothing planned",
               events = {
                 {
+                  title = "Dentist",
+                  starts = at(1, 9, 30),
+                  ends = at(1, 10, 15),
+                  where = "Main Street",
+                },
+                {
                   title = "Lunch with Asha",
-                  starts = lunch,
-                  ends = lunch + 3600,
+                  starts = at(1, 13),
+                  ends = at(1, 14),
                   where = "Cafe Goodluck",
+                  tap = {
+                    url = "https://example.com/cafe",
+                    label = "open the menu",
+                  },
                 },
                 {
                   title = "Goa trip",
-                  starts = trip,
+                  starts = at(2, 0),
                   allDay = true,
                   color = "good",
+                },
+                {
+                  title = "Train to Goa",
+                  starts = at(2, 8, 15),
+                  where = "Platform 4",
                 },
               },
             }
             """,
             js = """
             const t = new Date();
-            const lunch = new Date(
-              t.getFullYear(),
-              t.getMonth(),
-              t.getDate() + 1,
-              13,
-            ).getTime() / 1000;
-            const trip = new Date(
-              t.getFullYear(),
-              t.getMonth(),
-              t.getDate() + 2,
-            ).getTime() / 1000;
+
+            // A time on the day `day` days from today.
+            const at = (day, hour, min = 0) =>
+              new Date(
+                t.getFullYear(),
+                t.getMonth(),
+                t.getDate() + day,
+                hour,
+                min,
+              ).getTime() / 1000;
 
             widget.show({
               kind: "agenda",
@@ -453,37 +582,114 @@ internal object ReferenceExamplesWidgets {
               empty: "Nothing planned",
               events: [
                 {
+                  title: "Dentist",
+                  starts: at(1, 9, 30),
+                  ends: at(1, 10, 15),
+                  where: "Main Street",
+                },
+                {
                   title: "Lunch with Asha",
-                  starts: lunch,
-                  ends: lunch + 3600,
+                  starts: at(1, 13),
+                  ends: at(1, 14),
                   where: "Cafe Goodluck",
+                  tap: {
+                    url: "https://example.com/cafe",
+                    label: "open the menu",
+                  },
                 },
                 {
                   title: "Goa trip",
-                  starts: trip,
+                  starts: at(2, 0),
                   allDay: true,
                   color: "good",
+                },
+                {
+                  title: "Train to Goa",
+                  starts: at(2, 8, 15),
+                  where: "Platform 4",
                 },
               ],
             });
             """,
         ) { now, zone ->
             val today = java.time.Instant.ofEpochSecond(now).atZone(zone).toLocalDate()
-            val lunch = today.plusDays(1).atTime(13, 0).atZone(zone).toEpochSecond()
-            val trip = today.plusDays(2).atStartOfDay(zone).toEpochSecond()
+            fun at(day: Long, hour: Int, min: Int = 0) =
+                today.plusDays(day).atTime(hour, min).atZone(zone).toEpochSecond()
             WidgetSpec.Agenda(
                 WidgetBase(title = "Plans"),
                 listOf(
+                    WidgetSpec.Event("Dentist", at(1, 9, 30), ends = at(1, 10, 15), where = "Main Street"),
                     WidgetSpec.Event(
                         "Lunch with Asha",
-                        lunch,
-                        ends = lunch + 3600,
-                        where = "Cafe Goodluck"
+                        at(1, 13),
+                        ends = at(1, 14),
+                        where = "Cafe Goodluck",
+                        tap = WidgetTap(url = "https://example.com/cafe", label = "open the menu")
                     ),
-                    WidgetSpec.Event("Goa trip", trip, allDay = true, color = ColorRole.GOOD),
+                    WidgetSpec.Event("Goa trip", at(2, 0), allDay = true, color = ColorRole.GOOD),
+                    WidgetSpec.Event("Train to Goa", at(2, 8, 15), where = "Platform 4"),
                 ),
                 days = 3,
                 empty = "Nothing planned",
+            )
+        },
+        Widget(
+            "image", WidgetKind.IMAGE, WidgetSize.S4X2, "Picture of the day",
+            lua = """
+            -- The address answers with the picture of
+            -- the day: its url, title, description and
+            -- page.
+            local res = http.cached(
+              "https://example.com/today.json",
+              3600
+            )
+            if not res.ok then
+              error("HTTP " .. res.status)
+            end
+            local today = json.decode(res.body)
+
+            widget.show{
+              kind = "image",
+              image = today.url,
+              alt = today.description,
+              caption = today.title,
+              tap = {
+                url = today.page,
+                label = "open the page",
+              },
+            }
+            """,
+            js = """
+            // The address answers with the picture of
+            // the day: its url, title, description and
+            // page.
+            const res = await http.cached(
+              "https://example.com/today.json",
+              3600,
+            );
+            if (!res.ok) {
+              throw new Error("HTTP " + res.status);
+            }
+            const today = JSON.parse(res.body);
+
+            widget.show({
+              kind: "image",
+              image: today.url,
+              alt: today.description,
+              caption: today.title,
+              tap: {
+                url: today.page,
+                label: "open the page",
+              },
+            });
+            """,
+        ) { _, _ ->
+            // The reference fetches nothing: the card says its alt words where the picture goes.
+            WidgetSpec.Image(
+                WidgetBase(tap = WidgetTap(url = "https://example.com/pictures/1432", label = "open the page")),
+                image = "https://example.com/pictures/1432.jpg",
+                alt = "Hills at sunrise",
+                caption = "Sunrise over the ghats",
             )
         },
         Widget(
@@ -560,6 +766,7 @@ internal object ReferenceExamplesWidgets {
               kind = "sky",
               title = "Lisbon",
               color = "warn",
+              staleAfter = 86400,
               rises = today(7, 38),
               sets = today(17, 20),
             }
@@ -578,6 +785,7 @@ internal object ReferenceExamplesWidgets {
               kind: "sky",
               title: "Lisbon",
               color: "warn",
+              staleAfter: 86400,
               rises: today(7, 38),
               sets: today(17, 20),
             });
@@ -585,7 +793,7 @@ internal object ReferenceExamplesWidgets {
         ) { now, zone ->
             val today = java.time.Instant.ofEpochSecond(now).atZone(zone).toLocalDate()
             WidgetSpec.Sky(
-                WidgetBase(title = "Lisbon", color = ColorRole.WARN),
+                WidgetBase(title = "Lisbon", color = ColorRole.WARN, staleAfter = 86400),
                 rises = today.atTime(7, 38).atZone(zone).toEpochSecond(),
                 sets = today.atTime(17, 20).atZone(zone).toEpochSecond(),
             )
@@ -611,8 +819,8 @@ internal object ReferenceExamplesWidgets {
                   icon = "wind",
                   color = "warn",
                   tap = {
-                    args = "air",
-                    label = "read the air again",
+                    url = "https://example.com/air",
+                    label = "open the air's history",
                   },
                 },
                 {
@@ -651,8 +859,8 @@ internal object ReferenceExamplesWidgets {
                   icon: "wind",
                   color: "warn",
                   tap: {
-                    args: "air",
-                    label: "read the air again",
+                    url: "https://example.com/air",
+                    label: "open the air's history",
                   },
                 },
                 {
@@ -683,7 +891,7 @@ internal object ReferenceExamplesWidgets {
                         unit = "ppm",
                         icon = "wind",
                         color = ColorRole.WARN,
-                        tap = WidgetTap(args = "air", label = "read the air again")
+                        tap = WidgetTap(url = "https://example.com/air", label = "open the air's history")
                     ),
                     WidgetSpec.Tile("Humidity", "48", unit = "%", icon = "drop", color = ColorRole.LINK),
                     WidgetSpec.Tile("Power", "340", unit = "W", icon = "bolt", trend = "down"),
@@ -1012,10 +1220,14 @@ internal object ReferenceExamplesWidgets {
         Widget(
             "counter", WidgetKind.COUNTER, WidgetSize.S2X2, "Counter",
             lua = """
-            local n = tonumber(store.get("glasses")) or 5
+            -- After the taps the plugin runs once, with
+            -- "set" and the new number. Each day starts
+            -- at 0.
+            local today = os.date("%Y-%m-%d")
+            local n = tonumber(store.get(today)) or 0
             if args[1] == "set" then
               n = tonumber(args[2]) or n
-              store.set("glasses", tostring(n))
+              store.set(today, tostring(n))
             end
 
             widget.show{
@@ -1032,10 +1244,14 @@ internal object ReferenceExamplesWidgets {
             }
             """,
             js = """
-            let n = Number(store.get("glasses") ?? 5);
+            // After the taps the plugin runs once, with
+            // "set" and the new number. Each day starts
+            // at 0.
+            const today = new Date().toDateString();
+            let n = Number(store.get(today));
             if (args[0] === "set") {
               n = Number(args[1]);
-              store.set("glasses", String(n));
+              store.set(today, String(n));
             }
 
             widget.show({
@@ -1211,6 +1427,13 @@ internal object ReferenceExamplesWidgets {
         Widget(
             "deck", WidgetKind.DECK, WidgetSize.S4X1, "Deck",
             lua = """
+            -- The second card's button runs this plugin
+            -- with "done".
+            if args[1] == "done" then
+              store.set("dentist", "done")
+            end
+            local done = store.get("dentist") == "done"
+
             widget.show{
               kind = "deck",
               title = "Your day",
@@ -1223,14 +1446,14 @@ internal object ReferenceExamplesWidgets {
                 {
                   icon = "check",
                   title = "Book the dentist",
-                  text = "Due today",
-                  button = {
+                  text = done and "Done" or "Due today",
+                  button = not done and {
                     icon = "check",
                     tap = {
-                      args = "done 12",
+                      args = "done",
                       label = "Mark as done",
                     },
-                  },
+                  } or nil,
                 },
                 {
                   icon = "feed",
@@ -1249,6 +1472,13 @@ internal object ReferenceExamplesWidgets {
             }
             """,
             js = """
+            // The second card's button runs this plugin
+            // with "done".
+            if (args[0] === "done") {
+              store.set("dentist", "done");
+            }
+            const done = store.get("dentist") === "done";
+
             widget.show({
               kind: "deck",
               title: "Your day",
@@ -1261,11 +1491,11 @@ internal object ReferenceExamplesWidgets {
                 {
                   icon: "check",
                   title: "Book the dentist",
-                  text: "Due today",
-                  button: {
+                  text: done ? "Done" : "Due today",
+                  button: done ? null : {
                     icon: "check",
                     tap: {
-                      args: "done 12",
+                      args: "done",
                       label: "Mark as done",
                     },
                   },
@@ -1295,7 +1525,7 @@ internal object ReferenceExamplesWidgets {
                         "Book the dentist",
                         "Due today",
                         icon = "check",
-                        button = WidgetButton("check", WidgetTap(args = "done 12", label = "Mark as done"))
+                        button = WidgetButton("check", WidgetTap(args = "done", label = "Mark as done"))
                     ),
                     WidgetSpec.DeckCard(
                         "A comet you can see this week",
@@ -1322,6 +1552,18 @@ internal object ReferenceExamplesWidgets {
                   trailing = fmt.strike("520")
                     .. " 480",
                 },
+                {
+                  title = fmt.bold("Electricity"),
+                  detail = "Late by "
+                    .. fmt.color("bad", "1 day"),
+                  trailing = "64",
+                },
+                {
+                  title = fmt.bold("Internet"),
+                  detail = fmt.color("good", "Paid")
+                    .. " on Monday",
+                  trailing = "35",
+                },
               },
             }
             """,
@@ -1338,17 +1580,40 @@ internal object ReferenceExamplesWidgets {
                   trailing: fmt.strike("520")
                     + " 480",
                 },
+                {
+                  title: fmt.bold("Electricity"),
+                  detail: "Late by "
+                    + fmt.color("bad", "1 day"),
+                  trailing: "64",
+                },
+                {
+                  title: fmt.bold("Internet"),
+                  detail: fmt.color("good", "Paid")
+                    + " on Monday",
+                  trailing: "35",
+                },
               ],
             });
             """,
         ) { _, _ ->
+            fun bold(text: String) = StyledText.wrap(StyledText.Style.BOLD, text)
             WidgetSpec.Rows(
                 WidgetBase(title = "Bills"),
                 listOf(
                     WidgetSpec.Row(
-                        StyledText.wrap(StyledText.Style.BOLD, "Rent") + " to Asha",
+                        bold("Rent") + " to Asha",
                         detail = "Due in " + StyledText.color(ColorRole.WARN, "2 days"),
                         trailing = StyledText.wrap(StyledText.Style.STRIKE, "520") + " 480",
+                    ),
+                    WidgetSpec.Row(
+                        bold("Electricity"),
+                        detail = "Late by " + StyledText.color(ColorRole.BAD, "1 day"),
+                        trailing = "64",
+                    ),
+                    WidgetSpec.Row(
+                        bold("Internet"),
+                        detail = StyledText.color(ColorRole.GOOD, "Paid") + " on Monday",
+                        trailing = "35",
                     ),
                 ),
             )
