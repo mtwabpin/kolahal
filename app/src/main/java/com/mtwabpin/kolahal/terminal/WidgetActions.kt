@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 20:18]
+// LAST_UPDATED: [2026-12-22 Tue 13:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -291,9 +291,11 @@ class WidgetActions internal constructor(
                 // The log shows at the tap itself: a tap that waits must not turn home after you left the page.
                 // The plugin's page opens at once, loading; the run fills it. Where no page can open, the
                 // run writes to the log, so home turns to it, as for `page = "log"`.
+                // A third quick tap is dropped, so it opens no page: the page would wait for a run that never comes.
+                val item = "widget:$widget:$args"
                 var opened = false
-                if (turnsToLog(tap) { host.showPluginPageLoading(script, args, ref.id).also { opened = it } }) host.showLog()
-                taps.runOrWait("widget:$widget:$args") {
+                if (turnsToLog(tap) { !taps.takes(item) || host.showPluginPageLoading(script, args, ref.id).also { opened = it } }) host.showLog()
+                taps.runOrWait(item) {
                     host.io {
                         var why: String? = null
                         val s = PluginTaps.startable(scripts, logs, script) { why = it }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-21 Sat 14:05]
+// LAST_UPDATED: [2026-12-22 Tue 13:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -31,6 +31,12 @@ class TapGate(
         if (before != null && t - before < windowMs) return false
         last[item] = t
         return true
+    }
+
+    /** Whether [runOrWait] would take a tap on [item] now, to run it or keep it waiting. False for a third quick tap. */
+    fun takes(item: String): Boolean {
+        val before = last[item]
+        return before == null || now() - before >= windowMs || item !in waiting
     }
 
     /**

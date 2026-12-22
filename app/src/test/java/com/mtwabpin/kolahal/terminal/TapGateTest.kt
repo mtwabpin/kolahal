@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-21 Sat 14:05]
+// LAST_UPDATED: [2026-12-22 Tue 13:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -103,5 +103,21 @@ class TapGateTest {
         assertTrue(gate.allow("pin:cricket"))
         assertTrue(gate.allow("header:todo"))
         assertFalse(gate.allow("pin:aqi"))
+    }
+
+    /** What a tap opens before its run is asked for is opened only when the tap is taken: the first and the second, not a third. */
+    @Test
+    fun takesSaysWhetherATapWillRun() {
+        val item = "widget:counter:add"
+        var runs = 0
+        val taken = List(3) {
+            gate.takes(item).also { gate.runOrWait(item) { runs++ }; clock += 200 }
+        }
+        assertEquals(listOf(true, true, false), taken)
+        assertTrue("another item", gate.takes("widget:counter:reset"))
+        advance(12_000)
+        assertTrue("the waiting tap ran", gate.takes(item))
+        advance(20_000)
+        assertEquals(taken.count { it }, runs)
     }
 }
