@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:48]
+// LAST_UPDATED: [2026-12-22 Tue 13:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.notifications
 
@@ -209,20 +209,18 @@ class KolahalNotificationListener : NotificationListenerService() {
     private fun accept(sbn: StatusBarNotification): Boolean =
         accept(sbn, runCatching { currentRanking }.getOrNull())
 
-    private fun accept(sbn: StatusBarNotification, map: RankingMap?): Boolean {
-        if (sbn.packageName == packageName || sbn.isOngoing) return false
-        // Notifications the app marks secret stay out of the log, the store and scripts.
-        if (sbn.notification.visibility == Notification.VISIBILITY_SECRET) return false
-        val flags = sbn.notification.flags
-        if (flags and (Notification.FLAG_FOREGROUND_SERVICE or Notification.FLAG_GROUP_SUMMARY) != 0) return false
-        // Silent or minimized channels (weather, "syncing", promos) would only add noise.
-        if (map != null && map.getRanking(sbn.key, ranking) &&
-            ranking.importance <= NotificationManager.IMPORTANCE_LOW
-        ) return false
-        val extras = sbn.notification.extras
-        return !extras.getCharSequence(Notification.EXTRA_TITLE).isNullOrBlank() ||
-                !extras.getCharSequence(Notification.EXTRA_TEXT).isNullOrBlank()
-    }
+    private fun accept(sbn: StatusBarNotification, map: RankingMap?): Boolean = isWanted(
+        own = sbn.packageName == packageName,
+        ongoing = sbn.isOngoing,
+        visibility = sbn.notification.visibility,
+        flags = sbn.notification.flags,
+        importance = { if (map != null && map.getRanking(sbn.key, ranking)) ranking.importance else null },
+        hasWords = {
+            val extras = sbn.notification.extras
+            !extras.getCharSequence(Notification.EXTRA_TITLE).isNullOrBlank() ||
+                    !extras.getCharSequence(Notification.EXTRA_TEXT).isNullOrBlank()
+        },
+    )
 
     private fun toNotif(sbn: StatusBarNotification): Notif {
         val extras = sbn.notification.extras
@@ -287,6 +285,30 @@ class KolahalNotificationListener : NotificationListenerService() {
                 Stores.NOTIFICATIONS_MIRROR
             ).set(MIRROR_KEY, null)
         }.isSuccess
+
+        /**
+         * Whether a notification goes to the log, the store and scripts. These don't:
+         * - Kolahal's [own], and [ongoing] ones
+         * - those the app marks secret ([visibility])
+         * - a foreground service's, and the summary of a group ([flags])
+         * - those of silent or minimized channels (weather, "syncing", promos), which would only add noise.
+         *   [importance] is the channel's, null when it isn't known
+         * - those without a title or text ([hasWords])
+         */
+        internal fun isWanted(
+            own: Boolean,
+            ongoing: Boolean,
+            visibility: Int,
+            flags: Int,
+            importance: () -> Int?,
+            hasWords: () -> Boolean,
+        ): Boolean {
+            if (own || ongoing || visibility == Notification.VISIBILITY_SECRET) return false
+            if (flags and (Notification.FLAG_FOREGROUND_SERVICE or Notification.FLAG_GROUP_SUMMARY) != 0) return false
+            val rank = importance()
+            if (rank != null && rank <= NotificationManager.IMPORTANCE_LOW) return false
+            return hasWords()
+        }
 
         /**
          * True when a post is an update of a notification already shown, and it shouldn't be logged or
