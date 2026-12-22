@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 18:08]
+// LAST_UPDATED: [2026-12-22 Tue 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -134,6 +134,24 @@ class HomeOrder(val entries: List<HomeEntry>) {
         /** A backup's `home.pages` value with each widgets page's id as it is here ([importedId]). */
         fun imported(value: String, into: Map<String, String>): String =
             listed(value).mapNotNull { importedId(it, into) }.distinct().joinToString(",")
+
+        /**
+         * `home.pages` after a move in Page order: [shown], the pages there in their new order, and the ids in
+         * [listed], the setting before, whose pages are off, each after the neighbor it had on its left (the first
+         * ones stay first). So a page switched on again is where it was. [there] are the widgets pages there are,
+         * shown or not: one that was removed is left out.
+         */
+        fun moved(listed: List<String>, shown: List<String>, there: List<WidgetPage>): List<String> {
+            val pages = there.map { idOf(it.location) }
+            val list = shown.toMutableList()
+            listed.forEachIndexed { i, id ->
+                if (id in list || isWidgetsId(id) && id !in pages) return@forEachIndexed
+                // The nearest one before it that is still listed. Those that are off are placed already, from the left.
+                val left = listed.take(i).lastOrNull { it in list }
+                list.add(if (left == null) 0 else list.indexOf(left) + 1, id)
+            }
+            return list
+        }
 
         /** The ids in `home.pages`' value, from the left. */
         fun listed(value: String): List<String> = value.split(',').filter { it.isNotEmpty() }

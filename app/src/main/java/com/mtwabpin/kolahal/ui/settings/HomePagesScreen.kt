@@ -86,7 +86,9 @@ internal fun HomePagesScreen(vm: TerminalViewModel) {
     fun save(new: List<HomeEntry>) {
         if (new == rows) return
         rows = new
-        vm.setConfig(Keys.HOME_PAGES, new.joinToString(",") { it.id })
+        // The pages that are off keep their places in the setting.
+        val ids = HomeOrder.moved(HomeOrder.listed(config[Keys.HOME_PAGES]), new.map { it.id }, widgetPages)
+        vm.setConfig(Keys.HOME_PAGES, ids.joinToString(","))
     }
 
     fun move(from: Int, to: Int) =

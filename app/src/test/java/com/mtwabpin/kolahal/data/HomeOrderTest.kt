@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 18:08]
+// LAST_UPDATED: [2026-12-22 Tue 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -238,6 +238,23 @@ class HomeOrderTest {
         // A listed page that isn't there (removed) doesn't put the log second.
         assertTrue(right("widgets:2,log,widgets", one))
         assertFalse(right("widgets:2,log,widgets", three))
+    }
+
+    /** A move in Page order keeps the place of the pages that are off: each after the neighbor it had. */
+    @Test
+    fun aMoveKeepsThePagesThatAreOff() {
+        fun moved(listed: String, shown: String, there: List<WidgetPage> = three) =
+            HomeOrder.moved(HomeOrder.listed(listed), HomeOrder.listed(shown), there).joinToString(",")
+        // The Assistant is off.
+        assertEquals("log,assistant,widgets", moved("widgets,log,assistant", "log,widgets"))
+        // The widgets pages are off, two of them side by side.
+        assertEquals("log,widgets:2,widgets,assistant", moved("assistant,log,widgets:2,widgets", "log,assistant"))
+        // The first page is off: it stays first.
+        assertEquals("assistant,log,widgets", moved("assistant,widgets,log", "log,widgets"))
+        assertEquals("assistant,apps,log,widgets", moved("assistant,apps,widgets,log", "log,widgets"))
+        // A widgets page that was removed goes from the list, and with nothing off the order is the one shown.
+        assertEquals("log,widgets", moved("widgets,widgets:3,log", "log,widgets"))
+        assertEquals("log,widgets", moved("", "log,widgets"))
     }
 
     /**
