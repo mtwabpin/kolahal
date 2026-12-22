@@ -1019,6 +1019,45 @@ class BackupAndLibraryTest {
         assertTrue(File(File(context.cacheDir, "plugin-backup"), name!!).delete())
     }
 
+    /**
+     * A plugin's secrets stay on the phone: no backup has one, neither its value nor the sealed text it is stored as.
+     * A file that names one anyway doesn't replace this phone's, nor add another.
+     */
+    @Test
+    fun secretsStayOutOfBackups() {
+        val store = com.mtwabpin.kolahal.script.SecretStore(context)
+        val scope = Stores.SECRET_PREFIX + "bktest"
+        val kv = KvStore(context, scope)
+        val file = File(context.cacheDir, "kolahal-backup-secrets.json")
+        store.set("bktest", "key", "bk-secret-value", listOf("example.com"))
+        try {
+            val sealed = kv.get("key")!!
+            val text = Backup(context).text()
+            assertFalse(text.contains(scope))
+            assertFalse(text.contains("bk-secret-value"))
+            // As the file would write it: base64 may hold a slash.
+            assertFalse(text.contains(Json.stringify(sealed).trim('"')))
+
+            @Suppress("UNCHECKED_CAST") val root = (Json.parse(text) as Map<String, Any?>).toMutableMap()
+            @Suppress("UNCHECKED_CAST") val data = (root["data"] as Map<String, Any?>).toMutableMap()
+            @Suppress("UNCHECKED_CAST") val tables = (data["tables"] as Map<String, Any?>).toMutableMap()
+            tables["kv"] = (tables["kv"] as List<*>) + listOf(
+                mapOf("scope" to scope, "k" to "key", "v" to "planted"),
+                mapOf("scope" to scope, "k" to "other", "v" to "planted"),
+            )
+            data["tables"] = tables
+            root["data"] = data
+            file.writeText(Json.stringify(root))
+            Backup(context).import(Uri.fromFile(file))
+            assertEquals("bk-secret-value", store.get("bktest", "key")?.value)
+            assertNull(kv.get("other"))
+        } finally {
+            kv.set("key", null)
+            kv.set("other", null)
+            file.delete()
+        }
+    }
+
     /** What `http.cached` keeps is only a cache, and one from before 0.4.9 can hold a key. */
     @Test
     fun cachedResponsesStayOutOfBackups() {
