@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:51]
+// LAST_UPDATED: [2026-12-22 Tue 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -103,23 +103,32 @@ object FeedFields {
         return PICTURE_FILE.containsMatchIn(path)
     }
 
-    private val IMG = Regex("<img\\b[^>]*>", RegexOption.IGNORE_CASE)
+    private val IMG = Regex("<img\\b", RegexOption.IGNORE_CASE)
     private val SRC = Regex("\\bsrc\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s>]+))", RegexOption.IGNORE_CASE)
     private val WIDTH = Regex("\\bwidth\\s*=\\s*[\"']?(\\d+)", RegexOption.IGNORE_CASE)
     private val HEIGHT = Regex("\\bheight\\s*=\\s*[\"']?(\\d+)", RegexOption.IGNORE_CASE)
 
-    /** The first `<img>` in [html] with an address, and the size its tag declares. */
+    /**
+     * The first `<img>` in [html] with an address, and the size its tag declares. The text is read once:
+     * a tag that never closes ends the search, as looking for its end from each `<img` again would take
+     * minutes on a long text made of them.
+     */
     fun firstImage(html: String): Picture? {
-        for (tag in IMG.findAll(html)) {
-            val m = SRC.find(tag.value) ?: continue
+        var from = 0
+        while (true) {
+            val start = IMG.find(html, from)?.range?.first ?: return null
+            val end = html.indexOf('>', start)
+            if (end < 0) return null
+            from = end + 1
+            val tag = html.substring(start, from)
+            val m = SRC.find(tag) ?: continue
             val src = m.groupValues.drop(1).firstOrNull { it.isNotEmpty() } ?: continue
             return Picture(
                 unescape(src),
-                WIDTH.find(tag.value)?.groupValues?.get(1)?.toIntOrNull(),
-                HEIGHT.find(tag.value)?.groupValues?.get(1)?.toIntOrNull(),
+                WIDTH.find(tag)?.groupValues?.get(1)?.toIntOrNull(),
+                HEIGHT.find(tag)?.groupValues?.get(1)?.toIntOrNull(),
             )
         }
-        return null
     }
 
     /** The entities an address in HTML may carry: `&amp;` as WordPress writes it, `&#038;`, and quotes. */

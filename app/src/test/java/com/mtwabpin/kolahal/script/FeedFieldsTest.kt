@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-03 Thu 23:45]
+// LAST_UPDATED: [2026-12-22 Tue 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -134,6 +134,19 @@ class FeedFieldsTest {
         assertEquals(Picture("https://p.example/a.jpg?q=90&strip=all", 800, null), FeedFields.firstImage(html))
         assertEquals(Picture("https://p.example/c.png?a=1&b=2", null, null), FeedFields.firstImage("<IMG SRC=\"https://p.example/c.png?a=1&amp;b=2\">"))
         assertNull(FeedFields.firstImage("<p>No picture</p><img alt=\"none\">"))
+        // One without an address is passed over.
+        assertEquals(
+            Picture("https://p.example/a.jpg", null, 90),
+            FeedFields.firstImage("<img alt='x'><img src=''><img src=https://p.example/a.jpg height=90>"),
+        )
+    }
+
+    /** As much text as a feed's item keeps, all of it tags that never close: read once, not once for each tag. */
+    @Test(timeout = 2_000)
+    fun tagsThatNeverCloseAreReadOnce() {
+        val open = "<img ".repeat(256 * 1024 / 5)
+        assertNull(FeedFields.firstImage(open))
+        assertNull(FeedFields.firstImage("$open>"))
     }
 
     /** An item without a title (a Mastodon post) takes its text's first sentence, or its first 80 characters cut at a word. */
