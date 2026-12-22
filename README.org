@@ -24,7 +24,7 @@ isn't finished yet. Keep a
 
 * Get it
 
-Install Kolahal from [[https://play.google.com/store/apps/details?id=com.mtwabpin.kolahal][Google Play]], or [[https://mtwabpin.github.io/kolahal/getting-started/install/][download the APK]] from GitHub: the full build, or the Play build if Play Protect blocks the full one. Or [[https://mtwabpin.github.io/kolahal/getting-started/install/#build-from-source][build it from source]].
+Install Kolahal from [[https://play.google.com/store/apps/details?id=com.mtwabpin.kolahal][Google Play]], or [[https://mtwabpin.github.io/kolahal/getting-started/install/][download the APK]] from GitHub: the full build, or the Play build if Play Protect blocks the full one. The full build is also in [[https://mtwabpin.github.io/kolahal/getting-started/install/#from-f-droid][Kolahal's F-Droid repository]]. Or [[https://mtwabpin.github.io/kolahal/getting-started/install/#build-from-source][build it from source]].
 
 The Google Play build has no calls in the log, which Play's policy doesn't allow, and no [[https://mtwabpin.github.io/kolahal/guides/assistant/][Assistant]]. It finds people with Android's contact picker instead of reading your contacts, and =update= opens Google Play. It has the screen lock, with Play's accessibility declaration: an accessibility service that only locks the screen, and that Kolahal explains before Android's settings open.
 
