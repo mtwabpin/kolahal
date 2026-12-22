@@ -6,7 +6,8 @@
 // @settles 14
 //
 // A height for every pixel, from smooth noise that drifts; a line is drawn where the height crosses
-// a step. The lines only show where the page does.
+// a step. The hills are faintly shaded, lit from the top left as on a printed map. Lines and shading only
+// show where the page does.
 
 uniform shader content;
 uniform float2 cell;
@@ -18,6 +19,9 @@ layout(color) uniform half4 bg;
 layout(color) uniform half4 surface;
 layout(color) uniform half4 dim;
 layout(color) uniform half4 accent;
+
+// The strongest the shading gets.
+const float RELIEF = 0.10;
 
 // A number from 0 to 1 that looks random for each p (Dave Hoskins' hash without sine).
 float hash(float2 p) {
@@ -85,5 +89,13 @@ half4 main(float2 xy) {
     float3 color = mix(float3(dim.rgb), float3(accent.rgb), fifth);
     float amount = line * mix(mix(0.30, 0.34, dark), mix(0.42, 0.50, dark), fifth);
     amount *= open;
-    return half4(here * (1.0 - amount) + float4(color * amount, amount));
+
+    // The shading, in the dim color: darker than a light page, so it falls on the side away from the
+    // light, and lighter than a dark page, so there it falls on the side that faces it.
+    float away = dot(slope, float2(-0.7071)) * size * mix(1.0, -1.0, dark);
+    float shade = RELIEF * smoothstep(0.0, 1.3, away) * open;
+    float4 land = here * (1.0 - shade) + float4(float3(dim.rgb) * shade, shade);
+    // A little noise, less than one step of a color, hides the bands of so slow a shade.
+    land.rgb = clamp(land.rgb + (hash(xy) - 0.5) / 255.0 * open, float3(0.0), float3(land.a));
+    return half4(land * (1.0 - amount) + float4(color * amount, amount));
 }
