@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 22:01]
+// LAST_UPDATED: [2026-12-22 Tue 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.File
+import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -156,13 +157,26 @@ object Shaders {
         return name to code
     }
 
-    /** Saves the user's shader [name] with code [code]. */
+    /** Saves the user's shader [name] with code [code]. When it can't be written, the file there was stays as it is. */
     fun save(context: Context, name: String, code: String) {
         require(ShaderCatalog.valid(name)) { "'$name' can't be a shader's name" }
         require(code.toByteArray().size <= ShaderMeta.MAX_BYTES) { "larger than ${ShaderMeta.MAX_BYTES / 1024} KB" }
-        dir(context).mkdirs()
-        file(context, name).writeText(code)
+        write(file(context, name), code)
         load(context)
+    }
+
+    /** Writes [code] under another name first, so [target] is always whole: the old code, or the new. */
+    @Synchronized
+    internal fun write(target: File, code: String) {
+        target.parentFile?.mkdirs()
+        // Not a shader's name ([ShaderCatalog.nameOf]), so a list read meanwhile doesn't show it.
+        val part = File(target.parentFile, target.name + ".part")
+        try {
+            part.writeText(code)
+            if (!part.renameTo(target)) throw IOException("the shader can't be saved")
+        } finally {
+            part.delete()
+        }
     }
 
     /**
