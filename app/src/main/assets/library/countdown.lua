@@ -5,7 +5,7 @@
 -- @title Countdowns
 -- @icon calendar
 -- @author Kolahal
--- @version 1.6
+-- @version 1.7
 -- @requires 0.5.38
 -- @widget countdown 2x1
 -- @page list
@@ -152,16 +152,43 @@ end
 
 local function usage() log(fmt.color("muted", "Usage: countdown YYYY-MM-DD | add [yearly] YYYY-MM-DD label | rm N")) end
 
+local function save(list)
+  store.set("items", json.encode(list))
+end
+
+-- An id that no countdown had before.
+local function newId()
+  local id = tonumber(store.get("next")) or 1
+  store.set("next", tostring(id + 1))
+  return id
+end
+
+-- The saved countdowns: { id, date, label, yearly, added }. The id stays with a countdown, so Remove
+-- on a page opened before another change still finds the right one. One saved up to 1.6 has none,
+-- and gets one here.
 local function load()
   local raw = store.get("items")
   if not raw then return {} end
   local ok, list = pcall(json.decode, raw)
-  if ok and type(list) == "table" then return list end
-  return {}
+  if not ok or type(list) ~= "table" then return {} end
+  local given = false
+  for _, item in ipairs(list) do
+    if not item.id then item.id, given = newId(), true end
+  end
+  if given then save(list) end
+  return list
 end
 
-local function save(list)
-  store.set("items", json.encode(list))
+-- The place in [list] that a word names: from 1, as a person types it, or "@" and an id, as the
+-- page's rows send it. Nil when there is none.
+local function placeOf(list, word)
+  local id = word:match("^@(%d+)$")
+  if not id then
+    local n = tonumber(word)
+    return n and list[n] and n
+  end
+  for i, item in ipairs(list) do if item.id == tonumber(id) then return i end end
+  return nil
 end
 
 -- When a saved item comes next (0 for one that isn't a date).
@@ -265,10 +292,10 @@ end
 -- false where no page can open.
 local function showPage(list)
   local coming, past = {}, {}
-  for i, item in ipairs(list) do
+  for _, item in ipairs(list) do
     local s = standing(item)
     if s then
-      s.n, s.item = i, item
+      s.item = item
       if s.days >= 0 then coming[#coming + 1] = s else table.insert(past, 1, s) end
     end
   end
@@ -285,7 +312,7 @@ local function showPage(list)
       rows[#rows + 1] = {
         title = s.name, detail = where, trailing = count, color = color, icon = s.yearly and "cake" or "calendar",
         menu = { {
-          label = "Remove", args = "rm " .. s.n, danger = true,
+          label = "Remove", args = "rm @" .. s.item.id, danger = true,
           form = { title = "Remove " .. short(s.item.label, 31) .. "?", button = "Remove" },
         } },
       }
@@ -342,7 +369,7 @@ if cmd == "add" then
   if not parsed.year then yearly = true end
   if label == nil or label == "" then label = date end
   local list = load()
-  list[#list + 1] = { date = date, label = label, yearly = yearly or nil, added = os.time() }
+  list[#list + 1] = { id = newId(), date = date, label = label, yearly = yearly or nil, added = os.time() }
   save(sorted(list))
   fillWidget(list)
   if started == "page" then return showPage(list) end
@@ -354,9 +381,14 @@ if cmd == "add" then
 end
 
 if cmd == "rm" then
-  local n = tonumber(rest)
   local list = sorted(load())
-  if not n or not list[n] then return log(fmt.color("muted", "No countdown #" .. (rest ~= "" and rest or "?") .. ": countdown lists them")) end
+  local n = placeOf(list, rest)
+  if not n then
+    -- Removed since the page was opened: the page shows the list as it is.
+    if started == "page" then return showPage(list) end
+    if rest:match("^@") then return log("No longer in the list") end
+    return log(fmt.color("muted", "No countdown #" .. (rest ~= "" and rest or "?") .. ": countdown lists them"))
+  end
   local removed = table.remove(list, n)
   save(list)
   fillWidget(list)

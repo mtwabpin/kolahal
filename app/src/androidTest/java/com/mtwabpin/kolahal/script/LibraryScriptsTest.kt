@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:46]
+// LAST_UPDATED: [2026-12-22 Tue 13:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -366,6 +366,30 @@ class LibraryScriptsTest {
             StyledText.plain(lines().single().ctx.body!!).lines()
                 .filter { '\t' in it && it.first().isDigit() }
                 .map { it.split('\t')[1] })
+    }
+
+    /** A page opened before the list changed: Remove on its row still removes that countdown, and only once. */
+    @Test
+    fun countdownRemoveOnAnOldPageFindsItsRow() {
+        val today = LocalDate.now()
+        // Saved without ids, as up to 1.6.
+        store.set(
+            "items",
+            Json.stringify(listOf("Alpha", "Birthday", "Delta").mapIndexed { i, label ->
+                mapOf("date" to today.plusDays(i + 1L).toString(), "label" to label)
+            })
+        )
+        run("countdown.lua", "list", event = onPage, before = luaKeepsPage)
+        val rows = (pageCards()[0] as Map<*, *>)["items"] as List<*>
+        val birthday = rows.map { it as Map<*, *> }.single { it["title"] == "Birthday" }
+        val remove = (birthday["menu"] as List<*>).single() as Map<*, *>
+        run("countdown.lua", "rm 1")
+        assertEquals("Removed Alpha", lines().single().shownText.lines().first())
+        repeat(2) { run("countdown.lua", remove["args"] as String, event = onPage) }
+        assertEquals(
+            listOf("Delta"),
+            (Json.parse(store.get("items")!!) as List<*>).map { (it as Map<*, *>)["label"] }
+        )
     }
 
     /** Fifteen countdowns: the page lists every one in one list, the nearest first, and says which comes next. */
