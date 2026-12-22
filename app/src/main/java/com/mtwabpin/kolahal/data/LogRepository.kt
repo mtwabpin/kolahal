@@ -201,6 +201,9 @@ class LogRepository private constructor(private val context: Context) {
     /** A per-thread output buffer for pipes. Lines added on other threads are written as usual. */
     private val capture = ThreadLocal<MutableList<Pending>?>()
 
+    /** Whether this thread's lines are being captured ([capture]): what reads them may still leave some out. */
+    val capturing: Boolean get() = capture.get() != null
+
     /** Runs [block] with [add] on this thread buffered instead of written, and returns the buffer. */
     fun <T> capture(block: () -> T): Pair<T, List<Pending>> {
         val buffer = ArrayList<Pending>()

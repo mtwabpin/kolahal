@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:46]
+// LAST_UPDATED: [2026-12-22 Tue 13:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -204,10 +204,12 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
         if (stages.size > 1) {
             // `cmd | grep x | head 5`: capture what the command prints right away, then filter it.
             val (_, captured) = logs.capture { execute(stages[0], fromApp) }
-            Pipes.apply(captured, stages.drop(1)).fold(
-                onSuccess = { logs.addAll(it) },
-                onFailure = { logs.addAll(captured); error(it.message ?: "Invalid pipe") },
+            val shown = Pipes.apply(captured, stages.drop(1)).fold(
+                onSuccess = { logs.addAll(it); it },
+                onFailure = { logs.addAll(captured); error(it.message ?: "Invalid pipe"); captured },
             )
+            // `feed read | head 3`: only the items the filters left count as read.
+            if (FeedCommands.readsItems(stages[0])) feedCommands.markRead(shown)
             return@batched
         }
         execute(expanded, fromApp)

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:47]
+// LAST_UPDATED: [2026-12-22 Tue 13:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -310,6 +310,25 @@ class FeedCommandsTest {
         )
         val empty = feed("empty")
         assertEquals(listOf("No items"), run("feed all ${empty.id}"))
+    }
+
+    /** After a filter, only the items it left are marked read, and `count` marks none. */
+    @Test
+    fun feedReadMarksOnlyWhatAFilterLeaves() {
+        val f = feed("piped")
+        items(f, 5)
+        assertEquals(listOf("5"), run("feed read ${f.id} | count"))
+        assertEquals(5, feeds.unreadCount(f.id))
+        assertEquals(listOf("Llat item 1", "Llat item 3"), run("feed read ${f.id} | grep -v 2 | head 2"))
+        assertEquals(3, feeds.unreadCount(f.id))
+        assertEquals(listOf("Llat item 2", "Llat item 4", "Llat item 5"), run("feed all ${f.id} | grep [245]"))
+        assertEquals(3, feeds.unreadCount(f.id))
+        // A filter that fails shows every line.
+        assertEquals("Usage: … | grep [-v] <pattern>", run("feed read ${f.id} | grep").last())
+        assertEquals(0, feeds.unreadCount(f.id))
+        items(feed("long"), 45)
+        val long = feeds.all().single { it.url == "${BASE}long" }.id
+        assertEquals("5 more unread\n'feed read $long' shows more", run("feed read $long | tail 1").single())
     }
 
     /** Over forty unread, `feed read` shows forty and says how many are left; the rest stay unread for next time. */

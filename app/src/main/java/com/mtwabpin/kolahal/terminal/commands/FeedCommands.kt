@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:47]
+// LAST_UPDATED: [2026-12-22 Tue 13:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -9,6 +9,7 @@ import com.mtwabpin.kolahal.apps.AppRepository
 import com.mtwabpin.kolahal.commands.CommandParsing
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogKind
+import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.script.ScriptScheduler
 import com.mtwabpin.kolahal.terminal.TerminalUi
@@ -165,8 +166,10 @@ class FeedCommands(
                     )
                 }
                 // Mark only the shown items as read. Older unread items beyond the limit stay unread.
-                if (unreadOnly) repo.markRead(items.map { it.id })
-                val left = if (unreadOnly) repo.unreadCount(id) else 0
+                // Before a filter (`feed read | head 3`), what it leaves is marked after it ([markRead]).
+                val waits = unreadOnly && logs.capturing
+                if (unreadOnly && !waits) repo.markRead(items.map { it.id })
+                val left = if (unreadOnly) repo.unreadCount(id) - (if (waits) items.size else 0) else 0
                 if (left > 0) "feed read${id?.let { " $it" }.orEmpty()}".let { more ->
                     info("$left more unread\n'$more' shows more", LogContext.of(LogContext.COPY to more))
                 }
@@ -244,6 +247,12 @@ class FeedCommands(
         }
     }
 
+    /** Marks the feed items that [lines] show as read: those a filter left of a `feed read` ([readsItems]). */
+    fun markRead(lines: List<LogRepository.Pending>) =
+        com.mtwabpin.kolahal.feeds.FeedRepository.get(context).markRead(
+            lines.mapNotNull { it.ctx.values[com.mtwabpin.kolahal.feeds.FeedWorker.CTX_ITEM]?.toLongOrNull() }
+        )
+
     fun notifs(args: List<String>) {
         val actions = com.mtwabpin.kolahal.notifications.NotificationActions
         val store = com.mtwabpin.kolahal.notifications.NotificationStore
@@ -315,6 +324,9 @@ class FeedCommands(
     companion object {
         /** The most browser tabs that one `feed open` opens. The other items stay unread. */
         const val MAX_FEED_OPEN = 5
+
+        /** Whether [command] is a `feed read`, which marks the items it shows as read. */
+        fun readsItems(command: String): Boolean = CommandParsing.words(command).let { it.name in setOf("feed", "feeds") && it.args.firstOrNull() == "read" }
 
         /** The subcommands that act on every feed when no id follows. */
         private val TAKE_ALL = setOf("read", "all", "open", "fetch", "refresh")
