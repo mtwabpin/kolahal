@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-25 Wed 16:15]
+// LAST_UPDATED: [2026-12-22 Tue 13:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.notifications
 
@@ -7,6 +7,10 @@ import android.app.NotificationManager
 import android.os.UserManager
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+import com.mtwabpin.kolahal.apps.AppRepository
+import com.mtwabpin.kolahal.apps.PrivateSpace
+import com.mtwabpin.kolahal.apps.ProfileKind
+import com.mtwabpin.kolahal.apps.ProfileMemory
 import com.mtwabpin.kolahal.control.MediaRepository
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogKind
@@ -128,6 +132,9 @@ class KolahalNotificationListener : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification, rankingMap: RankingMap?) {
         if (!accept(sbn, rankingMap)) return
         val n = toNotif(sbn)
+        val private = isPrivateSerial(n.userSerial)
+        // Android may not list the private space for Kolahal (it isn't the home app): the space's lines hide by this.
+        if (private) ProfileMemory.get(this).remember(mapOf(n.userSerial to ProfileKind.PRIVATE))
         val shown = NotificationStore.find(n.key)?.takeIf { !it.removed }
         NotificationStore.put(n, sbn.notification.contentIntent)
         val extras = sbn.notification.extras
@@ -149,7 +156,7 @@ class KolahalNotificationListener : NotificationListenerService() {
         // Write the line after its icon is saved, so it never shows the app name first.
         maybeLog(n, message, scope.launch { saveIcon(n, sbn) })
         // Scripts can't see notifications from the private space, just as they can't see its apps (apps.list).
-        if (isPrivate(sbn.user)) return
+        if (private) return
         // Neither do they play a one-off shader.
         // It may play over the app in front, unless Do Not Disturb holds this notification back.
         val held = com.mtwabpin.kolahal.BuildConfig.SHADER_OVER_APPS && heldBack(sbn, rankingMap)
@@ -170,15 +177,6 @@ class KolahalNotificationListener : NotificationListenerService() {
     private fun heldBack(sbn: StatusBarNotification, map: RankingMap?): Boolean =
         map != null && map.getRanking(sbn.key, ranking) && !ranking.matchesInterruptionFilter()
 
-    private fun isPrivate(user: android.os.UserHandle): Boolean {
-        // Your own profile is never private, so don't ask the system for each of its notifications.
-        if (android.os.Build.VERSION.SDK_INT < 35 || user == android.os.Process.myUserHandle()) return false
-        val la = getSystemService(android.content.pm.LauncherApps::class.java)
-        return runCatching { la.getLauncherUserInfo(user)?.userType == UserManager.USER_TYPE_PROFILE_PRIVATE }.getOrDefault(
-            false
-        )
-    }
-
     /** Serial of your own profile. It is never the private space, and most notifications come from it. */
     private val ownSerial by lazy {
         runCatching { userManager.getSerialNumberForUser(android.os.Process.myUserHandle()) }.getOrDefault(
@@ -186,9 +184,19 @@ class KolahalNotificationListener : NotificationListenerService() {
         )
     }
 
-    private fun isPrivateSerial(serial: Long): Boolean = serial != ownSerial &&
-            (runCatching { userManager.getUserForSerialNumber(serial) }.getOrNull()
-                ?.let(::isPrivate) ?: false)
+    /**
+     * Whether the profile [serial] is a private space. One that Android says nothing about counts as one, as it tells
+     * only the home app about the private space ([AppRepository.kindOf]). One that is gone from the phone is what it was.
+     */
+    private fun isPrivateSerial(serial: Long): Boolean {
+        // Your own profile is never private, so don't ask the system for each of its notifications. A notification
+        // that Android posts for every user has no profile: its serial is below 0.
+        if (!ProfileMemory.hasPrivateSpaces || serial == ownSerial || serial < 0) return false
+        val user = runCatching { userManager.getUserForSerialNumber(serial) }.getOrNull()
+            ?: return PrivateSpace.isPrivate(ProfileMemory.get(this).kinds()[serial], spaces = true)
+        val launcherApps = getSystemService(android.content.pm.LauncherApps::class.java)
+        return AppRepository.kindOf(this, launcherApps, user, android.os.Process.myUserHandle()) == ProfileKind.PRIVATE
+    }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification, rankingMap: RankingMap?) {
         NotificationStore.markRemoved(sbn.key)
