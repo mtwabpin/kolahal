@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 14:16]
+// LAST_UPDATED: [2026-12-22 Tue 16:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -156,7 +156,7 @@ class ScriptWidgetCardTest {
     /** Stores [spec] as [name]'s widget and tells its card, as a run does when it ends. */
     private fun store(name: String, spec: WidgetSpec) {
         WidgetStates.putEncoded(context, name, WidgetJson.encode(spec))
-        WidgetStates.announce(context, name)
+        WidgetStates.ended(context, name)
     }
 
     /** [name]'s content as set [minutes] ago. */
@@ -2022,6 +2022,77 @@ class ScriptWidgetCardTest {
     }
 
     /**
+     * A run shows its steps on the card before it ends. The button that was tapped keeps the sign, also
+     * once the run gave it another action, and a label without an icon isn't covered by it. The run's end
+     * takes both away. A run that fails leaves the content from before it.
+     */
+    @Test
+    fun aButtonShowsTheStepsOfItsRun() {
+        val runs = TapRuns()
+        val actions = object : WidgetCardActions by Asked() {
+            override val going get() = runs.going
+        }
+        val connect = WidgetTap(args = "connect")
+        fun vpn(label: String, args: String, icon: String?) = WidgetSpec.Buttons(
+            WidgetBase(title = "VPN"),
+            listOf(WidgetSpec.Button(label, WidgetTap(args = args), icon = icon), WidgetSpec.Button("Help", WidgetTap(args = "help")))
+        )
+        val working = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "working")
+        val cards = mapOf("step-icon" to "lock", "step-plain" to null)
+            .mapKeys { (suffix, icon) -> kept(suffix, vpn("Disconnected", "connect", icon)) }
+        show(*cards.keys.toTypedArray(), height = 120.dp, actions = actions)
+        for ((name, icon) in cards) {
+            fun button(label: String) = inCard(name) and hasText(label) and hasClickAction()
+            draws(name, "Disconnected", "Help")
+            val item = TapRuns.Item(name, connect)
+            runs.started(item)
+            compose.waitForNode(button("Disconnected") and working)
+
+            // The step's button has another action. It is still the one that works.
+            WidgetStates.step(context, name, WidgetJson.encode(vpn("Connecting", "cancel", icon)), System.currentTimeMillis())
+            compose.waitForNode(button("Connecting") and working)
+            compose.onNode(button("Help")).assert(!working)
+            fun place(text: String) =
+                compose.onNode(inCard(name) and hasText(text), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+            assertFalse("$name: the sign covers the label", place("…").overlaps(place("Connecting")))
+
+            // The end, with the last word.
+            WidgetStates.putEncoded(context, name, WidgetJson.encode(vpn("Connected", "disconnect", icon)))
+            WidgetStates.ended(context, name)
+            runs.ended(item)
+            compose.waitForNode(button("Connected") and !working)
+
+            // A run that fails after a step: the content from before it, and when it failed.
+            WidgetStates.step(context, name, WidgetJson.encode(vpn("Closing", "cancel", icon)), System.currentTimeMillis())
+            draws(name, "Closing")
+            WidgetStates.ran(context, name, "$name: no answer")
+            WidgetStates.ended(context, name)
+            draws(name, "Connected")
+            compose.onAllNodes(button("Closing")).assertCountEquals(0)
+        }
+    }
+
+    /**
+     * What a run shows on the way asks for no run, whatever `staleAfter` and `refresh` it has, and
+     * leaves "Failed 10:42" until the run ends.
+     */
+    @Test
+    fun aStepAsksForNoRunAndKeepsTheFailure() {
+        val asked = Asked()
+        val name = kept("step-quiet", WidgetSpec.Stat(WidgetBase(title = "VPN"), "Off"))
+        val failed = System.currentTimeMillis() - 5 * 60_000
+        KvStore(context, Stores.WIDGET_META).set(name, WidgetStates.encodeMeta(failed, failed, "$name: no answer"))
+        WidgetStates.announce(context, name)
+        show(name, actions = asked, inView = true)
+        draws(name, "Off", "Failed ${hhmm(failed)}")
+        val step = WidgetSpec.Stat(WidgetBase(title = "VPN", refresh = 10, staleAfter = 10), "Connecting")
+        WidgetStates.step(context, name, WidgetJson.encode(step), System.currentTimeMillis())
+        draws(name, "Connecting", "Failed ${hhmm(failed)}")
+        compose.waitForIdle()
+        assertEquals(emptyList<String>(), asked.all.toList())
+    }
+
+    /**
      * `toggles`: each switch with its label and the state the script reported. A tap hands the
      * switch's action on, and the switch says "working" until the script's run ends: the card's
      * stamp moves then, also when the run reports the same state as before. Kolahal never guesses
@@ -2079,6 +2150,11 @@ class ScriptWidgetCardTest {
         // A second tap while it waits starts nothing.
         compose.onNode(dnd).performClick()
         compose.runOnIdle { assertEquals(1, asked.all.size) }
+
+        // What the run shows on the way is drawn, and the switch goes on waiting for its end.
+        WidgetStates.step(context, quick, WidgetJson.encode(switches(dnd = true, work = true)), System.currentTimeMillis())
+        compose.waitForNode(dnd and isOn(true))
+        compose.onNode(dnd).assert(working)
 
         // The run ends with the state as it was: the change didn't work. The same description is
         // kept, only its time moves, and that is enough for the switch.

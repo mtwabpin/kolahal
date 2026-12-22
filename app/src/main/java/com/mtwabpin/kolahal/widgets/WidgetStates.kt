@@ -1,9 +1,13 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:53]
+// LAST_UPDATED: [2026-12-22 Tue 16:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
 import android.content.Context
 import android.content.Intent
+import android.os.Binder
+import android.os.Bundle
+import android.os.IBinder
+import android.os.RemoteException
 import com.mtwabpin.kolahal.data.KvStore
 import com.mtwabpin.kolahal.data.Singleton
 import com.mtwabpin.kolahal.data.Stores
@@ -27,6 +31,9 @@ import kotlinx.coroutines.flow.update
  * - [outdated]: the script's code was replaced since (an update, [WidgetStates.markOutdated]), so what
  *   it shows came from the old code. The page runs it the next time it shows the card, as for old
  *   content ([com.mtwabpin.kolahal.terminal.WidgetAge.due]). The end of a run of the new code clears it.
+ * - [step]: what a run that goes on shows meanwhile, over all this. Everything else here is as the last
+ *   run left it, so nothing that asks how old the content is, or whether a run ended, sees a step.
+ *   [drawn] is the state to draw.
  */
 data class WidgetState(
     val spec: WidgetSpec?,
@@ -36,7 +43,24 @@ data class WidgetState(
     val error: String? = null,
     val switchOff: Boolean = false,
     val outdated: Boolean = false,
-)
+    val step: WidgetStep? = null,
+) {
+    /**
+     * This state as its card draws it: with the [step]'s content and its time in place of the stored
+     * ones, while there is one. A cleared widget keeps its time, as after `widget.clear`. The last
+     * run's error stays until this run ends, so "Failed 10:42" doesn't come and go.
+     */
+    val drawn: WidgetState
+        get() = step?.let {
+            copy(spec = it.spec, hasContent = it.hasContent, setAt = if (it.hasContent) it.at else setAt, step = null)
+        } ?: this
+}
+
+/**
+ * What a run that goes on shows on its card before it ends ([WidgetStates.step]): [spec] and
+ * [hasContent] as in [WidgetState], and [at], when the plugin set it. Without content the run cleared the widget.
+ */
+data class WidgetStep(val spec: WidgetSpec?, val hasContent: Boolean, val at: Long)
 
 /**
  * The store of what script widgets show, in two key-value scopes:
@@ -51,9 +75,14 @@ data class WidgetState(
  * with a message ([ACTION_CHANGED]) of its own, not the log's: the log's would make home read the
  * log again. The main process raises the widget's number in [versions], and its card reads its state again.
  *
- * A run sends one message, when it ends, for everything it changed: [putEncoded], [clear] and [ran]
- * tell no card, and the run calls [announce] once. The main process's writes ([forget],
+ * A run stores when it ends, and sends one message for everything it changed: [putEncoded], [clear]
+ * and [ran] tell no card, and the run calls [ended] once. The main process's writes ([forget],
  * [forgetScript]) tell the cards themselves.
+ *
+ * What a run sets while it goes on is a step ([step]): a message carries it to the main process, which
+ * keeps it in memory only, over what is stored. The run's end takes it away, and so does the end of
+ * the :script process, when Android or a plugin's watchdog kills it in the middle of a run. So a card
+ * never stays on a step.
  *
  * It is a cache: it stays on this phone and out of backups. Nothing here throws.
  */
@@ -73,6 +102,14 @@ object WidgetStates {
     /** The name of the widget that changed, in [ACTION_CHANGED]. Absent: any of them may have changed. */
     const val EXTRA_NAME = "name"
 
+    /** In [ACTION_CHANGED], a run's step ([step]): when it was set, its description (absent: cleared), and the sender's [process]. */
+    private const val EXTRA_STEP_AT = "step_at"
+    private const val EXTRA_STEP = "step"
+    private const val EXTRA_PROCESS = "process"
+
+    /** In [ACTION_CHANGED]: a run of the widget ended ([ended]). */
+    private const val EXTRA_ENDED = "ended"
+
     /**
      * The last state [read] gave for each widget, in this process. A card drawn again (home came back
      * to the widgets page) starts with it, so it shows its content in its look at once instead of
@@ -81,7 +118,21 @@ object WidgetStates {
     private val lastRead = java.util.concurrent.ConcurrentHashMap<String, WidgetState>()
 
     /** [name]'s state as [read] last gave it in this process. Null before the first read, and after [forget]. */
-    fun lastRead(name: String): WidgetState? = lastRead[name]
+    fun lastRead(name: String): WidgetState? = lastRead[name]?.copy(step = steps[name]?.step)
+
+    /** A step, and the process that sent it: null for this one. The description is read when a card first asks. */
+    private class Sent(json: String?, at: Long, val from: IBinder?) {
+        val step by lazy { WidgetStep(WidgetJson.decode(json), json != null, at) }
+    }
+
+    /** The steps of the runs that go on, by the widget's key. Only the main process's cards read them. */
+    private val steps = java.util.concurrent.ConcurrentHashMap<String, Sent>()
+
+    /** This process, for another one that must know when it is gone ([follow]). */
+    private val process by lazy { Binder() }
+
+    /** The :script process that sent the last step. Only the main thread uses it ([heard]). */
+    private var followed: IBinder? = null
 
     /** Moves when a change named no widget, so a card with no entry in [versions] yet reads again too. */
     private val everyone = MutableStateFlow(0)
@@ -104,6 +155,57 @@ object WidgetStates {
         if (name == null) everyone.update { it + 1 }
     }
 
+    /**
+     * A run of [name] that goes on has set [json], a description encoded already, or null for
+     * `widget.clear`, at the time [at]. The card shows it at once. Nothing is stored.
+     */
+    fun step(context: Context, name: String, json: String?, at: Long) {
+        if (Singleton.inScriptProcess) send(context, name) {
+            putExtra(EXTRA_STEP_AT, at)
+            putExtra(EXTRA_STEP, json)
+            putExtras(Bundle().apply { putBinder(EXTRA_PROCESS, process) })
+        } else steps[name] = Sent(json, at, from = null)
+        bump(name)
+    }
+
+    /** A run of [name] ended: its step goes, and the card reads what is stored. For everything the run changed, once. */
+    fun ended(context: Context, name: String) {
+        steps.remove(name)
+        if (Singleton.inScriptProcess) send(context, name) { putExtra(EXTRA_ENDED, true) }
+        bump(name)
+    }
+
+    /** The main process got [intent], an [ACTION_CHANGED] from the :script process. On the main thread. */
+    fun heard(intent: Intent) {
+        val name = intent.getStringExtra(EXTRA_NAME)
+        if (name != null) {
+            val from = intent.extras?.getBinder(EXTRA_PROCESS)
+            if (intent.getBooleanExtra(EXTRA_ENDED, false)) steps.remove(name)
+            else if (from != null && follow(from)) {
+                steps[name] = Sent(intent.getStringExtra(EXTRA_STEP), intent.getLongExtra(EXTRA_STEP_AT, 0), from)
+            }
+        }
+        bump(name)
+    }
+
+    /**
+     * Takes the steps of the process [from] away when it is gone: a run killed with it never says that it
+     * ended. False when it is gone already.
+     */
+    private fun follow(from: IBinder): Boolean {
+        if (from == followed) return from.isBinderAlive
+        return try {
+            from.linkToDeath({
+                val left = steps.filterValues { it.from == from }.keys
+                steps.keys.removeAll(left)
+                for (name in left) bump(name)
+            }, 0)
+            followed = from
+            true
+        } catch (_: RemoteException) {
+            false
+        }
+    }
 
     /**
      * Stores [json], a spec encoded already ([WidgetJson.encode]), as [name]'s widget, for
@@ -112,16 +214,17 @@ object WidgetStates {
      * - The content's time moves either way. The last error is cleared.
      * - [current]: the run has the script's code as it is now. Content from code replaced during the
      *   run is [WidgetState.outdated], so the page runs the new code when it next shows the card.
-     * - The cards are not told: the run tells them once when it ends ([announce]).
+     * - [at]: when the plugin set it.
+     * - The cards are not told: the run tells them once ([ended]).
      */
-    fun putEncoded(context: Context, name: String, json: String, current: Boolean = true) {
+    fun putEncoded(context: Context, name: String, json: String, current: Boolean = true, at: Long = System.currentTimeMillis()) {
         runCatching {
             val content = KvStore(context, Stores.WIDGET)
             if (content.get(name) != json) content.set(name, json)
             writeMeta(
                 context,
                 name,
-                meta(context, name).copy(set = System.currentTimeMillis(), error = null, off = false, outdated = !current)
+                meta(context, name).copy(set = at, error = null, off = false, outdated = !current)
             )
         }
     }
@@ -156,6 +259,7 @@ object WidgetStates {
     /** Removes everything kept for the one widget [name]: when it is taken off the page. */
     fun forget(context: Context, name: String) {
         lastRead.remove(name)
+        steps.remove(name)
         runCatching { KvStore(context, Stores.WIDGET).set(name, null) }
         runCatching { KvStore(context, Stores.WIDGET_META).set(name, null) }
         announce(context, name)
@@ -173,7 +277,9 @@ object WidgetStates {
             // Every further widget's key starts with the name and the separator. A longer name does not.
             store.deleteStartingWith(WidgetRef.further(script))
         }
-        lastRead.keys.removeIf { it == script || it.startsWith(WidgetRef.further(script)) }
+        for (kept in listOf(lastRead.keys, steps.keys)) {
+            kept.removeIf { it == script || it.startsWith(WidgetRef.further(script)) }
+        }
         // It is not known here which widgets the script has, so every card looks again.
         announce(context, null)
     }
@@ -217,12 +323,13 @@ object WidgetStates {
     /**
      * [name]'s state. It reads the database, so call it on an IO thread. The stored description is
      * checked again ([WidgetJson.decode]): one that can't be read gives a state with content and no spec.
+     * With it comes the step of a run that goes on ([WidgetState.step]).
      */
     fun read(context: Context, name: String): WidgetState = runCatching {
         val raw = KvStore(context, Stores.WIDGET).get(name)
         val meta = meta(context, name)
         WidgetState(WidgetJson.decode(raw), raw != null, meta.set, meta.tried, meta.error, meta.off, meta.outdated)
-    }.getOrDefault(WidgetState(null, false)).also { lastRead[name] = it }
+    }.getOrDefault(WidgetState(null, false)).also { lastRead[name] = it }.copy(step = steps[name]?.step)
 
     /**
      * What [Stores.WIDGET_META] keeps for a widget: its times, its last error, [off] for
@@ -281,18 +388,22 @@ object WidgetStates {
      * :script process a message goes to the main one, as the log's does
      * ([com.mtwabpin.kolahal.data.LogRepository.ACTION_LOGS_CHANGED]). This process's own counter rises too.
      *
-     * [forget] and [forgetScript] call it. A run's writes ([putEncoded], [clear], [ran]) don't: the
-     * run calls it once for all of them, when it ends.
+     * [forget], [forgetScript] and [markOutdated] call it. A run that goes on isn't touched by it: its
+     * step stays until [ended].
      */
     fun announce(context: Context, name: String?) {
-        if (Singleton.inScriptProcess) {
-            // Without the name, the main process moves every widget's number ([bump]).
-            runCatching {
-                context.sendBroadcast(
-                    Intent(ACTION_CHANGED).setPackage(context.packageName)
-                        .apply { if (name != null) putExtra(EXTRA_NAME, name) })
-            }
-        }
+        // Without the name, the main process moves every widget's number ([bump]).
+        if (Singleton.inScriptProcess) send(context, name)
         bump(name)
+    }
+
+    /** Sends [ACTION_CHANGED] for [name], or for every widget with null, with what [more] puts in. */
+    private fun send(context: Context, name: String?, more: Intent.() -> Unit = {}) {
+        runCatching {
+            context.sendBroadcast(
+                Intent(ACTION_CHANGED).setPackage(context.packageName)
+                    .apply { if (name != null) putExtra(EXTRA_NAME, name) }
+                    .apply(more))
+        }
     }
 }

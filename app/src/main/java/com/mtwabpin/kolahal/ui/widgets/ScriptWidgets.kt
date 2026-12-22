@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 14:16]
+// LAST_UPDATED: [2026-12-22 Tue 16:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -1259,6 +1259,8 @@ private fun knownScript(feed: WidgetFeed, name: String): Known {
  * - It draws what the script stored for this widget with `widget.show`, and reads that again only
  *   when it changes. Everything it keeps and asks for is by the widget's key ([WidgetRef.key]), so
  *   two widgets of one script each have their own content, runs and taps.
+ * - What a run shows before it ends ([com.mtwabpin.kolahal.widgets.WidgetState.step]) is only drawn.
+ *   It starts no run, and the content's age and `refresh` go by what the last run left.
  * - While it can be seen ([cardSeen]), it asks for a quiet run when its content is old, or as often
  *   as its `refresh` says.
  * - A card whose script is gone, off or without its `@widget` line says so ([scriptNote]). It asks
@@ -1366,7 +1368,9 @@ private fun ScriptWidget(
     }
 
     // What is stored counts only while the script can fill the card. Kolahal forgets it when a script goes or is switched.
-    val s = state.takeIf { missing == null }
+    // From here on it is what the card draws: a run that goes on may show something of its own over the
+    // stored content (WidgetState.step). What asks for runs, above, and the stamp see the stored state only.
+    val s = remember(state) { state?.drawn }.takeIf { missing == null }
     val spec = s?.spec
     // Nothing stored and no run ended yet: the widget was just placed, and its first run is on its way.
     val fresh = s != null && !s.hasContent && s.setAt == 0L && s.triedAt == 0L
@@ -1462,7 +1466,8 @@ private fun ScriptWidget(
         actions?.let { a -> CardMenus(open = { m -> a.menu(key, m) }, arrange = { a.longPress() }, run = { t -> a.tap(key, t) }) }
     }
     // The runs its buttons' taps started, so that each button shows its own.
-    val runs = remember(actions, key) { actions?.going?.let { CardRuns(key, it) } }
+    val stepping = state?.step != null
+    val runs = remember(actions, key, stepping) { actions?.going?.let { CardRuns(key, it, stepping) } }
     CompositionLocalProvider(LocalContentSetAt provides (s?.setAt ?: 0L), LocalCardRuns provides runs) {
         WidgetCard(
             title = title,
@@ -1485,8 +1490,8 @@ private fun ScriptWidget(
             onTap = onTap,
             menus = menus,
             // The time of the last run that ended, whether it showed something or failed. A switch that
-            // waits for its script stops waiting when this moves.
-            stamp = s?.let { WidgetAge.last(it.setAt, it.triedAt) } ?: 0L,
+            // waits for its script stops waiting when this moves. What a run shows on the way doesn't move it.
+            stamp = state?.takeIf { missing == null }?.let { WidgetAge.last(it.setAt, it.triedAt) } ?: 0L,
         )
     }
 }

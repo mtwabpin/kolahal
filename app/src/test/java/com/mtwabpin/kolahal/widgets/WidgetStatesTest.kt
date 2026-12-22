@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 19:00]
+// LAST_UPDATED: [2026-12-22 Tue 16:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -9,6 +9,25 @@ import org.junit.Test
 
 /** What [WidgetStates] keeps beside a widget's content: its times, its last error, and whether a switch stopped that run. */
 class WidgetStatesTest {
+    /** A run's step is drawn in place of the stored content. The times and the error that ask for runs stay as they were. */
+    @Test
+    fun aStepIsDrawnOverWhatIsStored() {
+        val before = WidgetSpec.Stat(WidgetBase(), "Disconnected")
+        val now = WidgetSpec.Stat(WidgetBase(), "Connecting…")
+        val stored = WidgetState(before, true, setAt = 5, triedAt = 7, error = "vpn: no network")
+        assertEquals(stored, stored.drawn)
+
+        val stepping = stored.copy(step = WidgetStep(now, hasContent = true, at = 90))
+        assertEquals(5L, stepping.setAt)
+        assertEquals(before, stepping.spec)
+        assertEquals(stored.copy(spec = now, setAt = 90), stepping.drawn)
+        // Cleared on the way: nothing to show, and the content's time stays, as after widget.clear.
+        assertEquals(
+            stored.copy(spec = null, hasContent = false),
+            stored.copy(step = WidgetStep(null, hasContent = false, at = 90)).drawn
+        )
+    }
+
     /** A run that a switch stopped is noted with its error, so the card can lead to the Scripts screen. */
     @Test
     fun aSwitchThatStoppedTheRunIsKeptWithItsError() {

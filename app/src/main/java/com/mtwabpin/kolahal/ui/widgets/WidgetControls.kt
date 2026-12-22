@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 14:16]
+// LAST_UPDATED: [2026-12-22 Tue 16:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -235,7 +235,8 @@ private fun ControlGrid(
  *
  * With [working], a sign that something is going on takes the icon's place ([SignInPlace]): a
  * switch waits for its script, or a button's run goes on. A button without an icon shows it in its
- * label's place, and a switch without one before its label. Nothing else moves for it.
+ * label's place, and a switch without one before its label. Nothing else moves for it. With
+ * [labelStays] the button shows it as a switch does, and a cell too small for both has the label only.
  *
  * The icon is in [iconColor] where a look gives it one (Tonal and Split: the accent), else in the text's color.
  */
@@ -249,7 +250,9 @@ private fun ControlContent(
     working: Boolean = false,
     iconColor: Color? = null,
     value: String? = null,
+    labelStays: Boolean = false,
 ) {
+    val tall = height >= TWO_LINES
     val leadColor = iconColor ?: LocalContentColor.current
     val lead: (@Composable () -> Unit)? = when {
         icon != null -> {
@@ -265,25 +268,26 @@ private fun ControlContent(
         }
 
         // Only a switch has a state.
-        working && state != null -> {
+        working && (state != null || (labelStays && (tall || width >= SIDE_BY_SIDE))) -> {
             { WorkingSign() }
         }
 
         else -> null
     }
-    val tall = height >= TWO_LINES
+    // The sign takes the label's place where there is no icon, unless the label has something to say.
+    val inPlace = working && !labelStays
     // The value takes the state's line: under the label, in a tall cell.
     val shownState = (value ?: state).takeIf { tall }
     val said = value != null
     when {
-        lead == null && shownState != null -> SignInPlace(working) {
+        lead == null && shownState != null -> SignInPlace(inPlace) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 ControlLabel(label, lines = 1)
                 StateWord(shownState, said)
             }
         }
 
-        lead == null -> SignInPlace(working) { ControlLabel(label, lines = if (tall) 2 else 1) }
+        lead == null -> SignInPlace(inPlace) { ControlLabel(label, lines = if (tall) 2 else 1) }
         width >= SIDE_BY_SIDE -> Row(verticalAlignment = Alignment.CenterVertically) {
             lead()
             Spacer(Modifier.width(6.dp))
@@ -601,6 +605,7 @@ private fun ShapeGrid(
  *   ([ControlContent]), and in Shape's shape when it is short ([ControlValues.inShape]).
  * - A button whose run takes a while shows the loading shape in its icon's place, or in its label's
  *   without an icon, until the run ends ([tapWorking]). It still takes taps, and several can show it at once.
+ *   Once the run has set the card's content, a label is no longer covered ([labelStays]).
  */
 @Composable
 internal fun ButtonsBody(spec: WidgetSpec.Buttons, box: WidgetSizes.Box, onTap: ((WidgetTap) -> Unit)?) {
@@ -701,6 +706,7 @@ private fun CardButton(
             working = working,
             iconColor = if (plain) null else color ?: cardRoleColor(),
             value = button.value,
+            labelStays = labelStays(working),
         )
     }
 }
@@ -740,7 +746,8 @@ private fun ShapeValue(value: String, color: Color) {
  *   longer one, or one on a button without an icon, is left out.
  * - The whole of it, label too, is one Material button, so a tap on the label is a tap on the button.
  * - A press morphs the shape into another one, and back on release. Only the drawing runs again.
- * - A run that goes on shows in the shape, in place of what it holds ([SignInPlace]).
+ * - A run that goes on shows in the shape, in place of what it holds ([SignInPlace]). A label in the
+ *   shape that says how far the run is ([labelStays]) stays, with the sign over it where the shape is tall enough.
  */
 @Composable
 private fun ShapeButton(
@@ -798,8 +805,9 @@ private fun ShapeButton(
                 contentAlignment = Alignment.Center
             ) {
                 val icon = button.icon
+                val stays = labelStays(working) && icon == null
                 // Its run shows in the place of what the shape holds: the icon, the value or the label.
-                SignInPlace(working, role) {
+                SignInPlace(working && !stays, role) {
                     if (icon != null && inside != null) {
                         // The value in place of the icon. Without its label under it, the shape says both.
                         Box(if (labeled) Modifier else Modifier.semantics { contentDescription = ControlValues.said(button.label, inside) }) {
@@ -817,10 +825,12 @@ private fun ShapeButton(
                             size = 22.dp,
                             modifier = said
                         )
-                    } else {
+                    } else Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        val signed = stays && side >= SHAPE_CONTROL
+                        if (signed) WorkingSign(color = role)
                         ControlLabel(
                             button.label,
-                            lines = 2,
+                            lines = if (signed) 1 else 2,
                             modifier = Modifier.padding(horizontal = side / 6)
                         )
                     }

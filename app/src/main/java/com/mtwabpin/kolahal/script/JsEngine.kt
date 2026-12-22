@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 12:42]
+// LAST_UPDATED: [2026-12-22 Tue 16:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -122,6 +122,9 @@ class JsEngine : ScriptEngine {
                     block()
                 } catch (e: Exception) {
                     throw host.masked(e)
+                } finally {
+                    // Calls run side by side: a `widget.show` may have come while this one waited.
+                    host.runWidget.goesOn()
                 }
             }
         }

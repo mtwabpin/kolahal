@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:54]
+// LAST_UPDATED: [2026-12-22 Tue 16:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -29,6 +29,10 @@ import com.mtwabpin.kolahal.widgets.WidgetJson
 import com.mtwabpin.kolahal.widgets.WidgetParser
 import com.mtwabpin.kolahal.widgets.WidgetRef
 import com.mtwabpin.kolahal.widgets.WidgetStates
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import okhttp3.Headers.Companion.toHeaders
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
@@ -169,6 +173,7 @@ class HostApi(
 
     /** `sleep(ms)`: up to [SLEEP_MAX_MS], and never past the end of the run. */
     fun sleep(ms: Long) {
+        runWidget.goesOn()
         val wait = ms.coerceIn(0, SLEEP_MAX_MS)
         val left = remainingMs()
         Thread.sleep(minOf(wait, left))
@@ -177,6 +182,7 @@ class HostApi(
 
     /** JavaScript's `await sleep(ms)`. The same, but it doesn't hold a thread. */
     suspend fun sleepAsync(ms: Long) {
+        runWidget.goesOn()
         val wait = ms.coerceIn(0, SLEEP_MAX_MS)
         val left = remainingMs()
         kotlinx.coroutines.delay(minOf(wait, left).milliseconds)
@@ -543,6 +549,7 @@ class HostApi(
         auth: Pair<String, String>? = null,
     ): Map<String, Any?> {
         live()
+        runWidget.goesOn()
         flush() // show what was logged before a slow request
         // Don't return a made-up empty response: a script would take it for real data.
         if (grants != null && !grants.allows(ScriptAccess.INTERNET)) {
@@ -811,11 +818,12 @@ class HostApi(
     // ---- its widget ----------------------------------------------------------------------
 
     /**
-     * `widget.show(desc)`: checks [desc] ([WidgetParser]) and stores it as the widget this run fills
-     * ([widgetKey]): the script's first widget, or the further one the run is for.
+     * `widget.show(desc)`: checks [desc] ([WidgetParser]) and sets it as the content of the widget this
+     * run fills ([widgetKey]): the script's first widget, or the further one the run is for. The card
+     * shows it while the run goes on, and it is stored when the run ends ([runWidget]).
      * - Every text has its secrets masked. The parser takes the styles out first, so a style can't hide a secret from the mask.
      * - Every link is checked ([widgetLink]). A link that is refused is an error.
-     * - It is stored only for a widget you placed. Returns true when it is placed. A widget that
+     * - It is set only for a widget you placed. Returns true when it is placed. A widget that
      *   isn't placed still has its description checked, so a mistake shows either way.
      * - A run may call it [MAX_WIDGET_PER_RUN] times. Later calls change nothing.
      *
@@ -836,28 +844,35 @@ class HostApi(
         // The texts have limits of their own. A link has none, so this is what stops a huge one.
         val json = WidgetJson.encode(spec)
         require(json.toByteArray().size <= MAX_WIDGET_BYTES) { "widget: the description is over ${MAX_WIDGET_BYTES / 1024} KB" }
-        if (placed) {
-            WidgetStates.putEncoded(context, widgetKey, json, current = codeIsCurrent())
-            widgetChanged = true
-        }
+        if (placed) runWidget.set(json)
         return placed
     }
 
     /**
      * The key of the widget this run fills ([WidgetRef.key]): the script's name for its first
-     * widget, `name#2` for a further one. `widget.show` and `widget.clear` store under it, and the
-     * run's end is noted under it.
+     * widget, `name#2` for a further one. What `widget.show` and `widget.clear` set is kept under it,
+     * and the run's end is noted under it.
      */
     internal val widgetKey: String = WidgetRef(scriptName, widgetId).key
 
     /**
-     * Whether this run changed what the script's widget keeps, with `widget.show` or `widget.clear`.
-     * The calls store at once and tell nobody. The cards are told once, when the run ends
-     * ([ScriptRun]): a script may call `widget.show` many times, and a widget's run notes its end too.
+     * What this run sets with `widget.show` and `widget.clear`. The card is told of a content that
+     * stands while the run goes on, as long as the widget is placed. The run's end stores the last
+     * one ([ScriptRun.widgetEnd]).
      */
-    @Volatile
-    var widgetChanged = false
-        private set
+    internal val runWidget = RunWidget(
+        tell = { content ->
+            widgetPlacedNow().also { placed ->
+                if (placed) WidgetStates.step(context, widgetKey, content.json, content.at)
+            }
+        },
+        later = { ms, action ->
+            widgetTimer.launch {
+                kotlinx.coroutines.delay(ms)
+                runCatching(action)
+            }
+        },
+    )
 
     /**
      * Whether the widget this run fills is on the widgets page now. Two things must say so:
@@ -892,8 +907,7 @@ class HostApi(
         flush()
         widgetLine("widget.clear") ?: return
         if (widgetPlacedNow() && widgetCall("widget.clear")) {
-            WidgetStates.clear(context, widgetKey)
-            widgetChanged = true
+            runWidget.set(null)
         }
     }
 
@@ -1369,6 +1383,7 @@ class HostApi(
      */
     fun termuxRun(line: String, opts: Map<*, *>? = null): Map<String, Any?> {
         live()
+        runWidget.goesOn()
         if (!may(TERMUX, "termux.run")) deny(TERMUX, "Running commands in Termux is off for this plugin")
         // A command in Termux reaches any site, so it needs the internet, as a request does.
         if (grants != null && !grants.allows(ScriptAccess.INTERNET)) deny(
@@ -1408,6 +1423,7 @@ class HostApi(
      */
     fun backupText(): String {
         live()
+        runWidget.goesOn()
         if (!may(BACKUP, "backup.text")) deny(BACKUP, "Your full backup is off for this plugin")
         synchronized(this) {
             if (backupTaken) throw IllegalStateException("backup.text works once a run\nKeep the text the first call gave")
@@ -1732,6 +1748,9 @@ class HostApi(
 
         /** The most status line writes one run may make. */
         const val MAX_STATUS_PER_RUN = 20
+
+        /** Where the runs' timers wait until a card hears of a new content ([runWidget]). */
+        private val widgetTimer = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
         /** The most `widget.show` and `widget.clear` calls that count in one run. */
         const val MAX_WIDGET_PER_RUN = 20

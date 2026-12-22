@@ -926,7 +926,8 @@ for each page. A page holds three kinds of card in one layout:
   Arrange widgets) runs Android's bind and configure steps, and opens a placed widget's setup again (Widget settings in Arrange widgets).
 - *A script's widget.* A script with a =@widget= line calls =widget.show{…}= with a description:
   one of a fixed set of kinds (stat, list, chart, …) and its fields. [[src:widgets/WidgetParser.kt::object WidgetParser][WidgetParser]] checks it into
-  a [[src:widgets/WidgetSpec.kt::sealed interface WidgetSpec][WidgetSpec]], and [[src:widgets/WidgetStates.kt::object WidgetStates][WidgetStates]] stores it in =kv=. The script runs in =:script=, so
+  a [[src:widgets/WidgetSpec.kt::sealed interface WidgetSpec][WidgetSpec]], and [[src:widgets/WidgetStates.kt::object WidgetStates][WidgetStates]] keeps it in =kv= once the
+  run ends; what a run shows before that stays in memory ([[src:script/RunWidget.kt::internal class RunWidget][RunWidget]]). The script runs in =:script=, so
   that process tells home with a message of its own (=WidgetStates.ACTION_CHANGED=), not the log's,
   and only that card reads its state again. A script never draws: Kolahal owns every pixel and tap.
 - *Kolahal's own widgets* (Shortcuts, Todos, Agenda, Now playing, Notes, Reminders, Battery and

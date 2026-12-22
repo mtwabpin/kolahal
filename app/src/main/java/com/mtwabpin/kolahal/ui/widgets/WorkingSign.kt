@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 14:16]
+// LAST_UPDATED: [2026-12-22 Tue 16:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -55,9 +55,17 @@ internal object WorkingTimes {
     fun hideIn(shownAt: Long, now: Long): Long = (shownAt + LEAST_MS - now).coerceIn(0L, LEAST_MS)
 }
 
-/** The runs that taps on the card of the widget [widget] (its key) started and that go on: [going], with every widget's. */
+/**
+ * The runs that taps on the card of the widget [widget] (its key) started and that go on: [going], with
+ * every widget's. [stepping]: the card shows what a run set before its end, so the buttons' labels tell
+ * how far it is ([labelStays]).
+ */
 @Immutable
-internal class CardRuns(val widget: String, val going: StateFlow<Map<TapRuns.Item, TapRuns.Going>>)
+internal class CardRuns(
+    val widget: String,
+    val going: StateFlow<Map<TapRuns.Item, TapRuns.Going>>,
+    val stepping: Boolean = false
+)
 
 /** The card's runs, for its buttons ([tapWorking]). Null where a button shows none: the Widgets screen, a plugin's page. */
 internal val LocalCardRuns = compositionLocalOf<CardRuns?> { null }
@@ -66,12 +74,19 @@ internal val LocalCardRuns = compositionLocalOf<CardRuns?> { null }
  * Whether the button with the action [tap] shows that its run goes on. It does from
  * [WorkingTimes.AFTER_MS] after the tap until the run ends, and for [WorkingTimes.LEAST_MS] at
  * least. On a page opened again during a run it shows at once.
+ *
+ * The run may give the button another action before it ends ("Connect" turns into "Cancel"). The button
+ * in the same place goes on showing the run of the action it had.
  */
 @Composable
 internal fun tapWorking(tap: WidgetTap): Boolean {
     val runs = LocalCardRuns.current ?: return false
     val going by runs.going.collectAsStateWithLifecycle()
-    val since = going[TapRuns.Item(runs.widget, tap)]?.since
+    // The action whose run the button shows, kept while the run goes on. Read and written only here.
+    val tapped = remember { arrayOf<WidgetTap?>(null) }
+    if (TapRuns.Item(runs.widget, tap) in going) tapped[0] = tap
+    val since = tapped[0]?.let { going[TapRuns.Item(runs.widget, it)] }?.since
+    if (since == null) tapped[0] = null
     // When the sign came up; null while it doesn't show.
     var shownAt by remember {
         val now = SystemClock.elapsedRealtime()
@@ -88,6 +103,18 @@ internal fun tapWorking(tap: WidgetTap): Boolean {
         }
     }
     return shownAt != null
+}
+
+/**
+ * Whether a button without an icon keeps its label beside the sign while it is [working], and not under
+ * it: once its run has set the card's content, the label says how far the run is ("Connecting…"). It
+ * then stays until the sign goes, a moment after the run's end.
+ */
+@Composable
+internal fun labelStays(working: Boolean): Boolean {
+    val stays = remember(working) { booleanArrayOf(false) }
+    if (LocalCardRuns.current?.stepping == true) stays[0] = true
+    return working && stays[0]
 }
 
 /** A screen reader hears "working" for a button or a switch whose run goes on ([working]). */

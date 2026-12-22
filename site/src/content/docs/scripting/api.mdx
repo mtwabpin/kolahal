@@ -1232,7 +1232,7 @@ on the `@widget` line and in `kind`.
 
 ### widget.show(desc)
 
-Checks the description `desc` and stores it as this plugin's widget. The card then shows it.
+Checks the description `desc` and makes it this plugin's widget. The card shows it a moment later.
 
 - `kind` names the card to draw, such as `kind = "stat"`. It may be left out: the card is then the
   kind on the plugin's `@widget` line. A `kind` in the description wins over that line.
@@ -1245,6 +1245,12 @@ Checks the description `desc` and stores it as this plugin's widget. The card th
   when it is `false`.
 - It works only in saved plugins, like `status`. Code typed at the prompt gets a line that says so.
 - A run can call `widget.show` and `widget.clear` 20 times in all. Later calls change nothing.
+- The card doesn't wait for the run to end. It also changes while the plugin waits in `sleep` or for
+  the web, so one run can show its steps: "Connecting…", then "Connected"
+  ([a button with several states](#a-button-with-several-states)). Kolahal before 1.12.0 shows only
+  the last one, when the run ends.
+- If the run fails, the card goes back to what it showed before the run, unless the plugin called
+  `widget.show` right before the error, with no `sleep` or request in between.
 - A description can be 32 KB at most.
 - Kolahal before 0.5.8 has no `widget`. A plugin that must also run there checks first:
   `if widget then … end` in Lua, `if (typeof widget !== "undefined") …` in JavaScript.
@@ -2272,8 +2278,118 @@ Each button is `{ label, icon, color, tap, value }`. `label` and `tap` are neede
   takes the icon's place, or the label's when the button has no icon. It goes when the run ends,
   also when the run failed. You can tap the button again meanwhile. A button that opens a link, a
   form, the plugin's page or the log doesn't show this.
+- When the run calls `widget.show` before its end, the shape stays on the button you tapped, also
+  when that button now has another label or `args`. A button without an icon then shows its label
+  with the shape.
 - A button can't run a terminal command. In a run that a button starts, the plugin can use
   [`launcher.run`](#launcherruncommand), under its rules.
+
+<span id="a-button-with-several-states"></span>
+
+**A button with several states**: a button has no states of its own. The plugin keeps them, as many
+as it likes, and calls `widget.show` at each step. This one goes from "Disconnected" to
+"Connecting…", "Checking…" and "Connected" in one run:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- @title Server
+-- @widget buttons 2x1
+-- @connects example.com
+
+-- What the button shows in each state. Add as many as you need.
+local states = {
+  off = { label = "Disconnected", icon = "link", args = "connect" },
+  connecting = { label = "Connecting…", icon = "link", color = "warn", args = "connect" },
+  checking = { label = "Checking…", icon = "link", color = "info", args = "connect" },
+  on = { label = "Connected", icon = "check", color = "good", args = "disconnect" },
+}
+
+local function show(name)
+  local s = states[name]
+  widget.show{
+    kind = "buttons",
+    items = {
+      {
+        label = s.label,
+        icon = s.icon,
+        color = s.color,
+        tap = { args = s.args },
+      },
+    },
+  }
+end
+
+local state = store.get("state") or "off"
+if args[1] == "connect" then
+  show("connecting")
+  local ok, reply = pcall(http.get, "https://example.com/connect")
+  state = "off"
+  if not ok then
+    log("Can't connect", tostring(reply))
+  elseif reply.ok then
+    show("checking")
+    sleep(1000)
+    state = "on"
+  end
+elseif args[1] == "disconnect" then
+  state = "off"
+end
+store.set("state", state)
+show(state)
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// @title Server
+// @widget buttons 2x1
+// @connects example.com
+
+// What the button shows in each state. Add as many as you need.
+const states = {
+  off: { label: "Disconnected", icon: "link", args: "connect" },
+  connecting: { label: "Connecting…", icon: "link", color: "warn", args: "connect" },
+  checking: { label: "Checking…", icon: "link", color: "info", args: "connect" },
+  on: { label: "Connected", icon: "check", color: "good", args: "disconnect" },
+};
+
+function show(name) {
+  const s = states[name];
+  widget.show({
+    kind: "buttons",
+    items: [
+      {
+        label: s.label,
+        icon: s.icon,
+        color: s.color,
+        tap: { args: s.args },
+      },
+    ],
+  });
+}
+
+let state = store.get("state") || "off";
+if (args[0] === "connect") {
+  show("connecting");
+  state = "off";
+  try {
+    const reply = await http.get("https://example.com/connect");
+    if (reply.ok) {
+      show("checking");
+      await sleep(1000);
+      state = "on";
+    }
+  } catch (e) {
+    log("Can't connect", String(e));
+  }
+} else if (args[0] === "disconnect") {
+  state = "off";
+}
+store.set("state", state);
+show(state);
+```
+</TabItem>
+</Tabs>
 
 **`toggles`**: 1 to 6 switches. Each has a state, on or off, that the plugin reports.
 
@@ -2301,7 +2417,8 @@ How a switch works:
 3. The plugin changes the thing, for example with
    [`device.setDnd`](#devicednd--devicesetdndmode). Then it calls `widget.show` with the new
    state.
-4. When the run ends, the switch stops waiting. It shows the state that the plugin reported.
+4. When the run ends, the switch stops waiting. It shows the state that the plugin reported. A
+   `widget.show` before that changes the card, and the switch goes on waiting.
 
 - Kolahal never guesses the new state. So call `widget.show` in every run that a tap starts, also
   when the change didn't work. The same description as before is fine.
@@ -3527,9 +3644,9 @@ Rules for a `"widget"` run:
   them when `event.name` is `"widget"`.
 - There are never two at once for one plugin. A plugin that goes online (`http`, `rss`) waits for a
   network.
-- If it fails, the card keeps its content and says "Failed 10:42" under it. A card with no content
+- If it fails, the card keeps the content from before the run and says "Failed 10:42" under it. A card with no content
   shows the error's first line. The error shows in the log once, until a run works again.
-- The next `widget.show` clears the failure.
+- The next run that works and calls `widget.show` clears the failure.
 - A plugin that is switched off isn't run.
 
 Content older than `staleAfter` stays on the card. A large card says its age under it: "Updated 2 h ago".
@@ -3636,7 +3753,8 @@ store.set(key, String((Number(store.get(key)) || 0) + 1));
 ### widget.clear()
 
 Removes the widget's content. The card then says "Nothing to show". Like `widget.show`, it needs
-the `@widget` line and works only in saved plugins.
+the `@widget` line, works only in saved plugins, shows before the run ends, and is taken back when the
+run fails later.
 
 ## Screens
 

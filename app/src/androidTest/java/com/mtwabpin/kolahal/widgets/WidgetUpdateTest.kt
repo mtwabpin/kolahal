@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:53]
+// LAST_UPDATED: [2026-12-22 Tue 16:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -6,6 +6,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.script.HostApi
 import com.mtwabpin.kolahal.script.ScriptMeta
+import com.mtwabpin.kolahal.script.ScriptRun
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -77,8 +78,11 @@ class WidgetUpdateTest {
         scripts.saveCode(s.id, code("1.1"))
         assertFalse(old.codeIsCurrent())
         old.widgetShow(mapOf("value" to "1.0"))
+        // A run on its timer, then one for the widget: neither end makes the old code's content current.
+        ScriptRun.widgetEnd(context, old, noteEnd = false)
+        assertEquals("1.0", shown(WidgetRef(s.name)))
         assertTrue("its content came from the old code", t.stored(s.name).outdated)
-        WidgetStates.ran(context, s.name, null, current = old.codeIsCurrent())
+        ScriptRun.widgetEnd(context, old, noteEnd = true)
         assertTrue(t.stored(s.name).outdated)
 
         t.refresh(s, WidgetRef(s.name))

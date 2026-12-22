@@ -48,6 +48,7 @@ The card's settings page also has its color (the plugin's or a role), its shape,
 Runs for a widget: its own timers and events, and `"widget"` runs. A `"widget"` run's return value isn't logged: skip `log`. A failed `"widget"` run or tap leaves the content, with "Failed 10:42" on a large card. With no timer it runs only when seen or tapped. A widget can be placed up to 6 times, each with its own options; `@every`, `@at` and `@on` runs fill the first only.
 
 - A `"widget"` run comes only while the widgets page shows the card: when it has no content yet, or content older than `staleAfter` (checked each minute). After a failed run the next try waits `staleAfter` too. `refresh` runs it again every so many seconds while the card shows.
+- A card shows each `widget.show` while the run goes on (before 1.12.0: only the last, at the end). So a button can have any number of states: show "Connecting…", then `sleep` or a request, then show "Connected". If the run fails, the card goes back to what it showed before it, unless `widget.show` came right before the error.
 - A card never runs twice at once; a run asked for meanwhile is dropped.
 - A card with no content yet shows a loading shape, then "Not loaded yet" after 20 s ("Waiting for network" offline).
 - A failed run with no content yet shows the error's first line and line number; an older failure reads "Failed 2 d ago". A timer run's failure doesn't mark the card; its error is logged once, until a run works.

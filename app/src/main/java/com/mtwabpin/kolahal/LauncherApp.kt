@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:54]
+// LAST_UPDATED: [2026-12-22 Tue 16:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -250,8 +250,7 @@ class LauncherApp : Application(), Configuration.Provider {
         ContextCompat.registerReceiver(
             this,
             object : BroadcastReceiver() {
-                override fun onReceive(context: Context, intent: Intent) =
-                    WidgetStates.bump(intent.getStringExtra(WidgetStates.EXTRA_NAME))
+                override fun onReceive(context: Context, intent: Intent) = WidgetStates.heard(intent)
             },
             IntentFilter(WidgetStates.ACTION_CHANGED),
             ContextCompat.RECEIVER_NOT_EXPORTED

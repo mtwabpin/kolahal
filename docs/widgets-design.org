@@ -36,7 +36,8 @@ As designed:
   =allowed("widget")=, =event.name= ="widget"= and ="action"=, =event.widget=, and
   =device.unlocks(days)=.
 - *The stored state*: the =widget= and =widget.meta= scopes, kept on this phone only, and one
-  message from =:script= to the main process when a run ends.
+  message from =:script= to the main process when a run ends. A run that shows something and goes on
+  sends its steps too ([[*A run's steps][A run's steps]]).
 - *Runs from the page*: one when a widget is placed, one when the page shows old content, and
   =refresh= while the card can be seen. They share one queue per script with the pinned line's
   refresh.
@@ -221,8 +222,8 @@ Where each ready-made widget is in the code:
   asked for (a ="widget"= run), and a run that a tap on the widget started. So the card says
   "Failed" after one of those failed. It does not after a failed timer, daily or event run: that
   error is in the log only.
-- *Toggles.* A switch stops waiting when the card's stamp moves: the script called =widget.show=,
-  or the tap's run ended, also when it failed. After 10 seconds with no answer it stops waiting
+- *Toggles.* A switch stops waiting when the card's stamp moves: a run ended that called
+  =widget.show=, or the tap's run ended, also when it failed. A run's steps don't move it. After 10 seconds with no answer it stops waiting
   too, and shows the state it had. A second tap on the same switch within 2 seconds starts no run.
 - *Habit streak* is a command too (=habit done=, =habit undo=), because a tap can be a mistake.
   It draws =style = "dots"=, and says "Done today" as its =note=. It keeps its days as one text in
@@ -476,8 +477,9 @@ A library script that gains a widget keeps working on a version without widgets:
    └ widget.show(desc)
        └ HostApi.widgetShow
            ├ WidgetParser.parse   types, limits, secrets masked, links checked
-           └ WidgetStates.putEncoded ──▶  scope "widget"                       WidgetStates.versionOf(key)
- the run ends (ScriptRun.widgetEnd)    ── one message per run ─────────▶      └ the card re-reads
+           └ RunWidget.set          ── a step, if the run goes on ───▶        WidgetStates.heard (memory)
+ the run ends (ScriptRun.widgetEnd)    ── one message per run ─────────▶      WidgetStates.versionOf(key)
+   ├ the last description ────────────▶  scope "widget"                       └ the card re-reads
    └ ok, or the error ────────────────▶  scope "widget.meta"                      its own state
                                           scope "widget.placed" ◀──────────── the placed list's copy
 
@@ -486,7 +488,7 @@ A library script that gains a widget keeps working on a version without widgets:
 
 1. The script calls =widget.show(desc)=.
 2. =HostApi= checks it in the =:script= process. So a mistake is a script error with a line number.
-3. The checked description is stored as JSON, by the widget's key, in a =kv= scope.
+3. When the run ends, the last checked description is stored as JSON, by the widget's key, in a =kv= scope.
 4. A package-private message tells the main process, as the log's message does.
 5. The main process reads the state on an IO thread and decodes it again. It never trusts stored
    JSON: anything it can't read shows as "widget unavailable".
@@ -512,11 +514,11 @@ Rules:
   =widget.show= checks the description and returns false. So nothing private waits in the database
   for a widget nobody sees.
 - A description equal to the stored one is not written again. Only its time moves.
-- The content's time moves only when =widget.show= is called. A run that works but never calls it
+- The content's time is when =widget.show= was called, and moves only with a run that called it. A run that works but never calls it
   (=weather Paris= typed at the prompt) changes nothing on the card.
 - A card says "Failed" after a failed ="widget"= run or a failed run that a tap on it started.
   A failed timer, daily, event or typed run shows its error in the log only, and leaves the card
-  alone. The next =widget.show=
+  alone. The next run that works and calls =widget.show=
   clears the error.
 - The state is a cache. It may hold private text, and a run makes it again. So it does not go
   into backups (see [[*Backups][Backups]]).
@@ -536,9 +538,27 @@ view model read the log again. Widgets get their own message and their own count
 - =:script= sends =WIDGETS_CHANGED= (package-private, like =LOGS_CHANGED=).
 - It names the widget by its key. =LauncherApp= receives it and raises that widget's number
   (=WidgetStates.versionOf=). A message with no name raises every widget's number.
-- A run stores quietly and sends one message when it ends (=ScriptRun.widgetEnd=), not one per =widget.show=.
-  A =widget.show= early in a long run is drawn when the run ends.
+- A run stores when it ends, and sends one message then (=ScriptRun.widgetEnd=), not one per =widget.show=.
 - Each card collects only its own number, and only while home is started.
+
+*** A run's steps
+
+A script may show several contents in one run: "Connecting…", then "Connected". The ones before the
+end are /steps/ ([[src:script/RunWidget.kt::internal class RunWidget][RunWidget]]).
+
+- The card hears of a content that has stood for 150 ms while the run goes on, and of one every 300
+  ms at most. A timer says when, as the script's thread may be asleep or wait for the web. Most runs
+  call =widget.show= once and end sooner, so they still send one message.
+- A step is never stored. Its message carries the description, and the main process keeps it in memory
+  over the stored state (=WidgetState.step=). The card draws it (=WidgetState.drawn=). The age, =refresh=,
+  the last error and a switch's wait go by the stored state, so a step starts no run and ends no wait.
+- The run's end takes the step away. After a run that worked, the last description is stored. After
+  one that failed or was stopped, the card goes back to what it showed before the run. Only a
+  description set right before the error is stored: scripts report the state as it is and then raise
+  the error (Quick toggles does). "Right before" means that the script waited for nothing in between.
+- When =:script= is killed, no end comes. Each step's message carries a binder of its process, and
+  the main process drops the steps of a process that is gone.
+- A button's sign stays on the place that was tapped, whatever action the step gives it (=tapWorking=).
 
 *** What starts a run
 
@@ -992,7 +1012,8 @@ Robolectric stays out (decided 13 November). What is there:
   states, its footer, its one description for a screen reader, and its taps.
   =ImageWidgetCardTest= and =StyledWidgetTextTest= cover pictures and styled text.
 - =WidgetShowTest=: =widget.show= and =widget.clear= from Lua
-  and from JavaScript, a wrong description, code typed at the prompt.
+  and from JavaScript, a wrong description, code typed at the prompt, and a run's steps.
+  =RunWidgetTest= (JVM) covers when a step is sent and what a run's end keeps.
 - =WidgetGridTest= and =WidgetsScreenTest=: places on the page,
   right to left, and Arrange widgets with looks, sizes and Widget settings. The test APK has two
   app widgets with a setup screen for it (=TestSetupWidgets.kt=, its =AndroidManifest.xml= and

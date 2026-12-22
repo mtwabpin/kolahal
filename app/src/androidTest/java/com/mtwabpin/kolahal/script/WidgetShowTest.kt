@@ -1,7 +1,9 @@
-// LAST_UPDATED: [2026-12-10 Thu 18:56]
+// LAST_UPDATED: [2026-12-22 Tue 16:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
+import android.app.ActivityManager
+import android.os.Process
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.work.workDataOf
@@ -19,6 +21,7 @@ import com.mtwabpin.kolahal.widgets.WidgetJson
 import com.mtwabpin.kolahal.widgets.WidgetSpec
 import com.mtwabpin.kolahal.widgets.WidgetState
 import com.mtwabpin.kolahal.widgets.WidgetStates
+import com.mtwabpin.kolahal.waitUntil
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -29,6 +32,7 @@ import org.junit.Assert.fail
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import kotlin.concurrent.thread
 
 /**
  * `widget.show` and `widget.clear`, from the script's side: what is kept for its widget and when,
@@ -73,6 +77,9 @@ class WidgetShowTest {
         )
     }
 
+    /** The run of this host ends, as [ScriptRun] ends one: what it set for its widget is stored. */
+    private fun HostApi.ends() = ScriptRun.widgetEnd(context, this, noteEnd = false)
+
     private fun stored(s: Script) = t.stored(s.name)
 
     private fun stat(s: Script) = stored(s).spec as WidgetSpec.Stat
@@ -105,8 +112,10 @@ class WidgetShowTest {
             scripts.byId(s.id)!!.lastStatus.orEmpty(),
             scripts.byId(s.id)!!.lastStatus.orEmpty().startsWith("ok")
         )
-        assertFalse(host(s).widgetShow(mapOf("value" to 24)))
-        host(s).widgetClear()
+        val h = host(s)
+        assertFalse(h.widgetShow(mapOf("value" to 24)))
+        h.widgetClear()
+        h.ends()
         assertEquals(nothing, stored(s))
         assertNull(KvStore(context, Stores.WIDGET).get(s.name))
     }
@@ -125,8 +134,10 @@ class WidgetShowTest {
         assertTrue("tried at ${first.triedAt}, set at ${first.setAt}", first.triedAt >= first.setAt)
         assertNull(first.error)
 
-        // The call says true, and the new description takes the old one's place.
-        assertTrue(host(s).widgetShow(mapOf("value" to "25", "label" to "Cloudy")))
+        // The call says true, and the new description takes the old one's place when the run ends.
+        val h = host(s)
+        assertTrue(h.widgetShow(mapOf("value" to "25", "label" to "Cloudy")))
+        h.ends()
         val cloudy = WidgetSpec.Stat(WidgetBase(), "25", label = "Cloudy")
         assertEquals(cloudy, stored(s).spec)
         assertEquals(WidgetJson.encode(cloudy), KvStore(context, Stores.WIDGET).get(s.name))
@@ -141,9 +152,12 @@ class WidgetShowTest {
         val s = t.place(script())
         val h = host(s)
         assertTrue(h.widgetShow(mapOf("value" to 7)))
+        h.ends()
         val shown = stored(s)
         assertEquals("7", stat(s).value)
-        h.widgetClear()
+        val next = host(s)
+        next.widgetClear()
+        next.ends()
         val cleared = stored(s)
         assertFalse(cleared.hasContent)
         assertNull(cleared.spec)
@@ -364,7 +378,9 @@ class WidgetShowTest {
                 "Tim Peters"
             ), stored(s).spec
         )
-        assertTrue(host(s).widgetShow(mapOf("kind" to "progress", "value" to 0.5)))
+        val h = host(s)
+        assertTrue(h.widgetShow(mapOf("kind" to "progress", "value" to 0.5)))
+        h.ends()
         assertEquals(WidgetSpec.Progress(WidgetBase(), 0.5f), stored(s).spec)
 
         val plain = script("widget.show{ value = 1 }", "-plain")
@@ -390,22 +406,17 @@ class WidgetShowTest {
         val s = t.place(script())
         val h = host(s)
         for (i in 1..HostApi.MAX_WIDGET_PER_RUN + 5) assertTrue(h.widgetShow(mapOf("value" to i)))
-        assertEquals("${HostApi.MAX_WIDGET_PER_RUN}", stat(s).value)
         h.widgetClear()
-        assertTrue(stored(s).hasContent)
+        h.ends()
+        assertEquals("${HostApi.MAX_WIDGET_PER_RUN}", stat(s).value)
     }
 
     /**
-     * A run tells the cards once, when it ends, whatever it changed: not once for each call and once
-     * more for its end. A run that changes nothing of the widget tells nobody.
+     * [s]'s widget placed as a backup places it: on the page with its access on, and no run queued.
+     * Placing it from the picker queues a run in the other process, and that run would tell the
+     * cards too, at a moment of its own.
      */
-    @Test
-    fun aRunTellsTheCardsOnce() {
-        val calls = "widget.show{ value = 1 }\nwidget.clear()\nwidget.show{ value = 2 }"
-        val s = script("-- @widget stat\n$calls", "-once")
-        // The widget is placed as a backup places it: on the page with its access on, and no run queued.
-        // Placing it from the picker queues a run in the other process, and that run would tell the
-        // cards too, at a moment of its own.
+    private fun placedWithNoRun(s: Script): Script {
         t.host.importWidgets(
             listOf(
                 mapOf(
@@ -419,6 +430,17 @@ class WidgetShowTest {
         )
         t.host.settle()
         assertTrue(scripts.byId(s.id)!!.grants.allows(ScriptAccess.WIDGET))
+        return s
+    }
+
+    /**
+     * A run tells the cards once, when it ends, whatever it changed: not once for each call and once
+     * more for its end. A run that changes nothing of the widget tells nobody.
+     */
+    @Test
+    fun aRunTellsTheCardsOnce() {
+        val calls = "widget.show{ value = 1 }\nwidget.clear()\nwidget.show{ value = 2 }"
+        val s = placedWithNoRun(script("-- @widget stat\n$calls", "-once"))
         fun told() = WidgetStates.versions.value[s.name] ?: 0
 
         // A widget's run: three calls and the note of its end.
@@ -453,5 +475,82 @@ class WidgetShowTest {
         assertEquals(before + 1, told())
         assertEquals("3", stat(s).value)
         assertTrue(stored(s).error.orEmpty(), stored(s).error.orEmpty().contains("no network"))
+    }
+
+    /** The value of the step that a run of [s] shows now, or null. */
+    private fun step(s: Script) = (stored(s).step?.spec as? WidgetSpec.Stat)?.value
+
+    /**
+     * What a run sets shows while the run goes on, also while the plugin sleeps. Nothing is stored
+     * until its end, so the content's time and the last run's stay as they were. `widget.clear` is a step too.
+     */
+    @Test
+    fun aStepShowsBeforeTheRunEnds() {
+        val code = "-- @widget stat\nwidget.show{ value = 'one' }\nsleep(1500)\nwidget.clear()\nsleep(1500)\nwidget.show{ value = 'three' }"
+        val s = placedWithNoRun(script(code, "-steps"))
+        fun told() = WidgetStates.versions.value[s.name] ?: 0
+        val before = told()
+        val run = thread { t.run(s, widget = true) }
+        waitUntil("the first step doesn't show") { step(s) == "one" }
+        assertEquals(nothing, stored(s).copy(step = null))
+        waitUntil("the clear doesn't show") { stored(s).step?.hasContent == false }
+        assertEquals(nothing, stored(s).copy(step = null))
+        run.join()
+        val ended = stored(s)
+        assertNull(ended.step)
+        assertEquals("three", stat(s).value)
+        assertTrue(ended.triedAt >= ended.setAt && ended.setAt > 0)
+        // Two steps and the end.
+        assertEquals(before + 3, told())
+    }
+
+    /**
+     * A run that fails after a step leaves the card as it was before the run, with its error: the step
+     * was no end. So does one whose step had no time to show. Content set right before the error stays
+     * ([aRunTellsTheCardsOnce]).
+     */
+    @Test
+    fun aFailedRunPutsBackWhatWasShown() {
+        val s = placedWithNoRun(script("-- @widget stat\nwidget.show{ value = 'off' }", "-failed"))
+        t.run(s, widget = true)
+        val before = stored(s)
+        assertEquals("off", stat(s).value)
+
+        scripts.saveCode(s.id, "-- @widget stat\nwidget.show{ value = 'connecting' }\nsleep(1500)\nerror('no answer')", byUser = true)
+        val run = thread { t.run(s, widget = true) }
+        waitUntil("the step doesn't show") { step(s) == "connecting" }
+        run.join()
+        val failed = stored(s)
+        assertNull(failed.step)
+        assertEquals("off", stat(s).value)
+        assertEquals(before.setAt, failed.setAt)
+        assertTrue(failed.error.orEmpty(), failed.error.orEmpty().contains("no answer"))
+
+        scripts.saveCode(s.id, "-- @widget stat\nwidget.show{ value = 'connecting' }\nsleep(1)\nerror('refused')", byUser = true)
+        t.run(s, widget = true)
+        assertEquals("off", stat(s).value)
+        assertTrue(stored(s).error.orEmpty(), stored(s).error.orEmpty().contains("refused"))
+    }
+
+    /**
+     * The same from the `:script` process: its message brings the step, and its end takes it away. A
+     * process killed in the middle of a run sends no end, and its step goes with it.
+     */
+    @Test
+    fun aStepComesFromTheOtherProcessAndGoesWithIt() {
+        val s = placedWithNoRun(script("-- @widget stat\nwidget.show{ value = 'one' }\nsleep(2000)\nwidget.show{ value = 'two' }", "-other"))
+        ScriptScheduler.refreshWidget(context, s)
+        waitUntil("the step doesn't show", 30_000) { step(s) == "one" }
+        assertFalse(stored(s).hasContent)
+        assertTrue(t.runEnded(s.id, queued = true))
+        waitUntil("the step stays") { stored(s).step == null }
+        assertEquals("two", stat(s).value)
+
+        ScriptScheduler.refreshWidget(context, s)
+        waitUntil("the step doesn't show again", 30_000) { step(s) == "one" }
+        val manager = context.getSystemService(ActivityManager::class.java)
+        Process.killProcess(manager.runningAppProcesses.first { it.processName.endsWith(":script") }.pid)
+        waitUntil("the step of a killed run stays", 1_500) { stored(s).step == null }
+        assertEquals("two", stat(s).value)
     }
 }

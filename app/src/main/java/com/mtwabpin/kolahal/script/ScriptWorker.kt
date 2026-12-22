@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:53]
+// LAST_UPDATED: [2026-12-22 Tue 16:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -303,7 +303,8 @@ internal object ScriptRun {
             if (script != null) widgetEnd(
                 ctx,
                 host,
-                noteEnd = forWidget != null && !stopped,
+                noteEnd = forWidget != null,
+                stopped,
                 failed,
                 switchOff
             )
@@ -339,34 +340,44 @@ internal object ScriptRun {
     }
 
     /**
-     * The end of a script's run, for the widget the run filled ([HostApi.widgetKey]). The cards hear
-     * of a run once, here, whatever it changed.
-     * - [noteEnd], after a run for the widget that ended by itself: one the widgets page asked for,
-     *   or one a tap on the widget started. The card says when its last such run failed ("Failed
-     *   10:42"), and forgets it after one that works. So the time and [failed] are noted, but only
-     *   while the widget is still placed: one removed during the run keeps nothing. With
-     *   [switchOff], a switch that is off for the script stopped the run, and that is noted too.
-     *   A switch that waits for its script stops waiting then too, whether or not the run showed anything.
-     * - Then one message goes to that widget's card, if the run stored something: this note, or what
-     *   `widget.show` and `widget.clear` stored ([HostApi.widgetChanged]). Those calls send none
-     *   themselves, so a run that calls them twenty times and notes its end still sends one.
-     * - A run on its timer or for an event that calls `widget.show` is announced in the same way.
+     * The end of a script's run, for the widget the run filled ([HostApi.widgetKey]).
+     * - What the run set last with `widget.show` or `widget.clear` is stored. After a run that [failed]
+     *   or that Android [stopped], a step on the way isn't, and the card goes back to what it showed
+     *   before the run ([RunWidget.end]).
+     * - [noteEnd], after a run for the widget: one the widgets page asked for, or one a tap on the
+     *   widget started. The card says when its last such run failed ("Failed 10:42"), and forgets it
+     *   after one that works. So the time and [failed] are noted. With [switchOff], a switch that is
+     *   off for the script stopped the run, and that is noted too. A switch that waits for its script
+     *   stops waiting then, whether or not the run showed anything. A stopped run did not end by
+     *   itself, so it is not noted.
+     * - Both only while the widget is still placed: one removed during the run keeps nothing.
+     * - Then one message goes to that widget's card, if the run stored something here or showed
+     *   something on the way. Most runs send this one only.
      * Nothing here throws: it runs while the run's own result or error is on its way out.
      */
-    private fun widgetEnd(
+    internal fun widgetEnd(
         ctx: Context,
         host: HostApi,
         noteEnd: Boolean,
-        failed: String?,
-        switchOff: Boolean
+        stopped: Boolean = false,
+        failed: String? = null,
+        switchOff: Boolean = false
     ) {
         val states = com.mtwabpin.kolahal.widgets.WidgetStates
-        val noted = noteEnd && runCatching {
+        val key = host.widgetKey
+        val content = host.runWidget.end(failed != null, stopped)
+        val note = noteEnd && !stopped
+        val stored = (content != null || note) && runCatching {
             val placed = host.widgetPlacedNow()
-            if (placed) states.ran(ctx, host.widgetKey, failed, switchOff, current = host.codeIsCurrent())
+            if (placed) {
+                val current = host.codeIsCurrent()
+                if (content?.json != null) states.putEncoded(ctx, key, content.json, current, content.at)
+                else if (content != null) states.clear(ctx, key)
+                if (note) states.ran(ctx, key, failed, switchOff, current)
+            }
             placed
         }.getOrDefault(false)
-        if (noted || host.widgetChanged) states.announce(ctx, host.widgetKey)
+        if (stored || host.runWidget.shown) states.ended(ctx, key)
     }
 
     /**
