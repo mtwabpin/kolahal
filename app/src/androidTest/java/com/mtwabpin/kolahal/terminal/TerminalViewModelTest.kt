@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 11:12]
+// LAST_UPDATED: [2026-12-22 Tue 13:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -23,6 +23,7 @@ import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.script.ScriptScheduler
+import com.mtwabpin.kolahal.settingsApp
 import com.mtwabpin.kolahal.stays
 import com.mtwabpin.kolahal.waitUntil
 import kotlinx.coroutines.CoroutineScope
@@ -593,19 +594,22 @@ class TerminalViewModelTest {
         assertEquals("dr", vm.input.text)
     }
 
-    /** Tab puts the first suggestion in the prompt: an app's name, or the line a completion makes. */
+    /** Tab puts the first suggestion in the prompt: the command that opens an app, or the line a completion makes. */
     @Test
     fun tabTakesTheFirstSuggestion() {
         val vm = home()
-        for (text in listOf("ech", "config se")) {
+        for (text in listOf("ech", "config se", "open sett")) {
             vm.typed(text)
             val expected = when (val first = vm.suggestions(text).first()) {
-                is Suggestion.App -> first.app.label
+                is Suggestion.App -> first.line
                 is Suggestion.Completion -> first.replacement
             }
             main { vm.onKeyBar(KeyBarKey.TAB) }
             assertEquals(TextFieldValue(expected, TextRange(expected.length)), vm.input)
         }
+        // Not `Settings` alone, which is a command and opens Kolahal's own settings.
+        settingsApp()
+        assertTrue(vm.input.text, vm.input.text.startsWith("open "))
     }
 
     /** A font file that can't be read is reported, on the page and in the log, and the font stays as it was. */

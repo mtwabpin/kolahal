@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 11:25]
+// LAST_UPDATED: [2026-12-22 Tue 13:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -115,7 +115,7 @@ class CompleterTest {
     @Test
     fun afterAndComesAFreshLine() {
         fun line(s: Suggestion) = when (s) {
-            is Suggestion.App -> s.app.label
+            is Suggestion.App -> s.line
             is Suggestion.Completion -> s.replacement
         }
         val fresh = completer.suggestions("tor")
@@ -125,10 +125,10 @@ class CompleterTest {
         assertTrue(chained.toString(), chained.all { it is Suggestion.Completion })
         // An argument too, and the spaces before it are tidied.
         assertEquals(lines("log only fe").map { "echo a && $it" }, lines("echo a &&log only fe"))
-        // An app is put in the line, not opened.
+        // An app is put in the line, not opened: as `open`, so a command of that name isn't run.
         val app = apps.apps.value.first { !it.hidden && it.profile.kind == ProfileKind.PERSONAL }
         val rows = completer.suggestions("echo a && ${app.label}").filterIsInstance<Suggestion.Completion>()
-        assertTrue(rows.toString(), rows.any { it.app?.key == app.key && it.replacement == "echo a && ${app.label}" })
+        assertTrue(rows.toString(), rows.any { it.app?.key == app.key && it.replacement.startsWith("echo a && open ") })
         // In quotes, `&&` is text.
         assertTrue(lines("note \"a && tor").none { it.startsWith("note \"a && torch") })
     }
@@ -432,6 +432,21 @@ class CompleterTest {
         assertTrue(
             "${app.label} not in ${found.map { it.label }}",
             found.any { it.app.key == app.key })
+    }
+
+    /** The line of an app's row opens that app, and no copy of it or app of the same name. */
+    @Test
+    fun anAppsLineOpensThatApp() {
+        for (app in apps.apps.value.filter { !it.hidden && !it.profile.quiet }.take(6)) {
+            val row = completer.suggestions("open ${app.label}").filterIsInstance<Suggestion.App>().first { it.app.key == app.key }
+            assertTrue(row.line, row.line.startsWith("open "))
+            val args = com.mtwabpin.kolahal.commands.CommandParsing.words(row.line).args
+            val found = apps.search(
+                com.mtwabpin.kolahal.commands.CommandParsing.withoutFlags(args),
+                com.mtwabpin.kolahal.apps.ProfileKind.fromFlags(args),
+            )
+            assertEquals(row.line, app.key, found.first().key)
+        }
     }
 
     /** Two letters swapped still find the app, when nothing matches as typed; it never launches as you type. */

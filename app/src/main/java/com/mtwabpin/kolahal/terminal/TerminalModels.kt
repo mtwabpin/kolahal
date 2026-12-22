@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 20:18]
+// LAST_UPDATED: [2026-12-22 Tue 13:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -84,9 +84,14 @@ sealed interface Suggestion {
     /** True when Enter does what this row does. Only the first row can have it. That row is marked with a ⏎. */
     val enter: Boolean
 
+    /**
+     * An app: a tap opens it. [line] is the command that opens this app and no other (`open Gmail -w`), for
+     * where the row goes into the prompt: Tab, and after `&&`. Its name alone may be a command's, or another
+     * profile's copy.
+     */
     // Immutable: a row whose suggestion is equal to the last one is skipped as you type.
     @androidx.compose.runtime.Immutable
-    data class App(val app: AppEntry, override val enter: Boolean = false) : Suggestion {
+    data class App(val app: AppEntry, override val enter: Boolean = false, val line: String = "open ${app.label}") : Suggestion {
         override val label get() = app.label
         override val key get() = "a:" + app.key
     }

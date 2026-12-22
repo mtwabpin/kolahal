@@ -475,10 +475,11 @@ class AppCommands(
 
         /**
          * How a command names an app: by its [label], or by its package [pkg] when the label doesn't read
-         * back as one command (`R&&D`). An app chooses its own label, so a tapped line must never run a part of it.
+         * back as one command (`R&&D`) or has a word that would be a flag (`Foo - Bar`). An app chooses its
+         * own label, so a tapped line must never run a part of it.
          */
         internal fun nameOf(label: String, pkg: String): String =
-            if (CommandParsing.readsBack("open", label)) label else pkg
+            if (CommandParsing.readsBack("open", label) && CommandParsing.withoutFlags(label.split(' ')) == label) label else pkg
 
         /**
          * The place in [labels] (each shortcut's short and long label) of the shortcut that [wanted] names

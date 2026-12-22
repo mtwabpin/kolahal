@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 14:08]
+// LAST_UPDATED: [2026-12-22 Tue 13:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -240,7 +240,7 @@ class PromptActions(private val host: Host) {
         val first = host.suggestions(input.text).firstOrNull() ?: return
         when (first) {
             is Suggestion.Completion -> pickCompletion(first.replacement, tapped = false)
-            is Suggestion.App -> setText(first.app.label)
+            is Suggestion.App -> setText(first.line)
         }
     }
 

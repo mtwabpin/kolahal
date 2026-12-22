@@ -198,10 +198,10 @@ class Completer(private val context: Context, private val data: Data) {
 
     /**
      * This suggestion for the last command of a `&&` line, with [before] (the commands before it) in
-     * front. An app becomes a completion, so a tap puts its name in the line rather than open it.
+     * front. An app becomes a completion, so a tap puts the command that opens it in the line rather than open it.
      */
     private fun Suggestion.after(before: String): Suggestion.Completion = when (this) {
-        is Suggestion.App -> Suggestion.Completion(app.label, before + app.label, app = app, enter = enter)
+        is Suggestion.App -> Suggestion.Completion(tagged(app), before + line, app = app, enter = enter)
         is Suggestion.Completion -> copy(replacement = before + replacement)
     }
 
@@ -222,8 +222,7 @@ class Completer(private val context: Context, private val data: Data) {
             return suggestions(text.substring(at).trimStart()).map { it.after(before) }.distinctBy { it.key }
         }
         if (text.isBlank()) {
-            return if (config[Keys.SUGGEST_IDLE]) appsRepo.top(config[Keys.SUGGESTIONS])
-                .map { Suggestion.App(it) } else emptyList()
+            return if (config[Keys.SUGGEST_IDLE]) openRows(appsRepo.top(config[Keys.SUGGESTIONS])) else emptyList()
         }
         if (text.trimStart().startsWith("=")) return calcSuggestions(text)
         val parts = text.trimStart().split(' ')
@@ -264,7 +263,7 @@ class Completer(private val context: Context, private val data: Data) {
                             ignoreCase = true
                         ) || (ranked.size == 1 && config[Keys.AUTO_LAUNCH]) ||
                                 (config[Keys.LAUNCH_TOP] && top.second <= 2))
-            val apps = ranked.map { Suggestion.App(it.first) }
+            val apps = openRows(ranked.map { it.first })
             // The text is already a whole command name. Enter runs it, so it is the first row. Then come
             // its options, then longer commands (`feed` offers `feed add` before `feeds`). TAB adds the space.
             val whole = if (cmd in names) {
@@ -301,11 +300,11 @@ class Completer(private val context: Context, private val data: Data) {
         val options = if (specific.isEmpty()) usageOptions(cmd, parts) else emptyList()
         val typed = text.trim()
         // Leave out an earlier line when a specific row already stands for it (`open maps` beside the Maps app).
-        val covered = specific.mapTo(HashSet()) { s ->
+        val covered = specific.flatMapTo(HashSet()) { s ->
             when (s) {
-                is Suggestion.Completion -> s.replacement
-                is Suggestion.App -> "$head ${s.app.label}"
-            }.trim().lowercase()
+                is Suggestion.Completion -> listOf(s.replacement)
+                is Suggestion.App -> listOf("$head ${s.app.label}", s.line)
+            }.map { it.trim().lowercase() }
         }
         val earlier = if (cmd in APP_STATE) emptyList() else historySuggestions(text)
         val rows = (specific + options + earlier.filterNot {
@@ -888,7 +887,7 @@ class Completer(private val context: Context, private val data: Data) {
         return when (cmd) {
             "activity" -> activitySuggestions(head, parts)
             "open" -> if (arg.contains(':')) shortcutSuggestions(head, arg)
-            else appsRepo.search(arg.replace(FLAGS, "").trim()).take(cap).map { Suggestion.App(it) }
+            else appsRepo.search(arg.replace(FLAGS, "").trim()).take(cap).let(::openRows)
             // `unhide` and `unpin` offer only the apps they can act on, not every app.
             "shortcuts" -> shortcutApps(head, arg)
             "info", "uninstall", "hide", "unhide", "rename", "pin", "unpin" -> when (cmd) {
@@ -1399,23 +1398,44 @@ class Completer(private val context: Context, private val data: Data) {
 
     /** One completion row per app in [found]. */
     private fun appRows(head: String, found: List<AppEntry>): List<Suggestion> {
-        // Two apps with the same name in one profile would complete to the same line, and the command
-        // could reach only the first. So each one is named by its package (or package/activity) instead.
-        val twins =
-            found.groupBy { it.label.lowercase() to it.profile.kind }.values.filter { it.size > 1 }
-        val ids = twins.flatMap { group ->
-            val packages = group.groupingBy { it.pkg }.eachCount()
-            group.map { it to if (packages.getValue(it.pkg) > 1) it.component.flattenToShortString() else it.pkg }
-        }.toMap()
+        val ids = twinIds(found)
         return found.map { app ->
-            val tag =
-                if (app.profile.kind == ProfileKind.PERSONAL) "" else " [${app.profile.kind.tag}]"
-            val id = ids[app]
-            Suggestion.Completion(app.label + tag + (id?.let { " · $it" } ?: ""),
-                "$head ${id ?: AppCommands.nameOf(app.label, app.pkg)}" + flagFor(app),
+            Suggestion.Completion(tagged(app) + (ids[app]?.let { " · $it" } ?: ""),
+                "$head ${argFor(app, ids)}",
                 app = app)
         }
     }
+
+    /** One row per app in [found] that opens it. With `open` turned off (commands.off), its line is the app's name alone. */
+    private fun openRows(found: List<AppEntry>): List<Suggestion.App> {
+        val ids = twinIds(found)
+        val open = !CommandsOff.isOff("open", CommandsOff.off(config))
+        return found.map { app ->
+            Suggestion.App(app, line = if (open) "open ${argFor(app, ids)}" else app.label)
+        }
+    }
+
+    /**
+     * Two apps with the same name in one profile would complete to the same line, and the command
+     * could reach only the first. So each one is named by its package (or package/activity) instead:
+     * these are the ones of [found].
+     */
+    private fun twinIds(found: List<AppEntry>): Map<AppEntry, String> {
+        val twins =
+            found.groupBy { it.label.lowercase() to it.profile.kind }.values.filter { it.size > 1 }
+        return twins.flatMap { group ->
+            val packages = group.groupingBy { it.pkg }.eachCount()
+            group.map { it to if (packages.getValue(it.pkg) > 1) it.component.flattenToShortString() else it.pkg }
+        }.toMap()
+    }
+
+    /** How a command names [app], so that it finds this one: its name, or its id among [ids], and its profile's flag. */
+    private fun argFor(app: AppEntry, ids: Map<AppEntry, String>): String =
+        (ids[app] ?: AppCommands.nameOf(app.label, app.pkg)) + flagFor(app)
+
+    /** [app]'s name, with its profile's tag when it isn't personal: `Gmail [W]`. */
+    private fun tagged(app: AppEntry): String =
+        app.label + if (app.profile.kind == ProfileKind.PERSONAL) "" else " [${app.profile.kind.tag}]"
 
     /** The activities of the last app, so typing after `activity settings ` doesn't ask the system on every key. */
     @Volatile

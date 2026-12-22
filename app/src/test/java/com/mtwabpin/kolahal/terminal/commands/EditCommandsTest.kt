@@ -89,7 +89,7 @@ class EditCommandsTest {
         assertEquals("Google Maps", AppCommands.nameOf("Google Maps", "maps.app"))
         assertEquals("Domino's", AppCommands.nameOf("Domino's", "pizza.app"))
         assertEquals("AT&T", AppCommands.nameOf("AT&T", "phone.app"))
-        for (label in listOf("Mail && clear all", "R&&D", "Mail | head 1", "\"Mail\"", "Mail  Pro")) {
+        for (label in listOf("Mail && clear all", "R&&D", "Mail | head 1", "\"Mail\"", "Mail  Pro", "Mail - Pro", "Mail -w")) {
             assertEquals(label, "mail.app", AppCommands.nameOf(label, "mail.app"))
         }
     }
