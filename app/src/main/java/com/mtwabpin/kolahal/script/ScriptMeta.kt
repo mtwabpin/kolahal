@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:45]
+// LAST_UPDATED: [2026-12-22 Tue 15:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -64,6 +64,7 @@ object ScriptMeta {
         val options by lazy { options(code) }
         val widget by lazy { widget(code) }
         val gives by lazy { gives(code) }
+        val goesOnline by lazy { goesOnline(code) }
         val usesInternet by lazy { usesInternet(code) }
         val connects by lazy { connects(code) }
         val service by lazy { service(code) }
@@ -76,9 +77,12 @@ object ScriptMeta {
         fun usage(name: String): String? = usage(code, name)
     }
 
-    /** The codes last parsed, the least used left out first: the scripts a phone has, and a few more. */
-    private const val PARSED_KEPT = 64
-    private val parsed = object : LinkedHashMap<String, Parsed>(PARSED_KEPT, 0.75f, true) {
+    /**
+     * The codes last parsed, the least used left out first. It must be more than the scripts a phone has:
+     * the lists are read in the same order each time, so with one script too many none would be found again.
+     */
+    private const val PARSED_KEPT = 256
+    private val parsed = object : LinkedHashMap<String, Parsed>(64, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Parsed>) =
             size > PARSED_KEPT
     }

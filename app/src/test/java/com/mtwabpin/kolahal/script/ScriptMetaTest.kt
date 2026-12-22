@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:45]
+// LAST_UPDATED: [2026-12-22 Tue 15:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -715,5 +715,13 @@ class ScriptMetaTest {
         assertEquals(setOf("todos"), first.uses)
         val changed = ScriptMeta.parse(code.replace("Once", "Twice"))
         assertEquals("Twice", changed.title)
+    }
+
+    /** The lists read every script in the same order: with one too many for the memory, none is found again. */
+    @Test
+    fun aHundredScriptsAreReadOnce() {
+        val codes = List(100) { "-- @title Plugin $it\nlog('hi')" }
+        val first = codes.map(ScriptMeta::parse)
+        codes.map(ScriptMeta::parse).forEachIndexed { i, again -> assertSame(first[i], again) }
     }
 }

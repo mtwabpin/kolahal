@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 14:16]
+// LAST_UPDATED: [2026-12-22 Tue 15:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -56,7 +56,7 @@ internal class WidgetScriptReader {
         val fresh =
             WidgetScript(
                 s.name, p.title, s.enabled, p.widget, hasOptions = p.options.isNotEmpty(),
-                online = ScriptMeta.goesOnline(s.code),
+                online = ScriptMeta.parse(s.code).goesOnline,
                 widgetOn = s.widgetOn,
                 pageOn = s.pageOn,
             )
