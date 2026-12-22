@@ -585,6 +585,18 @@ class ScriptActions(
     internal val _shared = MutableStateFlow(SharedScripts())
     val sharedScripts: StateFlow<SharedScripts> = _shared.asStateFlow()
 
+    private val sharedLock = Any()
+
+    /**
+     * Shows the sources there are now, in order: with the list just [read] where there is one, else with
+     * the copy kept. Reading takes a while, and a source may be added or removed meanwhile: one that is
+     * gone doesn't come back, and one that came stays.
+     */
+    private fun showShared(read: List<ScriptCatalog.Listing>, loading: Boolean) = synchronized(sharedLock) {
+        val lists = read.associateBy { it.source }
+        _shared.value = SharedScripts(scriptCatalog.kept().map { lists[it.source] ?: it }).copy(loading = loading)
+    }
+
     /**
      * Loads every source's list. Each uses its cached copy (kept for an hour), or its address when
      * [refresh] is true. A source that can't be read keeps what it had, with the error.
@@ -592,7 +604,7 @@ class ScriptActions(
     fun loadSharedScripts(refresh: Boolean = false) {
         _shared.value = _shared.value.copy(loading = true)
         scope.launch(Dispatchers.IO) {
-            _shared.value = SharedScripts(scriptCatalog.listings(refresh))
+            showShared(scriptCatalog.listings(refresh), loading = false)
         }
     }
 
@@ -603,12 +615,11 @@ class ScriptActions(
     fun addSource(source: ScriptSources.Source) {
         io {
             if (!scriptCatalog.add(source)) return@io notice("${source.name} is a source already")
-            _shared.value = SharedScripts(scriptCatalog.kept()).copy(loading = true)
+            showShared(emptyList(), loading = true)
             // Reading it uses the network, so it runs outside the serial command queue: commands don't wait for a slow site.
             fileOp("add source") {
                 val read = scriptCatalog.listing(source)
-                _shared.value =
-                    SharedScripts(scriptCatalog.kept().map { if (it.source == source) read else it })
+                showShared(listOf(read), loading = false)
                 notice(
                     if (read.error != null) "Added ${source.name}\nCan't read it: ${read.error}"
                     else "Added ${source.name}\n${ScriptSources.scriptCount(read.entries.size).replaceFirstChar { it.uppercase() }}",
@@ -622,7 +633,7 @@ class ScriptActions(
     fun removeSource(source: ScriptSources.Source) {
         io {
             scriptCatalog.remove(source.name) ?: return@io
-            _shared.value = SharedScripts(scriptCatalog.kept())
+            showShared(emptyList(), loading = false)
             notice("Removed ${source.name}", undo = { addSource(source) })
         }
     }

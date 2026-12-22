@@ -600,6 +600,43 @@ class ScriptActionsTest {
         }
     }
 
+    /** The sources change while a load waits for a slow site: when it ends, the removed one stays gone and the added one stays. */
+    @Test
+    fun aLateLoadKeepsTheSourcesOfNow() {
+        val gone = (ScriptSources.parse("saowner/gone") as ScriptSources.Parsed.Ok).source
+        val waiting = java.util.concurrent.CountDownLatch(1)
+        val answer = java.util.concurrent.CountDownLatch(1)
+        val late = catalog("sa-shared", sha = "a".repeat(64)).toByteArray()
+        val quick = """{"format":1,"scripts":[]}""".toByteArray()
+        ScriptCatalog(context).add(gone)
+        ScriptCatalog.reader = { url ->
+            if (url.startsWith(ScriptSources.DEFAULT.base)) {
+                waiting.countDown()
+                answer.await(20, java.util.concurrent.TimeUnit.SECONDS)
+                late
+            } else quick
+        }
+        try {
+            actions.loadSharedScripts(refresh = true)
+            assertTrue("the load reads the first source", waiting.await(10, java.util.concurrent.TimeUnit.SECONDS))
+            actions.removeSource(gone)
+            actions.addSource(added)
+            answer.countDown()
+            // The load's own list is there once it has ended.
+            waitUntil("the load ends") { actions.sharedScripts.value.entries.any { it.name == "sa-shared" } }
+            val shown = actions.sharedScripts.value.sources.map { it.source.name }
+            assertTrue(shown.toString(), added.name in shown && gone.name !in shown)
+        } finally {
+            answer.countDown()
+            ScriptCatalog.reader = null
+            for (source in listOf(gone, added)) ScriptCatalog(context).run {
+                // Added first: the late load kept the removed one's list, and removing it takes that too.
+                add(source)
+                remove(source.name)
+            }
+        }
+    }
+
     /**
      * A shared script, its code already read for its sheet: installed it says how to run it; a newer
      * version says it updated it; one whose file doesn't declare what the list says isn't installed.
