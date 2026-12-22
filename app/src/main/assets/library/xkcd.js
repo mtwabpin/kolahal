@@ -5,7 +5,7 @@
 // @title xkcd
 // @icon comic_bubble
 // @author Kolahal
-// @version 1.7
+// @version 1.8
 // @requires 0.5.38
 // @widget image 4x2
 // @page comic
@@ -23,7 +23,7 @@
 //   gui xkcd              the latest comic's page
 //   gui xkcd comic 2950   that comic's page (or random)
 //
-// On a timer (no arguments) it notifies only when a new comic is out.
+// On a timer (no arguments) it logs and notifies only when a new comic is out.
 // The comic shows in the log under its title; tap the title to open it on xkcd.com.
 // Its widget, once you placed it on the widgets page, shows the latest comic with its number and
 // title under it; a tap on it opens its page, and Open on xkcd.com in its menu (a long-press) the
@@ -163,6 +163,14 @@ if (arg === "" && !forPage && c.img) {
 }
 if (quiet) return;
 
+// Runs for the latest comic keep its number. A comic is new when the number kept is another one:
+// on the timer, any other comic, and the first one it sees, goes neither in the log nor in a
+// notification.
+const last = store.get("last");
+const isNew = arg === "" && !forPage && last != null && last !== String(c.num);
+if (arg === "" && !forPage && last !== String(c.num)) store.set("last", String(c.num));
+if (started === "every" && !isNew) return;
+
 // The comic's title and its day, its alt text under it.
 log(`#${c.num} ${name}, ${dayOf(c)}`, c.alt, {
   url: link,
@@ -170,11 +178,5 @@ log(`#${c.num} ${name}, ${dayOf(c)}`, c.alt, {
   image: c.img,
 });
 
-// Background runs: notify once per new comic.
-if (arg === "" && !forPage) {
-  const last = store.get("last");
-  if (last !== String(c.num)) {
-    store.set("last", String(c.num));
-    if (last != null) notify(`xkcd #${c.num}`, name, { url: link });
-  }
-}
+// One notification for each new comic.
+if (isNew) notify(`xkcd #${c.num}`, name, { url: link });

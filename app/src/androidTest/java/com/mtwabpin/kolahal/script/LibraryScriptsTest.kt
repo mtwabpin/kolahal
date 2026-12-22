@@ -1219,6 +1219,22 @@ class LibraryScriptsTest {
         assertEquals(Triple("ESPN sent an error", "HTTP 503", StyledText.ColorRole.BAD), only())
     }
 
+    /** xkcd on its timer logs and notifies once for a new comic. The first one it sees isn't new. */
+    @Test
+    fun xkcdLogsOnItsTimerOnlyANewComic() {
+        fun latest(num: Int) = standIns("""{"num":$num,"title":"Comic","alt":"Words","img":"","year":"2026","month":"12","day":"21"}""")
+        run("xkcd.js", event = onTimer, before = latest(10))
+        assertEquals(emptyList<LogEntry>(), lines())
+        run("xkcd.js", event = onTimer, before = latest(11))
+        assertEquals(2, lines().size)
+        assertEquals(1, lines().count { it.text.startsWith("notified") })
+        run("xkcd.js", event = onTimer, before = latest(11))
+        assertEquals(emptyList<LogEntry>(), lines())
+        // Typed, it always logs the comic.
+        run("xkcd.js", before = latest(11))
+        assertEquals(1, lines().size)
+    }
+
     /** No network, and an error from xkcd.com for the latest comic: xkcd says the request failed, and why under it, never "no comic #null". */
     @Test
     fun xkcdSaysARequestFailed() {
