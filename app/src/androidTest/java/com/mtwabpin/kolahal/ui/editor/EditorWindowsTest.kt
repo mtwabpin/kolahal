@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:54]
+// LAST_UPDATED: [2026-12-22 Tue 13:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
@@ -247,6 +247,36 @@ class EditorWindowsTest {
             waitUntil("home is in front") { scenario.state == Lifecycle.State.RESUMED }
             assertEquals("log(2)", scripts.byId(s.id)!!.code)
             waitUntil("the log says so") { logs.recent(30).any { it.text == "Saved ${s.name}.lua" } }
+        }
+    }
+
+    /**
+     * A window closed from outside while it is on screen, as by a free window's close button, saves what
+     * was typed: Android stops and destroys it in one go.
+     */
+    @Test
+    fun aWindowClosedWhileOnScreenSavesItsText() {
+        val s = scripts.create("${token}f", ScriptLang.LUA, "log(1)")
+        val name = "${token}f"
+        Shaders.save(context, name, SHADER)
+        home { _, vm, _ ->
+            vm.runCommand("script edit ${s.name}")
+            val script = scriptWindow(s.id)
+            editorShown()
+            compose.onNodeWithTag("editor").performTextReplacement("log(2)")
+            assertEquals("not saved yet", "log(1)", scripts.byId(s.id)!!.code)
+            instrumentation.runOnMainSync { script.finishAndRemoveTask() }
+            waitUntil("the script is saved") { scripts.byId(s.id)!!.code == "log(2)" }
+            waitUntil("its window is closed") { script.isDestroyed }
+
+            backHome()
+            vm.runCommand("shader edit $name")
+            val shader = resumed(ShaderEditorActivity::class.java)
+            editorShown()
+            compose.onNodeWithTag("editor").performTextReplacement("$SHADER\n// more")
+            assertEquals("not saved yet", SHADER, Shaders.own(context, name))
+            instrumentation.runOnMainSync { shader.finishAndRemoveTask() }
+            waitUntil("the shader is saved") { Shaders.own(context, name) == "$SHADER\n// more" }
         }
     }
 

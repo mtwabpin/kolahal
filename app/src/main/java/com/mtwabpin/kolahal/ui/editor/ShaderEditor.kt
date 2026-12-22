@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 16:57]
+// LAST_UPDATED: [2026-12-22 Tue 13:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
@@ -23,6 +23,7 @@ import com.mtwabpin.kolahal.shader.Shaders
 import com.mtwabpin.kolahal.terminal.CodeSave
 import com.mtwabpin.kolahal.terminal.SaveRequest
 import com.mtwabpin.kolahal.terminal.commands.ShaderCommands
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -93,7 +94,9 @@ fun ShaderEditor(
         }
         val text = state.value.text
         val save = ++saves
-        scope.launch {
+        // Undispatched: the save starts within this call. When Android closes a window that is still on
+        // screen, it stops and destroys it in one go, and a queued coroutine would never start.
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
             // Saving writes a file and compiles the shader: onSave does it off the main thread.
             val result = try {
                 onSave(SaveRequest(text, state.saved, overwrite))

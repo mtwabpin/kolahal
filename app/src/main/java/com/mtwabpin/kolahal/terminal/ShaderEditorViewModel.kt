@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 17:00]
+// LAST_UPDATED: [2026-12-22 Tue 13:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -11,6 +11,8 @@ import com.mtwabpin.kolahal.shader.ShaderCatalog
 import com.mtwabpin.kolahal.shader.Shaders
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -33,6 +35,10 @@ class ShaderEditorViewModel(app: Application) : AndroidViewModel(app) {
     private val edits = ShaderEdits(app)
     private val logs = LogRepository.get(app)
     private val io = Dispatchers.IO.limitedParallelism(1)
+
+    // Not the view model's own scope: a save on the way out must end after the window is gone. Each save
+    // ends by itself, so nothing is left running.
+    private val saves = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     private var name: String? = null
 
@@ -74,12 +80,17 @@ class ShaderEditorViewModel(app: Application) : AndroidViewModel(app) {
         _stored.value = withContext(io) { edits.stored(name) }
     }
 
-    /** Saves the editor's text ([ShaderEdits.save]), and reads the stored code again. */
+    /**
+     * Saves the editor's text ([ShaderEdits.save]), and reads the stored code again. Once called, the save
+     * goes on to its end, also when the caller is canceled because the window closes.
+     */
     suspend fun save(request: SaveRequest): CodeSave {
         val name = name ?: return CodeSave.Gone
-        val result = withContext(io) { edits.save(name, request) }
-        read()
-        return result
+        return saves.async {
+            val result = withContext(io) { edits.save(name, request) }
+            read()
+            result
+        }.await()
     }
 
     /**

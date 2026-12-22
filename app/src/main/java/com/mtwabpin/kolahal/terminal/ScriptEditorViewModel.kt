@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 17:00]
+// LAST_UPDATED: [2026-12-22 Tue 13:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -9,7 +9,10 @@ import com.mtwabpin.kolahal.data.LogEntry
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.data.Script
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -40,6 +43,10 @@ class ScriptEditorViewModel(app: Application) : AndroidViewModel(app) {
 
     /** The stores are read and written here, one call at a time and in order. */
     private val io = Dispatchers.IO.limitedParallelism(1)
+
+    // Not the view model's own scope: a save on the way out must end after the window is gone. Each save
+    // ends by itself, so nothing is left running.
+    private val saves = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     private var id: Long? = null
 
@@ -105,8 +112,12 @@ class ScriptEditorViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Saves the editor's text ([ScriptEdits.save]). The script is read again after a save. */
-    suspend fun save(request: SaveRequest): CodeSave = after(withContext(io) { edits.save(id ?: return@withContext CodeSave.Gone, request) })
+    /**
+     * Saves the editor's text ([ScriptEdits.save]). The script is read again after a save. Once called, the
+     * save goes on to its end, also when the caller is canceled because the window closes.
+     */
+    suspend fun save(request: SaveRequest): CodeSave =
+        saves.async { after(withContext(io) { edits.save(id ?: return@withContext CodeSave.Gone, request) }) }.await()
 
     /** Saves the text and runs the script ([ScriptEdits.run]). */
     suspend fun run(request: SaveRequest, args: List<String>, event: Map<String, Any?>?): CodeSave =
@@ -140,7 +151,7 @@ class ScriptEditorViewModel(app: Application) : AndroidViewModel(app) {
         if (saved != null) {
             val line = ScriptEdits.savedLine(s, saved.changed)
             // Not on the view model's scope: the window is closing.
-            kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch { logs.add(LogKind.INFO, line) }
+            CoroutineScope(Dispatchers.IO).launch { logs.add(LogKind.INFO, line) }
         }
     }
 }

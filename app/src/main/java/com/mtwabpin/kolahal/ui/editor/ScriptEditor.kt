@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:57]
+// LAST_UPDATED: [2026-12-22 Tue 13:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
@@ -60,6 +60,7 @@ import com.mtwabpin.kolahal.ui.reference.ReferencePage
 import com.mtwabpin.kolahal.ui.reference.ReferenceState
 import com.mtwabpin.kolahal.ui.rememberPageMotion
 import com.mtwabpin.kolahal.ui.theme.Term
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -225,7 +226,9 @@ fun ScriptEditor(
             return
         }
         val text = state.value.text
-        scope.launch {
+        // Undispatched: the save starts within this call. When Android closes a window that is still on
+        // screen, it stops and destroys it in one go, and a queued coroutine would never start.
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
             val result = onSave(SaveRequest(text, state.saved, overwrite))
             if (result !is CodeSave.Done) {
                 if (result == CodeSave.Gone && then != null) closingGone = true
