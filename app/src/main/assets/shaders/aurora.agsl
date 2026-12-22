@@ -7,7 +7,7 @@
 // @param shift 0.0..1.0 = 0.7 Color change
 //
 // Three curtains, green at the hem and violet toward the top as the real ones are, each a band that folds
-// and drifts. The theme's green, blue, accent and link colors tint them. Brightness is how strong the light is.
+// and drifts, with a crisp lower edge and fine rays of different heights. The theme's green, blue, accent and link colors tint them. Brightness is how strong the light is.
 // Color change is how much the color turns and the hem stands out: at 0, each keeps one color. They only show
 // where the page does, so text stays as it is.
 
@@ -26,10 +26,12 @@ layout(color) uniform half4 link;
 
 // By what height a curtain's color has turned, and how much brighter its hem is at 1.
 const float TURNED = 0.40;
-const float HEM = 0.5;
+const float HEM = 0.9;
+// How soft the lower edge is, in parts of a curtain's height.
+const float SOFT = 0.045;
 // How much deeper than the theme's colors the light is, and how strong it gets on a dark theme and a light one.
 const float DEEPER = 1.9;
-const float GLOW = 0.60;
+const float GLOW = 0.80;
 const float WASH = 0.32;
 
 // A number from 0 to 1 that looks random for each n (Dave Hoskins' hash without sine).
@@ -73,11 +75,18 @@ float2 curtain(float2 p, float base, float height, float seed, float t) {
         + 0.012 * sin(p.x * 23.0 + t * 0.52 + seed * 4.1);
     float up = (edge - p.y) / height;
     // Well below its edge a curtain has no light.
-    if (up <= -0.16) return float2(0.0);
-    float band = smoothstep(-0.16, 0.02, up) * exp(-2.0 * max(up, 0.0));
-    band *= 1.0 + HEM * shift * (1.0 - smoothstep(0.02, 0.16, up));
-    // Thin rays that drift sideways with the folds.
-    float ray = 0.30 + 0.70 * rays(p.x * 46.0 + 3.0 * sin(p.x * 4.0 + t * 0.15 + seed) + seed * 7.0);
+    if (up <= -SOFT) return float2(0.0);
+    // Rays that drift sideways with the folds: broad ones, and thin ones in them. Each reaches its own height,
+    // and the thin ones melt together higher up.
+    float along = p.x + 0.065 * sin(p.x * 4.0 + t * 0.15 + seed);
+    float broad = rays(along * 17.0 + seed * 7.0);
+    float thin = rays(along * 74.0 + seed * 13.0 + 0.6 * sin(t * 0.23 + seed));
+    float fine = rays(along * 190.0 - seed * 5.0);
+    float close = 1.0 - smoothstep(0.10, 0.90, up);
+    float ray = (0.35 + 0.65 * broad) * mix(1.0, 0.25 + 1.15 * thin * thin + 0.35 * fine, 0.35 + 0.65 * close);
+    float reach = 0.55 + 0.75 * broad + 0.35 * thin;
+    float band = smoothstep(-SOFT, 0.015, up) * exp(-2.0 * max(up, 0.0) / reach);
+    band *= 1.0 + HEM * shift * (1.0 - smoothstep(0.015, 0.10, up));
     // The whole curtain breathes.
     return float2(band * ray * (0.75 + 0.25 * sin(t * 0.17 + seed * 1.7)), shift * smoothstep(0.05, TURNED, up));
 }
