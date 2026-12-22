@@ -14,6 +14,7 @@ only with =PUBLISH_APKS= on, which stays off until Kolahal is public on Google P
 | =kolahal-release.jks=            | the release key, alias =kolahal= | yes, and can't be replaced | signs every APK on GitHub; a copy given to Play signs what people install from Play |
 | =kolahal-upload.jks=             | the upload key, alias =upload= | yes             | signs the bundle uploaded to Play, so Play knows it came from you; Play can reset it                            |
 | =kolahal-upload-certificate.pem= | the upload key's certificate  | no (it's public) | what Play asks for to know the upload key: when you give Play the release key, and when you reset the upload key |
+| =kolahal-fdroid-repo.p12=, =kolahal-fdroid-repo.password= | the F-Droid repo key, alias =kolahal-fdroid=, and its password | yes | signs the index of Kolahal's F-Droid repository, not the APKs ([[file:fdroid.org][fdroid.org]]) |
 
 Not in that folder: =~/.android/debug.keystore=, the debug key Android Studio made on this
 computer. It signed the GitHub APKs from 0.1.0 to 0.3.0, and it still signs debug builds.
@@ -46,6 +47,7 @@ tell builds apart: =apksigner verify --print-certs kolahal-X.Y.Z.apk= prints the
 | release key (GitHub APKs, Play installs) | =21223ad4312a871e4a1dd16440efccac84f4660c56fa1e80467631062938e210= |
 | upload key (bundles sent to Play)        | =8b4f261eb974c8252d7f950d70a0070b1ea223c2c21957e4f83b044eb4d4f424= |
 | debug key (0.1.0 to 0.3.0)               | =af3bcfadc3a77c7a428693ff986a0e531f2160b4064704ea549f9d9ebbca1a6c= |
+| F-Droid repo key (the repository's index) | =126ca622de9d1ec0a1188e7418267c81249aa04fab5c2a5959c5d2918c89a1dd= |
 
 To make the Release workflow refuse any APK not signed with the release key, store its
 fingerprint as a repository variable (set on 22 October 2026):
@@ -77,6 +79,8 @@ gh variable set RELEASE_CERT_SHA256 --body 21223ad4312a871e4a1dd16440efccac84f46
 - *Losing the release key* ends updates for every install from GitHub: they would all have to
   reinstall. Play keeps its copy, but it can't be downloaded back.
 - *Losing the upload key* only means asking Play for a reset, which takes a few days.
+- Keep the F-Droid repo key and its password file with them. *Losing it* means everyone who added
+  the F-Droid repository adds it again, under a new fingerprint; their installs keep updating.
 - The GitHub secrets are not a backup: secrets can be replaced but never read back.
 
 * Giving Play the release key

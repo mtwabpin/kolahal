@@ -2,13 +2,14 @@
 #+STARTUP: showall
 
 GitHub builds every push and publishes every release, so a release doesn't depend on this
-computer. Three workflows live in =.github/workflows/=.
+computer. Four workflows live in =.github/workflows/=.
 
 | Workflow      | Runs on                                                              | Does                                                                                                                   |
 |---------------+----------------------------------------------------------------------+------------------------------------------------------------------------------------------------------------------------|
 | =build.yml=   | every push that changes the app, every pull request, and by hand     | the unit tests, both builds, the Play check; keeps the full APK and the Play bundle for 14 days                        |
 | =release.yml= | a pushed tag =v*=, such as =v0.3.1=                                  | the same, signed, then publishes the GitHub release, keeps the Play bundle 90 days, and uploads it to Play when set up |
 | =site.yml=    | a push to =master= that touches the site's files, and by hand        | builds the website, checking its internal links, and publishes it to GitHub Pages; not on forks                        |
+| =fdroid.yml=  | the Release run, after the release; by hand on a =v*= tag            | builds the F-Droid repository from the last three releases and publishes it ([[file:fdroid.org][fdroid.org]])                         |
 
 A push "changes the app" when it changes a file the build or a unit test reads. That is every file
 but these: =site/= other than the guide's pages (=site/src/content/docs/=, but its blog) and the
@@ -104,14 +105,18 @@ The secrets are in Settings → Environments → =release=. The variables are th
 | =UPLOAD_KEY_ALIAS=         | secret   | =upload=                                             |
 | =UPLOAD_KEY_PASSWORD=      | secret   | the key's password                                   |
 | =DISCORD_RELEASES_WEBHOOK= | secret   | the =#releases= webhook's URL; optional              |
+| =FDROID_KEYSTORE_BASE64=   | secret   | the F-Droid repo key, as base64 ([[file:fdroid.org][fdroid.org]])       |
+| =FDROID_KEYSTORE_PASSWORD= | secret   | its password                                         |
+| =FDROID_DEPLOY_KEY=        | secret   | a deploy key that may push to =kolahal-fdroid=       |
 | =RELEASE_CERT_SHA256=      | variable | the release key's fingerprint; optional, recommended |
 | =PLAY_WIF_PROVIDER=        | variable | the Google workload identity provider, for Play      |
 | =PLAY_SERVICE_ACCOUNT=     | variable | the service account Play Console lets release        |
 | =PLAY_TRACK=               | variable | the Play track, when it isn't =alpha=; optional      |
 | =PLAY_SEND_FOR_REVIEW=     | variable | =true=: sent for review, not a draft; optional       |
 
-=tools/make-keys.sh --secrets= sets the eight secrets from =keystore.properties=; run it again
-after changing a key. Secrets can be replaced but never read back.
+=tools/make-keys.sh --secrets= sets the eight signing secrets from =keystore.properties=; run it again
+after changing a key. =tools/make-fdroid-key.sh --secrets= sets the three =FDROID_= ones. Secrets
+can be replaced but never read back.
 
 * Cutting a release
 

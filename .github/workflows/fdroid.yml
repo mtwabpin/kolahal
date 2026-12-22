@@ -1,0 +1,95 @@
+name: F-Droid
+
+# Kolahal's F-Droid repository, https://mtwabpin.github.io/kolahal-fdroid/repo. The Release run calls
+# this once the release is out; by hand it runs on a release's tag alone
+# (gh workflow run fdroid.yml --ref vX.Y.Z), with that tag's files. tools/fdroid-repo.sh builds the
+# repository from the full APKs of the last three releases and signs its index with the repo key;
+# then it replaces the gh-pages branch of mtwabpin/kolahal-fdroid, which GitHub Pages serves. The
+# APKs keep the release key.
+#
+# Secrets, in the release environment, which only a run on a v* tag can use
+# (tools/make-fdroid-key.sh --secrets stores them): FDROID_KEYSTORE_BASE64 and
+# FDROID_KEYSTORE_PASSWORD, the repo key; FDROID_DEPLOY_KEY, the private half of a deploy key that may
+# push to mtwabpin/kolahal-fdroid. Variable: RELEASE_CERT_SHA256, which every APK must carry.
+# How it all fits together: docs/release/fdroid.org.
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  repo:
+    # Not on forks.
+    if: github.repository == 'mtwabpin/kolahal'
+    # Ubuntu's fdroidserver comes from Ubuntu's signed archive, at the version this image fixes (2.4.3);
+    # from PyPI it would bring dependencies of any version into the job that holds the repo key.
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    # Holds the repo key, for a run on a v* tag alone: docs/release/github-actions.org → Who can release.
+    environment: release
+    concurrency:
+      group: fdroid
+      cancel-in-progress: false
+    steps:
+      # The whole history: the script reads each release's versionCode at its tag.
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: fdroidserver
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends fdroidserver apksigner librsvg2-bin jq
+          fdroid --version
+
+      - name: Build the repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_CERT_SHA256: ${{ vars.RELEASE_CERT_SHA256 }}
+          FDROID_KEYSTORE_BASE64: ${{ secrets.FDROID_KEYSTORE_BASE64 }}
+          FDROID_KEYSTORE_PASSWORD: ${{ secrets.FDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$FDROID_KEYSTORE_BASE64" ] || [ -z "$FDROID_KEYSTORE_PASSWORD" ]; then
+            echo "::error::The repo key isn't set up: tools/make-fdroid-key.sh --secrets"
+            exit 1
+          fi
+          if [ -z "$RELEASE_CERT_SHA256" ]; then echo "::error::RELEASE_CERT_SHA256 isn't set."; exit 1; fi
+          work=$RUNNER_TEMP/fdroid
+          mkdir -p "$work"
+          (umask 077; printf %s "$FDROID_KEYSTORE_BASE64" | base64 -d > "$work/keystore.p12")
+          tools/fdroid-repo.sh "$work"
+          rm -f "$work/keystore.p12"
+          echo "### F-Droid repository" >> "$GITHUB_STEP_SUMMARY"
+          jq -r '.packages[].versions[].manifest.versionName | "- \(.)"' "$work/repo/index-v2.json" >> "$GITHUB_STEP_SUMMARY"
+
+      # One commit, replacing the branch each time, so old APKs don't pile up in its history.
+      - name: Publish to mtwabpin/kolahal-fdroid
+        env:
+          DEPLOY_KEY: ${{ secrets.FDROID_DEPLOY_KEY }}
+        run: |
+          if [ -z "$DEPLOY_KEY" ]; then echo "::error::No deploy key: tools/make-fdroid-key.sh --secrets"; exit 1; fi
+          site=$RUNNER_TEMP/site
+          mkdir -p "$site"
+          cp -a "$RUNNER_TEMP/fdroid/repo" "$site/repo"
+          cp fdroid/index.html "$site/index.html"
+          # Pages serves the files as they are, without Jekyll.
+          touch "$site/.nojekyll"
+          ssh=$RUNNER_TEMP/ssh
+          mkdir -p "$ssh"
+          chmod 700 "$ssh"
+          (umask 077; printf '%s\n' "$DEPLOY_KEY" > "$ssh/key")
+          # GitHub's published host key (gh api meta), so the push can't go to anyone else.
+          echo 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' > "$ssh/known_hosts"
+          versions=$(jq -r '[.packages[].versions[].manifest.versionName] | join(", ")' "$site/repo/index-v2.json")
+          cd "$site"
+          git init -q -b gh-pages
+          git add -A
+          git -c user.name='github-actions[bot]' \
+              -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+              commit -q -m "Kolahal $versions" -m "Built by $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID from $GITHUB_SHA."
+          GIT_SSH_COMMAND="ssh -i $ssh/key -o IdentitiesOnly=yes -o UserKnownHostsFile=$ssh/known_hosts" \
+            git push --force git@github.com:mtwabpin/kolahal-fdroid.git gh-pages
+          rm -rf "$ssh"

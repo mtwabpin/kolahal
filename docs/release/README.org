@@ -14,6 +14,8 @@ details are in the files beside this one. (This folder is for the maintainer; th
   run does, and what to do when one fails.
 - [[file:google-play.org][google-play.org]]: Google Play: the Play build, the policy behind it, setting up Play
   Console, and each Play release.
+- [[file:fdroid.org][fdroid.org]]: Kolahal's F-Droid repository: how the Release run builds and publishes it, its
+  listing, and its key.
 - [[file:video.org][video.org]]: the preview video on the Play listing, recorded in November 2026:
   Play's rules for it, its chapters, and how to record it and put it together again.
 - [[file:graphics/][graphics/]]: the store icon, feature graphic and screenshots, with the sources they are
@@ -145,7 +147,8 @@ version bump + notes/X.Y.Z.md ── commit, tag vX.Y.Z ── push branch, mast
    (=PLAY_SEND_FOR_REVIEW=) or as a draft to roll out in Play Console.
    By hand, when the upload isn't set up or failed: download the bundle (=gh run download <run
    id> -n kolahal-X.Y.Z-play=), upload it in Play Console, and paste the notes.
-8. Check the website deployed (the Website workflow) and its install button works.
+8. Check the website deployed (the Website workflow) and its install button works, and that the
+   Release run's =fdroid= job put the new version in the F-Droid repository ([[file:fdroid.org][fdroid.org]]).
 9. The post, when there is one: a page of the website, =site/src/content/docs/blog/X-Y-Z.mdx= (dashes:
    the site drops dots from addresses), with a =date= in its front matter, its pictures under
    =site/src/assets/blog/X-Y-Z/= shown with =Shots=, and =prev: false= in its front matter. Its line

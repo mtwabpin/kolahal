@@ -1,0 +1,87 @@
+#+TITLE: Kolahal's F-Droid repository
+#+STARTUP: showall
+
+Kolahal has an F-Droid repository of its own: https://mtwabpin.github.io/kolahal-fdroid/repo. It
+holds the full build of the last three releases, the same APK files as the GitHub releases, signed
+with the release key. F-Droid, and other apps that read F-Droid repositories, install and update
+Kolahal from it. It isn't F-Droid's own repository (f-droid.org), which builds apps from source.
+
+* How it is made
+
+1. After the release job, the Release run starts its =fdroid= job (=.github/workflows/fdroid.yml=).
+2. =tools/fdroid-repo.sh= downloads the full APK of the last three releases and checks that each
+   carries =RELEASE_CERT_SHA256=. It dates each one when its release came out and puts the listing
+   together (below). Then fdroidserver's =fdroid update= writes the index and signs it with the repo key.
+3. The job replaces the =gh-pages= branch of =mtwabpin/kolahal-fdroid= with one commit: the
+   repository in =repo/=, and a page at the root that leads to it. GitHub Pages serves that
+   branch. The branch keeps no history, so old APKs don't pile up.
+
+fdroidserver is Ubuntu's package, at the version of the runner image the workflow names
+(=ubuntu-26.04=: 2.4.3). From PyPI it would bring in dependencies of any version, in the job that
+holds the repo key.
+
+To run it again, on a release's tag and with that tag's files: =gh workflow run fdroid.yml --ref
+vX.Y.Z=, or rerun the =fdroid= job of its Release run. A change to the listing goes out with the
+next release.
+
+The repository has a GitHub repository of its own because a GitHub repository has one Pages
+site, and the Website workflow publishes the whole of it on every run: each website run would have
+to carry the F-Droid files too.
+
+* What the listing shows
+
+| Part                                         | From                                                                                                   |
+|----------------------------------------------+--------------------------------------------------------------------------------------------------------|
+| name, summary, links, license, categories    | =fdroid/com.mtwabpin.kolahal.yml=                                                                      |
+| description                                  | the Play listing's full description ([[file:google-play.org][google-play.org]] → Store listing text), then =fdroid/full-build.txt= |
+| What's new                                   | the newest release's =notes/X.Y.Z-play.txt=                                                            |
+| icon                                         | =graphics/icon.svg=, as on Play                                                                        |
+| screenshots                                  | eight of the website's (=site/src/assets/shots/=): Play's are made by =tools/play-graphics.sh=, outside git |
+| the repository's name, description and icon  | =fdroid/config.yml=, and the same icon                                                                 |
+
+* The repo key
+
+The index is signed with a key of its own, not the release key: =~/.config/keys/kolahal-fdroid-repo.p12=,
+alias =kolahal-fdroid=, with its password in =kolahal-fdroid-repo.password= beside it.
+=tools/make-fdroid-key.sh= made both on 22 December 2026.
+
+- Its fingerprint (SHA-256) is =126CA622DE9D1EC0A1188E7418267C81249AA04FAB5C2A5959C5D2918C89A1DD=.
+  An F-Droid app checks it when the repository is added. The address with
+  =?fingerprint=…= adds it in one step: the website's Install page and the repository's page have it.
+- Back both files up with the release key ([[file:signing.org][signing.org]] → Backups).
+- A new key means a new fingerprint: everyone removes the repository and adds it again. Their
+  installed Kolahal keeps updating, as the APKs keep the release key.
+
+* Secrets
+
+In the =release= environment, beside the signing keys (=github-actions.org= → Who can release):
+
+| Name                       | Holds                                                                                          |
+|----------------------------+------------------------------------------------------------------------------------------------|
+| =FDROID_KEYSTORE_BASE64=   | =kolahal-fdroid-repo.p12=, as base64                                                           |
+| =FDROID_KEYSTORE_PASSWORD= | its password                                                                                   |
+| =FDROID_DEPLOY_KEY=        | the private half of the deploy key /F-Droid workflow/ on =mtwabpin/kolahal-fdroid=, which may push |
+
+=tools/make-fdroid-key.sh --secrets= stores them, makes a new deploy key (removing the old one),
+and turns on GitHub Pages for =mtwabpin/kolahal-fdroid=. Run it again to replace the deploy key.
+
+* When the job fails
+
+- /The repo key isn't set up/ or /No deploy key/: =tools/make-fdroid-key.sh --secrets=.
+- /An APK is signed with another key/: the release has the wrong file. Don't publish it; see
+  github-actions.org → When a run fails.
+- /The push is refused/: the deploy key was removed: =tools/make-fdroid-key.sh --secrets=.
+- /The site doesn't change/: the Actions tab of =mtwabpin/kolahal-fdroid= has its Pages runs.
+
+* Building it here
+
+#+begin_src sh
+work=$(mktemp -d)
+(umask 077; cp ~/.config/keys/kolahal-fdroid-repo.p12 "$work/keystore.p12")
+FDROID_KEYSTORE_PASSWORD=$(cat ~/.config/keys/kolahal-fdroid-repo.password) \
+RELEASE_CERT_SHA256=$(gh variable get RELEASE_CERT_SHA256) \
+nix shell nixpkgs#fdroidserver nixpkgs#apksigner nixpkgs#jdk nixpkgs#librsvg nixpkgs#jq -c tools/fdroid-repo.sh "$work"
+#+end_src
+
+The repository is then in =$work/repo=; nothing is published. The first one, for 1.11.0 on
+22 December 2026, was published from here: its tag came before the workflow.

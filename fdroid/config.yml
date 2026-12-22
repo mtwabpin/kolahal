@@ -1,0 +1,14 @@
+# Kolahal's F-Droid repository. tools/fdroid-repo.sh copies this file next to the repo key and runs
+# `fdroid update`; docs/release/fdroid.org has the rest. The password comes from the environment.
+repo_url: https://mtwabpin.github.io/kolahal-fdroid/repo
+repo_name: Kolahal
+repo_description: >-
+  Kolahal's own repository, with the full build: the same APKs as on GitHub, signed with the
+  same key. Kolahal is a touch optimized terminal style launcher.
+repo_icon: icon.png
+# Every APK the script downloads stays in the repository: there is no archive.
+archive_older: 0
+repo_keyalias: kolahal-fdroid
+keystore: keystore.p12
+keystorepass: {env: FDROID_KEYSTORE_PASSWORD}
+keypass: {env: FDROID_KEYSTORE_PASSWORD}

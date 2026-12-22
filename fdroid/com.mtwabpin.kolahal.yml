@@ -1,0 +1,13 @@
+# Kolahal's details in its F-Droid repository. The description is put together by
+# tools/fdroid-repo.sh: the Play listing's (docs/release/google-play.org), then full-build.txt.
+Categories:
+  - System
+  - Theming
+License: GPL-3.0-only
+AuthorName: mtwabpin
+WebSite: https://mtwabpin.github.io/kolahal/
+SourceCode: https://github.com/mtwabpin/kolahal
+IssueTracker: https://github.com/mtwabpin/kolahal/issues
+Changelog: https://github.com/mtwabpin/kolahal/releases
+Name: Kolahal
+Summary: A touch optimized terminal style launcher, extensible with plugins and shaders
