@@ -45,7 +45,8 @@ Pull requests and manual runs (=workflow_dispatch=) always build.
 
 * What a release run does
 
-=release.yml=, step by step:
+=release.yml= has three jobs: =release=, then =play= and =fdroid=, which need only the first, so one
+failing doesn't hold up the other. Step by step:
 
 1. *Checks the tag, the version and the notes*: the tag must be =v= + =versionName= from
    =app/build.gradle.kts=, and =docs/release/notes/X.Y.Z.md= must exist.
@@ -64,18 +65,19 @@ Pull requests and manual runs (=workflow_dispatch=) always build.
    line says both APKs and the bundle are built from it; without, it says to install Kolahal from
    Google Play, links to the test's page on the website, and names the commit the bundle is built
    from.
-7. *Publishes the GitHub release* with the mapping zip, marked as the latest; with both APKs too when
+7. *Keeps the APKs, and the Play bundle* with its =mapping.txt=, with the run, for 90 days.
+8. *Publishes the GitHub release* with the mapping zip, marked as the latest; with both APKs too when
    =PUBLISH_APKS= at the top of =release.yml= is =true=. It is off until Kolahal is public on Google
    Play. Turn it on together with =DIRECT_DOWNLOADS_ON= in =site/src/release.ts=.
-8. *Posts to Discord*, when the =DISCORD_RELEASES_WEBHOOK= secret is set: a message in the
+9. *Posts to Discord*, when the =DISCORD_RELEASES_WEBHOOK= secret is set: a message in the
    server's =#releases= channel with the version, the Play notes (=X.Y.Z-play.txt=, when there is
    one), and links to Google Play (the APK with =PUBLISH_APKS=) and the release. A failed post doesn't stop the run.
-9. *Keeps the Play bundle* and its =mapping.txt= with the run, for 90 days.
-10. *Uploads to Google Play*, when =PLAY_WIF_PROVIDER= and =PLAY_SERVICE_ACCOUNT= are set: the
+10. *Uploads to Google Play* (the =play= job), when =PLAY_WIF_PROVIDER= and =PLAY_SERVICE_ACCOUNT= are set: the
     bundle on the testing track: a draft to roll out in Play Console, or sent for review with
     =PLAY_SEND_FOR_REVIEW= =true= ([[file:google-play.org][google-play.org]] → Uploads from the workflow). With
     =PLAY_WIF_PROVIDER= set, step 1 also wants =docs/release/notes/X.Y.Z-play.txt=, so a missing
     file stops the run before anything is published.
+11. *Updates the F-Droid repository* (the =fdroid= job, =fdroid.yml=): [[file:fdroid.org][fdroid.org]].
 
 * Who can release
 
@@ -144,8 +146,11 @@ gh run download <run id> -n kolahal-X.Y.Z-apks    # both APKs, signed with the r
   =app/src/play/AndroidManifest.xml= with =tools:node="remove"=, or drop the library.
 - *A unit test fails*: the run's failed step shows it; =./gradlew :app:testDebugUnitTest= does the
   same here.
-- *The upload to Google Play fails*: the GitHub release is already out. Upload the bundle by hand
+- *The upload to Google Play fails* (the =play= job): the GitHub release is already out. When the cause is
+  gone, =gh run rerun <run id> --failed= uploads again, and repeats nothing that went through. Or upload the bundle by hand
   ([[file:google-play.org][google-play.org]] → Each release on Play); the run's log has Google's answer.
+- *The =fdroid= job fails*: rerun it in the same way, or =gh workflow run fdroid.yml --ref vX.Y.Z=
+  ([[file:fdroid.org][fdroid.org]] → When the job fails). F-Droid apps stay on the version before until then.
 - A run that fails before the GitHub release publishes nothing. The website takes its version from
   =site/package.json=, so with direct downloads on (=DIRECT_DOWNLOADS_ON= in =site/src/release.ts=)
   its APK buttons already point at the missing release: fix it soon. Then move the tag to the fix:

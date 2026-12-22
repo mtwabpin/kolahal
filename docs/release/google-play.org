@@ -470,8 +470,8 @@ testing track, with =docs/release/notes/X.Y.Z-play.txt= as its notes. With =PLAY
 =true= it rolls it out at once, which sends it for Google's review, and testers get it once it's
 approved (with managed publishing on, once it's also published: Play Console → Publishing
 overview). Otherwise it's a draft: open Play Console → Test and release → the track, check it and
-roll it out. The run's summary says which version code and track, and which of the two. Without it, or when the upload fails (the run fails at its last
-step, after the GitHub release is out):
+roll it out. The run's summary says which version code and track, and which of the two. Without it, or when the upload fails (the run's =play=
+job fails, after the GitHub release is out):
 
 1. The Release workflow keeps =kolahal-X.Y.Z-play.aab= with its run:
    =gh run download <run id> -n kolahal-X.Y.Z-play=. Or build it where the upload key is:
@@ -479,8 +479,8 @@ step, after the GitHub release is out):
    way, before its tag, so that the declaration above could be filled in by hand: the version commit
    on the branch, the bundle built from it, the tag and the GitHub release after Google's answer).
    The Release run for that tag must not upload again: Play refuses a version code it has, and the
-   run would fail at its last step. Clear the variable =PLAY_WIF_PROVIDER= before the tag is pushed
-   and set it again after: the upload step is skipped without it.
+   =play= job would fail. Clear the variable =PLAY_WIF_PROVIDER= before the tag is pushed
+   and set it again after: the job is skipped without it.
 2. Play Console → the track → Create new release → upload the bundle, and the =mapping.txt= beside
    it if Play doesn't show readable crash traces on its own. From 0.4.6 the bundle carries the
    native libraries' symbols itself (=ndk.debugSymbolLevel=); 0.4.4 and 0.4.5 went without, and Play
@@ -504,7 +504,7 @@ release → Production). After that there are two ways:
 
 * Uploads from the workflow
 
-=tools/play-upload.sh= (the Release workflow's last step) uploads the bundle through the Google Play
+=tools/play-upload.sh= (the Release workflow's =play= job) uploads the bundle through the Google Play
 Developer API: one edit with the bundle and the release on the track, committed together. The
 bundle carries its R8 mapping and native symbols, so nothing else goes up. It costs nothing: the
 API, the Google Cloud project and its service account are free, with no billing account.

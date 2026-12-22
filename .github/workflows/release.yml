@@ -14,7 +14,8 @@ name: Release
 # Secrets, in the release environment (tools/make-keys.sh --secrets stores them):
 # RELEASE_KEYSTORE_BASE64, RELEASE_STORE_PASSWORD, RELEASE_KEY_ALIAS, RELEASE_KEY_PASSWORD, and the
 # same four for UPLOAD_.
-# Then the F-Droid repository is built from the new release (fdroid.yml, its own job).
+# Google Play and the F-Droid repository (fdroid.yml) are jobs of their own, after the release: when one
+# fails, the other still runs, and "Re-run failed jobs" repeats that one alone.
 # How it all fits together: docs/release/README.org.
 # Variable, optional but recommended: RELEASE_CERT_SHA256, the release key's certificate digest;
 # when set, both APKs must carry it, so a release can never go out under another key.
@@ -26,9 +27,7 @@ on:
     tags: ['v*']
 
 permissions:
-  contents: write
-  # GitHub's identity token for this run, which Google trusts for the Play upload alone.
-  id-token: write
+  contents: read
 
 env:
   # On from 0.5.33: the release has both APKs, which the website's buttons point at. Off, the APKs are
@@ -50,6 +49,8 @@ jobs:
     timeout-minutes: 45
     # Holds the signing keys, for a run on a v* tag alone: docs/release/github-actions.org → Who can release.
     environment: release
+    permissions:
+      contents: write
     steps:
       # The token isn't saved in .git/config, where every later step (Gradle, its plugins) could read it.
       - uses: actions/checkout@v7
@@ -187,6 +188,33 @@ jobs:
             printf '\n\nInstall Kolahal from Google Play: [join the test](%s). The Play bundle is built from `%s`, the commit this tag points to.\n' "$PLAY_TEST" "${GITHUB_SHA::7}" >> out/notes.md
           fi
 
+      # Both APKs, signed with the release key, kept with this run whether or not the release
+      # carries them (PUBLISH_APKS): gh run download <run id> -n kolahal-X.Y.Z-apks.
+      # On a public repository anyone signed in to GitHub can download them, PUBLISH_APKS false too.
+      - name: Keep the APKs
+        uses: actions/upload-artifact@v7
+        with:
+          name: kolahal-${{ env.VERSION }}-apks
+          path: |
+            out/kolahal-${{ env.VERSION }}.apk
+            out/kolahal-${{ env.VERSION }}-play.apk
+          retention-days: 90
+          # A rerun of this job replaces the last attempt's.
+          overwrite: true
+
+      # For Play Console (Test and release → a track → Create new release → upload).
+      - name: Keep the Play bundle
+        uses: actions/upload-artifact@v7
+        with:
+          name: kolahal-${{ env.VERSION }}-play
+          path: |
+            out/kolahal-${{ env.VERSION }}-play.aab
+            app/build/outputs/mapping/play/mapping.txt
+          retention-days: 90
+          overwrite: true
+
+      # From here on the version is out, and this job can't run again: `gh release create` refuses a release
+      # that exists. So whatever can fail comes before this step or in a job of its own.
       - name: Publish the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -232,41 +260,40 @@ jobs:
             '{content: ($text | rtrimstr("\n") | .[0:2000]), allowed_mentions: {parse: []}}' > out/discord.json
           curl -fsS -X POST -H 'Content-Type: application/json' --data @out/discord.json "$WEBHOOK" > /dev/null
 
-      # Both APKs, signed with the release key, kept with this run whether or not the release
-      # carries them (PUBLISH_APKS): gh run download <run id> -n kolahal-X.Y.Z-apks.
-      # On a public repository anyone signed in to GitHub can download them, PUBLISH_APKS false too.
-      - name: Keep the APKs
-        uses: actions/upload-artifact@v7
+  # The bundle, to Google Play: a draft to roll out in Play Console, or with PLAY_SEND_FOR_REVIEW true,
+  # rolled out and sent for review. The release above keeps the bundle, to upload by hand when this fails.
+  play:
+    needs: release
+    if: vars.PLAY_WIF_PROVIDER != '' && vars.PLAY_SERVICE_ACCOUNT != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: release
+    permissions:
+      contents: read
+      # Reads the bundle this run kept.
+      actions: read
+      # GitHub's identity token for this run, which Google trusts for the Play upload alone.
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
         with:
-          name: kolahal-${{ env.VERSION }}-apks
-          path: |
-            out/kolahal-${{ env.VERSION }}.apk
-            out/kolahal-${{ env.VERSION }}-play.apk
-          retention-days: 90
+          persist-credentials: false
 
-      # For Play Console (Test and release → a track → Create new release → upload).
-      - name: Keep the Play bundle
-        uses: actions/upload-artifact@v7
-        with:
-          name: kolahal-${{ env.VERSION }}-play
-          path: |
-            out/kolahal-${{ env.VERSION }}-play.aab
-            app/build/outputs/mapping/play/mapping.txt
-          retention-days: 90
-
-      # Last, so a failed upload leaves the bundle above to upload by hand. A draft to roll out in
-      # Play Console, or with PLAY_SEND_FOR_REVIEW true, rolled out and sent for review.
       - name: Upload to Google Play
-        if: vars.PLAY_WIF_PROVIDER != '' && vars.PLAY_SERVICE_ACCOUNT != ''
         env:
+          GH_TOKEN: ${{ github.token }}
           PLAY_WIF_PROVIDER: ${{ vars.PLAY_WIF_PROVIDER }}
           PLAY_SERVICE_ACCOUNT: ${{ vars.PLAY_SERVICE_ACCOUNT }}
           PLAY_TRACK: ${{ vars.PLAY_TRACK }}
           PLAY_SEND_FOR_REVIEW: ${{ vars.PLAY_SEND_FOR_REVIEW }}
-        run: tools/play-upload.sh "out/kolahal-$VERSION-play.aab" "docs/release/notes/$VERSION-play.txt" "$VERSION"
+        run: |
+          # The release job checked that the tag is the version.
+          version=${GITHUB_REF_NAME#v}
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" -n "kolahal-$version-play" -D "$RUNNER_TEMP/play"
+          tools/play-upload.sh "$RUNNER_TEMP/play/out/kolahal-$version-play.aab" "docs/release/notes/$version-play.txt" "$version"
 
   # Kolahal's F-Droid repository, once the release and its APKs are out (.github/workflows/fdroid.yml).
-  # Its own job, so a failure there leaves the release above as it is: rerun the job, or run
+  # It needs the GitHub release alone, not Google Play. When it fails: rerun this job, or run
   # gh workflow run fdroid.yml --ref vX.Y.Z.
   fdroid:
     needs: release
