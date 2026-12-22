@@ -58,9 +58,9 @@ When you import a file:
 - Restored log lines keep their text. When you tap them, they can't run commands, open app shortcuts
   or screens, or dial a number. They keep only web, map and store links.
 - Restored feed items keep only web links.
-- The import result lists what you may want to check: a custom search address, gesture commands, and
-  aliases that run code or change settings (`lua`, `js`, `=`, `config` and the like, anywhere in a
-  `&&` chain). An alias can have an app's name, so typing that name would run it.
+- The import result lists what you may want to check: a custom search address, the commands that gestures and
+  taps on the header run, `t` turned on (`commands.on`), and aliases that run code or change settings (`lua`,
+  `js`, `t`, `=`, `config` and the like, anywhere in a `&&` chain). An alias can have an app's name, so typing that name would run it.
 - It also lists every eager alias that ends in `RET`, whatever it runs: typing its name runs it at
   once. An eager alias in the list is marked `(eager)`.
 - Shaders in the file replace yours of the same name. If one of them is in use, the result lists it.

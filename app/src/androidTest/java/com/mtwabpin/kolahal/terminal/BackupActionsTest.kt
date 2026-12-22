@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 20:07]
+// LAST_UPDATED: [2026-12-22 Tue 13:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -191,6 +191,24 @@ class BackupActionsTest {
             prefs.setAlias("ba-fine", null)
             prefs.setAlias("ba-calc", null)
         }
+    }
+
+    /** A command behind a tap on the header, and `t` turned on, are named too. */
+    @Test
+    fun importNamesAHeaderTapFromTheFile() {
+        val backup = file(
+            "taps.json",
+            """{"kolahal":3,"config":{"header.time.tap":"clear all","commands.on":"t"},"aliases":{"ba-al":"t uname -a"}}""",
+        )
+        actions.importBackup(Uri.fromFile(backup))
+        assertEquals(
+            RecordingHost.Notice(
+                "Backup imported\n2 settings, 1 alias, 0 plugins" +
+                        "\nCheck these from the file: commands.on = t, header.time.tap = clear all, alias ba-al = t uname -a",
+                false,
+            ),
+            host.lastNotice(),
+        )
     }
 
     /** A backup from a newer Kolahal imports what this version knows, and says the rest was skipped. */

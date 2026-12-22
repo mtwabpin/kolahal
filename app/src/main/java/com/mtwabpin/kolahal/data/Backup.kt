@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:53]
+// LAST_UPDATED: [2026-12-22 Tue 13:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -163,8 +163,8 @@ class Backup(private val context: Context) {
         val restored: Int = 0,
         val full: Boolean = false,
         /**
-         * What from the file is worth a look: where searches go, what gestures run, aliases that run code
-         * or change settings, the commands behind the Shortcuts widget's buttons, and new sources of Get more scripts.
+         * What from the file is worth a look: where searches go, what gestures and taps on the header run
+         * ([REVIEW_SETTINGS]), aliases that run code or change settings, the commands behind the Shortcuts widget's buttons, and new sources of Get more scripts.
          */
         val review: List<String> = emptyList(),
         /** The file is from a newer Kolahal ([VERSION] is lower than its format). What this version doesn't know was skipped. */
@@ -355,7 +355,7 @@ class Backup(private val context: Context) {
             ) { com.mtwabpin.kolahal.feeds.FeedScheduler.sync(context) }
             Quietly.run(context, "Scheduling plugins") { ScriptScheduler.syncAll(context) }
         }
-        // A backup decides where searches go, what a gesture runs and what an alias runs. List those worth a look:
+        // A backup decides where searches go, what a gesture or a tap on the header runs and what an alias runs. List those worth a look:
         // the settings that aren't the defaults, and the aliases that run code or change settings, or press Enter as
         // their name is typed ([aliasReview]). An alias can have an app's name, so typing that name would run it.
         // (Read from the file, the eager names too: the raw data skips the cache.)
@@ -366,13 +366,7 @@ class Backup(private val context: Context) {
             shortcutsBefore,
             runCatching { Shortcuts.read(context) }.getOrDefault(emptyList())
         )
-        val review = listOf(
-            Keys.SEARCH_URL,
-            Keys.GESTURE_DOUBLE_TAP,
-            Keys.GESTURE_PROMPT_DOUBLE_TAP,
-            Keys.GESTURE_SWIPE_DOWN,
-            Keys.GESTURE_SWIPE_UP
-        )
+        val review = REVIEW_SETTINGS
             .filterNot(config::isDefault)
             .map { "${it.key} = ${config.display(it)}" } +
                 // A shader from the file draws over home at once.
@@ -395,6 +389,20 @@ class Backup(private val context: Context) {
 
     companion object {
         /**
+         * The settings from a file that are worth a look when they aren't the defaults: where searches go, the
+         * commands that a gesture or a tap on a header module runs, and the commands turned on (`t` runs any line
+         * in Termux).
+         */
+        internal val REVIEW_SETTINGS: List<ConfigKey<*>> = listOf(
+            Keys.SEARCH_URL,
+            Keys.GESTURE_DOUBLE_TAP,
+            Keys.GESTURE_PROMPT_DOUBLE_TAP,
+            Keys.GESTURE_SWIPE_DOWN,
+            Keys.GESTURE_SWIPE_UP,
+            Keys.COMMANDS_ON,
+        ) + Keys.HEADER_TAPS.values
+
+        /**
          * Commands that an alias from a file is worth a look for: they run code, change settings or
          * aliases, delete things, or call and text. (Narrower than [CommandCatalog.SENSITIVE], which also
          * holds harmless commands that typing must not start by itself.)
@@ -402,6 +410,7 @@ class Backup(private val context: Context) {
         private val REVIEW = setOf(
             "lua",
             "js",
+            "t",
             "config",
             "alias",
             "unalias",
