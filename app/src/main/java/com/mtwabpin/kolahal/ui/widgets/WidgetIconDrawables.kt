@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-30 Mon 18:20]
+// LAST_UPDATED: [2026-12-22 Tue 13:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -18,8 +18,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -34,11 +32,10 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.mtwabpin.kolahal.R
+import com.mtwabpin.kolahal.ui.rememberLoaded
 import com.mtwabpin.kolahal.widgets.MaterialSymbols
 import com.mtwabpin.kolahal.widgets.SymbolFonts
 import com.mtwabpin.kolahal.widgets.WidgetIcons
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 /**
  * The drawable of the widget icon [name] ([WidgetIcons]), or null when [name] is no icon name: then
@@ -155,8 +152,8 @@ internal fun WidgetIconText(
 @Composable
 private fun SymbolGlyph(glyph: MaterialSymbols.Glyph, color: Color, size: Dp, modifier: Modifier) {
     val context = LocalContext.current
-    val face by produceState(SymbolFonts.loaded(glyph.filled), glyph.filled) {
-        if (value == null) value = withContext(Dispatchers.IO) { SymbolFonts.load(context, glyph.filled) }
+    val face = rememberLoaded(glyph.filled, cached = { SymbolFonts.loaded(glyph.filled) }) {
+        SymbolFonts.load(context, glyph.filled)
     }
     val paint = remember(face) { Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = face } }
     Spacer(modifier.size(size).drawBehind {

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:50]
+// LAST_UPDATED: [2026-12-22 Tue 13:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -12,8 +12,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,10 +33,9 @@ import com.mtwabpin.kolahal.ui.home.pictureDraw
 import com.mtwabpin.kolahal.ui.home.rememberWebImage
 import com.mtwabpin.kolahal.ui.installedIcon
 import com.mtwabpin.kolahal.ui.keptIcon
+import com.mtwabpin.kolahal.ui.rememberLoaded
 import com.mtwabpin.kolahal.widgets.WidgetSpec
 import java.text.BreakIterator
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 /**
  * The pictures of a list's rows ([WidgetSpec.Row.image], or the icon of a row's
@@ -219,12 +216,9 @@ private class AppIconLoad(val icon: ImageBitmap?)
 private fun RowAppIcon(row: WidgetSpec.Row, pkg: String, side: Dp, shape: Shape, role: Color, modifier: Modifier) {
     val context = LocalContext.current
     val px = with(LocalDensity.current) { side.roundToPx() }.coerceAtLeast(1)
-    val key = "$pkg@$px"
     // The icons Usage reads too, kept once ([keptIcon]): a card drawn again shows them at once.
-    val load by produceState(keptIcon(pkg, px)?.let { AppIconLoad(it) }, key) {
-        if (value == null) value = withContext(Dispatchers.IO) {
-            AppIconLoad(installedIcon(context.applicationContext, pkg, px))
-        }
+    val load = rememberLoaded(pkg, px, cached = { keptIcon(pkg, px)?.let { AppIconLoad(it) } }) {
+        AppIconLoad(installedIcon(context.applicationContext, pkg, px))
     }
     val icon = load?.icon
     when {

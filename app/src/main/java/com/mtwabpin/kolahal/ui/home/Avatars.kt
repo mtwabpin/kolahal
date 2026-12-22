@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:46]
+// LAST_UPDATED: [2026-12-22 Tue 13:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -15,8 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,9 +35,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.scale
 import androidx.core.net.toUri
+import com.mtwabpin.kolahal.ui.rememberLoaded
 import com.mtwabpin.kolahal.ui.theme.Term
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 /**
  * A person's picture beside their line (a call, a contact), round: their contact photo, or, without
@@ -50,9 +47,8 @@ import kotlinx.coroutines.withContext
 internal fun Avatar(name: String, photo: String?, size: Dp, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val px = with(LocalDensity.current) { size.roundToPx() }
-    val bitmap by produceState(photo?.let(Photos::cached), photo, px) {
-        if (value == null && photo != null) value =
-            withContext(Dispatchers.IO) { Photos.load(context, photo, px) }
+    val image = rememberLoaded(photo, px, cached = { photo?.let(Photos::cached) }) {
+        photo?.let { Photos.load(context, it, px) }
     }
     val color = avatarColor(name)
     val dark = Term.bg.luminance() < 0.5f
@@ -65,7 +61,6 @@ internal fun Avatar(name: String, photo: String?, size: Dp, modifier: Modifier =
             .clearAndSetSemantics {},
         contentAlignment = Alignment.Center,
     ) {
-        val image = bitmap
         if (image != null) {
             Image(
                 image,

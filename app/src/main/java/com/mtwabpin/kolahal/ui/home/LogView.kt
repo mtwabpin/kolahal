@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:45]
+// LAST_UPDATED: [2026-12-22 Tue 13:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -34,7 +34,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -99,13 +98,12 @@ import com.mtwabpin.kolahal.terminal.commands.AppListing
 import com.mtwabpin.kolahal.terminal.lineAge
 import com.mtwabpin.kolahal.terminal.lineModel
 import com.mtwabpin.kolahal.terminal.plainOf
+import com.mtwabpin.kolahal.ui.rememberLoaded
 import com.mtwabpin.kolahal.ui.theme.Term
 import com.mtwabpin.kolahal.ui.widgets.WidgetIconText
 import com.mtwabpin.kolahal.widgets.WidgetHost
 import com.mtwabpin.kolahal.widgets.WidgetPage
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.time.LocalDate
 import java.util.Date
@@ -1123,10 +1121,7 @@ internal fun NotifIcon(key: String) {
         return
     }
     val context = LocalContext.current
-    val icon by produceState(NotifIcons.cached(key), key) {
-        if (value == null) value =
-            withContext(Dispatchers.IO) { NotifIcons.load(context.applicationContext, key) }
-    }
+    val icon = rememberLoaded(key, cached = { NotifIcons.cached(key) }) { NotifIcons.load(context.applicationContext, key) }
     icon?.let {
         Image(
             it,

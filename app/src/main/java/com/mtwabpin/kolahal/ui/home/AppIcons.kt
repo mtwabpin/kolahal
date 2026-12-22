@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:45]
+// LAST_UPDATED: [2026-12-22 Tue 13:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -18,8 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.produceState
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -35,9 +33,8 @@ import com.mtwabpin.kolahal.apps.AppEntry
 import com.mtwabpin.kolahal.apps.AppRepository
 import com.mtwabpin.kolahal.apps.ProfileKind
 import com.mtwabpin.kolahal.terminal.ActionIcon
+import com.mtwabpin.kolahal.ui.rememberLoaded
 import com.mtwabpin.kolahal.ui.theme.Term
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 
 /** How faint an app of a paused profile (work apps off) is, in every list of apps. */
@@ -186,10 +183,7 @@ object AppIcons {
 fun ShortcutIcon(icon: ActionIcon.Shortcut, size: Dp, tint: Color, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val px = with(LocalDensity.current) { size.roundToPx() }.coerceAtLeast(1)
-    val picture by produceState<ImageBitmap?>(null, icon, px) {
-        value = withContext(Dispatchers.IO) { AppIcons.shortcut(context.applicationContext, icon, px) }
-    }
-    val bitmap = picture
+    val bitmap = rememberLoaded(icon, px) { AppIcons.shortcut(context.applicationContext, icon, px) }
     if (bitmap == null) androidx.compose.material3.Icon(
         androidx.compose.ui.res.painterResource(ActionIcon.Shortcut.NEUTRAL),
         contentDescription = null,
@@ -217,14 +211,13 @@ fun AppIcon(
 ) {
     val context = LocalContext.current
     val px = with(LocalDensity.current) { size.roundToPx() }.coerceAtLeast(1)
-    val loaded by rememberUpdatedState(onLoaded)
     // The old icon stays visible while a dropped icon loads again ([AppIcons.generation]).
-    val icon by produceState(AppIcons.cached(app, px), app.key, px, AppIcons.generation) {
-        value = AppIcons.cached(app, px)
-            ?: withContext(Dispatchers.IO) { AppIcons.load(context.applicationContext, app, px) }
-        loaded?.invoke(value != null)
-    }
-    val bitmap = icon
+    val bitmap = rememberLoaded(
+        app.key, px,
+        again = AppIcons.generation,
+        cached = { AppIcons.cached(app, px) },
+        onLoaded = { onLoaded?.invoke(it != null) },
+    ) { AppIcons.load(context.applicationContext, app, px) }
     if (bitmap == null) Box(modifier.size(size)) else Image(
         bitmap,
         contentDescription = null,

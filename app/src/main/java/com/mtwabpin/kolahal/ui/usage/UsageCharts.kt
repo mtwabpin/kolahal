@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:46]
+// LAST_UPDATED: [2026-12-22 Tue 13:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.usage
 
@@ -27,7 +27,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -62,12 +61,11 @@ import com.mtwabpin.kolahal.ui.arrival
 import com.mtwabpin.kolahal.ui.home.AppIcons
 import com.mtwabpin.kolahal.ui.installedIcon
 import com.mtwabpin.kolahal.ui.keptIcon
+import com.mtwabpin.kolahal.ui.rememberLoaded
 import com.mtwabpin.kolahal.ui.widgets.olderBars
 import com.mtwabpin.kolahal.usage.AndroidBuckets
 import com.mtwabpin.kolahal.usage.BucketEvents
 import kotlin.math.roundToInt
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 /** The widest a bar's slot gets: with few buckets (a year's two) the bars stay bars, not slabs. */
 private val SLOT_MAX = 72.dp
@@ -355,10 +353,9 @@ private val unseenIcons = LruCache<String, ImageBitmap>(64)
 internal fun PackageIcon(pkg: String, size: Dp, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val px = with(LocalDensity.current) { size.roundToPx() }.coerceAtLeast(1)
-    val icon by produceState<ImageBitmap?>(keptIcon(pkg, px) ?: unseenIcons.get("$pkg@$px"), pkg, px) {
-        if (value == null) value = withContext(Dispatchers.IO) { loadIcon(context.applicationContext, pkg, px) }
+    val bitmap = rememberLoaded(pkg, px, cached = { keptIcon(pkg, px) ?: unseenIcons.get("$pkg@$px") }) {
+        loadIcon(context.applicationContext, pkg, px)
     }
-    val bitmap = icon
     // An icon read from its file fades in; one from the cache shows at once.
     val arrival = Modifier.arrival(bitmap != null)
     if (bitmap == null) Box(modifier.size(size)) else Image(bitmap, contentDescription = null, modifier = modifier.size(size).then(arrival))
