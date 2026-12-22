@@ -447,6 +447,7 @@ template-js.js a41508c6e24c4722
 template-logs-js.js 17bb57021025d6f1
 template-logs-js.js 7681a968a9c86960
 template-logs-js.js 8feb2d43e9f54636
+template-logs-js.js 93065238cfdd5bb8
 template-logs-js.js 9dd4ffe7a92bd857
 template-logs.lua 3e1d1c5c819ae86f
 template-logs.lua a304dbed5ebe0039

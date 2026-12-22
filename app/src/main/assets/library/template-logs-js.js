@@ -1,12 +1,14 @@
 // @title Template: logs (JavaScript)
 // @icon terminal
 // @desc Every kind of line a plugin can log, each with the code that makes it, in JavaScript: copy what you need
-// @connects imgs.xkcd.com
 // @author Kolahal
-// @version 1.1
+// @version 1.3
 // @command
 // @tags template, javascript
 // @requires 0.5.0
+// @connects imgs.xkcd.com
+// @service xkcd
+// @content data
 //
 // A reference for logging. Run `template-logs-js` and read its lines next to this code: each part
 // below makes one kind of line. template-logs does the same in Lua.
