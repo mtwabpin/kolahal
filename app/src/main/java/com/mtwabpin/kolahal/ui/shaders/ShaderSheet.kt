@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:57]
+// LAST_UPDATED: [2026-12-22 Tue 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -134,14 +134,17 @@ internal fun ShaderSheet(
     onDismiss: () -> Unit,
     onPicture: ((String) -> Unit)? = null,
 ) {
-    val pager = rememberPagerState(initialPage = rows.indexOfFirst { it.name == name }.coerceAtLeast(0)) { rows.size }
+    // The pager's count, its keys and its pages all read this one state. The sheet is composed apart
+    // from the page that passes [rows], sometimes before it in a frame: read as plain values, the
+    // count could be the new list's while the keys were still the old one's.
+    val current by rememberUpdatedState(rows)
+    val pager = rememberPagerState(initialPage = rows.indexOfFirst { it.name == name }.coerceAtLeast(0)) { current.size }
     // The shown shader's Use (Turn off, Play) and Edit are pinned at the sheet's foot, near the thumb.
     GuiSheet(onDismiss, alpha = shown, sides = 0.dp, foot = { sheet ->
-        rows.getOrNull(pager.currentPage)?.let { row ->
+        current.getOrNull(pager.currentPage)?.let { row ->
             ShaderFoot(row, inUse, problems[row.name], actions, onPlay, onEdit, sheet::close)
         }
     }) { sheet ->
-        val current by rememberUpdatedState(rows)
         // The rows of parameters that are open, kept while the sheet is: a page that is swiped away comes back as it was.
         val opened = remember { mutableStateMapOf<String, Boolean>() }
         // The shader full screen opened on, over the sheet, which keeps its place and scroll under it.
@@ -150,24 +153,26 @@ internal fun ShaderSheet(
         OnSettled(pager) { page -> current.getOrNull(page)?.let { onShow(it.name) } }
         SheetPager(
             pager,
-            key = { rows[it].name },
+            key = { current[it].name },
             modifier = Modifier
                 .fillMaxHeight()
                 .testTag("shader-pager"),
         ) { page ->
-            ShaderDetails(
-                rows[page], placeOf(page, rows.size), wallpaper, problems[rows[page].name], actions,
-                // Under full screen, nothing here moves.
-                front = page == pager.settledPage && full == null, shown, onAskNotifications, onPeek, sheet::close, opened, onPicture,
-                onFullScreen = { full = rows[page].name },
-            )
+            current.getOrNull(page)?.let { row ->
+                ShaderDetails(
+                    row, placeOf(page, current.size), wallpaper, problems[row.name], actions,
+                    // Under full screen, nothing here moves.
+                    front = page == pager.settledPage && full == null, shown, onAskNotifications, onPeek, sheet::close, opened, onPicture,
+                    onFullScreen = { full = row.name },
+                )
+            }
         }
         full?.let { start ->
-            val drawn = remember(rows, problems) { rows.filter { canDraw(it, problems[it.name]) } }
+            val drawn = remember(current, problems) { current.filter { canDraw(it, problems[it.name]) } }
             if (drawn.isNotEmpty()) ShaderFullScreen(drawn, start, onClose = { name ->
                 full = null
                 // The sheet shows the one full screen ended on, at once.
-                val page = rows.indexOfFirst { it.name == name }
+                val page = current.indexOfFirst { it.name == name }
                 if (page >= 0 && page != pager.currentPage) scope.launch { pager.scrollToPage(page) }
             })
         }

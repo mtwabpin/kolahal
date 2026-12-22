@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:57]
+// LAST_UPDATED: [2026-12-22 Tue 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -38,6 +38,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -113,8 +114,11 @@ internal fun ShaderPreview(name: String, code: String, modifier: Modifier = Modi
  */
 @Composable
 internal fun ShaderFullScreen(rows: List<ShaderRow>, start: String, onClose: (String) -> Unit) {
-    val pager = rememberPagerState(initialPage = rows.indexOfFirst { it.name == start }.coerceAtLeast(0)) { rows.size }
-    val close = { onClose(rows.getOrNull(pager.currentPage)?.name ?: start) }
+    // The pager's count, its keys and its pages all read this one state, as in [ShaderSheet]: the dialog is
+    // composed apart from the sheet that passes [rows].
+    val current by rememberUpdatedState(rows)
+    val pager = rememberPagerState(initialPage = rows.indexOfFirst { it.name == start }.coerceAtLeast(0)) { current.size }
+    val close = { onClose(current.getOrNull(pager.currentPage)?.name ?: start) }
     Dialog(
         onDismissRequest = close,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
@@ -158,9 +162,9 @@ internal fun ShaderFullScreen(rows: List<ShaderRow>, start: String, onClose: (St
                 }
                 .testTag(FULL_SCREEN_TAG)
         ) {
-            SheetPager(pager, key = { rows[it].name }, modifier = Modifier.fillMaxSize()) { page ->
-                val row = rows[page]
-                Box(
+            SheetPager(pager, key = { current[it].name }, modifier = Modifier.fillMaxSize()) { page ->
+                val row = current.getOrNull(page)
+                if (row != null) Box(
                     Modifier
                         .fillMaxSize()
                         .testTag("$FULL_SCREEN_TAG ${row.name}")
@@ -180,7 +184,7 @@ internal fun ShaderFullScreen(rows: List<ShaderRow>, start: String, onClose: (St
                 }
             }
             // The shown one's name, for a moment after it opens and after each swipe.
-            val shown = rows.getOrNull(pager.settledPage)
+            val shown = current.getOrNull(pager.settledPage)
             val name = remember { Animatable(1f) }
             LaunchedEffect(shown?.name) {
                 name.snapTo(1f)
