@@ -969,6 +969,18 @@ class LibraryScriptsTest {
         assertEquals("8342.00", e.ctx.copy)
     }
 
+    /** An amount with a decimal comma, and with commas or points between the thousands. */
+    @Test
+    fun exchangeReadsADecimalComma() {
+        for ((typed, amount) in listOf(
+            "12,50" to "12.500", "0,5" to "0.50000", "0,500" to "0.50000", "1.250,50" to "1,250.50",
+            "1,250" to "1,250", "1,250.50" to "1,250.50", "12.5" to "12.500",
+        )) {
+            run("exchange.js", "$typed eur usd", before = standIns("""{"result":"success","rates":{"USD":1,"EUR":1}}"""))
+            assertEquals(typed, "$amount EUR", lines().single().text)
+        }
+    }
+
     /**
      * Exchange's widget: one unit of its from option in each of its to options. A run for the
      * widget logs nothing. A run with arguments leaves the widget alone.
@@ -1007,7 +1019,12 @@ class LibraryScriptsTest {
         assertEquals(emptyList<LogEntry>(), lines())
         assertEquals(card("1 USD", row("INR", "83.420")), shown())
 
-        // On its timer, and after a tap on the card, it fills the widget and logs the table too.
+        // On its timer it fills the widget and logs nothing, an unknown currency included.
+        run("exchange.js", event = onTimer, options = mapOf("to" to "inr, xxx"), before = rates)
+        assertEquals(emptyList<LogEntry>(), lines())
+        assertEquals(card("1 USD", row("INR", "83.420")), shown())
+
+        // Typed, and after a tap on the card, it fills the widget and logs the table too.
         run("exchange.js", before = rates)
         assertEquals("1 USD", lines().single().text)
         assertEquals(4, (shown() as Map<*, *>)["items"].let { it as List<*> }.size)

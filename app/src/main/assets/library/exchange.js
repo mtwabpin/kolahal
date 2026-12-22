@@ -5,7 +5,7 @@
 // @title Currency converter
 // @icon currency_exchange
 // @author Kolahal
-// @version 1.2
+// @version 1.3
 // @requires 0.5.38
 // @widget list 2x2
 // @page rates
@@ -21,11 +21,13 @@
 //   exchange 100 usd inr       100 US dollars in Indian rupees
 //   exchange usd inr eur       1 USD in INR and EUR
 //   exchange 50 eur            50 EUR in USD
+//   exchange 12,50 eur usd     a comma before one or two last digits is a decimal comma
 //   exchange                   its from and to options: USD -> EUR, GBP, INR, JPY to start with
 //   gui exchange               the page of its from and to options' rates
 //   gui exchange rates 100 usd inr eur   the page of 100 USD in INR and EUR
 //
-// Rates update once a day, so a timer more often than every few hours is wasted.
+// Rates update once a day, so a timer more often than every few hours is wasted. On its timer it
+// fills its widget and logs nothing.
 // Its widget, once you placed it on the widgets page, lists what one unit of its from option is
 // in each of its to options. A tap on it opens its page.
 //
@@ -42,6 +44,8 @@ const started = event && event.name;
 
 // The widgets page asked for this run: it fills the widget and logs nothing.
 const quiet = started === "widget";
+// Its timer logs no rates either; it does say when a request fails.
+const onTimer = started === "every";
 
 // A failure: what didn't work, in the theme's bad colour, and why under it. In a run for the
 // widget it is an error instead, so the run counts as failed.
@@ -65,8 +69,16 @@ if (rates && values) {
 // is not one.
 const bare = words.length === 0;
 
+// An amount as typed: "1250.5", "1,250.50", and the way much of Europe writes them: "12,50" or
+// "1.250,50". A comma before one or two last digits, or after a lone 0, is a decimal comma, and then
+// points split the thousands.
+function amountOf(s) {
+  const m = /^(\d*|[1-9]\d{0,2}(?:\.\d{3})+),(\d\d?)$/.exec(s) || /^(0),(\d+)$/.exec(s);
+  return parseFloat(m ? `${m[1].replace(/\./g, "")}.${m[2]}` : s.replace(/,/g, ""));
+}
+
 let amount = 1;
-if (words.length > 0 && /^[\d.,]+$/.test(words[0])) amount = parseFloat(words.shift().replace(/,/g, ""));
+if (words.length > 0 && /^[\d.,]+$/.test(words[0])) amount = amountOf(words.shift());
 if (!isFinite(amount)) {
   if (values) return form.error("That amount isn't a number", "amount");
   return fail("No conversion", "That amount isn't a number");
@@ -124,8 +136,8 @@ const rows = [];
 for (const to of targets) {
   const rate = data.rates[to];
   if (rate == null) {
-    // One unknown currency doesn't stop a run for the widget: the others still show.
-    if (!quiet) fail(`${to}: no such currency`);
+    // One unknown currency doesn't stop a run for the widget or on the timer: the others still show.
+    if (!quiet && !onTimer) fail(`${to}: no such currency`);
     continue;
   }
   rows.push({ to, value: num(amount * rate), rate: num(rate) });
@@ -180,8 +192,8 @@ if (forPage) {
 
 // Several targets: one table, the values on the right. One target: big numbers, the value large
 // with its currency under it, then the rate for one unit; the line copies the value.
-if (quiet) {
-  // A run for the widget logs nothing.
+if (quiet || onTimer) {
+  // A run for the widget or on the timer logs nothing.
 } else if (rows.length > 1) {
   log(`${amountText} ${from}`, fmt.table(rows.map((r) => [r.to, r.value]), { align: "lr" }));
 } else {
