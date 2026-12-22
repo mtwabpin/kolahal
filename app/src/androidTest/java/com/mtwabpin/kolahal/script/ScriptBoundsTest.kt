@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:46]
+// LAST_UPDATED: [2026-12-22 Tue 13:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -11,6 +11,8 @@ import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.data.Stores
+import com.mtwabpin.kolahal.notify.Notifier
+import com.mtwabpin.kolahal.waitUntil
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -92,11 +94,22 @@ class ScriptBoundsTest {
         assertEquals("n19", status.get("bounds"))
     }
 
-    /** At most ten notifications a run; the next call says so, once. */
+    /** At most ten notifications a run are posted; the next call says so, once. */
     @Test
     fun notificationsAreCapped() {
+        // As the app asks for on first use. Not taken back after: Android stops an app whose permission is revoked.
+        val permission = android.Manifest.permission.POST_NOTIFICATIONS
+        if (context.checkSelfPermission(permission) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            InstrumentationRegistry.getInstrumentation().uiAutomation.grantRuntimePermission(context.packageName, permission)
+        }
+        Notifier.createChannels(context)
         val host = HostApi(context, "bounds", scriptId = null, notifyEnabled = true)
-        repeat(12) { host.notify("t$it", "b") }
+        val posted = (1..12).map { host.notify("t$it", "b") }
+        assertEquals(List(12) { it < HostApi.MAX_NOTIFY_PER_RUN }, posted)
+        val notifications = context.getSystemService(android.app.NotificationManager::class.java)
+        fun showing() = notifications.activeNotifications.count { it.tag == "bounds" }
+        waitUntil("they show") { showing() >= HostApi.MAX_NOTIFY_PER_RUN }
+        assertEquals(HostApi.MAX_NOTIFY_PER_RUN, showing())
         host.flush()
         val said = logs.recent(50)
             .count { it.id > logLines.start && "more than ${HostApi.MAX_NOTIFY_PER_RUN} notifications" in it.text }
