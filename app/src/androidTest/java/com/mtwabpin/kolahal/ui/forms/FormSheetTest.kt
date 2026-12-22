@@ -1,7 +1,9 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:37]
+// LAST_UPDATED: [2026-12-22 Tue 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.forms
 
+import android.content.ComponentName
+import android.os.Process
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -16,8 +18,12 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.mtwabpin.kolahal.apps.AppEntry
+import com.mtwabpin.kolahal.apps.Profile
+import com.mtwabpin.kolahal.apps.ProfileKind
 import com.mtwabpin.kolahal.script.FormRequest
 import com.mtwabpin.kolahal.script.FormRuns
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
@@ -49,8 +55,8 @@ class FormSheetTest {
     private val what = FormField.Text("what", label = "What", notIn = listOf("Watered the plants", "Haircut"))
     private val addForm = WidgetForm(title = "Add a thing", button = "Add", fields = listOf(what))
 
-    /** The sheet of [form], whose run answers [outcome]. It shows until it closes. */
-    private fun show(form: WidgetForm, outcome: FormRuns.Outcome = FormRuns.Outcome.Done) {
+    /** The sheet of [form], whose run answers [outcome] and whose app fields offer [apps]. It shows until it closes. */
+    private fun show(form: WidgetForm, outcome: FormRuns.Outcome = FormRuns.Outcome.Done, apps: List<AppEntry> = emptyList()) {
         val request = FormRequest("days-since", "add", "Add", form, widget = "days-since")
         compose.setContent {
             GuiTheme {
@@ -58,6 +64,7 @@ class FormSheetTest {
                     request,
                     run = { values -> runs += values; outcome },
                     onClose = { open = false },
+                    apps = apps,
                 )
             }
         }
@@ -164,6 +171,32 @@ class FormSheetTest {
         assertEquals(0, count("What (optional)"))
         assertEquals(0, count("Last done (optional)"))
         assertEquals(1, count("days"))
+    }
+
+    /** An optional app field: once an app is picked, Clear in the list empties it, and nothing is sent for it. */
+    @Test
+    fun aPickedAppCanBeCleared() {
+        val maps = AppEntry(
+            "Maps",
+            ComponentName("com.example.maps", "com.example.maps.Main"),
+            Profile(Process.myUserHandle(), 0, ProfileKind.PERSONAL),
+        )
+        val form = WidgetForm(title = "Add a thing", button = "Add", fields = listOf(what, FormField.App("app", optional = true)))
+        show(form, apps = listOf(maps))
+        field("app").performScrollTo().performClick()
+        compose.waitFor("the list of apps") { count("Search apps") == 1 }
+        assertEquals("Clear with no app picked", 0, count("Clear"))
+        compose.onNodeWithText("Maps").performClick()
+        compose.waitFor("Maps is picked") { count("Search apps") == 0 && count("Maps") == 1 }
+        field("app").performScrollTo().performClick()
+        compose.waitForText("Clear")
+        compose.onNodeWithText("Clear").performClick()
+        compose.waitForText("Pick an app…")
+        field("what").performTextInput("Fed the cat")
+        compose.waitFor("Add turns on") { runCatching { save().assertIsEnabled() }.isSuccess }
+        save().performClick()
+        compose.waitFor("the sheet closes") { !open }
+        assertEquals(listOf(mapOf<String, Any>("what" to "Fed the cat")), runs.toList())
     }
 
     /** With a default, Due every's label says it, and Add left empty sends it. */

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 14:00]
+// LAST_UPDATED: [2026-12-22 Tue 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.forms
 
@@ -613,7 +613,8 @@ private fun SwitchField(label: String, on: Boolean, enabled: Boolean, onChange: 
 
 /**
  * An app: a row with the picked app's icon and name, or Pick an app…, which opens the list of the
- * user's apps ([AppPicker]). The script gets the app's package name.
+ * user's apps ([AppPicker]). The script gets the app's package name. A field that isn't needed has
+ * Clear in the list once an app is picked.
  */
 @Composable
 private fun AppField(
@@ -658,9 +659,9 @@ private fun AppField(
         }
         FieldMessage(message)
     }
-    if (picking) AppPicker(apps, onDismiss = { picking = false }) {
+    if (picking) AppPicker(apps, clearable = field.optional && !raw.isNullOrBlank(), onDismiss = { picking = false }) {
         picking = false
-        onChange(it.pkg)
+        onChange(it?.pkg)
     }
 }
 
@@ -669,10 +670,10 @@ private const val PICK_APP = "Pick an app…"
 
 /**
  * The user's apps as the app list shows them, hidden ones left out, each once, by name, with a
- * search field over them. A tap picks one ([onPick]).
+ * search field over them. A tap picks one ([onPick]). With [clearable], Clear gives null.
  */
 @Composable
-private fun AppPicker(apps: List<AppEntry>, onDismiss: () -> Unit, onPick: (AppEntry) -> Unit) {
+private fun AppPicker(apps: List<AppEntry>, clearable: Boolean, onDismiss: () -> Unit, onPick: (AppEntry?) -> Unit) {
     var query by remember { mutableStateOf("") }
     val listed = remember(apps) {
         apps.filterNot { it.hidden }.distinctBy { it.pkg }.sortedBy { it.label.lowercase() }
@@ -707,7 +708,10 @@ private fun AppPicker(apps: List<AppEntry>, onDismiss: () -> Unit, onPick: (AppE
             }
         },
         confirmButton = {
-            TextButton(shapes = ButtonDefaults.shapes(), onClick = onDismiss) { Text("Cancel") }
+            Row {
+                if (clearable) TextButton(shapes = ButtonDefaults.shapes(), onClick = { onPick(null) }) { Text("Clear") }
+                TextButton(shapes = ButtonDefaults.shapes(), onClick = onDismiss) { Text("Cancel") }
+            }
         },
     )
 }
