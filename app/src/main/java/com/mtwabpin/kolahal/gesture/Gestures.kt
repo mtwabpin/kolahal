@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-21 Sat 14:05]
+// LAST_UPDATED: [2026-12-22 Tue 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.gesture
 
@@ -9,7 +9,23 @@ import android.content.Context
 object Gestures {
     const val LOCK = "lock"
     const val SHADE = "shade"
+    const val QUICK = "quick"
     const val NONE = "none"
+
+    /**
+     * What a gesture set to [value] does: a built-in action in lower case, however it is written (a phone's keyboard
+     * writes None), [NONE] for an empty value, else the command as it is written.
+     */
+    fun action(value: String): String {
+        val text = value.trim()
+        val word = text.lowercase()
+        return if (word.isEmpty()) NONE else if (word in BUILT_IN) word else text
+    }
+
+    /** Whether a gesture set to [value] does anything. One that doesn't gets no detector, so it holds up no tap. */
+    fun isSet(value: String): Boolean = action(value) != NONE
+
+    private val BUILT_IN = setOf(LOCK, SHADE, QUICK, NONE)
 
     /**
      * Pulls down the notification shade. It uses a hidden API that most launchers use.

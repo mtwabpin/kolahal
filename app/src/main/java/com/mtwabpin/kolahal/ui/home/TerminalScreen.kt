@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:45]
+// LAST_UPDATED: [2026-12-22 Tue 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -41,6 +41,7 @@ import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.data.LogEntry
 import com.mtwabpin.kolahal.data.StyledText
+import com.mtwabpin.kolahal.gesture.Gestures
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.terminal.KeyBarKey
 import com.mtwabpin.kolahal.terminal.LineSwipe
@@ -539,16 +540,16 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
         // gesture.swipe-up and gesture.swipe-down on the prompt line. Set to none, the line has no
         // detector for it, so it cannot misfire.
         val swipeUp: (() -> Unit)? = remember(configVersion) {
-            if (config[Keys.GESTURE_SWIPE_UP].trim().lowercase() in setOf("", "none")) null
+            if (!Gestures.isSet(config[Keys.GESTURE_SWIPE_UP])) null
             else { { vm.onGesture(Keys.GESTURE_SWIPE_UP) } }
         }
         val swipeDown: (() -> Unit)? = remember(configVersion) {
-            if (config[Keys.GESTURE_SWIPE_DOWN].trim().lowercase() in setOf("", "none")) null
+            if (!Gestures.isSet(config[Keys.GESTURE_SWIPE_DOWN])) null
             else { { vm.onGesture(Keys.GESTURE_SWIPE_DOWN) } }
         }
         // gesture.prompt-double-tap on the empty prompt. Set to none, the field has no detector for it.
         val promptDoubleTap: (() -> Unit)? = remember(configVersion) {
-            if (config[Keys.GESTURE_PROMPT_DOUBLE_TAP].trim().lowercase() in setOf("", "none")) null
+            if (!Gestures.isSet(config[Keys.GESTURE_PROMPT_DOUBLE_TAP])) null
             else { { vm.onGesture(Keys.GESTURE_PROMPT_DOUBLE_TAP) } }
         }
         // The prompt starts its input through [promptInput], which can keep the on-screen keyboard down.

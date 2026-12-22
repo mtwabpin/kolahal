@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 20:18]
+// LAST_UPDATED: [2026-12-22 Tue 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -1684,10 +1684,10 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
     /** Runs the action configured for a gesture: lock, shade, none or a terminal command. */
     fun onGesture(key: ConfigKey.Text) {
         val g = com.mtwabpin.kolahal.gesture.Gestures
-        when (val action = config[key].trim()) {
-            "", g.NONE -> Unit
+        when (val action = g.action(config[key])) {
+            g.NONE -> Unit
             g.SHADE -> expandNotifications()
-            "quick" -> _events.tryEmit(UiEvent.ShowQuick)
+            g.QUICK -> _events.tryEmit(UiEvent.ShowQuick)
             // Locking needs no log line. Report only when the accessibility service is off.
             // Without the service, explain once per session, not on every accidental double-tap.
             // This is behind the build switch, so a build without the service also drops its code.

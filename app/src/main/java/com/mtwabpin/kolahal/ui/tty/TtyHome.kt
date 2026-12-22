@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:43]
+// LAST_UPDATED: [2026-12-22 Tue 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
@@ -62,6 +62,7 @@ import com.mtwabpin.kolahal.control.NowPlaying
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.StatusLine
+import com.mtwabpin.kolahal.gesture.Gestures
 import com.mtwabpin.kolahal.shader.WallpaperChoice
 import com.mtwabpin.kolahal.status.Status
 import com.mtwabpin.kolahal.terminal.LivePreview
@@ -147,7 +148,7 @@ internal fun TtyHome(
             onEnd = { from, to -> saveFontSize(to); fontSizeToast(from, to) })
     }
     val doubleTapOn = remember(configVersion) {
-        config[Keys.GESTURE_DOUBLE_TAP].trim().let { it.isNotEmpty() && it != com.mtwabpin.kolahal.gesture.Gestures.NONE }
+        Gestures.isSet(config[Keys.GESTURE_DOUBLE_TAP])
     }
     // screen.shader: a shader over all of it, the background too. Settings' preview of home has none.
     val shaderName = remember(configVersion) { config[Keys.SCREEN_SHADER] }

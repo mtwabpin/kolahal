@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-19 Sat 19:00]
+// LAST_UPDATED: [2026-12-22 Tue 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -86,6 +86,7 @@ import com.mtwabpin.kolahal.control.NowPlaying
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.StatusLine
+import com.mtwabpin.kolahal.gesture.Gestures
 import com.mtwabpin.kolahal.shader.ShaderCatalog
 import com.mtwabpin.kolahal.shader.WallpaperChoice
 import com.mtwabpin.kolahal.status.Status
@@ -181,8 +182,7 @@ internal fun GuiHome(
             onEnd = { from, to -> saveFontSize(to); fontSizeToast(from, to) })
     }
     val doubleTapOn = remember(configVersion) {
-        config[Keys.GESTURE_DOUBLE_TAP].trim()
-            .let { it.isNotEmpty() && it != com.mtwabpin.kolahal.gesture.Gestures.NONE }
+        Gestures.isSet(config[Keys.GESTURE_DOUBLE_TAP])
     }
     // A tap on a link in a line's text (fmt.link) opens it as a tap on a linked line does.
     val openUrl by rememberUpdatedState(calls.onOpenUrl)
