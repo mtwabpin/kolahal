@@ -690,6 +690,7 @@ object Keys {
             "plant-shadow" to "A potted plant's shadow in the window's light, or the moon's",
             "stained-glass" to "Colored light from a tall window, on a stone floor",
             "paper-boats" to "Paper boats on a canal, one for each open to-do",
+            "lighthouse" to "A lighthouse on a pier: its beam at night, red bands by day",
             "mandala" to "A temple mandala of lotus rings and a yantra, turning slowly",
             "contour" to "A map's contour lines, slowly changing, and a touch raises a hill",
             "ink" to "A touch drops a faint cloud of ink that spreads and fades",

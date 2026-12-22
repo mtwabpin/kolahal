@@ -1,0 +1,402 @@
+// @name Lighthouse
+// @description A harbor lighthouse at the end of a stone pier. By night its beam turns through the haze over the sea, and by day its red bands stand under slow banks of cloud
+// @suits dark good, light good, wallpaper poor
+// @param lamp 0..100 = 80 Lamp @follow battery
+// @param speed 0.0..2.0 = 1.0 Speed
+// @animated
+// @fps 20
+//
+// The light follows the clock. By night the lamp turns once in 15 seconds: the beam lies long to each side, opens
+// into a wide fan as it passes over you, and goes behind the tower. By day the lamp is off, clouds drift over the
+// sea and a small ship crosses far off, about once an hour. `lamp` is how strong the light is and how far it
+// reaches; at 0 there is only an ember. By day the red paint stands as high as `lamp`, and the bands above it are pale.
+//
+// The colors are the theme's own. Heights are measured from the horizon and lengths from the tower, in parts of the
+// screen's shorter side, so nothing is stretched and a wide screen shows more of the sea. The beam is a level cone
+// seen in perspective, which is one straight line on the screen for each direction of the lamp. Everything that
+// moves repeats after an hour: the noise repeats over as many cells as it moves in that time.
+//
+// Cost: a pixel of the sky takes three to nine values of noise, one of the sea five. The tower, the pier, the ship
+// and the stars are worked out only near where they stand.
+
+uniform shader content;
+uniform float2 resolution;
+uniform float time;
+uniform float4 date;
+uniform float dark;
+uniform float wallpaper;
+uniform float lamp;
+uniform float speed;
+layout(color) uniform half4 bg;
+layout(color) uniform half4 fg;
+layout(color) uniform half4 dim;
+layout(color) uniform half4 accent;
+layout(color) uniform half4 error;
+layout(color) uniform half4 warn;
+layout(color) uniform half4 info;
+layout(color) uniform half4 link;
+
+// After this many seconds every motion is back where it began.
+const float HOUR = 3600.0;
+
+// The tower's heights above the horizon: the pier it stands on, the gallery and the lamp.
+const float PIER = 0.040;
+const float DECK = 0.335;
+const float LIGHT = 0.369;
+
+// A number from 0 to 1 that looks random for each p (Dave Hoskins' hash without sine).
+float hash2(float2 p) {
+    float3 q = fract(float3(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
+// Smooth noise, 0 to 1, that repeats after `cells` cells each way.
+float noise(float2 p, float2 cells) {
+    float2 i = floor(p);
+    float2 f = p - i;
+    f = f * f * (3.0 - 2.0 * f);
+    float2 a = mod(i, cells);
+    float2 b = mod(i + 1.0, cells);
+    return mix(mix(hash2(a), hash2(float2(b.x, a.y)), f.x), mix(hash2(float2(a.x, b.y)), hash2(b), f.x), f.y);
+}
+
+// How much of a pixel is inside an edge that is d away.
+float fill(float d, float px) {
+    return clamp(0.5 - d / px, 0.0, 1.0);
+}
+
+float towerHalf(float y) {
+    float t = 1.0 - clamp((y - PIER) / (DECK - PIER), 0.0, 1.0);
+    return mix(0.029, 0.052, t * t * 0.6 + t * 0.4);
+}
+
+// Everything that stands on the pier as one outline, below zero inside.
+float towerShape(float2 q) {
+    float ax = abs(q.x);
+    float d = max(ax - towerHalf(q.y), max(PIER - 0.01 - q.y, q.y - DECK));
+    d = min(d, max(ax - 0.060, max(PIER - 0.01 - q.y, q.y - PIER - 0.012)));
+    d = min(d, max(ax - 0.041, abs(q.y - DECK - 0.003) - 0.004));
+    d = min(d, max(ax - 0.021, max(DECK - q.y, q.y - 0.392)));
+    float up = clamp((q.y - 0.390) / 0.030, 0.0, 1.0);
+    d = min(d, max(ax - 0.027 * sqrt(max(1.0 - up * up, 0.0)), max(0.390 - q.y, q.y - 0.420)));
+    return min(d, max(ax - 0.0016, max(0.415 - q.y, q.y - 0.446)));
+}
+
+// The pier comes nearer toward the right edge: its top rises a little there and its foot falls.
+float pierTop(float x) {
+    return PIER + 0.030 * clamp(x, 0.0, 0.8);
+}
+
+float pierFoot(float x) {
+    return -0.030 - 0.110 * clamp(x + 0.13, 0.0, 0.9);
+}
+
+float pierShape(float2 q) {
+    float end = -0.125 - 0.22 * (PIER - q.y);
+    return max(end - q.x, max(q.y - pierTop(q.x), pierFoot(q.x) - q.y));
+}
+
+// The beam's light at d from the lamp, which points `turn.x` to the side and `turn.y` toward you. It is level and
+// higher than your eye, so on the screen it leans up as it comes and down to the horizon as it goes. `t` is how far
+// along the beam the pixel is, in distances from you to the lamp, and `grow` how much nearer that is than the lamp.
+float beamAt(float2 d, float2 turn, float power) {
+    float2 dir = float2(turn.x, LIGHT * turn.y);
+    float len = max(length(dir), 0.01);
+    dir /= len;
+    float along = dot(d, dir);
+    float grow = 1.0 + turn.y * along / len;
+    if (along <= 0.0 || grow <= 0.02) return 0.0;
+    float t = along / (len * grow);
+    float wide = (0.007 + 0.070 * t) * grow;
+    float off = (d.x * dir.y - d.y * dir.x) / wide;
+    if (abs(off) > 2.6) return 0.0;
+    float reach = 0.10 + 0.85 * power;
+    return exp(-off * off - t / reach - along * 0.55) * smoothstep(0.0, 0.03, along) * (0.80 + 0.20 * turn.y);
+}
+
+// How thick the cloud is at p: long banks, with `fine` for the wisps along
+// the edges of the ones overhead.
+float cloudAt(float2 p, float fine) {
+    float edge = fine > 0.0 ? fine * (noise(p * float2(8.0, 7.0) + 3.0, float2(144.0, 448.0)) - 0.5) : 0.0;
+    return edge + 0.56 * noise(p, float2(18.0, 64.0)) + 0.28 * noise(p * 2.0 + 5.0, float2(36.0, 128.0))
+        + 0.16 * noise(p * 4.0 + 11.0, float2(72.0, 256.0));
+}
+
+// The height of the swell: long, low waves that roll in, closer together toward the horizon.
+float swell(float x, float row, float t) {
+    return 0.6 * noise(float2(x * 1.3 + 0.03 * t, row + 0.16 * t), float2(108.0, 576.0))
+        + 0.4 * noise(float2(x * 3.1 - 0.05 * t, row * 2.1 + 0.23 * t), float2(180.0, 828.0));
+}
+
+// A small coaster on the horizon, its bridge at the back: below zero inside.
+float shipShape(float2 s) {
+    float d = max(abs(s.x) - 0.026 - 0.35 * s.y, max(-s.y, s.y - 0.0065));
+    d = min(d, max(abs(s.x + 0.017) - 0.0055, max(-s.y, s.y - 0.0150)));
+    d = min(d, max(abs(s.x + 0.0205) - 0.0015, max(-s.y, s.y - 0.0190)));
+    return min(d, max(abs(s.x - 0.012) - 0.0006, max(-s.y, s.y - 0.0165)));
+}
+
+// Over the log the scene goes over into the theme's page lower down, where the newest lines are.
+float ground(float y) {
+    return y < 0.66 ? 0.80 * clamp((y - 0.45) / 0.21, 0.0, 1.0) : 0.80 + 0.20 * clamp((y - 0.66) / 0.18, 0.0, 1.0);
+}
+
+// How much c, a pixel of what is drawn on the page, belongs to a picture rather than to text: 0 on the way
+// from the page to the text's color or the dim text's, 1 away from both.
+float picture(float3 c, float3 page, float3 ink, float3 faint) {
+    float3 o = c - page;
+    float3 a = ink - page;
+    float3 b = faint - page;
+    float off = min(length(o - a * clamp(dot(o, a) / max(dot(a, a), 0.0001), 0.0, 1.0)),
+                    length(o - b * clamp(dot(o, b) / max(dot(b, b), 0.0001), 0.0, 1.0)));
+    return smoothstep(0.015, 0.045, off);
+}
+
+half4 main(float2 xy) {
+    float4 drawn = float4(content.eval(xy));
+    float y = xy.y / resolution.y;
+    if (y > 0.84 && wallpaper < 0.5) return half4(drawn);
+
+    // Not over text: a pixel that differs from the background is text or a line. Faint text over the
+    // scene gets more of its own contrast, up to the full text's, as the page behind it is busier now.
+    float3 paper = float3(bg.rgb);
+    float3 page = paper * drawn.a;
+    float ink = length(drawn.rgb - page);
+    float full = length(float3(fg.rgb) - paper);
+    float under = ground(y) * (1.0 - wallpaper);
+    float gain = 1.0 + (clamp(full * 0.85 / max(ink, 0.001), 1.0, 2.1) - 1.0) * (1.0 - under);
+    // A picture keeps its own colors: only text, on the way from the page to its color, gets more contrast.
+    if (gain > 1.0 && ink > 0.008) gain = mix(gain, 1.0, picture(drawn.rgb, page, float3(fg.rgb) * drawn.a, float3(dim.rgb) * drawn.a));
+    float3 letters = clamp(page + (drawn.rgb - page) * gain, 0.0, 1.0);
+    // Text and pictures (icons, photos, emoji) are opaque, and Kolahal draws the page a step under
+    // opaque: a pixel at full alpha is covered, whatever its color, and the scene stays behind it.
+    float amount = (1.0 - clamp(ink * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, drawn.a));
+    if (amount <= 0.0) return half4(float4(letters, drawn.a));
+
+    // From the foot of the tower on the horizon, up and to the right. Over the log the horizon is higher.
+    float small = min(resolution.x, 0.72 * resolution.y);
+    float px = 1.0 / small;
+    float2 q = float2(xy.x - 0.74 * resolution.x, mix(0.435, 0.755, wallpaper) * resolution.y - xy.y) * px;
+
+    float h = date.w / 3600.0;
+    float day = smoothstep(6.0, 7.6, h) * (1.0 - smoothstep(17.6, 19.4, h));
+    float night = 1.0 - day;
+    float a1 = (h - 18.4) / 1.1;
+    float a2 = (h - 6.6) / 0.9;
+    float dusk = clamp(exp(-a1 * a1) + exp(-a2 * a2), 0.0, 1.0);
+    float power = clamp(lamp / 100.0, 0.0, 1.0);
+    float t = mod(time * speed, HOUR);
+
+    // The lamp's turn: to the side and toward you. It is slower as it faces you, where the beam passes overhead
+    // and crosses the screen fastest, and quicker behind the tower.
+    float turned = 6.2831853 * fract(t / 15.0);
+    turned -= 0.55 * sin(turned);
+    float2 turn = float2(sin(turned), cos(turned));
+    float facing = pow(max(turn.y, 0.0), 10.0);
+    float on = night * smoothstep(0.02, 0.35, power) * (0.35 + 0.65 * power);
+
+    float3 cool = mix(float3(info.rgb), float3(link.rgb), 0.5);
+    float3 blue = mix(cool, float3(dim.rgb), 0.45);
+    float3 clear = mix(cool, float3(0.34, 0.60, 0.82), 0.65);
+    float3 gold = mix(float3(warn.rgb), float3(1.0, 0.96, 0.86), mix(0.86, 0.35, dark));
+    float3 glow = mix(mix(float3(error.rgb), float3(warn.rgb), 0.35), gold, smoothstep(0.0, 0.5, power));
+
+    // The sky's color high up and at the horizon. A light theme's night is a pale blue one, deep enough for the
+    // beam to be the brightest thing in it.
+    float3 high = mix(mix(mix(paper, mix(blue, clear, 0.30), 0.54), mix(paper, clear, 0.40), day), mix(paper * mix(0.86, 1.0, day), cool, 0.03 + 0.13 * day), dark);
+    float3 low = mix(mix(mix(paper, blue, 0.30), mix(paper, clear, 0.10), day), mix(paper, cool, mix(0.15, 0.32, day)), dark);
+    low = mix(low, mix(float3(warn.rgb), float3(accent.rgb), 0.55), dusk * mix(0.34, 0.27, dark));
+
+    float3 color;
+    float2 d = q - float2(0.0, LIGHT);
+    float rise = max(q.y, 0.0);
+    float3 sky = mix(high, low, exp(-rise * 2.6));
+    if (q.y >= 0.0) {
+        color = sky;
+        // Stars, by night on a dark theme, fewer toward the horizon.
+        if (dark > 0.5 && night > 0.0 && rise > 0.12) {
+            float2 at = q / 0.052;
+            float2 id = floor(at);
+            float own = hash2(id + 200.0);
+            if (own > 0.66) {
+                float2 star = at - id - 0.2 - 0.6 * float2(hash2(id + 207.1), hash2(id + 203.7));
+                color += float3(fg.rgb) * ((1.0 - smoothstep(0.010, 0.032 + 0.05 * (own - 0.66), length(star)))
+                    * night * (own - 0.52) * smoothstep(0.12, 0.8, rise));
+            }
+        }
+
+        // Banks of cloud, flatter and closer together toward the horizon, lit from above and the left.
+        float2 bank = float2(q.x / (rise + 0.42) * 1.3 - 0.005 * t, log(rise + 0.20) * 4.4 + 20.0);
+        float fine = 0.15 * smoothstep(0.35, 0.95, rise);
+        float thick = cloudAt(bank, fine);
+        float cover = smoothstep(0.42, 0.66, thick) * smoothstep(0.01, 0.10, rise);
+        if (cover > 0.0) {
+            float lit = clamp(0.5 + 2.8 * (thick - cloudAt(bank + float2(-0.14, 0.34), fine)), 0.0, 1.0);
+            float3 bright = mix(mix(paper, float3(1.0), mix(0.35, 0.85, day)), mix(paper, mix(float3(fg.rgb), cool, 0.45), mix(0.12, 0.32, day)), dark);
+            bright = mix(bright, sky, mix(0.62, 0.0, day) * (1.0 - dark));
+            float3 shade = mix(mix(mix(paper, blue, 0.50), mix(paper, mix(clear, blue, 0.5), 0.36), day), mix(paper, blue, mix(0.07, 0.20, day)), dark);
+            bright = mix(bright, low, dusk * 0.75);
+            color = mix(color, mix(shade, bright, lit), cover * mix(0.55, 0.85, day));
+        }
+
+        // The ship: it goes behind the tower and out on the right, and begins again off the left edge.
+        float2 s = float2(q.x - (mix(-0.10, 1.10, fract(t / HOUR + 0.26)) - 0.74) * resolution.x * px, q.y);
+        if (q.y < 0.03 && abs(s.x) < 0.04) {
+            color = mix(color, mix(low, float3(dim.rgb), mix(0.30, 0.50, day)), fill(shipShape(s), px));
+            float2 m = s - float2(0.012, 0.0175);
+            color = mix(color, gold, night * exp(-dot(m, m) / 0.0000035) * 0.8);
+        }
+
+        if (on > 0.0) {
+            // The beam shows on the haze it goes through, and more on a cloud.
+            float beam = beamAt(d, turn, power);
+            if (beam > 0.003) {
+                float haze = 0.82 + 0.20 * noise(d * float2(5.0, 9.0) + float2(-0.04 * t, 40.0), float2(144.0, 144.0)) + 0.14 * cover;
+                color = mix(color, glow, clamp(beam * on * haze * mix(1.30, 0.66, dark), 0.0, 1.0));
+            }
+        }
+    } else {
+        // The open sea. The side of a wave toward you is deep, the side away from you has the sky in it.
+        float down = -q.y;
+        float fade = smoothstep(0.0, 0.06, down);
+        float row = 60.0 - log(down + 0.02) * 13.0;
+        float x = q.x / (down + 0.06);
+        float wave = swell(x, row, t);
+        float slope = (wave - swell(x, row + 0.55, t)) * fade;
+        // Small ripples on the waves close by.
+        if (down > 0.05) slope += (noise(float2(x * 9.0 + 0.09 * t, row * 4.3 + 0.36 * t), float2(324.0, 1296.0)) - 0.5) * 0.24 * smoothstep(0.05, 0.25, down);
+        wave = mix(0.5, wave, fade);
+        float3 deep = mix(mix(mix(paper, blue, 0.60), mix(paper, mix(clear, cool, 0.6), 0.46), day), mix(paper * 0.72, cool, 0.05 + 0.10 * day), dark);
+        color = mix(low, deep, 0.25 * fade + 0.65 * smoothstep(0.0, 0.34, down));
+        color = mix(color, low, clamp(slope * 2.2, 0.0, 1.0) * mix(0.75, 0.60, dark) * exp(-down * 0.9));
+        color = mix(color, deep * mix(0.90, 0.72, dark), clamp(-slope * 2.4, 0.0, 1.0) * 0.60);
+        color = mix(color, low, smoothstep(0.60, 0.82, wave) * 0.22 * fade);
+
+        // The pier and the tower in the water, broken by the swell.
+        float foot = pierFoot(q.x);
+        float below = max(foot - q.y, 0.0);
+        if (q.x > -0.22) {
+            float2 r = float2(q.x + (wave - 0.5) * 0.12 * smoothstep(0.0, 0.2, below), 2.0 * foot - q.y);
+            float body = 1.0 - smoothstep(-0.006, 0.014, min(pierShape(r), towerShape(r)));
+            color = mix(color, mix(mix(paper, float3(dim.rgb), 0.55), paper * 0.55, dark), body * 0.50 * exp(-below * 3.5));
+        }
+
+        // The lamp's path on the water, and the beam's sheen as it passes over.
+        if (night > 0.0) {
+            float wide = 0.018 + down * 0.17;
+            float path = exp(-q.x * q.x / (wide * wide)) * (0.10 + 0.90 * smoothstep(0.46, 0.68, wave + slope * 0.4)) * exp(-down * 1.5);
+            float sheen = on > 0.0 ? beamAt(float2(d.x, -q.y - LIGHT), turn, power) * on * (0.25 + 1.2 * wave) * 0.24 : 0.0;
+            color = mix(color, glow, clamp(path * (night * (0.10 + 0.32 * power) + on * 0.45 * facing) + sheen, 0.0, 0.9));
+        }
+    }
+
+    // The stone pier, in four courses of blocks, wet at its foot.
+    float3 stone = mix(mix(paper, float3(dim.rgb), mix(0.80, 0.52, day)), mix(paper, float3(dim.rgb), mix(0.20, 0.42, day)), dark);
+    if (q.x > -0.18 && q.y < 0.09 && q.y > -0.17) {
+        float pd = pierShape(q);
+        float top = pierTop(q.x);
+        float foot = pierFoot(q.x);
+        // Bollards along its top, two by the end and more toward the shore.
+        float post = (fract((q.x + 0.105) / 0.19) - 0.10) * 0.19;
+        float bollard = min(max(abs(post) - 0.0045, q.y - top - 0.013), max(abs(post) - 0.0065, abs(q.y - top - 0.0125) - 0.0022));
+        bollard = max(bollard, max(top - 0.002 - q.y, -0.118 - q.x));
+        if (abs(q.x) > 0.075) color = mix(color, stone * mix(0.74, 0.62, dark), fill(bollard, px));
+        if (pd < px) {
+            float tall = max(top - foot, 0.01);
+            float up = clamp((q.y - foot) / tall, 0.0, 1.0);
+            float course = up * 4.0;
+            float id = min(floor(course), 3.0);
+            float across = q.x / (0.055 + 0.05 * clamp(q.x + 0.13, 0.0, 0.9)) + 0.5 * mod(id, 2.0) + 40.0;
+            float3 block = stone * (0.90 + 0.16 * hash2(float2(floor(across), id) + 3.0));
+            float2 e = float2(min(fract(across), 1.0 - fract(across)) * 0.06, min(course - id, 1.0 - course + id) * tall / 4.0);
+            block *= 0.86 + 0.14 * smoothstep(0.0, 0.003, min(e.x, e.y));
+            block = mix(block, stone * mix(0.70, 0.55, dark), (1.0 - smoothstep(0.10, 0.42, up)) * 0.75);
+            float edge = 1.0 - smoothstep(0.001, 0.007, top - q.y);
+            block = mix(block, low, edge * (0.25 + 0.30 * day));
+            block = mix(block, glow, edge * on * 0.35 * exp(-abs(q.x) * 7.0));
+            color = mix(color, block, fill(pd, px));
+        }
+        // The sea stirring along its foot.
+        float wash = abs(q.y - foot - 0.002 * sin(q.x * 40.0 + 6.2831853 * fract(t / 12.0)));
+        color = mix(color, low, (1.0 - smoothstep(0.0, 0.006, wash)) * 0.45 * smoothstep(-0.155, -0.13, q.x));
+    }
+
+    if (abs(q.x) < 0.065 && q.y > PIER - 0.012 && q.y < 0.45) {
+        float td = towerShape(q);
+        if (td < px) {
+            float n = clamp(q.x / towerHalf(q.y), -1.0, 1.0);
+            float3 plaster = mix(mix(paper, float3(1.0), mix(0.20, 0.65, day)), mix(paper, float3(fg.rgb), mix(0.26, 0.66, day)), dark);
+            float3 paint = mix(mix(float3(error.rgb), float3(accent.rgb), 0.25), paper, mix(mix(0.25, 0.10, day), mix(0.62, 0.18, day), dark));
+            // Five bands that bend round the tower, red up to the lamp's strength and pale above it.
+            float part = (q.y - PIER) / (DECK - PIER);
+            float line = part - 0.025 * (1.0 - n * n);
+            float soft = px / (DECK - PIER);
+            float gap = abs(fract(line * 5.0) - 0.5);
+            float band = clamp(0.5 + (0.38 - gap) / (5.0 * soft), 0.0, 1.0);
+            float painted = clamp(0.5 + (power * 1.03 - 0.015 - line) / soft, 0.0, 1.0);
+            float3 wall = mix(plaster, paint, band * mix(0.10, 1.0, painted));
+            // Shaded away from the light on the left, with a little light back from the sea at the far edge.
+            float shade = smoothstep(-0.75, 1.0, n) - 0.22 * smoothstep(0.70, 1.0, n);
+            wall = mix(wall, mix(mix(paper, float3(dim.rgb), 0.85), paper * 0.6, dark), shade * mix(0.50, 0.62, dark));
+
+            // A door at the foot and two small windows, with a light behind them by night.
+            float door = max(abs(q.x + 0.012) - 0.0085, max(PIER - q.y, q.y - PIER - 0.034 + 25.0 * (q.x + 0.012) * (q.x + 0.012)));
+            float2 w1 = abs(q - float2(-0.006, 0.150));
+            float2 w2 = abs(q - float2(0.004, 0.262));
+            float pane = min(max(w1.x - 0.0042, w1.y - 0.0075), max(w2.x - 0.0036, w2.y - 0.0065));
+            float3 hole = mix(mix(paper, float3(fg.rgb), 0.62), paper * 0.62, dark);
+            wall = mix(wall, hole, fill(door, px) * 0.92);
+            wall = mix(wall, plaster, fill(pane - 0.0022, px) * 0.6);
+            wall = mix(wall, mix(hole, gold, night * mix(0.55, 0.72, dark) * smoothstep(0.0, 0.1, power)), fill(pane, px));
+
+            float eaves = DECK - q.y;
+            if (eaves >= 0.0) {
+                wall = mix(wall, glow, (1.0 - smoothstep(0.0, 0.10, eaves)) * on * 0.30);
+                wall *= 1.0 - 0.35 * (1.0 - smoothstep(0.0, 0.016, eaves));
+            }
+            float3 iron = mix(mix(float3(fg.rgb), float3(dim.rgb), 0.45), paper * 0.55 + float3(dim.rgb) * mix(0.26, 0.14, day), dark);
+            float shine = exp(-(q.x + 0.010) * (q.x + 0.010) / 0.00006);
+            wall = mix(wall, mix(iron, sky, 0.30 * shine * day), step(DECK, q.y));
+            wall = mix(wall, stone * 1.10, step(q.y, PIER + 0.012) * (1.0 - fill(door, px)));
+            // The lantern's glass, with a bar at each side.
+            float glassAt = fill(max(abs(q.x) - 0.0165, abs(q.y - LIGHT + 0.001) - 0.017), px);
+            float3 glass = mix(mix(sky, iron, 0.35), mix(iron, glow, 0.30 + 0.60 * power), night);
+            wall = mix(wall, glass, glassAt * (1.0 - 0.7 * fill(abs(abs(q.x) - 0.0085) - 0.0008, px)));
+            color = mix(color, wall, fill(td, px));
+        }
+        // The gallery's rail.
+        float rail = min(max(abs(q.x) - 0.040, abs(q.y - DECK - 0.020) - 0.0009),
+                         max(abs(abs(q.x) - 0.0395), abs(q.y - DECK - 0.012) - 0.010) - 0.0009);
+        color = mix(color, mix(float3(dim.rgb), paper, mix(0.10, 0.45, dark)), fill(rail, px) * 0.8);
+    }
+
+    // The lamp over everything: an ember, a halo in the haze, and a flare as it faces you.
+    float spark = 0.0;
+    if (night > 0.0) {
+        float r2 = dot(d, d);
+        float r = sqrt(r2 + 0.0001);
+        spark = exp(-r2 / 0.00006) * (0.55 + 0.45 * power) * night;
+        float halo = exp(-r * mix(34.0, 11.0, power)) * (0.16 + 0.24 * power) * mix(1.5, 1.0, dark) * night;
+        float flare = (exp(-r2 / 0.0011) * 0.75 + exp(-r * 8.0) * 0.26) * facing * on;
+        float all = 1.0 - (1.0 - spark) * (1.0 - halo) * (1.0 - clamp(flare, 0.0, 1.0));
+        color = mix(color, mix(glow, float3(1.0, 0.98, 0.93), clamp(spark + flare - 0.45, 0.0, 1.0) * power * 0.8), all);
+    }
+
+    // Over the log the scene stays something the theme's text reads on: in a dark theme what is brighter than that
+    // rises a third as fast, all but the lamp itself, and in a light one what is dark goes toward the page.
+    if (wallpaper < 0.5) {
+        float lum = dot(color, float3(0.299, 0.587, 0.114));
+        if (dark > 0.5 && lum > 0.28) color *= mix((0.28 + (lum - 0.28) * 0.35) / lum, 1.0, spark);
+        if (dark < 0.5 && lum < 0.70) {
+            float want = 0.60 + 0.10 * exp(-(0.70 - lum) / 0.10);
+            float most = dot(paper, float3(0.299, 0.587, 0.114));
+            color = mix(color, paper, clamp((want - lum) / max(most - lum, 0.01), 0.0, 1.0));
+        }
+        color = mix(color, paper, under);
+    }
+    // Dither, so the long gradients have no bands.
+    color = clamp(color + (hash2(xy) - 0.5) / 255.0, 0.0, 1.0);
+
+    return half4(float4(mix(letters, color, amount), mix(drawn.a, 1.0, amount)));
+}
