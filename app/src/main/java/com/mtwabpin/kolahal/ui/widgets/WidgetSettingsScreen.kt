@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 10:44]
+// LAST_UPDATED: [2026-12-22 Tue 13:50]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -45,11 +45,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -65,6 +68,7 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -230,6 +234,9 @@ internal object PreviewFit {
     /** The space around the card and the line under it, in dp. */
     const val AROUND_DP = 56
 
+    /** The least height the card is scaled down to, in dp: with less room, the card scrolls with the page. */
+    const val LEAST_DP = 88f
+
     /**
      * How much the card, [width] by [height] dp, is drawn scaled down so all of it shows in a room [roomWidth]
      * by [roomHeight] dp: 1 when it fits at its real size, less when it doesn't. It keeps the card's shape.
@@ -246,7 +253,8 @@ internal object PreviewFit {
  * script with options. Back returns to Arrange widgets, with the card still chosen.
  * - At the foot, in a bar that doesn't scroll, Size: the six preset sizes ([WidgetSize]), one tap each, with
  *   Undo ([SizeGroup]). A finger on it never covers the card, and a card made tall never pushes it away. The
- *   handles in Arrange widgets resize it to any other.
+ *   handles in Arrange widgets resize it to any other. In a short window ([SHORT_WINDOW], a phone on its side)
+ *   Size is under the card and scrolls with it, and the top bar is folded: they would leave no room for the rest.
  * - At the top, the card itself, live and at its real size, as on the widgets page; a card larger than the
  *   page's room is drawn scaled down to fit it ([PreviewFit]). It changes as choices are made, and grows or
  *   shrinks to a new size with the page's motion. It stays there while the rest scrolls; a card too tall
@@ -270,6 +278,7 @@ internal object PreviewFit {
  * An app's widget has no page: its button opens the app's own setup.
  */
 @Composable
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 fun WidgetSettingsScreen(vm: TerminalViewModel) {
     val context = LocalContext.current
     val widgets = remember { WidgetHost.get(context) }
@@ -306,6 +315,21 @@ fun WidgetSettingsScreen(vm: TerminalViewModel) {
     // "Reset …" with Undo, after Reset to default.
     val undo = undoMessage(rememberCoroutineScope(), snackbar)
 
+    val density = LocalDensity.current
+    val short = with(density) { LocalWindowInfo.current.containerSize.height.toDp() } < SHORT_WINDOW
+    val fold = with(density) {
+        (TopAppBarDefaults.MediumFlexibleAppBarWithSubtitleExpandedHeight - TopAppBarDefaults.MediumAppBarCollapsedHeight).toPx()
+    }
+    // Folded in a short window, and it doesn't open as the page scrolls: the card's room stays the same.
+    val folded = key(short) { rememberTopAppBarState(initialHeightOffsetLimit = -fold, initialHeightOffset = if (short) -fold else 0f) }
+    val sizes: @Composable (Modifier) -> Unit = { modifier ->
+        Column(
+            modifier
+                .padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
+                .testTag("size-bar")
+        ) { SizeGroup(widgets, w, snackbar) }
+    }
+
     GuiTheme {
         Scaffold(
             containerColor = MaterialTheme.colorScheme.surface,
@@ -315,18 +339,16 @@ fun WidgetSettingsScreen(vm: TerminalViewModel) {
                     title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     subtitle = { Text(WidgetSettingsWords.subtitle(what, size, look)) },
                     navigationIcon = { BackButton(vm::closeScreen) },
+                    scrollBehavior = if (short) TopAppBarDefaults.exitUntilCollapsedScrollBehavior(folded) else null,
+                    // One color, folded or open, as a CommandScreen's medium bar has.
+                    colors = TopAppBarDefaults.topAppBarColors(scrolledContainerColor = MaterialTheme.colorScheme.surface),
                 )
             },
             // Size at the foot, out of the scroll and in a thumb's reach: a finger on it never covers the card, and a
             // card made tall (4×4) never pushes it away. Undo's message shows over it.
             bottomBar = {
-                Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
-                    Column(
-                        Modifier
-                            .navigationBarsPadding()
-                            .padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
-                            .testTag("size-bar")
-                    ) { SizeGroup(widgets, w, snackbar) }
+                if (!short) Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+                    sizes(Modifier.navigationBarsPadding())
                 }
             },
         ) { padding ->
@@ -337,13 +359,13 @@ fun WidgetSettingsScreen(vm: TerminalViewModel) {
                     // a tap reaches. The bar covers the navigation bar itself.
                     .padding(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding())
             ) {
-                // The room between the top bar and the Size bar.
+                // The room between the top bar and the Size bar, or the window's end without that bar.
                 val room = maxHeight
                 val pageDp = maxWidth.value.toInt() - 2 * WidgetLayout.GAP_DP
                 // The card and the space around it and its line.
-                val pinned = (w.heightDp + PreviewFit.AROUND_DP).dp <= room * PINNED_SHARE
+                val pinned = !short && (w.heightDp + PreviewFit.AROUND_DP).dp <= room * PINNED_SHARE
                 // The room the card has: a card taller is drawn smaller, so all of it shows.
-                val fitDp = room.value - PreviewFit.AROUND_DP
+                val fitDp = maxOf(room.value - PreviewFit.AROUND_DP, PreviewFit.LEAST_DP)
                 // Movable, so a card that grows past the share and leaves the pinned place keeps its motion.
                 val movable = remember(vm) {
                     movableContentOf { card: PlacedWidget, dp: Int, fit: Float -> CardPreview(card, dp, fit, vm) }
@@ -363,6 +385,7 @@ fun WidgetSettingsScreen(vm: TerminalViewModel) {
                             .padding(bottom = 16.dp)
                     ) {
                         if (!pinned) preview()
+                        if (short) sizes(Modifier)
                         Column(Modifier.padding(horizontal = 16.dp)) {
                             ThisCard(vm, w, ref, title) { shortcutsEditor = true }
                             if (AgendaDays.offered(builtin)) DaysGroup(widgets, w)

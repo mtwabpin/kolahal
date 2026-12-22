@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:45]
+// LAST_UPDATED: [2026-12-22 Tue 13:50]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -6,9 +6,14 @@ import android.app.Application
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertCountEquals
@@ -39,6 +44,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpRect
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -130,10 +136,21 @@ class WidgetSettingsScreenTest {
             // Each screen keeps what it saved while another is open, as home's screens do.
             val saved = rememberSaveableStateHolder()
             val screen = vm.screen.collectAsState().value
-            Box(if (height != null) Modifier.height(height) else Modifier) {
-                saved.SaveableStateProvider(screen.name) {
-                    if (screen == Screen.WIDGET_SETTINGS) WidgetSettingsScreen(vm)
-                    else WidgetsScreen(vm) { _, _ -> }
+            // A given height is the window's too, as the page asks for it on a phone on its side.
+            val window = LocalWindowInfo.current
+            val size = with(LocalDensity.current) { height?.let { IntSize(window.containerSize.width, it.roundToPx()) } }
+            val shown = remember(size) {
+                if (size == null) window else object : WindowInfo {
+                    override val isWindowFocused: Boolean get() = window.isWindowFocused
+                    override val containerSize: IntSize get() = size
+                }
+            }
+            CompositionLocalProvider(LocalWindowInfo provides shown) {
+                Box(if (height != null) Modifier.height(height) else Modifier) {
+                    saved.SaveableStateProvider(screen.name) {
+                        if (screen == Screen.WIDGET_SETTINGS) WidgetSettingsScreen(vm)
+                        else WidgetsScreen(vm) { _, _ -> }
+                    }
                 }
             }
         }
@@ -692,6 +709,14 @@ class WidgetSettingsScreenTest {
     @Test
     fun theLargestSizeFitsAShortScreen() = largestFits(420.dp)
 
+    /** A narrow phone on its side: the card still shows, and the settings under it have room. */
+    @Test
+    fun theLargestSizeFitsAPhoneOnItsSide() {
+        largestFits(360.dp)
+        val list = compose.onNodeWithTag("widget-settings-list").getUnclippedBoundsInRoot()
+        assertTrue("the settings have ${list.bottom - list.top}", list.bottom - list.top >= 160.dp)
+    }
+
     private fun largestFits(height: Dp?) {
         placeFresh(WidgetSource.BATTERY, WidgetSize.S1X1)
         val battery = WidgetSource.builtin(WidgetSource.BATTERY)
@@ -701,7 +726,10 @@ class WidgetSettingsScreenTest {
         compose.onNodeWithText(WidgetSettingsWords.RESET).performScrollTo()
         compose.waitForIdle()
         val largest = WidgetSize.entries.maxBy { it.cells * it.rows }
-        compose.onNodeWithTag("size ${largest.label}").performClick()
+        // In a short window the sizes scroll with the page, under the card.
+        val size = compose.onNodeWithTag("size ${largest.label}")
+        if (height != null) size.performScrollTo()
+        size.performClick()
         compose.waitFor("the card isn't ${largest.label}") { t.host.sizeOf(card()) == largest }
         compose.waitForIdle()
         val drawn = compose.onNodeWithTag("widget-preview-card").getUnclippedBoundsInRoot()

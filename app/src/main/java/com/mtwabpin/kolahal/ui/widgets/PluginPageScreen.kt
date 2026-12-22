@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:46]
+// LAST_UPDATED: [2026-12-22 Tue 13:50]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -937,8 +937,8 @@ internal object PluginOwner {
  */
 private val PAGE_WIDTH = 600.dp
 
-/** A window lower than this is short (a phone on its side): the page's top bar starts folded there. */
-private val SHORT_WINDOW = 480.dp
+/** A window lower than this is short (a phone on its side): a page's top bar starts folded there. */
+internal val SHORT_WINDOW = 480.dp
 
 /** The room at the page's sides, and between two cards: the widgets page's. */
 private val SIDE = 16.dp
