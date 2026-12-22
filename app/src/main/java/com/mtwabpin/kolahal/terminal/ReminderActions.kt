@@ -88,7 +88,7 @@ class ReminderActions(context: Context, private val scope: CoroutineScope, priva
     /**
      * Moves [r] [minutes] later: from its time, or from now when that has passed. One that repeats
      * keeps its own times: this time moves, as a reminder of its own, and the next one stays as it was.
-     * One that went off meanwhile says so ([gone]).
+     * One that went off or was deleted meanwhile says so ([gone]).
      */
     fun snooze(r: Reminder, minutes: Int) = write {
         val now = System.currentTimeMillis()
@@ -99,6 +99,7 @@ class ReminderActions(context: Context, private val scope: CoroutineScope, priva
             ReminderScheduler.schedule(app, moved)
             todos.release(r.id)
         } else {
+            if (store.byId(r.id) == null) return@write gone(r)
             ReminderScheduler.schedule(app, store.add(at, r.text))
             // The rule's next time after this one. An unreadable rule leaves the reminder as it was.
             val zone = ZoneId.systemDefault()

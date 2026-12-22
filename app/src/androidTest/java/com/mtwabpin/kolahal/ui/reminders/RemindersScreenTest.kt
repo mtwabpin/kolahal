@@ -505,6 +505,19 @@ class RemindersScreenTest {
         waitUntil("its alarm") { alarmSet(r.id) }
     }
 
+    /** A repeating reminder deleted while its sheet was open: Snooze says so, and sets nothing. */
+    @Test
+    fun snoozingADeletedRepeatingOneSaysSo() {
+        val r = store.add(System.currentTimeMillis() + 2 * 60 * 60_000L, "$MARK gone", "day", "09:00")
+        show()
+        compose.waitForText("$MARK gone")
+        store.remove(r.id)
+        compose.runOnIdle { vm.actions.snooze(r, 10) }
+        compose.waitForText("Reminder was deleted")
+        assertTrue(mine().isEmpty())
+        assertFalse("an alarm is set", alarmSet(r.id))
+    }
+
     /** A short swipe to the right snoozes it 10 minutes, and the row stays. */
     @Test
     fun swipeRightSnoozes() {
