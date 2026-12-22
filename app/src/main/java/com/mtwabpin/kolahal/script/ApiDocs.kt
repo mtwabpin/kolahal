@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 21:53]
+// LAST_UPDATED: [2026-12-22 Tue 22:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -23,8 +23,13 @@ data class ApiDoc(
     val doc: String,
     val langs: Set<ScriptLang> = BOTH,
     val kind: Kind = Kind.FUNCTION,
+    /** Its options or fields, listed under [doc]. */
+    val fields: List<Field> = emptyList(),
 ) {
     enum class Kind { FUNCTION, NAMESPACE, VALUE, KEYWORD }
+
+    /** One option or field: its [name], and what it is in a line or two. */
+    data class Field(val name: String, val doc: String)
 
     /** The namespace part (`http` for `http.get`), or null for globals. */
     val qualifier: String? get() = name.substringBeforeLast('.', "").ifEmpty { null }
