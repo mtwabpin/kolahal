@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 21:18]
+// LAST_UPDATED: [2026-12-22 Tue 13:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -267,6 +267,20 @@ class LineModelTest {
         // A line logged before, without the feed's fields, is as it was.
         assertEquals(LineModel.Source.Name("hn"), model(LogCorpus.item).source)
         assertTrue(words(LogCorpus.item).texts(Para.Role.DETAIL).isEmpty())
+    }
+
+    /** A row mark with no cell in a plugin's text is no table: its words show as text, between the tables around it. */
+    @Test
+    fun aRowWithoutCellsIsText() {
+        val mark = String(Character.toChars(StyledText.BASE + 0x12))
+        val table = StyledText.table(listOf(listOf("a", "b")), header = false)
+        fun kinds(body: String): List<String?> {
+            val ctx = LogContext(mapOf(LogContext.TITLE to "1", LogContext.BODY to body))
+            val e = LogEntry(901, LogCorpus.AT, LogKind.SCRIPT, "x", "Title", ctx)
+            return lineModel(LogRow.Entry(e, false, Gutter.COMMAND), options).blocks.map { it::class.simpleName }
+        }
+        assertEquals(listOf("Text"), kinds(mark + "hello"))
+        assertEquals(listOf("Table", "Text", "Table"), kinds("$table\n${mark}hello\n$table"))
     }
 
     /** Tables, bars, big numbers and charts follow the words, in order, with the text between them. */

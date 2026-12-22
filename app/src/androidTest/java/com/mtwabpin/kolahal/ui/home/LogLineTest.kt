@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 21:34]
+// LAST_UPDATED: [2026-12-22 Tue 13:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -546,6 +546,24 @@ class LogLineTest {
         compose.onNodeWithTag("log-table", useUnmergedTree = true).performTouchInput { swipeLeft() }
         staysPut()
         compose.runOnIdle { Term.boxedTables = true }
+    }
+
+    /** Rows without cells have nothing to show, and don't stop the log from drawing: neither the table alone, nor a line that holds a bare row mark. */
+    @Test
+    fun aTableWithoutCellsDraws() {
+        val mark = String(Character.toChars(com.mtwabpin.kolahal.data.StyledText.BASE + 0x12))
+        val e = entry(
+            "Title",
+            LogKind.SCRIPT,
+            source = "x",
+            ctx = mapOf(LogContext.TITLE to "1", LogContext.BODY to "${mark}hello")
+        )
+        show {
+            LogTable(listOf(com.mtwabpin.kolahal.data.StyledText.Row(false, emptyList())), androidx.compose.ui.text.TextStyle(fontSize = 14.sp))
+            Line(row(e))
+        }
+        compose.onNodeWithTag("log-table", useUnmergedTree = true).assertExists()
+        compose.onNode(hasText("hello"), useUnmergedTree = true).assertExists()
     }
 
     /** A tap and a long-press reach the line, and a dimmed line's too, which watches its own presses. */

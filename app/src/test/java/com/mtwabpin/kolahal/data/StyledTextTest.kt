@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 09:05]
+// LAST_UPDATED: [2026-12-22 Tue 13:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -114,6 +114,26 @@ class StyledTextTest {
         assertEquals(emptySet<Style>(), row.cells[1].spans.single().styles)
         assertEquals("two lines", row.cells[1].spans.single().text)
         assertEquals("xy", row.cells[2].spans.joinToString("") { it.text })
+    }
+
+    /**
+     * A row mark with no cell after it, as a cut string or a web page's text may hold, makes no row: its words
+     * are an ordinary line, and a line always reads as one line. A cell mark inside a link's address is no cell.
+     */
+    @Test
+    fun aRowWithoutCellsIsAnOrdinaryLine() {
+        val cell = String(Character.toChars(StyledText.BASE + 0x14))
+        for (mark in listOf(0x12, 0x13).map { String(Character.toChars(StyledText.BASE + it)) }) {
+            assertEquals(listOf(StyledText.Line(0, "", emptyList())), StyledText.lines(mark))
+            val line = StyledText.lines(mark + "hello").single()
+            assertEquals(null, line.row)
+            assertEquals("hello", line.spans.single().text)
+            assertEquals("hello", StyledText.plain(mark + "hello"))
+            val address = String(Character.toChars(StyledText.LINK)) + "https://a.example/$cell" + String(Character.toChars(StyledText.LINK_TEXT))
+            assertEquals(null, StyledText.lines(mark + address + "a").single().row)
+            // With a cell it is a row, though the cell is empty.
+            assertEquals(1, StyledText.lines(mark + cell).single().row!!.cells.size)
+        }
     }
 
     /** Up to 8 columns and 50 rows besides the header; more rows end with a "+N more" line. */

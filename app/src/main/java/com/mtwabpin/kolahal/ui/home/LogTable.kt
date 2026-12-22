@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-22 Sun 23:10]
+// LAST_UPDATED: [2026-12-22 Tue 13:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -47,7 +47,8 @@ import com.mtwabpin.kolahal.ui.theme.Term
 internal fun LogTable(rows: List<StyledText.Row>, style: TextStyle, modifier: Modifier = Modifier) {
     if (rows.isEmpty()) return
     val boxed = Term.boxedTables
-    val columns = rows.maxOf { it.cells.size }
+    // At least one, so rows without cells still have a height to measure.
+    val columns = rows.maxOf { it.cells.size }.coerceAtLeast(1)
     val scroll = rememberScrollState()
     val cellX = if (boxed) 8.dp else 0.dp
     val cellY = if (boxed) 4.dp else 1.dp

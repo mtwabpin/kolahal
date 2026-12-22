@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 09:05]
+// LAST_UPDATED: [2026-12-22 Tue 13:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -703,7 +703,8 @@ object StyledText {
                 }
                 i += size
             }
-            if (cells != null) {
+            // A row mark with no cell after it (a string cut short, or text from outside) makes no row: its text is an ordinary line.
+            if (cells != null && right != null) {
                 endCell()
                 out += Line(0, "", emptyList(), Row(header, cells))
                 continue
