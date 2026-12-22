@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:54]
+// LAST_UPDATED: [2026-12-22 Tue 22:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -208,6 +208,12 @@ object Stores {
     const val SHADER_PLAY = "shader.play"
 
     /**
+     * The folder each plugin has for its files, by the plugin's id ([com.mtwabpin.kolahal.script.PluginFolders]), and a
+     * copy of where Kolahal keeps plugins and backups, for the `:script` process. Storage permissions don't move. This phone only.
+     */
+    const val PLUGIN_FOLDERS = "plugin.folders"
+
+    /**
      * The Assistant's conversations ([com.mtwabpin.kolahal.assistant.ConversationStore]): what you asked and
      * what came back, kept only while `assistant.history` is on. This phone only.
      */
@@ -257,6 +263,7 @@ object Stores {
         WIDGET_PLACED,
         SHADER_VALUES,
         SHADER_PLAY,
+        PLUGIN_FOLDERS,
         ASSISTANT,
     )
 

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 18:30]
+// LAST_UPDATED: [2026-12-22 Tue 22:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -14,7 +14,8 @@ import com.mtwabpin.kolahal.data.Stores
  * What a script may do, as the user set it. The user sets this with the script's Access switches in
  * the Scripts screen, or with `script allow|deny <name> <what>`. There are five kinds of items:
  * - [ScriptMeta.USES]: the script declares them with `@uses`. Each is off until allowed. Switching
- *   a script on allows the ones not decided yet (the Scripts screen asks first, with everything on).
+ *   a script on allows the ones not decided yet (the Scripts screen asks first, with everything on),
+ *   but for its files, which are allowed only together with a folder you pick ([needsFolder]).
  *   If code from outside declares more, the new ones stay off.
  * - [INTERNET]: a script whose code uses it ([ScriptMeta.usesInternet]) has it unless it is switched
  *   off. A script that doesn't use it never has it, so the switches shown are all it may do. Its
@@ -29,7 +30,7 @@ import com.mtwabpin.kolahal.data.Stores
  * - Each `@on` event: on unless switched off.
  * When an item is off, the script gets an empty answer where that is honest (no apps, no
  * notifications, no clipboard, no todos, notes, reminders, events or feed items). Where it isn't
- * honest (the internet, Termux, a screen of its own), the run stops.
+ * honest (the internet, Termux, a screen of its own, its files, the wallpaper), the run stops.
  * Posting notifications has its own switch ([com.mtwabpin.kolahal.data.Script.notify]). It is shown
  * for a script that calls `notify` ([ScriptMeta.postsNotifications]).
  */
@@ -91,6 +92,8 @@ object ScriptAccess {
         "termux" -> "Run commands in Termux"
         "backup" -> "Your full backup"
         PlannedRuns.USES -> "Choose when it runs"
+        PluginFolders.USES -> "A folder for its files"
+        PluginWallpaper.USES -> "Change your wallpaper"
         else -> "Runs on $item"
     }
 
@@ -115,6 +118,8 @@ object ScriptAccess {
         "termux" -> "Runs shell commands in Termux and reads their output, which can hold your Termux files; when off, it can't"
         "backup" -> "Reads a full backup, everything Export everything saves; when off, a run that asks for it stops"
         PlannedRuns.USES -> "Sets its own next runs, such as 10 minutes before a match; when off, those waiting are cancelled and it can't set any"
+        PluginFolders.USES -> "Saves, reads and deletes files in one folder you pick; when off, a run that needs it stops"
+        PluginWallpaper.USES -> "Sets a picture as the wallpaper of the home screen, the lock screen or both, which Android can't undo; when off, a run that asks for it stops"
         else -> "Runs when this happens (@on $item)"
     }
 
@@ -259,6 +264,8 @@ object ScriptAccess {
                 "the feeds you follow, your settings, which apps you open and when, and what every other plugin saved, which a plugin can't read otherwise. " +
                 "Plugin secrets and 2FA codes stay out",
         ),
+        // "files" alone would read as all of them: it is one folder, but one you pick, with whatever is in it.
+        PluginFolders.USES to Reads("files in its folder", "The folder you pick may hold files of your own, and it can read each one"),
     )
 
     /** The accesses that read nothing about you, with why. Each access is here or in [PRIVATE]. */
@@ -272,6 +279,7 @@ object ScriptAccess {
         "tty" to "Draws a screen of its own; the taps and keys it reads are the ones you give it there",
         "effects" to "Plays a shader over home; reads nothing",
         PlannedRuns.USES to "Sets when it runs next; the event carries only what it set itself",
+        PluginWallpaper.USES to "Sets a picture as the wallpaper; it can't read the one you have",
         "unlock" to "Starts a run when you unlock the phone; the event carries nothing",
         "charger" to "Starts a run on charging; the event carries the battery level",
         "unplug" to "Starts a run when unplugged; the event carries the battery level",
@@ -323,9 +331,15 @@ object ScriptAccess {
     fun warningHint(items: List<String>): String =
         if (items.isEmpty()) "" else "\nIt ${canRead(items)}\n$TRUST"
 
-    /** [values], plus everything [code] declares that nobody has decided yet, set to allowed. */
+    /** Whether [item] is never allowed by itself, only together with a folder that you pick ([PluginFolders]). */
+    fun needsFolder(item: String): Boolean = item == PluginFolders.USES
+
+    /**
+     * [values], plus everything [code] declares that nobody has decided yet, set to allowed. What needs a folder
+     * first ([needsFolder]) stays undecided.
+     */
     fun allowUndecided(code: String, values: Map<String, Boolean>): Map<String, Boolean> =
-        values + ScriptMeta.parse(code).uses.filter { it !in values }.associateWith { true }
+        values + ScriptMeta.parse(code).uses.filter { it !in values && !needsFolder(it) }.associateWith { true }
 
     /**
      * [values] with the [WIDGET] item as the placed list says: on while the script's widget is on the

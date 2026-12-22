@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 18:30]
+// LAST_UPDATED: [2026-12-22 Tue 22:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -303,6 +303,18 @@ class LuaEngine : ScriptEngine {
             "at" to { l: Lua -> l.args().let { a -> host.scheduleAt(a.getOrNull(0), a.getOrNull(1)) }; 0 },
             "list" to { l: Lua -> l.pushValue(host.scheduleList()); 1 },
             "cancel" to { l: Lua -> l.push(host.scheduleCancel(l.args())); 1 },
+        )
+        // The plugin's own folder (PluginFolders), and the wallpaper (PluginWallpaper).
+        lua.table(
+            "files",
+            "list" to { l: Lua -> l.pushValue(host.filesList()); 1 },
+            "read" to { l: Lua -> l.push(host.filesRead(l.checkString())); 1 },
+            "write" to { l: Lua -> host.filesWrite(l.checkString(), l.str(2)); 0 },
+            "delete" to { l: Lua -> l.push(host.filesDelete(l.checkString())); 1 },
+        )
+        lua.table(
+            "wallpaper",
+            "set" to { l: Lua -> l.args().let { a -> host.wallpaperSet(a.getOrNull(0), a.getOrNull(1)) }; 0 },
         )
         // form.error(message, field?): in a form's run it refuses the values, elsewhere it logs an error line. It returns nothing.
         lua.table("form", "error" to { l: Lua -> host.formError(l.str(1).orEmpty(), l.str(2)); 0 })

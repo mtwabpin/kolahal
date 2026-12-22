@@ -101,7 +101,7 @@ each function. A tap on an example copies it, or puts it in the plugin you are e
 | [`page.show(page)`](#pageshowpage) | `true` if its [page](#pages) opens |
 | [`page.log(page)`](#pagelogpage) | nothing; writes the same page to the log as one line |
 | [`http.get(url, headers?)`](#httpgeturl-headers) | `{ status, ok, body, headers }` |
-| [`http.request(opts)`](#httprequestopts) | same as `http.get` |
+| [`http.request(opts)`](#httprequestopts) | same as `http.get`, plus `file` and `size` when it saved the answer |
 | [`http.cached(url, seconds?)`](#httpcachedurl-seconds) | same, plus `cached` |
 | [`rss.fetch(url)`](#rssfetchurl) / [`rss.parse(xml)`](#rssparsexml) | `{ title, link, icon, items }` |
 | [`rss.fresh(url)`](#rssfreshurl) | same, only unseen items |
@@ -111,6 +111,11 @@ each function. A tap on an example copies it, or puts it in the plugin you are e
 | [`schedule.at(time, opts?)`](#scheduleattime-opts) | nothing; sets one run of this plugin at a time |
 | [`schedule.list()`](#schedulelist) | `[{ id, at, args }]`: the runs it set that are waiting |
 | [`schedule.cancel(id?)`](#schedulecancelid) | `true` if a waiting run was cancelled |
+| [`files.list()`](#fileslist) | `[{ name, size, changed }]`: the files in its folder |
+| [`files.read(name)`](#filesreadname) | the text of a file in its folder |
+| [`files.write(name, text)`](#fileswritename-text) | nothing; writes a text file in its folder |
+| [`files.delete(name)`](#filesdeletename) | `true` if there was such a file |
+| [`wallpaper.set(file, opts?)`](#wallpapersetfile-opts) | nothing; sets a picture as the wallpaper |
 | [`clipboard.get()` / `clipboard.set(text)`](#clipboardget--clipboardsettext) | string or nil |
 | [`device.battery()`](#devicebattery) | `{ level, charging }` |
 | [`device.network()`](#devicenetwork) | `"wifi"`, `"cell"`, `"eth"`, `"vpn"`, `"net"` or `"offline"` |
@@ -1156,7 +1161,7 @@ Returns whether this plugin may use `what`. `what` is one of:
 - `"internet"`, `"header"`, `"widget"`,
 - an `@uses` item: `"notifications"`, `"clipboard"`, `"apps"`, `"commands"`, `"dnd"`, `"todos"`,
   `"notes"`, `"reminders"`, `"calendar"`, `"feeds"`, `"usage"`, `"tty"`, `"effects"`, `"termux"`, `"backup"`,
-  `"schedule"`, `"work"`,
+  `"schedule"`, `"files"`, `"wallpaper"`, `"work"`,
 - an `@on` event, such as `"unlock"`.
 
 You switch these on and off for each plugin
@@ -8225,7 +8230,7 @@ return JSON.parse(r.body).stargazers_count;
 
 ### http.request(opts)
 
-Sends a request with any method. `opts` is `{ url, method, body, contentType, headers, timeout, auth }`.
+Sends a request with any method. `opts` is `{ url, method, body, contentType, headers, timeout, auth, save, file }`.
 
 - Only `url` is required.
 - `method` defaults to `GET`.
@@ -8244,6 +8249,7 @@ Sends a request with any method. `opts` is `{ url, method, body, contentType, he
   holds the password. These stop the run with an error: `auth` beside an `Authorization` header of your
   own, a `user` with a colon (`:`), and an `auth` that isn't a table / object with text in both. Basic is
   the only kind. Needs Kolahal 1.12.0; add `@requires 1.12.0`, as an older one sends no `auth`.
+- `save` puts the answer in a file, and `file` sends one ([below](#save-an-answer-send-a-file)).
 
 <Tabs syncKey="lang">
 <TabItem label="Lua">
@@ -8318,6 +8324,78 @@ check(await http.request({
   auth: { user: options.user, password },
 }));
 log("Saved notes.txt");
+```
+</TabItem>
+</Tabs>
+
+#### Save an answer, send a file
+
+`save` puts the answer's body in a file. Nothing is saved when `ok` is false: then `body` has the text, as always.
+
+- `save = true` keeps the file for this run only. It needs no permission but the internet. Kolahal deletes it
+  when the run ends, however it ends.
+- `save = "photo.jpg"` puts it in the plugin's [folder](#files), under that name. It needs `@uses files`. A file
+  of that name is replaced, once the whole answer has arrived.
+- The response then has `file`, which `file =` and [`wallpaper.set`](#wallpapersetfile-opts) take, and `size`, in
+  bytes. Its `body` is empty.
+
+`file` sends a file as the body, instead of `body`: the `file` of an answer saved in this run, or the name of a
+file in the plugin's folder, which needs `@uses files`. Set a `method` that sends a body, such as `POST` or `PUT`.
+The type comes from the file's name, or from the answer it was saved from, unless `contentType` gives it.
+
+- A file can have 64 MB, and the files a run saves with `save = true` can have 256 MB together. When there is
+  more, the download stops, the part that arrived is deleted, and an error says the limit.
+- Without a `timeout`, such a request can take as long as the run has left, not 30 seconds. A run has one minute.
+  With `timeout = 60` the run is made longer, as for any request.
+- Needs Kolahal 1.13.0. A plugin that uses either has `@requires 1.13.0`.
+
+This plugin saves a picture in its folder, and sends a copy to a server:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- @command
+-- @desc Saves a picture and uploads a copy
+-- @connects picsum.photos *.picsum.photos dav.example.com
+-- @uses files
+-- @requires 1.13.0
+local r = http.request{
+  url = "https://picsum.photos/1080/2400",
+  save = "photo.jpg",
+}
+if not r.ok then error("HTTP " .. r.status) end
+log("Saved photo.jpg", math.floor(r.size / 1024) .. " KB")
+
+local up = http.request{
+  url = "https://dav.example.com/photo.jpg",
+  method = "PUT",
+  file = "photo.jpg",
+}
+if not up.ok then error("HTTP " .. up.status) end
+log("Uploaded photo.jpg")
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// @command
+// @desc Saves a picture and uploads a copy
+// @connects picsum.photos *.picsum.photos dav.example.com
+// @uses files
+// @requires 1.13.0
+const r = await http.request({
+  url: "https://picsum.photos/1080/2400",
+  save: "photo.jpg",
+});
+if (!r.ok) throw new Error("HTTP " + r.status);
+log("Saved photo.jpg", Math.floor(r.size / 1024) + " KB");
+
+const up = await http.request({
+  url: "https://dav.example.com/photo.jpg",
+  method: "PUT",
+  file: "photo.jpg",
+});
+if (!up.ok) throw new Error("HTTP " + up.status);
+log("Uploaded photo.jpg");
 ```
 </TabItem>
 </Tabs>
@@ -8760,6 +8838,213 @@ if (args[0] === "stop") {
   const was = schedule.cancel("laundry");
   log(was ? "Cancelled" : "Nothing was set");
 }
+```
+</TabItem>
+</Tabs>
+
+## Files
+
+A plugin can keep files in one folder that you pick for it, such as `Pictures/Wallhaven`.
+
+- Needs `@uses files`, and its switch, **A folder for its files**, on the plugin's sheet. Turning the
+  switch on asks you to pick the folder.
+- Needs Kolahal 1.13.0. A plugin that uses it has `@requires 1.13.0`.
+- The plugin sees only the files in that folder, whoever put them there. It sees no folder inside it, and
+  nothing outside it.
+- [`http.request`](#save-an-answer-send-a-file) saves an answer there and sends a file from there, and
+  [`wallpaper.set`](#wallpapersetfile-opts) takes a picture from there.
+- These calls need no `await`.
+
+A file's name:
+
+- has 1 to 120 characters,
+- has no `/` or `\`, as there are no folders inside, and no line breaks or control characters,
+- doesn't start with a dot,
+- has none of `: * ? " < > |`, which Android's storage doesn't take.
+
+Any other name is an error. Android's storage takes `List.txt` and `list.txt` for the same file.
+
+A call stops the plugin when it can't use the folder, with a line you can tap:
+
+- `Files are off for this plugin`: the switch is off.
+- `This plugin has no folder yet`: no folder is picked.
+- `Its folder can't be opened`: the folder was deleted, or Android took the permission back. Pick it again.
+- `Its folder can't be used`: it is, holds or is inside the folder where Kolahal keeps your plugins or your
+  backups. Kolahal doesn't let you pick such a folder either.
+
+A plugin can catch the error with `pcall` or `try`, and go on without files.
+
+The folder is yours. The files stay when you switch the permission off, pick another folder or delete the
+plugin. The folder isn't in a backup or an exported plugin: on another phone, or after you restore a backup,
+pick it again.
+
+### files.list()
+
+Returns the files in the folder, by name: `[{ name, size, changed }]`. `size` is in bytes, and `changed` is
+when the file last changed, in seconds. Either is nil (undefined in JavaScript) when the folder's app doesn't
+say.
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- @command
+-- @uses files
+-- @requires 1.13.0
+for _, file in ipairs(files.list()) do
+  log(file.name, "Changed " .. fmt.ago(file.changed))
+end
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// @command
+// @uses files
+// @requires 1.13.0
+for (const file of files.list()) {
+  log(file.name, "Changed " + fmt.ago(file.changed));
+}
+```
+</TabItem>
+</Tabs>
+
+### files.read(name)
+
+Returns the text of a file, up to 4 MB. These are errors: a file that isn't there, a larger one, and one that
+isn't text in UTF-8, such as a picture.
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- @command
+-- @uses files
+-- @requires 1.13.0
+local ok, text = pcall(files.read, "list.txt")
+log(ok and text or "No list yet")
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// @command
+// @uses files
+// @requires 1.13.0
+try {
+  log(files.read("list.txt"));
+} catch (e) {
+  log("No list yet");
+}
+```
+</TabItem>
+</Tabs>
+
+### files.write(name, text)
+
+Writes a text file. It returns nothing.
+
+- A file with that name is replaced, once the new one is written in full.
+- A text with one of the plugin's [secrets](#secretsgetname) is an error, as other apps can read the folder.
+- JavaScript passes Kolahal no text over 4 MB. In Lua, a text can be as large as the plugin's memory allows.
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- @command
+-- @uses files
+-- @requires 1.13.0
+local level = device.battery().level
+files.write("battery.txt", level .. "%")
+log("Saved battery.txt")
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// @command
+// @uses files
+// @requires 1.13.0
+const level = device.battery().level;
+files.write("battery.txt", level + "%");
+log("Saved battery.txt");
+```
+</TabItem>
+</Tabs>
+
+### files.delete(name)
+
+Deletes a file. Returns `true` if there was one.
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- @command
+-- @uses files
+-- @requires 1.13.0
+local was = files.delete("battery.txt")
+log(was and "Deleted" or "It wasn't there")
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// @command
+// @uses files
+// @requires 1.13.0
+const was = files.delete("battery.txt");
+log(was ? "Deleted" : "It wasn't there");
+```
+</TabItem>
+</Tabs>
+
+## Wallpaper
+
+### wallpaper.set(file, opts?)
+
+Sets a picture as your wallpaper. It returns nothing. Android can't bring the old wallpaper back.
+
+- `file` is the `file` of an answer that [`http.request`](#save-an-answer-send-a-file) saved, or the name of a
+  file in the plugin's [folder](#files), which needs `@uses files` too.
+- `opts.where` is `"lock"` for the lock screen, `"home"` for the home screen, or `"both"`. Without it, the lock
+  screen. The other screen keeps its wallpaper.
+- Needs `@uses wallpaper`, and its switch, **Change your wallpaper**, on the plugin's sheet. When it is off,
+  the call stops the plugin, with a line you can tap to allow it.
+- Needs Kolahal 1.13.0. A plugin that uses it has `@requires 1.13.0`.
+- A run you start can set it as often as it likes. A run you didn't start (a timer, an event, a time it set)
+  can change the wallpaper once every 15 minutes. After that, the error says when it can change again.
+- The picture is at most 64 megapixels, and at most 16,384 pixels a side. A larger one, or a file that isn't a
+  picture, is an error.
+- When the phone, or an admin of it, doesn't allow a change of the wallpaper, the error says so.
+- If the home screen's wallpaper followed your theme ([`wallpaper theme`](/reference/commands/)), it no longer
+  does after a plugin sets it.
+- It needs no `await`.
+
+This plugin puts another picture on the lock screen each morning:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- @desc A new picture on the lock screen each morning
+-- @at 07:00
+-- @connects picsum.photos *.picsum.photos
+-- @uses wallpaper
+-- @requires 1.13.0
+local r = http.request{
+  url = "https://picsum.photos/1080/2400",
+  save = true, -- for this run only
+}
+if not r.ok then error("HTTP " .. r.status) end
+wallpaper.set(r.file, { where = "lock" })
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// @desc A new picture on the lock screen each morning
+// @at 07:00
+// @connects picsum.photos *.picsum.photos
+// @uses wallpaper
+// @requires 1.13.0
+const r = await http.request({
+  url: "https://picsum.photos/1080/2400",
+  save: true, // for this run only
+});
+if (!r.ok) throw new Error("HTTP " + r.status);
+wallpaper.set(r.file, { where: "lock" });
 ```
 </TabItem>
 </Tabs>

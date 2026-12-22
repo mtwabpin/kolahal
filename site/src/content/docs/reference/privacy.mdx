@@ -215,7 +215,7 @@ Permissions declared in the manifest:
 | `POST_NOTIFICATIONS` | notifications from plugins and feeds. Android 13 and newer asks for this when the app runs |
 | `REQUEST_DELETE_PACKAGES` | `uninstall` and the Uninstall action open Android's uninstall dialog |
 | `EXPAND_STATUS_BAR` | swiping down on the header or the prompt (or `shade`) pulls down the notification shade |
-| `SET_WALLPAPER` | `wallpaper theme` sets the home screen's wallpaper when you ask for it. It sets it again when the theme changes, if the wallpaper is still Kolahal's. A picture you make from a shader becomes the wallpaper only when you set it |
+| `SET_WALLPAPER` | `wallpaper theme` sets the home screen's wallpaper when you ask for it. It sets it again when the theme changes, if the wallpaper is still Kolahal's. A picture you make from a shader becomes the wallpaper only when you set it. A plugin with `@uses wallpaper` that you allow can [set a picture](/scripting/api/#wallpapersetfile-opts) |
 | `PACKAGE_USAGE_STATS` | Usage Access, which you grant in Settings: accurate unlock counts, `usage` screen time, the screen time that [shaders can follow](/scripting/shaders/#values-to-follow) and `tty top` |
 | `ACCESS_NOTIFICATION_POLICY` | lists Kolahal on the Do Not Disturb access page, for `dnd`, `ring silent` and plugins with `@uses dnd`. You still have to grant it |
 | `WRITE_SETTINGS` | "Modify system settings", which you grant in Settings: `brightness`, `rotate`, `screen-timeout` |
@@ -226,6 +226,11 @@ Permissions declared in the manifest:
 | `USE_BIOMETRIC` | the [2FA codes](/guides/two-factor-codes/#the-unlock) open with your fingerprint or the screen lock, in Android's own prompt. Kolahal never sees your fingerprint |
 | `com.termux.permission.RUN_COMMAND` | Termux's own permission, "Run commands in Termux environment": [`t`](/guides/termux/) and plugins with `@uses termux` run a command line in Termux. Kolahal asks the first time you use `t`, which is off until you turn it on. Optional. Kolahal itself sends nothing of what Termux prints anywhere |
 | `ACCESS_HIDDEN_PROFILES` | lets the default launcher see the private space (Android 15 and newer) |
+
+A plugin with `@uses files` that you allow reads and writes files in one folder, which you pick in Android's own folder
+picker ([Files](/scripting/api/#files)). Kolahal has no permission to your other files. The permission to the folder ends when you pick
+another one, switch it off for the plugin or delete the plugin. What a plugin downloads for one run only is in Kolahal's
+own cache, and is deleted when the run ends.
 
 `torch` needs no camera permission. It only switches the flash on or off.
 

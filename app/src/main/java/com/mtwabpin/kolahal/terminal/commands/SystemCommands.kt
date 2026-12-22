@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:46]
+// LAST_UPDATED: [2026-12-22 Tue 22:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -288,6 +288,7 @@ class SystemCommands(
      *   same path as typing it. A word in [off] (commands.off) isn't offered and doesn't open.
      * - A screen's other name (`2fa` for `totp`) opens it as its name does.
      * - `gui shaders <name>` opens the Shaders tab with that shader's sheet ([com.mtwabpin.kolahal.terminal.ShaderSheetRequest]).
+     * - `gui plugins <name>` opens the Plugins tab with that plugin's sheet ([com.mtwabpin.kolahal.terminal.PluginSheetRequest]).
      * - `gui todo <n>` opens the Todo window on that todo's page: `#12` is its id, a plain `2` its
      *   place in the list `todo` shows, as `todo done` takes them ([pickRef]). A todo that isn't
      *   there says so in the log, and nothing opens.
@@ -327,6 +328,12 @@ class SystemCommands(
         if (entry.name == "shaders") args.getOrNull(1)?.lowercase()?.let { shader ->
             if (!com.mtwabpin.kolahal.shader.Shaders.exists(shader)) return noShader(shader)
             com.mtwabpin.kolahal.terminal.ShaderSheetRequest.ask(shader)
+        }
+        // `gui plugins <name>`: the tab opens with that plugin's sheet.
+        if (entry.name == "plugins") args.getOrNull(1)?.lowercase()?.let { plugin ->
+            val script = plugins.firstOrNull { it.name.lowercase() == plugin }
+                ?: return error("No plugin named '$plugin'\n'plugin ls' lists them", LogContext.of(LogContext.COPY to "plugin ls"))
+            com.mtwabpin.kolahal.terminal.PluginSheetRequest.ask(script.id)
         }
         // `gui todo <n>`: the window opens on that todo's page.
         if (entry.name == "todo") args.getOrNull(1)?.let { ref ->

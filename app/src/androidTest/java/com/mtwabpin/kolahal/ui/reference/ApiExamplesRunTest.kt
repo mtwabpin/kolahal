@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 21:53]
+// LAST_UPDATED: [2026-12-22 Tue 22:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reference
 
@@ -145,6 +145,7 @@ class ApiExamplesRunTest {
             "notifications.recent", "todos.list", "todos.setDone", "notes.list", "reminders.list",
             "calendar.events", "feeds.unread", "usage.today", "usage.days", "usage.data",
             "usage.unused", "usage.summary", "schedule.at", "schedule.list", "schedule.cancel",
+            "files.list", "files.read", "files.write", "files.delete", "wallpaper.set",
             "widget.clear", "shader.play",
             // Leaves a status line or a shader value for the plugin, which is only this test's.
             "status", "allowed", "shader.give",

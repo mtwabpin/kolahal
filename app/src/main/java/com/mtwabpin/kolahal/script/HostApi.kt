@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 18:30]
+// LAST_UPDATED: [2026-12-22 Tue 22:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -37,7 +37,10 @@ import okhttp3.Headers.Companion.toHeaders
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.asRequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -49,7 +52,8 @@ import kotlin.time.Duration.Companion.milliseconds
  *   logs(titles)                -> one title line per item
  *   notify(title, body, ctx)    -> post a notification (if enabled for the script)
  *   http.get(url, headers)      -> { status, ok, body, headers }
- *   http.request(opts)          -> same, opts = { url, method, body, headers, contentType, timeout, auth }
+ *   http.request(opts)          -> same, opts = { url, method, body, headers, contentType, timeout, auth, save, file };
+ *                                  a saved answer has { file, size } too ([Sending], [RunFiles])
  *   rss.fetch(url) / rss.parse(xml) -> { title, link, icon, items = [{ title, link, id, date, summary,
  *                                    image, author, duration, comments, time }] }
  *   rss.fresh(url)              -> like fetch, but only items that no earlier call returned
@@ -62,6 +66,8 @@ import kotlin.time.Duration.Companion.milliseconds
  *   termux.run(line, opts)      -> { stdout, stderr, code }: a command line run in Termux ([termuxRun])
  *   backup.text()               -> the whole backup as JSON text, once a run ([backupText])
  *   schedule.at(t, opts) / schedule.list() / schedule.cancel(id) -> this script's own next runs ([scheduleAt])
+ *   files.list() / files.read(name) / files.write(name, text) / files.delete(name) -> this script's own folder ([filesList])
+ *   wallpaper.set(file, opts)   -> a picture as the wallpaper ([wallpaperSet])
  *   json.encode(v) / json.decode(s)
  */
 class HostApi(
@@ -198,9 +204,24 @@ class HostApi(
     var over = false
         private set
 
+    /** The run is over. Its files go, and a request that saves or sends one ends. Called more than once: the engine may call it before the worker. */
     fun finish() {
         over = true
+        fileCalls.forEach { it.cancel() }
+        runFiles.close()
     }
+
+    /** Throws when the run is over or its time is up: what copies a file asks between its parts. */
+    private fun goesOn() {
+        live()
+        remainingMs()
+    }
+
+    /** What this run saved for itself, and files on their way to or from its folder ([RunFiles]). */
+    private val runFiles = RunFiles.of(context)
+
+    /** The requests under way that save or send a file. They may take as long as the run, so its end stops them. */
+    private val fileCalls: MutableSet<okhttp3.Call> = ConcurrentHashMap.newKeySet()
 
     internal fun live() {
         if (over) throw IllegalStateException("$scriptName has finished running")
@@ -230,7 +251,8 @@ class HostApi(
     internal fun may(what: String, call: String): Boolean {
         val g = grants ?: return true
         if (what !in g.declared) throw IllegalStateException("$call needs `@uses $what`\nAdd it at the top of the plugin")
-        if (!g.allows(what) && what in g.undecided) undecided += what
+        // Its files are left out: their error has the tap to allow them, and allowing takes a folder too ([folder]).
+        if (!g.allows(what) && what in g.undecided && !ScriptAccess.needsFolder(what)) undecided += what
         return g.allows(what)
     }
 
@@ -548,6 +570,10 @@ class HostApi(
         timeoutMs: Long? = null,
         /** `auth`'s user and password ([basicAuth]), still with their secrets' marks. Null: no HTTP Basic auth. */
         auth: Pair<String, String>? = null,
+        /** `save` ([saveOf]): where the answer goes. Null: it is the answer's `body`. */
+        save: Save? = null,
+        /** `file`: what to send as the body, a saved answer's `file` or a name in its folder. */
+        file: String? = null,
     ): Map<String, Any?> {
         live()
         runWidget.goesOn()
@@ -564,11 +590,24 @@ class HostApi(
         val target = url.toHttpUrlOrNull()
             ?: throw IllegalArgumentException("not a web address: ${redact(url)}")
         reach(target.host)
+        val m = method.uppercase()
+        if (file != null && body != null) throw IllegalArgumentException("http.request takes body or file, not both")
+        if (file != null && (m == "GET" || m == "HEAD")) throw IllegalArgumentException("http.request: a $m sends no file\nSet method, such as \"POST\" or \"PUT\"")
+        if (save != null && m == "HEAD") throw IllegalArgumentException("http.request: a HEAD has nothing to save")
+        // What the answer needs is checked before the request goes out: it may change something at its site.
+        if (save is Save.Named) {
+            PluginFiles.nameProblem(save.name)?.let { throw IllegalArgumentException(it) }
+            val folder = folder("http.request's save with a name")
+            opened { folder.clearParts() }
+        }
+        val sending = file?.let { sendingOf(it) }
         // From here on, the request holds the values, so anything it throws is masked.
         try {
-            return sendFilled(url, target, method, body, bodyIsJson, contentType, headers, timeoutMs, auth)
+            return sendFilled(url, target, method, body, bodyIsJson, contentType, headers, timeoutMs, auth, save, sending)
         } catch (e: Exception) {
             throw masked(e)
+        } finally {
+            if (sending?.copied == true) sending.file.delete()
         }
     }
 
@@ -583,6 +622,8 @@ class HostApi(
         headers: Map<*, *>?,
         timeoutMs: Long?,
         auth: Pair<String, String>?,
+        save: Save?,
+        sending: Sending?,
     ): Map<String, Any?> {
         // The secrets' values go in now, where the script put their marks, and only for their sites.
         val realUrl = fillSecrets(url, target)
@@ -602,19 +643,22 @@ class HostApi(
         // header with the body's type, so it must become the body's type); else JSON for a table; else text.
         // With no body, nothing replaces the header, so it is sent as it is.
         val typeHeader = h.keys.firstOrNull { it.equals("Content-Type", ignoreCase = true) }
-            ?.takeIf { realBody != null }
-        val type = contentType ?: typeHeader?.let { h.remove(it) }
+            ?.takeIf { realBody != null || sending != null }
+        val type = contentType ?: typeHeader?.let { h.remove(it) } ?: sending?.type
         ?: if (bodyIsJson) "application/json; charset=utf-8" else "text/plain; charset=utf-8"
         val reqBody = realBody?.toRequestBody(type.toMediaTypeOrNull())
+            ?: sending?.file?.asRequestBody(type.toMediaTypeOrNull())
             ?: if (m in METHODS_REQUIRING_BODY) ByteArray(0).toRequestBody() else null
         val request = Request.Builder()
             .url(realUrl)
             .headers(h.toHeaders())
             .method(m, if (m != "GET" && m != "HEAD") reqBody else null)
             .build()
+        // What the body carries of its secrets: the text itself, or those found in the file.
+        val inBody = listOf(realBody.orEmpty()) + sending?.let { runSecrets.carriedIn(it.file) }.orEmpty()
         runSecrets.check(
             request.url.host,
-            listOf(request.url.toString(), realBody.orEmpty()) + h.values,
+            listOf(request.url.toString()) + inBody + h.values,
             request.url.isHttps
         )
         // A request that asked for its own time waits that long, for the first byte too (the client waits
@@ -623,37 +667,212 @@ class HostApi(
         val hopClient = if (timeoutMs == null) client else client.newBuilder()
             .readTimeout(timeoutMs, TimeUnit.MILLISECONDS).build()
         // No longer than the time the run has left (the client's own limit is 30 s), redirects included.
-        val ends = System.currentTimeMillis() + minOf(remainingMs(), timeoutMs ?: Net.CALL_TIMEOUT_MS)
+        // One that saves or sends a file may take all of that, as its size is what takes the time.
+        val files = save != null || sending != null
+        val ends = System.currentTimeMillis() + minOf(remainingMs(), timeoutMs ?: if (files) MAX_RUN_MS else Net.CALL_TIMEOUT_MS)
+        val calls = ArrayList<okhttp3.Call>()
         // Redirects too: every hop is checked, with what it carries, before its host is looked up.
         // So a host that `@connects` doesn't list is never connected to.
-        val response = Net.follow(request, check = { hop ->
+        fun send() = Net.follow(request, check = { hop ->
             reach(hop.url.host)
             runSecrets.check(
                 hop.url.host,
-                listOf(hop.url.toString()) + hop.headers.map { it.second } + if (hop.body != null) listOf(
-                    realBody.orEmpty()
-                ) else emptyList(),
+                listOf(hop.url.toString()) + hop.headers.map { it.second } + if (hop.body != null) inBody else emptyList(),
                 hop.url.isHttps)
         }, credentials = holdsSecret) { hop ->
             val left = ends - System.currentTimeMillis()
             if (left <= 0) throw java.io.InterruptedIOException("timeout")
-            hopClient.newCall(hop).apply { timeout().timeout(left, TimeUnit.MILLISECONDS) }
+            hopClient.newCall(hop).apply {
+                timeout().timeout(left, TimeUnit.MILLISECONDS)
+                if (files) {
+                    calls += this
+                    fileCalls += this
+                    // The run may have ended just before this call was known to [finish].
+                    if (over) cancel()
+                }
+            }
         }
-        return response.use { resp ->
-            mapOf(
-                "status" to resp.code,
-                "ok" to resp.isSuccessful,
-                "body" to resp.peekBody(MAX_BODY).string(),
-                "headers" to resp.headers.associate { (k, v) -> k.lowercase() to v },
-            )
+        try {
+            return send().use { resp ->
+                val saved = if (save != null && resp.isSuccessful) saveBody(resp, save) else null
+                buildMap<String, Any?> {
+                    put("status", resp.code)
+                    put("ok", resp.isSuccessful)
+                    put("body", if (saved == null) resp.peekBody(MAX_BODY).string() else "")
+                    put("headers", resp.headers.associate { (k, v) -> k.lowercase() to v })
+                    saved?.let { (name, size) ->
+                        put("file", name)
+                        put("size", size)
+                    }
+                }
+            }
+        } finally {
+            fileCalls -= calls.toSet()
+        }
+    }
+
+    /** `save` of `http.request`: a file for this run only, or one in its folder. */
+    sealed interface Save {
+        data object ForTheRun : Save
+        data class Named(val name: String) : Save
+    }
+
+    /** A file that a request sends: its [type] by its name or from the site it came from, and whether it is a copy made for this request. */
+    private class Sending(val file: File, val type: String, val copied: Boolean)
+
+    /** What `file` of `http.request` names. A file of the folder is copied first, so its length is known and a redirect can send it again. */
+    private fun sendingOf(name: String): Sending {
+        if (RunFiles.isKept(name)) return keptFile(name).let { Sending(it.file, it.type ?: BYTES, copied = false) }
+        return Sending(fromFolder("http.request's file with a name", name), PluginFiles.typeOf(name), copied = true)
+    }
+
+    /** Saves the body of [resp] as [save] says, as it arrives. Returns what the script calls it, and its size in bytes. */
+    private fun saveBody(resp: okhttp3.Response, save: Save): Pair<String, Long> {
+        val body = resp.body
+        val file = runFiles.receive(body.byteStream(), body.contentLength(), keep = save == Save.ForTheRun, going = ::goesOn)
+        val size = file.length()
+        if (save !is Save.Named) return runFiles.keep(file, body.contentType()?.toString()) to size
+        try {
+            // The permission and the folder as they are now: the download may have taken a while.
+            putInFolder("http.request's save with a name", save.name, file)
+        } finally {
+            file.delete()
+        }
+        return save.name to size
+    }
+
+    // ---- its folder ----------------------------------------------------------------------
+
+    /**
+     * This script's folder ([PluginFolders]), for [call]. Where it can't have it, the run stops with an error that says
+     * why, unless the script catches that and goes on: the permission is off, there is no folder, or it can't be used.
+     * Each call asks again, as any of them may change while the run waits.
+     */
+    private fun folder(call: String): PluginFiles {
+        live()
+        val off = PluginFolders.OFF + "\nAllow them to run it"
+        if (!may(PluginFolders.USES, call)) deny(PluginFolders.USES, off)
+        if (scriptId == null) throw IllegalStateException("$call only works in saved plugins\nThe folder is the plugin's")
+        if (ScriptRepository.get(context).accessOf(scriptId)?.get(PluginFolders.USES) != true) deny(PluginFolders.USES, off)
+        val tree = PluginFolders.of(context, scriptId) ?: deny(PluginFolders.USES, PluginFolders.NONE + "\nPick one on its page")
+        val files = PluginFiles(context, tree)
+        PluginFolders.refusal(context, tree, files)?.let { deny(PluginFolders.USES, PluginFolders.UNUSABLE + "\n" + it) }
+        return files
+    }
+
+    /** [block], with a folder that can't be opened any more as the error that says to pick it again. */
+    private inline fun <T> opened(block: () -> T): T = try {
+        block()
+    } catch (_: PluginFiles.Gone) {
+        deny(PluginFolders.USES, PluginFolders.LOST + "\nPick it again on its page")
+    }
+
+    /** `files.list()`: the files in its folder, by name, with their size in bytes and when they last changed, in seconds. */
+    fun filesList(): List<Map<String, Any?>> {
+        val files = folder("files.list")
+        return opened {
+            files.list().map { f ->
+                buildMap<String, Any?> {
+                    put("name", f.name)
+                    f.size?.let { put("size", it) }
+                    f.changed?.let { put("changed", it / 1000) }
+                }
+            }
+        }
+    }
+
+    /** `files.read(name)`: the text of a file in its folder, up to [PluginFiles.MAX_TEXT]. */
+    fun filesRead(name: String): String {
+        val files = folder("files.read")
+        val bytes = opened {
+            // One byte more than the most, to tell a longer file.
+            files.open(found(files, name)).use { it.readAtMost(PluginFiles.MAX_TEXT.toInt() + 1) }
+        }
+        if (bytes.size > PluginFiles.MAX_TEXT) throw IllegalStateException("$name is over 4 MB\nfiles.read gives at most 4 MB of text")
+        return PluginFiles.textOf(bytes) ?: throw IllegalStateException("$name isn't text\nfiles.read only reads text")
+    }
+
+    /** `files.write(name, text)`: makes a file in its folder with [text] in it, in place of one of that name. */
+    fun filesWrite(name: String, text: String?) {
+        val folder = folder("files.write")
+        if (text == null) throw IllegalArgumentException("files.write expects a name and the text to write")
+        // The folder is yours, and other apps read it, so it must never hold a secret.
+        require(redact(text) == text && redact(name) == name) { "files.write refused the text\nIt contains one of this plugin's secrets" }
+        PluginFiles.nameProblem(name)?.let { throw IllegalArgumentException(it) }
+        val bytes = text.toByteArray()
+        require(bytes.size <= RunFiles.MAX_FILE) { "The file is over 64 MB\nThat is the most a plugin can save or send at once" }
+        effects++
+        opened { plainly { folder.put(name, ::goesOn) { it.write(bytes) } } }
+    }
+
+    /** `files.delete(name)`: deletes a file in its folder. Whether there was one. */
+    fun filesDelete(name: String): Boolean {
+        val files = folder("files.delete")
+        PluginFiles.nameProblem(name)?.let { throw IllegalArgumentException(it) }
+        effects++
+        return opened { files.delete(name) }
+    }
+
+    private fun found(files: PluginFiles, name: String): PluginFiles.Entry {
+        PluginFiles.nameProblem(name)?.let { throw IllegalArgumentException(it) }
+        return files.find(name) ?: throw IllegalStateException("There is no file $name")
+    }
+
+    /** A copy of the file [name] in its folder, for [call], in the run's own files. */
+    private fun fromFolder(call: String, name: String): File {
+        val files = folder(call)
+        return opened { files.open(found(files, name)).use { runFiles.receive(it, going = ::goesOn) } }
+    }
+
+    private fun putInFolder(call: String, name: String, file: File) {
+        val folder = folder(call)
+        effects++
+        opened { plainly { folder.put(name, ::goesOn) { out -> file.inputStream().use { it.copyTo(out) } } } }
+    }
+
+    private inline fun <T> plainly(block: () -> T): T = try {
+        block()
+    } catch (e: PluginFiles.Gone) {
+        throw e
+    } catch (e: java.io.IOException) {
+        throw RunFiles.plain(e)
+    }
+
+    /** The file this run saved with `save = true` and calls [name]. */
+    private fun keptFile(name: String): RunFiles.Saved =
+        runFiles.saved(name) ?: throw IllegalStateException("There is no file $name\nWhat save = true saved is there only in the run that saved it")
+
+    /**
+     * `wallpaper.set(file, opts?)`: sets a picture as the wallpaper ([PluginWallpaper]). [file] is a saved answer's
+     * `file`, or a name in its folder. With its switch off, the run stops with an error that names it.
+     */
+    fun wallpaperSet(file: Any?, opts: Any?) {
+        live()
+        if (!may(PluginWallpaper.USES, "wallpaper.set")) deny(PluginWallpaper.USES, PluginWallpaper.OFF)
+        // The switch as it is now: it may have gone off since the run started.
+        if (scriptId != null && ScriptRepository.get(context).accessOf(scriptId)?.get(PluginWallpaper.USES) != true) deny(PluginWallpaper.USES, PluginWallpaper.OFF)
+        val where = PluginWallpaper.where(opts)
+        val name = file as? String
+            ?: throw IllegalArgumentException("wallpaper.set expects a file\nA saved answer's file, or a name in the plugin's folder")
+        runWidget.goesOn()
+        flush() // show what was logged before the wait
+        val kept = RunFiles.isKept(name)
+        val picture = if (kept) keptFile(name).file else fromFolder("wallpaper.set with a name", name)
+        try {
+            live()
+            PluginWallpaper.set(context, scriptId, picture, where, started = interactive, now = TimeFormats.Now.system(clock24))
+            effects++
+        } finally {
+            if (!kept) picture.delete()
         }
     }
 
     fun httpGet(url: String, headers: Map<*, *>? = null) = httpRequest(url, headers = headers)
 
     /**
-     * `http.request(opts)`: `{ url, method, body, headers, contentType, timeout, auth }`. A body that isn't text is
-     * sent as JSON. `auth = { user, password }` sends HTTP Basic auth ([basicAuth]).
+     * `http.request(opts)`: `{ url, method, body, headers, contentType, timeout, auth, save, file }`. A body that isn't
+     * text is sent as JSON. `auth = { user, password }` sends HTTP Basic auth ([basicAuth]). `save` puts a good answer
+     * in a file ([Save]), and `file` sends one.
      */
     fun httpRequest(opts: Map<*, *>): Map<String, Any?> = httpRequest(
         url = opts["url"]?.toString() ?: throw IllegalArgumentException("url is required"),
@@ -664,6 +883,10 @@ class HostApi(
         headers = opts["headers"] as? Map<*, *>,
         timeoutMs = requestTimeoutMs(opts["timeout"]),
         auth = basicAuth(opts["auth"], opts["headers"] as? Map<*, *>),
+        save = saveOf(opts["save"]),
+        file = opts["file"]?.let {
+            it as? String ?: throw IllegalArgumentException("http.request: file is a saved answer's file, or a name in the plugin's folder")
+        },
     )
 
     fun rssParse(xml: String): Map<String, Any?> = RssParser.parse(xml).toMap()
@@ -1663,6 +1886,29 @@ class HostApi(
          */
         fun termuxTimeoutMs(value: Any?): Long =
             timeoutMs("termux.run", value) ?: com.mtwabpin.kolahal.termux.Termux.PLUGIN_WAIT_MS
+
+        /** The type of a file whose own isn't known. */
+        private const val BYTES = "application/octet-stream"
+
+        /** `http.request`'s `save`: true for this run only, or a name in its folder. Null without one, or with false. */
+        internal fun saveOf(value: Any?): Save? = when (value) {
+            null, false -> null
+            true -> Save.ForTheRun
+            is String -> Save.Named(value)
+            else -> throw IllegalArgumentException("http.request: save is true, or a file name\nWith true, the file is there for this run only")
+        }
+
+        /** Up to [most] bytes of the stream. */
+        private fun java.io.InputStream.readAtMost(most: Int): ByteArray {
+            val out = java.io.ByteArrayOutputStream()
+            val buffer = ByteArray(64 * 1024)
+            while (out.size() < most) {
+                val n = read(buffer, 0, minOf(buffer.size, most - out.size()))
+                if (n < 0) break
+                out.write(buffer, 0, n)
+            }
+            return out.toByteArray()
+        }
 
         /** The `@uses` item of `backup.text`. */
         const val BACKUP = "backup"

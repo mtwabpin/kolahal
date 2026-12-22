@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-27 Fri 23:39]
+// LAST_UPDATED: [2026-12-22 Tue 22:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -24,7 +24,7 @@ class PictureProvider : FileProvider()
 
 /**
  * Where Lab's pictures go: the gallery ([save], in Pictures/Kolahal), a file for sharing ([cache]), and the
- * wallpaper ([cropAndSet], or [setWallpaper] where the phone has no screen of its own for it). No permission is
+ * wallpaper ([cropAndSet], or [com.mtwabpin.kolahal.control.PictureWallpaper] where the phone has no screen of its own for it). No permission is
  * needed for any of them on Android 13, which pictures need. Not on the main thread, but for the intents.
  */
 object PictureFiles {
@@ -100,18 +100,4 @@ object PictureFiles {
     fun cropAndSet(context: Context, uri: Uri): Intent? = runCatching {
         WallpaperManager.getInstance(context).getCropAndSetWallpaperIntent(uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }.getOrNull()
-
-    /** Where [setWallpaper] puts a picture. */
-    enum class Where(val label: String, val flags: Int) {
-        HOME("Home screen", WallpaperManager.FLAG_SYSTEM),
-        LOCK("Lock screen", WallpaperManager.FLAG_LOCK),
-        BOTH("Both", WallpaperManager.FLAG_SYSTEM or WallpaperManager.FLAG_LOCK),
-    }
-
-    /** Sets the picture at [uri] as the wallpaper of [where]. Android can't give the old one back. Whether it was set. */
-    fun setWallpaper(context: Context, uri: Uri, where: Where): Boolean = runCatching {
-        context.contentResolver.openInputStream(uri)?.use { input ->
-            WallpaperManager.getInstance(context).setStream(input, null, true, where.flags) != 0
-        } ?: false
-    }.getOrDefault(false)
 }

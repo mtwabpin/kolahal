@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 18:30]
+// LAST_UPDATED: [2026-12-22 Tue 22:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -119,6 +119,8 @@ object ScriptMeta {
      * - `termux`: termux.run (a command line run in Termux)
      * - `backup`: backup.text (the whole backup, as Export everything writes it, to upload somewhere)
      * - `schedule`: schedule.at, schedule.list and schedule.cancel (the script sets its own next runs, [PlannedRuns])
+     * - `files`: files.*, and a name in http.request's save and file or in wallpaper.set (one folder you pick, [PluginFolders])
+     * - `wallpaper`: wallpaper.set (a picture as the wallpaper, [PluginWallpaper])
      * The user allows each one ([ScriptAccess]).
      *
      * A new name here also needs:
@@ -147,7 +149,9 @@ object ScriptMeta {
         "effects",
         "termux",
         "backup",
-        PlannedRuns.USES
+        PlannedRuns.USES,
+        PluginFolders.USES,
+        PluginWallpaper.USES
     )
 
     /** Known names from every `@uses` line. Unknown names are ignored. */

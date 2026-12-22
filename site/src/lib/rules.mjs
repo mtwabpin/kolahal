@@ -1,4 +1,4 @@
-// Copied from mtwabpin/kolahal-scripts (1.12.0, 12d0be07c93f), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
+// Copied from mtwabpin/kolahal-scripts (1.13.0, 12d0be07c93f), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
 // The rules a Kolahal script (Lua or JavaScript) or shader (AGSL) is checked by, as plain functions of its
 // text: no file system, no compiler, no dependencies. It runs in Node and in a browser.
 //
@@ -23,7 +23,7 @@
 // ---- what Kolahal reads -------------------------------------------------------------------------------
 
 // As Kolahal's ScriptMeta.USES: what `@uses` may name.
-export const USES = ['notifications', 'clipboard', 'apps', 'commands', 'dnd', 'work', 'todos', 'notes', 'reminders', 'calendar', 'feeds', 'usage', 'tty', 'effects', 'termux', 'backup', 'schedule'];
+export const USES = ['notifications', 'clipboard', 'apps', 'commands', 'dnd', 'work', 'todos', 'notes', 'reminders', 'calendar', 'feeds', 'usage', 'tty', 'effects', 'termux', 'backup', 'schedule', 'files', 'wallpaper'];
 // As Kolahal's ScriptMeta.EVENTS: what `@on` may name.
 export const EVENTS = ['unlock', 'charger', 'unplug', 'wifi', 'offline', 'notification', 'boot', 'headset'];
 // As Kolahal's ScriptCheck.DIRECTIVES: every `@` line a script's header may have, in its order.
@@ -51,6 +51,8 @@ export const NEEDS = [
   ['termux', /(?<![.\w])termux\s*\.\s*run\b/],
   ['backup', /(?<![.\w])backup\s*\.\s*text\b/],
   ['schedule', /(?<![.\w])schedule\s*\.\s*(at|list|cancel)\b/],
+  ['files', /(?<![.\w])files\s*\.\s*(list|read|write|delete)\b/],
+  ['wallpaper', /(?<![.\w])wallpaper\s*\.\s*set\b/],
 ];
 // As Kolahal's ScriptAccess.label: what the access switches are called.
 export const ACCESS_LABELS = {
@@ -58,7 +60,7 @@ export const ACCESS_LABELS = {
   commands: 'Run commands', dnd: 'Do Not Disturb', work: 'Work profile', todos: 'Your to-dos', notes: 'Your notes',
   reminders: 'Your reminders', calendar: 'Your calendar', feeds: 'Your feeds', usage: 'Your app usage',
   tty: 'Full screen', effects: 'Effects', termux: 'Run commands in Termux', backup: 'Your full backup',
-  schedule: 'Choose when it runs',
+  schedule: 'Choose when it runs', files: 'A folder for its files', wallpaper: 'Change your wallpaper',
 };
 // As Kolahal's WidgetKind.forScripts, in its order, and WidgetSize.
 export const WIDGET_KINDS = ['stat', 'text', 'list', 'progress', 'chart', 'countdown', 'buttons', 'toggles', 'clock', 'agenda', 'image', 'versus', 'sky',
@@ -188,6 +190,9 @@ const SINCE = {
   listEmptyDetail: '1.11.0', // a list's emptyDetail, LIST_FIELDS_EMPTY_DETAIL: an older Kolahal refuses the field
   backup: '1.12.0', // @uses backup, backup.text
   schedule: '1.12.0', // @uses schedule, schedule.at, schedule.list, schedule.cancel
+  files: '1.13.0', // @uses files, files.list, files.read, files.write, files.delete
+  wallpaper: '1.13.0', // @uses wallpaper, wallpaper.set
+  requestFiles: '1.13.0', // http.request's save and file: an older Kolahal leaves them out
   requestAuth: '1.12.0', // http.request's auth: an older Kolahal sends the request without it
   widgetKinds: '1.12.0', // the widget kinds of KINDS_NEW, and a countdown's since
 };
@@ -698,6 +703,9 @@ function editorIssues(code, lang, api) {
     const hit = call.exec(body);
     if (hit) add(lineAt(body, hit.index), `${hit[0].replace(/\s/g, '')} needs a \`${comment} @uses ${use}\` line`);
   }
+  if (!uses.includes('files')) {
+    for (const [index, what] of namedFiles(code, lang)) add(lineAt(code, index), `${what} needs a \`${comment} @uses files\` line`);
+  }
 
   if (api) {
     const names = new Set(api.names);
@@ -796,12 +804,38 @@ function stringsOf(body) {
   return out;
 }
 
+/** Where a call gives a field a value: `name = …` in Lua, `name: …` in JavaScript. */
+const givesField = (name) => new RegExp(`(?<![.\\w$])["']?${name}["']?\\s*[:=](?!=)\\s*`);
+
+/**
+ * Where [code] names a file of the plugin's folder outside `files`, which needs `@uses files` too, as [index, what]
+ * pairs: `http.request` with a `save` or `file` that is a text, and `wallpaper.set` with a text. `save = true` and an
+ * answer's own `file` need no folder. A name in a variable can't be told from those, so Kolahal says it in the run.
+ */
+function namedFiles(code, lang) {
+  const out = [];
+  const body = bodyOf(code, lang);
+  // Offsets in [body] aren't [code]'s: a comment line is empty there. Its lines are the same.
+  const at = (index) => linesOf(code).slice(0, lineAt(body, index) - 1).reduce((n, line) => n + line.length + 1, 0);
+  for (const { index, text } of callArguments(body, /(?<![.\w])http\s*\.\s*request\s*[({]/g)) {
+    const own = ownFields(text);
+    for (const name of ['save', 'file']) {
+      const field = givesField(name).exec(own);
+      if (field && /["'`]/.test(own[field.index + field[0].length] ?? '')) out.push([at(index), `http.request's ${name} with a name`]);
+    }
+  }
+  const set = /(?<![.\w])wallpaper\s*\.\s*set\s*\(\s*["'`]/.exec(body);
+  if (set) out.push([at(set.index), 'wallpaper.set with a name']);
+  return out;
+}
+
 /**
  * Features that an older Kolahal fails at without saying why, checked for the phone as for the library: each
  * needs a `@requires` of the Kolahal it came in.
  * - `http.request` with a `timeout` (0.5.23, up to 60 seconds): an older one stops a request after 30
  *   seconds all the same.
  * - `http.request` with `auth` (1.12.0): an older one leaves it out and sends the request without a sign-in.
+ * - `http.request` with `save` or `file` (1.13.0): an older one leaves them out, so nothing is saved or sent.
  * - `form.error` (0.5.33): an older one has no `form`.
  * - A `form` (0.5.33) in a script that calls `widget.show` or gives a log line `actions`, and a `menu` or a
  *   card's `button` (0.5.33) in one that calls `widget.show`: an older one has none of them. Each is found
@@ -824,6 +858,14 @@ function olderKolahalIssues(code, lang) {
     .find(({ text }) => /(?<![.\w$])["']?auth["']?\s*[:=](?!=)/.test(text) || (lang === 'js' && /[{,]\s*auth\s*[,}]/.test(text)));
   if (auth && !since(SINCE.requestAuth)) {
     out.push(issue(lineAt(body, auth.index), `http.request's auth needs \`${comment} @requires ${SINCE.requestAuth}\` or newer\nAn older Kolahal sends the request without it`, 'kolahal'));
+  }
+  for (const name of ['save', 'file']) {
+    const hit = requests.map(({ index, text }) => ({ index, text: ownFields(text) }))
+      .find(({ text }) => givesField(name).test(text) || (lang === 'js' && new RegExp(`[{,]\\s*${name}\\s*[,}]`).test(text)));
+    if (hit && !since(SINCE.requestFiles)) {
+      const hint = name === 'save' ? 'An older Kolahal doesn\'t save the answer' : 'An older Kolahal sends the request without the file';
+      out.push(issue(lineAt(body, hit.index), `http.request's ${name} needs \`${comment} @requires ${SINCE.requestFiles}\` or newer\n${hint}`, 'kolahal'));
+    }
   }
   if (!since(SINCE.forms)) {
     const needs = (index, what, hint) =>
@@ -979,6 +1021,8 @@ function libraryIssues(name, code, lang) {
   if (uses.includes('termux')) needs(lineOf(code, 'uses'), 'It uses termux', SINCE.termux);
   if (uses.includes('backup')) needs(lineOf(code, 'uses'), 'It uses backup', SINCE.backup);
   if (uses.includes('schedule')) needs(lineOf(code, 'uses'), 'It uses schedule', SINCE.schedule);
+  if (uses.includes('files')) needs(lineOf(code, 'uses'), 'It uses files', SINCE.files);
+  if (uses.includes('wallpaper')) needs(lineOf(code, 'uses'), 'It uses wallpaper', SINCE.wallpaper);
   if (uses.includes('effects') || has(code, 'gives')) {
     needs(lineOf(code, uses.includes('effects') ? 'uses' : 'gives'), 'It uses effects or @gives', SINCE.screen);
   }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 19:11]
+// LAST_UPDATED: [2026-12-22 Tue 22:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -30,8 +30,17 @@ class ScriptFolder(private val context: Context) {
         context.contentResolver.takePersistableUriPermission(tree, flags)
         val old = uri
         prefs.edit { putString(KEY_URI, tree.toString()).remove(KEY_EXPORTED) }
+        PluginFolders.noteOwn(context)
         // Release the previous folder's grant, unless backups also go there.
         old?.takeIf { it != tree }?.let { Files.releaseFolder(context, it) }
+    }
+
+    /** Forgets the folder, and releases its grant unless something else uses it. The files stay. Without a folder, nothing happens. */
+    fun clearFolder() {
+        val old = uri ?: return
+        prefs.edit { remove(KEY_URI).remove(KEY_EXPORTED) }
+        Files.releaseFolder(context, old)
+        PluginFolders.noteOwn(context)
     }
 
     private fun folder(): DocumentFile {
@@ -229,7 +238,7 @@ class ScriptFolder(private val context: Context) {
             )
         }.getOrNull() // size-capped, like single-file import
 
-    private companion object {
+    internal companion object {
         const val KEY_URI = "uri"
 
         /** The files this phone's last export wrote. */

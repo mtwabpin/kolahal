@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 18:30]
+// LAST_UPDATED: [2026-12-22 Tue 22:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -12,7 +12,7 @@ import com.mtwabpin.kolahal.widgets.WidgetSize
 /**
  * What the editor points out when you save a script. It reads only the script's text and finds:
  * - a name the API doesn't have (`http.gte`),
- * - a call that needs a `@uses` line the script lacks,
+ * - a call that needs a `@uses` line the script lacks, and a file it names outside `files` ([namedFiles]),
  * - `@` lines Kolahal doesn't know or can't read (`@evrey 1h`, `@at 25:00`, `@on unlok`,
  *   `@on notification com.example/chat`, `@widget graph`, `@icon sunn`, `@connects https://x.com/`).
  * These are hints, not errors. The script is saved either way.
@@ -89,7 +89,51 @@ object ScriptCheck {
         "termux" to Regex("""(?<![.\w])termux\s*\.\s*run\b"""),
         "backup" to Regex("""(?<![.\w])backup\s*\.\s*text\b"""),
         PlannedRuns.USES to Regex("""(?<![.\w])schedule\s*\.\s*(at|list|cancel)\b"""),
+        PluginFolders.USES to Regex("""(?<![.\w])files\s*\.\s*(list|read|write|delete)\b"""),
+        PluginWallpaper.USES to Regex("""(?<![.\w])wallpaper\s*\.\s*set\b"""),
     )
+
+    private val request = Regex("""(?<![.\w])http\s*\.\s*request\s*[({]""")
+    private val tableInCall = Regex("""^\(\s*\{""")
+    private val setWallpaper = Regex("""(?<![.\w])wallpaper\s*\.\s*set\b""")
+    private val firstIsText = Regex("""^\s*\(?\s*["'`]""")
+
+    /** `save = "` or `file: "` in the options of `http.request`. The first group is the sign between the two. */
+    private val namesFile = listOf("save", "file").associateWith { Regex("""(?<![.\w$])["']?$it["']?\s*([:=])(?!=)\s*["'`]""") }
+
+    /**
+     * Where [code] names a file of the plugin's folder outside `files`, which needs `@uses files` too: `http.request`
+     * with a `save` or `file` that is a text, and `wallpaper.set` with one. `save = true` and an answer's own `file`
+     * need no folder. A name in a variable can't be told from those, so the run says it. [body] is [codeOnly]'s, whose
+     * offsets are [code]'s. kolahal-scripts' tools/rules.mjs says the same.
+     */
+    private fun namedFiles(code: String, body: String): List<Pair<Int, String>> {
+        val out = ArrayList<Pair<Int, String>>()
+        for (call in request.findAll(body)) {
+            val start = call.range.last
+            // The options are one bracket deep in `http.request{ … }`, and two in `http.request({ … })`. What is
+            // deeper is another table's, such as the fields of `headers`.
+            val own = if (tableInCall.containsMatchIn(body.substring(start))) 2 else 1
+            val options = StringBuilder()
+            var depth = 0
+            for (k in start until body.length) {
+                when (body[k]) {
+                    '(', '{', '[' -> depth++
+                    ')', '}', ']' -> depth--
+                }
+                options.append(if (depth <= own) code[k] else ' ')
+                if (depth == 0) break
+            }
+            for ((name, field) in namesFile) {
+                // The sign must be code: one inside a string or a comment is blank in [body].
+                val hit = field.findAll(options).any { m -> m.groups[1]?.let { body[start + it.range.first] != ' ' } == true }
+                if (hit) out += call.range.first to "http.request's $name with a name"
+            }
+        }
+        setWallpaper.findAll(body).firstOrNull { firstIsText.containsMatchIn(code.substring(it.range.last + 1)) }
+            ?.let { out += it.range.first to "wallpaper.set with a name" }
+        return out
+    }
 
     /** The `@` lines a script with a screen of its own can't have ([ScriptMeta.isScreen]). */
     internal val SCREEN_REFUSES = setOf("every", "at", "on", "widget")
@@ -190,6 +234,10 @@ object ScriptCheck {
                 lineOf(hit.range.first),
                 "${hit.value.replace(Regex("\\s"), "")} needs a `$comment @uses $use` line"
             )
+        }
+
+        if (PluginFolders.USES !in uses) for ((offset, what) in namedFiles(code, body)) {
+            out += Issue(lineOf(offset), "$what needs a `$comment @uses ${PluginFolders.USES}` line")
         }
 
         val docs = ApiDocs.all.filter { lang in it.langs }

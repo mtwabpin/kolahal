@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 11:07]
+// LAST_UPDATED: [2026-12-22 Tue 22:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -15,6 +15,7 @@ import com.mtwabpin.kolahal.productivity.NoteStore
 import com.mtwabpin.kolahal.productivity.TodoStore
 import com.mtwabpin.kolahal.terminal.GuiScreens
 import com.mtwabpin.kolahal.terminal.GuiWindow
+import com.mtwabpin.kolahal.terminal.PluginSheetRequest
 import com.mtwabpin.kolahal.terminal.Screen
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -242,6 +243,28 @@ class GuiCommandTest {
         assertTrue(lines.toString(), commands.run("notes").any { it.endsWith(". guitest one") })
         assertEquals(emptyList<Screen>(), opened)
         assertEquals(emptyList<GuiWindow>(), windows)
+    }
+
+    /** `gui plugins <name>` opens the plugins screen with that plugin's sheet; a name that isn't there says so, and nothing opens. */
+    @Test
+    fun guiPluginsWithANameOpensItsSheet() {
+        val scripts = com.mtwabpin.kolahal.data.ScriptRepository.get(context)
+        val s = scripts.create("guitest-sheet", com.mtwabpin.kolahal.data.ScriptLang.LUA, "return 1", enabled = false)
+        try {
+            assertEquals(emptyList<String>(), commands.run("gui plugins guitest-sheet"))
+            assertEquals(s.id, PluginSheetRequest.plugin.value)
+            assertEquals(listOf(Screen.SCRIPTS), opened)
+            PluginSheetRequest.take()
+            assertEquals(
+                listOf("No plugin named 'guitest-none'\n'plugin ls' lists them"),
+                commands.run("gui plugins guitest-none")
+            )
+            assertEquals(null, PluginSheetRequest.plugin.value)
+            assertEquals(listOf(Screen.SCRIPTS), opened)
+        } finally {
+            PluginSheetRequest.take()
+            scripts.delete(s.id)
+        }
     }
 
     /** `todo` lists in the log as before and adds as before; the screen opens only by `gui todo`. */

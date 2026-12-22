@@ -1295,6 +1295,15 @@ what it's about, long after the command that wrote it has finished.
    minute at most. =HostApi= keeps the run's clock (a =sleep= or a request never waits past it) and
    refuses side effects once the run is over; in JavaScript, =guard.js= (=JsEngine.GUARD=) hands
    every host function a checked copy of its arguments.
+   - Each script can have a folder for its files (=@uses files=). [[src:script/PluginFolders.kt::object PluginFolders][PluginFolders]] keeps it by the
+     script's id in =kolahal.db=, as =:script= doesn't see changes of a preferences file, and
+     [[src:script/PluginFiles.kt::class PluginFiles][PluginFiles]] reads and writes in it. A name is looked up among the folder's files, never made into
+     an address. =Files.releaseFolder= knows every user of a picked folder, as they share one grant.
+   - =http.request= with =save= or =file= streams through [[src:script/RunFiles.kt::class RunFiles][RunFiles]]: the run's own folder in the cache,
+     which goes at =HostApi.finish()=. A killed process leaves it behind, so the next run or start of
+     the app clears it (=RunFiles.clean=).
+   - =wallpaper.set= goes to [[src:script/PluginWallpaper.kt::object PluginWallpaper][PluginWallpaper]], which reads the picture's size before it decodes any of it
+     and keeps the 15 minutes between changes of runs nobody started.
 4. The script calls =log("...")=. [[src:script/HostApi.kt::fun log(raw: String][HostApi.log()]] masks secrets and checks links, and hands the line to
    the run's =RunLog=, which writes the run's lines to the log in batches of about 300 ms.
 5. This =LogRepository= instance lives in =:script=, so =changed()= broadcasts

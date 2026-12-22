@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 22:25]
+// LAST_UPDATED: [2026-12-22 Tue 22:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -228,8 +228,11 @@ object ApiDocs {
         f("body", "Text is sent as it is, a table or an object as JSON"),
         f("contentType", "The type of the body, in place of text or JSON"),
         f("headers", "Headers to send, by name"),
-        f("timeout", "How many seconds to wait for the answer, 1 to ${HostApi.MAX_REQUEST_TIMEOUT_S}"),
+        f("timeout", "How many seconds to wait for the answer, 1 to ${HostApi.MAX_REQUEST_TIMEOUT_S}. Without it, 30; with save or file, what is left of the run"),
         f("auth", "{ user, password }: HTTP Basic auth. Either may be what secrets.get gives. Not with an Authorization header, and no colon (:) in user"),
+        f("save", "Puts the answer in a file, up to 64 MB: true for one of this run only, or a name such as \"photo.jpg\" in the plugin's folder (needs @uses files). An answer that isn't ok isn't saved"),
+        f("file", "Sends a file as the body: a saved answer's file, or a name in the plugin's folder (needs @uses files). Not with body. Its type is from its name, unless contentType says it"),
+        f("response.file, response.size", "With save: the file, for wallpaper.set or another request, and its size in bytes. body is empty then"),
     )
 
     private val FEED_FIELDS = listOf(
@@ -594,14 +597,14 @@ object ApiDocs {
         ),
         ApiDoc(
             "http.request",
-            "http.request{ url, method, body, contentType, headers, timeout, auth } -> response",
+            "http.request{ url, method, body, contentType, headers, timeout, auth, save, file } -> response",
             REQUEST,
             LUA,
             fields = REQUEST_FIELDS,
         ),
         ApiDoc(
             "http.request",
-            "await http.request({ url, method, body, contentType, headers, timeout, auth }) -> response",
+            "await http.request({ url, method, body, contentType, headers, timeout, auth, save, file }) -> response",
             REQUEST,
             JS,
             fields = REQUEST_FIELDS,
@@ -943,6 +946,48 @@ object ApiDocs {
             "schedule.cancel(id?) -> bool",
             "Cancel waiting runs of this plugin. true when there was one (needs @uses schedule)",
             fields = listOf(f("id", "The run to cancel. Without it, all of them")),
+        ),
+
+        ApiDoc("files", "files", "Files in the folder you picked for this plugin: list, read, write, delete", kind = NS),
+        ApiDoc(
+            "files.list",
+            "files.list() -> { { name, size, changed } }",
+            "The files in the plugin's folder, by name, without folders inside it. It stops the run when the switch is off or no folder is picked (needs @uses files)",
+            fields = listOf(
+                ApiDoc.Field("name", "The file's name, for the other calls"),
+                ApiDoc.Field("size", "Its size in bytes"),
+                ApiDoc.Field("changed", "When it last changed, in seconds"),
+            )
+        ),
+        ApiDoc(
+            "files.read",
+            "files.read(name) -> string",
+            "The text of a file in the plugin's folder, up to 4 MB. A file that isn't there, or isn't text, is an error (needs @uses files)"
+        ),
+        ApiDoc(
+            "files.write",
+            "files.write(name, text)",
+            "Write a text file in the plugin's folder, in place of one with the same name (needs @uses files)",
+            fields = listOf(
+                ApiDoc.Field("name", "Up to ${PluginFiles.MAX_NAME} characters: no folder, no dot at the start, and none of / \\ : * ? \" < > |"),
+                ApiDoc.Field("text", "What the file holds. Never one of the plugin's secrets"),
+            )
+        ),
+        ApiDoc(
+            "files.delete",
+            "files.delete(name) -> bool",
+            "Delete a file in the plugin's folder; true when there was one (needs @uses files)"
+        ),
+
+        ApiDoc("wallpaper", "wallpaper", "The phone's wallpaper: set", kind = NS),
+        ApiDoc(
+            "wallpaper.set",
+            "wallpaper.set(file, { where }?)",
+            "Set a picture as the wallpaper. Android can't undo it. A run you didn't start can do it once every 15 minutes. It stops the run when the switch is off (needs @uses wallpaper)",
+            fields = listOf(
+                ApiDoc.Field("file", "The file of an answer saved with http.request, or a name in the plugin's folder (needs @uses files)"),
+                ApiDoc.Field("where", "\"lock\" (the lock screen, also without it), \"home\" or \"both\""),
+            )
         ),
 
         ApiDoc("web", "web", "Web links: open", kind = NS),

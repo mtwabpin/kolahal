@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:53]
+// LAST_UPDATED: [2026-12-22 Tue 22:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -7,7 +7,9 @@ import android.content.Context
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import androidx.core.database.sqlite.transaction
+import com.mtwabpin.kolahal.script.PluginFolders
 import com.mtwabpin.kolahal.script.PluginParts
+import com.mtwabpin.kolahal.script.PluginWallpaper
 import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptCatalog
 import com.mtwabpin.kolahal.script.ScriptLibrary
@@ -169,7 +171,8 @@ class ScriptRepository private constructor(private val context: Context) {
     /**
      * Saves new code for a script.
      * - [byUser] (typed in the editor): for a switched-on script, what the code newly declares with
-     *   `@uses` is allowed, because you wrote it. What an update left for you to decide stays undecided.
+     *   `@uses` is allowed, because you wrote it, but for its files, which need a folder first
+     *   ([ScriptAccess.needsFolder]). What an update left for you to decide stays undecided.
      * - Code from elsewhere (a library or shared-script update): what it newly declares stays off,
      *   `@on` events included, and a line offers to allow it. Its widgets' content is marked
      *   outdated ([WidgetStates.markOutdated]), so the page runs the new code when it next shows them.
@@ -180,6 +183,7 @@ class ScriptRepository private constructor(private val context: Context) {
      *   it is your choice of where its line shows, not something the code may do.
      * - Its place on the widgets page ([ScriptAccess.WIDGET]) stays in the same way: the placed list decides it.
      *   Code that gains a `@widget` line while a widget of its name waits on the page has it on at once.
+     * - Code that no longer declares `files` gives its folder up ([PluginFolders]).
      * - Its service lines (`@connects`, `@service`, `@terms`, `@content`): yours count as read. Code from
      *   elsewhere that changes them, in a switched-on script you haven't read them for, switches it off,
      *   and a line offers to read About this service and turn it on ([ServiceNotice.due]). Code that
@@ -203,7 +207,7 @@ class ScriptRepository private constructor(private val context: Context) {
                 ScriptMeta.events(code) - ScriptMeta.events(kept.code).toSet() - kept.access.keys
             val newInternet = newInternet(kept, code)
             val access = when {
-                byUser -> if (kept.enabled) kept.access + newUses.associateWith { true } else kept.access
+                byUser -> if (kept.enabled) kept.access + newUses.filterNot(ScriptAccess::needsFolder).associateWith { true } else kept.access
                 else -> kept.access + (newEvents + newInternet).associateWith { false }
             } + placed
             put("code", code)
@@ -252,6 +256,7 @@ class ScriptRepository private constructor(private val context: Context) {
         // next time it shows them, as for content that is old.
         if (!byUser && WidgetStates.outdatedBy(s.code, code)) WidgetStates.markOutdated(context, s.name)
         forgetRemovedSecrets(s.name, code)
+        forgetFolderUnlessUsed(id, code)
         if (!byUser && s.enabled) ScriptAccess.askToAllow(context, s.name, asks, "now requests")
     }
 
@@ -298,6 +303,11 @@ class ScriptRepository private constructor(private val context: Context) {
         SecretStore(context).forgetUndeclared(script, ScriptMeta.secrets(code).map { it.name })
     }
 
+    /** Gives up the folder of the plugin [id] when its [code] doesn't declare `files`: nothing could use it. */
+    private fun forgetFolderUnlessUsed(id: Long, code: String) {
+        if (PluginFolders.USES !in ScriptMeta.uses(code)) PluginFolders.clear(context, id)
+    }
+
     /**
      * Code from a file, a folder or a backup replaces an existing script's code.
      * - The script is switched off.
@@ -307,6 +317,7 @@ class ScriptRepository private constructor(private val context: Context) {
      * - Internet that it didn't use before starts off.
      * - Its secret values ([com.mtwabpin.kolahal.script.SecretStore]) stay for the sites they were set
      *   for, except for `@secret` lines it no longer has.
+     * - Its folder ([PluginFolders]) stays while it declares `files`, for when you allow that again.
      */
     fun replaceCode(id: Long, code: String) {
         val placed = placedAccess(byId(id)?.name ?: return, code)
@@ -325,6 +336,7 @@ class ScriptRepository private constructor(private val context: Context) {
         setInterval(id, ScriptMeta.intervalAfter(s.code, code, s.intervalMin))
         setAtTimes(id, ScriptMeta.timesAfter(s.code, code, s.atTimes))
         forgetRemovedSecrets(s.name, code)
+        forgetFolderUnlessUsed(id, code)
         StatusLines.clear(context, s.name)
         ShaderValues.forget(context, s.name)
         // What its widgets showed came from the old code. They stay placed, and say the script is off.
@@ -368,15 +380,17 @@ class ScriptRepository private constructor(private val context: Context) {
      * a reset uses it, so the copy is exactly as it was: on again when the update switched it off
      * ([saveCode]). Its timers and options were never changed. Its place on the widgets page stays
      * as it is now: the placed list decides it, and the widget may have been placed or removed since
-     * [before] was read.
+     * [before] was read. Its files stay allowed only if it still has its folder ([PluginFolders]).
      */
     fun putBack(before: Script) {
+        val access = if (PluginFolders.of(context, before.id) != null) before.access
+        else before.access.filterNot { (item, on) -> on && item == PluginFolders.USES }
         change(before.id) { now ->
             put("code", before.code)
             put("enabled", if (before.enabled) 1 else 0)
             put(
                 "access",
-                ScriptAccess.encode(ScriptAccess.keepingWidget(before.access, now.access))
+                ScriptAccess.encode(ScriptAccess.keepingWidget(access, now.access))
             )
             if (before.changedAt == null) putNull("changed_at") else put(
                 "changed_at",
@@ -437,10 +451,12 @@ class ScriptRepository private constructor(private val context: Context) {
      *   at the same time are both kept.
      * - [ScriptAccess.WIDGET] is not switched here, and a call for it changes nothing: the placed
      *   list sets it ([setWidgetPlaced]).
+     * - Its files switched off give up its folder ([PluginFolders]). The files in it stay.
      */
     fun setAccess(id: Long, item: String, allowed: Boolean) {
         if (item == ScriptAccess.WIDGET) return
         change(id) { s -> put("access", ScriptAccess.encode(s.access + (item to allowed))) }
+        if (item == PluginFolders.USES && !allowed) PluginFolders.clear(context, id)
     }
 
     /** The rows that say which widgets of each name are on the page ([Stores.WIDGET_PLACED]). */
@@ -685,6 +701,9 @@ class ScriptRepository private constructor(private val context: Context) {
         }
         db.writableDatabase.delete("scripts", "id = ?", arrayOf(id.toString()))
         db.writableDatabase.delete("kv", "scope = ?", arrayOf(scopeOf(id)))
+        // By its id, which the next plugin may get. After its row is gone, so no run of it finds them again.
+        PluginFolders.clear(context, id)
+        PluginWallpaper.forget(context, id)
         version.incrementAndGet()
     }
 

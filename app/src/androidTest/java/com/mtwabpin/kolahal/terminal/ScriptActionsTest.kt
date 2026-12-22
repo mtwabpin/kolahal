@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:50]
+// LAST_UPDATED: [2026-12-22 Tue 22:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -20,6 +20,7 @@ import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.data.Stores
 import com.mtwabpin.kolahal.data.StyledText
+import com.mtwabpin.kolahal.script.PluginFolders
 import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptCatalog
 import com.mtwabpin.kolahal.script.ScriptLibrary
@@ -135,6 +136,47 @@ class ScriptActionsTest {
         assertFalse(on.grants.allows("clipboard"))
         assertTrue(on.grants.allows("apps"))
         assertTrue(on.grants.undecided.isEmpty())
+    }
+
+    /**
+     * Files turned on as a plugin is switched on wait for a folder: the picker opens for that plugin, and the
+     * switch stays off when it is closed without one, or when the folder is refused, which says why.
+     */
+    @Test
+    fun filesWaitForAFolder() {
+        val s = create("sa-one", "-- @uses files, clipboard\nreturn 1", enabled = false)
+        actions.enableScript(s, mapOf("files" to true, "clipboard" to true))
+        assertEquals(listOf<UiEvent>(UiEvent.PickPluginFolder(s.id)), host.events.toList())
+        assertTrue(now(s).enabled)
+        assertTrue(now(s).grants.allows("clipboard"))
+        assertFalse(now(s).grants.allows("files"))
+
+        actions.onPluginFolderPicked(s.id, null)
+        assertTrue(host.notices.isEmpty())
+        assertFalse(now(s).grants.allows("files"))
+
+        actions.onPluginFolderPicked(s.id, Uri.parse("content://com.mtwabpin.kolahal.gone/tree/files"))
+        val refused = host.notices.last()
+        assertTrue(refused.error)
+        assertEquals(actions.folderRefused, refused.text)
+        assertFalse(now(s).grants.allows("files"))
+        assertEquals(null, PluginFolders.of(context, s.id))
+
+        // The switch asks again.
+        actions.setScriptAccess(now(s), "files", true)
+        assertEquals(2, host.events.count { it == UiEvent.PickPluginFolder(s.id) })
+        assertFalse(now(s).grants.allows("files"))
+    }
+
+    /** Files left off ask for no folder, and switching a plugin on never allows them by itself. */
+    @Test
+    fun filesAreNeverAllowedByThemselves() {
+        actions.enableScript(create("sa-one", "-- @uses files\nreturn 1", enabled = false), mapOf("files" to false))
+        val s = create("sa-two", "-- @uses files\nreturn 1", enabled = false)
+        actions.setScriptEnabled(s, true)
+        assertTrue(now(s).enabled)
+        assertFalse(now(s).grants.allows("files"))
+        assertTrue(host.events.isEmpty())
     }
 
     /** Pinning is a switch of its own, off until you pin; unpinned, the line stays, for its card and `status`. */

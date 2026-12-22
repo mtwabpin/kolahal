@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 14:39]
+// LAST_UPDATED: [2026-12-22 Tue 22:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -607,6 +607,7 @@ object CommandCatalog {
                 "gui alias" to "your aliases, to add and edit",
                 "gui agenda" to "your calendar's next 14 days, a tap opens an event",
                 "gui plugins" to "the Plugin manager, the same as plugins",
+                "gui plugins <name>" to "that plugin's sheet: its access, timers and options",
             ),
             sensitive = true,
         ),

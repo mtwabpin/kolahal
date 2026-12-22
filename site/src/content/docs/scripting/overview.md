@@ -725,7 +725,8 @@ Plugins run in a separate `:script` process. If an engine crashes, the home scre
 
 Some things need permission. A plugin can use your notifications, the clipboard, the list of your
 apps, running commands, Do Not Disturb, your own lists (todos, notes, reminders, the calendar,
-feeds), your app usage, a full-screen screen, Termux, your full backup, choosing when it runs and the work profile only if it asks for them with a
+feeds), your app usage, a full-screen screen, Termux, your full backup, choosing when it runs, a folder for its files,
+your wallpaper and the work profile only if it asks for them with a
 `@uses` line at the top:
 
 ```lua
@@ -750,6 +751,8 @@ feeds), your app usage, a full-screen screen, Termux, your full backup, choosing
 | `termux` | [`termux.run`](/scripting/api/#termux): a command line run in [Termux](/guides/termux/), with what it prints. Its switch is **Run commands in Termux**, and Kolahal also needs Termux's permission |
 | `backup` | [`backup.text`](/scripting/api/#backuptext): your whole backup as JSON, what Export everything saves, to upload somewhere. Its switch is **Your full backup** |
 | `schedule` | [`schedule.at`, `schedule.list` and `schedule.cancel`](/scripting/api/#schedule): setting its own next runs, such as 10 minutes before a match. Its switch is **Choose when it runs** |
+| `files` | [`files.list`, `files.read`, `files.write` and `files.delete`](/scripting/api/#files), and a file name in [`http.request`](/scripting/api/#save-an-answer-send-a-file) or `wallpaper.set`: files in one folder you pick. Its switch is **A folder for its files** |
+| `wallpaper` | [`wallpaper.set`](/scripting/api/#wallpapersetfile-opts): setting a picture as the wallpaper of the home screen, the lock screen or both. Its switch is **Change your wallpaper** |
 | `work` | [`device.work` and `device.setWork`](/scripting/api/#devicework--devicesetworkon): reading, pausing and resuming the work profile |
 
 - If a plugin calls one of these without its `@uses` line, it stops with an error. The error says
@@ -808,7 +811,7 @@ When a switch is off, a call returns nothing if that is a valid result. Otherwis
 | Internet | stops at its first `http`, `rss`, `termux.run` or `web.open` call, with a line you can tap to allow it again. Its lines have no links or pictures. |
 | Pinned at the top | is off until you pin it. Its `status()` line shows only on its card and in `status`, not at the top of home. |
 | Post notifications | runs as before. `notify()` returns false. |
-| An `@uses` item | gets nothing. `apps.list()`, `notifications.recent()` and the calls for [your lists](/scripting/api/#your-lists) return empty lists, `clipboard.get()` returns nil, `clipboard.set()` does nothing, and `launcher.run`, `todos.setDone` and `schedule.cancel` return false. `schedule.list()` returns an empty list, and the runs the plugin set are cancelled. `backup.text`, `schedule.at`, `termux.run` and `tty.screen` stop the plugin, with a line you can tap to allow it again. |
+| An `@uses` item | gets nothing. `apps.list()`, `notifications.recent()` and the calls for [your lists](/scripting/api/#your-lists) return empty lists, `clipboard.get()` returns nil, `clipboard.set()` does nothing, and `launcher.run`, `todos.setDone` and `schedule.cancel` return false. `schedule.list()` returns an empty list, and the runs the plugin set are cancelled. `backup.text`, `schedule.at`, `termux.run`, `tty.screen`, `wallpaper.set` and the calls for [files](/scripting/api/#files) stop the plugin, with a line you can tap to allow it again. Switching **A folder for its files** off also gives the folder up, and the files in it stay. |
 | An `@on` event | doesn't run on that event. |
 
 - A plugin's [widget](#widgets) has no access switch. Placing the widget on the widgets page turns it on,
@@ -826,6 +829,8 @@ Imported plugins and updates:
 - When you switch a plugin on in the plugin manager, it lists everything the plugin declares with
   `@uses`, all on. You can switch off what you don't want first.
 - `plugin on <name>` allows everything and lists it.
+- **A folder for its files** is allowed only together with a folder: turn on its switch on the plugin's sheet
+  and pick one.
 - If you turn a plugin on another way (you give it a timer, or you import one that was on), it
   doesn't get what it asks for. A line in the log lets you allow it.
 - If an update from the library or Get more plugins declares something new, or runs on a new event,
@@ -863,7 +868,7 @@ access switches, and names what it can read:
 - A plugin that runs commands in Termux can send what it reads to any site, whatever its
   `@connects` lines list.
 
-Running commands, Do Not Disturb, a full-screen screen, effects, events, choosing when it runs, pinning, widgets and
+Running commands, Do Not Disturb, a full-screen screen, effects, events, choosing when it runs, changing your wallpaper, pinning, widgets and
 posting notifications don't count: they read nothing about you. `launcher.run` returns only true or
 false, never what a command shows.
 

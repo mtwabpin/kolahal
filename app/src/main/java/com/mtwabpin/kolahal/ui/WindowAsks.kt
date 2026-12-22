@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:46]
+// LAST_UPDATED: [2026-12-22 Tue 22:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -58,6 +58,28 @@ class WindowAsks(
     private val pickBackupFolder =
         activity.registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { vm().backupActions.onBackupFolderPicked(it) }
 
+    /**
+     * The plugin, by its id, that the open folder picker is for. This window's own, and in its saved state
+     * ([start]): the answer reaches the plugin that asked, also when Android stopped the process meanwhile.
+     */
+    private var folderFor: Long? = null
+
+    private val pickPluginFolder =
+        activity.registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+            val id = folderFor
+            folderFor = null
+            if (id != null) vm().scriptActions.onPluginFolderPicked(id, uri)
+        }
+
+    /** Asks for the folder of the plugin [id]. A second tap while the picker opens adds no second picker. */
+    private fun askPluginFolder(id: Long) {
+        if (folderFor != null) return
+        folderFor = id
+        val opened = launchPicker(activity) { pickPluginFolder.launch(null) }
+        // No picker: nothing waits for its answer.
+        if (!opened) folderFor = null
+    }
+
     private val exportBackup =
         activity.registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { vm().backupActions.exportBackup(it) }
 
@@ -100,7 +122,8 @@ class WindowAsks(
 
     /**
      * Keeps the script that waits for the "save as" picker in the window's saved state, so its export
-     * still happens when Android stopped the process meanwhile, and answers the events from now on.
+     * still happens when Android stopped the process meanwhile, and the same for the plugin that waits
+     * for its folder. It answers the events from now on.
      */
     fun start() {
         val registry = activity.savedStateRegistry
@@ -109,6 +132,12 @@ class WindowAsks(
         }
         registry.registerSavedStateProvider(KEY_EXPORT) {
             vm().scriptActions.pendingExport?.let { bundleOf(KEY_EXPORT to it) } ?: bundleOf()
+        }
+        registry.consumeRestoredStateForKey(KEY_FOLDER)?.let { saved ->
+            if (saved.containsKey(KEY_FOLDER)) folderFor = saved.getLong(KEY_FOLDER)
+        }
+        registry.registerSavedStateProvider(KEY_FOLDER) {
+            folderFor?.let { bundleOf(KEY_FOLDER to it) } ?: bundleOf()
         }
         activity.lifecycleScope.launch {
             vm().events.collect { if (vm().front.value == window) handle(it) }
@@ -139,6 +168,7 @@ class WindowAsks(
             }
 
             UiEvent.PickScriptFolder -> launchPicker(activity) { pickFolder.launch(null) }
+            is UiEvent.PickPluginFolder -> askPluginFolder(event.id)
             UiEvent.ExportBackup -> launchPicker(activity) { exportBackup.launch(Backup.FILE_NAME) }
             UiEvent.ImportBackup -> {
                 val types = arrayOf("application/json", "text/*", "application/octet-stream")
@@ -162,5 +192,6 @@ class WindowAsks(
 
     private companion object {
         const val KEY_EXPORT = "kolahal.pending_export"
+        const val KEY_FOLDER = "kolahal.pending_plugin_folder"
     }
 }

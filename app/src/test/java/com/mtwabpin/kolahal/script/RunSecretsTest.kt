@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:47]
+// LAST_UPDATED: [2026-12-22 Tue 22:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -270,5 +270,23 @@ class RunSecretsTest {
         val b = second.urlKey("rss.seen:", "https://api.example.com/feed?k=${second.mark("KEY")}")
         assertTrue(a, Regex("rss\\.seen:#[0-9a-f]{64}").matches(a))
         assertEquals(a, b)
+    }
+
+    /** A file that a request sends is searched for the values too, in each form and across the parts it is read in. */
+    @Test
+    fun aFileThatIsSentIsSearched() {
+        val file = java.io.File.createTempFile("sent", null)
+        try {
+            file.writeText("nothing here")
+            assertEquals(emptyList<String>(), run().carriedIn(file))
+            // Over the end of the first 256 KB that are read.
+            file.writeText("x".repeat(256 * 1024 - 5) + value + "é")
+            assertEquals(listOf(value), run().carriedIn(file))
+            file.writeText("a=" + uriEncode(value))
+            assertEquals(listOf(uriEncode(value)), run().carriedIn(file))
+            assertEquals(emptyList<String>(), RunSecrets(null, uriEncode).carriedIn(file))
+        } finally {
+            file.delete()
+        }
     }
 }

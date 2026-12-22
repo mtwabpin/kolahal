@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:35]
+// LAST_UPDATED: [2026-12-22 Tue 22:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -78,6 +78,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mtwabpin.kolahal.R
+import com.mtwabpin.kolahal.control.PictureWallpaper
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.shader.ShaderImages
@@ -482,7 +483,7 @@ private fun PictureComposer(name: String, config: Config, onBack: () -> Unit, on
     }
 
     asking?.let { a ->
-        var where by remember(a) { mutableStateOf(PictureFiles.Where.BOTH) }
+        var where by remember(a) { mutableStateOf(PictureWallpaper.Where.BOTH) }
         AlertDialog(
             onDismissRequest = { asking = null },
             icon = { Icon(painterResource(R.drawable.ic_wallpaper), null) },
@@ -490,15 +491,15 @@ private fun PictureComposer(name: String, config: Config, onBack: () -> Unit, on
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     Text(PictureMath.replaces(a.live))
-                    ConnectedChoices(PictureFiles.Where.entries.map { it.name }, where.name, tagPrefix = "picture-where ",
-                        label = { PictureFiles.Where.valueOf(it).label }) { where = PictureFiles.Where.valueOf(it) }
+                    ConnectedChoices(PictureWallpaper.Where.entries.map { it.name }, where.name, tagPrefix = "picture-where ",
+                        label = { PictureWallpaper.Where.valueOf(it).label }) { where = PictureWallpaper.Where.valueOf(it) }
                 }
             },
             confirmButton = {
                 ErrorTextButton(onClick = {
                     asking = null
                     scope.launch {
-                        val done = withContext(Dispatchers.IO) { PictureFiles.setWallpaper(app, a.uri, where) }
+                        val done = withContext(Dispatchers.IO) { PictureWallpaper.set(app, a.uri, where) }
                         say(if (done) "Wallpaper set" else "Couldn't change the wallpaper on this phone")
                     }
                 }) { Text("Replace") }

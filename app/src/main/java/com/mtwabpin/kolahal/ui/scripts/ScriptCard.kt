@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 18:30]
+// LAST_UPDATED: [2026-12-22 Tue 22:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -61,6 +61,7 @@ import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.TimeFormats
 import com.mtwabpin.kolahal.data.shortTime
+import com.mtwabpin.kolahal.script.PluginFolders
 import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptLibrary
 import com.mtwabpin.kolahal.script.ScriptWorker
@@ -105,6 +106,8 @@ internal fun ScriptCard(
     missingKeys: List<String>,
     /** When the next run it set for itself is, in milliseconds. Null for none. */
     planned: Long?,
+    /** The plugins' folders for their files, by id ([readFolders]). Null until they are read. */
+    folders: Map<Long, PluginFolder>?,
     expanded: Boolean,
     /** How a library or shared copy compares with its source. Null for a script the user wrote. */
     copy: ScriptCopy?,
@@ -122,6 +125,7 @@ internal fun ScriptCard(
     onRestore: () -> Unit,
     /** Add the value of the named secret. */
     onAddKey: (String) -> Unit,
+    onPickFolder: () -> Unit,
 ) {
     val s = info.script
     val colors = MaterialTheme.colorScheme
@@ -290,12 +294,14 @@ internal fun ScriptCard(
                 line,
                 missingKeys,
                 planned,
+                folders,
                 copy,
                 onAccess,
                 onNotify,
                 onCompare,
                 onRestore,
-                onAddKey
+                onAddKey,
+                onPickFolder
             )
         }
     }
@@ -355,8 +361,8 @@ private fun CardPill(pill: Pill) {
 /**
  * The details of an open card, from top to bottom:
  * - the status line and the description;
- * - a line for each problem, with its button: the last run failed, a key is not set, the copy was
- *   edited, or the library has a newer version;
+ * - a line for each problem, with its button: the last run failed, a key is not set, the folder of
+ *   its files can't be opened, the copy was edited, or the library has a newer version;
  * - lines with an icon in the gutter: when it runs (clock, with the event pills), its usage
  *   (terminal, commands only) and what it may use (shield, as pills). A tap on a pill switches it.
  * - the line about the internet together with private data, when it has both ([ScriptAccess.warning]).
@@ -368,12 +374,14 @@ private fun ScriptDetails(
     line: String?,
     missingKeys: List<String>,
     planned: Long?,
+    folders: Map<Long, PluginFolder>?,
     copy: ScriptCopy?,
     onAccess: (String, Boolean) -> Unit,
     onNotify: (Boolean) -> Unit,
     onCompare: () -> Unit,
     onRestore: () -> Unit,
     onAddKey: (String) -> Unit,
+    onPickFolder: () -> Unit,
 ) {
     val s = info.script
     val colors = MaterialTheme.colorScheme
@@ -431,6 +439,13 @@ private fun ScriptDetails(
                 textColor = colors.error
             ) {
                 TextAction("Add key") { onAddKey(key) }
+            }
+        }
+        // The folder of its files was deleted, or Kolahal may not open it any more.
+        val folder = folders?.get(s.id)
+        if (folder != null && folder.name == null && grants.allows(PluginFolders.USES)) {
+            ProblemLine(R.drawable.ic_folder, colors.error, AnnotatedString(FOLDER_LOST), textColor = colors.error) {
+                TextAction(PICK_FOLDER, onPickFolder)
             }
         }
         if (copy != null && copy.canRestore) {
@@ -532,7 +547,7 @@ private fun ScriptDetails(
                     val name = (USES_SHORT[item]
                         ?: if (item == ScriptAccess.HEADER) "pinned" else ScriptAccess.label(item)
                             .lowercase()).replaceFirstChar { it.uppercase() }
-                    val allowed = grants.allows(item)
+                    val allowed = accessOn(item, grants, s.id, folders)
                     AccessPill(
                         if (item in grants.undecided) "$name · not allowed yet" else name,
                         allowed,
@@ -793,4 +808,6 @@ internal val PILL_ICONS = mapOf(
     "termux" to R.drawable.ic_code,
     "backup" to R.drawable.ic_download,
     "schedule" to R.drawable.ic_timer,
+    "files" to R.drawable.ic_folder,
+    "wallpaper" to R.drawable.ic_wallpaper,
 )

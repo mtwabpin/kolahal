@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 18:30]
+// LAST_UPDATED: [2026-12-22 Tue 22:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -231,6 +231,14 @@ class JsEngine : ScriptEngine {
             function("list") { toJs(host.scheduleList()) }
             function("cancel") { args -> host.scheduleCancel(args.toList()) }
         }
+        // The plugin's own folder (PluginFolders), and the wallpaper (PluginWallpaper). No await, as for backup.text.
+        js.define("files") {
+            function("list") { toJs(host.filesList()) }
+            function("read") { args -> host.filesRead(args.req()) }
+            function("write") { args -> host.filesWrite(args.req(), args.str(1)) }
+            function("delete") { args -> host.filesDelete(args.req()) }
+        }
+        js.define("wallpaper") { function("set") { args -> host.wallpaperSet(args.getOrNull(0), args.getOrNull(1)) } }
         // form.error(message, field?): in a form's run it refuses the values, elsewhere it logs an error line. It returns nothing.
         js.define("form") { function("error") { args -> host.formError(args.str(0).orEmpty(), args.str(1)) } }
         js.define("web") { function("open") { args -> host.webOpen(args.req()) } }
@@ -496,7 +504,7 @@ class JsEngine : ScriptEngine {
               const g = globalThis;
               for (const name of ["log", "logs", "status", "allowed", "notify", "__kolahal_done", "__kolahal_set", "__kolahal_screen_done"]) install(g, name, false);
               install(g, "sleep", true);
-              const spaces = ["console", "http", "clipboard", "device", "apps", "notifications", "launcher", "termux", "backup", "schedule", "web", "form", "rss", "store", "md", "fmt", "secrets", "widget", "page", "todos", "notes", "reminders", "calendar", "feeds", "usage", "shader", "tty", "__kolahal_grid"];
+              const spaces = ["console", "http", "clipboard", "device", "apps", "notifications", "launcher", "termux", "backup", "schedule", "files", "wallpaper", "web", "form", "rss", "store", "md", "fmt", "secrets", "widget", "page", "todos", "notes", "reminders", "calendar", "feeds", "usage", "shader", "tty", "__kolahal_grid"];
               for (const ns of spaces) {
                 const o = g[ns];
                 const ks = names(o);

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-24 Tue 13:43]
+// LAST_UPDATED: [2026-12-22 Tue 22:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -12,6 +12,7 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import com.mtwabpin.kolahal.script.PluginFolders
 import java.time.LocalDate
 import java.util.concurrent.TimeUnit
 
@@ -45,10 +46,25 @@ object AutoBackup {
         context.contentResolver.takePersistableUriPermission(tree, flags)
         val old = folder(context)
         prefs(context).edit { putString(KEY_FOLDER, tree.toString()) }
+        PluginFolders.noteOwn(context)
         // Release the previous folder's grant, unless the script folder is also there.
         old?.takeIf { it != tree }
             ?.let { com.mtwabpin.kolahal.script.Files.releaseFolder(context, it) }
     }
+
+    /**
+     * Forgets the folder, and releases its grant unless something else uses it. The backups in it stay, and so does
+     * `backup.auto`. Without a folder, nothing happens.
+     */
+    fun clearFolder(context: Context) {
+        val old = folder(context) ?: return
+        prefs(context).edit { remove(KEY_FOLDER) }
+        com.mtwabpin.kolahal.script.Files.releaseFolder(context, old)
+        PluginFolders.noteOwn(context)
+    }
+
+    /** Whether [name] is what an automatic backup is called. */
+    internal fun isBackup(name: String): Boolean = NAME.matches(name)
 
     /**
      * The log line for a failed backup, and its tap action.

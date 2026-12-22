@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:47]
+// LAST_UPDATED: [2026-12-22 Tue 22:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -134,6 +134,32 @@ internal class RunSecrets(
         }
     }
 
+    /**
+     * The secrets' values that [file] holds, in any of their forms, for [check]: a site may have sent one back in what
+     * the run saved, and the file is too large to be read as one text.
+     */
+    fun carriedIn(file: java.io.File): List<String> {
+        val s = secrets ?: return emptyList()
+        val values = s.values.values.filter { it.length >= SecretStore.MIN_LENGTH } + encoded.keys
+        // Each byte as one character, in the file and in what is looked for.
+        val wanted = values.flatMap(::forms).distinct().associateWith { String(it.toByteArray(), Charsets.ISO_8859_1) }.toMutableMap()
+        if (wanted.isEmpty()) return emptyList()
+        val overlap = wanted.values.maxOf { it.length } - 1
+        val found = ArrayList<String>()
+        file.inputStream().use { input ->
+            val buffer = ByteArray(SCAN)
+            var before = ""
+            while (wanted.isNotEmpty()) {
+                val n = input.read(buffer)
+                if (n < 0) break
+                val text = before + String(buffer, 0, n, Charsets.ISO_8859_1)
+                wanted.filterValues { it in text }.keys.forEach { found += it; wanted -= it }
+                before = text.takeLast(overlap)
+            }
+        }
+        return found
+    }
+
     /** The forms a value can take in a URL, a body or a line: as typed, URL-encoded, and JSON-escaped (Lua's json.encode writes `\/`). */
     private fun forms(value: String): Set<String> =
         setOf(
@@ -152,5 +178,10 @@ internal class RunSecrets(
         if (redact(url) == url) return prefix + url
         val stable = marks.replace(url) { "\u0000" + it.groupValues[1] }
         return prefix + "#" + sha256Hex(stable.toByteArray())
+    }
+
+    private companion object {
+        /** How much of a file is searched at a time ([carriedIn]). */
+        const val SCAN = 256 * 1024
     }
 }

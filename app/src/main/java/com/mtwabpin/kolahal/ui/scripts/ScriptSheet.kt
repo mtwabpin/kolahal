@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 18:30]
+// LAST_UPDATED: [2026-12-22 Tue 22:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -23,11 +23,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -59,6 +62,7 @@ import com.mtwabpin.kolahal.productivity.TodoDue
 import com.mtwabpin.kolahal.script.PlannedRun
 import com.mtwabpin.kolahal.script.PlannedRuns
 import com.mtwabpin.kolahal.script.PluginData
+import com.mtwabpin.kolahal.script.PluginFolders
 import com.mtwabpin.kolahal.script.PluginParts
 import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptMeta
@@ -175,6 +179,8 @@ internal fun ScriptSheet(
     secrets: Map<Long, SecretNames>,
     /** How a library or shared copy compares with its source, by id. None for a plugin the user wrote. */
     copies: Map<Long, ScriptCopy?>,
+    /** The plugins' folders for their files, by id ([readFolders]). Null until they are read. */
+    folders: Map<Long, PluginFolder>?,
     onShow: (Script) -> Unit,
     onEnabled: (Script, Boolean) -> Unit,
     onDismiss: () -> Unit,
@@ -190,8 +196,15 @@ internal fun ScriptSheet(
     var runWithId by remember { mutableStateOf<Long?>(null) }
     // Edit and Delete slide the sheet down before the editor opens or the plugin goes.
     val closer = rememberSheetCloser(onDismiss)
+    // Why a picked folder wasn't taken shows here: the page's own snackbar is behind the sheet.
+    val notice by vm.notice.collectAsStateWithLifecycle()
+    val snackbar = remember { SnackbarHostState() }
+    LaunchedEffect(notice) {
+        notice?.takeIf { !it.done && it.text == vm.scriptActions.folderRefused }?.let { snackbar.showSnackbar(it.text) }
+    }
     // Run, Run with…, Edit and Export are pinned at the sheet's foot, near the thumb: they stay in view while the page scrolls.
     GuiSheet(onDismiss, sides = 0.dp, closer = closer, foot = {
+        SnackbarHost(snackbar)
         current.getOrNull(pager.currentPage)?.script?.let { s ->
             val runWith = remember(s.code) { EditorLogic.offersRunWith(s.code) }
             SheetActions(
@@ -216,7 +229,7 @@ internal fun ScriptSheet(
             current.getOrNull(page)?.let { info ->
                 val id = info.script.id
                 ScriptSheetPage(
-                    vm, info, secrets[id]?.set.orEmpty(), copies[id], placeOf(page, current.size), closer,
+                    vm, info, secrets[id]?.set.orEmpty(), copies[id], folders, placeOf(page, current.size), closer,
                     onEnabled = { onEnabled(info.script, it) },
                     onExport = { onExport(info.script) },
                 )
@@ -248,6 +261,7 @@ private fun ScriptSheetPage(
     secretsSet: List<String>,
     /** How a library or shared copy compares with its source. Null for a script the user wrote. */
     copy: ScriptCopy?,
+    folders: Map<Long, PluginFolder>?,
     place: String,
     /** The sheet's: Delete and Stored data slide it down first. */
     closer: SheetCloser,
@@ -410,7 +424,12 @@ private fun ScriptSheetPage(
                 s.notify
             ) { vm.scriptActions.setScriptNotify(s, it) }
             declared.forEach { item ->
-                SwitchRow(
+                if (item == PluginFolders.USES) PluginFolderRow(
+                    accessOn(item, grants, s.id, folders),
+                    folders?.get(s.id),
+                    onChange = { vm.scriptActions.setScriptAccess(s, item, it) },
+                    onPick = { vm.scriptActions.pickPluginFolder(s) },
+                ) else SwitchRow(
                     ScriptAccess.label(item),
                     ScriptAccess.help(item),
                     grants.allows(item)

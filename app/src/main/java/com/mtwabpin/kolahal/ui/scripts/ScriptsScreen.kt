@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 18:30]
+// LAST_UPDATED: [2026-12-22 Tue 22:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -43,12 +43,14 @@ import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.script.PlannedRun
 import com.mtwabpin.kolahal.script.PlannedRuns
+import com.mtwabpin.kolahal.script.PluginFolders
 import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptCatalog
 import com.mtwabpin.kolahal.script.ScriptLibrary
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.script.ScriptScheduler
 import com.mtwabpin.kolahal.script.SecretStore
+import com.mtwabpin.kolahal.terminal.PluginSheetRequest
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.ScriptActions
 import com.mtwabpin.kolahal.terminal.ServiceAsks
@@ -339,6 +341,15 @@ fun ScriptsScreen(vm: TerminalViewModel) {
     // Details: whether all cards are open or closed, and the cards the user toggled after that.
     var expandAll by rememberSaveable { mutableStateOf(false) }
     var flipped by rememberSaveable { mutableStateOf(listOf<Long>()) }
+    // `gui plugins <name>` opens the tab with that plugin's sheet, over the whole list.
+    val asked by PluginSheetRequest.plugin.collectAsStateWithLifecycle()
+    LaunchedEffect(asked) {
+        val id = asked ?: return@LaunchedEffect
+        query = ""
+        filters = emptyList()
+        sheetId = id
+        PluginSheetRequest.take()
+    }
     val sort = runCatching { ScriptSort.valueOf(sortName) }.getOrDefault(ScriptSort.NAME)
     PageBack(own = query.isNotEmpty()) {
         when {
@@ -425,6 +436,11 @@ fun ScriptsScreen(vm: TerminalViewModel) {
     val pageContext = LocalContext.current.applicationContext
     val planned by produceIo(emptyMap<Long, PlannedRun>(), scripts, plannedVersion, what = "Reading the runs plugins set") {
         PlannedRuns.next(pageContext)
+    }
+    // The folder of each plugin that has files. Read again when a plugin changes or has run, and when one gets a folder.
+    val folderVersion by vm.scriptActions.folderVersion.collectAsStateWithLifecycle()
+    val folders by produceIo<Map<Long, PluginFolder>?>(null, scripts, folderVersion, what = "Reading the folders of plugins") {
+        readFolders(pageContext, infos.filter { PluginFolders.USES in it.uses }.map { it.script.id })
     }
     // The list waits for what its cards and the notes above them show, so nothing moves once it is
     // drawn: the library, the shared copies, the notes and the secrets (a card that needs a key says
@@ -596,6 +612,7 @@ fun ScriptsScreen(vm: TerminalViewModel) {
                         line = statuses[s.name],
                         missingKeys = secretNames[s.id]?.missing.orEmpty(),
                         planned = planned[s.id]?.at,
+                        folders = folders,
                         expanded = expandAll != (s.id in flipped),
                         copy = copy,
                         selfUpdatedIn = selfUpdate?.version?.takeIf { s.name in selfUpdated },
@@ -611,6 +628,7 @@ fun ScriptsScreen(vm: TerminalViewModel) {
                         onCompare = { copyDialog = s.id to CopyDialog.COMPARE },
                         onRestore = { copy?.let { restore(s, it) } },
                         onAddKey = { name -> addingKey = s.id to name },
+                        onPickFolder = { vm.scriptActions.pickPluginFolder(s) },
                     )
                 }
             }
@@ -646,6 +664,7 @@ fun ScriptsScreen(vm: TerminalViewModel) {
                 sheetInfo.script.id,
                 secretNames,
                 copies,
+                folders,
                 onShow = { sheetId = it.id },
                 onEnabled = { s, on -> setEnabled(s, on) },
                 onDismiss = { sheetId = null },

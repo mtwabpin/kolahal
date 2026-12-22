@@ -9,9 +9,9 @@
 return "hello, " .. (argline ~= "" and argline or "world")
 ```
 
-Saved as `hello`, `hello Asha` prints the line. What a run returns is printed. An error stops the run with a red line.
+What a run returns is printed. An error stops the run with a red line.
 
-Lua and JavaScript have the same API. In Lua every call blocks. In JavaScript top-level `await` and `return` work, and `Promise.all` runs requests at once. No `require`, file, process or network access but the API below.
+Lua and JavaScript have the same API. In Lua every call blocks. In JavaScript top-level `await` and `return` work, and `Promise.all` runs requests at once. No `require`.
 
 ### Plugin header
 
@@ -44,7 +44,7 @@ Header lines are comments at the top: `-- @name value` in Lua, `// @name value` 
 
 ### Runs
 
-A plugin runs when typed as a command or by `plugin run`, on its timer or daily times, at a time it set, on an `@on` event, for its widget, on a tap on it or a button, and when a pinned status line refreshes. Each run starts fresh: keep what must last in `store`.
+Each run starts fresh: keep what must last in `store`.
 
 `event` says what started the run; `nil` / `null` for a run typed at the prompt or by `plugin run`.
 
@@ -75,17 +75,16 @@ For its second or later widget, `event.instance` is that widget's number as text
 | --- | --- |
 | `log(title, body?, ctx?)` | Adds a line: the title, and the body muted under it. `log(title, ctx)` works too. Returns the line; `line.set(title, body?, ctx?)` changes it in place while the run lasts. |
 | `logs(titles)` | One title line per item of a list or per argument. |
-| `print(...)`, `console.log(...values)` | Logs the values. |
-| `console.error(...values)` | JavaScript only: logs them as an error line. |
+| `print(...)`, `console.log(...values)`, `console.error(...values)` | Logs the values; the last (JavaScript only) as an error line. |
 | `md.log(title, body?, ctx?)` | Like `log`, reading Markdown: `**bold**`, `*italic*`, `~~strike~~`, `++underline++`, `` `code` ``, `[text](https://…)`; `- ` and `1. ` lists in the body. `log` never reads Markdown. |
 | `md.escape(text)` | → the text with Markdown marks escaped, for web text in `md.log`. |
 | `notify(title, body, ctx?)` | → bool. Posts one if its notifications are on; `ctx.url` opens on a tap. At most 10 a run. |
 | `status(text, opts?)` | Sets its status line (first line, 80 characters): on its card, in `status`, and at the top of home once pinned. `opts.progress` (0 to 1) adds a bar, `opts.color` is its role, `opts.refresh` (10 to 3600 s) runs it again while shown. `status(nil)` clears it. 20 changes a run. |
 | `allowed(what)` | → bool: may it use `what`: `"internet"`, `"header"` (pinned), `"widget"` (placed), an `@uses` item or an `@on` event. |
 
-`ctx` (a table): `url` (a tap opens it), `copy` (what Copy text copies: part of what the line shows, or its url), `image` (a picture's http(s) link, shown under the line), `mono = "1"` (terminal font, for columns), `gap = true` (a small space above), `actions` (up to 3 buttons, each `{ "Snooze", "snooze 30" }`: label, then the words this plugin runs with on a tap; or `{ label, args, form }`). Other keys are dropped.
+`ctx` (a table): `url` (a tap opens it), `copy` (what Copy text copies: part of what the line shows, or its url), `image` (a picture's http(s) link, shown under the line), `mono = "1"` (terminal font, for columns), `gap = true` (a small space above), `actions` (up to 3 buttons, each `{ "Snooze", "snooze 30" }`: label, then the words this plugin runs with on a tap; or `{ label, args, form }`).
 
-A run logs at most 500 lines and 256K characters. `line.set` works 300 times a run.
+A run logs at most 500 lines and 256K characters.
 
 #### Styles
 
@@ -113,7 +112,7 @@ Each returns styled text to join with other text. Roles: `accent`, `link`, `info
 | --- | --- |
 | `http.get(url, headers?)` | → `{ status, ok, body, headers }`. `ok` is true for 2xx; header names are lowercase; up to 4 MB of body is read. |
 | `http.cached(url, seconds?)` | A GET that reuses its stored response while younger than `seconds` (600); adds `cached`. Only successful bodies are kept. |
-| `http.request{ url, method, body, contentType, headers, timeout, auth }` | Any method (JS: `http.request({ … })`). A string body goes as text, a table / object as JSON. `timeout`: up to 60 s. `auth = { user, password }`: Basic auth. |
+| `http.request{ url, method, body, contentType, headers, timeout, auth, save, file }` | Any method (JS: `http.request({ … })`). A string body goes as text, a table / object as JSON. `timeout`: up to 60 s. `auth = { user, password }`: Basic auth. `save = true` puts an ok answer in a file for this run (the answer's `file` and `size`; its `body` is empty), `save = "a.jpg"` in its folder; `file` sends one. Up to 64 MB. |
 | `rss.fetch(url)` | → `{ title, link, icon, items }`, each item `{ title, link, id, date, summary, image, author, duration, comments, time }`. |
 | `rss.fresh(url)` | Like `rss.fetch`, only items this plugin hasn't had; marked seen when the run succeeds. |
 | `rss.parse(xml)` | Parses feed XML you have (no `await`). |
@@ -122,8 +121,10 @@ Each returns styled text to join with other text. Roles: `accent`, `link`, `info
 | `secrets.get(name)` | → a placeholder for an `@secret` key, or nil/null until set. Put it in a URL, header, body or `auth`; Kolahal fills it in only in https requests to its site. |
 | `json.encode(value)`, `json.decode(text)` | Lua only (JavaScript has `JSON`): a table to JSON text, and back (arrays start at 1; bad JSON is an error, so `pcall` web text). |
 | `sleep(ms)` | Waits, up to 5000 ms a call. |
-| `schedule.at(time, opts?)` | Runs it once at `time` (seconds): still to come, within 366 days. `opts`: `id` (`"run"`; the same id replaces a waiting run), `args` (text). Up to 20 waiting, 5 minutes apart. To repeat, set the next in each run. `@uses schedule`. |
+| `schedule.at(time, opts?)` | Runs it once at `time` (seconds), within 366 days. `opts`: `id` (`"run"`; the same id replaces a waiting run), `args` (text). Up to 20 waiting, 5 minutes apart. To repeat, set the next in each run. |
 | `schedule.list()`, `schedule.cancel(id?)` | → its waiting runs, `[{ id, at, args }]`; cancels one, or all without `id` → bool. |
+| `files.list()`, `files.read(name)` | → its folder's files, `[{ name, size, changed }]`; the text of one, up to 4 MB. |
+| `files.write(name, text)`, `files.delete(name)` | Writes a text file; deletes one → bool. |
 
 A network failure raises an error (JS: rejects); an HTTP error status doesn't, so check `ok`. A JavaScript run makes 4 requests at a time.
 
@@ -135,22 +136,23 @@ A network failure raises an error (JS: rejects); an HTTP error status doesn't, s
 | `device.network()` | → `"wifi"`, `"cell"`, `"eth"`, `"vpn"`, `"net"` or `"offline"`. |
 | `device.unlocks(days?)` | → today's count; `days` (1 to 30): daily counts, oldest first. |
 | `device.unlockLimit()` | → the limit or nil. |
-| `device.dnd()` | → `"off"`, `"priority"`, `"alarms"` or `"none"`. `@uses dnd`. |
-| `device.setDnd(mode)` | `"off"`, `"on"` (priority), `"alarms"` or `"none"`; → false without Do Not Disturb access. `@uses dnd`. |
-| `clipboard.get()` | → text or nil; usually nil in timer runs, always for a copy marked sensitive. `@uses clipboard`. |
-| `clipboard.set(text)` | Copies text, up to 100,000 characters. `@uses clipboard`. |
-| `apps.list()` | → `[{ label, pkg, profile }]`, the launchable apps; `profile` is `"personal"` or `"other"`. `@uses apps`. |
-| `notifications.recent(n?)` | → `[{ pkg, app, title, text, time }]`, newest first, 20 (up to 50); `time` in ms. `@uses notifications`. |
-| `launcher.run(command)` | → bool. Runs a command as typed. Only in a run started from the prompt, 10 a run; commands that change things (`clear`, `plugin`…) are refused. `@uses commands`. |
+| `device.dnd()` | → `"off"`, `"priority"`, `"alarms"` or `"none"`. |
+| `device.setDnd(mode)` | `"off"`, `"on"` (priority), `"alarms"` or `"none"`; → false without Do Not Disturb access. |
+| `clipboard.get()` | → text or nil; usually nil in timer runs, always for a copy marked sensitive. |
+| `clipboard.set(text)` | Copies text, up to 100,000 characters. |
+| `apps.list()` | → `[{ label, pkg, profile }]`, the launchable apps; `profile` is `"personal"` or `"other"`. |
+| `notifications.recent(n?)` | → `[{ pkg, app, title, text, time }]`, newest first, 20 (up to 50); `time` in ms. |
+| `launcher.run(command)` | → bool. Runs a command as typed. Only in a run started from the prompt, 10 a run; commands that change things (`clear`, `plugin`…) are refused. |
 | `web.open(url)` | → bool. Opens an http(s) link in a user-started run; 3 a run, no secret |
-| `termux.run(line, opts?)` | → `{ stdout, stderr, code }` of the line run in Termux; `opts.timeout` s (30). `@uses termux`. |
-| `backup.text()` | → the whole backup as JSON; once a run. `@uses backup`. |
-| `device.work()` | → `"on"`, `"paused"`, or nil without a work profile. `@uses work`. |
-| `device.setWork(on)` | Resumes (true) or pauses (false) the work profile; → false if Android refuses (only in the foreground). `@uses work`. |
+| `termux.run(line, opts?)` | → `{ stdout, stderr, code }` of the line run in Termux; `opts.timeout` s (30). |
+| `wallpaper.set(file, { where? })` | Sets a picture, an answer's `file` or a name in its folder. `where`: `"lock"` (default), `"home"` or `"both"`. On a timer or event, once in 15 minutes. |
+| `backup.text()` | → the whole backup as JSON; once a run. |
+| `device.work()` | → `"on"`, `"paused"`, or nil without a work profile. |
+| `device.setWork(on)` | Resumes (true) or pauses (false) the work profile; → false if Android refuses (only in the foreground). |
 
 #### Your lists and app usage
 
-Times are seconds since 1970 (`os.time()` in Lua, `Date.now() / 1000` in JS). No `await` needed. Each needs `@uses <table>`: `@uses todos`.
+Times are seconds since 1970 (`os.time()` in Lua, `Date.now() / 1000` in JS).
 
 | Call | What it does |
 | --- | --- |
@@ -166,18 +168,18 @@ Times are seconds since 1970 (`os.time()` in Lua, `Date.now() / 1000` in JS). No
 | `usage.unused(days?)` | → `[{ app, pkg, days, bytes }]`, apps not opened for `days` (30; 7 to 365) or more, up to 50. |
 | `usage.summary(period, app?)` | `"week"`, `"month"` or `"year"` → `{ perDay, rows = [{ from, to, minutes, perDay, unlocks, current }], top }`. |
 
-Without usage access the usage calls return nil; with an `@uses` switch off the list calls return empty lists.
+Without usage access, usage calls return nil. Switched off, list calls return empty lists.
 
 #### Shaders, widgets, screens and run values
 
 | Call | What it does |
 | --- | --- |
 | `shader.give(name, value)` | Gives a value named on the `@gives` line: a number (0 to 1 spreads over a shader parameter's range) or a word; nil/null takes it away. Shaders see it as `<plugin>.<name>`. 40 changes a run. |
-| `shader.play(name, seconds?)` | Plays a one-off shader (like `hearts`) over home once, 1 to 10 s. `@uses effects`. |
+| `shader.play(name, seconds?)` | Plays a one-off shader (like `hearts`) over home once, 1 to 10 s. |
 | `widget.show{ kind, title, … }` | Fills its widget (JS: `widget.show({ … })`); → true when placed, false when only checked. See "Widgets". |
 | `widget.clear()` | Empties its widget. |
 | `form.error(message, field?)` | In a form's run: the sheet stays open, the message under that field. Elsewhere: an error line. |
-| `tty.screen{ fps, title, start, frame, key, tap, resize, stop }` | A full screen of its own (JS: `tty.screen({ … })`). `@uses tty`. See "Screens". |
+| `tty.screen{ fps, title, start, frame, key, tap, resize, stop }` | A full screen of its own (JS: `tty.screen({ … })`). See "Screens". |
 | `args` | The words after the command's name: a table in Lua, an array in JS. Empty in timer runs. |
 | `argline` | The same words joined by spaces. |
 | `event` | See "Runs". |
@@ -205,6 +207,6 @@ Internet has no `@uses` line: code mentioning `http`, `rss`, `url`, `image`, `we
 | `termux` | `termux.run` | Termux |
 | `backup` | `backup.text` | |
 | `schedule` | every `schedule` call | |
+| `files` | every `files` call; a name in `save`, `file` or `wallpaper.set` | a folder the user picks |
+| `wallpaper` | `wallpaper.set` | |
 | `work` | `device.work`, `device.setWork` | a work profile |
-
-Write them on one line: `-- @uses notifications, effects`.

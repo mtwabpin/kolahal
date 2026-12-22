@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 18:30]
+// LAST_UPDATED: [2026-12-22 Tue 22:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -51,6 +51,7 @@ import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.script.PlannedRun
 import com.mtwabpin.kolahal.script.PlannedRuns
+import com.mtwabpin.kolahal.script.PluginFolders
 import com.mtwabpin.kolahal.script.PluginParts
 import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptLibrary
@@ -58,6 +59,7 @@ import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.script.ScriptOptions
 import com.mtwabpin.kolahal.script.ScriptScheduler
 import com.mtwabpin.kolahal.script.SecretStore
+import com.mtwabpin.kolahal.terminal.PluginSheetRequest
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.terminal.UiEvent
 import com.mtwabpin.kolahal.ui.SHEET_FOOT_TAG
@@ -117,7 +119,7 @@ class ScriptSheetTest {
     fun tearDown() {
         if (!started) return
         NAMES.forEach { n ->
-            scripts.byName(n)?.let { PlannedRuns.cancel(app, it.id); ScriptScheduler.cancel(app, it.id); scripts.delete(it.id) }
+            scripts.byName(n)?.let { PluginFolders.clear(app, it.id); PlannedRuns.cancel(app, it.id); ScriptScheduler.cancel(app, it.id); scripts.delete(it.id) }
         }
         library.forget("countdown")
         logs.recent(200)
@@ -549,6 +551,93 @@ class ScriptSheetTest {
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Runs it set").fetchSemanticsNodes().isEmpty() }
     }
 
+    private val filesSwitch get() = compose.onNode(isToggleable() and hasText(ScriptAccess.label(PluginFolders.USES)))
+
+    private fun asksForFolder(id: Long) = sent.all.count { it == UiEvent.PickPluginFolder(id) }
+
+    /** Allowed or not, a plugin without a folder has the switch off, and turning it on asks for one and leaves it off. */
+    @Test
+    fun filesWithoutAFolderAskForOne() {
+        val id = create("-- @uses files\nlocal x = 1").id
+        openSheet()
+        val off = isToggleable() and hasText(ScriptAccess.label(PluginFolders.USES)) and isOff()
+        compose.waitUntil(5_000) { compose.onAllNodes(off).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag(FOLDER_BUTTON_TAG).assertDoesNotExist()
+        filesSwitch.performScrollTo().performClick()
+        compose.waitFor("asked for a folder") { asksForFolder(id) == 1 }
+        filesSwitch.assert(isOff())
+    }
+
+    /** Before a plugin is switched on, its files are asked about, off, and the rest is on. Left so, no folder is asked for. */
+    @Test
+    fun switchingOnLeavesFilesOff() {
+        val id = create("-- @uses files, clipboard\nlocal x = 1", enabled = false).id
+        openSheet()
+        compose.onNodeWithText("Enabled").performClick()
+        val inQuestion = hasAnyAncestor(dialog("Turn on sstest.lua?"))
+        compose.onNode(isToggleable() and hasText(FOLDER_NEEDED) and inQuestion).assert(isOff())
+        compose.onNode(isToggleable() and hasText("Clipboard") and inQuestion).assert(isOn())
+        inDialog("Turn on").performClick()
+        compose.waitFor("on") { script().enabled }
+        assertTrue(script().grants.allows("clipboard"))
+        assertFalse(script().grants.allows(PluginFolders.USES))
+        assertEquals(0, asksForFolder(id))
+    }
+
+    /** Files turned on in that question ask for a folder, and stay off until one is picked. */
+    @Test
+    fun filesTurnedOnInTheQuestionAskForAFolder() {
+        val id = create("-- @uses files\nlocal x = 1", enabled = false).id
+        openSheet()
+        compose.onNodeWithText("Enabled").performClick()
+        inDialog(FOLDER_NEEDED).performClick()
+        inDialog("Turn on").performClick()
+        compose.waitFor("asked for a folder") { asksForFolder(id) == 1 }
+        assertTrue(script().enabled)
+        assertFalse(script().grants.allows(PluginFolders.USES))
+    }
+
+    /** A folder that can't be opened any more: the row says so, its button asks for another, and the switch still turns off. */
+    @Test
+    fun aLostFolderSaysSoAndIsPickedAgain() {
+        val id = create("-- @uses files\nlocal x = 1").id
+        PluginFolders.remember(app, id, LOST_FOLDER)
+        scripts.setAccess(id, PluginFolders.USES, true)
+        openSheet()
+        compose.waitForText(FOLDER_LOST)
+        filesSwitch.performScrollTo().assert(isOn())
+        compose.onNodeWithTag(FOLDER_BUTTON_TAG).performScrollTo().assert(hasText(PICK_FOLDER)).performClick()
+        compose.waitFor("asked for a folder") { asksForFolder(id) == 1 }
+        filesSwitch.performScrollTo().performClick()
+        compose.waitFor("files off") { !script().grants.allows(PluginFolders.USES) }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText(FOLDER_LOST).fetchSemanticsNodes().isEmpty() }
+    }
+
+    /** A picked folder that is refused: the sheet says why, over the page behind it, and it has no folder. */
+    @Test
+    fun aRefusedFolderSaysWhyOnTheSheet() {
+        val id = create("-- @uses files\nlocal x = 1").id
+        openSheet()
+        // Nobody gave Kolahal this folder, so its grant can't be taken.
+        vm.scriptActions.onPluginFolderPicked(id, LOST_FOLDER)
+        compose.waitFor("refused") { vm.scriptActions.folderRefused != null }
+        val why = vm.scriptActions.folderRefused!!
+        compose.waitUntil(5_000) {
+            compose.onAllNodes(hasText(why) and hasAnyAncestor(hasTestTag(SHEET_FOOT_TAG))).fetchSemanticsNodes().isNotEmpty()
+        }
+        assertNull(PluginFolders.of(app, id))
+    }
+
+    /** `gui plugins <name>` opens the tab with that plugin's sheet. */
+    @Test
+    fun theTabOpensWithTheSheetAskedFor() {
+        PluginSheetRequest.ask(create("local x = 1").id)
+        showScripts()
+        compose.waitForText("Runs every")
+        compose.onNodeWithTag(scriptPageTag("sstest")).assertExists()
+        compose.waitFor("taken") { PluginSheetRequest.plugin.value == null }
+    }
+
     /** Delete asks first: Cancel keeps the script, Delete removes it and closes the sheet. */
     @Test
     fun deleteAsksFirst() {
@@ -924,6 +1013,9 @@ class ScriptSheetTest {
     }
 
     private companion object {
+        /** A folder of an app that isn't there. */
+        val LOST_FOLDER: android.net.Uri = android.net.Uri.parse("content://com.mtwabpin.kolahal.gone/tree/files")
+
         /** Every script a test may leave: removed after each. */
         val NAMES = listOf("sstest", "sstnew", "sstother", "countdown", "sstswipea", "sstswipeb", "sstswipec")
 

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 18:30]
+// LAST_UPDATED: [2026-12-22 Tue 22:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -192,6 +192,8 @@ internal object ScriptRun {
             return true
         }
 
+        // What a run left whose process was killed. Each run deletes its own files at its end.
+        runCatching { RunFiles.clean(ctx) }
         val host = HostApi(
             ctx, name, script?.id,
             // Its switch shows only when its code calls notify. So a script that hides the call can't post.

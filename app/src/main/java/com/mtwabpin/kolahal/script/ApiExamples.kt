@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 21:53]
+// LAST_UPDATED: [2026-12-22 Tue 22:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -1271,6 +1271,102 @@ object ApiExamples {
               const was = schedule.cancel("laundry");
               log(was ? "Cancelled" : "Nothing was set");
             }
+            """,
+        )
+        add(
+            "files.list",
+            lua = """
+            -- @command
+            -- @uses files
+            for _, file in ipairs(files.list()) do
+              log(file.name, "Changed "
+                .. fmt.ago(file.changed))
+            end
+            """,
+            js = """
+            // @command
+            // @uses files
+            for (const file of files.list()) {
+              log(file.name,
+                "Changed " + fmt.ago(file.changed));
+            }
+            """,
+        )
+        add(
+            "files.read",
+            lua = """
+            -- @command
+            -- @uses files
+            local ok, text = pcall(files.read, "list.txt")
+            log(ok and text or "No list yet")
+            """,
+            js = """
+            // @command
+            // @uses files
+            try {
+              log(files.read("list.txt"));
+            } catch (e) {
+              log("No list yet");
+            }
+            """,
+        )
+        add(
+            "files.write",
+            lua = """
+            -- @command
+            -- @uses files
+            local level = device.battery().level
+            files.write("battery.txt", level .. "%")
+            log("Saved battery.txt")
+            """,
+            js = """
+            // @command
+            // @uses files
+            const level = device.battery().level;
+            files.write("battery.txt", level + "%");
+            log("Saved battery.txt");
+            """,
+        )
+        add(
+            "files.delete",
+            lua = """
+            -- @command
+            -- @uses files
+            local was = files.delete("battery.txt")
+            log(was and "Deleted" or "It wasn't there")
+            """,
+            js = """
+            // @command
+            // @uses files
+            const was = files.delete("battery.txt");
+            log(was ? "Deleted" : "It wasn't there");
+            """,
+        )
+        add(
+            "wallpaper.set",
+            lua = """
+            -- @command
+            -- @connects picsum.photos *.picsum.photos
+            -- @uses wallpaper
+            local r = http.request{
+              url = "https://picsum.photos/1080/2400",
+              save = true, -- for this run only
+            }
+            if not r.ok then error("HTTP " .. r.status) end
+            wallpaper.set(r.file, { where = "lock" })
+            log("The lock screen has a new picture")
+            """,
+            js = """
+            // @command
+            // @connects picsum.photos *.picsum.photos
+            // @uses wallpaper
+            const r = await http.request({
+              url: "https://picsum.photos/1080/2400",
+              save: true, // for this run only
+            });
+            if (!r.ok) throw new Error("HTTP " + r.status);
+            wallpaper.set(r.file, { where: "lock" });
+            log("The lock screen has a new picture");
             """,
         )
         add(

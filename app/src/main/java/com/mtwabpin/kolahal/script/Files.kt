@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-21 Sat 14:05]
+// LAST_UPDATED: [2026-12-22 Tue 22:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -65,10 +65,10 @@ object Files {
     }
 
     /**
-     * Releases the grant to [old], a folder picked earlier, unless the backup or the script folder
-     * still uses it. One folder can be both, and then they share one grant.
+     * Releases the grant to [old], a folder picked earlier, unless something still uses it ([inUse]): one
+     * folder can have several users, and then they share one grant.
      * Android limits the number of persisted grants per app.
-     * Call this after the new folder is saved.
+     * Call this after the new folder is saved, or the old one forgotten.
      */
     fun releaseFolder(context: Context, old: Uri) {
         if (inUse(context, old)) return
@@ -76,9 +76,12 @@ object Files {
         runCatching { context.contentResolver.releasePersistableUriPermission(old, flags) }
     }
 
-    /** Whether [folder] is the backup folder or the script folder. */
+    /**
+     * Whether [folder] is the backup folder, the script folder, or the folder a plugin has for its files. The one
+     * place that knows every user of a picked folder: add a new kind of user here.
+     */
     internal fun inUse(context: Context, folder: Uri): Boolean =
         folder == com.mtwabpin.kolahal.data.AutoBackup.folder(context) || folder == ScriptFolder(
             context
-        ).uri
+        ).uri || PluginFolders.uses(context, folder)
 }

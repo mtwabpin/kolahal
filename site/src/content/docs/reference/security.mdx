@@ -32,6 +32,11 @@ Kolahal is young, and its code is still being reviewed. Treat it as beta softwar
     approval, and only when you start it: never by a timer, an event or another plugin. Back always closes it.
   - It can set its own next runs only with `@uses schedule` and your approval of **Choose when it runs**. That reads
     nothing private. Its sheet lists the runs that are waiting, and you can cancel each one.
+  - It can save, read and delete files only in one folder that you pick for it, with `@uses files` and your approval of
+    **A folder for its files**. It can't reach another folder, and it can't have the one where Kolahal keeps your plugins
+    or backups. Switching it off, or deleting the plugin, takes the folder's permission away.
+  - It can change your wallpaper only with `@uses wallpaper` and your approval of **Change your wallpaper**, and at most
+    once every 15 minutes when you didn't start it. It can't read the wallpaper you have.
   - It gets internet access only if its code uses the internet. A command it runs in Termux counts, as
     it can reach any site.
   - It gets a place at the top of home only when you pin it.
@@ -40,7 +45,7 @@ Kolahal is young, and its code is still being reviewed. Treat it as beta softwar
   and your local network. So don't give it to a plugin you don't trust. On Android 17 and newer, Android itself blocks access
   to your local network.
 - **A plugin with internet access and private data is marked.** A plugin that can read your notifications, clipboard,
-  app list, lists, app usage, what a command in Termux prints, your full backup or the work profile's status, and can also use the internet, could send what it reads off the
+  app list, lists, app usage, what a command in Termux prints, your full backup, the files in its folder or the work profile's status, and can also use the internet, could send what it reads off the
   phone. Its sheet, its card and the dialogs that give it access say so, and name what it can read
   ([internet and private data](/scripting/overview/#internet-and-private-data)). It is a warning: nothing is blocked.
 - **Imported plugins start switched off.** A plugin from a file, a folder or a backup asks for permission before it runs.

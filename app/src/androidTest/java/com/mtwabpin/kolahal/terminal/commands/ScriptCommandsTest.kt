@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:54]
+// LAST_UPDATED: [2026-12-22 Tue 22:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -102,6 +102,29 @@ class ScriptCommandsTest {
         assertNull(statuses.all()[shown.name])
         assertEquals("hidden", statuses.all()[off.name])
         assertTrue(run("status bogus").single().startsWith("Usage: status"))
+    }
+
+    /** `plugin allow <name> files` without a folder sets the rest, and a tap on its line opens the plugin's sheet. */
+    @Test
+    fun allowFilesWithoutAFolderPointsToItsPage() {
+        val s = create("fold", "-- @uses files, clipboard\nreturn 1", enabled = false)
+        val printed = lines("plugin allow ${s.name} files clipboard")
+        val pick = "Pick a folder for it on its page\nTap to open ${s.name} in Plugins"
+        assertEquals(listOf("${s.name}: clipboard on", pick), printed.map { it.text })
+        assertEquals("gui plugins ${s.name}", printed.last().ctx.values[LogContext.RUN])
+        assertEquals("gui plugins ${s.name}", printed.last().ctx.values[LogContext.COPY])
+        assertFalse(scripts.byId(s.id)!!.grants.allows("files"))
+        assertTrue(scripts.byId(s.id)!!.grants.allows("clipboard"))
+        assertEquals(listOf("${s.name}: files off"), run("plugin deny ${s.name} files"))
+    }
+
+    /** `plugin on` allows what a plugin declares, but never its files without a folder. */
+    @Test
+    fun switchedOnItsFilesStayOff() {
+        val s = create("fon", "-- @uses files\nreturn 1", enabled = false)
+        assertEquals(listOf("${s.name}: turned on"), run("plugin on ${s.name}"))
+        assertTrue(scripts.byId(s.id)!!.enabled)
+        assertFalse(scripts.byId(s.id)!!.grants.allows("files"))
     }
 
     /**

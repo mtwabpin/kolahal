@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 18:30]
+// LAST_UPDATED: [2026-12-22 Tue 22:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -17,6 +17,7 @@ import com.mtwabpin.kolahal.data.StatusLines
 import com.mtwabpin.kolahal.data.Stores
 import com.mtwabpin.kolahal.script.PlannedRuns
 import com.mtwabpin.kolahal.script.PluginData
+import com.mtwabpin.kolahal.script.PluginFolders
 import com.mtwabpin.kolahal.script.PluginParts
 import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptCatalog
@@ -121,20 +122,70 @@ class ScriptActions(
         // About this service was read for these lines ([ServiceAsks.before]).
         serviceSeen?.let { scripts.setServiceSeen(s.id, it) }
         changes.enabled(s, on)
+        if (on) changes.noFilesWithoutFolder(s.id)
         if (on) scripts.byId(s.id)?.let { ScriptAccess.askForSecrets(context, it) }
     }
 
-    /** Switches [s] on with the user's answers about what it asks to use. [choices] maps each item to allowed or not. */
+    /**
+     * Switches [s] on with the user's answers about what it asks to use. [choices] maps each item to allowed or
+     * not. Files turned on there ask for a folder once it is on, and stay off until one is picked.
+     */
     fun enableScript(s: Script, choices: Map<String, Boolean>, serviceSeen: String? = null) = change {
         serviceSeen?.let { scripts.setServiceSeen(s.id, it) }
-        choices.forEach { (item, on) -> scripts.setAccess(s.id, item, on) }
+        val asksFolder = choices[PluginFolders.USES] == true && PluginFolders.name(context, s.id) == null
+        (if (asksFolder) choices + (PluginFolders.USES to false) else choices)
+            .forEach { (item, on) -> scripts.setAccess(s.id, item, on) }
         changes.enabled(s, true)
+        changes.noFilesWithoutFolder(s.id)
+        if (asksFolder) pickPluginFolder(s)
         scripts.byId(s.id)?.let { ScriptAccess.askForSecrets(context, it) }
     }
 
-    /** Sets one access switch. Pinning or unpinning updates the top of home at once. */
-    fun setScriptAccess(s: Script, item: String, on: Boolean) =
-        change { changes.access(s, item, on) }
+    /**
+     * Sets one access switch. Pinning or unpinning updates the top of home at once. The switch of its
+     * folder ([PluginFolders]), turned on without one that opens, asks for the folder and stays as it is
+     * until one is picked ([onPluginFolderPicked]).
+     */
+    fun setScriptAccess(s: Script, item: String, on: Boolean) = change {
+        if (on && item == PluginFolders.USES && PluginFolders.name(context, s.id) == null) pickPluginFolder(s)
+        else changes.access(s, item, on)
+    }
+
+    // ---- a plugin's folder ----------------------------------------------------------------
+
+    /** Goes up by one when a plugin gets a folder, so its sheet and its card read it again. */
+    private val _folderVersion = MutableStateFlow(0)
+    val folderVersion: StateFlow<Int> = _folderVersion.asStateFlow()
+
+    /** Why the last folder picked for a plugin wasn't taken. Its sheet shows the notice with this text: the page's own is behind the sheet. */
+    @Volatile
+    var folderRefused: String? = null
+        private set
+
+    /** Opens Android's folder picker for [s]: Change folder, Pick a folder, and its switch without one. */
+    fun pickPluginFolder(s: Script) = host.emit(UiEvent.PickPluginFolder(s.id))
+
+    /**
+     * The folder picker's answer for the plugin [id]. A picker closed without a folder changes nothing and
+     * says nothing. A folder it can't have is refused, saying why ([PluginFolders.set]). With a folder, its
+     * switch goes on.
+     */
+    fun onPluginFolderPicked(id: Long, uri: Uri?) {
+        if (uri == null) return
+        fileOp("plugin folder") {
+            // Deleted, or edited so that it uses none, while the picker was open.
+            val s = scripts.byId(id)?.takeIf { PluginFolders.USES in ScriptMeta.uses(it.code) } ?: return@fileOp
+            val refused = PluginFolders.set(context, id, uri)
+            if (refused != null) {
+                folderRefused = refused
+                notice(refused, error = true)
+                return@fileOp
+            }
+            changes.access(s, PluginFolders.USES, true)
+            _folderVersion.update { it + 1 }
+            listReads.read()
+        }
+    }
 
     /** The long-press menu of a pinned script's line at the top: run it, unpin it, or edit it. */
     fun statusActions(name: String): List<LogAction> {
@@ -293,7 +344,9 @@ class ScriptActions(
                 ServiceAsks.show(notice) { installFromLibrary(entry, notice.fingerprint) }
                 return@fileOp
             }
-            val s = changes.install(library, entry, serviceSeen)
+            val id = changes.install(library, entry, serviceSeen).id
+            changes.noFilesWithoutFolder(id)
+            val s = scripts.byId(id) ?: return@fileOp
             refreshScriptCaches()
             // It may use what it declares: the internet together with private data is said under the line.
             notice(
@@ -673,7 +726,12 @@ class ScriptActions(
         fileOp("install") {
             val code = sharedScriptCode(e)
             val update = scripts.byName(e.name) != null
-            val s = scriptCatalog.install(e, code, allow, replace, serviceSeen = serviceSeen)
+            // Files turned on in the dialog ask for a folder once it is installed, and stay off until one is picked.
+            val asksFolder = !update && allow[PluginFolders.USES] == true
+            val answers = if (asksFolder) allow + (PluginFolders.USES to false) else allow
+            val s = scriptCatalog.install(e, code, answers, replace, serviceSeen = serviceSeen)
+            changes.noFilesWithoutFolder(s.id)
+            if (asksFolder) pickPluginFolder(s)
             refreshScriptCaches()
             notice(if (update) "Updated ${s.name}.${s.lang.ext} to ${e.version}" else "Installed ${s.name}.${s.lang.ext}" + if (e.command) "\nRun it as '${s.name}'" else "")
         }

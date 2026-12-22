@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 16:44]
+// LAST_UPDATED: [2026-12-22 Tue 22:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -35,6 +35,7 @@ import com.mtwabpin.kolahal.productivity.ReminderStore
 import com.mtwabpin.kolahal.productivity.StartScheduling
 import com.mtwabpin.kolahal.productivity.TodoStore
 import com.mtwabpin.kolahal.script.PluginUpdates
+import com.mtwabpin.kolahal.script.RunFiles
 import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptLibrary
 import com.mtwabpin.kolahal.script.ScriptScheduler
@@ -197,6 +198,8 @@ class LauncherApp : Application(), Configuration.Provider {
             // The Material Symbols names, so that a widget's check needn't read them.
             runCatching { MaterialSymbols.preload() }
             runCatching { CrashReports.announce(this) }
+            // Files of plugins' runs whose process was killed: each run deletes its own.
+            runCatching { RunFiles.clean(this) }
             // These must not stop each other, but a failure is logged (once a day): a reminder not set again stays unseen otherwise.
             val quietly = Quietly
             // Library scripts that nobody edited are updated to the app's library.

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 18:30]
+// LAST_UPDATED: [2026-12-22 Tue 22:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -8,6 +8,7 @@ import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.script.PlannedRuns
+import com.mtwabpin.kolahal.script.PluginFolders
 import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptLibrary
 import com.mtwabpin.kolahal.script.ScriptMeta
@@ -59,6 +60,15 @@ internal class ScriptChanges(private val context: Context) {
     fun enabled(s: Script, on: Boolean) {
         scripts.setEnabled(s.id, on, grant = on)
         sync(s)
+    }
+
+    /**
+     * For a plugin that was just switched on or installed, which allows what it declares: its files are never
+     * allowed without a folder. That switch is off until the user turns it on and picks one.
+     */
+    fun noFilesWithoutFolder(id: Long) {
+        val allowed = scripts.byId(id)?.grants?.allows(PluginFolders.USES) == true
+        if (allowed && PluginFolders.of(context, id) == null) scripts.setAccess(id, PluginFolders.USES, false)
     }
 
     /** Sets one access switch. Pinning or unpinning updates the top of home at once. */

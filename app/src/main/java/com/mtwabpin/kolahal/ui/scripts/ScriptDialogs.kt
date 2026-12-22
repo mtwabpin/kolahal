@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 16:11]
+// LAST_UPDATED: [2026-12-22 Tue 22:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -54,6 +54,7 @@ import androidx.compose.ui.window.SecureFlagPolicy
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.ScriptLang
+import com.mtwabpin.kolahal.script.PluginFolders
 import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.script.ScriptNames
@@ -294,10 +295,8 @@ internal fun AccessDialog(
     val choices = remember(items) {
         mutableStateMapOf<String, Boolean>().apply {
             items.forEach {
-                put(
-                    it,
-                    true
-                )
+                // Files start off: they need a folder, and turning them on asks for one.
+                put(it, it != PluginFolders.USES)
             }
         }
     }
@@ -314,7 +313,7 @@ internal fun AccessDialog(
                 items.forEach { item ->
                     SwitchRow(
                         ScriptAccess.label(item),
-                        ScriptAccess.help(item),
+                        if (item == PluginFolders.USES) FOLDER_NEEDED else ScriptAccess.help(item),
                         choices[item] == true,
                         color = Color.Transparent
                     ) { choices[item] = it }

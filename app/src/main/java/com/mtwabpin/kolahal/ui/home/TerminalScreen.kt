@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:47]
+// LAST_UPDATED: [2026-12-22 Tue 22:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -299,7 +299,7 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
                 // The window in front handles these (WindowAsks), so they work from every page (setup, script manager).
                 UiEvent.RequestNotificationPermission, UiEvent.RequestContactsPermission, UiEvent.PickContact, UiEvent.RequestCalendarPermission, UiEvent.RequestCallLogPermission,
                 UiEvent.RequestTermuxPermission,
-                UiEvent.PickFont, UiEvent.PickBackupFolder, UiEvent.PickScriptFolder,
+                UiEvent.PickFont, UiEvent.PickBackupFolder, UiEvent.PickScriptFolder, is UiEvent.PickPluginFolder,
                 UiEvent.ExportBackup, UiEvent.ImportBackup, UiEvent.ImportScripts, is UiEvent.ExportScript,
                 UiEvent.PickTextFile, is UiEvent.NewTextFile, is UiEvent.OpenTextFile, is UiEvent.OpenWindow,
                 is UiEvent.OpenScriptEditor, is UiEvent.OpenShaderEditor -> Unit

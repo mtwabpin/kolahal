@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:54]
+// LAST_UPDATED: [2026-12-22 Tue 22:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -395,6 +395,8 @@ class ScriptCatalog(private val context: Context) {
                 repo.applySuggested(s.id, code)
                 if (switchOn) {
                     allow.filterKeys { it in uses }
+                        // Its files are allowed with a folder, once it is installed.
+                        .filterNot { (item, on) -> on && ScriptAccess.needsFolder(item) }
                         .forEach { (item, on) -> repo.setAccess(s.id, item, on) }
                     repo.setEnabled(s.id, true, grant = true)
                 }

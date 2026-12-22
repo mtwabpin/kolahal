@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:47]
+// LAST_UPDATED: [2026-12-22 Tue 22:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -61,6 +61,10 @@ internal fun runOutcome(
     timeoutS: Long = ScriptWorker.TIMEOUT_MS / 1000,
 ): RunOutcome {
     if (stop == RunStop.Timeout) return RunOutcome("$name: timed out after ${timeoutS}s", "timeout")
+    if (stop is RunStop.Denied && stop.item == PluginFolders.USES) {
+        val why = stop.message.lines().first()
+        if (error.message.orEmpty().contains(why)) return noFolder(name, why)
+    }
     if (stop is RunStop.Denied && error.message.orEmpty().contains(stop.message)) {
         // A switch the user turned off stopped the run. Say which one, with a tap to allow it.
         val off = ScriptAccess.label(stop.item).lowercase()
@@ -97,6 +101,24 @@ internal fun runOutcome(
         "$name: $msg" + more.joinToString("") { "\n$it" } + (line?.let { "\nTap to edit line $it" } ?: ""),
         "error: $msg" + (line?.let { " (line $it)" } ?: ""),
         extra,
+    )
+}
+
+/**
+ * How a run of [name] that its folder stopped is reported ([PluginFolders]). [why] is the first line of the error:
+ * its files are off, or it has no folder that opens. A tap allows them, or opens its page, where a folder is picked.
+ */
+private fun noFolder(name: String, why: String): RunOutcome {
+    val (hint, status, run) = when (why) {
+        PluginFolders.OFF -> Triple("Tap to allow them", "files off", "plugin allow $name ${PluginFolders.USES}")
+        PluginFolders.NONE -> Triple("Tap to pick one", "no folder", "gui plugins $name")
+        else -> Triple("Tap to pick a folder again", "its folder can't be used", "gui plugins $name")
+    }
+    return RunOutcome(
+        "$name: ${why.replaceFirstChar { it.lowercase() }}\n$hint",
+        "stopped: $status",
+        mapOf(LogContext.RUN to run),
+        switchOff = true,
     )
 }
 

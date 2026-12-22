@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 18:30]
+// LAST_UPDATED: [2026-12-22 Tue 22:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -20,6 +20,7 @@ import com.mtwabpin.kolahal.notify.Notifier
 import com.mtwabpin.kolahal.script.LineDiff
 import com.mtwabpin.kolahal.script.PlannedRuns
 import com.mtwabpin.kolahal.script.PluginData
+import com.mtwabpin.kolahal.script.PluginFolders
 import com.mtwabpin.kolahal.script.PluginParts
 import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptCatalog
@@ -825,11 +826,16 @@ class ScriptCommands(
                 in ScriptMeta.EVENTS -> " · @on $item"
                 else -> ""
             }
-            val on = grants.allows(item)
+            // Files allowed without a folder can't be used: the row says so, and a tap says where to pick one.
+            val noFolder = item == PluginFolders.USES && grants.allows(item) && PluginFolders.of(context, s.id) == null
+            val on = grants.allows(item) && !noFolder
             // On and off as tags, as in toggles. A permission not decided yet says so.
             val state = if (on) StyledText.tag(
                 StyledText.ColorRole.GOOD,
                 "on"
+            ) else if (noFolder) StyledText.tag(
+                StyledText.ColorRole.WARN,
+                "no folder yet"
             ) else if (item in grants.undecided) StyledText.tag(
                 StyledText.ColorRole.WARN,
                 "not allowed yet"
@@ -862,6 +868,15 @@ class ScriptCommands(
         events.forEach(::row)
     }
 
+    /** Says that [s] has no folder for its files yet. A tap opens its sheet, where its switch asks for one. */
+    private fun pickFolderLine(s: Script) {
+        val open = "gui plugins ${s.name}"
+        info(
+            "Pick a folder for it on its page\nTap to open ${s.name} in Plugins",
+            scriptCtx(s) + mapOf(LogContext.RUN to open, LogContext.COPY to open),
+        )
+    }
+
     /** `script allow|deny <name> <what…>`. `notify` is the notifications switch. */
     private fun setAccess(s: Script, items: List<String>, on: Boolean) {
         val all = ScriptAccess.switchable(s.code)
@@ -878,6 +893,12 @@ class ScriptCommands(
                     )
                 }"
             )
+        }
+        // Files need a folder that opens, and only its page can ask for one: the other items are set as asked.
+        if (on && PluginFolders.USES in items && PluginFolders.name(context, s.id) == null) {
+            val rest = items - PluginFolders.USES
+            if (rest.isNotEmpty()) setAccess(s, rest, true)
+            return pickFolderLine(s)
         }
         for (item in items) {
             if (item == "notify") scripts.setNotify(s.id, on) else scripts.setAccess(s.id, item, on)
@@ -970,7 +991,10 @@ class ScriptCommands(
 
     /** `script install <name>`, once About this service is read: installs [entry] and says so. */
     private fun installFromLibrary(lib: ScriptLibrary, entry: ScriptLibrary.Entry, serviceSeen: String?) {
-        val s = changes.install(lib, entry, serviceSeen)
+        val installed = changes.install(lib, entry, serviceSeen)
+        changes.noFilesWithoutFolder(installed.id)
+        // Its access as it is now: the line under Installed warns of what is on.
+        val s = scripts.byId(installed.id) ?: installed
         val app = ScriptNames.appNamed(context, s.name).takeIf { entry.command }
         info(
             "Installed ${s.name}.${s.lang.ext}" +
@@ -985,6 +1009,7 @@ class ScriptCommands(
     private fun switch(s: Script, enabled: Boolean) {
         // You typed this, so it also allows what the script declares. The next line says what that is.
         changes.enabled(s, enabled)
+        if (enabled) changes.noFilesWithoutFolder(s.id)
         // Switching a script on allows what it declares that nobody has decided yet. Say what it may use.
         val grants = scripts.byId(s.id)?.grants
         // The internet together with private data is said under the line, as on the script's page.

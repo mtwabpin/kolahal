@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:54]
+// LAST_UPDATED: [2026-12-22 Tue 22:38]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -24,6 +24,9 @@ sealed interface UiEvent {
     data object RequestTermuxPermission : UiEvent
     data object PickFont : UiEvent
     data object PickBackupFolder : UiEvent
+
+    /** The switch of a plugin's folder, or Change folder: asks for the folder of the plugin [id] ([com.mtwabpin.kolahal.script.PluginFolders]). */
+    data class PickPluginFolder(val id: Long) : UiEvent
     data object ShowQuick : UiEvent
 
     /** Settings → Backup → Export everything: asks where to save the backup file. */
