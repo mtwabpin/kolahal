@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 21:41]
+// LAST_UPDATED: [2026-12-22 Tue 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.onboarding
 
@@ -29,11 +29,11 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -886,7 +886,8 @@ internal fun LogTryPreview() {
                         Modifier
                             .fillMaxWidth()
                             .heightIn(min = 40.dp)
-                            .offset { IntOffset(offset.value.roundToInt(), 0) }
+                            // In the screen's pixels, as the finger moves: not mirrored in a right-to-left layout.
+                            .absoluteOffset { IntOffset(offset.value.roundToInt(), 0) }
                             .pointerInput(i) {
                                 detectHorizontalDragGestures(
                                     onDragEnd = {

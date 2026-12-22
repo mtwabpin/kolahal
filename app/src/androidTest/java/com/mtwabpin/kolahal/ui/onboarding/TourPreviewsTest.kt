@@ -1,13 +1,20 @@
-// LAST_UPDATED: [2026-11-29 Sun 13:35]
+// LAST_UPDATED: [2026-12-22 Tue 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.onboarding
 
 import android.app.Application
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.printToString
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -16,6 +23,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.ui.theme.KolahalTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
@@ -38,6 +46,26 @@ class TourPreviewsTest {
      */
     private fun shown() = compose.onRoot(useUnmergedTree = true).printToString().lines()
         .filter { "Text = " in it || "EditableText = " in it }.joinToString("\n")
+
+    /** Right to left too, a log line of the tour follows the finger: swiped left, it moves left. */
+    @Test
+    fun aLineFollowsTheFingerRightToLeft() {
+        compose.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                KolahalTheme { Column { LogTryPreview() } }
+            }
+        }
+        val line = compose.onNodeWithTag("tour-try-line 0")
+        val before = line.getUnclippedBoundsInRoot().left
+        line.performTouchInput {
+            down(center)
+            repeat(8) { moveBy(Offset(-10.dp.toPx(), 0f)) }
+        }
+        compose.waitForIdle()
+        val held = line.getUnclippedBoundsInRoot().left
+        line.performTouchInput { up() }
+        assertTrue("from $before to $held", held < before)
+    }
 
     /** The typing demo plays only while it shows: behind another app it would wake twice a second and search the apps. */
     @Test
