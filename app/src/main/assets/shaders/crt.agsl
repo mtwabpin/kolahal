@@ -42,10 +42,12 @@ half4 main(float2 xy) {
     if (dark > 0.5) {
         float3 glow = float3(0.0);
         float reach = cell.x * 0.4;
+        // Eight directions, each an eighth of a turn on from the one before.
+        float2 way = float2(1.0, 0.0);
         for (int i = 0; i < 8; i++) {
-            float angle = 0.785398 * float(i);
-            float4 around = pixel(q + reach * float2(cos(angle), sin(angle)));
+            float4 around = pixel(q + reach * way);
             glow += max(around.rgb - float3(bg.rgb) * around.a, float3(0.0));
+            way = 0.70710678 * float2(way.x - way.y, way.x + way.y);
         }
         color += glow * (0.5 / 8.0) * (1.0 - color);
     }
