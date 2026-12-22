@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:56]
+// LAST_UPDATED: [2026-12-22 Tue 13:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -60,6 +60,8 @@ import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.terminal.UiEvent
 import com.mtwabpin.kolahal.ui.SHEET_FOOT_TAG
 import com.mtwabpin.kolahal.ui.SentEvents
+import com.mtwabpin.kolahal.ui.theme.KolahalTheme
+import com.mtwabpin.kolahal.ui.tty.TtySecretSheet
 import com.mtwabpin.kolahal.keyboardDown
 import com.mtwabpin.kolahal.openSearch
 import com.mtwabpin.kolahal.stays
@@ -583,6 +585,26 @@ class ScriptSheetTest {
         compose.onNode(hasText("SST_KEY") and hasText("Not set")).performScrollTo().performClick()
         compose.onNodeWithText("SST_KEY for sstest").assertExists()
         assertTrue("the dialog is secure", secureWindowShows())
+    }
+
+    /** The box `plugin secret` opens in the TTY style is a secure window too. */
+    @Test
+    fun theTtySecretBoxIsSecure() {
+        assumeTrue(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
+        assertFalse("nothing secure before", secureWindowShows())
+        compose.setContent {
+            KolahalTheme {
+                TtySecretSheet(
+                    "sstest",
+                    ScriptMeta.Secret("SST_KEY", listOf("example.com"), "Your key for the test"),
+                    isSet = false,
+                    onDismiss = {},
+                    onSave = {},
+                )
+            }
+        }
+        compose.onNodeWithTag("secret-value").assertExists()
+        assertTrue("the box is secure", secureWindowShows())
     }
 
     /** Whether one of this process's windows is secure (FLAG_SECURE). Android 10 and later. */

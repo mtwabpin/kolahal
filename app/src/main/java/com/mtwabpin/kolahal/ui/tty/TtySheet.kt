@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 19:26]
+// LAST_UPDATED: [2026-12-22 Tue 13:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.SecureFlagPolicy
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.script.SecretStore
 import com.mtwabpin.kolahal.script.ServiceNotice
@@ -169,7 +170,8 @@ private fun TitleBorder(title: String, frame: TtyFrame) {
  * The box `script secret` opens on the grid, as the GUI's dialog: the secret's name and script, what
  * it is for, where it is sent, and a field for its value that shows `•` for each character until
  * Show. Save keeps it (at least [SecretStore.MIN_LENGTH] characters), Clear removes one that is
- * set, Cancel closes. The field's tag is the GUI's, `secret-value`.
+ * set, Cancel closes. The field's tag is the GUI's, `secret-value`. The window is secure, as the GUI's
+ * dialog is: a value that Show made readable is in no screenshot or recording.
  */
 @Composable
 internal fun TtySecretSheet(
@@ -183,7 +185,7 @@ internal fun TtySecretSheet(
     var visible by remember { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
     val canSave = value.text.trim().length >= SecretStore.MIN_LENGTH
-    TtyDialog(onDismiss, onKey = { false }) { frame ->
+    TtyDialog(onDismiss, onKey = { false }, secure = true) { frame ->
         val title = "${secret.name} for $script"
         val top = remember(title, frame) { SheetCells.top(title, frame.cols) }
         TtyBand(top, frame.cellH, Modifier.semantics {
@@ -305,7 +307,7 @@ internal fun TtyServiceSheet(notice: ServiceNotice, onCancel: () -> Unit, onAgre
  * gets the other keys first and says whether it used them. It hides the bars that home hides ([DialogBars]).
  * It opens and closes at once, as a terminal draws a box.
  * [pinned] stays at the top of the box while the rest scrolls; with [fromBottom] the rest opens
- * showing its end.
+ * showing its end. [secure]: the window is in no screenshot, recording or picture in Recents.
  */
 @Composable
 private fun TtyDialog(
@@ -313,11 +315,18 @@ private fun TtyDialog(
     onKey: (Key) -> Boolean,
     pinned: @Composable ColumnScope.(TtyFrame) -> Unit = {},
     fromBottom: Boolean = false,
+    secure: Boolean = false,
     content: @Composable ColumnScope.(TtyFrame) -> Unit,
 ) {
     val grid = rememberTtyGrid()
     val keyFocus = remember { FocusRequester() }
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            securePolicy = if (secure) SecureFlagPolicy.SecureOn else SecureFlagPolicy.Inherit,
+            usePlatformDefaultWidth = false,
+        ),
+    ) {
         DialogBars()
         // A terminal's box appears and goes at once: its window gets none of Android's dialog animations.
         val view = LocalView.current
