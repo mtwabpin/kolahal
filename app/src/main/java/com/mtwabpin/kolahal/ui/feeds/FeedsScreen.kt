@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 14:39]
+// LAST_UPDATED: [2026-12-22 Tue 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
@@ -106,6 +106,7 @@ import com.mtwabpin.kolahal.ui.ConfirmDialog
 import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.DragEdgeScroll
 import com.mtwabpin.kolahal.ui.keepPlace
+import com.mtwabpin.kolahal.ui.launchPicker
 import com.mtwabpin.kolahal.ui.EmptyNote
 import com.mtwabpin.kolahal.ui.ErrorTextButton
 import com.mtwabpin.kolahal.ui.FeatureTabs
@@ -281,8 +282,8 @@ fun FeedsScreen(
             onBack = vm::closeScreen,
             onAdd = { adding = true },
             onRefreshAll = { io("Refresh") { FeedScheduler.fetchNow(context); "Refreshing all feeds…" } },
-            onImport = { importOpml.launch(arrayOf("*/*")) },
-            onExport = { exportOpml.launch("kolahal-feeds.opml") },
+            onImport = { launchPicker(context) { importOpml.launch(arrayOf("*/*")) } },
+            onExport = { launchPicker(context) { exportOpml.launch("kolahal-feeds.opml") } },
             onOpenFeeds = { showFeeds(null) },
             onFeed = { sheetFeedId = it.id },
             onEnabled = { f, on -> io("Update") { subscriptions.setEnabled(f.id, on); null } },

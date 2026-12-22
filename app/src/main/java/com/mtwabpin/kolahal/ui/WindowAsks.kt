@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 20:18]
+// LAST_UPDATED: [2026-12-22 Tue 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -68,8 +68,10 @@ class WindowAsks(
         activity.registerForActivityResult(ActivityResultContracts.OpenDocument()) { vm().importFont(it) }
 
     // File managers rarely set font MIME types correctly. importFont checks the name and header.
-    private fun launchFontPicker() =
-        fontPicker.launch(arrayOf("font/ttf", "font/otf", "application/x-font-ttf", "application/octet-stream", "*/*"))
+    private fun launchFontPicker() {
+        val types = arrayOf("font/ttf", "font/otf", "application/x-font-ttf", "application/octet-stream", "*/*")
+        launchPicker(activity) { fontPicker.launch(types) }
+    }
 
     // Many file managers label .lua / .js files as octet-stream or text. So accept any file and filter by name.
     private val importScripts =
@@ -91,7 +93,9 @@ class WindowAsks(
     /** Asks where to save [s], then saves it there ([com.mtwabpin.kolahal.terminal.ScriptActions.finishExportScript]). */
     private fun exportScriptFile(s: Script) {
         vm().scriptActions.beginExportScript(s)
-        exportScript.launch("${s.name}.${s.lang.ext}")
+        val opened = launchPicker(activity) { exportScript.launch("${s.name}.${s.lang.ext}") }
+        // No picker: nothing waits for its answer.
+        if (!opened) vm().scriptActions.pendingExport = null
     }
 
     /**
@@ -128,14 +132,23 @@ class WindowAsks(
             UiEvent.RequestCallLogPermission -> callLogPermission.launch(Manifest.permission.READ_CALL_LOG)
             UiEvent.RequestTermuxPermission -> termuxPermission.launch(com.mtwabpin.kolahal.termux.Termux.PERMISSION)
             UiEvent.PickFont -> launchFontPicker()
-            UiEvent.PickBackupFolder -> pickBackupFolder.launch(null)
-            UiEvent.PickScriptFolder -> pickFolder.launch(null)
-            UiEvent.ExportBackup -> exportBackup.launch(Backup.FILE_NAME)
-            UiEvent.ImportBackup -> importBackup.launch(arrayOf("application/json", "text/*", "application/octet-stream"))
-            UiEvent.ImportScripts -> importScripts.launch(arrayOf("*/*"))
+            UiEvent.PickBackupFolder -> {
+                val opened = launchPicker(activity) { pickBackupFolder.launch(null) }
+                // As a picker closed without a folder: no backup waits for one.
+                if (!opened) vm().backupActions.onBackupFolderPicked(null)
+            }
+
+            UiEvent.PickScriptFolder -> launchPicker(activity) { pickFolder.launch(null) }
+            UiEvent.ExportBackup -> launchPicker(activity) { exportBackup.launch(Backup.FILE_NAME) }
+            UiEvent.ImportBackup -> {
+                val types = arrayOf("application/json", "text/*", "application/octet-stream")
+                launchPicker(activity) { importBackup.launch(types) }
+            }
+
+            UiEvent.ImportScripts -> launchPicker(activity) { importScripts.launch(arrayOf("*/*")) }
             is UiEvent.ExportScript -> exportScriptFile(event.script)
-            UiEvent.PickTextFile -> pickTextFile.launch(arrayOf("*/*"))
-            is UiEvent.NewTextFile -> newTextFile.launch(event.name)
+            UiEvent.PickTextFile -> launchPicker(activity) { pickTextFile.launch(arrayOf("*/*")) }
+            is UiEvent.NewTextFile -> launchPicker(activity) { newTextFile.launch(event.name) }
             is UiEvent.OpenTextFile -> TextEditorActivity.open(activity, event.uri.toUri())
             // Notes, Todo and Usage: each a window of its own (terminal/GuiScreens.kt).
             is UiEvent.OpenWindow -> GuiWindows.open(activity, event.window, event.note, newNote = event.newNote, todo = event.todo, compose = event.compose)

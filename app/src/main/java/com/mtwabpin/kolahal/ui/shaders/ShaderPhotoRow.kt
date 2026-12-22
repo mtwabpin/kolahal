@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 22:01]
+// LAST_UPDATED: [2026-12-22 Tue 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -35,6 +35,7 @@ import com.mtwabpin.kolahal.shader.ShaderImages
 import com.mtwabpin.kolahal.shader.ShaderMeta
 import com.mtwabpin.kolahal.terminal.ShaderActions
 import com.mtwabpin.kolahal.terminal.commands.ShaderCommands
+import com.mtwabpin.kolahal.ui.launchPicker
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
 import kotlinx.coroutines.Dispatchers
@@ -95,7 +96,10 @@ internal fun ShaderPhotoRow(shader: String, image: ShaderMeta.Image, actions: Sh
                         .weight(1f)
                         .heightIn(min = PHOTO_ROW)
                     FilledTonalButton(
-                        onClick = { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                        onClick = {
+                            val images = PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                            launchPicker(context) { pick.launch(images) }
+                        },
                         shapes = ButtonDefaults.shapes(),
                         modifier = each.testTag("shader-photo choose"),
                     ) { Text("Choose…") }

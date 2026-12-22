@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:57]
+// LAST_UPDATED: [2026-12-22 Tue 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -55,6 +55,7 @@ import com.mtwabpin.kolahal.ui.AccessNeeded
 import com.mtwabpin.kolahal.ui.Action
 import com.mtwabpin.kolahal.ui.animatedItem
 import com.mtwabpin.kolahal.ui.lastShown
+import com.mtwabpin.kolahal.ui.launchPicker
 import com.mtwabpin.kolahal.ui.assistant.assistantSettings
 import com.mtwabpin.kolahal.ui.ActionGroup
 import com.mtwabpin.kolahal.ui.ConfirmDialog
@@ -470,13 +471,8 @@ fun SettingsScreen(vm: TerminalViewModel) {
                                             "Import a theme",
                                             "A theme file someone shared, or one you exported"
                                         ) {
-                                            importTheme.launch(
-                                                arrayOf(
-                                                    "application/json",
-                                                    "text/*",
-                                                    "application/octet-stream"
-                                                )
-                                            )
+                                            val types = arrayOf("application/json", "text/*", "application/octet-stream")
+                                            launchPicker(context) { importTheme.launch(types) }
                                         },
                                     )
                                 }

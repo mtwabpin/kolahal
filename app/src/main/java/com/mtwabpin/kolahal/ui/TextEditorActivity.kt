@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-02 Wed 14:58]
+// LAST_UPDATED: [2026-12-22 Tue 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -79,8 +79,8 @@ class TextEditorActivity : WindowActivity() {
             vm.events.collect { event ->
                 when (event) {
                     Event.Close -> close()
-                    Event.AskSaveAs -> launchPicker { saveAs.launch(vm.name) }
-                    is Event.AskFromFolder -> launchPicker { fromFolder.launch(event.folder) }
+                    Event.AskSaveAs -> launchPicker(this@TextEditorActivity) { saveAs.launch(vm.name) }
+                    is Event.AskFromFolder -> launchPicker(this@TextEditorActivity) { fromFolder.launch(event.folder) }
                     // A window stands for one file. So the other file opens in its own, and this one closes.
                     is Event.Moved -> {
                         open(this@TextEditorActivity, event.uri)
@@ -93,8 +93,8 @@ class TextEditorActivity : WindowActivity() {
         setWindowContent {
             TextEditorScreen(
                 vm,
-                onOpen = { launchPicker { openFile.launch(arrayOf("*/*")) } },
-                onNew = { launchPicker { newFile.launch("untitled.txt") } },
+                onOpen = { launchPicker(this@TextEditorActivity) { openFile.launch(arrayOf("*/*")) } },
+                onNew = { launchPicker(this@TextEditorActivity) { newFile.launch("untitled.txt") } },
                 // As Home does: the file stays open, and Recents or `edit` brings it back.
                 onLeave = { moveTaskToBack(true) },
             )
@@ -126,19 +126,6 @@ class TextEditorActivity : WindowActivity() {
             runCatching { task.taskInfo?.baseIntent?.data == uri }.getOrDefault(false)
         }
     }.getOrDefault(false)
-
-    /** A phone without a file picker (a rare stripped-down one) says so instead of stopping. */
-    private fun launchPicker(launch: () -> Unit) {
-        try {
-            launch()
-        } catch (_: android.content.ActivityNotFoundException) {
-            android.widget.Toast.makeText(
-                this,
-                "This phone has no file picker",
-                android.widget.Toast.LENGTH_LONG
-            ).show()
-        }
-    }
 
     companion object {
         /**

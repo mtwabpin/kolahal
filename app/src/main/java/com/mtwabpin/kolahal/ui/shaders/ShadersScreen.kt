@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 15:27]
+// LAST_UPDATED: [2026-12-22 Tue 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -84,6 +84,7 @@ import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.terminal.commands.ShaderCommands
 import com.mtwabpin.kolahal.ui.MenuPopup
 import com.mtwabpin.kolahal.ui.inViewAtOpen
+import com.mtwabpin.kolahal.ui.launchPicker
 import com.mtwabpin.kolahal.ui.rememberReveal
 import com.mtwabpin.kolahal.ui.AccessNeeded
 import com.mtwabpin.kolahal.ui.AccessNeeds
@@ -380,7 +381,7 @@ fun ShadersScreen(
         if (adding) AddShaderSheet(
             onDismiss = { adding = false },
             onGetMore = { adding = false; open(Screen.GET_SHADERS) },
-            onImport = { adding = false; importFiles.launch(arrayOf("*/*")) },
+            onImport = { adding = false; launchPicker(context) { importFiles.launch(arrayOf("*/*")) } },
             onReadFolder = { adding = false; actions.readFolder() },
             onTemplate = { adding = false; templates = true },
         )

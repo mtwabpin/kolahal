@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:20]
+// LAST_UPDATED: [2026-12-22 Tue 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -81,6 +81,7 @@ import com.mtwabpin.kolahal.ui.GuiSheet
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.PageBack
 import com.mtwabpin.kolahal.ui.fieldColors
+import com.mtwabpin.kolahal.ui.launchPicker
 import com.mtwabpin.kolahal.ui.home.BatteryGlyph
 import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.rememberNoticeSnackbar
@@ -193,7 +194,7 @@ fun ThemeBuilderScreen(vm: TerminalViewModel) {
                         LabeledIconButton(
                             R.drawable.ic_download,
                             "Export theme",
-                            onClick = { export.launch("$editing.json") })
+                            onClick = { launchPicker(context) { export.launch("$editing.json") } })
                         LabeledIconButton(
                             R.drawable.ic_delete,
                             "Delete theme",
