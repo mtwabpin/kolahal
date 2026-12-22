@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 14:32]
+// LAST_UPDATED: [2026-12-22 Tue 14:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reminders
 
@@ -543,7 +543,7 @@ class RemindersScreenTest {
         compose.waitForText("$MARK swipe delete")
         compose.onNodeWithTag("reminder-${r.id}").performTouchInput { swipeLeft(startX = right - 10f, endX = left + 10f) }
         waitUntil("deleted") { store.byId(r.id) == null }
-        assertFalse("its alarm is still set", alarmSet(r.id))
+        waitUntil("its alarm is gone") { !alarmSet(r.id) }
         compose.waitForText("Deleted reminder: $MARK swipe delete")
         compose.onNodeWithText("Undo").performClick()
         waitUntil("back after Undo") { store.byId(r.id) == r }
