@@ -53,7 +53,7 @@ half4 main(float2 xy) {
 
     // The land: broad hills, with smaller ones on them that drift another way. One hill is about
     // nine rows across. Time is wrapped, so it stays exact when the shader is on for days.
-    float t = mod(time, 4096.0);
+    float t = mod(time, 65536.0);
     float size = cell.y * 9.0;
     float2 p = xy / size;
     float3 broad = noise(p + t * float2(0.010, 0.004));
