@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:47]
+// LAST_UPDATED: [2026-12-22 Tue 13:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -92,6 +92,8 @@ class HostApi(
      * ([ScriptCheck.widgetKindIssue]). [widget] is null then, and `widget.show` says this.
      */
     private val widgetIssue: String? = null,
+    /** When the code this run has was last changed, 0 for never ([ScriptRepository.changedAtOf]). Null: not known, and it counts as current. */
+    private val codeChangedAt: Long? = null,
 ) {
     class Secrets(val declared: List<ScriptMeta.Secret>, val values: Map<String, String>)
 
@@ -840,7 +842,7 @@ class HostApi(
         val json = WidgetJson.encode(spec)
         require(json.toByteArray().size <= MAX_WIDGET_BYTES) { "widget: the description is over ${MAX_WIDGET_BYTES / 1024} KB" }
         if (placed) {
-            WidgetStates.putEncoded(context, widgetKey, json)
+            WidgetStates.putEncoded(context, widgetKey, json, current = codeIsCurrent())
             widgetChanged = true
         }
         return placed
@@ -883,6 +885,10 @@ class HostApi(
             ), widgetId
         )
     }
+
+    /** Whether the script's code is still what this run started with: an update may come while it waits for the web. */
+    internal fun codeIsCurrent(): Boolean =
+        scriptId == null || codeChangedAt == null || ScriptRepository.get(context).changedAtOf(scriptId) == codeChangedAt
 
     /** `widget.clear()`: removes the content of the widget this run fills. Its card then says that there is nothing to show. */
     fun widgetClear() {

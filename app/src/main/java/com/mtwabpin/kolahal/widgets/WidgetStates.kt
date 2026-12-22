@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 19:00]
+// LAST_UPDATED: [2026-12-22 Tue 13:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -26,7 +26,7 @@ import kotlinx.coroutines.flow.update
  * - [switchOff]: a switch that is off for the script stopped that failed run. Only with an [error].
  * - [outdated]: the script's code was replaced since (an update, [WidgetStates.markOutdated]), so what
  *   it shows came from the old code. The page runs it the next time it shows the card, as for old
- *   content ([com.mtwabpin.kolahal.terminal.WidgetAge.due]). The next run's end clears it.
+ *   content ([com.mtwabpin.kolahal.terminal.WidgetAge.due]). The end of a run of the new code clears it.
  */
 data class WidgetState(
     val spec: WidgetSpec?,
@@ -109,17 +109,19 @@ object WidgetStates {
      * Stores [json], a spec encoded already ([WidgetJson.encode]), as [name]'s widget, for
      * `widget.show`. It encodes the spec once, to check its size.
      * - A description equal to the stored one is not written again.
-     * - The content's time moves either way. The last error is cleared, and so is [WidgetState.outdated].
+     * - The content's time moves either way. The last error is cleared.
+     * - [current]: the run has the script's code as it is now. Content from code replaced during the
+     *   run is [WidgetState.outdated], so the page runs the new code when it next shows the card.
      * - The cards are not told: the run tells them once when it ends ([announce]).
      */
-    fun putEncoded(context: Context, name: String, json: String) {
+    fun putEncoded(context: Context, name: String, json: String, current: Boolean = true) {
         runCatching {
             val content = KvStore(context, Stores.WIDGET)
             if (content.get(name) != json) content.set(name, json)
             writeMeta(
                 context,
                 name,
-                meta(context, name).copy(set = System.currentTimeMillis(), error = null, off = false, outdated = false)
+                meta(context, name).copy(set = System.currentTimeMillis(), error = null, off = false, outdated = !current)
             )
         }
     }
@@ -132,10 +134,11 @@ object WidgetStates {
     /**
      * Notes that a run of [name] just ended: with [error] when it failed, with null when it worked.
      * [switchOff]: a switch that is off for the script stopped the failed run.
-     * The run was of the script's code as it is now, so the widget is no longer [WidgetState.outdated].
+     * [current]: the run had the script's code as it is now, so the widget isn't [WidgetState.outdated]
+     * after it. One whose code was replaced meanwhile leaves the widget outdated.
      * The cards are not told, as with [putEncoded].
      */
-    fun ran(context: Context, name: String, error: String?, switchOff: Boolean = false) {
+    fun ran(context: Context, name: String, error: String?, switchOff: Boolean = false, current: Boolean = true) {
         runCatching {
             val kept = error?.take(MAX_ERROR)?.ifBlank { null }
             writeMeta(
@@ -145,7 +148,7 @@ object WidgetStates {
                     tried = System.currentTimeMillis(),
                     error = kept,
                     off = switchOff && kept != null,
-                    outdated = false)
+                    outdated = !current)
             )
         }
     }

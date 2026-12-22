@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:47]
+// LAST_UPDATED: [2026-12-22 Tue 13:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -215,6 +215,7 @@ internal object ScriptRun {
             widgetId = widgetId,
             gives = script?.let { ScriptMeta.gives(it.code) }.orEmpty(),
             widgetIssue = script?.let { ScriptCheck.widgetKindIssue(it.code) },
+            codeChangedAt = script?.let { it.changedAt ?: 0L },
         )
         host.handover = handover
         host.screens = handover != null
@@ -362,7 +363,7 @@ internal object ScriptRun {
         val states = com.mtwabpin.kolahal.widgets.WidgetStates
         val noted = noteEnd && runCatching {
             val placed = host.widgetPlacedNow()
-            if (placed) states.ran(ctx, host.widgetKey, failed, switchOff)
+            if (placed) states.ran(ctx, host.widgetKey, failed, switchOff, current = host.codeIsCurrent())
             placed
         }.getOrDefault(false)
         if (noted || host.widgetChanged) states.announce(ctx, host.widgetKey)

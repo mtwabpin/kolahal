@@ -1,8 +1,11 @@
-// LAST_UPDATED: [2026-12-12 Sat 19:00]
+// LAST_UPDATED: [2026-12-22 Tue 13:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.mtwabpin.kolahal.script.HostApi
+import com.mtwabpin.kolahal.script.ScriptMeta
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -20,6 +23,7 @@ import org.junit.runner.RunWith
  */
 @RunWith(AndroidJUnit4::class)
 class WidgetUpdateTest {
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val t = TestScriptWidgets("wupd")
     private val scripts = t.scripts
 
@@ -57,6 +61,29 @@ class WidgetUpdateTest {
         t.refresh(s, second)
         assertEquals("1.1", shown(second))
         assertFalse(t.stored(second).outdated)
+    }
+
+    /** A run that an update overtakes stores the old code's content: the widget stays outdated until the new code runs. */
+    @Test
+    fun aRunOfTheOldCodeLeavesTheWidgetOutdated() {
+        val s = t.place(t.create("-c", code("1.0")))
+        val old = HostApi(
+            context, s.name, s.id, notifyEnabled = false,
+            widget = ScriptMeta.widget(s.code), codeChangedAt = s.changedAt ?: 0L,
+        )
+        assertTrue(old.codeIsCurrent())
+        // The clock moves on, so the update has a time of its own.
+        Thread.sleep(5)
+        scripts.saveCode(s.id, code("1.1"))
+        assertFalse(old.codeIsCurrent())
+        old.widgetShow(mapOf("value" to "1.0"))
+        assertTrue("its content came from the old code", t.stored(s.name).outdated)
+        WidgetStates.ran(context, s.name, null, current = old.codeIsCurrent())
+        assertTrue(t.stored(s.name).outdated)
+
+        t.refresh(s, WidgetRef(s.name))
+        assertEquals("1.1", shown(WidgetRef(s.name)))
+        assertFalse(t.stored(s.name).outdated)
     }
 
     /** The same code installed again marks nothing; nor does a save in the editor. */

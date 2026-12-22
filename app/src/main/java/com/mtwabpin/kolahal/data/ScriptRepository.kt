@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:45]
+// LAST_UPDATED: [2026-12-22 Tue 13:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -85,6 +85,12 @@ class ScriptRepository private constructor(private val context: Context) {
             arrayOf(id.toString())
         ).use { c ->
             if (c.moveToFirst()) ScriptAccess.parse(c.getString(0)) else null
+        }
+
+    /** When script [id]'s code last changed ([Script.changedAt]): 0 for never, or when it is gone. No code is read. */
+    fun changedAtOf(id: Long): Long =
+        db.readableDatabase.rawQuery("SELECT changed_at FROM scripts WHERE id = ?", arrayOf(id.toString())).use { c ->
+            if (c.moveToFirst()) c.getLong(0) else 0
         }
 
     /**
