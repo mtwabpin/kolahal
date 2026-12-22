@@ -1,4 +1,4 @@
-// Copied from mtwabpin/kolahal-scripts (1.11.0, 7839cf6d8c83), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
+// Copied from mtwabpin/kolahal-scripts (1.12.0, c16604023565), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
 // The rules a Kolahal script (Lua or JavaScript) or shader (AGSL) is checked by, as plain functions of its
 // text: no file system, no compiler, no dependencies. It runs in Node and in a browser.
 //
@@ -23,7 +23,7 @@
 // ---- what Kolahal reads -------------------------------------------------------------------------------
 
 // As Kolahal's ScriptMeta.USES: what `@uses` may name.
-export const USES = ['notifications', 'clipboard', 'apps', 'commands', 'dnd', 'work', 'todos', 'notes', 'reminders', 'calendar', 'feeds', 'usage', 'tty', 'effects', 'termux'];
+export const USES = ['notifications', 'clipboard', 'apps', 'commands', 'dnd', 'work', 'todos', 'notes', 'reminders', 'calendar', 'feeds', 'usage', 'tty', 'effects', 'termux', 'backup'];
 // As Kolahal's ScriptMeta.EVENTS: what `@on` may name.
 export const EVENTS = ['unlock', 'charger', 'unplug', 'wifi', 'offline', 'notification', 'boot', 'headset'];
 // As Kolahal's ScriptCheck.DIRECTIVES: every `@` line a script's header may have, in its order.
@@ -49,13 +49,14 @@ export const NEEDS = [
   ['tty', /(?<![.\w])tty\s*\.\s*screen\b/],
   ['effects', /(?<![.\w])shader\s*\.\s*play\b/],
   ['termux', /(?<![.\w])termux\s*\.\s*run\b/],
+  ['backup', /(?<![.\w])backup\s*\.\s*text\b/],
 ];
 // As Kolahal's ScriptAccess.label: what the access switches are called.
 export const ACCESS_LABELS = {
   internet: 'Internet', notifications: 'Your notifications', apps: 'Your app list', clipboard: 'Clipboard',
   commands: 'Run commands', dnd: 'Do Not Disturb', work: 'Work profile', todos: 'Your to-dos', notes: 'Your notes',
   reminders: 'Your reminders', calendar: 'Your calendar', feeds: 'Your feeds', usage: 'Your app usage',
-  tty: 'Full screen', effects: 'Effects', termux: 'Run commands in Termux',
+  tty: 'Full screen', effects: 'Effects', termux: 'Run commands in Termux', backup: 'Your full backup',
 };
 // As Kolahal's WidgetKind.forScripts, in its order, and WidgetSize.
 export const WIDGET_KINDS = ['stat', 'text', 'list', 'progress', 'chart', 'countdown', 'buttons', 'toggles', 'clock', 'agenda', 'image', 'versus', 'sky'];
@@ -172,6 +173,7 @@ const SINCE = {
   linkButtons: '1.10.0', // a line's button with style link: an older Kolahal stops at that log with "no field 'style'"
   pages: '0.5.38', // page.show, page.log, fmt's time words, a tap's page "plugin", CHART_FIELDS_PAGES, LIST_FIELDS_PAGES
   listEmptyDetail: '1.11.0', // a list's emptyDetail, LIST_FIELDS_EMPTY_DETAIL: an older Kolahal refuses the field
+  backup: '1.12.0', // @uses backup, backup.text
 };
 // Widgets of Kolahal 0.5.17: the versus and sky kinds, a progress widget's gauge, rings and stages, and a
 // stat's scene, each found in the code with its kind or field. A stat's `points` and a ring's `unit` and
@@ -486,10 +488,87 @@ function widgetIssue(rest) {
   return null;
 }
 
-/** The code with its comment lines emptied, as ScriptCheck reads it: a note about `http.get` is not a call. */
+/** The code with its comment lines emptied: a note about `http.get` is not a call. */
 const bodyOf = (code, lang) => {
   const comment = lang === 'lua' ? '--' : '//';
   return linesOf(code).map((line) => (line.trimStart().startsWith(comment) ? '' : line)).join('\n');
+};
+
+/**
+ * [code] with its comments and the text of its strings turned into spaces, as ScriptCheck.codeOnly reads it from
+ * Kolahal 1.12.0: a note about `http.get` is not a call, and neither is "kolahal-backup.json" or "notes.txt". Line
+ * breaks stay, so every offset keeps its line.
+ * - Lua: `-- …` to the line's end, `--[[ … ]]` and `--[==[ … ]==]`; '…' and "…", where a backslash escapes the
+ *   next character; long strings `[[ … ]]` and `[==[ … ]==]`.
+ * - JavaScript: `// …` to the line's end and `/* … *\/`; '…' and "…" as in Lua; templates `…`, whose `${ … }`
+ *   parts are code again.
+ * - A quoted string that no quote closes ends at its line's end. A long string, long comment, block comment or
+ *   template that never closes runs to the end.
+ */
+const codeOf = (code, lang) => {
+  const out = code.split('');
+  const n = code.length;
+  const blank = (from, to) => { for (let k = from; k < Math.min(to, n); k++) if (out[k] !== '\n') out[k] = ' '; };
+  const quotedEnd = (start) => {
+    const quote = code[start];
+    let k = start + 1;
+    while (k < n) {
+      if (code[k] === '\\') k += 2;
+      else if (code[k] === quote) return k + 1;
+      else if (code[k] === '\n') return k;
+      else k++;
+    }
+    return n;
+  };
+  const lineEnd = (start) => { const k = code.indexOf('\n', start); return k < 0 ? n : k; };
+  if (lang === 'lua') {
+    // The level of a long bracket at [start] (`[[` is 0, `[==[` is 2), or -1 when there is none.
+    const level = (start) => {
+      if (start >= n || code[start] !== '[') return -1;
+      let k = start + 1;
+      while (k < n && code[k] === '=') k++;
+      return k < n && code[k] === '[' ? k - start - 1 : -1;
+    };
+    const longEnd = (start, lvl) => {
+      const close = `]${'='.repeat(lvl)}]`;
+      const k = code.indexOf(close, start + lvl + 2);
+      return k < 0 ? n : k + close.length;
+    };
+    for (let i = 0; i < n;) {
+      const c = code[i];
+      let end = -1;
+      if (c === '-' && code[i + 1] === '-') { const l = level(i + 2); end = l >= 0 ? longEnd(i + 2, l) : lineEnd(i); }
+      else if (c === '[') { const l = level(i); end = l >= 0 ? longEnd(i, l) : -1; }
+      else if (c === '"' || c === "'") end = quotedEnd(i);
+      if (end < 0) i++; else { blank(i, end); i = end; }
+    }
+    return out.join('');
+  }
+  // For each `${ … }` open around this point: the braces opened inside it and not closed yet.
+  const subs = [];
+  let inTemplate = false;
+  for (let i = 0; i < n;) {
+    const c = code[i];
+    const next = i + 1 < n ? code[i + 1] : ' ';
+    if (inTemplate) {
+      if (c === '\\') { blank(i, i + 2); i += 2; }
+      else if (c === '`') { blank(i, i + 1); i++; inTemplate = false; }
+      else if (c === '$' && next === '{') { blank(i, i + 2); i += 2; subs.push(0); inTemplate = false; }
+      else { blank(i, i + 1); i++; }
+      continue;
+    }
+    if (c === '/' && next === '/') { const e = lineEnd(i); blank(i, e); i = e; }
+    else if (c === '/' && next === '*') { const k = code.indexOf('*/', i + 2); const e = k < 0 ? n : k + 2; blank(i, e); i = e; }
+    else if (c === '"' || c === "'") { const e = quotedEnd(i); blank(i, e); i = e; }
+    else if (c === '`') { blank(i, i + 1); i++; inTemplate = true; }
+    else if (c === '{') { if (subs.length) subs[subs.length - 1]++; i++; }
+    else if (c === '}' && subs.length) {
+      // The `}` that closes a `${`: what follows is the template's text again.
+      if (subs[subs.length - 1] === 0) { subs.pop(); blank(i, i + 1); inTemplate = true; } else subs[subs.length - 1]--;
+      i++;
+    } else i++;
+  }
+  return out.join('');
 };
 
 /**
@@ -565,7 +644,7 @@ function editorIssues(code, lang, api) {
     });
   }
 
-  const body = bodyOf(code, lang);
+  const body = codeOf(code, lang);
   const uses = usesOf(code);
   for (const [use, call] of NEEDS) {
     if (uses.includes(use)) continue;
@@ -820,6 +899,7 @@ function libraryIssues(name, code, lang) {
   if (giveLine && !gives.length) add(giveLine, 'shader.give needs a @gives line');
   if (uses.includes('tty')) needs(lineOf(code, 'uses'), 'It uses tty', SINCE.tty);
   if (uses.includes('termux')) needs(lineOf(code, 'uses'), 'It uses termux', SINCE.termux);
+  if (uses.includes('backup')) needs(lineOf(code, 'uses'), 'It uses backup', SINCE.backup);
   if (uses.includes('effects') || has(code, 'gives')) {
     needs(lineOf(code, uses.includes('effects') ? 'uses' : 'gives'), 'It uses effects or @gives', SINCE.screen);
   }
@@ -861,7 +941,9 @@ function libraryIssues(name, code, lang) {
   for (const { line, words: [secret = '', hosts = '', ...desc] } of secrets) {
     if (!SECRET_NAME.test(secret)) add(line, `@secret ${secret} isn't a name: letters, digits and _, up to 40, such as OWM_KEY`);
     const sites = hosts.toLowerCase().split(',').filter(Boolean);
-    if (!sites.length || sites.some((h) => !HOST.test(h))) add(line, `@secret ${secret} needs the site it is sent to\nSuch as api.example.com`);
+    // `*` alone: any site, for a key to a server that you name in an option, such as your own WebDAV folder.
+    const anySite = sites.length === 1 && sites[0] === '*';
+    if (!anySite && (!sites.length || sites.some((h) => !HOST.test(h)))) add(line, `@secret ${secret} needs the site it is sent to\nSuch as api.example.com, or * alone for any site`);
     if (!desc.length) add(line, `@secret ${secret} needs a few words after the site\nWhat it is and where to get one`);
   }
   const declared = secrets.map(({ words }) => words[0]);
