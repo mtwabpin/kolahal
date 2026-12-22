@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-14 Mon 13:27]
+// LAST_UPDATED: [2026-12-22 Tue 13:52]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -72,10 +72,11 @@ class HeaderActions(private val taps: TapGate, private val host: Host) {
 
     /**
      * A tap on a header module that runs a command of yours (`header.<module>.tap`): it runs as if
-     * typed at the prompt, at most once in 2 seconds, as the header's own commands do.
+     * typed at the prompt, at most once in 2 seconds, as the header's own commands do. Another module's
+     * command isn't held back by it.
      */
     fun onCommandTap(cmd: String) {
-        if (taps.allow("header:run")) host.runTyped(cmd)
+        if (taps.allow("header:run:$cmd")) host.runTyped(cmd)
     }
 
     /** Opens the first of [intents] that some app has, else Android's Settings (and if even that fails, says so in the log). */
