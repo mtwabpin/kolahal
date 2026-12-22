@@ -1175,18 +1175,14 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
         if (form != null) {
             val event = mapOf("name" to "action", "label" to label)
             openForm(FormRequest(name, args, label, form, danger = button.danger, event = event)) {
-                io { logs.update(entry.id, entry.text, entry.ctx + mapOf(LogContext.ACTION_DONE to index.toString())) }
+                io { markDone(entry.id, index) }
             }
             return
         }
         if (!itemTaps.allow("action:${entry.id}")) return
         io {
             val script = PluginTaps.startable(scripts, logs, name) ?: return@io
-            logs.update(
-                entry.id,
-                entry.text,
-                entry.ctx + mapOf(LogContext.ACTION_DONE to index.toString())
-            )
+            markDone(entry.id, index)
             ScriptScheduler.runNow(
                 context,
                 script,
@@ -1194,6 +1190,15 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
                 mapOf("name" to "action", "label" to label),
             )
         }
+    }
+
+    /**
+     * The line [id] shows its button [index] as done. The line is read again for it: its run may have
+     * changed it (`line.set`) since the tap, or while the button's form was open.
+     */
+    private fun markDone(id: Long, index: Int) {
+        val line = logs.byIds(listOf(id)).firstOrNull() ?: return
+        logs.update(id, line.text, line.ctx + mapOf(LogContext.ACTION_DONE to index.toString()))
     }
 
     /** Long-press: returns every action that makes sense for the saved context. Destructive ones come last. */

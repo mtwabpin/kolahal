@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 21:18]
+// LAST_UPDATED: [2026-12-22 Tue 13:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -88,6 +88,20 @@ class ScriptButtonsTest {
         vm.runLineAction(logs.byIds(listOf(line.id)).single(), 1)
         Thread.sleep(3_000)
         assertEquals(1, newLines().count { it.text.startsWith("pressed ") })
+    }
+
+    /** The run that logged the line may change it (`line.set`) after home read it: the button's mark keeps the newer words. */
+    @Test
+    fun aTapKeepsWhatTheLineSaysNow() {
+        val script = repo.create(name, ScriptLang.LUA, code, true)
+        run(code, script.id).getOrThrow()
+        val shown = newLines().single { it.text == "Battery at 92%" }
+        logs.update(shown.id, "Battery at 95%", shown.ctx)
+        vms.terminal(app).runLineAction(shown, 0)
+        fun now() = logs.byIds(listOf(shown.id)).single()
+        waitUntil("the button is done") { now().ctx.values[LogContext.ACTION_DONE] == "0" }
+        assertEquals("Battery at 95%", now().text)
+        waitUntil("the button's run ends", 20_000) { newLines().any { it.text.startsWith("pressed ") } }
     }
 
     /**
