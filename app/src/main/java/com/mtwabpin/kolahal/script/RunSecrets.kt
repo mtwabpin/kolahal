@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 18:56]
+// LAST_UPDATED: [2026-12-22 Tue 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -65,11 +65,31 @@ internal class RunSecrets(
     }
 
     /**
-     * This script's secret values in every form a request or a line may carry them (as typed,
-     * URL-encoded, JSON-escaped), longest first. They are needed because a site could send one back.
-     * Values shorter than [SecretStore.MIN_LENGTH] can't be set.
+     * The Authorization header for `auth`'s [user] and [password] in a request to [url] ([HostApi.basicHeader]),
+     * with their marks filled first ([fill]). When one of them is a secret, the header holds it in base64, a form
+     * the value alone doesn't give. So the header's base64 is masked and checked as the values are.
      */
-    private val secretForms: List<String> =
+    fun basicHeader(user: String, password: String, url: okhttp3.HttpUrl): String {
+        val header = HostApi.basicHeader(fill(user, url), fill(password, url))
+        val names = listOf(user, password).flatMap { text -> marks.findAll(text).map { it.groupValues[1] }.toList() }.toSet()
+        if (names.isNotEmpty()) synchronized(encoded) {
+            val base64 = header.removePrefix("Basic ")
+            encoded[base64] = encoded[base64].orEmpty() + names
+            secretForms = (secretForms + forms(base64)).distinct().sortedByDescending { it.length }
+        }
+        return header
+    }
+
+    /** The base64 of each `user:password` this run sent with a secret in it, and the names of its secrets ([basicHeader]). */
+    private val encoded = java.util.concurrent.ConcurrentHashMap<String, Set<String>>()
+
+    /**
+     * This script's secret values in every form a request or a line may carry them (as typed,
+     * URL-encoded, JSON-escaped, and in the base64 of an `auth` this run sent), longest first. They
+     * are needed because a site could send one back. Values shorter than [SecretStore.MIN_LENGTH] can't be set.
+     */
+    @Volatile
+    private var secretForms: List<String> =
         secrets?.values?.values.orEmpty().filter { it.length >= SecretStore.MIN_LENGTH }
             .flatMap(::forms).distinct().sortedByDescending { it.length }
 
@@ -106,7 +126,7 @@ internal class RunSecrets(
         for (secret in s.declared) {
             val value =
                 s.values[secret.name]?.takeIf { it.length >= SecretStore.MIN_LENGTH } ?: continue
-            val forms = forms(value)
+            val forms = forms(value) + encoded.filterValues { secret.name in it }.keys.flatMap(::forms)
             if (carried.none { text -> forms.any { it in text } }) continue
             if (!secret.allows(host)) throw java.io.IOException("${secret.name} may only be sent to ${secret.hosts.joinToString()}\nNot to $host")
             // A script must assume a hostile network, where plain http shows the value to anyone on the way.

@@ -582,8 +582,9 @@ class HostApi(
         // Its body then goes to no other host on a redirect ([Net.redirect]).
         val holdsSecret = realUrl != url || realBody != body || h != given
         // HTTP Basic auth from `auth`: its marks are filled as a header's are, under the same rules, before they are
-        // joined and encoded. A script can't encode a secret itself, as it only ever holds the mark ([basicAuth]).
-        auth?.let { (user, password) -> h["Authorization"] = basicHeader(fillSecrets(user, target), fillSecrets(password, target)) }
+        // joined and encoded ([RunSecrets.basicHeader]). A script can't encode a secret itself, as it only ever
+        // holds the mark ([basicAuth]).
+        auth?.let { (user, password) -> h["Authorization"] = runSecrets.basicHeader(user, password, target) }
         if (h.keys.none { it.equals("User-Agent", ignoreCase = true) }) h["User-Agent"] =
             Net.USER_AGENT
         val m = method.uppercase()

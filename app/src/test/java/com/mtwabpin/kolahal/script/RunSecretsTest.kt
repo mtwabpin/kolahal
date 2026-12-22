@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 18:56]
+// LAST_UPDATED: [2026-12-22 Tue 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -141,6 +141,35 @@ class RunSecretsTest {
         assertEquals("{\"k\":\"••••\"}", s.redact("{\"k\":\"${value.replace("/", "\\/")}\"}"))
         assertEquals("•••• and ••••", s.redact("$value and $value"))
         assertEquals("nothing here", s.redact("nothing here"))
+    }
+
+    /** `auth` sends base64 of user:password. A site that sends the header back must not show it, nor may it go elsewhere. */
+    @Test
+    fun aValueInABasicHeaderIsMaskedToo() {
+        val s = run(mapOf("KEY" to "pa?ss~word"))
+        val site = "https://api.example.com/".toHttpUrl()
+        val header = s.basicHeader("me", s.mark("KEY")!!, site)
+        assertEquals(HostApi.basicHeader("me", "pa?ss~word"), header)
+        val base64 = header.removePrefix("Basic ")
+        assertEquals("authorization: Basic ••••", s.redact("authorization: $header"))
+        assertEquals("k=••••", s.redact("k=${uriEncode(base64)}"))
+        s.check("api.example.com", listOf(header), https = true)
+        val e = assertThrows(IOException::class.java) { s.check("evil.example", listOf("t=$base64"), https = true) }
+        assertEquals("KEY may only be sent to api.example.com\nNot to evil.example", e.message)
+        // The value itself is masked as before.
+        assertEquals("••••", s.redact("pa?ss~word"))
+        // Only its site, over https, gets a header with a secret in it.
+        refused("may only be sent to") { s.basicHeader("me", s.mark("KEY")!!, "https://evil.example/".toHttpUrl()) }
+    }
+
+    /** An `auth` without a secret is the script's own text: nothing of it is masked, and it goes anywhere. */
+    @Test
+    fun aBasicHeaderWithoutASecretIsPlain() {
+        val s = run()
+        val header = s.basicHeader("me", "plain", "http://nas.example/".toHttpUrl())
+        assertEquals(HostApi.basicHeader("me", "plain"), header)
+        assertEquals(header, s.redact(header))
+        s.check("evil.example", listOf(header), https = false)
     }
 
     /** Values shorter than [SecretStore.MIN_LENGTH] can't be set: they would mask ordinary text. */
