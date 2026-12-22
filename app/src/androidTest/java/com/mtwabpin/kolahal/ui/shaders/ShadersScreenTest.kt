@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 15:44]
+// LAST_UPDATED: [2026-12-22 Tue 20:10]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -1011,7 +1011,10 @@ class ShadersScreenTest {
         }
         compose.onNode(hasTestTag("follow h3") and hasContentDescription("Follows Screen time from 06:00 to 09:00", substring = true))
             .assertExists()
-        for (param in Shaders.params(app, "seismograph")) {
+        // Its fade slider is no part of the series: its row has a button with words, as any other shader's.
+        val series = Shaders.params(app, "seismograph").filter { it.name.matches(Regex("h[1-8]")) }
+        assertEquals(8, series.size)
+        for (param in series) {
             // The eight rows are longer than the sheet: each is brought into view first. A row under the sheet's
             // edge has no bounds on the screen, and one cut by the edge has only a part of them.
             compose.onNodeWithTag("follow ${param.name}").performScrollTo()

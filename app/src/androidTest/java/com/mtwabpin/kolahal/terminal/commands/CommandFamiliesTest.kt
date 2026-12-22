@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 11:25]
+// LAST_UPDATED: [2026-12-22 Tue 20:10]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -402,6 +402,9 @@ class CommandFamiliesTest {
                 logs.recent(20)
                     .any { it.ctx.values[com.mtwabpin.kolahal.data.LogContext.DESC]?.endsWith("every day") == true })
 
+            // Its time comes. An alarm before that does nothing (ReminderFiringTest.oneStillAheadDoesNotFire).
+            val due = System.currentTimeMillis() - 1_000
+            store.setAt(r.id, due, null)
             context.sendBroadcast(
                 android.content.Intent(
                     context,
@@ -409,7 +412,7 @@ class CommandFamiliesTest {
                 )
                     .putExtra(com.mtwabpin.kolahal.productivity.ReminderScheduler.EXTRA_ID, r.id),
             )
-            waitUntil("set for the next day") { mine().singleOrNull()?.at?.let { it > r.at } == true }
+            waitUntil("set for the next day") { mine().singleOrNull()?.at?.let { it > due } == true }
             val next = java.time.Instant.ofEpochMilli(mine().single().at)
                 .atZone(java.time.ZoneId.systemDefault())
             assertEquals(java.time.LocalTime.of(8, 0), next.toLocalTime())
