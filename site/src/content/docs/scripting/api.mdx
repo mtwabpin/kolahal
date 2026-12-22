@@ -2267,6 +2267,10 @@ Each button is `{ label, icon, color, tap, value }`. `label` and `tap` are neede
 
 - A small card shows fewer buttons, never smaller ones. So put the important ones first.
 - A button is at least 48dp tall. The same goes for `toggles`.
+- A button shows that its plugin is running, when the run takes more than a moment: a moving shape
+  takes the icon's place, or the label's when the button has no icon. It goes when the run ends,
+  also when the run failed. You can tap the button again meanwhile. A button that opens a link, a
+  form, the plugin's page or the log doesn't show this.
 - A button can't run a terminal command. In a run that a button starts, the plugin can use
   [`launcher.run`](#launcherruncommand), under its rules.
 

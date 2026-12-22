@@ -194,6 +194,12 @@ Where each ready-made widget is in the code:
   Split for =stat=, Split for =countdown=, Shape for =stat= and =text=. A Plain or Tonal card has
   no badge. A row's, a button's and a switch's own =icon= show in every look.
 - *Default =staleAfter=*: one hour for every script, and 60 seconds for =toggles=.
+- *Working.* A button whose run takes longer than 0.3 seconds shows the loading shape in its icon's
+  place (without an icon, in its label's) until the run's work has ended, for 0.5 seconds at least
+  ([[src:ui/widgets/WorkingSign.kt::internal fun tapWorking(][tapWorking]]). It still takes taps. The view model keeps the runs
+  ([[src:terminal/TapRuns.kt::class TapRuns][TapRuns]]), so a page opened again still shows them, and none for longer than
+  =PluginPageRuns.RUN_LIMIT_MS=. A tap on a whole card or a
+  row shows only its press.
 - *States.* A card has no "refreshing" sign, no Offline, no
   "Needs a key", no "Internet is off", and no Retry or Open script button. Without content a failed
   card shows the error's first line. A card with nothing stored shows the loading shape for 20

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-25 Wed 11:38]
+// LAST_UPDATED: [2026-12-22 Tue 14:17]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -17,6 +17,7 @@ import com.mtwabpin.kolahal.data.Stores
 import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.script.ScriptOptions
+import com.mtwabpin.kolahal.terminal.TapRuns
 import com.mtwabpin.kolahal.waitUntil
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -110,6 +111,30 @@ class WidgetInstancesTest {
             30_000
         ) { t.stored(first).triedAt > tried.first && t.stored(second).triedAt > tried.second }
         assertNull(t.stored(second).error)
+    }
+
+    /**
+     * A button's tap goes on until its run ends, by itself: one that shows something, and one that
+     * fails. The button knows its run from the tap on. A tap that turns to the log is not followed.
+     */
+    @Test
+    fun aTapGoesOnUntilItsRunEnds() {
+        val s = t.place(t.create("-g", "-- @widget stat 2x1\nif args[1] == 'bad' then error('no') end\nif args[1] == 'log' then return end\nif args[1] then sleep(1500) end\nwidget.show{ value = args[1] or 'none' }"))
+        val ref = WidgetRef(s.name)
+        val vm = vms.terminal(context.applicationContext as Application)
+        val actions = vm.widgetActions
+        val good = WidgetTap(args = "good")
+        val bad = WidgetTap(args = "bad")
+        var going = emptySet<TapRuns.Item>()
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            actions.tap(ref.key, good)
+            actions.tap(ref.key, bad)
+            actions.tap(ref.key, WidgetTap(args = "log", toLog = true))
+            going = actions.going.value.keys
+        }
+        assertEquals(setOf(TapRuns.Item(ref.key, good), TapRuns.Item(ref.key, bad)), going)
+        waitUntil("the taps' runs go on", 60_000) { actions.going.value.isEmpty() }
+        assertEquals("good", (t.stored(ref).spec as WidgetSpec.Stat).value)
     }
 
     /** Two widgets of one script, each filled by a real run in the `:script` process, each with its own option value. */

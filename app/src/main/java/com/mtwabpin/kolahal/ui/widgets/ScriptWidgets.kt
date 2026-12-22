@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:47]
+// LAST_UPDATED: [2026-12-22 Tue 14:16]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -1461,7 +1461,9 @@ private fun ScriptWidget(
     val menus: CardMenus? = remember(actions, key) {
         actions?.let { a -> CardMenus(open = { m -> a.menu(key, m) }, arrange = { a.longPress() }, run = { t -> a.tap(key, t) }) }
     }
-    CompositionLocalProvider(LocalContentSetAt provides (s?.setAt ?: 0L)) {
+    // The runs its buttons' taps started, so that each button shows its own.
+    val runs = remember(actions, key) { actions?.going?.let { CardRuns(key, it) } }
+    CompositionLocalProvider(LocalContentSetAt provides (s?.setAt ?: 0L), LocalCardRuns provides runs) {
         WidgetCard(
             title = title,
             height = height,

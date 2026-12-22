@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:53]
+// LAST_UPDATED: [2026-12-22 Tue 14:16]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -89,6 +89,9 @@ interface WidgetCardActions {
      * A [tap] with no arguments and no link means "refresh".
      */
     fun tap(widget: String, tap: WidgetTap)
+
+    /** The runs that taps on the cards started and that go on ([TapRuns]): a button shows its own. Null: none is shown. */
+    val going: StateFlow<Map<TapRuns.Item, TapRuns.Going>>? get() = null
 
     /** A tap on the Battery and network card: opens Android's battery screen, as the header's battery does. */
     fun openBattery()
@@ -194,6 +197,8 @@ internal object WidgetAge {
  * [taps]: one item starts at most one run in 2 seconds. The header and the log's buttons share this gate.
  * A widget's button keeps one quick second tap waiting and runs it when the 2 seconds are over
  * ([TapGate.runOrWait]), so two quick taps on a counter's + add two.
+ * [going]: the runs that taps started, each until its work has ended, however it ends, and for
+ * [PluginPageRuns.RUN_LIMIT_MS] at most.
  * [ownData]: Kolahal's own data, which the built-in cards show and their taps change.
  */
 class WidgetActions internal constructor(
@@ -260,6 +265,9 @@ class WidgetActions internal constructor(
     private val scripts = ScriptRepository.get(context)
     private val logs = LogRepository.get(context)
 
+    private val runs = TapRuns()
+    override val going: StateFlow<Map<TapRuns.Item, TapRuns.Going>> get() = runs.going
+
     override fun refresh(widget: String) {
         val ref = WidgetRef.parse(widget) ?: return
         host.io {
@@ -296,18 +304,26 @@ class WidgetActions internal constructor(
                 var opened = false
                 if (turnsToLog(tap) { !taps.takes(item) || host.showPluginPageLoading(script, args, ref.id).also { opened = it } }) host.showLog()
                 taps.runOrWait(item) {
+                    val button = TapRuns.Item(widget, tap).takeIf { TapRuns.shows(tap) }
+                    if (button != null) runs.started(button)
                     host.io {
-                        var why: String? = null
-                        val s = PluginTaps.startable(scripts, logs, script) { why = it }
-                            ?: return@io run { if (opened) host.pluginPageNotRun(script, why) }
-                        ScriptScheduler.runNow(
-                            context,
-                            s,
-                            FormRuns.words(args),
-                            event(tap.label, ref.id),
-                            // The widgets page is GUI in both styles, so its taps may open the plugin's page.
-                            page = true,
-                        )
+                        try {
+                            var why: String? = null
+                            val s = PluginTaps.startable(scripts, logs, script) { why = it }
+                                ?: return@io run { if (opened) host.pluginPageNotRun(script, why) }
+                            val work = ScriptScheduler.runNow(
+                                context,
+                                s,
+                                FormRuns.words(args),
+                                event(tap.label, ref.id),
+                                // The widgets page is GUI in both styles, so its taps may open the plugin's page.
+                                page = true,
+                            )
+                            // The wait suspends, so it holds up nothing else that asks for the queue.
+                            if (button != null) ScriptScheduler.waitForEnd(context, work, PluginPageRuns.RUN_LIMIT_MS)
+                        } finally {
+                            if (button != null) runs.ended(button)
+                        }
                     }
                 }
             }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:49]
+// LAST_UPDATED: [2026-12-22 Tue 14:16]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -62,6 +62,7 @@ import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.data.TimeFormats
 import com.mtwabpin.kolahal.hasClickLabel
 import com.mtwabpin.kolahal.script.ScriptMeta
+import com.mtwabpin.kolahal.terminal.TapRuns
 import com.mtwabpin.kolahal.terminal.WidgetCardActions
 import com.mtwabpin.kolahal.terminal.WidgetFeed
 import com.mtwabpin.kolahal.terminal.WidgetScript
@@ -70,6 +71,7 @@ import com.mtwabpin.kolahal.ui.home.colorOf
 import com.mtwabpin.kolahal.ui.theme.KolahalTheme
 import com.mtwabpin.kolahal.downloadedPicture
 import com.mtwabpin.kolahal.waitFor
+import com.mtwabpin.kolahal.waitForNode
 import com.mtwabpin.kolahal.widgets.PlacedWidget
 import com.mtwabpin.kolahal.widgets.WidgetBase
 import com.mtwabpin.kolahal.widgets.WidgetJson
@@ -1956,6 +1958,67 @@ class ScriptWidgetCardTest {
         show(timer)
         draws(timer, "Start", "Stop", "Help")
         compose.onAllNodes(inCard(timer) and hasClickAction() and isEnabled()).assertCountEquals(0)
+    }
+
+    /**
+     * A button whose run takes a while says "working" and shows the sign until the run ends, in each
+     * look, with an icon and without. The other button doesn't, nothing in the card moves, and a tap
+     * on the working button still counts.
+     */
+    @Test
+    fun aButtonShowsItsRunUntilItEnds() {
+        val asked = Asked()
+        val runs = TapRuns()
+        val actions = object : WidgetCardActions by asked {
+            override val going get() = runs.going
+        }
+        val start = WidgetTap(args = "start")
+        val stop = WidgetTap(args = "stop")
+        val spec = WidgetSpec.Buttons(
+            WidgetBase(title = "Timer"),
+            listOf(WidgetSpec.Button("Start", start, icon = "play"), WidgetSpec.Button("Stop", stop)),
+        )
+        val looks = listOf(WidgetLook.PLAIN, WidgetLook.TONAL, WidgetLook.SPLIT, WidgetLook.SHAPE)
+        val cards = looks.associateWith { kept("working-${it.id}", spec) }
+        val known = scriptsOf(*cards.values.map(WidgetSource::script).toTypedArray())
+        compose.setContent {
+            KolahalTheme {
+                Column {
+                    cards.forEach { (look, name) ->
+                        Box(Modifier.width(320.dp)) {
+                            SourceWidget(PlacedWidget(null, WidgetSource.script(name), 0L, 120, 0, look = look), 120.dp, actions, known)
+                        }
+                    }
+                }
+            }
+        }
+        val working = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "working")
+        for ((look, name) in cards) {
+            draws(name, "Start", "Stop")
+            fun button(label: String) = inCard(name) and hasText(label) and hasClickAction()
+            fun places() = listOf("Start", "Stop").map {
+                compose.onNode(inCard(name) and hasText(it), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+            }
+
+            val before = places()
+            for ((label, tap) in listOf("Start" to start, "Stop" to stop)) {
+                val other = if (label == "Start") "Stop" else "Start"
+                val item = TapRuns.Item(name, tap)
+                runs.started(item)
+                compose.waitForNode(button(label) and working)
+                compose.onNode(button(other)).assert(!working)
+                assertTrue("$look: no sign on $label", "…" in texts(name))
+                assertEquals("$look: something moved for $label", before, places())
+                val taps = asked.all.size
+                compose.onNode(button(label)).performClick()
+                compose.runOnIdle { assertEquals("$look: the tap on $label didn't count", taps + 1, asked.all.size) }
+                runs.ended(item)
+                compose.waitFor("$look: $label works on after its run") {
+                    compose.onAllNodes(button(label) and !working).fetchSemanticsNodes().isNotEmpty()
+                }
+                assertFalse("$look: the sign stays on $label", "…" in texts(name))
+            }
+        }
     }
 
     /**

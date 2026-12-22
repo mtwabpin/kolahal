@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 01:08]
+// LAST_UPDATED: [2026-12-22 Tue 14:16]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -31,7 +31,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
@@ -67,7 +66,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -235,8 +233,9 @@ private fun ControlGrid(
  * A [value] ("21°", [WidgetSpec.Button.value], [WidgetSpec.Toggle.value]) takes that line, in place
  * of the state; a screen reader hears it after the label. Other cells leave it out.
  *
- * With [working], a sign that something is going on takes the icon's place ([WorkingSign]). A
- * switch shows it while it waits for its script.
+ * With [working], a sign that something is going on takes the icon's place ([SignInPlace]): a
+ * switch waits for its script, or a button's run goes on. A button without an icon shows it in its
+ * label's place, and a switch without one before its label. Nothing else moves for it.
  *
  * The icon is in [iconColor] where a look gives it one (Tonal and Split: the accent), else in the text's color.
  */
@@ -251,19 +250,23 @@ private fun ControlContent(
     iconColor: Color? = null,
     value: String? = null,
 ) {
+    val leadColor = iconColor ?: LocalContentColor.current
     val lead: (@Composable () -> Unit)? = when {
-        working -> {
-            { WorkingSign() }
-        }
-
         icon != null -> {
             {
-                WidgetIconText(
-                    icon,
-                    MaterialTheme.typography.titleMedium,
-                    color = iconColor ?: LocalContentColor.current
-                )
+                SignInPlace(working, leadColor) {
+                    WidgetIconText(
+                        icon,
+                        MaterialTheme.typography.titleMedium,
+                        color = leadColor
+                    )
+                }
             }
+        }
+
+        // Only a switch has a state.
+        working && state != null -> {
+            { WorkingSign() }
         }
 
         else -> null
@@ -273,12 +276,14 @@ private fun ControlContent(
     val shownState = (value ?: state).takeIf { tall }
     val said = value != null
     when {
-        lead == null && shownState != null -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            ControlLabel(label, lines = 1)
-            StateWord(shownState, said)
+        lead == null && shownState != null -> SignInPlace(working) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                ControlLabel(label, lines = 1)
+                StateWord(shownState, said)
+            }
         }
 
-        lead == null -> ControlLabel(label, lines = if (tall) 2 else 1)
+        lead == null -> SignInPlace(working) { ControlLabel(label, lines = if (tall) 2 else 1) }
         width >= SIDE_BY_SIDE -> Row(verticalAlignment = Alignment.CenterVertically) {
             lead()
             Spacer(Modifier.width(6.dp))
@@ -321,26 +326,6 @@ private fun StateWord(state: String, said: Boolean = false) {
         overflow = if (said) TextOverflow.Ellipsis else TextOverflow.Clip,
         modifier = if (said) Modifier else Modifier.clearAndSetSemantics {},
     )
-}
-
-/**
- * The sign of a switch that waits for its script: the loading shape, as tall as an icon.
- * - The shape changes form for as long as it is drawn. So it is drawn only while the widgets page
- *   is in view, and a switch waits for 10 seconds at most.
- * - It is no item for a screen reader: the switch says "working" itself.
- */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun WorkingSign() {
-    Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
-        if (cardSeen()) LoadingIndicator(
-            Modifier
-                .fillMaxSize()
-                .clearAndSetSemantics {},
-            color = LocalContentColor.current
-        )
-        else Text("…", style = MaterialTheme.typography.titleMedium, maxLines = 1)
-    }
 }
 
 private val LABEL_SIZE =
@@ -614,6 +599,8 @@ private fun ShapeGrid(
  * - Shape: each button is a Material shape with its label under it ([ShapeButton]).
  * - A button's value ("21°") is under its label where a switch would say "On" or "Off"
  *   ([ControlContent]), and in Shape's shape when it is short ([ControlValues.inShape]).
+ * - A button whose run takes a while shows the loading shape in its icon's place, or in its label's
+ *   without an icon, until the run ends ([tapWorking]). It still takes taps, and several can show it at once.
  */
 @Composable
 internal fun ButtonsBody(spec: WidgetSpec.Buttons, box: WidgetSizes.Box, onTap: ((WidgetTap) -> Unit)?) {
@@ -674,6 +661,7 @@ private fun CardButton(
     val source = remember { MutableInteractionSource() }
     val press = cardPress(source)
     ReportPress(source)
+    val working = tapWorking(button.tap)
     val tonal = ButtonDefaults.filledTonalButtonColors()
     val look = LocalWidgetLook.current
     val looks = lookColors(look)
@@ -693,7 +681,8 @@ private fun CardButton(
         shapes = shapes,
         modifier = Modifier
             .fillMaxSize()
-            .tapLabel(button.tap.label),
+            .tapLabel(button.tap.label)
+            .semantics { saysWorking(working) },
         enabled = onTap != null,
         colors = tonal.copy(
             containerColor = container,
@@ -709,6 +698,7 @@ private fun CardButton(
             button.label,
             width,
             height,
+            working = working,
             iconColor = if (plain) null else color ?: cardRoleColor(),
             value = button.value,
         )
@@ -750,6 +740,7 @@ private fun ShapeValue(value: String, color: Color) {
  *   longer one, or one on a button without an icon, is left out.
  * - The whole of it, label too, is one Material button, so a tap on the label is a tap on the button.
  * - A press morphs the shape into another one, and back on release. Only the drawing runs again.
+ * - A run that goes on shows in the shape, in place of what it holds ([SignInPlace]).
  */
 @Composable
 private fun ShapeButton(
@@ -762,6 +753,7 @@ private fun ShapeButton(
 ) {
     val source = remember { MutableInteractionSource() }
     val press = cardPress(source)
+    val working = tapWorking(button.tap)
     val pressed by source.collectIsPressedAsState()
     val morphed = animateFloatAsState(
         if (pressed) 1f else 0f,
@@ -791,7 +783,8 @@ private fun ShapeButton(
         shapes = ButtonDefaults.shapes(shape = SHAPE_ITEM),
         modifier = Modifier
             .fillMaxSize()
-            .tapLabel(button.tap.label),
+            .tapLabel(button.tap.label)
+            .semantics { saysWorking(working) },
         enabled = onTap != null,
         colors = colors,
         contentPadding = PaddingValues(0.dp),
@@ -805,29 +798,32 @@ private fun ShapeButton(
                 contentAlignment = Alignment.Center
             ) {
                 val icon = button.icon
-                if (icon != null && inside != null) {
-                    // The value in place of the icon. Without its label under it, the shape says both.
-                    Box(if (labeled) Modifier else Modifier.semantics { contentDescription = ControlValues.said(button.label, inside) }) {
-                        ShapeValue(inside, role)
+                // Its run shows in the place of what the shape holds: the icon, the value or the label.
+                SignInPlace(working, role) {
+                    if (icon != null && inside != null) {
+                        // The value in place of the icon. Without its label under it, the shape says both.
+                        Box(if (labeled) Modifier else Modifier.semantics { contentDescription = ControlValues.said(button.label, inside) }) {
+                            ShapeValue(inside, role)
+                        }
+                    } else if (icon != null) {
+                        // Without its label under it, the shape says the label to a screen reader.
+                        val said = if (labeled) Modifier else Modifier.semantics {
+                            contentDescription = button.label
+                        }
+                        WidgetIconText(
+                            icon,
+                            MaterialTheme.typography.titleMedium,
+                            color = role,
+                            size = 22.dp,
+                            modifier = said
+                        )
+                    } else {
+                        ControlLabel(
+                            button.label,
+                            lines = 2,
+                            modifier = Modifier.padding(horizontal = side / 6)
+                        )
                     }
-                } else if (icon != null) {
-                    // Without its label under it, the shape says the label to a screen reader.
-                    val said = if (labeled) Modifier else Modifier.semantics {
-                        contentDescription = button.label
-                    }
-                    WidgetIconText(
-                        icon,
-                        MaterialTheme.typography.titleMedium,
-                        color = role,
-                        size = 22.dp,
-                        modifier = said
-                    )
-                } else {
-                    ControlLabel(
-                        button.label,
-                        lines = 2,
-                        modifier = Modifier.padding(horizontal = side / 6)
-                    )
                 }
             }
             if (labeled) {
@@ -972,7 +968,7 @@ private fun CardToggle(
         .tapLabel(toggle.tap.label)
         .semantics {
             role = Role.Switch
-            if (working) stateDescription = "working"
+            saysWorking(working)
         }
     if (tile != null) {
         ToggleButton(
@@ -1029,8 +1025,8 @@ private fun RowScope.SplitToggleContent(
     ) {
         if (height >= SPLIT_TOGGLE_TALL) {
             when {
+                toggle.icon != null -> SignInPlace(working) { WidgetIconText(toggle.icon, type.titleMedium) }
                 working -> WorkingSign()
-                toggle.icon != null -> WidgetIconText(toggle.icon, type.titleMedium)
             }
             Spacer(Modifier.height(4.dp))
         }
@@ -1104,7 +1100,7 @@ private fun ShapeToggle(
             .tapLabel(toggle.tap.label)
             .semantics {
                 role = Role.Switch
-                if (working) stateDescription = "working"
+                saysWorking(working)
                 // With no label to read, the shape says it, and the value in it.
                 if (!beside && !under) contentDescription = ControlValues.said(toggle.label, inside)
             },

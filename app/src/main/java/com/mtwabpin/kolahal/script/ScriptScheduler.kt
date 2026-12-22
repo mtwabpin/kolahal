@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 10:07]
+// LAST_UPDATED: [2026-12-22 Tue 14:16]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -23,6 +23,8 @@ import com.mtwabpin.kolahal.data.WorkWatch
 import com.mtwabpin.kolahal.script.ScriptScheduler.RECHECK_MS
 import com.mtwabpin.kolahal.script.ScriptScheduler.refresh
 import com.mtwabpin.kolahal.widgets.WidgetRef
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Duration
 import java.time.LocalTime
 import java.time.ZonedDateTime
@@ -191,7 +193,8 @@ object ScriptScheduler {
      * Runs [script] now, as a run you started. With [page], it may open the plugin's page
      * ([HostApi.pageShow]): the caller says where the run comes from
      * (a widget's tap or menu, the page itself, or `gui <plugin>`). A typed command and a line's
-     * button in the log run without it, so the plugin writes to the log.
+     * button in the log run without it, so the plugin writes to the log. Returns the work's id
+     * ([waitForEnd]).
      */
     fun runNow(
         context: Context,
@@ -199,8 +202,25 @@ object ScriptScheduler {
         args: List<String> = emptyList(),
         event: Map<String, Any?>? = null,
         page: Boolean = false,
-    ) {
-        enqueueWatched(context, nowRequest(context, script, args, event, page = page))
+    ): UUID {
+        val request = nowRequest(context, script, args, event, page = page)
+        enqueueWatched(context, request)
+        return request.id
+    }
+
+    /**
+     * Waits until the work [id], queued just now, has ended: it worked, failed or was cancelled, or
+     * its process died. Waits [limitMs] at most.
+     */
+    suspend fun waitForEnd(context: Context, id: UUID, limitMs: Long) {
+        // WorkManager adds the work a moment after it was queued: none there before then is no end.
+        var seen = false
+        withTimeoutOrNull(limitMs) {
+            WorkManager.getInstance(context).getWorkInfoByIdFlow(id).first { info ->
+                if (info != null) seen = true
+                if (info == null) seen else info.state.isFinished
+            }
+        }
     }
 
     /**
