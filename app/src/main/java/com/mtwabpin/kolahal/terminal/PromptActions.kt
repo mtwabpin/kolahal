@@ -10,6 +10,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import com.mtwabpin.kolahal.apps.AppEntry
 import com.mtwabpin.kolahal.commands.InstantRun
 import com.mtwabpin.kolahal.terminal.commands.Aliases
+import com.mtwabpin.kolahal.terminal.tty.CellWidth
 
 /**
  * The prompt: what is typed, ↑ and ↓ through the history, the touch keys, suggestions, instant
@@ -199,19 +200,41 @@ class PromptActions(private val host: Host) {
         recall(if (historyIndex == -1) draft else history.getOrNull(historyIndex) ?: draft)
     }
 
-    /** Backspace for the touch key bar. Deletes the selection, or the character before the cursor. */
+    /**
+     * Backspace for the touch key bar. Deletes the selection, or the character before the cursor: an emoji
+     * whole, and of a letter with marks the last mark, as a keyboard does.
+     */
     fun deleteBackward() {
         val v = input
         val sel = v.selection
-        val (start, end) = if (sel.collapsed) (sel.start - 1).coerceAtLeast(0) to sel.start else sel.min to sel.max
+        val (start, end) = if (sel.collapsed) {
+            val from = step(v.text, sel.start, -1)
+            val emoji = v.text.substring(from, sel.start).any { it.isSurrogate() || it == EMOJI_STYLE }
+            (if (emoji) from else (sel.start - 1).coerceAtLeast(0)) to sel.start
+        } else sel.min to sel.max
         if (start == end) return
         historyIndex = -1
         input = TextFieldValue(v.text.removeRange(start, end), TextRange(start))
     }
 
+    /** Moves the cursor one character on, or back when [delta] is negative. */
     fun moveCursor(delta: Int) {
-        val pos = (input.selection.end + delta).coerceIn(0, input.text.length)
-        input = input.copy(selection = TextRange(pos))
+        input = input.copy(selection = TextRange(step(input.text, input.selection.end, delta)))
+    }
+
+    /**
+     * The place one character from [pos] in [text]: after it, or before it when [delta] is negative. A
+     * character is what shows as one ([CellWidth.clusterEnd]), so no place is inside an emoji.
+     */
+    private fun step(text: String, pos: Int, delta: Int): Int {
+        var start = 0
+        while (start < text.length) {
+            val end = CellWidth.clusterEnd(text, start)
+            if (delta < 0 && end >= pos) return start
+            if (delta > 0 && end > pos) return end
+            start = end
+        }
+        return text.length
     }
 
     fun onKeyBar(key: KeyBarKey) {
@@ -295,5 +318,10 @@ class PromptActions(private val host: Host) {
 
     private fun recall(text: String) {
         input = TextFieldValue(text, TextRange(text.length))
+    }
+
+    private companion object {
+        /** Asks for the emoji form of the character before it (U+FE0F), as in a red heart. */
+        const val EMOJI_STYLE = '\uFE0F'
     }
 }

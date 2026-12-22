@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 14:51]
+// LAST_UPDATED: [2026-12-22 Tue 13:52]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -327,6 +327,32 @@ class PromptActionsTest {
         prompt.onKeyBar(KeyBarKey.BKSP)
         assertEquals("hell", prompt.input.text)
         prompt.onKeyBar(KeyBarKey.ESC)
+        assertEquals("", prompt.input.text)
+    }
+
+    /** An emoji is one character to the touch keys, however many code units it has. */
+    @Test
+    fun touchKeysNeverSplitAnEmoji() {
+        val family = "\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67"
+        for (emoji in listOf("\uD83D\uDE00", family, "\uD83C\uDDEE\uD83C\uDDF3", "\u2764\uFE0F")) {
+            prompt.setText("hi $emoji!")
+            prompt.onKeyBar(KeyBarKey.LEFT)
+            prompt.onKeyBar(KeyBarKey.LEFT)
+            assertEquals(emoji, TextRange(3), prompt.input.selection)
+            prompt.onKeyBar(KeyBarKey.RIGHT)
+            assertEquals(emoji, TextRange(3 + emoji.length), prompt.input.selection)
+            prompt.onKeyBar(KeyBarKey.BKSP)
+            assertEquals("hi !", prompt.input.text)
+            assertEquals(TextRange(3), prompt.input.selection)
+        }
+        // A letter with a mark loses the mark first, as on a keyboard.
+        prompt.setText("\u0915\u093F")
+        prompt.onKeyBar(KeyBarKey.BKSP)
+        assertEquals("\u0915", prompt.input.text)
+        prompt.setText("")
+        prompt.onKeyBar(KeyBarKey.LEFT)
+        prompt.onKeyBar(KeyBarKey.RIGHT)
+        prompt.onKeyBar(KeyBarKey.BKSP)
         assertEquals("", prompt.input.text)
     }
 
