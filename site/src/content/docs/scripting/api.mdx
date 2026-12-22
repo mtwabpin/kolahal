@@ -2339,7 +2339,8 @@ Each button is `{ label, icon, color, tap, value }`. `label` and `tap` are neede
 | `tap` | an action | Needed. What the button does: `{ args }` runs this plugin again, `{ url }` opens a web link ([Taps](#taps)). |
 | `value` | text, up to 12 | A short text on a line under the label: a reading such as `21°`. A narrow cell that shows the icon alone, and a low one, leave it out. A screen reader says it after the label. Needs Kolahal 0.5.22. |
 
-- A small card shows fewer buttons, never smaller ones. So put the important ones first.
+- A small card shows fewer buttons, never smaller ones, and a taller one has more rows. So put the
+  important ones first.
 - A button is at least 48dp tall. The same goes for `toggles`.
 - A button shows that its plugin is running, when the run takes more than a moment: a moving shape
   takes the icon's place, or the label's when the button has no icon. It goes when the run ends,

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 22:52]
+// LAST_UPDATED: [2026-12-22 Tue 21:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -29,6 +30,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -74,7 +76,8 @@ internal val CHART_SIDE_FROM = 260.dp
  * it ([BadgedLine]). A small card has none.
  * A goal is a dashed line across the pills, without its label, and marks are left out
  * ([ChartMarks.goalOnly]). A small card has neither. Of series, the first is drawn, without a
- * legend: a pill holds one number.
+ * legend: a pill holds one number. A tall, narrow card has the label on more lines, and the last
+ * label alone under the pills.
  */
 @Composable
 private fun BoldChart(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color: Color) {
@@ -87,6 +90,7 @@ private fun BoldChart(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color: Color
     val top: @Composable () -> Unit = {
         BadgedLine(badge, color, Modifier.fillMaxWidth()) { SmallTitle(title, c.content) }
     }
+    val page = LocalOnPage.current
     val bars = spec.style == "bars"
     val rest = olderBars(color)
     val zones = zoneInks(spec.zones)
@@ -117,6 +121,8 @@ private fun BoldChart(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color: Color
         }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val valueWidth = min(maxWidth * 0.36f, 130.dp)
+        val narrow = !page && NarrowCard.isNarrow(maxWidth, maxHeight)
+        val lines = if (narrow) narrowLines(maxHeight) else 1
         when {
             box == WidgetSizes.Box.LARGE && maxWidth >= CHART_SIDE_FROM -> Row(Modifier.fillMaxSize()) {
                 Column(
@@ -154,9 +160,12 @@ private fun BoldChart(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color: Color
             }
 
             box == WidgetSizes.Box.LARGE -> Column(Modifier.fillMaxSize()) {
-                top()
+                if (narrow) WrappedTitle(title, c.content) else top()
                 spec.value?.let { BoldText(it, 48.sp, ink, Modifier.padding(top = 6.dp)) }
-                spec.label?.let {
+                if (narrow) {
+                    spec.label?.let { NarrowText(AnnotatedString(it), type.labelMediumEmphasized, c.content, lines, Modifier.padding(top = 2.dp)) }
+                    StackBadge(badge, color)
+                } else spec.label?.let {
                     Text(
                         it,
                         style = labelStyle,
@@ -167,7 +176,7 @@ private fun BoldChart(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color: Color
                     )
                 }
                 plot(
-                    spec.labels,
+                    if (narrow) lastAlone(spec.labels) else spec.labels,
                     14.dp,
                     8.dp,
                     Modifier
@@ -224,6 +233,9 @@ private fun BoldChart(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color: Color
     }
 }
 
+/** [labels] for a plot one cell wide: the last alone, at the end. The first has no room beside it. */
+private fun lastAlone(labels: List<String>): List<String> = if (labels.size > 1) listOf("", labels.last()) else labels
+
 /**
  * Split's chart: a tile with the title, the value and its label beside (or over) a tile with the
  * plot, and the first and the last label under the plot. A chart of dots has its dots in the
@@ -232,7 +244,9 @@ private fun BoldChart(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color: Color
  * Marks and a goal are drawn as in Plain, in the plot's tile ([ChartMarks.shown]), and so are
  * series ([ChartLines]). A large card's legend ([ChartLegend]) takes the label's place in the
  * value's tile when the tiles are one over the other (a 2×2); side by side (a 4×2) the value's tile
- * is too narrow, so it is at the top end of the plot's tile.
+ * is too narrow, so it is at the top end of the plot's tile. In a tall, narrow card the value's tile
+ * has the title, the value, the label and the series one under the other, and the plot's the last
+ * label alone.
  */
 @Composable
 private fun SplitChart(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color: Color) {
@@ -248,6 +262,27 @@ private fun SplitChart(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color: Colo
     val ink = ChartLines.lines(spec, cardRole).firstOrNull()?.let { colorOf(it.role) } ?: color
     val others = otherInks(lines)
     val zones = zoneInks(spec.zones)
+    val labels: @Composable (List<String>) -> Unit = { shown ->
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(top = 4.dp)
+        ) {
+            Text(
+                shown.first(),
+                style = type.labelSmall,
+                color = c.muted,
+                maxLines = 1
+            )
+            Spacer(Modifier.weight(1f))
+            if (shown.size > 1) Text(
+                shown.last(),
+                style = type.labelSmall,
+                color = c.muted,
+                maxLines = 1
+            )
+        }
+    }
     val valueTile: @Composable (Modifier, Shape, TextStyle, Boolean) -> Unit = { modifier, shape, style, legend ->
         Tile(shape, c.tile, modifier) {
             Column(
@@ -287,14 +322,14 @@ private fun SplitChart(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color: Colo
             }
         }
     }
-    val plotTile: @Composable (Modifier, Shape, Boolean) -> Unit = { modifier, shape, legend ->
+    val plotTile: @Composable (Modifier, Shape, Boolean, Boolean) -> Unit = { modifier, shape, legend, narrow ->
         Tile(shape, c.tile, modifier) {
             Column(
                 Modifier
                     .fillMaxSize()
                     .padding(
-                        start = 14.dp,
-                        end = 14.dp,
+                        start = if (narrow) 10.dp else 14.dp,
+                        end = if (narrow) 10.dp else 14.dp,
                         top = if (small) 8.dp else 16.dp,
                         bottom = if (small) 8.dp else 10.dp
                     )
@@ -331,28 +366,13 @@ private fun SplitChart(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color: Colo
                     empty = ChartPoints.emptyWords(spec),
                 )
                 // Dots have the days of the week instead.
-                if (!dots && box == WidgetSizes.Box.LARGE && spec.labels.isNotEmpty() && ChartPoints.emptyWords(spec) == null) Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(top = 4.dp)
-                ) {
-                    Text(
-                        spec.labels.first(),
-                        style = type.labelSmall,
-                        color = c.muted,
-                        maxLines = 1
-                    )
-                    Spacer(Modifier.weight(1f))
-                    if (spec.labels.size > 1) Text(
-                        spec.labels.last(),
-                        style = type.labelSmall,
-                        color = c.muted,
-                        maxLines = 1
-                    )
+                if (!dots && box == WidgetSizes.Box.LARGE && spec.labels.isNotEmpty() && ChartPoints.emptyWords(spec) == null) {
+                    labels(if (narrow) lastAlone(spec.labels) else spec.labels)
                 }
             }
         }
     }
+    val page = LocalOnPage.current
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val valueWidth = min(maxWidth * 0.36f, 124.dp)
         val legend = ChartLines.legend(spec, box, maxWidth.value, CHART_SIDE_FROM.value)
@@ -372,8 +392,35 @@ private fun SplitChart(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color: Colo
                 plotTile(
                     Modifier
                         .weight(1f)
-                        .fillMaxHeight(), SplitCorners.inRow(1, 2), legend != ChartLines.Legend.NONE
+                        .fillMaxHeight(), SplitCorners.inRow(1, 2), legend != ChartLines.Legend.NONE, false
                 )
+            }
+
+            box == WidgetSizes.Box.LARGE && !page && NarrowCard.isNarrow(maxWidth, maxHeight) -> {
+                val most = narrowLines(maxHeight)
+                Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(gap)) {
+                    Tile(
+                        SplitCorners.inColumn(0, 2),
+                        c.tile,
+                        Modifier
+                            .fillMaxWidth()
+                            // Two rows: the value's tile needs a little more than half for a name on two lines.
+                            .weight(if (narrowLong(this@BoxWithConstraints.maxHeight)) 1f else 1.4f)
+                    ) {
+                        NarrowStack(Modifier.padding(horizontal = 10.dp, vertical = 10.dp), must = if (title == null || spec.value == null) 0 else 1) {
+                            WrappedTitle(title, c.content)
+                            spec.value?.let { BigText(it, type.headlineMedium) }
+                            spec.label?.let { NarrowText(AnnotatedString(it), type.bodySmall, c.muted, most) }
+                            if (legend != ChartLines.Legend.NONE) lines.forEach { ChartLegend(listOf(it), bars, c.muted, narrow = true) }
+                            StackBadge(spec.cardBadge, color)
+                        }
+                    }
+                    plotTile(
+                        Modifier
+                            .fillMaxWidth()
+                            .weight(1.1f), SplitCorners.inColumn(1, 2), false, true
+                    )
+                }
             }
 
             box == WidgetSizes.Box.LARGE -> Column(
@@ -391,7 +438,7 @@ private fun SplitChart(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color: Colo
                 plotTile(
                     Modifier
                         .fillMaxWidth()
-                        .weight(1.1f), SplitCorners.inColumn(1, 2), false
+                        .weight(1.1f), SplitCorners.inColumn(1, 2), false, false
                 )
             }
 
@@ -410,7 +457,7 @@ private fun SplitChart(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color: Colo
                 plotTile(
                     Modifier
                         .weight(1.2f)
-                        .fillMaxHeight(), SplitCorners.inRow(1, 2), false
+                        .fillMaxHeight(), SplitCorners.inRow(1, 2), false, false
                 )
             }
 
@@ -429,7 +476,7 @@ private fun SplitChart(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color: Colo
                 plotTile(
                     Modifier
                         .fillMaxWidth()
-                        .weight(1f), SplitCorners.inColumn(1, 2), false
+                        .weight(1f), SplitCorners.inColumn(1, 2), false, false
                 )
             }
         }
@@ -496,21 +543,28 @@ private fun ShapedChart(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color: Col
  * ([Dots]): a calendar in a large card, the last seven days in a 1-row one.
  * A goal is a dashed line across the pills or the line, without its label, and marks are left out
  * ([ChartMarks.goalOnly]). Of series, the first is drawn ([WidgetSpec.Chart.points]), without a
- * legend.
+ * legend. In a tall, narrow card the shape has the value alone, and the label is under it, over the
+ * points. A 2x4 has the shape over the points, as wide as the card.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ShapeBesideChart(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color: Color) {
     val type = MaterialTheme.typography
     val c = lookColors(WidgetLook.SHAPE, color)
+    NarrowOr(box, narrow = { BesideShapeChart(spec, box, color, type, c, narrowLines(maxHeight)) }) { BesideShapeChart(spec, box, color, type, c, 0) }
+}
+
+/** [ShapeBesideChart]'s shape and points. [narrow] is 0, or in a tall, narrow card the most lines of the label. */
+@Composable
+private fun BesideShapeChart(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color: Color, type: Typography, c: LookColors, narrow: Int) {
     val large = box == WidgetSizes.Box.LARGE
-    BesideShape(cardShape(), c.shapeFill, inShape = { side ->
+    BesideShape(cardShape(), c.shapeFill, tall = true, inShape = { side ->
         Column(
             Modifier.padding(horizontal = side / 7),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             spec.value?.let { BigText(it, shapeValueStyle(side)) }
-            if (large) spec.label?.let {
+            if (large && narrow == 0) spec.label?.let {
                 Text(
                     it,
                     style = type.labelMediumEmphasized,
@@ -522,10 +576,14 @@ private fun ShapeBesideChart(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color
                 )
             }
             // A large card has the plugin's note ("Done today") under them, where Plain has it at the foot.
-            if (large) ShapeNote(spec.base, c.shapeFill, Modifier.padding(top = 2.dp))
+            if (large && narrow == 0) ShapeNote(spec.base, c.shapeFill, Modifier.padding(top = 2.dp))
         }
     }) {
-        if (!large) (spec.label ?: LocalUntitled.current)?.let {
+        if (narrow > 0) {
+            (spec.label ?: LocalUntitled.current)?.let {
+                NarrowText(AnnotatedString(it), type.labelMediumEmphasized, c.content, narrow, Modifier.padding(bottom = 4.dp))
+            }
+        } else if (!large) (spec.label ?: LocalUntitled.current)?.let {
             Text(
                 it,
                 style = type.labelMediumEmphasized,
@@ -543,7 +601,7 @@ private fun ShapeBesideChart(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color
                 spec.max,
                 color,
                 olderBars(color),
-                if (large) spec.labels else emptyList(),
+                if (narrow > 0) lastAlone(spec.labels) else if (large) spec.labels else emptyList(),
                 14.dp,
                 8.dp,
                 Modifier
@@ -578,7 +636,7 @@ private fun ShapeBesideChart(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color
                     .fillMaxWidth()
                     .padding(top = 4.dp)
             ) {
-                Text(spec.labels.first(), style = type.labelSmall, color = c.muted, maxLines = 1)
+                if (narrow == 0 || spec.labels.size == 1) Text(spec.labels.first(), style = type.labelSmall, color = c.muted, maxLines = 1)
                 Spacer(Modifier.weight(1f))
                 if (spec.labels.size > 1) Text(
                     spec.labels.last(),

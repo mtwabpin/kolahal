@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:49]
+// LAST_UPDATED: [2026-12-22 Tue 21:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -111,6 +111,16 @@ internal object OwnDesigns {
     fun followMore(t: NextTodos, shown: Int): Int =
         (t.left - minOf(2, t.open.size) - t.follow.take(shown).count { !it.done }).coerceAtLeast(0)
 
+    /**
+     * The rows of a tall card two cells wide, under its next todo: every one after it. The second one is
+     * among them, as this card has no "then" line ([thenWords]).
+     */
+    fun afterNext(t: NextTodos): List<Todo> = listOfNotNull(t.open.getOrNull(1)) + t.follow
+
+    /** How many open todos that card leaves out with the first [shown] of [afterNext] on it. A ticked row there is no open todo. */
+    fun afterNextMore(t: NextTodos, shown: Int): Int =
+        (t.left - minOf(1, t.open.size) - afterNext(t).take(shown).count { !it.done }).coerceAtLeast(0)
+
     /** The height of the line with Undo and "+3 more" under the todos, in dp. */
     const val FOOT_DP = 20
 
@@ -186,7 +196,7 @@ internal object OwnDesigns {
     @Immutable
     data class Later(val text: String, val time: String)
 
-    /** The Reminders card in the Next look: the [next] one and the [later] ones, at most [OwnCards.MAX_REMINDERS]. */
+    /** The Reminders card in the Next look: the [next] one and the [later] ones, at most [OwnCards.MAX_REMINDERS], or more in a tall card. */
     @Immutable
     data class Timeline(val next: Due, val later: List<Later>)
 
@@ -209,7 +219,7 @@ internal object OwnDesigns {
     fun pillLeft(at: Long, now: Long): Float = ((at - now).toFloat() / PILL_MS).coerceIn(0f, 1f)
 
     /**
-     * The Next look of [list], which is soonest first, at [now] (milliseconds). Null with no
+     * The Next look of [list], which is soonest first, at [now] (milliseconds), with [most] later ones at most. Null with no
      * reminders: the card then says so. It is made again each minute, so the pill empties and the
      * time counts down with no run and no read.
      */
@@ -218,7 +228,8 @@ internal object OwnDesigns {
         now: Long,
         zone: ZoneId,
         clock24: Boolean,
-        locale: Locale = Locale.getDefault()
+        locale: Locale = Locale.getDefault(),
+        most: Int = OwnCards.MAX_REMINDERS,
     ): Timeline? {
         val r = list.firstOrNull() ?: return null
         // A rule that can't be read has no words. It must not end the card: such a reminder fires once.
@@ -226,7 +237,7 @@ internal object OwnDesigns {
         val time = TimeFormats.whenLabel(r.at, now, zone, clock24, locale, capital = true) + repeat
         return Timeline(
             Due(r.text.trim(), untilWords(r.at, now), time, pillLeft(r.at, now)),
-            list.drop(1).take(OwnCards.MAX_REMINDERS).map {
+            list.drop(1).take(most).map {
                 Later(it.text.trim(), OwnCards.shortWhen(it.at, now, zone, clock24, locale))
             },
         )

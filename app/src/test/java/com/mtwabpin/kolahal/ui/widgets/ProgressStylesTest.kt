@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-25 Wed 03:22]
+// LAST_UPDATED: [2026-12-22 Tue 21:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -216,5 +216,26 @@ class ProgressStylesTest {
                 utc
             )
         )
+    }
+
+    /** Every detail where all fit, else the current stage's alone, else the names alone. */
+    @Test
+    fun anUprightTrackKeepsItsNamesWhole() {
+        val names = listOf(16, 16, 32)
+        val details = listOf(32, 32, 32)
+        fun shown(room: Float) = ProgressStyles.upright(names, details, room, at = 1)
+        assertEquals(ProgressStyles.Upright(0, listOf(48, 48, 64), ProgressStyles.UprightDetails.ALL), shown(160f))
+        assertEquals(ProgressStyles.Upright(0, listOf(16, 48, 32), ProgressStyles.UprightDetails.CURRENT), shown(159f))
+        assertEquals(ProgressStyles.Upright(0, names, ProgressStyles.UprightDetails.NONE), shown(95f))
+    }
+
+    /** With no room for every name, the stages around the current one, the next before the last. */
+    @Test
+    fun aLowUprightTrackHasTheStagesAroundTheCurrentOne() {
+        val names = List(5) { 16 }
+        fun shown(room: Float) = ProgressStyles.upright(names, List(5) { 0 }, room, at = 2)
+        assertEquals(ProgressStyles.Upright(1, List(4) { 16 }, ProgressStyles.UprightDetails.NONE), shown(70f))
+        assertEquals(ProgressStyles.Upright(2, List(2) { 16 }, ProgressStyles.UprightDetails.NONE), shown(33f))
+        assertEquals(null, shown(15f))
     }
 }

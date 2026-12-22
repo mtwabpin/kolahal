@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 17:58]
+// LAST_UPDATED: [2026-12-22 Tue 21:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -84,12 +84,18 @@ internal fun TilesBody(spec: WidgetSpec.Tiles, box: WidgetSizes.Box, onTap: ((Wi
     val gap = Arrangement.spacedBy(TILE_GAP_DP.dp)
     val scale = LocalDensity.current.fontScale
     Column(Modifier.fillMaxSize(), verticalArrangement = gap) {
-        if (box == WidgetSizes.Box.LARGE) NameLine(shownBadge(spec, box), cardRoleColor(spec.base))
+        if (box == WidgetSizes.Box.LARGE && (nameShown() || shownBadge(spec, box) != null)) BoxWithConstraints {
+            if (NarrowCard.isNarrow(maxWidth, maxHeight) && !LocalOnPage.current) {
+                NarrowName(shownBadge(spec, box), cardRoleColor(spec.base), maxWidth.value, maxHeight.value)
+            } else NameLine(shownBadge(spec, box), cardRoleColor(spec.base))
+        }
         BoxWithConstraints(
             Modifier
                 .fillMaxWidth()
                 .weight(1f)
         ) {
+            val narrow = NarrowCard.isNarrow(maxWidth, maxHeight)
+            val tall = narrow || (isTall(maxWidth, maxHeight) && !LocalOnPage.current)
             val grid = tileGrid(spec.items.size, maxWidth.value, maxHeight.value, scale)
             Column(Modifier.fillMaxSize(), verticalArrangement = gap) {
                 spec.items.take(grid.shown).chunked(grid.columns).forEach { line ->
@@ -103,7 +109,9 @@ internal fun TilesBody(spec: WidgetSpec.Tiles, box: WidgetSizes.Box, onTap: ((Wi
                             TileCell(
                                 it, spec, onTap, Modifier
                                     .weight(1f)
-                                    .fillMaxHeight()
+                                    .fillMaxHeight(),
+                                narrow,
+                                tall
                             )
                         }
                     }
@@ -117,10 +125,12 @@ internal fun TilesBody(spec: WidgetSpec.Tiles, box: WidgetSizes.Box, onTap: ((Wi
  * One tile, tinted in its own color or the card's: its icon and label, and under them the value with
  * its unit and its trend. The value gets smaller to fit. A value in `warn` or `bad` is written in
  * that color; the trend's arrow never is, since rising is good for one figure and bad for another.
- * A low tile has the value alone, and a narrow one leaves the icon out.
+ * A low tile has the value alone, and a narrow one leaves the icon out. In a [narrow] card the value is
+ * never cut: the arrow gives way where the three don't fit, and then the unit. In a [tall] card the label
+ * takes a second line where the tile has the height for it.
  */
 @Composable
-private fun TileCell(item: WidgetSpec.Tile, spec: WidgetSpec.Tiles, onTap: ((WidgetTap) -> Unit)?, modifier: Modifier) {
+private fun TileCell(item: WidgetSpec.Tile, spec: WidgetSpec.Tiles, onTap: ((WidgetTap) -> Unit)?, modifier: Modifier, narrow: Boolean, tall: Boolean) {
     val role = item.color?.let { colorOf(it) } ?: cardRoleColor(spec.base)
     val colors = lookColors(role = cardRoleColor(spec.base))
     val fill = role.copy(alpha = TILE_TINT)
@@ -133,10 +143,19 @@ private fun TileCell(item: WidgetSpec.Tile, spec: WidgetSpec.Tiles, onTap: ((Wid
             .clip(RoundedCornerShape(20.dp))
             .background(fill)
             .partPress(item.tap, null, onTap)
-            .padding(horizontal = 10.dp, vertical = 4.dp)
+            .padding(horizontal = if (narrow) 6.dp else 10.dp, vertical = 4.dp)
     ) {
         val named = maxHeight >= (labelDp + 20).dp
+        val labelLines = if (tall && maxHeight >= (2 * labelDp + 24).dp) 2 else 1
+        val labelStyle = if (tall) fitWords(item.label, type.labelMedium, maxWidth.value) else type.labelMedium
         val roomy = maxWidth >= 64.dp
+        // What the value takes at its smallest, and the arrow with the room before it ([ChangeText]).
+        val least = VALUE_STYLE.copy(fontSize = VALUE_LEAST)
+        val valueDp = widestText(listOf(item.value), least)
+        val unitDp = item.unit?.let { widestText(listOf("\u00A0$it"), least.copy(fontSize = VALUE_LEAST * UNIT_SHARE)) } ?: 0.dp
+        val arrowDp = with(LocalDensity.current) { type.labelLarge.fontSize.toDp() } + 2.dp
+        val trend = item.trend?.takeIf { !narrow || valueDp + unitDp + arrowDp <= maxWidth }
+        val unit = item.unit?.takeIf { !narrow || valueDp + unitDp <= maxWidth }
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
             if (named) Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -145,33 +164,38 @@ private fun TileCell(item: WidgetSpec.Tile, spec: WidgetSpec.Tiles, onTap: ((Wid
                 if (item.icon != null && roomy) WidgetIconText(item.icon, type.labelMedium, role, 16.dp)
                 Text(
                     cardText(item.label),
-                    style = type.labelMedium,
+                    style = labelStyle,
                     color = colors.content,
-                    maxLines = 1,
+                    maxLines = labelLines,
                     overflow = TextOverflow.Ellipsis
                 )
             }
             Row(Modifier.weight(1f, fill = false), verticalAlignment = Alignment.CenterVertically) {
-                TileValue(item, if (loud) valueInk(role, ground) else colors.content, colors.muted, Modifier.weight(1f, fill = false))
-                if (item.trend != null) ChangeText(item.trend, null, colors.muted, type.labelLarge, Modifier.padding(start = 2.dp))
+                TileValue(item.value, unit, if (loud) valueInk(role, ground) else colors.content, colors.muted, Modifier.weight(1f, fill = false))
+                if (trend != null) ChangeText(trend, null, colors.muted, type.labelLarge, Modifier.padding(start = 2.dp))
             }
         }
     }
 }
 
-/** A tile's value in [color] with its unit half as large in [muted], on one line, as large as its room lets it be. */
+/** A tile's value: its style, its smallest size, and how large its unit is beside it. */
+private val VALUE_STYLE = TextStyle(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum")
+private val VALUE_LEAST = 11.sp
+private const val UNIT_SHARE = 0.5f
+
+/** A tile's [value] in [color] with its [unit] half as large in [muted], on one line, as large as its room lets it be. */
 @Composable
-private fun TileValue(item: WidgetSpec.Tile, color: Color, muted: Color, modifier: Modifier) {
+private fun TileValue(value: String, unit: String?, color: Color, muted: Color, modifier: Modifier) {
     Text(
         buildAnnotatedString {
-            append(item.value)
-            if (item.unit != null) withStyle(SpanStyle(color = muted, fontSize = 0.5.em, fontWeight = FontWeight.Medium)) {
-                append("\u00A0${item.unit}")
+            append(value)
+            if (unit != null) withStyle(SpanStyle(color = muted, fontSize = UNIT_SHARE.em, fontWeight = FontWeight.Medium)) {
+                append("\u00A0$unit")
             }
         },
-        style = TextStyle(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
+        style = VALUE_STYLE,
         color = color,
-        autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = 28.sp, stepSize = 1.sp),
+        autoSize = TextAutoSize.StepBased(minFontSize = VALUE_LEAST, maxFontSize = 28.sp, stepSize = 1.sp),
         maxLines = 1,
         softWrap = false,
         overflow = TextOverflow.Ellipsis,

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:45]
+// LAST_UPDATED: [2026-12-22 Tue 21:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -178,6 +178,20 @@ class VersusWordsTest {
         // Optional means absent: the bare card has nothing to give way.
         assertEquals(emptySet<Part>(), VersusWords.present(bare, Face.LARGE))
         assertEquals(setOf(Part.DETAIL, Part.CAPTION, Part.BADGE), VersusWords.present(chess, Face.LARGE))
+    }
+
+    /** A 2×2 made taller has each side's lines, one under the other, and up to three lines for the caption. */
+    @Test
+    fun aTallSquareCardHasTheLines() {
+        val parts = VersusWords.present(football, Face.SQUARE, tall = true)
+        assertEquals(setOf(Part.LINES, Part.CAPTION, Part.TEXT, Part.BADGE), parts)
+        val without = VersusWords.largeHeight(football, Face.SQUARE, parts - Part.LINES, heights, title = true)
+        // Three lines in all: one of the first side and two of the second.
+        assertEquals(without + 3 * 16, VersusWords.largeHeight(football, Face.SQUARE, parts, heights, title = true))
+        assertEquals(1, VersusWords.tallCaptionLines(-4, 16))
+        assertEquals(1, VersusWords.tallCaptionLines(15, 16))
+        assertEquals(2, VersusWords.tallCaptionLines(16, 16))
+        assertEquals(3, VersusWords.tallCaptionLines(200, 16))
     }
 
     /** What gives way, in order: lines, a 2×2 name's second line, details, the caption, the small figures, the badge. */

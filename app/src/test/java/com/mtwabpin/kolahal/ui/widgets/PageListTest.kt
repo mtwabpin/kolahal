@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 17:58]
+// LAST_UPDATED: [2026-12-22 Tue 21:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -6,6 +6,8 @@ import com.mtwabpin.kolahal.widgets.WidgetBase
 import com.mtwabpin.kolahal.widgets.WidgetSizes
 import com.mtwabpin.kolahal.widgets.WidgetSpec
 import com.mtwabpin.kolahal.widgets.WidgetTap
+import androidx.compose.ui.unit.dp
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -82,5 +84,98 @@ class PageListTest {
         assertEquals(TAP_ROW_DP, listRowLeastDp(boards, details = false, page = false))
         assertEquals(TAP_ROW_DP, listRowLeastDp(pairings.map { it.copy(menu = listOf(WidgetTap(args = "open"))) }, details = false, page = false))
         assertEquals(TAP_ROW_DP, listRowLeastDp(pairings, details = true, page = false))
+    }
+
+    /** Only a card taller than the sizes a plugin offers has a form of its own; one on a page never does. */
+    @Test
+    fun aListHasAFormOfItsOwnOnlyInATallCard() {
+        assertEquals(ListForm.NARROW, listForm(56.dp, 348.dp, page = false))
+        assertEquals(ListForm.TALL, listForm(152.dp, 348.dp, page = false))
+        // 2x2 (Plain and Split), 4x2 and 4x4.
+        assertNull(listForm(152.dp, 156.dp, page = false))
+        assertNull(listForm(184.dp, 184.dp, page = false))
+        assertNull(listForm(344.dp, 156.dp, page = false))
+        assertNull(listForm(344.dp, 348.dp, page = false))
+        assertNull(listForm(56.dp, 348.dp, page = true))
+    }
+
+    private val ways = listOf(2 to true, 1 to true, 2 to false, 1 to false)
+
+    /** Rows of 20 dp a title's line and 16 a detail's. */
+    private fun plan(count: Int, room: Float, more: Float = 0f, grow: Float = 0f) =
+        tallRows(count, room, more, 0f, grow, ways, cutLines = 2) { lines, details ->
+            List(count) { 20f * lines + if (details) 16f else 0f }
+        }
+
+    @Test
+    fun detailsShowWhereEveryRowFitsWithThem() {
+        assertEquals(TallRows(2, true, List(3) { 56f }, false), plan(3, 200f))
+        // One line each, so the details stay.
+        assertEquals(TallRows(1, true, List(5) { 36f }, false), plan(5, 200f))
+        // No room for the details: one line each is what fits.
+        assertEquals(TallRows(1, false, List(10) { 20f }, false), plan(10, 200f))
+    }
+
+    @Test
+    fun rowsLeftOutAreCountedUnderTheOthers() {
+        val cut = plan(20, 200f, more = 20f)
+        assertEquals(2, cut.lines)
+        assertFalse(cut.details)
+        assertEquals(4, cut.shown)
+        assertTrue(cut.moreLine)
+        // With "+3 more" elsewhere the rows take its room.
+        assertEquals(5, plan(20, 200f).shown)
+        assertFalse(plan(20, 200f).moreLine)
+    }
+
+    /** Rows share what is left, up to a limit, and never get lower. */
+    @Test
+    fun rowsGrowToShareTheRoom() {
+        assertEquals(List(3) { 60f }, plan(3, 180f, grow = 70f).heights)
+        assertEquals(List(3) { 60f }, plan(3, 400f, grow = 60f).heights)
+        assertEquals(List(3) { 56f }, plan(3, 400f, grow = 44f).heights)
+    }
+
+    /** A narrow list's marks are in one place in every row: beside the titles, beside the end texts, alone, or nowhere. */
+    @Test
+    fun aNarrowListsMarksAreInOnePlace() {
+        fun marks(ends: List<Float>, titlesFit: Boolean = false, same: Boolean = false) =
+            narrowMarks(listOf(24f, 24f), ends, titlesFit, same, 56f)
+        assertEquals(NarrowMarks.TITLE, marks(listOf(40f, 40f), titlesFit = true))
+        assertEquals(NarrowMarks.END, marks(listOf(20f, 26f), same = true))
+        assertEquals(NarrowMarks.ALONE, marks(listOf(20f, 40f)))
+        assertEquals(NarrowMarks.HIDDEN, marks(listOf(20f, 40f), same = true))
+        assertEquals(NarrowMarks.HIDDEN, marks(listOf(0f, 20f), same = true))
+        assertEquals(NarrowMarks.END, narrowMarks(listOf(0f, 0f), listOf(40f, 40f), titlesFit = true, same = false, widthDp = 56f))
+    }
+
+    /** A line breaks at a space and after a hyphen, so these are the pieces that must fit ([fitWords]). */
+    @Test
+    fun aWordEndsAtASpaceOrAHyphen() {
+        fun words(text: String) = wordRanges(text).map { text.substring(it) }
+        assertEquals(listOf("Pay", "electricity", "bill"), words("Pay electricity  bill"))
+        assertEquals(listOf("blue-", "heron-", "42"), words("blue-heron-42"))
+        assertEquals(emptyList<String>(), words(" "))
+    }
+
+    /** What a narrow row has before its end text, and when the text goes under it. */
+    @Test
+    fun aNarrowRowsEndTextGoesUnderAMarkItDoesNotFitBeside() {
+        assertEquals(0f, narrowMarkDp(WidgetSpec.Row("a", trailing = "1"), DoneMark.CHECK), 0f)
+        assertEquals(18f, narrowMarkDp(WidgetSpec.Row("a", done = true), DoneMark.CHECK), 0f)
+        assertEquals(0f, narrowMarkDp(WidgetSpec.Row("a", done = true), DoneMark.DOT), 0f)
+        assertEquals(24f, narrowMarkDp(WidgetSpec.Row("a", icon = "sun"), DoneMark.CHECK), 0f)
+        assertFalse(narrowStacks(18f, 30f, 56f))
+        assertTrue(narrowStacks(24f, 50f, 56f))
+        assertFalse(narrowStacks(0f, 90f, 56f))
+    }
+
+    /** A terminal's newest texts that fit, each on as many lines as it takes; the last one always shows. */
+    @Test
+    fun theNewestWrappedLinesShow() {
+        assertEquals(3, newestShown(listOf(1, 1, 1), 5))
+        assertEquals(2, newestShown(listOf(4, 2, 1), 5))
+        assertEquals(1, newestShown(listOf(1, 4), 3))
+        assertEquals(0, newestShown(emptyList(), 3))
     }
 }

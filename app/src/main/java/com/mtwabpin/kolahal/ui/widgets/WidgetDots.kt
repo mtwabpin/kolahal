@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:46]
+// LAST_UPDATED: [2026-12-22 Tue 21:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -41,6 +41,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.AnnotatedString
@@ -66,7 +67,6 @@ import java.time.ZoneId
 import java.util.Locale
 import kotlin.math.floor
 import kotlin.math.sqrt
-import androidx.compose.ui.platform.LocalLocale
 
 /*
  * A chart with `style = "dots"`: a dot for each day, the last one today, laid out by [DotCalendar].
@@ -106,6 +106,7 @@ private val TODAY_MORPH: Morph by lazy { Morph(MaterialShapes.Circle, MaterialSh
  *   value or a label of its own takes the card's whole width, under one line where a pick says its
  *   words and its day ([ChartPoints.pickedLine]). A pick runs nothing. For a screen reader the
  *   calendar is an adjustable item that steps through the days.
+ * - A tall, narrow card has the label under the value, on as many lines as it takes.
  * The card's description says the days for a screen reader ([WidgetWords.dotsSummary]).
  */
 @Composable
@@ -173,8 +174,23 @@ internal fun DotsBody(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color: Color
                     )
                 }
             } else {
+                val narrow = !page && NarrowCard.isNarrow(maxWidth, maxHeight)
+                // A 2x4 has the height for its name and for the label under the value.
+                val tall = !page && words && isTall(maxWidth, maxHeight)
+                val lines = narrowLines(maxHeight)
                 Column(Modifier.fillMaxSize()) {
-                    if (words) ValueLine(value, label, type.titleLarge, type.bodyMedium, muted, badge, role)
+                    if (narrow) {
+                        NarrowName(spec.label)
+                        if (value != null) BigText(value, valueStyle(box))
+                        if (label != null) NarrowText(AnnotatedString(label), type.bodySmall, muted, lines)
+                        StackBadge(badge, role)
+                    } else if (tall) {
+                        NarrowName(spec.label)
+                        if (value != null) BadgedLine(badge, role, Modifier.fillMaxWidth()) { BigText(value, valueStyle(box)) }
+                        if (label != null) BadgedLine(badge.takeIf { value == null }, role, Modifier.fillMaxWidth()) {
+                            NarrowText(AnnotatedString(label), type.bodyMedium, muted, 2)
+                        }
+                    } else if (words) ValueLine(value, label, type.titleLarge, type.bodyMedium, muted, badge, role)
                     else if (pickable) Text(
                         pick?.let { ChartPoints.pickedLine(it, MaterialTheme.colorScheme.onSurface) } ?: AnnotatedString(""),
                         style = type.bodyMedium,
@@ -419,8 +435,8 @@ internal fun Dots(
             with(LocalDensity.current) { MaterialTheme.typography.labelSmall.lineHeight.toDp() }
         val need = DotCalendar.weeks(points.size, column)
         fun fit(room: Dp) = (room / WEEK_MIN).toInt().coerceIn(1, need)
-        // The days' letters only where they cost no week.
-        val lettered = maxHeight - letters >= WEEK_MIN && fit(maxHeight - letters) == fit(maxHeight)
+        // The days' letters only where they cost no week, and not in a card one cell wide, where they run into each other.
+        val lettered = maxWidth >= 12.dp * DotCalendar.DAYS && maxHeight - letters >= WEEK_MIN && fit(maxHeight - letters) == fit(maxHeight)
         val room = if (lettered) maxHeight - letters else maxHeight
         val rows = fit(room)
         // This week alone would show no day before its first: the last seven days in one row instead.

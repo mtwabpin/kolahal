@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 17:58]
+// LAST_UPDATED: [2026-12-22 Tue 21:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -896,6 +896,44 @@ class WidgetWordsTest {
         assertEquals(WidgetWords.Grid(0, 0, 0), WidgetWords.grid(0, 312, 124, 4))
     }
 
+    /** A tall card has as many rows as it holds. The boxes are the bodies of cards one and two cells wide on a page 376 dp wide. */
+    @Test
+    fun aTallGridHasMoreRows() {
+        fun grid(count: Int, width: Int, height: Int, gap: Int = 8, most: Int = 4) =
+            WidgetWords.grid(count, width, height, most, gap)
+        // One cell wide, and two, three and four high.
+        assertEquals(WidgetWords.Grid(columns = 1, rows = 2, shown = 2), grid(8, 56, 156))
+        assertEquals(WidgetWords.Grid(columns = 1, rows = 4, shown = 4), grid(8, 56, 252))
+        assertEquals(WidgetWords.Grid(columns = 1, rows = 6, shown = 6), grid(8, 56, 348))
+        // Two wide and four high: all eight, two in a row.
+        assertEquals(WidgetWords.Grid(columns = 2, rows = 4, shown = 8), grid(8, 152, 348))
+        assertEquals(WidgetWords.Grid(columns = 2, rows = 3, shown = 5), grid(5, 152, 348))
+        // What two rows hold stays in two.
+        assertEquals(WidgetWords.Grid(columns = 2, rows = 2, shown = 4), grid(4, 152, 348))
+        // Split: no padding, and 4 dp between the tiles.
+        assertEquals(WidgetWords.Grid(columns = 1, rows = 3, shown = 3), grid(8, 88, 184, gap = 4))
+        assertEquals(WidgetWords.Grid(columns = 1, rows = 5, shown = 5), grid(8, 88, 280, gap = 4))
+        assertEquals(WidgetWords.Grid(columns = 1, rows = 7, shown = 7), grid(8, 88, 376, gap = 4))
+        assertEquals(WidgetWords.Grid(columns = 3, rows = 3, shown = 8), grid(8, 184, 184, gap = 4))
+        assertEquals(WidgetWords.Grid(columns = 2, rows = 4, shown = 8), grid(8, 184, 376, gap = 4))
+        // Six switches fit in the narrowest card four cells high.
+        assertEquals(WidgetWords.Grid(columns = 1, rows = 6, shown = 6), grid(6, 56, 348, most = 6))
+    }
+
+    /** In any box, no cell is under 48 dp, no row is empty, and nothing is left out that has room. */
+    @Test
+    fun aGridUsesTheRoomItHas() {
+        for (count in 1..8) for (width in 48..400 step 4) for (height in 48..600 step 4) for (gap in listOf(4, 8)) {
+            val grid = WidgetWords.grid(count, width, height, 4, gap)
+            val said = "$count in $width by $height, $gap apart: $grid"
+            assertTrue(said, (width - gap * (grid.columns - 1)) / grid.columns >= 48)
+            assertTrue(said, (height - gap * (grid.rows - 1)) / grid.rows >= 48)
+            assertTrue(said, grid.shown > grid.columns * (grid.rows - 1) && grid.shown <= grid.columns * grid.rows)
+            val room = minOf(4, (width + gap) / (48 + gap)) * ((height + gap) / (48 + gap))
+            assertEquals(said, minOf(count, room), grid.shown)
+        }
+    }
+
     private val song = WidgetSpec.Media(
         base,
         title = "Song",
@@ -1001,6 +1039,22 @@ class WidgetWordsTest {
             listOf("prev", "toggle", "next"),
             listOf(WidgetWords.MEDIA_PREV, WidgetWords.MEDIA_TOGGLE, WidgetWords.MEDIA_NEXT)
         )
+    }
+
+    /** What stays in a tall, narrow card: the lowest ranks first, rank 0 always, and a rank kept together as one. */
+    @Test
+    fun aNarrowCardKeepsThePartsThatFit() {
+        val leasts = listOf(20, 40, 20, 48)
+        val ranks = listOf(2, 0, 1, 0)
+        assertEquals(setOf(0, 1, 2, 3), PartsFit.kept(leasts, ranks, gap = 4, room = 140))
+        assertEquals(setOf(1, 2, 3), PartsFit.kept(leasts, ranks, gap = 4, room = 139))
+        assertEquals(setOf(1, 3), PartsFit.kept(leasts, ranks, gap = 4, room = 10))
+        // A smaller part of a higher rank still fits where a larger one did not.
+        assertEquals(setOf(0, 2), PartsFit.kept(listOf(40, 30, 10), listOf(0, 1, 2), gap = 0, room = 60))
+        // Two marks: one alone fits, so neither stays.
+        assertEquals(setOf(0, 1), PartsFit.kept(listOf(30, 28), listOf(0, 1), gap = 0, room = 58))
+        assertEquals(setOf(0, 1), PartsFit.kept(listOf(30, 28, 28), listOf(0, 1, 1), gap = 0, room = 58))
+        assertEquals(setOf(0), PartsFit.kept(listOf(30, 28, 28), listOf(0, 1, 1), gap = 0, room = 58, together = setOf(1)))
     }
 
     /** The bar stands for the whole track: its ends are the start and the end, in whole milliseconds. */

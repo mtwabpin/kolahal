@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:45]
+// LAST_UPDATED: [2026-12-22 Tue 21:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -136,18 +136,19 @@ internal object VersusWords {
 
     /**
      * The parts [spec] has that [face] has a place for. [Part.NAMES] is never here: a 2×2 adds it
-     * where a name would be cut on one line.
+     * where a name would be cut on one line. A 2×2 card made taller ([tall]) has room for the lines too.
      */
-    fun present(spec: WidgetSpec.Versus, face: Face): Set<Part> = places(face).filterTo(mutableSetOf()) { part ->
-        when (part) {
-            Part.LINES -> spec.sides.any { it.lines.isNotEmpty() }
-            Part.DETAIL -> spec.sides.any { it.detail != null }
-            Part.CAPTION -> spec.line != null
-            Part.TEXT -> spec.sides.indices.any { figures(spec, it).small != null }
-            Part.BADGE -> spec.badge != null
-            Part.NAMES -> false
+    fun present(spec: WidgetSpec.Versus, face: Face, tall: Boolean = false): Set<Part> =
+        (if (tall) places(face) + Part.LINES else places(face)).filterTo(mutableSetOf()) { part ->
+            when (part) {
+                Part.LINES -> spec.sides.any { it.lines.isNotEmpty() }
+                Part.DETAIL -> spec.sides.any { it.detail != null }
+                Part.CAPTION -> spec.line != null
+                Part.TEXT -> spec.sides.indices.any { figures(spec, it).small != null }
+                Part.BADGE -> spec.badge != null
+                Part.NAMES -> false
+            }
         }
-    }
 
     /**
      * Of the [present] parts, those kept where [fits] says what fits: they give way one by one, in
@@ -226,7 +227,7 @@ internal object VersusWords {
      * - A header shows with a title or (4×2) a whole score ([header]). The badge is where
      *   [badgePlace] puts it: in the header, on the foot's first line, or on the first side's line.
      * - Under each name: a 2×2 has one line, the small figure and the detail; a 4×2 the detail and
-     *   the lines, each on a line of its own.
+     *   the lines, each on a line of its own. A tall 2×2 has each of the lines on a line of its own.
      * - A 2×2 name on two lines ([Part.NAMES]) makes its row [Heights.nameExtra] taller.
      * - A whole score is in a 2×2's middle, over the rows.
      * - [age] (0 without it) is the card's own age, which a Bold or Split card writes: on the
@@ -241,7 +242,8 @@ internal object VersusWords {
             val subs = if (face == Face.LARGE) {
                 listOf(Part.DETAIL in kept && side.detail != null, Part.LINES in kept && side.lines.isNotEmpty()).count { it }
             } else {
-                if ((Part.TEXT in kept && figures(spec, i).small != null) || (Part.DETAIL in kept && side.detail != null)) 1 else 0
+                val first = (Part.TEXT in kept && figures(spec, i).small != null) || (Part.DETAIL in kept && side.detail != null)
+                (if (first) 1 else 0) + if (Part.LINES in kept) side.lines.size else 0
             }
             val line = if (i == 0 && badge == BadgePlace.ROW) maxOf(h.line, h.badge) else h.line
             line + (if (Part.NAMES in kept) h.nameExtra.getOrElse(i) { 0 } else 0) + subs * h.sub
@@ -268,6 +270,9 @@ internal object VersusWords {
         val used = others.sum() + gapDp * others.size
         return (3 downTo 1).firstOrNull { used + it * lineDp <= roomDp } ?: 0
     }
+
+    /** How many lines, up to 3, a tall card's caption gets, one [lineDp] high, with [spareDp] left over by the rest. */
+    fun tallCaptionLines(spareDp: Int, lineDp: Int): Int = 1 + (spareDp / maxOf(1, lineDp)).coerceIn(0, 2)
 
     /** A 4×1's status column is as wide as its badge, its age or a caption's line, between these, in dp. */
     const val STATUS_LEAST = 84

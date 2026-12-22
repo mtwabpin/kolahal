@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 17:58]
+// LAST_UPDATED: [2026-12-22 Tue 21:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
@@ -104,7 +105,8 @@ internal object TripWords {
  * - The clock moves it each minute, with no run ([TripWords]).
  * - A large card has the two stops with their times, the line between them, the status and, along its
  *   bottom, the facts. A narrower one and a wide one keep the stops and the line, and one line of words.
- *   A small one has where it goes and what is left.
+ *   A small one has where it goes and what is left. A tall, narrow one has the stops one over the other
+ *   with the line running down between them. A tall one has the facts too, one under the other.
  * - The card's icon moves on the line; without one, a dot does.
  */
 @Composable
@@ -176,7 +178,25 @@ internal fun TripBody(spec: WidgetSpec.Trip, box: WidgetSizes.Box) {
                 }
             }
 
+            NarrowCard.isNarrow(w, h) -> NarrowParts(gap = 2.dp) {
+                val stop = (linesDp(type.titleSmall) + 34).dp
+                CardName(Modifier.narrowPart(6, linesDp(type.labelMedium).dp))
+                TripEnd(from, time(from), 28, false, Modifier.narrowPart(0, stop))
+                TripDown(along, icon, role, Modifier.narrowPart(2, 26.dp, fills = true))
+                TripEnd(to, time(to), 28, false, Modifier.narrowPart(0, stop))
+                (left ?: status)?.let {
+                    StackWords(it, type.titleSmallEmphasized, lookColors().content, rank = 1)
+                }
+                status?.takeIf { left != null }?.let {
+                    StackWords(it, type.bodySmall, lookColors().muted, rank = 3)
+                }
+                spec.facts.forEach { fact -> StackWords("${fact.label} ${fact.value}", type.bodySmall, lookColors().muted, rank = 5, keeps = 2) }
+            }
+
             h >= 110.dp -> Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
+                // A card taller than a 2x2 has the name and each fact on a line of its own.
+                val tall = isTall(w, h)
+                if (tall) CardName()
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     TripEnd(from, time(from), 28, false, Modifier.widthIn(max = w * 0.48f))
                     TripEnd(to, time(to), 28, true, Modifier.widthIn(max = w * 0.48f))
@@ -186,7 +206,25 @@ internal fun TripBody(spec: WidgetSpec.Trip, box: WidgetSizes.Box) {
                     (left ?: status)?.let {
                         Text(it, style = type.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    listOfNotNull(status.takeIf { left != null }, firstFact).joinToString(", ").ifEmpty { null }?.let { TripQuiet(it) }
+                    listOfNotNull(status.takeIf { left != null }, firstFact.takeIf { !tall }).joinToString(", ").ifEmpty { null }?.let { TripQuiet(it) }
+                }
+                if (tall && spec.facts.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    val row = linesDp(type.titleSmall) + 4
+                    // What the name, the stops, the line and the words leave, with a little air between them.
+                    val room = h.value.toInt() - 60 - linesDp(type.labelMedium, type.titleSmall, type.titleSmall, type.bodySmall) - 60
+                    spec.facts.take((room / row).coerceAtLeast(0)).forEach { fact ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TripQuiet(fact.label, Modifier.weight(1f).alignByBaseline())
+                            Text(
+                                fact.value,
+                                Modifier.weight(1f, fill = false).alignByBaseline(),
+                                style = type.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
                 }
             }
 
@@ -240,6 +278,36 @@ private fun TripStatus(text: String, color: Color) {
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
     )
+}
+
+/** [TripLine] for a tall, narrow card: the way runs down from the first stop to the last. */
+@Composable
+private fun TripDown(along: Float?, icon: String?, color: Color, modifier: Modifier) {
+    val ahead = lookColors().muted.copy(alpha = 0.35f)
+    BoxWithConstraints(modifier.width(26.dp).testTag(TRIP_LINE_TAG), contentAlignment = Alignment.TopCenter) {
+        val mark = 22.dp
+        val y = (maxHeight - mark).coerceAtLeast(0.dp) * (along ?: 0.5f)
+        Canvas(Modifier.fillMaxSize()) {
+            val line = 4.dp.toPx()
+            val x = size.width / 2
+            val start = y.toPx() - 5.dp.toPx()
+            val rest = (y + mark).toPx() + 5.dp.toPx()
+            val end = size.height - line
+            if (start > line) drawLine(if (along == null) ahead else color, Offset(x, line / 2), Offset(x, start), line, StrokeCap.Round)
+            if (rest < end) {
+                drawLine(ahead, Offset(x, rest), Offset(x, end), line, StrokeCap.Round)
+                drawCircle(color, line, Offset(x, end))
+            }
+        }
+        Box(Modifier.offset(y = y).size(mark).testTag(TRIP_MARK_TAG), contentAlignment = Alignment.Center) {
+            if (icon == null) Box(Modifier.size(12.dp).background(color, CircleShape))
+            else {
+                // A plane's drawing points up: here it flies down.
+                val turn = if (icon == "plane" || icon == "flight") 180f else 0f
+                WidgetIconText(icon, MaterialTheme.typography.titleMedium, color, mark, Modifier.rotate(turn))
+            }
+        }
+    }
 }
 
 /**

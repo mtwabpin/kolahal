@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-28 Sat 00:44]
+// LAST_UPDATED: [2026-12-22 Tue 21:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -37,10 +38,12 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -130,20 +133,102 @@ private fun DotsCountdown(
     badge: String?
 ) {
     val c = lookColors(look, role)
-    val type = MaterialTheme.typography
     val title = LocalUntitled.current
     when {
         look == WidgetLook.SHAPE && LocalCardShaped.current -> DotsRing(dots, count, title, box, c)
-        look == WidgetLook.SHAPE -> BesideShape(MaterialShapes.Circle, c.shapeFill, inShape = { side ->
-            DaysCount(count, shapeValueStyle(side, 0.32f), c.content, stacked = true, modifier = Modifier.padding(horizontal = side / 8))
-        }) {
-            SmallTitle(title, c.content)
-            if (dots != null) DayDots(dots, c.accent, c.content, Modifier.weight(1f).fillMaxWidth().padding(top = 6.dp))
-            else under?.let { Text(it, style = type.bodySmall, color = c.muted, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+        look == WidgetLook.SHAPE -> TallOr(box, narrow = { NarrowShapeDots(dots, count, moment, under, c) }) {
+            ShapeDots(dots, count, under, c)
         }
 
-        look == WidgetLook.SPLIT -> SplitDots(dots, count, moment, under, box, c, badge)
-        else -> PlainDots(dots, count, moment, under, box, look == WidgetLook.BOLD, c, badge)
+        look == WidgetLook.SPLIT -> NarrowOr(box, narrow = { NarrowSplitDots(dots, count, moment, under, c, badge, maxHeight) }) {
+            SplitDots(dots, count, moment, under, box, c, badge)
+        }
+
+        else -> NarrowOr(box, narrow = { NarrowDots(dots, count, moment, under, look == WidgetLook.BOLD, c, badge) }) {
+            PlainDots(dots, count, moment, under, box, look == WidgetLook.BOLD, c, badge)
+        }
+    }
+}
+
+/** Shape's dots in a card that is not one shape: the number in a circle, with the name and the dots beside it. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun ShapeDots(dots: CountdownDays.Dots?, count: WidgetWords.Count, under: String?, c: LookColors) {
+    val type = MaterialTheme.typography
+    BesideShape(MaterialShapes.Circle, c.shapeFill, inShape = { side ->
+        DaysCount(count, shapeValueStyle(side, 0.32f), c.content, stacked = true, modifier = Modifier.padding(horizontal = side / 8))
+    }) {
+        SmallTitle(LocalUntitled.current, c.content)
+        if (dots != null) DayDots(dots, c.accent, c.content, Modifier.weight(1f).fillMaxWidth().padding(top = 6.dp))
+        else under?.let { Text(it, style = type.bodySmall, color = c.muted, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+    }
+}
+
+/** Shape's dots in a tall card: the number in the circle at the top, the name and the moment under it, then the dots. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun NarrowShapeDots(dots: CountdownDays.Dots?, count: WidgetWords.Count, moment: String, under: String?, c: LookColors) = NarrowParts {
+    NarrowShape(MaterialShapes.Circle, c.shapeFill) {
+        DaysCount(count, shapeValueStyle(it, 0.32f), c.content, stacked = true, modifier = Modifier.padding(horizontal = it / 8), narrow = true)
+    }
+    MomentTitle(LocalUntitled.current, moment, c)
+    if (dots == null) under?.let { StackWords(it, MaterialTheme.typography.bodySmall, c.muted, rank = 5, lines = 3) }
+    DotsPart(dots, c)
+}
+
+/** Plain, Tonal and Bold's dots in a tall, narrow card: the name and the moment, the dots, and the number over its unit and its label. */
+@Composable
+private fun NarrowDots(
+    dots: CountdownDays.Dots?,
+    count: WidgetWords.Count,
+    moment: String,
+    under: String?,
+    bold: Boolean,
+    c: LookColors,
+    badge: String?
+) = NarrowParts {
+    MomentTitle(LocalUntitled.current, moment, c)
+    NarrowBadge(badge, c.accent, rank = 6)
+    DotsPart(dots, c)
+    CountParts(count, bold, if (bold) valueInk(c.accent, c.card) else c.content, c.content)
+    under?.let { StackWords(it, MaterialTheme.typography.bodySmall, c.muted, rank = 5, lines = 3) }
+}
+
+/** The dots of a [NarrowParts], in the height that is left, or that height alone without dots. */
+@Composable
+private fun DotsPart(dots: CountdownDays.Dots?, c: LookColors) {
+    if (dots == null) NarrowSpace()
+    else DayDots(dots, c.accent, c.content, Modifier.narrowPart(3, 40.dp, fills = true).fillMaxWidth())
+}
+
+/** Split's dots in a tall, narrow card, [height] tall: the name, the moment and the dots in one tile, the number and its words in the one under it. */
+@Composable
+private fun NarrowSplitDots(
+    dots: CountdownDays.Dots?,
+    count: WidgetWords.Count,
+    moment: String,
+    under: String?,
+    c: LookColors,
+    badge: String?,
+    height: Dp
+) {
+    val inside = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(SplitCorners.GAP)) {
+        Tile(SplitCorners.inColumn(0, 2), c.tile, Modifier.fillMaxWidth().weight(1f)) {
+            NarrowParts(inside) {
+                MomentTitle(LocalUntitled.current, moment, c)
+                NarrowBadge(badge, c.accent, rank = 6)
+                DotsPart(dots, c)
+            }
+        }
+        Tile(SplitCorners.inColumn(1, 2), c.tile, Modifier.fillMaxWidth().height(minOf(height * 0.47f, 150.dp))) {
+            NarrowParts(inside, gap = if (narrowLong(height)) 4.dp else 0.dp) {
+                NarrowSpace()
+                CountParts(count, bold = false, c.content, c.content)
+                under?.let { StackWords(it, MaterialTheme.typography.bodySmall, c.muted, rank = 1, lines = 3) }
+                NarrowSpace()
+            }
+        }
     }
 }
 
@@ -406,7 +491,8 @@ private fun DaysCount(
     style: androidx.compose.ui.text.TextStyle,
     color: Color,
     modifier: Modifier = Modifier,
-    stacked: Boolean = false
+    stacked: Boolean = false,
+    narrow: Boolean = false
 ) {
     val type = MaterialTheme.typography
     val unitStyle = type.titleSmallEmphasized
@@ -414,7 +500,13 @@ private fun DaysCount(
     if (stacked) {
         Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
             BigText(value, style, color = color)
-            count.unit?.let { Text(it, style = type.labelSmallEmphasized, color = color, maxLines = 1) }
+            count.unit?.let {
+                // A narrow circle has room for "days" alone, in its middle.
+                Text(
+                    it, style = type.labelSmallEmphasized, color = color, maxLines = 1,
+                    textAlign = if (narrow) TextAlign.Center else TextAlign.Unspecified
+                )
+            }
         }
     } else {
         Row(modifier) {
@@ -459,11 +551,24 @@ private fun PageCountdown(page: CountdownDays.Page, bar: Float?, box: WidgetSize
         look == WidgetLook.SHAPE && LocalCardShaped.current ->
             CalendarPage(page, c, c.shapeFill, MaterialShapes.Cookie4Sided.toShape(), Modifier.fillMaxSize(), foot = page.left)
 
-        look == WidgetLook.SHAPE -> BesideShape(MaterialShapes.Cookie4Sided, c.shapeFill, inShape = {
-            CalendarPage(page, c, Color.Transparent, null, Modifier.fillMaxSize())
-        }) { PageWords(page, title, c, null, large = false) }
+        look == WidgetLook.SHAPE -> {
+            val paperless: @Composable () -> Unit = { CalendarPage(page, c, Color.Transparent, null, Modifier.fillMaxSize()) }
+            TallOr(box, narrow = {
+                NarrowParts {
+                    NarrowShape(MaterialShapes.Cookie4Sided, c.shapeFill) { paperless() }
+                    PageParts(page, title, bar, c, null)
+                }
+            }) {
+                BesideShape(MaterialShapes.Cookie4Sided, c.shapeFill, inShape = { paperless() }) {
+                    PageWords(page, title, c, null, large = false)
+                }
+            }
+        }
 
-        look == WidgetLook.SPLIT -> SplitPage(page, bar, box, c, paper, badge)
+        look == WidgetLook.SPLIT -> TallOr(box, narrow = { NarrowSplitPage(page, bar, c, paper, badge, maxWidth, maxHeight) }) {
+            SplitPage(page, bar, box, c, paper, badge)
+        }
+
         box == WidgetSizes.Box.SMALL -> Column(
             Modifier.fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -484,7 +589,12 @@ private fun PageCountdown(page: CountdownDays.Page, bar: Float?, box: WidgetSize
             val width = maxWidth
             val height = maxHeight
             val stacked = box == WidgetSizes.Box.LARGE && width < height * 1.6f
-            if (stacked) {
+            if (stacked && NarrowCard.isNarrow(width, height)) {
+                NarrowParts {
+                    CalendarPage(page, c, paper, RoundedCornerShape(12.dp), Modifier.narrowPart(1, 44.dp).aspectRatio(0.94f), bold = bold)
+                    PageParts(page, title, bar, c, badge)
+                }
+            } else if (stacked) {
                 // A square card: the page and the name at the top, when it is at the bottom.
                 val side = min(min(width.value * 0.5f, height.value * 0.55f), 96f).dp
                 Column(Modifier.fillMaxSize()) {
@@ -508,6 +618,36 @@ private fun PageCountdown(page: CountdownDays.Page, bar: Float?, box: WidgetSize
                         PageWords(page, title, c, bar.takeIf { width >= 280.dp }, large = box == WidgetSizes.Box.LARGE, badge = badge)
                     }
                 }
+            }
+        }
+    }
+}
+
+/** The words under a page in a [NarrowParts]: the card's name, "In 26 days", the weekday, and the [bar] at the foot. */
+@Composable
+private fun PageParts(page: CountdownDays.Page, title: String?, bar: Float?, c: LookColors, badge: String?) {
+    val type = MaterialTheme.typography
+    title?.let { StackWords(it, type.titleSmallEmphasized, c.content, rank = 2, keeps = 2) }
+    StackWords(page.left, type.titleMediumEmphasized, c.accent, rank = 0, lines = 3, keeps = 2)
+    FittedLines(
+        AnnotatedString(page.weekday), type.bodySmall, c.muted,
+        Modifier.narrowPart(3, linesDp(type.bodySmall).dp), maxLines = 1, least = 9.sp
+    )
+    NarrowBadge(badge, c.accent, rank = 5)
+    NarrowSpace()
+    bar?.let { LevelBar(it, moving = false, c.accent, Modifier.narrowPart(4, 10.dp), wavy = true) }
+}
+
+/** Split's page in a tall card, [width] by [height]: the page in a tile over the words' tile. */
+@Composable
+private fun NarrowSplitPage(page: CountdownDays.Page, bar: Float?, c: LookColors, paper: Color, badge: String?, width: Dp, height: Dp) {
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(SplitCorners.GAP)) {
+        Tile(SplitCorners.inColumn(0, 2), c.tile, Modifier.fillMaxWidth().height(minOf(width, height * 0.4f))) {
+            CalendarPage(page, c, paper, RoundedCornerShape(12.dp), Modifier.fillMaxSize().padding(8.dp))
+        }
+        Tile(SplitCorners.inColumn(1, 2), c.tile, Modifier.fillMaxWidth().weight(1f)) {
+            NarrowParts(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), gap = 2.dp) {
+                PageParts(page, LocalUntitled.current, bar, c, badge)
             }
         }
     }

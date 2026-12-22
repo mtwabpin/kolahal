@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:49]
+// LAST_UPDATED: [2026-12-22 Tue 21:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -32,9 +32,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -60,15 +61,77 @@ internal fun ProgressLook(
 ) {
     when {
         spec.items.isNotEmpty() -> when (look) {
-            WidgetLook.BOLD -> BoldBars(spec, box, color)
-            WidgetLook.SPLIT -> SplitBars(spec, box, color)
-            else -> ShapeBars(spec, box, color)
+            WidgetLook.BOLD -> NarrowBarsOr(spec, box, color) { BoldBars(spec, box, color) }
+            WidgetLook.SPLIT -> NarrowOr(box, tall = true, narrow = { NarrowSplitBars(spec, color, maxHeight) }) { SplitBars(spec, box, color) }
+            // A card that is one shape has a square box, never a narrow one.
+            else -> NarrowBarsOr(spec, box, color) { ShapeBars(spec, box, color) }
         }
 
-        look == WidgetLook.BOLD -> BoldProgress(spec, box)
+        look == WidgetLook.BOLD -> NarrowOr(box, narrow = { NarrowBoldProgress(spec, maxHeight) }) { BoldProgress(spec, box) }
         look == WidgetLook.SPLIT -> SplitProgress(spec, box, color)
         LocalCardShaped.current -> ShapedProgress(spec, box, color)
         else -> ShapeBesideProgress(spec, box, color)
+    }
+}
+
+/** Bold's progress in a tall, narrow card: the title, the number with its "%" after it or under it, and the label, one under the other. */
+@Composable
+private fun NarrowBoldProgress(spec: WidgetSpec.Progress, height: Dp) {
+    val type = MaterialTheme.typography
+    val role = roleColor(spec.base)
+    val c = lookColors(WidgetLook.BOLD, role)
+    val (number, unit) = splitPercent(spec.text ?: WidgetWords.percent(spec.value, spec.max))
+    NarrowStack(must = if (LocalUntitled.current == null) 0 else 1) {
+        WrappedTitle(LocalUntitled.current, c.content)
+        BoldValue(number, unit, 92.sp, c.content, narrow = true)
+        spec.label?.let {
+            LabelUnderIcon(it, spec.labelIcon, type.labelLarge.copy(fontWeight = FontWeight.SemiBold), c.content, narrowLines(height))
+        }
+        StackBadge(shownBadge(spec, WidgetSizes.Box.LARGE), role)
+    }
+}
+
+/**
+ * Split's bars in a card much taller than wide: a tile for each, one under the other, as many as fit, each
+ * filled from its start to its level, with its label over its percent.
+ */
+@Composable
+private fun NarrowSplitBars(spec: WidgetSpec.Progress, color: Color, height: Dp) {
+    val type = MaterialTheme.typography
+    val c = lookColors(WidgetLook.SPLIT, color)
+    val gap = SplitCorners.GAP
+    val least = (linesDp(type.labelSmall, type.titleMedium) + 8).dp
+    val count = ((height + gap) / (least + gap)).toInt().coerceIn(1, spec.items.size)
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(gap)) {
+        spec.items.take(count).forEachIndexed { i, bar ->
+            key(i) {
+                val tint = bar.color?.let { colorOf(it) } ?: color
+                Tile(
+                    SplitCorners.inColumn(i, count),
+                    c.tile,
+                    Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                ) {
+                    Box(
+                        Modifier
+                            .fillMaxHeight()
+                            .fillMaxWidth(WidgetWords.fraction(bar.value, bar.max))
+                            .background(roleContainer(tint))
+                    )
+                    Column(
+                        Modifier
+                            .align(Alignment.CenterStart)
+                            .padding(horizontal = 10.dp)
+                    ) {
+                        bar.label?.let {
+                            Text(it, style = type.labelSmall, color = c.content, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        BigText(WidgetWords.percent(bar.value, bar.max), type.titleMedium)
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -212,7 +275,8 @@ private fun BoldBars(spec: WidgetSpec.Progress, box: WidgetSizes.Box, color: Col
 
 /**
  * Split's progress: a tile that fills from the bottom to the level, with the number at its top, beside
- * a tile with the title and the label. A small card has the level tile alone. The card's badge is
+ * a tile with the title and the label, or over it in a tall, narrow card. A small card has the level
+ * tile alone. The card's badge is
  * at the level tile's top end, where the number leaves it room ([CenteredBadged]).
  */
 @Composable
@@ -255,7 +319,31 @@ private fun SplitProgress(spec: WidgetSpec.Progress, box: WidgetSizes.Box, color
         level(Modifier.fillMaxSize(), SplitCorners.inRow(0, 1))
         return
     }
-    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(SplitCorners.GAP)) {
+    NarrowOr(
+        box,
+        narrow = {
+            val lines = narrowLines(maxHeight)
+            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(SplitCorners.GAP)) {
+                level(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxWidth(), SplitCorners.inColumn(0, 2)
+                )
+                Tile(
+                    SplitCorners.inColumn(1, 2),
+                    c.tile,
+                    Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                ) {
+                    NarrowStack(Modifier.padding(horizontal = 10.dp, vertical = 10.dp)) {
+                        WrappedTitle(title, c.content)
+                        spec.label?.let { NarrowText(AnnotatedString(it), type.bodySmall, c.muted, lines) }
+                    }
+                }
+            }
+        }
+    ) { Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(SplitCorners.GAP)) {
         level(
             Modifier
                 .weight(1f)
@@ -286,7 +374,7 @@ private fun SplitProgress(spec: WidgetSpec.Progress, box: WidgetSizes.Box, color
                 }
             }
         }
-    }
+    } }
 }
 
 /**
@@ -468,7 +556,8 @@ private fun ShapedProgress(spec: WidgetSpec.Progress, box: WidgetSizes.Box, colo
 
 /**
  * Shape's progress in a wide card: a clover (or the shape chosen for the card, [cardShape]) filled
- * to the level with the value on it, and beside it the title over the label. The card's badge is at
+ * to the level with the value on it, and beside it the title over the label, or under it in a tall,
+ * narrow card. The card's badge is at
  * the title's end, where the title leaves it room.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -482,9 +571,13 @@ private fun ShapeBesideProgress(spec: WidgetSpec.Progress, box: WidgetSizes.Box,
     val shape = batteryPolygon(spec) ?: cardShape()
     val level = levelIn(shape, fraction)
     val extra = cardInset()
+    val page = LocalOnPage.current
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val side = minOf(maxHeight, 140.dp, maxWidth / 2)
-        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+        // A 2x4 has the shape over the words too, large, not a small one beside them.
+        val narrow = NarrowCard.isNarrow(maxWidth, maxHeight) || !page && isTall(maxWidth, maxHeight)
+        val lines = narrowLines(maxHeight)
+        val side = if (narrow) minOf(maxWidth, maxHeight / 2) else minOf(maxHeight, 140.dp, maxWidth / 2)
+        val filled: @Composable () -> Unit = {
             ShapedLevel(shape, fraction, color, side) {
                 // Where the fill's line would cross the value, it goes just above or under it ([clearOfLevel]).
                 val edge = 1f / 6 + extra
@@ -499,6 +592,13 @@ private fun ShapeBesideProgress(spec: WidgetSpec.Progress, box: WidgetSizes.Box,
                     )
                 }
             }
+        }
+        if (narrow) NarrowStack(centered = true, gap = 10.dp) {
+            filled()
+            WrappedTitle(title, c.content, textAlign = TextAlign.Center)
+            spec.label?.let { LabelUnderIcon(it, spec.labelIcon, type.bodySmall, c.muted, lines, TextAlign.Center) }
+        } else Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+            filled()
             Column(
                 Modifier
                     .padding(start = 14.dp)
@@ -529,7 +629,10 @@ private fun ShapeBars(spec: WidgetSpec.Progress, box: WidgetSizes.Box, color: Co
     val type = MaterialTheme.typography
     val c = lookColors(WidgetLook.SHAPE, color)
     val badge = shownBadge(spec, box)
+    val page = LocalOnPage.current
     BoxWithConstraints(Modifier.fillMaxSize()) {
+        // The rows of a card much taller than wide are far apart: a long label has a second line there.
+        val lines = if (!page && isTall(maxWidth, maxHeight)) 2 else 1
         val rowDp = WidgetWords.textRowDp(NAMED_BAR_DP, maxOf(linesDp(type.bodySmall), linesDp(type.labelMediumEmphasized)))
         val count = (maxHeight / rowDp.dp).toInt().coerceIn(1, spec.items.size)
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceEvenly) {
@@ -549,7 +652,7 @@ private fun ShapeBars(spec: WidgetSpec.Progress, box: WidgetSizes.Box, color: Co
                                 bar.label.orEmpty(),
                                 style = type.bodySmall,
                                 color = c.content,
-                                maxLines = 1,
+                                maxLines = lines,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = it
                             )
@@ -569,6 +672,11 @@ private fun ShapeBars(spec: WidgetSpec.Progress, box: WidgetSizes.Box, color: Co
         }
     }
 }
+
+/** One of Shape's bars as a small clover [side] across, filled to [fraction] in [color] ([NarrowBarsOr]). */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun SmallLevel(fraction: Float, color: Color, side: Dp) = ShapedLevel(MaterialShapes.Clover4Leaf, fraction, color, side)
 
 /**
  * A Material shape [side] across, empty in the theme's highest surface and filled from the bottom

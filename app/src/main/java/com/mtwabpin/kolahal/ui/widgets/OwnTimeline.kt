@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 16:45]
+// LAST_UPDATED: [2026-12-22 Tue 21:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -61,6 +61,8 @@ private val LINE_GAP = 12.dp
  * `reminders`, as in the other looks.
  * - 2×2 and larger: "Reminders", then the line: the pill at its first point with the reminder's
  *   text and time under it, then the later ones, each with its text and day, as many as fit.
+ * - One cell wide and tall ([NarrowCard]): no line. The pill, the reminder's text and its time, then the
+ *   later ones, each its text over its day ([TimelineNarrow]).
  * - 4×1: the pill, and beside it the text over "19:30 · then Water plants, Wed".
  * - 2×1: the pill over the text and its time.
  * - 1×1: the pill alone.
@@ -79,7 +81,8 @@ private fun TimelineBody(t: OwnDesigns.Timeline, box: WidgetSizes.Box) {
         val width = maxWidth
         val height = maxHeight
         when {
-            box == WidgetSizes.Box.LARGE -> TimelineLine(t, height)
+            box == WidgetSizes.Box.LARGE && NarrowCard.isNarrow(width, height) -> TimelineNarrow(t, width, height)
+            box == WidgetSizes.Box.LARGE -> TimelineLine(t, height, tall = listForm(width, height, page = false) == ListForm.TALL)
             box == WidgetSizes.Box.WIDE -> Row(
                 Modifier.fillMaxSize(),
                 verticalAlignment = Alignment.CenterVertically
@@ -137,10 +140,11 @@ private fun TimelineBody(t: OwnDesigns.Timeline, box: WidgetSizes.Box) {
 /**
  * The large card: the title, then the line with the next reminder's pill and words at its first
  * point and the later ones at theirs, as many as fit in [height]. The points of the later ones
- * are quieter than the first.
+ * are quieter than the first. In a [tall] card two cells wide a text takes two lines, where every reminder
+ * fits so.
  */
 @Composable
-private fun TimelineLine(t: OwnDesigns.Timeline, height: Dp) {
+private fun TimelineLine(t: OwnDesigns.Timeline, height: Dp, tall: Boolean) {
     val type = MaterialTheme.typography
     val muted = lookColors().muted
     val content = MaterialTheme.colorScheme.onSurface
@@ -148,7 +152,10 @@ private fun TimelineLine(t: OwnDesigns.Timeline, height: Dp) {
     val head = linesDp(type.titleSmall) + 10
     val nextDp = 28 + 4 + linesDp(type.titleSmall) + linesDp(type.bodySmall) + 8
     val laterDp = WidgetWords.textRowDp(28, linesDp(type.bodyMedium) + 8)
-    val fit = ((height.value.toInt() - head - nextDp) / laterDp).coerceIn(0, t.later.size)
+    val roomDp = height.value.toInt() - head - nextDp
+    val roomy = tall && linesDp(type.titleSmall) + t.later.size * (linesDp(type.bodyMedium, type.bodyMedium) + 8) <= roomDp
+    val lines = if (roomy) 2 else 1
+    val fit = if (roomy) t.later.size else (roomDp / laterDp).coerceIn(0, t.later.size)
     val later = t.later.take(fit)
     Column(Modifier.fillMaxSize()) {
         Text(
@@ -166,7 +173,7 @@ private fun TimelineLine(t: OwnDesigns.Timeline, height: Dp) {
                     cardText(t.next.text),
                     style = type.titleSmallEmphasized,
                     color = content,
-                    maxLines = 1,
+                    maxLines = lines,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = 4.dp)
                 )
@@ -198,7 +205,7 @@ private fun TimelineLine(t: OwnDesigns.Timeline, height: Dp) {
                             cardText(r.text),
                             style = type.bodyMedium.copy(fontWeight = FontWeight.Medium),
                             color = content,
-                            maxLines = 1,
+                            maxLines = lines,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f)
                         )
@@ -211,6 +218,62 @@ private fun TimelineLine(t: OwnDesigns.Timeline, height: Dp) {
                         )
                     }
                 }
+            }
+        }
+    }
+}
+
+/**
+ * The large card one cell wide: the title, the next reminder's pill as wide as the card with its text
+ * and its time under it, then as many later ones as fit in [height], each its text on up to two lines
+ * over its day.
+ */
+@Composable
+private fun TimelineNarrow(t: OwnDesigns.Timeline, width: Dp, height: Dp) {
+    val type = MaterialTheme.typography
+    val muted = lookColors().muted
+    val content = MaterialTheme.colorScheme.onSurface
+    val widthDp = width.value.toInt()
+    val laterStyle = type.bodyMedium.copy(fontWeight = FontWeight.Medium)
+    val pillDp = 28
+    val nextStyle = fitWords(t.next.text, type.titleSmallEmphasized, width.value)
+    val laterStyles = t.later.map { fitWords(it.text, laterStyle, width.value) }
+    val title = WidgetSource.builtinTitle(WidgetSource.REMINDERS).orEmpty()
+    val titleLines = narrowNameLines(height.value)
+    var room = height.value.toInt() - narrowTitleDp(title, type.titleSmall, width.value, titleLines) - 8 - pillDp - 4 -
+        textDp(cardText(t.next.text), nextStyle, widthDp, maxLines = 3) -
+        textDp(cardText(t.next.time), type.bodySmall, widthDp, maxLines = 2)
+    val laterDps = t.later.mapIndexed { i, r -> textDp(cardText(r.text), laterStyles[i], widthDp, maxLines = 2) + linesDp(type.labelMedium) + 10 }
+    val later = t.later.filterIndexed { i, _ ->
+        // Once one doesn't fit, none after it does: the later ones stay in order.
+        room -= laterDps[i]
+        room >= 0
+    }
+    Column(Modifier.fillMaxSize()) {
+        NarrowTitle(
+            title, null, cardRoleColor(), type.titleSmall, content, width.value, titleLines, Modifier.padding(bottom = 8.dp)
+        )
+        CountdownPill(t.next, pillDp.dp, type.labelLarge, Modifier.fillMaxWidth(), short = true)
+        Text(
+            cardText(t.next.text),
+            style = nextStyle,
+            color = content,
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 4.dp)
+        )
+        Text(cardText(t.next.time), style = type.bodySmall, color = muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        later.forEachIndexed { i, r ->
+            key(i) {
+                Text(
+                    cardText(r.text),
+                    style = laterStyles[i],
+                    color = content,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 10.dp)
+                )
+                Text(r.time, style = type.labelMedium, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 17:58]
+// LAST_UPDATED: [2026-12-22 Tue 21:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -42,6 +42,9 @@ internal const val TABLE_MARK_TAG = "table-mark"
 
 /** A cell's room at each side, in dp. The marked row's fill reaches this far past its words. */
 internal const val CELL_SIDE_DP = 7
+
+/** The room at each side of a row's words in a narrow card, in dp ([NarrowTableRows]). */
+private const val NARROW_CELL_SIDE_DP = 3
 
 /** The corners of the marked row's fill. */
 internal val MARK_CORNER = 13.dp
@@ -105,13 +108,23 @@ internal fun cardTableFrom(count: Int, fit: Int, mark: Int?): Int =
  * - A column lines up at the right by its letter in `align`. Columns that don't fit are left out
  *   ([cardTableColumns]); the card's description still says every cell.
  * - The header stays while two rows fit under it. The rows share the height, up to a limit.
+ * - A tall card one cell wide ([NarrowCard]) has no room for columns: a row is its name over its value
+ *   ([narrowTableCells], [NarrowTableRows]).
  * - A large card has its name line over the table. With no rows it says "Nothing to show".
  */
 @Composable
 internal fun CardTableBody(spec: WidgetSpec.Table, box: WidgetSizes.Box) {
     Column(Modifier.fillMaxSize()) {
         if (box == WidgetSizes.Box.LARGE) {
-            NameLine(shownBadge(spec, box), cardRoleColor(spec.base), Modifier.padding(start = CELL_SIDE_DP.dp, bottom = 2.dp))
+            BoxWithConstraints {
+                if (NarrowCard.isNarrow(maxWidth, maxHeight) && !LocalOnPage.current) NarrowName(
+                    shownBadge(spec, box),
+                    cardRoleColor(spec.base),
+                    maxWidth.value - 2 * NARROW_CELL_SIDE_DP,
+                    maxHeight.value,
+                    Modifier.padding(start = NARROW_CELL_SIDE_DP.dp, bottom = 2.dp)
+                ) else NameLine(shownBadge(spec, box), cardRoleColor(spec.base), Modifier.padding(start = CELL_SIDE_DP.dp, bottom = 2.dp))
+            }
         }
         Box(
             Modifier
@@ -119,7 +132,10 @@ internal fun CardTableBody(spec: WidgetSpec.Table, box: WidgetSizes.Box) {
                 .weight(1f)
         ) {
             if (tableBody(spec).isEmpty()) QuietLine(WidgetWords.NOTHING, small = box == WidgetSizes.Box.SMALL)
-            else CardTableRows(spec, named = box == WidgetSizes.Box.LARGE)
+            else BoxWithConstraints(Modifier.fillMaxSize()) {
+                if (box == WidgetSizes.Box.LARGE && NarrowCard.isNarrow(maxWidth, maxHeight)) NarrowTableRows(spec, maxHeight)
+                else CardTableRows(spec, named = box == WidgetSizes.Box.LARGE)
+            }
         }
     }
 }
@@ -149,6 +165,80 @@ private fun CardTableRows(spec: WidgetSpec.Table, named: Boolean) {
         Column(Modifier.fillMaxSize(), verticalArrangement = if (named) Arrangement.Top else Arrangement.Center) {
             if (headed) CardTableRow(spec, 0, columns, headHeight, marked = false)
             for (r in from until from + fit) CardTableRow(spec, r, columns, height, marked = r == mark)
+        }
+    }
+}
+
+/**
+ * What a row of a table has in a tall card one cell wide: the columns on its first line, and the one
+ * under them, or null. [right] says which columns line up at the right (numbers), and [strong] is the
+ * strong column's index, or null. Pure.
+ * - The first line is the first column of words, with the numbers before it: "1 Arsenal".
+ * - Under it is the strong column, or else the last one.
+ */
+internal fun narrowTableCells(right: List<Boolean>, strong: Int?): Pair<List<Int>, Int?> {
+    val name = right.indexOfFirst { !it }.coerceAtLeast(0)
+    val value = strong?.takeIf { it != name && it in right.indices } ?: right.lastIndex.takeIf { it > name }
+    return (0..name).filter { it != value } to value
+}
+
+/**
+ * The rows of [spec] in a tall card one cell wide, [height] tall ([narrowTableCells]): as many as fit,
+ * the marked one among them. There is no header, as nothing is in columns.
+ */
+@Composable
+private fun NarrowTableRows(spec: WidgetSpec.Table, height: Dp) {
+    val type = MaterialTheme.typography
+    val role = cardRoleColor(spec.base)
+    val colors = lookColors(role = role)
+    val (names, value) = narrowTableCells(List(tableColumnCount(spec)) { atRight(spec, it) }, spec.strong?.let { it - 1 })
+    val nameDp = linesDp(type.bodyMedium)
+    val valueDp = if (value != null) linesDp(type.bodyMedium) else 0
+    val first = if (spec.header) 1 else 0
+    val count = spec.rows.size - first
+    val least = nameDp + valueDp + 8
+    val fit = (height.value / least).toInt().coerceIn(1, count)
+    val mark = markedRow(spec)
+    val from = first + cardTableFrom(count, fit, mark?.let { it - first })
+    val rowHeight = (height / fit).coerceAtMost((least + ROW_MOST_ROOM_DP).dp)
+    Column(Modifier.fillMaxSize()) {
+        for (r in from until from + fit) {
+            val marked = r == mark
+            val cells = spec.rows[r]
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .height(rowHeight)
+                    .then(
+                        if (!marked) Modifier else Modifier
+                            .testTag(TABLE_MARK_TAG)
+                            .clip(RoundedCornerShape(MARK_CORNER))
+                            .background(role)
+                    )
+                    .padding(horizontal = NARROW_CELL_SIDE_DP.dp),
+                verticalArrangement = Arrangement.Center
+            ) {
+                val ink = if (marked) colors.onAccent else colors.content
+                val style = type.bodyMedium.copy(fontFeatureSettings = "tnum")
+                FittedText(
+                    tableCellText(names.map { cells.getOrNull(it).orEmpty() }.filter { it.isNotEmpty() }.joinToString(" "), marked),
+                    if (marked) style.copy(fontWeight = FontWeight.Bold) else style,
+                    style.fontSize,
+                    ink,
+                    Modifier
+                        .fillMaxWidth()
+                        .height(nameDp.dp)
+                )
+                if (value != null) FittedText(
+                    tableCellText(cells.getOrNull(value).orEmpty(), marked),
+                    if (marked || value + 1 == spec.strong) style.copy(fontWeight = FontWeight.Bold) else style,
+                    style.fontSize,
+                    if (marked) ink else if (value + 1 == spec.strong) colors.content else colors.muted,
+                    Modifier
+                        .fillMaxWidth()
+                        .height(valueDp.dp)
+                )
+            }
         }
     }
 }

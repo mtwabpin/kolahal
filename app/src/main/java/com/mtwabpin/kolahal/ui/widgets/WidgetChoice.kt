@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 17:58]
+// LAST_UPDATED: [2026-12-22 Tue 21:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -35,7 +35,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.mtwabpin.kolahal.widgets.WidgetSizes
 import com.mtwabpin.kolahal.widgets.WidgetSpec
@@ -60,7 +62,7 @@ private val NAMED_FROM = 150.dp
  * - A tap on the chosen option starts nothing, and neither does one within 2 seconds of the last with
  *   the same arguments ([WidgetWords.tooSoon]), as on a switch.
  * - A wide card has the options in one row; a large one in up to four columns, with the card's name
- *   over them where it is tall enough. Where not all fit, the chosen one is among those shown. A small
+ *   over them where it is tall enough. A tall, narrow one has them in one column. Where not all fit, the chosen one is among those shown. A small
  *   card has the chosen one alone, and a tap there is the card's.
  */
 @Composable
@@ -97,14 +99,18 @@ internal fun ChoiceBody(spec: WidgetSpec.Choice, box: WidgetSizes.Box, onTap: ((
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val large = box == WidgetSizes.Box.LARGE
-        val named = large && maxHeight >= NAMED_FROM
+        val narrow = large && NarrowCard.isNarrow(maxWidth, maxHeight)
+        // How many rows of 48 dp a narrow card has. Its name is there only where all options fit under it.
+        fun rowsIn(height: Dp) = ((height + OPTION_GAP) / (48.dp + OPTION_GAP)).toInt()
+        val named = large && maxHeight >= NAMED_FROM && (!narrow || rowsIn(maxHeight - 26.dp) >= items.size)
         val columns = when {
             !large -> (maxWidth / OPTION_WIDTH).toInt()
+            narrow -> 1
             maxWidth < 220.dp -> if (items.size <= 3) 1 else 2
             items.size <= 4 -> items.size
             else -> (items.size + 1) / 2
         }.coerceIn(1, items.size)
-        val rows = if (large) ((if (named) maxHeight - 26.dp else maxHeight) / OPTION_HEIGHT).toInt().coerceAtLeast(1) else 1
+        val rows = if (narrow) rowsIn(if (named) maxHeight - 26.dp else maxHeight).coerceAtLeast(1) else if (large) ((if (named) maxHeight - 26.dp else maxHeight) / OPTION_HEIGHT).toInt().coerceAtLeast(1) else 1
         val fits = minOf(items.size, columns * rows)
         // The chosen one is always among those shown.
         val shown = if (chosen != null && chosen >= fits) (0 until fits - 1) + chosen else (0 until fits).toList()
@@ -112,7 +118,7 @@ internal fun ChoiceBody(spec: WidgetSpec.Choice, box: WidgetSizes.Box, onTap: ((
             if (named) IconAndName(spec.base.icon, role, Modifier.fillMaxWidth().height(22.dp))
             shown.chunked(columns).forEach { row ->
                 Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(OPTION_GAP)) {
-                    row.forEach { OptionCell(items[it], it == chosen, role, clickOf(it), Modifier.weight(1f).fillMaxHeight()) }
+                    row.forEach { OptionCell(items[it], it == chosen, role, clickOf(it), Modifier.weight(1f).fillMaxHeight(), narrow) }
                     // A short last row keeps its options as wide as the others.
                     repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                 }
@@ -124,17 +130,22 @@ internal fun ChoiceBody(spec: WidgetSpec.Choice, box: WidgetSizes.Box, onTap: ((
 /**
  * One option: filled in [role] and rounder while [on], else on the look's tile. A narrow cell has its
  * icon over the label, and the value under it where it is tall enough; a wide or a low one has them in
- * a row. A screen reader hears the value either way. A null [onClick] takes no tap.
+ * a row. A screen reader hears the value either way. A null [onClick] takes no tap. In a [narrow] card an
+ * option with a value has it in place of the icon, and the label takes a second line where the cell is tall enough.
  */
 @Composable
-private fun OptionCell(option: WidgetSpec.Option, on: Boolean, role: Color, onClick: (() -> Unit)?, modifier: Modifier) {
+private fun OptionCell(option: WidgetSpec.Option, on: Boolean, role: Color, onClick: (() -> Unit)?, modifier: Modifier, narrow: Boolean = false) {
     val looks = lookColors(role = role)
     val type = MaterialTheme.typography
     val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Color>()
     val ground by animateColorAsState(if (on) looks.accent else looks.tile, effects, label = "option")
     val ink by animateColorAsState(if (on) looks.onAccent else looks.content, effects, label = "option ink")
     val corner by animateDpAsState(if (on) 28.dp else 12.dp, MaterialTheme.motionScheme.fastSpatialSpec(), label = "option corner")
-    val (label, tap, icon, value) = option
+    val (label, tap, _, value) = option
+    // A narrow card has the value in the icon's place: it says more.
+    val icon = option.icon.takeUnless { narrow && value != null }
+    // The height of all a cell has, with its label on two lines.
+    val twoLines = (if (icon == null) 0 else 22) + linesDp(type.labelMedium) * 2 + (if (value == null) 0 else linesDp(type.labelSmall)) + 4
     BoxWithConstraints(
         modifier
             // The spring can swing under 0.
@@ -151,7 +162,11 @@ private fun OptionCell(option: WidgetSpec.Option, on: Boolean, role: Color, onCl
         if (icon == null || (high >= 48.dp && maxWidth < 120.dp)) {
             Column(Modifier.padding(horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 icon?.let { WidgetIconText(it, type.titleMedium, ink, 22.dp) }
-                OneLine(label, type.labelMedium, ink)
+                if (narrow && high >= twoLines.dp) Text(
+                    label, color = ink, style = type.labelMedium, maxLines = 2,
+                    overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+                )
+                else OneLine(label, type.labelMedium, ink)
                 if (value != null && high >= (if (icon == null) 40.dp else 60.dp)) {
                     OneLine(value, type.labelSmall, ink.copy(alpha = 0.8f))
                 }

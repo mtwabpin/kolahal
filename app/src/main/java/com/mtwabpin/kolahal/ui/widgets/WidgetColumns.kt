@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 17:58]
+// LAST_UPDATED: [2026-12-22 Tue 21:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -26,6 +27,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mtwabpin.kolahal.ui.home.colorOf
@@ -61,12 +63,15 @@ internal fun columnsFrom(count: Int, fit: Int, now: Int): Int = (now - 1).coerce
  * - From the top: its name, its icon, its level as an upright bar, its value and its detail. The level
  *   and the detail are for a large card. Where a column is low, the icon gives way to the value.
  * - When any column has a level, all have a bar, so they line up.
+ * - A card much taller than wide ([isTall]) has them as rows, one under the other, with the level
+ *   lying under the words ([MomentRow]): more of them fit so.
  */
 @Composable
 internal fun ColumnsBody(spec: WidgetSpec.Columns, box: WidgetSizes.Box) {
     val items = spec.items
     val large = box == WidgetSizes.Box.LARGE
     val type = MaterialTheme.typography
+    val page = LocalOnPage.current
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (large) NameLine(shownBadge(spec, box), cardRoleColor(spec.base))
         BoxWithConstraints(
@@ -74,6 +79,7 @@ internal fun ColumnsBody(spec: WidgetSpec.Columns, box: WidgetSizes.Box) {
                 .fillMaxWidth()
                 .weight(1f)
         ) {
+            if (large && !page && isTall(maxWidth, maxHeight)) return@BoxWithConstraints MomentRows(spec, maxWidth, maxHeight)
             val narrow = maxWidth < NARROW_COLUMNS
             val gap = if (narrow) 3.dp else 4.dp
             val valueStyle = columnStyle(
@@ -99,6 +105,110 @@ internal fun ColumnsBody(spec: WidgetSpec.Columns, box: WidgetSizes.Box) {
                     )
                 }
             }
+        }
+    }
+}
+
+/** The room at each side of a row's words, and between them ([MomentRow]). */
+private val ROW_SIDE = 4.dp
+
+/** The tallest a row gets past its words, so a few moments don't stand far apart. */
+private val ROW_SPARE = 20.dp
+
+/**
+ * The moments of a columns card much taller than wide, [width] by [height], as rows from the one
+ * before the current one, as many as fit. The value goes under the name where the two don't fit on
+ * one line; the icon and the detail are drawn where every row has room for them.
+ */
+@Composable
+private fun MomentRows(spec: WidgetSpec.Columns, width: Dp, height: Dp) {
+    val type = MaterialTheme.typography
+    val items = spec.items
+    val top = columnStyle(type.labelMedium)
+    val value = columnStyle(type.labelLarge.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold))
+    val detail = columnStyle(type.bodySmall)
+    val room = width - ROW_SIDE * 2
+    val tops = widestText(items.map { it.top }, top)
+    val values = widestText(items.mapNotNull { it.value }, value)
+    val details = widestText(items.mapNotNull { it.detail }, detail)
+    val lined = tops + ROW_SIDE + values <= room
+    val words = if (lined) tops + ROW_SIDE + values else maxOf(tops, values)
+    val icons = items.any { it.icon != null } && words + ROW_SIDE + ROW_ICON <= room
+    val detailed = lined && details > 0.dp && words + (if (icons) ROW_SIDE + ROW_ICON else 0.dp) + ROW_SIDE * 2 + details <= room
+    val leveled = items.any { it.level != null }
+    val wordsDp = if (lined) maxOf(linesDp(top), linesDp(value)) else linesDp(top) + if (values > 0.dp) linesDp(value) else 0
+    val least = maxOf(wordsDp.dp, if (icons) ROW_ICON else 0.dp) + 6.dp + if (leveled) 8.dp else 0.dp
+    val gap = 3.dp
+    val fit = ((height + gap) / (least + gap)).toInt().coerceIn(1, items.size)
+    val from = columnsFrom(items.size, fit, items.indexOfFirst { it.now })
+    val tall = minOf((height - gap * (fit - 1)) / fit, least + ROW_SPARE)
+    Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+        items.subList(from, from + fit).forEach {
+            MomentRow(
+                it, spec, top, value, detail, lined, icons, detailed, leveled,
+                Modifier
+                    .fillMaxWidth()
+                    .height(tall)
+            )
+        }
+    }
+}
+
+/** The width of a row's icon ([MomentRow]). */
+private val ROW_ICON = 18.dp
+
+/** One moment as a row ([MomentRows]). The current one is filled in the card's color. */
+@Composable
+private fun MomentRow(
+    item: WidgetSpec.Moment,
+    spec: WidgetSpec.Columns,
+    top: TextStyle,
+    value: TextStyle,
+    detail: TextStyle,
+    lined: Boolean,
+    icon: Boolean,
+    detailed: Boolean,
+    leveled: Boolean,
+    modifier: Modifier,
+) {
+    val card = cardRoleColor(spec.base)
+    val colors = lookColors(role = card)
+    val now = item.now
+    val mark = if (now) colors.onAccent else item.color?.let { colorOf(it) } ?: card
+    val ink = if (now) colors.onAccent else colors.content
+    val quiet = if (now) colors.onAccent else colors.muted
+    Column(
+        modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (now) card else Color.Transparent)
+            .padding(horizontal = ROW_SIDE),
+        verticalArrangement = Arrangement.Center
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(ROW_SIDE)) {
+            Column(Modifier.weight(1f)) {
+                ColumnText(item.top, top, quiet)
+                if (!lined) item.value?.let { ColumnText(it, value, ink) }
+            }
+            if (icon) item.icon?.let { WidgetIconText(it, MaterialTheme.typography.titleMedium, mark, ROW_ICON) }
+            if (detailed) item.detail?.let { ColumnText(it, detail, quiet) }
+            if (lined) item.value?.let { ColumnText(it, value, ink) }
+        }
+        if (leveled) Box(
+            Modifier
+                .padding(top = 2.dp)
+                .fillMaxWidth()
+                .height(5.dp)
+                .clip(LEVEL_SHAPE)
+                .background(mark.copy(alpha = if (now) 0.35f else 0.22f))
+                .testTag(COLUMN_LEVEL_TAG)
+        ) {
+            Box(
+                Modifier
+                    .fillMaxHeight()
+                    .fillMaxWidth(item.level ?: 0f)
+                    .clip(LEVEL_SHAPE)
+                    .background(mark)
+            )
         }
     }
 }

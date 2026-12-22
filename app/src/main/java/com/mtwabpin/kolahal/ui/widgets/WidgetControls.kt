@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 16:44]
+// LAST_UPDATED: [2026-12-22 Tue 21:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -59,6 +59,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -97,8 +98,15 @@ private val MAX_CONTROL_WIDTH = 200.dp
 /** From this width, a button has its icon and its label side by side. */
 private val SIDE_BY_SIDE = 104.dp
 
-/** From this height, a button has its icon over its label, or a label of two lines. */
+/** From this height, a button has a label of two lines, or a second line under its label. */
 internal val TWO_LINES = 56.dp
+
+/**
+ * From this height, a button has its icon over its label: 50 dp, and more with a large font. It is
+ * the line of an emoji, the line of the label, and a little room.
+ */
+private val iconOverLabel: Dp
+    @Composable get() = with(LocalDensity.current) { 44.sp.toDp() } + 6.dp
 
 /**
  * What a Material button inside a card does with a press that is held. A Material button takes the
@@ -156,7 +164,7 @@ private fun Modifier.tapLabel(label: String?): Modifier =
 
 /**
  * Lays [count] buttons or switches out as a grid ([WidgetWords.grid]): fewer of them in a small
- * box, never smaller ones. [cell] draws item `index` to fill a cell `width` by `height`.
+ * box, never smaller ones, and as many rows as a tall box holds. [cell] draws item `index` to fill a cell `width` by `height`.
  * - The grid sits in the middle of the box. A cell is at most [MAX_CONTROL_WIDTH] wide, so a single item
  *   on a wide card doesn't stretch across it.
  * - A box lower than one row (a large font makes the card's title line taller) does not press the
@@ -224,7 +232,7 @@ private fun ControlGrid(
  * The inside of a button or a switch, by the room its cell has:
  * - No icon: the label, on two lines in a tall cell.
  * - A wide cell: the icon and the label side by side.
- * - A tall cell: the icon over the label.
+ * - A cell tall enough for both ([iconOverLabel]): the icon over the label.
  * - Any other cell: the icon alone. A screen reader still hears the label.
  * The label gets smaller, down to 10 sp, before it is cut with "…".
  *
@@ -304,9 +312,9 @@ private fun ControlContent(
             }
         }
 
-        tall -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        height >= iconOverLabel -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
             lead()
-            if (iconColor != null) Spacer(Modifier.height(4.dp))
+            if (iconColor != null && tall) Spacer(Modifier.height(4.dp))
             ControlLabel(label, lines = 1)
         }
 
@@ -471,15 +479,27 @@ internal fun Modifier.morphFill(
 
 /**
  * The grid of Split and Shape: as [WidgetWords.grid], but three or more in a box tall enough for
- * two rows go in two rows. A 2×2 card then has tiles of a sensible shape, not three tall thin ones.
+ * two rows go in two rows or more. A 2×2 card then has tiles of a sensible shape, not three tall
+ * thin ones, and a tall card two cells wide ([listForm]) has two in a row. The cells are [gapDp] apart.
  */
-private fun lookGrid(count: Int, widthDp: Int, heightDp: Int, maxColumns: Int): WidgetWords.Grid {
-    val twoRows = count >= 3 && heightDp >= 2 * WidgetWords.CONTROL_DP + WidgetWords.CONTROL_GAP_DP
+private fun lookGrid(
+    count: Int,
+    widthDp: Int,
+    heightDp: Int,
+    maxColumns: Int,
+    gapDp: Int = WidgetWords.CONTROL_GAP_DP
+): WidgetWords.Grid {
+    val twoRows = count >= 3 && heightDp >= 2 * WidgetWords.CONTROL_DP + gapDp
     return WidgetWords.grid(
         count,
         widthDp,
         heightDp,
-        if (twoRows) minOf(maxColumns, (count + 1) / 2) else maxColumns
+        when {
+            !twoRows -> maxColumns
+            listForm(widthDp.dp, heightDp.dp, page = false) == ListForm.TALL -> minOf(maxColumns, 2)
+            else -> minOf(maxColumns, (count + 1) / 2)
+        },
+        gapDp
     )
 }
 
@@ -502,8 +522,8 @@ private fun SplitGrid(
         return
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val grid = lookGrid(count, maxWidth.value.toInt(), maxHeight.value.toInt(), maxColumns)
         val gap = SplitCorners.GAP
+        val grid = lookGrid(count, maxWidth.value.toInt(), maxHeight.value.toInt(), maxColumns, gap.value.toInt())
         val boxWidth = maxWidth
         val height = ((maxHeight - gap * (grid.rows - 1)) / grid.rows).coerceAtLeast(CONTROL_MIN)
         val giveWay = remember { GiveWay() }
@@ -547,6 +567,7 @@ private fun SplitGrid(
 /**
  * Shape's grid of buttons or switches: as [ControlGrid] lays them out, but a cell may be as tall as
  * its share of the box, for a shape with a label under it, and each item sits in the middle of its cell.
+ * A tall card one cell wide ([NarrowCard]) has as many as fit with their labels, from its top.
  */
 @Composable
 private fun ShapeGrid(
@@ -560,14 +581,25 @@ private fun ShapeGrid(
         return
     }
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        val grid = lookGrid(count, maxWidth.value.toInt(), maxHeight.value.toInt(), maxColumns)
-        val gap = WidgetWords.CONTROL_GAP_DP.dp
+        val narrow = NarrowCard.isNarrow(maxWidth, maxHeight)
+        val gap = if (narrow) NARROW_SHAPE_GAP else WidgetWords.CONTROL_GAP_DP.dp
+        val labeled = ((maxHeight + gap) / (CONTROL_MIN + LABEL_UNDER + gap)).toInt().coerceAtLeast(1)
+        val grid = lookGrid(
+            if (narrow) minOf(count, labeled) else count,
+            maxWidth.value.toInt(),
+            maxHeight.value.toInt(),
+            if (narrow) 1 else maxColumns,
+            gap.value.toInt()
+        )
         val width = (maxWidth - gap * (grid.columns - 1)) / grid.columns
         val height = ((maxHeight - gap * (grid.rows - 1)) / grid.rows).coerceIn(
             CONTROL_MIN,
             SHAPE_CONTROL + LABEL_UNDER + 8.dp
         )
-        Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+        Column(
+            if (narrow) Modifier.align(Alignment.TopCenter) else Modifier,
+            verticalArrangement = Arrangement.spacedBy(gap)
+        ) {
             for (row in 0 until grid.rows) {
                 Row(
                     Modifier
@@ -594,8 +626,9 @@ private fun ShapeGrid(
 
 /**
  * `buttons`: a grid of buttons, each with a label and an icon.
- * - 2 fit in a card of 2×1, 4 in 2×2 and in 4×1, 8 in 4×2. A button is never under 48 dp, so a
- *   smaller card shows the first ones only.
+ * - 2 fit in a card of 2×1, 4 in 2×2 and in 4×1, 8 in 4×2. A taller card has more rows: 8 fit two
+ *   cells wide and four high, and 6 or 7 one cell wide and four high. A button is never under
+ *   48 dp, so a smaller card shows the first ones only.
  * - A button's own color wins over the card's. With neither, it is tinted with the accent.
  * - A tap hands the button's action to [onTap]. A long-press is the card's long-press.
  * - Tonal: the buttons are a light tint of the text color on the card's color, the icon in the accent.
@@ -724,6 +757,9 @@ private fun shapeRole(index: Int): Color {
 
 /** The room a label takes under a Shape button. */
 private val LABEL_UNDER = 18.dp
+
+/** The room between two shapes in a tall card one cell wide: five fit four cells high with their labels ([ShapeGrid]). */
+private val NARROW_SHAPE_GAP = 4.dp
 
 /** A value inside a Shape button's or switch's shape, in place of its icon, in [color]. It is said with the label. */
 @Composable
@@ -874,7 +910,8 @@ private data class Waiting(val index: Int, val stamp: Long)
  *   with the same arguments does nothing here: the view model would hold it until the 2 seconds are
  *   over and run it then ([com.mtwabpin.kolahal.terminal.TapGate.runOrWait]), and a switch flips
  *   once for a quick double tap, not twice.
- * - Up to six in a row and two rows, each at least 48 dp: a small card shows the first ones only.
+ * - Up to six in a row, and as many rows as the card holds, each at least 48 dp: a small card shows
+ *   the first ones only.
  */
 @Composable
 internal fun TogglesBody(spec: WidgetSpec.Toggles, box: WidgetSizes.Box, onTap: ((WidgetTap) -> Unit)?, stamp: Long) {

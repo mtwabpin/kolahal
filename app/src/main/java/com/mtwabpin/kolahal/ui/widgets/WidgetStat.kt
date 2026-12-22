@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 23:21]
+// LAST_UPDATED: [2026-12-22 Tue 21:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -20,6 +20,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,6 +46,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.widgets.WidgetLook
@@ -78,6 +80,7 @@ import com.mtwabpin.kolahal.widgets.cardBadge
  * - With a badge ([cardBadge]): a large card has it at the end of the value's line, a wide one at
  *   the top of the end column (at the end of the value's line when there is no column). A small
  *   card leaves it out.
+ * - A tall, narrow card has all of it one under the other ([NarrowStat]).
  */
 @Composable
 internal fun StatBody(spec: WidgetSpec.Stat, box: WidgetSizes.Box) {
@@ -268,6 +271,10 @@ internal fun StatBody(spec: WidgetSpec.Stat, box: WidgetSizes.Box) {
     }
     if (large) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
+            if (!onPage && NarrowCard.isNarrow(maxWidth, maxHeight)) {
+                NarrowStat(spec, look, maxHeight)
+                return@BoxWithConstraints
+            }
             // Only a card with a target measures its line, to know whether the target fits after the value.
             val after = if (target == null) false else targetFitsAfter(spec, target, valueStyle(box), maxWidth)
             largeBody(after, namedOverLabel(spec.label) && statNameFits(spec, after, look, maxWidth, maxHeight))
@@ -383,6 +390,79 @@ internal fun StatBody(spec: WidgetSpec.Stat, box: WidgetSizes.Box) {
                 down = SPARK_DOWN_WIDE
             )
         }
+    }
+}
+
+/**
+ * A stat in a tall, narrow card, in every look but Shape and Poster: the card's name, the value with
+ * its unit after it or under it, the target, the label, the change and the bar, then the points as a
+ * line, and the smaller values one under the other at the bottom ([more]). Each is whole or left out
+ * ([NarrowStack]). [height] is the card's, and [side] and [down] are the room around this that the
+ * line runs through ([Sparkline]). Split draws it in its first tile, with [more] in tiles of their own.
+ */
+@Composable
+internal fun NarrowStat(
+    spec: WidgetSpec.Stat,
+    look: WidgetLook,
+    height: Dp,
+    modifier: Modifier = Modifier,
+    more: List<WidgetSpec.Small> = spec.more,
+    side: Dp = SPARK_SIDE,
+    down: Dp = 0.dp
+) {
+    val type = MaterialTheme.typography
+    val role = roleColor(spec.base)
+    val c = lookColors(look, role)
+    val ground = if (look == WidgetLook.SPLIT) c.tile else c.card
+    val bold = look == WidgetLook.BOLD
+    val plain = !look.untitled()
+    val lines = narrowLines(height)
+    val title = LocalUntitled.current
+    val label = spec.label ?: title.takeIf { plain }
+    val spark: @Composable () -> Unit = {
+        Sparkline(spec.points, if (bold) c.content else role, ground, Modifier.fillMaxSize(), side = side, down = down)
+    }
+    // The value stays, also where its name and the line leave it no room.
+    val named = if (plain) namedOverLabel(spec.label) else title != null
+    NarrowStack(
+        modifier,
+        must = if (named) 1 else 0,
+        plot = spark.takeIf { spec.points.size >= 2 },
+        bottom = {
+            more.forEachIndexed { i, small ->
+                key(i) {
+                    // Tonal has them in chips, as in a card with more width.
+                    if (look == WidgetLook.TONAL) SmallValue(
+                        small,
+                        c.muted,
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(c.tile)
+                            .padding(vertical = 6.dp),
+                        centered = true,
+                        lines = 2
+                    ) else SmallValue(small, c.muted, lines = 2)
+                }
+            }
+        }
+    ) {
+        if (plain) NarrowName(spec.label)
+        else WrappedTitle(title, c.content)
+        if (bold) BoldValue(spec.value, spec.unit, 88.sp, valueInk(role, c.card), rolls = true, narrow = true)
+        else BesideOrUnder(
+            gap = 2.dp,
+            first = { RollingBigText(spec.value, valueStyle(WidgetSizes.Box.LARGE)) },
+            second = { spec.unit?.let { Text(it, style = type.titleMedium, color = c.muted, maxLines = 1, overflow = TextOverflow.Ellipsis) } }
+        )
+        spec.target?.let { NarrowText(AnnotatedString(StatTarget.words(it)), type.bodySmall, c.muted, 2) }
+        label?.let {
+            NarrowText(cardText(it), if (bold) type.labelLargeEmphasized else type.bodySmall, if (bold) c.content else c.muted, lines)
+        }
+        if (spec.trend != null || spec.delta != null) ChangeText(spec.trend, spec.delta, role, type.labelLarge, ground = ground)
+        spec.progress?.let { StatBar(spec, it, role, c.content) }
+        TargetShare(spec, c.muted)
+        StackBadge(spec.cardBadge, role)
     }
 }
 
@@ -876,13 +956,15 @@ internal fun smallInk(color: Color, ground: Color): Color = inkOn(ground, color,
  * One of a stat's smaller values, over its label in [muted]. With [centered], both are centered.
  * - The label starts with a capital here, on a line of its own. Where a look writes it after the
  *   value on one line ("62% humidity"), it keeps the script's case.
+ * - It has one line, or up to [lines] in a narrow card ([NarrowText]).
  */
 @Composable
 internal fun SmallValue(
     small: WidgetSpec.Small,
     muted: Color,
     modifier: Modifier = Modifier,
-    centered: Boolean = false
+    centered: Boolean = false,
+    lines: Int = 1
 ) {
     Column(
         modifier,
@@ -896,7 +978,13 @@ internal fun SmallValue(
             overflow = TextOverflow.Ellipsis
         )
         small.label?.let {
-            Text(
+            if (lines > 1) NarrowText(
+                AnnotatedString(StyledText.capitalized(it)),
+                MaterialTheme.typography.labelSmall,
+                muted,
+                lines,
+                textAlign = if (centered) TextAlign.Center else TextAlign.Unspecified
+            ) else Text(
                 StyledText.capitalized(it),
                 style = MaterialTheme.typography.labelSmall,
                 color = muted,

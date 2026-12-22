@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 17:58]
+// LAST_UPDATED: [2026-12-22 Tue 21:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -78,7 +78,8 @@ private class SharePart(val spec: WidgetSpec.Part, val color: Color)
  * - A wide or large card: one bar, with the card's name and `label` over it and the parts' names and
  *   values under it, as many as fit.
  * - A narrow large card: a ring with `value` and `unit` in it, and the parts' names under it; a tall
- *   one has their values too. A 1x1 has the ring alone.
+ *   one has the name and `label` over it and the parts' values too. A 1x1 has the ring alone.
+ * - A tall card one cell wide has each part's value under its name ([NarrowShare]).
  * - A wide card that is tall too, a 4x4: the name and `label`, the ring, and a line for each part.
  * - A part of 0 has its line and no piece of the bar. When every part is 0, "Nothing to show".
  */
@@ -100,6 +101,8 @@ internal fun ShareBody(spec: WidgetSpec.Share, box: WidgetSizes.Box) {
         val w = maxWidth
         val h = maxHeight
         when {
+            box == WidgetSizes.Box.LARGE && NarrowCard.isNarrow(w, h) -> NarrowShare(spec, drawn, parts, w, h)
+
             h >= SHARE_LISTED && w >= SHARE_WIDE -> Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
                 ShareHead(spec, w / 2) { NameLine(shownBadge(spec, box), cardRoleColor(spec.base)) }
                 BoxWithConstraints(
@@ -120,7 +123,22 @@ internal fun ShareBody(spec: WidgetSpec.Share, box: WidgetSizes.Box) {
                 val listed = h >= SHARE_LISTED
                 val shown = parts.take(if (listed) 6 else 4)
                 val rows = if (listed) shown.size else (shown.size + 1) / 2
-                ShareRing(drawn, spec, minOf(w, h - smallLine * rows - 8.dp).coerceAtLeast(48.dp))
+                val head = if (listed) (linesDp(type.labelMedium, type.bodySmall) + 8).dp else 0.dp
+                if (listed) {
+                    NameLine(shownBadge(spec, box), cardRoleColor(spec.base), Modifier.fillMaxWidth())
+                    spec.label?.let {
+                        Text(
+                            cardText(it),
+                            Modifier.fillMaxWidth(),
+                            style = type.bodySmall,
+                            color = lookColors().muted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                }
+                ShareRing(drawn, spec, minOf(w, h - smallLine * rows - head - 8.dp).coerceAtLeast(48.dp))
                 Spacer(Modifier.height(8.dp))
                 if (listed) shown.forEach { PartLine(it, type.bodySmall, smallLine, Modifier.fillMaxWidth()) }
                 else PartPairs(shown, type.bodySmall, smallLine, gap = 8.dp, values = false)
@@ -150,6 +168,42 @@ internal fun ShareBody(spec: WidgetSpec.Share, box: WidgetSizes.Box) {
                 if (h >= (headDp + 24).dp) ShareHead(spec, w / 2) { CardName() }
                 ShareBar(drawn, 14.dp)
                 if (h >= (headDp + linesDp(type.bodySmall) + 30).dp && w >= SHARE_WIDE) PartWords(parts)
+            }
+        }
+    }
+}
+
+/**
+ * A share one cell wide and two rows or more tall, [width] by [height]: the name and `label`, the
+ * ring, and each part's name over its value. A card too low for that leaves out the name and the
+ * label, and a lower one the values too.
+ */
+@Composable
+private fun NarrowShare(spec: WidgetSpec.Share, drawn: List<SharePart>, parts: List<SharePart>, width: Dp, height: Dp) {
+    val type = MaterialTheme.typography
+    val shown = parts.take(6)
+    val name = (linesDp(type.bodySmall) + 4).dp
+    val value = linesDp(type.labelLarge).dp
+    val valued = width + 8.dp + name * shown.size + value * shown.count { it.spec.text != null }
+    val lines = narrowLines(height)
+    val headed = height >= valued + (linesDp(type.labelMedium) + linesDp(type.bodySmall) * lines).dp + 8.dp
+    NarrowStack(centered = true, gap = 0.dp) {
+        if (headed) Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(bottom = 8.dp)
+        ) {
+            CardName()
+            spec.label?.let { NarrowText(cardText(it), type.bodySmall, lookColors().muted, lines) }
+        }
+        ShareRing(drawn, spec, width)
+        Spacer(Modifier.height(8.dp))
+        shown.forEach { part ->
+            Column(Modifier.fillMaxWidth()) {
+                PartLine(part, type.bodySmall, name, Modifier.fillMaxWidth(), values = false)
+                if (height >= valued) part.spec.text?.let {
+                    Text(it, style = type.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
         }
     }

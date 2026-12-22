@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 17:58]
+// LAST_UPDATED: [2026-12-22 Tue 21:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -633,19 +633,28 @@ internal object WidgetWords {
 
     /**
      * The grid for [count] buttons or switches in a box of [widthDp] by [heightDp].
-     * - A cell is at least [CONTROL_DP] wide and tall. A box too small for all shows fewer of them,
-     *   never smaller ones. The first ones are kept.
-     * - There are at most [maxColumns] in a row, and at most two rows.
-     * - With two rows they are spread evenly: five are three over two.
+     * - A cell is at least [CONTROL_DP] wide and tall, and cells are [gapDp] apart. A box too small
+     *   for all shows fewer of them, never smaller ones. The first ones are kept.
+     * - There are at most [maxColumns] in a row. One or two rows are used when they hold all.
+     *   Otherwise there are as many rows as the height holds.
+     * - The rows are spread evenly: five in two rows are three over two. With more rows, the columns
+     *   are those that leave the fewest empty cells: eight where three fit across are four rows of
+     *   two, if the height holds them. One column is only for a box too narrow for two.
      */
-    fun grid(count: Int, widthDp: Int, heightDp: Int, maxColumns: Int): Grid {
+    fun grid(count: Int, widthDp: Int, heightDp: Int, maxColumns: Int, gapDp: Int = CONTROL_GAP_DP): Grid {
         if (count <= 0) return Grid(0, 0, 0)
-        val cell = CONTROL_DP + CONTROL_GAP_DP
-        val across = ((widthDp + CONTROL_GAP_DP) / cell).coerceIn(1, maxOf(1, maxColumns))
-        val down = ((heightDp + CONTROL_GAP_DP) / cell).coerceIn(1, 2)
+        val cell = CONTROL_DP + gapDp
+        val across = ((widthDp + gapDp) / cell).coerceIn(1, maxOf(1, maxColumns))
+        val down = ((heightDp + gapDp) / cell).coerceAtLeast(1)
         val shown = minOf(count, across * down)
-        val rows = if (shown <= across) 1 else down
-        return Grid(columns = (shown + rows - 1) / rows, rows = rows, shown = shown)
+        fun rows(columns: Int) = (shown + columns - 1) / columns
+        val columns = when {
+            shown <= across -> shown
+            shown <= across * 2 -> (shown + 1) / 2
+            // The first of equals is taken: the most columns.
+            else -> (across downTo minOf(2, across)).filter { rows(it) <= down }.minBy { rows(it) * it - shown }
+        }
+        return Grid(columns = columns, rows = rows(columns), shown = shown)
     }
 
     /**

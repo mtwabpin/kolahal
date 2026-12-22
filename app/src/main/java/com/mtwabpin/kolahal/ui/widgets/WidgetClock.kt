@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 23:05]
+// LAST_UPDATED: [2026-12-22 Tue 21:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -65,6 +65,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -119,6 +120,8 @@ private const val STRIPS_FROM_DP = 300
  *   for two lines has the difference under the name ([PlaceAndDifference]).
  * - Large and wide (a 4×2 card), in Plain and Tonal: the rows also have a strip of the day
  *   ([ClockStrips]). [onTap] null takes no tap on the strips (the Widgets screen).
+ * - A tall, narrow card has each place's name over its time, in every look ([PlaceParts]). Bold and Split
+ *   show all the places in a tall card of two cells across too.
  * - The card's badge ([cardBadge]) is at the end of the first place's first line: its time where
  *   the time is over the name, else its name. It goes where the line can't hold it beside the
  *   place ([BadgedLine]). A small card, Poster and a card that is one shape have none.
@@ -232,7 +235,7 @@ private fun ClockCard(
         )
 
         WidgetLook.SPLIT -> return SplitClock(times, ::time, box, chars, badge, roleColor(spec.base))
-        WidgetLook.SHAPE -> return ShapeClock(times, ::time, zone, now, box, roleColor(spec.base), badge)
+        WidgetLook.SHAPE -> return ShapeClock(times, ::time, zone, now, box, chars, roleColor(spec.base), badge)
         else -> {}
     }
     val type = MaterialTheme.typography
@@ -294,6 +297,11 @@ private fun ClockCard(
                 badge
             )
 
+            NarrowCard.isNarrow(maxWidth, maxHeight) -> NarrowParts(gap = 8.dp) {
+                NarrowBadge(badge, roleColor(spec.base), rank = 9)
+                PlaceParts(times, ::time, width, height, chars)
+            }
+
             else -> {
                 // The places are in the one card, as a list's rows are: no tile each, no line
                 // between them.
@@ -338,6 +346,49 @@ private fun ClockCard(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+/**
+ * The places of a clock as parts of a tall, narrow card ([NarrowParts]), [width] by [height]: each its
+ * name over its time. The first always stays, and the others go from the last. Where the card is
+ * long enough for all of them with it, each has its difference between the two.
+ */
+@Composable
+private fun PlaceParts(
+    times: List<WidgetWords.ZoneTime>,
+    time: (Int) -> () -> String,
+    width: Int,
+    height: Int,
+    chars: Int
+) {
+    val type = MaterialTheme.typography
+    val size = WidgetWords.clockTextDp(width, chars, 22)
+    // One size for all names, at which each is on one line. Else a long name takes two.
+    val name = type.labelLargeEmphasized
+    val ones = times.map { oneLineStyle(it.label, name, width.toFloat()) }
+    val shared = if (null in ones) null else ones.filterNotNull().minBy { it.fontSize.value }
+    val styles = times.map { shared ?: fitWords(it.label, name, width.toFloat()) }
+    val lines = times.mapIndexed { i, it ->
+        if (shared != null) 1 else linesTaken(AnnotatedString(it.label), styles[i], width.toFloat()).coerceIn(1, 2)
+    }
+    val shorts = times.indices.map { linesDp(styles[it]) * lines[it] + size * 5 / 4 + 1 }
+    val line = linesDp(type.bodySmall)
+    val differs = shorts.sumOf { it + line + 8 } <= height
+    times.forEachIndexed { i, place ->
+        key(i) {
+            Column(Modifier.narrowPart(if (i == 0) 0 else 1 + i, (shorts[i] + if (differs) line else 0).dp)) {
+                if (differs) PlaceAndDifference(place, styles[i], type.bodySmall, nameLines = lines[i], blank = false)
+                else Text(
+                    place.label,
+                    style = styles[i],
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = lines[i],
+                    overflow = TextOverflow.Ellipsis
+                )
+                ClockTime(time(i), size)
             }
         }
     }
@@ -859,11 +910,28 @@ private fun BoldClock(
                 }
             }
 
-            WidgetSizes.Box.LARGE -> Column(Modifier.fillMaxSize()) {
+            WidgetSizes.Box.LARGE -> if (NarrowCard.isNarrow(maxWidth, maxHeight)) NarrowParts {
+                val type = MaterialTheme.typography
+                val big = WidgetWords.clockTextDp((width * BOLD_WIDTH).toInt(), chars, 80)
+                val small = WidgetWords.clockTextDp(width, chars, 16)
+                StackWords(first.label, type.labelMediumEmphasized, MaterialTheme.colorScheme.onSurface, rank = 1)
+                Box(Modifier.narrowPart(8, linesDp(type.labelMedium).dp)) {
+                    DateOf(zone, now, type.labelMedium, lookColors().muted, lines = 2)
+                }
+                NarrowBadge(badge, accent, rank = 9)
+                Box(Modifier.narrowPart(0, big.dp)) { ClockTime(time(0), big, accent, bold = true) }
+                NarrowSpace()
+                for (i in 1..times.lastIndex) key(i) {
+                    SmallPlace(times[i], time(i), Modifier.narrowPart(1 + i, (linesDp(type.labelSmall) + small * 5 / 4 + 1).dp), small)
+                }
+            } else Column(Modifier.fillMaxSize()) {
                 BadgedLine(badge, accent) { PlaceAndDate(first, zone, now) }
-                val others = (times.size - 1).coerceAtMost(maxOf(1, (width + 16) / 88))
-                // The big time takes what the place line and the row of the others leave.
-                val room = height - 20 - if (others > 0) 44 else 0
+                // A tall card has the others as rows, one under the other.
+                val tall = isTall(width.dp, height.dp)
+                val row = maxOf(28, linesDp(MaterialTheme.typography.labelLargeEmphasized))
+                val others = (times.size - 1).coerceAtMost(if (tall) 3 else maxOf(1, (width + 16) / 88))
+                // The big time takes what the place line and the others leave.
+                val room = height - 20 - if (tall) others * row else if (others > 0) 44 else 0
                 Box(
                     Modifier
                         .weight(1f)
@@ -880,7 +948,16 @@ private fun BoldClock(
                         bold = true
                     )
                 }
-                if (others > 0) Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                if (tall) {
+                    for (i in 1..others) key(i) {
+                        Row(Modifier.fillMaxWidth().height(row.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.weight(1f).padding(end = 8.dp)) {
+                                PlaceLabel(times[i], MaterialTheme.typography.labelLargeEmphasized, MaterialTheme.colorScheme.onSurface)
+                            }
+                            ClockTime(time(i), WidgetWords.clockTextDp(width / 2, chars, 18))
+                        }
+                    }
+                } else if (others > 0) Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     for (i in 1..others) key(i) {
                         SmallPlace(
                             times[i],
@@ -911,19 +988,20 @@ private fun PlaceAndDate(time: WidgetWords.ZoneTime, zone: ZoneId, now: State<Lo
     }
 }
 
-/** The date at [zone] ("Fri 20 Nov"). It reads the time itself, so a tick draws this text again, not the card. */
+/** The date at [zone] ("Fri 20 Nov"), on up to [lines] lines. It reads the time itself, so a tick draws this text again, not the card. */
 @Composable
 private fun DateOf(
     zone: ZoneId,
     now: State<Long>,
     style: TextStyle,
     color: Color,
-    prefix: String = ""
+    prefix: String = "",
+    lines: Int = 1
 ) {
     val format = remember { TimeFormats.dayFormat() }
     val day = Instant.ofEpochMilli(now.value).atZone(zone).toLocalDate()
     val text = remember(day) { prefix + day.format(format) }
-    Text(text, style = style, color = color, maxLines = 1, softWrap = false)
+    Text(text, style = style, color = color, maxLines = lines, softWrap = lines > 1)
 }
 
 /** One of the other places of a clock, small: its name dim over its time. */
@@ -931,11 +1009,12 @@ private fun DateOf(
 private fun SmallPlace(
     place: WidgetWords.ZoneTime,
     time: () -> String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    sizeDp: Int = 16
 ) {
     Column(modifier) {
         PlaceLabel(place)
-        ClockTime(time, 16)
+        ClockTime(time, sizeDp)
     }
 }
 
@@ -958,8 +1037,29 @@ private fun SplitClock(
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val width = maxWidth.value.toInt()
         val height = maxHeight.value.toInt()
-        when (box) {
-            WidgetSizes.Box.LARGE -> {
+        when {
+            box == WidgetSizes.Box.LARGE && times.size > 1 && isTall(maxWidth, maxHeight) -> {
+                // A tall card has the places' tiles one under the other, as many as its height holds.
+                val tileDp = linesDp(MaterialTheme.typography.labelSmall) + 34
+                val others = (times.size - 1).coerceAtMost(((height - tileDp * 5 / 4) / (tileDp + 4)).coerceAtLeast(0)).coerceAtMost(3)
+                Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(gap)) {
+                    for (i in 0..others) key(i) {
+                        SplitPlace(
+                            times[i],
+                            time(i),
+                            WidgetWords.clockTextDp(width - 24, chars, if (i > 0) 22 else if (width < 120) 26 else 40),
+                            SplitCorners.inColumn(i, others + 1),
+                            tile,
+                            Modifier.fillMaxWidth().weight(if (i == 0) 1.25f else 1f),
+                            start = true,
+                            badge = badge.takeIf { i == 0 },
+                            role = role
+                        )
+                    }
+                }
+            }
+
+            box == WidgetSizes.Box.LARGE -> {
                 val others =
                     (times.size - 1).coerceAtMost(maxOf(1, (width + 4) / 68)).coerceAtMost(3)
                 // The big tile takes three fifths of the height, as the mockup has it.
@@ -1025,7 +1125,7 @@ private fun SplitClock(
                 }
             }
 
-            WidgetSizes.Box.WIDE -> {
+            box == WidgetSizes.Box.WIDE -> {
                 val others =
                     (times.size - 1).coerceAtMost(maxOf(0, (width - 96) / 68)).coerceAtMost(3)
                 val count = others + 1
@@ -1061,7 +1161,7 @@ private fun SplitClock(
                 }
             }
 
-            WidgetSizes.Box.SMALL -> SplitPlace(
+            else -> SplitPlace(
                 times[0],
                 time(0),
                 WidgetWords.clockTextDp(width - 16, chars, (height - PLACE_DP) * 4 / 5),
@@ -1109,7 +1209,8 @@ private fun SplitPlace(
  *   with the first place's name ([ClockDial]).
  * - Wide: the dial in a small cookie at the start, the times beside it in words: "Tokyo 14:32" over
  *   "London 09:02 · New York 04:02".
- * - Large but not square: the dial at the start, a row for each place beside it.
+ * - Large but not square: the dial at the start, a row for each place beside it. A tall card has the
+ *   places under the dial.
  * - A [badge] is at the end of the first place's line, beside the dial. A card that is the shape,
  *   and a small one, have none.
  */
@@ -1120,6 +1221,7 @@ private fun ShapeClock(
     zone: ZoneId,
     now: State<Long>,
     box: WidgetSizes.Box,
+    chars: Int,
     accent: Color,
     badge: String? = null
 ) {
@@ -1133,6 +1235,20 @@ private fun ShapeClock(
         val boxHeight = maxHeight
         if (box == WidgetSizes.Box.SMALL) {
             ClockDial(null, zone, now, looks, Modifier.fillMaxSize(), filled = true)
+            return@BoxWithConstraints
+        }
+        val narrow = NarrowCard.isNarrow(maxWidth, maxHeight)
+        if (box == WidgetSizes.Box.LARGE && (narrow || (isTall(maxWidth, maxHeight) && !LocalOnPage.current))) {
+            val wide = maxWidth
+            // Two cells across, the dial leaves the places two thirds of the height.
+            val dial = if (narrow) wide else minOf(wide, maxHeight / 3)
+            NarrowParts(gap = 8.dp) {
+                Box(Modifier.narrowPart(1, dial).width(wide), contentAlignment = Alignment.Center) {
+                    ClockDial(null, zone, now, looks, Modifier.size(dial), filled = true)
+                }
+                NarrowBadge(badge, accent, rank = 9)
+                PlaceParts(times, time, wide.value.toInt(), boxHeight.value.toInt() - dial.value.toInt() - 8, chars)
+            }
             return@BoxWithConstraints
         }
         val side =
@@ -1299,7 +1415,8 @@ private fun ClockDial(
 /**
  * A place's name in bold, over its difference from the phone's time in dim words: the card's form
  * of its lines ([WidgetWords.placeLines], [FittingLine]), "5h 30m behind" or "−5:30". A [badge] in
- * [role] is at the end of the name's line, where it fits beside the name ([BadgedLine]).
+ * [role] is at the end of the name's line, where it fits beside the name ([BadgedLine]). A place with no
+ * difference to write has an empty line there, so rows side by side stay even, or none without [blank].
  */
 @Composable
 private fun PlaceAndDifference(
@@ -1307,7 +1424,9 @@ private fun PlaceAndDifference(
     nameStyle: TextStyle,
     lineStyle: TextStyle,
     badge: String? = null,
-    role: Color = Color.Unspecified
+    role: Color = Color.Unspecified,
+    nameLines: Int = 1,
+    blank: Boolean = true
 ) {
     val lines = remember(time) { WidgetWords.placeLines(time) }
     Column {
@@ -1316,11 +1435,11 @@ private fun PlaceAndDifference(
                 time.label,
                 style = nameStyle,
                 color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
+                maxLines = nameLines,
                 overflow = TextOverflow.Ellipsis
             )
         }
-        FittingLine(lines, lineStyle, lookColors().muted)
+        FittingLine(lines, lineStyle, lookColors().muted, blank)
     }
 }
 
@@ -1328,10 +1447,10 @@ private fun PlaceAndDifference(
  * The first of [lines] that fits whole on one line in the width it gets, in [style] at the phone's
  * font size, or the card's form where that is shorter ([placeForm]). The last, with no difference,
  * may be empty ([WidgetWords.placeLines]). Numbers such as "−5:30" read from the left in a
- * right-to-left page too.
+ * right-to-left page too. An empty one takes no height without [blank].
  */
 @Composable
-private fun FittingLine(lines: List<String>, style: TextStyle, color: Color) {
+private fun FittingLine(lines: List<String>, style: TextStyle, color: Color, blank: Boolean = true) {
     val measurer = rememberTextMeasurer()
     BoxWithConstraints {
         val room = constraints.maxWidth
@@ -1341,7 +1460,7 @@ private fun FittingLine(lines: List<String>, style: TextStyle, color: Color) {
             }
         }
         val text = WidgetWords.formAt(lines, placeForm(own))
-        Text(
+        if (blank || text.isNotEmpty()) Text(
             text,
             style = style.copy(textDirection = TextDirection.ContentOrLtr),
             color = color,

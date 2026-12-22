@@ -1,8 +1,9 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:46]
+// LAST_UPDATED: [2026-12-22 Tue 21:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
 import android.media.session.PlaybackState
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -102,6 +103,9 @@ internal object OwnCards {
 
     /** The Reminders card shows the next reminder and the two after it. */
     const val MAX_REMINDERS = 3
+
+    /** A tall card ([listForm]) shows as many after the next one as fit, up to this many. */
+    const val MAX_REMINDERS_TALL = 12
 
     /** A reminder's text in the lead's label, which is at most 60 characters with its time. */
     private const val MAX_LEAD_TEXT = 36
@@ -393,7 +397,7 @@ internal object OwnCards {
      * The Reminders card for [list], which is soonest first.
      * - The next reminder is the card's lead: the time to it big ("42 min"), and under it its text,
      *   when it is due and how it repeats ("Call the bank · 22:22 · every Mon").
-     * - The next [MAX_REMINDERS] after it are rows: the text, and when it is due at the end, short
+     * - The next [most] after it are rows: the text, and when it is due at the end, short
      *   ([shortWhen]), so the text keeps its room.
      * - The card is made again each minute, so the time counts down with no run.
      */
@@ -402,7 +406,8 @@ internal object OwnCards {
         now: Long,
         zone: ZoneId,
         clock24: Boolean,
-        locale: Locale = Locale.getDefault()
+        locale: Locale = Locale.getDefault(),
+        most: Int = MAX_REMINDERS,
     ): WidgetSpec.Rows {
         val next = list.firstOrNull()
         return WidgetSpec.Rows(
@@ -413,7 +418,7 @@ internal object OwnCards {
                 // Its icon shows when it is empty ([EmptyCard]).
                 icon = REMINDERS_ICON,
             ),
-            items = list.drop(1).take(MAX_REMINDERS).map { r ->
+            items = list.drop(1).take(most).map { r ->
                 WidgetSpec.Row(
                     title = r.text,
                     trailing = shortWhen(r.at, now, zone, clock24, locale)
@@ -736,7 +741,7 @@ private fun AgendaWidget(height: Dp, actions: WidgetCardActions?, own: OwnFeed?,
  *   dimmed at once, and after [DoneDots.STRUCK_MS] it fades out and the rows under it move up
  *   ([DoneDots.GONE_MS]). A tap on its dot before then opens the todo again. A tap on a todo's words
  *   opens its page in the Todo window ([com.mtwabpin.kolahal.terminal.OwnTap.OpenTodo]). The small
- *   Bold card, which has no dot, opens it on a tap too.
+ *   Bold card and a narrow card ([NarrowCard]), which have no dots, open it on a tap too.
  * - For [DoneDots.UNDO_MS] after a tick the card has Undo ([LocalListUndo]), which opens the todo
  *   ticked last again, back in its place.
  * - A tap anywhere else on the card, "+3 more" and the name over a large card's rows among it,
@@ -850,33 +855,44 @@ private fun TodosWidget(height: Dp, actions: WidgetCardActions?, own: OwnFeed?, 
 }
 
 /**
- * The built-in Reminders card: the next reminder and the two after it, with the time to each.
+ * The built-in Reminders card: the next reminder and the ones after it, with the time to each: three at
+ * most, or in a tall card as many as fit.
  * The header's minute tick makes the card again, so the time counts down with no run. A tap opens
  * the Reminders window ([com.mtwabpin.kolahal.terminal.GuiWindow.REMINDERS]), as `gui reminders` does.
  * In the Next look the next one is a pill that empties as its time comes, and the later ones are
  * points on a line ([OwnDesigns.timeline]).
  */
 @Composable
-private fun RemindersWidget(height: Dp, actions: WidgetCardActions?, own: OwnFeed?) {
+private fun RemindersWidget(height: Dp, actions: WidgetCardActions?, own: OwnFeed?) =
+    BoxWithConstraints(propagateMinConstraints = true) {
+        // The card's body, inside its room.
+        val tall = listForm(maxWidth - PAGE_SIDES_DP.dp, height - PAGE_EDGES_DP.dp, LocalOnPage.current) != null
+        RemindersCard(height, actions, own, if (tall) OwnCards.MAX_REMINDERS_TALL else OwnCards.MAX_REMINDERS)
+    }
+
+/** The Reminders card ([RemindersWidget]) with [most] reminders after the next one. */
+@Composable
+private fun RemindersCard(height: Dp, actions: WidgetCardActions?, own: OwnFeed?, most: Int) {
     val list by (own?.reminders ?: NOT_READ).collectAsStateWithLifecycle()
     val clock24 = rememberClock24()
     val (minute, zoneChanges) = rememberNow()
     val zone = remember(zoneChanges) { ZoneId.systemDefault() }
     // The rows hold their times as words, in the clock's form, so the description says them as they are drawn.
-    val spec = remember(list, minute, zone, clock24) {
+    val spec = remember(list, minute, zone, clock24, most) {
         list?.let {
             OwnCards.reminders(
                 it,
                 minute.time,
                 zone,
-                clock24
+                clock24,
+                most = most
             )
         }
     }
     val description = remember(spec) { spec?.let { OwnCards.said(it) } ?: "Reminders" }
     val next = LocalWidgetLook.current.drawnFor(WidgetKind.LIST, WidgetSource.REMINDERS) == WidgetLook.NEXT
-    val design = remember(list, minute, zone, clock24, next) {
-        list?.takeIf { next }?.let { OwnDesigns.timeline(it, minute.time, zone, clock24) }
+    val design = remember(list, minute, zone, clock24, next, most) {
+        list?.takeIf { next }?.let { OwnDesigns.timeline(it, minute.time, zone, clock24, most = most) }
     }
     val body = remember(design) { design?.let(::timelineBody) }
     OwnCard(

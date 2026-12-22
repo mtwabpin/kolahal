@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-28 Sat 00:44]
+// LAST_UPDATED: [2026-12-22 Tue 21:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -43,9 +43,9 @@ import com.mtwabpin.kolahal.widgets.WidgetSpec
 @Composable
 internal fun TextLook(spec: WidgetSpec.Text, box: WidgetSizes.Box, look: WidgetLook) {
     when (look) {
-        WidgetLook.BOLD -> BoldTextBody(spec, box)
+        WidgetLook.BOLD -> NarrowOr(box, narrow = { BoldTextBody(spec, box, maxWidth, maxHeight) }) { BoldTextBody(spec, box, null, 0.dp) }
         WidgetLook.SPLIT -> SplitTextBody(spec, box)
-        else -> ShapeTextBody(spec, box)
+        else -> NarrowOr(box, narrow = { NarrowShapeText(spec, maxWidth, maxHeight) }) { ShapeTextBody(spec, box) }
     }
 }
 
@@ -53,24 +53,28 @@ internal fun TextLook(spec: WidgetSpec.Text, box: WidgetSizes.Box, look: WidgetL
  * Bold's text: the quote large in Bold's narrow type, and its caption (or the title) in a chip of the
  * role's container. The card's badge is at the top end, beside the quote, where the quote still
  * fits at its size in the width it leaves ([BadgedBlock]).
+ * In a tall, narrow card, [narrow] wide and [height] tall, no word is broken ([fitWords]), and the
+ * caption is plain text on up to three lines: a chip would leave it a few letters.
  */
 @Composable
-private fun BoldTextBody(spec: WidgetSpec.Text, box: WidgetSizes.Box) {
+private fun BoldTextBody(spec: WidgetSpec.Text, box: WidgetSizes.Box, narrow: Dp?, height: Dp) {
     val type = MaterialTheme.typography
     val role = roleColor(spec.base)
     val c = lookColors(WidgetLook.BOLD, role)
-    val largest = when (box) {
+    val full = when (box) {
         WidgetSizes.Box.LARGE -> 34.sp
         WidgetSizes.Box.WIDE -> 24.sp
         WidgetSizes.Box.SMALL -> 20.sp
     }
-    val style = remember(largest) {
-        boldValueStyle(largest, FontWeight.ExtraBold).copy(
+    val whole = remember(full) {
+        boldValueStyle(full, FontWeight.ExtraBold).copy(
             lineHeight = 1.05.em,
             letterSpacing = (-0.01).em,
             fontFeatureSettings = null
         )
     }
+    val style = if (narrow != null) fitWords(cardText(spec.text).text, whole, narrow.value) else whole
+    val largest = if (narrow != null) style.fontSize else full
     val chip = spec.caption ?: LocalUntitled.current
     val badge = shownBadge(spec, box)
     Column(Modifier.fillMaxSize()) {
@@ -90,7 +94,9 @@ private fun BoldTextBody(spec: WidgetSpec.Text, box: WidgetSizes.Box) {
                 .weight(1f)
                 .fillMaxWidth()
         )
-        if (box == WidgetSizes.Box.LARGE && chip != null) {
+        if (narrow != null && chip != null) {
+            NarrowText(cardText(chip), type.labelMediumEmphasized, c.muted, if (narrowLong(height)) 3 else 2, Modifier.padding(top = 8.dp))
+        } else if (box == WidgetSizes.Box.LARGE && chip != null) {
             Text(
                 cardText(chip),
                 style = type.labelMediumEmphasized,
@@ -125,6 +131,7 @@ private fun LetterCookie(text: String, role: Color, side: Dp) {
  * Split's text: the text in a big tile, over a tile with its caption (or the title) after its first
  * letter on a cookie. The card's badge is in the text's tile, at the end of the text's first line,
  * where the text still fits at its size in the width it leaves ([BadgedBlock]).
+ * A tall, narrow card has the caption alone in its tile, on two or three lines.
  */
 @Composable
 private fun SplitTextBody(spec: WidgetSpec.Text, box: WidgetSizes.Box) {
@@ -137,7 +144,39 @@ private fun SplitTextBody(spec: WidgetSpec.Text, box: WidgetSizes.Box) {
     val quote = cardText(spec.text)
     val badge = shownBadge(spec, box)
     when (box) {
-        WidgetSizes.Box.LARGE -> Column(
+        WidgetSizes.Box.LARGE -> NarrowOr(box, narrow = {
+            val long = narrowLong(maxHeight)
+            // The text's room is the tile less its sides.
+            val words = fitWords(quote.text, type.titleMediumEmphasized, maxWidth.value - 20).lineHeightInEm()
+            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(gap)) {
+                Tile(
+                    SplitCorners.inColumn(0, if (who != null) 2 else 1),
+                    c.tile,
+                    Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                ) {
+                    FittedText(
+                        quote,
+                        words,
+                        words.fontSize,
+                        c.content,
+                        Modifier
+                            .align(Alignment.CenterStart)
+                            .padding(horizontal = 10.dp, vertical = 12.dp)
+                    )
+                }
+                if (who != null) Tile(SplitCorners.inColumn(1, 2), c.tile, Modifier.fillMaxWidth()) {
+                    NarrowText(
+                        cardText(who),
+                        type.labelMediumEmphasized,
+                        c.content,
+                        if (long) 3 else 2,
+                        Modifier.padding(horizontal = 10.dp, vertical = 10.dp)
+                    )
+                }
+            }
+        }) { Column(
             Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.spacedBy(gap)
         ) {
@@ -198,7 +237,7 @@ private fun SplitTextBody(spec: WidgetSpec.Text, box: WidgetSizes.Box) {
                     }
                 }
             }
-        }
+        } }
 
         WidgetSizes.Box.WIDE -> Column(
             Modifier.fillMaxSize(),
@@ -273,6 +312,35 @@ private fun TextMark(icon: String?, title: String?, role: Color, side: Dp) {
             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
             color = role
         )
+    }
+}
+
+/**
+ * Shape's text in a tall, narrow card, [width] by [height]: the icon on its clover, smaller in a card
+ * two rows tall, the text with no word broken ([fitWords]), and its caption on up to three lines.
+ */
+@Composable
+private fun NarrowShapeText(spec: WidgetSpec.Text, width: Dp, height: Dp) {
+    val type = MaterialTheme.typography
+    val role = roleColor(spec.base)
+    val c = lookColors(WidgetLook.SHAPE, role)
+    val long = narrowLong(height)
+    val quote = cardText(spec.text)
+    val words = fitWords(quote.text, type.titleMediumEmphasized, width.value).lineHeightInEm()
+    Column(Modifier.fillMaxSize()) {
+        TextMark(spec.base.icon, LocalUntitled.current, role, if (long) 48.dp else 32.dp)
+        StackBadge(shownBadge(spec, WidgetSizes.Box.LARGE), role)
+        FittedText(
+            quote,
+            words,
+            words.fontSize,
+            c.content,
+            Modifier
+                .padding(top = if (long) 12.dp else 6.dp)
+                .weight(1f)
+                .fillMaxWidth()
+        )
+        spec.caption?.let { NarrowText(cardText(it), type.bodySmall, c.muted, if (long) 3 else 1, Modifier.padding(top = 4.dp)) }
     }
 }
 

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 20:18]
+// LAST_UPDATED: [2026-12-22 Tue 21:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -63,6 +64,9 @@ internal const val EMPTY_ADD_TAG = "empty-add"
 private val EMBLEM = 44.dp
 private val EMBLEM_LINE = 40.dp
 
+/** From this width an empty card's button has its label ([EmptyButton]). */
+private val EMPTY_LABEL_WIDTH = 120.dp
+
 /**
  * A list's or an agenda's card with nothing to show, in every look: the card's own [icon] and its
  * [words] ("No todos yet"), centered, with [detail] under them, smaller and muted, where the
@@ -72,7 +76,8 @@ private val EMBLEM_LINE = 40.dp
  *   Shape ([rankPolygon]). Without an icon (the card has none, or it is hidden), the words alone.
  * - Large: the name line over them ([NameLine], with the card's badge, its button and Undo), in
  *   Split a tile of its own over a tile that holds the rest. With [LocalEmptyAdd], a tonal button
- *   at the bottom: "Add todo". A name that is hidden leaves its room to the rest.
+ *   at the bottom: "Add todo". A name that is hidden leaves its room to the rest. In a tall card
+ *   ([listForm]) the words take more lines, and in one a cell wide the button is its + alone.
  * - Wide (a 4x1, a 2x1): icon, words (the detail under them) and the card's name at the end, on one line.
  * - Small: the words and the detail alone.
  * - Bold writes the words in the text color, semibold; the other looks in the quiet color.
@@ -168,12 +173,21 @@ private fun EmptyLarge(words: String, detail: String?, icon: String?, role: Colo
         ) {
             val wordsDp = linesDp(type.bodyMedium) + if (detail != null) linesDp(type.bodySmall) + 2 else 0
             val room = maxHeight.value >= EMBLEM.value + 8 + wordsDp
+            // A tall card has the height for more lines, where the icon keeps its own.
+            val tall = listForm(maxWidth, maxHeight, LocalOnPage.current) != null &&
+                maxHeight.value >= EMBLEM.value + 8 + 4 * wordsDp
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 if (icon != null && room) {
                     EmptyEmblem(icon, role, EMBLEM)
                     Spacer(Modifier.height(8.dp))
                 }
-                EmptyWords(words, detail, centered = true, lines = if (room) 2 else 3)
+                EmptyWords(
+                    words,
+                    detail,
+                    centered = true,
+                    lines = if (tall) 4 else if (room) 2 else 3,
+                    widthDp = if (tall) this@BoxWithConstraints.maxWidth.value else null
+                )
             }
         }
         if (add != null) EmptyButton(add)
@@ -182,10 +196,10 @@ private fun EmptyLarge(words: String, detail: String?, icon: String?, role: Colo
 
 /**
  * An empty card's [words], and its [detail] under them, smaller and muted: on [lines] lines at most
- * each, cut with "…". Bold has the words in the text color, semibold; the other looks in the quiet color.
+ * each, cut with "…". In a tall card, [widthDp] wide, no word is broken ([fitWords]). Bold has the words in the text color, semibold; the other looks in the quiet color.
  */
 @Composable
-private fun EmptyWords(words: String, detail: String?, centered: Boolean, lines: Int, small: Boolean = false) {
+private fun EmptyWords(words: String, detail: String?, centered: Boolean, lines: Int, small: Boolean = false, widthDp: Float? = null) {
     val type = MaterialTheme.typography
     val c = lookColors()
     val bold = LocalWidgetLook.current == WidgetLook.BOLD
@@ -194,7 +208,7 @@ private fun EmptyWords(words: String, detail: String?, centered: Boolean, lines:
         words,
         style = (if (small) type.bodySmall else type.bodyMedium).let {
             if (bold) it.copy(fontWeight = FontWeight.SemiBold) else it
-        },
+        }.let { if (widthDp == null) it else fitWords(words, it, widthDp) },
         color = if (bold) c.content else c.muted,
         textAlign = align,
         maxLines = lines,
@@ -240,22 +254,32 @@ private fun EmptyEmblem(icon: String, role: Color, side: Dp) {
 /**
  * An empty card's button ([EmptyAdd]): tonal, as wide as the card's content, with + before its
  * label. On Tonal's tinted card its container is a shade of the tint, as the icon's circle is.
+ * Under [EMPTY_LABEL_WIDTH] there is no room for the label: + alone, and a screen reader still hears the label.
  */
 @Composable
-private fun EmptyButton(add: EmptyAdd) {
+private fun EmptyButton(add: EmptyAdd) = BoxWithConstraints(Modifier.fillMaxWidth()) {
     val tonal = LocalWidgetLook.current == WidgetLook.TONAL
     val defaults = ButtonDefaults.filledTonalButtonColors()
-    FilledTonalButton(
+    val colors = if (tonal) defaults.copy(
+        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.3f),
+        contentColor = MaterialTheme.colorScheme.onSurface
+    ) else defaults
+    val place = Modifier
+        .fillMaxWidth()
+        .testTag(EMPTY_ADD_TAG)
+    if (maxWidth < EMPTY_LABEL_WIDTH) FilledTonalButton(
         onClick = add.onAdd,
         shapes = ButtonDefaults.shapes(),
-        colors = if (tonal) defaults.copy(
-            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.3f),
-            contentColor = MaterialTheme.colorScheme.onSurface
-        ) else defaults,
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(40.dp)
-            .testTag(EMPTY_ADD_TAG),
+        colors = colors,
+        contentPadding = PaddingValues(0.dp),
+        modifier = place.height(48.dp),
+    ) {
+        Icon(painterResource(R.drawable.ic_add), contentDescription = add.label, modifier = Modifier.size(24.dp))
+    } else FilledTonalButton(
+        onClick = add.onAdd,
+        shapes = ButtonDefaults.shapes(),
+        colors = colors,
+        modifier = place.height(40.dp),
     ) {
         Icon(painterResource(R.drawable.ic_add), contentDescription = null, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(6.dp))

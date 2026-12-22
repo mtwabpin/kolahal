@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:49]
+// LAST_UPDATED: [2026-12-22 Tue 21:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -297,5 +297,26 @@ class OwnDesignsTest {
         assertEquals("new", OwnDesigns.NEW_NOTE.args)
         assertEquals("new note", OwnDesigns.NEW_NOTE.label)
         assertEquals(OwnTap.NewNote, OwnTaps.parse(WidgetSource.NOTES, OwnDesigns.NEW_NOTE.args!!))
+    }
+
+    /** A tall card two cells wide has no "then" line: the second todo leads its rows, and what is left out is counted. */
+    @Test
+    fun aTallNarrowerCardHasEveryTodoAfterTheNext() {
+        val t = OwnDesigns.nextTodos(todos)
+        assertEquals(t.open.drop(1), OwnDesigns.afterNext(t))
+        assertEquals(0, OwnDesigns.afterNextMore(t, 3))
+        assertEquals(2, OwnDesigns.afterNextMore(t, 1))
+        val none = OwnDesigns.nextTodos(todos.map { it.copy(done = true) })
+        assertEquals(emptyList<Todo>(), OwnDesigns.afterNext(none))
+        assertEquals(0, OwnDesigns.afterNextMore(none, 0))
+    }
+
+    /** A tall Reminders card has more than three after the next one. */
+    @Test
+    fun aTallTimelineHasMoreReminders() {
+        val now = at(14, 10)
+        val many = (1..20L).map { Reminder(it, now + it * 60_000L, "R$it") }
+        assertEquals(3, OwnDesigns.timeline(many, now, zone, clock24 = true)!!.later.size)
+        assertEquals(12, OwnDesigns.timeline(many, now, zone, clock24 = true, most = OwnCards.MAX_REMINDERS_TALL)!!.later.size)
     }
 }

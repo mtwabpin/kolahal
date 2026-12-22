@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:49]
+// LAST_UPDATED: [2026-12-22 Tue 21:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -39,6 +40,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -68,6 +70,8 @@ internal fun nextTodosBody(t: OwnDesigns.NextTodos): OwnBody = { box, onTap ->
  *   todo in two lines with its check, then Undo and "+3 more".
  * - 4×2 and taller: the 4×1 row on top, its line without the count, then the todos after the two it
  *   names as rows with dots, as many as fit, then "+3 more". No todo is there twice.
+ * - Two cells wide and tall ([NextLong]): the 2×2's ring and next todo, then the other todos as rows.
+ * - One cell wide and tall ([NextNarrow]): the ring, the next todo and its check, one under the other.
  * - 4×1: the check, the todo with "then Renew the passport · +2" under it, and the ring.
  * - 2×1: the check, and the todo in two lines with "+3 more" under it. No ring: no room.
  * - 1×1: the ring with "3/7" alone.
@@ -85,6 +89,8 @@ private fun NextTodosBody(t: OwnDesigns.NextTodos, box: WidgetSizes.Box, onTap: 
         val width = maxWidth
         val height = maxHeight
         when {
+            box == WidgetSizes.Box.LARGE && NarrowCard.isNarrow(width, height) -> NextNarrow(t, role, width, height, onTap)
+            box == WidgetSizes.Box.LARGE && listForm(width, height, page = false) == ListForm.TALL -> NextLong(t, role, width, onTap)
             box == WidgetSizes.Box.LARGE && width < 300.dp -> NextSquare(t, role, onTap)
             box == WidgetSizes.Box.LARGE -> NextTall(t, role, onTap)
             box == WidgetSizes.Box.WIDE -> NextRow(t, role, min(height, 56.dp), ring = true, onTap)
@@ -99,6 +105,35 @@ private fun NextTodosBody(t: OwnDesigns.NextTodos, box: WidgetSizes.Box, onTap: 
     }
 }
 
+/** The top of a 2×2 and of a tall card as wide: the ring, and beside it the card's title over "4 left". */
+@Composable
+private fun NextHead(t: OwnDesigns.NextTodos, role: Color) {
+    val type = MaterialTheme.typography
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        RingCount(t, role, 48.dp)
+        Column(
+            Modifier
+                .padding(start = 12.dp)
+                .weight(1f)
+        ) {
+            Text(
+                TodoCardTag.title(t.tag),
+                style = type.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                OwnDesigns.leftWords(t),
+                style = type.bodyMedium,
+                color = lookColors().muted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
 /** The 2×2: the ring and the count at the top, the next todo under them with its check at the end. */
 @Composable
 private fun NextSquare(t: OwnDesigns.NextTodos, role: Color, onTap: ((WidgetTap) -> Unit)?) {
@@ -106,29 +141,7 @@ private fun NextSquare(t: OwnDesigns.NextTodos, role: Color, onTap: ((WidgetTap)
     val muted = lookColors().muted
     val next = t.next
     Column(Modifier.fillMaxSize()) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            RingCount(t, role, 48.dp)
-            Column(
-                Modifier
-                    .padding(start = 12.dp)
-                    .weight(1f)
-            ) {
-                Text(
-                    TodoCardTag.title(t.tag),
-                    style = type.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    OwnDesigns.leftWords(t),
-                    style = type.bodyMedium,
-                    color = muted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
+        NextHead(t, role)
         Spacer(Modifier.height(8.dp))
         Row(
             Modifier
@@ -185,30 +198,119 @@ private fun NextSquare(t: OwnDesigns.NextTodos, role: Color, onTap: ((WidgetTap)
  */
 @Composable
 private fun NextTall(t: OwnDesigns.NextTodos, role: Color, onTap: ((WidgetTap) -> Unit)?) {
-    val rows = t.follow
-    val lineDp = linesDp(MaterialTheme.typography.bodyMedium)
     Column(Modifier.fillMaxSize()) {
         NextRow(t, role, 56.dp, ring = true, onTap, lines = 2, rest = false)
         Spacer(Modifier.height(8.dp))
         // The room that is left under the top row, whether its todo takes one line or two.
-        BoxWithConstraints(
-            Modifier
-                .weight(1f)
-                .fillMaxWidth()
-        ) {
-            val room = maxHeight.value.toInt()
-            val shown = OwnDesigns.followShown(rows.size, room, lineDp)
-            val more = OwnDesigns.followMore(t, shown)
-            val rowDp = OwnDesigns.followHeightDp(shown, room, lineDp, more > 0)
-            Column(verticalArrangement = Arrangement.spacedBy(ROW_GAP_DP.dp)) {
-                rows.take(shown).forEachIndexed { i, todo ->
-                    key(todo.id) {
-                        MovingRow() { FollowRow(todo, rowDp.dp, segmentShape(i, shown), role, onTap) }
-                    }
+        FollowRows(t.follow, role, onTap, Modifier.weight(1f)) { shown -> OwnDesigns.followMore(t, shown) }
+    }
+}
+
+/**
+ * The todos under the next one in a tall card: [rows] as rows with dots, as many as fit in the room,
+ * then "+3 more" for the ones left out, which [moreOf] counts for the rows shown. In a [tall] card two
+ * cells wide a row high enough has two lines: its title's, or its title and its due day under it.
+ */
+@Composable
+private fun FollowRows(
+    rows: List<Todo>,
+    role: Color,
+    onTap: ((WidgetTap) -> Unit)?,
+    modifier: Modifier,
+    tall: Boolean = false,
+    moreOf: (shown: Int) -> Int,
+) {
+    val lineDp = linesDp(MaterialTheme.typography.bodyMedium)
+    val twoDp = linesDp(MaterialTheme.typography.bodyMedium, MaterialTheme.typography.bodyMedium) + 2
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val room = maxHeight.value.toInt()
+        val shown = OwnDesigns.followShown(rows.size, room, lineDp)
+        val more = moreOf(shown)
+        val rowDp = OwnDesigns.followHeightDp(shown, room, lineDp, more > 0)
+        Column(verticalArrangement = Arrangement.spacedBy(ROW_GAP_DP.dp)) {
+            rows.take(shown).forEachIndexed { i, todo ->
+                key(todo.id) {
+                    MovingRow() { FollowRow(todo, rowDp.dp, segmentShape(i, shown), role, onTap, twoLines = tall && rowDp >= twoDp) }
                 }
-                NextFoot(null, more, role, onTap, Modifier.moving().height(OwnDesigns.FOOT_DP.dp))
             }
+            NextFoot(null, more, role, onTap, Modifier.moving().height(OwnDesigns.FOOT_DP.dp))
         }
+    }
+}
+
+/**
+ * A tall card two cells wide: the 2×2's ring and count at the top, the next todo under them with its
+ * check at the end, then every other todo as a row with a dot ([FollowRows]), as many as fit.
+ */
+@Composable
+private fun NextLong(t: OwnDesigns.NextTodos, role: Color, width: Dp, onTap: ((WidgetTap) -> Unit)?) {
+    val next = t.next
+    Column(Modifier.fillMaxSize()) {
+        NextHead(t, role)
+        Spacer(Modifier.height(12.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                NextWords(next, 3, MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold), width - 60.dp, onTap)
+                NextFoot(t.undo, more = 0, role, onTap, Modifier.padding(top = 4.dp))
+            }
+            if (next != null) CheckShape(next, t.done, role, 52.dp, onTap, Modifier.padding(start = 8.dp))
+        }
+        Spacer(Modifier.height(12.dp))
+        val rows = remember(t) { OwnDesigns.afterNext(t) }
+        FollowRows(rows, role, onTap, Modifier.weight(1f), tall = true) { shown -> OwnDesigns.afterNextMore(t, shown) }
+    }
+}
+
+/**
+ * A tall card one cell wide ([NarrowCard]), one thing under the other: the ring where there is height
+ * for it, how many are left, the next todo on up to four lines, its check, then Undo and "+3 more".
+ */
+@Composable
+private fun NextNarrow(t: OwnDesigns.NextTodos, role: Color, width: Dp, height: Dp, onTap: ((WidgetTap) -> Unit)?) {
+    val type = MaterialTheme.typography
+    val next = t.next
+    Column(Modifier.fillMaxSize()) {
+        if (height >= NARROW_RING_FROM) {
+            RingCount(t, role, min(width, 56.dp))
+            Text(
+                OwnDesigns.leftWords(t),
+                style = type.bodyMedium,
+                color = lookColors().muted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 4.dp, bottom = 12.dp)
+            )
+        }
+        Column(Modifier.weight(1f, fill = false)) {
+            NextWords(next, 4, type.titleMediumEmphasized, width, onTap)
+        }
+        if (next != null) CheckShape(next, t.done, role, 52.dp, onTap, Modifier.padding(top = 8.dp))
+        Row { FadingUndo(nextUndo(t.undo, onTap), role, modifier = Modifier.padding(top = 4.dp)) }
+        NextFoot(null, more = t.left - 1, role, onTap, Modifier.padding(top = 4.dp))
+    }
+}
+
+/** From this height a narrow card has its ring over the next todo ([NextNarrow]). */
+private val NARROW_RING_FROM = 240.dp
+
+/** "Next" over the [next] todo's words in [style], on up to [lines] of [width]; "Nothing open" with none. */
+@Composable
+private fun ColumnScope.NextWords(next: Todo?, lines: Int, style: TextStyle, width: Dp, onTap: ((WidgetTap) -> Unit)?) {
+    val type = MaterialTheme.typography
+    val muted = lookColors().muted
+    if (next == null) {
+        Text("Nothing open", style = type.titleMedium, color = muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        return
+    }
+    Text("Next", style = type.labelMedium, color = muted, maxLines = 1)
+    NextChange(next, Modifier.weight(1f, fill = false).then(nextPress(next, onTap))) { shown ->
+        Text(
+            cardText(shown?.text.orEmpty()),
+            style = fitWords(shown?.text.orEmpty(), style, width.value),
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = lines,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -341,7 +443,8 @@ internal const val NEXT_WORDS_TAG = "todo-next-words"
  * A todo after the next one, in a row as the Plain card has them: its dot ([RowDone]) and its due day
  * at the end where there is room ([TodoDue.words]). A tap on the dot, the row's start, marks it done
  * ([WidgetSpec.Row.markTap]); a tap on its words opens its page. A ticked one is struck through until
- * it leaves ([struck]); a tap on its dot opens it again.
+ * it leaves ([struck]); a tap on its dot opens it again. With [twoLines] the due day is under the title,
+ * and a title without one takes both.
  */
 @Composable
 private fun FollowRow(
@@ -349,7 +452,8 @@ private fun FollowRow(
     height: Dp,
     shape: Shape,
     role: Color,
-    onTap: ((WidgetTap) -> Unit)?
+    onTap: ((WidgetTap) -> Unit)?,
+    twoLines: Boolean = false
 ) {
     val clock24 = rememberClock24()
     val today = rememberToday()
@@ -376,15 +480,21 @@ private fun FollowRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         RowDone(todo.done, null, role, Modifier.padding(end = DoneDots.GAP_DP.dp))
-        Text(
-            cardText(todo.text),
-            style = MaterialTheme.typography.bodyMedium.struck(struck),
-            color = if (struck) muted else MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        if (due != null) Text(
+        val title: @Composable (Modifier) -> Unit = { modifier ->
+            Text(
+                cardText(todo.text),
+                style = MaterialTheme.typography.bodyMedium.struck(struck),
+                color = if (struck) muted else MaterialTheme.colorScheme.onSurface,
+                maxLines = if (twoLines && due == null) 2 else 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = modifier,
+            )
+        }
+        if (twoLines && due != null) Column(Modifier.weight(1f)) {
+            title(Modifier)
+            Text(due, style = MaterialTheme.typography.labelMedium, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        } else title(Modifier.weight(1f))
+        if (due != null && !twoLines) Text(
             due,
             style = MaterialTheme.typography.labelLarge,
             color = muted,

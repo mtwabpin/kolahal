@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-28 Sat 00:44]
+// LAST_UPDATED: [2026-12-22 Tue 21:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -226,6 +226,36 @@ internal object ProgressStyles {
         namesDp: Float,
         lineDp: Float
     ): Boolean = names && spec.details.any { it.isNotBlank() } && roomDp >= markDp + namesDp + lineDp
+
+    /** Whose details an upright track shows ([upright]). */
+    enum class UprightDetails { ALL, CURRENT, NONE }
+
+    /** What an upright track shows: the stages from [from] on, each in a row of its [heights], and the [details]. */
+    data class Upright(val from: Int, val heights: List<Int>, val details: UprightDetails)
+
+    /**
+     * What an upright track shows in [room], where stage i needs `names[i]` for its whole name and
+     * `details[i]` more for its detail, and the current one is [at]. Every detail where all fit, else
+     * the current stage's alone, else the names alone. A name is never cut: with no room for all of
+     * them, it has the stages around the current one. Null: not even that one has room.
+     */
+    fun upright(names: List<Int>, details: List<Int>, room: Float, at: Int): Upright? {
+        for (kept in UprightDetails.entries) {
+            val heights = names.indices.map {
+                names[it] + if (kept == UprightDetails.ALL || kept == UprightDetails.CURRENT && it == at) details[it] else 0
+            }
+            if (heights.sum() <= room) return Upright(0, heights, kept)
+        }
+        if (names[at] > room) return null
+        var from = at
+        var to = at
+        var used = names[at]
+        while (true) {
+            if (to < names.lastIndex && used + names[to + 1] <= room) used += names[++to]
+            else if (from > 0 && used + names[from - 1] <= room) used += names[--from]
+            else return Upright(from, names.subList(from, to + 1), UprightDetails.NONE)
+        }
+    }
 
     /**
      * What a screen reader says for a progress card, part by part ([WidgetWords.description]). It

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:48]
+// LAST_UPDATED: [2026-12-22 Tue 21:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -242,6 +242,8 @@ private const val SEEK_HOLD_MS = 3_000L
  *   seen ([LevelBar]); paused, it is flat.
  * - Tonal: play or pause in the card's color, the other two on the look's tile.
  * - Split and Shape have layouts of their own ([SplitMedia], [ShapeMedia]).
+ * - A tall, narrow card has the buttons one under the other, each as wide as the card, and the song on
+ *   up to three lines ([NarrowMedia], [NarrowSplitMedia]).
  * - With album art as Background ([MediaArt]) and a cover, the cover is the card's ground
  *   ([MediaArtGround]) and play or pause has none of its own; the texts and tiles take the colors
  *   that read over it ([mediaColors]).
@@ -305,6 +307,10 @@ private fun MediaContent(
     val lineHeight = if (line.isNotEmpty()) linesHeight(type.bodySmall) else 0.dp
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val fraction = step
+        if (box == WidgetSizes.Box.LARGE && NarrowCard.isNarrow(maxWidth, maxHeight)) {
+            NarrowMedia(spec, fraction, now, seek, color, onTap)
+            return@BoxWithConstraints
+        }
         val width = maxWidth.value.toInt()
         val tall = maxHeight
         if (box == WidgetSizes.Box.WIDE) {
@@ -439,6 +445,63 @@ private fun MediaContent(
             }
         }
     }
+}
+
+/**
+ * Plain, Tonal and Shape's media card where it is tall and narrow: the song, the bar, and the three
+ * buttons one under the other. A shorter card leaves previous out first, then the artist. With a [shape] side,
+ * play or pause is Shape's button, that wide, at the top.
+ */
+@Composable
+private fun NarrowMedia(
+    spec: WidgetSpec.Media,
+    fraction: Float?,
+    now: State<Long>,
+    seek: Seek?,
+    role: Color,
+    onTap: ((WidgetTap) -> Unit)?,
+    shape: Dp? = null
+) = NarrowParts {
+    val button = { rank: Int -> Modifier.narrowPart(rank, CONTROL_MIN).fillMaxWidth().height(CONTROL_MIN) }
+    if (shape != null) Box(Modifier.narrowPart(0, shape)) { PlayShape(spec.playing, shape, role, onTap, playTap(spec), spec.cover) }
+    SongParts(spec, fraction, now, seek, role, onTap, name = if (shape != null) LocalUntitled.current else null)
+    if (!spec.lastPlayed) MediaButton(PREV, R.drawable.ic_skip_next, "Previous", onTap, role, mirrored = true, size = button(3))
+    if (shape == null) MediaButton(
+        playTap(spec), playIcon(spec.playing), playWord(spec.playing), onTap, role,
+        strong = true, size = button(0), art = spec.cover
+    )
+    if (!spec.lastPlayed) MediaButton(NEXT, R.drawable.ic_skip_next, "Next", onTap, role, size = button(1))
+}
+
+/**
+ * The words of a tall, narrow media card ([NarrowParts]): "Last played" or the card's [name], the song,
+ * the artist, and at the foot the bar with the position and the length.
+ */
+@Composable
+private fun SongParts(
+    spec: WidgetSpec.Media,
+    fraction: Float?,
+    now: State<Long>,
+    seek: Seek?,
+    role: Color,
+    onTap: ((WidgetTap) -> Unit)?,
+    name: String? = null
+) {
+    val type = MaterialTheme.typography
+    val looks = mediaColors()
+    val title = WidgetWords.mediaTitle(spec)
+    val line = WidgetWords.mediaLine(spec)
+    (if (spec.lastPlayed) WidgetWords.LAST_PLAYED else name)?.let { StackWords(it, type.labelSmall, looks.muted, rank = 4, keeps = 2) }
+    StackWords(title, type.titleSmallEmphasized, looks.content, rank = 0, lines = 3, modifier = Modifier.fadesInOnChange(title to line), keeps = 2)
+    if (line.isNotEmpty()) StackWords(line, type.bodySmall, looks.muted, rank = 2, modifier = Modifier.fadesInOnChange(title to line))
+    NarrowSpace()
+    if (fraction != null) Box(Modifier.narrowPart(5, if (seek != null) SEEK_SLIM else 10.dp)) { MediaBar(spec, fraction, seek, role, onTap) }
+    if (spec.duration > 0 && !spec.lastPlayed) BesideOrUnder(
+        Modifier.narrowPart(6, linesHeight(type.labelSmall, type.labelSmall)),
+        gap = 6.dp,
+        first = { MediaPosition(spec, now, seek) },
+        second = { Text(WidgetWords.mediaTime(spec.duration), style = type.labelSmall, color = looks.muted, maxLines = 1) }
+    )
 }
 
 /**
@@ -957,6 +1020,10 @@ private fun SplitMedia(
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val fraction = step
         val boxHeight = maxHeight
+        if (box == WidgetSizes.Box.LARGE && NarrowCard.isNarrow(maxWidth, boxHeight)) {
+            NarrowSplitMedia(spec, fraction, now, seek, role, onTap, wordsGround, boxHeight)
+            return@BoxWithConstraints
+        }
         if (box == WidgetSizes.Box.WIDE) {
             val count = buttonCount(spec, maxWidth.value.toInt(), besideText = true)
             val tiles = count + 1
@@ -1185,11 +1252,59 @@ private fun SplitMedia(
 }
 
 /**
+ * Split's media card where it is tall and narrow, [height] tall: the song's tile on [ground], and the
+ * buttons' tiles under it, as many as fit under the song and the artist.
+ */
+@Composable
+private fun NarrowSplitMedia(
+    spec: WidgetSpec.Media,
+    fraction: Float?,
+    now: State<Long>,
+    seek: Seek?,
+    role: Color,
+    onTap: ((WidgetTap) -> Unit)?,
+    ground: Brush,
+    height: Dp
+) {
+    val type = MaterialTheme.typography
+    val gap = SplitCorners.GAP
+    // The song's tile: its two lines and the room around them.
+    val words = linesHeight(type.titleSmall, type.bodySmall) + 24.dp
+    val count = if (spec.lastPlayed) 1 else ((height - words) / (CONTROL_MIN + gap)).toInt().coerceIn(1, 3)
+    val button = Modifier.fillMaxWidth().height(CONTROL_MIN)
+    val tiles = count + 1
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(gap)) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .clip(SplitCorners.inColumn(0, tiles))
+                .background(ground)
+                .padding(horizontal = 12.dp, vertical = 10.dp)
+        ) { NarrowParts { SongParts(spec, fraction, now, seek, role, onTap, LocalUntitled.current) } }
+        var at = 1
+        if (count >= 3) MediaButton(
+            PREV, R.drawable.ic_skip_next, "Previous", onTap, role,
+            mirrored = true, size = button, tile = SplitCorners.inColumn(at++, tiles)
+        )
+        MediaButton(
+            playTap(spec), playIcon(spec.playing), playWord(spec.playing), onTap, role,
+            strong = true, size = button, tile = SplitCorners.inColumn(at++, tiles), art = spec.cover
+        )
+        if (count >= 2) MediaButton(
+            NEXT, R.drawable.ic_skip_next, "Next", onTap, role,
+            size = button, tile = SplitCorners.inColumn(at, tiles)
+        )
+    }
+}
+
+/**
  * Shape's media card: play or pause is a big button in a cookie ([PlayShape]), with the song beside
  * it. A wavy bar shows the position while something plays (its wave moves on every frame while the
  * card is seen, [LevelBar]), a flat one while paused.
  * - Large: the cookie at the start; the card's title, the song, the artist, the bar, and previous
- *   and next with the position beside them. A narrow box has the cookie and the song on top.
+ *   and next with the position beside them. A narrow box has the cookie and the song on top, a tall,
+ *   narrow one everything one under the other ([NarrowMedia]).
  * - Wide: the cookie, the song, and previous and next at the end where they fit.
  * - Small: the cookie alone.
  * - The track's cover fills the cookie. Where the player can seek, the bar is a slider: [SeekBar]
@@ -1235,6 +1350,10 @@ private fun ShapeMedia(
             }
         }
         val fraction = step
+        if (box == WidgetSizes.Box.LARGE && NarrowCard.isNarrow(boxWidth, boxHeight)) {
+            NarrowMedia(spec, fraction, now, seek, role, onTap, shape = maxOf(CONTROL_MIN, minOf(boxWidth, boxHeight / 3)))
+            return@BoxWithConstraints
+        }
         val bar: @Composable (Dp) -> Unit =
             { top -> if (fraction != null) MediaBar(spec, fraction, seek, role, onTap, top) }
         val prevNext: @Composable () -> Unit = {
@@ -1352,6 +1471,8 @@ private fun ShapeMedia(
             }
 
             else -> Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
+                // A tall card has the song's words whole, and the position under the bar.
+                val tall = isTall(boxWidth, boxHeight)
                 // The song may take two lines beside the 64 dp cookie.
                 val head = maxOf(
                     64.dp,
@@ -1369,9 +1490,9 @@ private fun ShapeMedia(
                         Text(
                             title,
                             modifier = Modifier.fadesInOnChange(title to line),
-                            style = type.titleSmallEmphasized,
+                            style = if (tall) fitWords(title, type.titleSmallEmphasized, boxWidth.value - 76f) else type.titleSmallEmphasized,
                             color = looks.content,
-                            maxLines = 2,
+                            maxLines = if (tall) 3 else 2,
                             overflow = TextOverflow.Ellipsis
                         )
                         if (line.isNotEmpty()) Text(
@@ -1379,25 +1500,31 @@ private fun ShapeMedia(
                             modifier = Modifier.fadesInOnChange(title to line),
                             style = type.bodySmall,
                             color = looks.muted,
-                            maxLines = 1,
+                            maxLines = if (tall) 2 else 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
-                if (seek != null && fraction != null && onTap != null && seeks) SeekBar(
-                    spec,
-                    fraction,
-                    seek,
-                    role,
-                    onTap
-                ) else bar(0.dp)
+                val position: @Composable () -> Unit = {
+                    if (seek != null && fraction != null && onTap != null && seeks) SeekBar(
+                        spec,
+                        fraction,
+                        seek,
+                        role,
+                        onTap
+                    ) else bar(0.dp)
+                }
+                if (tall) Column {
+                    position()
+                    if (spec.duration > 0 && !spec.lastPlayed) MediaTimes(spec, now, seek)
+                } else position()
                 if (!spec.lastPlayed) Row(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     prevNext()
                     Spacer(Modifier.weight(1f))
-                    if (spec.duration > 0 || spec.playing) MediaPositionOf(
+                    if ((spec.duration > 0 && !tall) || (spec.duration <= 0 && spec.playing)) MediaPositionOf(
                         spec,
                         now,
                         seek,

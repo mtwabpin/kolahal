@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 17:58]
+// LAST_UPDATED: [2026-12-22 Tue 21:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -278,5 +278,28 @@ class FigureKindsCardTest {
 
         show(Card(budget.copy(items = budget.items.map { it.copy(value = 0f) }), four, two))
         assertEquals(1, count(WidgetWords.NOTHING))
+    }
+
+    /** One cell wide and four rows tall: a share has every part's name over its value. */
+    @Test
+    fun aNarrowShareHasItsNamesAndValues() {
+        show(Card(budget, 88.dp, 376.dp))
+        assertEquals(1, count(hasTestTag(SHARE_RING_TAG)))
+        budget.items.forEach {
+            assertEquals(it.label, 1, count(it.label))
+            assertEquals(it.label, 1, count(it.text!!))
+            assertTrue(it.label, bounds(hasText(it.text!!)).top >= bounds(hasText(it.label)).bottom - 1f)
+        }
+    }
+
+    /** One cell wide and four rows tall: the moments are rows, one under the other, more of them than two. */
+    @Test
+    fun narrowColumnsAreRows() {
+        show(Card(weather, 88.dp, 376.dp))
+        weather.items.take(4).forEach {
+            assertEquals(it.top, 1, count(it.top))
+            assertEquals(it.top, 1, count(it.value!!))
+        }
+        assertTrue(bounds(hasText("11")).top > bounds(hasText("10")).bottom)
     }
 }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 17:58]
+// LAST_UPDATED: [2026-12-22 Tue 21:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -56,6 +56,7 @@ import com.mtwabpin.kolahal.widgets.AlbumArt
 import com.mtwabpin.kolahal.widgets.PlacedWidget
 import com.mtwabpin.kolahal.widgets.Shortcut
 import com.mtwabpin.kolahal.widgets.WidgetBase
+import com.mtwabpin.kolahal.widgets.WidgetButton
 import com.mtwabpin.kolahal.widgets.WidgetJson
 import com.mtwabpin.kolahal.widgets.WidgetKind
 import com.mtwabpin.kolahal.widgets.WidgetLayout
@@ -71,6 +72,7 @@ import com.mtwabpin.kolahal.widgets.WidgetTap
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -103,7 +105,8 @@ import java.time.ZoneOffset
  * `theme` (a theme's name; Kolahal's default without it), `light` (`true` for the theme's light
  * version) and `look` (one look for every card; without it each card has its [siteLook]).
  *
- * Those two are picture tools ([PictureTool]): a run of the whole suite leaves them out.
+ * Those two are picture tools ([PictureTool]), as [theTallShapesAreDrawnAndSaved] is: a run of the whole
+ * suite leaves them out.
  * [everyLookIsDrawnAndSaved] runs with the suite, since no other test draws every look of every card.
  */
 @RunWith(AndroidJUnit4::class)
@@ -172,9 +175,18 @@ class WidgetGalleryTest {
         val doneMark: DoneMark = DoneMark.CHECK,
         val hidden: Set<String> = emptySet(),
         val add: String? = null,
+        /** One of the tall shapes, in place of [size]. */
+        val tall: Tall? = null,
     ) {
-        val file get() = "$prefix-$name-${size.id}.png"
+        val shape get() = tall?.id ?: size.id
+        val file get() = "$prefix-$name-$shape.png"
     }
+
+    /** How wide a shot's card is, in dp. */
+    private fun widthOf(shot: Shot): Int = shot.tall?.widthDp ?: WidgetLayout.widthDp(pageDp, shot.size.span)
+
+    /** How tall a shot's card is, in dp. */
+    private fun heightOf(shot: Shot): Int = shot.tall?.heightDp ?: WidgetSizes.heightDp(shot.size, pageDp)
 
     private var shown by mutableStateOf<Shot?>(null)
 
@@ -203,6 +215,46 @@ class WidgetGalleryTest {
             looks.flatMap { look -> cards.map { it.copy(prefix = look.id, look = look) } },
             "gallery-looks"
         )
+    }
+
+    /** The tall shapes a card can be dragged to on the page, one and two cells wide on a page 376 dp wide. */
+    private enum class Tall(val id: String, val widthDp: Int, val heightDp: Int) {
+        ONE_BY_TWO("1x2", 88, 184),
+        ONE_BY_THREE("1x3", 88, 280),
+        ONE_BY_FOUR("1x4", 88, 376),
+        TWO_BY_FOUR("2x4", 184, 376),
+        TWO_BY_SIX("2x6", 184, 568),
+    }
+
+    /**
+     * Every kind of card, full, in the tall shapes ([tallCards]), saved in `files/gallery-tall` as
+     * `<look>-<name>-<shape>.png`. It needs the instrumentation argument `shapes`: `tall` for all five
+     * ([Tall]), or a comma list such as `1x4,2x4`. Each card is in the looks it has, without Tonal,
+     * which is laid out as Plain. `looks` and `names` narrow it down as in [everyLookIsDrawnAndSaved],
+     * and a look named there is drawn, Tonal too.
+     *
+     *     tools/device-tests.sh --emulators 1 --keep --arg shapes=tall \
+     *       --class com.mtwabpin.kolahal.ui.widgets.WidgetGalleryTest#theTallShapesAreDrawnAndSaved
+     *     adb pull /sdcard/Android/data/com.mtwabpin.kolahal.debug/files/gallery-tall
+     */
+    @Test
+    @PictureTool
+    fun theTallShapesAreDrawnAndSaved() {
+        arguments.getString("theme")?.let { Term.palette = Palettes.named(it, arguments.getString("light") != "true") }
+        fun list(name: String) = arguments.getString(name)?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }?.toSet()
+        val asked = list("shapes").orEmpty()
+        val shapes = Tall.entries.filter { "tall" in asked || it.id in asked }
+        assumeTrue("needs the argument shapes=tall", shapes.isNotEmpty())
+        val looks = list("looks")?.mapNotNull { WidgetLook.named(it) }
+        val names = list("names")
+        val shots = tallCards().filter { names == null || it.name in names }.flatMap { shot ->
+            // A card with a body of its own has that one look.
+            val offered = if (shot.body != null) listOf(shot.look)
+            else WidgetLook.offeredFor(WidgetJson.kindOf(shot.spec), shot.name.removePrefix("own-")) - WidgetLook.ownOnly.toSet()
+            offered.filter { if (looks == null) it != WidgetLook.TONAL else it in looks }
+                .flatMap { look -> shapes.map { shot.copy(prefix = look.id, look = look, tall = it) } }
+        }
+        draw(shots, "gallery-tall")
     }
 
     /**
@@ -364,17 +416,10 @@ class WidgetGalleryTest {
                                     .background(Term.bg)
                                     .padding(MARGIN_DP.dp)
                             ) {
-                                Box(
-                                    Modifier.width(
-                                        WidgetLayout.widthDp(
-                                            pageDp,
-                                            shot.size.span
-                                        ).dp
-                                    )
-                                ) {
+                                Box(Modifier.width(widthOf(shot).dp)) {
                                     WidgetCard(
                                         title = shot.title,
-                                        height = WidgetSizes.heightDp(shot.size, pageDp).dp,
+                                        height = heightOf(shot).dp,
                                         spec = shot.spec,
                                         note = null,
                                         description = WidgetWords.description(
@@ -407,9 +452,7 @@ class WidgetGalleryTest {
             val file = File(out, shot.file)
             file.outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
             assertTrue("${shot.file} is empty", file.length() > 0)
-            val w = WidgetLayout.widthDp(pageDp, shot.size.span)
-            val h = WidgetSizes.heightDp(shot.size, pageDp)
-            cards += """{"name":"${shot.name}-${shot.size.id}","w":$w,"h":$h}"""
+            cards += """{"name":"${shot.name}-${shot.shape}","w":${widthOf(shot)},"h":${heightOf(shot)}}"""
         }
         val density = context.resources.displayMetrics.density
         File(
@@ -1535,6 +1578,407 @@ class WidgetGalleryTest {
             Shot("nowplaying-empty", WidgetSize.S4X2, "Now playing", OwnCards.nowPlaying(true, null, null)),
             Shot("nowplaying-empty", WidgetSize.S4X1, "Now playing", OwnCards.nowPlaying(true, null, null)),
             Shot("notes-empty", WidgetSize.S2X2, "Notes", OwnCards.quiet(WidgetSource.NOTES, "No notes yet", OwnCards.NOTES_ICON)),
+        )
+    }
+
+    // ---- the tall shapes ----------------------------------------------------------------------
+
+    /**
+     * Every kind with as much as it takes, Kolahal's own cards (`own-…`), and cards as our plugins fill
+     * them where those have more or other parts (`plugin-…`): what [theTallShapesAreDrawnAndSaved] draws.
+     * What follows `own-` is the card's id in [WidgetSource], which decides the looks it has.
+     */
+    private fun tallCards(): List<Shot> {
+        fun card(
+            name: String,
+            title: String,
+            spec: WidgetSpec,
+            inView: Boolean = false,
+            taps: Boolean = false,
+            doneMark: DoneMark = DoneMark.CHECK,
+        ) = Shot(name, WidgetSize.S2X2, title, spec, inView = inView, taps = taps, doneMark = doneMark)
+
+        fun own(id: String, look: WidgetLook, title: String, spec: WidgetSpec, body: OwnBody) =
+            Shot("own-$id", WidgetSize.S2X2, title, spec, look = look, body = body)
+
+        val shortcuts = listOf(
+            Shortcut("Torch", "torch", "torch"),
+            Shortcut("DND", "dnd", "moon"),
+            Shortcut("Todos", "todo", "check"),
+            Shortcut("Maps", "maps", "pin"),
+            Shortcut("Wi-Fi", "wifi", "wifi"),
+            Shortcut("Music", "play", "music"),
+            Shortcut("Weather", "weather", "sun"),
+            Shortcut("Timer", "timer 5", "timer"),
+        )
+        val todos = listOf(
+            "Pay electricity bill", "Book train tickets", "Call the plumber", "Renew the passport",
+            "Water the plants", "Post the letter", "Book the dentist", "Fix the shelf", "Return the books", "Buy stamps",
+        ).mapIndexed { i, text -> Todo(i + 1L, text, done = false, dueDay = if (i % 3 == 0) today.plusDays(i + 1L) else null) }
+        // For the Next look: three more are done.
+        val nextTodos = todos + List(3) { Todo(20L + it, "Done $it", done = true) }
+        val reminders = listOf(
+            Reminder(1, nowMs + 42 * 60_000, "Call the bank"),
+            Reminder(2, at(1, 7, 0) * 1000, "Water plants"),
+            Reminder(3, at(3, 9, 0) * 1000, "Pay rent"),
+            Reminder(4, at(4, 18, 0) * 1000, "Renew insurance"),
+        )
+        val notes = listOf(
+            Note(3, "Parcel comes Tuesday. The gate code is with the guard.", nowMs),
+            Note(2, "Wi-Fi in Lisbon: blue-heron-42", nowMs - 86_400_000L),
+            Note(1, "Book: The Dispossessed", nowMs - 3 * 86_400_000L),
+        )
+        // Without ends, no event drops out or says "now" at the hour of the run.
+        val events = listOf(
+            WidgetSpec.Event("Team call", at(0, 10, 0), where = "Meeting room 2", color = ColorRole.ACCENT),
+            WidgetSpec.Event("Dentist", at(0, 15, 30), where = "Harbour Street", color = ColorRole.INFO),
+            WidgetSpec.Event("Dinner with Asha", at(0, 19, 0), color = ColorRole.LINK),
+            WidgetSpec.Event("Mum's birthday", at(1, 0, 0), allDay = true, color = ColorRole.WARN),
+            WidgetSpec.Event("Train to Porto", at(1, 9, 15), where = "Platform 3", color = ColorRole.ACCENT),
+            WidgetSpec.Event("Yoga", at(2, 18, 0), where = "Studio", color = ColorRole.INFO),
+        )
+        val airZones = listOf(
+            WidgetSpec.GaugeZone(0f, ColorRole.GOOD),
+            WidgetSpec.GaugeZone(51f, ColorRole.WARN),
+            WidgetSpec.GaugeZone(151f, ColorRole.BAD),
+        )
+        val clocks = listOf(
+            WidgetSpec.Zone("Asia/Tokyo", "Tokyo"),
+            WidgetSpec.Zone("Europe/London", "London"),
+            WidgetSpec.Zone("America/New_York", "New York"),
+            WidgetSpec.Zone("Asia/Kolkata", "Mumbai"),
+        )
+        return listOf(
+            // Kolahal's own cards.
+            card("own-shortcuts", "Shortcuts", checkNotNull(OwnCards.shortcuts(shortcuts))),
+            card("own-todos", "Todos", OwnCards.todos(todos, today = today, clock24 = true), doneMark = DoneMark.DOT),
+            own("todos", WidgetLook.NEXT, "Todos", OwnCards.todos(nextTodos), nextTodosBody(OwnDesigns.nextTodos(nextTodos))),
+            card("own-reminders", "Reminders", OwnCards.reminders(reminders, nowMs, zone, clock24 = true)),
+            own(
+                "reminders", WidgetLook.NEXT, "Reminders", OwnCards.reminders(reminders, nowMs, zone, clock24 = true),
+                timelineBody(checkNotNull(OwnDesigns.timeline(reminders, nowMs, zone, clock24 = true)))
+            ),
+            card("own-notes", "Notes", checkNotNull(OwnCards.notes(notes, OwnCards.MAX_NOTES, zone, clock24 = true))),
+            own(
+                "notes", WidgetLook.STACK, "Notes", checkNotNull(OwnCards.notes(notes, zone = zone, clock24 = true)),
+                noteStackBody(checkNotNull(OwnDesigns.stack(notes, zone, clock24 = true)))
+            ),
+            card("own-agenda", "Agenda", WidgetSpec.Agenda(base("Agenda", OwnCards.AGENDA_ICON), events)),
+            card("own-media", "Now playing", mediaCover, taps = true),
+            card("own-media-last", "Now playing", mediaLast, taps = true),
+            // The kinds a plugin can fill, full.
+            card(
+                "stat", "Site visits",
+                WidgetSpec.Stat(
+                    base("Site visits", "up"), value = "1,284", unit = "visits", label = "Today", delta = "+2.4%", trend = "up",
+                    more = listOf(
+                        WidgetSpec.Small("312", "new"), WidgetSpec.Small("4.1", "minutes"), WidgetSpec.Small("38%", "mobile")
+                    ),
+                    progress = 0.64f,
+                ),
+            ),
+            card(
+                "text", "Weather note",
+                WidgetSpec.Text(
+                    base("Weather note", "rain"),
+                    "Carry an umbrella after 4 pm. Rain is likely until late evening, then the sky clears.",
+                    "Today, from your weather plugin"
+                ),
+            ),
+            card(
+                "list", "Parcels",
+                WidgetSpec.Rows(
+                    base("Parcels", "parcel"),
+                    listOf("Keyboard", "Books", "Charger", "Headphones", "Desk lamp", "USB cable", "Notebook", "Kettle", "Umbrella", "Gloves", "Teapot", "Rug")
+                        .mapIndexed { i, name ->
+                            WidgetSpec.Row(name, if (i % 2 == 0) "Out for delivery" else "In transit", if (i % 2 == 0) "Today" else "Monday", icon = "parcel")
+                        },
+                ),
+            ),
+            card(
+                "bars", "Usage",
+                WidgetSpec.Progress(
+                    base("Usage"), value = 0f,
+                    items = listOf(
+                        WidgetSpec.Bar("Storage", 41f, 64f, "41 / 64 GB", null),
+                        WidgetSpec.Bar("Mobile data", 4.1f, 5f, "4.1 / 5 GB", ColorRole.WARN),
+                        WidgetSpec.Bar("Memory", 5.2f, 8f, "5.2 / 8 GB", ColorRole.INFO),
+                        WidgetSpec.Bar("Backup", 9f, 15f, "9 / 15 GB", ColorRole.LINK),
+                    ),
+                ),
+            ),
+            card(
+                "stages", "Parcel",
+                WidgetSpec.Progress(
+                    base("Parcel"), value = 0.4f, label = "By 18:00",
+                    stages = listOf("Ordered", "Packed", "Shipped", "On its way", "Delivered"), stage = 4,
+                    details = listOf("Mon 09:10", "Mon 17:30", "Tue 08:00", "Today 11:20", "By 18:00"),
+                ),
+            ),
+            card(
+                "chart", "Room",
+                WidgetSpec.Chart(
+                    base("Room", "temp", ColorRole.INFO), room, value = "24.6°", label = "Now, two rooms",
+                    labels = listOf("24 h ago", "Now"),
+                    goal = WidgetSpec.ChartGoal(25f, "Limit"),
+                    series = listOf(
+                        WidgetSpec.ChartSeries(room, "Bedroom", ColorRole.INFO),
+                        WidgetSpec.ChartSeries(room.map { it - 1.5f }, "Kitchen", ColorRole.WARN),
+                    ),
+                ),
+            ),
+            card(
+                "countdown-clock", "Match starts",
+                WidgetSpec.Countdown(
+                    base("Match starts", "bell", ColorRole.WARN), to = now + 12_310, from = now - 31_654, label = "Kick-off", style = "clock"
+                ),
+            ),
+            card("countdown-dots", "Paris", countdownDots),
+            card("countdown-page", "Paris trip", countdownPage.copy(from = now - 14 * 86_400)),
+            card("clock-one", "Tokyo", WidgetSpec.Clock(base("Tokyo", "globe"), clocks.take(1))),
+            card("clock-four", "Clocks", WidgetSpec.Clock(base("Clocks", "globe", ColorRole.LINK), clocks)),
+            card(
+                "toggles", "Home",
+                WidgetSpec.Toggles(
+                    base("Home"),
+                    listOf("Lamp" to "sun", "Fan" to "wind", "Heating" to "temp", "Music" to "music", "Lock" to "unlock", "Alarm" to "bell")
+                        .mapIndexed { i, (label, icon) -> WidgetSpec.Toggle(label, i % 2 == 0, WidgetTap(args = label), icon) },
+                ),
+            ),
+            card(
+                "image", "Photo of the day",
+                WidgetSpec.Image(base("Photo of the day"), image = HILLS, alt = "Hills at sunrise", caption = "Sunrise over the hills"),
+                inView = true,
+            ),
+            card("sky-moon", "Moon", moon),
+            card(
+                "tiles", "Home",
+                WidgetSpec.Tiles(
+                    base("Home"),
+                    listOf(
+                        WidgetSpec.Tile("Living room", "21.4", "°C", "temp", trend = "up"),
+                        WidgetSpec.Tile("Air", "912", "ppm", "wind", ColorRole.WARN),
+                        WidgetSpec.Tile("Humidity", "48", "%", "rain"),
+                        WidgetSpec.Tile("Power", "340", "W", "bolt"),
+                        WidgetSpec.Tile("Bedroom", "19.8", "°C", "temp", trend = "down"),
+                        WidgetSpec.Tile("Door", "Shut", icon = "unlock"),
+                        WidgetSpec.Tile("Light", "120", "lx", "sun"),
+                        WidgetSpec.Tile("Noise", "38", "dB", "music"),
+                    ),
+                ),
+            ),
+            card(
+                "columns", "Weather",
+                WidgetSpec.Columns(
+                    base("Weather"),
+                    List(12) { i ->
+                        WidgetSpec.Moment(
+                            "${8 + i}", if (i < 7) "sun" else "cloud", "${9 + i % 6}°", "${5 * i}%", level = 0.3f + 0.05f * i,
+                            color = if (i < 7) ColorRole.WARN else ColorRole.MUTED, now = i == 2
+                        )
+                    },
+                ),
+            ),
+            card(
+                "table", "League",
+                WidgetSpec.Table(
+                    base("League"),
+                    listOf(
+                        listOf("Team", "P", "GD", "Pts"), listOf("Harbor City", "17", "+21", "39"), listOf("Eastfield", "17", "+14", "35"),
+                        listOf("Mill Rovers", "17", "+9", "33"), listOf("Northgate", "16", "+6", "29"), listOf("Old Town", "17", "+2", "26"),
+                        listOf("Westbrook", "17", "−1", "22"), listOf("Lakeside", "16", "−4", "19"), listOf("Hillside", "17", "−9", "14"),
+                    ),
+                    header = true, align = "lrrr", mark = 3, strong = 4,
+                ),
+            ),
+            card("code", "Guest Wi-Fi", WidgetSpec.Code(base("Guest Wi-Fi", "wifi"), "WIFI:T:WPA;S:Guest;P:morning-tea;;", label = "Scan to join")),
+            card("code-bars", "Library card", WidgetSpec.Code(base("Library card", "book"), "29104471", format = "code128", label = "2910 4471")),
+            card(
+                "terminal", "Release build",
+                WidgetSpec.Terminal(
+                    base("Release build"),
+                    listOf("$ make release", "Reading the settings", "Compiling 214 files", "2 unused imports", "Running 1,204 tests", "All passed", "Signing", "Copying to dist"),
+                    running = true,
+                ),
+            ),
+            card(
+                "choice", "Heating",
+                WidgetSpec.Choice(
+                    base("Heating"),
+                    listOf("Off" to null, "Eco" to "17°", "Home" to "20°", "Warm" to "22°", "Guests" to "21°", "Away" to "12°")
+                        .mapIndexed { i, (label, value) -> WidgetSpec.Option(label, WidgetTap(args = "mode $i"), "temp", value) },
+                    selected = 3,
+                ),
+            ),
+            card(
+                "share", "December budget",
+                WidgetSpec.Share(
+                    base("December budget"),
+                    listOf(
+                        WidgetSpec.Part("Rent", 950f, "€950"), WidgetSpec.Part("Food", 410f, "€410"), WidgetSpec.Part("Travel", 180f, "€180"),
+                        WidgetSpec.Part("Fun", 160f, "€160"), WidgetSpec.Part("Bills", 140f, "€140"), WidgetSpec.Part("Left", 460f, "€460", ColorRole.MUTED),
+                    ),
+                    value = "€460", unit = "left", label = "€1,840 of €2,300",
+                ),
+            ),
+            card(
+                "trip", "NA 482",
+                WidgetSpec.Trip(
+                    base("NA 482", "plane"),
+                    WidgetSpec.Stop("Lisbon", "LIS", now - 3600), WidgetSpec.Stop("Stockholm", "ARN", now + 3 * 3600),
+                    status = "On time", statusColor = ColorRole.GOOD,
+                    facts = listOf(
+                        WidgetSpec.Fact("Gate", "B14"), WidgetSpec.Fact("Seat", "21A"), WidgetSpec.Fact("Terminal", "1"), WidgetSpec.Fact("Bag", "Belt 6")
+                    ),
+                ),
+            ),
+            // As our plugins fill them.
+            card(
+                "plugin-weather", "Tokyo",
+                WidgetSpec.Stat(
+                    base("Tokyo", "sun"), value = "27°C", label = "Partly cloudy",
+                    more = listOf(WidgetSpec.Small("62%", "humidity"), WidgetSpec.Small("9 km/h", "wind"))
+                ),
+            ),
+            card(
+                "plugin-app-time", "Reader",
+                WidgetSpec.Stat(
+                    base("Reader", "timer", ColorRole.INFO), value = "1h 12m", label = "Reader today", delta = "+18m", trend = "up",
+                    more = listOf(WidgetSpec.Small("54m", "7 day average")),
+                    points = listOf(41f, 58f, 37f, 64f, 52f, 71f, 72f)
+                ),
+            ),
+            card(
+                "plugin-lend", "Lending",
+                WidgetSpec.Rows(
+                    base("Lending", "money").copy(button = WidgetButton("add", WidgetTap(args = "add", label = "Lend"))),
+                    listOf(
+                        WidgetSpec.Row("Asha", "Lent 3 days ago", "€45"), WidgetSpec.Row("Tomas", "Lent 12 Nov", "€20"),
+                        WidgetSpec.Row("Iris", "Paid back €10", "€12.50"), WidgetSpec.Row("Mateo", "Lent 2 Oct", "€8"),
+                    ),
+                    lead = WidgetSpec.Lead("€85.50", label = "owed to you by 4 people"),
+                ),
+            ),
+            card(
+                "plugin-habits", "Today, 2 of 5",
+                WidgetSpec.Rows(
+                    base("Today, 2 of 5", "check"),
+                    listOf("Read" to "12 days", "Floss" to "3 days", "Walk" to "41 days", "Stretch" to "0 days", "Water" to "5 days")
+                        .mapIndexed { i, (name, streak) -> WidgetSpec.Row(name, trailing = streak, done = i < 2, tap = WidgetTap(args = "done $i")) },
+                ),
+            ),
+            card("plugin-forecast", "Tokyo", forecast),
+            card(
+                "plugin-books", "Books",
+                WidgetSpec.Progress(
+                    base("Books", "book", ColorRole.GOOD).copy(shape = WidgetShape.COOKIE9), value = 17f, max = 24f, text = "17/24",
+                    label = "2 books behind", style = "ring"
+                ),
+            ),
+            card(
+                "plugin-aqi", "Tokyo",
+                WidgetSpec.Progress(
+                    base("Tokyo", "wind", ColorRole.WARN), value = 118f, max = 300f, text = "118",
+                    label = "Unhealthy for sensitive groups", style = "gauge", unit = "US AQI", zones = airZones
+                ),
+            ),
+            card(
+                "plugin-notifiers", "Notifications today",
+                WidgetSpec.Progress(
+                    base("Notifications today", "bell", ColorRole.ACCENT), value = 0f, style = "rings", label = "148 today",
+                    items = listOf(
+                        WidgetSpec.Bar("Messages", 61f, 148f, "61+", ColorRole.ACCENT), WidgetSpec.Bar("Mail", 38f, 148f, "38+", ColorRole.INFO),
+                        WidgetSpec.Bar("Calendar", 22f, 148f, "22+", ColorRole.WARN), WidgetSpec.Bar("News", 11f, 148f, "11+", ColorRole.MUTED),
+                    ),
+                ),
+            ),
+            card(
+                "plugin-screen-time", "Screen time",
+                WidgetSpec.Chart(
+                    base("Screen time", "timer"), listOf(182f, 240f, 131f, 205f, 260f, 174f, 143f), style = "bars", min = 0f,
+                    value = "2h 23m", label = "Today", labels = listOf("Tue", "Today"), goal = WidgetSpec.ChartGoal(210f, "Limit")
+                ),
+            ),
+            card("plugin-habit", "Exercise", habit),
+            card(
+                "plugin-mood", "Mood",
+                WidgetSpec.Chart(
+                    base("Mood", "heart", ColorRole.TEXT), List(30) { if (it % 9 == 4) 0f else 2f + (it * 7 % 5) }, style = "dots", min = 1f, max = 6f,
+                    value = "Good", label = "Today, tap to change", labels = listOf("23 Nov", "Today"),
+                    zones = listOf(ColorRole.BAD, ColorRole.WARN, ColorRole.MUTED, ColorRole.TEXT, ColorRole.GOOD)
+                        .mapIndexed { i, role -> WidgetSpec.GaugeZone(i + 2f, role) },
+                ),
+            ),
+            card(
+                "plugin-countdown", "Goa trip",
+                WidgetSpec.Countdown(
+                    base("Goa trip", "calendar"), to = today.plusDays(37).atStartOfDay(zone).toEpochSecond(), from = now - 44 * 86_400,
+                    label = "to 28 January", style = "days", reached = "Today"
+                ),
+            ),
+            card(
+                "plugin-counter", "Water",
+                WidgetSpec.Counter(
+                    base("Water", "drop").copy(tap = WidgetTap(args = "set")), value = 5.0, min = 0.0, goal = 8.0, unit = "glasses"
+                ),
+                taps = true,
+            ),
+            card(
+                "plugin-coin-dice", "Coin and dice",
+                WidgetSpec.Buttons(
+                    base("Coin and dice", "casino"),
+                    listOf(
+                        WidgetSpec.Button("Heads", WidgetTap(args = "coin"), "toll", ColorRole.ACCENT),
+                        WidgetSpec.Button("Die: 4", WidgetTap(args = "die"), "casino", ColorRole.INFO),
+                    ),
+                ),
+            ),
+            card(
+                "plugin-cricket", "Live cricket",
+                WidgetSpec.Versus(
+                    base(icon = "cricket", color = ColorRole.GOOD),
+                    listOf(
+                        WidgetSpec.Side("India", mark = "I", value = 237f, text = "40 ov", score = "237/4"),
+                        WidgetSpec.Side("New Zealand", mark = "NZ", value = 63f, text = "50 ov", score = "299/8"),
+                    ),
+                    turn = 1, line = "India require 63 runs with 60 balls remaining", badge = "LIVE",
+                ),
+            ),
+            card(
+                "plugin-football", "Live football",
+                WidgetSpec.Versus(
+                    base(icon = "ball", color = ColorRole.GOOD),
+                    listOf(
+                        WidgetSpec.Side("Rivertown", mark = "RT", value = 58f, text = "58%", score = "2", lines = listOf("Novak 12'", "Silva 64'")),
+                        WidgetSpec.Side("Hillside", mark = "HS", value = 42f, text = "42%", score = "1", lines = listOf("Brandt 31'")),
+                    ),
+                    line = "Silva 64'", badge = "67'",
+                ),
+            ),
+            card(
+                "plugin-chess", "Live chess",
+                chess.copy(
+                    base = base(icon = "♞", color = ColorRole.GOOD),
+                    sides = chess.sides.map { it.copy(detail = null, score = "1½") },
+                    moving = false,
+                    badge = "LIVE",
+                ),
+            ),
+            card("plugin-sun", "Lisbon", sunByDay.copy(base = base("Lisbon", "sun", ColorRole.WARN))),
+            card(
+                "plugin-your-day", "Your day",
+                WidgetSpec.Deck(
+                    base("Your day", "today"),
+                    listOf(
+                        WidgetSpec.DeckCard("Lunch with Asha", "13:00 to 14:00", icon = "calendar"),
+                        WidgetSpec.DeckCard("Book the dentist", "Due today", icon = "check"),
+                        WidgetSpec.DeckCard("A comet you can see this week", "Night sky, 2h ago", icon = "feed", color = ColorRole.LINK),
+                    ).mapIndexed { i, card ->
+                        if (i == 0) card else card.copy(button = WidgetButton("check", WidgetTap(args = "done $i")))
+                    },
+                ),
+                taps = true,
+            ),
         )
     }
 

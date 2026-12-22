@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-28 Sat 00:44]
+// LAST_UPDATED: [2026-12-22 Tue 21:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -36,6 +37,7 @@ import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
@@ -63,6 +65,8 @@ private fun tintOf(bar: WidgetSpec.Bar, color: Color): Color = bar.color?.let { 
  *   first 3). A 4×2 has the rings at the start, and a row for each: its name, its value large and
  *   its scale ("of 8,000"). A 1-row card has the rings at the start and a short row for each
  *   beside them, as many as fit. A 1×1 is the rings alone.
+ * - A card much taller than wide ([isTall]) has a row for each ring under the rings, with its name
+ *   ([RingsUnder]).
  * - Bold writes the values in its narrow type, larger. Shape sets the rings in a cookie, and marks
  *   each value with a small shape where the others have a dot.
  * - Split: a tile for the rings, and a tile for their values; a 4×2 has a tile for each ring's row.
@@ -111,6 +115,21 @@ private fun PlainRings(
                         .weight(1f)
                         .fillMaxHeight(),
                     badge
+                )
+            }
+
+            box == WidgetSizes.Box.LARGE && isTall(boxWidth, boxHeight) -> Column(
+                Modifier.fillMaxSize(),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                val side = min(boxWidth, boxHeight * 0.6f)
+                if (badge != null) CenteredBadged(badge, color, Modifier.fillMaxWidth()) { rings(side) } else rings(side)
+                RingsUnder(
+                    spec, color, c, how,
+                    Modifier
+                        .padding(top = 8.dp)
+                        .weight(1f)
+                        .fillMaxWidth()
                 )
             }
 
@@ -255,6 +274,31 @@ private fun SplitRings(spec: WidgetSpec.Progress, box: WidgetSizes.Box, color: C
                 }
             }
 
+            isTall(boxWidth, boxHeight) -> Column(
+                Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(gap)
+            ) {
+                rings(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(min(boxWidth, boxHeight * 0.5f)), SplitCorners.inColumn(0, 2)
+                )
+                Tile(
+                    SplitCorners.inColumn(1, 2),
+                    c.tile,
+                    Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                ) {
+                    RingsUnder(
+                        spec, color, c, how,
+                        Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 10.dp, vertical = 8.dp)
+                    )
+                }
+            }
+
             else -> Column(
                 Modifier.fillMaxSize(),
                 verticalArrangement = Arrangement.spacedBy(gap)
@@ -390,13 +434,58 @@ private fun RingLegend(
     }
 }
 
+/**
+ * Under the rings of a card much taller than wide: a row for each ring, as many as fit ([RingList]).
+ * One cell wide, a row has the ring's name over its mark and value, so the name has the whole width; where the height doesn't hold all of them
+ * that way, it has the values without the names.
+ */
+@Composable
+private fun RingsUnder(
+    spec: WidgetSpec.Progress,
+    color: Color,
+    c: LookColors,
+    how: RingType,
+    modifier: Modifier = Modifier
+) {
+    val type = MaterialTheme.typography
+    BoxWithConstraints(modifier) {
+        if (maxWidth >= RING_ROW) return@BoxWithConstraints RingList(spec, color, c, how, Modifier.fillMaxSize())
+        val rowDp = linesDp(type.bodySmall, type.labelLargeEmphasized) + 4
+        if (maxHeight < (rowDp * spec.items.size).dp) {
+            return@BoxWithConstraints RingList(spec, color, c, how, Modifier.fillMaxSize(), names = false)
+        }
+        FitColumn(Modifier.fillMaxSize()) {
+            spec.items.forEachIndexed { i, bar ->
+                key(i) {
+                    val tint = tintOf(bar, color)
+                    Column(Modifier.fillMaxWidth()) {
+                        bar.label?.let { FittedLines(AnnotatedString(it), type.bodySmall, c.muted, maxLines = 1, least = 10.sp) }
+                        val value = bar.text ?: WidgetWords.percent(bar.value, bar.max)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            RingMark(i, tint, 7.dp, how)
+                            if (how.bold) BoldText(value, 16.sp, tint, Modifier.padding(start = 5.dp))
+                            else FittedLines(
+                                AnnotatedString(value), type.labelLargeEmphasized, c.content,
+                                Modifier.padding(start = 5.dp), maxLines = 1, least = 10.sp
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** From this width a ring's name and its value are on one line under the rings ([RingsUnder]). */
+private val RING_ROW = 110.dp
+
 /** A 2×2 has room under its rings for this many values. */
 private const val LEGEND = 3
 
 /**
  * Beside the rings of a 1-row card: a short row for each ring, as many as fit: a mark, its name and
  * its value (its text, or its percent). The card's [badge] is on the first row, after its name,
- * where the name leaves it room.
+ * where the name leaves it room. Without [names], a row is the mark and the value.
  */
 @Composable
 private fun RingList(
@@ -405,7 +494,8 @@ private fun RingList(
     c: LookColors,
     how: RingType,
     modifier: Modifier = Modifier,
-    badge: String? = null
+    badge: String? = null,
+    names: Boolean = true
 ) {
     val type = MaterialTheme.typography
     BoxWithConstraints(modifier) {
@@ -430,8 +520,10 @@ private fun RingList(
                                 modifier = it
                             )
                         }
-                        if (i == 0 && badge != null) BadgedLine(badge, color, place) { name(Modifier) }
-                        else name(place)
+                        if (names) {
+                            if (i == 0 && badge != null) BadgedLine(badge, color, place) { name(Modifier) }
+                            else name(place)
+                        }
                         val value = bar.text ?: WidgetWords.percent(bar.value, bar.max)
                         if (how.bold) BoldText(value, 16.sp, tint, Modifier.padding(start = 6.dp))
                         else Text(

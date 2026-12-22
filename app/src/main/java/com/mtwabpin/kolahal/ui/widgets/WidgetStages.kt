@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-28 Sat 00:44]
+// LAST_UPDATED: [2026-12-22 Tue 21:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -34,6 +35,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -79,6 +81,8 @@ private fun currentName(spec: WidgetSpec.Progress): String =
  * - Details, a line under each stage's name: where the names show under the marks and the card has
  *   a line for them, a 4×2 and larger in Plain, Tonal and Split ([StagesTrack]). Elsewhere a
  *   screen reader still says them.
+ * - A card much taller than wide ([isTall]) has the track upright, each stage's name and detail
+ *   beside its mark ([UprightStages]): Plain, Tonal, Split and Shape; Bold one cell wide.
  * - The card's badge ([shownBadge]) is at the end of the first line: the title's, or in Split the
  *   words' tile's; Shape has it after the current stage. It goes where the line has no room for it.
  */
@@ -90,11 +94,44 @@ internal fun StagesBody(
     color: Color
 ) {
     when {
-        look == WidgetLook.BOLD -> BoldStages(spec, box, color)
+        look == WidgetLook.BOLD -> NarrowOr(box, narrow = { TallStages(spec, color, look, narrowLines(maxHeight), maxWidth, narrow = true) }) {
+            BoldStages(spec, box, color)
+        }
         look == WidgetLook.SPLIT -> SplitStages(spec, box, color)
         look == WidgetLook.SHAPE && LocalCardShaped.current -> ShapedStages(spec, box, color)
         look == WidgetLook.SHAPE -> ShapeBesideStages(spec, box, color)
         else -> PlainStages(spec, box, color)
+    }
+}
+
+/**
+ * Stages in a card much taller than wide, in Plain, Tonal and Bold: the title, the current stage and
+ * the label at the top, and the upright track in the rest ([UprightStages]), [width] wide. [narrow]:
+ * one cell wide, with the current stage in smaller type.
+ */
+@Composable
+private fun TallStages(spec: WidgetSpec.Progress, color: Color, look: WidgetLook, lines: Int, width: Dp, narrow: Boolean) {
+    val type = MaterialTheme.typography
+    val c = lookColors(look, color)
+    val title = LocalUntitled.current
+    val mark = if (narrow) SMALL_MARK else 22.dp
+    NarrowStack(
+        plotLeast = uprightLeast(spec, width, mark),
+        plot = { UprightStages(spec, color, c, mark, Modifier.padding(top = UPRIGHT_TOP)) }
+    ) {
+        if (narrow) WrappedTitle(title, c.content)
+        else BadgedLine(shownBadge(spec, WidgetSizes.Box.LARGE), color) { SmallTitle(title, c.content) }
+        if (look == WidgetLook.BOLD) BoldText(currentName(spec), 56.sp, c.content)
+        else NarrowText(
+            AnnotatedString(currentName(spec)),
+            if (narrow) type.titleSmallEmphasized else type.headlineSmall.copy(fontWeight = FontWeight.Bold),
+            c.content,
+            2
+        )
+        spec.label?.let {
+            NarrowText(AnnotatedString(it), if (narrow) type.bodySmall else type.bodyMedium, if (look == WidgetLook.BOLD) c.content else c.muted, lines)
+        }
+        if (narrow) StackBadge(shownBadge(spec, WidgetSizes.Box.LARGE), color)
     }
 }
 
@@ -107,7 +144,13 @@ private fun PlainStages(spec: WidgetSpec.Progress, box: WidgetSizes.Box, color: 
     val badge = shownBadge(spec, box)
     // On Tonal's card of the card's color, the current stage is in the text color.
     val strong = if (LocalWidgetLook.current == WidgetLook.TONAL) c.content else color
+    val look = LocalWidgetLook.current
+    val page = LocalOnPage.current
     BoxWithConstraints(Modifier.fillMaxSize()) {
+        if (box == WidgetSizes.Box.LARGE && !page && isTall(maxWidth, maxHeight)) {
+            val narrow = NarrowCard.isNarrow(maxWidth, maxHeight)
+            return@BoxWithConstraints TallStages(spec, color, look, if (narrow) narrowLines(maxHeight) else 2, maxWidth, narrow)
+        }
         val named = maxWidth / spec.stages.size >= NAMED_STAGE
         when (box) {
             WidgetSizes.Box.WIDE -> Column(Modifier.fillMaxSize()) {
@@ -395,16 +438,48 @@ private fun SplitStages(spec: WidgetSpec.Progress, box: WidgetSizes.Box, color: 
             }
         }
 
-        WidgetSizes.Box.LARGE -> Column(
-            Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(gap)
-        ) {
-            words(
-                Modifier
-                    .weight(1f)
-                    .fillMaxWidth(), SplitCorners.inColumn(0, 2)
-            )
-            marks(Modifier.fillMaxWidth(), SplitCorners.inColumn(1, 2))
+        WidgetSizes.Box.LARGE -> BoxWithConstraints(Modifier.fillMaxSize()) {
+            val tall = isTall(maxWidth, maxHeight)
+            val narrow = NarrowCard.isNarrow(maxWidth, maxHeight)
+            val lines = if (narrow) narrowLines(maxHeight) else 2
+            Column(
+                Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(gap)
+            ) {
+                if (!tall) {
+                    words(
+                        Modifier
+                            .weight(1f)
+                            .fillMaxWidth(), SplitCorners.inColumn(0, 2)
+                    )
+                    marks(Modifier.fillMaxWidth(), SplitCorners.inColumn(1, 2))
+                    return@Column
+                }
+                val low = narrow && !narrowLong(this@BoxWithConstraints.maxHeight)
+                val inside = Modifier.padding(horizontal = if (narrow) 10.dp else 14.dp, vertical = if (low) 8.dp else 10.dp)
+                Tile(
+                    SplitCorners.inColumn(0, 2),
+                    c.tile,
+                    Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                ) {
+                    NarrowStack(inside) {
+                        if (narrow) WrappedTitle(title, c.content)
+                        else BadgedLine(badge, color) { SmallTitle(title, c.content) }
+                        NarrowText(AnnotatedString(name), type.titleSmallEmphasized, color, 2)
+                        spec.label?.let { NarrowText(AnnotatedString(it), type.bodySmall, c.muted, lines) }
+                        if (narrow) StackBadge(badge, color)
+                    }
+                }
+                Tile(
+                    SplitCorners.inColumn(1, 2),
+                    c.tile,
+                    Modifier
+                        .weight(if (low) 1.8f else 1.6f)
+                        .fillMaxWidth()
+                ) { UprightStages(spec, color, c, if (narrow) SMALL_MARK else 22.dp, inside) }
+            }
         }
     }
 }
@@ -453,24 +528,40 @@ private fun ShapedStages(spec: WidgetSpec.Progress, box: WidgetSizes.Box, color:
 /**
  * Shape's stages in a wide card: a cookie (or the shape chosen for the card, [cardShape]) with "3/4"
  * at the start, and beside it the current stage, the label and the marks. The card's badge is at the
- * end of the current stage's line, where it leaves the room.
+ * end of the current stage's line, where it leaves the room. A card much taller than wide has the words and an
+ * upright track under the shape ([UprightStages]).
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ShapeBesideStages(spec: WidgetSpec.Progress, box: WidgetSizes.Box, color: Color) {
     val type = MaterialTheme.typography
     val c = lookColors(WidgetLook.SHAPE, color)
-    BesideShape(
+    val count: @Composable BoxScope.(Dp) -> Unit = { side ->
+        BigText(
+            "${spec.stage}/${spec.stages.size}",
+            shapeValueStyle(side, 0.3f),
+            Modifier.padding(horizontal = side / 6),
+            color = c.content
+        )
+    }
+    NarrowOr(box, tall = true, narrow = {
+        val lines = narrowLines(maxHeight)
+        val mark = if (NarrowCard.isNarrow(maxWidth, maxHeight)) SMALL_MARK else 22.dp
+        // Two rows have no height for the track under the words: the shape says "3/4".
+        val track: (@Composable () -> Unit)? =
+            if (narrowLong(maxHeight)) ({ UprightStages(spec, color, c, mark, Modifier.padding(top = UPRIGHT_TOP)) }) else null
+        val least = uprightLeast(spec, maxWidth, mark)
+        BesideShape(cardShape(), c.shapeFill, tall = true, inShape = count) {
+            NarrowStack(plotLeast = least, plot = track) {
+                NarrowText(AnnotatedString(currentName(spec)), type.titleSmallEmphasized, c.content, 2)
+                spec.label?.let { NarrowText(AnnotatedString(it), type.bodySmall, c.muted, lines) }
+                StackBadge(shownBadge(spec, box), color)
+            }
+        }
+    }) { BesideShape(
         cardShape(),
         c.shapeFill,
-        inShape = { side ->
-            BigText(
-                "${spec.stage}/${spec.stages.size}",
-                shapeValueStyle(side, 0.3f),
-                Modifier.padding(horizontal = side / 6),
-                color = c.content
-            )
-        },
+        inShape = count,
         beside = {
             BadgedLine(shownBadge(spec, box), color) {
                 Text(
@@ -492,7 +583,177 @@ private fun ShapeBesideStages(spec: WidgetSpec.Progress, box: WidgetSizes.Box, c
             }
             StagesTrack(spec, color, c, 14.dp, names = false, modifier = Modifier.padding(top = 4.dp))
         }
-    )
+    ) }
+}
+
+/** The mark of an upright track one cell wide. A wider card's is 22 dp. */
+private val SMALL_MARK = 12.dp
+
+/** The room between an upright track's marks, [mark] across, and the words beside them. */
+private fun wordsAfter(mark: Dp): Dp = mark + if (mark <= SMALL_MARK) 2.dp else 6.dp
+
+/** The type of a stage's words on an upright track: no room between the letters, so more names fit one cell. */
+@Composable
+private fun uprightStyle(current: Boolean): TextStyle {
+    val type = MaterialTheme.typography
+    return (if (current) type.labelMediumEmphasized else type.labelMedium).copy(letterSpacing = 0.sp)
+}
+
+/** How tall [text] is beside an upright track's marks, [widthDp] wide, on [lines] at most, in dp. */
+@Composable
+private fun uprightDp(text: String, style: TextStyle, widthDp: Int, lines: Int): Int =
+    textDp(AnnotatedString(text), fitWords(text, style, widthDp.toFloat()), widthDp, lines)
+
+/** The most lines of a stage's name on an upright track. */
+private const val NAME_LINES = 3
+
+/** The height each stage needs on an upright track [width] wide for its whole name, in dp ([UprightStages]). */
+@Composable
+private fun uprightNames(spec: WidgetSpec.Progress, width: Dp, mark: Dp): List<Int> {
+    val at = spec.stage.coerceIn(1, spec.stages.size) - 1
+    val room = (width - wordsAfter(mark)).value.toInt().coerceAtLeast(1)
+    return spec.stages.mapIndexed { i, name -> maxOf(uprightDp(name, uprightStyle(i == at), room, NAME_LINES), mark.value.toInt()) }
+}
+
+/** The least height of an upright track with every name whole, and [UPRIGHT_TOP] over it. */
+@Composable
+private fun uprightLeast(spec: WidgetSpec.Progress, width: Dp, mark: Dp): Dp = uprightNames(spec, width, mark).sum().dp + UPRIGHT_TOP
+
+/** The room over an upright track that is under the card's words. */
+private val UPRIGHT_TOP = 6.dp
+
+/**
+ * The stages on an upright line from the top, in the height it is given: a mark for each, at most
+ * [mark] across, with the lines of [StagesTrack] between them, and beside each mark the stage's whole
+ * name, the current one in bold, over its detail on up to two lines ([ProgressStyles.upright] says
+ * which have room). The line to the next stage is filled as far as `value` of `max` says. Nothing
+ * where the current stage's name has no room. It is no item for a screen reader, as [StagesTrack].
+ */
+@Composable
+private fun UprightStages(spec: WidgetSpec.Progress, color: Color, c: LookColors, mark: Dp, modifier: Modifier = Modifier) {
+    val at = spec.stage.coerceIn(1, spec.stages.size) - 1
+    val track = color.copy(alpha = 0.24f)
+    val quiet = uprightStyle(current = false)
+    val lineRoom = linesDp(quiet).dp
+    BoxWithConstraints(
+        modifier
+            .fillMaxWidth()
+            .clearAndSetSemantics {}
+    ) {
+        val textFrom = wordsAfter(mark)
+        val textWidth = (maxWidth - textFrom).coerceAtLeast(1.dp)
+        val names = uprightNames(spec, maxWidth, mark)
+        val details = spec.stages.indices.map { i ->
+            ProgressStyles.stageDetail(spec, i)?.let { uprightDp(it, quiet, textWidth.value.toInt().coerceAtLeast(1), 2) } ?: 0
+        }
+        val shown = ProgressStyles.upright(names, details, maxHeight.value, at) ?: return@BoxWithConstraints
+        val rows = shown.heights.size
+        val spare = min((maxHeight - shown.heights.sum().dp) / rows, 16.dp).coerceAtLeast(0.dp)
+        // Where each row starts, and at the end where the last one ends.
+        val tops = shown.heights.runningFold(0.dp) { y, height -> y + height.dp + spare }
+        // A mark is level with the first line of its words.
+        val middle = maxOf(mark, lineRoom) / 2
+        val line = (mark / 7.5f).coerceAtLeast(2.dp)
+        fun sizeOf(i: Int): Dp = when {
+            i < at -> mark * 0.75f
+            i == at -> mark
+            else -> mark * 0.6f
+        }
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(tops.last())
+        ) {
+            for (row in 0 until rows) {
+                val i = shown.from + row
+                key(i) {
+                    val size = sizeOf(i)
+                    if (row < rows - 1) {
+                        val from = tops[row] + middle + size / 2 + 2.dp
+                        val to = tops[row + 1] + middle - sizeOf(i + 1) / 2 - 2.dp
+                        if (to > from) Box(
+                            Modifier
+                                .offset(x = (mark - line) / 2, y = from)
+                                .size(line, to - from)
+                                .clip(CircleShape)
+                                .background(if (i < at) color else track)
+                        ) {
+                            // A little of the way is always filled: it says the thing is on its way.
+                            if (i == at) Box(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .fillMaxHeight(maxOf(ProgressStyles.along(spec), 0.2f))
+                                    .clip(CircleShape)
+                                    .background(color)
+                            )
+                        }
+                    }
+                    StageMark(
+                        i, at, size, (mark / 10).coerceAtLeast(2.dp), color, track, c.onAccent, c.onAccent,
+                        Modifier
+                            .offset(x = (mark - size) / 2, y = tops[row] + middle - size / 2)
+                            .size(size)
+                    )
+                    Column(
+                        Modifier
+                            .offset(x = textFrom, y = tops[row] + middle - lineRoom / 2)
+                            .width(textWidth)
+                    ) {
+                        NarrowText(AnnotatedString(spec.stages[i]), uprightStyle(i == at), if (i == at) c.content else c.muted, NAME_LINES)
+                        val told = shown.details == ProgressStyles.UprightDetails.ALL ||
+                                shown.details == ProgressStyles.UprightDetails.CURRENT && i == at
+                        if (told) ProgressStyles.stageDetail(spec, i)?.let { NarrowText(AnnotatedString(it), quiet, c.muted, 2) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The mark of stage [index] where the current one is [at], [size] across: a tick on a dot in [color]
+ * for one done, a cookie with a dot of [behind] for the current one, and a ring [ring] thick in
+ * [track] for one to come.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun StageMark(
+    index: Int,
+    at: Int,
+    size: Dp,
+    ring: Dp,
+    color: Color,
+    track: Color,
+    tick: Color,
+    behind: Color,
+    modifier: Modifier
+) {
+    when {
+        index < at -> Box(
+            modifier
+                .clip(CircleShape)
+                .background(color),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                painterResource(R.drawable.ic_check),
+                contentDescription = null,
+                tint = tick,
+                modifier = Modifier.padding(size * 0.16f)
+            )
+        }
+
+        index == at -> ShapedBox(MaterialShapes.Cookie9Sided, color, size, modifier) {
+            Box(
+                Modifier
+                    .size(size / 3)
+                    .clip(CircleShape)
+                    .background(behind)
+            )
+        }
+
+        else -> Box(modifier.border(width = ring, color = track, shape = CircleShape))
+    }
 }
 
 /**
@@ -509,7 +770,6 @@ private fun ShapeBesideStages(spec: WidgetSpec.Progress, box: WidgetSizes.Box, c
  * - The cookie is [mark] across, or less when the height given is less; never under 10 dp.
  * It is no item for a screen reader: the card's description says the stages.
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun StagesTrack(
     spec: WidgetSpec.Progress,
@@ -591,38 +851,7 @@ private fun StagesTrack(
                         val place = Modifier
                             .offset(x = share * (i + 0.5f) - size / 2, y = (side - size) / 2)
                             .size(size)
-                        when {
-                            i < at -> Box(
-                                place
-                                    .clip(CircleShape)
-                                    .background(color),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    painterResource(R.drawable.ic_check),
-                                    contentDescription = null,
-                                    tint = c.onAccent,
-                                    modifier = Modifier.padding(size * 0.16f)
-                                )
-                            }
-
-                            i == at -> ShapedBox(MaterialShapes.Cookie9Sided, color, size, place) {
-                                Box(
-                                    Modifier
-                                        .size(size / 3)
-                                        .clip(CircleShape)
-                                        .background(behind)
-                                )
-                            }
-
-                            else -> Box(
-                                place.border(
-                                    width = (side / 10).coerceAtLeast(2.dp),
-                                    color = track,
-                                    shape = CircleShape
-                                )
-                            )
-                        }
+                        StageMark(i, at, size, (side / 10).coerceAtLeast(2.dp), color, track, c.onAccent, behind, place)
                     }
                 }
             }

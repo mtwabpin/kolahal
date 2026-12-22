@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 17:58]
+// LAST_UPDATED: [2026-12-22 Tue 21:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -43,6 +43,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.window.Dialog
@@ -70,6 +71,7 @@ private val CodePicture.said: String get() = if (isBars) "Barcode" else "QR code
  * `code`: a QR code or a barcode, black on white in every theme, as scanners need it.
  * - A small card has the code alone. A wide or a large one has its title and its label where there is
  *   room beside or under the code. A large barcode without a label has its value under it.
+ *   In a tall, narrow card a barcode runs down the card, so its bars are wide enough to scan.
  * - A tap on the code shows it full screen and bright ([FullCode]), in place of the card's own tap. A
  *   preview takes no taps, so there it does nothing.
  * - The parser refuses a value that makes no code. Should one come all the same, the card shows it as text.
@@ -111,6 +113,16 @@ internal fun CodeBody(spec: WidgetSpec.Code, box: WidgetSizes.Box) {
                 CodePanel(picture, if (words) Modifier.width(w * 0.66f).height(h) else Modifier.fillMaxSize())
             }
 
+            picture.isBars && box == WidgetSizes.Box.LARGE && NarrowCard.isNarrow(w, h) -> NarrowParts(gap = 6.dp) {
+                val ink = MaterialTheme.colorScheme.onSurface
+                title?.let { StackWords(cardText(it), MaterialTheme.typography.titleSmall, ink, rank = 2) }
+                CodePanel(picture, Modifier.narrowPart(0, 84.dp, fills = true).fillMaxWidth(), upright = true)
+                StackWords(
+                    cardText(label ?: spec.value), MaterialTheme.typography.labelMedium, ink,
+                    rank = 1, centered = true, modifier = Modifier.fillMaxWidth(), keeps = 2,
+                )
+            }
+
             picture.isBars -> Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)) {
                 if (spec.base.icon != null || title != null) CodeWords(spec.base.icon, title, null, Modifier.fillMaxWidth())
                 CodePanel(picture, Modifier.fillMaxWidth().weight(1f, fill = false).height(120.dp))
@@ -134,21 +146,23 @@ internal fun CodeBody(spec: WidgetSpec.Code, box: WidgetSizes.Box) {
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
             ) {
-                // The words take their line first, at any font size; the code is as large as the rest allows.
+                // The words take their lines first, at any font size; the code is as large as the rest allows.
+                // A tall card has room for three lines.
+                val lines = if (box == WidgetSizes.Box.LARGE && isTall(w, h) && !LocalOnPage.current) 3 else 1
                 CodePanel(picture, Modifier.weight(1f, fill = false).aspectRatio(1f))
-                (label ?: title)?.let { CodeLabel(it) }
+                (label ?: title)?.let { CodeLabel(it, lines, w) }
             }
         }
     }
     if (full) FullCode(picture, title ?: spec.base.title, label ?: spec.value.takeIf { picture.isBars }) { full = false }
 }
 
-/** The one line under a code. */
+/** The words under a code, on one line, or on up to [lines] of them in a card [width] wide. */
 @Composable
-private fun CodeLabel(text: String) = Text(
+private fun CodeLabel(text: String, lines: Int = 1, width: Dp = 0.dp) = Text(
     cardText(text),
-    style = MaterialTheme.typography.titleSmall,
-    maxLines = 1,
+    style = if (lines > 1) fitWords(text, MaterialTheme.typography.titleSmall, width.value) else MaterialTheme.typography.titleSmall,
+    maxLines = lines,
     overflow = TextOverflow.Ellipsis,
     textAlign = TextAlign.Center,
     modifier = Modifier.fillMaxWidth(),
@@ -170,21 +184,27 @@ private fun CodeWords(icon: String?, title: String?, label: String?, modifier: M
     }
 }
 
-/** [picture] in the middle of a white panel. Each module is a whole number of pixels, so every edge is sharp. */
+/**
+ * [picture] in the middle of a white panel. Each module is a whole number of pixels, so every edge is sharp.
+ * With [upright] a barcode runs from the top to the bottom.
+ */
 @Composable
-private fun CodePanel(picture: CodePicture, modifier: Modifier) {
+private fun CodePanel(picture: CodePicture, modifier: Modifier, upright: Boolean = false) {
     Canvas(
         modifier
             .clip(RoundedCornerShape(12.dp))
             .background(Color.White)
     ) {
         val across = picture.width + picture.quiet * 2
-        val raw = if (picture.isBars) size.width / across else minOf(size.width, size.height) / across
+        // How long the barcode's room is and how high its bars are. Upright, the barcode lies on its side.
+        val long = if (upright) size.height else size.width
+        val high = if (upright) size.width else size.height
+        val raw = if (picture.isBars) long / across else minOf(size.width, size.height) / across
         val cell = if (raw >= 1f) floor(raw) else raw
-        val left = floor((size.width - cell * picture.width) / 2)
-        val edge = if (picture.isBars) minOf(8.dp.toPx(), size.height / 6) else 0f
+        val left = floor((long - cell * picture.width) / 2)
+        val edge = if (picture.isBars) minOf(8.dp.toPx(), high / 6) else 0f
         val top = if (picture.isBars) edge else floor((size.height - cell * picture.rows.size) / 2)
-        val tall = if (picture.isBars) size.height - edge * 2 else cell
+        val tall = if (picture.isBars) high - edge * 2 else cell
         picture.rows.forEachIndexed { y, row ->
             // Dark modules side by side are one rectangle: no hairline between them.
             var x = 0
@@ -195,7 +215,11 @@ private fun CodePanel(picture: CodePicture, modifier: Modifier) {
                 }
                 val from = x
                 while (x < row.size && row[x]) x++
-                drawRect(Color.Black, Offset(left + from * cell, top + y * cell), Size((x - from) * cell, tall))
+                val along = left + from * cell
+                val down = top + y * cell
+                val wide = (x - from) * cell
+                if (upright) drawRect(Color.Black, Offset(down, along), Size(tall, wide))
+                else drawRect(Color.Black, Offset(along, down), Size(wide, tall))
             }
         }
     }

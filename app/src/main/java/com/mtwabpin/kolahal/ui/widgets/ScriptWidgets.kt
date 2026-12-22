@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 17:58]
+// LAST_UPDATED: [2026-12-22 Tue 21:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -103,13 +103,13 @@ import com.mtwabpin.kolahal.widgets.WidgetSpecs
 import com.mtwabpin.kolahal.widgets.WidgetState
 import com.mtwabpin.kolahal.widgets.WidgetStates
 import com.mtwabpin.kolahal.widgets.WidgetTap
+import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
-import java.time.ZoneId
 
 /**
  * True while the widgets page is the page in view: home's pager has settled on it. Home keeps the
@@ -761,7 +761,7 @@ private fun CardLayout(
  * A large card's last line: the script's note ([WidgetBase.note], "Done today", in the card's
  * color), then the content's age or "Failed 10:42" ([FooterLine]) in [muted]. Nothing without either.
  * With the [script] footer ([WidgetBase.footer]) the line is a [FooterRow]: the note, the footer,
- * and the age at the line's end.
+ * and the age at the line's end. In a narrow card ([NarrowCard]) the note takes a second line.
  */
 @Composable
 private fun FootLine(base: WidgetBase?, footer: WidgetWords.Footer?, muted: Color, script: String? = null) {
@@ -780,6 +780,13 @@ private fun FootLine(base: WidgetBase?, footer: WidgetWords.Footer?, muted: Colo
         return
     }
     if (note == null && footer == null) return
+    if (LocalOnPage.current) return NoteAndAge(base, note, footer, muted, 1)
+    BoxWithConstraints { NoteAndAge(base, note, footer, muted, if (NarrowCard.isNarrow(maxWidth, maxHeight)) 2 else 1) }
+}
+
+/** The script's [note] on up to [lines] lines, and the age at the line's end ([FootLine]). */
+@Composable
+private fun NoteAndAge(base: WidgetBase?, note: String?, footer: WidgetWords.Footer?, muted: Color, lines: Int) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -791,7 +798,7 @@ private fun FootLine(base: WidgetBase?, footer: WidgetWords.Footer?, muted: Colo
                 note,
                 style = MaterialTheme.typography.labelMedium,
                 color = roleColor(base),
-                maxLines = 1,
+                maxLines = lines,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false)
             )
@@ -876,6 +883,7 @@ private fun UntitledLayout(
  * shows. Without the picture the body says its `alt` text, and the chip stays.
  * A large card's chip has the [script] footer ([WidgetBase.footer]) between the title and the age,
  * cut first ([FooterRow]); a wide card's chip has no room for it. With none of these there is no chip.
+ * In a tall, narrow card the caption and the title take more lines, and the age is under them.
  */
 @Composable
 private fun BleedImageCard(
@@ -889,7 +897,8 @@ private fun BleedImageCard(
     val scheme = MaterialTheme.colorScheme
     val caption = spec.caption.takeIf { box == WidgetSizes.Box.LARGE }
     val chipFooter = script?.takeIf { box == WidgetSizes.Box.LARGE }
-    Box(Modifier.fillMaxSize()) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val narrow = NarrowCard.isNarrow(maxWidth, maxHeight)
         ImageBody(spec, box, bleed = true)
         if (caption != null || title != null || chipFooter != null || footer != null) Column(
             Modifier
@@ -901,7 +910,8 @@ private fun BleedImageCard(
                 .padding(horizontal = 12.dp, vertical = 6.dp),
         ) {
             caption?.let {
-                Text(
+                if (narrow) NarrowText(cardText(it), type.labelLargeEmphasized, scheme.onSurface, if (narrowLong(this@BoxWithConstraints.maxHeight)) 3 else 2)
+                else Text(
                     cardText(it),
                     style = type.labelLargeEmphasized,
                     color = scheme.onSurface,
@@ -912,6 +922,9 @@ private fun BleedImageCard(
             if (chipFooter != null) {
                 val lead = title?.let { FootLead(AnnotatedString(it), type.labelSmall, scheme.onSurfaceVariant) }
                 FooterRow(lead, chipFooter, footer, scheme.onSurfaceVariant, end = false)
+            } else if (narrow) {
+                if (title != null) NarrowText(AnnotatedString(title), type.labelSmall, scheme.onSurfaceVariant, 2)
+                if (footer != null) FooterLine(footer)
             } else Row(verticalAlignment = Alignment.CenterVertically) {
                 if (title != null) Text(
                     title,

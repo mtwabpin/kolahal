@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 17:58]
+// LAST_UPDATED: [2026-12-22 Tue 21:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -58,6 +58,7 @@ import java.time.ZoneId
  *   leaves it out.
  * - With no label the card's name is the label. With one, a large card has the name small over the
  *   number ([NameOverLabel]).
+ * - A tall, narrow card has the unit under the number, in every look ([NarrowCountdown]).
  * - One that counts up ([WidgetSpec.Countdown.up]) has the time that has passed ([CountUp]) and no
  *   bar. Plain and Tonal lay it out their own way ([CountUpBody]); the other looks draw it as they
  *   draw a wait without a start, with the day it began as the moment.
@@ -90,9 +91,7 @@ internal fun CountdownBody(spec: WidgetSpec.Countdown, box: WidgetSizes.Box) {
     EverySecond(ticks) { now.longValue = it / 1000 }
     val small = box == WidgetSizes.Box.SMALL
     val large = box == WidgetSizes.Box.LARGE
-    val type = MaterialTheme.typography
     val look = LocalWidgetLook.current
-    val muted = lookColors(look).muted
     // Shape draws the wait as a ring around a small card too.
     val barless = small && look != WidgetLook.SHAPE
     val bar by remember(barless, spec.from, spec.to) {
@@ -122,10 +121,29 @@ internal fun CountdownBody(spec: WidgetSpec.Countdown, box: WidgetSizes.Box) {
         CountdownLook(spec, box, look, count, bar, ends?.second, ends.takeIf { from != null }, now)
         return
     }
+    NarrowOr(
+        box,
+        narrow = { NarrowCountdown(spec, count, bar, moment = null, ends = ends) }
+    ) { PlainCountdown(spec, box, count, bar, ends) }
+}
+
+/** Plain and Tonal's countdown ([CountdownBody]), with the start and the moment under its bar in [ends]. */
+@Composable
+private fun PlainCountdown(
+    spec: WidgetSpec.Countdown,
+    box: WidgetSizes.Box,
+    count: State<WidgetWords.Count>,
+    bar: Float?,
+    ends: Pair<String, String>?
+) {
     if (spec.up) {
         CountUpBody(spec, box, count)
         return
     }
+    val small = box == WidgetSizes.Box.SMALL
+    val large = box == WidgetSizes.Box.LARGE
+    val type = MaterialTheme.typography
+    val muted = lookColors().muted
     Column(
         Modifier.fillMaxSize(),
         verticalArrangement = if (large) Arrangement.Top else Arrangement.Center,

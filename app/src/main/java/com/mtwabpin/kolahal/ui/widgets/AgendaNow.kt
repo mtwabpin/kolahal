@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:53]
+// LAST_UPDATED: [2026-12-22 Tue 21:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -78,6 +79,8 @@ private val DOT_COLUMN = 16.dp
  *   time in a chip and its length at the end, and the free time between two events said on a line
  *   of its own ("free · 1h 30m"). Later days follow under their headings, as many lines as fit,
  *   then "+3 more".
+ * - A large card one cell wide ([NarrowCard]): the same lines, with an event's title over its time, and
+ *   without its length.
  * - It moves with the minute's tick ([AgendaBody] reads it): the bar fills, the free time shrinks,
  *   an event that ends leaves. All-day events are never on now.
  * - Each event keeps its tap. A screen reader hears the agenda's events ([WidgetWords.description])
@@ -104,7 +107,10 @@ internal fun NowAgenda(
         val width = maxWidth
         val heightDp = maxHeight.value.toInt()
         when {
-            box == WidgetSizes.Box.LARGE -> NowDay(spec, now, zone, clock24, locale, heightDp, c, onTap)
+            box == WidgetSizes.Box.LARGE -> NowDay(
+                spec, now, zone, clock24, locale, heightDp, c, onTap,
+                form = listForm(width, maxHeight, LocalOnPage.current), widthDp = width.value
+            )
             box == WidgetSizes.Box.WIDE && width >= NOW_SIDE -> NowRow(moment, c, onTap)
             else -> Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
                 FirstPlace(moment, c, onTap, Modifier.fillMaxWidth())
@@ -262,7 +268,8 @@ private fun FreeChip(seconds: Long, c: LookColors, modifier: Modifier) {
 /**
  * A large card: the day's heading with today's free time at its end, then the events with the
  * free time between them ([AgendaFree.day]), and later days under their headings, as many lines
- * as fit in [heightDp], then "+3 more".
+ * as fit in [heightDp], then "+3 more". In a narrow card ([form]) each has its words under each other. In
+ * a tall one two cells wide a title is smaller, and takes two lines where every line still fits.
  */
 @Composable
 private fun NowDay(
@@ -273,21 +280,33 @@ private fun NowDay(
     locale: java.util.Locale,
     heightDp: Int,
     c: LookColors,
-    onTap: ((WidgetTap) -> Unit)?
+    onTap: ((WidgetTap) -> Unit)?,
+    form: ListForm? = null,
+    widthDp: Float = 0f,
 ) {
     val type = MaterialTheme.typography
+    val narrow = form == ListForm.NARROW
+    val tall = form == ListForm.TALL
     val lines = remember(spec, now, zone, clock24, locale) { AgendaFree.day(spec, now, zone, clock24, locale) }
     val freeToday = remember(lines) { AgendaFree.freeToday(lines) }
     // Rows grow with the font size ([WidgetWords.textRowDp]). The card's heading is as tall as its
     // line needs, no more: at 28 dp a 4x2 card, about 163 dp inside, missed the day's third event by 1 dp.
-    val firstHeadDp = WidgetWords.textRowDp(NOW_HEAD_DP, linesDp(type.titleSmall))
-    val headDp = WidgetWords.textRowDp(NOW_HEAD_DP, linesDp(type.labelMedium))
+    val firstHeadDp = if (narrow) {
+        linesDp(type.titleSmall, type.bodySmall, type.bodySmall) + 8 + if (freeToday > 0) linesDp(type.labelMedium) else 0
+    } else WidgetWords.textRowDp(NOW_HEAD_DP, linesDp(type.titleSmall))
+    val headDp = if (narrow) linesDp(type.labelMedium, type.labelMedium) + 8 else WidgetWords.textRowDp(NOW_HEAD_DP, linesDp(type.labelMedium))
     val taps = spec.events.any { it.tap != null || it.menu.isNotEmpty() }
-    val eventDp = WidgetWords.textRowDp(if (taps) TAP_ROW_DP else NOW_EVENT_DP, linesDp(type.bodyLarge))
-    val freeDp = WidgetWords.textRowDp(NOW_FREE_DP, linesDp(type.labelMedium))
+    // A narrow card's event has two lines for its title and one for its time, and free time has two.
+    val oneDp = if (narrow) linesDp(type.bodyMedium, type.bodyMedium, type.labelLarge) + 8
+    else WidgetWords.textRowDp(if (taps) TAP_ROW_DP else NOW_EVENT_DP, linesDp(type.bodyLarge))
+    val freeDp = if (narrow) linesDp(type.labelMedium, type.labelMedium) + 8 else WidgetWords.textRowDp(NOW_FREE_DP, linesDp(type.labelMedium))
     val moreDp = WidgetWords.textRowDp(NOW_MORE_DP, linesDp(type.labelMedium))
     // With a larger font the first heading can be taller: it counts as a heading and the room it has over the others.
-    val shown = AgendaFree.shown(lines, heightDp - (firstHeadDp - headDp), headDp, eventDp, freeDp, moreDp)
+    fun fit(dp: Int) = AgendaFree.shown(lines, heightDp - (firstHeadDp - headDp), headDp, dp, freeDp, moreDp)
+    val twoDp = maxOf(oneDp, linesDp(type.bodyMedium, type.bodyMedium) + 6)
+    val roomy = tall && fit(twoDp) == lines.size
+    val eventDp = if (roomy) twoDp else oneDp
+    val shown = fit(eventDp)
     val left = lines.count { it is AgendaFree.Line.Event } - lines.take(shown).count { it is AgendaFree.Line.Event }
     // The time chips are as wide as the longest time in this form, so the titles line up.
     val chipWidth = if (clock24) 52.dp else 72.dp
@@ -295,7 +314,17 @@ private fun NowDay(
         lines.take(shown).forEachIndexed { i, line ->
             key(i) {
                 when (line) {
-                    is AgendaFree.Line.Head -> if (i == 0) Row(
+                    is AgendaFree.Line.Head -> if (i == 0 && narrow) Column(Modifier.fillMaxWidth().height(firstHeadDp.dp)) {
+                        Text(line.label, style = type.titleSmallEmphasized, color = c.content, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(line.date, style = type.bodySmall, color = c.muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        if (freeToday > 0) Text(
+                            "${AgendaFree.span(freeToday)} free",
+                            style = type.labelMedium,
+                            color = c.muted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    } else if (i == 0) Row(
                         Modifier
                             .fillMaxWidth()
                             .height(firstHeadDp.dp),
@@ -326,15 +355,27 @@ private fun NowDay(
                         "${line.label} · ${line.date}",
                         style = type.labelMediumEmphasized,
                         color = c.muted,
-                        maxLines = 1,
+                        maxLines = if (narrow) 2 else 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier
                             .height(headDp.dp)
                             .wrapContentHeight(Alignment.Bottom)
                     )
 
-                    is AgendaFree.Line.Event -> DayEvent(line, eventDp.dp, chipWidth, c, onTap)
-                    is AgendaFree.Line.Free -> FreeLine(line.seconds, freeDp.dp, c)
+                    is AgendaFree.Line.Event -> if (narrow) NarrowDayEvent(line, eventDp.dp, c, widthDp, onTap)
+                    else DayEvent(line, eventDp.dp, chipWidth, c, onTap, if (tall) type.bodyMedium else type.bodyLarge, if (roomy) 2 else 1)
+
+                    is AgendaFree.Line.Free -> if (narrow) Text(
+                        "free\n${AgendaFree.span(line.seconds)}",
+                        style = type.labelMedium.copy(fontWeight = FontWeight.Medium),
+                        color = c.accent,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(freeDp.dp)
+                            .wrapContentHeight()
+                    ) else FreeLine(line.seconds, freeDp.dp, c)
                 }
             }
         }
@@ -350,9 +391,43 @@ private fun NowDay(
     }
 }
 
+/** One event of the day in a narrow card: its title on up to two lines over its color's dot and its time. */
+@Composable
+private fun NarrowDayEvent(line: AgendaFree.Line.Event, height: Dp, c: LookColors, widthDp: Float, onTap: ((WidgetTap) -> Unit)?) {
+    val type = MaterialTheme.typography
+    val event = line.line.event
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .height(height)
+            .clip(RoundedCornerShape(8.dp))
+            .eventPress(event, onTap),
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text(
+            event.title,
+            style = fitWords(event.title, type.bodyMedium.copy(fontWeight = FontWeight.Medium), widthDp),
+            color = c.content,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            event.color?.let { RowDot(colorOf(it), Modifier.padding(end = 6.dp)) }
+            Text(
+                line.line.time,
+                style = type.labelLarge.asValue(),
+                color = if (line.line.time == "now") c.accent else c.muted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
 /**
  * One event of the day: a dot in its color (none without one), its time in a chip (in the card's
- * container while it is on now), its title, and its length at the end. It keeps its tap.
+ * container while it is on now), its title in [style] on up to
+ * [titleLines], and its length at the end. It keeps its tap.
  */
 @Composable
 private fun DayEvent(
@@ -360,7 +435,9 @@ private fun DayEvent(
     height: Dp,
     chipWidth: Dp,
     c: LookColors,
-    onTap: ((WidgetTap) -> Unit)?
+    onTap: ((WidgetTap) -> Unit)?,
+    style: TextStyle,
+    titleLines: Int
 ) {
     val type = MaterialTheme.typography
     val event = line.line.event
@@ -397,9 +474,9 @@ private fun DayEvent(
         )
         Text(
             event.title,
-            style = type.bodyLarge.copy(fontWeight = FontWeight.Medium),
+            style = style.copy(fontWeight = FontWeight.Medium),
             color = c.content,
-            maxLines = 1,
+            maxLines = titleLines,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier
                 .padding(start = 10.dp)

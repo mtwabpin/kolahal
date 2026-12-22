@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:45]
+// LAST_UPDATED: [2026-12-22 Tue 21:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -72,6 +72,8 @@ internal fun versusTag(part: String, side: Int) = "versus-$part-$side"
  *   2×2 and 4×2: a header (the title, the badge), the rows with each side's detail under its name
  *   (2×2: its small figure too; 4×2: its lines), and the caption at the foot ([VersusWords.Face]).
  *   With no title the badge ends the caption's line, or the first side's ([VersusWords.badgePlace]).
+ * - A tall, narrow card has each side's mark, name and score one under the other ([NarrowVersus]). A
+ *   2×2 made taller has each side's lines too, and a caption of up to three lines.
  * - What has no room gives way, in [VersusWords.Part]'s order. A screen reader says it all.
  * - With both values, a thin bar of two parts under the rows; with `moving`, the turn's part is a
  *   wave that moves, and the turn's clock counts down ([ClockTicks]).
@@ -88,7 +90,7 @@ internal fun VersusBody(spec: WidgetSpec.Versus, box: WidgetSizes.Box) {
         when (v.face) {
             Face.SMALL, Face.NARROW -> OneTile(v)
             Face.ROW -> RowVersus(v)
-            Face.SQUARE, Face.LARGE -> LargeVersus(v)
+            Face.SQUARE, Face.LARGE -> if (NarrowCard.isNarrow(maxWidth, maxHeight)) NarrowVersus(v) else LargeVersus(v)
         }
     }
 }
@@ -169,7 +171,7 @@ private fun figureStyle(face: Face): TextStyle =
 
 /**
  * The plan of a card: the scores' [size] and the [kept] parts ([VersusWords.keep]), with a 4×1's
- * status column [statusDp] wide (0 without one) and the caption's [captionLines] there.
+ * status column [statusDp] wide (0 without one) and the caption's [captionLines], there or at a large card's foot.
  */
 private data class Plan(
     val size: Int,
@@ -369,6 +371,73 @@ private fun ruleColor(look: WidgetLook): Color =
     if (look == WidgetLook.TONAL) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f)
     else MaterialTheme.colorScheme.outlineVariant
 
+// ---- a tall, narrow card ------------------------------------------------------------------------
+
+/**
+ * A tall, narrow card: for each side its mark with the turn's dot, its name and its score, one under
+ * the other, then its small figure, its detail and its lines. The title and the badge are at the top,
+ * the bar and the caption at the foot. The names and the scores always stay, and both scores have one
+ * size. What has no room gives way, the lines first.
+ */
+@Composable
+private fun NarrowVersus(v: Versus) {
+    val type = MaterialTheme.typography
+    val role = roleColor(v.spec.base)
+    val c = lookColors(v.look, role)
+    val widths = rememberWidths()
+    val types = scoreTypes(v)
+    val room = v.width.value - 2 * v.tileX
+    val size = remember(v.spec, room, widths, types) {
+        VersusWords.scoreSize(v.sizes) { v.scoreDp(widths, types.getValue(it)) <= room }
+    }
+    val score = types.getValue(size)
+    val turn = VersusWords.turnIndex(v.spec)
+    // The names keep a second line where the card is tall enough for both of them and the scores.
+    val nameLines = if (4 * linesDp(nameStyle(v.face)) + 2 * linesDp(score) + 8 <= v.height.value - 2 * v.tileY) 2 else 1
+    Zone(v, SplitCorners.inColumn(0, 1), Modifier.fillMaxSize()) {
+        NarrowParts(gap = 2.dp) {
+            LocalUntitled.current?.let { StackWords(it, type.labelMedium, c.muted, rank = 6, keeps = 2) }
+            NarrowBadge(v.spec.badge, role, rank = 3)
+            v.whole?.let { Box(Modifier.narrowPart(0, linesDp(type.titleMedium).dp)) { BigText(it, type.titleLarge, color = scoreColor(v)) } }
+            v.spec.sides.forEachIndexed { i, side ->
+                val f = v.figures[i]
+                val runs = VersusWords.clockRuns(v.spec, i)
+                // Room between the sides, where the card has it.
+                if (i > 0) Spacer(Modifier.narrowPart(5, 8.dp).height(8.dp))
+                Row(
+                    Modifier.narrowPart(1, v.markDp.dp, together = true).testTag(versusTag("mark", i)),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Mark(v, i)
+                    if (turn == i) Box(Modifier.padding(start = 6.dp).size(7.dp).background(v.roles[i], CircleShape))
+                }
+                StackWords(side.name, nameStyle(v.face), c.content, rank = 0, modifier = Modifier.testTag(versusTag("name", i)), keeps = nameLines)
+                f.big?.let { big ->
+                    Box(Modifier.narrowPart(0, linesDp(score).dp).testTag(versusTag("score", i))) {
+                        Ticking(big, side.clock.takeIf { f.bigClock }, runs) {
+                            Text(it, style = score, color = scoreColor(v, i), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+                f.small?.let { small ->
+                    Box(Modifier.narrowPart(2, linesDp(figureStyle(v.face)).dp, together = true)) {
+                        Ticking(small, side.clock.takeIf { f.smallClock }, runs) {
+                            Text(it, style = figureStyle(v.face), color = c.muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+                side.detail?.let { StackWords(it, type.labelSmall, c.muted, rank = 7, together = true) }
+                side.lines.forEach { StackWords(it, type.labelSmall, c.muted, rank = 8) }
+            }
+            NarrowSpace()
+            if (v.bar) Box(Modifier.narrowPart(5, 10.dp)) { VersusBar(v) }
+            v.spec.line?.let { StackWords(cardText(it), type.labelMedium, c.muted, rank = 4, lines = 5, keeps = 2) }
+            // Bold and Split write the card's own age.
+            LocalCardFooter.current?.let { FooterLine(it, Modifier.narrowPart(9, linesDp(type.labelSmall).dp), c.muted) }
+        }
+    }
+}
+
 // ---- 2×2 and 4×2 ------------------------------------------------------------------------------
 
 /**
@@ -377,7 +446,8 @@ private fun ruleColor(look: WidgetLook): Color =
  * spare, and is cut only after that. Under each name: at 2×2 its small figure and its detail on
  * one line; at 4×2 its detail, then its lines on one line, joined with " · ", and the small figures
  * have a column. A Bold or Split card writes its own age at the foot: after the caption at 4×2,
- * under it at 2×2. What doesn't fit the height gives way ([VersusWords.largeHeight]).
+ * under it at 2×2. A 2×2 made taller has a line for each of a side's lines, and up to three for the
+ * caption. What doesn't fit the height gives way ([VersusWords.largeHeight]).
  *
  * The badge never has a line of its own ([VersusWords.badgePlace]): it ends the header where there
  * is one; without a title (a card on a plugin's page, or one whose name is hidden) it ends the
@@ -414,6 +484,7 @@ private fun LargeVersus(v: Versus) {
         badge = badgeLine,
     )
     val nameLine = linesDp(names)
+    val tall = v.face == Face.SQUARE && isTall(v.width, v.height)
     val plan = remember(v.spec, v.width, v.height, title, age, density, widths, heights, types, figs, nameLine) {
         val row = v.width.value - 2 * v.tileX
         val nameDp = minOf(72f, v.nameDp(widths, names))
@@ -434,7 +505,7 @@ private fun LargeVersus(v: Versus) {
             nameExtra = v.spec.sides.indices.map { if (it in wrap) (2 * nameLine - line).coerceAtLeast(0) else 0 },
         )
         val figureDp = v.figures.maxOfOrNull { widths.of(it.small, figs) } ?: 0f
-        val present = VersusWords.present(v.spec, v.face) + (if (wrap.isNotEmpty()) setOf(Part.NAMES) else emptySet())
+        val present = VersusWords.present(v.spec, v.face, tall) + (if (wrap.isNotEmpty()) setOf(Part.NAMES) else emptySet())
         val fitted = VersusWords.keep(present) { kept ->
             VersusWords.largeHeight(v.spec, v.face, kept, h, title != null) <= v.height.value &&
                     (v.face != Face.LARGE || Part.TEXT !in kept ||
@@ -450,7 +521,9 @@ private fun LargeVersus(v: Versus) {
         val kept = if (place(fitted) == BadgePlace.ROW &&
             !VersusWords.figureFits(row, (v.markDp + v.nameGap).toFloat(), firstDp, figureCol + pillDp, v.scoreDp(widths, t) + SCORE_GAP)
         ) fitted - Part.BADGE else fitted
-        Plan(size, kept, wrap = wrap, badge = place(kept))
+        val spare = v.height.value.toInt() - VersusWords.largeHeight(v.spec, v.face, kept, h, title != null)
+        val captionLines = if (tall) VersusWords.tallCaptionLines(spare, heights.caption) else 1
+        Plan(size, kept, wrap = wrap, badge = place(kept), captionLines = captionLines)
     }
     val header = VersusWords.header(v.spec, v.face, title != null)
     val caption = v.spec.line?.takeIf { Part.CAPTION in plan.kept }
@@ -462,11 +535,12 @@ private fun LargeVersus(v: Versus) {
         var at = 0
         if (header) Zone(v, SplitCorners.inColumn(at++, zones), Modifier.fillMaxWidth()) {
             Row(Modifier.fillMaxWidth().height(heights.header.dp), verticalAlignment = Alignment.CenterVertically) {
+                // In a tall card the title has all the room the badge leaves, not half of the line.
                 if (title != null) {
-                    if (v.bold || v.split) SmallTitle(title, c.muted, Modifier.weight(1f, fill = false))
-                    else Text(title, style = headerStyle, color = c.content, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    if (v.bold || v.split) SmallTitle(title, c.muted, Modifier.weight(1f, fill = tall))
+                    else Text(title, style = headerStyle, color = c.content, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = tall))
                 }
-                Spacer(Modifier.weight(1f))
+                if (!tall || title == null) Spacer(Modifier.weight(1f))
                 if (v.face == Face.LARGE) v.whole?.let {
                     Text(it, style = wholeStyle, color = scoreColor(v), maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 8.dp))
                 }
@@ -480,7 +554,7 @@ private fun LargeVersus(v: Versus) {
         }
         if (foot) Zone(v, SplitCorners.inColumn(at, zones), Modifier.fillMaxWidth()) {
             val line = @Composable { m: Modifier ->
-                caption?.let { Text(cardText(it), style = captionStyle, color = c.muted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = m) }
+                caption?.let { Text(cardText(it), style = captionStyle, color = c.muted, maxLines = plan.captionLines, overflow = TextOverflow.Ellipsis, modifier = m) }
             }
             if (v.face == Face.SQUARE) Column {
                 // The badge ends the foot's first line: the caption's, else the age's.
@@ -593,7 +667,7 @@ private fun VersusGrid(v: Versus, plan: Plan, modifier: Modifier, top: (@Composa
                             f.small?.takeIf { Part.TEXT in plan.kept },
                             side.detail?.takeIf { Part.DETAIL in plan.kept }
                         ).takeIf { it.isNotEmpty() }
-                    )
+                    ) + (if (Part.LINES in plan.kept) side.lines.map { listOf(it) } else emptyList())
                     Face.LARGE -> listOfNotNull(
                         side.detail?.takeIf { Part.DETAIL in plan.kept }?.let(::listOf),
                         side.lines.takeIf { Part.LINES in plan.kept && it.isNotEmpty() },

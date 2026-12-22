@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:49]
+// LAST_UPDATED: [2026-12-22 Tue 21:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -32,12 +32,15 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
+import androidx.compose.ui.unit.sp
 import com.mtwabpin.kolahal.ui.home.colorOf
 import com.mtwabpin.kolahal.widgets.WidgetLook
 import com.mtwabpin.kolahal.widgets.WidgetSizes
@@ -54,6 +57,8 @@ import com.mtwabpin.kolahal.widgets.WidgetSpec
  * - The card's badge ([shownBadge]): at the end of the name line over bars, else at the end of the
  *   first line (a wide card's first bar, the bar's value, the words beside a ring), or at the top
  *   end beside a large ring. It goes where the line has no room for it.
+ * - A tall, narrow card has the name, the ring or the bar, and the label one under the other
+ *   ([NarrowProgress]), and each of several bars under its label and its text ([NarrowBarsOr]).
  */
 @Composable
 internal fun ProgressBody(spec: WidgetSpec.Progress, box: WidgetSizes.Box) {
@@ -65,27 +70,134 @@ internal fun ProgressBody(spec: WidgetSpec.Progress, box: WidgetSizes.Box) {
         ProgressStyles.isGauge(spec) -> GaugeBody(spec, box, look, color)
         ProgressStyles.isRings(spec) -> RingsBody(spec, box, look, color)
         look.untitled() -> ProgressLook(spec, box, look, color)
-        spec.items.isNotEmpty() && box == WidgetSizes.Box.LARGE -> Column(Modifier.fillMaxSize()) {
-            // Each bar says what it is: a large card says what they are together over them, as a list does ("Disk").
-            if (badge != null) BadgedLine(badge, color, Modifier.padding(bottom = 8.dp)) { CardName() }
-            else CardName(Modifier.padding(bottom = 8.dp))
-            Box(
-                Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-            ) { BarsBody(spec, color) }
+        spec.items.isNotEmpty() && box == WidgetSizes.Box.LARGE -> NarrowBarsOr(spec, box, color) {
+            Column(Modifier.fillMaxSize()) {
+                // Each bar says what it is: a large card says what they are together over them, as a list does ("Disk").
+                if (badge != null) BadgedLine(badge, color, Modifier.padding(bottom = 8.dp)) { CardName() }
+                else CardName(Modifier.padding(bottom = 8.dp))
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                ) { BarsBody(spec, color) }
+            }
         }
 
         spec.items.isNotEmpty() -> BarsBody(spec, color, badge)
-        spec.style == "ring" || (spec.style != "bar" && box != WidgetSizes.Box.WIDE) -> RingBody(
-            spec,
-            box,
-            color,
-            badge
-        )
+        spec.style == "ring" || (spec.style != "bar" && box != WidgetSizes.Box.WIDE) ->
+            NarrowOr(box, narrow = { NarrowProgress(spec, color, badge, maxWidth, maxHeight, ring = true) }) {
+                RingBody(spec, box, color, badge)
+            }
 
-        else -> BarBody(spec, box, color, badge)
+        else -> NarrowOr(box, narrow = { NarrowProgress(spec, color, badge, maxWidth, maxHeight, ring = false) }) {
+            BarBody(spec, box, color, badge)
+        }
     }
+}
+
+/** A ring ([ring]) or a bar in a tall, narrow body [width] by [height]: the name, the value, and the label under it on as many lines as it takes. */
+@Composable
+private fun NarrowProgress(
+    spec: WidgetSpec.Progress,
+    color: Color,
+    badge: String?,
+    width: Dp,
+    height: Dp,
+    ring: Boolean
+) {
+    val type = MaterialTheme.typography
+    val c = lookColors()
+    val fraction = WidgetWords.fraction(spec.value, spec.max)
+    val text = spec.text ?: WidgetWords.percent(spec.value, spec.max)
+    val label = spec.label ?: LocalUntitled.current
+    val align = if (ring) TextAlign.Center else TextAlign.Start
+    NarrowStack(centered = ring) {
+        NarrowName(spec.label, align)
+        if (ring) Box(Modifier.size(width), contentAlignment = Alignment.Center) {
+            Ring(fraction, spec.moving, color, width)
+            // The text stays clear of the ring's line, which is an eighth of the side.
+            BigText(text, if (width >= 96.dp) type.titleLarge else type.titleSmall, Modifier.padding(horizontal = width / 5))
+        } else {
+            BigText(text, valueStyle(WidgetSizes.Box.LARGE))
+            LevelBar(fraction, spec.moving, color)
+        }
+        label?.let {
+            // On Tonal's card of the card's color the label is in the text color, as in a wider card.
+            val ink = if (ring && LocalWidgetLook.current != WidgetLook.TONAL) color else if (ring) c.content else c.muted
+            LabelUnderIcon(it, spec.labelIcon, if (ring) type.labelLargeEmphasized else type.bodySmall, ink, narrowLines(height), align)
+        }
+        StackBadge(badge, color)
+    }
+}
+
+/** A progress card's [label] in a narrow card, on up to [lines] lines, with its [icon] (a drawable) over it when it has one. */
+@Composable
+internal fun LabelUnderIcon(label: String, icon: Int?, style: TextStyle, color: Color, lines: Int, textAlign: TextAlign = TextAlign.Start) {
+    Column(horizontalAlignment = if (textAlign == TextAlign.Center) Alignment.CenterHorizontally else Alignment.Start) {
+        if (icon != null) Icon(
+            painterResource(icon),
+            contentDescription = null,
+            tint = color,
+            modifier = Modifier
+                .padding(bottom = 2.dp)
+                .size(with(LocalDensity.current) { style.fontSize.toDp() })
+        )
+        NarrowText(AnnotatedString(label), style, color, lines, textAlign = textAlign)
+    }
+}
+
+/**
+ * Several bars in a tall, narrow card, in Plain, Tonal, Bold and Shape: each has its label, its text
+ * and its bar one under the other, and Shape a small level in its shape in place of the bar. A label
+ * takes a second line where every bar still fits. A card too low for all of them leaves out its own
+ * name first, then the bars from the last. Any other card draws [other].
+ */
+@Composable
+internal fun NarrowBarsOr(spec: WidgetSpec.Progress, box: WidgetSizes.Box, color: Color, other: @Composable () -> Unit) {
+    val type = MaterialTheme.typography
+    val look = LocalWidgetLook.current
+    val c = lookColors(look, color)
+    val value = if (look == WidgetLook.BOLD) boldValueStyle(18.sp) else type.labelMedium
+    // Under a label: the text and a bar 10 dp tall, or Shape's level of 22 dp, with 6 dp between two of them.
+    val underDp = linesDp(value) + (if (look == WidgetLook.SHAPE) 22 else 12) + 6
+    NarrowOr(
+        box,
+        narrow = {
+            val name = LocalUntitled.current
+            val nameDp = if (name == null) 0 else textDp(cardText(name), type.labelMediumEmphasized, maxWidth.value.toInt(), 2) + 8
+            val labelsDp = spec.items.sumOf { textDp(AnnotatedString(it.label.orEmpty()), type.bodySmall, maxWidth.value.toInt(), 2) }
+            val wrapped = maxHeight >= (labelsDp + underDp * spec.items.size).dp
+            val barsDp = underDp * spec.items.size + if (wrapped) labelsDp else linesDp(type.bodySmall) * spec.items.size
+            NarrowStack(spread = true) {
+                if (name != null && maxHeight >= (nameDp + barsDp).dp) {
+                    if (look.untitled()) WrappedTitle(name, c.content)
+                    else NarrowText(cardText(name), type.labelMedium, c.muted, 2)
+                }
+                spec.items.forEachIndexed { i, bar ->
+                    key(i) {
+                        val tint = bar.color?.let { colorOf(it) } ?: color
+                        val fraction = WidgetWords.fraction(bar.value, bar.max)
+                        val text = bar.text ?: WidgetWords.percent(bar.value, bar.max)
+                        val number: @Composable () -> Unit = {
+                            if (look == WidgetLook.BOLD) BoldText(text, 18.sp, tint)
+                            // "41 / 64 GB" is a little wider than one cell: smaller, and not cut.
+                            else FittedLines(AnnotatedString(text), type.labelMediumEmphasized, c.content, maxLines = 1, least = 10.sp)
+                        }
+                        Column {
+                            bar.label?.let { NarrowText(AnnotatedString(it), type.bodySmall, c.muted, if (wrapped) 2 else 1) }
+                            if (look == WidgetLook.SHAPE) BesideOrUnder(first = { SmallLevel(fraction, tint, 22.dp) }, second = number)
+                            else {
+                                number()
+                                LevelBar(fraction, spec.moving, tint, Modifier.padding(top = 2.dp))
+                            }
+                        }
+                    }
+                }
+                StackBadge(shownBadge(spec, box), color)
+            }
+        },
+        other = other
+    )
 }
 
 /**

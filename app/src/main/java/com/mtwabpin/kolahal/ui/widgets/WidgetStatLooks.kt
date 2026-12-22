@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 22:46]
+// LAST_UPDATED: [2026-12-22 Tue 21:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -50,10 +51,93 @@ private const val LARGE_LABEL_LINES = 3
 internal fun StatLook(spec: WidgetSpec.Stat, box: WidgetSizes.Box, look: WidgetLook) {
     when {
         look == WidgetLook.POSTER -> PosterStat(spec, box)
-        look == WidgetLook.BOLD -> BoldStat(spec, box)
-        look == WidgetLook.SPLIT -> SplitStat(spec, box)
+        look == WidgetLook.BOLD -> NarrowOr(box, narrow = { NarrowStat(spec, look, maxHeight) }) { BoldStat(spec, box) }
+        look == WidgetLook.SPLIT -> NarrowOr(box, narrow = { NarrowSplitStat(spec, maxHeight) }) { SplitStat(spec, box) }
         LocalCardShaped.current -> ShapedStat(spec, box)
-        else -> ShapeBesideStat(spec, box)
+        else -> NarrowOr(box, tall = true, narrow = { NarrowShapeStat(spec, maxHeight) }) { ShapeBesideStat(spec, box) }
+    }
+}
+
+/**
+ * Split's stat in a tall, narrow card: the first tile has what [NarrowStat] draws, and under it is a
+ * tile for each smaller value, as many as leave the first one its words.
+ */
+@Composable
+private fun NarrowSplitStat(spec: WidgetSpec.Stat, height: Dp) {
+    val type = MaterialTheme.typography
+    val c = lookColors(WidgetLook.SPLIT, roleColor(spec.base))
+    val gap = SplitCorners.GAP
+    val small = (linesDp(type.titleSmallEmphasized, type.labelSmall) + 14).dp
+    val least = (linesDp(type.labelMedium, valueStyle(WidgetSizes.Box.LARGE), type.titleMedium, type.bodySmall) + 32).dp
+    val more = spec.more.take(((height - least) / (small + gap)).toInt().coerceIn(0, 3))
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(gap)) {
+        Tile(
+            SplitCorners.inColumn(0, more.size + 1),
+            c.tile,
+            Modifier
+                .fillMaxWidth()
+                .weight(1f)
+        ) {
+            NarrowStat(
+                spec, WidgetLook.SPLIT, height,
+                Modifier.padding(horizontal = 10.dp, vertical = 12.dp),
+                more = emptyList(),
+                side = 10.dp,
+                down = 12.dp
+            )
+        }
+        more.forEachIndexed { i, value ->
+            key(i) {
+                Tile(
+                    SplitCorners.inColumn(i + 1, more.size + 1),
+                    c.tile,
+                    Modifier
+                        .fillMaxWidth()
+                        .height(small)
+                ) {
+                    SmallValue(
+                        value,
+                        c.muted,
+                        Modifier
+                            .align(Alignment.Center)
+                            .padding(horizontal = 6.dp),
+                        centered = true
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Shape's stat in a card much taller than wide: the value in the shape, and under it the label, the
+ * name, the change, the bar and the smaller values. A unit that is a word ("visits") goes under the
+ * shape, first; a sign ("%", "°C") stays with the value.
+ */
+@Composable
+private fun NarrowShapeStat(spec: WidgetSpec.Stat, height: Dp) {
+    val type = MaterialTheme.typography
+    val role = roleColor(spec.base)
+    val c = lookColors(WidgetLook.SHAPE, role)
+    val lines = narrowLines(height)
+    val whole = WidgetWords.joined(spec.value, spec.unit)
+    val word = spec.unit?.takeIf { whole != spec.value + it }
+    BesideShape(cardShape(), c.shapeFill, tall = true, inShape = { side ->
+        RollingBigText(
+            if (word != null) spec.value else whole,
+            shapeValueStyle(side),
+            Modifier.padding(horizontal = side / 7)
+        )
+    }) {
+        NarrowStack {
+            word?.let { NarrowText(AnnotatedString(it), type.titleMedium, c.muted, 2) }
+            labelAndTarget(spec.label, spec.target)?.let { NarrowText(it, type.labelLargeEmphasized, c.content, lines) }
+            LocalUntitled.current?.let { NarrowText(AnnotatedString(it), type.bodySmall, c.muted, 2) }
+            if (spec.trend != null || spec.delta != null) ChangeText(spec.trend, spec.delta, role, type.labelLarge)
+            spec.progress?.let { StatBar(spec, it, role, c.content) }
+            TargetShare(spec, c.muted)
+            spec.more.forEachIndexed { i, small -> key(i) { SmallValue(small, c.muted, lines = 2) } }
+        }
     }
 }
 

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 17:58]
+// LAST_UPDATED: [2026-12-22 Tue 21:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -103,6 +103,7 @@ private class Tapped(val number: BigDecimal, val sent: Boolean = false)
  * - A tap at `min` or `max` does nothing, and that button is dim.
  * - Without a tap, the card has the number alone. A null [onTap] (the Widgets screen) draws the buttons, and they take no taps.
  * - A small card has no room for buttons: a tap on it is +. A large one has a bar toward the goal.
+ * - A tall, narrow card has the words under the number, and + over −, each as wide as the card.
  */
 @Composable
 internal fun CounterBody(spec: WidgetSpec.Counter, box: WidgetSizes.Box, onTap: ((WidgetTap) -> Unit)?, stamp: Long) {
@@ -188,7 +189,19 @@ internal fun CounterBody(spec: WidgetSpec.Counter, box: WidgetSizes.Box, onTap: 
                 if (sets) more(button)
             }
 
-            WidgetSizes.Box.LARGE -> Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            WidgetSizes.Box.LARGE -> if (NarrowCard.isNarrow(maxWidth, high)) NarrowParts(gap = 6.dp) {
+                NarrowTop(spec.base.icon, looks.accent, rank = 3)
+                Box(Modifier.narrowPart(0, 36.dp)) { RollingBigText(number, type.displayMedium, color = looks.content) }
+                under?.let { StackWords(it, type.bodySmall, looks.muted, rank = 1, keeps = 2) }
+                spec.label?.let { StackWords(it, type.bodySmall, looks.muted, rank = 2, lines = 3) }
+                NarrowSpace()
+                if (goal != null) Box(Modifier.narrowPart(5, 6.dp)) { GoalBar(value.toFloat() / goal.toFloat(), looks) }
+                if (sets) {
+                    val button = Modifier.narrowPart(0, 48.dp).fillMaxWidth().height(48.dp)
+                    more(button)
+                    less(button)
+                }
+            } else Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (high >= 116.dp) IconAndName(spec.base.icon, looks.accent, Modifier.fillMaxWidth())
                 Row(
                     Modifier.fillMaxWidth().weight(1f),

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 20:42]
+// LAST_UPDATED: [2026-12-22 Tue 21:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -86,7 +86,7 @@ private const val AGENDA_NARROW_LINE_DP = 32
 /** Under this width an event has its time under its title, not beside it. */
 private val AGENDA_NARROW = 120.dp
 
-/** From this width an event has its place at its end. */
+/** From this width an event has its place at its end. In a tall card it is under the title, where every event still fits so ([AgendaBody]). */
 private val AGENDA_PLACES = 200.dp
 
 /**
@@ -141,17 +141,31 @@ internal fun AgendaBody(spec: WidgetSpec.Agenda, onTap: ((WidgetTap) -> Unit)?, 
     }
     val color = roleColor(spec.base)
     val muted = lookColors().muted
+    val onPage = LocalOnPage.current
     // The events are in the one card, as a list's rows are: no tile each, no line between them.
     // A day's heading is small text: in the card's color, darker where it would be faint on the card ([smallInk]).
     val card = lookColors(look, color).card
     val heading = smallInk(color, card)
     BoxWithConstraints(Modifier.fillMaxSize()) {
+        if (!onPage && NarrowCard.isNarrow(maxWidth, maxHeight)) {
+            NarrowAgenda(days, badge, color, heading, maxWidth.value, onTap)
+            return@BoxWithConstraints
+        }
         val narrow = maxWidth < AGENDA_NARROW
         val places = maxWidth >= AGENDA_PLACES
-        val (rowDp, headedDp, headDp) = agendaRows(days, narrow)
         val heightDp = maxHeight.value.toInt()
         val total = days.sumOf { it.lines.size }
         val moreDp = AGENDA_MORE_DP
+        // A tall card two cells wide has the places under the titles, where every event still fits with them.
+        // Their titles take two lines, where every event fits with those too.
+        val tall = listForm(maxWidth, maxHeight, onPage) == ListForm.TALL
+        val wheres = days.any { day -> day.lines.any { it.event.where != null } }
+        fun fits(rows: AgendaRows) = tall && days.sumOf { rows.headedDp + (it.lines.size - 1) * rows.rowDp } <= heightDp
+        val roomy = agendaRows(days, narrow, places = wheres, titleLines = 2)
+        val placed = agendaRows(days, narrow, places = true)
+        val titleLines = if (fits(roomy)) 2 else 1
+        val under = wheres && (titleLines == 2 || fits(placed))
+        val (rowDp, headedDp, headDp) = if (titleLines == 2) roomy else if (under) placed else agendaRows(days, narrow)
         // On a plugin's page, every event: the card is as tall as they need ([pageAgendaDp]).
         val shown = if (LocalOnPage.current) total else WidgetWords.agendaShown(
             days.map { it.lines.size },
@@ -184,11 +198,13 @@ internal fun AgendaBody(spec: WidgetSpec.Agenda, onTap: ((WidgetTap) -> Unit)?, 
                                     narrow,
                                     timeWidth,
                                     onTap,
+                                    under,
+                                    titleLines,
                                 ) {
                                     // The badge is at the end of the first day's heading.
                                     BadgedLine(badge.takeIf { d == 0 }, color) { DayHeading(day.label, heading, headDp) }
                                 }
-                                else AgendaRow(line, rowDp.dp, places, narrow, timeWidth, onTap)
+                                else AgendaRow(line, rowDp.dp, places, narrow, timeWidth, onTap, under, titleLines)
                             }
                         }
                     }
@@ -209,6 +225,43 @@ internal fun AgendaBody(spec: WidgetSpec.Agenda, onTap: ((WidgetTap) -> Unit)?, 
     }
 }
 
+/**
+ * A Plain or Tonal agenda in a tall card one cell wide ([NarrowCard]): the first day's heading, with the
+ * [badge] at its end where it fits, then the events as the rows of a narrow list ([datedRow]), as the
+ * other looks have them. An event of a later day says its day after its title.
+ */
+@Composable
+private fun NarrowAgenda(
+    days: List<WidgetWords.AgendaDay>,
+    badge: String?,
+    role: Color,
+    heading: Color,
+    widthDp: Float,
+    onTap: ((WidgetTap) -> Unit)?,
+) {
+    val type = MaterialTheme.typography
+    val rows = remember(days) {
+        val first = days.first()
+        // "Tomorrow" is the one heading that is a word inside a line too ([dayWord]).
+        val tomorrow = first.date.plusDays(1)
+        days.flatMap { day -> day.lines.map { datedRow(DatedLine(it, day.label, today = day === first, tomorrow = day.date == tomorrow && day.label.none(Char::isDigit))) } }
+    }
+    Column(Modifier.fillMaxSize()) {
+        NarrowTitle(days.first().label, badge, role, type.labelMediumEmphasized, heading, widthDp, lines = 2, modifier = Modifier.padding(bottom = 6.dp))
+        NarrowRows(
+            rows,
+            onTap,
+            role,
+            type.bodyMedium,
+            type.labelLarge,
+            RowPictures.shape(false),
+            lookColors(role = role).card,
+            Modifier.weight(1f),
+            growDp = 0f,
+        )
+    }
+}
+
 /** How tall an agenda's rows are, in dp ([agendaRows]): an event's [rowDp], a day's first row [headedDp], and the day's heading [headDp] at its top. */
 internal data class AgendaRows(val rowDp: Int, val headedDp: Int, val headDp: Int)
 
@@ -216,12 +269,16 @@ internal data class AgendaRows(val rowDp: Int, val headedDp: Int, val headDp: In
  * How tall the rows of [days] are in an agenda, [narrow] or not ([AgendaBody]), at the phone's font
  * size: an event's text (its title over its time when narrow, else one line) in a tap row's 44 dp
  * ([TAP_ROW_DP]) where an event can be tapped or has a menu, else 32 dp; a day's first row with its
- * heading at its top.
+ * heading at its top. With [places], an event has its place on a line under its title, which has [titleLines].
  */
 @Composable
-private fun agendaRows(days: List<WidgetWords.AgendaDay>, narrow: Boolean): AgendaRows {
+private fun agendaRows(days: List<WidgetWords.AgendaDay>, narrow: Boolean, places: Boolean = false, titleLines: Int = 1): AgendaRows {
     val type = MaterialTheme.typography
-    val textDp = if (narrow) linesDp(type.bodySmall, type.labelSmall) else maxOf(linesDp(type.labelLarge), linesDp(type.bodyMedium))
+    val textDp = if (narrow) linesDp(type.bodySmall, type.labelSmall)
+    else if (places || titleLines > 1) {
+        linesDp(type.bodyMedium) * titleLines + (if (places) linesDp(type.bodySmall) else 0) + 6
+    }
+    else maxOf(linesDp(type.labelLarge), linesDp(type.bodyMedium))
     val headDp = WidgetWords.textRowDp(AGENDA_HEAD_DP, linesDp(type.labelMedium))
     val rowDp = WidgetWords.textRowDp(
         if (days.any { day -> day.lines.any { it.event.tap != null || it.event.menu.isNotEmpty() } }) TAP_ROW_DP else 32,
@@ -279,7 +336,7 @@ private fun DayHeading(label: String, color: Color, heightDp: Int) {
 
 /**
  * One event: its time, a dot in its color (none without one), its title, and its place at its end
- * when [places]. A day's first event has the day's [heading] at its top, inside its row.
+ * when [places], or [under] its title, which has up to [titleLines]. A day's first event has the day's [heading] at its top, inside its row.
  * A [narrow] row has the time under the title and no dot. An event with a tap takes the press
  * before the card does, so it hands a long-press on to the card, as a list's row does.
  * In Plain and Tonal alike the events are in the one card, with no line between them.
@@ -292,6 +349,8 @@ private fun AgendaRow(
     narrow: Boolean,
     timeWidth: Dp,
     onTap: ((WidgetTap) -> Unit)?,
+    under: Boolean = false,
+    titleLines: Int = 1,
     heading: (@Composable () -> Unit)? = null,
 ) {
     val type = MaterialTheme.typography
@@ -352,14 +411,22 @@ private fun AgendaRow(
                         .clip(CircleShape)
                         .background(color)
                 )
-                Text(
-                    event.title,
-                    style = type.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                    color = scheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
+                val title: @Composable (Modifier) -> Unit = { modifier ->
+                    Text(
+                        event.title,
+                        style = type.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                        color = scheme.onSurface,
+                        maxLines = titleLines,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = modifier
+                    )
+                }
+                if (under) Column(Modifier.weight(1f)) {
+                    title(Modifier)
+                    event.where?.let {
+                        Text(it, style = type.bodySmall, color = lookColors().muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                } else title(Modifier.weight(1f))
                 if (places) event.where?.let {
                     Text(
                         it,
@@ -408,6 +475,8 @@ internal val DATED_SIDE = 240.dp
  * - As many events as fit are shown, never under 42 dp; "+3 more" is left out. Each keeps its tap.
  * - A [badge] is at the end of the date's row on top of a narrow box. Beside the date it is at the
  *   top end of the events, or of Split's date tile, where the room over them holds it ([TopEndBadge]).
+ * - One cell wide ([NarrowCard]): the date's parts are under each other, and an event is a row of a narrow
+ *   list ([datedRow]): its title, then its time, with its place where all events fit so, then "+3 more".
  */
 @Composable
 private fun DatedAgenda(
@@ -443,9 +512,59 @@ private fun DatedAgenda(
         val boxWidth = maxWidth
         val boxHeight = maxHeight
         val side = maxWidth >= DATED_SIDE
+        val tall = listForm(maxWidth, maxHeight, LocalOnPage.current) == ListForm.TALL
         val heightDp = maxHeight.value.toInt()
+        if (!LocalOnPage.current && NarrowCard.isNarrow(maxWidth, maxHeight)) {
+            val rows = remember(lines) { lines.map { datedRow(it) } }
+            val ink: (Int) -> Color = { i -> if (lines.getOrNull(i)?.today == true) looks.accent else looks.muted }
+            val pictures = RowPictures.shape(false)
+            if (look == WidgetLook.SPLIT) {
+                val dateDp = linesDp(MaterialTheme.typography.titleLarge, MaterialTheme.typography.labelMedium) + 16
+                val date = NarrowHead(dateDp) {
+                    Column(
+                        Modifier
+                            .align(Alignment.CenterStart)
+                            .padding(horizontal = NARROW_TILE_SIDE_DP.dp)
+                    ) {
+                        Text(dayNumber, style = MaterialTheme.typography.titleLarge.asValue(), color = looks.content, maxLines = 1)
+                        Text(
+                            "$weekday $month",
+                            style = MaterialTheme.typography.labelMediumEmphasized,
+                            color = looks.muted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                NarrowTiles(listOf(date), rows, onTap, role, pictures, endInk = { looks.content })
+            } else Column(Modifier.fillMaxSize()) {
+                val caps = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold, letterSpacing = 0.08.em)
+                if (look == WidgetLook.BOLD) Text(
+                    dayNumber,
+                    style = MaterialTheme.typography.displaySmall.asBold(),
+                    color = looks.accent,
+                    maxLines = 1
+                ) else SunnyDate(null, dayNumber, looks, 52.dp)
+                Text(weekday.uppercase(), style = caps, color = looks.content, maxLines = 1)
+                Text(month.uppercase(), style = caps, color = looks.muted, maxLines = 1, modifier = Modifier.padding(bottom = 6.dp))
+                NarrowRows(
+                    rows,
+                    onTap,
+                    role,
+                    if (look == WidgetLook.BOLD) MaterialTheme.typography.titleSmallEmphasized
+                    else MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                    (if (look == WidgetLook.BOLD) MaterialTheme.typography.titleSmall else MaterialTheme.typography.labelLarge).asValue(),
+                    pictures,
+                    looks.card,
+                    Modifier.weight(1f),
+                    growDp = 0f,
+                    endInk = ink,
+                )
+            }
+            return@BoxWithConstraints
+        }
         if (look == WidgetLook.SPLIT) {
-            SplitAgenda(lines, weekday, dayNumber, month, side, heightDp, looks, onTap, badge, role)
+            SplitAgenda(lines, weekday, dayNumber, month, side, heightDp, looks, onTap, badge, role, tall)
             return@BoxWithConstraints
         }
         if (side) {
@@ -531,14 +650,21 @@ private fun DatedAgenda(
                         }
                     }
                 }
+                // In a tall card a title takes two lines, where every event fits so.
+                val style = if (look == WidgetLook.BOLD) MaterialTheme.typography.titleSmallEmphasized else MaterialTheme.typography.bodyMedium
+                val roomyDp = maxOf(DATED_ROW_DP, linesDp(style, style) + 2)
+                val roomy = tall && lines.size * roomyDp <= heightDp - 56
+                val rowDp = if (roomy) roomyDp else DATED_ROW_DP
                 DatedRows(
                     lines,
-                    ((heightDp - 56) / DATED_ROW_DP).coerceAtLeast(1),
+                    ((heightDp - 56) / rowDp).coerceAtLeast(1),
                     timeWidth,
                     looks,
                     look == WidgetLook.BOLD,
                     onTap,
-                    Modifier.fillMaxWidth()
+                    Modifier.fillMaxWidth(),
+                    rowDp,
+                    titleLines = if (roomy) 2 else 1
                 )
             }
         }
@@ -629,7 +755,7 @@ private fun SunnyDate(weekday: String?, day: String, looks: LookColors, side: Dp
 }
 
 /**
- * The events of a dated agenda: the first [count] of [lines], 42 dp each, centered in their room.
+ * The events of a dated agenda: the first [count] of [lines], [rowDp] each, centered in their room, their titles on up to [titleLines].
  * Today's time is in the role color and bold; an event of another day is dim, with its day after
  * its title.
  */
@@ -641,7 +767,9 @@ private fun DatedRows(
     looks: LookColors,
     bold: Boolean,
     onTap: ((WidgetTap) -> Unit)?,
-    modifier: Modifier
+    modifier: Modifier,
+    rowDp: Int = DATED_ROW_DP,
+    titleLines: Int = 1
 ) {
     val type = MaterialTheme.typography
     val titleStyle =
@@ -658,7 +786,7 @@ private fun DatedRows(
                     Modifier
                         .moving()
                         .fillMaxWidth()
-                        .height(DATED_ROW_DP.dp)
+                        .height(rowDp.dp)
                         .clip(RoundedCornerShape(8.dp))
                         .eventPress(d.line.event, onTap),
                     verticalAlignment = Alignment.CenterVertically,
@@ -679,7 +807,7 @@ private fun DatedRows(
                         title,
                         style = titleStyle,
                         color = ink,
-                        maxLines = 1,
+                        maxLines = titleLines,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
                     )
@@ -714,6 +842,16 @@ private fun TopEndBadge(badge: String, role: Color, modifier: Modifier, content:
     }
 }
 
+/** Event [d] as a row of a narrow list ([NarrowRows]): its title, with its day when that is not today, its place and its time. */
+private fun datedRow(d: DatedLine): WidgetSpec.Row = WidgetSpec.Row(
+    title = if (d.today) d.line.event.title else "${d.line.event.title} · ${dayWord(d)}",
+    detail = d.line.event.where,
+    trailing = d.line.time,
+    color = d.line.event.color,
+    tap = d.line.event.tap,
+    menu = d.line.event.menu,
+)
+
 /** The day of [d] as a word inside a line: "tomorrow", or a date as it is ("Tue 20 Oct"). */
 private fun dayWord(d: DatedLine): String =
     if (d.tomorrow) d.label.lowercase() else d.label
@@ -723,7 +861,8 @@ private fun dayWord(d: DatedLine): String =
  * of a narrow box, and each event in a tile of its own with its time in a chip. Today's chips are in
  * the role's container; another day's are gray, with the day at the tile's end. A [badge] in
  * [role] is at the top end of the date's tile: at the end of its row along the top, or over the
- * date at the start where the tile has the room ([TopEndBadge]).
+ * date at the start where the tile has the room ([TopEndBadge]). In a [tall] card a title takes two
+ * lines where its tile has the height.
  */
 @Composable
 private fun SplitAgenda(
@@ -736,7 +875,8 @@ private fun SplitAgenda(
     looks: LookColors,
     onTap: ((WidgetTap) -> Unit)?,
     badge: String? = null,
-    role: Color = Color.Unspecified
+    role: Color = Color.Unspecified,
+    tall: Boolean = false
 ) {
     val gap = SplitCorners.GAP
     val type = MaterialTheme.typography
@@ -818,6 +958,8 @@ private fun SplitAgenda(
                 }
             }
             val keys = rowKeys((0 until count).map { i -> lines.getOrNull(i)?.let { it.line.event.title to it.line.event.starts } })
+            val tileDp = (heightDp - 44) / count - gap.value
+            val titleLines = if (tall && tileDp >= linesDp(type.bodyMedium, type.bodyMedium) + 4) 2 else 1
             for (i in 0 until count) key(keys[i]) {
                 val shape = SplitCorners.tile(
                     topStart = false,
@@ -833,7 +975,8 @@ private fun SplitAgenda(
                     Modifier
                         .moving()
                         .weight(1f),
-                    dayAtEnd = false
+                    dayAtEnd = false,
+                    titleLines = titleLines
                 )
             }
         }
@@ -852,7 +995,8 @@ private fun SplitEvent(
     looks: LookColors,
     onTap: ((WidgetTap) -> Unit)?,
     modifier: Modifier,
-    dayAtEnd: Boolean = true
+    dayAtEnd: Boolean = true,
+    titleLines: Int = 1
 ) {
     val type = MaterialTheme.typography
     Row(
@@ -883,7 +1027,7 @@ private fun SplitEvent(
             d.line.event.title,
             style = type.bodyMedium.copy(fontWeight = FontWeight.Bold),
             color = looks.content,
-            maxLines = 1,
+            maxLines = titleLines,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
         )

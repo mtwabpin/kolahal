@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 22:46]
+// LAST_UPDATED: [2026-12-22 Tue 21:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -31,6 +32,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -77,6 +79,8 @@ internal fun progressTint(spec: WidgetSpec.Progress): Color =
  *   fill as Bold's ring does: the arc says the level ([ProgressStyles.level]).
  * - Split: a tile with the dial, and a tile with the title and the word.
  * - Shape: the dial in the clover. A 1×1 or 2×2 card is the clover; a wider card has it at the start.
+ * A tall, narrow card has the unit and the word under the dial, which has the value alone
+ * ([NarrowGaugeWords]).
  * The word wraps to a second line, and gets smaller before it is cut ([GaugeWord]).
  * Beside a dial a long title takes two lines, and the unit gives way to it ([GaugeWords]).
  * The card's badge ([shownBadge]) is at the end of the title's line; Split has it at the dial
@@ -111,6 +115,7 @@ private fun PlainGauge(
     val word = if (LocalWidgetLook.current == WidgetLook.TONAL) c.content else progressTint(spec)
     val title = LocalUntitled.current
     val badge = shownBadge(spec, box)
+    val page = LocalOnPage.current
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val boxWidth = maxWidth
         val boxHeight = maxHeight
@@ -154,6 +159,22 @@ private fun PlainGauge(
                 )
             }
 
+            box == WidgetSizes.Box.LARGE && !page && NarrowCard.isNarrow(maxWidth, maxHeight) -> NarrowStack(
+                centered = true,
+                must = if (title == null) 0 else 1
+            ) {
+                WrappedTitle(title, c.content, textAlign = TextAlign.Center)
+                GaugeDial(
+                    spec, color, c.card, ROUND_SWEEP,
+                    Modifier
+                        .fillMaxWidth()
+                        .height(boxWidth * 0.9f),
+                    bold = bold
+                )
+                NarrowGaugeWords(spec, word, c.muted, narrowLong(boxHeight), TextAlign.Center)
+                StackBadge(badge, color)
+            }
+
             box == WidgetSizes.Box.LARGE -> Column(
                 Modifier.fillMaxSize(),
                 horizontalAlignment = Alignment.CenterHorizontally
@@ -174,6 +195,22 @@ private fun PlainGauge(
             else -> GaugeDial(spec, color, c.card, ROUND_SWEEP, Modifier.fillMaxSize(), bold = bold)
         }
     }
+}
+
+/**
+ * Under the dial of a tall, narrow card, parts of a [NarrowStack]: the unit, and the word on up to
+ * four lines. In a card two rows tall (not [long]) the word is first, on three, so the unit goes
+ * before it does.
+ */
+@Composable
+private fun NarrowGaugeWords(spec: WidgetSpec.Progress, word: Color, muted: Color, long: Boolean, textAlign: TextAlign) {
+    val type = MaterialTheme.typography
+    val unit: @Composable () -> Unit = {
+        spec.unit?.let { NarrowText(AnnotatedString(it), type.labelMedium, muted, 2, textAlign = textAlign) }
+    }
+    if (long) unit()
+    spec.label?.let { NarrowText(AnnotatedString(it), type.titleSmallEmphasized, word, if (long) 4 else 3, textAlign = textAlign) }
+    if (!long) unit()
 }
 
 /**
@@ -271,7 +308,8 @@ private fun GaugeWords(
  * the color around it. With [bold] the value is in Bold's narrow type, as large as it fits. The
  * value moves to a new one on the theme's spring. The drawing is no item for a screen reader: the
  * card's description says the value. With [badge], the card's badge is at the box's top end, where
- * the arc leaves the room beside it ([DialBadge]).
+ * the arc leaves the room beside it ([DialBadge]). Without [value] the dial is the arc alone, for one
+ * too small to hold a number.
  */
 @Composable
 private fun GaugeDial(
@@ -284,6 +322,7 @@ private fun GaugeDial(
     ink: Color = MaterialTheme.colorScheme.onSurface,
     bold: Boolean = false,
     badge: String? = null,
+    value: Boolean = true,
 ) {
     val shown by animateFloatAsState(
         spec.value,
@@ -337,7 +376,7 @@ private fun GaugeDial(
         val round = sweep > HALF_SWEEP
         // The value in the middle of the dial; half a dial has it above its center, inside the arc.
         val inner = r - line / 2 - 2f
-        Column(
+        if (value) Column(
             Modifier
                 .offset(
                     x = (fit.cx - inner * 0.86f).dp,
@@ -398,6 +437,7 @@ private fun DialBadge(badge: String, role: Color, freeDp: Float, modifier: Modif
 /**
  * Split's gauge: a tile with the dial and the value, and a tile with the title and the word: side
  * by side in a 1-row card, one over the other in a 2-row one. A 1×1 has the dial's tile alone.
+ * A tall, narrow card has the unit in the second tile, and the dial's no taller than wide.
  */
 @Composable
 private fun SplitGauge(spec: WidgetSpec.Progress, box: WidgetSizes.Box, color: Color) {
@@ -406,20 +446,20 @@ private fun SplitGauge(spec: WidgetSpec.Progress, box: WidgetSizes.Box, color: C
     val word = progressTint(spec)
     // The card's badge is at the top end of the dial's tile, the first one, where the dial leaves the room.
     val badge = shownBadge(spec, box)
-    val dial: @Composable (Modifier, Shape, Float) -> Unit = { modifier, shape, sweep ->
+    val dial: @Composable (Modifier, Shape, Float, Boolean) -> Unit = { modifier, shape, sweep, unit ->
         Tile(shape, c.tile, modifier) {
             GaugeDial(
                 spec, color, c.tile, sweep,
                 Modifier
                     .fillMaxSize()
                     .padding(10.dp),
-                unit = box == WidgetSizes.Box.LARGE,
+                unit = unit,
                 badge = badge
             )
         }
     }
     when (box) {
-        WidgetSizes.Box.SMALL -> dial(Modifier.fillMaxSize(), SplitCorners.inRow(0, 1), ROUND_SWEEP)
+        WidgetSizes.Box.SMALL -> dial(Modifier.fillMaxSize(), SplitCorners.inRow(0, 1), ROUND_SWEEP, false)
         WidgetSizes.Box.WIDE -> Row(
             Modifier.fillMaxSize(),
             horizontalArrangement = Arrangement.spacedBy(SplitCorners.GAP)
@@ -427,7 +467,7 @@ private fun SplitGauge(spec: WidgetSpec.Progress, box: WidgetSizes.Box, color: C
             dial(
                 Modifier
                     .weight(1f)
-                    .fillMaxHeight(), SplitCorners.inRow(0, 2), HALF_SWEEP
+                    .fillMaxHeight(), SplitCorners.inRow(0, 2), HALF_SWEEP, false
             )
             Tile(
                 SplitCorners.inRow(1, 2),
@@ -445,14 +485,34 @@ private fun SplitGauge(spec: WidgetSpec.Progress, box: WidgetSizes.Box, color: C
             }
         }
 
-        WidgetSizes.Box.LARGE -> Column(
+        WidgetSizes.Box.LARGE -> NarrowOr(box, narrow = {
+            val long = narrowLong(maxHeight)
+            val side = minOf(maxWidth, maxHeight * 0.45f)
+            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(SplitCorners.GAP)) {
+                dial(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(side), SplitCorners.inColumn(0, 2), ROUND_SWEEP, false
+                )
+                Tile(
+                    SplitCorners.inColumn(1, 2), c.tile, Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                ) {
+                    NarrowStack(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), gap = 4.dp) {
+                        WrappedTitle(title, c.content, lines = if (long) 2 else 1)
+                        NarrowGaugeWords(spec, word, c.muted, long, TextAlign.Start)
+                    }
+                }
+            }
+        }) { Column(
             Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.spacedBy(SplitCorners.GAP)
         ) {
             dial(
                 Modifier
                     .weight(1f)
-                    .fillMaxWidth(), SplitCorners.inColumn(0, 2), ROUND_SWEEP
+                    .fillMaxWidth(), SplitCorners.inColumn(0, 2), ROUND_SWEEP, true
             )
             Tile(SplitCorners.inColumn(1, 2), c.tile, Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
@@ -460,7 +520,7 @@ private fun SplitGauge(spec: WidgetSpec.Progress, box: WidgetSizes.Box, color: C
                     spec.label?.let { GaugeWord(it, word, MaterialTheme.typography.titleSmall, centered = false) }
                 }
             }
-        }
+        } }
     }
 }
 
@@ -499,6 +559,8 @@ private fun ShapedGauge(spec: WidgetSpec.Progress, box: WidgetSizes.Box, color: 
 /**
  * Shape's gauge in a wide card: the dial in a clover (or the shape chosen for the card, [cardShape])
  * at the start, and beside it the title, the word and the unit; the card's badge at the title's end.
+ * A tall, narrow card has the arc alone in the shape, and the value under it, large, over the words.
+ * A 2x4 has the shape over the words, with the value in it.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -506,9 +568,29 @@ private fun ShapeBesideGauge(spec: WidgetSpec.Progress, box: WidgetSizes.Box, co
     val c = lookColors(WidgetLook.SHAPE, color)
     val fill = MaterialTheme.colorScheme.surfaceContainerHighest
     val title = LocalUntitled.current
-    BesideShape(
+    NarrowOr(box, narrow = {
+        val lines = narrowLines(maxHeight)
+        BesideShape(cardShape(), fill, inShape = { side ->
+            GaugeDial(
+                spec, color, fill, ROUND_SWEEP,
+                Modifier
+                    .fillMaxSize()
+                    .padding(side * 0.13f),
+                value = false
+            )
+        }) {
+            val type = MaterialTheme.typography
+            NarrowStack(centered = true) {
+                BigText(ProgressStyles.gaugeValue(spec), type.headlineMedium, color = c.content)
+                spec.label?.let { NarrowText(AnnotatedString(it), type.labelLargeEmphasized, progressTint(spec), lines, textAlign = TextAlign.Center) }
+                title?.let { NarrowText(cardText(it), type.labelMedium, c.content, 2, textAlign = TextAlign.Center) }
+                spec.unit?.let { NarrowText(AnnotatedString(it), type.bodySmall, c.muted, 2, textAlign = TextAlign.Center) }
+            }
+        }
+    }) { BesideShape(
         cardShape(),
         fill,
+        tall = true,
         inShape = { side ->
             GaugeDial(
                 spec, color, fill, ROUND_SWEEP,
@@ -520,5 +602,5 @@ private fun ShapeBesideGauge(spec: WidgetSpec.Progress, box: WidgetSizes.Box, co
         beside = {
             GaugeWords(title, spec, progressTint(spec), c, badge = shownBadge(spec, box), role = color)
         }
-    )
+    ) }
 }

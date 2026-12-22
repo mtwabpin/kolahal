@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 17:58]
+// LAST_UPDATED: [2026-12-22 Tue 21:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -58,6 +58,7 @@ internal const val DECK_NEXT = "Next"
  * - The card's `button` stands at its end and acts on the card that shows. It doesn't turn the card.
  * - A large card has the name and "2 of 6" at the top and a dot for each card at the bottom, a long row
  *   has "2 of 6" at its end, and a small card has the title alone.
+ * - A tall, narrow card has the button under the words, as wide as the card.
  * - One card with no back has nothing to turn to: a tap is the card's. A null [onTap] (the Widgets
  *   screen) takes no taps.
  */
@@ -103,6 +104,30 @@ internal fun DeckBody(spec: WidgetSpec.Deck, box: WidgetSizes.Box, onTap: ((Widg
             .semantics { contentDescription = listOfNotNull(title, text, count).joinToString(", ") }
     ) {
         val high = maxHeight
+        if (large && NarrowCard.isNarrow(maxWidth, high)) {
+            // The dots only where all of them fit on the line.
+            val dots = items.size > 1 && maxWidth >= (items.size * 10 + 4).dp
+            NarrowParts {
+                NarrowTop(spec.base.icon, looks.accent, rank = 4)
+                count?.let { StackWords(it, type.labelSmall, looks.muted, rank = 2, lines = 1) }
+                NarrowSpace()
+                val turning = Modifier.turning(flips, turned) { seen.value }
+                StackWords(
+                    title,
+                    type.titleMedium.copy(fontWeight = FontWeight.SemiBold, lineHeight = 1.15.em),
+                    if (turned) looks.accent else looks.content,
+                    rank = 0,
+                    lines = 7,
+                    modifier = turning,
+                    keeps = 3,
+                )
+                text?.let { StackWords(it, type.bodySmall, looks.muted, rank = 1, lines = 3, modifier = turning) }
+                NarrowSpace()
+                item.button?.let { DeckButton(it, looks, onTap, Modifier.narrowPart(0, 48.dp).fillMaxWidth().height(48.dp)) }
+                if (dots) Box(Modifier.narrowPart(6, 8.dp)) { DeckDots(items.size, at, looks) }
+            }
+            return@BoxWithConstraints
+        }
         val wide = maxWidth >= 220.dp
         val icon = item.icon?.takeIf { !small && wide }
         val centered = small || (large && wide && icon == null)
@@ -126,14 +151,7 @@ internal fun DeckBody(spec: WidgetSpec.Deck, box: WidgetSizes.Box, onTap: ((Widg
                 Column(
                     Modifier
                         .weight(1f)
-                        .graphicsLayer {
-                            val p = seen.value.coerceIn(0f, 1f)
-                            alpha = p
-                            if (flips) {
-                                rotationY = (if (turned) -90f else 90f) * (1f - p)
-                                cameraDistance = 14f * density
-                            }
-                        },
+                        .turning(flips, turned) { seen.value },
                     horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start
                 ) {
                     val biggest = if (large) (if (wide) 32 else 24) else if (small) 16 else 18
@@ -165,15 +183,29 @@ internal fun DeckBody(spec: WidgetSpec.Deck, box: WidgetSizes.Box, onTap: ((Widg
 
 /** The button of the card that shows, 48 dp: its action goes to [onTap]. With null it is drawn and takes no tap. */
 @Composable
-private fun DeckButton(button: WidgetButton, looks: LookColors, onTap: ((WidgetTap) -> Unit)?) = Box(
-    Modifier
-        .size(48.dp)
+private fun DeckButton(
+    button: WidgetButton,
+    looks: LookColors,
+    onTap: ((WidgetTap) -> Unit)?,
+    place: Modifier = Modifier.size(48.dp),
+) = Box(
+    place
         .clip(CircleShape)
         .background(looks.accent.copy(alpha = 0.24f))
         .partTap(onClick = onTap?.let { tap -> { tap(button.tap) } })
         .semantics { button.tap.label?.let { contentDescription = it } },
     contentAlignment = Alignment.Center
 ) { WidgetIconText(button.icon, MaterialTheme.typography.titleMedium, looks.content, 22.dp) }
+
+/** The words of a card that comes in as [seen] goes from 0 to 1: they fade in, and turn with [flips], to the back when [turned]. */
+private fun Modifier.turning(flips: Boolean, turned: Boolean, seen: () -> Float): Modifier = graphicsLayer {
+    val p = seen().coerceIn(0f, 1f)
+    alpha = p
+    if (flips) {
+        rotationY = (if (turned) -90f else 90f) * (1f - p)
+        cameraDistance = 14f * density
+    }
+}
 
 /** A dot for each of [count] cards, the one at [at] longer and in the accent. */
 @Composable

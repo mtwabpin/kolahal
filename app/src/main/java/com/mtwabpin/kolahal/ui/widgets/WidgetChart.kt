@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 22:50]
+// LAST_UPDATED: [2026-12-22 Tue 21:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -37,9 +37,9 @@ import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -62,6 +62,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
+import androidx.compose.ui.unit.sp
 import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.ui.home.colorOf
 import com.mtwabpin.kolahal.widgets.WidgetSizes
@@ -127,6 +128,8 @@ internal const val POINTS = "Points"
  *   so its label is at the top of the card: a pick says its words there, before its name
  *   ([ChartPoints.pickedLine]). It runs nothing. For a screen reader the plot is an adjustable item
  *   that steps through the points. The widgets page has none of this.
+ * - A tall, narrow card has its label on two lines, the series of its legend one under the other, and
+ *   under the plot the last label alone ([NarrowCard]).
  * The plot has no words of its own but the labels of its marks and its goal. The card's
  * description says the chart for a screen reader.
  */
@@ -173,6 +176,7 @@ internal fun ChartBody(spec: WidgetSpec.Chart, box: WidgetSizes.Box) {
         WidgetSizes.Box.LARGE -> BoxWithConstraints(Modifier.fillMaxSize()) {
             val width = maxWidth
             val legend = ChartLines.legend(spec, box, width.value, CHART_SIDE_FROM.value)
+            val narrow = !page && NarrowCard.isNarrow(maxWidth, maxHeight)
             // A chart that can be picked keeps the lines of its head, so a pick moves nothing. Without a
             // value it has no value's line: the label is at the top, and a pick says its words there, before
             // the point's name ([ChartPoints.pickedLine]).
@@ -182,7 +186,8 @@ internal fun ChartBody(spec: WidgetSpec.Chart, box: WidgetSizes.Box) {
                 else -> (pick?.name ?: label ?: "".takeIf { pickable })?.let { AnnotatedString(it) }
             }
             val labelText: @Composable () -> Unit = {
-                Text(
+                if (narrow) NarrowText(headLabel ?: AnnotatedString(""), type.bodySmall, muted, if (narrowLong(maxHeight)) 3 else 2)
+                else Text(
                     headLabel ?: AnnotatedString(""),
                     style = type.bodyMedium,
                     color = muted,
@@ -193,7 +198,7 @@ internal fun ChartBody(spec: WidgetSpec.Chart, box: WidgetSizes.Box) {
             Column(Modifier.fillMaxSize()) {
                 // A chart with a label of its own has its name over it, as a list has ("Room" over "now", or a
                 // coin's name over "In 24 hours").
-                NameOverLabel(spec.label, Modifier.padding(bottom = 4.dp))
+                if (narrow) NarrowName(spec.label) else NameOverLabel(spec.label, Modifier.padding(bottom = 4.dp))
                 // The value on its own line with its label under it, as a stat has them.
                 if (headValue != null) BadgedLine(badge, color, Modifier.fillMaxWidth()) { BigText(headValue, valueStyle(box)) }
                 when (legend) {
@@ -213,7 +218,10 @@ internal fun ChartBody(spec: WidgetSpec.Chart, box: WidgetSizes.Box) {
                         )
                     }
                     // The legend in the label's place: a screen reader still hears the label.
-                    ChartLines.Legend.INSTEAD -> BadgedLine(badge.takeIf { headValue == null }, color, Modifier.fillMaxWidth()) {
+                    ChartLines.Legend.INSTEAD -> if (narrow) {
+                        if (headLabel != null) labelText()
+                        lines.forEach { ChartLegend(listOf(it), bars, muted, narrow = true) }
+                    } else BadgedLine(badge.takeIf { headValue == null }, color, Modifier.fillMaxWidth()) {
                         ChartLegend(lines, bars, muted, gap = 8.dp)
                     }
                 }
@@ -246,7 +254,7 @@ internal fun ChartBody(spec: WidgetSpec.Chart, box: WidgetSizes.Box) {
                         .fillMaxWidth()
                         .padding(top = 2.dp)
                 ) {
-                    Text(spec.labels.first(), style = type.labelSmall, color = muted, maxLines = 1)
+                    if (!narrow || spec.labels.size == 1) Text(spec.labels.first(), style = type.labelSmall, color = muted, maxLines = 1)
                     Spacer(Modifier.weight(1f))
                     if (spec.labels.size > 1) Text(
                         spec.labels.last(),
@@ -326,7 +334,7 @@ internal fun ChartBody(spec: WidgetSpec.Chart, box: WidgetSizes.Box) {
 /**
  * A chart's legend: for each of [lines], its mark and its label in the [muted] color. A line's mark
  * is a short stroke with the series' dash; a bar's, a small square. [gap] is between two; a label
- * that has no room ends in "…". The card's description says the series for a screen reader.
+ * that has no room ends in "…". With [narrow], in a card one cell wide, a label gets smaller first. The card's description says the series for a screen reader.
  */
 @Composable
 internal fun ChartLegend(
@@ -335,6 +343,7 @@ internal fun ChartLegend(
     muted: Color,
     modifier: Modifier = Modifier,
     gap: Dp = 10.dp,
+    narrow: Boolean = false,
 ) {
     val type = MaterialTheme.typography
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically) {
@@ -361,7 +370,10 @@ internal fun ChartLegend(
                         pathEffect = effect
                     )
                 }
-                Text(
+                if (narrow) FittedLines(
+                    AnnotatedString(l.label), type.labelSmall.copy(letterSpacing = 0.sp), muted,
+                    Modifier.padding(start = 3.dp), maxLines = 1, least = 10.sp
+                ) else Text(
                     l.label,
                     style = type.labelSmall,
                     color = muted,

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 09:56]
+// LAST_UPDATED: [2026-12-22 Tue 21:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -35,6 +35,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -73,6 +74,8 @@ private const val TURN_MIDDLE = 5f
  * and tinted. A tap on the card opens the Notes window, as in the other looks. + opens the Notes
  * window on a new note, as its New note does: a new note in one tap.
  * - 2×2 and larger: the stack, with "3 notes" and + under it.
+ * - One cell wide and tall ([NarrowCard]): the sheets are not turned and have less room around the note,
+ *   and + is under "3 notes".
  * - 4×1 and 2×1: the note with "Tue 24 Nov 18:48 · 3 notes" under it, and + at the end.
  * - 1×1: the stack alone, with the start of the note.
  */
@@ -89,6 +92,29 @@ private fun NoteStackBody(s: OwnDesigns.NoteStack, box: WidgetSizes.Box, onTap: 
         val width = maxWidth
         val height = maxHeight
         when {
+            box == WidgetSizes.Box.LARGE && NarrowCard.isNarrow(width, height) -> Column(Modifier.fillMaxSize()) {
+                Stack(
+                    s,
+                    width,
+                    type.bodyMedium,
+                    Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    // A low card's sheet has the note alone.
+                    time = height >= NARROW_TIME_FROM,
+                    narrow = true
+                )
+                Text(
+                    OwnDesigns.countWords(s.count),
+                    style = type.labelMedium,
+                    color = muted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(vertical = 4.dp)
+                )
+                NewNoteShape(48.dp, onTap)
+            }
+
             box == WidgetSizes.Box.LARGE -> Column(Modifier.fillMaxSize()) {
                 Stack(
                     s,
@@ -147,10 +173,16 @@ private fun NoteStackBody(s: OwnDesigns.NoteStack, box: WidgetSizes.Box, onTap: 
     }
 }
 
+/** From this height a narrow card's sheet has the note's time under it ([NoteStackBody]). */
+private val NARROW_TIME_FROM = 240.dp
+
+/** How much of a long note is looked at for its longest word: more than a narrow sheet shows. */
+private const val NOTE_START = 200
+
 /**
  * The stack, [width] wide: a sheet for each of [OwnDesigns.NoteStack.behind] turned a little, in
  * the accent's and the link's tint, and on top the newest note in [style] with, with [time], when
- * it was written. The sheets are tints of the card, so they read in a light and a dark theme.
+ * it was written. In a [narrow] card they are not turned, and the note has more of the width. The sheets are tints of the card, so they read in a light and a dark theme.
  */
 @Composable
 private fun Stack(
@@ -158,15 +190,19 @@ private fun Stack(
     width: Dp,
     style: TextStyle,
     modifier: Modifier = Modifier,
-    time: Boolean = true
+    time: Boolean = true,
+    narrow: Boolean = false
 ) {
     val scheme = MaterialTheme.colorScheme
     val c = lookColors()
     val dark = scheme.surface.luminance() < 0.5f
     // A wide sheet turned as far would stand out of the card at its ends.
-    val turn = (160.dp / width).coerceAtMost(1f)
+    val turn = if (narrow) 0f else (160.dp / width).coerceAtMost(1f)
     val sheet = sheetShape()
-    Box(modifier.padding(4.dp)) {
+    // A narrow card's sheets are as wide as its content.
+    val side = if (narrow) 5.dp else 14.dp
+    val words = if (narrow) fitWords(s.text.take(NOTE_START), style, (width - side * 2).value).copy(hyphens = Hyphens.Auto) else style
+    Box(modifier.padding(horizontal = if (narrow) 0.dp else 4.dp, vertical = 4.dp)) {
         if (s.behind >= 2) Sheet(
             sheet,
             lerp(c.card, colorOf(StyledText.ColorRole.ACCENT), if (dark) 0.16f else 0.2f),
@@ -189,11 +225,11 @@ private fun Stack(
                 .shadow(2.dp, sheet)
                 .clip(sheet)
                 .background(lerp(c.card, scheme.onSurface, if (dark) 0.13f else 0.16f))
-                .padding(horizontal = 14.dp, vertical = 12.dp)
+                .padding(horizontal = side, vertical = if (narrow) 8.dp else 12.dp)
         ) {
             Text(
                 cardText(s.text),
-                style = style,
+                style = words,
                 color = scheme.onSurface,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
@@ -204,7 +240,7 @@ private fun Stack(
                 s.at,
                 style = MaterialTheme.typography.labelMedium,
                 color = c.muted,
-                maxLines = 1,
+                maxLines = if (narrow) 3 else 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = 4.dp)
             )

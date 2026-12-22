@@ -1,12 +1,15 @@
-// LAST_UPDATED: [2026-12-22 Tue 17:58]
+// LAST_UPDATED: [2026-12-22 Tue 21:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
+import androidx.compose.ui.unit.dp
 import com.mtwabpin.kolahal.data.StyledText.ColorRole
 import com.mtwabpin.kolahal.widgets.WidgetBase
 import com.mtwabpin.kolahal.widgets.WidgetSpec
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** How tiles, columns, a table card and a share place their parts: the pure part of their layouts. */
@@ -84,5 +87,34 @@ class FigureLayoutsTest {
             listOf(ColorRole.WARN, ColorRole.ACCENT, ColorRole.LINK, ColorRole.BAD),
             shareRoles(listOf(ColorRole.WARN, null, null, null), ColorRole.ACCENT)
         )
+    }
+
+    /** A 1x2 to a 1x4 and a 2x4 are tall; a 2x2 and a 4x2 are not. */
+    @Test
+    fun aCardMuchTallerThanWideIsTall() {
+        assertTrue(isTall(56.dp, 152.dp))
+        assertTrue(isTall(56.dp, 344.dp))
+        assertTrue(isTall(152.dp, 344.dp))
+        assertFalse(isTall(152.dp, 152.dp))
+        assertFalse(isTall(344.dp, 152.dp))
+    }
+
+    @Test
+    fun aNarrowCardKeepsThePartsThatFitWhole() {
+        assertEquals(3, stackedCount(listOf(20, 30, 10), 72, 6, first = true))
+        assertEquals("the last one lacks a pixel", 2, stackedCount(listOf(20, 30, 10), 71, 6, first = true))
+        assertEquals("the first always stays", 1, stackedCount(listOf(90, 10), 72, 6, first = true))
+        assertEquals(0, stackedCount(listOf(90, 10), 72, 6, first = false))
+        assertEquals(0, stackedCount(emptyList(), 72, 6, first = true))
+    }
+
+    /** A value under a name on two lines stays, and the name goes. */
+    @Test
+    fun aNarrowCardNeverDropsItsValue() {
+        assertEquals(listOf(0, 1), stackedParts(listOf(32, 36, 16), 74, 6, must = 1))
+        assertEquals(listOf(1), stackedParts(listOf(32, 36, 16), 73, 6, must = 1))
+        assertEquals("larger than the card", listOf(1), stackedParts(listOf(32, 90), 73, 6, must = 1))
+        assertEquals(listOf(0, 1, 2), stackedParts(listOf(20, 30, 10), 72, 6, must = 0))
+        assertEquals(emptyList<Int>(), stackedParts(emptyList(), 72, 6, must = 0))
     }
 }

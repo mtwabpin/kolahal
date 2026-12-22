@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-18 Fri 16:19]
+// LAST_UPDATED: [2026-12-22 Tue 21:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -44,7 +45,8 @@ private const val BESIDE_FROM = 1.6f
 /**
  * `image` in the Shape look: the picture cut to one of Material's shapes, as a picture in a frame.
  * - Large (2×2): the picture in a cookie, with the caption under it and the card's title under
- *   that. A large card much wider than tall (4×2) has the cookie at the start and the words beside it.
+ *   that, both on up to three lines in a card one cell wide. A card much taller than wide has the
+ *   picture at its top. A large card much wider than tall (4×2) has the cookie at the start and the words beside it.
  * - Wide (2×1): the picture in a clover at the start, the caption beside it over the title.
  * - Small: the picture in a cookie alone.
  * - The card's badge ([cardBadge]) is at the end of the first line beside the picture, the
@@ -64,6 +66,7 @@ internal fun ShapedImage(spec: WidgetSpec.Image, box: WidgetSizes.Box) {
     val title = LocalUntitled.current
     val badge = spec.cardBadge.takeUnless { box == WidgetSizes.Box.SMALL || LocalCardShaped.current }
     val role = roleColor(spec.base)
+    val page = LocalOnPage.current
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val boxWidth = maxWidth
         val boxHeight = maxHeight
@@ -111,7 +114,8 @@ internal fun ShapedImage(spec: WidgetSpec.Image, box: WidgetSizes.Box) {
             }
 
             else -> Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-                BoxWithConstraints(
+                if (!page && isTall(boxWidth, boxHeight)) PictureInShape(spec, minOf(boxWidth, boxHeight / 2))
+                else BoxWithConstraints(
                     Modifier
                         .weight(1f)
                         .fillMaxWidth(),
@@ -120,28 +124,18 @@ internal fun ShapedImage(spec: WidgetSpec.Image, box: WidgetSizes.Box) {
                     PictureInShape(spec, minOf(maxWidth, maxHeight))
                 }
                 spec.caption?.let {
-                    Text(
+                    CaptionText(
                         cardText(it),
-                        style = type.titleSmall,
-                        color = c.content,
-                        textAlign = TextAlign.Center,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
+                        type.titleSmall,
+                        c.content,
+                        Modifier
                             .fillMaxWidth()
-                            .padding(top = 6.dp)
+                            .padding(top = 6.dp),
+                        TextAlign.Center
                     )
                 }
                 title?.let {
-                    Text(
-                        it,
-                        style = type.bodySmall,
-                        color = c.muted,
-                        textAlign = TextAlign.Center,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                    CaptionText(AnnotatedString(it), type.bodySmall, c.muted, Modifier.fillMaxWidth(), TextAlign.Center)
                 }
             }
         }

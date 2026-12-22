@@ -1,13 +1,13 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:47]
+// LAST_UPDATED: [2026-12-22 Tue 21:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -113,6 +113,7 @@ internal class PagePictures {
  *   three times the place's shape, as a long comic in a 4x2) shows its top at the place's width,
  *   with either `fit`, and only that part is read ([TallPictures], [pictureDraw]). A picture far
  *   wider than a place it covers shows its start. A wide picture with `fit = "fit"` keeps fitting the width.
+ * - The caption is one line, and up to three in a tall, narrow card ([CaptionText]).
  * - Only a large card has the caption: a small or a low one gives all its room to the picture.
  *   A screen reader still hears it.
  * - With [bleed], the picture covers the whole card, to its edges, and the card puts the caption on
@@ -242,16 +243,14 @@ internal fun ImageBody(spec: WidgetSpec.Image, box: WidgetSizes.Box, bleed: Bool
                 }
             }
         } else if (caption != null) {
-            Text(
+            CaptionText(
                 cardText(caption),
-                style = MaterialTheme.typography.labelMedium,
-                color = lookColors().muted,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
+                MaterialTheme.typography.labelMedium,
+                lookColors().muted,
+                Modifier
                     .fillMaxWidth()
                     .padding(top = 4.dp),
+                TextAlign.Center,
             )
         }
     }

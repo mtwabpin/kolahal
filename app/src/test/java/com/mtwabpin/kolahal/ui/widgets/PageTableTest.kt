@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 09:26]
+// LAST_UPDATED: [2026-12-22 Tue 21:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -107,5 +107,14 @@ class PageTableTest {
             "Habits: Nothing to show",
             WidgetWords.description("Habits", habits.copy(rows = habits.rows.take(1)), 0L, ZoneId.of("UTC")),
         )
+    }
+
+    /** One cell wide, a row is its name with the rank before it, over its strong value or its last one. */
+    @Test
+    fun aNarrowTablesRowIsANameOverAValue() {
+        assertEquals(listOf(0, 1) to 3, narrowTableCells(listOf(true, false, true, true), strong = 3))
+        assertEquals(listOf(0) to 2, narrowTableCells(listOf(false, true, true), strong = null))
+        assertEquals(listOf(0) to 1, narrowTableCells(listOf(false, true), strong = 0))
+        assertEquals(listOf(0) to null, narrowTableCells(listOf(false), strong = null))
     }
 }

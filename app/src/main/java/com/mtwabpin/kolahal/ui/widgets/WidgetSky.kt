@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 16:45]
+// LAST_UPDATED: [2026-12-22 Tue 21:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -88,6 +89,8 @@ private class SkyNow(
  * - Small: the sky over the big text. Wide: the place, the big text and what comes next, with the
  *   sky beside them. Large: the place and what comes next over the sky, and under the horizon the
  *   times at the arc's ends, over their names or the moon's next phases.
+ * - A tall, narrow card has the sky as wide as the card, and the rise and the set under it, one over
+ *   the other ([NarrowSky]).
  * - The times follow Kolahal's 24-hour setting.
  * - Bold has the big text in the card's color and Bold's type; Split has the sky and the words on
  *   tiles of their own; Shape puts the sky in a Material shape: the sun's or, for the moon, a circle.
@@ -124,10 +127,93 @@ internal fun SkyBody(spec: WidgetSpec.Sky, box: WidgetSizes.Box) {
     // The badge is on the title's line: none without a title, nor on a small card.
     val badge = spec.cardBadge.takeIf { title != null && box != WidgetSizes.Box.SMALL }
     when {
-        look == WidgetLook.SPLIT -> SplitSky(spec, sky, box, role, title, badge)
+        look == WidgetLook.SPLIT -> NarrowOr(box, narrow = {
+            SplitWhole { NarrowSky(spec, sky, role, title, badge, lookColors(WidgetLook.SPLIT, role).tile) }
+        }) { SplitSky(spec, sky, box, role, title, badge) }
+
         look == WidgetLook.SHAPE && LocalCardShaped.current -> ShapedSky(spec, sky, role, title)
-        look == WidgetLook.SHAPE -> ShapeBesideSky(spec, sky, role, title, badge)
-        else -> PlainSky(spec, sky, box, role, title, bold = look == WidgetLook.BOLD, badge = badge)
+        look == WidgetLook.SHAPE -> TallOr(box, narrow = { NarrowShapeSky(spec, sky, role, title, badge) }) {
+            ShapeBesideSky(spec, sky, role, title, badge)
+        }
+        else -> NarrowOr(box, narrow = { NarrowSky(spec, sky, role, title, badge, lookColors(look, role).card) }) {
+            PlainSky(spec, sky, box, role, title, bold = look == WidgetLook.BOLD, badge = badge)
+        }
+    }
+}
+
+/**
+ * The sky in a tall, narrow card, on the color [behind]: the place, what comes next, the sky as wide
+ * as the card, and under it the rise and the set, each its time over its name, and the moon's next
+ * phases. Bold has the big text under the place.
+ */
+@Composable
+private fun NarrowSky(spec: WidgetSpec.Sky, sky: SkyNow, role: Color, title: String?, badge: String?, behind: Color) {
+    val type = MaterialTheme.typography
+    val c = lookColors(LocalWidgetLook.current, role)
+    NarrowParts {
+        title?.let { StackWords(it, type.labelLargeEmphasized, c.content, rank = 2) }
+        NarrowBadge(badge, role, rank = 6)
+        if (LocalWidgetLook.current == WidgetLook.BOLD) Box(Modifier.narrowPart(0, 30.dp)) {
+            SkyMain(sky.main, type.displaySmall, true, role, 40f)
+        }
+        // The longest line has what is left of the day, and room for it on two lines or three.
+        sky.lines.firstOrNull()?.let { StackWords(it, type.bodySmall, c.muted, rank = 1, lines = 3, keeps = 2) }
+        // The arc is wider than tall: more height would only be empty sky.
+        BoxWithConstraints(Modifier.narrowPart(3, 44.dp)) {
+            SkyDrawing(sky, spec, role, behind, Modifier.fillMaxWidth().height(minOf(maxHeight, maxWidth * 1.1f)))
+        }
+        SkyEvents(spec, sky, role, c, timeRank = 0)
+    }
+}
+
+/** The rise and the set of a [NarrowParts], each its time over its name, and the moon's next phases. The times go at [timeRank]. */
+@Composable
+private fun SkyEvents(spec: WidgetSpec.Sky, sky: SkyNow, role: Color, c: LookColors, timeRank: Int) {
+    val type = MaterialTheme.typography
+    val event = linesDp(timeStyle())
+    listOf(true to sky.rises, false to sky.sets).forEach { (rise, time) ->
+        key(rise) {
+            Text(
+                time, Modifier.narrowPart(timeRank, event.dp, together = true),
+                color = c.content, style = timeStyle(), maxLines = 1, overflow = TextOverflow.Ellipsis
+            )
+            StackWords(
+                SkyWords.eventName(rise = rise, moon = spec.phase != null), type.bodySmall, c.muted,
+                rank = 4, lines = 1, together = true
+            )
+        }
+    }
+    sky.phases.forEachIndexed { i, (phase, day) ->
+        key("phase", i) {
+            Row(
+                Modifier.narrowPart(5, maxOf(16, linesDp(type.labelSmall)).dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                MoonDisc(phase.phase, phase.waxing, role, Modifier.size(16.dp))
+                OneLine(day, type.labelSmall, c.muted)
+            }
+        }
+    }
+}
+
+/**
+ * Shape's sky in a tall card: the sky in the sun's shape (a circle for the moon) at the top, and
+ * under it the place, the big text and what comes next. A longer card has the rise, the set and the phases too.
+ */
+@Composable
+private fun NarrowShapeSky(spec: WidgetSpec.Sky, sky: SkyNow, role: Color, title: String?, badge: String?) {
+    val type = MaterialTheme.typography
+    val c = lookColors(WidgetLook.SHAPE, role)
+    NarrowParts {
+        NarrowShape(skyPolygon(spec), c.shapeFill) {
+            SkyDrawing(sky, spec, role, c.shapeFill, Modifier.fillMaxSize().padding(it / 6), band = false)
+        }
+        title?.let { StackWords(it, type.labelLargeEmphasized, c.content, rank = 1) }
+        NarrowBadge(badge, role, rank = 6)
+        Box(Modifier.narrowPart(0, linesDp(type.titleLarge).dp)) { BigText(sky.main, type.titleLarge) }
+        sky.lines.firstOrNull()?.let { StackWords(it, type.bodySmall, c.muted, rank = 2, lines = 3, keeps = 2) }
+        SkyEvents(spec, sky, role, c, timeRank = 3)
     }
 }
 
