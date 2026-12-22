@@ -2307,6 +2307,26 @@ class LibraryScriptsTest {
         }
     }
 
+    /** The phone was off at the morning time: its start resumes the work profile, and tries again at the next one if refused. */
+    @Test
+    fun nightWorkEndsWhenThePhoneStartsAfterItsMorningTime() {
+        store.set("_work", "on")
+        runWork(at("23:00", night))
+        runWork(boot)
+        assertEquals("paused", store.get("_work"))
+        assertEquals(0, lines().size)
+
+        store.set("until", (System.currentTimeMillis() / 1000 - 60).toString())
+        runWork(boot, canSet = false)
+        assertEquals("paused", store.get("_work"))
+        assertEquals("Couldn't resume the work profile", only().first)
+        runWork(boot)
+        assertEquals("on", store.get("_work"))
+        assertEquals("Work profile on", only().first)
+        assertNull(store.get("paused"))
+        assertNull(store.get("until"))
+    }
+
     /** The emulator has no work profile: device.work() says so with nil. */
     @Test
     fun noWorkProfileIsNil() {

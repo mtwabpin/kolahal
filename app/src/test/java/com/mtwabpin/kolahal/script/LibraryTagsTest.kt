@@ -168,6 +168,7 @@ class LibraryTagsTest {
             listOf(
                 "charge-reminder",
                 "night-dnd",
+                "night-work",
                 "template-event-js",
                 "template-event",
                 "unlock-chart"

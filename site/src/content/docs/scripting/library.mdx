@@ -165,7 +165,7 @@ None of the network plugins need an API key.
 | [world-clocks](#world-clocks) | Lua | | | |
 | [quick-toggles](#quick-toggles) | Lua | | | |
 | [night-dnd](#night-dnd) | Lua | | daily 23:00 and 07:00, on boot | |
-| [night-work](#night-work) | Lua | | daily 23:00 and 07:00 | |
+| [night-work](#night-work) | Lua | | daily 23:00 and 07:00, on boot | |
 | [tty-matrix](#screens) | Lua | yes | | |
 | [tty-pipes](#screens) | Lua | yes | | |
 | [tty-sl](#screens) | Lua | yes | | |
@@ -839,6 +839,8 @@ profile when the phone has one. It doesn't use the network.
   launcher is in the foreground. So at its daily times, Kolahal runs the plugin in the foreground.
   This needs **Alarms & reminders** allowed for Kolahal.
 - If your work profile needs its PIN to resume, Android asks you for it.
+- With the phone off at its morning time, it resumes the work profile once the phone has started
+  again. If Android doesn't let it, the next start or morning time tries again.
 - Change the times in the same way as for night-dnd.
 - It has `@uses work`. It doesn't use the network.
 
