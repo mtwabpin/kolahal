@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:46]
+// LAST_UPDATED: [2026-12-22 Tue 15:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.notes
 
@@ -162,7 +162,7 @@ private fun NotesList(
     val changes by store.changes.collectAsStateWithLifecycle()
     val notes by produceIo<List<Note>?>(null, changes, what = "Notes") { store.all() }
     val words = SearchWords.of(query)
-    val shown = notes?.filter { SearchWords.allIn(words, listOf(it.text)) }
+    val shown = remember(notes, query) { notes?.filter { SearchWords.allIn(words, listOf(it.text)) } }
     val clock24 = rememberClock24()
     // What "Yesterday" and a time of day are seen from: again at each write, and at midnight.
     val today = rememberToday()
