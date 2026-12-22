@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 23:05]
+// LAST_UPDATED: [2026-12-22 Tue 13:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -913,22 +913,14 @@ internal object WidgetWords {
         clock24: Boolean,
         locale: Locale = Locale.getDefault()
     ): List<AgendaDay> {
-        fun at(seconds: Long) = Instant.ofEpochSecond(seconds).atZone(zone)
-        val today = at(now).toLocalDate()
+        val today = Instant.ofEpochSecond(now).atZone(zone).toLocalDate()
         val clock = TimeFormats.clockFormat(clock24, locale)
         // The days and their events, as the card's `page.log` line has them too.
         return CardWords.agendaDays(spec, now, zone).map { (day, events) ->
             AgendaDay(
                 day,
                 TimeFormats.dayName(day, today, locale),
-                events.map { e ->
-                    val time = when {
-                        e.allDay -> "all day"
-                        e.ends != null && e.starts <= now -> "now"
-                        else -> at(e.starts).format(clock)
-                    }
-                    AgendaLine(time, e)
-                },
+                events.map { e -> AgendaLine(CardWords.agendaTime(e, now, zone, clock), e) },
             )
         }
     }

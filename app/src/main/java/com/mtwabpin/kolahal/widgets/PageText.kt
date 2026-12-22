@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 20:22]
+// LAST_UPDATED: [2026-12-22 Tue 13:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -30,7 +30,7 @@ import kotlin.math.roundToInt
  *     sides and the score, each side's own figures, and its last line.
  *   - buttons: nothing, as a line's text has nothing to tap. Nor does a kind this file doesn't name.
  * - The words a card and this line both write come from one place ([CardWords]): an empty list's
- *   and an empty agenda's, a value with its unit, a change's arrow, and an agenda's days.
+ *   and an empty agenda's, a value with its unit, a change's arrow, and an agenda's days and times.
  * - A card that has nothing to write is left out, its title too.
  * - The page's buttons that run the plugin (with `args`) become the line's buttons ([Line.buttons]).
  *   One that opens a link has no place under a line.
@@ -170,7 +170,8 @@ object PageText {
     /**
      * The events still to come by day, each day's name over a table of its times, titles and
      * places: the days the agenda's `days` count from today, as its card shows them. An event that
-     * has ended is left out; one that began on an earlier day and goes on is under today.
+     * has ended is left out; one that began on an earlier day and goes on is under today. One that
+     * has begun says "now" ([CardWords.agendaTime]).
      */
     private fun agenda(a: WidgetSpec.Agenda, now: TimeFormats.Now): List<String> {
         val byDay = CardWords.agendaDays(a, now.ms / 1000, now.zone)
@@ -178,7 +179,7 @@ object PageText {
         return byDay.flatMap { (day, events) ->
             val rows = events.map { e ->
                 listOfNotNull(
-                    if (e.allDay) "all day" else at(e.starts, now.zone).format(clock(now)),
+                    CardWords.agendaTime(e, now.ms / 1000, now.zone, clock(now)),
                     e.title,
                     e.where,
                 )

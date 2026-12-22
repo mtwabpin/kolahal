@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:56]
+// LAST_UPDATED: [2026-12-22 Tue 13:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -159,6 +159,20 @@ class PageTextTest {
         )
         assertEquals(listOf("Nothing today"), body(WidgetSpec.Agenda(WidgetBase(), emptyList(), empty = "Nothing today")))
         assertEquals(listOf(CardWords.NO_EVENTS), body(WidgetSpec.Agenda(WidgetBase(), emptyList())))
+    }
+
+    /** An event that goes on says "now", as its card does: one from yesterday evening isn't at 22:00 today. */
+    @Test
+    fun anEventThatGoesOnIsNow() {
+        val night = WidgetSpec.Event("Night shift", noon.minusDays(1).withHour(22).toEpochSecond(), ends = noon.withHour(18).toEpochSecond())
+        val walk = WidgetSpec.Event("Walk", noon.withHour(14).toEpochSecond(), ends = noon.withHour(16).toEpochSecond())
+        val agenda = WidgetSpec.Agenda(WidgetBase(), listOf(night, walk))
+        assertEquals(
+            listOf("Today") + StyledText.table(listOf(listOf("now", "Night shift"), listOf("now", "Walk")), header = false).split('\n'),
+            body(agenda),
+        )
+        val card = WidgetWords.agenda(agenda, noon.toEpochSecond(), london, clock24 = true, locale = Locale.US)
+        assertEquals(listOf("now", "now"), card.single().lines.map { it.time })
     }
 
     /** An agenda's line heads its days as its card does: a day in the next year with its year, as `fmt.day` writes it. */

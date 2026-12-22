@@ -1,10 +1,11 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:56]
+// LAST_UPDATED: [2026-12-22 Tue 13:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 /**
  * The words a card and its line in the log (`page.log`, [PageText]) share, so a page says the same
@@ -60,5 +61,15 @@ object CardWords {
         }
         // A stable sort: events at the same moment stay in the plugin's order.
         return byDay.map { (date, events) -> AgendaEvents(date, events.sortedWith(compareBy({ !it.allDay }, { it.starts }))) }
+    }
+
+    /**
+     * When [event] is, beside its title, at [now] (seconds) in the time zone [zone]: "all day", "now"
+     * for one with an end that has begun, else its start as [clock] writes it.
+     */
+    fun agendaTime(event: WidgetSpec.Event, now: Long, zone: ZoneId, clock: DateTimeFormatter): String = when {
+        event.allDay -> "all day"
+        event.ends != null && event.starts <= now -> "now"
+        else -> Instant.ofEpochSecond(event.starts).atZone(zone).format(clock)
     }
 }
