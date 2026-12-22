@@ -1,8 +1,10 @@
-// LAST_UPDATED: [2026-11-22 Sun 23:10]
+// LAST_UPDATED: [2026-12-22 Tue 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
 import android.util.LruCache
 import androidx.compose.foundation.Image
@@ -110,19 +112,33 @@ private fun avatarColor(name: String): Color {
     return colors[Math.floorMod(name.trim().lowercase().hashCode(), colors.size)]
 }
 
+/** How long a photo that couldn't be read is left alone, in milliseconds. */
+internal const val PHOTO_RETRY_MS = 10 * 60_000L
+
+/**
+ * Whether a photo that couldn't be read at [failedAt], with or without the contacts permission ([allowedThen]), is tried
+ * again at [now]: after [PHOTO_RETRY_MS], or at once when the permission was given meanwhile ([allowedNow]).
+ */
+internal fun triesPhotoAgain(failedAt: Long, allowedThen: Boolean, now: Long, allowedNow: Boolean): Boolean =
+    allowedNow && !allowedThen || now - failedAt !in 0 until PHOTO_RETRY_MS
+
 /**
  * Contact photos, read once and kept small. A photo that can't be read (no permission, gone) is
- * remembered too, so it isn't tried again on every scroll.
+ * remembered too, so it isn't tried again on every scroll, but only for a while ([triesPhotoAgain]).
  */
-private object Photos {
+internal object Photos {
     private val cache = LruCache<String, ImageBitmap>(64)
-    private val failed =
-        java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap<String, Boolean>())
+
+    /** A photo that couldn't be read: when, and whether contacts could be read then. */
+    private class Failure(val at: Long, val allowed: Boolean)
+
+    private val failed = LruCache<String, Failure>(256)
 
     fun cached(uri: String): ImageBitmap? = cache.get(uri)
 
-    fun load(context: Context, uri: String, px: Int): ImageBitmap? {
-        if (uri in failed) return null
+    fun load(context: Context, uri: String, px: Int, now: Long = System.currentTimeMillis()): ImageBitmap? {
+        val allowed = context.checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
+        failed.get(uri)?.let { if (!triesPhotoAgain(it.at, it.allowed, now, allowed)) return null }
         val image = runCatching {
             context.contentResolver.openInputStream(uri.toUri())
                 ?.use { BitmapFactory.decodeStream(it) }
@@ -133,7 +149,10 @@ private object Photos {
                 side * 2 * b.height / maxOf(1, b.width)
             ) else b).asImageBitmap()
         }
-        if (image == null) failed += uri else cache.put(uri, image)
+        if (image == null) failed.put(uri, Failure(now, allowed)) else {
+            failed.remove(uri)
+            cache.put(uri, image)
+        }
         return image
     }
 }

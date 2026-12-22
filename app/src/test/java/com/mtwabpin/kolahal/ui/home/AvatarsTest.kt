@@ -1,8 +1,10 @@
-// LAST_UPDATED: [2026-11-22 Sun 23:10]
+// LAST_UPDATED: [2026-12-22 Tue 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** The letters a person's picture shows when there's no photo. */
@@ -24,5 +26,17 @@ class AvatarsTest {
         // Words that don't start with a letter are skipped; with none, the first character shows.
         assertEquals("M", initials("(Mom) Mom"))
         assertEquals("★", initials("★"))
+    }
+
+    /** A photo that couldn't be read is left alone for ten minutes, but tried at once when contacts may be read since. */
+    @Test
+    fun aPhotoIsTriedAgainLaterOrWithThePermission() {
+        val at = 1_000_000L
+        assertFalse(triesPhotoAgain(at, allowedThen = false, now = at + 60_000, allowedNow = false))
+        assertFalse(triesPhotoAgain(at, allowedThen = true, now = at + 60_000, allowedNow = true))
+        assertTrue(triesPhotoAgain(at, allowedThen = false, now = at + 1, allowedNow = true))
+        assertTrue(triesPhotoAgain(at, allowedThen = true, now = at + PHOTO_RETRY_MS, allowedNow = true))
+        // The phone's clock was set back.
+        assertTrue(triesPhotoAgain(at, allowedThen = true, now = at - 1, allowedNow = true))
     }
 }
