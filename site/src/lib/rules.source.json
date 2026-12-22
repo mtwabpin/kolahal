@@ -1,7 +1,7 @@
 {
 	"repo": "mtwabpin/kolahal-scripts",
 	"branch": "1.12.0",
-	"commit": "ed0f9b80f82a27cc50bb109fa97a545d5a07ff36",
+	"commit": "c49043a8cc876d6e5ca4bb3c670664ffe72c11b2",
 	"file": "tools/rules.mjs",
-	"sha256": "f8605025b97f35c64edb634a28b0e45f921cc4a88b8beb1836a4621776893bc9"
+	"sha256": "2bcee44ac37ccfeb0baa65805930e180b341bd159f1eafa7e340b8fc80cfeed3"
 }
