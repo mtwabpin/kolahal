@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-14 Mon 12:09]
+// LAST_UPDATED: [2026-12-22 Tue 13:50]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -16,6 +16,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -216,7 +217,8 @@ internal fun BuiltinPreview(id: String, size: WidgetSize, modifier: Modifier = M
         Box(Modifier.size((cardW * scale).dp, (cardH * scale).dp)) {
             Box(
                 Modifier
-                    .wrapContentSize(Alignment.TopStart, unbounded = true)
+                    // The scale is about the left edge, so the card starts there in either direction.
+                    .wrapContentSize(AbsoluteAlignment.TopLeft, unbounded = true)
                     .requiredSize(cardW.dp, cardH.dp)
                     .graphicsLayer {
                         scaleX = scale

@@ -1,17 +1,20 @@
-// LAST_UPDATED: [2026-11-29 Sun 13:35]
+// LAST_UPDATED: [2026-12-22 Tue 13:50]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
 import android.app.Application
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.data.Config
@@ -56,14 +59,16 @@ class WidgetCornersSettingTest {
         t.close()
     }
 
-    private fun show(): TerminalViewModel {
+    private fun show(direction: LayoutDirection = LayoutDirection.Ltr): TerminalViewModel {
         lateinit var vm: TerminalViewModel
         compose.runOnUiThread { vm = vms.terminal(app) }
         compose.setContent {
             KolahalTheme {
                 GuiTheme {
                     val version = vm.config.version.collectAsState()
-                    SettingItem(vm, Keys.WIDGET_CORNERS, version, 0, 1)
+                    CompositionLocalProvider(LocalLayoutDirection provides direction) {
+                        SettingItem(vm, Keys.WIDGET_CORNERS, version, 0, 1)
+                    }
                 }
             }
         }
@@ -107,6 +112,28 @@ class WidgetCornersSettingTest {
             (0 until own.height step 2).count { y -> own[x, y] != again[x, y] }
         }
         assertTrue("Its own left $left pixels changed", left < differ / 4)
+    }
+
+    /** Right to left, a card as wide as the page still fills the preview: as much room at its left as at its right. */
+    @Test
+    fun rightToLeftThePageIsWhole() {
+        assumeTrue(
+            "widgets page 1 had widgets before the test",
+            t.host.widgets.value.none { it.location == WidgetLocation.PANEL }
+        )
+        assumeTrue("the battery card was placed before the test", t.host.placeBuiltin(WidgetSource.BATTERY, WidgetSize.S4X1))
+        show(LayoutDirection.Rtl)
+        compose.waitFor("the preview has no card") {
+            compose.onAllNodes(androidx.compose.ui.test.hasText(NO_WIDGETS_YET), useUnmergedTree = true).fetchSemanticsNodes().isEmpty()
+        }
+        compose.waitForIdle()
+        val drawn = preview()
+        // The page's ground, over the card.
+        val ground = drawn[drawn.width / 2, 2]
+        val card = (0 until drawn.width).filter { drawn[it, drawn.height / 2] != ground }
+        val left = card.first()
+        val right = drawn.width - 1 - card.last()
+        assertTrue("$left px at the left, $right px at the right", kotlin.math.abs(left - right) <= 8 * compose.density.density)
     }
 
     /** Now playing in Split: its tiles are the card's outline, and Square changes them in the preview too. */

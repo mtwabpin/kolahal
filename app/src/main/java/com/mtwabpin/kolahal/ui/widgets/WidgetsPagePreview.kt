@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-03 Thu 23:22]
+// LAST_UPDATED: [2026-12-22 Tue 13:50]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -17,7 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
@@ -93,7 +93,8 @@ internal fun WidgetsPagePreview(vm: TerminalViewModel) {
         ) {
             Box(
                 Modifier
-                    .wrapContentSize(Alignment.TopStart, unbounded = true)
+                    // The scale is about the left edge, so the page starts there in either direction.
+                    .wrapContentSize(AbsoluteAlignment.TopLeft, unbounded = true)
                     .requiredWidth(pageDp.dp)
                     .graphicsLayer {
                         scaleX = scale
