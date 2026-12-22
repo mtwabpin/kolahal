@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-02 Wed 01:59]
+// LAST_UPDATED: [2026-12-22 Tue 13:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.usage
 
@@ -46,7 +46,7 @@ object UsageHistory {
     fun firstDay(context: Context, today: LocalDate = LocalDate.now()): LocalDate? {
         firstDayForTests?.let { return it() }
         val now = System.currentTimeMillis()
-        found?.takeIf { it.first == today && now - it.third < FOUND_FOR_MS }
+        found?.takeIf { it.first == today && now - it.third in 0 until FOUND_FOR_MS }
             ?.let { return it.second }
         val first = oldestDayWithEvents(context, today)?.plusDays(1)?.let { minOf(it, today) }
         // None found is not kept: usage access may be allowed in a moment.

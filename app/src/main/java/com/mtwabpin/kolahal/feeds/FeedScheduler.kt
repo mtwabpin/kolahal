@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 01:22]
+// LAST_UPDATED: [2026-12-22 Tue 13:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.feeds
 
@@ -98,7 +98,8 @@ object FeedScheduler {
      */
     fun isDue(enabled: Boolean, lastFetch: Long?, intervalMin: Int, now: Long): Boolean {
         if (!enabled) return false
-        if (lastFetch == null) return true
+        // A time ahead of the clock says nothing: the clock was wrong then, and has been put right.
+        if (lastFetch == null || lastFetch > now) return true
         val interval = intervalMin.coerceAtLeast(MIN_INTERVAL_MIN) * 60_000L
         return now - lastFetch >= interval - SLACK_MS
     }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-21 Sat 14:05]
+// LAST_UPDATED: [2026-12-22 Tue 13:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.feeds
 
@@ -156,6 +156,8 @@ class FeedScheduleTest {
         assertTrue(FeedScheduler.isDue(true, now - 29 * min, 30, now))
         assertTrue(FeedScheduler.isDue(true, now - 27 * min, 30, now))
         assertFalse(FeedScheduler.isDue(true, now - 26 * min, 30, now))
+        // Fetched while the clock was a month ahead: due once it is right, not a month later.
+        assertTrue(FeedScheduler.isDue(true, now + 30 * 24 * 60 * min, 60, now))
         // Intervals below the floor are treated as 15 minutes.
         assertFalse(FeedScheduler.isDue(true, now - 5 * min, 1, now))
     }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:53]
+// LAST_UPDATED: [2026-12-22 Tue 13:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -783,7 +783,8 @@ class LogRepository private constructor(private val context: Context) {
      */
     fun trimIfDue(maxAgeDays: Int) {
         val now = System.currentTimeMillis()
-        if (now - marks.long(LogMarks.TRIMMED_AT) < 12 * 3_600_000L) return
+        // A time ahead of the clock counts as none: the clock was wrong then, and has been put right.
+        if (now - marks.long(LogMarks.TRIMMED_AT) in 0 until 12 * 3_600_000L) return
         marks.set(LogMarks.TRIMMED_AT to now)
         trim(maxAgeDays = maxAgeDays)
     }

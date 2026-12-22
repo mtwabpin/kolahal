@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-21 Sat 14:05]
+// LAST_UPDATED: [2026-12-22 Tue 13:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -89,6 +89,23 @@ class LogTrimTest {
         logs.add(LogKind.OUTPUT, "$token last")
         logs.trimIfOverdue()
         assertEquals(500, mine().size)
+    }
+
+    /** The last trim by age is a month ahead (the clock was wrong then): the next one runs, not only when that date comes. */
+    @Test
+    fun aDateAheadDoesntPutOffTheTrimByAge() {
+        val db = Db.get(InstrumentationRegistry.getInstrumentation().targetContext).writableDatabase
+        val day = 86_400_000L
+        val now = System.currentTimeMillis()
+        val old = logs.add(LogKind.OUTPUT, "$token old")
+        db.execSQL("UPDATE logs SET ts = ? WHERE id = ?", arrayOf<Any>(now - 40 * day, old))
+        // One a minute ago holds it back, as at each start.
+        logs.marks.set(LogMarks.TRIMMED_AT to now - 60_000L)
+        logs.trimIfDue(maxAgeDays = 30)
+        assertEquals(1, mine().size)
+        logs.marks.set(LogMarks.TRIMMED_AT to now + 30 * day)
+        logs.trimIfDue(maxAgeDays = 30)
+        assertEquals(0, mine().size)
     }
 
     @Test

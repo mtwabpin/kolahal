@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 15:32]
+// LAST_UPDATED: [2026-12-22 Tue 13:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.apps
 
@@ -122,7 +122,8 @@ class PackageEvents private constructor(private val context: Context) {
     fun recheck() {
         if (startupDiffDue) return
         val now = System.currentTimeMillis()
-        if (!removalPending && now - diffedAt < RECHECK_AFTER_MS) return
+        // A difference below 0 is a clock set back since: that counts as due too.
+        if (!removalPending && now - diffedAt in 0 until RECHECK_AFTER_MS) return
         if (now >= settlingUntil) schedule(delayMs = 500, keepSooner = true)
     }
 
