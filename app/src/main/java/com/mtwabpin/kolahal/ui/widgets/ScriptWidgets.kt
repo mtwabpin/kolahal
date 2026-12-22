@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:46]
+// LAST_UPDATED: [2026-12-22 Tue 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -872,7 +872,7 @@ private fun UntitledLayout(
  * other cards: the caption (large only) over the title, and the footer. So "Failed 10:42" still
  * shows. Without the picture the body says its `alt` text, and the chip stays.
  * A large card's chip has the [script] footer ([WidgetBase.footer]) between the title and the age,
- * cut first ([FooterRow]); a wide card's chip has no room for it.
+ * cut first ([FooterRow]); a wide card's chip has no room for it. With none of these there is no chip.
  */
 @Composable
 private fun BleedImageCard(
@@ -885,10 +885,12 @@ private fun BleedImageCard(
     val type = MaterialTheme.typography
     val scheme = MaterialTheme.colorScheme
     val caption = spec.caption.takeIf { box == WidgetSizes.Box.LARGE }
+    val chipFooter = script?.takeIf { box == WidgetSizes.Box.LARGE }
     Box(Modifier.fillMaxSize()) {
         ImageBody(spec, box, bleed = true)
-        Column(
+        if (caption != null || title != null || chipFooter != null || footer != null) Column(
             Modifier
+                .testTag(PICTURE_CHIP_TAG)
                 .align(Alignment.BottomStart)
                 .padding(8.dp)
                 .clip(RoundedCornerShape(16.dp))
@@ -904,7 +906,6 @@ private fun BleedImageCard(
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            val chipFooter = script?.takeIf { box == WidgetSizes.Box.LARGE }
             if (chipFooter != null) {
                 val lead = title?.let { FootLead(AnnotatedString(it), type.labelSmall, scheme.onSurfaceVariant) }
                 FooterRow(lead, chipFooter, footer, scheme.onSurfaceVariant, end = false)
@@ -943,6 +944,9 @@ internal fun FooterLine(
         modifier = modifier.testTag(FOOTER_TAG),
     )
 }
+
+/** The tag of the chip over a picture that covers its card ([BleedImageCard]), for tests. */
+internal const val PICTURE_CHIP_TAG = "widget-picture-chip"
 
 /** The tag of a card's small line ([FooterLine]), for tests. */
 internal const val FOOTER_TAG = "widget-footer"

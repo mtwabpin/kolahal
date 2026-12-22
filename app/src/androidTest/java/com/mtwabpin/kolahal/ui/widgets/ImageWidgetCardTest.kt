@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 17:09]
+// LAST_UPDATED: [2026-12-22 Tue 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -86,13 +86,14 @@ class ImageWidgetCardTest {
         shown: Boolean,
         width: Dp = 320.dp,
         height: Dp = 200.dp,
-        footer: WidgetWords.Footer? = null
+        footer: WidgetWords.Footer? = null,
+        onPage: Boolean = false,
     ) {
         inView = shown
         compose.setContent {
             KolahalTheme {
                 GuiTheme {
-                    CompositionLocalProvider(LocalWidgetsShown provides inView) {
+                    CompositionLocalProvider(LocalWidgetsShown provides inView, LocalOnPage provides onPage) {
                         Box(Modifier.width(width)) {
                             WidgetCard(
                                 title = spec.base.title ?: "image",
@@ -187,6 +188,17 @@ class ImageWidgetCardTest {
         val place = compose.onNodeWithTag("widget-picture", useUnmergedTree = true)
             .fetchSemanticsNode().size
         assertEquals("the picture is as big as the card", card, place)
+        compose.onNodeWithTag(PICTURE_CHIP_TAG, useUnmergedTree = true).assertExists()
+    }
+
+    /** On a plugin's page a picture with no title and no caption is the picture alone: no empty chip over it. */
+    @Test
+    fun aCroppedPictureWithNoWordsHasNoChip() {
+        fun chips() = compose.onAllNodes(hasTestTag(PICTURE_CHIP_TAG), useUnmergedTree = true).fetchSemanticsNodes().size
+        downloaded(800, 400)
+        show(picture.copy(base = WidgetBase(), caption = null), shown = true, onPage = true)
+        compose.waitFor("the picture isn't drawn; the card draws ${texts()}") { hasPicture() }
+        assertEquals(0, chips())
     }
 
     /** A picture that fits keeps the card's frame: room around the picture. */
