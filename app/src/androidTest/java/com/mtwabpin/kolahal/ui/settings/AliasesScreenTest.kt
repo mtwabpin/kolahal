@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:45]
+// LAST_UPDATED: [2026-12-22 Tue 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -128,6 +128,17 @@ class AliasesScreenTest {
         val tops = listOf("zt-a", "zt-b", "zt-c").map { compose.onNodeWithTag("alias-$it").getUnclippedBoundsInRoot().top }
         assertEquals(tops.sorted(), tops)
         assertTrue(tops.toString(), tops.distinct().size == 3)
+    }
+
+    /** An alias may have any name, also one the page uses as a key for a row of its own. */
+    @Test
+    fun anAliasNamedAboutShowsBesideTheHint() {
+        prefs.setAlias("about", "open settings")
+        prefs.setAlias("empty", "echo e")
+        show()
+        compose.onNodeWithTag("alias-about").assertIsDisplayed()
+        compose.onNodeWithTag("alias-empty").assertIsDisplayed()
+        compose.onNode(hasText("The switch makes an alias eager", substring = true)).assertExists()
     }
 
     /** An eager alias's closing RET is drawn as the Enter key, not the word; a normal one's stays text. */

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:20]
+// LAST_UPDATED: [2026-12-22 Tue 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -105,7 +105,8 @@ internal fun AliasesScreen(vm: TerminalViewModel) {
                             "typing m and a space at the start of the line gives open maps.",
                 )
             }
-            animatedItemsIndexed(rows, key = { _, r -> r.name }) { i, row ->
+            // The prefix keeps an alias's name apart from the page's own keys ("about").
+            animatedItemsIndexed(rows, key = { _, r -> "alias:" + r.name }) { i, row ->
                 AliasRow(
                     row, i, rows.size,
                     onEdit = { open = row.name },
