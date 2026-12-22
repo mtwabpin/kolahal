@@ -75,6 +75,7 @@ jobs:
 
       - name: Check the tag, the version and the notes
         env:
+          GH_TOKEN: ${{ github.token }}
           PLAY_UPLOAD: ${{ vars.PLAY_WIF_PROVIDER }}
         run: |
           version=$(sed -n 's/^ *versionName = "\(.*\)"$/\1/p' app/build.gradle.kts)
@@ -89,6 +90,15 @@ jobs:
           # Missing at the Play upload, the GitHub release would already be out.
           if [ -n "$PLAY_UPLOAD" ] && [ ! -s "docs/release/notes/$version-play.txt" ]; then
             echo "::error::docs/release/notes/$version-play.txt is missing; it becomes the notes on Google Play."
+            exit 1
+          fi
+          # Google Play refuses a versionCode it has, and no phone installs one that isn't higher.
+          code=$(sed -n 's/^ *versionCode = \([0-9]*\).*/\1/p' app/build.gradle.kts)
+          last=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          last_code=$(gh api -H 'Accept: application/vnd.github.raw+json' \
+            "repos/$GITHUB_REPOSITORY/contents/app/build.gradle.kts?ref=$last" | sed -n 's/^ *versionCode = \([0-9]*\).*/\1/p')
+          if ! [ "$code" -gt "$last_code" ]; then
+            echo "::error::versionCode is $code, and $last has $last_code: it must be higher."
             exit 1
           fi
           echo "VERSION=$version" >> "$GITHUB_ENV"

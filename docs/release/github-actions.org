@@ -49,7 +49,8 @@ Pull requests and manual runs (=workflow_dispatch=) always build.
 failing doesn't hold up the other. Step by step:
 
 1. *Checks the tag, the version and the notes*: the tag must be =v= + =versionName= from
-   =app/build.gradle.kts=, and =docs/release/notes/X.Y.Z.md= must exist.
+   =app/build.gradle.kts=, and =docs/release/notes/X.Y.Z.md= must exist. =versionCode= must be higher
+   than the last release's.
 2. *Signing keys*: decodes the two keystores from the secrets into the runner's temporary folder.
    No secrets, no release: it stops and says to run =tools/make-keys.sh --secrets=.
 3. *Unit tests and signed builds*: =testDebugUnitTest=, =assembleRelease=, =bundlePlay=,
@@ -137,6 +138,8 @@ gh run download <run id> -n kolahal-X.Y.Z-apks    # both APKs, signed with the r
   #+begin_src sh
   git push --delete origin vX.Y.Z && git tag -d vX.Y.Z
   #+end_src
+- *=versionCode= isn't higher than the last release's*: raise it in =app/build.gradle.kts=, commit, push,
+  and tag again as above.
 - *The notes are missing*: add =docs/release/notes/X.Y.Z.md=, commit, push, and tag again as above.
 - *The keys aren't set up*: =tools/make-keys.sh --secrets=.
 - *An APK is signed with another key*: a secret holds the wrong keystore. Store the right one
