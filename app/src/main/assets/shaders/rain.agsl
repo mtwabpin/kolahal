@@ -1,28 +1,31 @@
 // @name Rain
-// @description A calm rain out of the window, away from you: short streaks that fall slowly, nearly straight down, and mist. A touch holds it off
-// @suits dark good, light fair, wallpaper good
+// @description A calm rain in a soft light from the upper right, with mist and small splashes along the bottom. A touch holds it off
+// @suits dark good, light good, wallpaper poor
 // @requires 1.4.0
 // @image photo Photo
 // @animated
+// @fps 30
 // @param amount 0.0..2.0 = 1.0 Amount of rain
-// @param speed 0.5..3.0 = 1.0 Speed of the rain
+// @param speed 0.5..3.0 = 1.0 Speed
 // @param fade 0.0..1.0 = 0.4 Photo fade
 //
-// A calm rain to leave on all day, seen out of a window: all of it some way off. Three far depths
-// of short, thin, faint streaks, each about ten times as long as it is wide, that differ only a
-// little in size and speed. At a speed of 1 they cross the screen in eleven to twelve seconds,
-// nearly straight down with a slight lean. Amount sets how many drops there are and speed how fast
-// they fall; neither changes the other. Slow waves of heavier and lighter rain dim and brighten it,
-// and in a heavy rain light swells far off now and then. It only shows where the page does, so
-// text stays as it is. Three steps a pixel at most, most of them ending early.
+// Rain and light, and no place at all. A drop is seen because it bends the light behind it: pale on a
+// dark theme, a soft blue grey on a light one, and clearest where the light is. The light takes its
+// color from the theme and the hour: cool by day and at night, warm at sunrise and sunset.
 //
-// With a photo chosen, it rains in front of it, as if the photo were the view out of the window. It
-// fills the screen, cropped from the middle, and shows only where the page does, never over text,
-// pictures or cards. Fade gives it back to the page, so text over it reads; a light theme takes half as
-// much again. The mist keeps the theme's color, and the streaks follow what is behind them instead:
-// pale over a dark part, a deep blue grey over a light one, and a little clearer than on the page, so
-// they still read on a busy photo. The touch holds the rain off, not the photo. Without a photo it
-// draws as it always has; with one it costs a lookup a pixel.
+// Farthest away the rain has no lines in it, only soft curtains that drift down. In front of them fall
+// three depths of drops: many fine ones, fewer that are longer and faster, and now and then a large soft
+// one, close by. Each has its own length, weight and place, and each lane its own pace. Large, slow
+// waves of heavier and lighter rain pass over all of it. Where drops land, in the mist along the bottom,
+// a ring opens and a few beads of water jump. An amount of 0 is after the rain: the light and the mist.
+//
+// The scene shows only where the page does, never over text or pictures; on a card, only the drops do.
+// With a photo chosen it rains in front of that instead of the light: the photo fills the screen,
+// cropped from the middle, and fade gives it back to the page, on a light theme half as much again. The
+// drops are pale over a dark part of it and deep over a light one.
+//
+// Its clock starts again each hour, and every motion fits a whole number of times in one, so nothing
+// jumps there. What it costs: one soft noise a pixel and at most one random number for each depth of drops.
 
 uniform shader content;
 uniform shader photo;
@@ -30,14 +33,20 @@ uniform float2 photoSize;
 uniform float2 resolution;
 uniform float2 cell;
 uniform float time;
+uniform float4 date;
 uniform float2 touch;
 uniform float touchAge;
 uniform float pressed;
 uniform float dark;
+uniform float wallpaper;
 layout(color) uniform half4 bg;
 layout(color) uniform half4 surface;
 layout(color) uniform half4 fg;
+layout(color) uniform half4 dim;
+layout(color) uniform half4 accent;
 layout(color) uniform half4 info;
+layout(color) uniform half4 link;
+layout(color) uniform half4 warn;
 uniform float amount;
 uniform float speed;
 uniform float fade;
@@ -49,197 +58,256 @@ float hash(float2 p) {
     return fract((q.x + q.y) * q.z);
 }
 
-// The hash at a corner of a square, the same again 54 squares across and 90 down: as far as the waves of rain
-// drift until the time wraps.
-float corner(float2 c) {
-    return hash(float2(mod(c.x, 54.0), 1.0 - mod(1.0 - c.y, 90.0)));
-}
-
-// Smooth noise from 0 to 1: the hash at the corners of a square, blended.
+// Smooth noise from 0 to 1 that is the same again every 60 squares, across and down. What drifts through it
+// at a whole number of sixtieths of a square a second is back at its start after an hour.
 float noise(float2 p) {
-    float2 i = floor(p);
+    float2 i = mod(floor(p), 60.0);
+    float2 j = mod(i + 1.0, 60.0);
     float2 f = fract(p);
     f = f * f * (3.0 - 2.0 * f);
-    return mix(mix(corner(i), corner(i + float2(1.0, 0.0)), f.x),
-               mix(corner(i + float2(0.0, 1.0)), corner(i + float2(1.0, 1.0)), f.x), f.y);
+    return mix(mix(hash(i), hash(float2(j.x, i.y)), f.x), mix(hash(float2(i.x, j.y)), hash(j), f.x), f.y);
+}
+
+// One depth of drops at q, 0 to 1. room: how much of the page a drop has to itself, across and down. fall:
+// how far it falls in a second. len and wide: its streak's length and half its width. share: how many of the
+// rooms have a drop, 0 to 1. A drop that comes or goes with the share fades where it is.
+float drops(float2 q, float t, float2 room, float fall, float len, float wide, float share, float seed) {
+    float at = q.x / room.x + seed;
+    float lane = floor(at);
+    float across = at - lane;
+    // A drop lies in the middle of its lane, so a pixel near the lane's edge misses it.
+        if (abs(across - 0.5) * room.x >= 0.26 * room.x + wide * 1.2) return 0.0;
+
+    // Each lane has its own pace, the nearest that makes a whole number of 128 drops in an hour.
+    float own = fract(lane * (0.6180 + 0.0731 * lane) + seed * 0.37);
+    float pace = floor(fall * (0.86 + 0.28 * own) / room.y * 28.125 + 0.5) / 28.125;
+    float y = q.y / room.y - t * pace + own * 17.0;
+    float drop = floor(y);
+    float r = hash(float2(lane * 1.7 + seed, mod(drop, 128.0)));
+    float there = clamp((share - r) * 6.0, 0.0, 1.0);
+    if (there <= 0.0) return 0.0;
+
+    // Its streak, from 0 at the tail to 1 at the lower end, anywhere in its room.
+    float own1 = fract(r * 37.7);
+    float own2 = fract(r * 191.3);
+    float part = len * (0.55 + 0.45 * own1) / room.y;
+    float u = (y - drop - mix(0.0, 1.0 - part, fract(r * 83.1))) / part;
+    if (u <= 0.0 || u >= 1.0) return 0.0;
+
+    // It narrows toward the tail, and leans a little of its own.
+    float x = (across - mix(0.25, 0.75, own2)) * room.x + (own1 - 0.5) * 0.05 * (u - 0.5) * len;
+    float w = wide * (0.75 + 0.45 * own2) * (0.55 + 0.45 * u);
+    float line = max(0.0, 1.0 - x * x / (w * w));
+    return line * line * smoothstep(0.0, 0.75, u) * (1.0 - smoothstep(0.80, 1.0, u)) * (0.45 + 0.55 * fract(r * 77.1)) * there;
+}
+
+// Where drops land: rings that open and fade, lying flat, and beads of water that jump. up: how far q is
+// above the bottom edge. Three rows of them, the higher the farther off and the smaller.
+float splashes(float x, float up, float t, float pixel, float share) {
+    float sum = 0.0;
+    for (int i = 0; i < 3; i++) {
+        float n = float(i);
+        float size = 1.0 - 0.24 * n;
+        float dy = up - 0.045 - 0.062 * n;
+        if (abs(dy - 0.02) >= 0.090 * size) continue;
+        float w = 0.21 * size;
+        float at = x / w + n * 3.37 + 0.2;
+        float room = floor(at);
+        float own = hash(float2(room + 0.7, n + 21.0));
+
+        // A room's turns are 1.3 to 2.4 seconds long, a whole number of them in an hour; in some of them a
+        // drop lands, at some moment in the turn's first half.
+        float turns = floor(3600.0 * speed / (1.3 + 1.1 * own) + 0.5);
+        float when = t * turns / 3600.0 + own * 11.0;
+        float turn = floor(when);
+        float r = hash(float2(room * 1.7 + n * 31.0, mod(turn, turns)));
+        float there = clamp((share - r) * 6.0, 0.0, 1.0);
+        float age = (when - turn - 0.45 * fract(r * 17.3)) / 0.55;
+        if (there <= 0.0 || age <= 0.0 || age >= 1.0) continue;
+
+        float own1 = fract(r * 53.9);
+        float2 d = float2((at - room - mix(0.32, 0.68, fract(r * 211.0))) * w, dy - (fract(r * 419.0) - 0.5) * 0.075 * size);
+        float big = size * (0.026 + 0.038 * own1);
+        // The rings: the distance to a flat oval, so its line is as thick all around.
+        float flatY = d.y * 3.2;
+        float l = max(length(float2(d.x, flatY)), 0.0001);
+        float even = l / max(length(float2(d.x, flatY * 3.2)), 0.0001);
+        float thick = max(0.0030 * size, 1.1 * pixel);
+        float open = big * (0.10 + 0.90 * sqrt(age));
+        float left = 1.0 - age;
+        float ring = max(0.0, 1.0 - abs(l - open) * even / thick) + 0.5 * max(0.0, 1.0 - abs(l - open * 0.55) * even / thick) * smoothstep(0.15, 0.4, age);
+        // Its line is brightest on the side away from the light, where the water's slope faces it.
+        ring *= 0.62 + 0.38 * (flatY - d.x) / l * 0.7071;
+        // The beads: one each way, not as far or as high as each other, and at a heavier drop one between them.
+        float leap = min(age * 1.5, 1.0);
+        float arc = 4.0 * leap * (1.0 - leap) * big;
+        float bead = max(0.0034 * size, 1.25 * pixel) * (0.8 + 0.4 * own1);
+        float tilt = fract(r * 97.0) - 0.5;
+        float side = 0.85 + tilt * sign(d.x);
+        float2 b1 = float2(abs(d.x) - big * 0.95 * leap * side, (d.y - arc * 0.95 * side * side) * 0.8);
+        float2 b2 = float2(d.x + tilt * big * 0.7 * leap, (d.y - arc * 1.35) * 0.7);
+        float beads = (max(0.0, 1.0 - dot(b1, b1) / (bead * bead)) + max(0.0, 1.0 - dot(b2, b2) / (bead * bead * 0.7)) * smoothstep(0.35, 0.6, own1)) * (1.0 - smoothstep(0.75, 1.0, leap));
+        // The drop's blow: a small light where it lands, gone at once.
+        float blow = exp(-dot(float2(d.x, flatY), float2(d.x, flatY)) / (big * big * 0.10)) * max(0.0, 1.0 - age * 4.0);
+        sum += (1.1 * ring * left * sqrt(left) + 1.3 * beads + 0.7 * blow) * there;
+    }
+    return sum;
 }
 
 half4 main(float2 xy) {
     float4 here = float4(content.eval(xy));
-    // Not over text: a pixel that differs from the page is text or a line. Where it differs fully,
-    // there is nothing to draw.
-    float d = min(length(here.rgb - float3(bg.rgb) * here.a), length(here.rgb - float3(surface.rgb) * here.a));
+    // Not over text: a pixel that differs from the page and from a card is text or a line. Where it
+    // differs fully, there is nothing to draw.
+    float off = length(here.rgb - float3(bg.rgb) * here.a);
+    float d = min(off, length(here.rgb - float3(surface.rgb) * here.a));
     // Text and pictures (icons, photos, emoji) are opaque, and Kolahal draws the page a step under
     // opaque: a pixel at full alpha is covered, whatever its color, and the scene stays behind it.
-    float clear = (1.0 - clamp(d * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, here.a));
-    if (clear <= 0.0) {
-        return half4(here);
-    }
+    float covered = step(0.999, here.a);
+    float clear = (1.0 - clamp(d * 5.0, 0.0, 1.0)) * (1.0 - covered);
+    if (clear <= 0.0) return half4(here);
+    // The light and the photo are on the bare page only.
+    float page = (1.0 - clamp(off * 5.0, 0.0, 1.0)) * (1.0 - covered);
 
-    // The photo, when one is chosen, is the ground where the page shows (not on cards, where the rain
-    // still falls): one scale for both sides, the smaller, so it covers the screen and is cropped from the
-    // middle. Without one the ground is the page.
+    // Lengths are in units of the screen's shorter side, or half its height if that is less. On a small
+    // picture, such as a card, a unit is not less than some lines of text, so a drop is still one.
+    float unit = max(min(min(resolution.x, resolution.y), 0.5 * resolution.y), 7.0 * cell.y);
+    // A picture only some lines of text high, under a card's words: its drops are wider and clearer.
+    float small = 1.0 - smoothstep(12.0, 24.0, resolution.y / cell.y);
+    float pixel = max(1.0, cell.y / 44.0) * (1.0 + 0.35 * small) / unit;
+    float2 u = xy / unit;
+    float2 size = resolution / unit;
+    float low = xy.y / resolution.y;
+    float t = mod(time, 3600.0);
+    float heavy = clamp(amount * 0.5, 0.0, 1.0);
+    // Over the log all of it is quieter than as the wallpaper.
+    float hush = max(mix(0.78, 1.0, wallpaper), small);
+
+    // The waves of heavier and lighter rain, and the far rain's curtains, which fall and lean with it.
+    float x = u.x + 0.10 * (u.y - 0.5 * size.y);
+    float gust = noise(float2(x * 1.3 + t * 0.05, u.y * 1.1 - t * 7.0 / 60.0));
+        float broad = unit / min(resolution.x, resolution.y);
+    float across = x * broad;
+    float down = u.y * broad;
+    float hourly = t * 6.2831853 / 3600.0;
+    float curtain = 0.5 + 0.27 * sin(across * 8.3 + 5.0 * gust + 1.3 * down - hourly * 170.0) + 0.23 * sin(across * 14.9 - 4.0 * gust - 2.1 * down + hourly * 290.0 + 2.0);
+    float sheet = 0.60 + 0.80 * gust;
+
+    // The light: a broad glow out of the upper right corner that reaches down across the page.
+    float2 z = float2(xy.x - resolution.x, xy.y - 0.10 * resolution.y) / min(resolution.x, resolution.y);
+    float2 z2 = float2(z.x * 0.75 + z.y * 0.42, z.y * 0.62 - z.x * 0.30);
+    float pool = exp(-dot(z2, z2) * 2.9);
+
+    // Its color, by the hour.
+    float hour = date.w / 3600.0;
+    float day = smoothstep(5.5, 9.0, hour) * (1.0 - smoothstep(16.0, 19.5, hour));
+    float e1 = (hour - 19.0) / 1.8;
+    float e2 = (hour - 6.3) / 1.2;
+    float dusk = min(1.0, exp(-e1 * e1) + 0.8 * exp(-e2 * e2));
+    float3 paper = float3(bg.rgb);
+    float3 cool = float3(info.rgb);
+    float3 tint = mix(mix(float3(link.rgb), cool, 0.40 * dark + 0.3), mix(cool, float3(fg.rgb), 0.35 * dark), day);
+    tint = mix(tint, tint * tint * 1.25, dark * (1.0 - day));
+    tint = mix(tint, mix(float3(accent.rgb), float3(warn.rgb), 0.55) * mix(float3(1.0), float3(1.0, 0.80, 0.68), dark), 0.88 * dusk);
+
+    // How much mist there is: along the bottom, and it stays when the rain has gone.
+    float mist = smoothstep(0.64, 1.02, low);
+    if (mist > 0.0) {
+        float n = 0.5 + 0.25 * sin(across * 5.1 + 4.0 * gust - hourly * 60.0) + 0.25 * sin(across * 8.7 - 6.0 * down + 3.0 * curtain + hourly * 35.0);
+        mist *= mist * (0.45 + 0.65 * n) * (0.55 + 0.45 * pool);
+    }
+    float far = smoothstep(0.0, 1.0, curtain) * (0.35 + 0.9 * gust) * (0.25 + 0.75 * heavy);
+
     bool hasPhoto = photoSize.x > 0.5 && photoSize.y > 0.5;
-    float4 ground = here;
-    // How light the photo is here after its fade, from 0 (dark enough for pale streaks) to 1.
-    float light = 0.0;
+    float3 ground;
+    float3 ink;
+    float lit;
     if (hasPhoto) {
-        float page = (1.0 - clamp(length(here.rgb - float3(bg.rgb) * here.a) * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, here.a));
+        // One scale for both sides, the smaller, so the photo covers the screen and is cropped from the middle.
         float k = min(photoSize.x / resolution.x, photoSize.y / resolution.y);
         float2 pt = clamp(0.5 * photoSize + (xy - 0.5 * resolution) * k, float2(0.5), photoSize - 0.5);
         float4 shot = float4(photo.eval(pt));
         // Where the photo is see-through the page shows. Fade gives it back to the page, more on a light theme.
-        float3 pic = mix(shot.rgb + float3(bg.rgb) * (1.0 - shot.a), float3(bg.rgb), clamp(fade * mix(1.5, 1.0, dark), 0.0, 1.0));
-        ground = mix(here, float4(pic, 1.0), page);
-        light = smoothstep(0.35, 0.75, dot(pic, float3(0.299, 0.587, 0.114)));
+        ground = mix(shot.rgb + paper * (1.0 - shot.a), paper, clamp(fade * mix(1.5, 1.0, dark), 0.0, 1.0));
+        float light = smoothstep(0.50, 0.60, dot(ground, float3(0.299, 0.587, 0.114)));
+        // The far rain and the mist are a breath over it, no more.
+        ground = mix(ground, mix(float3(0.80, 0.85, 0.90), tint, 0.4), 0.10 * far + 0.22 * mist);
+        ink = mix(float3(0.88, 0.92, 0.97), float3(0.15, 0.20, 0.29), light);
+        lit = 1.15;
+    } else {
+        float core = exp(-dot(z, z) * 6.0);
+        float3 white = float3(1.0);
+        ground = mix(mix(paper, mix(float3(dim.rgb), cool, 0.55), 0.30 * hush), paper * 0.66, dark);
+        ground = mix(ground, mix(mix(paper, tint, 0.10 + 0.22 * dusk), mix(paper, tint, 0.34 * hush), dark), pool);
+        ground = mix(ground, mix(mix(white, tint, 0.25 * dusk), mix(paper, tint, 0.55 * hush), dark), core * 0.55);
+        ground = mix(ground, mix(mix(paper, white, 0.4), mix(paper, tint, 0.46), dark), far * (0.24 + 0.36 * pool) * hush);
+        ground = mix(ground, mix(mix(paper, white, 0.5), mix(paper, tint, 0.60), dark), mist * hush);
+        ink = mix(mix(float3(dim.rgb), cool, 0.35) * 0.72, mix(float3(fg.rgb), tint, 0.35), dark);
+        // A drop is clearest with the light behind it, and the mist lights the ones over it.
+        lit = 0.60 + 0.42 * smoothstep(0.02, 0.60, pool) + 0.18 * smoothstep(0.5, 0.9, low) + 0.35 * small;
     }
-
-    float2 size = resolution;
-    // Time, wrapped once an hour, so the fall stays smooth when the shader is on for days. The drops, the
-    // waves and the far light all repeat a whole number of times in it, so nothing jumps at the wrap.
-    float t = mod(time, 3600.0);
-    // The finest streak's half width, in pixels: about one on a phone, more on a sharper screen.
-    float unit = max(1.0, cell.y / 44.0);
-
-    // The air: very large sheets of heavier and lighter rain that drift slowly down and across, so
-    // it comes in gentle waves: one passes down the screen in about half a minute.
-    float sheet = noise(float2(xy.x / size.x * 1.1 + t * 0.015, xy.y / size.y * 0.75 - t * 0.025));
-
-    // The wind's slant: how far the rain goes sideways for each pixel it falls. A fixed one, so the
-    // whole field never shifts at once.
-    float slant = 0.05;
-
-    // What grows a little from one depth to the next: the width of a streak, the room each streak
-    // has across, the room between two drops down a streak, and the speed. All three depths are far
-    // off, so they differ only a little. At a speed of 1 the rain crosses the screen in eleven to
-    // twelve seconds on average.
-    float scale = 1.0;
-    float width = size.x / 100.0;
-    float gap = size.y * 0.045;
-    float fall = size.y * 0.08 * speed;
-    // A streak's length: a short stroke, about ten times as long as it is wide, at every speed.
-    float stroke = unit * 18.0;
 
     float rain = 0.0;
-    for (int i = 0; i < 3; i++) {
-        // Each depth after the first: a little wider, with a little more room and speed.
-        if (i > 0) {
-            scale *= 1.12;
-            width *= 1.25;
-            gap *= 1.2;
-            fall *= 1.08;
-        }
-        // How near this depth is, from 0 (farthest) to 1 (still far).
-        float near = float(i) / 2.0;
-
-        // The point this depth's streaks spread from, far above the screen.
-        float above = size.y * mix(10.0, 8.0, near);
-        float2 from = xy - float2(size.x * 0.5 - slant * (above + size.y * 0.5), -above);
-        // Across: which streak, counted by angle, so the streaks widen a little as they come down.
-        // Along: how far down its streak.
-        float spread = from.y / (above + size.y * 0.5);
-        float at = from.x / (spread * width) + near * 7.3;
-        float col = floor(at);
-        // Each streak lies in the middle 0.4 of its room across, so a pixel near the room's edge
-        // misses it.
-        float thick = unit * 0.8 * scale * spread;
-        float across = fract(at);
-        if (max(0.3 - across, across - 0.7) * spread * width >= thick) {
-            continue;
-        }
-        // Each streak falls at its own pace, so no two are in step. The pace is in drops a second, and the
-        // nearest one that makes a whole number of 128 drops in an hour: its drops repeat after 128.
-        float own = hash(float2(col, near * 53.0 + 1.0));
-        float pace = floor(fall * (0.8 + 0.4 * own) / gap * 28.125 + 0.5) / 28.125;
-        float y = from.y / gap - t * pace + own * 7.0;
-        float drop = floor(y);
-        float part = fract(y);
-        // A drop's head is at 0.8 down its room, with its short trace above it; the head is a few
-        // pixels.
-        float most = min(0.7, stroke * scale / gap);
-        float head = unit * 2.0 / gap;
-        if (part <= 0.8 - most || part >= 0.8 + head) {
-            continue;
-        }
-
-        // Which drops are there: fewer at an amount of 1 than its share of 2, so a usual rain is
-        // calm. A drop is there for its whole fall: the waves only dim it.
-        float r = hash(float2(col * 1.7 + near * 31.0, mod(drop, 128.0)));
-        float there = step(1.0 - amount * (0.4 + 0.3 * amount) * mix(0.6, 0.45, near), r);
-
-        // Its width: a thin line, and each drop its own.
-        float off = abs(across - mix(0.3, 0.7, fract(r * 3.1))) * spread * width;
-        float wide = thick * mix(0.65, 1.0, fract(r * 11.3));
-        // A drop that isn't there, or a pixel beside its streak: nothing of this depth.
-        if (there <= 0.0 || off >= wide) {
-            continue;
-        }
-        float line = 1.0 - smoothstep(wide * 0.35, wide, off);
-        line *= line;
-
-        // The streak: a soft tail that grows toward the head, each one its own length.
-        float len = most * mix(0.7, 1.0, fract(r * 7.3));
-        float tail = smoothstep(0.8 - len, 0.8 - 0.5 * len, part) * (1.0 - smoothstep(0.8, 0.8 + head, part));
-
-        // Faint, and a little clearer in the less far depths, but never bright.
-        float bright = mix(0.24, 0.32, near) * mix(0.7, 1.0, fract(r * 5.9));
-        rain += tail * line * bright * (0.7 + 0.6 * sheet);
+    if (heavy > 0.0) {
+        // More drops where a wave of rain passes. The nearer a depth, the longer, wider and faster its drops.
+        float share = heavy * (0.75 + 0.25 * heavy) * sheet;
+        rain = 0.48 * drops(float2(x + 0.020 * u.y, u.y), t, float2(0.030, 0.21), 0.38 * speed, 0.085, max(0.0012, 0.85 * pixel), share, 1.7);
+        rain += 0.72 * drops(float2(x, u.y), t, float2(0.054, 0.37), 0.56 * speed, 0.190, max(0.0021, 1.05 * pixel), share * 0.95, 4.3);
+        rain += 0.40 * drops(float2(x - 0.020 * u.y, u.y), t, float2(0.210, 0.83), 0.86 * speed, 0.300, 0.0055, share * 0.75, 7.9);
+        // The fine drops end in the mist.
+        rain *= (1.0 - 0.45 * smoothstep(0.88, 1.0, low)) * (0.65 + 0.25 * sheet + 0.20 * heavy);
+        float up = size.y - u.y;
+        if (up < 0.24) rain += 1.1 * splashes(u.x, up, t, pixel, 0.20 + 0.85 * heavy) * min(1.0, heavy * 8.0);
     }
 
-    // Haze: the far rain as mist, thicker lower down and where a heavy sheet is.
-    float low = smoothstep(0.15, 0.75, xy.y / size.y);
-    float haze = (0.03 + 0.07 * low) * (0.55 + 0.6 * sheet);
+    // A finger holds the rain off, as an umbrella would: a dry round space while it is down, with water that
+    // runs along its upper edge and drops that jump off it. When it lifts, the rain falls back in from above.
+    float held = step(0.0, touch.x) * max(pressed, step(touchAge, 1.6));
+    if (held > 0.0 && heavy > 0.0) {
+        float after = (1.0 - pressed) * touchAge;
+        float dome = 3.4 * cell.y / unit;
+        float2 away = u - touch / unit;
+        float dist = length(away);
+        // Below the round space the dry air leans as the rain does, and closes slowly.
+        float side = away.y > 0.0 ? abs(away.x + 0.10 * away.y) + 0.12 * away.y : dist;
+        float dry = (1.0 - smoothstep(dome * 0.92, dome * 1.06 + 0.10 * max(away.y, 0.0), side)) * (1.0 - smoothstep(dome * 1.5, dome * 6.0, away.y));
+        dry *= smoothstep(-0.30, 0.0, away.y + dome - after * 1.1);
+        rain *= 1.0 - 0.95 * dry;
 
-    // In a heavy rain only (an amount over 1), far off, now and then, light swells softly in the
-    // haze near the top and dies away: once in about a minute, and never bright. Only where the page
-    // is dark.
-    float flicker = 0.0;
-    if (dark > 0.0 && amount > 1.0) {
-        // 116 turns of about 31 seconds fill the hour.
-        float every = 3600.0 / 116.0;
-        float turn = floor(t / every);
-        float age = t - turn * every - 3.0 - 20.0 * hash(float2(turn, 5.0));
-        float swell = step(0.5, hash(float2(turn, 9.0))) * smoothstep(0.0, 0.6, age) * exp(-max(age, 0.0) * 1.5);
-        if (swell != 0.0) {
-            float2 glowAt = (xy - size * float2(0.2 + 0.6 * hash(float2(turn, 2.0)), 0.08)) / size.x;
-            flicker = dark * 0.05 * smoothstep(1.0, 1.8, amount) * swell * exp(-dot(glowAt, glowAt) * 2.5) * (0.5 + 0.7 * sheet);
+        float stay = 1.0 - smoothstep(0.0, 0.35, after);
+        float out1 = dist - dome;
+        // Where the water runs off its two sides, it falls in short threads.
+        float edgeX = abs(abs(away.x + 0.10 * away.y) - dome * 0.99);
+        float thread = max(0.0022, 1.1 * pixel);
+        if (stay > 0.0 && edgeX < thread && away.y > 0.0 && away.y < dome * 3.0) {
+            float y = away.y / (dome * 1.15) - t * 2.0 + (away.x > 0.0 ? 0.37 : 0.0);
+            float r = hash(float2(mod(floor(y), 90.0), away.x > 0.0 ? 5.0 : 9.0));
+            float v = (fract(y) - 0.45 * r) / (0.25 + 0.30 * fract(r * 7.3));
+            if (v > 0.0 && v < 1.0) rain += 0.55 * (1.0 - edgeX / thread) * smoothstep(0.0, 0.7, v) * (1.0 - smoothstep(0.8, 1.0, v)) * (1.0 - away.y / (dome * 3.0)) * stay * min(1.0, heavy * 3.0);
+        }
+        if (stay > 0.0 && away.y < dome * 0.25 && out1 > -0.05 && out1 < 0.07) {
+            float turn = atan(away.x, -away.y);
+            // The film of water: thin, brightest on top, with thicker water running down it to both sides.
+            float film = max(0.0, 1.0 - abs(out1) / max(0.0020, 1.1 * pixel)) + 0.10 * step(out1, 0.0) * (1.0 - smoothstep(0.0, 0.05, -out1));
+            float run = noise(float2(abs(turn) * 5.0 - t * 1.5, 41.5 + 0.8 * turn));
+            float edge = film * (0.30 + 0.70 * smoothstep(0.35, 0.8, run)) * (1.0 - smoothstep(0.9, 1.75, abs(turn)));
+            // The drops that jump off it, each in its own part of the edge.
+            float at = turn * 7.0 + 20.0;
+            float room = floor(at);
+            float own = hash(float2(room, 77.0));
+            float turns = floor(3600.0 * (1.6 + own) + 0.5);
+            float when = t * turns / 3600.0 + own * 9.0;
+            float leap = fract(when);
+            float r = hash(float2(room, mod(floor(when), turns) + 60.0));
+            float2 b = float2((at - room - 0.5 - (r - 0.5) * 0.8 * leap - (own - 0.5) * 0.4) / 7.0 * dome, out1 - 4.0 * leap * (1.0 - leap) * 0.055 * r);
+            float bead = max(0.0026, 1.2 * pixel) * (0.8 + 0.5 * own);
+            float jump = max(0.0, 1.0 - dot(b, b) / (bead * bead)) * step(0.35, r) * (1.0 - leap) * (1.0 - smoothstep(0.9, 1.4, abs(turn)));
+            rain += (0.55 * edge + 0.9 * jump) * stay * min(1.0, heavy * 3.0);
         }
     }
 
-    // A finger holds the rain off, as an umbrella would: a dry round space while it is down and
-    // for a moment after, with drops breaking on its upper edge.
-    float held = step(0.0, touch.x) * max(pressed, 1.0 - smoothstep(0.0, 1.2, touchAge));
-    float dry = 0.0;
-    if (held > 0.0) {
-        float2 away = xy - touch;
-        float far = length(away);
-        float dome = cell.y * 3.2;
-        dry = held * (1.0 - smoothstep(dome * 0.85, dome * 1.1, away.y > 0.0 ? abs(away.x) : far))
-            * (1.0 - smoothstep(dome * 2.0, dome * 7.0, away.y));
-        float rim = held * (1.0 - smoothstep(0.0, cell.y * 0.22, abs(far - dome))) * max(0.0, -away.y / max(far, 1.0));
-        if (rim > 0.0) {
-            float spray = hash(float2(floor(atan(away.x, -away.y) * 14.0), floor(t * 6.0)));
-            rim *= 0.35 + 0.65 * step(0.55, spray);
-        }
-        rain = rain * (1.0 - 0.92 * dry) + rim * 0.3 * min(amount, 1.0);
-    }
-
-    float3 color = mix(float3(info.rgb), float3(fg.rgb), 0.45 * dark);
-    if (hasPhoto) {
-        // Over a photo: the mist in the theme's color first, then the streaks, a third clearer, pale over a
-        // dark part of the photo and a deep blue grey over a light one. Less over the edges of text.
-        float mist = clamp(haze * (1.0 - 0.6 * dry) + flicker, 0.0, 1.0) * clear;
-        ground = ground * (1.0 - mist) + float4(color * mist, mist);
-        float streak = clamp(rain * 1.35, 0.0, 1.0) * mix(0.9, 1.0, dark) * clear;
-        float3 drop = mix(float3(0.86, 0.90, 0.96), float3(0.16, 0.21, 0.30), light);
-        return half4(ground * (1.0 - streak) + float4(drop * streak, streak));
-    }
-
-    float cover = clamp(rain, 0.0, 1.0) * mix(0.9, 1.0, dark);
-    cover = cover + (1.0 - cover) * clamp(haze * (1.0 - 0.6 * dry) + flicker, 0.0, 1.0);
-
-    // Less over the edges of text.
-    cover *= clear;
-
-    return half4(here * (1.0 - cover) + float4(color * cover, cover));
+    // Dither, so the long gradients have no bands.
+    ground += (fract(52.9829 * fract(dot(xy, float2(0.06711, 0.00584)))) - 0.5) / 255.0;
+    float4 under = mix(here, float4(ground, 1.0), page);
+    float a = clamp(rain * lit, 0.0, 0.85) * mix(0.95, 0.85, dark) * hush * clear;
+    return half4(under * (1.0 - a) + float4(ink * a, a));
 }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 14:49]
+// LAST_UPDATED: [2026-12-22 Tue 16:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -675,7 +675,7 @@ object Keys {
             "pond" to "A still pond under far hills, with rings of rain",
             "dunes" to "One long dune in a desert, under the hour's sky",
             "blossom" to "A branch of cherry blossom, under the hour's sky",
-            "rain" to "A calm rain out of the window: short, slow streaks, and mist",
+            "rain" to "A calm rain in a soft light, with mist and small splashes",
             "snowfall" to "Snow falls behind the text and drifts as the phone leans",
             "flurries" to "A few crisp flakes that fall and wander slowly",
             "leaf-fall" to "A few autumn leaves that turn as they drift down",
