@@ -117,7 +117,8 @@ Tapping a todo's row opens its page, in the same window. Back goes to the list.
 - **Time**, once there is a date. The clock is 12- or 24-hour as the `clock.24h` setting says.
 - **Remind me**, once there is a time: a [reminder](#reminders) at that time, with the todo's text,
   as `remind` sets one. It moves when you change the time, and in another time zone it goes off at
-  the todo's time there. Removing the time, turning **Remind me**
+  the todo's time there. For a time that has passed, no reminder is set, and the page says so.
+  Removing the time, turning **Remind me**
   off, ticking the todo or deleting it cancels the reminder; unticking it or **Undo** sets
   it again while its time is still ahead.
   Snoozing, editing or deleting that reminder on the Reminders page, or with `remind rm`, turns

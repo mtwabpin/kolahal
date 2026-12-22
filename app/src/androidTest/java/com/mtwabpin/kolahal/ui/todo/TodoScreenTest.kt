@@ -51,6 +51,7 @@ import com.mtwabpin.kolahal.productivity.ReminderStore
 import com.mtwabpin.kolahal.productivity.TodoSort
 import com.mtwabpin.kolahal.productivity.TodoStore
 import com.mtwabpin.kolahal.productivity.storageFull
+import com.mtwabpin.kolahal.terminal.TodoActions
 import com.mtwabpin.kolahal.terminal.TodoViewModel
 import com.mtwabpin.kolahal.ui.theme.Term
 import com.mtwabpin.kolahal.ui.theme.schemeFrom
@@ -1050,6 +1051,22 @@ class TodoScreenTest {
         waitUntil("back as it was when the page opened") { mine() == before }
         waitUntil("its reminder canceled") { reminders.all().none { MARK in it.text } }
         assertTrue("a page's save is in the log", logs.recent(200).none { it.id > logStart && it.text == "Saved todo" })
+    }
+
+    /** Remind me turned on for a time that has passed: the page says that no reminder is set. */
+    @Test
+    fun remindMeForAPassedTimeSaysSo() {
+        val text = "$MARK take pills"
+        val id = store.add(text, dueDay = LocalDate.now().minusDays(1), dueTime = LocalTime.of(8, 0))
+        show()
+        compose.waitForText(text)
+        openTodo(text)
+        onPage()
+        compose.waitFor("Remind me") { compose.onAllNodes(hasTestTag(TodoPageTags.REMIND)).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag(TodoPageTags.REMIND).performScrollTo().performClick()
+        compose.waitForText(TodoActions.PASSED)
+        assertEquals(true, store.byId(id)?.remind)
+        assertTrue(reminders.all().none { it.text == text })
     }
 
     /** The text is kept when its field loses the focus, the page still open. */

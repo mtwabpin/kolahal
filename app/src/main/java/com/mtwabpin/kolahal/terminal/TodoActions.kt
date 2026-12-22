@@ -6,6 +6,7 @@ import android.content.Context
 import com.mtwabpin.kolahal.data.Saving
 import com.mtwabpin.kolahal.productivity.ReminderScheduler
 import com.mtwabpin.kolahal.productivity.Todo
+import com.mtwabpin.kolahal.productivity.TodoDue
 import com.mtwabpin.kolahal.productivity.TodoSort
 import com.mtwabpin.kolahal.productivity.TodoStore
 import com.mtwabpin.kolahal.productivity.TodoTags
@@ -14,6 +15,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
+import java.time.ZoneId
 
 /**
  * What the Todo window (`gui todo`) does to the list. [TodoViewModel] holds one.
@@ -117,6 +119,7 @@ class TodoActions(context: Context, private val scope: CoroutineScope, private v
      * the text it had. Nothing is written when nothing changed, or there is no such todo.
      * - Remind me turned on says so when the reminder can't come as it should, as the Reminders
      *   window does ([ReminderScheduler.offNotice]): notifications or exact alarms are off.
+     * - A reminder set for a time that has passed says so ([remindPassed]): none is made.
      */
     fun keep(id: Long, change: (TodoStore.Fields) -> TodoStore.Fields) = write {
         val todo = store.byId(id) ?: return@write
@@ -124,8 +127,14 @@ class TodoActions(context: Context, private val scope: CoroutineScope, private v
         val next = kept(now, change(now))
         if (next == now || !store.update(id, next)) return@write
         page?.takeIf { it.id == id }?.changed = true
+        if (!todo.done && sayPassed(now, next)) return@write
         if (next.remind && !now.remind) ReminderScheduler.offNotice(app)?.let { host.notice(it, undo = null, log = true) }
     }
+
+    /** Says [PASSED] when the change from [now] to [next] sets a reminder for a time that has passed ([remindPassed]). Whether it did. */
+    private fun sayPassed(now: TodoStore.Fields, next: TodoStore.Fields): Boolean =
+        remindPassed(now, next, System.currentTimeMillis(), ZoneId.systemDefault())
+            .also { if (it) host.notice(PASSED, undo = null, log = false) }
 
     /**
      * The page was left by Back: when it changed the todo, Saved todo with Undo, which puts the todo
@@ -145,12 +154,17 @@ class TodoActions(context: Context, private val scope: CoroutineScope, private v
 
     /**
      * Sets [todo]'s due [day], keeping its time. Null (Clear) takes the day, the time and Remind me
-     * away, with Undo, which puts them back with the reminder.
+     * away, with Undo, which puts them back with the reminder. A day that puts the reminder's time in
+     * the past says so ([remindPassed]).
      */
     fun setDay(todo: Todo, day: LocalDate?) {
         if (day == todo.dueDay) return
         if (day == null) undoable(todo.id, UNDATED) { store.setDue(todo.id, null, null) }
-        else write { store.setDue(todo.id, day, todo.dueTime) }
+        else write {
+            store.setDue(todo.id, day, todo.dueTime)
+            val now = fieldsOf(todo)
+            if (!todo.done) sayPassed(now, now.copy(dueDay = day))
+        }
     }
 
     /** Pins [todo] to the top of the list, or unpins it. */
@@ -197,6 +211,21 @@ class TodoActions(context: Context, private val scope: CoroutineScope, private v
         const val NOT_ADDED = "Couldn't save the todo"
         const val NOT_DELETED = "Couldn't delete the todo"
         const val NONE_DELETED = "Couldn't delete the finished todos"
+
+        /** What a reminder set for a time that has passed says: the todo keeps its time, and nothing goes off. */
+        const val PASSED = "That time has passed\nNo reminder is set"
+
+        /**
+         * Whether the change from [now] to [next] turns Remind me on, or moves its time, to a time
+         * that isn't ahead of [at] (milliseconds) in [zone]. No reminder is made then. A todo changed
+         * in other ways after its time doesn't count.
+         */
+        fun remindPassed(now: TodoStore.Fields, next: TodoStore.Fields, at: Long, zone: ZoneId): Boolean {
+            if (!next.remind || (now.remind && now.dueDay == next.dueDay && now.dueTime == next.dueTime)) return false
+            val day = next.dueDay ?: return false
+            val time = next.dueTime ?: return false
+            return TodoDue.at(day, time, zone) <= at
+        }
 
         /** What a tick says: [done], or open again. */
         fun ticked(done: Boolean): String = if (done) "Marked done" else "Marked not done"

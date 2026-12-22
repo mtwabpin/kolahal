@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:59]
+// LAST_UPDATED: [2026-12-22 Tue 13:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -27,6 +27,7 @@ import com.mtwabpin.kolahal.productivity.TodoStore
 import com.mtwabpin.kolahal.productivity.TodoTags
 import com.mtwabpin.kolahal.productivity.pickRef
 import com.mtwabpin.kolahal.terminal.TerminalUi
+import com.mtwabpin.kolahal.terminal.TodoActions
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -134,7 +135,16 @@ class ProductivityCommands(context: Context, private val ui: TerminalUi) : Comma
                 val due = TimeSpec.parseDue(spec, LocalDateTime.now())?.takeIf { it.consumed == spec.size }
                     ?: return error(DUE_USAGE)
                 todos.setDue(t.id, due.day, due.time)
-                todoLine(t.copy(dueDay = due.day, dueTime = due.time, remind = t.remind && due.time != null), null, info = true)
+                val now = t.copy(dueDay = due.day, dueTime = due.time, remind = t.remind && due.time != null)
+                todoLine(now, null, info = true)
+                // Its Remind me moved to a time that has passed: say that none goes off. A done one has none.
+                val passed = TodoActions.remindPassed(
+                    TodoActions.fieldsOf(t),
+                    TodoActions.fieldsOf(now),
+                    System.currentTimeMillis(),
+                    ZoneId.systemDefault(),
+                )
+                if (passed && !t.done) info(TodoActions.PASSED)
             }
 
             "pin", "unpin" -> {

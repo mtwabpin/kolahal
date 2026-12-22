@@ -1,13 +1,15 @@
-// LAST_UPDATED: [2026-12-21 Mon 11:07]
+// LAST_UPDATED: [2026-12-22 Tue 13:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
 import com.mtwabpin.kolahal.productivity.Todo
+import com.mtwabpin.kolahal.productivity.TodoDue
 import com.mtwabpin.kolahal.productivity.TodoStore
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.ZoneId
 
 /** What the Todo window's snackbars say, a todo's text as one paragraph, and what a todo's page keeps. */
 class TodoActionsTest {
@@ -71,6 +73,29 @@ class TodoActionsTest {
         assertEquals(false, noTime.remind)
         val both = TodoActions.kept(now, now.copy(dueDay = day, dueTime = LocalTime.of(9, 0), remind = true))
         assertEquals(true, both.remind)
+    }
+
+    /** A reminder set for a time that has passed is said: Remind me turned on, or its day or time changed. */
+    @Test
+    fun aReminderSetForAPassedTimeIsSaid() {
+        val zone = ZoneId.of("Asia/Kolkata")
+        val day = LocalDate.of(2026, 12, 24)
+        val at = TodoDue.at(day, LocalTime.of(15, 0), zone)
+        val morning = now.copy(dueDay = day, dueTime = LocalTime.of(8, 0))
+        val evening = now.copy(dueDay = day, dueTime = LocalTime.of(20, 0))
+        fun passed(from: TodoStore.Fields, to: TodoStore.Fields) = TodoActions.remindPassed(from, to, at, zone)
+
+        assertEquals(true, passed(morning, morning.copy(remind = true)))
+        assertEquals(true, passed(evening.copy(remind = true), morning.copy(remind = true)))
+        assertEquals(true, passed(evening.copy(remind = true), evening.copy(dueDay = day.minusDays(1), remind = true)))
+        // This very minute isn't ahead either.
+        assertEquals(true, passed(now, now.copy(dueDay = day, dueTime = LocalTime.of(15, 0), remind = true)))
+
+        assertEquals(false, passed(evening, evening.copy(remind = true)))
+        assertEquals(false, passed(now, morning))
+        assertEquals(false, passed(morning.copy(remind = true), morning))
+        // Its time passed on its own: another change to it says nothing.
+        assertEquals(false, passed(morning.copy(remind = true), morning.copy(remind = true, description = "Oat")))
     }
 
     @Test
