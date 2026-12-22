@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Uploads the Play bundle to Google Play as a release on a testing track, with the version's Play
+# Uploads the Play bundle to Google Play as a release on a track, with the version's Play
 # notes as its "What's new": a draft to roll out in Play Console, or, with PLAY_SEND_FOR_REVIEW,
-# rolled out at once, which sends it for Google's review; testers get it once approved (with
+# rolled out at once, which sends it for Google's review; the track's people get it once approved (with
 # managed publishing on, once it is also published in Play Console). The Release workflow runs it
 # after publishing the GitHub release.
 #
@@ -9,7 +9,7 @@
 #
 # No key: it signs in to Google with the run's GitHub identity token (the workflow needs
 # `id-token: write`), through Workload Identity Federation, as a service account that Play
-# Console lets release Kolahal to testing tracks. docs/release/google-play.org says how that is
+# Console lets release Kolahal. docs/release/google-play.org says how that is
 # set up. Environment:
 #   PLAY_WIF_PROVIDER   projects/<number>/locations/global/workloadIdentityPools/<pool>/providers/<id>
 #   PLAY_SERVICE_ACCOUNT  the service account's email

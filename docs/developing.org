@@ -37,8 +37,9 @@ Android's summary counts as passed. What each build type leaves out:
   Shaders tab, the script editor, the app selector on the edge, the widgets page). Regenerate with
   only an emulator attached (it reinstalls the app and drives every connected device):
   =./gradlew :app:generateReleaseBaselineProfile=.
-- Startup benchmark :: =StartupBenchmark= in the same module times home's cold, warm and hot
-  starts (cold both without and with the baseline profile, so the two show what the profile buys)
+- Startup benchmark :: =StartupBenchmark= in the same module times home's cold and warm
+  starts (no hot start: coming back to a launcher is a home press, which Android doesn't report as a
+  launch; cold both without and with the baseline profile, so the two show what the profile buys)
   and the frames of the first log scroll and a swipe to the widgets page, ten times each. Run it
   with only one device attached. On a phone, leave out the suppressErrors line; on an emulator the
   numbers are only good for before and after:
@@ -62,7 +63,7 @@ Android's summary counts as passed. What each build type leaves out:
   =release.yml= runs on a version tag (=v0.3.1=): it checks the tag against =versionName=, builds
   and signs, checks the signatures, publishes the GitHub release with =docs/release/notes/0.3.1.md= as its
   notes (the APKs only with =PUBLISH_APKS= on), keeps the Play bundle with the run for Play Console,
-  and uploads it to Play's testing track when that is set up. What each workflow does and its
+  and uploads it to Google Play when that is set up. What each workflow does and its
   actions' versions: =docs/release/github-actions.org=.
 - Use the release build day to day :: Debug Compose builds are noticeably slower to scroll.
 - Compile after sideloading :: A sideloaded APK runs without ahead-of-time compilation until Android
@@ -241,7 +242,7 @@ kolahal/
 ├── tools/make-keys.sh          the release and upload keys, and the GitHub secrets for them
 ├── tools/check-play-build.sh   checks the Play build leaves out what Play's policy rules out
 ├── tools/play-graphics.sh      renders the Play store icon, feature graphic and screenshots (docs/release/graphics/)
-├── tools/play-upload.sh        uploads the Play bundle to a testing track (the release workflow runs it)
+├── tools/play-upload.sh        uploads the Play bundle to Google Play (the release workflow runs it)
 ├── tools/widget-sheets.sh      pictures of the widgets to share, from the website's card renders
 ├── tools/discord-graphics.sh   the Discord server's pictures, in a theme (docs/discord/)
 ├── tools/export-themes.mjs     writes site/src/data/themes.json: the app's themes, for every picture

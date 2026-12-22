@@ -4,8 +4,7 @@
 Kolahal has two keys and a certificate. An app that ships only through Google Play can let Google
 make and keep the key that signs it, and hold just an upload key. Kolahal also ships APKs on
 GitHub, signed here, so the key that signs the app has to be held here, and Play gets a copy of it.
-(The Release workflow builds and signs the APKs every time, but attaches them to the GitHub release
-only with =PUBLISH_APKS= on, which stays off until Kolahal is public on Google Play.)
+(The Release workflow attaches the APKs to the GitHub release with =PUBLISH_APKS= on, as it is since 0.5.33.)
 
 * The files in =~/.config/keys=
 

@@ -34,9 +34,9 @@ details are in the files beside this one. (This folder is for the maintainer; th
 
 * Two builds
 
-One commit makes three files. The APKs aren't published until Kolahal is public on Google Play
-(=PUBLISH_APKS= in =release.yml=, since 22 November 2026): the GitHub release has the notes and the
-mapping zip, and people install from Play. They are still built and checked.
+One commit makes three files. The GitHub release has both APKs, with the notes and the mapping zip,
+since 0.5.33 (=PUBLISH_APKS= in =release.yml=); the bundle goes to Google Play. With =PUBLISH_APKS= off
+the APKs are still built and checked, but not published.
 
 | Build | File                     | Gradle task              | Signed with     | Goes to                              |
 |-------+--------------------------+--------------------------+-----------------+--------------------------------------|
@@ -58,8 +58,8 @@ mapping zip, and people install from Play. They are still built and checked.
 - The Play build's APK on GitHub is the same app as on Google Play. Since 0.4.6 it declares a
   notification listener too, so Play Protect can block it when sideloaded in India and some other
   countries, as it does the full build. =-PplayApk= signs it with the release key, like the full
-  APK: one build type can't carry two keys, so the Release workflow builds it in a second Gradle
-  run.
+  APK: one build type can't carry two keys, so the Release workflow builds it in a Gradle run
+  of its own.
 - All three install as the same app, signed with the same key on the phone, so any one installs
   over another, keeping the data. (Until 0.3.0 the GitHub APK without the three was called lite.)
 
@@ -94,9 +94,9 @@ version bump + notes/X.Y.Z.md ── commit, tag vX.Y.Z ── push branch, mast
      GitHub release: the mapping zip, and           kolahal-X.Y.Z-play.aab, kept
      both APKs if PUBLISH_APKS is on                with the run for 90 days
                            │                                    │
-     the website's APK buttons point at it          the run uploads it to Play's testing
-     when DIRECT_DOWNLOADS_ON is on                 track (or you do, in Play Console);
-     (site/src/release.ts)                          closed test → production
+     the website's APK buttons point at it          the run uploads it to Google Play
+     when DIRECT_DOWNLOADS_ON is on                 (or you do, in Play Console)
+     (site/src/release.ts)
 #+end_example
 
 * Making a release
@@ -143,7 +143,7 @@ version bump + notes/X.Y.Z.md ── commit, tag vX.Y.Z ── push branch, mast
    One push lets the Build workflow see the Release run and skip the same build. Watch the run:
    =gh run watch=. It publishes the GitHub release by itself.
 7. Google Play: when the upload is set up (=PLAY_WIF_PROVIDER=, =PLAY_SERVICE_ACCOUNT=), the run puts
-   the bundle on the testing track, with =notes/X.Y.Z-play.txt= as its notes, sent for review
+   the bundle on the track =PLAY_TRACK= names, with =notes/X.Y.Z-play.txt= as its notes, sent for review
    (=PLAY_SEND_FOR_REVIEW=) or as a draft to roll out in Play Console.
    By hand, when the upload isn't set up or failed: download the bundle (=gh run download <run
    id> -n kolahal-X.Y.Z-play=), upload it in Play Console, and paste the notes.
@@ -184,7 +184,7 @@ took, in order, kept for the record and for a store of its own later:
 4. In the same commit, the wording that can't follow the switch: README.org (Status and Get it),
    the website's security page (=reference/security.mdx=) and this file's test wording.
 5. Push it to master; the Website workflow deploys the site.
-6. Later releases still go to =PLAY_TRACK= (alpha when unset): set it to =production= to send each
+6. Later releases go to =PLAY_TRACK= (alpha when unset): set it to =production= to send each
    release to everyone, or promote each one in Play Console.
 
 * History

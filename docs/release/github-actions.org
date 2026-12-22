@@ -32,7 +32,8 @@ and =pnpm/action-setup= are pinned to a commit, as a tag can be moved. =setup-gr
 * What =build.yml= is for
 
 A check that the code still builds and its unit tests pass, on a clean machine. It runs
-=testDebugUnitTest=, =assembleRelease=, =bundlePlay= and =assemblePlay= in one Gradle run, then
+=testDebugUnitTest=, =assembleRelease=, =bundlePlay= and =assemblePlay=, each in a Gradle run of its own
+(builds in one run compile Kotlin side by side and run out of memory), then
 =tools/check-play-build.sh=. It has no keys: its APK is signed with the runner's own debug key and
 its bundle is unsigned, so they are for looking at (the run's *Artifacts*), not for installing over
 a release. When a test fails it keeps the test reports too (=test-reports=, 14 days).
@@ -54,27 +55,26 @@ failing doesn't hold up the other. Step by step:
 2. *Signing keys*: decodes the two keystores from the secrets into the runner's temporary folder.
    No secrets, no release: it stops and says to run =tools/make-keys.sh --secrets=.
 3. *Unit tests and signed builds*: =testDebugUnitTest=, =assembleRelease=, =bundlePlay=,
-   then =assemblePlay -PplayApk= in a second run (the Play build as an APK, signed with the release
-   key).
+   then =assemblePlay -PplayApk= (the Play build as an APK, signed with the release key), each in a
+   Gradle run of its own, as in Build.
 4. *The Play check*: =tools/check-play-build.sh= on the Play APK (see [[file:google-play.org][google-play.org]]).
 5. *Checks the signatures*: both APKs must be signed, not with a debug key, and with the release
    key when the =RELEASE_CERT_SHA256= variable is set ([[file:signing.org][signing.org]]); the bundle must be signed,
    and not with a debug key. The run's summary lists each file's certificate.
 6. *Packages*: =kolahal-X.Y.Z.apk=, =kolahal-X.Y.Z-play.apk=, =kolahal-X.Y.Z-play.aab=,
    =kolahal-X.Y.Z-mapping.zip= (R8's names for both builds, for reading crash traces with =retrace=)
-   and the notes, with a last line naming the commit the tag points to. With =PUBLISH_APKS= that
-   line says both APKs and the bundle are built from it; without, it says to install Kolahal from
-   Google Play, links to the test's page on the website, and names the commit the bundle is built
-   from.
+   and the notes, with a last line naming the commit the tag points to. The line
+   links to Kolahal on Google Play, and says that both APKs (with =PUBLISH_APKS=) and the bundle are
+   built from it.
 7. *Keeps the APKs, and the Play bundle* with its =mapping.txt=, with the run, for 90 days.
 8. *Publishes the GitHub release* with the mapping zip, marked as the latest; with both APKs too when
-   =PUBLISH_APKS= at the top of =release.yml= is =true=. It is off until Kolahal is public on Google
-   Play. Turn it on together with =DIRECT_DOWNLOADS_ON= in =site/src/release.ts=.
+   =PUBLISH_APKS= at the top of =release.yml= is =true=. It is on since 0.5.33, and goes
+   together with =DIRECT_DOWNLOADS_ON= in =site/src/release.ts=.
 9. *Posts to Discord*, when the =DISCORD_RELEASES_WEBHOOK= secret is set: a message in the
    server's =#releases= channel with the version, the Play notes (=X.Y.Z-play.txt=, when there is
    one), and links to Google Play (the APK with =PUBLISH_APKS=) and the release. A failed post doesn't stop the run.
 10. *Uploads to Google Play* (the =play= job), when =PLAY_WIF_PROVIDER= and =PLAY_SERVICE_ACCOUNT= are set: the
-    bundle on the testing track: a draft to roll out in Play Console, or sent for review with
+    bundle on the track =PLAY_TRACK= names (=alpha= when unset): a draft to roll out in Play Console, or sent for review with
     =PLAY_SEND_FOR_REVIEW= =true= ([[file:google-play.org][google-play.org]] → Uploads from the workflow). With
     =PLAY_WIF_PROVIDER= set, step 1 also wants =docs/release/notes/X.Y.Z-play.txt=, so a missing
     file stops the run before anything is published.

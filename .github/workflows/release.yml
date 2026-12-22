@@ -8,7 +8,7 @@ name: Release
 #   The repository is public, so anyone signed in to GitHub can download a run's artifacts: these
 #   release-signed APKs and the Play bundle too, whether or not the release publishes them;
 # - kolahal-X.Y.Z-play.aab, signed with the upload key, kept with this run for Play Console, and,
-#   once the PLAY_ variables are set, uploaded to Google Play on a testing track: a draft, or sent
+#   once the PLAY_ variables are set, uploaded to Google Play on the track PLAY_TRACK names: a draft, or sent
 #   for review with PLAY_SEND_FOR_REVIEW true.
 #
 # Secrets, in the release environment (tools/make-keys.sh --secrets stores them):

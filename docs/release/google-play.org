@@ -1,17 +1,17 @@
 #+TITLE: Kolahal on Google Play
 #+STARTUP: showall
 
-Kolahal is in testing on Google Play: the first bundle (0.4.6-dev, versionCode 15, the Play build
+Kolahal is public on Google Play since 0.5.32 (December 2026). The first bundle (0.4.6-dev, versionCode 15, the Play build
 with notification access) was approved in internal testing on 26 October 2026, and the Release
-workflow has uploaded to the closed test since 0.4.8. It isn't in production yet. This is what is
-ready, what Play's policy asked for, and the steps left. Each bundle needs a higher versionCode
+workflow has uploaded each version since 0.4.8: to the closed test, and from 0.5.33 to production.
+This is what Play's policy asked for, how the listing is made, and how a release gets there. Each bundle needs a higher versionCode
 than the last.
 
 * Before production
 
-Play needs a closed test before production: 12 or more testers opted in for 14 days in a row,
-then Dashboard → Apply for production (review usually takes 7 days or less). Testers who opt out
-before day 14 don't count.
+Kept for the record. Play wanted a closed test before production: 12 or more testers opted in for 14 days in a row,
+then Dashboard → Apply for production (review usually takes 7 days or less). Testers who opted out
+before day 14 didn't count.
 
 * On Play: the Play build, and why it has less
 
@@ -466,8 +466,8 @@ build lacks (calls in the log, =update=) is kept out of them. What the script do
 * Each release on Play
 
 Once the upload from the workflow is set up (below), the Release run puts the bundle on Play on the
-testing track, with =docs/release/notes/X.Y.Z-play.txt= as its notes. With =PLAY_SEND_FOR_REVIEW=
-=true= it rolls it out at once, which sends it for Google's review, and testers get it once it's
+track =PLAY_TRACK= names, with =docs/release/notes/X.Y.Z-play.txt= as its notes. With =PLAY_SEND_FOR_REVIEW=
+=true= it rolls it out at once, which sends it for Google's review, and the track's people get it once it's
 approved (with managed publishing on, once it's also published: Play Console → Publishing
 overview). Otherwise it's a draft: open Play Console → Test and release → the track, check it and
 roll it out. The run's summary says which version code and track, and which of the two. Without it, or when the upload fails (the run's =play=
@@ -491,16 +491,16 @@ job fails, after the GitHub release is out):
    the last one on Play.
 4. Roll out.
 
-On production: once Google approves the application for production, the first production release
-is a closed-test release promoted by hand (Play Console → Test and release → the release → Promote
-release → Production). After that there are two ways:
+The first production release, 0.5.32, was a closed-test release promoted by hand (Play Console → Test
+and release → the release → Promote release → Production). Releases go to production from the Release
+run since 0.5.33. The two ways:
 
-- Keep uploading to =alpha= as now, and promote each release by hand when it should go to production.
-- Give the service account Play Console's *Release to production, exclude devices, and use Play App
-  Signing* permission for Kolahal and set =PLAY_TRACK= to =production=. Today it has only *Release
-  apps to testing tracks* (below). =tools/play-upload.sh= has no staged rollout: with
+- To production from the run: the service account has Play Console's *Release to production, exclude devices, and use Play App
+  Signing* permission for Kolahal and =PLAY_TRACK= is =production=. =tools/play-upload.sh= has no staged rollout: with
   =PLAY_SEND_FOR_REVIEW= it sends the release as =completed=, to every user at once once approved;
   without it, a draft, rolled out by hand (where Play Console can set a percentage).
+- To the closed test first: =PLAY_TRACK= unset or =alpha=, and each release promoted by hand when it should
+  go to production.
 
 * Uploads from the workflow
 
@@ -513,7 +513,7 @@ There is no key to keep or leak. GitHub gives each run an identity token; Google
 Identity Federation trusts it only from =release.yml= run by a =v…= tag in this repository
 (checked by the repository's and its owner's numeric IDs, so a repository given the same name later
 gets nothing), and swaps it for half an hour as a service account. Play Console lets that account
-release Kolahal to testing tracks, and nothing else.
+release Kolahal, and nothing else.
 
 Set up once:
 
@@ -522,7 +522,7 @@ Set up once:
 2. A service account in it, with no roles in Cloud and no key.
 3. Play Console → Users and permissions → Invite new users: the service account's email, no
    account permissions, and for Kolahal only *Release apps to testing tracks* (and *View app
-   information*).
+   information*); for =PLAY_TRACK= =production=, the production permission above too.
 4. A workload identity pool (=github=) with an OIDC provider for
    =https://token.actions.githubusercontent.com=, mapping =google.subject=assertion.sub=,
    =attribute.repository_id=assertion.repository_id= (and the repository, ref and workflow_ref), with
