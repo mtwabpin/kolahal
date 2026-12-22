@@ -49,13 +49,19 @@ float hash(float2 p) {
     return fract((q.x + q.y) * q.z);
 }
 
+// The hash at a corner of a square, the same again 54 squares across and 90 down: as far as the waves of rain
+// drift until the time wraps.
+float corner(float2 c) {
+    return hash(float2(mod(c.x, 54.0), 1.0 - mod(1.0 - c.y, 90.0)));
+}
+
 // Smooth noise from 0 to 1: the hash at the corners of a square, blended.
 float noise(float2 p) {
     float2 i = floor(p);
     float2 f = fract(p);
     f = f * f * (3.0 - 2.0 * f);
-    return mix(mix(hash(i), hash(i + float2(1.0, 0.0)), f.x),
-               mix(hash(i + float2(0.0, 1.0)), hash(i + float2(1.0, 1.0)), f.x), f.y);
+    return mix(mix(corner(i), corner(i + float2(1.0, 0.0)), f.x),
+               mix(corner(i + float2(0.0, 1.0)), corner(i + float2(1.0, 1.0)), f.x), f.y);
 }
 
 half4 main(float2 xy) {
@@ -89,7 +95,8 @@ half4 main(float2 xy) {
     }
 
     float2 size = resolution;
-    // Time, wrapped once an hour, so the fall stays smooth when the shader is on for days.
+    // Time, wrapped once an hour, so the fall stays smooth when the shader is on for days. The drops, the
+    // waves and the far light all repeat a whole number of times in it, so nothing jumps at the wrap.
     float t = mod(time, 3600.0);
     // The finest streak's half width, in pixels: about one on a phone, more on a sharper screen.
     float unit = max(1.0, cell.y / 44.0);
@@ -140,9 +147,11 @@ half4 main(float2 xy) {
         if (max(0.3 - across, across - 0.7) * spread * width >= thick) {
             continue;
         }
-        // Each streak falls at its own pace, so no two are in step.
+        // Each streak falls at its own pace, so no two are in step. The pace is in drops a second, and the
+        // nearest one that makes a whole number of 128 drops in an hour: its drops repeat after 128.
         float own = hash(float2(col, near * 53.0 + 1.0));
-        float y = (from.y - t * fall * (0.8 + 0.4 * own)) / gap + own * 7.0;
+        float pace = floor(fall * (0.8 + 0.4 * own) / gap * 28.125 + 0.5) / 28.125;
+        float y = from.y / gap - t * pace + own * 7.0;
         float drop = floor(y);
         float part = fract(y);
         // A drop's head is at 0.8 down its room, with its short trace above it; the head is a few
@@ -155,7 +164,7 @@ half4 main(float2 xy) {
 
         // Which drops are there: fewer at an amount of 1 than its share of 2, so a usual rain is
         // calm. A drop is there for its whole fall: the waves only dim it.
-        float r = hash(float2(col * 1.7 + near * 31.0, mod(drop, 512.0)));
+        float r = hash(float2(col * 1.7 + near * 31.0, mod(drop, 128.0)));
         float there = step(1.0 - amount * (0.4 + 0.3 * amount) * mix(0.6, 0.45, near), r);
 
         // Its width: a thin line, and each drop its own.
@@ -186,8 +195,10 @@ half4 main(float2 xy) {
     // is dark.
     float flicker = 0.0;
     if (dark > 0.0 && amount > 1.0) {
-        float turn = floor(t / 31.0);
-        float age = t - turn * 31.0 - 3.0 - 20.0 * hash(float2(turn, 5.0));
+        // 116 turns of about 31 seconds fill the hour.
+        float every = 3600.0 / 116.0;
+        float turn = floor(t / every);
+        float age = t - turn * every - 3.0 - 20.0 * hash(float2(turn, 5.0));
         float swell = step(0.5, hash(float2(turn, 9.0))) * smoothstep(0.0, 0.6, age) * exp(-max(age, 0.0) * 1.5);
         if (swell != 0.0) {
             float2 glowAt = (xy - size * float2(0.2 + 0.6 * hash(float2(turn, 2.0)), 0.08)) / size.x;
