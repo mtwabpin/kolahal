@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:43]
+// LAST_UPDATED: [2026-12-22 Tue 13:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -103,6 +103,17 @@ class ScriptConnectsRequestsTest {
             val error = lua("http.get('${server.url}')", h)
             assertTrue("$error", error?.message.orEmpty().contains("conntest can't reach localhost"))
             assertEquals(1, server.accepted.get())
+        }
+    }
+
+    /** An upload that a sign-in page answers with a redirect gets that redirect, not the page's 200, in both languages. */
+    @Test
+    fun aRedirectedUploadIsNotTakenForOneThatWorked() {
+        TinyServer("HTTP/1.1 302 Found\r\nLocation: http://localhost:PORT/x\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").use { server ->
+            assertNull(lua("local r = http.request{ url = '${server.url}', method = 'PUT' }\nassert(r.status == 302 and not r.ok)", host("*")))
+            assertNull(js("const r = await http.request({ url: '${server.url}', method: 'PUT' });\nif (r.status !== 302 || r.ok) throw new Error('' + r.status);", host("*")))
+            // One connection for each run: the page was never asked for.
+            assertEquals(2, server.accepted.get())
         }
     }
 

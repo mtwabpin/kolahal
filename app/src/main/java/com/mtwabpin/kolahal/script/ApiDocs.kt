@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 12:42]
+// LAST_UPDATED: [2026-12-22 Tue 13:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -336,13 +336,13 @@ object ApiDocs {
         ApiDoc(
             "http.request",
             "http.request{ url, method, body, contentType, headers, timeout, auth } -> response",
-            "Any method; a table body is sent as JSON; timeout: seconds to wait, up to ${HostApi.MAX_REQUEST_TIMEOUT_S}; auth = { user, password }: HTTP Basic auth, where either may be a secrets.get mark (not with an Authorization header; no : in user)",
+            "Any method; a table body is sent as JSON; timeout: seconds to wait, up to ${HostApi.MAX_REQUEST_TIMEOUT_S}; auth = { user, password }: HTTP Basic auth, where either may be a secrets.get mark (not with an Authorization header; no : in user); a PUT, PATCH or DELETE isn't followed on a 301, 302 or 303 redirect: that is its answer, with ok false",
             LUA
         ),
         ApiDoc(
             "http.request",
             "await http.request({ url, method, body, contentType, headers, timeout, auth }) -> response",
-            "Any method; an object body is sent as JSON; timeout: seconds to wait, up to ${HostApi.MAX_REQUEST_TIMEOUT_S}; auth: { user, password }: HTTP Basic auth, where either may be a secrets.get mark (not with an Authorization header; no : in user)",
+            "Any method; an object body is sent as JSON; timeout: seconds to wait, up to ${HostApi.MAX_REQUEST_TIMEOUT_S}; auth: { user, password }: HTTP Basic auth, where either may be a secrets.get mark (not with an Authorization header; no : in user); a PUT, PATCH or DELETE isn't followed on a 301, 302 or 303 redirect: that is its answer, with ok false",
             JS
         ),
 

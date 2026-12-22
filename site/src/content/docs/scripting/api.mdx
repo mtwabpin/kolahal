@@ -4419,6 +4419,13 @@ Requests:
   set your own.
 - A network error raises an error (Lua) or rejects the promise (JS).
 - An HTTP error status does **not**, so check `ok`.
+- Redirects are followed, up to 20 of them. Where one isn't, the answer is the redirect itself: `ok` is
+  false, `status` is its code (such as 302), and `headers.location` says where it points.
+  - On 301, 302 and 303, a POST becomes a GET without its body, as in a browser. A PUT, PATCH or DELETE
+    isn't followed, so an upload that a sign-in page answers never looks like one that worked.
+  - On 307 and 308, the method and the body stay the same. A body isn't sent on from https to http, nor to
+    another host when the request has `auth`, an `Authorization` header or one of the plugin's
+    [secrets](#secretsgetname).
 - Plain `http://` URLs are allowed.
 - A plugin with [`@connects`](/scripting/overview/#the-sites-a-plugin-reaches) lines reaches only the
   hosts they list: a request to another host, or a redirect to one, stops the run. Without the line,

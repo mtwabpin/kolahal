@@ -892,6 +892,8 @@ them.
 - **Where it can go**: a value goes only to the sites that its `@secret` line named when you set
   it.
   - A request that carries it anywhere else stops the plugin. This includes redirects.
+  - The body of a request that carries it isn't sent on to another host by a redirect: the plugin gets
+    the redirect as its answer.
   - The clipboard, the plugin's store and `launcher.run` reject a placeholder. Anywhere else (a
     line, a notification's link) it stays a placeholder, shown as `••••`.
   - If an update or another file names other sites for the key, Kolahal doesn't use the key until

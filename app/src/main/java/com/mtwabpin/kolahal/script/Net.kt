@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 12:29]
+// LAST_UPDATED: [2026-12-22 Tue 13:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -107,18 +107,27 @@ object Net {
     private val REDIRECTS = setOf(300, 301, 302, 303, 307, 308)
 
     /**
-     * Sends [first] and each redirect it gets, by OkHttp's rules ([redirect]), until an answer that isn't
-     * one. [check] runs before each hop is looked up or sent, and throws to stop it. [newCall] makes the
-     * call of one hop, on a client that follows no redirects ([oneHop]). More than [MAX_REDIRECTS]
-     * redirects throw, with OkHttp's message.
+     * Sends [first] and each redirect that may be followed ([redirect]), and returns the first answer that
+     * isn't one: a redirect that isn't followed is returned as it came. [check] runs before each hop is
+     * looked up or sent, and throws to stop it. [credentials]: the request carries a key or a password
+     * outside its Authorization header, which counts by itself. [newCall] makes the call of one hop, on a
+     * client that follows no redirects ([oneHop]). More than [MAX_REDIRECTS] redirects throw, with
+     * OkHttp's message.
      */
-    fun follow(first: Request, check: (Request) -> Unit, newCall: (Request) -> okhttp3.Call): Response {
+    fun follow(
+        first: Request,
+        check: (Request) -> Unit,
+        credentials: Boolean = false,
+        newCall: (Request) -> okhttp3.Call,
+    ): Response {
+        // Read from the first request: a hop to another port drops the header, and the body is still private.
+        val holdsKey = credentials || first.header("Authorization") != null
         var request = first
         var redirects = 0
         while (true) {
             check(request)
             val response = newCall(request).execute()
-            val next = redirect(request, response.code, response.header("Location")) ?: return response
+            val next = redirect(request, response.code, response.header("Location"), holdsKey) ?: return response
             response.close()
             if (++redirects > MAX_REDIRECTS) throw ProtocolException("Too many follow-up requests: $redirects")
             request = next
@@ -126,40 +135,51 @@ object Net {
     }
 
     /**
-     * The request that a [code] answer to [request] with [location] asks for, by OkHttp's rules. Null
-     * when it asks for none: [code] isn't a redirect, or [location] is missing or not a web address.
-     * - 301, 302 and 303 (and 300) turn a request with a body into a GET without one (a PROPFIND
-     *   keeps its method, and a QUERY too except on 303). GET and HEAD stay as they are.
+     * The request that a [code] answer to [request] with [location] asks for. Null when there is none to
+     * send: [code] isn't a redirect, [location] is missing or not a web address, or the redirect may not
+     * be followed.
+     * - 301, 302 and 303 (and 300) turn a POST into a GET without its body, as browsers do. GET, HEAD and
+     *   PROPFIND stay as they are, and a QUERY too except on 303, which makes it a GET.
+     * - Any other method (PUT, PATCH, DELETE, MKCOL, …) isn't followed there: the page a GET would bring
+     *   back says nothing of whether the change was made.
      * - 307 and 308 keep the method and the body.
-     * - A relative [location] is read against the request's address. Https to http is followed.
+     * - A body never goes on from https to http, nor to another host when the request carries
+     *   [credentials]: what is sent with a password is meant for the site that asked for it.
+     * - A relative [location] is read against the request's address. Https to http is followed without a body.
      * - On another host, port or scheme, the Authorization header is dropped.
      */
-    fun redirect(request: Request, code: Int, location: String?): Request? {
+    fun redirect(
+        request: Request,
+        code: Int,
+        location: String?,
+        credentials: Boolean = request.header("Authorization") != null,
+    ): Request? {
         if (code !in REDIRECTS) return null
         val url = location?.let { request.url.resolve(it) } ?: return null
-        val next = request.newBuilder()
-        val method = request.method
-        if (method != "GET" && method != "HEAD") {
-            if (toGet(method, code)) {
-                next.method("GET", null)
-                    .removeHeader("Transfer-Encoding")
-                    .removeHeader("Content-Length")
-                    .removeHeader("Content-Type")
-            } else {
-                next.method(method, request.body)
-            }
-        }
         val from = request.url
+        // It keeps the method and the body unless it becomes a GET.
+        val next = request.newBuilder()
+        if (keepsMethod(request.method, code)) {
+            val sendsBody = request.body?.let { it.contentLength() != 0L } == true
+            if (sendsBody && ((from.isHttps && !url.isHttps) || (credentials && from.host != url.host))) return null
+        } else {
+            if (request.method != "POST" && request.method != "QUERY") return null
+            next.method("GET", null)
+                .removeHeader("Transfer-Encoding")
+                .removeHeader("Content-Length")
+                .removeHeader("Content-Type")
+        }
         if (from.host != url.host || from.port != url.port || from.scheme != url.scheme) {
             next.removeHeader("Authorization")
         }
         return next.url(url).build()
     }
 
-    private fun toGet(method: String, code: Int): Boolean = when (code) {
-        303 -> method != "PROPFIND"
-        307, 308 -> false
-        else -> method != "PROPFIND" && method != "QUERY"
+    /** Whether a [code] redirect asks for the same [method] again ([redirect]). */
+    private fun keepsMethod(method: String, code: Int): Boolean = when (code) {
+        307, 308 -> true
+        303 -> method == "GET" || method == "HEAD" || method == "PROPFIND"
+        else -> method == "GET" || method == "HEAD" || method == "PROPFIND" || method == "QUERY"
     }
 
     /** A check that every hop of a request must pass before it is sent, redirects included ([hopGuard]). */

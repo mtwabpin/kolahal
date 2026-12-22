@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 12:42]
+// LAST_UPDATED: [2026-12-22 Tue 13:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -570,7 +570,10 @@ class HostApi(
         // The secrets' values go in now, where the script put their marks, and only for their sites.
         val realUrl = fillSecrets(url, target)
         val realBody = body?.let { fillSecrets(it, target) }
-        val h = Json.toStringMap(headers).mapValues { fillSecrets(it.value, target) }.toMutableMap()
+        val given = Json.toStringMap(headers)
+        val h = given.mapValues { fillSecrets(it.value, target) }.toMutableMap()
+        // Its body then goes to no other host on a redirect ([Net.redirect]).
+        val holdsSecret = realUrl != url || realBody != body || h != given
         // HTTP Basic auth from `auth`: its marks are filled as a header's are, under the same rules, before they are
         // joined and encoded. A script can't encode a secret itself, as it only ever holds the mark ([basicAuth]).
         auth?.let { (user, password) -> h["Authorization"] = basicHeader(fillSecrets(user, target), fillSecrets(password, target)) }
@@ -613,7 +616,7 @@ class HostApi(
                     realBody.orEmpty()
                 ) else emptyList(),
                 hop.url.isHttps)
-        }) { hop ->
+        }, credentials = holdsSecret) { hop ->
             val left = ends - System.currentTimeMillis()
             if (left <= 0) throw java.io.InterruptedIOException("timeout")
             hopClient.newCall(hop).apply { timeout().timeout(left, TimeUnit.MILLISECONDS) }
