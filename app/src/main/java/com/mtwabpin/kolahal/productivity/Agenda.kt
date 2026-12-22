@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-21 Sat 14:05]
+// LAST_UPDATED: [2026-12-22 Tue 13:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -7,6 +7,7 @@ import android.content.ContentUris
 import android.content.Context
 import android.content.pm.PackageManager
 import android.provider.CalendarContract
+import com.mtwabpin.kolahal.data.StyledText
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -87,11 +88,12 @@ object Agenda {
             while (c.moveToNext()) {
                 out += AgendaEvent(
                     id = c.getLong(0),
-                    title = c.getString(1)?.takeIf { it.isNotBlank() } ?: "(no title)",
+                    // An invitation's words come from outside: the log's markers are taken out.
+                    title = c.getString(1)?.let(StyledText::strip)?.takeIf { it.isNotBlank() } ?: "(no title)",
                     begin = c.getLong(2),
                     end = c.getLong(3),
                     allDay = c.getInt(4) != 0,
-                    where = c.getString(5)?.trim()?.takeIf { it.isNotEmpty() },
+                    where = c.getString(5)?.let(StyledText::strip)?.trim()?.takeIf { it.isNotEmpty() },
                     calendar = c.getLong(6),
                 )
             }

@@ -15,6 +15,7 @@ import com.mtwabpin.kolahal.commands.CommandParsing
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
+import com.mtwabpin.kolahal.data.StyledText
 
 /** One activity of an app that `activity` can open. */
 data class ActivityItem(
@@ -220,7 +221,7 @@ class ActivityCommands(context: Context) : CommandGroup(context) {
         }
 
         private fun label(pm: PackageManager, info: ActivityInfo): String? =
-            runCatching { info.loadLabel(pm).toString() }.getOrNull()
+            runCatching { StyledText.strip(info.loadLabel(pm).toString()) }.getOrNull()
 
         /**
          * Starts the activity. Returns null when it started, or a line that says why it didn't.

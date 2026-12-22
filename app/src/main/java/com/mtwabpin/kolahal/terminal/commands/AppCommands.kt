@@ -13,6 +13,7 @@ import com.mtwabpin.kolahal.apps.ProfileWords
 import com.mtwabpin.kolahal.commands.CommandParsing
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogKind
+import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.script.Json
 import com.mtwabpin.kolahal.terminal.SetupChecks
 import java.util.Date
@@ -318,7 +319,7 @@ class AppCommands(
                     copying("shortcuts ${appArg(app)}")
                 )
             apps.startShortcut(app, shortcut.id)
-            return info("${app.label} › ${shortcut.shortLabel}", appContext(app))
+            return info("${app.label} › ${StyledText.strip("${shortcut.shortLabel}")}", appContext(app))
         }
         val matches = resolveApp(args)
         if (matches.isEmpty()) {
@@ -465,10 +466,10 @@ class AppCommands(
         }
         list.forEach { s ->
             out(
-                "${app.label} › ${s.shortLabel}",
+                "${app.label} › ${StyledText.strip("${s.shortLabel}")}",
                 appContext(app) + mapOf(
                     LogContext.SHORTCUT to s.id,
-                    LogContext.DESC to (s.longLabel ?: s.shortLabel ?: "").toString()
+                    LogContext.DESC to StyledText.strip((s.longLabel ?: s.shortLabel ?: "").toString())
                 ),
             )
         }

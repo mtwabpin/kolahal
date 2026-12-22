@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 16:11]
+// LAST_UPDATED: [2026-12-22 Tue 13:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -372,7 +372,8 @@ class ScriptCommands(
                         )
                     LogRepository.Pending(
                         LogKind.OUTPUT,
-                        "${(i + 1).toString().padStart(3)}  $l",
+                        // The log's own markers in the code show as `�`, so no part of a line is hidden.
+                        "${(i + 1).toString().padStart(3)}  ${StyledText.shown(l)}",
                         null,
                         ctx,
                         at
@@ -1058,7 +1059,7 @@ class ScriptCommands(
                 )
             )
             for ((kind, line) in hunkLines) {
-                val text = "${sign.getValue(kind)} ${line.replace("\t", "    ")}"
+                val text = "${sign.getValue(kind)} ${StyledText.shown(line).replace("\t", "    ")}"
                 add(
                     when (kind) {
                         LineDiff.Kind.REMOVED -> StyledText.color(StyledText.ColorRole.BAD, text)

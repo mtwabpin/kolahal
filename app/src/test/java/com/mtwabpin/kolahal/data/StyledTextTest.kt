@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:42]
+// LAST_UPDATED: [2026-12-22 Tue 13:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -188,6 +188,16 @@ class StyledTextTest {
         assertFalse(StyledText.has(StyledText.strip(styled)))
         val plain = "No styles here 😀"
         assertSame(plain, StyledText.strip(plain))
+    }
+
+    /** A plugin's code with a link marker in it shows whole: each marker is a visible character, and nothing after it is hidden. */
+    @Test
+    fun shownHidesNoPartOfTheText() {
+        val (start, end) = StyledText.link("https://a.example", "x").let { it.substring(0, 2) to it.substringAfter("example").take(2) }
+        val shown = StyledText.shown("--[[$start]] evil() --[[$end]] 😀\nlocal a = 1")
+        assertEquals("--[[�]] evil() --[[�]] 😀\nlocal a = 1", shown)
+        assertEquals(shown, StyledText.plain(shown))
+        assertSame("local a = 1", StyledText.shown("local a = 1"))
     }
 }
 

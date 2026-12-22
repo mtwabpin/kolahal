@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-27 Fri 17:03]
+// LAST_UPDATED: [2026-12-22 Tue 13:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.control
 
@@ -18,6 +18,7 @@ import android.os.SystemClock
 import android.view.KeyEvent
 import androidx.core.content.edit
 import com.mtwabpin.kolahal.data.Singleton
+import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.data.Stores
 import com.mtwabpin.kolahal.notifications.KolahalNotificationListener
 import com.mtwabpin.kolahal.notifications.NotificationActions
@@ -507,12 +508,13 @@ class MediaRepository private constructor(private val context: Context) {
         companion object {
             fun of(meta: MediaMetadata?): Track? = meta?.let {
                 Track(
-                    title = it.getString(MediaMetadata.METADATA_KEY_TITLE) ?: it.getString(
+                    // The player's words, without the log's markers.
+                    title = (it.getString(MediaMetadata.METADATA_KEY_TITLE) ?: it.getString(
                         MediaMetadata.METADATA_KEY_DISPLAY_TITLE
-                    ),
-                    artist = it.getString(MediaMetadata.METADATA_KEY_ARTIST)
+                    ))?.let(StyledText::strip),
+                    artist = (it.getString(MediaMetadata.METADATA_KEY_ARTIST)
                         ?: it.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST)
-                        ?: it.getString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE),
+                        ?: it.getString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE))?.let(StyledText::strip),
                     duration = it.getLong(MediaMetadata.METADATA_KEY_DURATION),
                 )
             }

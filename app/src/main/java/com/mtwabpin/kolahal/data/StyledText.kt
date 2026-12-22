@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:42]
+// LAST_UPDATED: [2026-12-22 Tue 13:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -797,6 +797,18 @@ object StyledText {
             i += Character.charCount(cp)
         }
         return out.toString()
+    }
+
+    /**
+     * [text] with a `�` for each marker, and everything else as it is: for text that must show whole,
+     * such as a plugin's code. A link marker in it would hide the rest of its line, and [strip] would
+     * drop what the marker hides.
+     */
+    fun shown(text: String): String {
+        if (!has(text)) return text
+        return buildString(text.length) {
+            text.codePoints().forEach { cp -> if (cp in BASE..LAST) append('\uFFFD') else appendCodePoint(cp) }
+        }
     }
 
     /**

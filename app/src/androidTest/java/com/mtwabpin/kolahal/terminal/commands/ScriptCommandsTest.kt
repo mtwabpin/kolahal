@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 10:07]
+// LAST_UPDATED: [2026-12-22 Tue 13:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -446,6 +446,11 @@ class ScriptCommandsTest {
         assertEquals(listOf("  1  local a = 1", "  2  return a"), shown.map { it.text })
         // Copy text on the first line copies the script, not the numbered line.
         assertEquals("local a = 1\nreturn a", shown.first().ctx.values[LogContext.COPY])
+        // A marker of the log's own in the code can't hide the rest of its line.
+        val marker = com.mtwabpin.kolahal.data.StyledText.link("https://a.example", "x").take(2)
+        scripts.saveCode(scripts.byName(to)!!.id, "--[[$marker]] evil()", byUser = true)
+        assertEquals("  1  --[[�]] evil()", com.mtwabpin.kolahal.data.StyledText.plain(run("script cat $to").single()))
+        assertEquals("--[[$marker]] evil()", lines("script cat $to").single().ctx.values[LogContext.COPY])
         assertEquals(
             listOf("$to.lua isn't from the library\nThere is nothing to compare it with"),
             run("script diff $to")
