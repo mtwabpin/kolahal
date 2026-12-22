@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:50]
+// LAST_UPDATED: [2026-12-22 Tue 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.usage
 
@@ -290,7 +290,8 @@ internal fun TimelineCard(timeline: BucketEvents.Timeline, names: Map<String, St
                 )
             }
         }
-        // Each hour centred on its tick, kept inside the card: the last tick sits near the right edge.
+        // Each hour centred on its tick, kept inside the card: the last tick sits near the right edge. The strip
+        // runs from the left in every language, as a Canvas isn't mirrored, so the hours are placed from the left too.
         Layout(
             content = {
                 timeline.ticks.forEach { t ->
@@ -310,7 +311,7 @@ internal fun TimelineCard(timeline: BucketEvents.Timeline, names: Map<String, St
             layout(width, labels.maxOfOrNull { it.height } ?: 0) {
                 labels.forEachIndexed { i, label ->
                     val x = (timeline.ticks[i].at * width - label.width / 2f).roundToInt()
-                    label.placeRelative(x.coerceIn(0, maxOf(0, width - label.width)), 0)
+                    label.place(x.coerceIn(0, maxOf(0, width - label.width)), 0)
                 }
             }
         }

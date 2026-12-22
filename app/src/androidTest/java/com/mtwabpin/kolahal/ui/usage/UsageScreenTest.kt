@@ -1,13 +1,16 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:45]
+// LAST_UPDATED: [2026-12-22 Tue 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.usage
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasAnyAncestor
@@ -19,6 +22,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.mtwabpin.kolahal.gone
 import com.mtwabpin.kolahal.usage.AndroidBuckets
@@ -275,6 +279,26 @@ class UsageScreenTest {
         compose.waitForText("Old App")
         compose.waitFor("no timeline") { !has("usage-timeline") }
         assertTrue("the timeline's header is shown", compose.gone("Timeline", substring = true))
+    }
+
+    /** In a right-to-left language the strip still runs from the left, and its hours stand under it the same way. */
+    @Test
+    fun theTimelinesHoursRunWithTheStripFromRightToLeft() {
+        val source = fake()
+        compose.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                UsageScreen(onClose = { closed = true }, source)
+            }
+        }
+        compose.waitForText("Test App 1")
+        rowSays("usage-app-com.example.app1", "opened 3 times")
+        scrollToTag("usage-timeline")
+        // With the 24-hour setting, or without.
+        fun left(hour: String, orHour: String) = compose.onNode(
+            (hasText(hour) or hasText(orHour)) and hasAnyAncestor(hasTestTag("usage-timeline"))
+        ).getUnclippedBoundsInRoot().left
+        assertTrue("06 is left of 12", left("06", "6 AM") < left("12", "12 PM"))
+        assertTrue("12 is left of 18", left("12", "12 PM") < left("18", "6 PM"))
     }
 
     /** Week shows Android's weeks in place of its days; Day brings them back. The choice is in the bar at the bottom, under the list. */
