@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 21:04]
+// LAST_UPDATED: [2026-12-22 Tue 14:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -16,7 +16,7 @@ object ShaderCatalog {
     /** The shaders that come with Kolahal, as assets (`shaders/<name>.agsl`). */
     val BUNDLED = listOf(
         "crt", "lcd", "eink", "paper", "riso", "graph", "foil", "lamp", "dusk", "frost",
-        "mountains", "pond", "dunes", "blossom", "rain", "snowfall", "flurries", "leaf-fall", "cherry-fall", "aurora", "night", "fireflies", "meadow", "woods", "trails", "starry", "mandala",
+        "mountains", "pond", "dunes", "blossom", "rain", "snowfall", "flurries", "leaf-fall", "cherry-fall", "aurora", "night", "fireflies", "meadow", "woods", "trails", "starry", "plant-shadow", "mandala",
         "contour", "ink", "aura", "day-ring", "lanterns", "kintsugi", "record", "candle", "hourglass", "windows",
         "seismograph", "hearts", "hearts-fountain", "hearts-falling", "hearts-stream", "hearts-poppers", "hearts-fireworks",
         "hearts-bounce", "pulse", "comet", "breath", "scan-line", "spill", "trace", "northern-lights", "photo-frame",
