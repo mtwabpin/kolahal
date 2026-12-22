@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:46]
+// LAST_UPDATED: [2026-12-22 Tue 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -1417,9 +1417,10 @@ private fun ScriptWidget(
     // Only the words of a kind that tells the time change with it: a countdown, a clock, an agenda.
     val now = if (WidgetWords.timed(spec)) minute.time / 1000 else 0L
     // A clock and an agenda say a time of day. A screen reader hears it in the form the card writes it.
-    val description = remember(title, spec, note, failure, footer, now, zone, clock24) {
+    val lastIsToday = rememberLastIsToday(spec, s?.setAt ?: 0L)
+    val description = remember(title, spec, note, failure, footer, now, zone, clock24, lastIsToday) {
         val content = when {
-            spec != null -> WidgetWords.description(title, spec, now, zone, clock24)
+            spec != null -> WidgetWords.description(title, spec, now, zone, clock24, lastIsToday = lastIsToday)
             note == CardNote.LOADING -> "$title: loading"
             note == CardNote.FAILED -> "$title: $failure"
             note == CardNote.NOTHING -> "$title: ${WidgetWords.NOTHING}"

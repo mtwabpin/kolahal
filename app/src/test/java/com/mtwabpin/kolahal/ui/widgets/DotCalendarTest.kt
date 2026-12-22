@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-22 Sun 23:10]
+// LAST_UPDATED: [2026-12-22 Tue 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -9,6 +9,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.ZoneId
+import java.time.ZonedDateTime
 import java.util.Locale
 
 /** Where a chart's dots go (`style = "dots"`): a calendar of days, the last point today. */
@@ -32,6 +34,19 @@ class DotCalendarTest {
             listOf("S", "M", "T", "W", "T", "F", "S"),
             DotCalendar.initials(DayOfWeek.SUNDAY, Locale.US)
         )
+    }
+
+    /** The last dot's day: the chart's own, else the day its content was set, never after today. */
+    @Test
+    fun theLastDotsDay() {
+        val zone = ZoneId.of("Europe/London")
+        val today = LocalDate.of(2026, 12, 12)
+        fun set(day: Int) = ZonedDateTime.of(2026, 12, day, 23, 30, 0, 0, zone).toInstant().toEpochMilli()
+        assertEquals(LocalDate.of(2026, 11, 30), DotCalendar.lastDay("2026-11-30", set(12), today, zone))
+        assertEquals(LocalDate.of(2026, 12, 11), DotCalendar.lastDay(null, set(11), today, zone))
+        assertEquals(today, DotCalendar.lastDay(null, set(13), today, zone))
+        assertEquals(today, DotCalendar.lastDay(null, 0L, today, zone))
+        assertEquals(today, DotCalendar.lastDay("November", 0L, today, zone))
     }
 
     @Test

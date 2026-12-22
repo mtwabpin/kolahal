@@ -1,9 +1,11 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:42]
+// LAST_UPDATED: [2026-12-22 Tue 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
 import java.time.DayOfWeek
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.format.TextStyle
 import java.time.temporal.WeekFields
 import java.util.Locale
@@ -11,7 +13,7 @@ import java.util.Locale
 /**
  * Where the dots of a chart with `style = "dots"` go: one dot for each day. Pure, so it is unit
  * tested.
- * - The last point is today, and the point before it is the day before.
+ * - The last point is today, or the day [lastDay] says, and the point before it is the day before.
  * - As a calendar ([cells]): a row for each week, in 7 columns, with the locale's first day of the
  *   week first. Today is in its own column of the last row, and the oldest point is furthest up.
  * - As a strip ([strip]): the last seven points in one row, today at the end.
@@ -30,6 +32,16 @@ internal object DotCalendar {
      */
     fun yesNo(points: List<Float>): Boolean =
         points.isNotEmpty() && points.all { it == 0f || it == 1f }
+
+    /**
+     * The day of a chart's last dot: its [last] ("2026-11-30") when it has one, else the day in [zone]
+     * its content was set ([setAt], milliseconds), so a card that hasn't run since midnight keeps its
+     * days under their own weekdays and has no today's mark until the run brings today. [today] when
+     * neither is known.
+     */
+    fun lastDay(last: String?, setAt: Long, today: LocalDate, zone: ZoneId): LocalDate =
+        last?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+            ?: if (setAt > 0) minOf(Instant.ofEpochMilli(setAt).atZone(zone).toLocalDate(), today) else today
 
     /** The first day of the week where [locale] is: Monday in most places, Sunday in the US. */
     fun firstDay(locale: Locale): DayOfWeek = WeekFields.of(locale).firstDayOfWeek

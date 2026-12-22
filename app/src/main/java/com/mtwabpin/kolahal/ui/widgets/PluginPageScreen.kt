@@ -506,8 +506,10 @@ private fun PageCards(
                         val title = own ?: state.page?.title.orEmpty()
                         val now = remember(spec) { System.currentTimeMillis() / 1000 }
                         // A list's rows are items of their own here: the card says its heading and how many.
-                        val description = remember(spec, own, zone, clock24) {
-                            if (spec is WidgetSpec.Rows) pageListWords(own, spec) else WidgetWords.description(own, spec, now, zone, clock24)
+                        val lastIsToday = rememberLastIsToday(spec, LocalContentSetAt.current)
+                        val description = remember(spec, own, zone, clock24, lastIsToday) {
+                            if (spec is WidgetSpec.Rows) pageListWords(own, spec)
+                            else WidgetWords.description(own, spec, now, zone, clock24, lastIsToday = lastIsToday)
                         }
                         val tap = spec.base.tap
                         // A list and a table are as tall as their rows, and a text as its lines, whatever their size. A

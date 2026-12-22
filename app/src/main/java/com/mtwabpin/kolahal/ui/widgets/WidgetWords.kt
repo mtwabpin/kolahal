@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:45]
+// LAST_UPDATED: [2026-12-22 Tue 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -131,16 +131,19 @@ internal object WidgetWords {
 
     /**
      * A chart of dots in words (`style = "dots"`), for a screen reader. A point is a day, and the
-     * last one is today.
+     * last one is today, unless [today] is false: a past month's, or content set yesterday.
      * - Points that are all 0 or 1 ([DotCalendar.yesNo]): "Done on 23 of the last 35 days".
      * - Any others: "35 days, from 26 to 62, today 42".
+     * - Without today: "Done on 23 of 35 days", and "35 days, from 26 to 62, the latest 42".
      */
-    fun dotsSummary(points: List<Float>): String = when {
+    fun dotsSummary(points: List<Float>, today: Boolean = true): String = when {
         points.isEmpty() -> "No values"
+        !today && DotCalendar.yesNo(points) -> "Done on ${points.count { it == 1f }} of ${points.size} ${if (points.size == 1) "day" else "days"}"
+        !today && points.size == 1 -> "Latest: ${num(points[0])}"
         DotCalendar.yesNo(points) && points.size == 1 -> if (points[0] == 1f) "Done today" else "Not done today"
         DotCalendar.yesNo(points) -> "Done on ${points.count { it == 1f }} of the last ${points.size} days"
         points.size == 1 -> "Today: ${num(points[0])}"
-        else -> "${points.size} days, from ${num(points.min())} to ${num(points.max())}, today ${
+        else -> "${points.size} days, from ${num(points.min())} to ${num(points.max())}, ${if (today) "today" else "the latest"} ${
             num(
                 points.last()
             )
@@ -351,6 +354,7 @@ internal object WidgetWords {
      * in words ("5 hours"), never as a running clock.
      * - [now] (seconds) and [zone] count for the kinds that tell the time ([timed]).
      * - [clock24] and [locale] say how a time of day is written, for an agenda and a clock.
+     * - [lastIsToday]: whether a chart's last dot is today's ([dotsSummary]).
      */
     fun description(
         title: String?,
@@ -358,7 +362,8 @@ internal object WidgetWords {
         now: Long,
         zone: ZoneId,
         clock24: Boolean = false,
-        locale: Locale = Locale.getDefault()
+        locale: Locale = Locale.getDefault(),
+        lastIsToday: Boolean = true,
     ): String {
         fun words(vararg parts: String?) = parts.filterNot { it.isNullOrBlank() }.joinToString(" ")
         val parts = buildList {
@@ -417,7 +422,7 @@ internal object WidgetWords {
                         spec.summary
                             ?: ChartPoints.emptyWords(spec)
                             ?: seriesSummary(spec)
-                            ?: if (spec.style == "dots") dotsSummary(spec.points)
+                            ?: if (spec.style == "dots") dotsSummary(spec.points, lastIsToday)
                             // Each point by its words and its name, where the plugin gave them.
                             else if (ChartPoints.hasWords(spec)) ChartPoints.summary(spec, spec.points, spec.texts)
                             else chartSummary(spec.points)

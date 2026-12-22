@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:47]
+// LAST_UPDATED: [2026-12-22 Tue 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -56,11 +56,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.graphics.shapes.Morph
 import com.mtwabpin.kolahal.ui.home.rememberToday
+import com.mtwabpin.kolahal.ui.home.rememberZoneChanges
 import com.mtwabpin.kolahal.widgets.WidgetSizes
 import com.mtwabpin.kolahal.widgets.WidgetSpec
 import com.mtwabpin.kolahal.widgets.cardBadge
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.ZoneId
 import java.util.Locale
 import kotlin.math.floor
 import kotlin.math.sqrt
@@ -249,22 +251,22 @@ internal fun DotsBody(spec: WidgetSpec.Chart, box: WidgetSizes.Box, color: Color
     }
 }
 
+/** The day of [spec]'s last dot ([DotCalendar.lastDay]), with its content set at [setAt]. */
+@Composable
+private fun rememberLastDay(spec: WidgetSpec.Chart, setAt: Long = LocalContentSetAt.current): LocalDate {
+    val today = rememberToday()
+    val zone = rememberZoneChanges()
+    return remember(setAt, today, zone, spec.last) { DotCalendar.lastDay(spec.last, setAt, today, ZoneId.systemDefault()) }
+}
+
 /**
- * The day of [spec]'s last dot: its `last` when it has one, else the day the content was set, so a
- * card that hasn't run since midnight keeps its days under their own weekdays and has no today's mark
- * until the run brings today. Today when neither is known.
+ * Whether [spec]'s last dot is today's, for the card's words ([WidgetWords.description]). Its content
+ * was set at [setAt] (0 for not known). True for anything but a chart of dots.
  */
 @Composable
-private fun rememberLastDay(spec: WidgetSpec.Chart): LocalDate {
-    val today = rememberToday()
-    val setAt = LocalContentSetAt.current
-    return remember(setAt, today, spec.last) {
-        spec.last?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
-            ?: if (setAt > 0) minOf(
-                java.time.Instant.ofEpochMilli(setAt).atZone(java.time.ZoneId.systemDefault())
-                    .toLocalDate(), today
-            ) else today
-    }
+internal fun rememberLastIsToday(spec: WidgetSpec?, setAt: Long): Boolean {
+    if (spec !is WidgetSpec.Chart || spec.style != "dots") return true
+    return rememberLastDay(spec, setAt) == rememberToday()
 }
 
 /**

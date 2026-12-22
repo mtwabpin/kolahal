@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 23:05]
+// LAST_UPDATED: [2026-12-22 Tue 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -105,6 +105,17 @@ class WidgetWordsTest {
         )
         assertEquals("Today: 2.5", WidgetWords.dotsSummary(listOf(2.5f)))
         assertEquals("No values", WidgetWords.dotsSummary(emptyList()))
+    }
+
+    /** Dots that end before today, a past month's or yesterday's content, never say today. */
+    @Test
+    fun aChartOfDotsThatEndsBeforeTodayDoesntSayToday() {
+        assertEquals("Done on 3 of 5 days", WidgetWords.dotsSummary(listOf(1f, 0f, 1f, 1f, 0f), today = false))
+        assertEquals("Done on 1 of 1 day", WidgetWords.dotsSummary(listOf(1f), today = false))
+        assertEquals("4 days, from 26 to 62, the latest 42", WidgetWords.dotsSummary(listOf(44f, 26f, 62f, 42f), today = false))
+        assertEquals("Latest: 2.5", WidgetWords.dotsSummary(listOf(2.5f), today = false))
+        val month = WidgetSpec.Chart(WidgetBase(), listOf(1f, 0f), style = "dots", last = "2026-11-30")
+        assertEquals("Run: Done on 1 of 2 days", WidgetWords.description("Run", month, 0L, ZoneId.of("UTC"), lastIsToday = false))
     }
 
     /** A countdown in days names the time left by its largest unit. */
