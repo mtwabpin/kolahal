@@ -40,9 +40,9 @@ half4 main(float2 xy) {
         return content.eval(xy);
     }
 
-    // How far in from the nearest edge, in screen widths times the amount; the corners count as
+    // How far in from the nearest edge, in shares of the shorter side times the amount; the corners count as
     // nearer. So all the ice below grows with the amount.
-    float2 in2 = min(xy, resolution - xy) / (resolution.x * amount);
+    float2 in2 = min(xy, resolution - xy) / (min(resolution.x, resolution.y) * amount);
     float inside = min(in2.x, in2.y) - 0.03 * exp(-max(in2.x, in2.y) * 8.0);
 
     // Clear of the ice: only the page's own pixel is read.
