@@ -1,10 +1,12 @@
-// LAST_UPDATED: [2026-12-22 Tue 20:10]
+// LAST_UPDATED: [2026-12-22 Tue 21:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
 import android.app.Application
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -357,6 +359,24 @@ class ShadersScreenTest {
         }
     }
 
+    /** The page says when a hot phone pauses the moving shaders, when a warm one slows them down, and nothing once it is cool. */
+    @Test
+    fun aLineSaysThatShadersArePausedOrSlowedDown() {
+        needsAndroid13()
+        val vm = vms.terminal(app)
+        var phone by mutableStateOf(ShaderClock.Phone(false, false, hot = true, charging = true, batteryPercent = 100))
+        compose.setContent {
+            CompositionLocalProvider(LocalShaderSources provides remember { ShaderSources(phone = { phone }) }) {
+                ShadersScreen(vm.shaderActions, vm.notice, vm::openScreen, vm::closeScreen)
+            }
+        }
+        compose.waitForText("Moving shaders are paused while the phone is hot")
+        phone = phone.copy(hot = false, warm = true)
+        compose.waitForText("Moving shaders use a lower frame rate while the phone is warm", ms = 10_000)
+        phone = phone.copy(warm = false)
+        compose.waitFor("the line stays", 10_000) { compose.onAllNodesWithTag("shaders-slowed").fetchSemanticsNodes().isEmpty() }
+    }
+
     /** In battery saver a one-off doesn't play: its Play, on its row or in its sheet, says why, and nothing plays. */
     @Test
     fun inBatterySaverATapSaysWhyItDoesntPlay() {
@@ -372,13 +392,13 @@ class ShadersScreenTest {
         compose.waitForNode(hasTestTag("shader hearts"))
         try {
             compose.onNodeWithContentDescription("Play Hearts").performClick()
-            compose.waitForText(ShaderPage.NO_PLAY_IN_BATTERY_SAVER)
+            compose.waitForText("One-off shaders don't play in battery saver")
             assertNull(ShaderPlay.current.value)
             openSheet("hearts")
             // The sheet closes, then the page says why.
             tapOnSheet("Play")
             compose.waitFor("the sheet stays") { compose.onAllNodesWithTag("shader-pager").fetchSemanticsNodes().isEmpty() }
-            compose.waitForText(ShaderPage.NO_PLAY_IN_BATTERY_SAVER)
+            compose.waitForText("One-off shaders don't play in battery saver")
             assertNull(ShaderPlay.current.value)
             assertFalse("hearts" in ActiveShaders.names.value)
         } finally {

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 14:16]
+// LAST_UPDATED: [2026-12-22 Tue 21:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
@@ -648,14 +648,17 @@ private fun AnimateShader(shader: LoadedShader, clock: ShaderTime, touch: Shader
             var last = -1L
             var checkedAt = -1L
             var allowed = false
+            var warm = false
             try {
                 while (true) {
                     val now = withFrameNanos { it } / 1_000_000L
                     if (checkedAt < 0 || now - checkedAt >= CHECK_MS) {
-                        allowed = ShaderClock.moves(sources.phone(context), SystemClock.uptimeMillis() - touch.uptime)
+                        val phone = sources.phone(context)
+                        allowed = ShaderClock.moves(phone, SystemClock.uptimeMillis() - touch.uptime)
+                        warm = phone.warm
                         checkedAt = now
                     }
-                    val frameMs = if (allowed) ShaderClock.frameMs(pace, touch.sinceMs()) else null
+                    val frameMs = if (allowed) ShaderClock.frameMs(pace, touch.sinceMs())?.let { ShaderClock.eased(it, warm) } else null
                     moving(shader, clock, frameMs != null)
                     if (frameMs != null) {
                         // A long gap (a pause) counts as one frame, so nothing jumps.
@@ -665,7 +668,7 @@ private fun AnimateShader(shader: LoadedShader, clock: ShaderTime, touch: Shader
                         val spent = (System.nanoTime() / 1_000_000L - now).coerceAtLeast(0L)
                         // Wakes just before the next frame it wants, or at a touch that wants one sooner.
                         val wait = (frameMs - spent - 4).coerceIn(0L, frameMs)
-                        if (ShaderClock.touchHurries(pace, frameMs)) untilTouch(touch, wait) else delay(wait)
+                        if (!warm && ShaderClock.touchHurries(pace, frameMs)) untilTouch(touch, wait) else delay(wait)
                     } else if (allowed) {
                         // The touch has settled, or there was none: nothing changes until the next one.
                         last = -1L

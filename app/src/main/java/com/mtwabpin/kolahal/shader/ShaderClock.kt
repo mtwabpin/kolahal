@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 14:16]
+// LAST_UPDATED: [2026-12-22 Tue 21:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -6,7 +6,8 @@ package com.mtwabpin.kolahal.shader
  * When an `@animated` shader's time moves, so a frame loop costs power only when someone watches:
  * not in battery saver, with "Remove animations" on, when the phone is hot or nearly out of battery,
  * and not after a minute without a touch (unless it is charging). A touch counts there also with `screen.shader-touch`
- * off: the shader gets nothing of it, but it says that someone is looking.
+ * off: the shader gets nothing of it, but it says that someone is looking. On a phone that is only warm it moves on,
+ * drawn less often ([eased]).
  *
  * While it moves, how often it is drawn ([frameMs]): `@fps` times a second, or [FPS] for a while after a
  * touch on a shader that reads the touch (`@settles`, [Pace]).
@@ -21,21 +22,46 @@ object ShaderClock {
     /** Below this battery percent, it stands still, unless the phone charges. */
     const val LOW_BATTERY = 15
 
+    /** The most frames a second on a warm phone, where drawing less lets it cool. */
+    const val WARM_FPS = 15
+
     /** The longest step of the clock from one frame to the next, unless the frames are further apart: a longer gap is a pause. */
     const val PAUSE_MS = 250L
 
     data class Phone(
         val batterySaver: Boolean,
         val animationsOff: Boolean,
+        /** Android slows the phone down so much that it shows. */
         val hot: Boolean,
         val charging: Boolean,
         val batteryPercent: Int,
+        /** It gets warm, but not so much that anything has to stop. */
+        val warm: Boolean = false,
     )
 
     /** Whether time moves now; [sinceTouchMs] is how long home has been untouched. */
     fun moves(phone: Phone, sinceTouchMs: Long): Boolean = !phone.batterySaver &&
             !phone.animationsOff && !phone.hot &&
             (phone.charging || (phone.batteryPercent >= LOW_BATTERY && sinceTouchMs < IDLE_MS))
+
+    /** Why nothing moves on [phone], as the end of a sentence: the first reason that holds. Null where a shader moves. */
+    fun rests(phone: Phone): String? = when {
+        moves(phone, 0L) -> null
+        phone.batterySaver -> "in battery saver"
+        phone.animationsOff -> "with Remove animations on"
+        phone.hot -> "while the phone is hot"
+        else -> "while the phone is nearly out of battery"
+    }
+
+    /** That the shaders that move by themselves are paused on [phone], and why. Null where they move. */
+    fun paused(phone: Phone): String? = rests(phone)?.let { "Moving shaders are paused $it" }
+
+    /** [paused], or that they are drawn less often on a warm phone ([eased]). Null where they move as they always do. */
+    fun note(phone: Phone): String? =
+        paused(phone) ?: if (phone.warm) "Moving shaders use a lower frame rate while the phone is warm" else null
+
+    /** [frameMs], or longer on a [warm] phone: [WARM_FPS] frames a second at most. */
+    fun eased(frameMs: Long, warm: Boolean): Long = if (warm) maxOf(frameMs, 1_000L / WARM_FPS) else frameMs
 
     /** How often a shader that moves is drawn, from its header ([ShaderMeta.fps], [ShaderMeta.settles]) and what it reads. */
     data class Pace(

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 14:16]
+// LAST_UPDATED: [2026-12-22 Tue 21:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -35,6 +35,32 @@ class ShaderClockTest {
         assertFalse(ShaderClock.moves(charging.copy(batterySaver = true), 0))
         assertFalse(ShaderClock.moves(charging.copy(animationsOff = true), 0))
         assertFalse(ShaderClock.moves(charging.copy(hot = true), 0))
+    }
+
+    /** A warm phone keeps a shader moving, 15 times a second at most; only a hot one stops it. */
+    @Test
+    fun aWarmPhoneDrawsLessOftenAndAHotOneStops() {
+        // 0 none, 1 light, 2 moderate, 3 severe, 4 critical, 5 emergency, 6 shutdown.
+        assertEquals(listOf(2), (0..6).filter { ShaderPhone.warm(it) })
+        assertEquals(listOf(3, 4, 5, 6), (0..6).filter { ShaderPhone.hot(it) })
+        assertTrue(ShaderClock.moves(calm.copy(warm = true), 0))
+        assertEquals(66L, ShaderClock.eased(33L, warm = true))
+        assertEquals(33L, ShaderClock.eased(33L, warm = false))
+        // One that is drawn less often anyway stays as it is.
+        assertEquals(100L, ShaderClock.eased(100L, warm = true))
+    }
+
+    /** The Shaders tab and `shader` say that shaders are paused, with the first reason that holds, or slowed down. */
+    @Test
+    fun itSaysWhyShadersArePausedOrSlowedDown() {
+        assertNull(ShaderClock.note(calm))
+        assertNull(ShaderClock.paused(calm.copy(warm = true)))
+        assertEquals("Moving shaders use a lower frame rate while the phone is warm", ShaderClock.note(calm.copy(warm = true)))
+        assertEquals("Moving shaders are paused in battery saver", ShaderClock.note(calm.copy(batterySaver = true, warm = true)))
+        assertEquals("Moving shaders are paused while the phone is hot", ShaderClock.note(calm.copy(hot = true, batteryPercent = 5)))
+        assertEquals("Moving shaders are paused in battery saver", ShaderClock.note(calm.copy(batterySaver = true, hot = true)))
+        assertEquals("Moving shaders are paused with Remove animations on", ShaderClock.note(calm.copy(animationsOff = true)))
+        assertEquals("Moving shaders are paused while the phone is nearly out of battery", ShaderClock.note(calm.copy(batteryPercent = 5)))
     }
 
     private fun pace(vararg lines: String, uniforms: String = "uniform float time;") =

@@ -1,9 +1,8 @@
-// LAST_UPDATED: [2026-11-29 Sun 22:01]
+// LAST_UPDATED: [2026-12-22 Tue 21:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
 import android.animation.ValueAnimator
-import android.os.Build
 import android.os.PowerManager
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
@@ -59,6 +58,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.mtwabpin.kolahal.shader.ShaderCatalog
+import com.mtwabpin.kolahal.shader.ShaderPhone
 import com.mtwabpin.kolahal.shader.ShaderPlay
 import com.mtwabpin.kolahal.terminal.Ink
 import com.mtwabpin.kolahal.terminal.tty.CellBuffer
@@ -80,7 +80,7 @@ import kotlin.random.Random
 /** Back after this long away from home, a screen closes instead of going on. */
 private const val RESUME_WITHIN_MS = 30_000L
 
-/** The most frames a second a screen gets in battery saver. */
+/** The most frames a second a screen gets in battery saver, and on a warm phone. */
 private const val SAVER_FPS = 15
 
 /** The longest a screen may rest between frames ([TtyScreen.restMs]). */
@@ -147,14 +147,13 @@ fun TtyScreenHost(
     val focused = LocalWindowInfo.current.isWindowFocused
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val still = remember(screen) {
-        val power = context.getSystemService(PowerManager::class.java)
-        val hot = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
-                (power?.currentThermalStatus ?: 0) >= PowerManager.THERMAL_STATUS_MODERATE
-        screen.animated && (!ValueAnimator.areAnimatorsEnabled() || hot)
+        val heat = ShaderPhone.heat(context.getSystemService(PowerManager::class.java))
+        screen.animated && (!ValueAnimator.areAnimatorsEnabled() || ShaderPhone.hot(heat))
     }
     val fps = remember(screen) {
-        val saver = context.getSystemService(PowerManager::class.java)?.isPowerSaveMode == true
-        (if (saver) minOf(screen.fps, SAVER_FPS) else screen.fps).coerceIn(1, 60)
+        val power = context.getSystemService(PowerManager::class.java)
+        val fewer = power?.isPowerSaveMode == true || ShaderPhone.warm(ShaderPhone.heat(power))
+        (if (fewer) minOf(screen.fps, SAVER_FPS) else screen.fps).coerceIn(1, 60)
     }
 
     LaunchedEffect(state, cols, rows, shown, focused) {

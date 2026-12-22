@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:36]
+// LAST_UPDATED: [2026-12-22 Tue 21:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -195,9 +195,9 @@ class ShaderPageTest {
             ShaderPage.noPlay(fine.copy(batterySaver = true, animationsOff = true, hot = true, batteryPercent = 5)),
         )
         assertEquals("One-off shaders don't play with Remove animations on", ShaderPage.noPlay(fine.copy(animationsOff = true)))
-        assertEquals("One-off shaders don't play when the phone is hot", ShaderPage.noPlay(fine.copy(hot = true, charging = true)))
+        assertEquals("One-off shaders don't play while the phone is hot", ShaderPage.noPlay(fine.copy(hot = true, charging = true)))
         assertEquals(
-            "One-off shaders don't play when the phone is nearly out of battery",
+            "One-off shaders don't play while the phone is nearly out of battery",
             ShaderPage.noPlay(fine.copy(batteryPercent = ShaderClock.LOW_BATTERY - 1)),
         )
         assertNull(ShaderPage.noPlay(fine.copy(batteryPercent = ShaderClock.LOW_BATTERY)))

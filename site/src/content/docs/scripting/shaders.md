@@ -277,7 +277,9 @@ is set to `off`; a shader turned off behind a widgets page doesn't count toward 
 
 Shaders are off while TalkBack or another screen reader is on. Moving shaders stand still in battery
 saver, with **Remove animations** on, when the phone is hot or nearly out of battery, and after a
-minute without a touch unless the phone is charging. Shaders that follow the phone's lean stop following
+minute without a touch unless the phone is charging. On a phone that is only warm they move on, drawn at
+most 15 times a second. A line at the top of the **Shaders** tab says when they are paused or slowed down,
+and why, and so does `shader`. Shaders that follow the phone's lean stop following
 it [at the same times](#tilt-and-power).
 
 ## Adding your own

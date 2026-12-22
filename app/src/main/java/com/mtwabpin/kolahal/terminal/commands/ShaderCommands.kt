@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:54]
+// LAST_UPDATED: [2026-12-22 Tue 21:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -16,6 +16,7 @@ import com.mtwabpin.kolahal.shader.ShaderCatalog
 import com.mtwabpin.kolahal.shader.ShaderClock
 import com.mtwabpin.kolahal.shader.ShaderImages
 import com.mtwabpin.kolahal.shader.ShaderMeta
+import com.mtwabpin.kolahal.shader.ShaderPhone
 import com.mtwabpin.kolahal.shader.ShaderParam
 import com.mtwabpin.kolahal.shader.ShaderParams
 import com.mtwabpin.kolahal.shader.ShaderPlay
@@ -110,6 +111,7 @@ class ShaderCommands(
                 ) + LogContext.ITEM,
             )
         }
+        ShaderClock.note(ShaderPhone.of(context))?.let { info(it) }
         info(
             "Tap a shader to use it\n'shader off' turns it off\n'shader get' lists shared ones\n" +
                 "Your own: put .agsl files in the plugin folder's ${Shaders.DIR} folder, then run 'shader reload'"
@@ -125,6 +127,9 @@ class ShaderCommands(
         }
         Shaders.use(context, name)?.let { return error(Shaders.problemLine(name, it)) }
         info("Shader: $name\n'shader off' turns it off", copy("shader off"))
+        if (Shaders.source(context, name)?.let(ShaderMeta::parse)?.animated == true) {
+            ShaderClock.paused(ShaderPhone.of(context))?.let { info(it) }
+        }
         ShaderActions.wallpaperWarning(context, name)?.let {
             info("$it\n'config set log.wallpaper 0' hides it", copy("config set log.wallpaper 0"))
         }

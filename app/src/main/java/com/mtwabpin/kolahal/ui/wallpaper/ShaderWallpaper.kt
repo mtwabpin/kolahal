@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 14:16]
+// LAST_UPDATED: [2026-12-22 Tue 21:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -139,6 +139,9 @@ class ShaderWallpaper : WallpaperService() {
 
         /** When a touch last asked the phone whether it may move or lean ([allowed]). */
         private var askedAt = 0L
+
+        /** The phone was warm when it was last asked ([allowed]): it is drawn less often. */
+        private var warm = false
 
         /** A draw waits for the screen's next frame ([drawNext]). */
         private var drawPending = false
@@ -368,7 +371,14 @@ class ShaderWallpaper : WallpaperService() {
             gravity = null
         }
 
-        private fun allowed() = ShaderClock.moves(ShaderPhone.of(this@ShaderWallpaper), SystemClock.uptimeMillis() - touchedAt)
+        private fun allowed(): Boolean {
+            val phone = ShaderPhone.of(this@ShaderWallpaper)
+            warm = phone.warm
+            return ShaderClock.moves(phone, SystemClock.uptimeMillis() - touchedAt)
+        }
+
+        /** [ShaderClock.frameMs] for a last touch [sinceTouchMs] ago, longer while the phone is warm. */
+        private fun paceMs(sinceTouchMs: Long?): Long? = ShaderClock.frameMs(pace, sinceTouchMs)?.let { ShaderClock.eased(it, warm) }
 
         private fun sinceTouch(): Long? = if (lastTouch < 0) null else SystemClock.uptimeMillis() - lastTouch
 
@@ -404,7 +414,7 @@ class ShaderWallpaper : WallpaperService() {
             if (!seen) return
             val ok = (set.usesClock || set.usesTilt) && allowed()
             // One that moves only with the touch waits for one; with no touch reaching it, it never moves.
-            val paced = set.usesClock && ok && ShaderClock.frameMs(pace, sinceTouch()) != null
+            val paced = set.usesClock && ok && paceMs(sinceTouch()) != null
             settled = set.usesClock && ok && !paced && !pace.stands
             if ((paced || gliding) && !moving) loop(drawn = true)
             if (set.usesTilt && ok) startTilt()
@@ -423,7 +433,7 @@ class ShaderWallpaper : WallpaperService() {
             settled = false
             lastFrame = 0L
             checkedAt = SystemClock.uptimeMillis()
-            frameEvery = ShaderClock.frameMs(pace, sinceTouch()) ?: FRAME_MS
+            frameEvery = paceMs(sinceTouch()) ?: FRAME_MS
             val choreographer = Choreographer.getInstance()
             choreographer.removeFrameCallback(this)
             if (drawn) choreographer.postFrameCallbackDelayed(this, WallpaperDraws.untilNextFrame(0L, frameEvery))
@@ -444,7 +454,7 @@ class ShaderWallpaper : WallpaperService() {
                 }
             }
             // As often as the header asks; null when the touch it moves with has settled.
-            val next = if (uniforms?.usesClock == true && going) ShaderClock.frameMs(pace, sinceTouch()) else null
+            val next = if (uniforms?.usesClock == true && going) paceMs(sinceTouch()) else null
             val every = next ?: FRAME_MS
             // A long gap (a pause) counts as one frame, so nothing jumps.
             val step = if (lastFrame == 0L) every else ShaderClock.step(now - lastFrame, every)
@@ -498,8 +508,8 @@ class ShaderWallpaper : WallpaperService() {
             }
             // A loop that sleeps longer than a touch wants draws its next frame at the screen's next one. Never when
             // no touch reaches it ([ShaderClock.Pace.touch]).
-            if (WallpaperDraws.touchHurries(pace, moving, frameEvery)) {
-                frameEvery = ShaderClock.frameMs(pace, 0L) ?: FRAME_MS
+            if (!warm && WallpaperDraws.touchHurries(pace, moving, frameEvery)) {
+                frameEvery = paceMs(0L) ?: FRAME_MS
                 val choreographer = Choreographer.getInstance()
                 choreographer.removeFrameCallback(this)
                 choreographer.postFrameCallback(this)

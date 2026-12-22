@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:46]
+// LAST_UPDATED: [2026-12-22 Tue 21:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -59,15 +59,18 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.currentStateAsState
+import androidx.lifecycle.repeatOnLifecycle
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.commands.Access
 import com.mtwabpin.kolahal.commands.Accesses
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.SettingTitles
 import com.mtwabpin.kolahal.shader.ShaderCatalog
+import com.mtwabpin.kolahal.shader.ShaderClock
 import com.mtwabpin.kolahal.shader.ShaderMeta
 import com.mtwabpin.kolahal.shader.ShaderParams
 import com.mtwabpin.kolahal.shader.ShaderWords
@@ -116,9 +119,13 @@ import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
 import com.mtwabpin.kolahal.ui.tty.LocalShaderSources
 import com.mtwabpin.kolahal.ui.tty.rememberPlayedShader
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+
+/** How often the page asks the phone whether moving shaders are paused or slowed down. */
+private const val PHONE_CHECK_MS = 5_000L
 
 /**
  * The Shaders tab: the shader over home and the full-screen screens (`screen.shader`).
@@ -139,6 +146,8 @@ import kotlinx.coroutines.launch
  *   its sheet do the same. It plays at once: one that was playing ends, with nothing said. One that was turned off plays
  *   from its sheet, and is on again ([ShaderPage.sheetPlays]). Where the phone keeps it from playing (battery saver and
  *   the like, [ShaderPage.noPlay]), Play says why.
+ * - While moving shaders are paused (hot, battery saver and the like) or drawn less often (warm), a line at the top
+ *   says so, and why ([ShaderClock.note]).
  * - Under the one-off shaders, Play over other apps ([OverAppsSwitch]), in a build that has it.
  * - On Android 12 and older the shaders are listed, but can't be used.
  * - While it is open, the values from the phone's use that any listed shader follows are worked out ([UsageWatch.list]),
@@ -233,6 +242,16 @@ fun ShadersScreen(
     // The phone's state as the one-off's play reads it, so a test's own state counts here too.
     val context = LocalContext.current.applicationContext
     val sources = LocalShaderSources.current
+    // Whether moving shaders are paused or slowed down now, read again while the page is in front: a phone cools down.
+    val page = LocalLifecycleOwner.current.lifecycle
+    val slowed by produceState<String?>(null, sources, page) {
+        if (Shaders.supported) page.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                value = ShaderClock.note(sources.phone(context))
+                delay(PHONE_CHECK_MS)
+            }
+        }
+    }
 
     GuiTheme {
       Box(Modifier.fillMaxSize().then(played)) {
@@ -285,6 +304,19 @@ fun ShadersScreen(
                     color = MaterialTheme.colorScheme.error,
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
                 )
+            }
+            // Without it, a shader that is paused looks broken.
+            slowed?.let { why ->
+                item(key = "slowed") {
+                    Text(
+                        why,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.tertiary,
+                        modifier = Modifier
+                            .padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
+                            .testTag("shaders-slowed")
+                    )
+                }
             }
             if (all == null) return@GuiListPage
             // Sort by and the filter chips stay over the list; the search is behind its button.
