@@ -16,7 +16,7 @@ object ShaderCatalog {
     /** The shaders that come with Kolahal, as assets (`shaders/<name>.agsl`). */
     val BUNDLED = listOf(
         "crt", "lcd", "eink", "paper", "riso", "graph", "foil", "lamp", "dusk", "frost",
-        "mountains", "pond", "dunes", "blossom", "rain", "snowfall", "flurries", "leaf-fall", "cherry-fall", "aurora", "night", "fireflies", "meadow", "woods", "trails", "starry", "plant-shadow", "stained-glass", "mandala",
+        "mountains", "pond", "dunes", "blossom", "rain", "snowfall", "flurries", "leaf-fall", "cherry-fall", "aurora", "night", "fireflies", "meadow", "woods", "trails", "starry", "plant-shadow", "stained-glass", "paper-boats", "mandala",
         "contour", "ink", "aura", "day-ring", "lanterns", "kintsugi", "record", "candle", "hourglass", "windows",
         "seismograph", "hearts", "hearts-fountain", "hearts-falling", "hearts-stream", "hearts-poppers", "hearts-fireworks",
         "hearts-bounce", "pulse", "comet", "breath", "scan-line", "spill", "trace", "northern-lights", "photo-frame",
