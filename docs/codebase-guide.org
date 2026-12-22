@@ -1047,6 +1047,10 @@ Folder access (=ui/settings/FolderAccess.kt=) lists the folders and files Androi
 =ContentResolver.persistedUriPermissions=, and what uses each. Whatever keeps a picked folder or file must
 be in =FolderAccess.uses=, or the page calls it unused.
 
+Tables (=ui/settings/TableReader.kt=) shows every table of the app's databases and the plugins', in connections
+that only read. =TableSecrets= is the one rule for what it hides, inside the SQL: a table or a column that
+holds a key, a token or a password must be covered by it.
+
 ** The Assistant
 
 A page beside home, placed by =home.pages=, outermost by default (=assistant.page=, full build only: =BuildConfig.ASSISTANT=), where the

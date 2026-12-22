@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 22:38]
+// LAST_UPDATED: [2026-12-22 Tue 22:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -161,8 +161,13 @@ fun SettingsScreen(vm: TerminalViewModel) {
             ""
         )
     }
-    // Crash reports open from About, so Back returns to About; a page of Lab's returns to Lab.
-    val closePage = { openId = if (now.crash) ABOUT_PAGE else if (now.inLab) LAB_CATEGORY else null }
+    // Crash reports open from About, so Back returns to About; a page of Lab's returns to Lab,
+    // and a table to the list of tables.
+    // It asks which page is open when it runs: a second Back can come before this is composed again.
+    val closePage = {
+        val at = SettingsPage(openId)
+        openId = if (at.crash) ABOUT_PAGE else if (at.table != null) TABLES_PAGE else if (at.inLab) LAB_CATEGORY else null
+    }
     // For Look & feel → Your themes.
     val customThemes by CustomThemes.themes.collectAsStateWithLifecycle()
     val ownThemes = remember(customThemes) { customThemes.keys.sorted() }
@@ -201,6 +206,16 @@ fun SettingsScreen(vm: TerminalViewModel) {
     // For Lab → Folder access: read again after one is removed, which asks first.
     var grantReads by remember { mutableIntStateOf(0) }
     var removing by remember { mutableStateOf<FolderAccess.Grant?>(null) }
+    // For Lab → Tables: read each time the list opens from Lab, and kept while a table opened from it is in front.
+    var databases by remember { mutableStateOf<List<DatabaseSummary>?>(null) }
+    val inTables = now.tables || now.table != null
+    LaunchedEffect(inTables) {
+        if (!inTables) return@LaunchedEffect
+        val read = withContext(Dispatchers.IO) { TableReader.databases(context.applicationContext) }
+        withContext(Dispatchers.Main.immediate) { databases = read }
+    }
+    // Read here, not in the list's content below, as [applicableKeys] is.
+    val databaseList = databases
     // For About → Crash reports. They are read off the main thread, and read again after a delete.
     var crashReads by remember { mutableIntStateOf(0) }
     var openCrash by remember { mutableStateOf<CrashRow?>(null) }
@@ -267,6 +282,12 @@ fun SettingsScreen(vm: TerminalViewModel) {
                 under = { drawRect(surface, alpha = shown.value) },
             ) { drawn ->
                 val page = SettingsPage(drawn.takeIf { it != MAIN_PAGE })
+                // A table has a page of its own: its rows are a grid, with a search and a sheet.
+                val table = page.table
+                if (table != null) {
+                    if (labOn) TablePage(table, onBack = closePage)
+                    return@PageStack
+                }
                 val open = page.open
                 val crashPage = page.crash
                 val aboutPage = page.about
@@ -442,6 +463,7 @@ fun SettingsScreen(vm: TerminalViewModel) {
                                 Lab.Feature.PICTURE -> vm.switchTab(Screen.SHADERS)
                                 Lab.Feature.HAPTICS -> { openId = HAPTICS_PAGE }
                                 Lab.Feature.FOLDERS -> { openId = FOLDERS_PAGE }
+                                Lab.Feature.TABLES -> { openId = TABLES_PAGE }
                                 Lab.Feature.QUICK_MENU -> Unit
                             }
                         }
@@ -514,6 +536,11 @@ fun SettingsScreen(vm: TerminalViewModel) {
 
                     if (foldersPage) {
                         if (labOn) folderAccessPage(grantList) { removing = it }
+                        return@GuiListPage
+                    }
+
+                    if (page.tables) {
+                        if (labOn) tablesPage(databaseList) { openId = Tables.pageId(it) }
                         return@GuiListPage
                     }
 
@@ -666,15 +693,19 @@ private class SettingsPage(id: String?) {
     // So does Folder access.
     val folders = id == FOLDERS_PAGE
 
-    /** A page that opens from Lab's. */
-    val inLab = haptics || folders
+    // And Tables, the list. Each table opens from it.
+    val tables = id == TABLES_PAGE
+    val table = Tables.ref(id)
+
+    /** A page that opens from Lab's, or from one of those. */
+    val inLab = haptics || folders || tables || table != null
 
     /** The main page: the navigation bar at the bottom, and the search behind its button. */
     val main = open == null && !about && !crash && !inLab
 
-    /** The main page 0, a page opened from it 1, and Crash reports (from About) and Lab's pages 2. */
-    val depth = if (main) 0 else if (crash || inLab) 2 else 1
-    val title = open?.title ?: if (crash) "Crash reports" else if (haptics) "Haptics test" else if (folders) "Folder access" else if (about) "About" else "Settings"
+    /** The main page 0, a page opened from it 1, and Crash reports (from About) and Lab's pages 2, a table 3. */
+    val depth = if (main) 0 else if (table != null) 3 else if (crash || inLab) 2 else 1
+    val title = open?.title ?: if (crash) "Crash reports" else if (haptics) "Haptics test" else if (folders) "Folder access" else if (tables) "Tables" else if (about) "About" else "Settings"
     val subtitle = open?.subtitle ?: when {
         crash -> "Kept on this phone"
         inLab -> "Lab"

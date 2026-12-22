@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 22:38]
+// LAST_UPDATED: [2026-12-22 Tue 22:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -45,6 +45,12 @@ object Lab {
             Build.VERSION_CODES.P,
         ),
 
+        /** Tables: a page, opened from Settings' Lab page, that shows every table of the app's databases and the plugins' own. It only reads. */
+        TABLES(
+            Row("Tables", "Read every table Kolahal keeps on this phone"),
+            Build.VERSION_CODES.P,
+        ),
+
         /**
          * The quick menu: a button on home, in both styles, that opens a ring of screens, commands, aliases and scripts.
          * Its switch ([Keys.LAB_QUICK_MENU]) is on the Lab page, in place of a row.
@@ -71,7 +77,7 @@ object Lab {
     fun features(config: Config): List<Feature> = features(on(config), Build.VERSION.SDK_INT).filter {
         when (it) {
             Feature.QUICK_MENU -> config[Keys.LAB_QUICK_MENU]
-            Feature.PICTURE, Feature.HAPTICS, Feature.FOLDERS -> true
+            Feature.PICTURE, Feature.HAPTICS, Feature.FOLDERS, Feature.TABLES -> true
         }
     }
 
