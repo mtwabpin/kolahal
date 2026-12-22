@@ -9,7 +9,8 @@
 // @param fade 0.0..1.0 = 0.4 Photo fade
 //
 // Two sets of columns over each other. Each column falls at its own speed, and each of its cells has one
-// leaf, anywhere in it, with its own color, sway and turn. Sparse on purpose.
+// leaf, anywhere in it, with its own color, sway and turn. A leaf ends in a point, with a vein along its
+// middle, a short stem and one half a shade deeper. Sparse on purpose.
 //
 // With a photo chosen, the leaves fall over it. It fills the screen, cropped from the middle, and shows only
 // where the page does, never over text, pictures or cards. Fade gives it back to the page, so text over it
@@ -27,6 +28,10 @@ uniform float dark;
 layout(color) uniform half4 bg;
 uniform float amount;
 uniform float fade;
+
+// How much darker the vein is, and how far the two halves of a leaf differ.
+const float VEIN = 0.28;
+const float HALVES = 0.16;
 
 // A number from 0 to 1 that looks random for each p (Dave Hoskins' hash without sine).
 float hash(float2 p) {
@@ -86,9 +91,9 @@ half4 main(float2 xy) {
         float column = floor(x);
         float part = (x - column) * cell.x;
 
-        // A leaf sways at most 18 dp and reaches 3 from its middle, and its edge grow more: the next column
+        // A leaf sways at most 18 dp and reaches 4 from its middle, and its edge grow more: the next column
         // matters only near its edge.
-        float side = part < 21.5 + grow ? -1.0 : (part > cell.x - 21.5 - grow ? 1.0 : 0.0);
+        float side = part < 22.5 + grow ? -1.0 : (part > cell.x - 22.5 - grow ? 1.0 : 0.0);
         for (int j = 0; j < 2; j++) {
             if (j == 1 && side == 0.0) break;
             float c = column + (j == 1 ? side : 0.0);
@@ -106,18 +111,27 @@ half4 main(float2 xy) {
             float2 off = float2(at.x - across, dy);
             if (dot(off, off) > (4.0 + grow) * (4.0 + grow)) continue;
 
-            // Turned in the plane, always one way, then the distance to a 6 by 3 ellipse.
+            // Turned in the plane, always one way, then the distance to a leaf of 6 by 3:
+            // its half width runs to nothing at both ends, and it is widest a little toward the stem.
             float turn = -mod(1.5 * time, 6.2832) - 6.2832 * fract(r2 * 5.0 + r3);
             float2 q = float2(off.x * cos(turn) - off.y * sin(turn), off.x * sin(turn) + off.y * cos(turn));
-            float2 half1 = float2(3.0, 1.5);
-            float k = length(q / half1);
-            float d = k * (k - 1.0) / max(length(q / (half1 * half1)), 0.001);
+            float u = q.x / 3.0;
+            float taper = 1.0 - 0.25 * u;
+            float wide = 1.5 * (1.0 - u * u) * taper;
+            float lean = 0.5 * (-2.0 * u * taper - 0.25 * (1.0 - u * u));
+            float d = (abs(q.y) - wide) / sqrt(1.0 + lean * lean);
+            // The stem, 0.8 past the wide end.
+            d = min(d, max(abs(q.x + 3.3) - 0.5, abs(q.y) - 0.2));
             float cover = 1.0 - smoothstep(-0.5 * soft, 0.5 * soft, d);
             if (hasPhoto) rim = max(rim, 1.0 - smoothstep(0.0, grow, d));
             if (cover > leaf) {
                 leaf = cover;
                 float which = fract(r1 * 13.0 + r3) * 3.0;
                 color = which < 1.0 ? float3(0.824, 0.478, 0.173) : (which < 2.0 ? float3(0.914, 0.659, 0.247) : float3(0.663, 0.286, 0.165));
+                // One half catches the light, and the vein between them thins out toward the point.
+                color *= 1.0 + HALVES * (0.4 - smoothstep(-0.5 * soft, 0.5 * soft, q.y));
+                float vein = 1.0 - smoothstep(0.08, 0.08 + soft, abs(q.y));
+                color *= 1.0 - VEIN * vein * (1.0 - smoothstep(0.3, 0.9, u));
             }
         }
     }
