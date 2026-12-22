@@ -13,6 +13,7 @@ import { Image } from 'astro:assets';
 import { Code } from '@astrojs/starlight/components';
 import HomeSection from './HomeSection.astro';
 import { asset } from '../shots';
+import { PLUGINS, TEMPLATES } from '../counts';
 
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 
@@ -64,8 +65,8 @@ const MORE = [
 
 const FACTS: { title: string; text: string }[] = [
 	{
-		title: '57 plugins come with it',
-		text: `The <a href="${base}/scripting/library/">library</a> has weather, news, a habit streak, world clocks and more, and 18 templates to start your own from. One tap installs one.`,
+		title: `${PLUGINS} plugins come with it`,
+		text: `The <a href="${base}/scripting/library/">library</a> has weather, news, a habit streak, world clocks and more, and ${TEMPLATES} templates to start your own from. One tap installs one.`,
 	},
 	{
 		title: 'Get more plugins',
