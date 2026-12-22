@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 02:29]
+// LAST_UPDATED: [2026-12-23 Wed 02:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -14,6 +14,8 @@ import com.mtwabpin.kolahal.data.StatusLines
 import com.mtwabpin.kolahal.data.Stores
 import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.data.TimeFormats
+import com.mtwabpin.kolahal.data.takeWhole
+import com.mtwabpin.kolahal.notify.NotificationActions
 import com.mtwabpin.kolahal.notify.Notifier
 import com.mtwabpin.kolahal.shader.ShaderCatalog
 import com.mtwabpin.kolahal.shader.ShaderPlay
@@ -552,6 +554,8 @@ class HostApi(
         effects++
         flush() // earlier log lines appear before the notification
         val values = Json.toStringMap(ctx)
+        // Read before anything returns, so a mistake in them shows also while notifications are off.
+        val buttons = notifyButtons(ctx?.get("actions"), saved = scriptId != null)
         // With notifications off for this script, the script's own log lines already show the content.
         if (!notifyEnabled) return false
         // Android keeps about 50 notifications per app. A loop must not crowd out Kolahal's own reminders.
@@ -566,7 +570,13 @@ class HostApi(
             scriptName,
             StyledText.plain(redact(title)),
             StyledText.plain(redact(body)),
-            url
+            url,
+            plugin = scriptId?.let { NotificationActions.Plugin(it, scriptName) },
+            // A link that may not be used leaves its button out, as a line's link is left out.
+            buttons = buttons.mapNotNull { b ->
+                if (b.url == null) b.copy(label = redact(b.label), args = redact(b.args.orEmpty()))
+                else safeWebUrl(b.url)?.let { b.copy(label = redact(b.label), url = it) }
+            },
         )
         if (!posted) notifyBlocked = true
         return posted
@@ -2010,6 +2020,28 @@ class HostApi(
         return resp + ("cached" to false)
     }
 
+    /** The `event` of a run for what you shared ([PluginShare]): its picture becomes a file of this run, as `save = true` gives. */
+    internal fun shared(from: PluginShare.Handed): Map<*, *> {
+        val picture = from.picture ?: return from.event
+        return from.event + ("file" to keptPicture(runFiles.adopt(picture), from.type))
+    }
+
+    /** [event], with a picture made up for a sample share of one, from Run with… ([ScriptMeta.sampleEvent]). */
+    internal fun withSample(event: Map<*, *>?): Map<*, *>? {
+        if (event == null || event["name"] != PluginShare.EVENT || event["kind"] != "image") return event
+        val file = runFiles.create()
+        val picture = android.graphics.Bitmap.createBitmap(SAMPLE_PX, SAMPLE_PX, android.graphics.Bitmap.Config.ARGB_8888)
+        picture.eraseColor(android.graphics.Color.GRAY)
+        file.outputStream().use { picture.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        runFiles.count(file)
+        return event + ("file" to keptPicture(file, "image/png"))
+    }
+
+    private fun keptPicture(file: File, type: String?): String {
+        val ending = android.webkit.MimeTypeMap.getSingleton().getExtensionFromMimeType(type)
+        return runFiles.keep(file, type, "picture" + ending?.let { ".$it" }.orEmpty())
+    }
+
     fun storeGet(key: String): String? = store.get(key)
 
     fun storeSet(key: String, value: String?) {
@@ -2072,6 +2104,46 @@ class HostApi(
                 storedAction(label, args, form, danger, link)
             }
             return storedActions(buttons, "ctx.actions")
+        }
+
+        /**
+         * `notify`'s `ctx.actions`: up to [MAX_ACTIONS] buttons, each `{ label, args }` to run the script
+         * again or `{ label, url }` to open a link, with the names a widget's buttons have. The links aren't
+         * checked yet. [saved]: false for code typed at the prompt, which a tap couldn't run again:
+         * its buttons with args are left out, as under a line. Anything else is an error that says what to pass.
+         */
+        internal fun notifyButtons(raw: Any?, saved: Boolean): List<NotificationActions.Button> {
+            if (raw == null) return emptyList()
+            val bad = "notify: actions expects a list of buttons, each { label, args } or { label, url }"
+            val list = Json.listOrNull(raw) ?: throw IllegalArgumentException(bad)
+            if (list.size > MAX_ACTIONS) throw IllegalArgumentException("notify: at most $MAX_ACTIONS buttons")
+            fun text(v: Any?): String? = when (v) {
+                null -> null
+                is String -> v
+                is Double -> Json.numberText(v)
+                is Number -> v.toString()
+                else -> throw IllegalArgumentException(bad)
+            }?.replace('\n', ' ')?.trim()
+            return list.mapIndexedNotNull { i, b ->
+                val at = "notify: button ${i + 1}"
+                // A pair, { "Done", "done 12" }, is read as under a line.
+                val fields = (b as? List<*>)?.takeIf { it.size == 2 }?.let { (label, args) -> mapOf("label" to label, "args" to args) }
+                    ?: b as? Map<*, *> ?: throw IllegalArgumentException(bad)
+                fields.keys.map { it.toString() }.firstOrNull { it !in NOTIFY_ACTION_FIELDS }?.let {
+                    throw IllegalArgumentException("$at has no field '${it.take(24)}'\nUse ${NOTIFY_ACTION_FIELDS.joinToString()}")
+                }
+                val label = StyledText.strip(text(fields["label"]).orEmpty()).takeWhole(MAX_ACTION_LABEL).ifEmpty {
+                    throw IllegalArgumentException("$at needs a label")
+                }
+                val args = text(fields["args"])
+                val url = text(fields["url"])
+                if ((args == null) == (url == null)) throw IllegalArgumentException("$at needs args or url, not both")
+                if (args != null && args.length > MAX_ACTION_ARGS) throw IllegalArgumentException(
+                    "$at: args is over $MAX_ACTION_ARGS characters\nKeep the long part in store and pass its key"
+                )
+                if (url != null && Net.webUrl(url) == null) throw IllegalArgumentException("$at: url isn't a web link")
+                NotificationActions.Button(label, args, url).takeIf { saved || url != null }
+            }
         }
 
         /**
@@ -2292,6 +2364,12 @@ class HostApi(
         const val MAX_ACTIONS = 3
         const val MAX_ACTION_LABEL = 24
         const val MAX_ACTION_ARGS = 200
+
+        /** The fields of a button on a notification. */
+        val NOTIFY_ACTION_FIELDS = listOf("label", "args", "url")
+
+        /** The side of the sample picture ([withSample]), in pixels. */
+        private const val SAMPLE_PX = 64
 
         /** The fields of a button written with names, in `ctx.actions`. */
         val ACTION_FIELDS = listOf("label", "args", "form", "danger", "style")

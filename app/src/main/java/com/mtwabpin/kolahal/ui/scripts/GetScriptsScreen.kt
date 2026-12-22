@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:57]
+// LAST_UPDATED: [2026-12-23 Wed 02:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -633,6 +633,7 @@ private fun SharedPage(
             has = listOfNotNull(ScriptAccess.INTERNET.takeIf {
                 code?.getOrNull()?.let(ScriptMeta::usesInternet) == true
             }),
+            takesShares = code?.getOrNull()?.let(ScriptMeta::shares).orEmpty().isNotEmpty(),
             onDismiss = { asking = false }) { choices ->
             asking = false
             vm.scriptActions.installSharedScript(e, choices, serviceSeen = installSeen)

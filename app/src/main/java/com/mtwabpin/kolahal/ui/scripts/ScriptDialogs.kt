@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 22:38]
+// LAST_UPDATED: [2026-12-23 Wed 02:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -282,6 +282,7 @@ internal fun UpdateAllDialog(
  * - [has]: what the script has on already, outside these switches (the internet, items allowed
  *   before). With the switches that are on, it decides the line about the internet together with
  *   private data ([PrivateOnlineWarning]), which goes as soon as a switch takes one side away.
+ * - [takesShares]: it has a `@share` line. A line says so, with no switch: you choose at each share.
  */
 @Composable
 internal fun AccessDialog(
@@ -289,6 +290,7 @@ internal fun AccessDialog(
     items: List<String>,
     confirm: String,
     has: Collection<String> = emptyList(),
+    takesShares: Boolean = false,
     onDismiss: () -> Unit,
     onConfirm: (Map<String, Boolean>) -> Unit
 ) {
@@ -318,6 +320,7 @@ internal fun AccessDialog(
                         color = Color.Transparent
                     ) { choices[item] = it }
                 }
+                if (takesShares) Text(ScriptAccess.SHARE_HELP, style = MaterialTheme.typography.bodyMedium)
                 PrivateOnlineWarning(
                     ScriptAccess.privateWithInternet(has + choices.filterValues { it }.keys),
                     Modifier.padding(top = 4.dp),

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 18:30]
+// LAST_UPDATED: [2026-12-23 Wed 02:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -242,7 +242,17 @@ object ScriptScheduler {
         return request.id
     }
 
-    /** The work of a run you started: [runNow]'s, or with [form] a form's ([runForm]). */
+    /**
+     * A run you started where the plugin must still be on when it comes to it: a tap on a button of its
+     * notification, or a share with it, whose content is under [share] ([PluginShare.handOver]).
+     */
+    internal fun runIfOn(context: Context, script: Script, args: List<String>, event: Map<String, Any?>, share: String? = null): UUID {
+        val request = nowRequest(context, script, args, event, ifOn = true, share = share)
+        enqueueWatched(context, request)
+        return request.id
+    }
+
+    /** The work of a run you started: [runNow]'s, with [form] a form's ([runForm]), or with [ifOn] a [runIfOn]'s. */
     private fun nowRequest(
         context: Context,
         script: Script,
@@ -250,6 +260,8 @@ object ScriptScheduler {
         event: Map<String, Any?>?,
         form: Boolean = false,
         page: Boolean = false,
+        ifOn: Boolean = false,
+        share: String? = null,
     ): OneTimeWorkRequest =
         OneTimeWorkRequestBuilder<ScriptWorker>()
             .setInputData(remoteData(context) {
@@ -263,6 +275,8 @@ object ScriptScheduler {
                 if (event != null) putString(ScriptWorker.KEY_EVENT, Json.stringify(event))
                 if (form) putBoolean(ScriptWorker.KEY_FORM, true)
                 if (page) putBoolean(ScriptWorker.KEY_PAGE, true)
+                if (ifOn) putBoolean(ScriptWorker.KEY_IF_ON, true)
+                share?.let { putString(ScriptWorker.KEY_SHARE, it) }
                 fromCommand(context)
             })
             .build()

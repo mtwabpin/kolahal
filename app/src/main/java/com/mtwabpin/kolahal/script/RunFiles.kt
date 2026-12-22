@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 23:45]
+// LAST_UPDATED: [2026-12-23 Wed 02:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -136,6 +136,21 @@ internal class RunFiles(private val root: File, private val name: String, privat
         kept.addAndGet(-size)
         file.delete()
         throw tooMuch()
+    }
+
+    /** Takes [from], a file elsewhere in the cache, as a file of this run that the script keeps. */
+    fun adopt(from: File): File {
+        val file = create()
+        if (!from.renameTo(file)) {
+            try {
+                from.copyTo(file, overwrite = true)
+            } catch (e: IOException) {
+                file.delete()
+                throw plain(e)
+            }
+        }
+        count(file)
+        return file
     }
 
     /** Remembers [file] as one the script saved. Returns the name the script gets for it. [name]: what it is called in a zip ([Saved]). */

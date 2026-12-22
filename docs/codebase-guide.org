@@ -1319,6 +1319,12 @@ what it's about, long after the command that wrote it has finished.
      ([[src:script/PluginDb.kt::object PluginDb][PluginDb]]). Every statement passes [[src:script/SqlCheck.kt::internal object SqlCheck][SqlCheck]] first: Android has no authorizer, so this list of what
      is allowed is all that keeps a script's SQL in its own file. Home copies, moves and deletes the file only while
      no run has it open, which [[src:script/DbGate.kt::internal object DbGate][DbGate]] arranges between the two processes.
+   - What you share with a plugin (=@share=) comes to =ShareToPluginActivity=, a sheet over the other app.
+     [[src:script/PluginShare.kt::object PluginShare][PluginShare]] reads the intent as untrusted, and after your tap puts the event and the picture in a
+     folder in the cache, whose name the run gets (WorkManager carries 10 KB at most). [[src:script/PluginShare.kt::object ShareTargets][ShareTargets]] switches the
+     two =activity-alias= entries of the manifest on while a plugin takes their kind.
+   - A button on a plugin's notification sends to =NotificationActionReceiver= (=notify/NotificationActions.kt=), which
+     starts the run only while the plugin is on.
    - =wallpaper.set= goes to [[src:script/PluginWallpaper.kt::object PluginWallpaper][PluginWallpaper]], which reads the picture's size before it decodes any of it
      and keeps the 15 minutes between changes of runs nobody started.
    - =todos.add=, =notes.add= and =reminders.add= go to [[src:script/PluginItems.kt::object PluginItems][PluginItems]], which checks what they were given with the code

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 02:29]
+// LAST_UPDATED: [2026-12-23 Wed 02:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -36,11 +36,13 @@ import com.mtwabpin.kolahal.productivity.ReminderStore
 import com.mtwabpin.kolahal.productivity.StartScheduling
 import com.mtwabpin.kolahal.productivity.TodoStore
 import com.mtwabpin.kolahal.script.PluginDb
+import com.mtwabpin.kolahal.script.PluginShare
 import com.mtwabpin.kolahal.script.PluginUpdates
 import com.mtwabpin.kolahal.script.RunFiles
 import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptLibrary
 import com.mtwabpin.kolahal.script.ScriptScheduler
+import com.mtwabpin.kolahal.script.ShareTargets
 import com.mtwabpin.kolahal.script.TriggerDispatcher
 import com.mtwabpin.kolahal.shader.Shaders
 import com.mtwabpin.kolahal.status.DeviceStatus
@@ -202,6 +204,9 @@ class LauncherApp : Application(), Configuration.Provider {
             runCatching { CrashReports.announce(this) }
             // Files of plugins' runs whose process was killed: each run deletes its own.
             runCatching { RunFiles.clean(this) }
+            // Shares whose run never came, and which entries the share menus of other apps have.
+            runCatching { PluginShare.clean(this) }
+            ShareTargets.sync(this)
             // Databases of plugins that are gone, and those kept for an Undo of an earlier process.
             runCatching { PluginDb.sweep(this) }
             // These must not stop each other, but a failure is logged (once a day): a reminder not set again stays unseen otherwise.

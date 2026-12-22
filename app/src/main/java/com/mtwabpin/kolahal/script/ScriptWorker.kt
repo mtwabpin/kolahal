@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 22:38]
+// LAST_UPDATED: [2026-12-23 Wed 02:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -63,6 +63,12 @@ class ScriptWorker(context: Context, params: WorkerParameters) :
 
         /** Set for a run that may open the plugin's page ([HostApi.pageShow]): the main process decides it ([ScriptScheduler.runNow]). */
         const val KEY_PAGE = "page"
+
+        /** Set for a run you started that needs the plugin to be on ([ScriptScheduler.runIfOn]). */
+        const val KEY_IF_ON = "if_on"
+
+        /** Where what you shared with the plugin waits for this run ([PluginShare.open]). */
+        const val KEY_SHARE = "share"
         const val TIMEOUT_MS = 60_000L
 
         /** The longest a run may go on when a request asked to wait longer (`timeout`, [HostApi.stretchedTo]). */
@@ -123,6 +129,12 @@ internal object ScriptRun {
         val scripts = ScriptRepository.get(ctx)
 
         val script = if (scriptId >= 0) scripts.byId(scriptId) ?: return true else null
+        val share = inputData.getString(ScriptWorker.KEY_SHARE)
+        // Switched off between your tap and now.
+        if (script != null && !script.enabled && inputData.getBoolean(ScriptWorker.KEY_IF_ON, false)) {
+            share?.let { PluginShare.drop(ctx, it) }
+            return true
+        }
         if (script != null && !script.enabled && inputData.getBoolean(
                 ScriptWorker.KEY_SCHEDULED,
                 false
@@ -192,6 +204,12 @@ internal object ScriptRun {
             return true
         }
 
+        val shared = share?.let { PluginShare.open(ctx, it) }
+        if (share != null && shared == null) {
+            fail("$name: what you shared is gone\nShare it again", LogContext.of(LogContext.SCRIPT to name))
+            return true
+        }
+
         // What a run left whose process was killed. Each run deletes its own files at its end.
         runCatching { RunFiles.clean(ctx) }
         val host = HostApi(
@@ -245,11 +263,12 @@ internal object ScriptRun {
             val most = ScriptWorker.TIMEOUT_MS + 2_000
             // A request that asked to wait longer moves the end, up to MAX_TIMEOUT_MS.
             val until = { host.stretchedTo + 2_000 }
+            val given = if (shared != null) host.shared(shared) else host.withSample(event)
             val result = if (handover == null) ScreenRuns.limited(most, null, until) {
-                engine.run(code, name, host, ScriptWorker.TIMEOUT_MS, repl, args, event)
+                engine.run(code, name, host, ScriptWorker.TIMEOUT_MS, repl, args, given)
             } else ScreenRuns.limited(most, handover, until) {
                 // Only its code has the limit of a run. Its screen goes on for as long as it shows.
-                engine.run(code, name, host, ScriptWorker.TIMEOUT_MS, repl, args, event)
+                engine.run(code, name, host, ScriptWorker.TIMEOUT_MS, repl, args, given)
             }
             host.flush()
             if (result != null && !refresh) {
@@ -262,9 +281,12 @@ internal object ScriptRun {
                 )
             } else if (repl && host.effects == 0) {
                 logs.add(LogKind.OUTPUT, "nil", name, errorCtx)
-            } else if (script != null && host.effects == 0 && on != "action" && on != PluginPages.EVENT && interactive) {
+            } else if (script != null && host.effects == 0 && on != "action" && on != PluginPages.EVENT &&
+                on != PluginShare.EVENT && on != com.mtwabpin.kolahal.notify.NotificationActions.EVENT && interactive
+            ) {
                 // A run you started showed nothing (hn with no new stories, say). Say it finished, so
-                // "Running hn…" isn't left without an answer. A button's run is left out: its line shows it done.
+                // "Running hn…" isn't left without an answer. A button's run is left out: its line shows it done,
+                // and so are a share's and a notification button's: a notice, or the notification that goes, says so.
                 logs.add(LogKind.INFO, "$name ran: nothing to show", name, errorCtx)
             }
             host.commit()
@@ -303,6 +325,7 @@ internal object ScriptRun {
             outcome.status
         } finally {
             host.finish()
+            share?.let { PluginShare.drop(ctx, it) }
             // Here, so it happens however the run ends: with a result, an error, a timeout, or stopped by Android.
             if (script != null) widgetEnd(
                 ctx,

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 02:29]
+// LAST_UPDATED: [2026-12-23 Wed 02:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -194,13 +194,15 @@ object ApiDocs {
         f("\"schedule\"", "A run it set itself with schedule.at"),
         f("\"action\"", "A tap on its widget or on a button under its line"),
         f("\"page\"", "A tap on its page"),
+        f("\"share\"", "You shared something with it from another app, with @share"),
+        f("\"notification-action\"", "A tap on a button of its notification"),
         f("\"refresh\"", "The refresh of its status line, pinned at the top"),
         f("\"widget\"", "The widgets page asks for new content"),
         f("time", "at: the daily time, such as 07:30. notification: when it came, in milliseconds"),
         f("times", "at: all its daily times, the earliest first"),
         f("id", "schedule: the id of the run"),
         f("at", "schedule: the time the run was set for, in seconds"),
-        f("label", "action and page: the label of what was tapped, if it has one"),
+        f("label", "action, page and notification-action: the label of what was tapped, if it has one"),
         f("widget", "action: true for a tap on its widget"),
         f("values", "A form's values by field name: text, numbers, true or false. An empty optional field is left out, or gets its default"),
         f("instance", "The number of a further widget of this plugin, as text: \"2\", \"3\". The first has none"),
@@ -208,8 +210,11 @@ object ApiDocs {
         f("plug", "charger and unplug, while plugged in: ac, usb, wireless or other"),
         f("app", "notification: the app's name"),
         f("pkg", "notification: the app's package name"),
-        f("title", "notification: its title"),
-        f("text", "notification: its text, cut at 2,000 characters"),
+        f("kind", "share: text, link or image"),
+        f("title", "notification: its title. share: the title the other app gave, if it gave one"),
+        f("text", "notification: its text, cut at 2,000 characters. share: the shared text, cut at ${"%,d".format(java.util.Locale.ROOT, PluginShare.MAX_TEXT)}"),
+        f("url", "share, for a link: the first web address in the text"),
+        f("file", "share, for an image: the picture, for wallpaper.set or http.request's file. It is there for this run only"),
         f("network", "wifi: \"wifi\""),
         f("type", "headset: its kind, such as wired"),
         f("device", "headset: its name"),
@@ -439,7 +444,13 @@ object ApiDocs {
             "notify",
             "notify(title, body, ctx?) -> bool",
             "Post a notification if this plugin's notifications are on. true when it was posted. At most ${HostApi.MAX_NOTIFY_PER_RUN} a run",
-            fields = listOf(f("ctx.url", "A web link that a tap opens")),
+            fields = listOf(
+                f("ctx.url", "A web link that a tap opens"),
+                f("ctx.actions", "Up to ${HostApi.MAX_ACTIONS} buttons, each with args or url. Needs Kolahal 1.14.0"),
+                f("ctx.actions.label", "Needed. The button's text, up to ${HostApi.MAX_ACTION_LABEL} characters"),
+                f("ctx.actions.args", "A tap runs the plugin with these words, up to ${HostApi.MAX_ACTION_ARGS} characters. Only for a saved plugin"),
+                f("ctx.actions.url", "A tap opens this web link"),
+            ),
         ),
         ApiDoc(
             "status",
@@ -1255,6 +1266,17 @@ object ApiDocs {
             ),
         ),
         Directive("page", "[<args>]", "It has a page (page.show): gui <name> runs it with these arguments to open it", example = "@page list"),
+        Directive(
+            "share",
+            "<kind>, …",
+            "It takes what you share with it from another app's share menu. The run gets it in event. Needs Kolahal 1.14.0",
+            example = "@share link, image",
+            fields = listOf(
+                f("text", "Text, with or without a web address"),
+                f("link", "Text with a web address, as a browser shares a page"),
+                f("image", "A picture"),
+            ),
+        ),
         Directive(
             "on",
             "<event>, …",

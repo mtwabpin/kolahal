@@ -1,6 +1,6 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:41]
+// LAST_UPDATED: [2026-12-23 Wed 02:31]
 // REVIEWED: no
-package com.mtwabpin.kolahal.terminal
+package com.mtwabpin.kolahal.script
 
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogKind
@@ -9,7 +9,7 @@ import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.ScriptRepository
 
 /**
- * The plugin that a tap runs: a widget's ([WidgetActions.tap]), a plugin page's ([PluginPageRuns]) or
+ * The plugin that a tap runs: a widget's ([com.mtwabpin.kolahal.terminal.WidgetActions.tap]), a plugin page's ([com.mtwabpin.kolahal.terminal.PluginPageRuns]) or
  * a log line's button's. Each looks it up the same way, and says the same when it can't run.
  */
 internal object PluginTaps {

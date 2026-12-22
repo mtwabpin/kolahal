@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 23:45]
+// LAST_UPDATED: [2026-12-23 Wed 02:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
@@ -346,6 +346,7 @@ class EditorLogicTest {
         assertTrue(EditorLogic.offersRunWith("-- @on charger\nlog('x')"))
         assertTrue(EditorLogic.offersRunWith("-- @at 08:00\nlog('x')"))
         assertTrue(EditorLogic.offersRunWith("-- @uses schedule\nlog('x')"))
+        assertTrue(EditorLogic.offersRunWith("-- @share link\nlog('x')"))
         assertFalse(EditorLogic.offersRunWith("-- @every 1h\nlog('x')"))
         assertFalse(EditorLogic.offersRunWith("log('hi')"))
     }

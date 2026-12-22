@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 23:45]
+// LAST_UPDATED: [2026-12-23 Wed 02:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -384,7 +384,7 @@ private fun ScriptSheetPage(
                 info.isScreen -> "Runs from the prompt, when you type its name"
                 isCommand -> "Runs on its timers and events, and from the prompt"
                 else -> "Runs on its timers and events"
-            },
+            } + if (info.shares) "\n${ScriptAccess.SHARE_HELP}" else "",
             s.enabled,
         ) { onEnabled(it) }
         // Its widget and its page, each on unless switched off ([PluginParts]).

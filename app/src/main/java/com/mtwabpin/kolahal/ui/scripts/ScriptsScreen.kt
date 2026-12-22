@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 22:38]
+// LAST_UPDATED: [2026-12-23 Wed 02:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -254,6 +254,7 @@ internal class ScriptCode(code: String, name: String) {
     /** It has a widget, or a page: its sheet has their switches ([com.mtwabpin.kolahal.script.PluginParts]). */
     val hasWidget = p.widget != null
     val hasPage = p.hasPage
+    val shares = p.shares.isNotEmpty()
 
     /** Whether it uses the internet and a status line ([ScriptAccess.base]). */
     val base = ScriptAccess.base(code).toSet()
@@ -290,6 +291,9 @@ internal class ScriptInfo(val script: Script, private val code: ScriptCode) {
     val notifies = code.notifies
     val hasWidget = code.hasWidget
     val hasPage = code.hasPage
+
+    /** It takes what you share with it (`@share`). */
+    val shares = code.shares
     val grants = script.grants
     val accessItems = code.accessItems
 
@@ -755,6 +759,7 @@ fun ScriptsScreen(vm: TerminalViewModel) {
                 "Turn on",
                 // The internet and the private items it has on already count with the dialog's switches.
                 has = (ScriptAccess.PRIVATE.keys + ScriptAccess.INTERNET).filter(grants::allows),
+                takesShares = ScriptMeta.parse(s.code).shares.isNotEmpty(),
                 onDismiss = { consentFor = null }) { choices ->
                 consentFor = null
                 vm.scriptActions.enableScript(s, choices, consentSeen)

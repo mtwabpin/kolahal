@@ -227,6 +227,45 @@
             </intent-filter>
         </activity>
 
+        <!-- Kolahal plugin: what you share from another app goes to a plugin of your choice that takes it
+             (`@share`, ui/scripts/ShareToPluginActivity.kt). A sheet over that app, as Add to Notes is.
+             - Not exported itself: the two entries below are, one for text and links, one for a picture.
+             - They are off here. Kolahal switches each on while a plugin that is on takes its kind
+               (ShareTargets in script/PluginShare.kt). -->
+        <activity
+            android:name=".ui.scripts.ShareToPluginActivity"
+            android:exported="false"
+            android:label="@string/share_to_plugin"
+            android:theme="@style/Theme.Kolahal.Share"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode|density|assetsPaths" />
+        <activity-alias
+            android:name=".script.ShareTextToPlugin"
+            android:targetActivity=".ui.scripts.ShareToPluginActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:label="@string/share_to_plugin">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".script.ShareImageToPlugin"
+            android:targetActivity=".ui.scripts.ShareToPluginActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:label="@string/share_to_plugin">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+        </activity-alias>
+
         <!-- The pages' window: Settings, Plugins, Shaders, Feeds, `gui config`, the tour, Setup and the other
              pages that aren't home's (ui/PagesActivity.kt). Home keeps the log, the widgets pages, the
              Assistant and Arrange widgets.
@@ -324,6 +363,11 @@
         <!-- The reminder notification's Snooze and Done buttons. -->
         <receiver
             android:name=".productivity.ReminderActionReceiver"
+            android:exported="false" />
+
+        <!-- The buttons on a plugin's notification (notify's actions). -->
+        <receiver
+            android:name=".notify.NotificationActionReceiver"
             android:exported="false" />
 
         <!-- remind and scripts' daily times: re-arms their alarms after a reboot or update, and when

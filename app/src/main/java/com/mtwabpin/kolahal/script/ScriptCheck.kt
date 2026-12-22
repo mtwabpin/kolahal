@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 02:29]
+// LAST_UPDATED: [2026-12-23 Wed 02:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -24,7 +24,7 @@ object ScriptCheck {
     /** Every `@` line the header may have ([ScriptMeta]). */
     internal val DIRECTIVES = setOf(
         "command", "desc", "usage", "on", "uses", "secret", "option",
-        "title", "author", "version", "tags", "every", "at", "notify", "requires", "widget", "page", "gives", "icon",
+        "title", "author", "version", "tags", "every", "at", "notify", "requires", "widget", "page", "share", "gives", "icon",
         "connects", "service", "terms", "content",
     )
 
@@ -169,7 +169,7 @@ object ScriptCheck {
     }
 
     /** The `@` lines a script with a screen of its own can't have ([ScriptMeta.isScreen]). */
-    internal val SCREEN_REFUSES = setOf("every", "at", "on", "widget")
+    internal val SCREEN_REFUSES = setOf("every", "at", "on", "widget", "share")
 
     private val directive = Regex("""^\s*(--|//)\s*@(\w+)\b[ \t]*(.*)$""")
 
@@ -219,6 +219,14 @@ object ScriptCheck {
                 "icon" -> when (val icon = rest.trim()) {
                     "" -> out += Issue(i + 1, "@icon needs a name: Icons in the reference lists them")
                     else -> if (!WidgetIcons.isName(icon)) out += Issue(i + 1, "@icon $icon isn't an icon name: Icons in the reference lists them")
+                }
+
+                "share" -> {
+                    val kinds = ScriptMeta.SHARES.joinToString(", ")
+                    val words = ScriptMeta.usesNames(rest)
+                    if (words.isEmpty()) out += Issue(i + 1, "@share needs what it takes: $kinds")
+                    words.firstOrNull { it !in ScriptMeta.SHARES }
+                        ?.let { out += Issue(i + 1, "@share $it isn't valid: $kinds") }
                 }
 
                 "gives" -> ScriptMeta.usesNames(rest).firstOrNull { !ShaderValues.NAME.matches(it) }

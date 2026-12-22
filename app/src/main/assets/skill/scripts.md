@@ -24,6 +24,7 @@ Header lines are comments at the top: `-- @name value` in Lua, `// @name value` 
 | `@usage [<args>]` | Its arguments: `[<city>]`; its words are suggested as you type. Empty: it takes none. |
 | `@uses <what>, …` | What it may use: see "What a plugin may use". A call without its item stops with an error. |
 | `@on <event>, …` | Events: `unlock`, `charger`, `unplug`, `wifi`, `offline`, `notification`, `boot`, `headset`. `notification <package> …` runs for those apps only. |
+| `@share <kind>, …` | Takes what the user shares with it from other apps: `text`, `link`, `image`. 1.14.0. |
 | `@every 1h` | Its timer: `15m` (the shortest), `2h`, `1d`, a number of minutes, or `off`; at most a week. Runs that go online wait for a network. |
 | `@at 07:30, 18:00` | Daily times, HH:mm. On the minute with `allow alarms`, else within the hour. |
 | `@widget <kind> [<size>]` | It fills a card on the widgets page: see "Widgets". |
@@ -40,7 +41,7 @@ Header lines are comments at the top: `-- @name value` in Lua, `// @name value` 
 
 - `@option`: the name (a letter, then letters, digits, `_`; at most 32); the default is one word, `"several words"` or `""`; a default like `metric|imperial` offers a choice, and its first word is the default. Set in its sheet or with `plugin set <name> <option> <value>`.
 - `@secret OWM_KEY api.openweathermap.org Your OpenWeather key`: the name (as above), the site (subdomains included; several with commas; `*` is any site), a description. Set in its sheet or with `plugin secret <name> <NAME>`.
-- A plugin with `@uses tty` is a command only: `@every`, `@at`, `@on`, `@widget` and `schedule.at` don't work in it.
+- A plugin with `@uses tty` is a command only: `@every`, `@at`, `@on`, `@widget`, `@share` and `schedule.at` don't work in it.
 
 ### Runs
 
@@ -60,6 +61,8 @@ Each run starts fresh: keep what must last in `store`, or many rows in `db`.
 | `every` | none: its timer |
 | `schedule` | `id`, `at` (seconds): a run set with `schedule.at` |
 | `action` | a tap on a button under a line or on its widget: `label`; `widget` true for a widget tap; the tap's words are in `args` |
+| `notification-action` | a tap on a button of its notification: `label`; the button's words are in `args` |
+| `share` | `kind` (`text`, `link`, `image`), `text`, `title`, `url` (a link's), `file` (an image's, as `save = true` gives, for this run only) |
 | `widget` | the widgets page wants new content: on placing, when it shows content older than `staleAfter`, on `refresh`, on a tap on a card with no `tap` |
 | `refresh` | a pinned status line's `refresh` |
 
@@ -78,7 +81,7 @@ For its second or later widget, `event.instance` is that widget's number as text
 | `print(...)`, `console.log(...values)`, `console.error(...values)` | Logs the values; the last (JavaScript only) as an error line. |
 | `md.log(title, body?, ctx?)` | Like `log`, reading Markdown: `**bold**`, `*italic*`, `~~strike~~`, `++underline++`, `` `code` ``, `[text](https://…)`; `- ` and `1. ` lists in the body. `log` never reads Markdown. |
 | `md.escape(text)` | → the text with Markdown marks escaped, for web text in `md.log`. |
-| `notify(title, body, ctx?)` | → bool. Posts one if its notifications are on; `ctx.url` opens on a tap. At most 10 a run. |
+| `notify(title, body, ctx?)` | → bool. Posts one if its notifications are on; `ctx.url` opens on a tap; `ctx.actions` (1.14.0): up to 3 buttons, each `{ label, args }` (runs the plugin) or `{ label, url }`, by name. At most 10 a run. |
 | `status(text, opts?)` | Sets its status line (first line, 80 characters): on its card, in `status`, and at the top of home once pinned. `opts.progress` (0 to 1) adds a bar, `opts.color` is its role, `opts.refresh` (10 to 3600 s) runs it again while shown. `status(nil)` clears it. 20 changes a run. |
 | `allowed(what)` | → bool: may it use `what`: `"internet"`, `"header"` (pinned), `"widget"` (placed), an `@uses` item or an `@on` event. |
 

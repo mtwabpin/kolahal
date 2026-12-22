@@ -1037,6 +1037,16 @@ Posts an Android notification. This works only if:
 
 Tapping the notification opens `ctx.url`. Returns `true` if a notification was posted.
 
+`ctx.actions` puts up to 3 buttons on it. Each has a `label` (at most 24 characters) and one of these:
+
+- `args`: a tap takes the notification away and runs the plugin with these words, in the background.
+  Kolahal doesn't open. The run gets [`event.name`](#event) `"notification-action"` and
+  `event.label`, the button's label. At most 200 characters. The plugin must still be on. Code typed
+  at the prompt can't have such a button.
+- `url`: a tap opens this web link. The notification stays until you swipe it away.
+
+Buttons need Kolahal 1.14.0. A plugin that uses them has `@requires 1.14.0`.
+
 A run posts at most 10 notifications. Android keeps about 50 for each app, and Kolahal's own
 reminders need room.
 
@@ -1049,6 +1059,47 @@ notify("Build finished", "main is green", { url = "https://ci.example.org" })
 <TabItem label="JavaScript">
 ```js
 notify("Build finished", "main is green", { url: "https://ci.example.org" });
+```
+</TabItem>
+</Tabs>
+
+A reminder with a button that marks it done:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- @requires 1.14.0
+-- @notify
+-- @at 09:00
+if event and event.name == "notification-action" then
+  store.set("watered", os.date("%Y-%m-%d"))
+  log("Plants watered")
+else
+  notify("Water the plants", "The ones by the window", {
+    actions = {
+      { label = "Done", args = "done" },
+      { label = "How much?", url = "https://example.com/plants" },
+    },
+  })
+end
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// @requires 1.14.0
+// @notify
+// @at 09:00
+if (event && event.name === "notification-action") {
+  store.set("watered", new Date().toDateString());
+  log("Plants watered");
+} else {
+  notify("Water the plants", "The ones by the window", {
+    actions: [
+      { label: "Done", args: "done" },
+      { label: "How much?", url: "https://example.com/plants" },
+    ],
+  });
+}
 ```
 </TabItem>
 </Tabs>
@@ -10538,6 +10589,10 @@ Other runs:
   `event.instance`, that widget's number as text (`"2"`). This is so in a `"widget"` run, in a run
   that a tap on that card starts, and in a run that a tap on a page that card opened starts. For
   the plugin's first widget, `event.instance` is not there.
+- A run that a button on the plugin's [notification](#notifytitle-body-ctx) starts gets `event.name`
+  `"notification-action"` and `event.label`, the button's label. Its arguments are in `args`. Needs
+  Kolahal 1.14.0.
+- A run for something you [shared with the plugin](#something-shared) gets `event.name` `"share"`.
 - All other runs get nil (null in JavaScript).
 
 <Tabs syncKey="lang">
@@ -10558,6 +10613,61 @@ if (event && event.name === "charger") {
   log(`Charging from ${event.level}%`);
 } else if (event && event.name === "unplug") {
   log(`Unplugged at ${event.level}%`);
+}
+```
+</TabItem>
+</Tabs>
+
+#### Something shared
+
+A plugin with a [`@share`](/scripting/overview/#share-with-a-plugin) line gets what you share with it
+from another app's share menu. `event.name` is `"share"`, and:
+
+| Field | What it is |
+| --- | --- |
+| `kind` | `"link"`, `"text"` or `"image"`. Text with a web address is a `link` for a plugin that takes links, and `text` for one that takes only text |
+| `text` | The shared text, at most 100,000 characters. An image has it only when the other app sent words with it |
+| `url` | For a `link`: the first web address in the text |
+| `title` | The title the other app gave, such as a page's. Often there is none |
+| `file` | For an `image`: the picture, as [`save = true`](#save-an-answer-send-a-file) gives a file. [`wallpaper.set`](#wallpapersetfile-opts), `http.request`'s `file` and `files.zip` take it. It is there for this run only, and at most 64 MB |
+
+- The text, title and picture come from another app. Treat them as you would an answer from the web.
+- Needs Kolahal 1.14.0. A plugin with a `@share` line has `@requires 1.14.0`.
+
+This one keeps the links you share. Run by its name, it lists them:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- @requires 1.14.0
+-- @command
+-- @share link
+local links = json.decode(store.get("links") or "[]")
+if event and event.name == "share" then
+  table.insert(links, 1, { url = event.url, title = event.title or event.url })
+  store.set("links", json.encode(links))
+  log("Saved", event.title or event.url)
+else
+  for _, link in ipairs(links) do
+    log(link.title, { url = link.url })
+  end
+end
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// @requires 1.14.0
+// @command
+// @share link
+const links = JSON.parse(store.get("links") || "[]");
+if (event && event.name === "share") {
+  links.unshift({ url: event.url, title: event.title || event.url });
+  store.set("links", JSON.stringify(links));
+  log("Saved", event.title || event.url);
+} else {
+  for (const link of links) {
+    log(link.title, { url: link.url });
+  }
 }
 ```
 </TabItem>

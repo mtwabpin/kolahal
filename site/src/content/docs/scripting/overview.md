@@ -255,6 +255,8 @@ A plugin runs in these cases:
 - **At a time it sets itself**, with [`schedule.at`](/scripting/api/#schedule), if you allow it.
 - **As a command**, if it has an [`@command`](#command-plugins) line.
 - **On an event**, if it has an [`@on`](#event-triggers) line.
+- **When you share something with it**, if it has a [`@share`](#share-with-a-plugin) line.
+- **From a button on its notification**, if it [adds one](/scripting/api/#notifytitle-body-ctx).
 
 Timer rules:
 
@@ -380,7 +382,7 @@ a reset, **Undo** (for 10 seconds) puts your copy back.
 - Tap a card for its sheet: its name and what it is at the top, then its switches, access, notifications,
   [stored data](#stored-data), timers and **Delete**. Under **Enabled**, a plugin with a widget has a
   **Widget** switch, and one with a page a **Page** switch; see [Widget and page](#widget-and-page). **Run**, **Edit** and **Export** are at the bottom of the sheet and stay in view while the rest scrolls.
-  A command, or a plugin with `@on` or `@at`, also has **Run with…** there: words for its arguments, or
+  A command, or a plugin with `@on`, `@at` or `@share`, also has **Run with…** there: words for its arguments, or
   an event to simulate, as in the [editor](/scripting/editor/).
   Swipe left or right on the sheet for the other plugins, in the list's order; under the name it says
   where the plugin is in the list, such as "3 of 12".
@@ -412,6 +414,9 @@ plugin**:
 ```sh
 plugin notify hn on
 ```
+
+A notification can have up to 3 [buttons](/scripting/api/#notifytitle-body-ctx), which run the plugin
+again or open a link. Needs Kolahal 1.14.0.
 
 When notifications are off, `notify` shows nothing. The plugin's log lines still show the content.
 If Android blocks Kolahal's notifications, a "tap to allow" line appears (once a day). See
@@ -585,6 +590,34 @@ other events can follow:
 To find an app's package name, long-press the app in the [apps grid](/guides/apps/) and choose
 **Copy package**.
 
+## Share with a plugin
+
+A plugin with a `@share` line takes what you share from other apps. Name one or more kinds:
+
+```lua
+-- @requires 1.14.0
+-- @share text, link, image
+```
+
+| Kind | What it takes |
+| --- | --- |
+| `text` | Text, with or without a web address |
+| `link` | Text with a web address, as a browser shares a page |
+| `image` | One picture |
+
+1. In the other app, tap **Share** and choose **Kolahal plugin**.
+2. A sheet shows the plugins that take it, the ones you shared with last first. Tap one.
+3. The plugin runs in the background and a short notice says **Shared with** and its name. You stay in the
+   other app, and what the plugin logs is in the log.
+
+- **Kolahal plugin** is in the share menu only while a plugin that is on takes that kind.
+- The plugin gets what you shared in [`event`](/scripting/api/#something-shared).
+- A plugin gets only what you share with it, so there is no permission to allow. Its sheet says **Gets
+  what you share with it** under **Enabled**.
+- **Run with…** in the editor and on the plugin's sheet runs it with a sample share.
+- A plugin with a full-screen screen (`@uses tty`) can't take shares.
+- Needs Kolahal 1.14.0.
+
 <span id="describing-a-script"></span>
 
 ## Describing a plugin
@@ -614,6 +647,7 @@ them, and the [library](/scripting/library/) plugins have them too.
 | `@gives <name>[, …]` | The values it gives [shaders](/scripting/shaders/#values-to-follow) with `shader.give`. |
 | `@widget <kind> [<size>]` | The plugin has a [widget](#widgets) for the widgets page, of this kind. The size is the one it starts with. |
 | `@page [<args>]` | The plugin has a [page](/scripting/api/#pages): `gui <name>` runs it with these arguments to open it. |
+| `@share <kind>[, …]` | The plugin takes what you [share with it](#share-with-a-plugin): `text`, `link`, `image`. |
 | `@tags <word>[, …]` | Search keywords for Get more plugins. |
 | `@requires <x.y.z>` | The oldest Kolahal version the plugin works with. Kolahal won't add it from a file, a folder, a backup or Get more plugins until you have that version or newer. |
 

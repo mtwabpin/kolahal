@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 02:29]
+// LAST_UPDATED: [2026-12-23 Wed 02:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -42,6 +42,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
  *   -- @gives <name>[, ...] — the values it gives shaders ([gives])
  *   -- @widget <kind> [<size>] — it has a widget for the widgets page ([Widget]): `@widget stat 2x1`
  *   -- @page [<args>]      — it has a page (`page.show`): `gui <name>` runs it with these arguments ([page])
+ *   -- @share <kind>[, ...] — it takes what you share from another app: text, link, image ([shares], [PluginShare])
  */
 object ScriptMeta {
     /**
@@ -72,6 +73,7 @@ object ScriptMeta {
         val postsNotifications by lazy { postsNotifications(code) }
         val page by lazy { page(code) }
         val hasPage by lazy { hasPage(code) }
+        val shares by lazy { shares(code) }
 
         /** The command line's usage for a script called [name] ([usage]). */
         fun usage(name: String): String? = usage(code, name)
@@ -183,18 +185,47 @@ object ScriptMeta {
     /** Why a script with a screen of its own has no timer, event or widget, after its name. */
     const val SCREEN_ONLY = "runs only when you start it\nIt draws a full screen"
 
+    /** What a script can take from another app's share menu, with `@share` ([PluginShare]). */
+    val SHARES = listOf("text", "link", "image")
+
+    private val shareLine = Regex("""^\s*(--|//)\s*@share\b(.*)$""", RegexOption.MULTILINE)
+
+    /**
+     * The kinds on its `@share` lines, of [SHARES]. Unknown words are ignored. None for a script with a
+     * screen of its own, which only its name starts ([isScreen]).
+     */
+    fun shares(code: String): Set<String> {
+        val named = shareLine.findAll(code).flatMap { usesNames(it.groupValues[2]) }.toSet()
+        return if (named.isEmpty() || isScreen(code)) emptySet() else SHARES.filterTo(LinkedHashSet()) { it in named }
+    }
+
+    /** [code] without its `@share` lines: their word `image` isn't a picture that the script fetches. */
+    private fun withoutShare(code: String) = if ("@share" in code) shareLine.replace(code, "") else code
+
     /**
      * An `event` like the one that [name] brings (or that a daily [time] brings, `at`), with made-up
      * values. Used to try a script from the editor. A notification comes from the first of [apps], the
      * script's [notificationApps], when it names some, so the script doesn't stop at its check of `event.pkg`.
      * A daily time's `event.times` are [times], the script's daily times, or else that time alone.
+     * A share is of the kind [share]; its run gets a sample picture for `image` ([HostApi.withSample]).
      */
     fun sampleEvent(
         name: String,
         time: String? = null,
         apps: List<String>? = null,
         times: List<String>? = null,
+        share: String? = null,
     ): Map<String, Any?> = when (name) {
+        PluginShare.EVENT -> when (share) {
+            "image" -> mapOf("name" to name, "kind" to share)
+            "link" -> mapOf(
+                "name" to name, "kind" to share,
+                "text" to "https://example.com/article", "url" to "https://example.com/article", "title" to "An article",
+            )
+
+            else -> mapOf("name" to name, "kind" to "text", "text" to "Some words from another app")
+        }
+
         "charger" -> mapOf("name" to name, "level" to 64, "plug" to "ac")
         "unplug" -> mapOf("name" to name, "level" to 64)
         "notification" -> {
@@ -234,7 +265,7 @@ object ScriptMeta {
     /** Whether the code opens a screen of its own (`tty.screen`): its run may go on as long as the screen does. */
     fun opensScreen(code: String) = screenCall.containsMatchIn(code)
 
-    private val internetRef = Regex("""\b(http|rss|url|image|web)\b|\b(launcher|termux)\s*(\.\s*run\b|\?\.|\[)|[=(,]\s*(launcher|termux)\b""")
+    private val internetRef = Regex("""\b(http|rss|image|web)\b|(?<!\bevent\??\.)\burl\b|\b(launcher|termux)\s*(\.\s*run\b|\?\.|\[)|[=(,]\s*(launcher|termux)\b""")
 
     // Not the name of a table's field: `status = "On time"` in Lua, `status: "On time"` after `{` or `,` in JavaScript.
     private val statusRef = Regex("""(?<![.:\w])(?:status\b(?!\s*(?::|=(?!=)))|(?<![{,]\s{0,60})status\s*:)""")
@@ -251,11 +282,12 @@ object ScriptMeta {
      * - posting notifications, for `notify`.
      * Any mention of the name counts (a comment, `local status`, `const {open} = web`), so a script that
      * calls one by name always has it. A field such as `res.status`, a table's own
-     * (`status = "On time"`, as a trip has), or the `@notify` line, doesn't count.
+     * (`status = "On time"`, as a trip has), or the `@notify` line, doesn't count. Nor does `event.url`, the link
+     * that you shared with it: reading it sends nothing.
      * `launcher` and `termux` are words in prose too: each counts as `launcher.run`, `launcher?.`,
      * `launcher[`, or after `=`, `(` or `,` (`const {run} = launcher`), and the same for `termux`.
      */
-    fun usesInternet(code: String) = internetRef.containsMatchIn(code)
+    fun usesInternet(code: String) = internetRef.containsMatchIn(withoutShare(code))
 
     fun setsStatus(code: String) = statusRef.containsMatchIn(code)
 
@@ -266,7 +298,7 @@ object ScriptMeta {
      * fetches for its line or widget. A link that a person taps isn't one. Any mention counts, as in
      * [usesInternet]. Only such a script needs `@connects` ([connects]).
      */
-    fun makesRequests(code: String) = requestRef.containsMatchIn(code)
+    fun makesRequests(code: String) = requestRef.containsMatchIn(withoutShare(code))
 
     fun postsNotifications(code: String) = notifyRef.containsMatchIn(code)
 

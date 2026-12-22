@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 18:56]
+// LAST_UPDATED: [2026-12-23 Wed 02:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -69,7 +69,7 @@ class ScreenScriptsTest {
             issues.first().text
         )
         assertEquals(listOf("@every", "@at", "@on", "@widget"), issues.map { it.text.substringBefore(' ') })
-        assertEquals(setOf("every", "at", "on", "widget"), ScriptCheck.SCREEN_REFUSES)
+        assertEquals(setOf("every", "at", "on", "widget", "share"), ScriptCheck.SCREEN_REFUSES)
         // JavaScript's comments too. A timer switched off is no timer, and @command says what is so anyway.
         assertTrue(ScriptCheck.check("// @uses tty\n// @at 07:00", ScriptLang.JS).any { "@at doesn't work" in it.text })
         assertEquals(

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 02:29]
+// LAST_UPDATED: [2026-12-23 Wed 02:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -35,6 +35,9 @@ import com.mtwabpin.kolahal.data.Stores
  * for a script that calls `notify` ([ScriptMeta.postsNotifications]).
  */
 object ScriptAccess {
+    /** What a plugin with a `@share` line says of it. It is no switch: you choose the plugin at each share ([PluginShare]). */
+    const val SHARE_HELP = "Gets what you share with it"
+
     const val INTERNET = "internet"
     const val HEADER = "header"
 

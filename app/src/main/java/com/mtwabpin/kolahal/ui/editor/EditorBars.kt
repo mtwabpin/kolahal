@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 18:30]
+// LAST_UPDATED: [2026-12-23 Wed 02:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
@@ -71,6 +71,7 @@ import com.mtwabpin.kolahal.Haptic
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.currentHaptics
 import com.mtwabpin.kolahal.script.PlannedRuns
+import com.mtwabpin.kolahal.script.PluginShare
 import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.Labeled
 import com.mtwabpin.kolahal.ui.closeOut
@@ -182,7 +183,7 @@ internal fun EditorTextButton(label: String, onClick: () -> Unit) {
  * The Run with dialog: a long press on the editor's run, or Run with… on a script's sheet. The user can set:
  * - the words to pass as `args`, as when the script runs as a command;
  * - an event to simulate: one of its `@on` events or `@at` times, a run it set for itself
- *   (`@uses schedule`), or none. The event gets
+ *   (`@uses schedule`), something shared with it (`@share`), or none. The event gets
  *   made-up values ([com.mtwabpin.kolahal.script.ScriptMeta.sampleEvent]); a notification comes
  *   from the first app its `@on notification` line names.
  *
@@ -200,7 +201,9 @@ internal fun RunWithDialog(
         com.mtwabpin.kolahal.script.ScriptMeta.events(code).map { it to null } +
                 com.mtwabpin.kolahal.script.ScriptMeta.at(code).map { "at" to it } +
                 // A run it sets for itself with schedule.at.
-                listOfNotNull((PlannedRuns.USES to null).takeIf { EditorLogic.setsRuns(code) })
+                listOfNotNull((PlannedRuns.USES to null).takeIf { EditorLogic.setsRuns(code) }) +
+                // Something shared with it, of each kind it takes.
+                com.mtwabpin.kolahal.script.ScriptMeta.shares(code).map { PluginShare.EVENT to it }
     }
     var chosen by remember { mutableStateOf<Pair<String, String?>?>(null) }
     val accent = if (material) MaterialTheme.colorScheme.primary else Term.prompt
@@ -271,6 +274,7 @@ internal fun RunWithDialog(
                                     Text(
                                         when {
                                             e == null -> "none"
+                                            e.first == PluginShare.EVENT -> "share ${e.second}"
                                             e.second != null -> "at ${e.second}"
                                             else -> e.first
                                         },
@@ -295,6 +299,7 @@ internal fun RunWithDialog(
                                     it.second,
                                     com.mtwabpin.kolahal.script.ScriptMeta.notificationApps(code),
                                     com.mtwabpin.kolahal.script.ScriptMeta.at(code),
+                                    share = it.second,
                                 )
                             })
                     },

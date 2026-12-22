@@ -1,4 +1,4 @@
-// Copied from mtwabpin/kolahal-scripts (1.13.0, dee11c1a076c), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
+// Copied from mtwabpin/kolahal-scripts (1.14.0, c53c3342c70e), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
 // The rules a Kolahal script (Lua or JavaScript) or shader (AGSL) is checked by, as plain functions of its
 // text: no file system, no compiler, no dependencies. It runs in Node and in a browser.
 //
@@ -23,13 +23,15 @@
 // ---- what Kolahal reads -------------------------------------------------------------------------------
 
 // As Kolahal's ScriptMeta.USES: what `@uses` may name.
-export const USES = ['notifications', 'clipboard', 'apps', 'commands', 'dnd', 'work', 'todos', 'notes', 'reminders', 'calendar', 'feeds', 'usage', 'tty', 'effects', 'termux', 'backup', 'schedule', 'files', 'wallpaper'];
+export const USES = ['notifications', 'clipboard', 'apps', 'commands', 'dnd', 'work', 'todos', 'notes', 'reminders', 'calendar', 'feeds', 'usage', 'tty', 'effects', 'termux', 'backup', 'schedule', 'files', 'wallpaper', 'add'];
 // As Kolahal's ScriptMeta.EVENTS: what `@on` may name.
 export const EVENTS = ['unlock', 'charger', 'unplug', 'wifi', 'offline', 'notification', 'boot', 'headset'];
 // As Kolahal's ScriptCheck.DIRECTIVES: every `@` line a script's header may have, in its order.
-export const DIRECTIVES = ['command', 'desc', 'usage', 'on', 'uses', 'secret', 'option', 'title', 'author', 'version', 'tags', 'every', 'at', 'notify', 'requires', 'widget', 'page', 'gives', 'icon', 'connects', 'service', 'terms', 'content'];
+export const DIRECTIVES = ['command', 'desc', 'usage', 'on', 'uses', 'secret', 'option', 'title', 'author', 'version', 'tags', 'every', 'at', 'notify', 'requires', 'widget', 'page', 'share', 'gives', 'icon', 'connects', 'service', 'terms', 'content'];
 // As Kolahal's ScriptCheck.SCREEN_REFUSES: a script with a screen of its own runs only when you start it.
-export const SCREEN_REFUSES = ['every', 'at', 'on', 'widget'];
+export const SCREEN_REFUSES = ['every', 'at', 'on', 'widget', 'share'];
+// As Kolahal's ScriptMeta.SHARES: what an @share line may take from another app's share menu.
+export const SHARES = ['text', 'link', 'image'];
 // As Kolahal's ScriptMeta.PACKAGE: an app's package name after `@on notification`.
 const PACKAGE = /^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/;
 // As Kolahal's ScriptCheck.NEEDS: calls Kolahal stops unless the script declares them with `@uses`.
@@ -53,6 +55,7 @@ export const NEEDS = [
   ['schedule', /(?<![.\w])schedule\s*\.\s*(at|list|cancel)\b/],
   ['files', /(?<![.\w])files\s*\.\s*(list|read|write|delete)\b/],
   ['wallpaper', /(?<![.\w])wallpaper\s*\.\s*set\b/],
+  ['add', /(?<![.\w])(todos|notes|reminders)\s*\.\s*add\b/],
 ];
 // As Kolahal's ScriptAccess.label: what the access switches are called.
 export const ACCESS_LABELS = {
@@ -60,7 +63,7 @@ export const ACCESS_LABELS = {
   commands: 'Run commands', dnd: 'Do Not Disturb', work: 'Work profile', todos: 'Your to-dos', notes: 'Your notes',
   reminders: 'Your reminders', calendar: 'Your calendar', feeds: 'Your feeds', usage: 'Your app usage',
   tty: 'Full screen', effects: 'Effects', termux: 'Run commands in Termux', backup: 'Your full backup',
-  schedule: 'Choose when it runs', files: 'A folder for its files', wallpaper: 'Change your wallpaper',
+  schedule: 'Choose when it runs', files: 'A folder for its files', wallpaper: 'Change your wallpaper', add: 'Add todos, notes and reminders',
 };
 // As Kolahal's WidgetKind.forScripts, in its order, and WidgetSize.
 export const WIDGET_KINDS = ['stat', 'text', 'list', 'progress', 'chart', 'countdown', 'buttons', 'toggles', 'clock', 'agenda', 'image', 'versus', 'sky',
@@ -138,7 +141,9 @@ const SECRET_NAME = /^[A-Za-z][A-Za-z0-9_]{0,39}$/;
 const HOST = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
 // As Kolahal's ScriptMeta.usesInternet: a script that names one of these may reach the internet. launcher.run
 // may search a site, and a command that termux.run runs may reach any website (Kolahal 1.10.1 counts it).
-const INTERNET = /\b(http|rss|url|image|web)\b|\b(launcher|termux)\s*(\.\s*run\b|\?\.|\[)|[=(,]\s*(launcher|termux)\b/;
+// `event.url` is the link that was shared with it: reading it sends nothing.
+const INTERNET = /\b(http|rss|image|web)\b|(?<!\bevent\??\.)\burl\b|\b(launcher|termux)\s*(\.\s*run\b|\?\.|\[)|[=(,]\s*(launcher|termux)\b/;
+const SHARE_LINE = /^\s*(--|\/\/)\s*@share\b(.*)$/gm;
 // As Kolahal's ScriptMeta.connects (0.5.36): `@connects api.example.com *.example.com`, or `*` alone for any
 // address. A host has no scheme, path or port.
 const CONNECTS_HOST = new RegExp(`^(\\*\\.)?${HOST.source.slice(1, -1)}$`);
@@ -192,6 +197,9 @@ const SINCE = {
   schedule: '1.12.0', // @uses schedule, schedule.at, schedule.list, schedule.cancel
   files: '1.13.0', // @uses files, files.list, files.read, files.write, files.delete
   wallpaper: '1.13.0', // @uses wallpaper, wallpaper.set
+  add: '1.14.0', // @uses add, todos.add, notes.add, reminders.add
+  share: '1.14.0', // @share: an older Kolahal has no such line
+  notifyActions: '1.14.0', // notify's actions: an older Kolahal shows the notification without its buttons
   db: '1.13.0', // db.query, db.exec, db.batch, db.transaction, db.size, db.export
   zip: '1.13.0', // backup.zip, backup.files, files.zip
   base64: '1.13.0', // http.base64
@@ -668,6 +676,12 @@ function editorIssues(code, lang, api) {
       if (!icon) add(i + 1, '@icon needs a name: Icons in the reference lists them');
       else if (!ICON_NAME.test(icon)) add(i + 1, `@icon ${icon} isn't an icon name: Icons in the reference lists them`);
     }
+    if (name === 'share') {
+      const words = usesNames(rest);
+      if (!words.length) add(i + 1, `@share needs what it takes: ${SHARES.join(', ')}`);
+      const bad = words.find((w) => !SHARES.includes(w));
+      if (bad !== undefined) add(i + 1, `@share ${bad} isn't valid: ${SHARES.join(', ')}`);
+    }
     if (name === 'gives') {
       const bad = usesNames(rest).find((g) => !GIVES_NAME.test(g));
       if (bad) add(i + 1, `@gives ${bad} isn't a name: small letters, digits, - and _, at most 20`);
@@ -1039,6 +1053,10 @@ function libraryIssues(name, code, lang) {
   if (uses.includes('schedule')) needs(lineOf(code, 'uses'), 'It uses schedule', SINCE.schedule);
   if (uses.includes('files')) needs(lineOf(code, 'uses'), 'It uses files', SINCE.files);
   if (uses.includes('wallpaper')) needs(lineOf(code, 'uses'), 'It uses wallpaper', SINCE.wallpaper);
+  if (uses.includes('add')) needs(lineOf(code, 'uses'), 'It uses add', SINCE.add);
+  if (has(code, 'share')) needs(lineOf(code, 'share'), 'It has an @share line', SINCE.share);
+  const buttons = callArguments(body, /(?<![.:\w])notify\s*\(/g).find(({ text }) => givesField('actions').test(text));
+  if (buttons) needs(lineAt(body, buttons.index), 'Its notification has buttons', SINCE.notifyActions);
   if (uses.includes('effects') || has(code, 'gives')) {
     needs(lineOf(code, uses.includes('effects') ? 'uses' : 'gives'), 'It uses effects or @gives', SINCE.screen);
   }
@@ -1228,7 +1246,8 @@ export function scriptHeader(code) {
     at,
     notify: has(code, 'notify'),
     uses,
-    internet: INTERNET.test(code),
+    // The word image on an @share line isn't a picture it fetches.
+    internet: INTERNET.test(code.replace(SHARE_LINE, '')),
     connects: connectsOf(code),
     service: value(code, 'service'),
     terms: value(code, 'terms'),

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-21 Sat 14:05]
+// LAST_UPDATED: [2026-12-23 Wed 02:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.notify
 
@@ -122,14 +122,17 @@ object Notifier {
      *   nothing, so callers should pass checked links.
      * - Pass [id] to replace an earlier notification with the same tag and id (for example, one per
      *   feed). By default, each different title and body gets its own notification.
+     * - [buttons] show under it, for the notification of [plugin] ([NotificationActions]).
      */
-    fun post(
+    internal fun post(
         context: Context,
         tag: String,
         title: String,
         body: String,
         url: String?,
-        id: Int? = null
+        id: Int? = null,
+        plugin: NotificationActions.Plugin? = null,
+        buttons: List<NotificationActions.Button> = emptyList(),
     ): Boolean =
         runCatching {
             if (!canPost(context)) return false
@@ -162,6 +165,7 @@ object Notifier {
                 .setSubText(tag)
                 .setContentIntent(pi)
                 .setAutoCancel(true)
+                .apply { if (plugin != null) NotificationActions.add(context, this, plugin, notifId, buttons) }
                 .build()
             @Suppress("MissingPermission")
             NotificationManagerCompat.from(context).notify(tag, notifId, notification)

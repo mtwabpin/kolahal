@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 23:45]
+// LAST_UPDATED: [2026-12-23 Wed 02:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -19,6 +19,7 @@ import com.mtwabpin.kolahal.script.ScriptOptions
 import com.mtwabpin.kolahal.script.ScriptScheduler
 import com.mtwabpin.kolahal.script.SecretStore
 import com.mtwabpin.kolahal.script.ServiceNotice
+import com.mtwabpin.kolahal.script.ShareTargets
 import com.mtwabpin.kolahal.shader.ShaderParams
 import com.mtwabpin.kolahal.shader.ShaderValues
 import com.mtwabpin.kolahal.widgets.PlacedIds
@@ -132,7 +133,7 @@ class ScriptRepository private constructor(private val context: Context) {
             put("changed_at", System.currentTimeMillis())
             serviceSeen?.let { put("service_seen", it) }
         })
-        version.incrementAndGet()
+        changed()
         return byName(name)!!
     }
 
@@ -282,7 +283,7 @@ class ScriptRepository private constructor(private val context: Context) {
             }
             s
         }
-        if (wrote) version.incrementAndGet()
+        if (wrote) changed()
         return read
     }
 
@@ -494,7 +495,7 @@ class ScriptRepository private constructor(private val context: Context) {
             wrote = true
             now.copy(access = access)
         }
-        if (wrote) version.incrementAndGet()
+        if (wrote) changed()
         return script
     }
 
@@ -528,7 +529,7 @@ class ScriptRepository private constructor(private val context: Context) {
             )
             wrote = changes.isNotEmpty()
         }
-        if (wrote) version.incrementAndGet()
+        if (wrote) changed()
     }
 
     /** Sets a script's daily times. One with a screen of its own has none. */
@@ -616,7 +617,7 @@ class ScriptRepository private constructor(private val context: Context) {
             )
         }
         forgetOrigin(s.name)
-        version.incrementAndGet()
+        changed()
         // Its placed widgets follow the name. The list of placed widgets belongs to the main process.
         runCatching { widgetsPage?.renameScript(s.name, to) }
         // So do the shaders' parameters that follow its values.
@@ -706,7 +707,13 @@ class ScriptRepository private constructor(private val context: Context) {
         PluginFolders.clear(context, id)
         PluginWallpaper.forget(context, id)
         PluginDb.delete(context, id)
+        changed()
+    }
+
+    /** After every write: the caches reload, and the share menus of other apps have what the plugins take now. */
+    private fun changed() {
         version.incrementAndGet()
+        ShareTargets.sync(context)
     }
 
     private fun update(id: Long, block: ContentValues.() -> Unit) {
@@ -716,7 +723,7 @@ class ScriptRepository private constructor(private val context: Context) {
             "id = ?",
             arrayOf(id.toString())
         )
-        version.incrementAndGet()
+        changed()
     }
 
     private fun query(where: String?, args: Array<String>?): List<Script> {

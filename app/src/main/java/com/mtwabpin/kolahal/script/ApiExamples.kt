@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 02:29]
+// LAST_UPDATED: [2026-12-23 Wed 02:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -158,7 +158,10 @@ object ApiExamples {
             local posted = notify(
               "Bins",
               "Glass goes out tonight",
-              { url = "https://example.com/bins" }
+              {
+                url = "https://example.com/bins",
+                actions = { { label = "Done", args = "done" } },
+              }
             )
             if not posted then
               log("Bins", "Glass goes out tonight")
@@ -169,7 +172,10 @@ object ApiExamples {
             const posted = notify(
               "Bins",
               "Glass goes out tonight",
-              { url: "https://example.com/bins" },
+              {
+                url: "https://example.com/bins",
+                actions: [{ label: "Done", args: "done" }],
+              },
             );
             if (!posted) {
               log("Bins", "Glass goes out tonight");
