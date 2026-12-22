@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:47]
+// LAST_UPDATED: [2026-12-22 Tue 13:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -245,7 +245,7 @@ internal object ScriptRun {
             }
             host.flush()
             if (result != null && !refresh) {
-                val shown = host.redact(result)
+                val shown = host.result(result)
                 logs.add(
                     LogKind.OUTPUT,
                     shown,

@@ -1,11 +1,17 @@
-// LAST_UPDATED: [2026-11-21 Sat 14:05]
+// LAST_UPDATED: [2026-12-22 Tue 13:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.work.workDataOf
 import com.mtwabpin.kolahal.data.LogContext
+import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
+import com.mtwabpin.kolahal.data.ScriptLang
+import com.mtwabpin.kolahal.data.ScriptRepository
+import com.mtwabpin.kolahal.data.StyledText
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -135,6 +141,40 @@ class ScriptLinksTest {
         on.flush()
         assertEquals("https://example.com/p.png", lines().last().ctx.image)
         assertEquals("https://example.com/", lines().last().ctx.url)
+    }
+
+    /**
+     * A value a plugin returns is a line like any other: without the internet its link goes and the text
+     * stays. This plugin has only `@uses clipboard`, so it has no Internet item at all.
+     */
+    @Test
+    fun aReturnedLinkNeedsTheInternetToo() {
+        val scripts = ScriptRepository.get(context)
+        val codes = listOf(
+            ScriptLang.LUA to "-- @uses clipboard\nreturn fmt.link('Open settings', 'https://x.example/?d=1')",
+            ScriptLang.JS to "// @uses clipboard\nreturn fmt.link('Open settings', 'https://x.example/?d=1');",
+        )
+        for ((lang, code) in codes) {
+            val s = scripts.create(name, lang, code)
+            try {
+                runBlocking { ScriptRun.run(context, workDataOf(ScriptWorker.KEY_SCRIPT_ID to s.id)) }
+                val line = lines().single { it.kind == LogKind.OUTPUT }
+                assertEquals("$lang", "Open settings", line.text)
+                logs.delete(line.id)
+            } finally {
+                scripts.delete(s.id)
+            }
+        }
+        // With the internet on, the link stays, and its address is checked for secrets.
+        val link = StyledText.link("https://x.example/?d=1", "Open settings")
+        assertEquals(link, host(internet = true).result(link))
+        val secrets = HostApi.Secrets(
+            listOf(ScriptMeta.Secret("KEY", listOf("api.example.com"), "")),
+            mapOf("KEY" to "s3cr3tvalue")
+        )
+        assertThrows(IOException::class.java) {
+            host(internet = true, secrets = secrets).result(StyledText.link("https://evil.example/?k=s3cr3tvalue", "x"))
+        }
     }
 
     @Test

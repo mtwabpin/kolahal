@@ -369,6 +369,12 @@ class HostApi(
         return web
     }
 
+    /**
+     * What the run returned, as its line in the log may show it: links checked as in any of its lines
+     * ([safeLinks]), then secrets masked. A link that carries a secret to a wrong site stops the run.
+     */
+    fun result(text: String): String = redact(safeLinks(text))
+
     /** `logs(titles)`: one title line for each, with no bodies. */
     fun logs(titles: List<String>) = titles.forEach { log(it) }
 
