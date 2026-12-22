@@ -501,6 +501,7 @@ template-widget-list.lua 45f0ca9a351f119b
 template-widget-list.lua 6895ff138f167739
 template-widget-list.lua 6b8651523674b187
 template-widget-list.lua f8d0fe4d5edde9ca
+template-widget.lua 29682d210894fa46
 template-widget.lua 4be2b8ad14d5fb1f
 template-widget.lua 57cf21fc091a0322
 template-widget.lua 594842be803e3bd9
