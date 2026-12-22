@@ -144,14 +144,15 @@ half4 main(float2 xy) {
                     float r1 = hash(id);
                     float r2 = hash(id + 29.3);
                     float2 mid = float2((c.x + r1) * 10.0 - 3.7 * n, (c.y + r2) * 8.0 - 2.3 * n);
+                    // Too far from the pixel to reach it, as most are: nothing more to work out.
+                    float2 off = float2(at.x - mid.x, up - mid.y);
+                    if (dot(off, off) > 16.0) continue;
                     float deep = depthAt(mid.x);
                     float r3 = hash(id + 57.9);
                     // In the drift where it is deep enough, thinning out toward its top; above it, now and then a lone one.
                     bool lying = mid.y < deep * (0.55 + 0.55 * r3);
                     bool alone = r3 > 0.975 && mid.y < deep + 14.0;
                     if (!lying && !alone) continue;
-                    float2 off = float2(at.x - mid.x, up - mid.y);
-                    if (dot(off, off) > 16.0) continue;
 
                     float r4 = hash(id + 83.1);
                     float turn = 6.2832 * r4;
