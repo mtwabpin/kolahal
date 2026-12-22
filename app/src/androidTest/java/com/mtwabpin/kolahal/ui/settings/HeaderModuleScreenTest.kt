@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-01 Tue 22:35]
+// LAST_UPDATED: [2026-12-22 Tue 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -26,6 +26,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -158,6 +159,24 @@ class HeaderModuleScreenTest {
         click("tap default")
         compose.onNodeWithTag("field header.memory.tap").assertDoesNotExist()
         compose.runOnIdle { assertEquals("", config[Keys.HEADER_TAPS.getValue("memory")]) }
+    }
+
+    /** A saved command emptied to type another keeps its field; Default still closes it. */
+    @Test
+    fun anEmptiedCommandKeepsItsField() {
+        val tap = Keys.HEADER_TAPS.getValue("memory")
+        config.set(tap, "settings")
+        show("memory")
+        val field = compose.onNodeWithTag("field header.memory.tap")
+        field.performScrollTo().performTextClearance()
+        compose.waitForIdle()
+        compose.runOnIdle { assertEquals("", config[tap]) }
+        field.assertExists()
+        field.performTextInput("todo")
+        compose.runOnIdle { assertEquals("todo", config[tap]) }
+        click("tap default")
+        field.assertDoesNotExist()
+        compose.runOnIdle { assertEquals("", config[tap]) }
     }
 
     /** With Seconds on, the header's time shows seconds and ticks each second. */

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:36]
+// LAST_UPDATED: [2026-12-22 Tue 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -252,7 +252,8 @@ internal fun HeaderModuleScreen(vm: TerminalViewModel) {
     // A monitor module reads its figure while the page is started, so the preview shows it live.
     HeaderMonitor.Hold(remember(module) { HeaderFigures.kinds(listOf(module)) })
     val inputs = rememberRowPreviewInputs(vm)
-    // Chosen A command, before one is typed: the field shows, and the tap stays its own until then.
+    // A command is chosen or was set on this visit: its field shows, also while it is empty. The tap stays the
+    // module's own until a command is typed.
     var commandPicked by remember { mutableStateOf(false) }
     val rows = remember(module) { HeaderModuleWords.rows(module) }
 
@@ -406,7 +407,8 @@ private fun OptionRow(
 
 /**
  * A tap runs: Default (what the module opens itself) or A command, one tap each. The command's field shows
- * once A command is chosen ([commandPicked]), or while one is set. Default takes the command away.
+ * once A command is chosen ([commandPicked]), or while one is set, and stays when its text is emptied to
+ * type another. Default takes the command away.
  */
 @Composable
 private fun TapRow(
@@ -421,6 +423,8 @@ private fun TapRow(
 ) {
     val config = vm.config
     val set = remember(version) { config[key].isNotEmpty() }
+    // A command that is set counts as chosen, so the field stays while its text is empty.
+    LaunchedEffect(set) { if (set) onCommandPicked(true) }
     val command = commandPicked || set
     val focus = remember { FocusRequester() }
     // Chosen just now: the field takes the keyboard, ready for the command.
