@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:45]
+// LAST_UPDATED: [2026-12-22 Tue 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -126,8 +126,8 @@ class ScriptBoundsTest {
     }
 
     /**
-     * Nor to a `@command` script that goes online, or shows a picture from the web: it runs with its
-     * own switches, so it could send them on.
+     * Nor to a `@command` script that goes online, shows a picture from the web, or runs commands in
+     * Termux: it runs with its own switches, so it could send them on.
      */
     @Test
     fun wordsDontGoOutThroughAnotherScript() {
@@ -142,6 +142,12 @@ class ScriptBoundsTest {
             "bounds-picture",
             ScriptLang.LUA,
             "-- @command\nlog('x', { image = 'https://example.com/' .. argline })"
+        )
+        // A command line in Termux reaches any site.
+        val termux = scripts.create(
+            "bounds-termux",
+            ScriptLang.LUA,
+            "-- @command\n-- @uses termux\ntermux.run(argline)"
         )
         val off = HostApi(
             context, "bounds", scriptId = null, notifyEnabled = false, interactive = true,
@@ -159,10 +165,12 @@ class ScriptBoundsTest {
             assertTrue(off.runCommand("bounds-online"))
             assertTrue(off.runCommand("bounds-local my clipboard"))
             assertTrue(!off.runCommand("bounds-picture my clipboard"))
+            assertTrue(!off.runCommand("bounds-termux my clipboard"))
         } finally {
             scripts.delete(online.id)
             scripts.delete(local.id)
             scripts.delete(picture.id)
+            scripts.delete(termux.id)
         }
     }
 

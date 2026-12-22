@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:44]
+// LAST_UPDATED: [2026-12-22 Tue 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -1338,9 +1338,12 @@ class HostApi(
                 return false
             }
             // A `@command` script runs with its own switches, so it could pass them on itself: with a
-            // request, or with a picture that home fetches for its line or widget.
+            // request, with a picture that home fetches for its line or widget, or in a command line it
+            // runs in Termux, which reaches any site.
             val other = ScriptRepository.get(context).byName(verb)
-            if (other != null && ScriptMeta.isCommand(other.code) && ScriptMeta.makesRequests(other.code)) {
+            if (other != null && ScriptMeta.isCommand(other.code) &&
+                (ScriptMeta.makesRequests(other.code) || TERMUX in ScriptMeta.parse(other.code).uses)
+            ) {
                 logError("launcher.run refused '$verb'\nIt goes online\nThis plugin has no internet access")
                 return false
             }

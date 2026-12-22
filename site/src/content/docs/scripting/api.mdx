@@ -1100,8 +1100,8 @@ You switch these on and off for each plugin
 ([switching access off](/scripting/overview/#switching-access-off)). When one is off, the plugin
 can do something else instead.
 
-- A plugin has `"internet"` only if its code uses `http`, `rss`, `url`, `image`, `launcher.run` or
-  `web.open`.
+- A plugin has `"internet"` only if its code uses `http`, `rss`, `url`, `image`, `launcher.run`,
+  `termux.run` or `web.open`.
 - `"header"` means you pinned the plugin, so its status line shows at the top of home. A plugin has
   it only if it calls `status`.
 - `"widget"` means you placed the plugin's [widget](#widgets) on the widgets page. A plugin has it
@@ -5190,8 +5190,8 @@ Runs a terminal command as if you typed it. This includes another plugin's comma
   you. For these, it logs an error and returns `false`.
 - The same applies when the plugin has no internet access, to:
   - `search`, `yt`, `wiki`, `maps` and `play` with search words,
-  - another `@command` plugin that goes online or shows a picture from the web (`http`, `rss`,
-    `image`) when it gets words.
+  - another `@command` plugin that goes online, shows a picture from the web or runs commands in Termux
+    (`http`, `rss`, `image`, `@uses termux`) when it gets words.
 
   These send the words to a site.
 - A run sends at most 10 commands. A plugin started this way by another plugin can't send any.
