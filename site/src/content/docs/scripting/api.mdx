@@ -52,7 +52,7 @@ import wPage from '../../../assets/widgets/bold-kind-countdown-page-2x1.png';
 
 Both languages have the same API.
 
-- In JavaScript, the network calls (`http.*`, `rss.fetch`, `rss.fresh`) and `sleep` return
+- In JavaScript, the network calls (`http.*`, `rss.fetch`, `rss.fresh`), `termux.run` and `sleep` return
   promises, so you `await` them.
 - Everything else is synchronous in both languages.
 - In Lua, calls simply block. This is fine, because plugins never run on the UI thread.
