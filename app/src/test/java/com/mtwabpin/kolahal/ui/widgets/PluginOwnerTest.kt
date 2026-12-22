@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:59]
+// LAST_UPDATED: [2026-12-22 Tue 13:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -66,6 +66,27 @@ class PluginOwnerTest {
         // For every title of one of Kolahal's own screens, the line is never empty.
         for (screen in listOf("Settings", "Plugins", "Widgets", "Reminders"))
             assertEquals(screen, "plugin", PluginOwner.subtitle(screen, screen, null, "plugin"))
+    }
+
+    /**
+     * A title that only nearly is one of Kolahal's still passes for one: with "Kolahal" in it, with
+     * characters that don't show, or in other letters that read the same. So does the plugin's title
+     * on a page titled otherwise.
+     */
+    @Test
+    fun aTitleThatReadsAsKolahalsNamesTheFile() {
+        val titles = listOf(
+            "Kolahal settings", "Kolahal", "Kola\u200Bhal keys", "Settings\u200B", "Set\u00ADtings", "\u3164Settings",
+            "Set tings", "Settings.", "Séttings", "\uFF33\uFF45\uFF54\uFF54\uFF49\uFF4E\uFF47\uFF53", "2FA-codes",
+        )
+        for (title in titles) {
+            assertEquals(title, "fake", PluginOwner.subtitle(title, title, null, "fake"))
+            assertEquals(title, "fake", PluginOwner.formLine(title, title, "fake"))
+            assertEquals(title, "fake · Keys", PluginOwner.subtitle(title, "Enter your key", "Keys", "fake"))
+        }
+        // Another title with one of those words in it is a plugin's own.
+        assertNull(PluginOwner.subtitle("Weather settings", "Weather settings", null, "weather"))
+        assertNull(PluginOwner.subtitle("⛅", "⛅", null, "weather"))
     }
 
     /**

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:59]
+// LAST_UPDATED: [2026-12-22 Tue 13:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -117,6 +117,7 @@ import com.mtwabpin.kolahal.widgets.WidgetSize
 import com.mtwabpin.kolahal.widgets.WidgetSizes
 import com.mtwabpin.kolahal.widgets.WidgetSpec
 import com.mtwabpin.kolahal.widgets.WidgetTap
+import java.text.Normalizer
 import java.time.ZoneId
 
 /** The test tag of a plugin page's card [index], from 0. */
@@ -159,9 +160,8 @@ internal object PageSaid {
  * A plugin's page ([Screen.PLUGIN_PAGE][com.mtwabpin.kolahal.terminal.Screen.PLUGIN_PAGE]), in the
  * pages' window: what `page.show` gave ([com.mtwabpin.kolahal.widgets.PluginPage]).
  * - The top bar has Back, the page's title and, under it, the plugin's title, before the page's
- *   subtitle ([PluginOwner.subtitle]); a page titled as its plugin's title has the plugin's file name
- *   there, which the plugin can't make one of Kolahal's, and one that reads as that name too, without
- *   a subtitle, has no line there until it is old. While the first run loads, the title is the plugin's. The bar folds as the cards scroll, and starts folded in a window under
+ *   subtitle ([PluginOwner.subtitle]); a plugin whose title reads as Kolahal's is named by its file
+ *   there, and a page titled as its plugin, without a subtitle, has no line there until it is old. While the first run loads, the title is the plugin's. The bar folds as the cards scroll, and starts folded in a window under
  *   [SHORT_WINDOW] high (a phone on its side). Open, its subtitle line may take two lines ([PageSubtitle]).
  * - The column of cards and the row of buttons are [PAGE_WIDTH] wide at most, in the middle of a
  *   wider window.
@@ -869,8 +869,8 @@ internal object PluginOwner {
      * The line under a page's [title]: the [plugin]'s title, a middle dot and the page's [subtitle]
      * ("Habit streak · December 2026"). The plugin's title alone when there is no subtitle, or the
      * subtitle is the plugin's title; the subtitle alone when the page's title already is the
-     * plugin's, unless that title passes for one of Kolahal's screens: then the plugin is named by
-     * its [name] ([owner]). Null when the page's title says whose it is and there is no other
+     * plugin's. A plugin whose title passes for one of Kolahal's screens is named by its [name]
+     * instead ([owner]). Null when the page's title says whose it is and there is no other
      * subtitle: the title says it all.
      */
     fun subtitle(plugin: String, title: String, subtitle: String?, name: String): String? {
@@ -892,21 +892,37 @@ internal object PluginOwner {
     /**
      * Who to name under [title]: the [plugin]'s title when the title is another, and none when the
      * title is the plugin's: the title says whose it is. A plugin writes its `@title` itself, so one
-     * titled as one of Kolahal's own screens ("Settings", [passesForKolahal]) is named by its file
+     * titled as Kolahal or one of its screens ("Settings", [passesForKolahal]) is named by its file
      * [name] instead, which can't be a built-in command's. Null too when the title reads as the name.
      */
     private fun owner(plugin: String, title: String, name: String): String? = when {
+        passesForKolahal(plugin) -> name.takeUnless { same(title, it) }
         !same(title, plugin) -> plugin
-        passesForKolahal(title) -> name.takeUnless { same(title, it) }
         else -> null
     }
 
-    /** Whether [title] reads as one of Kolahal's own screens: a `gui` screen's name, or a window's title. */
-    private fun passesForKolahal(title: String) =
-        GuiScreens.ALL.any { e -> e.names.any { same(it, title) } } || KOLAHAL_TITLES.any { same(it, title) }
+    /**
+     * Whether [title] reads as Kolahal's own: a `gui` screen's name, a window's title, or anything
+     * with "Kolahal" in it. Only its letters and digits count ([read]), so "Settings" with a space of
+     * no width in it, or an accent, still reads as "Settings".
+     */
+    private fun passesForKolahal(title: String): Boolean {
+        val said = read(title)
+        return "kolahal" in said || said in KOLAHAL_READS
+    }
+
+    /** What a person reads in [title]: its letters and digits alone, small, without accents, and fancy letters as plain ones. */
+    private fun read(title: String): String =
+        Normalizer.normalize(title, Normalizer.Form.NFKD).filter { it.isLetterOrDigit() && it !in BLANK_LETTERS }.lowercase()
+
+    /** Letters to Unicode that show as nothing: the Korean fillers. */
+    private const val BLANK_LETTERS = "\u115F\u1160"
 
     /** The titles of Kolahal's windows and pages that no `gui` screen's name says. */
-    private val KOLAHAL_TITLES = listOf("Kolahal", "2FA codes", "Arrange widgets", "Assistant", "Apps")
+    private val KOLAHAL_TITLES = listOf("2FA codes", "Arrange widgets", "Assistant", "Apps")
+
+    /** Every title of Kolahal's own, as [read] gives it. */
+    private val KOLAHAL_READS: Set<String> = (GuiScreens.ALL.flatMap { it.names } + KOLAHAL_TITLES).map(::read).toSet()
 
     /** Two names that read the same: with other spaces around them, or other capitals. */
     private fun same(a: String, b: String) = a.trim().equals(b.trim(), ignoreCase = true)
