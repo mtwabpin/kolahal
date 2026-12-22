@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 16:11]
+// LAST_UPDATED: [2026-12-22 Tue 18:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -7,6 +7,7 @@ import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
+import com.mtwabpin.kolahal.script.PlannedRuns
 import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptLibrary
 import com.mtwabpin.kolahal.script.ScriptMeta
@@ -64,6 +65,8 @@ internal class ScriptChanges(private val context: Context) {
     fun access(s: Script, item: String, on: Boolean) {
         scripts.setAccess(s.id, item, on)
         if (item == ScriptAccess.HEADER) logs.onStatusChanged()
+        // The runs it set for itself go with the switch.
+        if (item == PlannedRuns.USES) sync(s)
         // A card that a switch stopped is filled again at once.
         if (on) ScriptActions.accessAllowed(context, s.name)
     }

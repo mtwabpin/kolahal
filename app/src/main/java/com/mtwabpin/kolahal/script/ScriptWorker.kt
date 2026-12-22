@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 16:44]
+// LAST_UPDATED: [2026-12-22 Tue 18:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -151,6 +151,8 @@ internal object ScriptRun {
             (!script.grants.allows(on) || (on == "notification" && (!script.grants.allows("notifications") ||
                     !ScriptMeta.runsFor(ScriptMeta.parse(script.code).notificationApps, event?.get("pkg") as? String))))
         ) return true
+        // The same for a run the script set for itself: it may have waited in the queue for a network.
+        if (script != null && on == PlannedRuns.USES && !interactive && !PlannedRuns.may(script)) return true
         // A pinned status line's refresh runs every few seconds while home shows it, and a widget's run
         // whenever its card is old. So what stays the same isn't reported again: an error shows once until
         // a run works, and a returned result isn't logged.

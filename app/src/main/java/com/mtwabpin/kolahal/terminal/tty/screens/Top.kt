@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:04]
+// LAST_UPDATED: [2026-12-22 Tue 18:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.tty.screens
 
@@ -50,7 +50,8 @@ data class TopData(
 /**
  * A script as `top` lists it: when it last ran ([lastRun], ms since 1970, null for never) and how
  * ([result], the status the script's card keeps), and its timers: every [intervalMin] minutes
- * (0 for none) and each daily time in [atTimes] ("HH:mm"). A switched-off script has no next run.
+ * (0 for none) and each daily time in [atTimes] ("HH:mm"). [planned] is the next run it set for
+ * itself (ms since 1970, null for none). A switched-off script has no next run.
  */
 data class TopScript(
     val name: String,
@@ -59,6 +60,7 @@ data class TopScript(
     val result: String? = null,
     val intervalMin: Int = 0,
     val atTimes: List<String> = emptyList(),
+    val planned: Long? = null,
 )
 
 /**
@@ -356,8 +358,9 @@ class TopScreen : TtyScreen {
         }
 
         /**
-         * When [s] next runs by itself after [now]: its next daily time, or about one interval after
-         * its last run, whichever comes first. Null when it is switched off or has no timer.
+         * When [s] next runs by itself after [now]: its next daily time, about one interval after its
+         * last run, or the next run it set for itself, whichever comes first. Null when it is switched
+         * off or has none of them.
          */
         fun nextRun(s: TopScript, now: Long, zone: ZoneId): Long? {
             if (!s.enabled) return null
@@ -369,7 +372,7 @@ class TopScreen : TtyScreen {
                 next.toInstant().toEpochMilli()
             }.minOrNull()
             val every = if (s.intervalMin > 0) maxOf(now, (s.lastRun ?: now) + s.intervalMin * 60_000L) else null
-            return listOfNotNull(daily, every).minOrNull()
+            return listOfNotNull(daily, every, s.planned?.let { maxOf(now, it) }).minOrNull()
         }
 
         /** A run's result in a word: ok, error, stopped or timeout; "-" for a script that never ran. */

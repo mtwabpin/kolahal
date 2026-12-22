@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:21]
+// LAST_UPDATED: [2026-12-22 Tue 18:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -137,14 +137,8 @@ internal class Fmt(
      * [value], a number of seconds, in milliseconds. A number past [MAX_SECONDS] either way is an
      * error: it is most likely milliseconds (`Date.now()`), and a time that far off has no day.
      */
-    private fun millis(call: String, value: Any?, what: String): Long {
-        val seconds = number(call, value, what)
-        if (seconds.isNaN()) throw IllegalArgumentException("$call: $what must be a number, not NaN")
-        if (!(abs(seconds) < MAX_SECONDS)) throw IllegalArgumentException(
-            "$call: $what must be in seconds, not milliseconds\nDivide Date.now() by 1000"
-        )
-        return (seconds * 1000).toLong()
-    }
+    private fun millis(call: String, value: Any?, what: String): Long =
+        Companion.millis(call, number(call, value, what), what)
 
     private fun role(call: String, value: Any?): StyledText.ColorRole =
         color(call, value as? String, shown = text(value))
@@ -188,6 +182,15 @@ internal class Fmt(
          * milliseconds is more than ten times as much.
          */
         const val MAX_SECONDS = 100_000_000_000.0
+
+        /** [seconds] in milliseconds, for [call]. NaN, and a number past [MAX_SECONDS] either way, are errors. */
+        fun millis(call: String, seconds: Double, what: String): Long {
+            if (seconds.isNaN()) throw IllegalArgumentException("$call: $what must be a number, not NaN")
+            if (!(abs(seconds) < MAX_SECONDS)) throw IllegalArgumentException(
+                "$call: $what must be in seconds, not milliseconds\nDivide Date.now() by 1000"
+            )
+            return (seconds * 1000).toLong()
+        }
 
         /**
          * The color with the role [name], for [call] (`fmt.color`, `fmt.tag`, …). If there is no such

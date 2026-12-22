@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:46]
+// LAST_UPDATED: [2026-12-22 Tue 18:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -58,6 +58,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.data.Config
+import com.mtwabpin.kolahal.data.Keys
+import com.mtwabpin.kolahal.data.TimeFormats
 import com.mtwabpin.kolahal.data.shortTime
 import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptLibrary
@@ -68,6 +70,7 @@ import com.mtwabpin.kolahal.ui.home.scriptColor
 import com.mtwabpin.kolahal.ui.relative
 import com.mtwabpin.kolahal.ui.turned
 import com.mtwabpin.kolahal.ui.theme.Term
+import java.time.ZoneId
 
 /*
  * Card measures. Everything lines up on three edges:
@@ -100,6 +103,8 @@ internal fun ScriptCard(
     line: String?,
     /** Declared secrets with no value yet. */
     missingKeys: List<String>,
+    /** When the next run it set for itself is, in milliseconds. Null for none. */
+    planned: Long?,
     expanded: Boolean,
     /** How a library or shared copy compares with its source. Null for a script the user wrote. */
     copy: ScriptCopy?,
@@ -134,7 +139,8 @@ internal fun ScriptCard(
         scheduleParts(
             s,
             info.isCommand,
-            info.events.filter { info.grants.allows(it) }).forEach { part(it) }
+            info.events.filter { info.grants.allows(it) },
+            manual = planned == null).forEach { part(it) }
         if (ttyOnly) part(TTY_ONLY)
         // Open, the card has a line for a failure and a missing key: say them only there.
         if (!(failed && expanded)) {
@@ -283,6 +289,7 @@ internal fun ScriptCard(
                 info,
                 line,
                 missingKeys,
+                planned,
                 copy,
                 onAccess,
                 onNotify,
@@ -360,6 +367,7 @@ private fun ScriptDetails(
     info: ScriptInfo,
     line: String?,
     missingKeys: List<String>,
+    planned: Long?,
     copy: ScriptCopy?,
     onAccess: (String, Boolean) -> Unit,
     onNotify: (Boolean) -> Unit,
@@ -450,10 +458,14 @@ private fun ScriptDetails(
             s,
             isCommand = false,
             events = emptyList(),
-            manual = events.isEmpty() && !info.isCommand
+            manual = events.isEmpty() && !info.isCommand && planned == null
         )
-        val next = nextRun(s)?.let { (at, exact) ->
-            val time = Config.get(LocalContext.current).shortTime(at)
+        val next = nextRun(s, planned)?.let { (at, exact) ->
+            val config = Config.get(LocalContext.current)
+            val now = System.currentTimeMillis()
+            // A day or more ahead, the clock alone would read as today's.
+            val time = if (at - now < DateUtils.DAY_IN_MILLIS) config.shortTime(at)
+            else TimeFormats.whenLabel(at, now, ZoneId.systemDefault(), config[Keys.CLOCK_24H])
             if (exact) "Next $time" else "Next about $time"
         }
         // A failed run is said in its own line above.
@@ -780,4 +792,5 @@ internal val PILL_ICONS = mapOf(
     "effects" to R.drawable.ic_palette,
     "termux" to R.drawable.ic_code,
     "backup" to R.drawable.ic_download,
+    "schedule" to R.drawable.ic_timer,
 )

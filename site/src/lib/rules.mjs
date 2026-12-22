@@ -1,4 +1,4 @@
-// Copied from mtwabpin/kolahal-scripts (1.12.0, 94273b5a1a05), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
+// Copied from mtwabpin/kolahal-scripts (1.12.0, 12d0be07c93f), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
 // The rules a Kolahal script (Lua or JavaScript) or shader (AGSL) is checked by, as plain functions of its
 // text: no file system, no compiler, no dependencies. It runs in Node and in a browser.
 //
@@ -23,7 +23,7 @@
 // ---- what Kolahal reads -------------------------------------------------------------------------------
 
 // As Kolahal's ScriptMeta.USES: what `@uses` may name.
-export const USES = ['notifications', 'clipboard', 'apps', 'commands', 'dnd', 'work', 'todos', 'notes', 'reminders', 'calendar', 'feeds', 'usage', 'tty', 'effects', 'termux', 'backup'];
+export const USES = ['notifications', 'clipboard', 'apps', 'commands', 'dnd', 'work', 'todos', 'notes', 'reminders', 'calendar', 'feeds', 'usage', 'tty', 'effects', 'termux', 'backup', 'schedule'];
 // As Kolahal's ScriptMeta.EVENTS: what `@on` may name.
 export const EVENTS = ['unlock', 'charger', 'unplug', 'wifi', 'offline', 'notification', 'boot', 'headset'];
 // As Kolahal's ScriptCheck.DIRECTIVES: every `@` line a script's header may have, in its order.
@@ -50,6 +50,7 @@ export const NEEDS = [
   ['effects', /(?<![.\w])shader\s*\.\s*play\b/],
   ['termux', /(?<![.\w])termux\s*\.\s*run\b/],
   ['backup', /(?<![.\w])backup\s*\.\s*text\b/],
+  ['schedule', /(?<![.\w])schedule\s*\.\s*(at|list|cancel)\b/],
 ];
 // As Kolahal's ScriptAccess.label: what the access switches are called.
 export const ACCESS_LABELS = {
@@ -57,6 +58,7 @@ export const ACCESS_LABELS = {
   commands: 'Run commands', dnd: 'Do Not Disturb', work: 'Work profile', todos: 'Your to-dos', notes: 'Your notes',
   reminders: 'Your reminders', calendar: 'Your calendar', feeds: 'Your feeds', usage: 'Your app usage',
   tty: 'Full screen', effects: 'Effects', termux: 'Run commands in Termux', backup: 'Your full backup',
+  schedule: 'Choose when it runs',
 };
 // As Kolahal's WidgetKind.forScripts, in its order, and WidgetSize.
 export const WIDGET_KINDS = ['stat', 'text', 'list', 'progress', 'chart', 'countdown', 'buttons', 'toggles', 'clock', 'agenda', 'image', 'versus', 'sky',
@@ -185,6 +187,7 @@ const SINCE = {
   pages: '0.5.38', // page.show, page.log, fmt's time words, a tap's page "plugin", CHART_FIELDS_PAGES, LIST_FIELDS_PAGES
   listEmptyDetail: '1.11.0', // a list's emptyDetail, LIST_FIELDS_EMPTY_DETAIL: an older Kolahal refuses the field
   backup: '1.12.0', // @uses backup, backup.text
+  schedule: '1.12.0', // @uses schedule, schedule.at, schedule.list, schedule.cancel
   requestAuth: '1.12.0', // http.request's auth: an older Kolahal sends the request without it
   widgetKinds: '1.12.0', // the widget kinds of KINDS_NEW, and a countdown's since
 };
@@ -975,6 +978,7 @@ function libraryIssues(name, code, lang) {
   if (uses.includes('tty')) needs(lineOf(code, 'uses'), 'It uses tty', SINCE.tty);
   if (uses.includes('termux')) needs(lineOf(code, 'uses'), 'It uses termux', SINCE.termux);
   if (uses.includes('backup')) needs(lineOf(code, 'uses'), 'It uses backup', SINCE.backup);
+  if (uses.includes('schedule')) needs(lineOf(code, 'uses'), 'It uses schedule', SINCE.schedule);
   if (uses.includes('effects') || has(code, 'gives')) {
     needs(lineOf(code, uses.includes('effects') ? 'uses' : 'gives'), 'It uses effects or @gives', SINCE.screen);
   }

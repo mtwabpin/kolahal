@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 12:42]
+// LAST_UPDATED: [2026-12-22 Tue 18:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -297,6 +297,13 @@ class LuaEngine : ScriptEngine {
         lua.table("termux", "run" to { l: Lua -> l.pushValue(host.termuxRun(l.checkString(), l.mapArg(2))); 1 })
         // backup.text(): the whole backup as one string, once a run. It waits for home to make it.
         lua.table("backup", "text" to { l: Lua -> l.push(host.backupText()); 1 })
+        // The plugin's own next runs (PlannedRuns). at takes the time and { id, args }: the arguments go as they are, and what is wrong with them is said there.
+        lua.table(
+            "schedule",
+            "at" to { l: Lua -> l.args().let { a -> host.scheduleAt(a.getOrNull(0), a.getOrNull(1)) }; 0 },
+            "list" to { l: Lua -> l.pushValue(host.scheduleList()); 1 },
+            "cancel" to { l: Lua -> l.push(host.scheduleCancel(l.args())); 1 },
+        )
         // form.error(message, field?): in a form's run it refuses the values, elsewhere it logs an error line. It returns nothing.
         lua.table("form", "error" to { l: Lua -> host.formError(l.str(1).orEmpty(), l.str(2)); 0 })
         lua.table("web", "open" to { l: Lua -> l.push(host.webOpen(l.checkString())); 1 })

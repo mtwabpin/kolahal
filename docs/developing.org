@@ -198,6 +198,8 @@ processes, is [[file:codebase-guide.org::*The big picture][codebase-guide.org â†
     allowed. Its receiver sets the next day's, then starts =ScriptRunService=, a short foreground
     service in =:script= (in front, as Android requires before a launcher may pause the work
     profile); when Android doesn't allow that, the run goes in the queue like the others.
+  - The runs a script sets with =schedule.at= (=PlannedRuns=) are rows of =planned_runs=, with one alarm
+    a script, for the earliest. They go the same way as a daily time.
   - Event runs (=@on=) queue one after another per script (unique work), and an event queued before
     its switch went off doesn't run.
   - Two runs of one script never overlap, however each started (timer, daily time, event, the
@@ -318,7 +320,7 @@ Background sources (scripts, feeds, notifications, app events) write to the log 
 | Data                                                    | Where                                                                                                                                                                                       |
 |---------------------------------------------------------+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | Settings                                                | preferences =config=, read through =data/Config.kt=; the keys are in =data/Keys.kt=. The =:script= process reads a copy (scope =shared-settings=, =SharedSettings=)                         |
-| Log, scripts, key-value scopes, todos, notes, reminders | =kolahal.db= (=data/Db.kt=: tables =logs=, =scripts=, =kv=, =todos=, =notes=, =reminders=), shared by both processes (WAL)                                                                  |
+| Log, scripts, key-value scopes, todos, notes, reminders | =kolahal.db= (=data/Db.kt=: tables =logs=, =scripts=, =kv=, =todos=, =notes=, =reminders=, =planned_runs=), shared by both processes (WAL)                                                                  |
 | A script's switches                                     | the =access= column of its row in =scripts= (=data/ScriptRepository.kt=)                                                                                                                    |
 | A script's store and options                            | =KvStore= scopes =script:<id>= and =option:<name>=                                                                                                                                          |
 | Script secrets                                          | =KvStore= scope =secret:<name>=, AES-GCM with a Keystore key (=script/SecretStore.kt=); never backed up                                                                                     |

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-25 Wed 02:48]
+// LAST_UPDATED: [2026-12-22 Tue 18:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -11,6 +11,8 @@ import android.system.OsConstants
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.Script
+import com.mtwabpin.kolahal.script.PlannedRun
+import com.mtwabpin.kolahal.script.PlannedRuns
 import com.mtwabpin.kolahal.status.Status
 import com.mtwabpin.kolahal.terminal.tty.screens.TopData
 import com.mtwabpin.kolahal.terminal.tty.screens.TopScript
@@ -33,7 +35,8 @@ import java.time.LocalDate
  * - the daily limits for screen time and unlocks, from the settings.
  *
  * Today's screen time takes a read of Android's usage events, so it is worked out in [scope] off
- * the main thread, at most once a minute, and only with usage access.
+ * the main thread, at most once a minute, and only with usage access. The next runs scripts set for
+ * themselves are read from the database the same way, every five seconds.
  */
 internal class TopFacts(
     private val context: Context,
@@ -58,8 +61,15 @@ internal class TopFacts(
     private var askedAt = 0L
     private var reading: Job? = null
 
+    // The next run each script set for itself, by id, and when it was asked for (uptime ms).
+    @Volatile
+    private var planned: Map<Long, PlannedRun> = emptyMap()
+    private var plannedAt = 0L
+    private var readingPlanned: Job? = null
+
     override fun read(): TopData {
         refreshUsage()
+        refreshPlanned()
         activities?.getMemoryInfo(memory)
         val runtime = Runtime.getRuntime()
         val s = status()
@@ -80,7 +90,7 @@ internal class TopFacts(
             unlocks = unlocks(),
             screenTimeLimitMin = config[Keys.USAGE_SCREEN_TIME_LIMIT],
             unlockLimit = config[Keys.USAGE_UNLOCK_LIMIT],
-            scripts = scripts().map { TopScript(it.name, it.enabled, it.lastRun, it.lastStatus, it.intervalMin, it.atTimes) },
+            scripts = scripts().map { TopScript(it.name, it.enabled, it.lastRun, it.lastStatus, it.intervalMin, it.atTimes, planned[it.id]?.at) },
         )
     }
 
@@ -98,6 +108,16 @@ internal class TopFacts(
         }
     }
 
+    /** Reads the next run each script set for itself again when the last read is [PLANNED_EVERY_MS] old. */
+    private fun refreshPlanned() {
+        val now = SystemClock.uptimeMillis()
+        if (readingPlanned?.isActive == true || (plannedAt != 0L && now - plannedAt < PLANNED_EVERY_MS)) return
+        plannedAt = now
+        readingPlanned = scope.launch(Dispatchers.IO) {
+            runCatching { PlannedRuns.next(context) }.onSuccess { planned = it }
+        }
+    }
+
     /** Kolahal's memory in RAM: the second number in /proc/self/statm, in pages. -1 if it can't be read. */
     private fun resident(): Long = runCatching {
         File("/proc/self/statm").readText().trim().split(' ')[1].toLong() * pageSize
@@ -105,5 +125,6 @@ internal class TopFacts(
 
     private companion object {
         const val USAGE_EVERY_MS = 60_000L
+        const val PLANNED_EVERY_MS = 5_000L
     }
 }

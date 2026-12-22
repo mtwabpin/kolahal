@@ -105,6 +105,9 @@ In the descriptions below, a Lua table and a JS object mean the same thing. For 
 | [`store.get(key)` / `store.set(key, value)`](#storegetkey--storesetkey-value) | string or nil |
 | [`secrets.get(name)`](#secretsgetname) | string or nil |
 | [`json.encode(v)` / `json.decode(s)`](#jsonencodev--jsondecodes) | Lua only |
+| [`schedule.at(time, opts?)`](#scheduleattime-opts) | nothing; sets one run of this plugin at a time |
+| [`schedule.list()`](#schedulelist) | `[{ id, at, args }]`: the runs it set that are waiting |
+| [`schedule.cancel(id?)`](#schedulecancelid) | `true` if a waiting run was cancelled |
 | [`clipboard.get()` / `clipboard.set(text)`](#clipboardget--clipboardsettext) | string or nil |
 | [`device.battery()`](#devicebattery) | `{ level, charging }` |
 | [`device.network()`](#devicenetwork) | `"wifi"`, `"cell"`, `"eth"`, `"vpn"`, `"net"` or `"offline"` |
@@ -1104,7 +1107,8 @@ Returns whether this plugin may use `what`. `what` is one of:
 
 - `"internet"`, `"header"`, `"widget"`,
 - an `@uses` item: `"notifications"`, `"clipboard"`, `"apps"`, `"commands"`, `"dnd"`, `"todos"`,
-  `"notes"`, `"reminders"`, `"calendar"`, `"feeds"`, `"usage"`, `"tty"`, `"effects"`, `"termux"`, `"backup"`, `"work"`,
+  `"notes"`, `"reminders"`, `"calendar"`, `"feeds"`, `"usage"`, `"tty"`, `"effects"`, `"termux"`, `"backup"`,
+  `"schedule"`, `"work"`,
 - an `@on` event, such as `"unlock"`.
 
 You switch these on and off for each plugin
@@ -5849,6 +5853,175 @@ local data = json.decode('{"ip":"203.0.113.7"}')
 return json.encode({ ip = data.ip, ok = true })
 ```
 
+## Schedule
+
+A plugin can choose when it runs next: 10 minutes before an event starts, or 45 minutes from now.
+Each call sets **one** run. For a run every hour or at the same time each day, use
+[`@every` or `@at`](/scripting/overview/#running-plugins) instead.
+
+- Needs `@uses schedule`, and its switch, **Choose when it runs**, on the plugin's sheet.
+- Needs Kolahal 1.12.0. A plugin that uses it has `@requires 1.12.0`.
+- A time is in seconds since 1970, as elsewhere in the API: `os.time()` in Lua, `Date.now() / 1000`
+  in JavaScript.
+- These calls need no `await`.
+
+### schedule.at(time, opts?)
+
+Sets one run of this plugin at `time`. It returns nothing.
+
+| Option | Type | Meaning |
+| --- | --- | --- |
+| `id` | text | A name for the run: one line, 1 to 40 characters. Without it, `"run"`. A waiting run of this plugin with the same id is replaced. |
+| `args` | text | The words the run starts with, as if typed after the plugin's name, up to 200 characters. Without it, the run has no arguments. |
+
+Any other option is an error that lists the options.
+
+The run:
+
+- [`event.name`](#event) is `"schedule"`, `event.id` is the run's id, and `event.at` is the time it
+  was set for, in seconds, even when the run is late. The words are in `args`.
+- It follows the rules of a [daily time](/scripting/overview/#running-plugins). With **Alarms &
+  reminders** allowed it is on time. Without it, it can be up to an hour late. A plugin that goes
+  online waits for a network.
+- A run whose time passed while the phone was off starts once, late, after the phone is on again. If
+  there are several, they run one after another, the earliest first.
+- Waiting runs aren't in a backup or an exported plugin. Restoring a backup clears those on the phone.
+
+Limits. Each of these stops the plugin with an error that says what is wrong:
+
+- The time must be still to come, and at most 366 days ahead. So check a time from your data before
+  the call.
+- It must be at least 5 minutes from the plugin's other waiting runs. One with the same id doesn't
+  count, as it is replaced.
+- It must be at least 5 minutes after the last run that the plugin set and that started, whatever its
+  id. So a plugin can repeat no more often than every 5 minutes.
+- A plugin can have at most 20 waiting runs.
+- A time in milliseconds is an error: divide it by 1000.
+- Only a saved plugin can set a run, not code typed at the prompt.
+- A plugin with a [screen of its own](#screens) can't set one: it runs only when you start it.
+
+While **Choose when it runs** is off, `schedule.at` stops the plugin, with a line you can tap to
+allow it. Switching it off cancels the waiting runs, and so does switching the plugin off.
+
+While runs are waiting, the plugin's sheet lists them under **Runs it set**. You can cancel each
+one there.
+
+This plugin looks for the next event every hour, and reminds you 10 minutes before it starts. If
+the event moves, the next look replaces the waiting run, as the id is the same:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- @desc Reminds you 10 minutes before the next event
+-- @every 1h
+-- @notify
+-- @uses schedule
+-- @requires 1.12.0
+if event and event.name == "schedule" then
+  notify(store.get("title"), "Starts at " .. fmt.clock(event.at + 600))
+  return
+end
+-- { "title": "Team lunch", "starts": 1790000000 }
+local r = http.get("https://example.com/next-event.json")
+if not r.ok then error("HTTP " .. r.status) end
+local item = json.decode(r.body)
+local remind = item.starts - 600
+if remind > os.time() then
+  store.set("title", item.title)
+  schedule.at(remind, { id = "next" })
+end
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// @desc Reminds you 10 minutes before the next event
+// @every 1h
+// @notify
+// @uses schedule
+// @requires 1.12.0
+if (event && event.name === "schedule") {
+  notify(store.get("title"), "Starts at " + fmt.clock(event.at + 600));
+  return;
+}
+// { "title": "Team lunch", "starts": 1790000000 }
+const r = await http.get("https://example.com/next-event.json");
+if (!r.ok) throw new Error("HTTP " + r.status);
+const item = JSON.parse(r.body);
+const remind = item.starts - 600;
+if (remind > Date.now() / 1000) {
+  store.set("title", item.title);
+  schedule.at(remind, { id: "next" });
+}
+```
+</TabItem>
+</Tabs>
+
+To repeat, a plugin sets its next run in each run. Set it first: if the rest of the run fails, the
+next one is still set. Count from now, not from `event.at`: after a late run, that time may have passed.
+This one starts when you type its name, and stops at 18:00:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- @command
+-- @desc Says to drink water every 45 minutes, until 18:00
+-- @notify
+-- @uses schedule
+-- @requires 1.12.0
+local again = os.time() + 45 * 60
+if tonumber(os.date("%H", again)) < 18 then schedule.at(again) end
+if event and event.name == "schedule" then
+  notify("Water", "Time for a glass")
+end
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// @command
+// @desc Says to drink water every 45 minutes, until 18:00
+// @notify
+// @uses schedule
+// @requires 1.12.0
+const again = Date.now() / 1000 + 45 * 60;
+if (new Date(again * 1000).getHours() < 18) schedule.at(again);
+if (event && event.name === "schedule") {
+  notify("Water", "Time for a glass");
+}
+```
+</TabItem>
+</Tabs>
+
+### schedule.list()
+
+Returns this plugin's waiting runs, the earliest first: `[{ id, at, args }]`. `at` is in seconds.
+`args` is nil (null in JavaScript) for a run set without them. The list is empty while **Choose when
+it runs** is off.
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+for _, run in ipairs(schedule.list()) do
+  log(run.id, fmt.day(run.at) .. " " .. fmt.clock(run.at))
+end
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+for (const run of schedule.list()) {
+  log(run.id, fmt.day(run.at) + " " + fmt.clock(run.at));
+}
+```
+</TabItem>
+</Tabs>
+
+### schedule.cancel(id?)
+
+Cancels the waiting run with that id, or all of this plugin's waiting runs without one. Returns
+`true` if any was cancelled, `false` if none was waiting or **Choose when it runs** is off.
+`schedule.cancel("next")` cancels the reminder above. It never touches the plugin's timer or daily
+times. An id that is nil (null or undefined in JavaScript) is an error, so a missing value can't cancel
+them all.
+
 ## Device
 
 ### clipboard.get() / clipboard.set(text)
@@ -6454,6 +6627,10 @@ Other runs:
   run is late. A plugin with two times can tell them apart. `event.times` lists all of its daily
   times, from the earliest (`{ "07:00", "23:00" }`), as you set them, so the plugin needs no copy
   of them in its code. Needs Kolahal 1.7.0.
+- A run that the plugin set with [`schedule.at`](#scheduleattime-opts) gets `event.name`
+  `"schedule"`, `event.id`, the run's id (`"run"` when it was set without one), and `event.at`, the
+  time it was set for, in seconds. This is true even when the run is late. Its arguments are in
+  `args`. Needs Kolahal 1.12.0.
 - A run on the plugin's [timer](/scripting/overview/#running-plugins) gets `event.name` `"every"`.
   A plugin can stay quiet on its timer when nothing changed, and still answer when you type it.
 - A run that a [status line](#statustext-opts) asks for with `refresh` gets `event.name`
@@ -6616,8 +6793,8 @@ Android limits this:
 
 - Only the default launcher can do it, only while it is in the foreground, and only on Android 10
   and newer.
-- A plugin run at one of its [daily times](/scripting/overview/#running-plugins) counts as in the
-  foreground when Kolahal may set exact alarms.
+- A plugin run at one of its [daily times](/scripting/overview/#running-plugins), or at a time it set
+  with [`schedule.at`](#scheduleattime-opts), counts as in the foreground when Kolahal may set exact alarms.
 - A run on an interval or an event usually doesn't count, and gets `false`.
 - Resuming also returns `false` when your work profile asks for its PIN. Android then asks you for
   it.

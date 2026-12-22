@@ -209,9 +209,9 @@ Permissions declared in the manifest:
 | `REQUEST_INSTALL_PACKAGES` | `update install` passes the new version to Android's installer. Android asks you to allow it the first time, and the installer asks before it installs. Optional. Not in the Play build |
 | `READ_CALENDAR` | `agenda` lists upcoming events, and the Agenda widget shows them. A plugin with `@uses calendar` that you allow can read the events of the next days. Kolahal asks the first time you use `agenda`, or when you tap the widget. A plugin can't ask. Optional. Kolahal itself sends nothing of it anywhere |
 | `SET_ALARM` | `timer` and `alarm` pass the timer or alarm to your clock app |
-| `SCHEDULE_EXACT_ALARM` | `remind` and plugins' daily times run on time. Android 12 and newer lets you turn it off. Then they can be up to an hour late |
-| `RECEIVE_BOOT_COMPLETED` | pending reminders and plugins' daily times are set again after a restart |
-| `FOREGROUND_SERVICE` | a plugin runs at its daily time in the foreground, for a few seconds. Android lets a launcher pause or resume the work profile only in the foreground |
+| `SCHEDULE_EXACT_ALARM` | `remind`, plugins' daily times and the [runs they set themselves](/scripting/api/#schedule) are on time. Android 12 and newer lets you turn it off. Then they can be up to an hour late |
+| `RECEIVE_BOOT_COMPLETED` | pending reminders, plugins' daily times and the runs they set themselves are set again after a restart |
+| `FOREGROUND_SERVICE` | a plugin runs at its daily time, or at a time it set itself, in the foreground, for a few seconds. Android lets a launcher pause or resume the work profile only in the foreground |
 | `POST_NOTIFICATIONS` | notifications from plugins and feeds. Android 13 and newer asks for this when the app runs |
 | `REQUEST_DELETE_PACKAGES` | `uninstall` and the Uninstall action open Android's uninstall dialog |
 | `EXPAND_STATUS_BAR` | swiping down on the header or the prompt (or `shade`) pulls down the notification shade |
@@ -221,7 +221,7 @@ Permissions declared in the manifest:
 | `WRITE_SETTINGS` | "Modify system settings", which you grant in Settings: `brightness`, `rotate`, `screen-timeout` |
 | `SYSTEM_ALERT_WINDOW` | "Display over other apps", which you grant in Settings: a [one-off shader](/scripting/shaders/#over-other-apps) plays over the app in front when a notification has one of its words. Its window takes no touches, and Kolahal reads nothing of the app under it. Optional, and off until you turn it on. Android Go and other low-memory phones can't allow it |
 | `ACCESS_WIFI_STATE` | whether Wi-Fi is on, for `toggles` |
-| `WAKE_LOCK` | keeps the phone awake while a plugin runs at its daily time. Android's work scheduler also uses it |
+| `WAKE_LOCK` | keeps the phone awake while a plugin runs at its daily time or at a time it set itself. Android's work scheduler also uses it |
 | `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` | added by AndroidX, private to Kolahal. It stops other apps from receiving Kolahal's own broadcasts |
 | `USE_BIOMETRIC` | the [2FA codes](/guides/two-factor-codes/#the-unlock) open with your fingerprint or the screen lock, in Android's own prompt. Kolahal never sees your fingerprint |
 | `com.termux.permission.RUN_COMMAND` | Termux's own permission, "Run commands in Termux environment": [`t`](/guides/termux/) and plugins with `@uses termux` run a command line in Termux. Kolahal asks the first time you use `t`, which is off until you turn it on. Optional. Kolahal itself sends nothing of what Termux prints anywhere |
@@ -261,7 +261,7 @@ These are off until you turn them on, usually from the [setup checklist](/gettin
 | Modify system settings | `brightness`, `rotate`, `screen-timeout` | those commands print a line you can tap to grant it |
 | Display over other apps (Android 13+) | a [one-off shader](/scripting/shaders/#over-other-apps) plays over the app in front when a notification has one of its words | the shader waits for home |
 | Accessibility service **Kolahal screen lock** | double-tap and `lock` lock the screen. It can't read window content, receives no events, and collects and sends nothing | no lock gesture |
-| Alarms & reminders (Android 12+) | `remind` and plugins' daily times run on the minute | up to an hour late; a plugin can't pause the work profile at night |
+| Alarms & reminders (Android 12+) | `remind`, plugins' daily times and the runs they set themselves are on the minute | up to an hour late; a plugin can't pause the work profile at night |
 | Unrestricted battery | timers and feeds run on time | Android may delay them |
 
 **Notification access.** Before Android's Notification access screen opens (from `allow read-notifications` or Setup), Kolahal explains

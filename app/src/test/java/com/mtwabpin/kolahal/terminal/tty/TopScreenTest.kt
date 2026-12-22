@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:04]
+// LAST_UPDATED: [2026-12-22 Tue 18:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.tty
 
@@ -283,6 +283,19 @@ class TopScreenTest {
         assertNull(TopScreen.nextRun(TopScript("a", enabled = false, intervalMin = 15), noon, utc))
         assertNull(TopScreen.nextRun(TopScript("a", lastRun = noon), noon, utc))
         assertNull(TopScreen.nextRun(TopScript("a", atTimes = listOf("not a time")), noon, utc))
+    }
+
+    /** A run it set for itself counts too: the sooner of it and its timers, now when its time has passed, never while off. */
+    @Test
+    fun nextRunsItSet() {
+        val utc = ZoneOffset.UTC
+        assertEquals(noon + hour, TopScreen.nextRun(TopScript("a", planned = noon + hour), noon, utc))
+        assertEquals(noon + 5 * minute, TopScreen.nextRun(TopScript("a", lastRun = noon, intervalMin = 15, planned = noon + 5 * minute), noon, utc))
+        assertEquals(noon + 15 * minute, TopScreen.nextRun(TopScript("a", lastRun = noon, intervalMin = 15, planned = noon + hour), noon, utc))
+        assertEquals(noon, TopScreen.nextRun(TopScript("a", planned = noon - minute), noon, utc))
+        assertNull(TopScreen.nextRun(TopScript("a", enabled = false, planned = noon + hour), noon, utc))
+        // One that never ran is listed for the run it set.
+        assertEquals(listOf("a"), TopScreen.order(listOf(TopScript("a", planned = noon + hour), TopScript("b")), noon, utc).map { it.name })
     }
 
     @Test

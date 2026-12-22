@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:50]
+// LAST_UPDATED: [2026-12-22 Tue 18:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -15,6 +15,7 @@ import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.data.StatusLines
 import com.mtwabpin.kolahal.data.Stores
+import com.mtwabpin.kolahal.script.PlannedRuns
 import com.mtwabpin.kolahal.script.PluginData
 import com.mtwabpin.kolahal.script.PluginParts
 import com.mtwabpin.kolahal.script.ScriptAccess
@@ -456,6 +457,18 @@ class ScriptActions(
             "$script: ${secret.name} " + if (value.isNullOrBlank()) "cleared" else "set",
             ctx = LogContext.of(LogContext.SCRIPT to script)
         )
+    }
+
+    // ---- the runs a plugin set ------------------------------------------------------------
+
+    /** Goes up by one when a run a plugin set is cancelled here, so its sheet and its card read them again. */
+    private val _plannedVersion = MutableStateFlow(0)
+    val plannedVersion: StateFlow<Int> = _plannedVersion.asStateFlow()
+
+    /** ✕ beside a run on the plugin's sheet: cancels the waiting run of [s] with this [id] ([PlannedRuns]). */
+    fun cancelPlannedRun(s: Script, id: String) = io {
+        PlannedRuns.cancel(context, s.id, id)
+        _plannedVersion.update { it + 1 }
     }
 
     // ---- stored data ----------------------------------------------------------------------

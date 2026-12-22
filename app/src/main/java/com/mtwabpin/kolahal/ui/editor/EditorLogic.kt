@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-22 Sun 23:10]
+// LAST_UPDATED: [2026-12-22 Tue 18:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
@@ -437,11 +437,17 @@ object EditorLogic {
 
     /**
      * Whether a plain Run of [code] points to Run with…: the script is a command (`@command`, so it
-     * can take arguments), or it runs on an event (`@on`) or at a time (`@at`).
+     * can take arguments), it runs on an event (`@on`) or at a time (`@at`), or it sets its own runs ([setsRuns]).
      */
     fun offersRunWith(code: String): Boolean {
         val meta = com.mtwabpin.kolahal.script.ScriptMeta
-        return meta.isCommand(code) || meta.events(code).isNotEmpty() || meta.at(code).isNotEmpty()
+        return meta.isCommand(code) || meta.events(code).isNotEmpty() || meta.at(code).isNotEmpty() || setsRuns(code)
+    }
+
+    /** Whether it can set runs for itself: it says `@uses schedule`, and has no screen of its own, which gets none. */
+    fun setsRuns(code: String): Boolean {
+        val meta = com.mtwabpin.kolahal.script.ScriptMeta
+        return com.mtwabpin.kolahal.script.PlannedRuns.USES in meta.uses(code) && !meta.isScreen(code)
     }
 }
 

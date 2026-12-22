@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 14:16]
+// LAST_UPDATED: [2026-12-22 Tue 18:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -40,11 +40,12 @@ object ScriptScheduler {
 
     private fun uniqueName(id: Long) = "script-$id"
 
-    /** Schedules or cancels the interval and daily runs for [script], based on its settings. */
+    /** Schedules or cancels the interval and daily runs for [script], and those it set for itself, based on its settings. */
     fun sync(context: Context, script: Script) {
         val wm = WorkManager.getInstance(context)
         syncDaily(context, wm, script)
         syncInterval(context, wm, script)
+        PlannedRuns.sync(context, script)
     }
 
     private fun syncInterval(context: Context, wm: WorkManager, script: Script) {
@@ -112,23 +113,27 @@ object ScriptScheduler {
     fun everyEvent(): String = Json.stringify(mapOf("name" to EVERY))
 
     /**
-     * Queues the run for a daily [time] when it can't run in the foreground. Like a timer's run, it
-     * waits for a network only if the script goes online.
+     * Queues a scheduled run when it can't run in the foreground: one at a daily time ([atEvent]), or one
+     * the script set for itself ([PlannedRuns]). It gets [event] (JSON) and [args]. Like a timer's run, it
+     * waits for a network only if the script goes online. Runs with the same [queue] go one after
+     * another, in the order they were added.
      */
-    fun runScheduled(context: Context, script: Script, time: String) {
-        WorkManager.getInstance(context).enqueue(
-            OneTimeWorkRequestBuilder<ScriptWorker>()
-                .apply {
-                    if (ScriptMeta.goesOnline(script.code)) setConstraints(online())
-                }
-                .setInputData(remoteData(context) {
-                    putLong(ScriptWorker.KEY_SCRIPT_ID, script.id)
-                    putBoolean(ScriptWorker.KEY_SCHEDULED, true)
-                    putString(ScriptWorker.KEY_EVENT, atEvent(time, dailyTimes(script)))
-                })
-                .addTag("script")
-                .build()
-        )
+    fun runScheduled(context: Context, script: Script, event: String, args: List<String> = emptyList(), queue: String? = null) {
+        val request = OneTimeWorkRequestBuilder<ScriptWorker>()
+            .apply {
+                if (ScriptMeta.goesOnline(script.code)) setConstraints(online())
+            }
+            .setInputData(remoteData(context) {
+                putLong(ScriptWorker.KEY_SCRIPT_ID, script.id)
+                putBoolean(ScriptWorker.KEY_SCHEDULED, true)
+                putString(ScriptWorker.KEY_EVENT, event)
+                if (args.isNotEmpty()) putStringArray(ScriptWorker.KEY_ARGS, args.toTypedArray())
+            })
+            .addTag("script")
+            .build()
+        val wm = WorkManager.getInstance(context)
+        if (queue == null) wm.enqueue(request)
+        else wm.enqueueUniqueWork(queue, androidx.work.ExistingWorkPolicy.APPEND_OR_REPLACE, request)
     }
 
     private fun online() =
@@ -178,6 +183,8 @@ object ScriptScheduler {
                 syncInterval(context, wm, s)
             }
         }
+        // Not in the loop: its table is read once, and few scripts are in it.
+        PlannedRuns.syncAll(context)
     }
 
     fun cancel(context: Context, scriptId: Long) {
@@ -187,6 +194,7 @@ object ScriptScheduler {
         prefs.getString("script:$scriptId", null).orEmpty().split(',').filter { it.isNotEmpty() }
             .forEach { ScriptAlarms.cancel(context, scriptId, it) }
         prefs.edit { remove("script:$scriptId") }
+        PlannedRuns.forget(context, scriptId)
     }
 
     /**

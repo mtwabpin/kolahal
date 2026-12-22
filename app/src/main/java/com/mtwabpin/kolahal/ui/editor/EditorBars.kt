@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 10:07]
+// LAST_UPDATED: [2026-12-22 Tue 18:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
@@ -70,6 +70,7 @@ import androidx.compose.ui.unit.dp
 import com.mtwabpin.kolahal.Haptic
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.currentHaptics
+import com.mtwabpin.kolahal.script.PlannedRuns
 import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.Labeled
 import com.mtwabpin.kolahal.ui.closeOut
@@ -180,7 +181,8 @@ internal fun EditorTextButton(label: String, onClick: () -> Unit) {
 /**
  * The Run with dialog: a long press on the editor's run, or Run with… on a script's sheet. The user can set:
  * - the words to pass as `args`, as when the script runs as a command;
- * - an event to simulate: one of its `@on` events or `@at` times, or none. The event gets
+ * - an event to simulate: one of its `@on` events or `@at` times, a run it set for itself
+ *   (`@uses schedule`), or none. The event gets
  *   made-up values ([com.mtwabpin.kolahal.script.ScriptMeta.sampleEvent]); a notification comes
  *   from the first app its `@on notification` line names.
  *
@@ -196,7 +198,9 @@ internal fun RunWithDialog(
     var words by remember { mutableStateOf(TextFieldValue("")) }
     val events = remember(code) {
         com.mtwabpin.kolahal.script.ScriptMeta.events(code).map { it to null } +
-                com.mtwabpin.kolahal.script.ScriptMeta.at(code).map { "at" to it }
+                com.mtwabpin.kolahal.script.ScriptMeta.at(code).map { "at" to it } +
+                // A run it sets for itself with schedule.at.
+                listOfNotNull((PlannedRuns.USES to null).takeIf { EditorLogic.setsRuns(code) })
     }
     var chosen by remember { mutableStateOf<Pair<String, String?>?>(null) }
     val accent = if (material) MaterialTheme.colorScheme.primary else Term.prompt

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:57]
+// LAST_UPDATED: [2026-12-22 Tue 18:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -31,6 +31,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -40,6 +41,8 @@ import com.mtwabpin.kolahal.data.HomeStyles
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.ScriptLang
+import com.mtwabpin.kolahal.script.PlannedRun
+import com.mtwabpin.kolahal.script.PlannedRuns
 import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptCatalog
 import com.mtwabpin.kolahal.script.ScriptLibrary
@@ -63,6 +66,7 @@ import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.PageBack
 import com.mtwabpin.kolahal.ui.PageHint
 import com.mtwabpin.kolahal.ui.PageSearch
+import com.mtwabpin.kolahal.ui.produceIo
 import com.mtwabpin.kolahal.ui.rememberNoticeSnackbar
 import com.mtwabpin.kolahal.ui.rememberSheetCloser
 import com.mtwabpin.kolahal.ui.turned
@@ -73,6 +77,8 @@ import com.mtwabpin.kolahal.ui.settings.undoMessage
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.time.Instant
+import java.time.ZoneId
 import kotlin.math.roundToLong
 
 internal val INTERVALS = listOf(
@@ -413,6 +419,13 @@ fun ScriptsScreen(vm: TerminalViewModel) {
         )
     }
     val secretNames = secretsRead?.names.orEmpty()
+    // The next run each plugin set for itself, for the cards: one query for all of them. Read again when a
+    // plugin changes or has run, and when a run is cancelled on a sheet.
+    val plannedVersion by vm.scriptActions.plannedVersion.collectAsStateWithLifecycle()
+    val pageContext = LocalContext.current.applicationContext
+    val planned by produceIo(emptyMap<Long, PlannedRun>(), scripts, plannedVersion, what = "Reading the runs plugins set") {
+        PlannedRuns.next(pageContext)
+    }
     // The list waits for what its cards and the notes above them show, so nothing moves once it is
     // drawn: the library, the shared copies, the notes and the secrets (a card that needs a key says
     // so). A script added later waits for its secrets in the same way.
@@ -582,6 +595,7 @@ fun ScriptsScreen(vm: TerminalViewModel) {
                         info,
                         line = statuses[s.name],
                         missingKeys = secretNames[s.id]?.missing.orEmpty(),
+                        planned = planned[s.id]?.at,
                         expanded = expandAll != (s.id in flipped),
                         copy = copy,
                         selfUpdatedIn = selfUpdate?.version?.takeIf { s.name in selfUpdated },
@@ -792,19 +806,22 @@ internal fun scheduleParts(
 }
 
 /**
- * When a switched-on script next runs by itself: its next daily time, or about one interval after
- * its last run. The Boolean is true for a daily time.
+ * When a switched-on script next runs by itself: its next daily time, about one interval after its
+ * last run, or the next run it set for itself ([planned], in milliseconds, null for none), whichever
+ * comes first. The Boolean is false for the interval, which is only about that time.
  */
-internal fun nextRun(s: Script): Pair<Long, Boolean>? {
+internal fun nextRun(s: Script, planned: Long? = null, now: Long = System.currentTimeMillis()): Pair<Long, Boolean>? {
     if (!s.enabled) return null
-    val now = System.currentTimeMillis()
+    val from = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault())
     // Round to the minute, so it shows the daily time itself and not a few seconds before it.
     val daily =
-        s.atTimes.minOfOrNull { ((now + ScriptScheduler.millisUntil(it)) / 60_000.0).roundToLong() * 60_000 }
+        s.atTimes.minOfOrNull { ((now + ScriptScheduler.millisUntil(it, from)) / 60_000.0).roundToLong() * 60_000 }
     val every =
         if (s.intervalMin > 0) maxOf(now, (s.lastRun ?: now) + s.intervalMin * 60_000L) else null
+    // One whose time has passed is about to run.
+    val timed = listOfNotNull(daily, planned?.let { maxOf(now, it) }).minOrNull()
     return when {
-        daily != null && (every == null || daily <= every) -> daily to true
+        timed != null && (every == null || timed <= every) -> timed to true
         every != null -> every to false
         else -> null
     }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 12:42]
+// LAST_UPDATED: [2026-12-22 Tue 18:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -90,6 +90,7 @@ object ScriptAccess {
         "effects" -> "Effects"
         "termux" -> "Run commands in Termux"
         "backup" -> "Your full backup"
+        PlannedRuns.USES -> "Choose when it runs"
         else -> "Runs on $item"
     }
 
@@ -113,6 +114,7 @@ object ScriptAccess {
         "effects" -> "Plays a one-off shader, such as hearts, over home for some seconds; when off, it plays none"
         "termux" -> "Runs shell commands in Termux and reads their output, which can hold your Termux files; when off, it can't"
         "backup" -> "Reads a full backup, everything Export everything saves; when off, a run that asks for it stops"
+        PlannedRuns.USES -> "Sets its own next runs, such as 10 minutes before a match; when off, those waiting are cancelled and it can't set any"
         else -> "Runs when this happens (@on $item)"
     }
 
@@ -269,6 +271,7 @@ object ScriptAccess {
         "dnd" to "A setting of the phone (off, priority, alarms or none), not data about you",
         "tty" to "Draws a screen of its own; the taps and keys it reads are the ones you give it there",
         "effects" to "Plays a shader over home; reads nothing",
+        PlannedRuns.USES to "Sets when it runs next; the event carries only what it set itself",
         "unlock" to "Starts a run when you unlock the phone; the event carries nothing",
         "charger" to "Starts a run on charging; the event carries the battery level",
         "unplug" to "Starts a run when unplugged; the event carries the battery level",

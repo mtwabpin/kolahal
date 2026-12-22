@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 16:44]
+// LAST_UPDATED: [2026-12-22 Tue 18:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -61,6 +61,7 @@ import kotlin.time.Duration.Companion.milliseconds
  *   web.open(url)               -> open a web link, in a run you started ([WebOpen])
  *   termux.run(line, opts)      -> { stdout, stderr, code }: a command line run in Termux ([termuxRun])
  *   backup.text()               -> the whole backup as JSON text, once a run ([backupText])
+ *   schedule.at(t, opts) / schedule.list() / schedule.cancel(id) -> this script's own next runs ([scheduleAt])
  *   json.encode(v) / json.decode(s)
  */
 class HostApi(
@@ -1437,6 +1438,48 @@ class HostApi(
             // Its own words, which say what to make smaller ("the backup would be 70 MB, more than …").
             throw IllegalStateException(e.message.orEmpty().replaceFirstChar { it.uppercase() })
         }
+    }
+
+    /**
+     * `schedule.at(time, opts?)`: runs this script once at [time], in seconds ([PlannedRuns.set]). It needs
+     * `@uses schedule`. With its switch off, the run stops with an error that names it: a script that
+     * went on would believe that its next run is set.
+     */
+    fun scheduleAt(time: Any?, opts: Any?) {
+        live()
+        if (!may(PlannedRuns.USES, "schedule.at")) deny(PlannedRuns.USES, PlannedRuns.OFF)
+        if (scriptId == null) throw IllegalStateException("schedule.at() only works in saved plugins\nThe run it sets is the plugin's")
+        val run = PlannedRuns.read(time, opts, ::redact)
+        val script = ScriptRepository.get(context).byId(scriptId)
+            ?: throw IllegalStateException("schedule.at: this plugin was deleted")
+        // The switch as it is now: it may have gone off since the run started.
+        if (!script.grants.allows(PlannedRuns.USES)) deny(PlannedRuns.USES, PlannedRuns.OFF)
+        PlannedRuns.set(context, script, run)
+    }
+
+    /** `schedule.list()`: this script's waiting runs, the earliest first, with `at` in seconds. Empty with its switch off. */
+    fun scheduleList(): List<Map<String, Any?>> {
+        live()
+        if (!may(PlannedRuns.USES, "schedule.list") || scriptId == null) return emptyList()
+        return PlannedRuns.of(context, scriptId).map { run ->
+            buildMap<String, Any?> {
+                put("id", run.id)
+                put("at", run.at / 1000)
+                run.args?.let { put("args", it) }
+            }
+        }
+    }
+
+    /**
+     * `schedule.cancel(id?)`: cancels the waiting run with the id in [args], or all of them when it was called
+     * with nothing. Whether there was one; false with its switch off. An id that is nil is an error: a script
+     * that lost its id meant one run, not all.
+     */
+    fun scheduleCancel(args: List<Any?>): Boolean {
+        live()
+        if (!may(PlannedRuns.USES, "schedule.cancel") || scriptId == null) return false
+        val id = if (args.isEmpty()) null else PlannedRuns.readId("schedule.cancel", args[0])
+        return PlannedRuns.cancel(context, scriptId, id) > 0
     }
 
     /** This run's links for `web.open`: when it may open one, and how many it has ([WebOpen.Turns]). */

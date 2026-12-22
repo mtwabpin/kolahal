@@ -1183,6 +1183,7 @@ find later fields still unset.
 |----------------------------------+---------------------------------------------------------------------------+---------------------------------------------------------|
 | scripts on an interval           | WorkManager periodic work → =ScriptWorker=                                | [[src:script/ScriptScheduler.kt::object ScriptScheduler][script/ScriptScheduler.kt]]                               |
 | scripts at daily times           | AlarmManager → =ScriptAlarmReceiver= → =ScriptRunService=                 | [[src:script/ScriptAlarms.kt::object ScriptAlarms][script/ScriptAlarms.kt]]                                  |
+| runs a script set for itself     | one alarm a script, for its earliest run → the same receiver and service  | [[src:script/PlannedRuns.kt::object PlannedRuns][script/PlannedRuns.kt]]                                   |
 | scripts on device events (=@on=) | runtime receivers in the UI process → one-off =ScriptWorker=              | [[src:script/TriggerDispatcher.kt::class TriggerDispatcher][script/TriggerDispatcher.kt]]                             |
 | widgets and pinned lines         | a quiet run when an old widget or a =refresh= line is on screen           | =WidgetAge= in [[src:terminal/WidgetActions.kt::internal object WidgetAge][terminal/WidgetActions.kt]], =PinnedTurns= |
 | feed refresh                     | WorkManager → =FeedWorker= (main process)                                 | [[src:feeds/FeedScheduler.kt::object FeedScheduler][feeds/FeedScheduler.kt]]                                  |
@@ -1274,8 +1275,19 @@ what it's about, long after the command that wrote it has finished.
    it: WorkManager periodic work for an interval, an AlarmManager alarm for each daily time
    (=ScriptAlarms=). At start, =LauncherApp= calls =ScriptScheduler.syncAll()=
    (=repairAndScheduleInBackground=), and daily times are set again every few hours on resume.
+   - Runs a script set for itself (=schedule.at=, =@uses schedule=) are rows of the table
+     =planned_runs= in =kolahal.db=: the script, the run's id, its time, its arguments, and when it
+     started (null while it waits). [[src:script/PlannedRuns.kt::fun set(][PlannedRuns.set()]] checks the limits and stores the run in one
+     transaction that locks the database first, as home and =:script= both write the table.
+   - Each script has one alarm, for its earliest waiting run (=ScriptAlarms.setPlanned=): Android
+     limits an app to 500 alarms. When it goes off, [[src:script/PlannedRuns.kt::fun startDue(][PlannedRuns.startDue()]] marks every run that is
+     due as started, sets the alarm for the next, and then starts them, so a crash can't repeat one.
+     A row that started stays for 5 minutes, as the next run must keep that distance from it.
+   - =ScriptScheduler.sync()= and =syncAll()= call =PlannedRuns.sync()= and =syncAll()=. They set the
+     alarm again, or delete the runs when the script is off, no longer allowed or gone
+     (=PlannedRuns.may=). The runs are in no backup, and a restore clears them.
 2. At the scheduled time, WorkManager starts [[src:script/ScriptWorker.kt::override suspend fun doRemoteWork][ScriptWorker.doRemoteWork()]] in the
-   =:script= process; for a daily time, the alarm's receiver starts =ScriptRunService=, a short
+   =:script= process; for a daily time or a run the script set, the alarm's receiver starts =ScriptRunService=, a short
    foreground service there. Both call =ScriptRun.run= (in =ScriptWorker.kt=).
 3. It builds a [[src:script/HostApi.kt::class HostApi][HostApi]] (everything a script may call: =log=, =notify=, =http=,
    =store=, =widget.show=, ...), with the script's switches (=ScriptAccess.Grants=) and its secrets'

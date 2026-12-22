@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 17:58]
+// LAST_UPDATED: [2026-12-22 Tue 18:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -118,6 +118,7 @@ object ScriptMeta {
      * - `effects`: shader.play (a one-off shader over home, for some seconds)
      * - `termux`: termux.run (a command line run in Termux)
      * - `backup`: backup.text (the whole backup, as Export everything writes it, to upload somewhere)
+     * - `schedule`: schedule.at, schedule.list and schedule.cancel (the script sets its own next runs, [PlannedRuns])
      * The user allows each one ([ScriptAccess]).
      *
      * A new name here also needs:
@@ -145,7 +146,8 @@ object ScriptMeta {
         "tty",
         "effects",
         "termux",
-        "backup"
+        "backup",
+        PlannedRuns.USES
     )
 
     /** Known names from every `@uses` line. Unknown names are ignored. */
@@ -208,6 +210,11 @@ object ScriptMeta {
         "at" -> (time ?: "09:00").let { t ->
             mapOf("name" to name, "time" to t, "times" to (times?.takeIf { t in it } ?: listOf(t)))
         }
+        PlannedRuns.USES -> mapOf(
+            "name" to name,
+            "id" to PlannedRuns.DEFAULT_ID,
+            "at" to System.currentTimeMillis() / 1000,
+        )
         else -> mapOf("name" to name)
     }
 

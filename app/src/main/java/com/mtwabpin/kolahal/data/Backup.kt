@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:57]
+// LAST_UPDATED: [2026-12-22 Tue 18:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -367,6 +367,8 @@ class Backup(private val context: Context) {
                 context,
                 "Scheduling feeds"
             ) { com.mtwabpin.kolahal.feeds.FeedScheduler.sync(context) }
+            // What the plugins had stored is the backup's now, so the runs they set before it go.
+            Quietly.run(context, "Clearing the runs plugins set") { com.mtwabpin.kolahal.script.PlannedRuns.forgetAll(context) }
             Quietly.run(context, "Scheduling plugins") { ScriptScheduler.syncAll(context) }
         }
         // A backup decides where searches go, what a gesture or a tap on the header runs and what an alias runs. List those worth a look:

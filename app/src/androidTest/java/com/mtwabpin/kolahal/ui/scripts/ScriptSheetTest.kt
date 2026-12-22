@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:44]
+// LAST_UPDATED: [2026-12-22 Tue 18:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -49,6 +49,8 @@ import com.mtwabpin.kolahal.apps.ProfileKind
 import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
+import com.mtwabpin.kolahal.script.PlannedRun
+import com.mtwabpin.kolahal.script.PlannedRuns
 import com.mtwabpin.kolahal.script.PluginParts
 import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptLibrary
@@ -115,7 +117,7 @@ class ScriptSheetTest {
     fun tearDown() {
         if (!started) return
         NAMES.forEach { n ->
-            scripts.byName(n)?.let { ScriptScheduler.cancel(app, it.id); scripts.delete(it.id) }
+            scripts.byName(n)?.let { PlannedRuns.cancel(app, it.id); ScriptScheduler.cancel(app, it.id); scripts.delete(it.id) }
         }
         library.forget("countdown")
         logs.recent(200)
@@ -498,6 +500,53 @@ class ScriptSheetTest {
             compose.onAllNodes(hasSetTextAction() and hasText("08:00, 18:30, 21:00"))
                 .fetchSemanticsNodes().isNotEmpty()
         }
+    }
+
+    /** The runs the plugin set for itself, as the sheet shows them, from the top. */
+    private fun plannedRuns() = compose.onAllNodes(
+        SemanticsMatcher("a run it set") {
+            it.config.getOrNull(SemanticsProperties.TestTag).orEmpty().startsWith("$PLANNED_RUN_TAG ")
+        }
+    )
+
+    /** A plugin that has set no runs has no list of them. */
+    @Test
+    fun noListWithoutRunsItSet() {
+        create("-- @uses schedule\nlocal x = 1")
+        openSheet()
+        compose.onNode(hasSetTextAction() and hasText("Daily at")).performScrollTo().assertExists()
+        compose.waitForIdle()
+        compose.onNodeWithText("Runs it set").assertDoesNotExist()
+        plannedRuns().assertCountEquals(0)
+    }
+
+    /** The runs a plugin set are listed earliest first, with id and arguments, and ✕ cancels one alone. */
+    @Test
+    fun theRunsItSetAreListedAndCancelled() {
+        val id = create("-- @uses schedule\nlocal x = 1").id
+        scripts.setAccess(id, "schedule", true)
+        val now = System.currentTimeMillis()
+        val day = 86_400_000L
+        val sooner = now + 2 * day
+        PlannedRuns.set(app, script(), PlannedRun("later", now + 3 * day))
+        PlannedRuns.set(app, script(), PlannedRun("match", sooner, "remind me"))
+        openSheet()
+        compose.waitForText("Runs it set")
+        plannedRuns().assertCountEquals(2)
+        plannedRuns()[0].performScrollTo().assert(hasTestTag("$PLANNED_RUN_TAG match"))
+        plannedRuns()[1].assert(hasTestTag("$PLANNED_RUN_TAG later"))
+        val clock24 = vm.config[com.mtwabpin.kolahal.data.Keys.CLOCK_24H]
+        compose.onNodeWithText(plannedRunTime(sooner, now, java.time.ZoneId.systemDefault(), clock24)).assertExists()
+        compose.onNodeWithText("match · remind me").assertExists()
+
+        compose.onNode(hasContentDescription("Cancel this run") and hasAnyAncestor(hasTestTag("$PLANNED_RUN_TAG match")))
+            .performScrollTo().performClick()
+        compose.waitFor("one run left") { PlannedRuns.of(app, id).map { it.id } == listOf("later") }
+        compose.waitUntil(5_000) { plannedRuns().fetchSemanticsNodes().size == 1 }
+
+        compose.onNodeWithContentDescription("Cancel this run").performScrollTo().performClick()
+        compose.waitFor("no run left") { PlannedRuns.of(app, id).isEmpty() }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Runs it set").fetchSemanticsNodes().isEmpty() }
     }
 
     /** Delete asks first: Cancel keeps the script, Delete removes it and closes the sheet. */

@@ -1,10 +1,11 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:54]
+// LAST_UPDATED: [2026-12-22 Tue 18:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
 import android.content.Context
 import android.text.format.DateUtils
 import com.mtwabpin.kolahal.commands.CommandParsing
+import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
@@ -13,9 +14,11 @@ import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.data.StatusLines
 import com.mtwabpin.kolahal.data.StyledText
+import com.mtwabpin.kolahal.data.TimeFormats
 import com.mtwabpin.kolahal.data.shortTime
 import com.mtwabpin.kolahal.notify.Notifier
 import com.mtwabpin.kolahal.script.LineDiff
+import com.mtwabpin.kolahal.script.PlannedRuns
 import com.mtwabpin.kolahal.script.PluginData
 import com.mtwabpin.kolahal.script.PluginParts
 import com.mtwabpin.kolahal.script.ScriptAccess
@@ -34,6 +37,7 @@ import com.mtwabpin.kolahal.terminal.ScriptChanges
 import com.mtwabpin.kolahal.terminal.ServiceAsks
 import com.mtwabpin.kolahal.terminal.TerminalUi
 import com.mtwabpin.kolahal.terminal.runNowWithText
+import java.time.ZoneId
 
 /**
  * The `script …` and `status` commands, and `@command` scripts run by their name.
@@ -878,6 +882,8 @@ class ScriptCommands(
         for (item in items) {
             if (item == "notify") scripts.setNotify(s.id, on) else scripts.setAccess(s.id, item, on)
         }
+        // The runs it set for itself go with the switch.
+        if (PlannedRuns.USES in items) scripts.byId(s.id)?.let { ScriptScheduler.sync(context, it) }
         // After pinning or unpinning, update the top of home now.
         if (ScriptAccess.HEADER in items) logs.onStatusChanged()
         // A card that a switch stopped is filled again at once.
@@ -899,11 +905,20 @@ class ScriptCommands(
             return
         }
         val config = com.mtwabpin.kolahal.data.Config.get(context)
+        // One query says which plugins have set runs; only those are asked for all of theirs.
+        val planned = PlannedRuns.next(context).keys
         all.forEach { s ->
+            val own = if (s.id in planned) PlannedRuns.of(context, s.id) else emptyList()
             val timer = listOfNotNull(
                 s.intervalMin.takeIf { it > 0 }
                     ?.let { "every ${CommandParsing.formatInterval(it)}" },
                 s.atTimes.takeIf { it.isNotEmpty() }?.let { "at " + it.joinToString(",") },
+                own.takeIf { it.isNotEmpty() }?.let { runs ->
+                    val now = System.currentTimeMillis()
+                    "set for " + runs.take(PLANNED_SHOWN).joinToString(", ") {
+                        TimeFormats.whenLabel(it.at, now, ZoneId.systemDefault(), config[Keys.CLOCK_24H])
+                    } + if (runs.size > PLANNED_SHOWN) " and ${runs.size - PLANNED_SHOWN} more" else ""
+                },
             ).joinToString(" ").ifEmpty { "manual" }
             val last = s.lastRun?.let { "${config.shortTime(it)} ${s.lastStatus.orEmpty()}" }
                 ?: "never run"
@@ -1088,6 +1103,9 @@ class ScriptCommands(
     }
 
     companion object {
+        /** How many of the runs a plugin set `plugin list` names before it counts the rest. */
+        private const val PLANNED_SHOWN = 3
+
         /** True for `plugin secret <name> <NAME> <value>` (or `script secret …`): a line that contains a secret value. Such a line is never logged. */
         fun carriesSecret(line: String): Boolean {
             // Split the line the same way the command will, so no kind of space can hide a fifth word.

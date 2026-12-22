@@ -5,4 +5,4 @@
 3. Run it: a command by its name (`<name> args…`), any plugin with `plugin run <name> [args…]`.
 4. As needed: `plugin notify <name> on` lets `notify` post; `plugin pin <name>` shows its status line at the top of home; for a widget, run `widget add` and pick it in the **Kolahal** group. A plugin can't do any of these itself.
 
-**A plugin as a file**: save it as `<name>.lua` or `<name>.js` (the file name is its name, with the rules above), then **Plugins → Add plugin → Import a file**, or put it in the folder picked with `plugin dir` and type `plugin import`. A plugin from a file arrives switched off: `plugin on <name>` switches it on and allows what it declares.
+**A plugin as a file**: save it as `<name>.lua` or `<name>.js` (the same name rules), then **Plugins → Add plugin → Import a file**, or put it in the folder picked with `plugin dir` and type `plugin import`. It arrives switched off: `plugin on <name>` switches it on and allows what it declares.

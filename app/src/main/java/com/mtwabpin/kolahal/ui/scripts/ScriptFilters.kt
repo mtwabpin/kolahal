@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 12:42]
+// LAST_UPDATED: [2026-12-22 Tue 18:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -34,6 +34,7 @@ internal val USES_SHORT = mapOf(
     "effects" to "effects",
     "termux" to "Termux",
     "backup" to "full backup",
+    "schedule" to "own schedule",
 )
 
 /** Where a script came from. */

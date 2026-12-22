@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 10:07]
+// LAST_UPDATED: [2026-12-22 Tue 18:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -30,7 +30,8 @@ import kotlinx.coroutines.withContext
 import java.time.ZonedDateTime
 
 /**
- * Sets alarms for a script's daily times (`@at`).
+ * Sets alarms for a script's daily times (`@at`), and one for the next run it set for itself
+ * ([PlannedRuns]).
  * The alarms are exact when Kolahal may set exact alarms (Alarms & reminders, as `allow alarms`
  * asks). Otherwise they can be up to an hour late. Each alarm runs the script
  * ([ScriptAlarmReceiver]) and sets the alarm for the next day.
@@ -40,12 +41,16 @@ object ScriptAlarms {
     const val EXTRA_ID = "script_id"
     const val EXTRA_TIME = "time"
 
-    private fun pending(context: Context, id: Long, time: String, flags: Int): PendingIntent? =
+    /** The alarm for a script's next run of its own ([PlannedRuns]): one for each script. */
+    const val ACTION_PLANNED = "com.mtwabpin.kolahal.SCRIPT_PLANNED"
+
+    /** The alarm of [time], or with null the one for the script's next run of its own. */
+    private fun pending(context: Context, id: Long, time: String?, flags: Int): PendingIntent? =
         PendingIntent.getBroadcast(
             context, 0,
             Intent(context, ScriptAlarmReceiver::class.java)
                 // One alarm per script and time. The action tells them apart, and names the alarm in dumpsys alarm.
-                .setAction("$ACTION/$id/$time")
+                .setAction(if (time == null) "$ACTION_PLANNED/$id" else "$ACTION/$id/$time")
                 .putExtra(EXTRA_ID, id)
                 .putExtra(EXTRA_TIME, time)
                 .setPackage(context.packageName),
@@ -63,7 +68,20 @@ object ScriptAlarms {
         ) { ReminderScheduler.setAlarm(context, at, pi) }
     }
 
-    fun cancel(context: Context, id: Long, time: String) {
+    /** Sets the alarm for the script's next run of its own, [at] in milliseconds. It replaces the one already set. */
+    internal fun setPlanned(context: Context, id: Long, at: Long) {
+        val pi = pending(context, id, null, PendingIntent.FLAG_UPDATE_CURRENT) ?: return
+        com.mtwabpin.kolahal.data.Quietly.run(
+            context,
+            "Setting a plugin's next run"
+        ) { ReminderScheduler.setAlarm(context, at, pi) }
+    }
+
+    internal fun cancelPlanned(context: Context, id: Long) = cancelAlarm(context, id, null)
+
+    fun cancel(context: Context, id: Long, time: String) = cancelAlarm(context, id, time)
+
+    private fun cancelAlarm(context: Context, id: Long, time: String?) {
         val pi = pending(context, id, time, PendingIntent.FLAG_NO_CREATE) ?: return
         context.getSystemService(AlarmManager::class.java).cancel(pi)
         pi.cancel()
@@ -71,18 +89,27 @@ object ScriptAlarms {
 }
 
 /**
- * Handles a script's daily time. It sets tomorrow's alarm, then runs the script.
+ * Handles a script's daily time. It sets tomorrow's alarm, then runs the script. For a run the script
+ * set for itself, [PlannedRuns.startDue] does both.
  * The run is in the foreground ([ScriptRunService]) when Android allows it (after an exact alarm).
  * Otherwise it goes in the queue like other runs.
  */
 class ScriptAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val id = intent.getLongExtra(ScriptAlarms.EXTRA_ID, -1L)
-        val time = intent.getStringExtra(ScriptAlarms.EXTRA_TIME) ?: return
-        if (id < 0) return
+        val planned = intent.action.orEmpty().startsWith(ScriptAlarms.ACTION_PLANNED)
+        val time = intent.getStringExtra(ScriptAlarms.EXTRA_TIME)
+        if (id < 0 || (time == null && !planned)) return
         val result = goAsync()
         Thread {
             try {
+                if (time == null) {
+                    com.mtwabpin.kolahal.data.Quietly.run(
+                        context,
+                        "Starting a plugin's next run"
+                    ) { PlannedRuns.startDue(context, id) }
+                    return@Thread
+                }
                 val script = ScriptRepository.get(context).byId(id) ?: return@Thread
                 // If the script was switched off or the time was removed, there is no run and no alarm tomorrow.
                 if (!script.enabled || script.atTimes.mapNotNull(ScriptScheduler::normalizeTime)
@@ -90,10 +117,11 @@ class ScriptAlarmReceiver : BroadcastReceiver() {
                 ) return@Thread
                 // Set tomorrow's alarm first, so nothing below can lose it. Start one minute from now, in case this alarm came early.
                 ScriptAlarms.set(context, id, time, ZonedDateTime.now().plusMinutes(1))
-                if (!ScriptRunService.start(context, script, time)) ScriptScheduler.runScheduled(
+                val event = ScriptScheduler.atEvent(time, ScriptScheduler.dailyTimes(script))
+                if (!ScriptRunService.start(context, script, event)) ScriptScheduler.runScheduled(
                     context,
                     script,
-                    time
+                    event
                 )
             } finally {
                 result.finish()
@@ -103,7 +131,7 @@ class ScriptAlarmReceiver : BroadcastReceiver() {
 }
 
 /**
- * Runs a script at its daily time, in the foreground, for as long as the run takes.
+ * Runs a script at its daily time, or at one it set for itself, in the foreground, for as long as the run takes.
  * In the foreground, Android lets it:
  * - do what Kolahal may only do in front (pause or resume the work profile),
  * - reach the network while the phone dozes.
@@ -140,6 +168,7 @@ class ScriptRunService : Service() {
                             ScriptWorker.KEY_SCRIPT_ID to id,
                             ScriptWorker.KEY_SCHEDULED to true,
                             ScriptWorker.KEY_EVENT to intent?.getStringExtra(EXTRA_EVENT),
+                            ScriptWorker.KEY_ARGS to intent?.getStringArrayExtra(EXTRA_ARGS).orEmpty(),
                         ),
                     )
                 }
@@ -192,20 +221,22 @@ class ScriptRunService : Service() {
         private const val EXTRA_ID = "script_id"
         private const val EXTRA_NAME = "name"
         private const val EXTRA_EVENT = "event"
+        private const val EXTRA_ARGS = "args"
         private const val NOTIFICATION_ID = 7_301
 
         /**
-         * Starts [script]'s run at its daily [time] in the foreground. Returns false when:
+         * Starts a scheduled run of [script] in the foreground, with its [event] (JSON) and [args]. Returns false when:
          * - Android won't let Kolahal start a foreground service now (from the background without an
          *   exact alarm), or
          * - the script goes online and there's no network. The queue then waits for one.
          */
-        fun start(context: Context, script: Script, time: String): Boolean {
+        fun start(context: Context, script: Script, event: String, args: List<String> = emptyList()): Boolean {
             if (ScriptMeta.goesOnline(script.code) && !online(context)) return false
             val intent = Intent(context, ScriptRunService::class.java)
                 .putExtra(EXTRA_ID, script.id)
                 .putExtra(EXTRA_NAME, script.name)
-                .putExtra(EXTRA_EVENT, ScriptScheduler.atEvent(time, ScriptScheduler.dailyTimes(script)))
+                .putExtra(EXTRA_EVENT, event)
+                .putExtra(EXTRA_ARGS, args.toTypedArray())
             return runCatching { ContextCompat.startForegroundService(context, intent) }.isSuccess
         }
 

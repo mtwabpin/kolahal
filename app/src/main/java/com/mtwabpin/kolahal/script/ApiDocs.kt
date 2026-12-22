@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 17:58]
+// LAST_UPDATED: [2026-12-22 Tue 18:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -297,7 +297,7 @@ object ApiDocs {
         ApiDoc(
             "event",
             "event",
-            "What started this run, an @on event, its timer (every), an @at time (at), a button under its line or a tap on its widget (action), a tap on its page (page), a pinned status line's refresh (refresh) or the widgets page asking for new content (widget) (event.name, time and times, label, widget, instance, values, app, title, text, level…); a form's run has its values by field name in event.values (text, numbers, true/false; an empty optional field is left out, or gets its default); nil/null otherwise",
+            "What started this run, an @on event, its timer (every), an @at time (at), a run it set itself (schedule), a button under its line or a tap on its widget (action), a tap on its page (page), a pinned status line's refresh (refresh) or the widgets page asking for new content (widget) (event.name, time and times, label, widget, instance, values, app, title, text, level…); a form's run has its values by field name in event.values (text, numbers, true/false; an empty optional field is left out, or gets its default); nil/null otherwise",
             kind = VALUE
         ),
         ApiDoc(
@@ -553,6 +553,23 @@ object ApiDocs {
             "backup.text",
             "backup.text() -> string",
             "The whole backup as JSON text, what Settings → Backup → Export everything saves, made now; for a plugin that uploads it (with http.request). Once a run. It stops the run when the switch is off, or when the backup is too big to import again. JavaScript passes no string over 4 MB, so send a large one from Lua (needs @uses backup)"
+        ),
+
+        ApiDoc("schedule", "schedule", "This plugin's own next runs: at, list, cancel", kind = NS),
+        ApiDoc(
+            "schedule.at",
+            "schedule.at(time, { id, args }?)",
+            "Run this plugin once at time, in seconds as os.time() and Date.now() / 1000 give it. id: text of up to ${PlannedRuns.MAX_ID} characters, \"${PlannedRuns.DEFAULT_ID}\" without one; a waiting run with the same id is replaced. args: the words the run starts with, up to ${HostApi.MAX_ACTION_ARGS} characters. The run's event is { name = \"schedule\", id, at }. To repeat, set the next run in each run. At most ${PlannedRuns.MAX} waiting, 5 minutes apart, up to 366 days ahead; a run missed while the phone was off runs late. It stops the run when the switch is off (needs @uses schedule)"
+        ),
+        ApiDoc(
+            "schedule.list",
+            "schedule.list() -> { { id, at, args } }",
+            "The runs this plugin set that are still waiting, the earliest first; at is in seconds; empty when the switch is off (needs @uses schedule)"
+        ),
+        ApiDoc(
+            "schedule.cancel",
+            "schedule.cancel(id?) -> bool",
+            "Cancel the waiting run with this id, or all of them without one; true when there was one (needs @uses schedule)"
         ),
 
         ApiDoc("web", "web", "Web links: open", kind = NS),

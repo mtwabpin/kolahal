@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 14:00]
+// LAST_UPDATED: [2026-12-22 Tue 18:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -54,6 +55,9 @@ import com.mtwabpin.kolahal.apps.ProfileKind
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.ScriptLang
+import com.mtwabpin.kolahal.productivity.TodoDue
+import com.mtwabpin.kolahal.script.PlannedRun
+import com.mtwabpin.kolahal.script.PlannedRuns
 import com.mtwabpin.kolahal.script.PluginData
 import com.mtwabpin.kolahal.script.PluginParts
 import com.mtwabpin.kolahal.script.ScriptAccess
@@ -88,7 +92,9 @@ import com.mtwabpin.kolahal.ui.placeOf
 import com.mtwabpin.kolahal.ui.SheetAction
 import com.mtwabpin.kolahal.ui.SheetActions
 import com.mtwabpin.kolahal.ui.theme.Term
+import java.time.Instant
 import java.time.LocalTime
+import java.time.ZoneId
 
 /** A label and its value on a script's sheet. Used for the user's scripts and for shared ones. */
 @Composable
@@ -571,6 +577,14 @@ private fun ScriptSheetPage(
                     pickingTime = false
                 },
             )
+
+            // The runs it set for itself with schedule.at. Read again when the plugin changes (its access) or
+            // has run, as Stored data is, and after one is cancelled here.
+            val plannedVersion by vm.scriptActions.plannedVersion.collectAsStateWithLifecycle()
+            val planned by produceIo(emptyList<PlannedRun>(), s, plannedVersion, what = "Reading the runs a plugin set") {
+                PlannedRuns.of(context, s.id)
+            }
+            PlannedRunList(planned, vm.config[Keys.CLOCK_24H]) { vm.scriptActions.cancelPlannedRun(s, it.id) }
         }
 
         Spacer(Modifier.height(8.dp))
@@ -629,6 +643,63 @@ private fun ScriptSheetPage(
         ) { confirmDelete = false; deleted = true; closer.close { vm.scriptActions.deleteScript(s) } }
     }
 }
+
+/**
+ * The waiting [runs] a script set for itself, the earliest first, each with a button that cancels it.
+ * Nothing shows when there are none. A run's id and its arguments are under its time, when it has any
+ * ([plannedRunDetail]).
+ */
+@Composable
+private fun PlannedRunList(runs: List<PlannedRun>, clock24: Boolean, onCancel: (PlannedRun) -> Unit) {
+    if (runs.isEmpty()) return
+    Spacer(Modifier.height(16.dp))
+    SectionTitle("Runs it set")
+    runs.forEach { run ->
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .testTag("$PLANNED_RUN_TAG ${run.id}"),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    plannedRunTime(run.at, System.currentTimeMillis(), ZoneId.systemDefault(), clock24),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+                plannedRunDetail(run)?.let {
+                    Text(
+                        it,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            LabeledIconButton(
+                R.drawable.ic_close,
+                "Cancel this run",
+                onClick = { onCancel(run) },
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/** The test tag of a run's line on the sheet ([PlannedRunList]), before a space and its id. */
+internal const val PLANNED_RUN_TAG = "planned-run"
+
+/** When a run a script set is, seen from [now]: "Today 18:20", "Tomorrow 09:00", "Fri 25 Dec 08:00". */
+internal fun plannedRunTime(at: Long, now: Long, zone: ZoneId, clock24: Boolean): String {
+    val time = Instant.ofEpochMilli(at).atZone(zone)
+    return TodoDue.words(time.toLocalDate(), time.toLocalTime(), Instant.ofEpochMilli(now).atZone(zone).toLocalDate(), clock24)
+}
+
+/** A run's id, unless it is the default one, and its arguments. Null when there is neither. */
+internal fun plannedRunDetail(run: PlannedRun): String? =
+    listOfNotNull(run.id.takeIf { it != PlannedRuns.DEFAULT_ID }, run.args?.takeIf { it.isNotBlank() })
+        .joinToString(" · ").ifEmpty { null }
 
 /** One option on a script's sheet: its name, what it is for, and its value (muted while it is the default). */
 @Composable

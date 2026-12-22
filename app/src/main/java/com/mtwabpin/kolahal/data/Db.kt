@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:39]
+// LAST_UPDATED: [2026-12-22 Tue 18:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -69,6 +69,22 @@ class Db internal constructor(context: Context, name: String) :
             """.trimIndent()
         )
         createProductivityTables(db)
+        createPlannedRuns(db)
+    }
+
+    /** The runs scripts set for themselves (version 16, [com.mtwabpin.kolahal.script.PlannedRuns]). In no backup. */
+    private fun createPlannedRuns(db: SQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS ${com.mtwabpin.kolahal.script.PlannedRuns.TABLE} (
+                script INTEGER NOT NULL,
+                id TEXT NOT NULL,
+                at INTEGER NOT NULL,
+                args TEXT,
+                started INTEGER
+            )
+            """.trimIndent()
+        )
     }
 
     /**
@@ -214,6 +230,8 @@ class Db internal constructor(context: Context, name: String) :
         }
         // The reminders that went off (version 15), kept under Past until they are deleted. There are none before.
         if (oldVersion < 15) createReminderHistory(db)
+        // The runs scripts set for themselves (version 16). There are none before.
+        if (oldVersion < 16) createPlannedRuns(db)
     }
 
     /** The `pinned` column of `notes` (version 12), 0 for every note. A database without notes (a test's) has nothing to change. */
@@ -267,7 +285,7 @@ class Db internal constructor(context: Context, name: String) :
 
     companion object : Singleton<Db>(::Db) {
         private const val NAME = "kolahal.db"
-        private const val VERSION = 15
+        private const val VERSION = 16
 
         /**
          * A todo's columns since version 13:

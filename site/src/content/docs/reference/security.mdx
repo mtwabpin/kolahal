@@ -30,6 +30,8 @@ Kolahal is young, and its code is still being reviewed. Treat it as beta softwar
     saved, but no secrets or 2FA codes), only with `@uses backup` and your approval of **Your full backup**.
   - It can show a full-screen screen of its own, and see your taps and keys there, only with `@uses tty` and your
     approval, and only when you start it: never by a timer, an event or another plugin. Back always closes it.
+  - It can set its own next runs only with `@uses schedule` and your approval of **Choose when it runs**. That reads
+    nothing private. Its sheet lists the runs that are waiting, and you can cancel each one.
   - It gets internet access only if its code uses the internet. A command it runs in Termux counts, as
     it can reach any site.
   - It gets a place at the top of home only when you pin it.

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 17:58]
+// LAST_UPDATED: [2026-12-22 Tue 18:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -88,6 +88,7 @@ object ScriptCheck {
         "effects" to Regex("""(?<![.\w])shader\s*\.\s*play\b"""),
         "termux" to Regex("""(?<![.\w])termux\s*\.\s*run\b"""),
         "backup" to Regex("""(?<![.\w])backup\s*\.\s*text\b"""),
+        PlannedRuns.USES to Regex("""(?<![.\w])schedule\s*\.\s*(at|list|cancel)\b"""),
     )
 
     /** The `@` lines a script with a screen of its own can't have ([ScriptMeta.isScreen]). */

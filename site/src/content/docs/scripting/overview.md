@@ -252,6 +252,7 @@ A plugin runs in these cases:
   minutes, or `off`.
 - **At daily times**: `plugin at <name> 08:00,18:30` (or `off`). You can also set them in the
   plugin's sheet: type them in **Daily at**, or tap its clock to pick a time.
+- **At a time it sets itself**, with [`schedule.at`](/scripting/api/#schedule), if you allow it.
 - **As a command**, if it has an [`@command`](#command-plugins) line.
 - **On an event**, if it has an [`@on`](#event-triggers) line.
 
@@ -275,6 +276,19 @@ Daily times are alarms:
 - Without that permission, it runs within the hour.
 - The plugin can tell which daily time started it ([`event.time`](/scripting/api/#event)).
 - It waits for a network only if the plugin makes requests and there is no network.
+
+A plugin can also set its own next runs, with [`schedule.at`](/scripting/api/#schedule) and an
+[`@uses schedule`](#what-a-plugin-may-use) line. Which to use when you write one:
+
+- `@every`, when it should look for something now and then: the weather, a feed.
+- `@at`, when it should run at the same time each day: a morning summary.
+- `schedule`, when the time comes from the plugin's data or changes from run to run: 10 minutes
+  before an event starts, or 45 minutes after you typed its command.
+
+`@every` and `@at` set the plugin's timers, which you can change. No call changes them. The runs a
+plugin set itself follow the rules of daily times above. While any are waiting, the plugin's sheet
+lists them under **Runs it set**, each with a button that cancels it. Switching the plugin off, or
+its **Choose when it runs** off, cancels them all.
 
 `plugin ls` shows every plugin with its timers, whether it is a command, its notification setting
 and the result of its last run. A tag after a plugin's name says when it is off, and when it has
@@ -709,7 +723,7 @@ Plugins run in a separate `:script` process. If an engine crashes, the home scre
 
 Some things need permission. A plugin can use your notifications, the clipboard, the list of your
 apps, running commands, Do Not Disturb, your own lists (todos, notes, reminders, the calendar,
-feeds), your app usage, a full-screen screen, Termux, your full backup and the work profile only if it asks for them with a
+feeds), your app usage, a full-screen screen, Termux, your full backup, choosing when it runs and the work profile only if it asks for them with a
 `@uses` line at the top:
 
 ```lua
@@ -733,6 +747,7 @@ feeds), your app usage, a full-screen screen, Termux, your full backup and the w
 | `effects` | [`shader.play`](/scripting/api/#shaderplayname-seconds): a one-off shader, such as hearts, over home for some seconds |
 | `termux` | [`termux.run`](/scripting/api/#termux): a command line run in [Termux](/guides/termux/), with what it prints. Its switch is **Run commands in Termux**, and Kolahal also needs Termux's permission |
 | `backup` | [`backup.text`](/scripting/api/#backuptext): your whole backup as JSON, what Export everything saves, to upload somewhere. Its switch is **Your full backup** |
+| `schedule` | [`schedule.at`, `schedule.list` and `schedule.cancel`](/scripting/api/#schedule): setting its own next runs, such as 10 minutes before a match. Its switch is **Choose when it runs** |
 | `work` | [`device.work` and `device.setWork`](/scripting/api/#devicework--devicesetworkon): reading, pausing and resuming the work profile |
 
 - If a plugin calls one of these without its `@uses` line, it stops with an error. The error says
@@ -791,7 +806,7 @@ When a switch is off, a call returns nothing if that is a valid result. Otherwis
 | Internet | stops at its first `http`, `rss`, `termux.run` or `web.open` call, with a line you can tap to allow it again. Its lines have no links or pictures. |
 | Pinned at the top | is off until you pin it. Its `status()` line shows only on its card and in `status`, not at the top of home. |
 | Post notifications | runs as before. `notify()` returns false. |
-| An `@uses` item | gets nothing. `apps.list()`, `notifications.recent()` and the calls for [your lists](/scripting/api/#your-lists) return empty lists, `clipboard.get()` returns nil, `clipboard.set()` does nothing, and `launcher.run` and `todos.setDone` return false. `backup.text`, `termux.run` and `tty.screen` stop the plugin, with a line you can tap to allow it again. |
+| An `@uses` item | gets nothing. `apps.list()`, `notifications.recent()` and the calls for [your lists](/scripting/api/#your-lists) return empty lists, `clipboard.get()` returns nil, `clipboard.set()` does nothing, and `launcher.run`, `todos.setDone` and `schedule.cancel` return false. `schedule.list()` returns an empty list, and the runs the plugin set are cancelled. `backup.text`, `schedule.at`, `termux.run` and `tty.screen` stop the plugin, with a line you can tap to allow it again. |
 | An `@on` event | doesn't run on that event. |
 
 - A plugin's [widget](#widgets) has no access switch. Placing the widget on the widgets page turns it on,
@@ -846,7 +861,7 @@ access switches, and names what it can read:
 - A plugin that runs commands in Termux can send what it reads to any site, whatever its
   `@connects` lines list.
 
-Running commands, Do Not Disturb, a full-screen screen, effects, events, pinning, widgets and
+Running commands, Do Not Disturb, a full-screen screen, effects, events, choosing when it runs, pinning, widgets and
 posting notifications don't count: they read nothing about you. `launcher.run` returns only true or
 false, never what a command shows.
 

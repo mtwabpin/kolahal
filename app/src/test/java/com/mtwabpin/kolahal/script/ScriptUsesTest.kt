@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 12:42]
+// LAST_UPDATED: [2026-12-22 Tue 18:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -40,7 +40,7 @@ class ScriptUsesTest {
                 "commands",
                 "dnd",
                 "work"
-            ) + lists + "usage" + "tty" + "effects" + "termux" + "backup", ScriptMeta.USES
+            ) + lists + "usage" + "tty" + "effects" + "termux" + "backup" + "schedule", ScriptMeta.USES
         )
     }
 

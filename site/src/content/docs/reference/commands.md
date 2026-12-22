@@ -299,7 +299,7 @@ instead. The [setup checklist](/getting-started/setup/) has the same list.
 | `allow contacts` | Contacts | `call`, `sms` and `contacts` by name. Full build only: the Play build uses Android's contact picker |
 | `allow calendar` | Calendar | `agenda`, the Agenda screen, the agenda widget and plugins with `@uses calendar` |
 | `allow calls` | Call log | calls in the log, and `calls`. Full build only |
-| `allow alarms` | Alarms & reminders | reminders and plugins' daily times on the minute (Android 12 and newer) |
+| `allow alarms` | Alarms & reminders | reminders, plugins' daily times and the runs they set themselves on the minute (Android 12 and newer) |
 | `allow battery` | Unrestricted battery | timer plugins and feeds run on time |
 | `allow overlay` | Display over other apps | a [one-off shader](/scripting/shaders/#over-other-apps) plays over the app in front (Android 13 and newer). Not on Android Go and other low-memory phones, which can't allow it |
 
