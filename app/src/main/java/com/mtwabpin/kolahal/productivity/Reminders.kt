@@ -203,6 +203,9 @@ object ReminderScheduler {
  *   not thrown: on this bare thread it would end home's process. A one-time reminder that can't
  *   move to Past is deleted, so the next start doesn't set it off again; one that repeats is left
  *   as it is.
+ * - One whose time is still ahead doesn't fire: its alarm is set again. As Android starts Kolahal for
+ *   a reminder, the start sets every alarm too ([StartScheduling]), and with a list read just before
+ *   this one moved to its next time it can set the alarm for the time that just fired.
  */
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -213,6 +216,10 @@ class ReminderReceiver : BroadcastReceiver() {
             try {
                 val store = ReminderStore.get(context)
                 val r = runCatching { store.byId(id) }.getOrNull() ?: return@Thread // canceled meanwhile
+                if (r.at > System.currentTimeMillis() + EARLY_MS) {
+                    ReminderScheduler.schedule(context, r)
+                    return@Thread
+                }
                 val rule = r.repeat
                 val zone = ZoneId.systemDefault()
                 val fired = Instant.ofEpochMilli(r.at).atZone(zone).toLocalDateTime()
@@ -259,6 +266,11 @@ class ReminderReceiver : BroadcastReceiver() {
                 result.finish()
             }
         }.start()
+    }
+
+    private companion object {
+        /** How far ahead a reminder's time may be when it fires, in milliseconds: a clock set back a little. */
+        const val EARLY_MS = 2_000L
     }
 }
 

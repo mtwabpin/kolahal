@@ -84,6 +84,18 @@ class ReminderFiringTest {
         assertEquals(localTime(at).toString(), store.byId(r.id)!!.time)
     }
 
+    /** An alarm that comes while the reminder's time is still ahead (a second one, just after it fired): nothing fires, and no day is skipped. */
+    @Test
+    fun oneStillAheadDoesNotFire() {
+        val daily = store.add(System.currentTimeMillis() + 24 * 60 * 60_000L, "firing-ahead", "day", "09:00")
+        val once = store.add(System.currentTimeMillis() + 24 * 60 * 60_000L, "firing-ahead-once")
+        fire(daily.id)
+        fire(once.id)
+        waitUntil("their alarms are set") { reminderAlarmSet(context, daily.id) && reminderAlarmSet(context, once.id) }
+        stays("they stay as they are") { store.byId(daily.id) == daily && store.byId(once.id) == once }
+        assertTrue(logs.recent(50).none { it.id > logLines.start && it.text.startsWith("Reminder: firing-ahead") })
+    }
+
     /** One that fires once leaves the reminders and is kept in the history, not handled. */
     @Test
     fun oneThatFiresOnceIsKeptUnderPast() {
