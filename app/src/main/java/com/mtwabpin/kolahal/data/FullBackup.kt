@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:54]
+// LAST_UPDATED: [2026-12-22 Tue 13:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -64,13 +64,11 @@ object FullBackup {
         val tables = LinkedHashMap<String, Any?>()
         val scriptKv = LinkedHashMap<String, MutableMap<String, String?>>()
         val isPrivate = ProfileMemory.privateCheck(context)
+        val aliases = AppPrefs.get(context).aliases()
         for (t in TABLES) {
             val rows = query(t.db(context), t.name)
             tables[t.name] = if (t.name == "logs") rows.filterNot {
-                private(
-                    it,
-                    isPrivate
-                )
+                private(it, aliases, isPrivate)
             } else if (t.name != "kv") rows else rows.filter { row ->
                 val scope = row["scope"] as? String ?: return@filter false
                 if (scope in Stores.THIS_PHONE) return@filter false
@@ -319,10 +317,10 @@ object FullBackup {
      * space also stay. They are found by the profile's serial ([isPrivate], [ProfileMemory.privateCheck]),
      * or by the `[S]` after the app's name.
      */
-    internal fun private(row: Map<String, Any?>, isPrivate: (Long) -> Boolean): Boolean {
+    internal fun private(row: Map<String, Any?>, aliases: Map<String, String> = emptyMap(), isPrivate: (Long) -> Boolean): Boolean {
         if (row["source"] == com.mtwabpin.kolahal.calls.CallEvents.SOURCE) return true
         val text = row["text"] as? String ?: ""
-        if (row["kind"] == LogKind.COMMAND.key && toSomeone(text)) return true
+        if (row["kind"] == LogKind.COMMAND.key && toSomeone(text, aliases)) return true
         val ctx = LogContext.fromJson(row["ctx"] as? String)
         if (ctx.values.containsKey(KolahalNotificationListener.CTX_KEY) || ctx.values.containsKey(
                 LogContext.PHONE
@@ -333,10 +331,18 @@ object FullBackup {
         return PRIVATE_TAG.containsMatchIn(text) || PRIVATE_TAG.containsMatchIn(ctx.values[LogContext.COPY].orEmpty())
     }
 
-    /** Whether a typed [line] calls or texts someone, in any command of a `&&` chain: it holds their name, and what an `sms` says. */
-    internal fun toSomeone(line: String): Boolean = Chains.split(line).any {
-        InstantRun.canonical(it.substringBefore(' ')) in TYPED_TO_SOMEONE
-    }
+    /**
+     * Whether a typed [line] calls or texts someone, in any command of a `&&` chain: it holds their name, and what an
+     * `sms` says. A first word of [aliases] counts as what it stands for (`m = sms Mom`), a few aliases deep.
+     */
+    internal fun toSomeone(line: String, aliases: Map<String, String> = emptyMap(), depth: Int = 0): Boolean =
+        Chains.split(line).any { command ->
+            val head = command.substringBefore(' ')
+            InstantRun.canonical(head) in TYPED_TO_SOMEONE ||
+                depth < MAX_ALIASES && (aliases[head] ?: aliases[head.lowercase()])?.let { toSomeone(it, aliases, depth + 1) } == true
+        }
+
+    private const val MAX_ALIASES = 6
 
     private val TYPED_TO_SOMEONE = setOf("call", "sms")
 

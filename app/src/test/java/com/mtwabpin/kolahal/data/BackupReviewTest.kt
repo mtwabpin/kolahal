@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:54]
+// LAST_UPDATED: [2026-12-22 Tue 13:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -30,6 +30,26 @@ class BackupReviewTest {
         assertTrue(FullBackup.toSomeone(" call Mom && clear"))
         assertFalse(FullBackup.toSomeone("todo call Mom && clear"))
         assertFalse(FullBackup.toSomeone("note \"milk && call Mom\""))
+    }
+
+    /** An alias for `sms` or `call` hides nothing: what is typed after it stays on the phone too. */
+    @Test
+    fun anAliasThatTextsSomeoneIsFound() {
+        val aliases = mapOf("m" to "sms Mom", "mm" to "m", "morning" to "wifi on && call Mom", "loop" to "loop", "w" to "weather")
+        assertTrue(FullBackup.toSomeone("m running late", aliases))
+        assertTrue(FullBackup.toSomeone("clear && mm running late", aliases))
+        assertTrue(FullBackup.toSomeone("morning", aliases))
+        assertFalse(FullBackup.toSomeone("w tokyo", aliases))
+        assertFalse(FullBackup.toSomeone("loop", aliases))
+    }
+
+    /** A private space app's widget names the app, so it stays out. Kolahal's and plugins' widgets belong to no app. */
+    @Test
+    fun widgetsOfPrivateAppsAreFound() {
+        val private = { serial: Long -> serial == 11L }
+        assertTrue(Backup.privateWidget(mapOf("provider" to "com.a/.W", "profile" to 11L), private))
+        assertFalse(Backup.privateWidget(mapOf("provider" to "com.a/.W", "profile" to 0L), private))
+        assertFalse(Backup.privateWidget(mapOf("provider" to "script:weather", "profile" to 0L)) { true })
     }
 
     /** Every setting that holds a command to run at a tap or a gesture is listed, a header module's tap too. */

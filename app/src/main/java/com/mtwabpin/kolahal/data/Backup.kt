@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:54]
+// LAST_UPDATED: [2026-12-22 Tue 13:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -114,7 +114,8 @@ class Backup(private val context: Context) {
             },
             // Widget ids can't move between devices. The list lets the Widgets page offer "Add again".
             "widgets" to runCatching {
-                com.mtwabpin.kolahal.widgets.WidgetHost.get(context).exportWidgets()
+                val isPrivate = com.mtwabpin.kolahal.apps.ProfileMemory.privateCheck(context)
+                com.mtwabpin.kolahal.widgets.WidgetHost.get(context).exportWidgets().filterNot { privateWidget(it, isPrivate) }
             }.getOrDefault(emptyList()),
             // The widgets pages, in order, with their names. A widget's "location" says its page.
             "widgetPages" to runCatching {
@@ -440,6 +441,13 @@ class Backup(private val context: Context) {
             "sms",
             "url",
         )
+
+        /**
+         * Whether [widget], as the backup lists it, is a private space app's: its provider names the app. A widget Kolahal
+         * or a plugin draws (`script:weather`) is no app's.
+         */
+        internal fun privateWidget(widget: Map<String, Any?>, isPrivate: (Long) -> Boolean): Boolean =
+            '/' in widget["provider"].toString() && (widget["profile"] as? Number)?.toLong()?.let(isPrivate) == true
 
         /**
          * Whether an alias that runs [body] is worth a look after an import: a command of it (each part of a `&&` chain and
