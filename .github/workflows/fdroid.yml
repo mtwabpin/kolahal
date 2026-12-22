@@ -13,7 +13,16 @@ name: F-Droid
 # push to mtwabpin/kolahal-fdroid. Variable: RELEASE_CERT_SHA256, which every APK must carry.
 # How it all fits together: docs/release/fdroid.org.
 on:
+  # The caller names each secret. The values are the release environment's, which this job is in; the
+  # caller, outside it, has none to give.
   workflow_call:
+    secrets:
+      FDROID_KEYSTORE_BASE64:
+        required: false
+      FDROID_KEYSTORE_PASSWORD:
+        required: false
+      FDROID_DEPLOY_KEY:
+        required: false
   workflow_dispatch:
 
 permissions:
@@ -53,7 +62,7 @@ jobs:
           FDROID_KEYSTORE_PASSWORD: ${{ secrets.FDROID_KEYSTORE_PASSWORD }}
         run: |
           if [ -z "$FDROID_KEYSTORE_BASE64" ] || [ -z "$FDROID_KEYSTORE_PASSWORD" ]; then
-            echo "::error::The repo key isn't set up: tools/make-fdroid-key.sh --secrets"
+            echo "::error::This run has no repo key. If tools/make-fdroid-key.sh --secrets has stored it, run: gh workflow run fdroid.yml --ref "
             exit 1
           fi
           if [ -z "$RELEASE_CERT_SHA256" ]; then echo "::error::RELEASE_CERT_SHA256 isn't set."; exit 1; fi
@@ -70,7 +79,7 @@ jobs:
         env:
           DEPLOY_KEY: ${{ secrets.FDROID_DEPLOY_KEY }}
         run: |
-          if [ -z "$DEPLOY_KEY" ]; then echo "::error::No deploy key: tools/make-fdroid-key.sh --secrets"; exit 1; fi
+          if [ -z "$DEPLOY_KEY" ]; then echo "::error::This run has no deploy key: tools/make-fdroid-key.sh --secrets"; exit 1; fi
           site=$RUNNER_TEMP/site
           mkdir -p "$site"
           cp -a "$RUNNER_TEMP/fdroid/repo" "$site/repo"

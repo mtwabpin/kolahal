@@ -72,7 +72,9 @@ and turns on GitHub Pages for =mtwabpin/kolahal-fdroid=. Run it again to replace
 
 * When the job fails
 
-- /The repo key isn't set up/ or /No deploy key/: =tools/make-fdroid-key.sh --secrets=.
+- /This run has no repo key/ or /no deploy key/: =tools/make-fdroid-key.sh --secrets= stores them. When
+  they are stored and only the job of a Release run lacks them, start the workflow by itself: =gh
+  workflow run fdroid.yml --ref vX.Y.Z=.
 - /An APK is signed with another key/: the release has the wrong file. Don't publish it; see
   github-actions.org → When a run fails.
 - /The push is refused/: the deploy key was removed: =tools/make-fdroid-key.sh --secrets=.

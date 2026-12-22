@@ -273,3 +273,7 @@ jobs:
     permissions:
       contents: read
     uses: ./.github/workflows/fdroid.yml
+    secrets:
+      FDROID_KEYSTORE_BASE64: ${{ secrets.FDROID_KEYSTORE_BASE64 }}
+      FDROID_KEYSTORE_PASSWORD: ${{ secrets.FDROID_KEYSTORE_PASSWORD }}
+      FDROID_DEPLOY_KEY: ${{ secrets.FDROID_DEPLOY_KEY }}
