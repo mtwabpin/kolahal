@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:47]
+// LAST_UPDATED: [2026-12-22 Tue 13:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -159,9 +159,8 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
         com.mtwabpin.kolahal.contacts.ContactsRepository.get(context).setActive(on)
     }
 
-    /** Serials of private spaces that are locked. */
-    private fun lockedPrivate(profiles: List<Profile>): Set<Long> =
-        com.mtwabpin.kolahal.apps.PrivateSpace.lockedSerials(profiles)
+    /** Serials of private spaces that are locked, or that Android doesn't list. */
+    private fun lockedPrivate(profiles: List<Profile>): Set<Long> = appsRepo.lockedSerials(profiles)
 
     private val logs = LogRepository.get(app)
     private val appsRepo = AppRepository.get(app)

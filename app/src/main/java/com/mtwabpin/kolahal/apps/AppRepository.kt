@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 16:59]
+// LAST_UPDATED: [2026-12-22 Tue 13:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.apps
 
@@ -268,6 +268,8 @@ class AppRepository private constructor(private val context: Context) {
         if (standIn) return
         run {
             val profiles = loadProfiles()
+            // Before they show: what hides a private space's lines reads this too.
+            runCatching { remember(profiles) }
             val apps = profiles.flatMap { profile ->
                 runCatching { launcherApps.getActivityList(null, profile.user) }
                     .getOrDefault(emptyList())
@@ -375,6 +377,21 @@ class AppRepository private constructor(private val context: Context) {
     }
 
     /**
+     * Keeps the kinds of [profiles] in [ProfileMemory]. The first time, a profile that lines in the log or
+     * the installs are marked with, but that Android doesn't list, is kept as a private space: nothing
+     * says what it was. If Android lists it later, its kind is put right.
+     */
+    private fun remember(profiles: List<Profile>) {
+        if (profiles.isEmpty()) return
+        val memory = ProfileMemory.get(context)
+        val listed = profiles.associate { it.serial to it.kind }
+        val marked = if (!ProfileMemory.hasPrivateSpaces || memory.kinds().isNotEmpty()) emptySet<Long>()
+        else com.mtwabpin.kolahal.data.LogRepository.get(context).profileSerials() +
+                PackageEvents.get(context).history().mapNotNull { it.serial }
+        memory.remember((marked - listed.keys).associateWith { ProfileKind.PRIVATE } + listed)
+    }
+
+    /**
      * Whether Android's "Hide private space when it's locked" is on for the private space [user].
      * Android 16 gives it to the home app ([android.content.pm.LauncherUserInfo.getUserConfig]); the
      * secure setting behind it can't be read by an app that isn't part of the system. False before.
@@ -404,6 +421,10 @@ class AppRepository private constructor(private val context: Context) {
             privateHidden(),
         ) { it in known }
     }
+
+    /** The serials of the private spaces whose lines hide while the profiles are [profiles] ([PrivateSpace.lockedSerials]). */
+    fun lockedSerials(profiles: List<Profile> = _profiles.value): Set<Long> =
+        PrivateSpace.lockedSerials(profiles, ProfileMemory.get(context).kinds())
 
     fun profileBySerial(serial: Long): Profile? =
         _profiles.value.firstOrNull { it.serial == serial }
@@ -643,7 +664,8 @@ class AppRepository private constructor(private val context: Context) {
 
         /**
          * Returns the kind of profile [user] is, as seen from [me] (this app's user). Any profile that
-         * is not personal, a private space or a clone counts as work.
+         * is not personal, a private space or a clone counts as work. From Android 15, one that Android
+         * says nothing about counts as a private space: it tells only the home app about that one.
          */
         fun kindOf(
             context: Context,
@@ -656,13 +678,24 @@ class AppRepository private constructor(private val context: Context) {
                 val type =
                     runCatching { launcherApps.getLauncherUserInfo(user)?.userType }.getOrNull()
                 when (type) {
-                    UserManager.USER_TYPE_PROFILE_PRIVATE -> return ProfileKind.PRIVATE
+                    UserManager.USER_TYPE_PROFILE_PRIVATE, null -> return ProfileKind.PRIVATE
                     USER_TYPE_PROFILE_CLONE -> return ProfileKind.CLONE
                 }
             } else if (labeledAsClone(context, user)) {
                 return ProfileKind.CLONE
             }
             return ProfileKind.WORK
+        }
+
+        /** The kind of each profile Android lists at this moment, by serial. This app's own is always there. */
+        fun kindsListed(context: Context): Map<Long, ProfileKind> {
+            val launcherApps = context.getSystemService(LauncherApps::class.java)
+            val users = context.getSystemService(UserManager::class.java)
+            val me = Process.myUserHandle()
+            val listed = runCatching {
+                launcherApps.profiles.associate { users.getSerialNumberForUser(it) to kindOf(context, launcherApps, it, me) }
+            }.getOrDefault(emptyMap())
+            return listed + (users.getSerialNumberForUser(me) to ProfileKind.PERSONAL)
         }
 
         /**

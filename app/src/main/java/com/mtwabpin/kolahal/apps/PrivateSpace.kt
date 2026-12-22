@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 15:32]
+// LAST_UPDATED: [2026-12-22 Tue 13:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.apps
 
@@ -20,11 +20,25 @@ object PrivateSpace {
     fun locked(profile: Profile): Boolean = locked(profile.kind, profile.quiet)
 
     /**
-     * The serials of the private spaces among [profiles] that are locked. The log, its search, ↑
-     * history and `installs` leave out the lines marked with one ([com.mtwabpin.kolahal.data.LogContext.USER]).
+     * The serials of the private spaces whose lines hide: the locked ones among [profiles], and the
+     * [remembered] ones ([ProfileMemory]) that Android doesn't list. It lists none while Kolahal isn't
+     * the home app, none that was deleted, and at a start none until the profiles are read. The log, its
+     * search, ↑ history and `installs` leave out the lines marked with one ([com.mtwabpin.kolahal.data.LogContext.USER]).
      */
-    fun lockedSerials(profiles: List<Profile>): Set<Long> =
-        profiles.filter { locked(it) }.mapTo(HashSet()) { it.serial }
+    fun lockedSerials(profiles: List<Profile>, remembered: Map<Long, ProfileKind>): Set<Long> =
+        lockedSerials(profiles.associate { it.serial to locked(it) }, remembered)
+
+    /** [lockedSerials] for the profiles Android lists, by serial: whether each is a private space that is locked. */
+    internal fun lockedSerials(listed: Map<Long, Boolean>, remembered: Map<Long, ProfileKind>): Set<Long> =
+        listed.filterValues { it }.keys +
+                remembered.filter { (serial, kind) -> kind == ProfileKind.PRIVATE && serial !in listed }.keys
+
+    /**
+     * Whether a profile counts as a private space where something would leave the phone or reach a
+     * plugin. One whose [kind] can't be told (null) does, on an Android that has private spaces ([spaces]).
+     */
+    fun isPrivate(kind: ProfileKind?, spaces: Boolean): Boolean =
+        if (kind == null) spaces else kind == ProfileKind.PRIVATE
 
     /** Whether the profile shows at all: not while it is a locked private space that Android hides ([hiddenWhenLocked]). */
     fun shows(kind: ProfileKind, quiet: Boolean, hiddenWhenLocked: Boolean): Boolean =

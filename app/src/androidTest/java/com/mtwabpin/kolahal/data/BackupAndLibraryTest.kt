@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 16:37]
+// LAST_UPDATED: [2026-12-22 Tue 13:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -995,10 +995,10 @@ class BackupAndLibraryTest {
             "label:$theirs" to mapOf("s" to "x"), "launch:$theirs" to mapOf("s" to "1:2"),
             "pinned" to mapOf("s" to "$theirs\n$mine"),
         )
-        val kept = FullBackup.withoutPrivateApps(entries, setOf(11L))
+        val kept = FullBackup.withoutPrivateApps(entries) { it == 11L }
         assertEquals(setOf("hidden:$mine", "pinned"), kept.keys)
         assertEquals(mapOf("s" to mine), kept["pinned"])
-        assertEquals(entries, FullBackup.withoutPrivateApps(entries, emptySet()))
+        assertEquals(entries, FullBackup.withoutPrivateApps(entries) { false })
     }
 
     /** What `http.cached` keeps is only a cache, and one from before 0.4.9 can hold a key. */
@@ -1023,9 +1023,42 @@ class BackupAndLibraryTest {
     fun aPrivateProfilesSerialCountsToo() {
         val ctx = LogContext.of(LogContext.USER to "11").toJson()
         val row = mapOf("text" to "Opened something", "source" to null, "ctx" to ctx)
-        assertTrue(FullBackup.private(row, setOf(11L)))
-        assertFalse(FullBackup.private(row, setOf(12L)))
-        assertFalse(FullBackup.private(row, emptySet()))
+        assertTrue(FullBackup.private(row) { it == 11L })
+        assertFalse(FullBackup.private(row) { it == 12L })
+    }
+
+    /**
+     * A profile that Android doesn't list may be the private space, which it lists only for the home app: its
+     * lines and its apps' settings stay on the phone too, in both parts of the file. Your own stay in.
+     */
+    @Test
+    fun aProfileThatIsntListedStaysOutOfBackups() {
+        org.junit.Assume.assumeTrue(com.mtwabpin.kolahal.apps.ProfileMemory.hasPrivateSpaces)
+        val logs = LogRepository.get(context)
+        val before = logs.maxId()
+        val gone = "com.example.bkgone/.Main#987654"
+        val mine = "com.example.bkmine/.Main#0"
+        logs.add(LogKind.INFO, "Launched bkline-gone", ctx = LogContext.of(LogContext.USER to "987654"))
+        logs.add(LogKind.INFO, "Launched bkline-mine", ctx = LogContext.of(LogContext.USER to "0"))
+        try {
+            for (key in listOf(gone, mine)) {
+                prefs.setHidden(key, true)
+                prefs.setLabel(key, "bk label")
+                prefs.setPinned(key, true)
+            }
+            val text = Backup(context).text()
+            assertFalse(text.contains("bkline-gone"))
+            assertFalse(text.contains("bkgone"))
+            assertTrue(text.contains("bkline-mine"))
+            assertTrue(text.contains("bkmine"))
+        } finally {
+            for (key in listOf(gone, mine)) {
+                prefs.setHidden(key, false)
+                prefs.setLabel(key, null)
+                prefs.setPinned(key, false)
+            }
+            logs.recent(50).filter { it.id > before }.forEach { logs.delete(it.id) }
+        }
     }
 
     /** A repeat this version can't read must not come back to crash the app when it's due. */

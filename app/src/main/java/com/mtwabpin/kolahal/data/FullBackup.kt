@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:38]
+// LAST_UPDATED: [2026-12-22 Tue 13:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -10,6 +10,7 @@ import android.util.Base64
 import androidx.core.content.edit
 import androidx.core.database.sqlite.transaction
 import com.mtwabpin.kolahal.apps.AppPrefs
+import com.mtwabpin.kolahal.apps.ProfileMemory
 import com.mtwabpin.kolahal.commands.TtyCommands
 import com.mtwabpin.kolahal.data.FullBackup.APP_PREFS
 import com.mtwabpin.kolahal.data.FullBackup.PREFS
@@ -57,13 +58,13 @@ object FullBackup {
             .associate { ScriptRepository.scopeOf(it.id) to it.name }
         val tables = LinkedHashMap<String, Any?>()
         val scriptKv = LinkedHashMap<String, MutableMap<String, String?>>()
-        val serials = privateSerials(context)
+        val isPrivate = ProfileMemory.privateCheck(context)
         for (t in TABLES) {
             val rows = query(t.db(context), t.name)
             tables[t.name] = if (t.name == "logs") rows.filterNot {
                 private(
                     it,
-                    serials
+                    isPrivate
                 )
             } else if (t.name != "kv") rows else rows.filter { row ->
                 val scope = row["scope"] as? String ?: return@filter false
@@ -87,7 +88,7 @@ object FullBackup {
                 exportPrefs(
                     context,
                     prefs
-                ).let { if (file in APP_PREFS) withoutPrivateApps(it, serials) else it }
+                ).let { if (file in APP_PREFS) withoutPrivateApps(it, isPrivate) else it }
             },
             "tables" to tables,
             "scriptStores" to scriptKv,
@@ -299,10 +300,10 @@ object FullBackup {
     /**
      * Lines with other people's messages and numbers stay on the device: notifications, calls,
      * anything that carries a number, and the `call` and `sms` lines you type. Lines from a private
-     * space also stay. They are found by the profile's serial, or by the `[S]` after the app's name,
-     * because the space may be locked or gone by now.
+     * space also stay. They are found by the profile's serial ([isPrivate], [ProfileMemory.privateCheck]),
+     * or by the `[S]` after the app's name.
      */
-    internal fun private(row: Map<String, Any?>, privateSerials: Set<Long>): Boolean {
+    internal fun private(row: Map<String, Any?>, isPrivate: (Long) -> Boolean): Boolean {
         if (row["source"] == com.mtwabpin.kolahal.calls.CallEvents.SOURCE) return true
         val text = row["text"] as? String ?: ""
         if (row["kind"] == LogKind.COMMAND.key && com.mtwabpin.kolahal.commands.InstantRun.canonical(
@@ -314,7 +315,7 @@ object FullBackup {
                 LogContext.PHONE
             )
         ) return true
-        if (ctx.userSerial?.let { it in privateSerials } == true) return true
+        if (ctx.userSerial?.let(isPrivate) == true) return true
         // A grid of apps has only the app names in its text. The [S] is in what it copies.
         return PRIVATE_TAG.containsMatchIn(text) || PRIVATE_TAG.containsMatchIn(ctx.values[LogContext.COPY].orEmpty())
     }
@@ -329,40 +330,22 @@ object FullBackup {
     /** Preference files that name apps by key, `<component>#<serial>`. */
     private val APP_PREFS = setOf(Stores.APPS.name, Stores.APP_USAGE.name)
 
-    /** Whether [key], an app key, belongs to an app in a private space. */
-    internal fun isPrivateApp(key: String, serials: Set<Long>) =
-        com.mtwabpin.kolahal.apps.serialOf(key) in serials
+    /** Whether [key], an app key, belongs to an app in a private space, as [isPrivate] says of its serial. */
+    internal fun isPrivateApp(key: String, isPrivate: (Long) -> Boolean): Boolean =
+        com.mtwabpin.kolahal.apps.serialOf(key)?.let(isPrivate) == true
 
     /** [entries] of an [APP_PREFS] file, tagged as [exportPrefs] tags them, without any app of a private space. */
     internal fun withoutPrivateApps(
         entries: Map<String, Any?>,
-        serials: Set<Long>
+        isPrivate: (Long) -> Boolean
     ): Map<String, Any?> =
-        entries.filterKeys { !isPrivateApp(it, serials) }.mapValues { (key, tagged) ->
+        entries.filterKeys { !isPrivateApp(it, isPrivate) }.mapValues { (key, tagged) ->
             val pinned = (tagged as? Map<*, *>)?.get("s") as? String
             if (key == AppPrefs.PINNED && pinned != null) mapOf(
                 "s" to AppPrefs.formatPinned(
-                    AppPrefs.parsePinned(pinned).filterNot { isPrivateApp(it, serials) })
+                    AppPrefs.parsePinned(pinned).filterNot { isPrivateApp(it, isPrivate) })
             ) else tagged
         }
-
-    /** The private space's serials, when this phone has one and Kolahal can see it. */
-    internal fun privateSerials(context: Context): Set<Long> = runCatching {
-        val launcher = context.getSystemService(android.content.pm.LauncherApps::class.java)
-        val users = context.getSystemService(android.os.UserManager::class.java)
-        val me = android.os.Process.myUserHandle()
-        launcher.profiles
-            .filter {
-                com.mtwabpin.kolahal.apps.AppRepository.kindOf(
-                    context,
-                    launcher,
-                    it,
-                    me
-                ) == com.mtwabpin.kolahal.apps.ProfileKind.PRIVATE
-            }
-            .map { users.getSerialNumberForUser(it) }
-            .toSet()
-    }.getOrDefault(emptySet())
 
     /** For a repeat rule this version can't read, the reminder still fires, but only once. */
     private fun withReadableRepeat(row: Map<*, *>): Map<*, *> {

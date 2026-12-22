@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 11:25]
+// LAST_UPDATED: [2026-12-22 Tue 13:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -424,7 +424,7 @@ class LogLineActions(
         }
         // Fresh from here: the lines above this one are hidden, as `fresh` hides the screen. Not on the first line
         // shown, which a locked private space's lines above it don't change: they don't show.
-        val locked = appsRepo.profiles.value.filter { com.mtwabpin.kolahal.apps.PrivateSpace.locked(it) }.mapTo(HashSet()) { it.serial }
+        val locked = appsRepo.lockedSerials()
         if (logs.shownBefore(entry.id, locked)) {
             actions += LogAction("Fresh from here") { host.io { logs.hideAbove(entry.id) } }
         }

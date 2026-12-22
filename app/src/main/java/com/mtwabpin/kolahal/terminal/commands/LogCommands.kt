@@ -1,10 +1,9 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:04]
+// LAST_UPDATED: [2026-12-22 Tue 13:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
 import android.content.Context
 import com.mtwabpin.kolahal.apps.AppRepository
-import com.mtwabpin.kolahal.apps.PrivateSpace
 import com.mtwabpin.kolahal.commands.LogFilter
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.terminal.TerminalUi
@@ -17,7 +16,7 @@ class LogCommands(context: Context, private val ui: TerminalUi) : CommandGroup(c
      * line is marked with the profile its command was typed for, so it hides when that space locks.
      */
     fun history() {
-        val locked = PrivateSpace.lockedSerials(AppRepository.get(context).profiles.value)
+        val locked = AppRepository.get(context).lockedSerials()
         val cmds = logs.commandLines(30, locked).reversed()
         cmds.forEach { (text, user) -> out(text, LogContext.of(LogContext.COMMAND to text, LogContext.USER to user?.toString())) }
         if (cmds.isEmpty()) info("History is empty")

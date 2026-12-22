@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-26 Thu 19:20]
+// LAST_UPDATED: [2026-12-22 Tue 13:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.apps
 
@@ -22,6 +22,50 @@ class PrivateSpaceTest {
         // A paused work profile still lists its apps, faded.
         assertFalse(PrivateSpace.locked(ProfileKind.WORK, quiet = true))
         assertFalse(PrivateSpace.locked(ProfileKind.CLONE, quiet = true))
+    }
+
+    /** Android lists no private space while Kolahal isn't the home app, and at a start before the profiles are read. */
+    @Test
+    fun aSpaceThatIsntListedStaysLocked() {
+        val remembered = mapOf(0L to ProfileKind.PERSONAL, 10L to ProfileKind.WORK, 11L to ProfileKind.PRIVATE)
+        fun locked(vararg listed: Pair<Long, Boolean>) = PrivateSpace.lockedSerials(mapOf(*listed), remembered)
+        assertEquals(setOf(11L), locked(0L to false, 10L to false))
+        assertEquals(setOf(11L), locked())
+        // Listed, what Android says counts.
+        assertEquals(setOf(11L), locked(0L to false, 11L to true))
+        assertEquals(emptySet<Long>(), locked(0L to false, 11L to false))
+        // A work profile that is gone doesn't hide its lines.
+        assertEquals(emptySet<Long>(), PrivateSpace.lockedSerials(mapOf(0L to false), remembered - 11L))
+    }
+
+    /** Where Android has private spaces, a profile whose kind can't be told counts as one. */
+    @Test
+    fun aProfileOfUnknownKindIsPrivate() {
+        assertTrue(PrivateSpace.isPrivate(null, spaces = true))
+        assertFalse(PrivateSpace.isPrivate(null, spaces = false))
+        assertTrue(PrivateSpace.isPrivate(ProfileKind.PRIVATE, spaces = true))
+        assertFalse(PrivateSpace.isPrivate(ProfileKind.WORK, spaces = true))
+    }
+
+    /** The kinds are there again at the next start, and a kind that was wrong is put right. */
+    @Test
+    fun theKindsOfProfilesAreRemembered() {
+        val dir = java.nio.file.Files.createTempDirectory("profiles").toFile()
+        try {
+            val file = java.io.File(dir, "profiles.tsv")
+            assertEquals(emptyMap<Long, ProfileKind>(), ProfileMemory(file).kinds())
+            ProfileMemory(file).remember(mapOf(0L to ProfileKind.PERSONAL, 10L to ProfileKind.PRIVATE))
+            val next = ProfileMemory(file)
+            assertEquals(mapOf(0L to ProfileKind.PERSONAL, 10L to ProfileKind.PRIVATE), next.kinds())
+            // The private space isn't listed any more: it stays known. The other turned out to be a work profile.
+            next.remember(mapOf(0L to ProfileKind.PERSONAL, 11L to ProfileKind.PRIVATE))
+            next.remember(mapOf(10L to ProfileKind.WORK))
+            val all = mapOf(0L to ProfileKind.PERSONAL, 10L to ProfileKind.WORK, 11L to ProfileKind.PRIVATE)
+            assertEquals(all, next.kinds())
+            assertEquals(all, ProfileMemory(file).kinds())
+        } finally {
+            dir.deleteRecursively()
+        }
     }
 
     @Test

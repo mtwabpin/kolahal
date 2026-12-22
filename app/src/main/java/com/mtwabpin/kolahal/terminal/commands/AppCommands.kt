@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 22:18]
+// LAST_UPDATED: [2026-12-22 Tue 13:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -126,7 +126,7 @@ class AppCommands(
         val n = args.firstOrNull()?.toIntOrNull()?.coerceIn(1, 200) ?: 20
         // A locked private space's apps are left out, and the others are marked with their profile, so
         // the lines hide when it locks.
-        val locked = PrivateSpace.lockedSerials(apps.profiles.value)
+        val locked = apps.lockedSerials()
         val list = com.mtwabpin.kolahal.apps.PackageEvents.get(context).history()
             .filter { it.serial !in locked }.take(n)
         if (list.isEmpty()) return info("No app installs, updates or uninstalls recorded yet")

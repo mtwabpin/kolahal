@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 15:14]
+// LAST_UPDATED: [2026-12-22 Tue 13:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -560,6 +560,12 @@ class LogRepository private constructor(private val context: Context) {
         }
         return out.toList()
     }
+
+    /** The serials of the profiles that lines are marked with ([LogContext.USER]). It reads every such line. */
+    fun profileSerials(): Set<Long> = db.readableDatabase.rawQuery(
+        "SELECT substr(ctx, 1, $MAX_FIELD) FROM logs WHERE ctx LIKE ?",
+        arrayOf("%\"${LogContext.USER}\"%"),
+    ).use { c -> buildSet<Long> { while (c.moveToNext()) profileOf(c.getString(0))?.let { add(it) } } }
 
     /**
      * Marks the typed line being run on this thread ([withCause]) with the profile [serial]

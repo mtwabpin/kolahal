@@ -84,7 +84,8 @@ Some things always stay on the phone:
 - lines with someone's number
 - the `call` and `sms` lines you type
 - your [2FA codes](/guides/two-factor-codes/#what-is-kept-and-where): export them from the 2FA settings instead
-- a private space's lines, and its apps' pins, labels, hidden flags and launch history
+- a private space's lines, and its apps' pins, labels, hidden flags and launch history. On Android 15 and newer, a profile
+  that Kolahal has never seen, or that it can't tell the kind of, counts as a private space here
 - responses that plugins have cached
 - the copy of recent notifications kept for plugins
 - this phone's record of its calls and apps (a restore keeps the new phone's record, so it doesn't log every app as installed)

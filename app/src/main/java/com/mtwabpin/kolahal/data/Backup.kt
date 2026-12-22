@@ -1,10 +1,11 @@
-// LAST_UPDATED: [2026-12-21 Mon 14:00]
+// LAST_UPDATED: [2026-12-22 Tue 13:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
 import android.content.Context
 import android.net.Uri
 import com.mtwabpin.kolahal.apps.AppPrefs
+import com.mtwabpin.kolahal.apps.ProfileMemory
 import com.mtwabpin.kolahal.commands.Chains
 import com.mtwabpin.kolahal.commands.CommandCatalog
 import com.mtwabpin.kolahal.commands.InstantRun
@@ -62,7 +63,7 @@ class Backup(private val context: Context) {
     /** The whole backup as the file holds it. Throws when it's too big to import again. */
     internal fun text(): String {
         val all = scripts.all()
-        val serials = FullBackup.privateSerials(context)
+        val isPrivate = ProfileMemory.privateCheck(context)
         // The photos picked for shaders ([ShaderImages]), as their files hold them.
         val photos = ShaderImages.all(context).mapNotNull { saved ->
             runCatching { saved.file.readBytes() }.getOrNull()?.let {
@@ -79,9 +80,9 @@ class Backup(private val context: Context) {
             "aliases" to prefs.aliases(),
             "eagerAliases" to prefs.eagerAliases().sorted(),
             "apps" to mapOf(
-                "hidden" to prefs.hiddenKeys().filterNot { FullBackup.isPrivateApp(it, serials) },
-                "labels" to prefs.labels().filterKeys { !FullBackup.isPrivateApp(it, serials) },
-                "pinned" to prefs.pinned().filterNot { FullBackup.isPrivateApp(it, serials) },
+                "hidden" to prefs.hiddenKeys().filterNot { FullBackup.isPrivateApp(it, isPrivate) },
+                "labels" to prefs.labels().filterKeys { !FullBackup.isPrivateApp(it, isPrivate) },
+                "pinned" to prefs.pinned().filterNot { FullBackup.isPrivateApp(it, isPrivate) },
             ),
             "scripts" to all.map {
                 mapOf(
