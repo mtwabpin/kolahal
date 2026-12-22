@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 09:56]
+// LAST_UPDATED: [2026-12-22 Tue 13:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -8,6 +8,7 @@ import com.mtwabpin.kolahal.commands.CommandCatalog
 import com.mtwabpin.kolahal.commands.CommandParsing
 import com.mtwabpin.kolahal.commands.CommandsOff
 import com.mtwabpin.kolahal.commands.InstantRun
+import com.mtwabpin.kolahal.commands.Pipes
 import com.mtwabpin.kolahal.commands.TtyCommands
 
 /**
@@ -106,19 +107,17 @@ object QuickMenu {
     private val HARM = setOf("call", "sms", "uninstall", "clear", "work", "private", "unalias", "restart")
 
     /**
-     * Whether one tap on [line] could do harm: a command of it is one of [HARM], opens a shortcut (`open phone:mom`, which
-     * may place a call) or resumes a profile (`--resume`), or sets a script's secret. An alias is followed to what it
-     * stands for ([aliases], up to 5 levels).
+     * Whether one tap on [line] could do harm: a command of it is one of [HARM], its arguments make it sensitive
+     * ([InstantRun.sensitiveArguments]: a shortcut, which may place a call, `--resume`, `--forget`), or it sets a
+     * script's secret. An alias is followed to what it stands for ([aliases], up to 5 levels).
      */
     fun harmful(line: String, aliases: Map<String, String>, depth: Int = 0): Boolean =
-        depth > 5 || Chains.split(CommandParsing.spaces(line)).flatMap { it.split('|') }.any { part ->
-            val words = part.trim().split(' ').filter { it.isNotEmpty() }
-            val first = words.firstOrNull() ?: return@any false
-            aliases[first]?.let { return@any harmful((listOf(it) + words.drop(1)).joinToString(" "), aliases, depth + 1) }
-            val head = InstantRun.canonical(first)
-            val args = words.drop(1)
-            head in HARM || (head == "open" && (args.any { ':' in it } || "--resume" in args)) ||
-                (head == "plugin" && args.firstOrNull()?.lowercase() == "secret")
+        depth > 5 || Chains.split(CommandParsing.spaces(line)).flatMap(Pipes::split).any { part ->
+            aliases[part.substringBefore(' ')]?.let { return@any harmful("$it ${part.substringAfter(' ', "")}", aliases, depth + 1) }
+            val words = CommandParsing.words(part)
+            val head = InstantRun.canonical(words.name)
+            head in HARM || InstantRun.sensitiveArguments(words) ||
+                (head == "plugin" && words.args.firstOrNull()?.lowercase() == "secret")
         }
 
     /** A page's name on the ring: `totp` shows as 2FA, its other name; the rest capitalized. */

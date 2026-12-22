@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 14:08]
+// LAST_UPDATED: [2026-12-22 Tue 13:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -363,6 +363,37 @@ class InstantRunTest {
         assertTrue(InstantRun.isSensitive("info maps"))
         assertTrue(!InstantRun.isSensitive("open maps"))
         assertTrue(!InstantRun.isSensitive("search how to resume"))
+    }
+
+    /** Quotes don't hide a word: the check reads the words the command gets ([CommandParsing.words]). */
+    @Test
+    fun quotesCantHideAnArgumentFromTheCheck() {
+        for (line in listOf(
+            "open mail -w \"--resume\"",
+            "open mail -w '--resume'",
+            "open mail -w \"\"--resume",
+            "launch mail -w\t\"--resume\"",
+            // A quote that never closes: the filter is cut off first, so the word is still `--resume`.
+            "open mail -w \"--resume | head 3",
+            "open mail -w \"--resume\"|head",
+            "echo hi && open mail -w '--resume'",
+            "open \"phone:mom\"",
+        )) {
+            assertTrue(line, InstantRun.isSensitive(line))
+            assertTrue(line, InstantRun.isSensitive(line, emptyMap()))
+        }
+        assertTrue(InstantRun.isSensitive("m", mapOf("m" to "open mail -w \"--resume\"")))
+        assertTrue(InstantRun.isSensitive("m '--resume'", mapOf("m" to "open mail -w")))
+        assertFalse(InstantRun.isSensitive("open \"google maps\""))
+        assertFalse(InstantRun.isSensitive("open maps | grep --resume"))
+    }
+
+    @Test
+    fun forgettingAContactIsSensitive() {
+        assertTrue(InstantRun.isSensitive("contacts --forget Mom"))
+        assertTrue(InstantRun.isSensitive("contact --forget Mom"))
+        assertFalse(InstantRun.isSensitive("contacts mom"))
+        assertFalse(InstantRun.isSensitive("contacts"))
     }
 
     /** `torch|head` runs `torch`, spaces or not. */

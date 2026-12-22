@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 09:56]
+// LAST_UPDATED: [2026-12-22 Tue 13:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -34,5 +34,19 @@ class QuickMenuTest {
         val lines = QuickMenu.commands(counts, off = setOf("weather", "torch"), aliases = emptyMap(), tty = true)
         assertFalse(lines.toString(), "weather" in lines || "torch on" in lines || "torch" in lines)
         assertTrue(lines.toString(), "clock" in lines)
+    }
+
+    /** One tap on a quoted `--resume` would resume the profile, as Enter does: the quotes don't hide it. */
+    @Test
+    fun linesThatCouldDoHarmAreLeftOut() {
+        val none = emptyMap<String, String>()
+        for (line in listOf(
+            "open mail -w --resume", "open mail -w \"--resume\"", "open mail -w '--resume'|head", "open \"phone:mom\"",
+            "contacts --forget Mom", "plugin secret hn key", "echo hi && call mom", "clear | count",
+        )) assertTrue(line, QuickMenu.harmful(line, none))
+        for (line in listOf("open maps", "contacts mom", "help | grep clear", "torch on")) assertFalse(line, QuickMenu.harmful(line, none))
+        assertTrue(QuickMenu.harmful("m '--resume'", mapOf("m" to "open mail -w")))
+        val used = QuickMenu.commands(mapOf("open mail -w \"--resume\"" to 9), emptySet(), none, tty = true)
+        assertFalse(used.toString(), used.any { "resume" in it })
     }
 }

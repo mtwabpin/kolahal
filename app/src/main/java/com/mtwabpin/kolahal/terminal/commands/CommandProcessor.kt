@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 16:11]
+// LAST_UPDATED: [2026-12-22 Tue 13:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -225,9 +225,7 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
     private fun execute(trimmed: String, fromApp: Boolean) {
         // "= 6*7" is a quick calculator. It accepts any Lua expression.
         if (trimmed.startsWith("=")) return calcCommands.calc(trimmed.drop(1).trim())
-        val name = trimmed.substringBefore(' ').lowercase()
-        val rest = trimmed.substringAfter(' ', "").trim()
-        val args = CommandParsing.tokenize(rest)
+        val (name, rest, args) = CommandParsing.words(trimmed)
         runCatching {
             // A command turned off (commands.off) is as if it didn't exist: its name opens the app it matches.
             // One that is off until turned on (`t`) isn't a command's name at all: a plugin of yours may have it.

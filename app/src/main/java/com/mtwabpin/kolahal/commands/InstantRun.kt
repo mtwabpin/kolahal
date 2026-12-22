@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 14:08]
+// LAST_UPDATED: [2026-12-22 Tue 13:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -32,7 +32,8 @@ object InstantRun {
      * - its first word; or
      * - what its arguments make it do:
      *   - `open phone:mom` starts a shortcut, which may place a call;
-     *   - `open x -w --resume` turns a paused profile on.
+     *   - `open x -w --resume` turns a paused profile on;
+     *   - `contacts --forget mom` removes a picked contact.
      *
      * [tty]: home is in the tty style. In the gui style a screen's name ([TtyCommands.SCREENS]) is no
      * command: `clock` there is an app, an alias or a script of the user's, which a script may start.
@@ -42,14 +43,24 @@ object InstantRun {
         Chains.split(CommandParsing.spaces(line)).any { sensitiveCommand(it, tty) }
 
     private fun sensitiveCommand(line: String, tty: Boolean): Boolean {
-        // Add spaces around pipes first: `torch|head` runs `torch`, and a script may not send that.
-        val t = Pipes.spaced(line).trim()
+        // Without its filters, as it runs: `torch|head` runs `torch`, and a script may not send that.
+        val command = Pipes.split(line).firstOrNull() ?: return false
         // `=…` runs code in the calculator. (`=notify(…)` has no space after the `=`.)
-        if (t.startsWith("=")) return true
-        val head = canonical(t.substringBefore(' '))
+        if (command.startsWith("=")) return true
+        val words = CommandParsing.words(command)
+        val head = canonical(words.name)
         if (head in CommandCatalog.SENSITIVE && (tty || head !in TtyCommands.SCREENS)) return true
-        val args = t.substringAfter(' ', "").split(' ')
-        return head == "open" && (args.any { ':' in it } || "--resume" in args)
+        return sensitiveArguments(words)
+    }
+
+    /**
+     * Whether the arguments of a command that isn't sensitive by itself make it so: `open` with a
+     * shortcut (`phone:mom`) or `--resume`, and `contacts --forget`.
+     */
+    fun sensitiveArguments(words: CommandParsing.Words): Boolean = when (canonical(words.name)) {
+        "open" -> words.args.any { ':' in it } || "--resume" in words.args
+        "contacts" -> "--forget" in words.args
+        else -> false
     }
 
     /**

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-21 Sat 14:05]
+// LAST_UPDATED: [2026-12-22 Tue 13:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -30,6 +30,19 @@ object CommandParsing {
         }
         if (cur.isNotEmpty()) out += cur.toString()
         return out
+    }
+
+    /** One command as it runs: its [name] in lowercase, what follows it as typed ([rest]), and that split into [args]. */
+    data class Words(val name: String, val rest: String, val args: List<String>)
+
+    /**
+     * Reads [command]: one command of a line, without its filters ([Pipes.split]).
+     * The dispatcher runs a command by these words, and the check for sensitive commands
+     * ([InstantRun.isSensitive]) reads the same ones. So a quote can't hide a word from the check that the command sees.
+     */
+    fun words(command: String): Words {
+        val rest = command.substringAfter(' ', "").trim()
+        return Words(command.substringBefore(' ').lowercase(), rest, tokenize(rest))
     }
 
     /**
