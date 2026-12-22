@@ -2,6 +2,7 @@
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
+import com.mtwabpin.kolahal.sourceFile
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -193,5 +194,15 @@ class CustomThemesTest {
             CustomThemes.read(dir)
         }
         assertEquals(emptyList<String>(), CustomThemes.names)
+    }
+
+    /** The reference names every theme that comes with Kolahal, at the setting and at the command. */
+    @Test
+    fun theReferenceNamesEveryTheme() {
+        val reference = File(sourceFile("src").absoluteFile.parentFile.parentFile, "site/src/content/docs/reference")
+        for ((page, start) in listOf("config.md" to "| `theme.name` |", "commands.md" to "| `theme <name>` |")) {
+            val row = File(reference, page).readLines().single { it.startsWith(start) }
+            assertEquals(page, emptyList<String>(), Keys.BUILT_IN_THEMES.filter { "`$it`" !in row })
+        }
     }
 }
