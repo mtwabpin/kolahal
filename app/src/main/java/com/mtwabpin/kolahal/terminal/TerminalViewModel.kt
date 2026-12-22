@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:53]
+// LAST_UPDATED: [2026-12-22 Tue 13:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -1416,7 +1416,8 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
         context.getSystemService(android.content.ClipboardManager::class.java)
             ?.setPrimaryClip(android.content.ClipData.newPlainText("Kolahal reference", text))
         _reference.value = null
-        logs.add(LogKind.INFO, com.mtwabpin.kolahal.commands.ApiCommand.copied(text))
+        // Off the main thread: a plugin writing to the same database can hold the write up while the page closes.
+        io { logs.add(LogKind.INFO, com.mtwabpin.kolahal.commands.ApiCommand.copied(text)) }
     }
 
     // ---- full-screen screens (matrix, clock, pipes, decode, sl, top, boot) ------------------
