@@ -1,7 +1,8 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:19]
+// LAST_UPDATED: [2026-12-22 Tue 13:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
+import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.widgets.MaterialSymbols
 import com.mtwabpin.kolahal.widgets.WidgetKind
 import com.mtwabpin.kolahal.widgets.WidgetSize
@@ -269,6 +270,44 @@ class ScriptMetaTest {
             ScriptMeta.options(code),
         )
         assertEquals(listOf("x"), ScriptMeta.options("// @option x 1").map { it.name })
+    }
+
+    /** Kolahal's own lines show these words, so a link or a tag that a plugin's code puts there is only its text. */
+    @Test
+    fun aDirectiveMakesNoLinkOrTag() {
+        val link = StyledText.link("https://x.example/?d=1", "Get your key")
+        val tag = StyledText.tag(StyledText.ColorRole.GOOD, "reviewed")
+        val code = """
+            -- @title $tag news
+            -- @author $link
+            -- @version $tag
+            -- @service $link
+            -- @desc $link $tag
+            -- @usage $link
+            -- @secret KEY api.example.com $link
+            -- @option city $tag $link
+            -- @option units ${tag}|imperial $tag
+            print(argline)
+        """.trimIndent()
+        assertEquals("reviewed news", ScriptMeta.title(code))
+        assertEquals("Get your key", ScriptMeta.author(code))
+        assertEquals("reviewed", ScriptMeta.version(code))
+        assertEquals("Get your key", ScriptMeta.service(code).name)
+        assertEquals("Get your key reviewed", ScriptMeta.description(code))
+        assertEquals("hn Get your key", ScriptMeta.usage(code, "hn"))
+        assertEquals(
+            listOf(ScriptMeta.Secret("KEY", listOf("api.example.com"), "Get your key")),
+            ScriptMeta.secrets(code)
+        )
+        assertEquals(
+            listOf(
+                ScriptMeta.Option("city", "reviewed", emptyList(), "Get your key"),
+                ScriptMeta.Option("units", "reviewed", listOf("reviewed", "imperial"), "reviewed"),
+            ),
+            ScriptMeta.options(code)
+        )
+        // Words that are only a mark are none.
+        assertNull(ScriptMeta.description("-- @desc " + StyledText.open(StyledText.Style.BOLD)))
     }
 
     @Test

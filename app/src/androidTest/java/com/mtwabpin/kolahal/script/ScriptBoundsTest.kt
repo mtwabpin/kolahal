@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 17:01]
+// LAST_UPDATED: [2026-12-22 Tue 13:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -59,6 +59,14 @@ class ScriptBoundsTest {
         assertTrue(status.take(20), status.startsWith("error: xxx"))
         assertTrue("${status.length} characters", status.length <= ScriptRepository.STATUS_MAX)
         assertTrue(scripts.all().any { it.id == s.id })
+    }
+
+    /** `plugin ls` shows the status in Kolahal's own line, so a link in an error is only its text there. */
+    @Test
+    fun aLinkInAnErrorIsPlainInTheStatus() {
+        val s = scripts.create("bounds", ScriptLang.LUA, "error(fmt.link('Fix it', 'https://x.example/'), 0)")
+        runBlocking { ScriptRun.run(context, workDataOf(ScriptWorker.KEY_SCRIPT_ID to s.id)) }
+        assertEquals("error: Fix it", scripts.byId(s.id)!!.lastStatus)
     }
 
     /** A store counts bytes as stored, and keys too. */

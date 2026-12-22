@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 19:00]
+// LAST_UPDATED: [2026-12-22 Tue 13:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -523,10 +523,13 @@ class ScriptRepository private constructor(private val context: Context) {
         change(id) { s -> put("access", ScriptAccess.encode(PluginParts.set(s.access, key, on))) }
     }
 
-    /** Records the last run's time and result ([status], cut to [STATUS_MAX], because a script can make its error text as long as it likes). */
+    /**
+     * Records the last run's time and result, [status]. A script writes its error's text, so the log's style
+     * marks are taken out ([StyledText.strip]), as `plugin ls` shows it, and it is cut to [STATUS_MAX].
+     */
     fun recordRun(id: Long, status: String) = update(id) {
         put("last_run", System.currentTimeMillis())
-        put("last_status", status.take(STATUS_MAX))
+        put("last_status", StyledText.strip(status).take(STATUS_MAX))
     }
 
     /**

@@ -1,7 +1,8 @@
-// LAST_UPDATED: [2026-12-22 Tue 12:42]
+// LAST_UPDATED: [2026-12-22 Tue 13:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
+import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.data.sha256Hex
 import com.mtwabpin.kolahal.script.ScriptMeta.value
 import com.mtwabpin.kolahal.shader.ShaderValues
@@ -372,11 +373,17 @@ object ScriptMeta {
         link.toHttpUrlOrNull()?.isHttps == true
 
     fun description(code: String): String? =
-        desc.find(code)?.groupValues?.get(2)?.trim()?.ifEmpty { null }
+        desc.find(code)?.groupValues?.get(2)?.let(::words)?.ifEmpty { null }
+
+    /**
+     * The words of a directive, [raw], as Kolahal's own lines may show them: without the log's style marks
+     * ([StyledText.strip]), so a plugin's code can't put a link or a tag in them, and without spaces around them.
+     */
+    private fun words(raw: String): String = StyledText.strip(raw).trim()
 
     /** The text after a `@<name>` directive, or null when there is none or it is empty. */
     private fun value(code: String, name: String): String? =
-        valueRegex(name).find(code)?.groupValues?.get(2)?.trim()?.takeIf { it.isNotEmpty() }
+        valueRegex(name).find(code)?.groupValues?.get(2)?.let(::words)?.takeIf { it.isNotEmpty() }
 
     /** The pattern of each directive [value] looks for, made once: a directive is looked for many times. */
     private val valueRegexes = java.util.concurrent.ConcurrentHashMap<String, Regex>()
@@ -411,7 +418,7 @@ object ScriptMeta {
 
     /** Every well-formed `@secret` line (a name, then its hosts). If a name appears twice, the first line wins. */
     fun secrets(code: String): List<Secret> = secretLine.findAll(code).mapNotNull { m ->
-        val parts = m.groupValues[2].trim().split(spaces, limit = 2)
+        val parts = words(m.groupValues[2]).split(spaces, limit = 2)
         val name = parts.getOrNull(0)?.takeIf(secretName::matches) ?: return@mapNotNull null
         val rest = secretRest.find(parts.getOrNull(1).orEmpty()) ?: return@mapNotNull null
         val hosts =
@@ -438,7 +445,7 @@ object ScriptMeta {
 
     /** Every well-formed `@option` line. If a name appears twice, the first line wins. */
     fun options(code: String): List<Option> = optionLine.findAll(code).mapNotNull { m ->
-        val parts = m.groupValues[2].trim().split(spaces, limit = 2)
+        val parts = words(m.groupValues[2]).split(spaces, limit = 2)
         val name = parts.getOrNull(0)?.takeIf(optionName::matches) ?: return@mapNotNull null
         val rest = optionRest.find(parts.getOrNull(1).orEmpty().trim()) ?: return@mapNotNull Option(
             name,
@@ -588,7 +595,7 @@ object ScriptMeta {
      */
     fun usage(code: String, name: String): String? {
         val m = usageLine.find(code) ?: return if (argRef.containsMatchIn(code)) null else name
-        val rest = m.groupValues[2].trim()
+        val rest = words(m.groupValues[2])
         val args =
             if (rest == name || rest.startsWith("$name ")) rest.removePrefix(name).trim() else rest
         return if (args.isEmpty()) name else "$name $args"
