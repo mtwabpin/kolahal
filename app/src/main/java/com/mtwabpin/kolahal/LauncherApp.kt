@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:40]
+// LAST_UPDATED: [2026-12-22 Tue 13:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -21,6 +21,7 @@ import com.mtwabpin.kolahal.data.CustomThemes
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.KvStore
 import com.mtwabpin.kolahal.data.LogRepository
+import com.mtwabpin.kolahal.data.PluginBackup
 import com.mtwabpin.kolahal.data.Quietly
 import com.mtwabpin.kolahal.data.SharedSettings
 import com.mtwabpin.kolahal.data.Singleton
@@ -126,6 +127,7 @@ class LauncherApp : Application(), Configuration.Provider {
         // Before any window shows: password managers are never offered anything in Kolahal.
         AutofillOff.install(this)
         prepareFirstFrame()
+        PluginBackup.homeReady()
         startWhenIdle()
         repairAndScheduleInBackground()
         val logs = listenToOtherProcesses()

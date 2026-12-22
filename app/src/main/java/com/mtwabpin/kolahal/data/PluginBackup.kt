@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 12:42]
+// LAST_UPDATED: [2026-12-22 Tue 13:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -11,6 +11,8 @@ import android.os.Binder
 import android.os.Bundle
 import android.os.Process
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /**
  * The backup for `backup.text()` ([com.mtwabpin.kolahal.script.HostApi.backupText]): the text Export everything
@@ -41,6 +43,15 @@ object PluginBackup {
 
     /** A file older than this, which no run took (its process died meanwhile), is deleted at the next call. */
     private const val STALE_MS = 10 * 60_000L
+
+    /** Opened once home has read what a backup takes from its memory ([homeReady]). */
+    private val ready = CountDownLatch(1)
+
+    /** How long a call waits for a home that is starting. Reading the themes and the shaders takes much less. */
+    private const val READY_MS = 10_000L
+
+    /** Home's start calls this once the themes and the user's shaders are read: a backup made before would lack them. */
+    fun homeReady() = ready.countDown()
 
     /** The file names home gives: a random id, so a run takes only the one it was given. */
     private val NAME = Regex("""[0-9a-f-]{36}\.json""")
@@ -83,7 +94,11 @@ object PluginBackup {
      * In home's process: makes the backup and writes it to a file of its own, for one run to read ([fromHome]).
      * The answer names the file, or says why there is none. Nothing is thrown: a Binder call can't carry every error.
      */
-    internal fun writeForRun(context: Context): Bundle {
+    internal fun writeForRun(context: Context): Bundle = writeForRun(context, ready, READY_MS)
+
+    /** [writeForRun], once [ready] is open. The call may be what starts home, and Android takes it before home's own start has run. */
+    internal fun writeForRun(context: Context, ready: CountDownLatch, waitMs: Long): Bundle {
+        if (!ready.await(waitMs, TimeUnit.MILLISECONDS)) return Bundle().apply { putString(KEY_ERROR, "Kolahal is still starting") }
         val folder = dir(context).apply { mkdirs() }
         sweep(context)
         val text = try {

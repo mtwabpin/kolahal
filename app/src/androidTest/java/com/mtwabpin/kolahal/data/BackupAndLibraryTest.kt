@@ -1003,6 +1003,22 @@ class BackupAndLibraryTest {
         assertEquals(entries, FullBackup.withoutPrivateApps(entries) { false })
     }
 
+    /**
+     * A plugin's call can be what starts home: the backup waits until home has read its themes and shaders, and there
+     * is none if that takes too long. ([PluginBackup.fromHome], in BackupUploadTest, finds the app's own start done.)
+     */
+    @Test
+    fun aPluginsBackupWaitsForHomesStart() {
+        val ready = java.util.concurrent.CountDownLatch(1)
+        val early = PluginBackup.writeForRun(context, ready, waitMs = 50)
+        assertEquals("Kolahal is still starting", early.getString("error"))
+        assertNull(early.getString("file"))
+        ready.countDown()
+        val name = PluginBackup.writeForRun(context, ready, waitMs = 50).getString("file")
+        assertNotNull(name)
+        assertTrue(File(File(context.cacheDir, "plugin-backup"), name!!).delete())
+    }
+
     /** What `http.cached` keeps is only a cache, and one from before 0.4.9 can hold a key. */
     @Test
     fun cachedResponsesStayOutOfBackups() {
