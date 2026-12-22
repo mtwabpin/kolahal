@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:04]
+// LAST_UPDATED: [2026-12-22 Tue 13:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -98,6 +98,21 @@ class ShaderGetTest {
             "You edited sg-glow\n'shader get sg-glow --replace' replaces it\n'shader save sg-glow' keeps a copy",
             StyledText.plain(edited.text),
         )
+    }
+
+    /** The list is read again first: a copy kept from before calls nothing up to date, and with no network Kolahal says so. */
+    @Test
+    fun getReadsTheListAgain() {
+        lists.installed(glow)
+        lists.offline = true
+        val unread = run("shader get sg-glow", "Can't check sg-glow for an update")
+        assertEquals("Can't check sg-glow for an update\nNo network", unread.text)
+        lists.offline = false
+        run("shader get sg-glow", "sg-glow is installed and up to date")
+        val newer = glow.copy(version = "2.0", code = "$code\n// brighter")
+        lists.serve(newer)
+        run("shader get sg-glow", "Updated sg-glow to 2.0")
+        assertEquals(newer.code, Shaders.own(context, "sg-glow"))
     }
 
     /** Only what was installed from a list is updated: a shader of the user's own isn't. */

@@ -996,9 +996,6 @@ class ScriptCommands(
 
     private fun scriptCtx(s: Script) = LogContext.of(LogContext.SCRIPT to s.name)
 
-    /** [reason] as a line of its own, with a capital letter: "HTTP 404 from …". */
-    private fun sentence(reason: String) = reason.replaceFirstChar { it.uppercaseChar() }
-
     /** A line whose "Copy text" gives [command], the one command it suggests. Null gives nothing. */
     private fun copy(command: String?) = LogContext.of(LogContext.COPY to command)
 

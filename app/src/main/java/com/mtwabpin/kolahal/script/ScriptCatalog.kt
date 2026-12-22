@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:53]
+// LAST_UPDATED: [2026-12-22 Tue 13:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -481,6 +481,7 @@ class ScriptCatalog(private val context: Context) {
 
     /** Downloads [url], at most [max] bytes. An address that doesn't exist throws [ScriptSources.Missing]. */
     private fun get(url: String, max: Long): ByteArray {
+        reader?.let { return it(url) }
         val request =
             Request.Builder().url(url).header("User-Agent", "Kolahal/${BuildConfig.VERSION_NAME}")
                 .build()
@@ -498,6 +499,11 @@ class ScriptCatalog(private val context: Context) {
     companion object {
         /** kolahal-scripts' name ([ScriptSources.DEFAULT]). */
         const val SOURCE = "kolahal-scripts"
+
+        /** Reads an address in place of the network, for tests. Null: the network. */
+        @androidx.annotation.VisibleForTesting
+        @Volatile
+        internal var reader: ((String) -> ByteArray)? = null
 
         /** The key of the added sources' addresses in [Stores.SCRIPT_SOURCES]. */
         private const val ADDED = "added"

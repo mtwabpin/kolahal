@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-24 Tue 16:20]
+// LAST_UPDATED: [2026-12-22 Tue 13:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -41,7 +41,8 @@ data class ListedShader(
 }
 
 /**
- * The shared lists with shaders in them, kept as if downloaded a moment ago, so nothing goes online.
+ * The shared lists with shaders in them, kept as if downloaded a moment ago. A list read again, and a
+ * shader's file, come from what was [listed] too ([ScriptCatalog.reader]), so nothing goes online.
  * After the test, kolahal-scripts' list is as it was, the added source is gone, and so are the shaders
  * and records of the names the test used.
  */
@@ -53,6 +54,13 @@ class SharedShaderLists : ExternalResource() {
     private var hadFetched: Long? = null
     private val names = HashSet<String>()
 
+    /** What the sources answer, by address. */
+    private val served = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    /** True: nothing answers, as with no network. */
+    @Volatile
+    var offline = false
+
     val catalog = ScriptCatalog(context)
     val store = ShaderStore(context, catalog)
 
@@ -62,6 +70,22 @@ class SharedShaderLists : ExternalResource() {
     override fun before() {
         hadCache = cache.takeIf { it.exists() }?.readBytes()
         hadFetched = prefs.getLong("fetched", -1).takeIf { it >= 0 }
+        ScriptCatalog.reader = { url ->
+            if (offline) throw java.io.IOException("no network")
+            // A source with nothing listed has an empty list, and no list for this version.
+            val empty = """{"format":1,"scripts":[],"shaders":[]}""".takeIf { url == ScriptSources.DEFAULT.index || url == other.index }
+            (served[url] ?: empty ?: throw ScriptSources.Missing("HTTP 404")).toByteArray()
+        }
+    }
+
+    /** [source]'s list on the network has [shaders] and their files. The copy kept stays as it is until the list is read again. */
+    fun serve(vararg shaders: ListedShader, source: ScriptSources.Source = ScriptSources.DEFAULT, folder: String? = null): String {
+        names += shaders.map { it.name }
+        val list = JSONObject().put("format", 1).put("scripts", JSONArray())
+            .put("shaders", JSONArray(shaders.map { it.json() })).toString()
+        served[if (folder == null) source.index else source.folderIndex(folder)] = list
+        for (s in shaders) served[source.folderBase(folder) + "shaders/${s.name}/${s.name}.agsl"] = s.code
+        return list
     }
 
     /**
@@ -73,13 +97,7 @@ class SharedShaderLists : ExternalResource() {
         source: ScriptSources.Source = ScriptSources.DEFAULT,
         folder: String? = null,
     ) {
-        names += shaders.map { it.name }
-        catalog.keep(
-            source,
-            JSONObject().put("format", 1).put("scripts", JSONArray())
-                .put("shaders", JSONArray(shaders.map { it.json() })).toString(),
-            folder,
-        )
+        catalog.keep(source, serve(*shaders, source = source, folder = folder), folder)
         if (!source.builtIn) catalog.add(source)
         assertEquals(
             shaders.map { it.name },
@@ -95,6 +113,10 @@ class SharedShaderLists : ExternalResource() {
     }
 
     override fun after() {
+        // Read once more, so no error of a test's is left with the list.
+        offline = false
+        catalog.listing(ScriptSources.DEFAULT, refresh = true)
+        ScriptCatalog.reader = null
         catalog.add(other)
         catalog.remove(other.name)
         names.forEach {

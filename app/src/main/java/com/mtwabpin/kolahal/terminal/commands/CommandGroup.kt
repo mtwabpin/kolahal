@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:46]
+// LAST_UPDATED: [2026-12-22 Tue 13:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -35,6 +35,9 @@ abstract class CommandGroup(protected val context: Context) {
     /** Prints [text] as an error that a tap fixes: the tap runs [command] ("… needs usage access", and "Tap to allow it" under it). */
     protected fun fix(text: String, command: String) =
         error(text, LogContext.of(LogContext.RUN to command))
+
+    /** [reason] as a line of its own, with a capital letter: "HTTP 404 from …". */
+    protected fun sentence(reason: String) = reason.replaceFirstChar { it.uppercaseChar() }
 
     /** There is no shader [name]: the line says what lists them, and Copy gives that command. */
     protected fun noShader(name: String) =

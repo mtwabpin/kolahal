@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:38]
+// LAST_UPDATED: [2026-12-22 Tue 13:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -324,28 +324,34 @@ class ShaderCommands(
      * - without a name, lists the shaders of every source, with the source of those not from
      *   kolahal-scripts. A source that can't be read says why; the others still list.
      * - with a name, installs or updates that shader. It isn't turned on: a tap on the line does that.
+     *   The lists are read again first, so "up to date" is said of the version it would get; a list
+     *   that can't be read gives its kept copy, and then nothing is called up to date.
      * - with `--update` and no name, updates every shader installed from a list ([update]).
      */
     private fun getShared(args: List<String>) {
-        val refresh = "--refresh" in args
         // `name`, `name.agsl` or `source/name`: the shader's name in lowercase, without its extension.
         val ref = args.firstOrNull { !it.startsWith("--") }?.let { word ->
             val name = word.substringAfterLast('/').lowercase().substringBefore('.')
             if ('/' in word) "${word.substringBeforeLast('/')}/$name" else name
-        } ?: return if ("--update" in args) update() else listShared(refresh)
+        } ?: return if ("--update" in args) update() else listShared("--refresh" in args)
         val sources = catalog.sources()
         if ('/' in ref && ScriptSources.find(sources, ref.substringBeforeLast('/')) == null) {
             return error("No source '${ref.substringBeforeLast('/')}'\n'plugin sources' lists them", copy("plugin sources"))
         }
-        fun find(fresh: Boolean): SharedShader? =
-            ScriptSources.pick(catalog.listings(fresh).flatMap { it.shaders }, ref, sources)
-
-        val entry = find(refresh) ?: (if (refresh) null else find(true))
-        ?: return error("No shared shader '$ref'\n'shader get' lists them", copy("shader get"))
+        // As `plugin get`: a copy kept from up to an hour ago may call an older shader up to date, or name
+        // a file its source has replaced since.
+        val listings = catalog.listings(refresh = true)
+        val entry = ScriptSources.pick(listings.flatMap { it.shaders }, ref, sources)
+            ?: return error("No shared shader '$ref'\n'shader get' lists them", copy("shader get"))
+        // Why the source's list was read only from the copy kept. Null when it was read now.
+        val unread = listings.firstOrNull { it.source.name == entry.source }?.error
         when (store.state(entry)) {
             ScriptCatalog.State.NEEDS_NEWER -> error("${entry.name} needs Kolahal ${entry.requires} or newer")
             ScriptCatalog.State.NAME_TAKEN -> error(store.taken(entry))
-            ScriptCatalog.State.INSTALLED -> info("${entry.name} is installed and up to date")
+            ScriptCatalog.State.INSTALLED ->
+                if (unread != null) error("Can't check ${entry.name} for an update\n${sentence(unread)}")
+                else info("${entry.name} is installed and up to date")
+
             ScriptCatalog.State.MODIFIED ->
                 if ("--replace" in args) install(entry, replace = true)
                 else edited(entry.name, ref)
