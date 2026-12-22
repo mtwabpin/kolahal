@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 03:06]
+// LAST_UPDATED: [2026-12-22 Tue 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -195,5 +195,20 @@ class WallpaperDrawsTest {
         assertTrue(WallpaperDraws.colorsChange(state, false, state.copy(code = "uniform shader content; // other"), false))
         assertTrue(WallpaperDraws.colorsChange(state, false, state, true))
         assertTrue(WallpaperDraws.colorsChange(state, false, null, false))
+    }
+
+    /**
+     * Android makes a Material You theme's colors from the wallpaper: when they change, it isn't asked to take the
+     * wallpaper's again, or the two would go on changing each other. Another theme, and dark for light, still count.
+     */
+    @Test
+    fun thePhonesOwnColorsDontAskAndroidAgain() {
+        val phones = state.copy(phoneTheme = "material-you")
+        val others = mapOf("bg" to 0)
+        assertFalse(WallpaperDraws.colorsChange(phones, false, phones.copy(light = others), false))
+        assertTrue(WallpaperDraws.colorsChange(phones, false, phones.copy(light = others), true))
+        assertTrue(WallpaperDraws.colorsChange(phones, false, phones.copy(light = others, phoneTheme = "material-you-soft"), false))
+        assertTrue(WallpaperDraws.colorsChange(phones, false, phones.copy(light = others, phoneTheme = ""), false))
+        assertTrue(WallpaperDraws.colorsChange(state, false, phones.copy(light = others), false))
     }
 }

@@ -1,14 +1,21 @@
-// LAST_UPDATED: [2026-12-05 Sat 02:07]
+// LAST_UPDATED: [2026-12-22 Tue 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
+import com.mtwabpin.kolahal.data.MaterialYou
 import com.mtwabpin.kolahal.shader.ShaderParams
 import com.mtwabpin.kolahal.shader.Shaders
 import com.mtwabpin.kolahal.shader.WallpaperChoice
+import com.mtwabpin.kolahal.ui.theme.MaterialYouPalettes
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -18,6 +25,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
@@ -77,6 +85,27 @@ class WallpaperWriterTest {
             waitFor("touch isn't on") { it.touch }
         } finally {
             config.reset(Keys.SHADER_TOUCH)
+        }
+    }
+
+    /** With a Material You theme, new colors of the phone go over at once, with no setting changed. */
+    @Test
+    fun itFollowsThePhonesColors() {
+        assumeTrue("Material You needs Android 12", MaterialYou.supported)
+        val config = Config.get(context)
+        WallpaperChoice.set(context, "dunes")
+        config.set(Keys.THEME, MaterialYou.NAME)
+        try {
+            scope.launch { WallpaperWriter.run(context) }
+            for (color in listOf(Color(0xFF102030), Color(0xFF302010))) {
+                MaterialYouPalettes.take(darkColorScheme(surface = color), lightColorScheme())
+                // No screen is shown, whose frames would tell of the change.
+                Snapshot.sendApplyNotifications()
+                waitFor("not the phone's new colors") { it.phoneTheme == MaterialYou.NAME && it.dark["bg"] == color.toArgb() }
+            }
+        } finally {
+            config.reset(Keys.THEME)
+            MaterialYouPalettes.refresh(context)
         }
     }
 

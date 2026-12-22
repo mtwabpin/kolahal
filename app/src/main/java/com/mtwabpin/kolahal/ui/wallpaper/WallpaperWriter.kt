@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 21:24]
+// LAST_UPDATED: [2026-12-22 Tue 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -6,6 +6,7 @@ import android.content.Context
 import android.util.TypedValue
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
+import com.mtwabpin.kolahal.data.MaterialYou
 import com.mtwabpin.kolahal.data.Quietly
 import com.mtwabpin.kolahal.shader.ShaderCatalog
 import com.mtwabpin.kolahal.shader.ShaderImages
@@ -14,6 +15,7 @@ import com.mtwabpin.kolahal.shader.ShaderParams
 import com.mtwabpin.kolahal.shader.ShaderValues
 import com.mtwabpin.kolahal.shader.Shaders
 import com.mtwabpin.kolahal.shader.WallpaperChoice
+import com.mtwabpin.kolahal.ui.theme.MaterialYouPalettes
 import com.mtwabpin.kolahal.ui.theme.Palette
 import com.mtwabpin.kolahal.ui.theme.Palettes
 import kotlinx.coroutines.Dispatchers
@@ -22,6 +24,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.withContext
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.graphics.toArgb
 
 /** Writes [WallpaperState] while a shader is the live wallpaper's, whenever something it has changes. Main process. */
@@ -31,12 +34,18 @@ object WallpaperWriter {
 
     private var last: WallpaperState? = null
 
+    /**
+     * The phone's own colors, again when they change (Android's Wallpaper & style): the `material-you` themes
+     * have them, and no setting changes with them. With another theme the state stays the same, and isn't written.
+     */
+    private fun phoneColors() = snapshotFlow { MaterialYouPalettes.of(dark = true) to MaterialYouPalettes.of(dark = false) }
+
     @OptIn(FlowPreview::class)
     suspend fun run(context: Context) {
         val config = Config.get(context)
         combine(
             WallpaperChoice.name,
-            merge(ShaderParams.values, ShaderParams.follows, ShaderParams.formulas, ShaderValues.given),
+            merge(ShaderParams.values, ShaderParams.follows, ShaderParams.formulas, ShaderValues.given, phoneColors()),
             Shaders.version, config.version, ShaderImages.version,
         ) { name, _, _, _, _ -> name }
             .debounce(TOGETHER_MS)
@@ -64,6 +73,7 @@ object WallpaperWriter {
             given = ShaderValues.given.value,
             dark = colors(Palettes.named(theme, dark = true)),
             light = colors(Palettes.named(theme, dark = false)),
+            phoneTheme = if (MaterialYou.isOne(theme)) theme else "",
             alwaysDark = config[Keys.THEME_ALWAYS_DARK],
             cellW = cellW,
             cellH = cellH,

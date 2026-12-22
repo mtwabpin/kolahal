@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 21:04]
+// LAST_UPDATED: [2026-12-22 Tue 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -44,6 +44,16 @@ class WallpaperStateTest {
         assertNotEquals(state, off)
         val before = state.encode().replace(",\"touch\":true", "").replace("\"touch\":true,", "")
         assertFalse("touch" in before)
+        assertEquals(state, WallpaperState.decode(before))
+    }
+
+    /** The Material You theme in use goes over; a file written before there was the field has none. */
+    @Test
+    fun thePhonesThemeGoesOver() {
+        val phones = state.copy(phoneTheme = "material-you")
+        assertEquals(phones, WallpaperState.decode(phones.encode()))
+        val before = state.encode().replace(",\"phoneTheme\":\"\"", "").replace("\"phoneTheme\":\"\",", "")
+        assertFalse("phoneTheme" in before)
         assertEquals(state, WallpaperState.decode(before))
     }
 

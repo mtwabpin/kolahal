@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 21:24]
+// LAST_UPDATED: [2026-12-22 Tue 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -32,13 +32,19 @@ data class WallpaperState(
      * wallpaper reads the photo's file itself, again when this changes.
      */
     val photo: Long = 0L,
+    /**
+     * The Material You theme whose colors these are, which Android makes from the wallpaper; empty for another
+     * theme. When only those colors change, Android isn't asked to take the wallpaper's colors again
+     * ([WallpaperDraws.colorsChange]).
+     */
+    val phoneTheme: String = "",
 ) {
     fun encode(): String = Json.stringify(
         mapOf(
             "name" to name, "code" to code, "set" to set, "follows" to follows, "formulas" to formulas, "given" to given,
             "dark" to dark.mapValues { it.value.toString() }, "light" to light.mapValues { it.value.toString() },
             "alwaysDark" to alwaysDark, "cellW" to cellW.toDouble(), "cellH" to cellH.toDouble(), "touch" to touch,
-            "photo" to photo.toString(),
+            "photo" to photo.toString(), "phoneTheme" to phoneTheme,
         )
     )
 
@@ -55,6 +61,7 @@ data class WallpaperState(
                 cellW = (all["cellW"] as Number).toFloat(), cellH = (all["cellH"] as Number).toFloat(),
                 touch = all["touch"] != false,
                 photo = all["photo"]?.toString()?.toLongOrNull() ?: 0L,
+                phoneTheme = all["phoneTheme"]?.toString().orEmpty(),
             )
         }.getOrNull()
 

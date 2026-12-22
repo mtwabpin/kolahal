@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 15:20]
+// LAST_UPDATED: [2026-12-22 Tue 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.theme
 
@@ -55,8 +55,12 @@ object MaterialYouPalettes {
      * configuration change. So the screen calls this at start and on every configuration change.
      */
     fun refresh(context: Context) {
-        if (MaterialYou.supported) fromWallpaper =
-            dynamicDarkColorScheme(context) to dynamicLightColorScheme(context)
+        if (MaterialYou.supported) take(dynamicDarkColorScheme(context), dynamicLightColorScheme(context))
+    }
+
+    /** Takes [dark] and [light] as the wallpaper's colors. */
+    internal fun take(dark: ColorScheme, light: ColorScheme) {
+        fromWallpaper = dark to light
     }
 }
 
