@@ -1,0 +1,10 @@
+What's new:
+• Six new scenes for your home screen, such as koi, a lighthouse, and a paper boat for each open to-do (Android 13 and newer).
+• You can set up backups to your own server or a private GitHub repository, with a plugin you add yourself.
+• New rain scenes, and buttons on plugins' widgets show when they are working.
+
+Fixed:
+• To-dos keep their reminders when changed late.
+• What you wrote is kept when storage is full.
+• Private space stays out of backups.
+• Many smaller fixes.
