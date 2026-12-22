@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 02:07]
+// LAST_UPDATED: [2026-12-22 Tue 14:16]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -152,6 +152,26 @@ class ShaderClockTest {
     @Test
     fun aOneOffShaderIsNotPaced() {
         assertEquals(ShaderClock.Pace.DEFAULT, pace("// @once 6", "// @fps 5", "// @settles 1", uniforms = "uniform float touchAge;"))
+    }
+
+    /** The clock keeps time over two weeks of movement at 30 frames a second, and still moves at the end. */
+    @Test
+    fun theClockKeepsTimeForDays() {
+        val elapsed = ShaderClock.Elapsed()
+        val day = 86_400_000L / full
+        for (d in 1..14) {
+            for (i in 0 until day) elapsed.add(full)
+            // A float is exact to a sixteenth of a second there.
+            assertEquals("day $d", d * day * full / 1000.0, elapsed.seconds.toDouble(), 0.07)
+        }
+        val before = elapsed.seconds
+        for (i in 0 until ShaderClock.FPS) elapsed.add(full)
+        assertEquals(1f, elapsed.seconds - before, 0.13f)
+        // One that goes on from a moment starts exactly there.
+        val later = ShaderClock.Elapsed(1.2f)
+        assertEquals(1.2f, later.seconds, 0f)
+        later.add(500L)
+        assertEquals(1.7f, later.seconds, 0.0001f)
     }
 
     /** A step of the clock is the time between frames, but a pause is one frame, also at a few frames a second. */

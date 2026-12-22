@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-05 Sat 02:07]
+// LAST_UPDATED: [2026-12-22 Tue 14:16]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -92,6 +92,21 @@ object ShaderClock {
 
     /** Whether a touch now would bring the next frame sooner than [frameMs] from the last: then it shouldn't wait. */
     fun touchHurries(pace: Pace, frameMs: Long): Boolean = frameMs(pace, 0L)?.let { it < frameMs } ?: false
+
+    /**
+     * How long a shader has moved, from [start] seconds on. The steps are added up in whole ms, so it keeps time however
+     * long the shader is on: a float of seconds loses part of each step after a day, and stands still after twelve.
+     */
+    class Elapsed(private val start: Float = 0f) {
+        private var ms = 0L
+
+        /** In seconds, as a shader's `time`. */
+        val seconds: Float get() = (start + ms / 1000.0).toFloat()
+
+        fun add(stepMs: Long) {
+            ms += stepMs
+        }
+    }
 
     /** How far the clock moves for [gapMs] between two frames [frameMs] apart: a long gap (a pause) is one step, so nothing jumps. */
     fun step(gapMs: Long, frameMs: Long): Long = gapMs.coerceIn(0L, maxOf(PAUSE_MS, 2 * frameMs))

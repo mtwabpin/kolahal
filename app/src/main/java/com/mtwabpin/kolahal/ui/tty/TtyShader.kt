@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 22:01]
+// LAST_UPDATED: [2026-12-22 Tue 14:16]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
@@ -387,7 +387,7 @@ private fun previewParts(
     // Turned off, the last touch goes, as on home.
     if (touches) LaunchedEffect(touch, touchOn) { if (!touchOn) touch.forget() }
     // A one-off shader shows what it is at a moment in the middle, until it moves: again and again here.
-    val clock = remember(shader) { ShaderTime().apply { seconds = (shader.meta.once ?: 0f) * 0.4f } }
+    val clock = remember(shader) { ShaderTime((shader.meta.once ?: 0f) * 0.4f) }
     if (shader.meta.animated && moves) AnimateShader(shader, clock, touch, touchOn = touchOn)
     if (shader.meta.tilt && moves) FollowTilt(shader, touch)
     val battery = rememberShaderBattery(shader)
@@ -515,7 +515,7 @@ private fun playedLayer(playing: ShaderPlay.Playing, grid: TtyGrid, cols: Int, l
     val seconds = playing.seconds ?: shader.meta.once ?: return Modifier
     val touch = remember(playing) { ShaderTouch() }
     // It goes on from where it was, when it was drawn elsewhere before (home, the Shaders screen).
-    val clock = remember(playing) { ShaderTime().apply { this.seconds = playing.elapsed } }
+    val clock = remember(playing) { ShaderTime(playing.elapsed) }
     val sources = LocalShaderSources.current
     val shown = LocalTerminalShown.current
     val focused = LocalWindowInfo.current.isWindowFocused
@@ -531,7 +531,7 @@ private fun playedLayer(playing: ShaderPlay.Playing, grid: TtyGrid, cols: Int, l
                 while (clock.seconds < seconds) {
                     val now = withFrameNanos { it } / 1_000_000L
                     // A long gap (a pause) counts as one frame, so it goes on where it was.
-                    if (last >= 0) clock.seconds += (now - last).coerceIn(0L, 100L) / 1000f
+                    if (last >= 0) clock.step((now - last).coerceIn(0L, 100L))
                     playing.elapsed = clock.seconds
                     last = now
                 }
@@ -660,7 +660,7 @@ private fun AnimateShader(shader: LoadedShader, clock: ShaderTime, touch: Shader
                     if (frameMs != null) {
                         // A long gap (a pause) counts as one frame, so nothing jumps.
                         val delta = if (last < 0) frameMs else ShaderClock.step(now - last, frameMs)
-                        clock.seconds += delta / 1000f
+                        clock.step(delta)
                         last = now
                         val spent = (System.nanoTime() / 1_000_000L - now).coerceAtLeast(0L)
                         // Wakes just before the next frame it wants, or at a touch that wants one sooner.
@@ -923,8 +923,17 @@ private class WindowCorner(private val view: View) {
 }
 
 /** The shader's own clock, in seconds: it moves only while the shader is animated and home is in front. */
-private class ShaderTime {
-    var seconds by mutableFloatStateOf(0f)
+private class ShaderTime(start: Float = 0f) {
+    private val elapsed = ShaderClock.Elapsed(start)
+
+    var seconds by mutableFloatStateOf(start)
+        private set
+
+    /** Moves it on by [ms]. */
+    fun step(ms: Long) {
+        elapsed.add(ms)
+        seconds = elapsed.seconds
+    }
 
     /** It moves now, so the shader is drawn again and again as it is. */
     var moving by mutableStateOf(false)

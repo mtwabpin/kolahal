@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:47]
+// LAST_UPDATED: [2026-12-22 Tue 14:16]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -111,6 +111,9 @@ class ShaderWallpaper : WallpaperService() {
         private var photoStamp = -1L
         private var dark = true
         private val frame = ShaderFrame()
+
+        /** How long the shader has moved: [frame]'s seconds come from it. */
+        private var elapsed = ShaderClock.Elapsed()
         private val paint = Paint()
 
         private var seen = false
@@ -242,6 +245,7 @@ class ShaderWallpaper : WallpaperService() {
             meta = null
             uniforms = null
             pace = ShaderClock.Pace.DEFAULT
+            elapsed = ShaderClock.Elapsed()
             frame.seconds = 0f
             if (!guard.mayTry(next.code) || ShaderMeta.problems(next.code).isNotEmpty()) return
             guard.trying(next.code)
@@ -445,7 +449,10 @@ class ShaderWallpaper : WallpaperService() {
             // A long gap (a pause) counts as one frame, so nothing jumps.
             val step = if (lastFrame == 0L) every else ShaderClock.step(now - lastFrame, every)
             lastFrame = now
-            if (next != null) frame.seconds += step / 1000f
+            if (next != null) {
+                elapsed.add(step)
+                frame.seconds = elapsed.seconds
+            }
             glide(step / 1000f)
             draw()
             if (!gliding && next == null) {
