@@ -25,6 +25,13 @@ float hash(float n) {
     return fract(p);
 }
 
+// The same for each pixel p.
+float hash2(float2 p) {
+    float3 q = fract(float3(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
 // Rays: smooth random stripes along x.
 float rays(float x) {
     float i = floor(x);
@@ -66,18 +73,25 @@ half4 main(float2 xy) {
     if (open <= 0.0) {
         return half4(here);
     }
-    // Time, wrapped at a little under an hour, so it stays exact when the shader is on for days.
-    float t = mod(time, 3141.59265);
+    // Time, wrapped where the waves of all three curtains are back where they began (20000 pi), so it
+    // stays exact when the shader is on for days.
+    float t = mod(time, 62831.853);
 
     float a = curtain(p, 0.38, 0.30, 0.0, t);
     float b = curtain(p, 0.29, 0.26, 2.1, t * 1.13);
     float c = curtain(p, 0.21, 0.20, 4.4, t * 0.9);
     float3 light = float3(good.rgb) * a + float3(info.rgb) * b + float3(accent.rgb) * c;
     float sum = a + b + c;
+    if (sum <= 0.0) {
+        return half4(here);
+    }
 
     // Light over the page: stronger on a dark theme, a wash of color on a light one.
     float amount = clamp(sum, 0.0, 1.0) * mix(0.20, 0.34, dark);
     float3 color = light / max(sum, 0.001);
     amount *= open;
-    return half4(here * (1.0 - amount) + float4(color * amount, amount));
+    float4 lit = here * (1.0 - amount) + float4(color * amount, amount);
+    // A little noise, less than one step of a color, hides the bands a slow fade would show.
+    lit.rgb = clamp(lit.rgb + (hash2(xy) - 0.5) / 255.0 * open, float3(0.0), float3(lit.a));
+    return half4(lit);
 }
