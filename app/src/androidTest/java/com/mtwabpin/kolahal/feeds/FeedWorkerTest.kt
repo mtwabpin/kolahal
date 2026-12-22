@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-19 Sat 18:57]
+// LAST_UPDATED: [2026-12-22 Tue 13:51]
 // REVIEWED: no
 package com.mtwabpin.kolahal.feeds
 
@@ -39,12 +39,19 @@ class FeedWorkerTest {
     @Volatile
     private var body = ""
 
+    /** The requests for an address with "stall" in it: they get no answer. */
+    private val stalled = java.util.concurrent.CopyOnWriteArrayList<java.net.Socket>()
+
     init {
         thread(isDaemon = true) {
             while (!socket.isClosed) {
                 val client = runCatching { socket.accept() }.getOrNull() ?: break
+                val reader = client.getInputStream().bufferedReader()
+                if ("stall" in runCatching { reader.readLine() }.getOrNull().orEmpty()) {
+                    stalled += client
+                    continue
+                }
                 client.use { c ->
-                    val reader = c.getInputStream().bufferedReader()
                     while (reader.readLine()?.isNotEmpty() == true) Unit
                     val bytes = body.toByteArray()
                     val head =
@@ -72,6 +79,7 @@ class FeedWorkerTest {
         androidx.work.WorkManager.getInstance(context)
             .cancelUniqueWork("feeds-now-${feed.id}").result.get()
         repo.remove(feed.id)
+        stalled.forEach { it.close() }
         socket.close()
         logs.recent(200).filter { it.id > before }.forEach { logs.delete(it.id) }
     }
@@ -133,6 +141,31 @@ class FeedWorkerTest {
             "3 new — Post e",
             posted.extras.getCharSequence(Notification.EXTRA_TEXT).toString()
         )
+    }
+
+    /**
+     * Work that Android stops while a feed doesn't answer (the network went) still reports the feeds it
+     * had fetched: their items are stored, so no later fetch would call them new.
+     */
+    @Test
+    fun aStoppedFetchReportsWhatItStored() {
+        config.set(Keys.FEEDS_BACKLOG_READ, "on")
+        body = rss("a", "b")
+        val slow = repo.add("http://127.0.0.1:${socket.localPort}/stall-${System.nanoTime()}.xml")
+        repo.setEnabled(feed.id, true)
+        val work = androidx.work.WorkManager.getInstance(context)
+        try {
+            val id = FeedScheduler.fetchNow(context)
+            waitFor("the first feed is stored") { repo.byId(feed.id)?.lastStatus == "ok · 2 items" }
+            waitFor("the other one waits") { stalled.isNotEmpty() }
+            work.cancelWorkById(id).result.get()
+            waitFor("the backlog line") { mine().any { it.text == "Fwtest: subscribed\n2 earlier posts marked read" } }
+            assertEquals(0, repo.unreadCount(feed.id))
+        } finally {
+            work.cancelUniqueWork("feeds-now").result.get()
+            repo.setEnabled(feed.id, false)
+            repo.remove(slow.id)
+        }
     }
 
     /**

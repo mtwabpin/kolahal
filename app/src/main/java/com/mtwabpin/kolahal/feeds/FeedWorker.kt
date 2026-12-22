@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-19 Sat 18:57]
+// LAST_UPDATED: [2026-12-22 Tue 13:51]
 // REVIEWED: no
 package com.mtwabpin.kolahal.feeds
 
@@ -50,23 +50,28 @@ class FeedWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         // answer doesn't block the others. Each result keeps its feed's index, so the report order
         // stays the same.
         val results = arrayOfNulls<FeedFetcher.Result>(targets.size)
-        kotlinx.coroutines.withTimeoutOrNull(FETCH_DEADLINE_MS.milliseconds) {
-            val slots = Semaphore(PARALLEL_FETCHES)
-            coroutineScope {
-                targets.forEachIndexed { i, feed ->
-                    launch {
-                        slots.withPermit {
-                            results[i] = fetcher.fetchOne(feed)
+        try {
+            kotlinx.coroutines.withTimeoutOrNull(FETCH_DEADLINE_MS.milliseconds) {
+                val slots = Semaphore(PARALLEL_FETCHES)
+                coroutineScope {
+                    targets.forEachIndexed { i, feed ->
+                        launch {
+                            slots.withPermit {
+                                results[i] = fetcher.fetchOne(feed)
+                            }
                         }
                     }
                 }
             }
+        } finally {
+            // Also when Android stops the work before that, as it does when the network goes: the items fetched
+            // by then are stored, so the next run finds none of them new.
+            report(
+                ctx,
+                results.filterNotNull(),
+                explicit = force || feedId >= 0,
+                from = inputData.getLong(KEY_FROM, -1L).takeIf { it >= 0 })
         }
-        report(
-            ctx,
-            results.filterNotNull(),
-            explicit = force || feedId >= 0,
-            from = inputData.getLong(KEY_FROM, -1L).takeIf { it >= 0 })
         return Result.success()
     }
 

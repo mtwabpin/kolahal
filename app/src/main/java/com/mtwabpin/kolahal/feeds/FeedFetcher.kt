@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 12:29]
+// LAST_UPDATED: [2026-12-22 Tue 13:51]
 // REVIEWED: no
 package com.mtwabpin.kolahal.feeds
 
@@ -50,9 +50,12 @@ class FeedFetcher(context: Context) {
      * Fetches [feed] and stores the items not seen before. Returns them newest first (empty on 304).
      * A failure is recorded as `error: ...` and thrown again.
      */
-    suspend fun fetch(feed: Feed): List<FeedItem> = withContext(Dispatchers.IO) {
+    suspend fun fetch(feed: Feed): List<FeedItem> = fetch(feed) {}
+
+    /** [fetch], which hands the new items to [stored] once they are in the database: a cancellation right after would lose them. */
+    private suspend fun fetch(feed: Feed, stored: (List<FeedItem>) -> Unit): List<FeedItem> = withContext(Dispatchers.IO) {
         try {
-            fetchInternal(feed)
+            fetchInternal(feed).also(stored)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
@@ -61,18 +64,23 @@ class FeedFetcher(context: Context) {
         }
     }
 
-    /** Fetches one feed and returns its new items, or why it failed. A cancellation is thrown on. */
-    suspend fun fetchOne(feed: Feed): Result =
-        try {
+    /**
+     * Fetches one feed and returns its new items, or why it failed. A cancellation is thrown on, unless the new
+     * items were stored by then: they are returned, as no later fetch finds them new.
+     */
+    suspend fun fetchOne(feed: Feed): Result {
+        var done: Result? = null
+        return try {
             // Don't use `lastFetch == null`. A failed attempt also sets last_fetch, and that must not
             // turn the backlog into "new" items on the next success.
             val first = repo.itemCount(feed.id) == 0
-            Result(feed, fetch(feed), null, first)
+            Result(feed, fetch(feed) { done = Result(feed, it, null, first) }, null, first)
         } catch (e: CancellationException) {
-            throw e
+            done ?: throw e
         } catch (e: Throwable) {
             Result(feed, emptyList(), reason(e))
         }
+    }
 
     private suspend fun fetchInternal(feed: Feed): List<FeedItem> {
         val request = Request.Builder()
