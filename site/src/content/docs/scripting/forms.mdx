@@ -71,6 +71,9 @@ card's main input: Add a thing, Add a habit.
 | `icon` | an [icon](/scripting/api/#icons) name, or text up to 4 characters | Needed. What the button shows. |
 | `tap` | an action | Needed. What it does, with or without a form. Its `label` is needed: it is what a screen reader says. |
 
+With a `tap` that has no form, the button shows that the plugin is running, as a button of a
+[`buttons`](/scripting/api/#widgets) card does.
+
 The button is for the kinds whose card has a title row: `list` and `text`. It shows where the card
 draws that row, on a large card in the Plain and Tonal looks. The button's action is also the first
 entry of the card's long-press menu, so a small card or another look still reaches it. Other kinds,

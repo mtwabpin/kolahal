@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 20:05]
+// LAST_UPDATED: [2026-12-22 Tue 14:16]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -177,15 +177,19 @@ internal const val CARD_BUTTON_TAG = "card-button"
 /**
  * The card's button: a round tonal icon button, 40 dp, that takes touches over 48 dp. Its icon is
  * drawn as the card draws icons ([WidgetIconText]); a screen reader hears its action's label. Where
- * the card takes no taps it is the same circle, without the button.
+ * the card takes no taps it is the same circle, without the button. A run that a tap on it started
+ * shows in its icon's place, as a button's of a `buttons` card does ([tapWorking]).
  */
 @Composable
 internal fun CardButton(slot: CardButtonSlot, modifier: Modifier = Modifier) {
     val tap = slot.button.tap
     val onTap = slot.onTap
     val colors = IconButtonDefaults.filledTonalIconButtonColors()
+    val working = tapWorking(tap)
     val icon = @Composable {
-        WidgetIconText(slot.button.icon, MaterialTheme.typography.titleMedium, colors.contentColor, size = 24.dp)
+        SignInPlace(working, colors.contentColor) {
+            WidgetIconText(slot.button.icon, MaterialTheme.typography.titleMedium, colors.contentColor, size = 24.dp)
+        }
     }
     if (onTap == null) Box(
         modifier
@@ -206,7 +210,10 @@ internal fun CardButton(slot: CardButtonSlot, modifier: Modifier = Modifier) {
                 colors = colors,
                 modifier = Modifier
                     .size(40.dp)
-                    .semantics { contentDescription = tap.label.orEmpty() }
+                    .semantics {
+                        contentDescription = tap.label.orEmpty()
+                        saysWorking(working)
+                    }
                     .testTag(CARD_BUTTON_TAG),
             ) { icon() }
         }
