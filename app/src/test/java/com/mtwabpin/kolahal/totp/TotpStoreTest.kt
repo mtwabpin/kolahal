@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 11:42]
+// LAST_UPDATED: [2026-12-22 Tue 13:52]
 // REVIEWED: no
 package com.mtwabpin.kolahal.totp
 
@@ -190,6 +190,24 @@ class TotpStoreTest {
         )
         // Nothing was written over.
         assertTrue(store.hasAccounts())
+    }
+
+    /** With no accounts, never added or all removed, a removed screen lock loses nothing: the store opens, with a new key. */
+    @Test
+    fun aRemovedScreenLockWithNoAccountsMakesANewKey() {
+        vault()
+        wrapper.generation++
+        assertEquals(emptyList<TotpAccount>(), vault().list())
+        assertEquals(1, wrapper.resets)
+
+        val v = vault()
+        v.add(account("a"))
+        v.remove("a")
+        wrapper.generation++
+        assertEquals(emptyList<TotpAccount>(), vault().list())
+        // The new key keeps: an account added is there after the next unlock.
+        vault().add(account("b"))
+        assertEquals(listOf("b"), vault().list().map { it.id })
     }
 
     @Test

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 11:42]
+// LAST_UPDATED: [2026-12-22 Tue 13:52]
 // REVIEWED: no
 package com.mtwabpin.kolahal.totp
 
@@ -101,7 +101,7 @@ class FolderFiles(private val dir: File) : TotpFiles {
  * - So [open] is called once, right after the unlock prompt succeeds. It unwraps the vault key and
  *   returns a [TotpVault] that holds it in memory while the screen is unlocked. [TotpVault.lock] wipes it.
  * - Removing the phone's screen lock deletes or invalidates the Keystore key for good: [open] then
- *   gives [Opening.KeyLost], and [startOver] deletes the accounts.
+ *   gives [Opening.KeyLost], and [startOver] deletes the accounts. With no accounts it makes a new key.
  * - The Keystore key isn't tied to the 2FA window's own prompt: it works within 30 seconds of any
  *   unlock, the phone's own lock screen included. So the window's prompt is what keeps the codes
  *   behind the unlock, and the Keystore keeps the files from being opened off the phone. That holds
@@ -127,7 +127,7 @@ class TotpStore(
         /** The accounts can be read and changed through [vault]. */
         class Open(val vault: TotpVault) : Opening
 
-        /** The Keystore key is gone: the phone's screen lock was removed. Only [startOver] helps. */
+        /** The Keystore key is gone, and the accounts with it: the phone's screen lock was removed. Only [startOver] helps. */
         data object KeyLost : Opening
 
         /** The unlock is too old for the Keystore key: ask for it again, then [open] again. */
@@ -149,20 +149,25 @@ class TotpStore(
     val settings = TotpSettings(files)
 
     /**
-     * Opens the accounts, right after the user unlocked. The first time, it makes the vault key. It
-     * never throws: what went wrong is the state it returns.
+     * Opens the accounts, right after the user unlocked. The first time, it makes the vault key, and
+     * again when that key is lost with no account behind it. It never throws: what went wrong is the
+     * state it returns.
      */
     fun open(): Opening = synchronized(LOCK) {
         try {
             val wrapped = files.read(KEY_FILE)
             val key = when {
-                wrapped != null -> wrapper.unwrap(wrapped)
-                // Accounts without their key: nothing can open them.
-                files.read(ACCOUNTS_FILE) != null -> return@synchronized Opening.Failed
-                else -> ByteArray(KEY_BYTES).also { k ->
-                    random.nextBytes(k)
-                    files.write(KEY_FILE, wrapper.wrap(k))
+                wrapped != null -> try {
+                    wrapper.unwrap(wrapped)
+                } catch (lost: KeyLostException) {
+                    // With no accounts, nothing is lost: start with a new key.
+                    if (hasAccounts()) throw lost
+                    wrapper.reset()
+                    newKey()
                 }
+                // Accounts without their key: nothing can open them.
+                hasAccounts() -> return@synchronized Opening.Failed
+                else -> newKey()
             }
             val vault = TotpVault(key, files, random)
             // A file the key doesn't open fails here, not at the first code.
@@ -177,6 +182,12 @@ class TotpStore(
         } catch (_: Exception) {
             Opening.Failed
         }
+    }
+
+    /** Makes a vault key and stores it wrapped, over the one there was. */
+    private fun newKey(): ByteArray = ByteArray(KEY_BYTES).also { k ->
+        random.nextBytes(k)
+        files.write(KEY_FILE, wrapper.wrap(k))
     }
 
     /**
