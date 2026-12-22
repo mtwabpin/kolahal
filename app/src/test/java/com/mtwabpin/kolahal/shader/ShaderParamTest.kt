@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 22:09]
+// LAST_UPDATED: [2026-12-22 Tue 16:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -147,10 +147,10 @@ class ShaderParamTest {
     fun theBundledOnesWithAPhoto() {
         val metas = ShaderCatalog.BUNDLED.associateWith { ShaderMeta.parse(sourceFile("src/main/assets/shaders/$it.agsl").readText()) }
         assertEquals(
-            setOf("rain", "snowfall", "flurries", "leaf-fall", "cherry-fall", "mandala", "photo-frame"),
+            setOf("rain", "rain-window", "snowfall", "flurries", "leaf-fall", "cherry-fall", "mandala", "photo-frame"),
             metas.filterValues { it.image != null }.keys,
         )
-        for (name in listOf("rain", "snowfall", "flurries", "leaf-fall", "cherry-fall", "mandala")) {
+        for (name in listOf("rain", "rain-window", "snowfall", "flurries", "leaf-fall", "cherry-fall", "mandala")) {
             val meta = metas.getValue(name)
             assertEquals(name, "1.4.0", meta.requires)
             assertEquals(name, ShaderMeta.Image("photo", "Photo"), meta.image)

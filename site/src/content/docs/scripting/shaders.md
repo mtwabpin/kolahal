@@ -84,7 +84,7 @@ nothing while the screen is still.
 | `pond` | a still pond under far hills, after woodblock prints, with rings of rain and a path of light. It follows the hour. The number of birds can be changed. It moves |
 | `dunes` | a long dune after woodblock prints, with ranges of dunes and far mesas behind it, and a caravan that climbs it once an hour. It follows the hour, and a wider screen shows more of the desert. The number of camels can be changed. It stands still, drawn again once a minute |
 | `blossom` | a branch of cherry blossom reaching in from the top, over far hills in haze, with petals drifting down. It follows the hour. It moves |
-| `rain` | a calm rain seen out of a window, all of it some way off: short, faint streaks that fall slowly, nearly straight down, and mist; a touch holds it off. With a photo you pick, it rains in front of it. Its amount and speed, and how much the photo fades, can be changed. It moves |
+| `rain` | a calm rain in a soft light that follows the hour, with far curtains of rain, mist and small splashes along the bottom; a touch holds it off. With a photo you pick, it rains in front of it. Its amount and speed, and how much the photo fades, can be changed. It moves |
 | `snowfall` | snow falls behind the text and drifts as the phone leans; a touch blows it away. With a photo you pick, it falls over the photo. Its amount and size, and how much the photo fades, can be changed. It moves |
 | `flurries` | small, crisp flakes fall and wander slowly behind the text, and dim with the hour. With a photo you pick, they fall over the photo. Their amount, and how much the photo fades, can be changed. It moves |
 | `leaf-fall` | a few orange, gold and rust leaves turn as they drift down, and dim with the hour. With a photo you pick, they fall over the photo. Their number, and how much the photo fades, can be changed. It moves |
@@ -588,7 +588,7 @@ table it isn't drawn at all.
 
 ### A photo
 
-A shader can show one photo that the person picks, as `photo-frame` does. `rain`, `snowfall`, `flurries`,
+A shader can show one photo that the person picks, as `photo-frame` does. `rain`, `rain-window`, `snowfall`, `flurries`,
 `leaf-fall` and `cherry-fall` can fall over one, with a `fade` parameter for how much it fades, and `mandala` can take
 its colors from one. The photo is
 optional: without one, the shader draws its own look in the theme's colors. This one washes the page in the
