@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 20:22]
+// LAST_UPDATED: [2026-12-22 Tue 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reference
 
@@ -1605,35 +1605,40 @@ internal object ReferenceExamplesVariants {
         Widget(
             "countdown-page", WidgetKind.COUNTDOWN, WidgetSize.S2X1, "Countdown",
             lua = """
+            local t = os.date("*t")
+
             widget.show{
               kind = "countdown",
               title = "Goa trip",
               style = "page",
               to = os.time({
-                year = 2026,
-                month = 12,
-                day = 20,
+                year = t.year,
+                month = t.month,
+                day = t.day + 26,
                 hour = 0,
               }),
             }
             """,
             js = """
+            const t = new Date();
+
             widget.show({
               kind: "countdown",
               title: "Goa trip",
               style: "page",
               to: new Date(
-                2026,
-                11,
-                20,
+                t.getFullYear(),
+                t.getMonth(),
+                t.getDate() + 26,
               ).getTime() / 1000,
             });
             """,
             of = "countdown", variant = "A calendar page",
-        ) { _, zone ->
+        ) { now, zone ->
+            val today = java.time.Instant.ofEpochSecond(now).atZone(zone).toLocalDate()
             WidgetSpec.Countdown(
                 WidgetBase(title = "Goa trip"),
-                to = java.time.LocalDate.of(2026, 12, 20).atStartOfDay(zone).toEpochSecond(),
+                to = today.plusDays(26).atStartOfDay(zone).toEpochSecond(),
                 style = "page"
             )
         },

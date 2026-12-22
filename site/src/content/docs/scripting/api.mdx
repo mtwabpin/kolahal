@@ -2158,13 +2158,15 @@ widget.show{
 }
 
 -- countdown: Kolahal counts the days
+local t = os.date("*t")
+
 widget.show{
   kind = "countdown",
   title = "Goa trip",
   to = os.time({
-    year = 2026,
-    month = 12,
-    day = 20,
+    year = t.year,
+    month = t.month,
+    day = t.day + 26,
     hour = 0,
   }),
 }
@@ -2223,13 +2225,15 @@ widget.show({
 });
 
 // countdown: Kolahal counts the days
+const t = new Date();
+
 widget.show({
   kind: "countdown",
   title: "Goa trip",
   to: new Date(
-    2026,
-    11,
-    20,
+    t.getFullYear(),
+    t.getMonth(),
+    t.getDate() + 26,
   ).getTime() / 1000,
 });
 ```

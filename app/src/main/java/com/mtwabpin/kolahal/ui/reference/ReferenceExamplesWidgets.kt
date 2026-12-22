@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:50]
+// LAST_UPDATED: [2026-12-22 Tue 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reference
 
@@ -10,7 +10,6 @@ import com.mtwabpin.kolahal.widgets.WidgetKind
 import com.mtwabpin.kolahal.widgets.WidgetSize
 import com.mtwabpin.kolahal.widgets.WidgetSpec
 import com.mtwabpin.kolahal.widgets.WidgetTap
-import java.time.LocalDate
 
 /** The guide's widget examples ([ReferenceExamples.widgets]). */
 internal object ReferenceExamplesWidgets {
@@ -202,32 +201,37 @@ internal object ReferenceExamplesWidgets {
         Widget(
             "countdown", WidgetKind.COUNTDOWN, WidgetSize.S2X1, "Countdown",
             lua = """
+            local t = os.date("*t")
+
             widget.show{
               kind = "countdown",
               title = "Goa trip",
               to = os.time({
-                year = 2026,
-                month = 12,
-                day = 20,
+                year = t.year,
+                month = t.month,
+                day = t.day + 26,
                 hour = 0,
               }),
             }
             """,
             js = """
+            const t = new Date();
+
             widget.show({
               kind: "countdown",
               title: "Goa trip",
               to: new Date(
-                2026,
-                11,
-                20,
+                t.getFullYear(),
+                t.getMonth(),
+                t.getDate() + 26,
               ).getTime() / 1000,
             });
             """,
-        ) { _, zone ->
+        ) { now, zone ->
+            val today = java.time.Instant.ofEpochSecond(now).atZone(zone).toLocalDate()
             WidgetSpec.Countdown(
                 WidgetBase(title = "Goa trip"),
-                to = LocalDate.of(2026, 12, 20).atStartOfDay(zone).toEpochSecond()
+                to = today.plusDays(26).atStartOfDay(zone).toEpochSecond()
             )
         },
         Widget(
