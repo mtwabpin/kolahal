@@ -114,7 +114,8 @@ float2 rot(float2 p, float a) {
 // af is the folded angle; wd 1 makes it as wide as its slice.
 float petal(float r, float af, float n, float r0, float r1, float wd) {
     float u = clamp((r - r0) / (r1 - r0), 0.0, 1.0);
-    float h = wd * sin(PI / n) * (r0 + 0.6 * (r1 - r0)) * pow(sin(PI * pow(u, 0.75)), 0.85);
+    // At the tip the sine can come out just below 0, and a power of that is undefined.
+    float h = wd * sin(PI / n) * (r0 + 0.6 * (r1 - r0)) * pow(max(sin(PI * pow(u, 0.75)), 0.0), 0.85);
     return max(af * r - h, max(r0 - r, r - r1));
 }
 
@@ -142,7 +143,7 @@ void put(inout float3 col, inout float cov, float3 c, float a) {
 // A line, with some glow of the line color around it.
 void line(inout float3 col, inout float cov, float d, float w, float3 c, float al, float px, float3 gold, float glw) {
     put(col, cov, c, ink(d, w, px) * al);
-    put(col, cov, gold, glw * 0.28 * halo(d) * al);
+    if (glw > 0.0) put(col, cov, gold, glw * 0.28 * halo(d) * al);
 }
 
 // The fixed colors. With 0 (theme) the theme's colors stay.
@@ -184,15 +185,16 @@ half4 main(float2 xy) {
     float open = (1.0 - clamp(d0 * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, here.a));
     if (open <= 0.0) return half4(here);
 
-    // Time, wrapped at an hour, so it stays exact when the shader is on for long.
-    float clock = mod(time, 3600.0);
-    float t = clock * speed * 0.5;
+    // How far things have turned, wrapped so it stays exact when the shader is on for days. The wrap is
+    // 200 pi, and every ring below turns at a whole number of hundredths of t, so each is back where it
+    // began at the wrap and nothing jumps there, at any speed.
+    float t = mod(time * speed * 0.5, 628.31853);
 
     // The middle: centered across, and from the top to the bottom by position.
     float R = min(resolution.x, resolution.y) * 0.5 * SCALE;
     float cy = R + clamp(position, 0.0, 1.0) * max(0.0, resolution.y - 2.0 * R);
-    // It breathes a little, once in about 25 seconds.
-    R *= 1.0 + 0.015 * sin(clock * 0.25);
+    // It breathes a little, once in 8 pi seconds, about 25.
+    R *= 1.0 + 0.015 * sin(mod(time, 25.132741) * 0.25);
     // Up is positive here, so the triangles point the right way.
     float2 p = float2(xy.x - 0.5 * resolution.x, cy - xy.y) / R;
     float px = 1.0 / R;
@@ -276,8 +278,9 @@ half4 main(float2 xy) {
         }
     }
 
-    // The outer circle.
-    line(col, cov, r - 0.915, W, gold, 1.0, px, gold, glow);
+    // The outer circle. It, the small lotus's circle and the bindu are drawn only where their glow reaches:
+    // 0.14 away it is too faint to see.
+    if (abs(r - 0.915) < 0.14) line(col, cov, r - 0.915, W, gold, 1.0, px, gold, glow);
 
     // Filigree: two zigzags that make diamonds, between two circles, and scallops outside them.
     if (r > 0.78 && r < 0.96) {
@@ -334,7 +337,7 @@ half4 main(float2 xy) {
         line(col, cov, dia, W, gold, 1.0, px, gold, glow);
         line(col, cov, dia + 0.012, W * 0.6, gold, d2 * solid(dia, px), px, gold, glow);
     }
-    line(col, cov, r - 0.315, W * 0.8, gold, 1.0, px, gold, glow);
+    if (abs(r - 0.315) < 0.14) line(col, cov, r - 0.315, W * 0.8, gold, 1.0, px, gold, glow);
 
     // The yantra: four triangles up and five down, inside a circle, with a red one in the middle.
     if (r < 0.33) {
@@ -356,8 +359,10 @@ half4 main(float2 xy) {
     }
 
     // The bindu.
-    put(col, cov, red, solid(r - 0.03, px));
-    line(col, cov, r - 0.03, W * 0.8, gold, 1.0, px, gold, glow);
+    if (r < 0.17) {
+        put(col, cov, red, solid(r - 0.03, px));
+        line(col, cov, r - 0.03, W * 0.8, gold, 1.0, px, gold, glow);
+    }
 
     // Less on a light theme, more as the wallpaper, and only where the page is.
     float A = clamp(cov * STRENGTH * mix(0.85, 1.0, dark) * mix(1.0, 1.25, wallpaper), 0.0, 1.0) * open;
