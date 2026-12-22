@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:04]
+// LAST_UPDATED: [2026-12-22 Tue 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -283,6 +283,11 @@ class TerminalFixesTest {
         assertEquals(LogKind.ERROR, run("feed rm 999999").single().kind)
         assertEquals(LogKind.ERROR, run("feed every 999999 2h").single().kind)
         assertEquals(LogKind.ERROR, run("feed notify 999999 on").single().kind)
+        // Without an id these act on every feed: a word that names none must not.
+        for (sub in listOf("read", "all", "open", "fetch", "refresh")) {
+            assertEquals("No feed 'xkcd'\n'feeds' lists them", run("feed $sub xkcd").single().text)
+            assertEquals("No feed #999999\n'feeds' lists them", run("feed $sub #999999").single().text)
+        }
     }
 
     @Test

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-19 Sat 19:53]
+// LAST_UPDATED: [2026-12-22 Tue 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -54,7 +54,13 @@ class FeedCommands(
         val scheduler = com.mtwabpin.kolahal.feeds.FeedScheduler
         // Changes go through FeedSubscriptions, as the Feeds screen's do: the feeds and their schedule together.
         val subscriptions = com.mtwabpin.kolahal.feeds.FeedSubscriptions(context)
-        val id = args.getOrNull(1)?.toLongOrNull()
+        // `#3` too, as `feed` lists them.
+        val id = args.getOrNull(1)?.removePrefix("#")?.toLongOrNull()
+        // Without an id these act on every feed, so a word that names no feed is never taken as "all".
+        if (args.firstOrNull() in TAKE_ALL && args.size > 1) {
+            if (id == null) return error("No feed '${args.drop(1).joinToString(" ")}'\n$FEEDS_LIST", LIST_COPY)
+            if (!exists(id)) return
+        }
         when (args.firstOrNull()) {
             null, "ls", "list" -> {
                 // In the order given on the Feeds tab. Each line names its feed by id, as the subcommands take it.
@@ -192,18 +198,16 @@ class FeedCommands(
             }
 
             "notify" -> {
-                id ?: return error("Usage: feed notify <id> on|off")
+                val word = args.getOrNull(2)
+                val on = if (word == null) true else onOff(word)
+                if (id == null || on == null) return error("Usage: feed notify <id> on|off")
                 if (!exists(id)) return
-                repo.setNotify(id, args.getOrNull(2) != "off")
-                info("Feed #$id notifications ${args.getOrNull(2) ?: "on"}")
+                repo.setNotify(id, on)
+                info("Feed #$id notifications ${if (on) "on" else "off"}")
             }
 
             "history" -> {
-                val on = when (args.getOrNull(2)) {
-                    "on" -> true
-                    "off" -> false
-                    else -> null
-                }
+                val on = onOff(args.getOrNull(2))
                 if (id == null || on == null) return error("Usage: $HISTORY_USAGE")
                 if (!exists(id)) return
                 repo.setHistory(id, on)
@@ -291,7 +295,8 @@ class FeedCommands(
             }
 
             "log" -> {
-                prefs.logToTerminal = args.getOrNull(1) != "off"
+                val word = args.getOrNull(1)
+                prefs.logToTerminal = if (word == null) true else onOff(word) ?: return error("Usage: notifs log [on|off]")
                 info("Notifications ${if (prefs.logToTerminal) "appear" else "no longer appear"} in the log")
             }
 
@@ -310,6 +315,16 @@ class FeedCommands(
     companion object {
         /** The most browser tabs that one `feed open` opens. The other items stay unread. */
         const val MAX_FEED_OPEN = 5
+
+        /** The subcommands that act on every feed when no id follows. */
+        private val TAKE_ALL = setOf("read", "all", "open", "fetch", "refresh")
+
+        /** `on` or `off`, in any case. Null for any other word, and for none. */
+        private fun onOff(word: String?): Boolean? = when (word?.lowercase()) {
+            "on" -> true
+            "off" -> false
+            else -> null
+        }
 
         /** How `feed add` is typed: an address, then how often to refresh it (an hour without one). */
         private const val ADD_USAGE = "feed add <url> [30m|2h|…]"

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-19 Sat 19:53]
+// LAST_UPDATED: [2026-12-22 Tue 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -303,7 +303,7 @@ class FeedCommandsTest {
             assertEquals(item.fetchedAt.toString(), line.ctx.values[LogContext.PUBLISHED])
         }
         assertEquals(0, feeds.unreadCount(daily.id))
-        assertEquals(listOf("Nothing unread"), run("feed read ${daily.id}"))
+        assertEquals(listOf("Nothing unread"), run("feed read #${daily.id}"))
         assertEquals(
             listOf("Llat item 1", "Llat item 2", "Llat item 3"),
             run("feed all ${daily.id}")
@@ -407,6 +407,11 @@ class FeedCommandsTest {
         assertFalse(feeds.byId(f.id)!!.notify)
         assertEquals(listOf("Feed #${f.id} notifications on"), run("feed notify ${f.id} on"))
         assertTrue(feeds.byId(f.id)!!.notify)
+        // In any case, and the id as `feed` lists it. Another word changes nothing.
+        assertEquals(listOf("Feed #${f.id} notifications off"), run("feed notify #${f.id} OFF"))
+        assertFalse(feeds.byId(f.id)!!.notify)
+        assertEquals(listOf("Usage: feed notify <id> on|off"), run("feed notify ${f.id} no"))
+        assertFalse(feeds.byId(f.id)!!.notify)
 
         assertEquals(listOf("Feed #${f.id} every 2h"), run("feed every ${f.id} 2h"))
         assertEquals(120, feeds.byId(f.id)!!.intervalMin)
@@ -631,7 +636,9 @@ class FeedCommandsTest {
 
         assertEquals(listOf("Notifications no longer appear in the log"), run("notifs log off"))
         assertFalse(notifPrefs.logToTerminal)
-        assertEquals(listOf("Notifications appear in the log"), run("notifs log on"))
+        assertEquals(listOf("Usage: notifs log [on|off]"), run("notifs log never"))
+        assertFalse(notifPrefs.logToTerminal)
+        assertEquals(listOf("Notifications appear in the log"), run("notifs log ON"))
         assertTrue(notifPrefs.logToTerminal)
         assertEquals(
             listOf("Usage: notifs [all|mute <app>|unmute <app>|muted|log [on|off]|clear]"),
