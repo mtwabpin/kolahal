@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 22:33]
+// LAST_UPDATED: [2026-12-22 Tue 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -161,7 +161,8 @@ internal fun ShortcutsEditor(vm: TerminalViewModel, onDismiss: () -> Unit) {
         }
     }
 
-    editing?.let { index ->
+    // The dialog comes back with the screen after the process ended, before the list is read: it waits for it too.
+    editing?.takeIf { stored != null }?.let { index ->
         ShortcutDialog(
             initial = list.getOrNull(index),
             commands = commands,
