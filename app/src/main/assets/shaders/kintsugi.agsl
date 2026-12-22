@@ -357,8 +357,9 @@ half4 main(float2 xy) {
                 float streak = noise1(a * 55.0);
                 glaze = mix(glaze, float3(0.10, 0.065, 0.045), 0.35 * smoothstep(0.55, 0.9, streak) * smoothstep(glazeLine, topH, Y));
                 glaze = mix(glaze, broken, 0.85 * pow(1.0 - clamp(fromRim / 0.012, 0.0, 1.0), 1.6));
-                // Glossy: the room and the window in it, more at a slant.
-                float fres = 0.05 + 0.55 * pow(1.0 - view, 3.0);
+                // Glossy: the room and the window in it, more at a slant. V is a hair longer than 1, so view can be
+                // too, and a power of a number below 0 is undefined.
+                float fres = 0.05 + 0.55 * pow(max(1.0 - view, 0.0), 3.0);
                 float3 env = mix(room, amb * 0.5, smoothstep(0.0, 0.8, Rf.y)) * 0.9 + bounce * smoothstep(0.1, 0.8, Rf.x) + window * windowAt(Rf);
                 float3 lit = amb + key * diff;
                 float3 shiny = glaze * lit + fres * env;
@@ -430,7 +431,7 @@ half4 main(float2 xy) {
                     float3 glazeI = glazeDeep * mix(0.6, 1.1, deep);
                     glazeI = mix(glazeI, broken, 0.8 * pow(1.0 - clamp((rimH - Yi) / 0.010, 0.0, 1.0), 1.6));
                     float3 envI = room * 0.8 + window * windowAt(RfI);
-                    float fresI = 0.05 + 0.55 * pow(1.0 - viewI, 3.0);
+                    float fresI = 0.05 + 0.55 * pow(max(1.0 - viewI, 0.0), 3.0);
                     wallIn = (glazeI * (amb * 0.8 + key * diffI) + fresI * envI) * mix(0.45, 1.0, deep);
                 }
                 // Where a seam starts, its gold runs over the lip.
