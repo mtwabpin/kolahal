@@ -265,5 +265,8 @@ half4 main(float2 xy) {
     float3 color = (float3(info.rgb) * haze * (1.0 - dots) + starColor * dots) / max(amount, 0.001);
 
     amount *= open;
-    return half4(here * (1.0 - amount) + float4(color * amount, amount));
+    float4 sky = here * (1.0 - amount) + float4(color * amount, amount);
+    // Dither where the band shows, so its slow fade has no steps.
+    if (haze > 0.001) sky.rgb = clamp(sky.rgb + (hash(xy) - 0.5) / 255.0 * open, float3(0.0), float3(sky.a));
+    return half4(sky);
 }
