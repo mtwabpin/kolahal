@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:45]
+// LAST_UPDATED: [2026-12-22 Tue 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -103,6 +103,7 @@ import com.mtwabpin.kolahal.ui.closeOut
 import com.mtwabpin.kolahal.ui.crossFade
 import com.mtwabpin.kolahal.ui.fadeSwap
 import com.mtwabpin.kolahal.ui.forms.FormHost
+import com.mtwabpin.kolahal.ui.home.rememberZoneChanges
 import com.mtwabpin.kolahal.ui.lastShown
 import com.mtwabpin.kolahal.ui.openIn
 import com.mtwabpin.kolahal.ui.rememberNoticeSnackbar
@@ -465,7 +466,7 @@ private fun PageCards(
 ) {
     val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     val clock24 = rememberClock24()
-    val zone = remember { ZoneId.systemDefault() }
+    val zone = remember(rememberZoneChanges()) { ZoneId.systemDefault() }
     // A picture that shows whole makes its card as tall as its shape ([PagePictures]).
     val pictures = remember { PagePictures() }
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -505,7 +506,7 @@ private fun PageCards(
                         val title = own ?: state.page?.title.orEmpty()
                         val now = remember(spec) { System.currentTimeMillis() / 1000 }
                         // A list's rows are items of their own here: the card says its heading and how many.
-                        val description = remember(spec, own, clock24) {
+                        val description = remember(spec, own, zone, clock24) {
                             if (spec is WidgetSpec.Rows) pageListWords(own, spec) else WidgetWords.description(own, spec, now, zone, clock24)
                         }
                         val tap = spec.base.tap
@@ -602,7 +603,7 @@ private fun PageViews(views: List<PageView>, onTap: (WidgetTap) -> Unit) {
 @Composable
 private fun PageSubtitleLine(state: PluginPageState, page: PluginPage, plugin: String) {
     val now by rememberMillis(seconds = false)
-    val zone = remember { ZoneId.systemDefault() }
+    val zone = remember(rememberZoneChanges()) { ZoneId.systemDefault() }
     val age = if (PageAge.old(state, now)) WidgetWords.updated(state.shownAt, now, zone) else null
     PageSubtitle(listOfNotNull(PluginOwner.subtitle(plugin, page.title, page.subtitle, state.script), age).joinToString(" · "))
 }

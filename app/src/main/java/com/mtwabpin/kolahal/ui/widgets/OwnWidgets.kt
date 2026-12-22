@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 21:45]
+// LAST_UPDATED: [2026-12-22 Tue 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -40,6 +40,7 @@ import com.mtwabpin.kolahal.terminal.OwnTap
 import com.mtwabpin.kolahal.terminal.OwnTaps
 import com.mtwabpin.kolahal.terminal.WidgetCardActions
 import com.mtwabpin.kolahal.ui.home.rememberNow
+import com.mtwabpin.kolahal.ui.home.rememberZoneChanges
 import com.mtwabpin.kolahal.ui.home.rememberToday
 import com.mtwabpin.kolahal.widgets.AgendaDays
 import com.mtwabpin.kolahal.widgets.Shortcut
@@ -903,9 +904,10 @@ private fun NotesWidget(height: Dp, actions: WidgetCardActions?, own: OwnFeed?) 
     // The stack shows the newest note alone, so a screen reader hears that one too.
     val count = if (height >= LARGE && !stack) OwnCards.MAX_NOTES else 1
     val clock24 = rememberClock24()
-    val spec: WidgetSpec? = remember(list, count, clock24) {
+    val zone = remember(rememberZoneChanges()) { ZoneId.systemDefault() }
+    val spec: WidgetSpec? = remember(list, count, clock24, zone) {
         list?.let {
-            OwnCards.notes(it, count, clock24 = clock24) ?: OwnCards.quiet(
+            OwnCards.notes(it, count, zone, clock24) ?: OwnCards.quiet(
                 WidgetSource.NOTES,
                 "No notes yet",
                 OwnCards.NOTES_ICON
@@ -913,8 +915,8 @@ private fun NotesWidget(height: Dp, actions: WidgetCardActions?, own: OwnFeed?) 
         }
     }
     val description = remember(spec) { spec?.let { OwnCards.said(it) } ?: "Notes" }
-    val design = remember(list, clock24, stack) {
-        list?.takeIf { stack }?.let { OwnDesigns.stack(it, clock24 = clock24) }
+    val design = remember(list, clock24, zone, stack) {
+        list?.takeIf { stack }?.let { OwnDesigns.stack(it, zone, clock24) }
     }
     val body = remember(design) { design?.let(::noteStackBody) }
     OwnCard(
