@@ -302,18 +302,11 @@ class AppCommands(
             // A paused work profile's app has its shortcuts, but Android gives none while it is off.
             if (app.profile.quiet) return offLine(app.profile)
             val wanted = joined.substringAfter(':').trim().lowercase()
-            val shortcut = apps.shortcuts(app).minByOrNull { s ->
-                val label = (s.shortLabel ?: s.longLabel ?: "").toString().lowercase()
-                when {
-                    label == wanted -> 0
-                    label.startsWith(wanted) -> 1
-                    label.contains(wanted) -> 2
-                    else -> 9
-                }
-            }?.takeIf { s ->
-                (s.shortLabel ?: "").toString().lowercase().contains(wanted) || (s.longLabel
-                    ?: "").toString().lowercase().contains(wanted)
-            }
+            // `open maps:` names none: it lists them, as `shortcuts maps` does.
+            if (wanted.isEmpty()) return listShortcuts(app)
+            val list = apps.shortcuts(app)
+            val shortcut = shortcutNamed(list.map { it.shortLabel?.toString().orEmpty() to it.longLabel?.toString().orEmpty() }, wanted)
+                ?.let(list::get)
                 ?: return error(
                     "${app.label} has no shortcut matching '$wanted'\n'shortcuts ${appArg(app)}' lists them",
                     copying("shortcuts ${appArg(app)}")
@@ -486,6 +479,23 @@ class AppCommands(
          */
         internal fun nameOf(label: String, pkg: String): String =
             if (CommandParsing.readsBack("open", label)) label else pkg
+
+        /**
+         * The place in [labels] (each shortcut's short and long label) of the shortcut that [wanted] names
+         * best, by either label: the whole label, then its start, then a part of it, and the short label
+         * before the long one. Null when no label has [wanted] in it.
+         */
+        internal fun shortcutNamed(labels: List<Pair<String, String>>, wanted: String): Int? {
+            fun rank(label: String): Int? = when {
+                label.equals(wanted, ignoreCase = true) -> 0
+                label.startsWith(wanted, ignoreCase = true) -> 2
+                label.contains(wanted, ignoreCase = true) -> 4
+                else -> null
+            }
+            return labels.withIndex()
+                .mapNotNull { (i, l) -> listOfNotNull(rank(l.first), rank(l.second)?.plus(1)).minOrNull()?.let { i to it } }
+                .minByOrNull { it.second }?.first
+        }
 
         /** Commands handled by [run]. */
         val NAMES = setOf(
