@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 17:09]
+// LAST_UPDATED: [2026-12-22 Tue 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -185,6 +185,20 @@ class HeaderPartsScreenTest {
         compose.onNodeWithText("Today's count", useUnmergedTree = true).assertExists()
         compose.onNodeWithTag("drag-unlocks", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("Needs usage access", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    /** A setting changed while the page is open shows at once, and the next move starts from it. */
+    @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+    @Test
+    fun aChangeMadeElsewhereIsKept() {
+        show()
+        compose.runOnIdle { config.set(Keys.HEADER_LEFT, "time") }
+        compose.waitForIdle()
+        compose.onNodeWithTag("part-battery").performCustomAccessibilityActionWithLabel("Don't show")
+        compose.runOnIdle {
+            assertEquals("time", config[Keys.HEADER_LEFT])
+            assertEquals("alarm,todo", config[Keys.HEADER_RIGHT])
+        }
     }
 
     /** A tap on a module's row opens its page; a tap on its handle doesn't. */

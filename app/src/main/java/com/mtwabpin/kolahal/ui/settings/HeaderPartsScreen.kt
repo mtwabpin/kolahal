@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 14:39]
+// LAST_UPDATED: [2026-12-22 Tue 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -17,6 +17,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -41,6 +42,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mtwabpin.kolahal.Haptic
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.commands.Access
@@ -97,6 +99,15 @@ internal object HeaderArrangement {
         } +
                 ArrangeRow.Heading(HeaderSide.RIGHT) + r.map { ArrangeRow.Part(it) } +
                 ArrangeRow.Heading(HeaderSide.HIDDEN) + hidden.map { ArrangeRow.Part(it) }
+    }
+
+    /**
+     * Returns the rows for [left] and [right] as the settings have them now, or [shown] as they are while they
+     * already say the same: the order under Not shown is only the screen's.
+     */
+    fun follow(shown: List<ArrangeRow>, left: List<String>, right: List<String>): List<ArrangeRow> {
+        val set = rows(left, right)
+        return if (sides(set) == sides(shown)) shown else set
     }
 
     /** Returns the parts on the left and right sides, in the order of [rows]. */
@@ -203,6 +214,12 @@ internal fun HeaderPartsScreen(vm: TerminalViewModel) {
                 headerSide(config[Keys.HEADER_RIGHT])
             )
         )
+    }
+
+    // Changed elsewhere while the page is open (`config header.left`, a backup restored): the rows follow.
+    val version by config.version.collectAsStateWithLifecycle()
+    LaunchedEffect(version) {
+        rows = HeaderArrangement.follow(rows, headerSide(config[Keys.HEADER_LEFT]), headerSide(config[Keys.HEADER_RIGHT]))
     }
 
     fun save(new: List<ArrangeRow>) {

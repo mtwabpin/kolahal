@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-30 Mon 16:35]
+// LAST_UPDATED: [2026-12-22 Tue 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -53,6 +53,16 @@ class HeaderArrangementTest {
             listOf("time", "date") to listOf("alarm", "todo", "battery"),
             HeaderArrangement.sides(default)
         )
+    }
+
+    /** The rows follow a setting changed elsewhere, and stay as they are while the settings say the same. */
+    @Test
+    fun theRowsFollowTheSettings() {
+        val changed = HeaderArrangement.follow(default, listOf("time"), listOf("battery"))
+        assertEquals(listOf("time") to listOf("battery"), HeaderArrangement.sides(changed))
+        // A part moved under Not shown keeps its place there.
+        val hidden = HeaderArrangement.move(default, 8, 10)
+        assertSame(hidden, HeaderArrangement.follow(hidden, listOf("time", "date"), listOf("alarm", "todo", "battery")))
     }
 
     /** Within a side, a move reorders it. */
