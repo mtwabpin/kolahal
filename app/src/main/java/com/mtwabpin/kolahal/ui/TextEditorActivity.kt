@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:46]
+// LAST_UPDATED: [2026-12-22 Tue 13:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -59,7 +59,9 @@ class TextEditorActivity : WindowActivity() {
     }
     private val newFile =
         registerForActivityResult(CreateTextFile) { it?.let { uri -> open(this, uri) } }
-    private val saveAs = registerForActivityResult(CreateTextFile) { vm.saveAs(it) }
+    private val saveAs = registerForActivityResult(CreateTextFile) {
+        vm.saveAs(it, openElsewhere = it != null && openInAnotherWindow(it))
+    }
     private val fromFolder = registerForActivityResult(OpenFileIn) {
         vm.reopened(
             it,

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-22 Sun 23:10]
+// LAST_UPDATED: [2026-12-22 Tue 13:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
@@ -398,8 +398,11 @@ class TextEditorViewModel(app: Application, private val saved: SavedStateHandle)
     /**
      * The picker's answer to Save as: writes the text to [to]. The editor then moves to that file,
      * in a window of its own, because a window stands for one file.
+     * - What is typed while the copy is written moves along, as [to]'s draft ([moveTyped]).
+     * - [openElsewhere]: [to] is open in another editor window, which doesn't read drafts again. If
+     *   something was typed meanwhile, this window then stays, with the text.
      */
-    fun saveAs(to: Uri?) {
+    fun saveAs(to: Uri?, openElsewhere: Boolean = false) {
         val doc = document ?: return
         val state = editing ?: return
         if (to == null) return
@@ -411,10 +414,17 @@ class TextEditorViewModel(app: Application, private val saved: SavedStateHandle)
         viewModelScope.launch {
             when (val result = onFile { doc.saveCopy(to.toString(), text) }) {
                 is TextDocument.Saved.Done -> {
-                    done = true
+                    Documents.keepPermission(app, to)
+                    val stays = moveTyped(doc, state, to, text, openElsewhere)
+                    if (stays != null) {
+                        state.message = EditorMessage(
+                            "The copy is saved, but not your last changes: $stays",
+                            EditorMessage.Kind.ERROR
+                        )
+                        return@launch
+                    }
                     state.saved = state.value.text
                     state.message = null
-                    Documents.keepPermission(app, to)
                     _events.emit(Event.Moved(to))
                 }
 
@@ -424,6 +434,37 @@ class TextEditorViewModel(app: Application, private val saved: SavedStateHandle)
                 TextDocument.Saved.Changed -> Unit
             }
         }
+    }
+
+    /**
+     * [to] was written with [copied]. Text typed since is kept as [to]'s draft, again until nothing more
+     * was typed meanwhile. From then on no draft is written for this address. Returns why the text
+     * can't move, or null when all of it is at [to].
+     */
+    private suspend fun moveTyped(
+        doc: TextDocument,
+        state: EditorState,
+        to: Uri,
+        copied: String,
+        openElsewhere: Boolean
+    ): String? {
+        var there = copied
+        while (state.value.text != there) {
+            if (openElsewhere) return "that file is open in another window"
+            val typed = state.value.text
+            val earlier = there
+            val moved = onFile {
+                // Set here, in the order of the Model's calls: a draft on its way can't come after this.
+                done = true
+                runCatching { doc.moveTypedTo(to.toString(), copied, typed, earlier) }
+                    .also { if (it.getOrNull() != true) done = false }
+            }
+            moved.exceptionOrNull()?.let { return it.message ?: it.javaClass.simpleName }
+            if (!moved.getOrThrow()) return "that file has unsaved changes of its own"
+            there = typed
+        }
+        done = true
+        return null
     }
 
     /** Asks the activity for the same file again, picked in its folder. The picker starts there when the folder is known. */
@@ -522,10 +563,10 @@ class TextEditorViewModel(app: Application, private val saved: SavedStateHandle)
         if (editing?.dirty == true) askClose = true else finish()
     }
 
-    /** The answer to "unsaved changes": save them, then close. */
+    /** The answer to "unsaved changes": save them, then close. If more was typed during the save, it asks again. */
     fun saveAndClose() {
         askClose = false
-        save(then = ::finish)
+        save(then = ::close)
     }
 
     /** The answer to "unsaved changes": lose them, and close. */

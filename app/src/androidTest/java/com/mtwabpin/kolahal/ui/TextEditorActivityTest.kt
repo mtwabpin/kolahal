@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 19:05]
+// LAST_UPDATED: [2026-12-22 Tue 13:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -22,12 +22,17 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.MainActivity
+import com.mtwabpin.kolahal.closeTasksOf
 import com.mtwabpin.kolahal.documents.Documents
+import com.mtwabpin.kolahal.resumed
+import com.mtwabpin.kolahal.ui.editor.TextEditorViewModel
 import com.mtwabpin.kolahal.waitFor
 import com.mtwabpin.kolahal.waitForText
 import com.mtwabpin.kolahal.waitUntil
@@ -246,6 +251,51 @@ class TextEditorActivityTest {
             waitUntil("the window closed") { scenario.state == Lifecycle.State.DESTROYED }
             waitUntil("the draft is gone") { !drafts.has(uri.toString()) }
             assertEquals("one\n", onDisk(uri))
+        }
+    }
+
+    /**
+     * Runs [act], and types [text] in the same turn of the main thread: a save that [act] starts can
+     * only end after it, as when one types during a slow save.
+     */
+    private fun ActivityScenario<TextEditorActivity>.typeDuring(text: String, act: (TextEditorViewModel) -> Unit) =
+        onActivity {
+            val vm = ViewModelProvider(it)[TextEditorViewModel::class.java]
+            act(vm)
+            (vm.phase as TextEditorViewModel.Phase.Editing).state.edit(TextFieldValue(text))
+        }
+
+    /** What is typed while Save as writes the copy is in the copy's window, unsaved. */
+    @Test
+    fun textTypedDuringSaveAsIsInTheNewWindow() {
+        val uri = file("one\n")
+        val copy = file("")
+        try {
+            edit(uri).use { scenario ->
+                scenario.typeDuring("one\nand more") { it.saveAs(copy) }
+                resumed(TextEditorActivity::class.java) { it.intent?.data == copy }
+                compose.waitFor("the text is there", 10_000) { runCatching { text() }.getOrNull() == "one\nand more" }
+                assertEquals("Your unsaved changes are back", message())
+                assertEquals("one\n", onDisk(copy))
+                assertFalse("no draft is left for the first file", drafts.has(uri.toString()))
+            }
+        } finally {
+            closeTasksOf(TextEditorActivity::class.java)
+        }
+    }
+
+    /** What is typed while Save, on closing, writes the file is not dropped: the editor asks again. */
+    @Test
+    fun textTypedDuringSaveOnClosingIsAskedAbout() {
+        val uri = file("one\n")
+        edit(uri).use { scenario ->
+            type("two\n")
+            scenario.typeDuring("two\nand more\n") { it.saveAndClose() }
+            compose.waitForText("Save changes?")
+            assertEquals("two\n", onDisk(uri))
+            compose.onNodeWithText("Save").performClick()
+            waitUntil("the window closed") { scenario.state == Lifecycle.State.DESTROYED }
+            assertEquals("two\nand more\n", onDisk(uri))
         }
     }
 

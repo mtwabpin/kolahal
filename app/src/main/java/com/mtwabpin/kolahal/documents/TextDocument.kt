@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-21 Sat 14:05]
+// LAST_UPDATED: [2026-12-22 Tue 13:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.documents
 
@@ -264,6 +264,21 @@ class TextDocument(
         }
         discardDraft()
         return Saved.Done(complete)
+    }
+
+    /**
+     * Keeps [text], typed while [saveCopy] wrote [copied] to [to], as [to]'s draft, based on that copy, so
+     * it comes back there and a save doesn't ask. This address's draft is deleted then. [earlier] is what
+     * the call before this one kept. Other unsaved text that [to] has is never overwritten: then nothing
+     * changes, and the answer is false.
+     */
+    fun moveTypedTo(to: String, copied: String, text: String, earlier: String? = null): Boolean {
+        drafts.read(to)?.let { if (it.text != text && it.text != earlier) return false }
+        val copy = format.complete(copied)
+        if (format.complete(text) == copy) drafts.delete(to)
+        else drafts.write(Drafts.Draft(to, source.info(to).name, text, sha256Hex(format.encode(copy)), clock()))
+        discardDraft()
+        return true
     }
 
     /**

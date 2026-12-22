@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-21 Sat 14:05]
+// LAST_UPDATED: [2026-12-22 Tue 13:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.documents
 
@@ -419,6 +419,35 @@ class TextDocumentTest {
         assertEquals("one\r\ntwo\r\n", files.text(copy))
         assertEquals("one\r\n", files.text(notes))
         assertFalse(drafts.has(notes))
+    }
+
+    /** Text typed while a copy was written comes back over the copy, and saving it there doesn't ask. */
+    @Test
+    fun textTypedDuringSaveAsMovesToTheCopy() {
+        files.put(notes, "one\r\n")
+        val copy = "content://files/document/copy.txt"
+        val doc = document()
+        doc.open()
+        assertEquals(Saved.Done("one\ntwo\n"), doc.saveCopy(copy, "one\ntwo"))
+        doc.keepDraft("one\ntwo\nth")
+        assertTrue(doc.moveTypedTo(copy, "one\ntwo", "one\ntwo\nth"))
+        assertTrue(doc.moveTypedTo(copy, "one\ntwo", "one\ntwo\nthree", earlier = "one\ntwo\nth"))
+        assertFalse(drafts.has(notes))
+        val moved = document(copy)
+        assertEquals(Opened.Ready("one\ntwo\nthree", "one\ntwo\n", restored = true), moved.open())
+        assertEquals(Saved.Done("one\ntwo\nthree\n"), moved.save("one\ntwo\nthree"))
+        assertEquals("one\r\ntwo\r\nthree\r\n", files.text(copy))
+        assertEquals("one\r\n", files.text(notes))
+        // Typed back to what the copy holds: no draft is left there.
+        assertTrue(doc.moveTypedTo(copy, "one\ntwo", "one\ntwo\nx"))
+        assertTrue(doc.moveTypedTo(copy, "one\ntwo", "one\ntwo", earlier = "one\ntwo\nx"))
+        assertFalse(drafts.has(copy))
+        // Unsaved text of another window's is never replaced.
+        document(copy).apply { open(); keepDraft("theirs\n") }
+        doc.keepDraft("mine\n")
+        assertFalse(doc.moveTypedTo(copy, "one\ntwo", "mine\n"))
+        assertEquals("theirs\n", drafts.read(copy)?.text)
+        assertEquals("mine\n", drafts.read(notes)?.text)
     }
 
     /** The file came back within reach, with something in it that was never read: saving asks first. */
