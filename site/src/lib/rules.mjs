@@ -1,4 +1,4 @@
-// Copied from mtwabpin/kolahal-scripts (1.12.0, c16604023565), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
+// Copied from mtwabpin/kolahal-scripts (1.12.0, cee9097f7f40), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
 // The rules a Kolahal script (Lua or JavaScript) or shader (AGSL) is checked by, as plain functions of its
 // text: no file system, no compiler, no dependencies. It runs in Node and in a browser.
 //
@@ -98,7 +98,7 @@ const MAX_INTERVAL = 7 * 24 * 60;
 // ---- what the library asks for ------------------------------------------------------------------------
 
 export const NAME = /^[a-z0-9_-]{1,40}$/;
-// As Kolahal 1.10.0's CommandCatalog.RESERVED_NAMES: the built-in commands and their other names. Kolahal
+// As Kolahal 1.12.0's CommandCatalog.RESERVED_NAMES: the built-in commands and their other names. Kolahal
 // doesn't install a script of one of these names. t (Termux) isn't one: it is a command only once it is
 // turned on, and until then a plugin may have the name. Each version branch has the list of its Kolahal.
 export const RESERVED = [
@@ -174,6 +174,7 @@ const SINCE = {
   pages: '0.5.38', // page.show, page.log, fmt's time words, a tap's page "plugin", CHART_FIELDS_PAGES, LIST_FIELDS_PAGES
   listEmptyDetail: '1.11.0', // a list's emptyDetail, LIST_FIELDS_EMPTY_DETAIL: an older Kolahal refuses the field
   backup: '1.12.0', // @uses backup, backup.text
+  requestAuth: '1.12.0', // http.request's auth: an older Kolahal sends the request without it
 };
 // Widgets of Kolahal 0.5.17: the versus and sky kinds, a progress widget's gauge, rings and stages, and a
 // stat's scene, each found in the code with its kind or field. A stat's `points` and a ring's `unit` and
@@ -677,7 +678,6 @@ function editorIssues(code, lang, api) {
     .sort((a, b) => a.line - b.line);
 }
 
-/** What this repository asks of a script it shares, besides what Kolahal's editor says ([editorIssues]). */
 /**
  * The arguments of each call that [call] finds in [body]: from the bracket after its name (a Lua call may
  * take a table without parentheses, `http.request{ … }`) to the one that closes it. Strings are skipped.
@@ -699,6 +699,29 @@ function callArguments(body, call) {
       else if (')}]'.includes(c) && --depth === 0) break;
     }
     out.push({ index: m.index, text: body.slice(start, i + 1) });
+  }
+  return out;
+}
+
+/**
+ * A call's own fields: [text], one of [callArguments]' texts, without what stands in a table inside its
+ * table, such as the fields of `headers` or `body`.
+ */
+function ownFields(text) {
+  const own = /^\(\s*\{/.test(text) ? 2 : 1;
+  let depth = 0;
+  let quote = null;
+  let out = '';
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    const from = i;
+    if (quote) {
+      if (c === '\\') i++;
+      else if (c === quote) quote = null;
+    } else if (c === '"' || c === "'" || c === '`') quote = c;
+    else if ('({['.includes(c)) depth++;
+    else if (')}]'.includes(c)) depth--;
+    if (depth <= own) out += text.slice(from, i + 1);
   }
   return out;
 }
@@ -732,6 +755,7 @@ function stringsOf(body) {
  * needs a `@requires` of the Kolahal it came in.
  * - `http.request` with a `timeout` (0.5.23, up to 60 seconds): an older one stops a request after 30
  *   seconds all the same.
+ * - `http.request` with `auth` (1.12.0): an older one leaves it out and sends the request without a sign-in.
  * - `form.error` (0.5.33): an older one has no `form`.
  * - A `form` (0.5.33) in a script that calls `widget.show` or gives a log line `actions`, and a `menu` or a
  *   card's `button` (0.5.33) in one that calls `widget.show`: an older one has none of them. Each is found
@@ -743,10 +767,17 @@ function olderKolahalIssues(code, lang) {
   const since = (v) => requires && VERSION.test(requires) && !older(requires, v);
   const comment = lang === 'lua' ? '--' : '//';
   const body = bodyOf(code, lang);
-  const timeout = callArguments(body, /(?<![.\w])http\s*\.\s*request\s*[({]/g)
+  const requests = callArguments(body, /(?<![.\w])http\s*\.\s*request\s*[({]/g);
+  const timeout = requests
     .find(({ text }) => /(?<![.\w$])["']?timeout["']?\s*[:=](?!=)/.test(text));
   if (timeout && !since(SINCE.requestTimeout)) {
     out.push(issue(lineAt(body, timeout.index), `http.request's timeout needs \`${comment} @requires ${SINCE.requestTimeout}\` or newer\nAn older Kolahal stops a request after 30 s`, 'kolahal'));
+  }
+  // `auth = …`, or in JavaScript `{ url, auth }` too.
+  const auth = requests.map(({ index, text }) => ({ index, text: ownFields(text) }))
+    .find(({ text }) => /(?<![.\w$])["']?auth["']?\s*[:=](?!=)/.test(text) || (lang === 'js' && /[{,]\s*auth\s*[,}]/.test(text)));
+  if (auth && !since(SINCE.requestAuth)) {
+    out.push(issue(lineAt(body, auth.index), `http.request's auth needs \`${comment} @requires ${SINCE.requestAuth}\` or newer\nAn older Kolahal sends the request without it`, 'kolahal'));
   }
   if (!since(SINCE.forms)) {
     const needs = (index, what, hint) =>
@@ -859,6 +890,7 @@ function pageIssues(body, lang) {
   return out.filter(([line, text]) => !seen.has(`${line}\n${text}`) && seen.add(`${line}\n${text}`));
 }
 
+/** What this repository asks of a script it shares, besides what Kolahal's editor says ([editorIssues]). */
 function libraryIssues(name, code, lang) {
   const out = [];
   const add = (line, text, level) => out.push(issue(line, text, 'library', level));
