@@ -28,6 +28,19 @@ api=https://androidpublisher.googleapis.com/androidpublisher/v3/applications/$pa
 # Play's limit for "What's new"; a longer text would fail only at the end.
 if [ "$(wc -m < "$notes")" -gt 500 ]; then echo "::error::$notes is over Play's 500 characters."; exit 1; fi
 
+# curl for Google's APIs: prints the answer. A refusal's answer has the reason, which goes to the log.
+google() {
+  local answer
+  if ! answer=$(curl -sS --fail-with-body "$@"); then
+    # The Play API's message, or the token service's; a page that isn't JSON as it is.
+    if [ -n "$answer" ]; then
+      echo "::error::Google: $(jq -er '.error.message? // .error_description? // empty' <<<"$answer" 2>/dev/null || tr '\n' ' ' <<<"$answer")" >&2
+    fi
+    return 1
+  fi
+  printf '%s\n' "$answer"
+}
+
 # GitHub's token for this run, for Google: the provider checks the repository, the tag and the workflow.
 github=$(curl -sSf -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
   "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://iam.googleapis.com/$PLAY_WIF_PROVIDER" | jq -r .value)
@@ -38,16 +51,16 @@ federated=$(jq -n --arg t "$github" --arg a "//iam.googleapis.com/$PLAY_WIF_PROV
   requestedTokenType: "urn:ietf:params:oauth:token-type:access_token",
   subjectTokenType: "urn:ietf:params:oauth:token-type:jwt",
   scope: "https://www.googleapis.com/auth/cloud-platform"}' |
-  curl -sS --fail-with-body -H 'Content-Type: application/json' -d @- https://sts.googleapis.com/v1/token | jq -r .access_token)
+  google -H 'Content-Type: application/json' -d @- https://sts.googleapis.com/v1/token | jq -r .access_token)
 echo "::add-mask::$federated"
 # The service account's own token, for the Play API only, for half an hour.
-token=$(curl -sS --fail-with-body -H "Authorization: Bearer $federated" -H 'Content-Type: application/json' \
+token=$(google -H "Authorization: Bearer $federated" -H 'Content-Type: application/json' \
   -d '{"scope": ["https://www.googleapis.com/auth/androidpublisher"], "lifetime": "1800s"}' \
   "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/$PLAY_SERVICE_ACCOUNT:generateAccessToken" |
   jq -r .accessToken)
 echo "::add-mask::$token"
 
-play() { curl -sS --fail-with-body -H "Authorization: Bearer $token" "$@"; }
+play() { google -H "Authorization: Bearer $token" "$@"; }
 
 # One edit holds every change and applies them together on commit; an edit left open expires.
 edit=$(play -X POST "$api/edits" | jq -r .id)
