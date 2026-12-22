@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:43]
+// LAST_UPDATED: [2026-12-22 Tue 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -155,20 +155,12 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
     private fun carriesSecret(line: String) = Chains.split(line).any(ScriptCommands::carriesSecret)
 
     /**
-     * The commands of [line] ([Chains]), with each one's aliases expanded when [expand] is true. An
-     * alias may stand for several (`alias morning = wifi on && weather`). Null when one is empty.
+     * The commands of [line] ([Chains]), with each one's aliases expanded when [expand] is true
+     * ([Aliases.commands]). Null when one is empty.
      */
-    private fun commandsOf(line: String, expand: Boolean, depth: Int = 0): List<String>? {
-        val parts = Chains.split(line)
-        if (parts.size > 1 && parts.any { it.isEmpty() }) return null
-        if (!expand) return parts
-        return parts.flatMap { part ->
-            val expanded = expandAliases(part)
-            // As deep as aliases expand on one line ([Aliases.LEVELS]), never in a circle.
-            if (Chains.separators(expanded).isEmpty()) listOf(expanded)
-            else commandsOf(expanded, depth + 1 < Aliases.LEVELS, depth + 1) ?: return null
-        }
-    }
+    private fun commandsOf(line: String, expand: Boolean): List<String>? =
+        if (expand) Aliases.commands(line, TtyCommands.reserved(conf), ::standsFor)
+        else Chains.split(line).takeUnless { parts -> parts.size > 1 && parts.any { it.isEmpty() } }
 
     /**
      * Runs [part], one command of a `&&` line, as [commandId]'s output, and says how it ended. It
@@ -350,9 +342,11 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
 
     /** Expands the first word through your aliases ([Aliases.expand]), an eager one without its closing `RET`. */
     private fun expandAliases(line: String): String =
-        Aliases.expand(line, TtyCommands.reserved(conf)) { name ->
-            prefs.alias(name)?.let { Aliases.running(it, prefs.isEager(name)) }
-        }
+        Aliases.expand(line, TtyCommands.reserved(conf), ::standsFor)
+
+    /** What the alias [name] stands for when a line runs ([Aliases.running]). Null when it isn't one. */
+    private fun standsFor(name: String): String? =
+        prefs.alias(name)?.let { Aliases.running(it, prefs.isEager(name)) }
 
     /**
      * What the alias [word] stands for, for the prompt to show in its place ([com.mtwabpin.kolahal.terminal.Abbreviations]),

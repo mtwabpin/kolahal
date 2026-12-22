@@ -1,10 +1,11 @@
-// LAST_UPDATED: [2026-12-10 Thu 17:00]
+// LAST_UPDATED: [2026-12-22 Tue 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
 import com.mtwabpin.kolahal.terminal.commands.Aliases.Request
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -163,5 +164,30 @@ class AliasesTest {
         assertEquals("q = \" it's\"", Aliases.shown("q", " it's", false))
         assertEquals("open maps", Aliases.quotedIfSpaced("open maps"))
         assertEquals("' x'", Aliases.quotedIfSpaced(" x"))
+    }
+
+    private fun commands(line: String, vararg aliases: Pair<String, String>) =
+        Aliases.commands(line, reserved, aliases.toMap()::get)
+
+    /** An alias may stand for several commands, and each of them expands. */
+    @Test
+    fun anAliasStandsForSeveralCommands() {
+        assertEquals(listOf("wifi on", "weather now"), commands("m now", "m" to "wifi on && weather"))
+        assertEquals(listOf("echo a", "echo b", "torch"), commands("ab && torch", "ab" to "a && b", "a" to "echo a", "b" to "echo b"))
+        // The same alias twice, side by side: both expand.
+        assertEquals(listOf("echo a", "echo a"), commands("aa", "aa" to "a && a", "a" to "echo a"))
+        assertEquals(listOf("echo hi | grep h", "clear"), commands("e|grep h && c", "e" to "echo hi", "c" to "clear"))
+        assertNull(commands("a &&"))
+        assertNull(commands("a", "a" to "echo a && && echo b"))
+    }
+
+    /** An alias that starts with its own name runs the command of that name, and the rest once. */
+    @Test
+    fun anAliasOfItsOwnNameRunsTheRestOnce() {
+        assertEquals(listOf("hn", "note read the news"), commands("hn", "hn" to "hn && note read the news"))
+        assertEquals(listOf("echo hi", "hn", "echo done"), commands("echo hi && hn", "hn" to "hn && echo done"))
+        // Through another alias too, and in a circle an old backup can bring.
+        assertEquals(listOf("hn", "echo done", "torch"), commands("m", "m" to "hn && torch", "hn" to "hn && echo done"))
+        assertEquals(listOf("a", "echo b", "echo a"), commands("a", "a" to "b && echo a", "b" to "a && echo b"))
     }
 }

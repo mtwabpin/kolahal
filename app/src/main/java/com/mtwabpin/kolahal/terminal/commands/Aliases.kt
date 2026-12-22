@@ -1,7 +1,8 @@
-// LAST_UPDATED: [2026-12-10 Thu 17:00]
+// LAST_UPDATED: [2026-12-22 Tue 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
+import com.mtwabpin.kolahal.commands.Chains
 import com.mtwabpin.kolahal.commands.Pipes
 
 /**
@@ -31,6 +32,38 @@ object Aliases {
             current = Pipes.spaced(expansion + " " + current.substringAfter(' ', ""))
         }
         return current
+    }
+
+    /**
+     * The commands of [line] ([Chains]), each with its first word expanded as [expand] does. An alias may
+     * stand for several (`alias morning = wifi on && weather`): each of those expands too. A name that led
+     * to a command isn't expanded in it again, so `hn = hn && echo done` runs the plugin `hn` and says
+     * done once. Null when a command is empty (`a &&`).
+     */
+    fun commands(line: String, reserved: Set<String>, lookup: (String) -> String?): List<String>? =
+        commands(line, reserved, emptySet(), lookup)
+
+    /** [commands] of a [line] that the aliases [from] led to, at most [LEVELS] of them. */
+    private fun commands(line: String, reserved: Set<String>, from: Set<String>, lookup: (String) -> String?): List<String>? {
+        val parts = Chains.split(line)
+        if (parts.size > 1 && parts.any { it.isEmpty() }) return null
+        val out = ArrayList<String>()
+        for (part in parts) {
+            val names = from.toMutableSet()
+            var current = Pipes.spaced(part)
+            var several = false
+            while (!several && names.size < LEVELS) {
+                val head = current.substringBefore(' ')
+                if (head.lowercase() in reserved || head in names) break
+                val expansion = lookup(head) ?: break
+                names += head
+                current = Pipes.spaced(expansion + " " + current.substringAfter(' ', ""))
+                several = Chains.separators(current).isNotEmpty()
+            }
+            if (several) out.addAll(commands(current, reserved, names, lookup) ?: return null)
+            else out.add(current)
+        }
+        return out
     }
 
     /** What an `alias …` line asks for. */
