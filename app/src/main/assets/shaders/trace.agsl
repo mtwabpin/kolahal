@@ -19,8 +19,10 @@ layout(color) uniform half4 info;
 layout(color) uniform half4 warn;
 uniform float colors;
 
-// One beat at d = 0, d in screen widths: the small bumps and dips around one tall peak, 1 high.
+// One beat at d = 0, d in screen widths: the small bumps and dips around one tall peak, 1 high. Farther off
+// than its first and last bump reach, the line is flat.
 float beat(float d) {
+    if (d < -0.2 || d > 0.26) return 0.0;
     float p = (d + 0.09) / 0.025;
     float q = (d + 0.018) / 0.008;
     float r = d / 0.011;
