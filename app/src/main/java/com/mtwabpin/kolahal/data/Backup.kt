@@ -312,7 +312,7 @@ class Backup(private val context: Context) {
             }
         }
         (root["font"] as? Map<*, *>)?.let { font ->
-            val name = font["name"]?.toString()?.takeIf { it == "custom.ttf" || it == "custom.otf" }
+            val name = font["name"]?.toString()?.takeIf { it in FontFiles.CUSTOM_FILES }
             val data = (font["base64"] as? String)?.let {
                 runCatching {
                     android.util.Base64.decode(
@@ -322,12 +322,7 @@ class Backup(private val context: Context) {
                 }.getOrNull()
             }
             if (name != null && data != null && data.size <= 10 * 1024 * 1024) {
-                runCatching {
-                    val dir = FontFiles.dir(context).apply { mkdirs() }
-                    dir.listFiles()?.filter { it.name.startsWith("custom.") }
-                        ?.forEach { it.delete() }
-                    java.io.File(dir, name).writeBytes(data)
-                }.onFailure { skipped += "font" }
+                runCatching { FontFiles.restore(FontFiles.dir(context), name, data) }.onFailure { skipped += "font" }
             } else skipped += "font"
         }
         // Sources of Get more scripts that aren't here yet are added after the ones here, and listed for a look.

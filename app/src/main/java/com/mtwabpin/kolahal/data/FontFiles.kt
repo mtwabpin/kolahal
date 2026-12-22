@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-22 Sun 23:10]
+// LAST_UPDATED: [2026-12-22 Tue 13:50]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -41,9 +41,33 @@ object FontFiles {
 
     fun dir(context: Context) = File(context.filesDir, "fonts")
 
+    /** The names the imported font's file can have. */
+    val CUSTOM_FILES = listOf("custom.ttf", "custom.otf")
+
     /** The imported font file, if there is one. */
     fun customFile(context: Context): File? =
-        listOf("custom.ttf", "custom.otf").map { File(dir(context), it) }.firstOrNull { it.isFile }
+        CUSTOM_FILES.map { File(dir(context), it) }.firstOrNull { it.isFile }
+
+    /**
+     * Saves [bytes], a font from a backup, in [dir] as [name], one of [CUSTOM_FILES]. The font there before stays until
+     * the whole file is in place, so when this throws (a full disk), it is still there.
+     */
+    internal fun restore(dir: File, name: String, bytes: ByteArray) {
+        dir.mkdirs()
+        val tmp = File(dir, "restore.tmp")
+        try {
+            tmp.writeBytes(bytes)
+            putInPlace(tmp, dir, name)
+        } finally {
+            tmp.delete()
+        }
+    }
+
+    /** Makes [file], in [dir], the imported font under [name], in place of the one before. That one goes only once this worked. */
+    private fun putInPlace(file: File, dir: File, name: String) {
+        if (!file.renameTo(File(dir, name))) throw java.io.IOException("could not save the font")
+        (CUSTOM_FILES - name).forEach { File(dir, it).delete() }
+    }
 
     private val _imports = MutableStateFlow(0)
 
@@ -128,14 +152,7 @@ object FontFiles {
                 else -> throw IllegalArgumentException("${name ?: "the file"} is not a TrueType/OpenType font")
             }
             if (loadTypeface(tmp) == null) throw IllegalArgumentException("${name ?: "the file"} is not a font Android can load")
-            listOf("custom.ttf", "custom.otf").forEach { File(dir, it).delete() }
-            if (!tmp.renameTo(
-                    File(
-                        dir,
-                        "custom.$ext"
-                    )
-                )
-            ) throw java.io.IOException("could not save the font")
+            putInPlace(tmp, dir, "custom.$ext")
         } finally {
             tmp.delete()
         }
