@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:47]
+// LAST_UPDATED: [2026-12-22 Tue 14:06]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.forms
 
@@ -179,7 +179,7 @@ class FormSheetTest {
         val maps = AppEntry(
             "Maps",
             ComponentName("com.example.maps", "com.example.maps.Main"),
-            Profile(Process.myUserHandle(), 0, ProfileKind.PERSONAL),
+            Profile(Process.myUserHandle(), 0, ProfileKind.PERSONAL, quiet = false),
         )
         val form = WidgetForm(title = "Add a thing", button = "Add", fields = listOf(what, FormField.App("app", optional = true)))
         show(form, apps = listOf(maps))

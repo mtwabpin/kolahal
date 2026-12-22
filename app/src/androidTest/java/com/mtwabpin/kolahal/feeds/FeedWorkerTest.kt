@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:51]
+// LAST_UPDATED: [2026-12-22 Tue 14:06]
 // REVIEWED: no
 package com.mtwabpin.kolahal.feeds
 
@@ -156,7 +156,7 @@ class FeedWorkerTest {
         val work = androidx.work.WorkManager.getInstance(context)
         try {
             val id = FeedScheduler.fetchNow(context)
-            waitFor("the first feed is stored") { repo.byId(feed.id)?.lastStatus == "ok · 2 items" }
+            waitFor("the first feed is stored") { repo.all().single { it.id == feed.id }.lastStatus == "ok · 2 items" }
             waitFor("the other one waits") { stalled.isNotEmpty() }
             work.cancelWorkById(id).result.get()
             waitFor("the backlog line") { mine().any { it.text == "Fwtest: subscribed\n2 earlier posts marked read" } }

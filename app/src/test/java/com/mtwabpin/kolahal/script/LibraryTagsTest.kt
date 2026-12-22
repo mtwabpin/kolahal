@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:46]
+// LAST_UPDATED: [2026-12-22 Tue 14:06]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -122,7 +122,7 @@ class LibraryTagsTest {
                 WIDGET to 32,
                 COMMAND to 34,
                 TIMER to 26,
-                EVENT to 4,
+                EVENT to 6,
                 INTERNET to 30,
                 OFFLINE to 30
             ),

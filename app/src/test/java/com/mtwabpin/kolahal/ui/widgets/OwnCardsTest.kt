@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 21:45]
+// LAST_UPDATED: [2026-12-22 Tue 14:06]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -671,9 +671,9 @@ class OwnCardsTest {
         val script =
             sourceFile("src/main/java/com/mtwabpin/kolahal/ui/widgets/ScriptWidgets.kt").readLines()
         val call = script.single { "WidgetWords.description(title, spec, now" in it }
-        assertTrue(call, call.contains("WidgetWords.description(title, spec, now, zone, clock24)"))
+        assertTrue(call, call.contains("WidgetWords.description(title, spec, now, zone, clock24, lastIsToday = lastIsToday)"))
         assertTrue(script.any { "val clock24 = rememberClock24()" in it })
-        assertTrue(script.any { "remember(title, spec, note, failure, footer, now, zone, clock24)" in it })
+        assertTrue(script.any { "remember(title, spec, note, failure, footer, now, zone, clock24, lastIsToday)" in it })
         // The built-in cards make their words in one place, which takes the moment and the clock's form.
         val own = sourceFile("src/main/java/com/mtwabpin/kolahal/ui/widgets/OwnWidgets.kt").readText()
         assertEquals(1, Regex("""WidgetWords\.description\(""").findAll(own).count())
