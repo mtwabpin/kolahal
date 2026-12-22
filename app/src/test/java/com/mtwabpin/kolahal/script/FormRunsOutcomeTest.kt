@@ -1,7 +1,10 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:46]
+// LAST_UPDATED: [2026-12-22 Tue 15:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.MutableStateFlow
 import com.mtwabpin.kolahal.widgets.FormField
 import com.mtwabpin.kolahal.widgets.WidgetForm
 import org.junit.Assert.assertEquals
@@ -63,5 +66,18 @@ class FormRunsOutcomeTest {
             mapOf("name" to "action", "label" to "Add a thing", "widget" to "w1", "instance" to 2, "values" to mapOf("what" to "milk")),
             FormRuns.event(request, mapOf("what" to "milk")),
         )
+    }
+
+    /** A work that WorkManager hasn't added yet isn't an ended one: its refusal would be lost. */
+    @Test
+    fun aRunThatIsNotQueuedYetHasNotEnded(): Unit = runBlocking {
+        fun end(vararg states: String?) = runBlocking { FormRuns.endOf(flowOf(*states)) { it == "ended" } }
+        assertEquals("ended", end(null, null, "queued", "running", "ended"))
+        assertEquals("ended", end(null, "ended"))
+        assertEquals("ended", end("ended"))
+        // Gone after it was there: no answer to wait for.
+        assertNull(end("queued", null, "ended"))
+        // Never there.
+        assertNull(FormRuns.endOf(MutableStateFlow<String?>(null), addedMs = 20) { true })
     }
 }

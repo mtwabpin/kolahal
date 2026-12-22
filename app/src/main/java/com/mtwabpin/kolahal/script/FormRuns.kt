@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:42]
+// LAST_UPDATED: [2026-12-22 Tue 15:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -9,6 +9,8 @@ import androidx.work.WorkManager
 import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.widgets.WidgetForm
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.dropWhile
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -80,6 +82,9 @@ object FormRuns {
     /** How long a sheet waits for its run. */
     const val TIMEOUT_MS = 10_000L
 
+    /** How long a run may take to be queued: longer than the sheet waits, so a slow one is late, not ended. */
+    private const val ADDED_MS = 30_000L
+
     /** The field of `event` that holds the values. */
     const val VALUES = "values"
 
@@ -122,7 +127,16 @@ object FormRuns {
 
     /** The work [id] once it has ended, or null when WorkManager has no such work. */
     private suspend fun end(context: Context, id: UUID): WorkInfo? =
-        WorkManager.getInstance(context).getWorkInfoByIdFlow(id).first { it == null || it.state.isFinished }
+        endOf(WorkManager.getInstance(context).getWorkInfoByIdFlow(id)) { it.state.isFinished }
+
+    /**
+     * The first of [states] that has [ended], or null when there is none any more. WorkManager adds a
+     * work a moment after it was queued, so none there yet is no end: that is waited for, up to [addedMs].
+     */
+    internal suspend fun <T : Any> endOf(states: Flow<T?>, addedMs: Long = ADDED_MS, ended: (T) -> Boolean): T? {
+        withTimeoutOrNull(addedMs) { states.first { it != null } } ?: return null
+        return states.dropWhile { it == null }.first { it == null || ended(it) }
+    }
 
     /** What the ended work [info] answered ([outcomeOf]). */
     private fun answer(info: WorkInfo?): Outcome {
