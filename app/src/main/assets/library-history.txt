@@ -417,6 +417,7 @@ template-api-key.lua 5416ad7e8cd06bda
 template-api-key.lua c012e94637b19786
 template-api-key.lua d1c3a19830efc3ea
 template-command-js.js 164224702f7b3d6b
+template-command-js.js 492c872cc69adbff
 template-command-js.js 591d94bf8fcf06e5
 template-command-js.js 718bc48a04864cab
 template-command.lua 616e257346d966f1
