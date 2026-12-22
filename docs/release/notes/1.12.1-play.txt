@@ -1,6 +1,0 @@
-Changed:
-• Moving scenes on your home screen keep moving when the phone is warm, and pause only when it is hot.
-• The Shaders page says when scenes are paused or slowed down, and why.
-
-Fixed:
-• Tall, narrow widgets show their text and more of their buttons instead of cutting them off.

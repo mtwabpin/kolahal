@@ -1,0 +1,11 @@
+What's new:
+• Backups are one zip file now. Older backup files still import.
+• You can set up a new wallpaper from wallhaven.cc every day, with a plugin you add yourself.
+• Plugins can keep files in a folder you pick, if you allow it.
+
+Changed:
+• Moving scenes keep moving on a warm phone, and pause only when it is hot. The Shaders page says why.
+
+Fixed:
+• Tall, narrow widgets show their text instead of cutting it off.
+• The clock and icons at the top stay readable after a wallpaper change.
