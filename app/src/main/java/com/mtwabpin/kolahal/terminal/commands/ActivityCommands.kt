@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-24 Tue 13:43]
+// LAST_UPDATED: [2026-12-22 Tue 13:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -254,13 +254,13 @@ class ActivityCommands(context: Context) : CommandGroup(context) {
         }
 
         /**
-         * How a command names [app]: its label, or its package when the label has quotes or would
-         * find another app (or eat the activity's [name]). So `activity <app> <name>` finds it again.
+         * How a command names [app]: its label, or its package when the label has quotes, doesn't
+         * read back as one command (`&&`) or would find another app (or eat the activity's [name]). So `activity <app> <name>` finds it again.
          */
         fun appToken(context: Context, app: AppEntry, name: String = ""): String {
             val repo = AppRepository.get(context)
             val label = app.label
-            if (label.isBlank() || label.any { it == '"' || it == '\'' }) return app.pkg
+            if (label.isBlank() || label.any { it == '"' || it == '\'' } || !CommandParsing.readsBack("activity", label)) return app.pkg
             val words = CommandParsing.tokenize(label) + CommandParsing.tokenize(name)
             val split = ActivityMatch.split(words) {
                 repo.searchRanked(it, ProfileKind.PERSONAL).firstOrNull()?.second

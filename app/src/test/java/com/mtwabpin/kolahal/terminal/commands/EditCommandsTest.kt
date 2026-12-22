@@ -1,7 +1,8 @@
-// LAST_UPDATED: [2026-11-22 Sun 22:51]
+// LAST_UPDATED: [2026-12-22 Tue 13:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
+import com.mtwabpin.kolahal.commands.Chains
 import com.mtwabpin.kolahal.commands.CommandParsing
 import com.mtwabpin.kolahal.commands.InstantRun
 import com.mtwabpin.kolahal.documents.Documents.Listed
@@ -65,6 +66,31 @@ class EditCommandsTest {
                     target
                 )
             assertEquals(files[i], opened)
+        }
+    }
+
+    /** A file's name never runs a second command: a tap on such a line names the file by its address. */
+    @Test
+    fun aTapNeverRunsAPartOfAName() {
+        val names = listOf("x.txt && config reset all && .txt", "R&&D.txt", "&& clear all", "a.txt &&", "a |head 3.txt", "a|b.txt")
+        val crafted = names.mapIndexed { i, name -> file(name, i + 1) }
+        for (i in crafted.indices) {
+            val line = EditCommands.tapCommand(crafted, i)
+            assertEquals("edit ${crafted[i].uri}", line)
+            assertEquals(listOf(line), Chains.split(line))
+        }
+        // One `&` is plain text.
+        assertEquals("edit R&D.txt", EditCommands.tapCommand(listOf(file("R&D.txt", 1)), 0))
+    }
+
+    /** An app chooses its label, and the line that resumes its profile names it: by its package when the label has `&&`. */
+    @Test
+    fun anAppsLabelNeverRunsACommand() {
+        assertEquals("Google Maps", AppCommands.nameOf("Google Maps", "maps.app"))
+        assertEquals("Domino's", AppCommands.nameOf("Domino's", "pizza.app"))
+        assertEquals("AT&T", AppCommands.nameOf("AT&T", "phone.app"))
+        for (label in listOf("Mail && clear all", "R&&D", "Mail | head 1", "\"Mail\"", "Mail  Pro")) {
+            assertEquals(label, "mail.app", AppCommands.nameOf(label, "mail.app"))
         }
     }
 

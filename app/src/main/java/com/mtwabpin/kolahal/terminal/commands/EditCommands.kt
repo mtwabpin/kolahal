@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-24 Tue 13:43]
+// LAST_UPDATED: [2026-12-22 Tue 13:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -79,13 +79,13 @@ class EditCommands(context: Context, private val ui: TerminalUi) : CommandGroup(
          * The command that a tap on file [index] of the list runs: `edit <name>`, which reads well in
          * the log and in ↑. It is `edit <address>` instead when the name would not open this file:
          * - an earlier file in the list has the same name;
-         * - the name doesn't read back as typed (two spaces in a row, a quote at its start, a `|`);
+         * - the name doesn't read back as typed (two spaces in a row, a quote at its start, a `|`), or
+         *   starts another command (`&&`), so a file's name never runs one;
          * - the name is one of `edit`'s own words.
          */
         internal fun tapCommand(files: List<Documents.Listed>, index: Int): String {
             val file = files[index]
-            val plain = CommandParsing.tokenize(file.name)
-                .joinToString(" ") == file.name && '|' !in file.name &&
+            val plain = CommandParsing.readsBack("edit", file.name) && '|' !in file.name &&
                     file.name.lowercase() !in setOf("new", "recent") && !file.name.lowercase()
                 .startsWith("new ") && !file.name.startsWith("content://")
             return if (plain && find(

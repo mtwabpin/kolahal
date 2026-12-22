@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:43]
+// LAST_UPDATED: [2026-12-22 Tue 13:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -43,6 +43,16 @@ object CommandParsing {
     fun words(command: String): Words {
         val rest = command.substringAfter(' ', "").trim()
         return Words(command.substringBefore(' ').lowercase(), rest, tokenize(rest))
+    }
+
+    /**
+     * Whether `[command] [text]` runs as that one command, with [text] as its words. A name from outside
+     * (a file's, an app's) may not: `&&` in it starts another command, `|` may start a filter, and quotes
+     * and double spaces are dropped. A line made to be tapped or copied then names the thing in another way.
+     */
+    fun readsBack(command: String, text: String): Boolean {
+        val line = "$command $text"
+        return Chains.separators(line).isEmpty() && Pipes.split(line).size == 1 && words(line).args.joinToString(" ") == text
     }
 
     /**

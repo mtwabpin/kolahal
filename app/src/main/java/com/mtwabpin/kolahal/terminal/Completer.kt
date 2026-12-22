@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:47]
+// LAST_UPDATED: [2026-12-22 Tue 13:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -38,6 +38,7 @@ import com.mtwabpin.kolahal.terminal.commands.ActivityCommands
 import com.mtwabpin.kolahal.terminal.commands.ActivityItem
 import com.mtwabpin.kolahal.terminal.commands.ActivityMatch
 import com.mtwabpin.kolahal.terminal.commands.Aliases
+import com.mtwabpin.kolahal.terminal.commands.AppCommands
 import com.mtwabpin.kolahal.terminal.commands.ProductivityCommands
 import com.mtwabpin.kolahal.terminal.commands.ScriptCommands
 import com.mtwabpin.kolahal.terminal.commands.ShaderCommands
@@ -1411,7 +1412,7 @@ class Completer(private val context: Context, private val data: Data) {
                 if (app.profile.kind == ProfileKind.PERSONAL) "" else " [${app.profile.kind.tag}]"
             val id = ids[app]
             Suggestion.Completion(app.label + tag + (id?.let { " · $it" } ?: ""),
-                "$head ${id ?: app.label}" + flagFor(app),
+                "$head ${id ?: AppCommands.nameOf(app.label, app.pkg)}" + flagFor(app),
                 app = app)
         }
     }

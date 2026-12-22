@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:53]
+// LAST_UPDATED: [2026-12-22 Tue 13:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -48,7 +48,7 @@ class AppCommands(
 
     /** How a command names [app], as the user would type it: `maps`, `maps -w`. The flag as [appLine] tags it. */
     private fun appArg(app: AppEntry): String =
-        app.label.lowercase() + if (appLine(app) != app.label) " " + app.profile.kind.flag else ""
+        nameOf(app.label.lowercase(), app.pkg) + if (appLine(app) != app.label) " " + app.profile.kind.flag else ""
 
     /** A line's context whose Copy gives [command]. */
     private fun copying(command: String) = LogContext.of(LogContext.COPY to command)
@@ -332,6 +332,9 @@ class AppCommands(
                     resolveApp(args).firstOrNull()?.let(::launch) ?: noMatch(args)
                 }
 
+                // A name a tap can't send again as one command (`&&` in quotes): the tap only unlocks.
+                !CommandParsing.readsBack("open", joined) -> offLine(space)
+
                 else -> info(
                     ProfileMessages.offOpen(space.kind, joined),
                     LogContext.of(LogContext.RUN to "open $joined ${space.kind.flag} --resume"),
@@ -351,7 +354,7 @@ class AppCommands(
             logs.add(
                 LogKind.INFO,
                 ProfileMessages.offOpen(app.profile.kind, app.label),
-                ctx = LogContext.of(LogContext.RUN to "open ${app.label} $flag --resume"),
+                ctx = LogContext.of(LogContext.RUN to "open ${nameOf(app.label, app.pkg)} $flag --resume"),
             )
             return
         }
@@ -475,6 +478,13 @@ class AppCommands(
         /** Where pinned apps show when no setting shows them. */
         private const val PINNED_NOWHERE =
             "Pinned apps come first on an empty prompt with 'config set suggestions.idle on'"
+
+        /**
+         * How a command names an app: by its [label], or by its package [pkg] when the label doesn't read
+         * back as one command (`R&&D`). An app chooses its own label, so a tapped line must never run a part of it.
+         */
+        internal fun nameOf(label: String, pkg: String): String =
+            if (CommandParsing.readsBack("open", label)) label else pkg
 
         /** Commands handled by [run]. */
         val NAMES = setOf(
