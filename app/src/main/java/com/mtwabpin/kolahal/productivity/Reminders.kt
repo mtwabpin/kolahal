@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:46]
+// LAST_UPDATED: [2026-12-22 Tue 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -107,6 +107,8 @@ object ReminderScheduler {
      * can't be read goes to Past, as it would when it went off.
      *
      * First the todos let go of reminders the backup doesn't have ([TodoStore.forgetGoneReminders]).
+     * Last, the reminders still to come move to this phone's time zone, as [followZone] moves them:
+     * the backup may be from another one, and it doesn't say which.
      */
     fun passRestored(context: Context, now: Long = System.currentTimeMillis()) {
         TodoStore.get(context).forgetGoneReminders()
@@ -123,6 +125,8 @@ object ReminderScheduler {
             if (next == null) store.moveToPast(r, at = r.at)
             else store.setAt(r.id, next, if (r.time == null) time.toString() else null)
         }
+        moveToZone(context)
+        todosToZone(context)
     }
 
     /** Well below Android's limit of 500 alarms per app. */
@@ -137,8 +141,8 @@ object ReminderScheduler {
 
     /**
      * Call on a new time zone. Each future repeating reminder moves to its requested time in the new
-     * zone (a 9:00 reminder set in Delhi fires at 9:00 in London). A reminder that is already due, or
-     * has no saved time, stays as it is. A todo's reminder moves to the todo's due time in the new
+     * zone (a 9:00 reminder set in Delhi fires at 9:00 in London). A reminder that is already due, has
+     * no saved time, or is at its time in the new zone too, stays as it is. A todo's reminder moves to the todo's due time in the new
      * zone, as its chip shows it ([TodoStore.resyncReminders]).
      */
     fun followZone(context: Context) {
@@ -176,6 +180,8 @@ object ReminderScheduler {
             val rule = repeat ?: continue
             val time = repeatTime?.let { runCatching { LocalTime.parse(it) }.getOrNull() } ?: continue
             if (at <= now) continue
+            // At its time here already. Its next time may be one further on, as after a snooze.
+            if (Instant.ofEpochMilli(at).atZone(zone).toLocalTime() == time) continue
             val next = runCatching {
                 Repeat.next(rule, time, LocalDateTime.ofInstant(Instant.ofEpochMilli(now), zone))
                     .atZone(zone).toInstant().toEpochMilli()

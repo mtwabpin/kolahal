@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:46]
+// LAST_UPDATED: [2026-12-22 Tue 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -333,6 +333,20 @@ class TodoStoreTest {
             LocalDateTime.of(day, LocalTime.of(18, 30)).atZone(before.toZoneId()).toInstant().toEpochMilli(),
             reminderOf(text).single().at,
         )
+    }
+
+    /** A backup from another time zone: a todo's reminder moves to the todo's due time on this phone. */
+    @Test
+    fun afterARestoreFromAnotherZoneATodosReminderIsAtItsTime() {
+        val day = LocalDate.now().plusDays(3)
+        val text = "$MARK train"
+        store.add(text, dueDay = day, dueTime = LocalTime.of(18, 30), remind = true)
+        val r = reminderOf(text).single()
+        // As a phone some hours away set it.
+        reminders.setAt(r.id, r.at - 5 * 60 * 60_000L)
+        // In 1970, so no reminder of the phone's own has passed.
+        ReminderScheduler.passRestored(context, 100_000_000L)
+        assertEquals(TodoDue.at(day, LocalTime.of(18, 30), ZoneId.systemDefault()), reminderOf(text).single().at)
     }
 
     /**

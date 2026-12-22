@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 14:00]
+// LAST_UPDATED: [2026-12-22 Tue 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -158,6 +158,25 @@ class ReminderFiringTest {
         assertEquals(ahead, store.byId(ahead.id))
         // Nothing went off: no notification's log line.
         assertTrue(logs.recent(50).none { it.id > logLines.start && it.text.startsWith("Reminder: firing-restored") })
+    }
+
+    /**
+     * A backup from another time zone: a repeating reminder still ahead moves to the time asked for on
+     * this phone. One at that time already stays, also when that isn't its very next time (a snooze
+     * moved it on).
+     */
+    @Test
+    fun aRestoreFromAnotherZoneMovesItToTheTimeAskedFor() {
+        fun at(days: Long, time: LocalTime) =
+            LocalDate.now().plusDays(days).atTime(time).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val elsewhere = store.add(at(1, LocalTime.of(3, 30)), "firing-restored-zone", "day", "09:00")
+        val snoozed = store.add(at(3, LocalTime.of(9, 0)), "firing-restored-snoozed", "day", "09:00")
+        // In 1970, so no reminder of the phone's own has passed.
+        ReminderScheduler.passRestored(context, 100_000_000L)
+        val moved = store.byId(elsewhere.id)!!
+        assertEquals(LocalTime.of(9, 0), localTime(moved.at))
+        assertTrue("at ${moved.at}", moved.at > System.currentTimeMillis())
+        assertEquals(snoozed, store.byId(snoozed.id))
     }
 
     /**
