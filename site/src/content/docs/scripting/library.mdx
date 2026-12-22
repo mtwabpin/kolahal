@@ -164,7 +164,7 @@ None of the network plugins need an API key.
 | [counter](#counter) | Lua | yes | | |
 | [world-clocks](#world-clocks) | Lua | | | |
 | [quick-toggles](#quick-toggles) | Lua | | | |
-| [night-dnd](#night-dnd) | Lua | | daily 23:00 and 07:00 | |
+| [night-dnd](#night-dnd) | Lua | | daily 23:00 and 07:00, on boot | |
 | [night-work](#night-work) | Lua | | daily 23:00 and 07:00 | |
 | [tty-matrix](#screens) | Lua | yes | | |
 | [tty-pipes](#screens) | Lua | yes | | |
@@ -824,6 +824,8 @@ profile when the phone has one. It doesn't use the network.
 - To change the times, change its daily times: in its sheet, or `plugin at night-dnd 23:30, 06:30`.
   Counting from noon, the first turns Do Not Disturb on and the second turns it off, so a night
   from 00:30 to 06:30 works too.
+- With the phone off at its morning time, it turns Do Not Disturb off once the phone has started
+  again.
 - When you run it yourself, it shows what it will do.
 - It has `@uses dnd`. It doesn't use the network.
 

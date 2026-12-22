@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:04]
+// LAST_UPDATED: [2026-12-22 Tue 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -208,7 +208,7 @@ class ScriptLibraryScreenTest {
         chip(LibraryTag.EVENT).assertIsSelected()
         // Charge reminder runs when the charger is plugged in. Air quality and Countdowns run on no event.
         compose.onNodeWithText("Charge reminder").assertIsDisplayed()
-        compose.onNodeWithText("Unlocks").assertIsDisplayed()
+        compose.onNodeWithText("Night Do Not Disturb").assertIsDisplayed()
         compose.onNodeWithText("Air quality").assertDoesNotExist()
         compose.onNodeWithText("Countdowns").assertDoesNotExist()
         // The number on a chip is its own: the other chips don't change it.

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 10:07]
+// LAST_UPDATED: [2026-12-22 Tue 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -2126,6 +2126,9 @@ class LibraryScriptsTest {
     /** The daily times of night-dnd and night-work as they come, from their `@at` lines. */
     private val night = listOf("07:00", "23:00")
 
+    /** The event of a run after the phone started, as `@on boot` gives it. */
+    private val boot = mapOf<String, Any?>("name" to "boot", "uptime" to 42)
+
     /** Runs [block] with Do Not Disturb access and Do Not Disturb off, and leaves both as they were. */
     private fun withDnd(block: () -> Unit) {
         val had = nm.isNotificationPolicyAccessGranted
@@ -2196,6 +2199,30 @@ class LibraryScriptsTest {
         dndIs(priority)
         run("night-dnd.lua", event = mapOf("name" to "at", "time" to "07:00"))
         dndIs(all)
+    }
+
+    /** The phone was off at the morning time: its start turns Do Not Disturb off, but not before that time. */
+    @Test
+    fun nightDndEndsWhenThePhoneStartsAfterItsMorningTime() = withDnd {
+        val all = android.app.NotificationManager.INTERRUPTION_FILTER_ALL
+        val priority = android.app.NotificationManager.INTERRUPTION_FILTER_PRIORITY
+        run("night-dnd.lua", event = at("23:00", night))
+        dndIs(priority)
+        // A start in the night leaves it on.
+        run("night-dnd.lua", event = boot)
+        dndIs(priority)
+        assertEquals(0, lines().size)
+        // The morning time passed while the phone was off.
+        store.set("until", (System.currentTimeMillis() / 1000 - 60).toString())
+        run("night-dnd.lua", event = boot)
+        dndIs(all)
+        assertEquals("Do Not Disturb off", only().first)
+        assertNull(store.get("on"))
+        // Nothing of its own is on: a start changes nothing.
+        youSet("alarms", android.app.NotificationManager.INTERRUPTION_FILTER_ALARMS)
+        run("night-dnd.lua", event = boot)
+        dndIs(android.app.NotificationManager.INTERRUPTION_FILTER_ALARMS)
+        assertEquals(0, lines().size)
     }
 
     /**

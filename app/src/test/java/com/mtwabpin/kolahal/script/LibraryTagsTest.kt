@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 02:10]
+// LAST_UPDATED: [2026-12-22 Tue 13:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -144,7 +144,7 @@ class LibraryTagsTest {
         assertEquals(listOf(EVENT, OFFLINE), tagsOf("charge-reminder"))
         assertEquals(listOf(WIDGET, EVENT, OFFLINE), tagsOf("unlock-chart"))
         assertEquals(listOf(WIDGET, OFFLINE), tagsOf("world-clocks"))
-        assertEquals(listOf(TIMER, OFFLINE), tagsOf("night-dnd"))
+        assertEquals(listOf(TIMER, EVENT, OFFLINE), tagsOf("night-dnd"))
         assertEquals(listOf(TEMPLATE, COMMAND, INTERNET), tagsOf("template-js"))
         assertEquals(listOf(TEMPLATE, TIMER, INTERNET), tagsOf("template-timer"))
         assertEquals(listOf(TEMPLATE, EVENT, OFFLINE), tagsOf("template-event-js"))
@@ -167,6 +167,7 @@ class LibraryTagsTest {
         assertEquals(
             listOf(
                 "charge-reminder",
+                "night-dnd",
                 "template-event-js",
                 "template-event",
                 "unlock-chart"
