@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:54]
+// LAST_UPDATED: [2026-12-22 Tue 15:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -18,13 +18,16 @@ import com.mtwabpin.kolahal.widgets.Shortcut
 import com.mtwabpin.kolahal.widgets.Shortcuts
 import com.mtwabpin.kolahal.widgets.WidgetSource
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.mapNotNull
@@ -297,12 +300,22 @@ internal class OwnData(context: Context, private val scope: CoroutineScope) {
      * A list, read with [read] at each of the store's [changes] and each time it is asked [again].
      * Several changes in a row are read once. A read that fails keeps the last list.
      */
-    private fun <T> list(changes: StateFlow<Int>, read: () -> List<T>): StateFlow<List<T>?> =
+    private fun <T> list(changes: Flow<Int>, read: () -> List<T>): StateFlow<List<T>?> =
         combine(changes, again) { _, _ -> }
             .conflate()
             .mapNotNull { runCatching(read).getOrNull() }
             .flowOn(Dispatchers.IO)
             .stateIn(scope, SharingStarted.Eagerly, null)
+
+    /**
+     * [changes], the first at once and each later one when no other came for [SETTLE_MS]. A refresh counts
+     * a change for every feed, and reading the feeds counts every stored item: once at its end is enough.
+     */
+    @OptIn(FlowPreview::class)
+    private fun settled(changes: Flow<Int>): Flow<Int> {
+        var first = true
+        return changes.debounce { if (first) 0L.also { first = false } else SETTLE_MS }
+    }
 
     private val shortcuts = MutableStateFlow<List<Shortcut>?>(null)
     private val agenda = MutableStateFlow(AgendaRead.NOT_READ)
@@ -312,7 +325,7 @@ internal class OwnData(context: Context, private val scope: CoroutineScope) {
         todos = list(todoStore.changes) { todoStore.all() },
         notes = list(noteStore.changes) { noteStore.all() },
         reminders = list(reminderStore.changes) { reminderStore.all() },
-        feeds = list(feedRepo.version) { feedRepo.all() },
+        feeds = list(settled(feedRepo.version)) { feedRepo.all() },
         shortcuts = shortcuts.asStateFlow(),
         playing = media.nowPlaying,
         agenda = agenda.asStateFlow(),
@@ -471,6 +484,9 @@ internal class OwnData(context: Context, private val scope: CoroutineScope) {
          * when they change.
          */
         const val AGENDA_READ_DAYS = 14
+
+        /** How long the feeds must be left alone before they are read again ([settled]), in milliseconds. */
+        const val SETTLE_MS = 500L
 
         /** The days the Agenda card shows for its own [days]: 1 to as far as it reads. */
         fun agendaDays(days: Int): Int = days.coerceIn(1, AGENDA_READ_DAYS)
