@@ -87,6 +87,8 @@ Some things always stay on the phone:
 - lines with someone's number
 - the `call` and `sms` lines you type
 - your [2FA codes](/guides/two-factor-codes/#what-is-kept-and-where): export them from the 2FA settings instead
+- plugin secrets, such as the password of a server: set them again on a new phone
+- the [Assistant](/guides/assistant/)'s API keys and conversations
 - a private space's lines, and its apps' pins, labels, hidden flags and launch history. On Android 15 and newer, a profile
   that Kolahal has never seen, or that it can't tell the kind of, counts as a private space here
 - responses that plugins have cached
@@ -124,6 +126,9 @@ folder your cloud drive app syncs, or a memory card.
 A plugin can send the backup file to a server of yours. The **WebDAV backup** plugin, in
 **Plugins → Add plugin → Get more plugins**, uploads it to a WebDAV folder on its
 timer. Set the folder's address and your user name in its sheet, and your password as its secret.
+
+**GitHub backup**, in the same place, keeps the file in a private GitHub repository of yours, where each
+backup is a commit. Set the repository in its sheet, and an access token as its secret.
 
 Such a plugin asks for **Your full backup** ([`@uses backup`](/scripting/api/#backuptext)). It gets the
 same text as Export everything, and can send it to the internet, so its sheet warns you. Only allow it
