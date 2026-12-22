@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-24 Tue 13:43]
+// LAST_UPDATED: [2026-12-22 Tue 13:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -166,10 +166,19 @@ object CustomThemes {
             .associateWith { name -> freeName(name, taken).also { taken += it } }
     }
 
+    /**
+     * Saves the theme [name], over the one of that name if there is one. A save that fails (the
+     * storage is full) throws, and the theme that was there stays ([Saving.file]).
+     */
     fun save(context: Context, name: String, colors: Map<String, Int>) {
+        save(dir(context), name, colors)
+    }
+
+    /** The same, with the theme files in [dir]. */
+    internal fun save(dir: File, name: String, colors: Map<String, Int>) {
         val kept = complete(colors)
         require(NAME.matches(name) && kept != null) { "not a theme: $name" }
-        File(dir(context).apply { mkdirs() }, "$name.json").writeText(encode(kept))
+        Saving.file(File(dir, "$name.json"), encode(kept))
         _themes.value += (name to kept)
     }
 

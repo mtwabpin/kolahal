@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 20:18]
+// LAST_UPDATED: [2026-12-22 Tue 13:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -401,9 +401,12 @@ internal class OwnData(context: Context, private val scope: CoroutineScope) {
         editorAsked.value = false
     }
 
-    /** Marks the todo [id] done, or open again. The store counts the write, so the card follows. */
+    /** Marks the todo [id] done, or open again. The store counts the write, so the card follows. The log says when it can't. */
     fun setTodo(id: Long, done: Boolean) {
-        scope.launch(taps) { runCatching { todoStore.setDone(id, done) } }
+        scope.launch(taps) {
+            runCatching { todoStore.setDone(id, done) }
+                .onFailure { com.mtwabpin.kolahal.data.Quietly.report(context, "Saving a todo", it) }
+        }
     }
 
     /** Sends a media button to the session that [OwnFeed.playing] shows. */

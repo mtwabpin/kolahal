@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:46]
+// LAST_UPDATED: [2026-12-22 Tue 13:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -11,6 +11,7 @@ import androidx.core.database.getLongOrNull
 import androidx.core.database.getStringOrNull
 import com.mtwabpin.kolahal.data.Db
 import com.mtwabpin.kolahal.data.KvStore
+import com.mtwabpin.kolahal.data.Quietly
 import com.mtwabpin.kolahal.data.Singleton
 import com.mtwabpin.kolahal.data.Stores
 import com.mtwabpin.kolahal.data.number
@@ -202,7 +203,7 @@ class TodoStore private constructor(context: Context) {
 
     /**
      * Adds an open todo, last in your order, and returns its id. A [dueTime] needs a [dueDay], and
-     * [remind] a [dueTime]: without them they are dropped.
+     * [remind] a [dueTime]: without them they are dropped. Throws when it can't be stored.
      */
     fun add(
         text: String,
@@ -217,7 +218,7 @@ class TodoStore private constructor(context: Context) {
         w.beginTransaction()
         val id = try {
             val next = w.number("SELECT COALESCE(MAX(position) + 1, 0) FROM todos")
-            w.insert("todos", null, ContentValues().apply {
+            w.insertOrThrow("todos", null, ContentValues().apply {
                 put("text", text)
                 put("created", System.currentTimeMillis())
                 put("position", next)
@@ -226,7 +227,7 @@ class TodoStore private constructor(context: Context) {
         } finally {
             w.endTransaction()
         }
-        if (id > 0) syncReminder(id)
+        syncReminder(id)
         return written.after(id)
     }
 
@@ -544,10 +545,13 @@ class TodoStore private constructor(context: Context) {
             }
 
             is TodoReminder.Plan.SetAt -> {
+                // The new one first: when it can't be stored (the storage is full), the log says so and
+                // the one there was stays.
+                val set = runCatching { reminders.add(plan.at, todo.text) }
+                    .onFailure { Quietly.report(app, "Setting a todo's reminder", it) }.getOrNull() ?: return
+                ReminderScheduler.schedule(app, set)
                 if (had != null) cancelReminder(had.id)
-                runCatching {
-                    reminders.add(plan.at, todo.text).also { ReminderScheduler.schedule(app, it) }.id
-                }.getOrNull()
+                set.id
             }
         }
         w.update("todos", ContentValues().apply {
@@ -683,8 +687,9 @@ class NoteStore private constructor(context: Context) {
         db.readableDatabase.rawQuery("SELECT $COLUMNS FROM notes WHERE id = ?", arrayOf(id.toString()))
             .use { c -> if (c.moveToFirst()) note(c) else null }
 
+    /** Adds a note, made and edited at [at], and returns its id. Throws when it can't be stored. */
     fun add(text: String, at: Long = System.currentTimeMillis()): Long =
-        written.after(db.writableDatabase.insert("notes", null, ContentValues().apply {
+        written.after(db.writableDatabase.insertOrThrow("notes", null, ContentValues().apply {
             put("text", text)
             put("created", at)
             put("updated", at)

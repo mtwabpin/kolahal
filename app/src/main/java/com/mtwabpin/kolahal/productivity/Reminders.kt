@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:47]
+// LAST_UPDATED: [2026-12-22 Tue 13:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -265,7 +265,8 @@ class ReminderReceiver : BroadcastReceiver() {
 /**
  * Handles the reminder notification's buttons:
  * - Snooze sets a one-time reminder [EXTRA_MINUTES] from now. A repeating reminder also keeps its own times.
- * - Done removes the notification.
+ * - Done removes the notification. Snooze does once its reminder is stored: when it can't be (the
+ *   storage is full), the notification stays and the log says why.
  * - Both mark the reminder handled in the history ([ReminderStore.markHandled]); one that repeats has
  *   none there. A notification swiped away, or never touched, leaves it not handled.
  */
@@ -273,24 +274,31 @@ class ReminderActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val id = intent.getLongExtra(ReminderScheduler.EXTRA_ID, -1)
         val text = intent.getStringExtra(EXTRA_TEXT) ?: return
-        Notifier.cancelReminder(context, id)
         val snooze = intent.action == ACTION_SNOOZE
         if (!snooze && intent.action != ACTION_DONE) return
+        if (!snooze) Notifier.cancelReminder(context, id)
         val minutes = intent.getIntExtra(EXTRA_MINUTES, 10)
         val result = goAsync()
         Thread {
             try {
                 val store = ReminderStore.get(context)
-                if (id >= 0) runCatching { store.markHandled(id) }
-                if (!snooze) return@Thread
+                if (!snooze) {
+                    if (id >= 0) store.markHandled(id)
+                    return@Thread
+                }
                 val r = store.add(System.currentTimeMillis() + minutes * 60_000L, text)
                 ReminderScheduler.schedule(context, r)
+                Notifier.cancelReminder(context, id)
+                if (id >= 0) runCatching { store.markHandled(id) }
                 LogRepository.get(context).add(
                     LogKind.SCRIPT,
                     "Snoozed for ${TimeSpec.formatDuration(minutes * 60L)}: $text",
                     "remind",
                     LogContext.of(LogContext.REMINDER to r.id.toString(), LogContext.COPY to text),
                 )
+            } catch (e: Exception) {
+                // On this bare thread it would end home's process.
+                Quietly.report(context, if (snooze) "Snoozing a reminder" else "Marking a reminder done", e)
             } finally {
                 result.finish()
             }

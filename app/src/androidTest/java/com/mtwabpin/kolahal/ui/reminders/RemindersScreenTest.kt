@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 14:01]
+// LAST_UPDATED: [2026-12-22 Tue 13:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reminders
 
@@ -35,6 +35,7 @@ import com.mtwabpin.kolahal.productivity.ReminderStore
 import com.mtwabpin.kolahal.gone
 import com.mtwabpin.kolahal.productivity.TodoStore
 import com.mtwabpin.kolahal.productivity.reminderAlarmSet
+import com.mtwabpin.kolahal.productivity.storageFull
 import com.mtwabpin.kolahal.stays
 import com.mtwabpin.kolahal.terminal.RemindersViewModel
 import com.mtwabpin.kolahal.waitFor
@@ -184,6 +185,27 @@ class RemindersScreenTest {
         compose.waitForText(EXAMPLES)
         compose.onNodeWithTag("reminder-add-when-in15").assertIsNotSelected()
         compose.onNodeWithTag("reminder-add-repeat-once").assertIsSelected()
+    }
+
+    /** A reminder that can't be stored (the phone's storage is full): the page says so, and the words and the chips come back. */
+    @Test
+    fun aReminderThatCantBeStoredComesBackToTheComposer() {
+        show()
+        val field = compose.onNodeWithTag("reminder-add")
+        field.performClick()
+        field.performTextInput("$MARK pills")
+        tap("reminder-add-when-tomorrow")
+        tap("reminder-add-repeat-day")
+        storageFull(app, "reminders", MARK) {
+            compose.onNodeWithTag("reminder-add-button").performClick()
+            compose.waitForText("Couldn't save the reminder\nThe phone's storage is full")
+            compose.waitFor("the words are back") { fieldText() == "$MARK pills" }
+            compose.onNodeWithTag("reminder-add-when-tomorrow").assertIsSelected()
+            compose.onNodeWithTag("reminder-add-repeat-day").assertIsSelected()
+            assertTrue(mine().isEmpty())
+        }
+        compose.onNodeWithTag("reminder-add-button").performClick()
+        waitUntil("it is set") { mine().map { it.text } == listOf("$MARK pills") }
     }
 
     /** A Repeat chip with a When chip: Tomorrow 9:00, every day. */

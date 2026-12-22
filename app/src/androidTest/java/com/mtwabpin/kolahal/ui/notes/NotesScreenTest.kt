@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-18 Fri 16:59]
+// LAST_UPDATED: [2026-12-22 Tue 13:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.notes
 
@@ -37,6 +37,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.productivity.NoteStore
+import com.mtwabpin.kolahal.productivity.storageFull
 import com.mtwabpin.kolahal.terminal.NotesViewModel
 import com.mtwabpin.kolahal.waitFor
 import com.mtwabpin.kolahal.waitForNode
@@ -232,6 +233,50 @@ class NotesScreenTest {
         assertEquals(note.id, store.all().first().id)
         // It is one note, however many saves it took.
         assertEquals(1, mine().size)
+    }
+
+    /**
+     * A note that can't be stored (the phone's storage is full): the page says so, home's process goes
+     * on, no edit time shows, and Back opens the editor on it again. With room again, it is saved.
+     */
+    @Test
+    fun aNoteThatCantBeStoredStaysInTheEditor() {
+        show()
+        newNote()
+        compose.waitForNode(hasContentDescription("Title"))
+        val typed = "$MARK trip"
+        storageFull(app, "notes", MARK) {
+            compose.onNodeWithTag("note-title").performTextInput(typed)
+            compose.waitForText("Couldn't save the note\nThe phone's storage is full")
+            assertNull(vm.actions.draft.value?.edited?.value)
+            val draft = vm.actions.draft.value
+            back()
+            compose.waitFor("the editor is open again") {
+                vm.actions.draft.value.let { it != null && it === draft && it.title.text.toString() == typed }
+            }
+            compose.waitForNode(hasContentDescription("Title"))
+            assertTrue(mine().isEmpty())
+        }
+        back()
+        waitForValue("the note is saved") { mine().singleOrNull() }
+        waitForList()
+    }
+
+    /** The same for a change to a note that is there: it keeps its text until the change can be stored. */
+    @Test
+    fun aChangeThatCantBeStoredIsTriedAgain() {
+        val id = store.add("$MARK books")
+        show()
+        compose.waitForText("$MARK books")
+        compose.onNodeWithText("$MARK books").performClick()
+        compose.waitForNode(hasContentDescription("Note"))
+        storageFull(app, "notes", MARK) {
+            compose.onNodeWithTag("note-body").performTextInput("The Dispossessed")
+            compose.waitForText("Couldn't save the note\nThe phone's storage is full")
+            assertEquals("$MARK books", store.byId(id)?.text)
+        }
+        back()
+        waitUntil("saved") { store.byId(id)?.text == "$MARK books\nThe Dispossessed" }
     }
 
     @Test

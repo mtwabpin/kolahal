@@ -1,8 +1,9 @@
-// LAST_UPDATED: [2026-12-21 Mon 14:00]
+// LAST_UPDATED: [2026-12-22 Tue 13:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
 import android.content.Context
+import com.mtwabpin.kolahal.data.Saving
 import com.mtwabpin.kolahal.productivity.ReminderScheduler
 import com.mtwabpin.kolahal.productivity.Todo
 import com.mtwabpin.kolahal.productivity.TodoSort
@@ -28,6 +29,7 @@ import java.time.LocalDate
  * - Ticks, a page's changes and dates are not written in the log, deletes are ([Host.notice]).
  * - Writes run one at a time on their own thread, in the order they were asked for. The screen
  *   reads the list again on [TodoStore.changes].
+ * - A write that fails (the storage is full) says so ([Saving.orSay]).
  */
 class TodoActions(context: Context, private val scope: CoroutineScope, private val host: Host) {
     /** What the screen needs from the view model. */
@@ -44,8 +46,12 @@ class TodoActions(context: Context, private val scope: CoroutineScope, private v
     private val writes = Dispatchers.IO.limitedParallelism(1)
 
     private fun write(block: () -> Unit) {
-        scope.launch(writes) { runCatching { block() } }
+        scope.launch(writes) { saving(NOT_CHANGED, block) }
     }
+
+    /** Runs [block]. When it fails, the page says [what] and why, and this returns null. */
+    private fun <T> saving(what: String, block: () -> T): T? =
+        Saving.orSay(what, { host.notice(it, undo = null, log = true) }, block)
 
     /**
      * Keeps todo [id] as it is ([TodoStore.peek]), runs [change] on it, and shows [text] with Undo,
@@ -54,7 +60,7 @@ class TodoActions(context: Context, private val scope: CoroutineScope, private v
      */
     private fun undoable(id: Long, text: String, change: () -> Boolean) {
         scope.launch {
-            val was = withContext(writes) { runCatching { store.peek(id)?.takeIf { change() } }.getOrNull() }
+            val was = withContext(writes) { saving(NOT_CHANGED) { store.peek(id)?.takeIf { change() } } }
                 ?: return@launch
             host.notice(text, undo = { write { store.restore(listOf(was)) } }, log = false)
         }
@@ -63,13 +69,16 @@ class TodoActions(context: Context, private val scope: CoroutineScope, private v
     /**
      * Adds [text] as an open todo, last in your order, tagged with the tags typed in it (`Buy milk
      * #errands`, [TodoTags.split]), and with [tag] (the one the window shows) too. Text that is blank,
-     * or only tags, adds nothing; a line break is a space.
+     * or only tags, adds nothing; a line break is a space. When it can't be stored, the page says so
+     * and [lost] runs, on the main thread: the composer takes the words back.
      */
-    fun add(text: String, tag: String? = null) {
+    fun add(text: String, tag: String? = null, lost: () -> Unit = {}) {
         val typed = TodoTags.split(oneLine(text))
         if (typed.text.isEmpty()) return
         val tags = TodoTags.merged(typed.tags, listOfNotNull(tag))
-        write { store.add(typed.text, tags = tags) }
+        scope.launch(writes) {
+            saving(NOT_ADDED) { store.add(typed.text, tags = tags) } ?: withContext(Dispatchers.Main) { lost() }
+        }
     }
 
     /**
@@ -162,7 +171,7 @@ class TodoActions(context: Context, private val scope: CoroutineScope, private v
     /** Deletes [todo], with Undo. */
     fun delete(todo: Todo) {
         scope.launch {
-            val gone = withContext(writes) { runCatching { store.take(todo.id) }.getOrNull() } ?: return@launch
+            val gone = withContext(writes) { saving(NOT_DELETED) { store.take(todo.id) } } ?: return@launch
             host.notice("Deleted todo", undo = { write { store.restore(listOf(gone)) } }, log = true)
         }
     }
@@ -170,7 +179,7 @@ class TodoActions(context: Context, private val scope: CoroutineScope, private v
     /** Deletes the finished todos, as `todo clear` does, with Undo. */
     fun deleteFinished() {
         scope.launch {
-            val gone = withContext(writes) { runCatching { store.takeDone() }.getOrDefault(emptyList()) }
+            val gone = withContext(writes) { saving(NONE_DELETED) { store.takeDone() } } ?: return@launch
             if (gone.isEmpty()) return@launch host.notice("No finished todos to delete", undo = null, log = true)
             host.notice(deletedFinished(gone.size), undo = { write { store.restore(gone) } }, log = true)
         }
@@ -182,6 +191,12 @@ class TodoActions(context: Context, private val scope: CoroutineScope, private v
 
         /** What Clear in Set date… says: the date, its time and its reminder went. */
         const val UNDATED = "Removed date"
+
+        /** What a change, a new todo, Delete and Delete finished say when they can't be stored, over the reason. */
+        const val NOT_CHANGED = "Couldn't save the change"
+        const val NOT_ADDED = "Couldn't save the todo"
+        const val NOT_DELETED = "Couldn't delete the todo"
+        const val NONE_DELETED = "Couldn't delete the finished todos"
 
         /** What a tick says: [done], or open again. */
         fun ticked(done: Boolean): String = if (done) "Marked done" else "Marked not done"

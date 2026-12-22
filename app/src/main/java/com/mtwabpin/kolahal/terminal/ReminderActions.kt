@@ -1,10 +1,11 @@
-// LAST_UPDATED: [2026-12-21 Mon 14:00]
+// LAST_UPDATED: [2026-12-22 Tue 13:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
 import android.content.Context
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
+import com.mtwabpin.kolahal.data.Saving
 import com.mtwabpin.kolahal.data.TimeFormats
 import com.mtwabpin.kolahal.notify.Notifier
 import com.mtwabpin.kolahal.productivity.PastReminder
@@ -35,6 +36,7 @@ import java.time.ZoneId
  *   delete gives it back to the todo ([TodoStore.reclaim]).
  * - Writes run one at a time on their own thread, in the order they were asked for. The screen
  *   reads the list again on [ReminderStore.changes].
+ * - A write that fails (the storage is full) says so ([Saving.orSay]).
  */
 class ReminderActions(context: Context, private val scope: CoroutineScope, private val host: Host) {
     /** What the screen needs from the view model. */
@@ -49,18 +51,27 @@ class ReminderActions(context: Context, private val scope: CoroutineScope, priva
     private val config = Config.get(app)
     private val writes = Dispatchers.IO.limitedParallelism(1)
 
-    private fun write(block: () -> Unit) {
-        scope.launch(writes) { runCatching { block() } }
+    private fun write(what: String = NOT_SAVED, block: () -> Unit) {
+        scope.launch(writes) { saving(what, block) }
     }
+
+    /** Runs [block]. When it fails, the page says [what] and why, and this returns null. */
+    private fun <T> saving(what: String, block: () -> T): T? =
+        Saving.orSay(what, { host.notice(it, undo = null) }, block)
 
     /**
      * Sets the reminder [read] says, as `remind` does. Without notifications, or exact alarms, it
      * says so ([ReminderScheduler.offNotice]): the reminder then shows only in the log, or may be late.
+     * When it can't be stored, the page says so and [lost] runs, on the main thread: the composer
+     * takes the words back.
      */
-    fun add(read: ReminderPhrase.Good) = write {
-        val r = store.add(read.due.at, read.text, read.due.rule, read.due.time)
-        ReminderScheduler.schedule(app, r)
-        ReminderScheduler.offNotice(app)?.let { host.notice(it, undo = null) }
+    fun add(read: ReminderPhrase.Good, lost: () -> Unit = {}) {
+        scope.launch(writes) {
+            val r = saving(NOT_SAVED) { store.add(read.due.at, read.text, read.due.rule, read.due.time) }
+                ?: return@launch withContext(Dispatchers.Main) { lost() }
+            ReminderScheduler.schedule(app, r)
+            ReminderScheduler.offNotice(app)?.let { host.notice(it, undo = null) }
+        }
     }
 
     /** Changes [r] to [text] at [due]. Blank text changes nothing. One that went off meanwhile says so ([gone]). */
@@ -116,10 +127,12 @@ class ReminderActions(context: Context, private val scope: CoroutineScope, priva
     fun cancel(r: Reminder) {
         scope.launch {
             val gone = withContext(writes) {
-                runCatching {
+                saving(NOT_DELETED) {
+                    // The alarm goes after the row: a reminder that can't be deleted still goes off.
+                    val row = store.byId(r.id)?.also { store.remove(it.id) }
                     ReminderScheduler.cancel(app, r.id)
-                    store.byId(r.id)?.also { store.remove(it.id) }?.let { it to todos.release(it.id) }
-                }.getOrNull()
+                    row?.let { it to todos.release(it.id) }
+                }
             } ?: return@launch
             val (was, todo) = gone
             host.notice("Deleted reminder: ${was.text}", undo = {
@@ -169,7 +182,7 @@ class ReminderActions(context: Context, private val scope: CoroutineScope, priva
     /** Removes [p] from the history, with Undo. */
     fun removePast(p: PastReminder) {
         scope.launch {
-            val gone = withContext(writes) { runCatching { store.removePast(p.id) }.getOrNull() } ?: return@launch
+            val gone = withContext(writes) { saving(NOT_REMOVED) { store.removePast(p.id) } } ?: return@launch
             host.notice("Removed from history: ${gone.text}", undo = { write { store.putBack(listOf(gone)) } })
         }
     }
@@ -177,12 +190,19 @@ class ReminderActions(context: Context, private val scope: CoroutineScope, priva
     /** Removes the whole history, with one Undo that puts it all back. */
     fun clearPast() {
         scope.launch {
-            val gone = withContext(writes) { runCatching { store.clearPast() }.getOrNull() }
+            val gone = withContext(writes) { saving(NOT_REMOVED) { store.clearPast() } }
             if (gone.isNullOrEmpty()) return@launch
             host.notice(
                 "Cleared ${gone.size} past reminder${if (gone.size == 1) "" else "s"}",
                 undo = { write { store.putBack(gone) } },
             )
         }
+    }
+
+    private companion object {
+        /** What a write that can't be stored says, over the reason. */
+        const val NOT_SAVED = "Couldn't save the reminder"
+        const val NOT_DELETED = "Couldn't delete the reminder"
+        const val NOT_REMOVED = "Couldn't change the history"
     }
 }

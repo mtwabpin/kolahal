@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 20:18]
+// LAST_UPDATED: [2026-12-22 Tue 13:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reminders
 
@@ -18,6 +18,7 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.BottomAppBarDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -138,6 +139,14 @@ internal class ReminderDraft(val field: TextFieldState, time: Time? = null, repe
         field.clearText()
         time = null
         repeats = Repeats.Once
+    }
+
+    /** The draft as it was before [clear]: its words, [line], and what the chips chose. Nothing changes when the next one has words already. */
+    fun putBack(line: String, time: Time?, repeats: Repeats) {
+        if (field.text.isNotEmpty()) return
+        field.setTextAndPlaceCursorAtEnd(line)
+        this.time = time
+        this.repeats = repeats
     }
 
     /** What Add or Save was refused on: its message shows until one of them changes. */
@@ -350,8 +359,9 @@ internal const val EXAMPLES = "Try: in 20 min tea · fri 8am gym · every mon 19
  * a reminder: the words, a chip, Add. Typing the time among the words does the same
  * ([ReminderDraft]): its words are highlighted, the summary says what it read, and its chip is chosen.
  * - Add (or Enter) sets it as `remind` would ([onAdd]) and empties the composer for the next one,
- *   the keyboard staying up. Add is dimmed until the words and the chips make a reminder it can
- *   set, and on once there are words, so a tap says why it can't yet.
+ *   the keyboard staying up. One that can't be stored comes back ([ReminderDraft.putBack]). Add is
+ *   dimmed until the words and the chips make a reminder it can set, and on once there are words, so
+ *   a tap says why it can't yet.
  * - The line under the field shows examples while it is empty; when Add can't set it (no time, a
  *   time that has passed, no words), why, until something changes. Always one line: the composer
  *   never changes height.
@@ -363,7 +373,7 @@ internal fun ReminderComposer(
     draft: ReminderDraft,
     at: Moment,
     clock24: Boolean,
-    onAdd: (ReminderPhrase.Good) -> Unit,
+    onAdd: (read: ReminderPhrase.Good, lost: () -> Unit) -> Unit,
     focus: FocusRequester? = null,
 ) {
     val look = rememberLook(draft, at)
@@ -380,7 +390,9 @@ internal fun ReminderComposer(
             now.text.isBlank() -> NO_TEXT
             now.due == null -> PASSED
             else -> {
-                onAdd(ReminderPhrase.Good(now.due, now.text))
+                val time = draft.time
+                val repeats = draft.repeats
+                onAdd(ReminderPhrase.Good(now.due, now.text)) { draft.putBack(now.line, time, repeats) }
                 draft.clear()
                 null
             }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 20:18]
+// LAST_UPDATED: [2026-12-22 Tue 13:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reminders
 
@@ -138,7 +138,7 @@ internal fun RemindersScreen(vm: RemindersViewModel, onClose: () -> Unit) {
         },
         // Docked at the bottom like a chat box: Enter or Add sets the reminder and keeps the keyboard
         // up, with the field right on it, for the next one.
-        bottomBar = { ReminderComposer(draft, at, clock24, onAdd = actions::add, focus = addFocus) },
+        bottomBar = { ReminderComposer(draft, at, clock24, onAdd = { read, lost -> actions.add(read, lost) }, focus = addFocus) },
     ) { padding ->
         LazyColumn(
             contentPadding = PaddingValues(

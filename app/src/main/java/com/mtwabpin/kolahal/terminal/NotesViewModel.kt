@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-02 Wed 14:08]
+// LAST_UPDATED: [2026-12-22 Tue 13:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -30,6 +30,6 @@ class NotesViewModel(app: Application) : AndroidViewModel(app) {
 
     /** The window closed: the open note is saved, or deleted when it was emptied. */
     override fun onCleared() {
-        actions.close()
+        actions.close(last = true)
     }
 }

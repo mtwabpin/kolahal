@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:46]
+// LAST_UPDATED: [2026-12-22 Tue 13:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -52,6 +52,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -72,6 +73,7 @@ import androidx.core.graphics.ColorUtils
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.data.CustomThemes
 import com.mtwabpin.kolahal.data.Keys
+import com.mtwabpin.kolahal.data.Saving
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.BackButton
 import com.mtwabpin.kolahal.ui.ConfirmDialog
@@ -91,6 +93,10 @@ import com.mtwabpin.kolahal.ui.theme.Palettes
 import com.mtwabpin.kolahal.ui.theme.Term
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
+import kotlinx.coroutines.launch
+
+/** What Save and apply says when the theme can't be saved. */
+private const val NOT_SAVED = "Couldn't save the theme"
 
 /** For each color role: its name in the builder, and what it colors. */
 private val ROLE_TEXT = mapOf(
@@ -167,6 +173,7 @@ fun ThemeBuilderScreen(vm: TerminalViewModel) {
             editing?.let { vm.exportTheme(it, uri) }
         }
     val snackbar = rememberNoticeSnackbar(vm)
+    val scope = rememberCoroutineScope()
 
     GuiTheme {
         Scaffold(
@@ -203,7 +210,13 @@ fun ThemeBuilderScreen(vm: TerminalViewModel) {
                     Button(
                         shapes = ButtonDefaults.shapes(),
                         onClick = {
-                            CustomThemes.save(context, name, draft.toMap())
+                            // When it can't be saved, the page says so and stays open, with the changes.
+                            Saving.orSay(NOT_SAVED, { why ->
+                                scope.launch {
+                                    snackbar.currentSnackbarData?.dismiss()
+                                    snackbar.showSnackbar(why)
+                                }
+                            }) { CustomThemes.save(context, name, draft.toMap()) } ?: return@Button
                             // If the theme was renamed, delete the old file and use the new name.
                             if (editing != null && editing != name) CustomThemes.delete(
                                 context,

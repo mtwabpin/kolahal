@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:47]
+// LAST_UPDATED: [2026-12-22 Tue 13:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -8,6 +8,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.LogLinesSince
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
+import com.mtwabpin.kolahal.stays
 import com.mtwabpin.kolahal.waitUntil
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -124,6 +125,22 @@ class ReminderFiringTest {
         waitUntil("done is handled") { store.pastById(done.id)?.handled == true }
         waitUntil("snooze is handled") { store.pastById(snoozed.id)?.handled == true }
         waitUntil("snooze set a new one") { store.all().any { it.text == "firing-snooze" } }
+    }
+
+    /** A snooze that can't be stored (the phone's storage is full) doesn't stop home, and the one that went off isn't handled. */
+    @Test
+    fun aSnoozeThatCantBeStoredHandlesNothing() {
+        val p = store.moveToPast(store.add(1, "firing-full"))
+        storageFull(context, "reminders", "firing-full") {
+            context.sendBroadcast(
+                Intent(context, ReminderActionReceiver::class.java).setAction(ReminderActionReceiver.ACTION_SNOOZE)
+                    .putExtra(ReminderScheduler.EXTRA_ID, p.reminder)
+                    .putExtra(ReminderActionReceiver.EXTRA_TEXT, p.text)
+                    .setPackage(context.packageName),
+            )
+            stays("not handled") { store.pastById(p.id)?.handled == false }
+        }
+        assertTrue(store.all().none { it.text == "firing-full" })
     }
 
     /** Its next time is at the time asked for, not the one it fired at (which a daylight-saving gap can move, 02:30 to 03:30). */

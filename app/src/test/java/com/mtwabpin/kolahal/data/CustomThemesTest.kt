@@ -1,10 +1,11 @@
-// LAST_UPDATED: [2026-11-21 Sat 16:22]
+// LAST_UPDATED: [2026-12-22 Tue 13:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -138,6 +139,31 @@ class CustomThemesTest {
             mapOf("rose-pine" to "rose-pine-2"),
             CustomThemes.movedNames(setOf("rose-pine", "dusk"))
         )
+    }
+
+    /** A save that fails (the storage is full) throws, and the theme of that name stays as it was, its file too. */
+    @Test
+    fun aFailedSaveKeepsTheThemeThatWasThere() {
+        val dir = java.nio.file.Files.createTempDirectory("themes").toFile()
+        try {
+            val dusk = colors.mapValues { it.value or 0x00010101 }
+            CustomThemes.save(dir, "dusk", colors)
+            // Nothing can be written beside the file: a folder that isn't empty has the name.
+            File(dir, "dusk.json.part/x").mkdirs()
+            assertThrows(java.io.IOException::class.java) { CustomThemes.save(dir, "dusk", dusk) }
+            assertEquals(colors, CustomThemes.colors("dusk"))
+            assertEquals(colors, CustomThemes.decode(File(dir, "dusk.json").readText()))
+
+            // With room again, the same save goes in.
+            File(dir, "dusk.json.part").deleteRecursively()
+            CustomThemes.save(dir, "dusk", dusk)
+            CustomThemes.read(dir)
+            assertEquals(dusk, CustomThemes.colors("dusk"))
+        } finally {
+            dir.deleteRecursively()
+            // Other tests start with no saved themes.
+            CustomThemes.read(dir)
+        }
     }
 
     /** At start: the file moves with the name, the theme keeps its colors, and the built-in name is free. */

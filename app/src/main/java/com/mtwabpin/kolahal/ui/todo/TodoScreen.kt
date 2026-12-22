@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 20:18]
+// LAST_UPDATED: [2026-12-22 Tue 13:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.todo
 
@@ -29,6 +29,7 @@ import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
@@ -259,7 +260,9 @@ private fun TodoList(vm: TodoViewModel, snackbar: SnackbarHostState, onClose: ()
     val canAdd by remember { derivedStateOf { TodoTags.split(field.text.toString()).text.isNotBlank() } }
     val addTodo = {
         if (canAdd) {
-            actions.add(field.text.toString(), tag)
+            val typed = field.text.toString()
+            // One that can't be stored comes back to the field, unless the next one is being typed.
+            actions.add(typed, tag) { if (field.text.isEmpty()) field.setTextAndPlaceCursorAtEnd(typed) }
             field.clearText()
         }
     }

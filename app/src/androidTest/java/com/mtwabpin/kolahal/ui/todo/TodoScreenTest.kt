@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 14:00]
+// LAST_UPDATED: [2026-12-22 Tue 13:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.todo
 
@@ -50,6 +50,7 @@ import com.mtwabpin.kolahal.productivity.ReminderScheduler
 import com.mtwabpin.kolahal.productivity.ReminderStore
 import com.mtwabpin.kolahal.productivity.TodoSort
 import com.mtwabpin.kolahal.productivity.TodoStore
+import com.mtwabpin.kolahal.productivity.storageFull
 import com.mtwabpin.kolahal.terminal.TodoViewModel
 import com.mtwabpin.kolahal.ui.theme.Term
 import com.mtwabpin.kolahal.ui.theme.schemeFrom
@@ -187,6 +188,24 @@ class TodoScreenTest {
         waitUntil("the second is added") { mine().map { it.text } == listOf("$MARK milk", "$MARK bread") }
         compose.waitForText("$MARK bread")
         assertEquals(listOf(false, false), mine().map { it.done })
+    }
+
+    /** A todo that can't be stored (the phone's storage is full): the page says so, and the words come back to the field. */
+    @Test
+    fun aTodoThatCantBeStoredComesBackToTheField() {
+        show()
+        compose.waitForText("Add a todo")
+        val field = compose.onNodeWithTag("todo-add")
+        field.performClick()
+        storageFull(app, "todos", MARK) {
+            field.performTextInput("$MARK milk #errands")
+            field.performImeAction()
+            compose.waitForText("Couldn't save the todo\nThe phone's storage is full")
+            compose.waitForText("$MARK milk #errands")
+            assertTrue(mine().isEmpty())
+        }
+        field.performImeAction()
+        waitUntil("it is added") { mine().map { it.text } == listOf("$MARK milk") }
     }
 
     /**
