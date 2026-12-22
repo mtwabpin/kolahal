@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 23:22]
+// LAST_UPDATED: [2026-12-22 Tue 13:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -427,38 +427,31 @@ class ScriptWidgetCardTest {
     }
 
     /**
-     * At 1.5 times the font size a row's second line isn't cut: the rows grow to hold both lines, and fewer
-     * fit. Android scales large text by less than the factor, so the lines' heights are asked of it.
+     * At 1.5 times the font size a row's second line isn't cut in any look: the rows grow to hold both
+     * lines, and fewer fit. Android scales large text by less than the factor, so the lines' heights are asked of it.
      */
     @Test
     fun largeTextGrowsAListsRows() {
-        val name = kept(
-            "list-large",
-            WidgetSpec.Rows(
-                WidgetBase(title = "Todo"),
-                (1..8).map { WidgetSpec.Row("Item $it", detail = "Today", tap = WidgetTap(args = "$it")) }
-            )
+        val todo = WidgetSpec.Rows(
+            WidgetBase(title = "Todo"),
+            (1..8).map { WidgetSpec.Row("Item $it", detail = "Today", tap = WidgetTap(args = "$it")) }
         )
-        val source = WidgetSource.script(name)
-        val known = scriptsOf(source)
+        // Shape with its name hidden too: its rows start lower than the others'.
+        val cards = listOf(WidgetLook.PLAIN, WidgetLook.SPLIT, WidgetLook.SHAPE).map { Triple(kept("list-large-${it.id}", todo), it, emptySet<String>()) } +
+                Triple(kept("list-large-unnamed", todo), WidgetLook.SHAPE, setOf(WidgetParts.NAME))
+        val known = scriptsOf(*cards.map { WidgetSource.script(it.first) }.toTypedArray())
         compose.setContent {
             KolahalTheme {
-                CompositionLocalProvider(
-                    LocalDensity provides Density(
-                        LocalDensity.current.density,
-                        fontScale = 1.5f
-                    )
-                ) {
-                    Box(Modifier.width(320.dp)) {
-                        SourceWidget(
-                            PlacedWidget(
-                                null,
-                                source,
-                                0L,
-                                200,
-                                0
-                            ), 200.dp, null, known
-                        )
+                CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale = 1.5f)) {
+                    Column(Modifier.verticalScroll(rememberScrollState())) {
+                        cards.forEach { (name, look, hidden) ->
+                            Box(Modifier.width(320.dp)) {
+                                SourceWidget(
+                                    PlacedWidget(null, WidgetSource.script(name), 0L, 200, 0, look = look, hidden = hidden),
+                                    200.dp, null, known
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -467,11 +460,13 @@ class ScriptWidgetCardTest {
         // less a pixel for rounding. In a row of 44 dp it had 18 dp.
         val line = with(Density(compose.density.density, fontScale = 1.5f)) { 12.sp.toPx() } * 16f / 12f - 1f
         assertTrue("the second line is no taller than its old room", line > with(compose.density) { 18.dp.toPx() })
-        fun heights() = compose.onAllNodes(inCard(name) and hasText("Today"), useUnmergedTree = true)
-            .fetchSemanticsNodes().map { it.size.height }
-        compose.waitFor("no row with a second line is drawn") { heights().isNotEmpty() }
-        compose.waitForIdle()
-        assertTrue("a second line is cut at 1.5 times the font size: ${heights()} px, a line is $line", heights().all { it >= line })
+        for ((name, _, _) in cards) {
+            fun heights() = compose.onAllNodes(inCard(name) and hasText("Today"), useUnmergedTree = true)
+                .fetchSemanticsNodes().map { it.size.height }
+            compose.waitFor("$name: no row with a second line is drawn") { heights().isNotEmpty() }
+            compose.waitForIdle()
+            assertTrue("$name: a second line is cut at 1.5 times the font size: ${heights()} px, a line is $line", heights().all { it >= line })
+        }
     }
 
     /** `progress`: a ring with its text in it, bars with their names, or its own text over one bar. */

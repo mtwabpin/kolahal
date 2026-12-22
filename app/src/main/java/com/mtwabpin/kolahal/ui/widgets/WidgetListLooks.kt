@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 23:05]
+// LAST_UPDATED: [2026-12-22 Tue 13:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -695,6 +695,17 @@ private fun lookBars(
     )
 }
 
+/**
+ * The height that each of [items]' rows needs in Split or Shape: [least], or its lines when a larger
+ * font makes them taller ([WidgetWords.textRowDp]): the title in [style], and with [details] the
+ * second line under it.
+ */
+@Composable
+private fun lookRowDp(least: Int, items: List<WidgetSpec.Row>, style: TextStyle, details: Boolean): Dp {
+    val lines = if (details && items.any { it.detail != null }) linesDp(style, MaterialTheme.typography.bodySmall) else linesDp(style)
+    return WidgetWords.textRowDp(least, lines).dp
+}
+
 /** A list's lead as Split writes it: the value big with its unit, and the label under them. */
 @Composable
 private fun LeadWords(
@@ -747,7 +758,8 @@ private fun SplitRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widg
         when (box) {
             WidgetSizes.Box.LARGE -> UndoCornerIf(!headed, role) {
                 val leadRoom = if (lead != null) 64.dp + gap else 0.dp
-                fun fitIn(room: Dp) = (room / (44.dp + gap)).toInt().coerceIn(0, items.size)
+                val rowDp = lookRowDp(44, items, rowStyle, details)
+                fun fitIn(room: Dp) = (room / (rowDp + gap)).toInt().coerceIn(0, items.size)
                 // Without the title's tile the first row takes the top corners, and more rows fit. "+3 more"
                 // is then a small tile at the bottom of a narrow card, and ends the last row of a wide one.
                 val narrow = maxWidth.value < WIDE_LIST_DP
@@ -903,7 +915,7 @@ private fun SplitRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widg
             }
 
             WidgetSizes.Box.WIDE -> UndoCornerIf(!headed, role) {
-                val fit = ((maxHeight + gap) / (36.dp + gap)).toInt()
+                val fit = ((maxHeight + gap) / (lookRowDp(36, items, rowStyle, details = false) + gap)).toInt()
                     .coerceIn(1, items.size.coerceAtLeast(1))
                 val more = items.size - (if (lead != null) 0 else fit)
                 // With the name hidden there is no title's tile: the rows take the card's width, and "+3 more" ends the last.
@@ -1038,7 +1050,7 @@ private fun SplitRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widg
                         )
                     }
                 } else {
-                    val fit = ((maxHeight + gap) / (32.dp + gap)).toInt().coerceIn(1, items.size)
+                    val fit = ((maxHeight + gap) / (lookRowDp(32, items, type.bodySmall, details = false) + gap)).toInt().coerceIn(1, items.size)
                     UndoCorner(role) { Column(
                         Modifier.fillMaxSize(),
                         verticalArrangement = Arrangement.spacedBy(gap)
@@ -1085,7 +1097,8 @@ private fun SplitRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widg
  * row's picture is cut to its rank's shape, in its place, after its checkbox; it gives way as the
  * shapes do.
  * With the name hidden a large card has no title line: its rows start at the top, as low as
- * [NAMELESS_ROW_DP] so one more fits, and "+3 more" is a line under them.
+ * [NAMELESS_ROW_DP] so one more fits, and "+3 more" is a line under them. A row is never lower than
+ * its lines ([lookRowDp]).
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -1100,11 +1113,15 @@ private fun ShapeRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widg
     val large = box == WidgetSizes.Box.LARGE
     val rowStyle = type.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val rowHeight = when (box) {
-            WidgetSizes.Box.LARGE -> 44.dp
-            WidgetSizes.Box.WIDE -> 36.dp
-            WidgetSizes.Box.SMALL -> 30.dp
+        val details = large && maxWidth >= 200.dp
+        val style =
+            if (box == WidgetSizes.Box.SMALL) type.bodySmall.copy(fontWeight = FontWeight.SemiBold) else rowStyle
+        val leastDp = when (box) {
+            WidgetSizes.Box.LARGE -> 44
+            WidgetSizes.Box.WIDE -> 36
+            WidgetSizes.Box.SMALL -> 30
         }
+        val rowHeight = lookRowDp(leastDp, items, style, details)
         val mark = when (box) {
             WidgetSizes.Box.LARGE -> 32.dp
             WidgetSizes.Box.WIDE -> 28.dp
@@ -1118,7 +1135,7 @@ private fun ShapeRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widg
         val leadRoom = if (lead == null) 0.dp else if (large) 64.dp else maxHeight
         val room = maxHeight - head - leadRoom
         val moreDp = (linesDp(type.labelMedium) + 4).dp
-        val least = if (nameless) NAMELESS_ROW_DP.dp else rowHeight
+        val least = if (nameless) lookRowDp(NAMELESS_ROW_DP, items, style, details) else rowHeight
         fun fitIn(r: Dp) = (r / least).toInt().coerceIn(0, items.size)
         val fits = fitIn(room).let { if (nameless && it < items.size) fitIn(room - moreDp) else it }
         // A small or a wide card spreads its rows over its height and into its padding ([spreadRows]).
@@ -1127,11 +1144,8 @@ private fun ShapeRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widg
             if (spread) spreadRows(maxHeight.value, SHAPE_ROW_REACH.value, fits).let { (n, h) -> n to h.dp }
             else fits to (if (nameless && fits > 0) minOf(rowHeight, (room - if (fits < items.size) moreDp else 0.dp) / fits) else rowHeight)
         val more = items.size - fit
-        val details = large && maxWidth >= 200.dp
         val leadHeight = minOf(leadRoom, maxHeight)
         val leadSide = minOf(leadHeight, 64.dp)
-        val style =
-            if (box == WidgetSizes.Box.SMALL) type.bodySmall.copy(fontWeight = FontWeight.SemiBold) else rowStyle
         val picture = if (large && items.take(fit).any { it.hasPicture }) mark else 0.dp
         // A row's words start 10 dp after its shape, or after its checkbox.
         val bars = lookBars(

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 22:49]
+// LAST_UPDATED: [2026-12-22 Tue 13:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -165,7 +166,10 @@ private fun BoldBars(spec: WidgetSpec.Progress, box: WidgetSizes.Box, color: Col
     val title = LocalUntitled.current.takeIf { box == WidgetSizes.Box.LARGE }
     val badge = shownBadge(spec, box)
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val count = ((maxHeight - if (title != null) 20.dp else 0.dp) / 30.dp).toInt()
+        // The title and the line over each bar grow with the font: a bar's text is in 18 sp, a line as tall as its type.
+        val titleDp = if (title != null) WidgetWords.textRowDp(20, linesDp(type.labelMedium) + 4).dp else 0.dp
+        val barDp = NAMED_BAR_DP.dp + with(LocalDensity.current) { (18.sp.toDp() - 18.dp).coerceAtLeast(0.dp) }
+        val count = ((maxHeight - titleDp) / barDp).toInt()
             .coerceIn(1, spec.items.size)
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceEvenly) {
             val large = box == WidgetSizes.Box.LARGE
@@ -526,7 +530,8 @@ private fun ShapeBars(spec: WidgetSpec.Progress, box: WidgetSizes.Box, color: Co
     val c = lookColors(WidgetLook.SHAPE, color)
     val badge = shownBadge(spec, box)
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val count = (maxHeight / 30.dp).toInt().coerceIn(1, spec.items.size)
+        val rowDp = WidgetWords.textRowDp(NAMED_BAR_DP, maxOf(linesDp(type.bodySmall), linesDp(type.labelMediumEmphasized)))
+        val count = (maxHeight / rowDp.dp).toInt().coerceIn(1, spec.items.size)
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceEvenly) {
             spec.items.take(count).forEachIndexed { i, bar ->
                 key(i) {

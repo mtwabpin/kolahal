@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 22:50]
+// LAST_UPDATED: [2026-12-22 Tue 13:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -342,7 +342,7 @@ private fun BarLine(spec: WidgetSpec.Progress, box: WidgetSizes.Box) {
 /** The room between a bar's text and its label beside it ([BarLine]). */
 private val LABEL_GAP = 8.dp
 
-/** A bar with its label and its text over it needs this much height, in dp. */
+/** A bar with its label and its text over it needs this much height, in dp, at the usual font size. */
 internal const val NAMED_BAR_DP = 30
 
 /** A bar alone needs this much. */
@@ -360,7 +360,9 @@ private fun BarsBody(spec: WidgetSpec.Progress, color: Color, badge: String? = n
     val scheme = MaterialTheme.colorScheme
     val muted = lookColors().muted
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val named = maxHeight >= NAMED_BAR_DP.dp * spec.items.size
+        // The line over a bar grows with the font.
+        val namedDp = WidgetWords.textRowDp(NAMED_BAR_DP, maxOf(linesDp(type.bodySmall), linesDp(type.labelMedium)) + BAR_DP)
+        val named = maxHeight >= namedDp.dp * spec.items.size
         val count = if (named) spec.items.size else (maxHeight / BAR_DP.dp).toInt()
             .coerceIn(1, spec.items.size)
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceEvenly) {
