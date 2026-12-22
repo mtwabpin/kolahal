@@ -2,6 +2,8 @@
 // @description Small lights wander behind the text and glow on and off; on a light theme, soft motes in the sun. A touch draws them near
 // @suits dark good, light fair, wallpaper good
 // @animated
+// @fps 20
+// @settles 10
 // @param amount 0.3..2.0 = 1.0 Number of lights
 //
 // Two layers of flies, one in each square of its layer. They only show where the page does, so

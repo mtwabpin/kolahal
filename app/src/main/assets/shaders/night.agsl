@@ -3,6 +3,7 @@
 // @suits dark good, light fair, wallpaper fair
 // @param stars 0.2..2.0 = 1.0 Number of stars
 // @animated
+// @fps 20
 //
 // Two layers of stars, each a soft dot of a few pixels, never a single one. They only show where
 // the page does. As the phone leans, the near stars shift a few pixels and the far ones less.

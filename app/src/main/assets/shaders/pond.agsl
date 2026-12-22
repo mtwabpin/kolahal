@@ -3,6 +3,7 @@
 // @suits dark good, light good, wallpaper poor
 // @param birds 0..7 = 5 Birds
 // @animated
+// @fps 20
 // @still 41.5
 //
 // Flat shapes with one soft gradient each, and their reflections. The lower part of the page is the theme's
