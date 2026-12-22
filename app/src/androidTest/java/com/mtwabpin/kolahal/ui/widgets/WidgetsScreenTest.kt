@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-14 Mon 12:30]
+// LAST_UPDATED: [2026-12-22 Tue 17:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -585,6 +585,28 @@ class WidgetsScreenTest {
         compose.onNodeWithText("Undo").performClick()
         compose.waitFor("Undo didn't move the widget back") { t.get(w.key)!!.column == 0 }
         assertEquals(packed, panel().map { it.key to (it.column to it.topDp) })
+    }
+
+    /**
+     * A screen reader's move and resize can be undone too, and take the place of the change before
+     * them: Undo gives back the size, not the place that Move down changed first.
+     */
+    @Test
+    fun undoAfterAScreenReadersChangeTakesBackThatChangeOnly() {
+        val (w, label) = placeBuiltin(WidgetSource.BATTERY)
+        widgets.moveTo(w.key, 0, 0)
+        show()
+        val height = t.get(w.key)!!.heightDp
+        card(label).act("Move down")
+        compose.waitForText("Widget moved")
+        val top = t.get(w.key)!!.topDp
+        assertTrue("moved down: $top", top > 0)
+        card(label).act("Taller")
+        compose.waitForText("Widget resized")
+        assertTrue(t.get(w.key)!!.heightDp > height)
+        compose.onNodeWithText("Undo").performClick()
+        compose.waitFor("Undo didn't give the size back") { t.get(w.key)!!.heightDp == height }
+        assertEquals(top, t.get(w.key)!!.topDp)
     }
 
     /** Close gaps moves every widget up as far as it goes. */

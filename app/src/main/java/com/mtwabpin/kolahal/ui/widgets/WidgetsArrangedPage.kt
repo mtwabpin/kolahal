@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-14 Mon 12:10]
+// LAST_UPDATED: [2026-12-22 Tue 17:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -161,7 +161,8 @@ private data class Drop(val w: PlacedWidget, val column: Int, val topDp: Int)
  *   the widget itself holds ([editOf]: Settings or Widget settings, as in its toolbar) and Remove.
  * - The chosen widget is scrolled into view when it is chosen, when the screen comes back to it, and
  *   each time it moves or changes size.
- * - After a handle drag, [onArranged] gets the widgets as they were before, for Undo ([ArrangeUndo]).
+ * - After a handle drag, and after a screen reader's move or resize, [onArranged] gets the widgets as
+ *   they were before, for Undo ([ArrangeUndo]).
  * - [leaving] are the widgets removed from the page a moment ago ([rememberLeaving]), drawn fading out.
  * - A widget that moves (Close gaps, Undo, Move up, one pushed by another's handle or by a held one)
  *   slides from where it was to its new place, across columns too ([moving]). The one whose handle is
@@ -510,7 +511,8 @@ internal fun ArrangedPage(
                             minHeight,
                             minSpan,
                             movesOf(w),
-                            editOf(w)
+                            editOf(w),
+                            onArranged
                         ) { onRemove(w) },
                         onSelect = { if (!going) onSelect(w.key) },
                     )
@@ -651,6 +653,7 @@ internal fun Modifier.dashedBorder(color: Color, width: Dp, radius: Dp): Modifie
  * column wider or narrower (not under [minSpan]), a step (8 dp) taller or shorter (not under
  * [minHeight]), move it to another page ([moves]: "Move to Travel"), what it holds ([edit]: the
  * toolbar's Settings, or Widget settings for an app's widget), and remove it ([onRemove], which asks first). Only what can happen is offered.
+ * [onArranged] hears of each move and resize on the page, for Undo.
  */
 private fun screenReaderActions(
     w: PlacedWidget,
@@ -660,31 +663,41 @@ private fun screenReaderActions(
     minSpan: Int,
     moves: List<PageMove>,
     edit: ToolbarEdit?,
+    onArranged: (change: ArrangeUndo.Change, key: String, before: List<PlacedWidget>) -> Unit,
     onRemove: () -> Unit
 ): List<CustomAccessibilityAction> {
     fun act(label: String, run: () -> Unit) = CustomAccessibilityAction(label) { run(); true }
+    // A move or a resize can be undone, as one by hand. It also takes the place of the change before
+    // it: Undo for that one would take this one back too.
+    fun arrange(label: String, change: ArrangeUndo.Change, run: () -> Unit) = act(label) {
+        val before = widgets.widgets.value
+        run()
+        onArranged(change, w.key, before)
+    }
+    fun move(label: String, run: () -> Unit) = arrange(label, ArrangeUndo.Change.MOVE, run)
+    fun resize(label: String, run: () -> Unit) = arrange(label, ArrangeUndo.Change.RESIZE, run)
     // Columns count from the start edge: on the right in a right-to-left language.
     val left = if (rtl) 1 else -1
     val columns = 0..(WidgetLayout.COLUMNS - w.span)
     return buildList {
-        if (w.topDp > 0) add(act("Move up") { widgets.nudge(w.key, 0, -1) })
-        add(act("Move down") { widgets.nudge(w.key, 0, 1) })
-        if (w.column + left in columns) add(act("Move left") { widgets.nudge(w.key, left, 0) })
-        if (w.column - left in columns) add(act("Move right") { widgets.nudge(w.key, -left, 0) })
-        if (w.span < WidgetLayout.COLUMNS) add(act("Wider") { widgets.resizeWidth(w.key, 1) })
-        if (w.span > minSpan) add(act("Narrower") {
+        if (w.topDp > 0) add(move("Move up") { widgets.nudge(w.key, 0, -1) })
+        add(move("Move down") { widgets.nudge(w.key, 0, 1) })
+        if (w.column + left in columns) add(move("Move left") { widgets.nudge(w.key, left, 0) })
+        if (w.column - left in columns) add(move("Move right") { widgets.nudge(w.key, -left, 0) })
+        if (w.span < WidgetLayout.COLUMNS) add(resize("Wider") { widgets.resizeWidth(w.key, 1) })
+        if (w.span > minSpan) add(resize("Narrower") {
             widgets.resizeWidth(
                 w.key,
                 -1
             )
         })
-        if (w.heightDp < WidgetLayout.MAX_DP) add(act("Taller") {
+        if (w.heightDp < WidgetLayout.MAX_DP) add(resize("Taller") {
             widgets.resize(
                 w.key,
                 WidgetLayout.STEP_DP
             )
         })
-        if (w.heightDp > minHeight) add(act("Shorter") {
+        if (w.heightDp > minHeight) add(resize("Shorter") {
             widgets.resize(
                 w.key,
                 -WidgetLayout.STEP_DP
