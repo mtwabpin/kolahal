@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 22:40]
+// LAST_UPDATED: [2026-12-22 Tue 13:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -7,6 +7,7 @@ import com.mtwabpin.kolahal.ui.widgets.VersusWords.BadgePlace
 import com.mtwabpin.kolahal.ui.widgets.VersusWords.Face
 import com.mtwabpin.kolahal.ui.widgets.VersusWords.Figures
 import com.mtwabpin.kolahal.ui.widgets.VersusWords.Part
+import com.mtwabpin.kolahal.widgets.CardWords
 import com.mtwabpin.kolahal.widgets.WidgetBase
 import com.mtwabpin.kolahal.widgets.WidgetKind
 import com.mtwabpin.kolahal.widgets.WidgetLook
@@ -122,13 +123,13 @@ class VersusWordsTest {
 
     @Test
     fun aClockIsMinutesAndSecondsOrHours() {
-        assertEquals("0:00", VersusWords.clockText(0))
-        assertEquals("0:05", VersusWords.clockText(5))
-        assertEquals("4:12", VersusWords.clockText(252))
-        assertEquals("59:59", VersusWords.clockText(3599))
-        assertEquals("1:04:12", VersusWords.clockText(3852))
-        assertEquals("99:59:59", VersusWords.clockText(359_999))
-        assertEquals("0:00", VersusWords.clockText(-3))
+        assertEquals("0:00", CardWords.clockText(0))
+        assertEquals("0:05", CardWords.clockText(5))
+        assertEquals("4:12", CardWords.clockText(252))
+        assertEquals("59:59", CardWords.clockText(3599))
+        assertEquals("1:04:12", CardWords.clockText(3852))
+        assertEquals("99:59:59", CardWords.clockText(359_999))
+        assertEquals("0:00", CardWords.clockText(-3))
     }
 
     /** The side to move's clock counts down from when the content was set, and stops at 0. */

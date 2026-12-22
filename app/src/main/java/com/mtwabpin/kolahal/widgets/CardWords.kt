@@ -35,6 +35,15 @@ object CardWords {
         else -> null
     }
 
+    /** A clock of [seconds] left: "0:05", "4:12", "1:04:12". */
+    fun clockText(seconds: Long): String {
+        val s = seconds.coerceAtLeast(0)
+        val h = s / 3600
+        val m = s % 3600 / 60
+        val sec = (s % 60).toString().padStart(2, '0')
+        return if (h > 0) "$h:${m.toString().padStart(2, '0')}:$sec" else "$m:$sec"
+    }
+
     /** One day of an agenda, its [date], with its [events] in the order they show. */
     data class AgendaEvents(val date: LocalDate, val events: List<WidgetSpec.Event>)
 

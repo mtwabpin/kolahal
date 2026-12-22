@@ -188,6 +188,16 @@ class PageTextTest {
         assertEquals("Sat 2 Jan 2027", line?.first())
     }
 
+    /** A versus card with clocks and no score, a game of chess: each side's clock is on the line. */
+    @Test
+    fun aSidesClockIsWritten() {
+        assertEquals(
+            listOf("Ana v Ben") +
+                StyledText.table(listOf(listOf("Ana", "4:12", ""), listOf("Ben", "1:04:12", "")), header = false, align = "lrl").split('\n'),
+            body(WidgetSpec.Versus(WidgetBase(), listOf(WidgetSpec.Side("Ana", clock = 252), WidgetSpec.Side("Ben", clock = 3852)))),
+        )
+    }
+
     @Test
     fun anEmptyListSaysSo() {
         assertEquals(

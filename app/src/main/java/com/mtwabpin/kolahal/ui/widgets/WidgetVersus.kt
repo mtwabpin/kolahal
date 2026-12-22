@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 22:40]
+// LAST_UPDATED: [2026-12-22 Tue 13:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -47,6 +47,7 @@ import com.mtwabpin.kolahal.ui.home.colorOf
 import com.mtwabpin.kolahal.ui.widgets.VersusWords.BadgePlace
 import com.mtwabpin.kolahal.ui.widgets.VersusWords.Face
 import com.mtwabpin.kolahal.ui.widgets.VersusWords.Part
+import com.mtwabpin.kolahal.widgets.CardWords
 import com.mtwabpin.kolahal.widgets.WidgetLook
 import com.mtwabpin.kolahal.widgets.WidgetSizes
 import com.mtwabpin.kolahal.widgets.WidgetSpec
@@ -703,7 +704,7 @@ private fun Ticking(text: String, clock: Long?, runs: Boolean, content: @Composa
     val setAt = LocalContentSetAt.current
     if (clock == null || !runs || setAt <= 0L) return content(text)
     val now by rememberMillis(seconds = true)
-    content(VersusWords.clockText(VersusWords.clockLeft(clock, true, setAt, now)))
+    content(CardWords.clockText(VersusWords.clockLeft(clock, true, setAt, now)))
 }
 
 /**

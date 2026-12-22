@@ -1,8 +1,9 @@
-// LAST_UPDATED: [2026-12-21 Mon 22:40]
+// LAST_UPDATED: [2026-12-22 Tue 13:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
 import com.mtwabpin.kolahal.data.StyledText
+import com.mtwabpin.kolahal.widgets.CardWords
 import com.mtwabpin.kolahal.widgets.WidgetSizes
 import com.mtwabpin.kolahal.widgets.WidgetSpec
 
@@ -65,15 +66,6 @@ internal object VersusWords {
     fun whole(spec: WidgetSpec.Versus): String? =
         spec.score?.takeIf { split(it) == null && spec.sides.any { s -> s.score == null } }
 
-    /** A clock of [seconds] left: "0:05", "4:12", "1:04:12". */
-    fun clockText(seconds: Long): String {
-        val s = seconds.coerceAtLeast(0)
-        val h = s / 3600
-        val m = s % 3600 / 60
-        val sec = (s % 60).toString().padStart(2, '0')
-        return if (h > 0) "$h:${m.toString().padStart(2, '0')}:$sec" else "$m:$sec"
-    }
-
     /**
      * What is left of a clock of [clock] seconds set at [setAtMs], at [nowMs], when it [runs]: it
      * counts down from the moment the card's content was set, and stops at 0. A clock that doesn't
@@ -100,7 +92,7 @@ internal object VersusWords {
         val side = spec.sides.getOrNull(index) ?: return Figures(null, null)
         val part = split(spec.score)?.let { if (index == 0) it.first else it.second }
         val score = side.score ?: part
-        val clock = side.clock?.let(::clockText)
+        val clock = side.clock?.let(CardWords::clockText)
         return when {
             score != null -> Figures(score, clock ?: side.text, smallClock = clock != null)
             clock != null -> Figures(clock, side.text, bigClock = true)

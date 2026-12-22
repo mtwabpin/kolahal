@@ -188,13 +188,13 @@ object PageText {
         }
     }
 
-    /** "Arsenal 2–1 Chelsea" (or the names with "v" between them), then each side's own figures, then the card's last line. */
+    /** "Arsenal 2–1 Chelsea" (or the names with "v" between them), then each side's own figures (its score, its clock, its text), then the card's last line. */
     private fun versus(v: WidgetSpec.Versus): List<String> {
         val names = v.sides.map { it.name }
         val score = v.score
         val match = if (score != null && names.size == 2) "${names[0]} $score ${names[1]}" else names.joinToString(" v ")
-        val own = v.sides.filter { it.score != null || it.text != null || it.detail != null }.map { s ->
-            listOf(s.name, listOfNotNull(s.score, s.text).joinToString(" "), s.detail.orEmpty())
+        val own = v.sides.filter { it.score != null || it.clock != null || it.text != null || it.detail != null }.map { s ->
+            listOf(s.name, listOfNotNull(s.score, s.clock?.let(CardWords::clockText), s.text).joinToString(" "), s.detail.orEmpty())
         }
         return listOfNotNull(
             match,
