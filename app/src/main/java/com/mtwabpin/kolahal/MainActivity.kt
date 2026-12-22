@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:43]
+// LAST_UPDATED: [2026-12-22 Tue 13:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -703,7 +703,9 @@ private fun HomePages(
                         leftOf?.let { pageLeft(nameOf(it), turnTo(it)) }
                         rightOf?.let { pageRight(nameOf(it), turnTo(it)) }
                     }
-                    .pointerInput(pager) {
+                    .pointerInput(pager, rtl) {
+                        // In a right-to-left layout the next page is on the left, so a drag means the other way.
+                        val sign = if (rtl) -1 else 1
                         val tracker = androidx.compose.ui.input.pointer.util.VelocityTracker()
                         // The page the drag started on: a fling turns one page from there. The pager's own
                         // current page has moved on already once the drag passed half a page, and a fling
@@ -715,7 +717,7 @@ private fun HomePages(
                                 from = pager.currentPage
                             },
                             onDragEnd = {
-                                val v = tracker.calculateVelocity().x
+                                val v = tracker.calculateVelocity().x * sign
                                 val target = when {
                                     v < -800f -> from + 1
                                     v > 800f -> from - 1
@@ -731,7 +733,7 @@ private fun HomePages(
                         ) { change, dx ->
                             tracker.addPosition(change.uptimeMillis, change.position)
                             change.consume()
-                            pager.dispatchRawDelta(-dx)
+                            pager.dispatchRawDelta(-dx * sign)
                         }
                     },
             ) { page ->

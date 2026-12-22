@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:43]
+// LAST_UPDATED: [2026-12-22 Tue 13:44]
 // REVIEWED: no
 @file:OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
 
@@ -24,6 +24,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.core.view.ViewCompat
@@ -62,7 +63,7 @@ class HomePagesTest {
 
     @After
     fun tearDown() =
-        listOf(Keys.WIDGETS_SHOW, Keys.HOME_PAGES, Keys.WIDGETS_START, Keys.WIDGETS_PAGE_NAME, Keys.SELECTOR_RAIL, Keys.LOG_SWIPE_RIGHT, Keys.HOME_STYLE)
+        listOf(Keys.WIDGETS_SHOW, Keys.HOME_PAGES, Keys.WIDGETS_START, Keys.WIDGETS_PAGE_NAME, Keys.SELECTOR_RAIL, Keys.LOG_SWIPE_LEFT, Keys.LOG_SWIPE_RIGHT, Keys.HOME_STYLE)
             .forEach(config::reset)
 
     @get:Rule
@@ -486,6 +487,44 @@ class HomePagesTest {
             compose.onNodeWithTag("line-$id").performTouchInput { swipeRight(startX = left + 10f, endX = right - 10f) }
             waitFor(shown = true)
             assertTrue(logs.recent(20).any { it.id == id })
+        }
+    }
+
+    /**
+     * The page follows the finger in both layout directions: the widgets page is before the log, so left of it, and
+     * right of it in a right-to-left layout. Once with a fling and once slowly, there and back.
+     */
+    @Test
+    fun aSwipeMovesThePageWithTheFinger() {
+        instrumentation.targetContext.getSharedPreferences("launcher", android.content.Context.MODE_PRIVATE)
+            .edit().putBoolean("intro_shown", true).commit()
+        config.set(Keys.WIDGETS_SHOW, "on")
+        config.set(Keys.LOG_SWIPE_LEFT, "none")
+        config.set(Keys.LOG_SWIPE_RIGHT, "none")
+        val logs = com.mtwabpin.kolahal.data.LogRepository.get(instrumentation.targetContext)
+        val id = logs.add(com.mtwabpin.kolahal.data.LogKind.OUTPUT, "swipe from here ${System.nanoTime()}")
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { SharedTerminal.of(it).onHomePressed() }
+            waitFor(shown = false)
+            for (rtl in listOf(false, true)) {
+                scenario.onActivity {
+                    it.window.decorView.layoutDirection = if (rtl) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
+                }
+                compose.waitForIdle()
+                waitForTag("line-$id")
+                for (ms in listOf(200L, 3_000L)) {
+                    compose.onNodeWithTag("line-$id").performTouchInput {
+                        if (rtl) swipeLeft(startX = right - 10f, endX = left + 10f, durationMillis = ms)
+                        else swipeRight(startX = left + 10f, endX = right - 10f, durationMillis = ms)
+                    }
+                    waitFor(shown = true)
+                    widgetsPage().performTouchInput {
+                        if (rtl) swipeRight(startX = left + 10f, endX = right - 10f, durationMillis = ms)
+                        else swipeLeft(startX = right - 10f, endX = left + 10f, durationMillis = ms)
+                    }
+                    waitFor(shown = false)
+                }
+            }
         }
     }
 
