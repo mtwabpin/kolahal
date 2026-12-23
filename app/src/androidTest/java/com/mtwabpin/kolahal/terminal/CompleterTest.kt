@@ -996,6 +996,9 @@ class CompleterReviewTest {
         entersAs(word, null)
         assertEquals(listOf("todo add $word", "note $word", "search $word"), completer.suggestions(word).map { (it as Suggestion.Completion).replacement })
         entersAs("$word x", null)
+        // Only a day: the reminder's row shows, not highlighted, and Enter leaves the line as typed.
+        entersAs("$word friday", null)
+        assertEquals("remind friday 09:00 $word", (completer.suggestions("$word friday").first() as Suggestion.Completion).replacement)
         // After `&&` a tap puts the row in the line, with the command before it.
         val chained = completer.suggestions("echo a && $timed").first() as Suggestion.Completion
         assertEquals("echo a && remind $timed", chained.replacement)

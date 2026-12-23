@@ -143,7 +143,7 @@ class PromptActions(private val host: Host) {
      * against the lists as they are then, not from the rows on screen: an Enter typed before the suggestions
      * came gives the same line, and a line queued behind `script rm hello` isn't decided after it ran. An
      * app's highlighted row needs nothing here: the command picks the same app itself. A line that is
-     * no command and no app, but has a time in it, runs as a reminder: `remind dentist mon 10:30`.
+     * no command and no app, but has a clock time in it, runs as a reminder: `remind dentist mon 10:30`.
      *
      * The line runs as it is ([asTyped]) when it ran once already: Run again in the log, or a line recalled
      * with ↑ or ↓ and not edited, so an old `script run he` doesn't reach another script now. Once it is

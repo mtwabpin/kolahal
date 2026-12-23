@@ -331,7 +331,8 @@ class Completer(private val context: Context, private val data: Data) {
 
     /**
      * What [typed], which is no command and no app, can be saved as or searched for ([SaveLine]). Asked
-     * only when nothing else matches. A tap runs a row; Enter runs the first one when it is a reminder.
+     * only when nothing else matches. A tap runs a row; Enter runs the first one when it is a
+     * reminder at a clock time or after a span ([SaveLine.takesEnter]).
      * None while the apps aren't read yet: it may be an app's name.
      */
     private fun saveRows(typed: String): List<Suggestion.Completion> {
@@ -523,7 +524,7 @@ class Completer(private val context: Context, private val data: Data) {
      * `theme rose-pine`. The suggestions show that line as their first row, highlighted ([suggestions]),
      * and TAB puts it in the prompt.
      *
-     * A line that is no command and no app, but has a time in it, runs as a reminder: `dentist mon 10:30`
+     * A line that is no command and no app, but has a clock time in it, runs as a reminder: `dentist mon 10:30`
      * gives `remind dentist mon 10:30`, its highlighted row too ([SaveLine]). One that names an app's shortcut
      * starts it: `new t` gives `open Browser:New tab` ([ShortcutSearch]).
      *

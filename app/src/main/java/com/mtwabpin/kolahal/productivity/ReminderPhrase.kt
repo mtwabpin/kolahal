@@ -113,7 +113,7 @@ object ReminderPhrase {
 
     private fun startsAnEnd(word: String) = word.lowercase(Locale.ROOT) in END_STARTS
 
-    private fun isClock(word: String) = CLOCK_WORD.matches(word.lowercase(Locale.ROOT))
+    internal fun isClock(word: String) = CLOCK_WORD.matches(word.lowercase(Locale.ROOT))
 
     private val END_STARTS = setOf("in", "at", "on", "every", "today", "tomorrow", "tonight")
 

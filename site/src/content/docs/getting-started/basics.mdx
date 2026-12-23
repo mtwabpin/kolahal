@@ -60,8 +60,11 @@ Type a command, or any part of an app name, and press Enter. Kolahal reads what 
 - **A line that is no command, no app and no shortcut can be saved.** The suggestions then offer **Remind me**, **Add a todo**,
   **Save as a note** and **Search the web**. Tap one to do it at once; nothing is saved without a tap or Enter.
   - **Remind me** shows when the line has a time that [`remind`](/guides/productivity/#reminders) can read, and says how it was read:
-    `dentist mon 10:30` shows *dentist, Mon 28 Dec 10:30*. It is highlighted, so Enter sets the reminder.
-  - Without a time, no row is highlighted, and Enter only says that the line isn't a command.
+    `dentist mon 10:30` shows *dentist, Mon 28 Dec 10:30*.
+  - With a clock time (`call mom 6pm`) or a span (`tea in 10 min`) at the start or the end of the line, **Remind me** is
+    highlighted, and Enter sets the reminder.
+  - With only a day (`pay rent friday`), it waits for a tap. Then, and without a time, no row is highlighted, and Enter only
+    says that the line isn't a command.
   - The log shows the command that ran, such as `remind dentist mon 10:30`, and what it did.
 - If you mistype a command, Kolahal shows a **"did you mean"** line. Tap it to put the corrected command in the prompt.
 - `= <expression>` is a [calculator and unit converter](/guides/web-and-calculator/).

@@ -113,4 +113,46 @@ class SaveLineTest {
         // A line that starts with its time has no command's slip in front.
         assertTrue(enters("in 20 min call mom", own = setOf("gin")))
     }
+
+    /** A clock time, or `in` and a span, at the start or the end of the line. */
+    @Test
+    fun enterTakesAClockTimeOrASpan() {
+        for (line in listOf(
+            "dentist mon 10:30", "call mom 6pm", "tea in 10 min", "in 20 min call mom", "18:30 dinner with asha", "fri 8am gym",
+            "tomorrow 9:00 call mom", "bins every mon 19:00", "every day 8:00 vitamins", "lunch at 12", "flight dec 28 at 14:15",
+            "train sat 9.15", "wake up 5:30am", "pizza out of the oven in 1h30m", "call mom in 2 hours",
+        )) assertTrue(line, enters(line))
+    }
+
+    /** Only a day, or words that are as often something else: the row shows, and waits for a tap. */
+    @Test
+    fun aDayAloneWaitsForATap() {
+        for (line in listOf(
+            "sunday roast recipe", "pay rent friday", "sat nav", "sun cream", "may 4 star wars", "march 8 quotes",
+            "tomorrow never dies", "new shoes tomorrow", "every day is like sunday", "12 monkeys friday", "fri 2 tickets",
+            "3d printer", "24h pharmacy", "90s music", "around the world in 80 days", "ubuntu 22.04", "john 3:16",
+        )) {
+            assertEquals(line, Kind.REMIND, offers(line).first().kind)
+            assertFalse(line, enters(line))
+        }
+        assertEquals("roast recipe, Sun 27 Dec 09:00", offer("sunday roast recipe", Kind.REMIND)?.says)
+        // `remind` reads a day's name first, so the line has it there, with its hour.
+        val rent = offer("pay rent friday", Kind.REMIND)!!
+        assertEquals("remind friday 09:00 pay rent", rent.line)
+        assertEquals("pay rent, Fri 25 Dec 09:00", rent.says)
+        assertEquals("12 monkeys, Fri 25 Dec 09:00", offer("12 monkeys friday", Kind.REMIND)?.says)
+    }
+
+    /** Words that are also days or times, and a time in the middle of a sentence: no reminder at all. */
+    @Test
+    fun aWordOrATimeInTheMiddleIsNoReminder() {
+        for (line in listOf(
+            "may", "friday", "march madness", "march 2027 calendar", "second hand shop", "in 5 easy steps recipe", "24 season 2",
+            "7 up", "the 10:30 train to london", "meet at 6pm in the pub", "look at 3 houses", "every breath you take",
+            "pack for sat", "pack for saturday", "party next friday",
+        )) {
+            assertNull(line, offer(line, Kind.REMIND))
+            assertFalse(line, enters(line))
+        }
+    }
 }
