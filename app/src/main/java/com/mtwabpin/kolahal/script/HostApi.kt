@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:08]
+// LAST_UPDATED: [2026-12-23 Wed 19:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -39,6 +39,7 @@ import com.mtwabpin.kolahal.widgets.WidgetSpec
 import com.mtwabpin.kolahal.widgets.WidgetStates
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import okhttp3.Headers.Companion.toHeaders
@@ -200,6 +201,8 @@ class HostApi(
         val wait = ms.coerceIn(0, SLEEP_MAX_MS)
         val left = remainingMs()
         Thread.sleep(minOf(wait, left))
+        // Android may have stopped the run meanwhile.
+        live()
         if (wait >= left) timedOut()
     }
 
@@ -212,17 +215,30 @@ class HostApi(
         if (wait >= left) timedOut()
     }
 
-    /**
-     * Set when the run has ended (by the worker, whatever the outcome). After that, a request or a
-     * timer still in flight changes nothing: no store write, status, notification or line.
-     */
+    /** The coroutine this run is in. The worker sets it; null for a run without one. */
     @Volatile
-    var over = false
-        private set
+    internal var job: Job? = null
+
+    /**
+     * Android stopped the run. WorkManager starts it again later, so from here on it may change
+     * nothing: that would be done twice. Its code can't always be stopped at once (Lua's hook looks every
+     * ten thousand instructions, and a `sleep` or a request holds its thread), so [live] refuses its calls.
+     */
+    internal val canceled: Boolean get() = job?.isCancelled == true
+
+    /** Set when the run has ended (by the worker, whatever the outcome). */
+    @Volatile
+    private var finished = false
+
+    /**
+     * The run has ended or was stopped ([canceled]). After that, a request or a timer still in
+     * flight changes nothing: no store write, status, notification or line.
+     */
+    val over: Boolean get() = finished || canceled
 
     /** The run is over. Its files go, a request that saves or sends one ends, and a transaction still open is undone. Called more than once: the engine may call it before the worker. */
     fun finish() {
-        over = true
+        finished = true
         fileCalls.forEach { it.cancel() }
         runDb.close()
         runFiles.close()
@@ -247,8 +263,11 @@ class HostApi(
     /** The requests under way that save or send a file. They may take as long as the run, so its end stops them. */
     private val fileCalls: MutableSet<okhttp3.Call> = ConcurrentHashMap.newKeySet()
 
+    /** Throws once the run is [over]. Every call that changes or sends something asks first. */
     internal fun live() {
-        if (over) throw IllegalStateException("$scriptName has finished running")
+        if (finished) throw IllegalStateException("$scriptName has finished running")
+        // Lua's guards don't let a script catch an error with these words, as at a timeout.
+        if (canceled) throw IllegalStateException("plugin timed out: Android stopped it")
     }
 
     /** This run's secrets: their marks, where a mark becomes its value, and the masking ([RunSecrets]). */
@@ -756,6 +775,8 @@ class HostApi(
                 listOf(hop.url.toString()) + hop.headers.map { it.second } + if (hop.body != null) inBody else emptyList(),
                 hop.url.isHttps)
         }, credentials = holdsSecret) { hop ->
+            // The run may have been stopped since the last hop.
+            live()
             val left = ends - System.currentTimeMillis()
             if (left <= 0) throw java.io.InterruptedIOException("timeout")
             hopClient.newCall(hop).apply {
@@ -1042,7 +1063,10 @@ class HostApi(
             live()
             runDb.begin()
         }
-        "commit" -> runDb.commit()
+        "commit" -> {
+            live()
+            runDb.commit()
+        }
         else -> runDb.rollback()
     }
 

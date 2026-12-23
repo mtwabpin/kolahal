@@ -1,11 +1,13 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:08]
+// LAST_UPDATED: [2026-12-23 Wed 19:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
 import android.content.Context
 import androidx.work.Data
+import androidx.work.ListenableWorker
 import androidx.work.WorkerParameters
-import androidx.work.multiprocess.RemoteCoroutineWorker
+import androidx.work.multiprocess.RemoteListenableWorker
+import com.google.common.util.concurrent.ListenableFuture
 import com.mtwabpin.kolahal.data.KvStore
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogKind
@@ -17,23 +19,53 @@ import com.mtwabpin.kolahal.widgets.WidgetRef
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.sync.withLock
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.Executor
 
 /**
  * Runs one script (by id) or an inline REPL snippet. It runs inside the `:script` process through
  * WorkManager's RemoteWorkerService, so a native engine crash can't take down the launcher UI.
+ *
+ * When Android stops the work (its network went, its time is up), WorkManager runs it again later. So
+ * the stopped run must end at once, or what it still does is done twice. WorkManager's own
+ * RemoteCoroutineWorker lets the run go on, so this one keeps the run's [job] and cancels it.
  */
 class ScriptWorker(context: Context, params: WorkerParameters) :
-    RemoteCoroutineWorker(context, params) {
+    RemoteListenableWorker(context, params) {
+
+    /** The run in `:script`. Canceled before it starts, it never does. */
+    private val job = SupervisorJob()
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    override fun startRemoteWork(): ListenableFuture<Result> {
+        val end = RunEnd()
+        val run = CoroutineScope(Dispatchers.Default + job).async { work() }
+        run.invokeOnCompletion { e ->
+            when (e) {
+                null -> end.complete(run.getCompleted())
+                is CancellationException -> end.cancel(false)
+                else -> end.completeExceptionally(e)
+            }
+        }
+        return end
+    }
+
+    /** Android stopped the work. */
+    override fun onStopped() = job.cancel()
 
     /**
      * The work's output is a form's run's answer ([FormAnswer]), and empty for any other run. A run
      * that ends in an error is a success of its work, as it always was, but for a form's run: its
      * work fails, with the error's first line.
      */
-    override suspend fun doRemoteWork(): Result {
+    private suspend fun work(): Result {
         val answer = FormAnswer()
         val ran = ScriptRun.runForWorker(applicationContext, inputData, answer)
         val out = answer.data()
@@ -73,6 +105,13 @@ class ScriptWorker(context: Context, params: WorkerParameters) :
 
         /** The longest a run may go on when a request asked to wait longer (`timeout`, [HostApi.stretchedTo]). */
         const val MAX_TIMEOUT_MS = 2 * TIMEOUT_MS
+    }
+}
+
+/** The end of a [ScriptWorker]'s run, as WorkManager waits for it. */
+private class RunEnd : CompletableFuture<ListenableWorker.Result>(), ListenableFuture<ListenableWorker.Result> {
+    override fun addListener(listener: Runnable, executor: Executor) {
+        whenCompleteAsync({ _, _ -> listener.run() }, executor)
     }
 }
 
@@ -237,6 +276,7 @@ internal object ScriptRun {
             widgetIssue = script?.let { ScriptCheck.widgetKindIssue(it.code) },
             codeChangedAt = script?.let { it.changedAt ?: 0L },
         )
+        host.job = currentCoroutineContext()[Job]
         host.handover = handover
         host.screens = handover != null
         // A form's run: form.error refuses the values, and the run's answer goes back to the sheet.
@@ -291,7 +331,7 @@ internal object ScriptRun {
         } catch (e: CancellationException) {
             host.flush()
             // Only our own timeout is a script failure. WorkManager stopping the worker must propagate.
-            if (e !is TimeoutCancellationException) {
+            if (e !is TimeoutCancellationException || host.canceled) {
                 stopped = true
                 throw e
             }
@@ -299,6 +339,11 @@ internal object ScriptRun {
             "timeout"
         } catch (e: Throwable) {
             host.flush()
+            // The error is how a stopped run got out of its code ([HostApi.live], Lua's hook). It is no failure of the script's.
+            if (host.canceled) {
+                stopped = true
+                throw CancellationException("$name was stopped").apply { initCause(e) }
+            }
             // What stopped the run is recorded where it happened: Lua's hook or a host call that waits
             // ([HostApi.stoppedBy]), or QuickJS's interrupt. The error's text is the script's own.
             // A host call's timeout counts only when the error is still that one: a script that caught it
@@ -322,7 +367,8 @@ internal object ScriptRun {
             outcome.status
         } finally {
             host.finish()
-            share?.let { PluginShare.drop(ctx, it) }
+            // A stopped run starts again and takes the share then, unless its picture has gone with this run's files.
+            if (!stopped || shared?.picture != null) share?.let { PluginShare.drop(ctx, it) }
             // Here, so it happens however the run ends: with a result, an error, a timeout, or stopped by Android.
             if (script != null) widgetEnd(
                 ctx,

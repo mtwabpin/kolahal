@@ -1144,7 +1144,7 @@ How they cooperate:
   The process has no clipboard ([[src:LauncherApp.kt::class LauncherApp][LauncherApp.getSystemService]]) and ends without a crash report, as a page can end it at will. Every process Kolahal has must be in that =<processes>= list:
   a component in one that isn't makes the app impossible to install.
 - The manifest runs WorkManager's =RemoteWorkerService= in =:script=; [[src:script/ScriptWorker.kt::class ScriptWorker][ScriptWorker]] extends
-  =RemoteCoroutineWorker=, so its =doRemoteWork()= runs there. Scheduling happens in the main
+  =RemoteListenableWorker=, so its =startRemoteWork()= runs there. Scheduling happens in the main
   process (=LauncherApp.workManagerConfiguration=).
 - [[src:LauncherApp.kt::class LauncherApp][LauncherApp.onCreate]] runs in every process. After crash reports and notification channels
   it returns unless =Singleton.inMainProcess=: =:script= needs only the database and
@@ -1325,9 +1325,12 @@ what it's about, long after the command that wrote it has finished.
    - =ScriptScheduler.sync()= and =syncAll()= call =PlannedRuns.sync()= and =syncAll()=. They set the
      alarm again, or delete the runs when the script is off, no longer allowed or gone
      (=PlannedRuns.may=). The runs are in no backup, and a restore clears them.
-2. At the scheduled time, WorkManager starts [[src:script/ScriptWorker.kt::override suspend fun doRemoteWork][ScriptWorker.doRemoteWork()]] in the
+2. At the scheduled time, WorkManager starts [[src:script/ScriptWorker.kt::override fun startRemoteWork][ScriptWorker.startRemoteWork()]] in the
    =:script= process; for a daily time or a run the script set, the alarm's receiver starts =ScriptRunService=, a short
    foreground service there. Both call =ScriptRun.run= (in =ScriptWorker.kt=).
+   - When Android stops the work (its network went, say), WorkManager queues it again. So
+     [[src:script/ScriptWorker.kt::override fun onStopped][ScriptWorker.onStopped()]] cancels the run, and from then on [[src:script/HostApi.kt::internal fun live(][HostApi.live()]] refuses every
+     call that changes or sends something. Otherwise the same run would do it twice.
 3. It builds a [[src:script/HostApi.kt::class HostApi][HostApi]] (everything a script may call: =log=, =notify=, =http=,
    =store=, =widget.show=, ...), with the script's switches (=ScriptAccess.Grants=) and its secrets'
    stand-ins, and runs the code with =ScriptEngine.forLang(lang)=: =LuaEngine= or =JsEngine=, for a
@@ -1523,7 +1526,7 @@ Tick these off as you go (=C-c C-c= on a checkbox).
 - [ ] [[src:ui/home/TerminalScreen.kt::fun TerminalScreen][ui/home/TerminalScreen.kt]], then [[src:ui/home/GuiHome.kt::internal fun GuiHome(][ui/home/GuiHome.kt]] and its =LazyColumn=
 - [ ] [[src:terminal/LineModel.kt::fun lineModel][terminal/LineModel.kt]]: what both styles draw for one line
 - [ ] [[src:terminal/LogLineActions.kt::fun onTap(entry: LogEntry)][LogLineActions.onTap]]: what tapping does
-- [ ] [[src:script/ScriptWorker.kt::override suspend fun doRemoteWork][ScriptWorker.doRemoteWork]] and [[src:script/HostApi.kt::class HostApi][HostApi]]: the scripting side
+- [ ] [[src:script/ScriptWorker.kt::override fun startRemoteWork][ScriptWorker.startRemoteWork]] and [[src:script/HostApi.kt::class HostApi][HostApi]]: the scripting side
 - [ ] [[src:data/LogRepository.kt::class LogRepository][data/LogRepository.kt]] in full: clear, hide, trim, batches, and the cross-process broadcast
 
 ** Watch it run
