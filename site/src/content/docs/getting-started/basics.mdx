@@ -357,10 +357,13 @@ config | sort
 
 Filters:
 
-- `grep [-v] <pattern>`: a regex that ignores case. If the regex is invalid, it matches the text literally.
+- `grep [-v] <pattern>`: a regex that ignores case. If the regex is invalid, it matches the text literally. `-v` leaves
+  the matches out, `-c` counts them, `-w` matches whole words and `-F` takes the text as it is. The pattern may be in quotes.
 - `head [n]`, `tail [n]` (default 10)
-- `sort [-r]`
-- `uniq`
+- `sort [-r] [-n] [-u]`: `-r` turns the order around, `-n` goes by number, also a time or a size (`usage | sort -n`),
+  and `-u` drops repeats
+- `uniq [-c]`: `-c` puts how often each line came before it
+- `tac`: the last line first
 - `count` (or `wc`)
 
 Rules:

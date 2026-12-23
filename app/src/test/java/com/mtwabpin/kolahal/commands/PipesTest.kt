@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-22 Sun 22:51]
+// LAST_UPDATED: [2026-12-23 Wed 23:50]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -212,6 +212,43 @@ class PipesTest {
         assertEquals(listOf("a", "b"), run("uniq", "a", "a", "b"))
         // Every repeat, not only one next to its first, as Unix's uniq would.
         assertEquals(listOf("a", "b"), run("uniq", "a", "b", "a"))
+    }
+
+    /** Quotes and options as in a shell. `-i` and `-E` are the default. */
+    @Test
+    fun grepOptions() {
+        val t = arrayOf("feed add", "feeds", "a|b", "note")
+        assertEquals(listOf("feed add"), run("grep \"feed add\"", *t))
+        assertEquals(listOf("feed add"), run("grep 'feed add'", *t))
+        assertEquals(listOf("a|b", "note"), run("grep -vi FEED", *t))
+        assertEquals(listOf("2"), run("grep -c feed", *t))
+        assertEquals(listOf("2"), run("grep -vc feed", *t))
+        assertEquals(listOf("feed add"), run("grep -w feed", *t))
+        assertEquals(listOf("a|b"), run("grep -F a|b", *t))
+        assertEquals("an option may come last", listOf("a|b", "note"), run("grep feed -v", *t))
+        assertEquals("not an option", listOf("a -x b"), run("grep -x", "a -x b", "ab"))
+        assertEquals(listOf("say \"hi\" \"you\""), run("grep \"hi\" \"you\"", "say \"hi\" \"you\"", "hi you"))
+    }
+
+    @Test
+    fun sortByNumber() {
+        assertEquals(listOf("2 b", "10 a", "100 c"), run("sort -n", "100 c", "10 a", "2 b"))
+        assertEquals(listOf("100 c", "10 a", "2 b"), run("sort -rn", "10 a", "2 b", "100 c"))
+        assertEquals(listOf("a", "b"), run("sort -u", "b", "a", "b"))
+        assertEquals("no number first", listOf("x", "1"), run("sort -n", "1", "x"))
+        // The second column of a row: its time or its size.
+        fun row(name: String, detail: String) = pending(LogKind.OUTPUT, name, LogContext.of(LogContext.DESC to detail))
+        fun sorted(vararg rows: Pair<String, String>) =
+            Pipes.apply(rows.map { row(it.first, it.second) }, listOf("sort -n")).getOrThrow().map { it.text }
+        assertEquals(listOf("c", "a", "b"), sorted("a" to "1h 5m", "b" to "2h", "c" to "50m"))
+        assertEquals(listOf("7zip", "maps", "photos"), sorted("photos" to "1.2 GB", "maps" to "300 MB", "7zip" to "1,024 kB"))
+    }
+
+    @Test
+    fun uniqCountsAndTacTurnsAround() {
+        assertEquals(listOf("2 a", "1 b"), run("uniq -c", "a", "b", "a"))
+        assertEquals(listOf("2 a", "1 b"), run("uniq -c | sort -rn", "b", "a", "a"))
+        assertEquals(listOf("3", "2", "1"), run("tac", "1", "2", "3"))
     }
 
     @Test

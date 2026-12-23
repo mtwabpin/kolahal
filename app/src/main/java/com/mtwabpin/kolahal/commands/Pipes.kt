@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 19:04]
+// LAST_UPDATED: [2026-12-23 Wed 23:50]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -6,6 +6,7 @@ import com.mtwabpin.kolahal.commands.Pipes.keepsItsWords
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository.Pending
+import com.mtwabpin.kolahal.data.StyledText
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
@@ -26,10 +27,10 @@ import java.util.concurrent.atomic.AtomicInteger
  * - `t` keeps its whole line, `|` included: Termux's shell runs it.
  */
 object Pipes {
-    val FILTERS = listOf("grep", "head", "tail", "count", "wc", "sort", "uniq")
+    val FILTERS = listOf("grep", "head", "tail", "count", "wc", "sort", "uniq", "tac")
 
     /** The filters that `help` names. `wc` is another name for `count`. */
-    val SHOWN = listOf("grep", "head", "tail", "sort", "uniq", "count")
+    val SHOWN = listOf("grep", "head", "tail", "sort", "uniq", "tac", "count")
 
     private val SPLIT = Regex("""(?<!\|)(\s*)\|\s*(?=(?:${FILTERS.joinToString("|")})\b)""")
 
@@ -89,37 +90,86 @@ object Pipes {
         val parts = stage.split(Regex("\\s+"))
         val name = parts[0].lowercase()
         val args = parts.drop(1)
+        // Letters may stand together, as in a shell: `sort -rn` is `sort -r -n`.
+        val flags = args.filter { FLAGS.matches(it) }.flatMap { it.drop(1).toList() }.toSet()
         // Errors and the echoed command are not data. They pass through every stage unchanged.
         val (keep, data) = lines.partition { it.kind == LogKind.ERROR || it.kind == LogKind.COMMAND }
         val result = when (name) {
             "grep" -> {
-                val invert = "-v" in args
-                val pattern = args.filterNot { it == "-v" || it == "-i" }.joinToString(" ")
+                val options = args.filter { GREP_FLAGS.matches(it) }.flatMap { it.drop(1).toList() }.toSet()
+                val pattern = unquoted(args.filterNot { GREP_FLAGS.matches(it) }.joinToString(" "))
                 require(pattern.isNotEmpty()) { "Usage: … | grep [-v] <pattern>" }
-                val regex = runCatching { Regex(pattern, RegexOption.IGNORE_CASE) }
-                    .getOrElse { Regex(Regex.escape(pattern), RegexOption.IGNORE_CASE) }
-                GREP_LIMIT.run { data.filter { regex.containsMatchIn(searchable(it)) != invert } }
+                val literal = Regex.escape(pattern)
+                val word = { p: String -> if ('w' in options) "\\b(?:$p)\\b" else p }
+                val regex = runCatching { Regex(word(if ('F' in options) literal else pattern), RegexOption.IGNORE_CASE) }
+                    .getOrElse { Regex(word(literal), RegexOption.IGNORE_CASE) }
+                val found = GREP_LIMIT.run { data.filter { regex.containsMatchIn(searchable(it)) != ('v' in options) } }
+                if ('c' in options) counted(found) else found
             }
 
             "head" -> data.take(count(args))
             "tail" -> data.takeLast(count(args))
-            "sort" -> if ("-r" in args) data.sortedByDescending { it.text.lowercase() } else data.sortedBy { it.text.lowercase() }
-            "uniq" -> data.distinctBy { it.text }
-            "count", "wc" -> listOf(
-                data.firstOrNull()
-                    ?.copy(kind = LogKind.OUTPUT, text = "${data.size}", ctx = LogContext.EMPTY)
-                    ?: Pending(
-                        LogKind.OUTPUT,
-                        "0",
-                        null,
-                        LogContext.EMPTY,
-                        System.currentTimeMillis()
-                    )
-            )
+            "sort" -> {
+                val byText = compareBy<Pending> { it.text.lowercase() }
+                val order = if ('n' in flags || 'h' in flags) compareBy<Pending> { amount(it) }.then(byText) else byText
+                val sorted = data.sortedWith(if ('r' in flags) order.reversed() else order)
+                if ('u' in flags) sorted.distinctBy { it.text } else sorted
+            }
+
+            "uniq" -> if ('c' in flags) {
+                data.groupBy { it.text }.values.map { same -> same[0].copy(text = "${same.size} ${StyledText.plain(same[0].text)}") }
+            } else data.distinctBy { it.text }
+
+            "tac" -> data.asReversed()
+            "count", "wc" -> counted(data)
 
             else -> throw IllegalArgumentException("Unknown filter '$name' (${FILTERS.joinToString()})")
         }
         return keep + result
+    }
+
+    private val FLAGS = Regex("^-[a-z]+$")
+
+    /**
+     * The options of `grep`: `-v` leaves the matches out, `-c` counts them, `-w` matches whole words and `-F` the text
+     * as it is. `-i` and `-E` change nothing: any case and a regex are the default.
+     */
+    private val GREP_FLAGS = Regex("^-[vicwEF]+$")
+
+    /** [pattern] without the quotes a shell needs around it. */
+    private fun unquoted(pattern: String): String =
+        if (pattern.length > 2 && pattern[0] in "\"'" && pattern.last() == pattern[0] && pattern.count { it == pattern[0] } == 2)
+            pattern.substring(1, pattern.length - 1) else pattern
+
+    /** One line: how many [lines] there are. */
+    private fun counted(lines: List<Pending>): List<Pending> = listOf(
+        lines.firstOrNull()?.copy(kind = LogKind.OUTPUT, text = "${lines.size}", ctx = LogContext.EMPTY)
+            ?: Pending(LogKind.OUTPUT, "0", null, LogContext.EMPTY, System.currentTimeMillis())
+    )
+
+    private val AMOUNT = Regex("(-?\\d[\\d,]*(?:\\.\\d+)?)\\s*([a-zA-Z]+)?")
+    private val SPAN = Regex("^(?:\\d+[dhms]\\s*)+$")
+
+    /** What a unit after a number multiplies it by, in `sort -n`: sizes in bytes, and lengths of time in seconds. */
+    private val SCALES: Map<String, Double> = mapOf(
+        "kb" to 1e3, "k" to 1e3, "mb" to 1e6, "gb" to 1e9, "tb" to 1e12, "kib" to 1024.0, "mib" to 1048576.0, "gib" to 1073741824.0,
+        "s" to 1.0, "m" to 60.0, "h" to 3600.0, "d" to 86400.0,
+    )
+
+    /**
+     * The number that `sort -n` goes by: the one in the row's second column (`1h 20m`, `1.2 GB`), else the first in its
+     * text. A row without one comes first, as in a shell.
+     */
+    private fun amount(p: Pending): Double {
+        val column = p.ctx.values[LogContext.DESC]?.let(StyledText::plain)?.takeIf { it.any(Char::isDigit) }
+        val text = column ?: StyledText.plain(p.text)
+        val start = AMOUNT.find(text) ?: return Double.NEGATIVE_INFINITY
+        fun value(m: MatchResult): Double =
+            (m.groupValues[1].replace(",", "").toDoubleOrNull() ?: 0.0) * (SCALES[m.groupValues[2].lowercase()] ?: 1.0)
+        // `1h 20m` is one amount in two parts.
+        val parts = AMOUNT.findAll(text, start.range.first).toList()
+        val span = parts.indices.reversed().firstOrNull { SPAN.matches(text.substring(start.range.first, parts[it].range.last + 1)) }
+        return if (span == null) value(start) else parts.take(span + 1).sumOf(::value)
     }
 
     /**
