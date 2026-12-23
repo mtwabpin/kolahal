@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 14:22]
+// LAST_UPDATED: [2026-12-24 Thu 11:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
@@ -33,6 +33,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Constraints
@@ -109,6 +110,8 @@ internal class SpotAction(
     val onLongClick: (() -> Unit)? = null,
     val longClickLabel: String? = null,
     val role: Role? = Role.Button,
+    /** Whether it is on, for a chip that can be: a screen reader says so. Null for the rest. */
+    val selected: Boolean? = null,
     val toStart: Boolean = false,
     val toEnd: Boolean = false,
 )
@@ -201,6 +204,7 @@ internal fun SpotNode(a: SpotAction, x: Int, y: Int, width: Int, height: Int, on
                 val texts = listOfNotNull(a.text, a.more)
                 if (texts.isNotEmpty()) this[SemanticsProperties.Text] = texts.map { AnnotatedString(it) }
                 a.description?.let { contentDescription = it }
+                a.selected?.let { selected = it }
             }
             .combinedClickable(
                 interactionSource = source,

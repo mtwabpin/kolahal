@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:04]
+// LAST_UPDATED: [2026-12-24 Thu 11:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -90,6 +90,19 @@ class LogFilterTest {
         assertEquals(
             listOf("starred"),
             LogFilter.suggestions("@s", emptyList()).map { it.word })
+    }
+
+    /** `@links`: what opens a link, and what has a web address in its text or its body. */
+    @Test
+    fun linksIsEveryLineWithALink() {
+        val links = LogFilter.parse("@links")!!
+        assertEquals(LogFilter.OfKind(Kind.LINKS), links)
+        assertTrue(links.matches(line(LogKind.SCRIPT, "hn", LogContext.URL to "https://example.com")))
+        assertTrue(links.matches(logEntry(LogKind.SCRIPT, "see HTTPS://example.com/a")))
+        assertTrue(links.matches(line(LogKind.SCRIPT, "s", LogContext.BODY to "more at http://example.com")))
+        assertFalse(links.matches(typed))
+        assertFalse(links.matches(line(LogKind.SCRIPT, "s", LogContext.ICON to "https://example.com/i.png")))
+        assertEquals(setOf(Kind.SCRIPTS), LogFilter.kindsOf(line(LogKind.SCRIPT, "s", LogContext.URL to "https://example.com")))
     }
 
     /** The plugins' kind is `plugins`; `scripts`, its word before, still gives it, but isn't offered. */

@@ -1,17 +1,20 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:04]
+// LAST_UPDATED: [2026-12-24 Thu 11:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogEntry
 import com.mtwabpin.kolahal.data.LogKind
+import java.time.LocalDate
+import java.time.ZoneId
 
 /**
  * A source of log lines, used to show only the lines from that source. It is either:
  * - one name (a script, a feed, an app's notifications), as shown at the end of each line (`· xkcd`);
- * - a whole [Kind].
+ * - a whole [Kind];
+ * - in a search only, the lines of one day ([OnDay]).
  *
- * `log only xkcd` filters the log. `/@xkcd words` filters a search.
+ * `log only xkcd` filters the log. `/@xkcd words` filters a search ([LogQuery]).
  */
 sealed class LogFilter {
     /** The name shown on the filter bar and in suggestions: `xkcd`, `Hacker News`, `feeds`. */
@@ -33,23 +36,32 @@ sealed class LogFilter {
     data class Sql(val where: String, val args: List<String>)
 
     /**
-     * [STARRED] means the lines you starred, of any kind ([LogEntry.starred]). [former] is another word
+     * [STARRED] means the lines you starred, of any kind ([LogEntry.starred]), and [LINKS] the lines
+     * with a web address, in what they open or in their text. [former] is another word
      * that gives the kind when typed or read back from a saved filter, and isn't offered: `scripts` for [SCRIPTS].
      */
     enum class Kind(val word: String, val former: String? = null) {
         COMMANDS("commands"), SCRIPTS("plugins", former = "scripts"), FEEDS("feeds"), NOTIFICATIONS("notifications"),
-        APPS("apps"), CALLS("calls"), REMINDERS("reminders"), STARRED("starred"),
+        APPS("apps"), CALLS("calls"), REMINDERS("reminders"), LINKS("links"), STARRED("starred"),
     }
 
     data class OfKind(val kind: Kind) : LogFilter() {
         override val label get() = kind.word
         override val word get() = kind.word
-        override fun matches(e: LogEntry) =
-            if (kind == Kind.STARRED) e.starred else kind in kindsOf(e)
+        override fun matches(e: LogEntry) = when (kind) {
+            Kind.STARRED -> e.starred
+            Kind.LINKS -> hasLink(e)
+            else -> kind in kindsOf(e)
+        }
 
         override val sql
             get() = when (kind) {
                 Kind.STARRED -> Sql("starred = 1", emptyList())
+                // A script line's text can go on in its context, where JSON escapes the address's slashes.
+                Kind.LINKS -> Sql(
+                    "(ctx LIKE ? OR text LIKE ? OR ctx LIKE ?)",
+                    listOf("%\"${LogContext.URL}\"%", "%http%://%", "%\"${LogContext.BODY}\"%http%")
+                )
                 Kind.FEEDS -> hasKey(com.mtwabpin.kolahal.feeds.FeedWorker.CTX_FEED)
                 Kind.NOTIFICATIONS -> hasKey(com.mtwabpin.kolahal.notifications.KolahalNotificationListener.CTX_KEY)
                 Kind.SCRIPTS -> Sql(
@@ -81,7 +93,28 @@ sealed class LogFilter {
             }
     }
 
+    /** The lines of [day], from its first moment in [zone] to its last. A search's only (`/@yesterday`): `log only` takes no day. */
+    data class OnDay(val day: LocalDate, val zone: ZoneId) : LogFilter() {
+        override val label get() = day.toString()
+        override val word get() = day.toString()
+
+        /** When the day starts, and when the next one does, in milliseconds. */
+        val start: Long = day.atStartOfDay(zone).toInstant().toEpochMilli()
+        val end: Long = day.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+
+        override fun matches(e: LogEntry) = e.ts in start until end
+
+        override val sql get() = Sql("(ts >= ? AND ts < ?)", listOf(start.toString(), end.toString()))
+    }
+
     companion object {
+        /** A web address in a line's text. */
+        private val WEB = Regex("https?://", RegexOption.IGNORE_CASE)
+
+        /** Whether [e] opens a link, or has a web address in its text or its body. */
+        private fun hasLink(e: LogEntry): Boolean =
+            e.ctx.url != null || WEB.containsMatchIn(e.text) || e.ctx.body?.let(WEB::containsMatchIn) == true
+
         /** Sources that are a kind of their own. Every line from such a source ends with the same word. */
         private val KIND_SOURCES = mapOf(
             "apps" to Kind.APPS,

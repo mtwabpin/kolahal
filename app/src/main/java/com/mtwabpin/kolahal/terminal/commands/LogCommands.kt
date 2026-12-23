@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:53]
+// LAST_UPDATED: [2026-12-24 Thu 11:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -70,7 +70,7 @@ class LogCommands(context: Context, private val ui: TerminalUi) : CommandGroup(c
         when (args.firstOrNull()) {
             "only" -> ui.filterLog(
                 LogFilter.parse(args.drop(1).joinToString(" "))
-                    ?: return error("Usage: log only <name|kind>\nName: a plugin, feed or app\nKind: commands, plugins, feeds, notifications, apps, calls, reminders, starred")
+                    ?: return error("Usage: log only <name|kind>\nName: a plugin, feed or app\nKind: commands, plugins, feeds, notifications, apps, calls, reminders, links, starred")
             )
 
             "all" -> ui.filterLog(null)

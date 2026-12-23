@@ -27,6 +27,7 @@ import com.mtwabpin.kolahal.commands.CommandCatalog
 import com.mtwabpin.kolahal.commands.CommandsOff
 import com.mtwabpin.kolahal.commands.InstantRun
 import com.mtwabpin.kolahal.commands.LogFilter
+import com.mtwabpin.kolahal.commands.LogQuery
 import com.mtwabpin.kolahal.commands.TtyCommands
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.ConfigKey
@@ -890,16 +891,18 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
 
     // ---- log search: `/words` at the prompt -------------------------------------------------
 
-    /** What `/words` found ([LogSearcher]). [rows] are oldest first, as in the log. With no [words] yet, a hint shows. */
+    /** What `/words` found ([LogSearcher]) for [query]. [rows] are oldest first, as in the log. With nothing typed yet, a hint shows. */
     data class LogSearch(
-        val words: List<String>,
+        val query: LogQuery,
         val rows: List<LogRow>,
         val total: Int,
         val searched: Int,
-        val sources: List<LogFilter> = emptyList()
     ) {
+        /** The words to find, without the `@` words that narrow the search. */
+        val words: List<String> get() = query.words
+
         /** True when nothing is typed yet (or only `@`). Then a hint shows instead of results. */
-        val isEmpty: Boolean get() = words.isEmpty() && sources.isEmpty()
+        val isEmpty: Boolean get() = query.isEmpty
     }
 
     /** The search that follows the prompt and the log. Started by the init at the end. */
@@ -907,8 +910,28 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
         viewModelScope,
         logs,
         reading,
-        appsRepo.profiles.map(::lockedPrivate).distinctUntilChanged()
+        appsRepo.profiles.map(::lockedPrivate).distinctUntilChanged(),
+        names = { searchNames(logs.sources()) },
     ) { input.text }
+
+    /** The names an `@` word in a search can have: the log's [sources], and the plugins, some of whose lines name them only in their context. */
+    private fun searchNames(sources: List<String>): Set<String> =
+        (sources + scriptList.value.map { it.name }).mapTo(HashSet(), LogFilter::key)
+
+    /** What the typed [word] of a search narrows it to, for its chips. */
+    private fun searchFilter(word: String): LogFilter? {
+        val zone = java.time.ZoneId.systemDefault()
+        return LogQuery.filterOf(word, java.time.LocalDate.now(zone), zone) { searchNames(logSources) }
+    }
+
+    /** The chips a search shows over the prompt ([LogQuery.CHIPS]), each with whether a word of the search [text] means the same. */
+    fun searchChips(text: String): List<Pair<LogQuery.Chip, Boolean>> {
+        val asked = LogQuery.wordsOf(text).orEmpty().mapNotNull(::searchFilter)
+        return LogQuery.CHIPS.map { it to (searchFilter("@${it.word}") in asked) }
+    }
+
+    /** A tap on a search's chip: its word joins what is typed, or leaves it. */
+    fun onSearchChip(chip: LogQuery.Chip) = setText(LogQuery.toggled(input.text, chip.word, ::searchFilter))
 
     /** The log search while the prompt starts with `/`. Null otherwise. */
     val search: StateFlow<LogSearch?> get() = searcher.search
@@ -1171,12 +1194,18 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
 
     fun suggestions(text: String): List<Suggestion> {
         if (searchWords(text) == null) return completer.suggestions(text)
-        // `/@xk`: suggest the sources to search in.
+        // `/@xk`: suggest the sources to search in. `/@fr`: and the days.
         val token = text.removePrefix("/").substringAfterLast(' ')
         if (!token.startsWith("@")) return emptyList()
         val before = text.dropLast(token.length)
-        return LogFilter.suggestions(token, logSources).take(12)
-            .map { Suggestion.Completion("@${it.word}", "$before@${it.word} ", ownFrom = if (it is LogFilter.Named) 0 else null) }
+        val (kinds, named) = LogFilter.suggestions(token, logSources).partition { it is LogFilter.OfKind }
+        val today = java.time.LocalDate.now()
+        val days = LogQuery.dayWords(token).map {
+            Suggestion.Completion("@$it", "$before@$it ", help = LogQuery.day(it, today)?.format(com.mtwabpin.kolahal.data.TimeFormats.dayFormat()))
+        }
+        return (kinds.map { Suggestion.Completion("@${it.word}", "$before@${it.word} ") } + days +
+                named.map { Suggestion.Completion("@${it.word}", "$before@${it.word} ", ownFrom = 0) })
+            .distinctBy { it.key }.take(13)
     }
 
     // ---- log line interaction -------------------------------------------------------------

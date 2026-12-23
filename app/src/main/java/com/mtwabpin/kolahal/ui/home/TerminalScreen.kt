@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:18]
+// LAST_UPDATED: [2026-12-24 Thu 11:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -61,6 +61,7 @@ import com.mtwabpin.kolahal.ui.tty.TtyHome
 import com.mtwabpin.kolahal.ui.tty.TtyKeyBar
 import com.mtwabpin.kolahal.ui.tty.TtyLog
 import com.mtwabpin.kolahal.ui.tty.TtyPrompt
+import com.mtwabpin.kolahal.ui.tty.TtySearchChips
 import com.mtwabpin.kolahal.ui.tty.TtySearchResults
 import com.mtwabpin.kolahal.ui.tty.TtySecretSheet
 import com.mtwabpin.kolahal.ui.tty.TtySheet
@@ -613,6 +614,7 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
         )
         // [/selector]
     }
+    val searchChips: @Composable () -> Unit = { if (preview == null) SearchChips(vm, tty) }
     val selector: @Composable () -> Unit = {
         // [selector] selector.rail: fluid full-list app selector on an edge of the log, keyboard down only.
         HomeAppSelector(
@@ -670,6 +672,7 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
             selectorFade = vm.selectorFade,
             prompt = prompt,
             suggestions = suggestions,
+            searchChips = searchChips,
             selector = selector,
             keyBar = keyBar,
             quickMenu = quickMenu,
@@ -728,6 +731,7 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
             selectorFade = vm.selectorFade,
             prompt = prompt,
             suggestions = suggestions,
+            searchChips = searchChips,
             selector = selector,
             keyBar = keyBar,
             quickMenu = quickMenu,
@@ -771,6 +775,35 @@ private fun PromptSuggestions(
                 androidx.compose.animation.fadeOut(motion.defaultEffectsSpec()),
     ) {
         PromptSuggestionList(vm, inputText, configVersion, onAppLongPress, tty = false, scramble)
+    }
+}
+
+/**
+ * The chips over the prompt while the log is searched (`/words`): a day, links, starred lines and the kinds of
+ * source. They are read from the prompt's text and written to it, so a typed `@yesterday` marks its chip.
+ */
+@Composable
+private fun SearchChips(vm: TerminalViewModel, tty: Boolean) {
+    val text = vm.input.text
+    val searching = text.startsWith("/")
+    // At midnight, Today and Yesterday are other days.
+    val today = rememberToday()
+    // Nothing to read in a line that is no search; as the row goes, its chips are off.
+    val asked = if (searching) text else "/"
+    val chips = remember(asked, today) { vm.searchChips(asked) }
+    if (tty) {
+        if (searching) TtySearchChips(chips, vm::onSearchChip)
+        return
+    }
+    val motion = MaterialTheme.motionScheme
+    androidx.compose.animation.AnimatedVisibility(
+        visible = searching,
+        enter = androidx.compose.animation.expandVertically(motion.defaultSpatialSpec(), expandFrom = Alignment.Bottom) +
+                androidx.compose.animation.fadeIn(motion.defaultEffectsSpec()),
+        exit = androidx.compose.animation.shrinkVertically(motion.defaultSpatialSpec(), shrinkTowards = Alignment.Bottom) +
+                androidx.compose.animation.fadeOut(motion.defaultEffectsSpec()),
+    ) {
+        LogSearchChips(chips, vm::onSearchChip)
     }
 }
 

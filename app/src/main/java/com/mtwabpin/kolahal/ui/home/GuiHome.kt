@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:41]
+// LAST_UPDATED: [2026-12-24 Thu 11:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -162,6 +162,8 @@ internal fun GuiHome(
     selectorFade: FloatState,
     prompt: @Composable (typing: Boolean) -> Unit,
     suggestions: @Composable (always: Boolean) -> Unit,
+    /** A search's chips, right above the prompt; nothing while there is no search. */
+    searchChips: @Composable () -> Unit,
     selector: @Composable () -> Unit,
     /** The key bar's rows; home shows and hides them under the prompt (`keybar.show`, `keybar.auto`). */
     keyBar: @Composable () -> Unit,
@@ -590,6 +592,7 @@ internal fun GuiHome(
             // [selector] suggestions.style: list (default, bottom-anchored above the prompt) or chips.
             suggestions(!suggestionsAuto || typing)
             // [/selector]
+            searchChips()
         }
         // keybar.auto: the bar shows only while typing, so an idle home shows more of the log.
         val keyBarAuto = remember(configVersion) { config[Keys.KEYBAR_AUTO] }

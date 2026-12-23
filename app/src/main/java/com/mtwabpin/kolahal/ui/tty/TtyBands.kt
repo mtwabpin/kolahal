@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:41]
+// LAST_UPDATED: [2026-12-24 Thu 11:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
@@ -6,11 +6,14 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -28,12 +31,14 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mtwabpin.kolahal.commands.LogFilter
+import com.mtwabpin.kolahal.commands.LogQuery
 import com.mtwabpin.kolahal.terminal.Ink
 import com.mtwabpin.kolahal.terminal.LivePreview
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.terminal.commands.UpdateCommands
 import com.mtwabpin.kolahal.terminal.tty.BandCells
 import com.mtwabpin.kolahal.ui.home.LocalScramble
+import com.mtwabpin.kolahal.ui.home.rememberToday
 import com.mtwabpin.kolahal.ui.home.scrambledFilter
 import com.mtwabpin.kolahal.ui.home.searchSummary
 import com.mtwabpin.kolahal.ui.lastShown
@@ -83,7 +88,8 @@ internal fun TtyUpdateProgress() {
 @Composable
 internal fun TtySearchSummary(search: TerminalViewModel.LogSearch) {
     val frame = LocalTtyFrame.current ?: return
-    val text = remember(search) { searchSummary(search) }
+    val today = rememberToday()
+    val text = remember(search, today) { searchSummary(search, today) }
     val cells = remember(text, frame) { BandCells.summary(text, frame.cols) }
     TtyBand(
         cells,
@@ -92,6 +98,40 @@ internal fun TtySearchSummary(search: TerminalViewModel.LogSearch) {
             .testTag("log-search-summary")
             .semantics { this.text = AnnotatedString(text) },
     )
+}
+
+/**
+ * A search's chips on the grid, as text ([BandCells.chips]), in one line that scrolls sideways. Each takes
+ * a touch 48 dp tall. Tags `search-chips` and `search-chip-<word>`, as the GUI's ([LogSearchChips][com.mtwabpin.kolahal.ui.home.LogSearchChips]).
+ */
+@Composable
+internal fun TtySearchChips(chips: List<Pair<LogQuery.Chip, Boolean>>, onTap: (LogQuery.Chip) -> Unit) {
+    val frame = LocalTtyFrame.current ?: return
+    val m = frame.grid.metrics
+    val cells = remember(chips) { BandCells.chips(chips.map { (chip, on) -> chip.label to on }) }
+    val height = maxOf(with(LocalDensity.current) { 48.dp.roundToPx() }, m.cellH)
+    val top = (height - m.cellH) / 2
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .testTag("search-chips")
+            .horizontalScroll(rememberScrollState()),
+    ) {
+        Box(
+            Modifier
+                .exactSize(frame.originX * 2 + cells.cols * m.cellW, height)
+                .drawBehind { paintCells(frame.grid, (if (layoutDirection == LayoutDirection.Rtl) cells.mirrored else cells).grid, frame.originX.toFloat(), top.toFloat()) },
+        ) {
+            for (spot in cells.spots) key(spot.id) {
+                val (chip, on) = chips[spot.id]
+                SpotNode(
+                    // Heard as Material's filter chips are: a checkbox, on or off.
+                    SpotAction(onClick = { onTap(chip) }, tag = "search-chip-${chip.word}", text = chip.label, role = Role.Checkbox, selected = on),
+                    frame.originX + spot.rect.col * m.cellW, 0, spot.rect.cols * m.cellW, height,
+                ) {}
+            }
+        }
+    }
 }
 
 /** What the log shows while `log only …` is on, and `✕` that shows every line again. Tag `log-filter`. */

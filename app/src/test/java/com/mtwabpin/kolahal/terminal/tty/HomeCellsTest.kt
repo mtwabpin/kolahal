@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 16:58]
+// LAST_UPDATED: [2026-12-24 Thu 11:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.tty
 
@@ -425,6 +425,13 @@ class HomeCellsTest {
         assertTrue(download.text(0).endsWith("4 MB / 10 MB  40%"))
         assertEquals(16, download.text(1).count { it == '━' })
         assertEquals(BandCells.JUMP.trimEnd(), BandCells.jump().text())
+        // A search's chips: one that is on is in brackets and bold, and no other moves for it.
+        val chips = BandCells.chips(listOf("Today" to false, "Yesterday" to true, "Links" to false))
+        assertEquals(" Today  [Yesterday]  Links", chips.text())
+        assertEquals(listOf(0 to 7, 8 to 11, 20 to 7), chips.spots.map { it.rect.col to it.rect.cols })
+        assertEquals(27, chips.cols)
+        assertTrue(chips.style(9).has(CellStyle.BOLD))
+        assertFalse(chips.style(1).has(CellStyle.BOLD))
     }
 
     @Test

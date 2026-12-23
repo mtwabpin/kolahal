@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:36]
+// LAST_UPDATED: [2026-12-24 Thu 11:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -32,6 +32,7 @@ class Db internal constructor(context: Context, name: String) : KeptDb(context, 
         )
         db.execSQL("CREATE INDEX IF NOT EXISTS logs_kind_ts ON logs(kind, ts)")
         db.execSQL(STARRED_INDEX)
+        db.execSQL(TIME_INDEX)
         db.execSQL(
             """
             CREATE TABLE IF NOT EXISTS scripts (
@@ -235,6 +236,8 @@ class Db internal constructor(context: Context, name: String) : KeptDb(context, 
         if (oldVersion < 16) createPlannedRuns(db)
         // Which scripts keep the internet without a `@uses internet` line (version 17): those that had it before the line was needed.
         if (oldVersion < 17) com.mtwabpin.kolahal.script.KeptInternet.carryOver(db)
+        // The log by time (version 18), for a search of one day. A database without a log (a test's) has nothing to change.
+        if (oldVersion < 18 && hasTable(db, "logs")) db.execSQL(TIME_INDEX)
     }
 
     /** The `pinned` column of `notes` (version 12), 0 for every note. A database without notes (a test's) has nothing to change. */
@@ -287,7 +290,7 @@ class Db internal constructor(context: Context, name: String) : KeptDb(context, 
     }
 
     companion object : Singleton<Db>(::Db) {
-        private const val VERSION = 17
+        private const val VERSION = 18
 
         /**
          * A todo's columns since version 13:
@@ -342,6 +345,9 @@ class Db internal constructor(context: Context, name: String) : KeptDb(context, 
         /** An index of only the starred lines, by kind. A trim counts them with it instead of reading every line. */
         private const val STARRED_INDEX =
             "CREATE INDEX IF NOT EXISTS logs_starred ON logs(kind) WHERE starred = 1"
+
+        /** The log by time. A search of one day (`/@yesterday`) reads that day's lines with it, not the whole log. */
+        private const val TIME_INDEX = "CREATE INDEX IF NOT EXISTS logs_ts ON logs(ts)"
 
         /** Run headers (`── hn · 22:40 ──`) were removed in version 5. Every line shows its time and its script. */
         internal fun dropRunHeaders(db: SQLiteDatabase): Int =

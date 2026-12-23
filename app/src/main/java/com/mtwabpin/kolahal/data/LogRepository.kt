@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:36]
+// LAST_UPDATED: [2026-12-24 Thu 11:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -473,7 +473,7 @@ class LogRepository private constructor(private val context: Context) {
         return Found(found, total, searched)
     }
 
-    /** Where lines came from (scripts, feeds, apps), most recent first. `/@` and `log only` suggest these. */
+    /** Where lines came from (scripts, feeds, apps), most recent first. `/@` and `log only` suggest these, and a search knows an `@` name by them. */
     fun sources(): List<String> = db.readableDatabase.rawQuery(
         "SELECT source FROM logs WHERE source IS NOT NULL AND $KEPT GROUP BY source ORDER BY MAX(id) DESC",
         arrayOf(marks.long(LogMarks.CLEARED_UP_TO).toString()),

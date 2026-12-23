@@ -1,10 +1,11 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:41]
+// LAST_UPDATED: [2026-12-24 Thu 11:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -14,8 +15,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -43,6 +47,7 @@ import androidx.compose.ui.unit.sp
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.apps.AppEntry
 import com.mtwabpin.kolahal.commands.LogFilter
+import com.mtwabpin.kolahal.commands.LogQuery
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogEntry
 import com.mtwabpin.kolahal.data.LogKind
@@ -56,10 +61,13 @@ import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.terminal.TimeMode
 import com.mtwabpin.kolahal.ui.theme.Term
 import java.text.SimpleDateFormat
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /**
  * A log search (`/words` at the prompt), shown in place of the log.
- * - It lists the matching lines, newest at the bottom, as in the log.
+ * - It lists the matching lines, newest at the bottom, each day's under its name, as in the log.
  * - The search words are marked, and each line shows its time.
  * - Tapping a line shows it in the log.
  * - Long press and swipes work as they do in the log.
@@ -90,8 +98,8 @@ fun LogSearchResults(
     val reversed = remember(search.rows) { search.rows.asReversed() }
     val today = rememberToday()
     val state = rememberLazyListState()
-    // When the words change, scroll back to the newest match, next to the prompt.
-    LaunchedEffect(search.words) { state.scrollToItem(0) }
+    // When what is asked for changes, scroll back to the newest match, next to the prompt.
+    LaunchedEffect(search.query) { state.scrollToItem(0) }
     LazyColumn(
         state = state,
         reverseLayout = true,
@@ -184,31 +192,72 @@ internal fun foundIn(entry: LogEntry, words: List<String>): String? {
 }
 
 /**
- * What the search's summary says: how many lines match, or how to search if nothing is typed yet.
- * Both home styles show it.
+ * What the search's summary says, seen from [today]: how many lines match, that nothing does and what was
+ * asked for ("Nothing on Friday 18 December"), or how to search if nothing is typed yet. Both home styles show it.
  */
-internal fun searchSummary(search: TerminalViewModel.LogSearch): String {
+internal fun searchSummary(
+    search: TerminalViewModel.LogSearch,
+    today: LocalDate,
+    locale: Locale = Locale.getDefault(),
+): String {
     val shown = search.rows.count { it is LogRow.Entry }
-    val from =
-        if (search.sources.isEmpty()) "" else " from " + search.sources.joinToString(" or ") { it.label }
+    val query = search.query
+    val starred = if (query.marks.any { it.kind == LogFilter.Kind.STARRED }) " starred" else ""
+    val link = if (query.marks.any { it.kind == LogFilter.Kind.LINKS }) " with a link" else ""
+    val from = if (query.sources.isEmpty()) "" else " from " + query.sources.joinToString(" or ") { it.label }
+    val day = if (query.days.isEmpty()) "" else " " + query.days.joinToString(" or ") { dayWords(it.day, today, locale) }
+    val words = if (query.words.isEmpty()) "" else " for “${query.words.joinToString(" ")}”"
+    val total = search.total
     return when {
-        search.isEmpty -> "Search the log: type words after / to find lines, commands, sources and links · @ and a name searches one source's lines"
-        search.total == 0 -> "No line$from" + (if (search.words.isEmpty()) "" else " has “${
-            search.words.joinToString(
-                " "
-            )
-        }”") + " · Esc or back to close"
-
-        else -> "${search.total} of ${search.searched} lines$from" +
-                (if (shown < search.total) " · showing the newest $shown" else "") +
+        search.isEmpty -> "Search the log: type words after / to find lines, commands, sources and links · @ and a source or a day narrows it, such as @yesterday"
+        total == 0 -> "Nothing$starred$link$words$from$day"
+        // Without words, every line of the source or the day is found: "2 of 2" would say nothing more.
+        else -> (if (query.words.isEmpty()) "$total" else "$total of ${search.searched}") +
+                "$starred line" + (if (query.words.isEmpty() && total == 1) "" else "s") + "$link$from$day" +
+                (if (shown < total) " · showing the newest $shown" else "") +
                 " · tap one to see it in the log"
+    }
+}
+
+/** [day] in a sentence, seen from [today]: `today`, `yesterday`, `on Friday 18 December`, with the year when it isn't [today]'s. */
+private fun dayWords(day: LocalDate, today: LocalDate, locale: Locale): String = when (day) {
+    today -> "today"
+    today.minusDays(1) -> "yesterday"
+    else -> "on " + day.format(DateTimeFormatter.ofPattern(if (day.year == today.year) "EEEE d MMMM" else "EEEE d MMMM yyyy", locale))
+}
+
+/**
+ * The chips over the prompt while searching ([LogQuery.CHIPS]), in one line that scrolls sideways: a tap adds
+ * the chip's word to the search, and another takes it away. A chip is on while a typed word means the same.
+ */
+@Composable
+internal fun LogSearchChips(chips: List<Pair<LogQuery.Chip, Boolean>>, onTap: (LogQuery.Chip) -> Unit) {
+    LazyRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        contentPadding = PaddingValues(horizontal = 12.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("search-chips"),
+    ) {
+        items(chips, key = { (chip, _) -> chip.word }) { (chip, on) ->
+            // 32 dp to see and 48 dp to touch, as Material makes them: the row is as tall as the touch.
+            FilterChip(
+                selected = on,
+                onClick = { onTap(chip) },
+                shapes = FilterChipDefaults.shapes(),
+                label = { Text(chip.label, maxLines = 1) },
+                colors = FilterChipDefaults.filterChipColors(),
+                modifier = Modifier.testTag("search-chip-${chip.word}"),
+            )
+        }
     }
 }
 
 /** Shown under the log while searching: how many lines match, or how to search if nothing is typed yet. */
 @Composable
 fun LogSearchSummary(search: TerminalViewModel.LogSearch, modifier: Modifier = Modifier) {
-    val text = remember(search) { searchSummary(search) }
+    val today = rememberToday()
+    val text = remember(search, today) { searchSummary(search, today) }
     Text(
         text,
         style = Term.small,

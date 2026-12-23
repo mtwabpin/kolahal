@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-22 Sun 02:54]
+// LAST_UPDATED: [2026-12-24 Thu 11:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.tty
 
@@ -7,8 +7,8 @@ import com.mtwabpin.kolahal.terminal.Ink
 /**
  * The bands between the log and the prompt, on the grid: what was just done with Undo, the update's
  * download, the search's count, the log's filter, "Kolahal isn't your home app", the preview of a
- * typed setting, and the chip that scrolls the log back to its newest line. Each is a row or two of
- * cells.
+ * typed setting, the search's chips, and the chip that scrolls the log back to its newest line. Each
+ * is a row or two of cells.
  */
 object BandCells {
     /** Spot ids: Undo on the notice, ✕ on the filter, the band itself when it takes a tap. */
@@ -78,6 +78,23 @@ object BandCells {
         )
         w.put(cols - clear + 2, 0, "✕", CellStyle.of(Ink.FG, Ink.SURFACE))
         w.spot(CLEAR, cols - clear, 0, clear)
+        return w.build()
+    }
+
+    /**
+     * A search's chips in one row, a cell apart: `[Today]` in the accent color when it is on, ` Links `
+     * muted when it is off, both as wide. The row is as wide as its chips. A chip's spot id is its index.
+     */
+    fun chips(chips: List<Pair<String, Boolean>>): HomeCells {
+        val w = HomeWriter(chips.sumOf { (label, _) -> CellWidth.total(label) + 3 } - 1)
+        var x = 0
+        for ((i, chip) in chips.withIndex()) {
+            val (label, on) = chip
+            val end = if (on) w.put(x, 0, "[$label]", CellStyle.of(Ink.PROMPT, Ink.SURFACE, CellStyle.BOLD))
+            else w.put(x, 0, " $label ", CellStyle.of(Ink.DIM, Ink.SURFACE))
+            w.spot(i, x, 0, end - x)
+            x = end + 1
+        }
         return w.build()
     }
 

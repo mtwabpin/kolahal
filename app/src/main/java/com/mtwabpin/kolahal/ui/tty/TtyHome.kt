@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:34]
+// LAST_UPDATED: [2026-12-24 Thu 11:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
@@ -128,6 +128,8 @@ internal fun TtyHome(
     selectorFade: FloatState,
     prompt: @Composable (typing: Boolean) -> Unit,
     suggestions: @Composable (always: Boolean) -> Unit,
+    /** A search's chips, right above the prompt; nothing while there is no search. */
+    searchChips: @Composable () -> Unit,
     selector: @Composable () -> Unit,
     /** The key bar's rows; home shows and hides them under the prompt (`keybar.show`, `keybar.auto`). */
     keyBar: @Composable () -> Unit,
@@ -326,6 +328,7 @@ internal fun TtyHome(
                 search?.let { TtySearchSummary(it) } ?: filter?.let { TtyFilterBar(it, filterCount, onClear = calls.onClearFilter) }
                 val suggestionsAuto = remember(configVersion) { config[Keys.SUGGESTIONS_AUTO] }
                 suggestions(!suggestionsAuto || typing)
+                searchChips()
             }
             val keyBarAuto = remember(configVersion) { config[Keys.KEYBAR_AUTO] }
             val keyBarOn = remember(configVersion) { config[Keys.KEYBAR_SHOW] }

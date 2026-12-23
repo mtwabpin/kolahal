@@ -267,7 +267,7 @@ Hide the bar with `log.gutter off`. To dim output older than the latest command,
 ### Searching the log
 
 Type `/` and some words at the prompt. The log then shows only the lines that contain all of the words. This includes lines hidden
-by a clean screen. The words are highlighted, and each line shows its time.
+by a clean screen. The words are highlighted, each line shows its time, and lines from more than one day are listed under their days.
 
 The search looks at a line's text, the commands you typed, and each line's source and link. For example, `/weather` finds the weather
 plugin's lines, and `/github.com` finds lines that link there.
@@ -278,6 +278,8 @@ plugin's lines, and `/github.com` finds lines that link there.
 /@xkcd                # every line from the xkcd plugin
 /@hackernews rust     # Rust, only in Hacker News's lines
 /@plugins error       # errors from any plugin
+/parcel @yesterday    # yesterday's lines about a parcel
+/@links @fri          # every link from Friday
 ```
 
 `@` and a name shows only the lines from that source. The source can be a plugin, a feed or an app. Use the name shown at the end of
@@ -286,9 +288,22 @@ its lines, in any case and without spaces. Or use a whole kind of source:
 - `@commands`: what you typed and what it printed
 - `@plugins`, `@feeds`, `@notifications`, `@calls`, `@reminders`
 - `@apps`: app installs and updates
+
+`@` also takes a day, a link or a star:
+
+- `@today`, `@yesterday`
+- `@fri` or `@friday`: the last Friday, or today if it is one
+- `@12dec`: the last 12 December, or `@2026-12-12` for a full date
+- `@links`: lines that open a link or have a web address in their text
 - `@starred`: the lines you starred
 
-Typing `/@` suggests these names. Use two `@` names to find lines from either source.
+Two sources find lines from either, and so do two days. A source, a day, `@links` and `@starred` together find only the lines that
+fit all of them: `/@notifications @links @yesterday` finds the links in yesterday's notifications. A plugin, feed or app named like a
+short day comes first: with the plugin `sun`, `@sun` is its lines and `@sunday` is the day. An `@` word that is none of these is
+searched as text.
+
+Chips above the prompt offer the same: **Today**, **Yesterday**, **Links**, **Starred** and the kinds of source. Tap one to add it to
+the search, and again to take it out. Typing `/@` suggests all the names.
 
 Tap a result to see it in the log, among the lines around it. `Enter` hides the keyboard so more results fit. `Esc`, Back or clearing
 the prompt ends the search. Long-press and swipes work the same as in the log.

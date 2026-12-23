@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:41]
+// LAST_UPDATED: [2026-12-24 Thu 11:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -67,6 +67,7 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextMeasurer
@@ -120,7 +121,10 @@ fun DayDivider(row: LogRow.Day, today: LocalDate) {
     LogText(
         "── ${row.scramble?.text(label, Scramble.DAY) ?: label} ──",
         style = Term.small,
-        modifier = Modifier.padding(top = 14.dp, bottom = 4.dp),
+        // A heading, as on the grid: a screen reader steps from day to day.
+        modifier = Modifier
+            .semantics { heading() }
+            .padding(top = 14.dp, bottom = 4.dp),
     )
 }
 

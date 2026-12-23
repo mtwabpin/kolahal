@@ -1,9 +1,9 @@
-// LAST_UPDATED: [2026-11-21 Sat 14:05]
+// LAST_UPDATED: [2026-12-24 Thu 11:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
 import androidx.compose.runtime.snapshotFlow
-import com.mtwabpin.kolahal.commands.LogFilter
+import com.mtwabpin.kolahal.commands.LogQuery
 import com.mtwabpin.kolahal.data.LogEntry
 import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.terminal.TerminalViewModel.LogSearch
@@ -22,17 +22,18 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.LocalDate
+import java.time.ZoneId
 
 /** `/battery low` at the prompt searches the log for those words. Returns null when the line isn't a search. */
-internal fun searchWords(text: String): List<String>? =
-    if (!text.startsWith("/")) null else text.substring(1).split(Regex("\\s+"))
-        .filter { it.isNotEmpty() }
+internal fun searchWords(text: String): List<String>? = LogQuery.wordsOf(text)
 
 /**
  * The log search: `/words` at the prompt. It follows the prompt and the log, and puts what it
  * finds in [search]. The view model holds one as `searcher` and starts it from its init.
  * - [reading]: true while home is shown. A search runs only then.
  * - [locks]: the serials of private spaces that are locked. Their lines are left out.
+ * - [names]: the sources an `@` word can name ([LogFilter.key][com.mtwabpin.kolahal.commands.LogFilter.key]). Asked for off the main thread.
  * - [prompt]: the prompt's text, read inside a snapshot flow, so each change to it is seen.
  */
 @OptIn(kotlinx.coroutines.FlowPreview::class, kotlinx.coroutines.ExperimentalCoroutinesApi::class)
@@ -41,6 +42,7 @@ class LogSearcher(
     private val logs: LogRepository,
     private val reading: StateFlow<Boolean>,
     private val locks: Flow<Set<Long>>,
+    private val names: () -> Set<String>,
     private val prompt: () -> String,
 ) {
     private val _search = MutableStateFlow<LogSearch?>(null)
@@ -97,39 +99,27 @@ class LogSearcher(
                         val seq = logs.updatedSeq
                         _search.value = when {
                             words == null -> null
-                            else -> {
-                                // `@xkcd`, `@feeds`: only lines from these sources (any of them).
-                                val (at, plain) = words.partition { it.startsWith("@") }
-                                val sources = at.mapNotNull(LogFilter::parse)
-                                if (plain.isEmpty() && sources.isEmpty()) LogSearch(
-                                    emptyList(),
-                                    emptyList(),
-                                    0,
-                                    0
+                            words.isEmpty() -> LogSearch(LogQuery(), emptyList(), 0, 0)
+                            else -> withContext(Dispatchers.IO) {
+                                val job = currentCoroutineContext()[kotlinx.coroutines.Job]
+                                // `@xkcd`, `@feeds`, `@yesterday`: only these lines. The day is the phone's, as it is
+                                // now: at midnight the log is touched, and the search runs again.
+                                val zone = ZoneId.systemDefault()
+                                val query = LogQuery.parse(words, LocalDate.now(zone), zone, names)
+                                if (query.isEmpty) return@withContext LogSearch(query, emptyList(), 0, 0)
+                                val found = logs.search(
+                                    query.words,
+                                    skip = if (locked.isEmpty()) null else { e -> e.ctx.userSerial in locked },
+                                    match = if (query.narrowed) query::matches else null,
+                                    narrowBy = query.sql,
+                                    keepGoing = { job?.isActive != false },
                                 )
-                                else withContext(Dispatchers.IO) {
-                                    val job = currentCoroutineContext()[kotlinx.coroutines.Job]
-                                    val found = logs.search(
-                                        plain,
-                                        skip = if (locked.isEmpty()) null else { e -> e.ctx.userSerial in locked },
-                                        match = if (sources.isEmpty()) null else { e ->
-                                            sources.any {
-                                                it.matches(
-                                                    e
-                                                )
-                                            }
-                                        },
-                                        narrowBy = LogFilter.sqlOfAny(sources),
-                                        keepGoing = { job?.isActive != false },
-                                    )
-                                    LogSearch(
-                                        plain,
-                                        buildRows(found.entries.asReversed(), trim = false),
-                                        found.total,
-                                        found.searched,
-                                        sources
-                                    )
-                                }
+                                LogSearch(
+                                    query,
+                                    buildRows(found.entries.asReversed(), trim = false),
+                                    found.total,
+                                    found.searched,
+                                )
                             }
                         }
                         searchedFor = key
@@ -161,11 +151,8 @@ class LogSearcher(
         // The results, oldest first, as buildRows takes them.
         val shown = current.rows.mapNotNull { (it as? LogRow.Entry)?.entry }
         val shownIds = shown.mapTo(HashSet()) { it.id }
-        fun matches(e: LogEntry) = e.ctx.userSerial !in locked &&
-                (current.sources.isEmpty() || current.sources.any { it.matches(e) }) && logs.matchesWords(
-            e,
-            current.words
-        )
+        fun matches(e: LogEntry) = e.ctx.userSerial !in locked && current.query.matches(e) &&
+                logs.matchesWords(e, current.words)
         if (changed.values.any { it.id !in shownIds && matches(it) }) return null
         if (changed.keys.none { it in shownIds }) return current to seq
         var total = current.total

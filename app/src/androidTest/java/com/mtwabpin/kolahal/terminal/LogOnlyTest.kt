@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-24 Tue 00:50]
+// LAST_UPDATED: [2026-12-24 Thu 11:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -101,6 +101,9 @@ class LogOnlyTest {
             "lo a script's output",
             ctx = LogContext.of(LogContext.SCRIPT to "Lo/Xkcd é")
         )
+        logs.add(LogKind.INFO, "lo a link", ctx = LogContext.of(LogContext.URL to "https://example.com/lo"))
+        logs.add(LogKind.INFO, "lo an address https://example.com/lo")
+        logs.add(LogKind.SCRIPT, "lo a body", "loxkcd", LogContext.of(LogContext.BODY to "at http://example.com/lo"))
         val starred = logs.add(LogKind.OUTPUT, "lo starred")
         logs.setStarred(starred, true)
         val filters = LogFilter.Kind.entries.map { LogFilter.OfKind(it) } +
@@ -118,6 +121,9 @@ class LogOnlyTest {
             val whole = logs.search(emptyList(), limit = 2_000, match = f::matches)
             assertEquals("$f", whole.entries.map { it.id }, narrowed.entries.map { it.id })
             assertEquals("$f", whole.total, narrowed.total)
+            if (f == LogFilter.OfKind(LogFilter.Kind.LINKS)) assertTrue(
+                "$f", narrowed.entries.map { it.text }.containsAll(listOf("lo a link", "lo an address https://example.com/lo", "lo a body"))
+            )
         }
         logs.setStarred(starred, false)
     }
@@ -296,7 +302,7 @@ class LogOnlyTest {
         }
         type(vm, "/@loxkcd second")
         waitUntil("one comic") { vm.search.value?.total == 1 }
-        assertEquals(listOf(LogFilter.Named("loxkcd")), vm.search.value!!.sources)
+        assertEquals(listOf(LogFilter.Named("loxkcd")), vm.search.value!!.query.sources)
         type(vm, "/@loxkcd @loreleases")
         waitUntil("both scripts' lines") { vm.search.value?.total == 3 }
     }
