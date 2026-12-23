@@ -345,7 +345,7 @@ details are, from the top:
 A pill is filled in the theme's color when it is on and faded when it is off. Tap a pill to switch
 it. While the details are open, the pill next to the summary is hidden: the lines have the buttons.
 
-At the top, beside the title, are **Filters**, **Sort** and the arrow for all details. The search button sits over
+At the top, beside the title, are **Filters**, **Sort**, the arrow for all details and the gear. The search button sits over
 **Add plugin**: tap it and the search field takes the navigation bar's place, on the keyboard. ✕ empties it and closes it.
 
 - **Search** finds a plugin by its name, title, description, author or tags.
