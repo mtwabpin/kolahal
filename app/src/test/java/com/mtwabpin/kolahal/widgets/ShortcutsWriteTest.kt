@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-24 Tue 22:58]
+// LAST_UPDATED: [2026-12-23 Wed 18:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -126,8 +126,6 @@ class ShortcutsWriteTest {
     fun theFilesThatOpenHomesPreferencesAreKnown() {
         val known = setOf(
             "LauncherApp.kt",
-            "data/StatusLines.kt",
-            "script/ScriptAccess.kt",
             "terminal/TerminalViewModel.kt",
             "ui/onboarding/OnboardingScreen.kt",
             "widgets/Shortcuts.kt"
