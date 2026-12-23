@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:23]
+// LAST_UPDATED: [2026-12-23 Wed 19:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -117,7 +117,7 @@ class PlainStartTest {
     @Test
     fun homeIsTheLogAlone() {
         notFirstStart(context)
-        Config.get(context).set(Keys.WIDGETS_SHOW, true)
+        Config.get(context).set(Keys.WIDGETS_SHOW, "on")
         PlainStart.on = true
         ActivityScenario.launch(MainActivity::class.java).use {
             compose.waitFor("the prompt") { shown("prompt") }
