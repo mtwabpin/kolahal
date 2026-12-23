@@ -1,6 +1,6 @@
 ---
 title: Shaders
-description: AGSL shaders over home and the full-screen screens, the ones that come with Kolahal, shared ones, how to write and add your own, and how to turn one off.
+description: AGSL shaders over home and the full-screen screens, how to get them, how to write and add your own, and how to turn one off.
 ---
 
 A shader is a small program that the phone's graphics chip runs for every pixel. Kolahal can draw
@@ -11,6 +11,9 @@ behind its widgets. Shaders are written in AGSL, Android's version of GLSL.
 
 Shaders need **Android 13 or newer**.
 
+No shader comes with Kolahal. [Get shaders](#getting-shaders) has them, or type `shader get rain`. If you updated from 1.15.0 or
+older, the shaders that came with it are installed, and stay until you uninstall them.
+
 ## Turning a shader on
 
 Open the **Shaders** tab and tap a shader for its details, then **Use** at the bottom. It is checked first: if it
@@ -20,8 +23,7 @@ shaders off.
 The search button, over **Add shader**, opens a search field at the bottom that looks in names, descriptions and tags. The chips
 at the top of the list keep the shaders that work well in a
 [dark theme, a light one or over a wallpaper](#what-it-works-well-over), are still or animated, use tilt, can be adjusted, are one-off or are yours.
-Yours, the ones that come with Kolahal and the one-offs are in alphabetical order. **Sort by**, before the chips, switches
-between **Name** and **Kolahal's order**. **Show all** clears the search and the chips, and keeps the order.
+Yours, the installed ones and the one-offs are in alphabetical order. **Show all** clears the search and the chips.
 
 **React to touch**, under the chips, is on at first: ripples start where you tap, and lights gather near your finger.
 Turn it off and no shader changes with a touch, on home, the screens or the
@@ -31,7 +33,7 @@ Turn it off and no shader changes with a touch, on home, the screens or the
 [Battery optimization mode](#battery-optimization-mode).
 
 Each row shows what the shader looks like and what it is: in use, yours or from a
-[shared list](#getting-shaders-from-others), animated, using [tilt](#tilt-and-power), edited, turned off (and why),
+[source you added](#getting-shaders), animated, using [tilt](#tilt-and-power), edited, turned off (and why),
 or with an update. Tap a row for its details: a preview, its version and author, and what you can do with it.
 The preview stays at the top while the rest scrolls under it, where the screen is tall enough. **Use** (or **Turn
 off**, or **Play** for a [one-off](#one-off-shaders)) and **Edit** are at the bottom of the details and stay in view.
@@ -49,14 +51,22 @@ off**, or **Play** for a [one-off](#one-off-shaders)) and **Edit** are at the bo
 - **Check** compiles it and says which [uniforms](#uniforms) it uses.
 - **Save to folder** writes its file into the plugin folder, to edit it there, and **Share** passes its code on.
 - **Update** brings a newer version of a shared shader.
+- **Uninstall** takes away one you installed, and turns it off first if it is in use. **Undo** brings it back. What you set for
+  it is kept for when you install it again. One you edited asks first, as your changes would be lost.
 - **Remove** deletes one of yours. **Undo** brings it back.
+
+**Uninstall all**, under **More options** at the top of the tab, asks once and leaves the shaders in use, the ones you edited and
+your own.
+
+When something uses a shader that isn't installed, such as a widgets page or a plugin's card, it is drawn without it. The tab
+then has **Shaders that aren't installed**, with their names. Tap it to get them.
 
 Or type:
 
 | Command | What it does |
 | --- | --- |
-| `shader` | lists the shaders; a tap on one turns it on |
-| `shader <name>` | turns it on |
+| `shader` | lists the installed shaders; a tap on one turns it on |
+| `shader <name>` | turns it on. If it isn't installed, a line says so, and a tap on it gets it and turns it on |
 | `shader off` | turns shaders off |
 | `shader play <name>` | plays a [one-off shader](#one-off-shaders) once |
 | `shader words <name> <words>` | plays it when a notification has one of the words. `off` ends it |
@@ -68,7 +78,7 @@ Or type:
 | `shader values` | the values there are to follow |
 | `shader reset <name>` | resets its parameters to their defaults |
 
-The setting behind them is [`screen.shader`](/reference/config/#screens). These come with Kolahal. The ones marked "moves" are drawn again and again; the others cost
+The setting behind them is [`screen.shader`](/reference/config/#screens). These are some of those in Get shaders. The ones marked "moves" are drawn again and again; the others cost
 nothing while the screen is still.
 
 | Name | What it looks like |
@@ -232,7 +242,7 @@ A one-off can play over the app you are in, so you see it without going home. It
 
 Then a notification with one of a shader's words plays it at once over the app in front, when all of these hold:
 
-- The shader is rated good or fair for other apps in its [header](#the-header), as every one-off that comes with Kolahal is.
+- The shader is rated good or fair for other apps in its [header](#the-header), as every one-off in kolahal-scripts is.
 - Home isn't in front, the screen is on and the phone is unlocked.
 - Do Not Disturb doesn't hold the notification back.
 - No full-screen app, such as a video or a game, is in front.
@@ -317,13 +327,12 @@ There are three ways to add one, all under **Shaders → Add shader**:
 Your shaders are listed under **Shaders → Your shaders**, and are part of the
 [backup file](/guides/backup/).
 
-`plugin export` also writes your shaders into the folder's `shaders` folder, so you can keep them in
+`plugin export` also writes your shaders, and the installed ones you edited, into the folder's `shaders` folder, so you can keep them in
 git or edit them on a computer. `shader save <name>` writes a copy of any shader there. After editing
 a file, run `shader reload` to use it. To change one on the phone, open it in the
 [editor](#editing-one).
 
-`shader rm <name>` deletes a shader of yours. A file of yours with the name of one that comes with
-Kolahal is used instead of it, until you remove it.
+`shader rm <name>` deletes a shader of yours, or uninstalls one you installed.
 
 | Command | What it does |
 | --- | --- |
@@ -331,7 +340,7 @@ Kolahal is used instead of it, until you remove it.
 | `shader edit <name>` | opens the shader's code in the [editor](#editing-one) |
 | `shader reload` | reads the `.agsl` files in the plugin folder again |
 | `shader save <name>` | writes a shader into the plugin folder's `shaders` folder, to edit it there. A template's name, such as `template-tint`, makes a shader of yours from it |
-| `shader rm <name>` | deletes your shader. `shader delete <name>` does the same |
+| `shader rm <name> …` | deletes shaders of yours, or uninstalls installed ones. `shader delete <name>` does the same |
 
 ### Editing one
 
@@ -357,17 +366,19 @@ the editor can stay beside home in split screen while you watch the shader there
 - When the plugin folder (`plugin dir`) has a file of the shader, saving writes that file too, so `shader reload`
   reads what you saved.
 
-A shader that comes with Kolahal isn't changed in place. Saving it makes a file of yours with the same
-name, which is used instead of it, as after `shader save` and `shader reload`. Its details then say it is
-from you, and **Remove** brings Kolahal's back.
+An installed shader that you changed says **Edited**. It no longer updates by itself, and a card doesn't draw it as its
+[scene](/scripting/api/#a-stats-scene).
 
-## Getting shaders from others
+<span id="getting-shaders-from-others"></span>
 
-**Shaders → Add shader → Get more shaders** lists the shaders that people share in
+## Getting shaders
+
+**Shaders → Add shader → Get shaders** lists the shaders in
 [kolahal-scripts](https://github.com/mtwabpin/kolahal-scripts) on GitHub, beside its plugins. Each is
 reviewed before it is added.
 
-The end of each row says where that shader stands: **Update**, **Installed**, **Edited** for a copy you changed,
+Each row has one button, which acts at once: **Install**, **Update**, or **Uninstall** for one that is installed and up to date.
+**Undo** in the message puts an uninstalled one back. A row without a button says why: **Edited** for a copy you changed,
 **Name taken**, or **Needs** and the Kolahal version it needs. The chips under the search field narrow the list, each with
 how many shaders it leaves:
 
@@ -379,12 +390,14 @@ how many shaders it leaves:
 
 A sideways swipe on a shader's sheet goes through the list the chips and the search show.
 
-1. Tap a shader to see what it is, what you can change in it, its license and its code.
-2. Tap **Install**. The file must match the checksum in its list.
-3. Tap **Use**. Installing doesn't turn it on.
+Tap a row for the shader's details: what it is, what you can change in it, its license and its code. They have **Install** too,
+and then **Use**: installing doesn't turn it on. The file must match the checksum in its list.
 
-It is then one of your shaders. When the list has a newer version, its row says **Update**. One you
-edited is replaced only when you ask, and **Undo** puts your copy back.
+Shaders from kolahal-scripts that you never edited update by themselves, in the
+[same daily check as plugins](/scripting/overview/#automatic-updates). One line in the log names them. A version that needs a
+newer Kolahal, or doesn't compile on your phone, isn't taken. With [battery optimization mode](#battery-optimization-mode) on, a
+new version of a shader in use shows when its picture is next drawn again. One you edited is replaced only when you ask, and
+**Undo** puts your copy back.
 
 The sources are the same as for plugins: [add your own](/scripting/overview/#your-own-plugins-repository)
 with **Sources**, at the bottom of the page. Kolahal doesn't check the shaders of a source you add. As for
@@ -394,8 +407,9 @@ source has none.
 | Command | What it does |
 | --- | --- |
 | `shader get` | lists the shared shaders, and marks those you installed that have a newer version |
-| `shader get <name>` | installs or updates one. `shader get <source>/<name>` picks the source |
-| `shader get --update` | updates every shader you installed this way |
+| `shader get <name> …` | installs or updates one or more. `shader get <source>/<name>` picks the source |
+| `shader get <name> --use` | installs one and turns it on, or plays it if it is a one-off |
+| `shader get --update` | updates every shader you installed |
 
 The list is kept for an hour. `--refresh` reads it again, and `--replace` replaces a copy you edited.
 
@@ -519,7 +533,7 @@ Comments at the top say what the shader is. All are optional:
 | `// @author …` | who made it. A shared shader needs it, as it does `@version` and `@license` |
 | `// @version 1.0` | its version |
 | `// @license MIT` | its license |
-| `// @tags glow, retro` | words that find it in Get more shaders |
+| `// @tags glow, retro` | words that find it in Get shaders |
 | `// @requires 0.5.17` | the oldest Kolahal it works with: 1.3.0 for more than 8 [parameters](#parameters), 1.4.0 for a [photo](#a-photo) |
 | `// @image photo Photo` | a photo the person picks, drawn through `uniform shader photo;`; optional, or `required` at the end. See [A photo](#a-photo) |
 
@@ -542,7 +556,7 @@ uniform float shape;
 - A shader can have up to 24. Their names can't be those of the uniforms below.
 - Kolahal before 1.3.0 takes up to 8, and refuses a shader with more: it says `it has 9 parameters, and can have 8`,
   and doesn't draw it. A shader with more than 8 says `// @requires 1.3.0`, so an older Kolahal shows it needs
-  Kolahal 1.3.0 in **Get more shaders** and doesn't install it.
+  Kolahal 1.3.0 in **Get shaders** and doesn't install it.
 - Values are kept for each shader, in the [backup file](/guides/backup/) too, and when the shader is updated. One that
   the new version can't have becomes the default again.
 - A shader that isn't `@animated` is drawn again when one changes.
@@ -730,4 +744,4 @@ A shader that means little without a photo, as `photo-frame` (an empty frame), e
 - A shader with `@image` says `// @requires 1.4.0`: an older Kolahal refuses its photo's uniform.
 - The photo is kept in Kolahal's own files, no larger than the screen, and the [backup file](/guides/backup/) carries
   it. It is drawn on home and as the live wallpaper. A widget card draws a scene without it.
-- Resetting the shader's parameters keeps the photo. Removing your own shader removes its photo, except for your copy of one that comes with Kolahal: Kolahal's keeps it.
+- Resetting the shader's parameters keeps the photo. Removing your own shader removes its photo. Uninstalling one keeps it for when you install the shader again.

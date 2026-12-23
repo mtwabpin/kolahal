@@ -1792,15 +1792,15 @@ widget.show({
 
 #### A stat's scene
 
-With `scene`, a stat's card has a still of one of Kolahal's [shaders](/scripting/shaders/) as its
+With `scene`, a stat's card has a still of an installed [shader](/scripting/shaders/) as its
 ground, such as the pond on a clear night or rain when it rains. The figures sit over it on a scrim
 of the card's color, strongest where they are, so they read on a light and a dark theme.
 
 - Name a shader that draws a picture behind the text: one that can be a wallpaper. The ones that
   suit weather are `pond`, `rain`, `snowfall`, `dunes` and `mountains`; `night`, `aurora`, `dusk`,
   `frost` and the others work too.
-- Only Kolahal's own shaders are drawn on a card, as they come with it; for a shader of your own
-  the card is the plain stat.
+- Only installed shaders from kolahal-scripts that nobody edited are drawn on a card; for a shader of your own, or one
+  that isn't installed, the card is the plain stat. The **Shaders** tab names those that aren't installed.
 - `crt`, `lcd`, `eink`, `riso` and `foil` work on the text, and the [one-off shaders](/scripting/shaders/#one-off-shaders), such as `hearts` and `pulse`, play once: they
   are an error here.
 - It is one frame, drawn again only when the card is: it never moves, and costs nothing while the

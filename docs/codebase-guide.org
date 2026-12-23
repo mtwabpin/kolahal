@@ -509,7 +509,7 @@ which the ViewModel fills with an =object= when it builds the helper:
 | [[src:terminal/Navigation.kt::class Navigation][Navigation]]           | which page is open, and the way back                                             | =Navigation.Host=: clear the notice and the peek, check the setup, read the scripts |
 | [[src:terminal/RequestActions.kt::class RequestActions][RequestActions]]       | permissions, pickers, notification access, the text editor's files               | =RequestActions.Host=: the queue, file operations, notices, events                  |
 | [[src:terminal/ScriptActions.kt::class ScriptActions][ScriptActions]]        | what the script screens do to scripts                                            | =ScriptActions.Host=: the queue, notices, opening the editor                        |
-| [[src:terminal/ShaderActions.kt::class ShaderActions][ShaderActions]]        | the Shaders screen and Get more shaders                                          | the same =Host=, and =ScriptActions= for the shared lists                           |
+| [[src:terminal/ShaderActions.kt::class ShaderActions][ShaderActions]]        | the Shaders screen and Get shaders                                               | the same =Host=, and =ScriptActions= for the shared lists                           |
 | [[src:terminal/BackupActions.kt::class BackupActions][BackupActions]]        | backup files (zips) and the folder automatic ones go to                          | the same =Host=, and =ScriptActions= for after an import                            |
 | [[src:terminal/ScriptScreenRequests.kt::internal class ScriptScreenRequests][ScriptScreenRequests]] | hears a script that opens a screen of its own                                    | one function: show a screen by name                                                 |
 | [[src:terminal/Completer.kt::class Completer][Completer]]            | suggestions for what's typed                                                     | =Completer.Data=: history, scripts, command names, todos, feeds, ...                |
@@ -890,8 +890,12 @@ what is under it: a CRT look, rain, a glow. =screen.shader= names one to draw ov
 styles, and over the full-screen screens; a second can be the phone's live wallpaper.
 
 The facts are in =shader/=, part of the Model and plain Kotlin where it can be:
-- [[src:shader/Shaders.kt::object Shaders][Shaders]]: the files, bundled in =assets/shaders/= and the user's own in =files/shaders/=
-  (arriving as scripts do). Names load at start, as =screen.shader= may name a user's.
+- [[src:shader/Shaders.kt::object Shaders][Shaders]]: the files in =files/shaders/=, installed ones and the user's own. None come with the
+  app: =assets/shaders/= has only the templates. Names load at start, as =screen.shader= names one.
+- [[src:shader/ShaderBox.kt::class ShaderBox][ShaderBox]] (pure): the 62 shaders of 1.15, in =assets/shaders-1.15.zip=, for a phone that had it.
+  Each becomes a file, recorded as installed from kolahal-scripts, on a background thread after an update. Until all are
+  written, =Shaders= answers from the zip too, in every process, so nothing in use is gone for a moment. Two mark files beside the
+  shaders say that it is done and which were removed meanwhile. It can go once updates from 1.15 no longer matter.
 - =ShaderMeta=: what a file says about itself in comments (=// @name=, =// @animated=, =// @param=,
   =// @once=, ...), read without compiling it. =ShaderParam= and =ShaderParams= are the parameters
   and what you set them to; =ShaderValues= are the values a parameter can follow: Kolahal's own
@@ -922,7 +926,11 @@ The facts are in =shader/=, part of the Model and plain Kotlin where it can be:
 - [[src:shader/ShaderSafety.kt::class ShaderSafety][ShaderSafety]]: a shader is armed in a store before its first frame; if Kolahal dies with it on
   screen, it is off at the next start. =ShaderClock= says when an animated shader's time may move
   (not in battery saver, when hot, or long untouched).
-- =ShaderStore= and =SharedShaders= install shaders from the sources of Get plugins.
+- =ShaderStore= and =SharedShaders= install shaders from the sources of Get plugins, and record which file came from where.
+  =ShaderUpdates= is the part for shaders of the daily check of =PluginUpdates=. A new version of a shader whose picture is kept
+  still waits in a file beside it until that picture is drawn again.
+- =ShaderUses= (=widgets/=): what uses which shader (home, the live wallpaper, widgets pages, cards, words), for Uninstall all,
+  and the ones in use that aren't installed.
 
 Where it is drawn: [[src:ui/tty/TtyShader.kt::internal fun rememberTtyShader][rememberTtyShader]] in =ui/tty/TtyShader.kt= puts the shader on a surface's
 layer as a =RenderEffect=, so neither the GUI nor the grid knows about it. It hands the shader only
@@ -932,7 +940,7 @@ top when the surface fills the window. Two fingers held still for a second turn 
 
 The screens: the Shaders tab (=ShadersScreen=, =ShaderPage=, =ShaderSheet=, whose Use and Edit
 are pinned at its foot with =GuiSheet='s =foot=, as Run, Edit and Export are on a script's
-=ScriptSheet=), which draws home under itself while its eye is held, so the shader is seen as you change it, and Get more shaders; =ShaderActions= is their helper and
+=ScriptSheet=), which draws home under itself while its eye is held, so the shader is seen as you change it, and Get shaders; =ShaderActions= is their helper and
 =ShaderCommands= the =shader= command. The live wallpaper is [[src:ui/wallpaper/ShaderWallpaper.kt::class ShaderWallpaper][ShaderWallpaper]], in a process of its
 own (see [[*Four processes][Four processes]]); =WallpaperChoice= is the shader it draws.
 
@@ -1203,7 +1211,7 @@ stays.
    says so, and =restart= brings everything back. What the start reads from storage goes through
    =PlainStart.step=, which in a plain start logs a failure instead of crashing.
 2. =prepareFirstFrame=, on the main thread: what the first frame needs. Custom themes and the
-   names of the user's shaders load before the theme is applied (=theme.name= and =screen.shader=
+   names of the shaders load before the theme is applied (=theme.name= and =screen.shader=
    may name them), then the apps and the device status start. What people set for shaders and
    what scripts gave them is read on another thread (it opens the database); whatever draws a
    shader waits for that read (=Shaders.settingsRead=).
@@ -1211,7 +1219,7 @@ stays.
    triggers, contacts, and package and call events. Each catches up as it starts. The =Reserve= is made
    again on a thread of its own, if it was given up.
 4. =repairAndScheduleInBackground=, on a thread of its own: plugins from the library of 1.15 and
-   older are recorded as from kolahal-scripts, once (=LibraryTakeover=), reminders, script times and feeds
+   older are recorded as from kolahal-scripts, once (=LibraryTakeover=), its shaders become files (=Shaders.moveIn=), reminders, script times and feeds
    are scheduled again, the old log is trimmed, and rows from old
    versions are repaired once per version. Most steps go through =Quietly=: a failure doesn't
    stop the next one, and is logged once a day. Reminders and script times are set once in a

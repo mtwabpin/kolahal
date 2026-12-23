@@ -21,7 +21,8 @@ the system file picker. The zip contains:
 - aliases
 - hidden apps, custom labels and pinned favorites
 - every plugin with its code, the shaders and web files it brought, timers, notification flag and on/off state
-- your own [shaders](/scripting/shaders/), and where the installed ones came from
+- your own [shaders](/scripting/shaders/), those you edited and those in use, with their code. The other installed ones from
+  kolahal-scripts are in it by name, and Kolahal downloads them again after an import
 - the photos you chose for shaders ([A photo](/scripting/shaders/#a-photo))
 - the widgets you placed, with their pages, sizes, looks, colors and shapes, and the Todos card's tag ([Backups](/guides/widgets/#backups))
 - the [sources you added](/scripting/overview/#your-own-plugins-repository) to Get plugins (their addresses only)
@@ -88,6 +89,8 @@ When you import a file:
 - It also lists every eager alias that ends in `RET`, whatever it runs: typing its name runs it at
   once. An eager alias in the list is marked `(eager)`.
 - Shaders in the file replace yours of the same name. If one of them is in use, the result lists it.
+- When the file uses shaders that aren't installed, as one from Kolahal 1.15.0 or older can, one line names them. Tap it to get
+  them.
 - It also lists each shortcut that the file brought for the
   [Shortcuts widget](/guides/widgets/#shortcuts), for example `shortcut Torch = torch`. A button
   of that widget runs its command at one tap.
