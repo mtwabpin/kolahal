@@ -441,6 +441,7 @@ Good to know:
 - Look at a few pixels around each one, not hundreds. A shader that does too much work makes home slow.
 - An `@animated` shader runs over every pixel of the screen at each frame. A scene that moves slowly costs a
   third with `// @fps 10`, and one that moves only after a touch costs nothing once it fades with `// @settles`.
+- A still shader can put its scene in a function of its own, `half4 scene(float2 xy)`: see [A scene of its own](#a-scene-of-its-own).
 - To draw behind the text only, as the scenes do, tell the page from what is on it by its alpha. Kolahal
   draws the page a step under opaque (an alpha of 254/255) while a shader reads it, and text, icons, photos
   and emoji on it are opaque: a pixel with `c.a > 0.999` is covered, whatever its color. A test by color
@@ -450,6 +451,36 @@ Good to know:
   text are more transparent still: check `c.a`.
 - Moving pixels far from where they are makes a tap miss what it shows. Keep it under half a cell,
   except near the corners.
+
+### A scene of its own
+
+A shader that isn't `@animated` still runs again over the whole screen each time something on home changes, such as a
+letter you type or a line that scrolls. Put what it draws behind the text in a function of its own, and Kolahal
+works it out once, keeps it as a picture and reads it from there:
+
+```glsl
+half4 scene(float2 xy) {
+    float down = xy.y / resolution.y;
+    return half4(mix(bg.rgb, accent.rgb, 0.3 * (1.0 - down)), 1.0);
+}
+
+half4 main(float2 xy) {
+    half4 c = content.eval(xy);
+    float differs = length(c.rgb - bg.rgb * c.a);
+    // 1 on the page, 0 on text and pictures
+    float open = (1.0 - clamp(differs * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, c.a));
+    return mix(c, scene(xy), open);
+}
+```
+
+The picture is made again when the size, the theme, a parameter, the photo, the battery or the minute of `date`
+changes. The shader looks the same either way. Kolahal does this on home and the full-screen screens, when:
+
+- The function is `half4 scene(float2 xy)`, and `main` calls it as `scene(xy)`, with its own `xy` unchanged.
+- Neither it nor any function beside `main` reads `content`, `touch`, `touchAge`, `pressed` or `tilt`. `main` can.
+- Its colors are from 0 to 1 and premultiplied, as `main`'s are: the picture keeps no others.
+
+Otherwise the shader is drawn whole each time, as without the function.
 
 ### The header
 

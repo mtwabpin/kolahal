@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 21:24]
+// LAST_UPDATED: [2026-12-23 Wed 09:52]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -120,7 +120,7 @@ class ShaderUniforms(
 
     /** The photo given last ([photo]), and the child shader that draws it: a clear one while there is none. */
     private var photo: Bitmap? = null
-    private var child: Shader = noPhoto()
+    private var child: Shader = clear()
 
     init {
         // Bound from the start: a shader whose child isn't bound can't be drawn. One that Android refuses throws at [set].
@@ -134,7 +134,7 @@ class ShaderUniforms(
     fun photo(bitmap: Bitmap?) {
         if (bitmap === photo) return
         photo = bitmap
-        child = bitmap?.let { BitmapShader(it, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP) } ?: noPhoto()
+        child = bitmap?.let { BitmapShader(it, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP) } ?: clear()
         bindPhoto()
     }
 
@@ -219,7 +219,7 @@ class ShaderUniforms(
             return Bind(image.name, size, w.toFloat(), h.toFloat())
         }
 
-        /** The child of a shader with no photo: clear everywhere. */
-        private fun noPhoto(): Shader = LinearGradient(0f, 0f, 0f, 1f, Color.TRANSPARENT, Color.TRANSPARENT, Shader.TileMode.CLAMP)
+        /** The child of a shader with no photo, or no picture now: clear everywhere. */
+        fun clear(): Shader = LinearGradient(0f, 0f, 0f, 1f, Color.TRANSPARENT, Color.TRANSPARENT, Shader.TileMode.CLAMP)
     }
 }

@@ -1,12 +1,17 @@
-// LAST_UPDATED: [2026-12-22 Tue 21:29]
+// LAST_UPDATED: [2026-12-23 Wed 09:52]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapShader
+import android.graphics.BlendMode
+import android.graphics.Paint
+import android.graphics.Picture
 import android.graphics.Rect
 import android.graphics.RenderEffect
 import android.graphics.RuntimeShader
+import android.graphics.Shader
 import android.os.Build
 import android.os.SystemClock
 import android.view.RoundedCorner
@@ -49,6 +54,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
+import com.mtwabpin.kolahal.shader.SceneKey
 import com.mtwabpin.kolahal.shader.ShaderCatalog
 import com.mtwabpin.kolahal.shader.ShaderClock
 import com.mtwabpin.kolahal.shader.ShaderDate
@@ -59,6 +65,7 @@ import com.mtwabpin.kolahal.shader.ShaderParams
 import com.mtwabpin.kolahal.shader.ShaderPhone
 import com.mtwabpin.kolahal.shader.ShaderPlay
 import com.mtwabpin.kolahal.shader.ShaderSafety
+import com.mtwabpin.kolahal.shader.ShaderScene
 import com.mtwabpin.kolahal.shader.ShaderUniforms
 import com.mtwabpin.kolahal.shader.ShaderValues
 import com.mtwabpin.kolahal.shader.Shaders
@@ -68,6 +75,7 @@ import com.mtwabpin.kolahal.terminal.Ink
 import com.mtwabpin.kolahal.ui.home.LocalTerminalShown
 import com.mtwabpin.kolahal.ui.home.rememberScreenReader
 import com.mtwabpin.kolahal.widgets.StatScenes
+import java.time.LocalDateTime
 import java.time.LocalTime
 import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
@@ -78,6 +86,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
@@ -102,6 +111,14 @@ internal object ActiveShaders {
     val moving: StateFlow<List<String>> = _moving.asStateFlow()
 
     fun moving(name: String, on: Boolean) = _moving.update { if (on) it + name else it - name }
+
+    /** How many effects read a still shader's scene from its picture so far ([KeepScene]). Main thread. */
+    var fromPicture = 0
+        private set
+
+    fun readFromPicture() {
+        fromPicture++
+    }
 }
 
 /**
@@ -146,6 +163,9 @@ internal val LocalShaderSources = staticCompositionLocalOf { ShaderSources() }
  * - One that declares `corner` gets the window's rounded corners when the surface is the whole window
  *   ([WindowCorner]); it is drawn no more often for it. One that declares `cutout` gets the camera's
  *   cutout at the top of the window the same way.
+ * - A still shader with its scene in a function of its own ([ShaderScene]) has it worked out once, kept as a picture and
+ *   read from there until something the scene shows changes ([KeepScene]). Only here: a preview, a card and a widgets
+ *   page's background are hardly drawn again for what is over them.
  * - [ShaderSafety] turns one off that Kolahal crashed with. A slow one is the user's to turn off.
  * - Two fingers held still for a second turn the shader off, whatever it does to the screen.
  * - With `screen.shader-touch` off ([rememberShaderTouch]) the shader gets no touch: it is drawn as before the first
@@ -238,6 +258,7 @@ private fun shaderLayer(name: String, grid: TtyGrid, cols: Int, left: Int, home:
         ShaderInputs(shader, grid, cols, left, params, shader.meta.once) { Shaders.report(context, shader.name, shader.id, it) }
     }
     BindPhoto(shader, inputs)
+    if (shader.scene != null) KeepScene(inputs, hidden)
     if (over != null) DrawOverShader(over, shader.meta)
     return (over?.surface ?: Modifier)
         .shaderEffect(inputs, clock, touch, battery, corner, day, hidden, touchOn)
@@ -563,6 +584,27 @@ private fun BindPhoto(shader: LoadedShader, inputs: ShaderInputs) {
     val photos by ShaderImages.version.collectAsStateWithLifecycle()
     LaunchedEffect(inputs, photos) {
         inputs.photo = withContext(Dispatchers.IO) { ShaderImages.read(context, shader.name, shader.meta) }
+    }
+}
+
+/**
+ * Keeps the picture of the scene that [inputs] draws ([ShaderInputs.keepScene]) while home can be seen. The picture is
+ * let go when home stops: it is as large as the screen, and costs one draw to make again. On a surface that is [hidden]
+ * under a full-screen screen no new one is made, and the one it has stays, so nothing is drawn again as the screen
+ * opens or closes.
+ */
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
+@Composable
+private fun KeepScene(inputs: ShaderInputs, hidden: Boolean) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(inputs, hidden) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            try {
+                if (hidden) awaitCancellation() else inputs.keepScene()
+            } finally {
+                if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) inputs.dropScene()
+            }
+        }
     }
 }
 
@@ -1011,7 +1053,23 @@ private class ShaderTouch {
 
 /** A shader ready to draw: compiled, with the uniforms it declares. */
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-private class LoadedShader(val id: String, val name: String, val meta: ShaderMeta, val runtime: RuntimeShader) {
+private class LoadedShader(
+    val id: String, val name: String, val meta: ShaderMeta, val runtime: RuntimeShader,
+    /** Its scene apart from the rest, for one that stands still and has it in a function of its own. Only [load] looks for it. */
+    val scene: ShaderScene? = null,
+) {
+    /**
+     * The two programs of [scene], compiled when they are first asked for: not on the main thread. Null without a
+     * scene, and when one doesn't compile: then the shader is drawn whole.
+     */
+    val programs: ScenePrograms? by lazy {
+        try {
+            scene?.let { ScenePrograms(RuntimeShader(it.scene), RuntimeShader(it.over)) }
+        } catch (_: RuntimeException) {
+            null
+        }
+    }
+
     companion object {
         /** The shader [name], or null when it can't be drawn. Why goes in the log, once. Not on the main thread. */
         fun load(context: Context, name: String): LoadedShader? {
@@ -1033,7 +1091,8 @@ private class LoadedShader(val id: String, val name: String, val meta: ShaderMet
                 Shaders.report(context, name, id, ShaderMeta.compileError(e.message.orEmpty()).toString())
                 return null
             }
-            return LoadedShader(id, name, ShaderMeta.parse(source), runtime)
+            val meta = ShaderMeta.parse(source)
+            return LoadedShader(id, name, meta, runtime, if (meta.animated) null else ShaderScene.of(source))
         }
 
         /**
@@ -1104,6 +1163,14 @@ private class LoadedShader(val id: String, val name: String, val meta: ShaderMet
     }
 }
 
+/** A [ShaderScene] compiled: [scene] draws the picture, [over] is the shader that reads it. */
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
+private class ScenePrograms(val scene: RuntimeShader, val over: RuntimeShader)
+
+/** A scene's picture, drawn with [key]: [picture] is it as a shader, and [uniforms] sets those of [over], which reads it. */
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
+private class KeptScene(val key: SceneKey, val picture: BitmapShader, val over: RuntimeShader, val uniforms: ShaderUniforms)
+
 /**
  * Sets the uniforms of a [LoadedShader] ([ShaderUniforms]) and makes its effect. One that Android refuses in
  * spite of [ShaderMeta.problems] goes to [onError] (a line in the log), and no effect is drawn: home never
@@ -1111,28 +1178,29 @@ private class LoadedShader(val id: String, val name: String, val meta: ShaderMet
  */
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 private class ShaderInputs(
-    shader: LoadedShader,
-    grid: TtyGrid,
+    private val shader: LoadedShader,
+    private val grid: TtyGrid,
     cols: Int,
     left: Int,
     private val params: LiveParams,
     /** How long a one-off shader runs, in seconds. Where it isn't played ([playedLayer]) it starts again after a second. */
-    once: Float?,
+    private val once: Float?,
     private val onError: (String) -> Unit,
 ) {
     private val runtime = shader.runtime
     private val animated = shader.meta.animated
-    private val uniforms = ShaderUniforms(
-        shader.meta, runtime, grid.metrics.cellW.toFloat(), grid.metrics.cellH.toFloat(),
-        colors = COLORS.associate { (name, ink) -> name to grid.palette.color(ink) },
-        dark = TtyPalette.luminance(grid.palette.color(Ink.BG)) < TtyPalette.luminance(grid.palette.color(Ink.FG)),
-        once = once,
-    )
+    private val uniforms = uniformsOf(runtime)
     private val frame = ShaderFrame().also {
         it.cols = cols
         it.left = left
     }
     private var failed = false
+
+    /** What the scene's picture has to be drawn with now; null before the first effect and for a shader without a scene of its own. */
+    private val wanted = MutableStateFlow<SceneKey?>(null)
+
+    /** The scene's picture, the last one made. Read as the effect is made, so a new one draws the surface with it. */
+    private var kept by mutableStateOf<KeptScene?>(null)
 
     /** Whether the shader takes a photo ([ShaderMeta.image]) and declares its uniform: [BindPhoto] reads it then. */
     val usesPhoto: Boolean get() = uniforms.usesPhoto
@@ -1177,6 +1245,7 @@ private class ShaderInputs(
             }
             // Read, so the minute's change draws a still shader again.
             if (uniforms.usesDate) day?.minute
+            overScene()?.let { return it.asComposeRenderEffect() }
             uniforms.photo(photo)
             uniforms.set(frame) { params[it] }
             RenderEffect.createRuntimeShaderEffect(runtime, ShaderMeta.INPUT).asComposeRenderEffect()
@@ -1187,6 +1256,97 @@ private class ShaderInputs(
         }
     }
 
+    /**
+     * The effect of the program that reads the scene's picture, for [frame]. Null while there is no picture of what the
+     * scene shows now: the whole shader is drawn then, which looks the same, and [keepScene] learns what to draw.
+     */
+    private fun overScene(): RenderEffect? {
+        if (shader.scene == null) return null
+        // One time for the key and for what is drawn.
+        if (uniforms.usesDate) frame.date = ShaderDate.of(LocalDateTime.now())
+        val key = SceneKey.of(frame, params.all(), photo)
+        wanted.value = key
+        val scene = kept?.takeIf { it.key == key } ?: return null
+        return try {
+            scene.uniforms.photo(photo)
+            scene.uniforms.set(frame) { params[it] }
+            scene.over.setInputShader(ShaderScene.PICTURE, scene.picture)
+            RenderEffect.createRuntimeShaderEffect(scene.over, ShaderMeta.INPUT).also { ActiveShaders.readFromPicture() }
+        } catch (_: RuntimeException) {
+            null
+        } finally {
+            // The effect has the picture now. The program is kept longer than the surface, and would keep it too.
+            runCatching { scene.over.setInputShader(ShaderScene.PICTURE, ShaderUniforms.clear()) }
+        }
+    }
+
+    /**
+     * Draws the scene's picture, and again each time what it shows changes, until it is cancelled. Only once that has
+     * stood for [SCENE_MS]: while a slider is dragged or a parameter glides, the whole shader is drawn, as each frame
+     * needs another scene anyway. On the main thread.
+     */
+    suspend fun keepScene() = wanted.collectLatest { key ->
+        if (key == null || kept?.key == key) return@collectLatest
+        delay(SCENE_MS)
+        drawScene(key)?.let { kept = it }
+    }
+
+    /** Lets the scene's picture go. */
+    fun dropScene() {
+        kept = null
+    }
+
+    /**
+     * The scene drawn with [key] into a picture in the GPU's memory, or null when it can't be. What to draw is written
+     * down here, where the uniforms of a program shared with other surfaces can be set; compiling, and waiting for the
+     * GPU, are off the main thread.
+     */
+    private suspend fun drawScene(key: SceneKey): KeptScene? {
+        val programs = withContext(Dispatchers.Default) { shader.programs } ?: return null
+        // [frame] is what the surface was drawn with last: the key's, unless that has changed meanwhile.
+        if (wanted.value != key) return null
+        val w = key.width.toInt()
+        val h = key.height.toInt()
+        val drawing = try {
+            uniformsOf(programs.scene).apply {
+                photo(key.photo as Bitmap?)
+                set(frame) { key.params[it] }
+            }
+            val paint = Paint()
+            paint.shader = programs.scene
+            // As the scene gives it: nothing under it, and no other grain than its own.
+            paint.blendMode = BlendMode.SRC
+            paint.isDither = false
+            Picture().apply {
+                beginRecording(w, h).drawRect(0f, 0f, w.toFloat(), h.toFloat(), paint)
+                endRecording()
+            }
+        } catch (_: RuntimeException) {
+            return null
+        }
+        val bitmap = withContext(Dispatchers.Default) {
+            try {
+                Bitmap.createBitmap(drawing, w, h, Bitmap.Config.HARDWARE)
+            } catch (_: RuntimeException) {
+                null
+            } catch (_: OutOfMemoryError) {
+                null
+            }
+        } ?: return null
+        val picture = BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+        // A pixel of the surface is a pixel of the picture.
+        picture.filterMode = BitmapShader.FILTER_MODE_NEAREST
+        return KeptScene(key, picture, programs.over, uniformsOf(programs.over))
+    }
+
+    /** The uniforms of [program], this shader or a part of it, on this surface. */
+    private fun uniformsOf(program: RuntimeShader) = ShaderUniforms(
+        shader.meta, program, grid.metrics.cellW.toFloat(), grid.metrics.cellH.toFloat(),
+        colors = COLORS.associate { (name, ink) -> name to grid.palette.color(ink) },
+        dark = TtyPalette.luminance(grid.palette.color(Ink.BG)) < TtyPalette.luminance(grid.palette.color(Ink.FG)),
+        once = once,
+    )
+
     private companion object {
         val COLORS = listOf(
             "bg" to Ink.BG, "surface" to Ink.SURFACE, "fg" to Ink.FG, "dim" to Ink.DIM, "accent" to Ink.PROMPT,
@@ -1194,6 +1354,9 @@ private class ShaderInputs(
         )
     }
 }
+
+/** How long what a scene shows must have stood before its picture is made ([ShaderInputs.keepScene]). */
+private const val SCENE_MS = 300L
 
 /** How long a shader must be in front, without a crash, to be proven. */
 private const val PROVEN_MS = 10_000L

@@ -138,7 +138,7 @@ ui/tty/         GridMetrics.kt  GridPainter.kt  BoxGlyphs.kt  TtyPalette.kt  Tty
                 TtyHome.kt  TtyLog.kt  TtyHeader.kt (and TtyPinned)  TtyPrompt.kt  TtySuggestions.kt
                 TtyKeyBar.kt  TtySheet.kt  TtyBands.kt  TtySelector.kt  TtyScreenHost.kt  ShownLogReport.kt
                 TtyShader.kt  OverShader.kt  ShaderCache.kt  LiveTilt.kt
-shader/         the shaders' Model: Shaders, ShaderCatalog, ShaderMeta, ShaderUniforms, ShaderParam(s),
+shader/         the shaders' Model: Shaders, ShaderCatalog, ShaderMeta, ShaderScene, ShaderUniforms, ShaderParam(s),
                 ParamTarget, ShaderValues, UsageValues, UsageWatch, ShaderPlay, ShaderWords, ShaderSuits,
                 ShaderSafety, ShaderClock, ShaderTilt, ShaderDate, ShaderPhone, ShaderStore, SharedShaders,
                 ShaderOverApps, WallpaperChoice
@@ -683,6 +683,11 @@ Screens, is the reference).
   nothing runs: a surface that had to stop waits for a touch or a change of the battery. A still shader is
   drawn again at each change; an animated one reads the lean as it draws, and follows it only while its
   clock stands still. The preview in Settings follows it too.
+- *A still scene as a picture*: a still shader with `half4 scene(float2 xy)` that reads neither `content`, the touch nor
+  the lean is made into two programs (`ShaderScene`, pure): one draws only the scene, into a hardware bitmap as large as
+  the surface; the other is the shader with the scene read from it. `KeepScene` makes the picture 0.3 s after what it
+  shows last changed (`SceneKey`), off the main thread; until then, and when anything fails, the whole shader is drawn.
+  Only home and the screens do this, each surface with a picture of its own, let go when home stops.
 - *Finger and battery*: `pressed` comes from the touch watcher (Initial pass, nothing consumed; a cancel
   ends it), `battery` and `charging` from `DeviceStatus`, the header's. Each draws a still shader again
   only when it changes.

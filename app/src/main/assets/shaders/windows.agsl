@@ -282,6 +282,11 @@ float ground(float y) {
     return y < 0.66 ? 0.80 * clamp((y - 0.50) / 0.16, 0.0, 1.0) : 0.80 + 0.20 * clamp((y - 0.66) / 0.12, 0.0, 1.0);
 }
 
+// How much the scene has the screen to itself: 1 as a wallpaper, and over the log 0 with fade at 1.
+float filled() {
+    return 1.0 - clamp(fade, 0.0, 1.0) * (1.0 - wallpaper);
+}
+
 // How much c, a pixel of what is drawn on the page, belongs to a picture rather than to text: 0 on the way
 // from the page to the text's color or the dim text's, 1 away from both.
 float picture(float3 c, float3 page, float3 ink, float3 faint) {
@@ -293,28 +298,11 @@ float picture(float3 c, float3 page, float3 ink, float3 faint) {
     return smoothstep(0.015, 0.045, off);
 }
 
-half4 main(float2 xy) {
-    float4 here = float4(content.eval(xy));
-    float y = xy.y / resolution.y;
-    // How much the scene has the screen to itself: 1 as a wallpaper, and over the log 0 with fade at 1.
-    float fill = 1.0 - clamp(fade, 0.0, 1.0) * (1.0 - wallpaper);
-    if (y > 0.78 && wallpaper < 0.5 && fade >= 1.0) return half4(here);
-
-    // Not over text: a pixel that differs from the background is text or a line. Faint text over the
-    // scene gets more of its own contrast, up to the full text's, as the page behind it is busier now.
-    float3 page = float3(bg.rgb) * here.a;
-    float ink = length(here.rgb - page);
-    float under = ground(y) * (1.0 - fill);
-    float full = length(float3(fg.rgb) - float3(bg.rgb));
-    float gain = 1.0 + (clamp(full * 0.85 / max(ink, 0.001), 1.0, 2.1) - 1.0) * (1.0 - under);
-    // A picture keeps its own colors: only text, on the way from the page to its color, gets more
-    // contrast. Where the gain is 1, and on the bare page, there is nothing to check.
-    if (gain > 1.0 && ink > 0.008) gain = mix(gain, 1.0, picture(here.rgb, page, float3(fg.rgb) * here.a, float3(dim.rgb) * here.a));
-    float3 letters = clamp(page + (here.rgb - page) * gain, 0.0, 1.0);
-    // Text and pictures (icons, photos, emoji) are opaque, and Kolahal draws the page a step under
-    // opaque: a pixel at full alpha is covered, whatever its color, and the scene stays behind it.
-    float amount = (1.0 - clamp(ink * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, here.a));
-    if (amount <= 0.0) return half4(float4(letters, here.a));
+// The scene at xy, without what is over it. It reads neither content nor a touch, so Kolahal can keep it as a
+// picture and work it out again only when something it shows changes.
+half4 scene(float2 xy) {
+    float fill = filled();
+    float under = ground(xy.y / resolution.y) * (1.0 - fill);
 
     // The scene is measured in its height from the middle of the screen, so a wider screen shows more of
     // the street. Over the log it is smaller as far as it gives way there, so the
@@ -800,6 +788,31 @@ half4 main(float2 xy) {
     color = mix(color, float3(bg.rgb), under);
     // Dither, so the long gradients have no bands.
     color += (hash2(xy) - 0.5) / 255.0;
+    return half4(half3(color), 1.0);
+}
 
+half4 main(float2 xy) {
+    float4 here = float4(content.eval(xy));
+    float y = xy.y / resolution.y;
+    float fill = filled();
+    if (y > 0.78 && wallpaper < 0.5 && fade >= 1.0) return half4(here);
+
+    // Not over text: a pixel that differs from the background is text or a line. Faint text over the
+    // scene gets more of its own contrast, up to the full text's, as the page behind it is busier now.
+    float3 page = float3(bg.rgb) * here.a;
+    float ink = length(here.rgb - page);
+    float under = ground(y) * (1.0 - fill);
+    float full = length(float3(fg.rgb) - float3(bg.rgb));
+    float gain = 1.0 + (clamp(full * 0.85 / max(ink, 0.001), 1.0, 2.1) - 1.0) * (1.0 - under);
+    // A picture keeps its own colors: only text, on the way from the page to its color, gets more
+    // contrast. Where the gain is 1, and on the bare page, there is nothing to check.
+    if (gain > 1.0 && ink > 0.008) gain = mix(gain, 1.0, picture(here.rgb, page, float3(fg.rgb) * here.a, float3(dim.rgb) * here.a));
+    float3 letters = clamp(page + (here.rgb - page) * gain, 0.0, 1.0);
+    // Text and pictures (icons, photos, emoji) are opaque, and Kolahal draws the page a step under
+    // opaque: a pixel at full alpha is covered, whatever its color, and the scene stays behind it.
+    float amount = (1.0 - clamp(ink * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, here.a));
+    if (amount <= 0.0) return half4(float4(letters, here.a));
+
+    float3 color = float3(scene(xy).rgb);
     return half4(float4(mix(letters, color, amount), mix(here.a, 1.0, amount)));
 }

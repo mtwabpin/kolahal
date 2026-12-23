@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-09 Wed 14:22]
+// LAST_UPDATED: [2026-12-23 Wed 09:52]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
@@ -49,6 +49,7 @@ import com.mtwabpin.kolahal.shader.ShaderCatalog
 import com.mtwabpin.kolahal.shader.ShaderClock
 import com.mtwabpin.kolahal.shader.ShaderPlay
 import com.mtwabpin.kolahal.shader.ShaderSafety
+import com.mtwabpin.kolahal.shader.ShaderScene
 import com.mtwabpin.kolahal.shader.Shaders
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.home.HomeScreenOverlay
@@ -92,7 +93,7 @@ class TtyShaderTest {
     private val commands = CommandRunner(app)
 
     /** This class's own files: none is left behind. */
-    private val mine = listOf("zz-fine", "zz-broken", "zz-wrong", "zz-lean", "zz-press", "zz-fill", "zz-fill-text", "zz-touch", "zz-ink")
+    private val mine = listOf("zz-fine", "zz-broken", "zz-wrong", "zz-lean", "zz-press", "zz-fill", "zz-fill-text", "zz-touch", "zz-ink", "zz-scene")
 
     @Before
     fun setUp() {
@@ -648,6 +649,46 @@ class TtyShaderTest {
         compose.waitFor("a touch doesn't start its frames") { "zz-ink" in ActiveShaders.moving.value }
         compose.waitFor("its frames don't stop") { "zz-ink" !in ActiveShaders.moving.value }
         assertTrue("the touch didn't reach it", isRed(homeColor()))
+    }
+
+    /**
+     * A still shader with its scene in a function of its own is drawn whole at first, then with the scene read from its
+     * picture, which looks the same. A parameter shows at once, and the picture is made again with it. The programs of
+     * Kolahal's own shaders that have one compile.
+     */
+    @Test
+    fun aStillShadersSceneIsReadFromItsPicture() {
+        needsAndroid13()
+        val own = (ShaderCatalog.BUNDLED).mapNotNull { name -> ShaderScene.of(Shaders.bundled(app, name))?.let { name to it } }
+        assertTrue("${own.map { it.first }}", own.map { it.first }.containsAll(listOf("starry", "kintsugi", "windows")))
+        for ((name, parts) in own) {
+            assertNull("$name, the scene", Shaders.compileError(parts.scene))
+            assertNull("$name, the rest", Shaders.compileError(parts.over))
+        }
+
+        Shaders.save(
+            app, "zz-scene",
+            "// @param tone 0.0..1.0 = 0.0 Tone\n" +
+                    "uniform shader content;\nuniform float tone;\n" +
+                    "half4 scene(float2 xy) { return half4(1.0 - tone, 0.0, tone, 1.0); }\n" +
+                    "half4 main(float2 xy) { return scene(xy) + content.eval(xy) * 0.0; }",
+        )
+        commands.run("shader reset zz-scene")
+        try {
+            val start = ActiveShaders.fromPicture
+            config.set(Keys.SCREEN_SHADER, "zz-scene")
+            ttyHome()
+            compose.waitFor("it isn't drawn") { "zz-scene" in drawn() && isRed(homeColor()) }
+            compose.waitFor("its scene isn't read from a picture") { ActiveShaders.fromPicture > start }
+            assertTrue("the picture looks different", isRed(homeColor()))
+            val before = ActiveShaders.fromPicture
+            commands.run("shader set zz-scene tone 1")
+            compose.waitFor("the parameter doesn't show") { isBlue(homeColor()) }
+            compose.waitFor("no picture with the parameter") { ActiveShaders.fromPicture > before }
+            assertTrue("the new picture looks different", isBlue(homeColor()))
+        } finally {
+            commands.run("shader reset zz-scene")
+        }
     }
 
     // ---- the app selector ------------------------------------------------------------------
