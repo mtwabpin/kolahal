@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 11:23]
+// LAST_UPDATED: [2026-12-23 Wed 19:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -107,8 +107,8 @@ class ScriptActions(
     fun refreshScripts() = io { listReads.read() }
 
     /**
-     * The log's reload reads the scripts with this: only when they changed since its last read
-     * ([ScriptRepository.fingerprint]). True if they did.
+     * The log's reload reads the scripts with this, and so does the pages' window while it shows over home:
+     * only when they changed since the last read ([ScriptRepository.fingerprint]). True if they did.
      */
     suspend fun refreshScriptsIfChanged(): Boolean = listReads.readIfChanged()
 

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:17]
+// LAST_UPDATED: [2026-12-23 Wed 19:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -295,6 +295,42 @@ class TerminalViewModelTest {
             waitUntil("the command after it") { added().any { it.text == "$token waits" } }
         } finally {
             done.countDown()
+        }
+    }
+
+    /**
+     * While the pages' window shows over home, the script list follows a save in the editor, a run and a status
+     * line. Home is stopped then and reads no log, so without that window's own reads the Plugins page would keep
+     * the old code and the old "last run".
+     */
+    @Test
+    fun thePagesFollowEditsAndRunsWhileHomeIsStopped() {
+        val s = scripts.create("${token}p", ScriptLang.LUA, "log(1)")
+        try {
+            val vm = home()
+            waitUntil("home has the plugin") { vm.scriptList.value.any { it.id == s.id } }
+            fun shown() = vm.scriptList.value.single { it.id == s.id }
+            // The pages' window starts, then home behind it stops.
+            main {
+                vm.onPagesStarted(true)
+                vm.onStarted(false)
+            }
+            val saved = ScriptEdits(app).save(s.id, SaveRequest("log(2)", base = "log(1)"))
+            assertTrue("$saved", saved is CodeSave.Done)
+            waitUntil("the saved code") { shown().code == "log(2)" }
+            // A run as the script process records it: the result, then a signal with no line of its own.
+            scripts.recordRun(s.id, "ok $token")
+            logs.touch()
+            waitUntil("the last run") { shown().lastStatus == "ok $token" }
+            // With the pages' window stopped too, nothing is read until one of the two comes back.
+            main { vm.onPagesStarted(false) }
+            scripts.recordRun(s.id, "later $token")
+            logs.touch()
+            stays("nothing read") { shown().lastStatus == "ok $token" }
+            main { vm.onPagesStarted(true) }
+            waitUntil("the run meanwhile") { shown().lastStatus == "later $token" }
+        } finally {
+            scripts.delete(s.id)
         }
     }
 

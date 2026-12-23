@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 22:01]
+// LAST_UPDATED: [2026-12-23 Wed 19:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -61,7 +61,7 @@ object EditorSaves {
         data class Shader(val name: String) : Saved
     }
 
-    // A save is told without waiting: home reads again anyway when it comes back.
+    // A save is told without waiting: home and the pages' window read again anyway when they come back.
     private val _saves = MutableSharedFlow<Saved>(extraBufferCapacity = 16)
     val saves: SharedFlow<Saved> = _saves
 

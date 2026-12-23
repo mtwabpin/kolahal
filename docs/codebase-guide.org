@@ -451,7 +451,9 @@ or someone asks for a reload, wait until things have been quiet for 40 ms (a scr
 lines causes one reload, not 50), then run =reload()=, cancelling any reload still in progress.
 The first read of the process and the one on coming back to home don't wait. The pipeline runs
 off the main thread, so the first read doesn't queue behind the first frame. Away from home
-nothing is read: nobody would see it.
+the log isn't read: nobody would see it. While the pages' window shows over home, a second, smaller
+collector reads only the scripts and their status lines, so the Plugins page follows a save in the
+editor and a run.
 
 =reload()= hands over to [[src:terminal/LogPager.kt::suspend fun reload][LogPager.reload]], which, on one background thread:
 

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:17]
+// LAST_UPDATED: [2026-12-23 Wed 19:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -337,6 +337,9 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
     /** The [LogRepository.statusVersion] the lines were read at; -1 before the first read. */
     @Volatile
     private var linesRead = -1L
+
+    /** Held while the status lines are read ([refreshStatusLines]). */
+    private val linesLock = Any()
 
     /** The status lines of scripts that are on, by name. Their cards on the Scripts screen show them. */
     val statuses: StateFlow<Map<String, String>> = combine(_lines, scriptList) { lines, list ->
@@ -734,6 +737,25 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
                     }
                 }
         }
+        // While the pages' window shows over home, the log isn't read, but its pages show the scripts: their
+        // code (a save in the editor), their last run and their status lines. So those alone are read again.
+        viewModelScope.launch(Dispatchers.Default) {
+            combine(reading, _pagesShown) { home, pages -> pages && !home }.distinctUntilChanged()
+                .flatMapLatest { on ->
+                    if (on) combine(logs.version, reloadRequests) { a, b -> a to b } else emptyFlow()
+                }
+                .debounce(40L)
+                .collectLatest {
+                    // As for the reload above: a failed read keeps the list there is.
+                    try {
+                        refreshStatusLines(always = scriptActions.refreshScriptsIfChanged())
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (e: Throwable) {
+                        android.util.Log.w("Kolahal", "reading the plugins failed", e)
+                    }
+                }
+        }
     }
 
     /** The log's page: the lines home shows, and older ones as the user scrolls back ([LogPager]). */
@@ -768,20 +790,29 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
     private suspend fun refreshCaches(read: LogPager.Read) {
         // Read and written by the script list's one writer, only when the scripts changed since the last reload.
         val scriptsChanged = scriptActions.refreshScriptsIfChanged()
-        // The status lines are read when one was set or cleared, when a script changed (deleting or
-        // switching one clears its line), and when the whole log is read again. Not at each new line.
-        val status = logs.statusVersion
-        if (status != linesRead || scriptsChanged || read.whole) {
-            linesRead = status
-            _lines.value = StatusLines.all(context)
-            com.mtwabpin.kolahal.shader.ShaderValues.load(context)
-            com.mtwabpin.kolahal.shader.ShaderStill.load(context)
-            com.mtwabpin.kolahal.shader.ShaderPlay.load(context)?.let {
-                logs.add(LogKind.ERROR, "No one-off shader '$it'\n'shader' lists them", ctx = LogContext.of(LogContext.COPY to "shader"))
-            }
-        }
+        refreshStatusLines(always = scriptsChanged || read.whole)
         scriptsRead.value = true
         if (read.whole || read.timed || read.trimmed) _hiddenLines.value = logs.hiddenCount()
+    }
+
+    /**
+     * Reads the status lines when one was set or cleared, and [always]: when a script changed (deleting or
+     * switching one clears its line), and when the whole log is read again. Not at each new line. The log's
+     * reload and the pages' window ([startWatching]) both call it, one at a time, so the lines read last stay.
+     */
+    private fun refreshStatusLines(always: Boolean) {
+        synchronized(linesLock) {
+            val status = logs.statusVersion
+            if (status != linesRead || always) {
+                linesRead = status
+                _lines.value = StatusLines.all(context)
+                com.mtwabpin.kolahal.shader.ShaderValues.load(context)
+                com.mtwabpin.kolahal.shader.ShaderStill.load(context)
+                com.mtwabpin.kolahal.shader.ShaderPlay.load(context)?.let {
+                    logs.add(LogKind.ERROR, "No one-off shader '$it'\n'shader' lists them", ctx = LogContext.of(LogContext.COPY to "shader"))
+                }
+            }
+        }
     }
 
     /**
@@ -2332,7 +2363,7 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
         // The library is read before `script install ` completes it: not on the main thread at the first key.
         viewModelScope.launch(Dispatchers.IO) { runCatching { libraryNames } }
         // Saves in the script and shader editors, which are windows of their own: the scripts are read
-        // again (at once while home shows, otherwise when it comes back), and a shader's old problem goes.
+        // again (at once while home or the pages' window shows, otherwise when one comes back), and a shader's old problem goes.
         viewModelScope.launch {
             EditorSaves.saves.collect {
                 when (it) {

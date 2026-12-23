@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-23 Mon 01:26]
+// LAST_UPDATED: [2026-12-23 Wed 19:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -13,7 +13,7 @@ import kotlinx.coroutines.withContext
  * written to the list runs on [lane], one at a time, so the list written last is always the one read
  * last: an older read can't overwrite a newer one.
  * - [read]: after a change on the Scripts screen, an import or an install, or when a script screen opens.
- * - [readIfChanged]: the log's reload, only when [fingerprint] changed since its last read.
+ * - [readIfChanged]: the log's reload, and the pages' window while it shows over home, only when [fingerprint] changed since its last read.
  *
  * [all] reads the list and [write] sets it, with what follows from it (the command scripts).
  */
