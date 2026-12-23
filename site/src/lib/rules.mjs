@@ -1,4 +1,4 @@
-// Copied from mtwabpin/kolahal-scripts (1.15.0, 348ce30a1732), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
+// Copied from mtwabpin/kolahal-scripts (1.15.0, e0ef4d4c3812), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
 // The rules a Kolahal script (Lua or JavaScript) or shader (AGSL) is checked by, as plain functions of its
 // text: no file system, no compiler, no dependencies. It runs in Node and in a browser.
 //

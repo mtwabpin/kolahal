@@ -1,0 +1,12 @@
+What's new:
+• Keep shaders still, on the Shaders tab, stops moving shaders to save battery.
+• Some shaders that don't move use less battery.
+• The header shows when a VPN is on.
+• Kolahal can speak a text aloud with your phone's voice.
+• You can install plugins for learning, Elements and Math, from Get more plugins.
+
+Changed:
+• Switches on plugin pages move as soon as you tap them.
+
+Fixed:
+• Number widgets no longer cut lines in half with a large font.
