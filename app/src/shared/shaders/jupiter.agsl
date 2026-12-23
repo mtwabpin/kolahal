@@ -1,0 +1,466 @@
+// @name Jupiter
+// @description Jupiter from close by in its own colors: bands of cloud flow past each other and curl, the red storm turns, and a moon goes round once a day with its shadow on the clouds
+// @author Kolahal
+// @version 1.0
+// @license MIT
+// @requires 1.12.0
+// @tags space, planet, clouds, scene
+// @suits dark good, light good, wallpaper poor
+// @param storms 0..100 = 60 How stirred the clouds are
+// @param color 0.0..1.0 = 1.0 Color
+// @param fade 0.0..1.0 = 1.0 Fade toward the newest lines
+// @animated
+// @fps 10
+//
+// The planet is a ball that leaves the picture on two sides. Each pixel on it becomes a longitude and a
+// latitude, and the latitude alone picks the color: cream zones, a rust belt in the north, an ochre one in
+// the south, gray toward the poles. Before that the place is turned about the middle of a whirl, first a
+// large one, then a small one, then a tiny one, so a straight border between two colors comes out curled.
+// `storms` is how far it is turned. The threads in the clouds are noise pulled long, and every thread has
+// its own speed and blends into its neighbors, so the bands slide past each other without a seam.
+//
+// The hour (`date`) sets the moon, which comes up from behind the planet in the morning, crosses the clouds
+// in the afternoon and is gone in the evening. A small one follows ten and a half hours later. The path is
+// steeper than those of the real large moons, so that it stays in sight. A shadow falls where the line from
+// the sun through a moon meets the clouds. The sun is at the right in the morning, at the left later on, and
+// low behind the planet at night.
+//
+// All other motion repeats after twelve hours without a jump. `color` at 0 leaves the theme's grays. Over the
+// log the planet lies higher, has less contrast and sinks into the page toward the newest lines, as much as
+// `fade` says.
+//
+// What it costs: no two whirls of a size overlap, so a pixel is turned three times at most. The red storm
+// has threads of its own, and a pixel in it skips the whirls. Threads thinner than a pixel are left out.
+
+uniform shader content;
+uniform float2 resolution;
+uniform float time;
+uniform float4 date;
+uniform float dark;
+uniform float wallpaper;
+uniform float storms;
+uniform float color;
+uniform float fade;
+layout(color) uniform half4 bg;
+layout(color) uniform half4 fg;
+
+const float TAU = 6.2831853;
+const float LOOP = 43200.0;                    // seconds after which every motion repeats
+const float CELLS = 64.0;                      // whirls and threads repeat after this many, too far off to see
+const float2 MIDDLE = float2(0.30, -0.70);     // the planet's middle, in widths; its radius is 1
+const float2 SPOT = float2(-0.33, -0.385);     // the red storm: longitude and latitude
+const float2 SIZE = float2(0.265, 0.140);
+const float3 GRAY = float3(0.30, 0.59, 0.11);
+
+// A number from 0 to 1 that looks random for each p (Dave Hoskins' hash without sine).
+float hash2(float2 p) {
+    float3 q = fract(float3(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
+// Two such numbers.
+float2 hashes(float2 p) {
+    float3 q = fract(float3(p.xyx) * float3(0.1031, 0.1030, 0.0973));
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.xx + q.yz) * q.zy);
+}
+
+// Smooth noise, 0 to 1.
+float noise(float2 p) {
+    float2 i = floor(p);
+    float2 f = p - i;
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash2(i), hash2(i + float2(1.0, 0.0)), f.x),
+        mix(hash2(i + float2(0.0, 1.0)), hash2(i + float2(1.0, 1.0)), f.x), f.y);
+}
+
+float2 noises(float2 p) {
+    float2 i = floor(p);
+    float2 f = p - i;
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hashes(i), hashes(i + float2(1.0, 0.0)), f.x),
+        mix(hashes(i + float2(0.0, 1.0)), hashes(i + float2(1.0, 1.0)), f.x), f.y);
+}
+
+// Smooth noise along a line that repeats after CELLS.
+float along(float x, float seed) {
+    float i = floor(x);
+    float f = x - i;
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(hash2(float2(mod(i, CELLS), seed)), hash2(float2(mod(i + 1.0, CELLS), seed)), f);
+}
+
+// 1 between a and b, with soft ends that reach s to both sides.
+float band(float y, float a, float b, float s) {
+    return smoothstep(a - s, a + s, y) * (1.0 - smoothstep(b - s, b + s, y));
+}
+
+float bell(float x) {
+    return exp(-x * x);
+}
+
+// The wind at a latitude, in radians a second: jets that take turns.
+float wind(float y) {
+    return 0.0042 * cos(y * 17.0) + 0.0060 * exp(-y * y * 40.0);
+}
+
+// How far something has moved that passes `rate` cells a second. The rate is rounded a little, so that it goes
+// a whole number of times through all CELLS in a loop of the clock.
+float moved(float rate, float clock) {
+    return fract(clock * floor(rate * LOOP / CELLS + 0.5)) * CELLS;
+}
+
+// A slow swing, -1 to 1, a whole number of times in a loop.
+float swing(float x, float turns, float clock) {
+    return sin(x + TAU * fract(clock * turns));
+}
+
+// The color of the clouds at a latitude, in full sun.
+float3 clouds(float y) {
+    float3 c = mix(float3(0.90, 0.84, 0.74), float3(0.94, 0.90, 0.83), band(y, -0.02, 0.11, 0.04));
+    if (y > 0.10) {
+        c = mix(c, float3(0.74, 0.65, 0.54), band(y, 0.395, 0.60, 0.05));
+        c = mix(c, float3(0.53, 0.30, 0.185), band(y, 0.125, 0.300, 0.014));
+        c = mix(c, float3(0.67, 0.45, 0.30), band(y, 0.200, 0.232, 0.014) * 0.7);
+        c = mix(c, float3(0.40, 0.22, 0.15), band(y, 0.135, 0.165, 0.012) * 0.6);
+        c = mix(c, float3(0.58, 0.43, 0.32), band(y, 0.440, 0.520, 0.014) * 0.85);
+    } else if (y < -0.10) {
+        c = mix(c, float3(0.78, 0.70, 0.60), smoothstep(0.42, 0.60, -y));
+        c = mix(c, float3(0.69, 0.50, 0.345), band(y, -0.330, -0.125, 0.014));
+        c = mix(c, float3(0.83, 0.70, 0.54), band(y, -0.240, -0.200, 0.014) * 0.8);
+        c = mix(c, float3(0.56, 0.37, 0.25), band(y, -0.165, -0.130, 0.010) * 0.65);
+        c = mix(c, float3(0.60, 0.49, 0.39), band(y, -0.590, -0.520, 0.014) * 0.8);
+        c = mix(c, float3(0.57, 0.50, 0.43), band(y, -0.740, -0.690, 0.014) * 0.7);
+    } else {
+        c = mix(c, float3(0.80, 0.68, 0.53), band(y, -0.030, -0.012, 0.010) * 0.6);
+    }
+    return mix(c, float3(0.47, 0.49, 0.52), smoothstep(0.52, 0.95, abs(y)) * 0.9);
+}
+
+// Turns a place about the middle of its whirl, in a row of them along the latitude `at`. `size` is a whirl's
+// length and half its height, `rare` the share of whirls that are left out. s.z gathers how much the picture
+// is stretched there. At a whirl's edge nothing is turned, so neighbors join without a seam.
+float3 curl(float3 s, float at, float2 size, float turn, float rare, float seed, float clock) {
+    float y = (s.y - at) / size.y;
+    if (abs(y) >= 1.0 || turn == 0.0) return s;
+    float x = s.x / size.x - moved(wind(at) / size.x, clock) + seed * 3.7;
+    float i = floor(x);
+    float2 h = hashes(float2(mod(i, CELLS), seed));
+    if (h.x < rare) return s;
+    float2 e = float2((x - i - 0.5 - 0.16 * (h.x - 0.5)) * 2.0, y - 0.45 * (h.y - 0.5));
+    float r = length(e) / 0.72;
+    if (r >= 1.0) return s;
+    float f = 1.0 - r * r;
+    float a = turn * (0.35 + 0.9 * h.x) * f * f;
+    float co = cos(a);
+    float si = sin(a);
+    float2 v = float2(co * e.x - si * e.y, si * e.x + co * e.y) - e;
+    return float3(s.x + v.x * 0.5 * size.x, s.y + v.y * size.y, s.z * (1.0 + 1.1 * abs(turn) * r * (1.0 - r)));
+}
+
+// Threads along the wind, n to a radian, around 0. w is a pixel in radians: they go before they are too thin.
+float threads(float2 s, float n, float w, float seed, float clock) {
+    float seen = 1.0 - smoothstep(0.25, 0.75, w * n);
+    if (seen <= 0.0) return 0.0;
+    float k = s.y * n;
+    float i = floor(k);
+    float f = k - i;
+    f = f * f * (3.0 - 2.0 * f);
+    float a = 0.0;
+    for (int j = 0; j < 2; j++) {
+        float id = i + float(j);
+        float h = hash2(float2(id + 700.0, seed));
+        float x = s.x * n * 0.085 + h * 91.0 - moved((wind(id / n) + 0.0012 * (h - 0.5)) * n * 0.085, clock);
+        a += (0.50 * (h - 0.5) + 0.60 * (along(x, id + 700.0 + seed * 0.31) - 0.5)) * (j == 0 ? 1.0 - f : f);
+    }
+    return a * seen;
+}
+
+// The red storm at e, from its middle and 1 at its edge: the color in rgb, the threads in w. All of it turns as one.
+float4 redStorm(float2 e, float er, float2 rough, float pixel) {
+    float2 v = e + rough * 0.30 * smoothstep(0.0, 0.5, er);
+    float l = length(v);
+    // The threads are wound tighter toward the middle.
+    float a = atan(v.y, v.x + 0.00001) + 3.4 * l + 1.5 * log(l + 0.12);
+    float2 ring = float2(cos(a), sin(a));
+    float th = 0.60 * (noise(ring * 1.3 + float2(l * 4.0 + 40.0, 40.0)) - 0.5);
+    th += 0.55 * (noise(ring * 2.1 + float2(l * 10.0 + 40.0, 61.0)) - 0.5);
+    float seen = 1.0 - smoothstep(0.2, 0.6, pixel * 23.0);
+    if (seen > 0.0) th += 0.42 * seen * (noise(ring * 3.6 + float2(l * 23.0 + 40.0, 87.0)) - 0.5);
+    seen = 1.0 - smoothstep(0.2, 0.6, pixel * 48.0);
+    if (seen > 0.0) th += 0.32 * seen * (noise(ring * 5.5 + float2(l * 48.0 + 40.0, 111.0)) - 0.5);
+    // A finer whirl in the core.
+    float core = (1.0 - smoothstep(0.35, 0.75, l)) * smoothstep(0.02, 0.10, l) * (1.0 - smoothstep(0.2, 0.6, pixel * 34.0));
+    if (core > 0.0) th += 0.55 * core * (noise(ring * 2.6 + float2(l * 34.0 + 40.0, 133.0)) - 0.5);
+    th *= 0.60 + 0.40 * smoothstep(0.05, 0.5, l);
+    float3 c = mix(float3(0.58, 0.275, 0.19), float3(0.755, 0.435, 0.315), smoothstep(0.10, 0.75, l + 0.5 * th));
+    c = mix(c, float3(0.84, 0.62, 0.48), smoothstep(0.12, 0.50, th) * 0.55);
+    return float4(c, th * 0.85);
+}
+
+// The color of the clouds at a longitude and latitude, before any light falls on them. w is a pixel in radians
+// along the latitudes and across them.
+float3 surface(float2 at, float2 w, float wild, float clock) {
+    float2 e = (at - SPOT - float2(0.012 * swing(0.0, 69.0, clock), 0.0)) / SIZE;
+    float er = length(e);
+    float2 rough = float2(0.0);
+    float2 ew = e;
+    float4 red = float4(0.0);
+    float edge = 9.0;
+    if (er < 1.6) {
+        float a = TAU * fract(clock * 309.0);
+        ew = float2(cos(a) * e.x - sin(a) * e.y, sin(a) * e.x + cos(a) * e.y);
+        rough = (noises(ew * 2.3 + 37.0) - 0.5) * 0.62 + (noises(ew * 5.6 + 53.0) - 0.5) * 0.42;
+        edge = er + 0.10 * rough.x;
+        if (edge < 1.04) {
+            red = redStorm(ew, er, rough, w.y / SIZE.y);
+            red.rgb = mix(red.rgb, float3(0.80, 0.55, 0.42), smoothstep(0.80, 1.0, edge) * 0.45);
+        }
+    }
+    float inStorm = 1.0 - smoothstep(0.90, 1.03, edge);
+    float3 hue = red.rgb;
+    float fil = red.w;
+
+    if (inStorm < 1.0) {
+        // The storm pushes the winds aside; west of it they are torn.
+        float3 s = float3(at, 1.0);
+        float push = pow(max(er, 1.0), -2.4);
+        s.y = SPOT.y + (at.y - SPOT.y) * (1.0 - push);
+        s.z = 1.0 + 1.4 * push;
+        float calm = smoothstep(1.0, 1.9, er);
+        float wake = (1.0 - smoothstep(-0.2, 0.5, abs(at.x - SPOT.x + 0.85) - 0.35)) * (1.0 - smoothstep(0.05, 0.17, abs(at.y + 0.27)));
+        float k = calm * (0.12 + 1.15 * wild);
+        s.y += calm * (0.010 * swing(s.x * 9.0, -83.0, clock) + 0.006 * swing(s.x * 23.0 + s.y * 30.0, 69.0, clock));
+
+        // The one row of large whirls at this latitude: where it is, a whirl's length and half height, the turn.
+        float4 row = float4(9.0, 1.0, 0.01, 0.0);
+        float y = s.y;
+        if (y > 0.0) {
+            if (y < 0.20) row = float4(0.112, 0.310, 0.075, 3.6);
+            else if (y < 0.38) row = float4(0.310, 0.170, 0.042, -3.8);
+            else if (y < 0.48) row = float4(0.440, 0.130, 0.036, 3.6);
+            else if (y < 0.58) row = float4(0.525, 0.150, 0.040, -3.6);
+            else row = float4(0.640, 0.140, 0.050, 4.0);
+        } else {
+            if (y > -0.19) row = float4(-0.120, 0.200, 0.046, -3.8);
+            else if (y > -0.40) row = float4(-0.270, 0.150, 0.060, 3.0 + 2.6 * wake);
+            else if (y > -0.561) row = float4(-0.520, 0.140, 0.038, 3.8);
+            else if (y > -0.65) row = float4(-0.600, 0.120, 0.036, -3.8);
+            else row = float4(-0.715, 0.130, 0.050, 4.0);
+        }
+        s = curl(s, row.x, row.yz, row.w * k, 0.0, row.x * 20.0 + 31.0, clock);
+        // Small ones in rows everywhere, more in some places, and tiny ones between them.
+        float id = floor(s.y / 0.046);
+        float turn = (mod(id, 2.0) * 2.0 - 1.0) * (2.6 + 2.4 * wake) * smoothstep(0.25, 0.7, noise(float2(at.x * 5.0 + 40.0, id * 1.7 + 90.0)));
+        s = curl(s, (id + 0.5) * 0.046, float2(0.074, 0.023), turn * k, 0.0, id + 80.0, clock);
+        float tiny = smoothstep(4.0, 9.0, 0.019 / max(w.y, 0.6 * w.x));
+        if (tiny > 0.0) {
+            id = floor(s.y / 0.019);
+            s = curl(s, (id + 0.5) * 0.019, float2(0.034, 0.0095), (mod(id, 2.0) * 2.0 - 1.0) * 3.0 * k * tiny, 0.45, id + 190.0, clock);
+        }
+
+        float ws = w.y * min(s.z, 5.0);
+        float t1 = threads(s.xy, 26.0, ws, 1.0, clock);
+        float t2 = threads(s.xy, 71.0, ws, 2.0, clock);
+        float f = 0.52 * t1 + 0.72 * t2 + 0.70 * threads(s.xy, 180.0, ws, 3.0, clock) + 0.55 * threads(s.xy, 420.0, ws, 4.0, clock);
+        float3 c = clouds(s.y + 0.012 * t1);
+        // Blue-gray holes in the clouds along the south edge of the north belt, with plumes that trail from them.
+        if (s.y > -0.02 && s.y < 0.145) {
+            float speed = wind(0.112);
+            float hot = smoothstep(0.42, 0.66, along(s.x * 5.5 + 2.0 - moved(speed * 5.5, clock), 304.0)) * band(s.y, 0.088, 0.128, 0.012);
+            float plume = smoothstep(0.50, 0.74, along(s.x * 4.2 + s.y * 15.0 - moved(speed * 4.2, clock), 309.0)) * band(s.y, 0.015, 0.105, 0.03);
+            c = mix(c, float3(0.37, 0.42, 0.485), clamp(0.80 * hot + 0.50 * plume * (0.8 + t2), 0.0, 0.85));
+        }
+        // Foam where the south belt is torn.
+        c = mix(c, float3(0.92, 0.86, 0.77), wake * wild * smoothstep(0.02, 0.30, t2 + 0.6 * t1) * 0.75);
+
+        // Ovals: a string of white ones in the south, a few brown ones in the north.
+        bool south = at.y < 0.0;
+        float lat = south ? -0.640 : 0.375;
+        if (abs(at.y - lat) < 0.065) {
+            float len = south ? 0.235 : 0.52;
+            float x = at.x / len + 0.3 - moved((south ? 0.0016 : -0.0022) / len, clock);
+            float i = floor(x);
+            float h = hash2(float2(mod(i, CELLS), south ? 77.0 : 78.0));
+            float2 u = float2((x - i - 0.5 - 0.2 * (h - 0.5)) * len, at.y - lat - 0.012 * (h - 0.5)) / (float2(0.040, 0.023) * (0.65 + 0.6 * h));
+            float l = length(u);
+            if (l < 1.9) {
+                float on = 1.0 - smoothstep(0.80, 1.10, l);
+                float3 own = south ? float3(0.95, 0.92, 0.86) : float3(0.47, 0.29, 0.20);
+                c = mix(c, own * (0.95 + 0.10 * noise(u * 2.3 + h * 40.0 + 9.0)), on * 0.92);
+                f *= 1.0 - 0.85 * on;
+                c *= 1.0 - (south ? 0.24 : 0.10) * bell((l - 1.15) * 5.0);
+            }
+        }
+        // The pale ring around the red storm.
+        if (edge < 1.42) {
+            float hollow = (1.0 - smoothstep(1.08, 1.42, edge)) * (0.80 + 0.25 * rough.y);
+            c = mix(c, float3(0.93, 0.87, 0.77), hollow * 0.88);
+            f *= 1.0 - 0.45 * hollow;
+        }
+        hue = mix(c, hue, inStorm);
+        fil = mix(f, fil, inStorm);
+    }
+    hue *= 1.0 - 0.16 * bell((edge - 1.0) * 13.0);
+    // A dark thread is deeper in color, a bright one paler.
+    float3 c = pow(clamp(hue, 0.02, 1.0), float3(clamp(1.0 - 1.15 * fil, 0.45, 1.9)));
+    c *= 1.0 + 0.26 * clamp(fil, -0.6, 0.4);
+    return mix(float3(dot(c, GRAY)), c, 0.84);
+}
+
+// Where a moon is, from the planet's middle: x to the right, y up, z toward the eye. It goes round once a day.
+float3 moonAt(float hours, float reach) {
+    float a = TAU * fract(hours / 24.0);
+    return reach * (cos(a) * float3(-0.30, 0.953939, 0.0) + sin(a) * float3(-0.2385, -0.075, 0.968242));
+}
+
+// The color c with as much of its own color as `color` says; `tint` is the theme's gray.
+float3 toned(float3 c, float3 tint) {
+    return mix(dot(c, GRAY) * tint, c, clamp(color, 0.0, 1.0));
+}
+
+// How much of the page is the theme's own toward the newest lines, over the log, with fade counted in.
+float ground(float y) {
+    return clamp(fade, 0.0, 1.0) * smoothstep(0.32, 0.80, y);
+}
+
+half4 main(float2 xy) {
+    float4 under = float4(content.eval(xy));
+    float y = xy.y / resolution.y;
+    if (y > 0.84 && wallpaper < 0.5 && fade >= 1.0) return half4(under);
+    // Text and pictures are opaque, and Kolahal draws the page a step under opaque. The color test keeps
+    // the soft edges of letters. Nothing is drawn over either.
+    float3 back = float3(bg.rgb);
+    float3 page = back * under.a;
+    float amount = (1.0 - clamp(length(under.rgb - page) * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, under.a));
+    if (amount <= 0.0) return half4(under);
+
+    // The picture is as wide as a phone, from the middle of the screen, y up. Over the log it lies higher.
+    float unit = min(resolution.x, resolution.y * 0.62);
+    float px = 1.0 / unit;
+    float2 q = float2(xy.x - 0.5 * resolution.x, (wallpaper > 0.5 ? 0.5 : 0.32) * resolution.y - xy.y) * px;
+    float clock = mod(time, LOOP) / LOOP;
+    float hour = date.w / 3600.0;
+    float wild = clamp(storms / 100.0, 0.0, 1.0);
+
+    float noon = (hour - 12.0) / 24.0 * TAU;
+    float3 sun = normalize(float3(-0.80 * sin(noon), 0.42, 0.62 + 0.44 * cos(noon)));
+    float3 tint = mix(float3(1.0), float3(fg.rgb) / max(dot(float3(fg.rgb), GRAY), 0.05), dark);
+    float3 pen = mix(float3(fg.rgb), float3(0.0), 0.35);
+    float3 moon = moonAt(hour - 11.5, 1.5);
+    float3 bead = moonAt(hour - 22.0, 1.62);
+
+    float2 o = q - MIDDLE;
+    float rr = length(o);
+    float disc = clamp((1.0 - rr) / px + 0.5, 0.0, 1.0);
+    float3 c = back;
+
+    if (disc < 1.0) {
+        // The sky: a few stars, on a light theme as specks of ink, and a breath of light along the edge.
+        if (dark > 0.5) c = back * (0.66 + 0.24 * (1.0 - smoothstep(0.0, 1.3, length(q - float2(0.0, 0.2)))));
+        float2 cell = floor(q * 17.0);
+        float h = hash2(cell + 211.0);
+        if (h > 0.66) {
+            float2 at = (cell + 0.2 + 0.6 * hashes(cell + 303.0)) / 17.0;
+            float away = length(q - at) / max(px, 0.0009) * (h > 0.984 ? 0.85 : 1.6);
+            float star = (1.0 - smoothstep(0.3, 1.5, away)) * (0.2 + 0.8 * fract(h * 37.0));
+            c = mix(c, dark > 0.5 ? float3(fg.rgb) : pen, star * mix(0.5, 0.7, dark));
+        }
+        float facing = smoothstep(-0.1, 0.9, dot(o / max(rr, 0.001), sun.xy));
+        float out1 = max(rr - 1.0, 0.0);
+        float air = facing * (0.34 * exp(-out1 * 160.0) + 0.08 * exp(-out1 * 22.0));
+        if (dark > 0.5) c += toned(float3(0.86, 0.80, 0.72), tint) * air;
+        else c = mix(c, back * toned(float3(0.80, 0.80, 0.82), tint), air);
+    }
+
+    if (disc > 0.0) {
+        float z = sqrt(max(1.0 - rr * rr, 0.0001));
+        float3 n = float3(o, z);
+        // Into the planet's own frame: the axis leans to the left and its south is turned to us.
+        const float CA = 0.935897;
+        const float SA = 0.352274;
+        const float CB = 0.877583;
+        const float SB = 0.479426;
+        float3 v = float3(CA * o.x + SA * o.y, CA * o.y - SA * o.x, z);
+        v = float3(v.x, CB * v.y - SB * v.z, SB * v.y + CB * v.z);
+        float2 at = float2(atan(v.x, v.z), asin(clamp(v.y, -1.0, 1.0)));
+        // A pixel's size there, across the latitudes as it is and along them about.
+        float2 slope = float2(SB * o.x / z - CB * SA, SB * o.y / z + CB * CA);
+        float2 w = px * float2(1.0 / max(z, 0.05), length(slope) / sqrt(max(1.0 - v.y * v.y, 0.01)));
+        float3 col = toned(surface(at, w, wild, clock), tint);
+
+        // Light: the sun, the shadows of the moons, the darkening to the edge.
+        float up = dot(n, sun);
+        float lit = smoothstep(-0.06, 0.55, up) * (0.40 + 0.60 * sqrt(max(up, 0.0)));
+        float black = 0.0;
+        float3 to = n - moon;
+        float d = dot(to, sun);
+        if (d < 0.0) black = 1.0 - smoothstep(0.029, 0.037 + px, length(to - sun * d));
+        to = n - bead;
+        d = dot(to, sun);
+        if (d < 0.0) black = max(black, 1.0 - smoothstep(0.009, 0.014 + px, length(to - sun * d)));
+        black *= smoothstep(-0.02, 0.10, up);
+
+        float3 p;
+        if (dark > 0.5) {
+            float3 limb = toned(mix(float3(0.34, 0.30, 0.27), float3(1.0), pow(z, 0.55)), float3(1.0));
+            p = col * limb * (lit * (1.0 - 0.96 * black) * 0.78 + 0.012);
+            // Lightning in the clouds of the night.
+            if (up < 0.1) {
+                for (int i = 0; i < 3; i++) {
+                    float k = float(i);
+                    float t = clock * (9936.0 + 2592.0 * k);
+                    float id = floor(t);
+                    float ph = t - id;
+                    float2 h = hashes(float2(id, k + 5.0));
+                    float2 u = at - float2(1.7 * h.x - 0.7, (h.y < 0.5 ? 0.47 : -0.27) + 0.05 * fract(h.y * 7.0));
+                    float flash = exp(-ph * 15.0) + 0.5 * exp(-abs(ph - 0.15) * 40.0);
+                    p += col * flash * exp(-dot(u, u) * 1500.0) * wild * 0.6 * (1.0 - smoothstep(0.0, 0.1, up));
+                }
+            }
+        } else {
+            // The same clouds as a pale tinted print: the night is only a gray wash.
+            p = mix(back, back * pow(max(col, 0.0), float3(0.74)), 0.70);
+            p *= (1.0 - 0.15 * (1.0 - lit)) * mix(0.86, 1.0, sqrt(z));
+            p = mix(p, pen * 1.15, black * 0.55);
+        }
+        c = mix(c, p, disc);
+    }
+
+    // The moon, scarred and lit by the same sun, and the small one.
+    for (int i = 0; i < 2; i++) {
+        float3 m = i == 0 ? moon : bead;
+        float size = i == 0 ? 0.034 : 0.0125;
+        float2 u = (o - m.xy) / size;
+        float pu = px / size;
+        float l = length(u);
+        if (l > 1.0 + pu) continue;
+        float on = clamp((1.0 - l) / pu + 0.5, 0.0, 1.0);
+        if (m.z < 0.0) on *= 1.0 - disc;
+        float3 n = float3(u, sqrt(max(1.0 - l * l, 0.0)));
+        // Dark while it is in the planet's own shadow.
+        float d = dot(m, sun);
+        float lit = smoothstep(-0.05, 0.6, dot(n, sun));
+        if (d < 0.0) lit *= smoothstep(0.98, 1.02, length(m - sun * d));
+        float marks = 0.41 + 0.45 * noise(u * 3.1 + 25.0) + 0.25 * noise(u * 6.5 + 45.0);
+        marks -= 0.17 * (1.0 - smoothstep(0.10, 0.22, abs(length(u - float2(-0.2, 0.15)) - 0.32)));
+        float3 own = toned(i == 0 ? float3(0.86, 0.76, 0.53) : float3(0.80, 0.76, 0.70), tint);
+        float3 p = own * (marks * lit * 1.15 + 0.015);
+        if (dark < 0.5) p = back * mix(float3(0.62), pow(own, float3(0.8)), lit * clamp(marks * 1.25, 0.0, 1.0));
+        c = mix(c, p, on);
+    }
+
+    if (wallpaper < 0.5) {
+        // Behind text the planet keeps its shapes but not its contrast. It is never bright under light text or
+        // dark under dark text, and it sinks into the page lower down.
+        float3 over = (c - back) * mix(0.42, 0.46, dark);
+        float l = max(dot(over, GRAY), 0.0);
+        c = max(back + over / (1.0 + 2.0 * l * dark), 0.0);
+        // Fades to the very page below, so no edge shows where the scene ends.
+        amount *= 1.0 - ground(y);
+    }
+    // Dither, so the long gradients have no bands.
+    c += (hash2(xy) - 0.5) / 255.0;
+    return half4(float4(mix(under.rgb, clamp(c, 0.0, 1.0), amount), mix(under.a, 1.0, amount)));
+}

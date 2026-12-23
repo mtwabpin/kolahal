@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:22]
+// LAST_UPDATED: [2026-12-23 Wed 20:56]
 // REVIEWED: no
 import java.util.Properties
 
@@ -160,6 +160,10 @@ android {
     }
     // The stored cards of the unit tests, drawn on a device too (OddCardsTest).
     sourceSets.getByName("androidTest").assets.directories.add("src/test/resources/widgets")
+    // The plugins and shaders of kolahal-scripts, copied by tools/copy-shared.mjs: scripts/<name>.lua or .js and
+    // shaders/<name>.agsl. The tests check each against this version. For the tests only, never in the app.
+    sourceSets.getByName("test").resources.directories.add("src/shared")
+    sourceSets.getByName("androidTest").assets.directories.add("src/shared")
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

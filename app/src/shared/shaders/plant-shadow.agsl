@@ -1,0 +1,274 @@
+// @name Plant shadow
+// @description Sunlight from a window on a plain wall, with the soft shadow of a potted plant in it. The light follows the hour, and at night it is the moon's
+// @author Kolahal
+// @version 1.0
+// @license MIT
+// @requires 1.16.0
+// @tags scene, light
+// @suits dark good, light good, wallpaper poor
+// @param leaves 0.0..1.0 = 0.75 Leaves
+// @param fade 0.0..1.0 = 1.0 Fade toward the newest lines
+//
+// Neither the window nor the plant is in the picture, only what they do to the light on the wall. A shadow is
+// sharp when the thing that casts it is near the wall and soft when it is far, so the pot is nearly crisp,
+// and the leaf tips and the top of the window melt away. The patch of light is cool and leans one way in the
+// morning, stands upright at noon, and is warm and leans the other way in the evening. `leaves` is how far the
+// plant has grown: one young cane with three leaves at 0, three canes with thirteen at 1. A wider screen shows more of the
+// wall, and the light of a second window.
+//
+// Over the log the wall gives way to the page lower down, where the newest lines are, as much as `fade` says.
+//
+// It stands still: it has no `time`, so it is drawn again once a minute, for the date, and when something it
+// shows changes. A pixel costs six calls of noise, and only one in the light works out the plant.
+
+uniform shader content;
+uniform float2 resolution;
+uniform float4 date;
+uniform float dark;
+uniform float wallpaper;
+uniform float leaves;
+uniform float fade;
+layout(color) uniform half4 bg;
+layout(color) uniform half4 surface;
+layout(color) uniform half4 fg;
+layout(color) uniform half4 dim;
+layout(color) uniform half4 link;
+layout(color) uniform half4 info;
+layout(color) uniform half4 warn;
+layout(color) uniform half4 error;
+
+// The window's light on the wall: half its width, and its height.
+const float HALF = 0.345;
+const float TOP = 1.42;
+// How high the pot is.
+const float RIM = 0.17;
+
+// A number from 0 to 1 that looks random for each p (Dave Hoskins' hash without sine).
+float hash2(float2 p) {
+    float3 q = fract(float3(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
+// Smooth noise, 0 to 1.
+float noise(float2 p) {
+    float2 i = floor(p);
+    float2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash2(i), hash2(i + float2(1.0, 0.0)), f.x),
+               mix(hash2(i + float2(0.0, 1.0)), hash2(i + float2(1.0, 1.0)), f.x), f.y);
+}
+
+// How much of the page's own color is under the newest lines, down the screen, with fade counted in.
+float ground(float y) {
+    return clamp(fade, 0.0, 1.0) * (0.55 * smoothstep(0.48, 0.70, y) + 0.45 * smoothstep(0.66, 0.84, y));
+}
+
+// 1 where a color is a picture's, 0 where it is text's: on the way from the page to the text's colors.
+float picture(float3 c, float3 page, float3 ink, float3 faint) {
+    float3 o = c - page;
+    float3 a = ink - page;
+    float3 b = faint - page;
+    float off = min(length(o - a * clamp(dot(o, a) / max(dot(a, a), 0.0001), 0.0, 1.0)),
+                    length(o - b * clamp(dot(o, b) / max(dot(b, b), 0.0001), 0.0, 1.0)));
+    return smoothstep(0.015, 0.045, off);
+}
+
+// The shadow of a strip of half width w, at y from its middle, with an edge blurred by b. A strip thinner than
+// the blur turns pale, not fat, as the shadow of a thin stem does.
+float strip(float y, float w, float b) {
+    return smoothstep(-b, b, y + w) - smoothstep(-b, b, y - w);
+}
+
+// Where a cane is at height y over the soil. bend: its foot, its lean and its curve.
+float cane(float3 bend, float y) {
+    return bend.x + y * (bend.y + y * bend.z);
+}
+
+// The light one leaf lets through at r, 0 to 1. It grows from a cane at the height `node` once the cane, `high`
+// so far, is past it. shape: its angle from upright, its length, half the width of its blade, how far it bows
+// over. away: how much softer it is, for a leaf farther from the wall.
+float leaf(float2 r, float b, float3 bend, float high, float node, float4 shape, float away) {
+    float grown = smoothstep(0.0, 0.09, high - node);
+    if (grown <= 0.0) return 1.0;
+    float len = shape.y * mix(0.35, 1.0, grown);
+    float2 d = float2(sin(shape.x), cos(shape.x));
+    r -= float2(cane(bend, node), node);
+    float t = dot(r, d) / len;
+    if (t <= 0.0 || t >= 1.0) return 1.0;
+    // From the leaf's middle line, a curve that bows more toward the tip.
+    float k = shape.w;
+    float y = (dot(r, float2(d.y, -d.x)) - k * t * t * len) / sqrt(1.0 + 4.0 * k * k * t * t);
+    float wide = shape.z * grown;
+    float soft = b + away;
+    if (abs(y) > wide * 1.2 + soft) return 1.0;
+    // A short stalk, then the blade, which hangs a little to its lower side.
+    float s = clamp((t - 0.12) / 0.88, 0.0, 1.0);
+    float blade = wide * 3.12 * pow(max(s, 0.0001), 0.75) * pow(max(1.0 - s, 0.0001), 0.9);
+    y += blade * 0.16 * (k < 0.0 ? -1.0 : 1.0);
+    return 1.0 - 0.88 * strip(y, max(blade, 0.0045 * grown * (1.0 - s)), soft);
+}
+
+// The light one cane's stem lets through.
+float stem(float2 r, float b, float3 bend, float high) {
+    if (r.y > high || high <= 0.0) return 1.0;
+    float lean = bend.y + 2.0 * bend.z * r.y;
+    float thick = mix(0.0050, 0.0085, clamp((high - r.y) / 0.5, 0.0, 1.0));
+    return 1.0 - 0.88 * strip((r.x - cane(bend, r.y)) / sqrt(1.0 + lean * lean), thick, b);
+}
+
+// The light the plant lets through at v: x from the pot's middle, y up from the sill.
+float plant(float2 v, float px) {
+    if (abs(v.x) > 0.75 || v.y > 1.40) return 1.0;
+    float b = max(0.007 + 0.036 * smoothstep(0.10, 1.25, v.y), px);
+    float light = 1.0;
+    if (v.y < RIM + b) {
+        // The pot: narrower at its foot, with a rim.
+        float w = mix(0.070 + 0.022 * clamp(v.y / RIM, 0.0, 1.0), 0.104, smoothstep(-px, px, v.y - RIM + 0.036));
+        light = 1.0 - strip(v.x, w, b) * (1.0 - smoothstep(RIM - b, RIM + b, v.y));
+    }
+    float2 r = v - float2(0.0, RIM - 0.02);
+    if (r.y < 0.0) return light;
+
+    // Three canes that stand apart, each with its leaves by turns to one side and the other, and one at its
+    // tip. The second and the third come up later. No two leaves have the same angle, length or bow.
+    r /= mix(0.88, 1.0, leaves);
+    float high = mix(0.27, 0.70, leaves);
+    float3 bend = float3(-0.010, -0.050, -0.060);
+    light *= stem(r, b, bend, high);
+    light *= leaf(r, b, bend, high, 0.10, float4(0.98, 0.35, 0.044, 0.34), 0.000);
+    light *= leaf(r, b, bend, high, 0.19, float4(-0.74, 0.43, 0.053, -0.30), 0.004);
+    light *= leaf(r, b, bend, high, 0.34, float4(0.30, 0.40, 0.048, 0.16), 0.006);
+    light *= leaf(r, b, bend, high, 0.46, float4(-0.95, 0.37, 0.050, -0.42), 0.002);
+    light *= leaf(r, b, bend, high, 0.58, float4(0.42, 0.40, 0.046, 0.32), 0.006);
+    light *= leaf(r, b, bend, high, high - 0.09, float4(-0.16, 0.46, 0.050, -0.13), 0.000);
+
+    high = 0.62 * (leaves - 0.14);
+    if (high > 0.0) {
+        bend = float3(0.040, 0.150, 0.090);
+        light *= stem(r, b, bend, high);
+        light *= leaf(r, b, bend, high, 0.15, float4(1.20, 0.27, 0.037, 0.27), 0.007);
+        light *= leaf(r, b, bend, high, 0.27, float4(-0.34, 0.24, 0.028, -0.18), 0.003);
+        light *= leaf(r, b, bend, high, 0.39, float4(1.32, 0.27, 0.040, 0.40), 0.000);
+        light *= leaf(r, b, bend, high, high - 0.09, float4(0.66, 0.34, 0.045, 0.33), 0.003);
+    }
+    high = 0.62 * (leaves - 0.44);
+    if (high > 0.0) {
+        bend = float3(-0.045, -0.330, -0.120);
+        light *= stem(r, b, bend, high);
+        light *= leaf(r, b, bend, high, 0.07, float4(-1.28, 0.28, 0.036, -0.30), 0.003);
+        light *= leaf(r, b, bend, high, 0.17, float4(0.05, 0.27, 0.028, 0.10), 0.007);
+        light *= leaf(r, b, bend, high, high - 0.09, float4(-0.55, 0.35, 0.043, -0.37), 0.006);
+    }
+    return light;
+}
+
+// The scene at xy, without what is over it. It reads neither content nor a touch, so Kolahal can keep it as a
+// picture and work it out again only when something it shows changes.
+half4 scene(float2 xy) {
+    float under = ground(xy.y / resolution.y) * (1.0 - wallpaper);
+
+    // The scene's unit is a phone's width. On home it is smaller and higher, so the pot stands above the
+    // newest lines.
+    float unit = max(min(min(resolution.x, resolution.y), resolution.y * 0.5), 1.0) * mix(0.88, 1.0, wallpaper);
+    float2 q = xy / unit;
+    float2 size = resolution / unit;
+    float px = 1.5 / unit;
+
+    // The hour's light. side: -1 at six, 0 at noon, 1 at eighteen; it goes round midnight without a jump.
+    float hour = date.w / 3600.0;
+    float side = -sin(hour * 0.2617994);
+    float low = side * side;
+    float day = smoothstep(5.0, 7.5, hour) * (1.0 - smoothstep(18.5, 20.5, hour));
+    float evening = smoothstep(13.5, 18.0, hour) * day;
+    float morning = (1.0 - smoothstep(7.0, 11.5, hour)) * day;
+    float slant = side + 0.45 * (1.0 - day) * (1.0 - low);
+
+    // From the wall to the window: x from its middle, y up from the sill.
+    bool broad = size.x > 1.4;
+    float middle = size.x * (broad ? 0.62 : 0.5);
+    float sill = size.y * mix(0.755, 0.93, wallpaper) - 0.17 * (1.0 - low) * mix(0.5, 1.0, wallpaper);
+    float2 v;
+    v.y = (sill - q.y - 0.20 * slant * (q.x - middle)) / mix(0.92, 1.08, low);
+    v.x = q.x - middle - 0.24 * slant * (v.y - 0.70);
+
+    // On a wide screen a second window's light falls on the wall beside the first.
+    bool second = broad && v.x < -0.52;
+    float2 w = second ? float2(v.x + 1.04, v.y) : v;
+    float b = 0.018 + 0.036 * smoothstep(0.0, TOP, v.y);
+    float light = strip(w.x, HALF, b) * smoothstep(-b, b, w.y) * (1.0 - smoothstep(TOP - b, TOP + b, w.y));
+    if (light > 0.002) {
+        // The window's bars, then the plant.
+        light *= 1.0 - 0.85 * strip(w.x + 0.035, 0.013, b * 0.8);
+        light *= 1.0 - 0.85 * strip(w.y - TOP * 0.36, 0.013, b * 0.8);
+        light *= 1.0 - 0.85 * strip(w.y - TOP * 0.69, 0.013, b * 0.8);
+        light *= plant(v - float2(0.020, 0.0), px);
+        // Quieter behind the text, and in the second window.
+        light *= mix(1.0, 0.72, smoothstep(0.35, TOP, v.y)) * (second ? 0.72 : 1.0);
+    }
+    // What the patch throws back over the wall around it.
+    float2 g = (v - float2(0.0, 0.62)) / float2(0.62, 1.0);
+    float glow = exp(-1.6 * dot(g, g));
+
+    // Plaster: broad clouds and a fine tooth, seen best in the light.
+    float2 c = q * float2(2.2, 1.7) + 4.0;
+    float cloud = 0.5 * noise(c) + 0.25 * noise(c * 2.03 + 17.1) + 0.125 * noise(c * 4.12 + 51.8) + 0.06 * noise(c * 8.37 + 122.3) - 0.47;
+    float tooth = noise(q * float2(95.0, 70.0)) * 0.6 + noise(q * 41.0 + 9.0) * 0.4 - 0.5;
+
+    float3 white = float3(1.0);
+    float3 color;
+    if (dark > 0.5) {
+        // A dim wall that the light lifts a little, less over the log, so light text reads on it.
+        float3 tint = mix(white, float3(warn.rgb), 0.28);
+        tint = mix(tint, mix(white, float3(info.rgb), 0.80), morning);
+        tint = mix(tint, mix(float3(warn.rgb), float3(error.rgb), 0.28), evening * 0.85);
+        tint = mix(mix(mix(white, float3(link.rgb), 0.5), float3(info.rgb), 0.35), tint, day);
+        float power = mix(0.17, 0.23 + 0.05 * evening, day) * mix(0.78, 1.25, wallpaper);
+        float3 wall = mix(float3(bg.rgb), float3(surface.rgb), 0.35) * (0.90 + 0.10 * glow);
+        color = mix(wall, tint, power * light + 0.030 * glow);
+        color *= 1.0 + 0.10 * cloud + tooth * (0.02 + 0.05 * light);
+    } else {
+        // Paper, where the shade is what is drawn: deep enough to see, and paler over the log.
+        float3 shade = mix(float3(dim.rgb), float3(link.rgb), 0.18);
+        shade = mix(shade, float3(0.52, 0.40, 0.42), 0.40 * evening);
+        // A little more of its own hue, so the wall is not plain gray.
+        shade = clamp(mix(float3(dot(shade, float3(0.333))), shade, 1.7), 0.0, 1.0);
+        float deep = mix(0.36, 0.31, day) * mix(0.66, 1.0, wallpaper);
+        float3 wall = mix(float3(bg.rgb), shade, deep - 0.05 * glow);
+        float3 sun = mix(float3(bg.rgb), white, 0.60);
+        sun = mix(sun, float3(0.95, 0.985, 1.0), 0.8 * morning);
+        sun = mix(sun, float3(1.0, 0.905, 0.765), 0.85 * evening);
+        sun = mix(float3(0.90, 0.935, 0.975), sun, day);
+        color = mix(wall, sun, light * mix(0.80, 1.0, day));
+        color *= 1.0 + 0.035 * cloud + tooth * (0.008 + 0.012 * light);
+    }
+
+    color = mix(color, float3(bg.rgb), under);
+    // Dither, so the long gradients have no bands.
+    color += (hash2(xy) - 0.5) / 255.0;
+    color = clamp(color, 0.0, 1.0);
+    return half4(half3(color), 1.0);
+}
+
+half4 main(float2 xy) {
+    float4 seen = float4(content.eval(xy));
+    float down = xy.y / resolution.y;
+    if (down > 0.84 && wallpaper < 0.5 && fade >= 1.0) return half4(seen);
+
+    // Not over text: a pixel that differs from the background is text or a line. Faint text over the
+    // scene gets more of its own contrast, up to the full text's, as the page behind it is busier now.
+    float under = ground(down) * (1.0 - wallpaper);
+    float3 page = float3(bg.rgb) * seen.a;
+    float ink = length(seen.rgb - page);
+    float full = length(float3(fg.rgb) - float3(bg.rgb));
+    float gain = 1.0 + (clamp(full * 0.85 / max(ink, 0.001), 1.0, 2.1) - 1.0) * (1.0 - under);
+    // A picture keeps its own colors: only text gets more contrast.
+    if (gain > 1.0 && ink > 0.008) gain = mix(gain, 1.0, picture(seen.rgb, page, float3(fg.rgb) * seen.a, float3(dim.rgb) * seen.a));
+    float3 letters = clamp(page + (seen.rgb - page) * gain, 0.0, 1.0);
+    // Text and pictures are opaque, and Kolahal draws the page a step under opaque.
+    float amount = (1.0 - clamp(ink * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, seen.a));
+    if (amount <= 0.0) return half4(float4(letters, seen.a));
+
+    float3 color = float3(scene(xy).rgb);
+    return half4(float4(mix(letters, color, amount), mix(seen.a, 1.0, amount)));
+}

@@ -1,0 +1,384 @@
+// @name Stained glass
+// @description A tall window of colored glass in a quiet stone hall, and the light it lays on the floor. The light follows the hour, and at night the moon takes its place
+// @author Kolahal
+// @version 1.0
+// @license MIT
+// @requires 1.16.0
+// @tags scene, light
+// @suits dark good, light good, wallpaper poor
+// @param clear 0.0..1.0 = 0.85 Clear sky
+// @param fade 0.0..1.0 = 1.0 Fade toward the newest lines
+//
+// The hall is a plain box: a floor, a wall with the window on the right, a far wall and a left one. Each pixel
+// looks along a line into it and finds the face it meets. The patch of light has no drawing of its own: from a
+// place on the stone the shader looks back along the light to the window, and takes the color of the glass
+// there. So the patch turns and stretches as the sun crosses the sky. `clear` is the weather: under a
+// clouded sky the patch is a soft, faint wash. Over the log the floor gives way to the page lower down, as much as
+// `fade` says.
+//
+// The glass is made of the theme's own colors, and every pane is a little lighter or darker than the next.
+// It stands still: it has no `time`, so it is drawn again once a minute, for the date. A pixel costs two
+// or three noise calls, one look at the glass, and eight cheap steps through the beam in the air.
+
+uniform shader content;
+uniform float2 resolution;
+uniform float4 date;
+uniform float dark;
+uniform float wallpaper;
+uniform float clear;
+uniform float fade;
+layout(color) uniform half4 bg;
+layout(color) uniform half4 surface;
+layout(color) uniform half4 fg;
+layout(color) uniform half4 dim;
+layout(color) uniform half4 accent;
+layout(color) uniform half4 error;
+layout(color) uniform half4 warn;
+layout(color) uniform half4 good;
+layout(color) uniform half4 link;
+
+// The hall, in meters: the walls to the right and the left of the viewer, the far wall, the eye over the floor.
+const float RIGHT = 2.8;
+const float LEFT = 2.6;
+const float DEEP = 9.0;
+const float EYE = 2.7;
+// The viewer looks a little to the right, towards the window: the cosine and the sine of 34 degrees.
+const float2 TURN = float2(0.829, 0.559);
+const float LENS = 0.95;
+// The window: its middle along the wall, its sill over the floor, half its width.
+const float WINDOW = 3.0;
+const float SILL = 1.2;
+const float WIDE = 1.1;
+// Where its arch begins, in half widths over the sill.
+const float SPRING = 2.55;
+
+// A number from 0 to 1 that looks random for each p (Dave Hoskins' hash without sine).
+float hash2(float2 p) {
+    float3 q = fract(float3(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
+// Smooth noise, 0 to 1.
+float noise(float2 p) {
+    float2 at = floor(p);
+    float2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash2(at), hash2(at + float2(1.0, 0.0)), f.x),
+               mix(hash2(at + float2(0.0, 1.0)), hash2(at + float2(1.0, 1.0)), f.x), f.y);
+}
+
+// 0 below d = 0 and 1 above it, w soft to each side.
+float soft(float d, float w) {
+    return smoothstep(-w, w, d);
+}
+
+// A lead line where d is 0. A shadow softer than the line is wide is a fainter one.
+float lead(float d, float thick, float w) {
+    return (1.0 - smoothstep(thick, thick + 1.6 * w, abs(d))) * thick / (thick + 0.7 * w);
+}
+
+// A theme color as glass that light comes through. A dark theme's colors are pale ones for text, so they are made
+// deeper; a light theme's are dark ones, so they are made clear.
+float3 tinted(float3 c) {
+    if (dark > 0.5) return mix(c, c * c, 0.62);
+    return mix(float3(1.0), c / max(max(c.r, max(c.g, c.b)), 0.01), 0.58);
+}
+
+// How far g is from the edge of a pointed arch around x = 0 that begins at spring: below 0 inside.
+float arch(float2 g, float spring) {
+    float x = abs(g.x);
+    return max(g.y < spring ? x - 1.0 : length(float2(x + 1.0, g.y - spring)) - 2.0, -g.y);
+}
+
+// The window at g, in half widths from the middle of its sill, everything in it softened by w: the color of the
+// glass, and how much of the light gets past the lead.
+float4 glass(float2 g, float w) {
+    float edge = arch(g, SPRING);
+    if (edge > w) return float4(0.0);
+    float3 rose = tinted(float3(accent.rgb));
+    float3 gold = tinted(float3(warn.rgb));
+    float3 ruby = tinted(mix(float3(error.rgb), float3(accent.rgb), 0.25));
+    float3 pale = tinted(float3(link.rgb));
+    float3 deep = tinted(mix(float3(good.rgb), float3(link.rgb), 0.18));
+    // The quiet glass between the figures.
+    float3 calm = mix(deep, tinted(float3(dim.rgb)), mix(0.62, 0.42, dark));
+    // Each pane has its number, for its own shade.
+    float tier = g.y * 1.55 + 0.35;
+    float2 pane = float2(g.x < 0.0 ? 7.0 : 8.0, floor(tier) + 60.0);
+    float3 c = calm;
+    float k = max(lead(edge + 0.02, 0.032, w), lead((0.5 - abs(fract(tier) - 0.5)) / 1.55, 0.016, w));
+    k = max(k, lead(g.x, 0.016, w));
+
+    // The rosette: a gold heart and eight petals.
+    float2 r = g - float2(0.0, SPRING + 0.42);
+    float far = length(r);
+    if (far < 0.68 + 2.0 * w) {
+        float turn = atan(r.y, r.x + 0.00001);
+        float n = floor(turn / 0.785398 + 0.5);
+        float a = turn - n * 0.785398;
+        float petal = length((far * float2(cos(a), sin(a)) - float2(0.41, 0.0)) * float2(0.72, 1.0)) - 0.122;
+        float odd = mod(n, 2.0);
+        float3 flower = mix(mix(rose, gold, odd), mix(calm, pale, 0.30), soft(petal, w));
+        flower = mix(gold, flower, soft(far - 0.17, w));
+        c = mix(flower, c, soft(far - 0.68, w));
+        if (far < 0.68) pane = float2(petal < 0.0 ? 30.0 : 40.0, far < 0.17 ? 20.0 : mod(n + 8.0, 8.0));
+        float spoke = lead(far * sin(0.392699 - abs(a)), 0.014, w) * soft(petal, w) * soft(far - 0.17, w);
+        k = mix(max(spoke, max(lead(petal, 0.018, w), lead(far - 0.17, 0.02, w))), k, soft(far - 0.68, w));
+    }
+    k = max(k, lead(far - 0.68, 0.035, w));
+
+    // Two lancets under it: three round medallions each, in a border of small panes.
+    float2 e = float2(abs(g.x) - 0.47, g.y - 0.08) / 0.42;
+    float ew = w / 0.42;
+    float d = arch(e, 3.86);
+    if (d < ew) {
+        float across = g.x < 0.0 ? 10.0 : 20.0;
+        float row = floor(e.y / 1.5);
+        float2 m = float2(e.x, e.y - (row + 0.5) * 1.5);
+        float ring = length(m) - 0.53;
+        float gem = abs(m.x) + abs(m.y) - 0.27;
+        float inner = d + 0.24;
+        if (row > 2.5) {
+            // The point of the lancet has room for a small one only.
+            ring = length(m + float2(0.0, 0.36)) - 0.25;
+            gem = 1.0;
+        }
+        float quarter = (m.x > 0.0 ? 1.0 : 0.0) + (m.y > 0.0 ? 2.0 : 0.0);
+        // The colors change places from one medallion to the next.
+        float swap = mod(row + (g.x < 0.0 ? 0.0 : 1.0), 2.0);
+        float3 round1 = mix(mix(gold, ruby, swap), mix(ruby, gold, swap), soft(gem, ew));
+        float3 field = mix(mix(pale, calm, 0.25), deep, soft(m.x * 0.5 * sin(4.18879 * m.y), 0.05 + ew * 0.5));
+        float3 body = mix(round1, field, soft(ring, ew));
+        float step1 = e.y / 0.375;
+        body = mix(body, mix(deep, mix(rose, deep, 0.35), soft(sin(step1 * 3.14159), 0.1 + 2.0 * ew)), soft(inner, ew));
+        c = mix(body, c, soft(d, ew));
+        if (d < 0.0) pane = float2(across + (ring < 0.0 ? 5.0 : quarter), row * 3.0 + 1.0);
+        if (d < 0.0 && gem < 0.0) pane = float2(across + 9.0, row);
+        if (d < 0.0 && inner > 0.0) pane = float2(across + (m.x > 0.0 ? 50.0 : 51.0), floor(step1));
+        float bars = max(lead(min(min(abs(m.x), abs(m.y)), 0.75 - abs(m.y)), 0.03, ew) * soft(ring, ew) * (1.0 - soft(inner, ew)),
+                         lead((0.5 - abs(fract(step1) - 0.5)) * 0.375, 0.03, ew) * soft(inner, ew));
+        bars = max(bars, max(lead(ring, 0.05, ew), max(lead(gem, 0.035, ew), lead(inner, 0.035, ew))));
+        k = mix(bars, k, soft(d, ew));
+    }
+    k = max(k, lead(d * 0.42, 0.030, w));
+
+    // No two panes are cut from one sheet: some are thicker, some lean to the color beside theirs.
+    float shade = hash2(pane + 3.0);
+    float even = 1.0 - smoothstep(0.012, 0.070, w);
+    c = mix(c, mix(pale, rose, shade), 0.16 * even * (1.0 - shade));
+    c *= 1.0 + (shade - 0.6) * mix(0.22, 0.62, dark) * even;
+    return float4(c, (1.0 - soft(edge, w)) * (1.0 - 0.95 * k));
+}
+
+// The window's place g that light with this slope comes through on its way to p. The slope is how far the light
+// falls, and how far it goes down the hall, for each meter across it.
+float2 back(float3 p, float2 slope) {
+    float far = RIGHT - p.x;
+    return float2(p.z - far * slope.y - WINDOW, p.y + far * slope.x - SILL) / WIDE;
+}
+
+// The glow of the whole window at height g.y, without its drawing: for the air and for soft reflections.
+float3 blend(float2 g, float3 low, float3 high) {
+    return mix(low, high, smoothstep(1.4, 3.2, g.y));
+}
+
+// Lines between stones in rows, at p in meters: 1 on a line. w is how soft, along and across the rows.
+float joints(float2 p, float2 stone, float2 w) {
+    float2 s = p / stone;
+    float row = floor(s.y);
+    float2 f = fract(float2(s.x + 0.5 * mod(row, 2.0) + 0.13 * sin(row * 2.4), s.y));
+    float2 to = (0.5 - abs(f - 0.5)) * stone;
+    float2 thin = 0.012 / (0.012 + 0.6 * w);
+    float2 line = (1.0 - smoothstep(float2(0.006), 0.014 + 1.4 * w, to)) * thin;
+    return max(line.x, line.y);
+}
+
+// How much c, a pixel of what is drawn on the page, belongs to a picture rather than to text: 0 on the way
+// from the page to the text's color or the dim text's, 1 away from both.
+float picture(float3 c, float3 page, float3 ink, float3 faint) {
+    float3 o = c - page;
+    float3 a = ink - page;
+    float3 b = faint - page;
+    float off = min(length(o - a * clamp(dot(o, a) / max(dot(a, a), 0.0001), 0.0, 1.0)),
+                    length(o - b * clamp(dot(o, b) / max(dot(b, b), 0.0001), 0.0, 1.0)));
+    return smoothstep(0.015, 0.045, off);
+}
+
+// The scene at xy, without what is over it. It reads neither content nor a touch, so Kolahal can keep it as a
+// picture and work it out again only when something it shows changes.
+half4 scene(float2 xy) {
+    // The light. The sun goes from one end of the hall to the other; the moon follows when it has set.
+    float h = date.w / 3600.0;
+    bool day = h > 5.1 && h < 19.4;
+    float sun = smoothstep(5.1, 7.2, h) * (1.0 - smoothstep(17.6, 19.4, h));
+    float moon = day ? 0.0 : (h > 12.0 ? smoothstep(19.4, 20.1, h) : 1.0 - smoothstep(4.2, 5.1, h));
+    float way = clamp(day ? (h - 5.1) / 14.3 : (h > 12.0 ? h - 19.4 : h + 4.6) / 9.7, 0.0, 1.0);
+    float high = sin(3.14159 * way);
+    float2 slope = day ? float2(2.05 + 0.50 * high, mix(0.64, 0.06, way)) : float2(2.15 + 0.25 * high, mix(0.52, 0.32, way));
+    float3 rose = tinted(float3(accent.rgb));
+    float3 gold = tinted(float3(warn.rgb));
+    float3 pale = tinted(float3(link.rgb));
+    float3 cool = mix(float3(0.62, 0.74, 1.0), pale, 0.25);
+    float3 tint = day ? mix(float3(1.0), mix(float3(1.0, 0.78, 0.56), gold, 0.25), 0.85 * (1.0 - high)) : cool;
+    // How strong the light on the stone is, and how bright the glass itself. Some light always comes in.
+    float beam = sun * mix(0.16, 1.0, clear) + moon * mix(0.18, 0.46, clear);
+    float sky = 0.30 + sun * mix(0.40, 0.94, clear) + moon * mix(0.04, 0.17, clear);
+    // A light theme's stone is pale already: the light's own color only touches it.
+    if (dark < 0.5) tint = mix(float3(1.0), tint, 0.45);
+    float haze = (1.0 - clear) * (1.0 - clear) * 0.24;
+
+    // Measured by the screen's width on a phone. A wider screen shows more of the hall to both sides.
+    float unit = min(resolution.x, resolution.y / 2.05);
+    float2 q = float2((xy.x - 0.5 * resolution.x) / unit - 0.025, (xy.y - mix(0.395, 0.465, wallpaper) * resolution.y) / unit);
+    float3 look = float3(q.x * TURN.x + LENS * TURN.y, -q.y, LENS * TURN.x - q.x * TURN.y);
+
+    // Which face of the hall this line meets first, and where.
+    float toSide = look.x > 0.0 ? RIGHT / max(look.x, 0.0001) : LEFT / max(-look.x, 0.0001);
+    float toFloor = look.y < 0.0 ? EYE / max(-look.y, 0.0001) : 10000.0;
+    float toEnd = look.z > 0.0 ? DEEP / max(look.z, 0.0001) : 10000.0;
+    float far = min(toEnd, min(toSide, toFloor));
+    bool ground = toFloor <= far;
+    bool right = !ground && toSide <= far && look.x > 0.0;
+    bool left = !ground && toSide <= far && look.x <= 0.0;
+    float3 p = float3(0.0, EYE, 0.0) + look * far;
+    // One pixel there, in meters: across the line, and along the face where it runs away from the eye.
+    float px = far / unit;
+    float slant = px * (ground ? length(look) / max(-look.y, 0.05) : (right || left ? length(look) / max(abs(look.x), 0.05) : 1.0));
+
+    // The stone.
+    float2 on = ground ? p.xz : (right || left ? p.zy : p.xy);
+    float grain = 0.62 * noise(on * 1.6 + 9.0) + 0.38 * noise(on * 5.3 + 31.0) - 0.5;
+    float shade = ground ? mix(0.88, 0.92, dark) : (right ? 0.80 : (left ? 1.0 : 0.94));
+    shade *= 1.0 + grain * mix(0.07, 0.24, dark);
+    // The corners gather shadow, and the vault is lost in it.
+    float toWall = min(p.x + LEFT, RIGHT - p.x);
+    float corner = ground ? min(toWall, DEEP - p.z) : (right || left ? min(DEEP - p.z, p.y) : min(toWall, p.y));
+    shade *= 1.0 - mix(0.12, 0.38, dark) * exp(-max(corner, 0.0) * 1.8);
+    shade *= 1.0 - mix(0.06, 0.45, dark) * smoothstep(3.5, 10.0, p.y);
+    float gloss = 0.0;
+    if (ground) {
+        // Flagstones, each worn in its own way.
+        float2 size = float2(1.15, 0.85);
+        float row = floor(p.z / size.y);
+        float id = hash2(float2(floor(p.x / size.x + 0.5 * mod(row, 2.0) + 0.13 * sin(row * 2.4)) + 40.0, row + 3.0));
+        float joint = joints(on, size, float2(px, slant));
+        shade *= (1.0 + (id - 0.5) * mix(0.06, 0.16, dark)) * (1.0 - mix(0.16, 0.42, dark) * joint);
+        gloss = (0.55 + 0.45 * id) * (1.0 - 0.7 * joint);
+    } else {
+        shade *= 1.0 - mix(0.05, 0.13, dark) * joints(on, float2(1.05, 0.52), float2(slant, px));
+        // A low ledge of stone along the foot of the walls.
+        shade *= 1.0 + mix(0.03, 0.16, dark) * (1.0 - soft(p.y - 0.32, 0.01 + px)) - mix(0.10, 0.25, dark) * lead(p.y - 0.33, 0.012, px);
+        if (!right) {
+            // Blind arches: one in the far wall, a row of them along the left one.
+            float2 a = left ? float2(mod(p.z, 3.0) - 1.5, p.y - 0.33) : float2(p.x - 0.1, p.y - 0.33);
+            float niche = arch(a, 2.6);
+            float inside = 1.0 - soft(niche, 0.01 + slant);
+            shade *= 1.0 - inside * mix(0.08, 0.22, dark) * (1.0 + 0.8 * exp(niche * 5.0));
+            shade *= 1.0 + mix(0.02, 0.18, dark) * lead(niche - 0.07, 0.06, slant);
+        }
+    }
+
+    // What light gets to the stone here.
+    float4 lit = float4(0.0);
+    if (!right && beam > 0.001) {
+        float reach = RIGHT - p.x;
+        lit = glass(back(p, slope), 0.020 + 0.011 * reach + haze + (day ? 0.0 : 0.03));
+        lit.a *= beam * (1.0 + grain * 0.5) * (ground ? 0.80 + 0.25 * gloss : 0.75);
+        lit.rgb *= tint;
+    }
+
+    // The patch gives a little of its light to the stone around it, and so does the window to its wall.
+    float3 warmth = mix(rose, pale, 0.35) * tint;
+    float mid = (SILL + 1.9 * WIDE) / slope.x;
+    float3 away = p - float3(RIGHT - mid, 0.2, WINDOW + mid * slope.y);
+    float bounce = beam * exp(-dot(away, away) * 0.22) * 0.16;
+
+    float inWindow = 0.0;
+    float4 pane = float4(0.0);
+    if (right) {
+        float2 g = float2(p.z - WINDOW, p.y - SILL) / WIDE;
+        float edge = arch(g, SPRING);
+        float aa = 0.5 * (px + slant) / WIDE * 0.8;
+        inWindow = 1.0 - soft(edge, aa);
+        if (inWindow > 0.0) {
+            pane = glass(g, aa);
+            // Old glass is uneven, and the sky behind it is brighter higher up.
+            pane.rgb *= 0.80 + 0.26 * noise(g * float2(9.0, 5.0)) + 0.10 * g.y / 4.0;
+            pane.rgb *= day ? mix(float3(1.0), tint, 0.5) : mix(float3(1.0), cool, 0.6);
+        }
+        // The stone around it is cut back towards the glass: the side that faces the eye catches the sky.
+        float frame = (1.0 - soft(edge - 0.16, aa)) * (1.0 - inWindow);
+        float side = 0.5 + 0.5 * clamp(g.x * 1.2, -1.0, 1.0);
+        shade *= 1.0 + frame * mix(0.10, 0.75, dark) * (side - mix(0.55, 0.15, dark)) - mix(0.10, 0.3, dark) * lead(edge - 0.17, 0.014, aa);
+        bounce += sky * exp(-max(edge, 0.0) * 1.9) * (0.13 + 0.12 * frame);
+    }
+    // The worn floor holds a dim picture of the window.
+    if (ground && look.x > 0.0) {
+        float more = (RIGHT - p.x) / max(look.x, 0.001);
+        float2 g = float2(p.z + more * look.z - WINDOW, -look.y * more - SILL) / WIDE;
+        bounce += (1.0 - soft(arch(g, SPRING), 0.22)) * sky * 0.08 * gloss * exp(-0.2 * more);
+    }
+
+    // The beam in the air, in a few steps along the line. Each pixel begins at its own place, so no bands show.
+    float3 air = float3(0.0);
+    if (beam > 0.01) {
+        float stop = min(far, 7.5);
+        float stride = max(stop - 1.5, 0.0) / 8.0;
+        float start = 1.5 + stride * hash2(xy + 0.5);
+        for (int i = 0; i < 8; i++) {
+            float3 m = float3(0.0, EYE, 0.0) + look * (start + float(i) * stride);
+            float2 g = back(m, slope);
+            air += blend(g, mix(pale, rose, 0.25), mix(rose, gold, 0.4)) * (1.0 - soft(arch(g, SPRING), 0.26 + haze));
+        }
+        air *= stride * beam * tint;
+    }
+
+    float3 color;
+    if (dark > 0.5) {
+        float3 stone = mix(float3(bg.rgb), float3(surface.rgb), 0.62) * (0.92 + 0.22 * sun * clear);
+        stone = mix(stone, stone * mix(float3(1.0), cool, 0.5) * 1.12, moon);
+        color = stone * shade + lit.rgb * lit.a * 1.12 + warmth * bounce + air * 0.048;
+        color = mix(color, float3(bg.rgb) * 0.30 + pane.rgb * pane.a * sky * 1.08, inWindow);
+        // Over the log no glass and no light is too bright for the text on it.
+        if (wallpaper < 0.5) color /= 1.0 + 2.6 * max(dot(color, float3(0.30, 0.59, 0.11)) - 0.14, 0.0);
+    } else {
+        // A bright hall. Its shadows lean to the theme's dim color, and colored light is a wash over the stone.
+        float3 stone = mix(float3(bg.rgb), float3(1.0), 0.25);
+        float3 dusk = mix(float3(dim.rgb), float3(accent.rgb), 0.25);
+        color = mix(stone, dusk, clamp(1.0 - shade * mix(0.93, 1.0, sun * clear), 0.0, 1.0) * 0.72);
+        color = mix(color, color * float3(0.89, 0.90, 0.95), moon);
+        color = mix(color, color * warmth, clamp(bounce * 1.3, 0.0, 1.0));
+        color = mix(color, mix(float3(1.0), warmth, 0.12), clamp(dot(air, float3(0.333)) * 0.09, 0.0, 0.35));
+        color = mix(color, lit.rgb, clamp(lit.a * mix(0.95, 1.6, moon), 0.0, 1.0));
+        float3 cames = mix(dusk, float3(fg.rgb), 0.55);
+        color = mix(color, mix(cames, pane.rgb * mix(0.62, 1.03, clamp(sky, 0.0, 1.0)), pane.a), inWindow);
+        // Over the log what is dark goes pale, for the dark text on it.
+        if (wallpaper < 0.5) color = mix(color, float3(bg.rgb), 0.25 + 0.60 * clamp(1.0 - dot(color, float3(0.30, 0.59, 0.11)), 0.0, 1.0));
+    }
+    // Dither, so the long gradients have no bands.
+    color = clamp(color + (hash2(xy + 17.0) - 0.5) / 255.0, 0.0, 1.0);
+    return half4(half3(color), 1.0);
+}
+
+half4 main(float2 xy) {
+    float4 under = float4(content.eval(xy));
+    float y = xy.y / resolution.y;
+    // Over the log the floor runs out into the page, where the newest lines are, as much as fade says.
+    float shown = 1.0 - (1.0 - wallpaper) * clamp(fade, 0.0, 1.0) * smoothstep(0.62, 0.88, y);
+    if (shown <= 0.0) return half4(under);
+
+    // Not over text: a pixel that differs from the page is text or a line, and an opaque one is covered.
+    // Faint text over the scene gets more of its own contrast; a picture keeps its colors.
+    float3 page = float3(bg.rgb) * under.a;
+    float ink = length(under.rgb - page);
+    float full = length(float3(fg.rgb) - float3(bg.rgb));
+    float gain = 1.0 + (clamp(full * 0.85 / max(ink, 0.001), 1.0, 2.1) - 1.0) * shown * (1.0 - wallpaper);
+    if (gain > 1.0 && ink > 0.008) gain = mix(gain, 1.0, picture(under.rgb, page, float3(fg.rgb) * under.a, float3(dim.rgb) * under.a));
+    float3 letters = clamp(page + (under.rgb - page) * gain, 0.0, 1.0);
+    float amount = (1.0 - clamp(ink * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, under.a)) * shown;
+    if (amount <= 0.0) return half4(float4(letters, under.a));
+
+    float3 color = float3(scene(xy).rgb);
+    return half4(float4(mix(letters, color, amount), mix(under.a, 1.0, amount)));
+}

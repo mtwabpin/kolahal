@@ -1,0 +1,548 @@
+// @name Blossom
+// @description A branch of cherry blossom reaching in from the top, over far hills, with petals drifting down. It follows the hour
+// @author Kolahal
+// @version 1.0
+// @license MIT
+// @requires 1.16.0
+// @tags scene, nature, spring
+// @suits dark good, light good, wallpaper poor
+// @param fade 0.0..1.0 = 1.0 Fade toward the newest lines
+// @animated
+// @fps 20
+//
+// One branch of a cherry reaches in from the top right corner and runs down to the left across the upper third
+// of the screen, thinning to a fine tip. Three twigs leave it. Soft masses of blossom sit along it, more of them
+// toward the tips, with sky between them, and a few single flowers and buds at the ends. Under it is a calm sky
+// and two low, smooth hills, with the sun or the moon half hidden behind the far one. A few petals fall slowly,
+// tumbling. Nothing else moves.
+//
+// How it is drawn: the branch is placed by hand in a frame 390 wide and 844 high, pinned to the top right corner
+// and measured in screen heights. It shrinks only on a screen narrower than that frame; a wider screen shows
+// more sky and more of the hills. The branch's middle line is a smooth curve through a point every 30 across. A
+// mass of blossom is a few circles joined with soft seams, paler on the side of the light and deeper away from
+// it, with a paler mass inside it. Every part is tested against a box or a circle around it first, so a pixel
+// below the branch draws only the sky, the hills and the petals. The petals are a grid that falls and drifts,
+// one petal at most to a cell. Over the log the scene gives way to the page lower down, where the newest lines are,
+// as much as `fade` says.
+
+uniform shader content;
+uniform float2 resolution;
+uniform float time;
+uniform float4 date;
+uniform float dark;
+uniform float wallpaper;
+uniform float fade;
+layout(color) uniform half4 bg;
+layout(color) uniform half4 fg;
+layout(color) uniform half4 dim;
+
+// The light falls from the upper right, the side of the sun or the moon: the blossom is paler there.
+const float2 LIGHT = float2(0.6, -0.8);
+
+// A number from 0 to 1 that looks random for each n or p (Dave Hoskins' hashes without sine).
+float hash(float n) {
+    float p = fract(n * 0.1031);
+    p *= p + 33.33;
+    p *= p + p;
+    return fract(p);
+}
+
+float hash2(float2 p) {
+    float3 q = fract(float3(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
+// How much of morning, day, evening and night there is at hour h. For most of the day one of the four counts
+// alone, and it is returned at once.
+float4 hours(float h) {
+    if (h >= 10.7 && h <= 16.2) return float4(0.0, 1.0, 0.0, 0.0);
+    if (h >= 20.0 || h <= 5.0) return float4(0.0, 0.0, 0.0, 1.0);
+    if (h >= 6.3 && h <= 9.3) return float4(1.0, 0.0, 0.0, 0.0);
+    if (h >= 17.3 && h <= 18.9) return float4(0.0, 0.0, 1.0, 0.0);
+    float morning = smoothstep(5.0, 6.3, h) * (1.0 - smoothstep(9.3, 10.7, h));
+    float day = smoothstep(9.3, 10.7, h) * (1.0 - smoothstep(16.2, 17.3, h));
+    float evening = smoothstep(16.2, 17.3, h) * (1.0 - smoothstep(18.9, 20.0, h));
+    float4 w = float4(morning, day, evening, 0.0);
+    w.w = 1.0 - w.x - w.y - w.z;
+    return w;
+}
+
+// The hour's color, from those of morning, day, evening and night.
+float3 pick(float4 w, float3 a, float3 b, float3 c, float3 d) {
+    if (w.y >= 1.0) return b;
+    if (w.w >= 1.0) return d;
+    if (w.x >= 1.0) return a;
+    if (w.z >= 1.0) return c;
+    return a * w.x + b * w.y + c * w.z + d * w.w;
+}
+
+// The scene's colors, each for morning, day, evening and night. A light theme has dusty pinks under a soft sky by
+// day, warmer toward evening, and a pale, moonlit night. A dark theme is dusk-dark at every hour, with that hour's
+// colors in it, and muted mauve at night.
+float3 skyTop(float4 w) {
+    return dark > 0.5 ? pick(w, float3(0.090, 0.090, 0.170), float3(0.075, 0.098, 0.165), float3(0.098, 0.075, 0.160), float3(0.090, 0.086, 0.169)) : pick(w, float3(0.792, 0.808, 0.886), float3(0.765, 0.796, 0.863), float3(0.690, 0.675, 0.792), float3(0.722, 0.737, 0.843));
+}
+
+float3 skyLow(float4 w) {
+    return dark > 0.5 ? pick(w, float3(0.290, 0.225, 0.320), float3(0.200, 0.227, 0.329), float3(0.345, 0.205, 0.270), float3(0.227, 0.192, 0.337)) : pick(w, float3(0.965, 0.878, 0.835), float3(0.937, 0.863, 0.824), float3(0.965, 0.800, 0.690), float3(0.878, 0.863, 0.918));
+}
+
+// The glow around the sun or the moon, and how strong it is at its middle.
+float3 glowColor(float4 w) {
+    return dark > 0.5 ? pick(w, float3(0.620, 0.450, 0.480), float3(0.520, 0.500, 0.560), float3(0.700, 0.420, 0.360), float3(0.435, 0.373, 0.576)) : pick(w, float3(1.000, 0.855, 0.737), float3(0.965, 0.824, 0.690), float3(1.000, 0.761, 0.553), float3(0.800, 0.816, 0.925));
+}
+
+float glowPeak(float4 w) {
+    return dot(w, dark > 0.5 ? float4(0.45, 0.35, 0.50, 0.45) : float4(0.65, 0.60, 0.70, 0.50));
+}
+
+float3 discColor(float4 w) {
+    return dark > 0.5 ? pick(w, float3(0.920, 0.840, 0.780), float3(0.900, 0.870, 0.810), float3(0.940, 0.800, 0.660), float3(0.867, 0.839, 0.910)) : pick(w, float3(1.000, 0.945, 0.867), float3(0.984, 0.937, 0.847), float3(1.000, 0.890, 0.745), float3(0.965, 0.965, 0.988));
+}
+
+// What the hills pale into toward their feet.
+float3 hazeColor(float4 w) {
+    return dark > 0.5 ? pick(w, float3(0.205, 0.165, 0.260), float3(0.160, 0.180, 0.265), float3(0.215, 0.150, 0.225), float3(0.180, 0.157, 0.275)) : pick(w, float3(0.949, 0.890, 0.871), float3(0.918, 0.859, 0.839), float3(0.949, 0.820, 0.761), float3(0.882, 0.871, 0.929));
+}
+
+// The far hill at its crest: paler than the near one, as it is farther off.
+float3 farColor(float4 w) {
+    return dark > 0.5 ? pick(w, float3(0.225, 0.180, 0.285), float3(0.180, 0.200, 0.290), float3(0.240, 0.165, 0.250), float3(0.208, 0.184, 0.314)) : pick(w, float3(0.800, 0.729, 0.796), float3(0.796, 0.710, 0.765), float3(0.780, 0.643, 0.698), float3(0.741, 0.733, 0.843));
+}
+
+float3 nearColor(float4 w) {
+    return dark > 0.5 ? pick(w, float3(0.165, 0.135, 0.225), float3(0.125, 0.145, 0.220), float3(0.180, 0.120, 0.195), float3(0.157, 0.141, 0.247)) : pick(w, float3(0.663, 0.600, 0.690), float3(0.655, 0.588, 0.663), float3(0.620, 0.502, 0.580), float3(0.616, 0.604, 0.741));
+}
+
+// The bark in its shade. On a dark theme it stands a clear step above the sky, lit as by the moon.
+float3 barkColor(float4 w) {
+    return dark > 0.5 ? pick(w, float3(0.300, 0.235, 0.290), float3(0.300, 0.240, 0.270), float3(0.310, 0.220, 0.250), float3(0.250, 0.212, 0.300)) : pick(w, float3(0.451, 0.361, 0.400), float3(0.427, 0.333, 0.376), float3(0.400, 0.294, 0.333), float3(0.420, 0.380, 0.459));
+}
+
+// The blossom's palest tone, toward the light, and its deepest, away from it. They are close in value.
+float3 paleColor(float4 w) {
+    return dark > 0.5 ? pick(w, float3(0.680, 0.520, 0.620), float3(0.700, 0.540, 0.620), float3(0.720, 0.500, 0.540), float3(0.541, 0.459, 0.588)) : pick(w, float3(0.961, 0.863, 0.851), float3(0.949, 0.847, 0.839), float3(0.973, 0.835, 0.796), float3(0.910, 0.851, 0.902));
+}
+
+float3 deepColor(float4 w) {
+    return dark > 0.5 ? pick(w, float3(0.410, 0.290, 0.400), float3(0.420, 0.290, 0.380), float3(0.430, 0.270, 0.330), float3(0.345, 0.278, 0.373)) : pick(w, float3(0.816, 0.600, 0.678), float3(0.784, 0.561, 0.647), float3(0.800, 0.533, 0.580), float3(0.706, 0.596, 0.718));
+}
+
+// The page is this shader's where it is the background, and the theme's own lower down, where the log ends,
+// as much as fade says. As a live wallpaper, with no log over it, it is this shader's all the way down.
+float ground(float y) {
+    return clamp(fade, 0.0, 1.0) * (y < 0.64 ? 0.80 * clamp((y - 0.42) / 0.22, 0.0, 1.0) : 0.80 + 0.20 * clamp((y - 0.64) / 0.20, 0.0, 1.0));
+}
+
+// How much c, a pixel of what is drawn on the page, belongs to a picture rather than to text: 0 on the way
+// from the page to the text's color or the dim text's, 1 away from both.
+float picture(float3 c, float3 page, float3 ink, float3 faint) {
+    float3 o = c - page;
+    float3 a = ink - page;
+    float3 b = faint - page;
+    float off = min(length(o - a * clamp(dot(o, a) / max(dot(a, a), 0.0001), 0.0, 1.0)),
+                    length(o - b * clamp(dot(o, b) / max(dot(b, b), 0.0001), 0.0, 1.0)));
+    return smoothstep(0.015, 0.045, off);
+}
+
+// e laid over acc, which holds a color already multiplied by how much it covers.
+float4 over(float4 acc, float4 e) {
+    return float4(e.rgb * e.a + acc.rgb * (1.0 - e.a), e.a + acc.a * (1.0 - e.a));
+}
+
+// The two hills' crests, as a part of the height, at xr screen heights in from the right edge. Each is a few slow
+// waves of different lengths, so a wide screen shows no repeat. The far one dips where the sun or the moon sits.
+float farRidge(float xr) {
+    return 0.584 - 0.009 * cos(14.96 * (xr - 0.285)) - 0.004 * cos(35.0 * xr) - 0.002 * sin(71.0 * xr + 1.3);
+}
+
+float nearRidge(float xr) {
+    return 0.628 - 0.006 * cos(14.0 * (xr - 0.1325)) - 0.003 * cos(31.0 * xr + 2.0) - 0.0015 * sin(63.0 * xr + 0.4);
+}
+
+// How much of p a petal at c covers: size long, turned by spin, narrowed by turn as it tumbles and squashed
+// upright by squash. It points up from a narrow foot, rounded, with a small notch at its tip.
+float petal(float2 p, float2 c, float size, float spin, float turn, float squash, float px) {
+    float2 d = p - c;
+    d.y /= squash;
+    float cs = cos(spin);
+    float sn = sin(spin);
+    float2 l = float2(d.x * cs + d.y * sn, d.y * cs - d.x * sn) / size;
+    l.x /= turn;
+    float v = clamp(l.y, -0.5, 0.5);
+    float wide = v > 0.28 ? 0.30 * (0.5 - v) / 0.22
+        : (v > -0.08 ? mix(0.40, 0.30, (v + 0.08) / 0.36) : (v > -0.38 ? mix(0.30, 0.40, (v + 0.38) / 0.30) : mix(0.11, 0.30, (v + 0.5) / 0.12)));
+    float tip = max(-0.5, -0.4 - 0.909 * abs(l.x));
+    float edge = max(abs(l.x) - wide, max(tip - l.y, l.y - 0.5));
+    return clamp(0.5 - edge * size * sqrt(turn * squash) / px, 0.0, 1.0);
+}
+
+// A petal falling at p. The petals are a grid that falls slowly and drifts with the wind, one petal at most to a
+// cell, swinging from side to side well inside it, so a pixel looks at one cell only. They thin out above the
+// hills. Returns its tone (0 the deepest to 1 the palest) and how much of p it covers.
+float2 falling(float2 p, float px) {
+    float2 cell = float2(0.11, 0.12);
+    float2 moved = float2(0.55, 1.0) * 0.021 * time;
+    float2 at = floor((p - moved) / cell);
+    if (hash2(at + 51.1) >= 0.6) return float2(0.0);
+    float2 c = (at + 0.2 + 0.6 * float2(hash2(at + 52.3), hash2(at + 53.9))) * cell + moved;
+    float size = 0.0075 * (0.8 + 0.4 * hash2(at + 57.1));
+    // Over the log, where the page doesn't fade, they fall on over the haze below the hills.
+    float low = 0.70 + 0.45 * (1.0 - wallpaper) * (1.0 - clamp(fade, 0.0, 1.0));
+    if (abs(p.y - c.y) > size || c.y > low) return float2(0.0);
+    float ph = 6.2832 * hash2(at + 56.9);
+    c.x += 0.008 * (0.5 + 0.5 * hash2(at + 54.7)) * sin(time * (0.4 + 0.5 * hash2(at + 55.3)) + ph);
+    if (abs(p.x - c.x) > size) return float2(0.0);
+    // It tumbles, showing its face and then its back, and turns slowly.
+    float turn = cos(time * (1.0 + 1.4 * hash2(at + 58.3)) + ph * 2.0);
+    float spin = 6.2832 * hash2(at + 59.9) + time * (hash2(at + 60.7) - 0.5) * 1.2;
+    float cover = petal(p, c, size, spin, max(0.15, abs(turn)), 1.0, px);
+    return float2(turn >= 0.0 ? 0.65 : 0.4, 0.9 * cover * (1.0 - smoothstep(low - 0.10, low, c.y)));
+}
+
+// The rest is drawn in the branch's frame: 390 across and 844 down, x from the left of a phone's screen pinned
+// to the right edge, y from the top. q is a pixel there and pxd the size of a pixel.
+
+// The branch's middle line: how far down it is at x = 430 - 30 i, for i from 0 to 13.
+float knotY(float i) {
+    if (i < 0.5) return 43.0;
+    if (i < 1.5) return 52.0;
+    if (i < 2.5) return 62.0;
+    if (i < 3.5) return 75.7;
+    if (i < 4.5) return 91.7;
+    if (i < 5.5) return 107.6;
+    if (i < 6.5) return 120.6;
+    if (i < 7.5) return 128.0;
+    if (i < 8.5) return 133.8;
+    if (i < 9.5) return 144.0;
+    if (i < 10.5) return 158.9;
+    if (i < 11.5) return 178.3;
+    if (i < 12.5) return 202.0;
+    return 230.0;
+}
+
+// The branch at q, from the right edge to its tip at (40, 230): 9 wide where it comes in, 5 where it is halfway,
+// 1.5 at the tip. Its upper side, toward the light, is lit. Returns its color and how much of q it covers.
+float4 bough(float2 q, float pxd, float3 shade, float3 lit) {
+    float t = (430.0 - q.x) / 30.0;
+    float i = clamp(floor(t), 0.0, 12.0);
+    t = clamp(t - i, 0.0, 1.0);
+    float y1 = knotY(i);
+    float y2 = knotY(i + 1.0);
+    // The line bends a little between two points, never more than a few across: a pixel well above or below
+    // both misses it.
+    if (q.y < min(y1, y2) - 9.0 || q.y > max(y1, y2) + 9.0) return float4(0.0);
+    float y0 = knotY(i - 1.0);
+    float y3 = knotY(i + 2.0);
+    // A smooth curve through the four points around q (Catmull-Rom): its height at t and how fast it falls.
+    float b = y2 - y0;
+    float c = 2.0 * y0 - 5.0 * y1 + 4.0 * y2 - y3;
+    float d = 3.0 * y1 - y0 - 3.0 * y2 + y3;
+    float mid = y1 + 0.5 * t * (b + t * (c + t * d));
+    float slope = 0.5 * (b + t * (2.0 * c + 3.0 * t * d)) / 30.0;
+    float x = max(q.x, 40.0);
+    float hw = x >= 220.0 ? mix(2.5, 4.5, (x - 220.0) / 180.0) : mix(0.75, 2.5, (x - 40.0) / 180.0);
+    float side = (q.y - mid) / sqrt(1.0 + slope * slope);
+    // Past the tip it is round.
+    float dist = q.x < 40.0 ? length(q - float2(40.0, 230.0)) : abs(side);
+    float cover = clamp((hw - dist) / pxd + 0.5, 0.0, 1.0);
+    if (cover <= 0.0) return float4(0.0);
+    return float4(mix(shade, lit, 1.0 - smoothstep(-0.9, 0.2, side / hw)), cover);
+}
+
+// A twig from its root a to its tip b, bending through m, as wide as wa at the root and wb at the tip. It goes
+// steadily up or down, so its middle line is a curve across y. Its side toward the light, the right, is lit.
+// Returns its color and how much of q it covers.
+float4 twig(float2 q, float2 a, float2 m, float2 b, float wa, float wb, float pxd, float3 shade, float3 lit) {
+    float along = (q.y - a.y) / (b.y - a.y);
+    float u = clamp(along, 0.0, 1.0);
+    float yy = mix(a.y, b.y, u);
+    float l0 = (yy - m.y) * (yy - b.y) / ((a.y - m.y) * (a.y - b.y));
+    float l1 = (yy - a.y) * (yy - b.y) / ((m.y - a.y) * (m.y - b.y));
+    float l2 = (yy - a.y) * (yy - m.y) / ((b.y - a.y) * (b.y - m.y));
+    float x = a.x * l0 + m.x * l1 + b.x * l2;
+    float d0 = (2.0 * yy - m.y - b.y) / ((a.y - m.y) * (a.y - b.y));
+    float d1 = (2.0 * yy - a.y - b.y) / ((m.y - a.y) * (m.y - b.y));
+    float d2 = (2.0 * yy - a.y - m.y) / ((b.y - a.y) * (b.y - m.y));
+    float slope = a.x * d0 + m.x * d1 + b.x * d2;
+    float hw = 0.5 * mix(wa, wb, u);
+    float side = (q.x - x) / sqrt(1.0 + slope * slope);
+    // Beyond its ends it is round.
+    float dist = along == u ? abs(side) : length(q - float2(x, yy));
+    float cover = clamp((hw - dist) / pxd + 0.5, 0.0, 1.0);
+    if (cover <= 0.0) return float4(0.0);
+    return float4(mix(shade, lit, smoothstep(-0.2, 0.9, side / hw)), cover);
+}
+
+// How far d, from a mass's middle, is outside a mass of blossom about r across from its middle (less than 0 inside):
+// a middle circle and seven lobes around it, uneven in size and place, joined with soft seams that make its scallops.
+// seed makes each one's lobes its own. It reaches about r from its middle, never past 1.03 r. Farther in than enough
+// the exact distance makes no difference: a lobe only makes it smaller, so the rest is left out there.
+float lobes(float2 d, float r, float seed, float enough) {
+    float k = 0.05 * r;
+    float s = length(d - float2(0.0, 0.06 * r)) - 0.52 * r;
+    if (s < -enough) return s;
+    // Where the pixel lies around the middle, in turns. Only the lobes within a quarter turn of it can reach it.
+    float way = atan(d.y / 0.9, d.x) / 6.2832 - seed;
+    for (int j = 0; j < 7; j++) {
+        float fj = float(j);
+        if (abs(fract(fj / 7.0 - way + 0.5) - 0.5) > 0.25) continue;
+        float a = 6.2832 * (seed + fj / 7.0) + 0.6 * (hash(seed * 17.0 + fj) - 0.5);
+        float2 at = float2(cos(a), 0.9 * sin(a)) * r * (0.50 + 0.12 * hash(seed * 23.0 + fj + 3.0));
+        float e = length(d - at) - r * (0.30 + 0.10 * hash(seed * 29.0 + fj + 7.0));
+        // A smooth minimum: where two lobes meet, the seam between them is filled in a little.
+        float g = clamp(0.5 + 0.5 * (e - s) / k, 0.0, 1.0);
+        s = mix(e, s, g) - k * g * (1.0 - g);
+        if (s < -enough) return s;
+    }
+    return s;
+}
+
+// A mass of blossom around c, about r from its middle to its rim: paler along the light and deeper away from it, a little
+// deeper still at its rim on the shaded side, and a large one has a paler mass inside it, set toward the light.
+// Returns its color and how much of q it covers.
+float4 mass(float2 q, float2 c, float r, float seed, float pxd, float3 pale, float3 deep) {
+    float2 d = q - c;
+    if (dot(d, d) > (1.03 * r + pxd) * (1.03 * r + pxd)) return float4(0.0);
+    float edge = lobes(d, r, seed, max(0.16 * r, 0.5 * pxd));
+    float cover = clamp(0.5 - edge / pxd, 0.0, 1.0);
+    if (cover <= 0.0) return float4(0.0);
+    float along = dot(d, LIGHT) / r;
+    float3 color = mix(deep, pale, clamp(0.5 + 0.55 * along, 0.0, 1.0));
+    color = mix(color, deep, 0.25 * (1.0 - smoothstep(0.0, 0.16 * r, -edge)) * clamp(0.5 - along, 0.0, 1.0));
+    if (r > 18.0) {
+        float ri = 0.52 * r;
+        float2 e = d - LIGHT * 0.18 * r;
+        float inner = clamp(0.5 - lobes(e, ri, seed + 0.37, 0.5 * (pxd + 0.04 * r)) / (pxd + 0.04 * r), 0.0, 1.0);
+        if (inner > 0.0) color = mix(color, mix(mix(deep, pale, 0.5), pale, clamp(0.5 + 0.6 * dot(e, LIGHT) / ri, 0.0, 1.0)), inner);
+    }
+    return float4(color, cover);
+}
+
+// A single flower at c, five petals r long turned by spin, each an oval that widens toward its tip with a small
+// notch there, pink at its foot and pale at its tip, around a deep heart. Returns its color and how much of q it
+// covers.
+float4 flower(float2 q, float2 c, float r, float spin, float pxd, float3 petals, float3 heart) {
+    float2 d = q - c;
+    float rho = length(d);
+    if (rho > r + pxd) return float4(0.0);
+    float a = atan(d.y, d.x) - spin;
+    float phi = a - floor(a / 1.25664 + 0.5) * 1.25664;
+    float2 l = rho * float2(cos(phi), sin(phi));
+    float wide = r * (0.20 + 0.17 * clamp(l.x / r, 0.0, 1.0));
+    float e = (length(float2((l.x - 0.53 * r) / (0.45 * r), l.y / wide)) - 1.0) * min(0.45 * r, wide);
+    e = max(e, 0.11 * r - length(l - float2(r, 0.0)));
+    float core = clamp((0.2 * r - rho) / pxd + 0.5, 0.0, 1.0);
+    float cover = max(clamp(0.5 - e / pxd, 0.0, 1.0), core);
+    if (cover <= 0.0) return float4(0.0);
+    float3 color = mix(mix(heart, petals, 0.45), petals, smoothstep(0.15 * r, 0.65 * r, rho));
+    return float4(mix(color, heart, core), cover);
+}
+
+// A bud at c, an oval pointing along dir, on a short stalk from stem. Its side toward the light is paler.
+// Returns its color and how much of q it covers.
+float4 bud(float2 q, float2 c, float2 dir, float2 stem, float pxd, float3 deep, float3 pale, float3 bark) {
+    float2 d = q - c;
+    if (dot(d, d) > 144.0) return float4(0.0);
+    float2 l = float2(dot(d, dir), dir.x * d.y - dir.y * d.x);
+    float e = (length(float2(l.x / 4.4, l.y / 3.0)) - 1.0) * 3.0;
+    float cover = clamp(0.5 - e / pxd, 0.0, 1.0);
+    float2 s = q - stem;
+    float2 run = c - stem;
+    float stalk = clamp((0.45 - length(s - run * clamp(dot(s, run) / dot(run, run), 0.0, 1.0))) / pxd + 0.5, 0.0, 1.0);
+    if (max(cover, stalk) <= 0.0) return float4(0.0);
+    float3 color = mix(deep, mix(deep, pale, 0.55), clamp(0.5 + 0.5 * dot(d, LIGHT) / 3.0, 0.0, 1.0));
+    color = mix(mix(bark, deep, 0.4), color, cover);
+    return float4(color, max(cover, stalk));
+}
+
+// The branch with everything on it at q, already multiplied by how much it covers: the bark, then the masses of
+// blossom, then the single flowers and the buds.
+float4 branch(float2 q, float pxd, float4 w) {
+    float3 shade = barkColor(w);
+    float3 lit = mix(shade, discColor(w), mix(0.16, 0.24, dark));
+    float4 acc = float4(0.0);
+    if (q.x > 218.0 && q.x < 276.0 && q.y > 36.0 && q.y < 116.0) acc = over(acc, twig(q, float2(272.0, 112.0), float2(247.4, 79.0), float2(222.0, 40.0), 4.0, 1.4, pxd, shade, lit));
+    if (q.x > 124.0 && q.x < 154.0 && q.y > 144.0 && q.y < 236.0) acc = over(acc, twig(q, float2(150.0, 148.0), float2(143.5, 188.1), float2(128.0, 232.0), 3.0, 1.3, pxd, shade, lit));
+    if (q.x > 286.0 && q.x < 324.0 && q.y > 18.0 && q.y < 84.0) acc = over(acc, twig(q, float2(320.0, 80.0), float2(301.0, 47.0), float2(290.0, 22.0), 2.9, 1.1, pxd, shade, lit));
+    acc = over(acc, bough(q, pxd, shade, lit));
+
+    float3 pale = paleColor(w);
+    float3 deep = deepColor(w);
+    // Ten masses, placed by hand: the largest in the middle of the branch, smaller ones toward the tips, with sky
+    // between them.
+    acc = over(acc, mass(q, float2(205.0, 121.0), 43.0, 0.13, pxd, pale, deep));
+    acc = over(acc, mass(q, float2(152.0, 149.0), 28.0, 0.71, pxd, pale, deep));
+    acc = over(acc, mass(q, float2(95.0, 179.0), 23.0, 0.29, pxd, pale, deep));
+    acc = over(acc, mass(q, float2(56.0, 215.0), 14.0, 0.53, pxd, pale, deep));
+    acc = over(acc, mass(q, float2(231.0, 57.0), 27.0, 0.87, pxd, pale, deep));
+    acc = over(acc, mass(q, float2(134.0, 207.0), 19.0, 0.41, pxd, pale, deep));
+    acc = over(acc, mass(q, float2(126.0, 243.0), 12.0, 0.06, pxd, pale, deep));
+    acc = over(acc, mass(q, float2(290.0, 30.0), 20.0, 0.62, pxd, pale, deep));
+    acc = over(acc, mass(q, float2(263.0, 111.0), 21.0, 0.95, pxd, pale, deep));
+    acc = over(acc, mass(q, float2(178.0, 124.0), 16.0, 0.34, pxd, pale, deep));
+
+    // Seven single flowers, 16 to 20 across, a step paler than the masses so they read on them.
+    float3 petals = mix(pale, mix(float3(1.0), discColor(w), dark), mix(0.35, 0.12, dark));
+    acc = over(acc, flower(q, float2(40.0, 232.0), 9.0, 0.3, pxd, petals, deep));
+    acc = over(acc, flower(q, float2(76.0, 199.0), 8.5, 1.1, pxd, petals, deep));
+    acc = over(acc, flower(q, float2(116.0, 257.0), 8.5, 0.7, pxd, petals, deep));
+    acc = over(acc, flower(q, float2(226.0, 31.0), 10.0, -0.2, pxd, petals, deep));
+    acc = over(acc, flower(q, float2(285.0, 13.0), 8.5, 0.5, pxd, petals, deep));
+    acc = over(acc, flower(q, float2(171.0, 168.0), 9.0, 0.9, pxd, petals, deep));
+    acc = over(acc, flower(q, float2(250.0, 141.0), 8.0, 0.1, pxd, petals, deep));
+
+    // Four buds at the twigs' ends.
+    acc = over(acc, bud(q, float2(29.0, 243.0), float2(-0.6, 0.8), float2(37.0, 234.0), pxd, deep, pale, shade));
+    acc = over(acc, bud(q, float2(138.0, 266.0), float2(0.3, 0.954), float2(131.0, 251.0), pxd, deep, pale, shade));
+    acc = over(acc, bud(q, float2(299.0, 6.0), float2(0.447, -0.894), float2(293.0, 16.0), pxd, deep, pale, shade));
+    acc = over(acc, bud(q, float2(212.0, 21.0), float2(-0.6, -0.8), float2(219.0, 31.0), pxd, deep, pale, shade));
+    return acc;
+}
+
+half4 main(float2 xy) {
+    // The wallpaper shows less of the scene's height: down to where the page's words would begin.
+    float2 res = float2(resolution.x, resolution.y / mix(1.0, 0.86, wallpaper));
+    float4 here = float4(content.eval(xy));
+    float y = xy.y / res.y;
+    if (y > 0.84 && wallpaper < 0.5 && fade >= 1.0) return half4(here);
+
+    // Not over text: a pixel that differs from the background is text or a line. Faint text over the
+    // scene gets more of its own contrast, up to the full text's, as the page behind it is busier now.
+    float3 page = float3(bg.rgb) * here.a;
+    float ink = length(here.rgb - page);
+    float full = length(float3(fg.rgb) - float3(bg.rgb));
+    float gain = 1.0 + (clamp(full * 0.85 / max(ink, 0.001), 1.0, 2.1) - 1.0) * (1.0 - ground(y) * (1.0 - wallpaper));
+    // A picture keeps its own colors: only text, on the way from the page to its color, gets more
+    // contrast. Where the gain is 1, and on the bare page, there is nothing to check.
+    if (gain > 1.0 && ink > 0.008) gain = mix(gain, 1.0, picture(here.rgb, page, float3(fg.rgb) * here.a, float3(dim.rgb) * here.a));
+    float3 letters = clamp(page + (here.rgb - page) * gain, 0.0, 1.0);
+    // Text and pictures (icons, photos, emoji) are opaque, and Kolahal draws the page a step under
+    // opaque: a pixel at full alpha is covered, whatever its color, and the scene stays behind it.
+    float amount = (1.0 - clamp(ink * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, here.a));
+    if (amount <= 0.0) return half4(float4(letters, here.a));
+
+    float h = date.w / 3600.0;
+    float4 w = hours(h);
+
+    // The sky, the hills and the petals are measured in the scene's heights, x from the left edge. Low down the
+    // page is the theme's own: over the log from where its lines stand, and in the wallpaper below the hills.
+    float W = res.x / res.y;
+    float2 p = float2(xy.x / res.y, y);
+    float px = 1.0 / res.y;
+    float under = mix(ground(y), smoothstep(0.56, 0.72, y), wallpaper);
+    float3 color = float3(bg.rgb);
+    if (under < 1.0) {
+        // The branch, in its own frame, pinned to the top right corner and measured in screen heights. It shrinks
+        // only where the screen is narrower than the frame. A pixel outside its box has none of it, and neither has
+        // one in the box's lower right or upper left corner, which the branch leaves empty.
+        float fit = min(1.0, resolution.x / resolution.y / 0.462);
+        float pxd = 844.0 / (resolution.y * fit);
+        float2 q = float2(390.0 - (resolution.x - xy.x) * pxd, xy.y * pxd);
+        float4 onBranch = float4(0.0);
+        // How much of the pixel is the sun's or the moon's disc, with nothing in front of it.
+        float sunFace = 0.0;
+        if (q.y < 275.0 && q.x > 18.0 && (q.x < 182.0 || q.y < 180.0) && (q.x > 118.0 || q.y > 150.0)) onBranch = branch(q, pxd, w);
+
+        if (onBranch.a < 1.0) {
+            float3 hz = hazeColor(w);
+            float xr = W - p.x;
+            // The hills, the near one first: what it covers of the far one is not worked out.
+            float nearLine = 1.0;
+            float nearCover = 0.0;
+            if (y > 0.617 - px) {
+                nearLine = nearRidge(xr);
+                nearCover = clamp((y - nearLine) / px + 0.5, 0.0, 1.0);
+            }
+            float farLine = 1.0;
+            float farCover = 0.0;
+            if (nearCover < 1.0 && y > 0.569 - px) {
+                farLine = farRidge(xr);
+                farCover = clamp((y - farLine) / px + 0.5, 0.0, 1.0);
+            }
+
+            // The sun by day and the moon by night, large and half hidden behind the far hill, toward the right. It
+            // moves a little to the right over its hours, and sinks behind the hill as one gives way to the other.
+            bool moon = h < 5.5 || h > 19.5;
+            float arc = moon ? (h > 12.0 ? h - 19.5 : h + 4.5) / 10.0 : (h - 5.5) / 14.0;
+            float up = sin(3.1416 * clamp(arc, 0.0, 1.0));
+            float sink = 1.0 - smoothstep(0.0, 0.12, up);
+            float r = 0.045;
+            float sunX = W - mix(0.16, 0.07, arc);
+            float2 sunAt = float2(sunX, farRidge(W - sunX) - 0.004 + 1.2 * r * sink);
+            float2 off = p - sunAt;
+            float spread = length(float2(off.x / 1.35, off.y)) / 0.23;
+            float shine = glowPeak(w) * exp(-2.3 * spread) * (1.0 - smoothstep(0.6, 1.0, spread)) * (1.0 - 0.7 * sink);
+            float3 glow = glowColor(w);
+            float3 disc = discColor(w);
+
+            if (nearCover < 1.0 && farCover < 1.0) {
+                // The sky, from its top down to a warmer, paler band over the hills, and the glow.
+                color = mix(skyTop(w), skyLow(w), clamp(y / 0.473, 0.0, 1.0));
+                color = mix(color, glow, shine);
+                if (moon && dark > 0.5 && y < 0.42) {
+                    // Small stars, fewer near the moon and the horizon. A cell has one only if its number is 0.62 or more.
+                    float2 cellAt = p / (min(W, 1.0) * 0.052);
+                    float2 id = floor(cellAt);
+                    float n = hash2(id);
+                    if (n >= 0.62) {
+                        float2 star = fract(cellAt) - (0.2 + 0.6 * float2(hash2(id + 7.1), hash2(id + 3.7)));
+                        float spark = 1.0 - smoothstep(0.012, 0.036 + 0.02 * n, length(star));
+                        color += disc * spark * 0.45 * (1.0 - smoothstep(0.5, 1.0, y / 0.42)) * (1.0 - clamp(shine * 3.0, 0.0, 1.0));
+                    }
+                }
+                float face = clamp((r - length(off)) / px + 0.5, 0.0, 1.0);
+                if (face > 0.0) {
+                    float3 facing = disc;
+                    if (moon) {
+                        // Its darker seas, faint enough to notice only on a second look.
+                        float2 m = off / r;
+                        float patches = (1.0 - smoothstep(0.10, 0.62, length((m - float2(-0.26, -0.22)) * float2(0.8, 1.2)))) + (1.0 - smoothstep(0.06, 0.40, length((m - float2(0.12, 0.02)) * float2(1.3, 0.9))))
+                            + 0.7 * (1.0 - smoothstep(0.05, 0.40, length((m - float2(0.34, 0.40)) * float2(0.9, 1.4))));
+                        facing *= 1.0 - 0.04 * clamp(patches, 0.0, 1.0);
+                    }
+                    color = mix(color, facing, face * mix(1.0, moon ? 0.92 : 0.75, dark));
+                    sunFace = face * (1.0 - farCover) * (1.0 - nearCover) * (1.0 - onBranch.a);
+                }
+            }
+
+            // Each hill is its own tone at its crest and pales into the haze toward its foot. The far one takes some of
+            // the glow, and a thin line of light lies along its crest where the sun or the moon is behind it.
+            if (farCover > 0.0) {
+                float3 c = mix(farColor(w), hz, smoothstep(0.600, 0.665, y));
+                c = mix(c, glow, 0.3 * shine);
+                c = mix(c, disc, (1.0 - smoothstep(0.5, 2.5, (y - farLine) / px)) * 0.55 * smoothstep(0.12, 0.35, shine) * mix(1.0, 0.6, dark));
+                color = mix(color, c, farCover);
+            }
+            if (nearCover > 0.0) {
+                color = mix(color, mix(nearColor(w), hz, smoothstep(0.640, 0.720, y)), nearCover);
+                // Over the log, where the page doesn't fade, the haze deepens again toward the foot.
+                color = mix(color, farColor(w), 0.55 * (1.0 - wallpaper) * (1.0 - clamp(fade, 0.0, 1.0)) * smoothstep(0.70, 1.0, y));
+            }
+        }
+        color = onBranch.rgb + color * (1.0 - onBranch.a);
+
+        // A few petals falling in front of everything.
+        float2 f = falling(p, px);
+        if (f.y > 0.0) color = mix(color, mix(deepColor(w), paleColor(w), f.x), f.y);
+
+        // Over the log the scene stays something the theme's text reads on. In a dark theme what is brighter than
+        // that rises a third as fast, so the blossom is still bright, only not as bright; the disc of the sun or
+        // the moon keeps its own brightness. In a light theme what is dark, as the bark, goes toward the page.
+        if (wallpaper < 0.5) {
+            float lum = dot(color, float3(0.299, 0.587, 0.114));
+            if (dark > 0.5 && lum > 0.30) color *= mix((0.30 + (lum - 0.30) * 0.35) / lum, 1.0, sunFace);
+            if (dark < 0.5 && lum < 0.68) {
+                float want = 0.58 + 0.10 * exp(-(0.68 - lum) / 0.10);
+                float lumPage = dot(float3(bg.rgb), float3(0.299, 0.587, 0.114));
+                color = mix(color, float3(bg.rgb), clamp((want - lum) / max(lumPage - lum, 0.01), 0.0, 1.0));
+            }
+        }
+        color = mix(color, float3(bg.rgb), under);
+    }
+    // Dither, so the long gradients have no bands.
+    color += (hash2(xy) - 0.5) / 255.0;
+
+    return half4(float4(mix(letters, color, amount), mix(here.a, 1.0, amount)));
+}

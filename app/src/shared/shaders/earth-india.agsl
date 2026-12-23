@@ -1,0 +1,743 @@
+// @name Earth over India
+// @description India whole from space, from Sri Lanka to the snow of the Himalaya: city lights at night, monsoon cloud and green land by day
+// @author Kolahal
+// @version 1.0
+// @license MIT
+// @requires 1.12.0
+// @tags space, earth, india, battery
+// @suits dark good, light good, wallpaper poor
+// @param lights 0..100 = 80 City lights @follow battery
+// @param fade 0.0..1.0 = 1.0 Fade toward the newest lines
+// @animated
+// @fps 10
+//
+// The eye hangs over the Indian Ocean and looks north: the peninsula with its gulfs and capes, Sri Lanka, the great
+// plain, the Himalaya with the high plateau behind it, and the round edge with its thin line of air. The hour
+// (`date`) moves the edge of day as it really goes: noon over India at noon, night at midnight. `lights` is how
+// many of the lamps burn; the great cities go out last. A storm turns in the Bay of Bengal with lightning in it, and
+// a satellite crosses in five minutes.
+//
+// The coasts are Natural Earth's (public domain), thinned to what this view can show; noise adds the small bays.
+//
+// What it costs: a pixel over the sky stops early. On the ball, the coast is kept in runs with a box around each,
+// so a pixel measures only the edges near it. Sea skips the land and its lamps, and day skips the lamps.
+
+uniform shader content;
+uniform float2 resolution;
+uniform float time;
+uniform float4 date;
+uniform float dark;
+uniform float wallpaper;
+uniform float lights;
+uniform float fade;
+layout(color) uniform half4 bg;
+layout(color) uniform half4 fg;
+layout(color) uniform half4 accent;
+layout(color) uniform half4 warn;
+const float TAU = 6.2831853;
+const float DEG = 57.29578;
+
+// The place the eye hangs over and the one it looks at (longitude, latitude), how far it is from the middle of
+// the ball, its lens, how far down the picture it aims, how it tilts its head, and the latitude the sun stands over.
+const float2 EYE = float2(79.0, 5.0);
+const float2 LOOK = float2(80.0, 20.0);
+const float ALT = 2.0;
+const float LENS = 2.3;
+const float DROP = 0.45;
+const float ROLL = 0.10;
+const float SUN = 14.0;
+const float2 MOON = float2(70.0, 16.0);
+const float2 STORM = float2(88.6, 15.2);
+
+// A number from 0 to 1 that looks random for each p (Dave Hoskins' hash without sine)0.0
+float hash2(float2 p) {
+    float3 q = fract(float3(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
+// Smooth noise: its value, 0 to 1, and in y and z how steeply it rises along x and y. The slope comes at
+// the price of the value alone, and slopes are what light needs to show a mountain or a cloud.
+float3 noise3(float2 p) {
+    float2 i = floor(p);
+    float2 f = p - i;
+    float2 u = f * f * (3.0 - 2.0 * f);
+    float a = hash2(i);
+    float b = hash2(i + float2(1.0, 0.0)) - a;
+    float c = hash2(i + float2(0.0, 1.0)) - a;
+    float e = hash2(i + float2(1.0, 1.0)) - a - b - c;
+    return float3(a + b * u.x + c * u.y + e * u.x * u.y, 6.0 * f * (1.0 - f) * (float2(b, c) + e * u.yx));
+}
+
+float fall(float a, float b, float x) {
+    return 1.0 - smoothstep(a, b, x);
+}
+
+// The place at a longitude and latitude, in degrees, on a ball of radius 1.0
+float3 onBall(float2 a) {
+    a /= DEG;
+    return float3(cos(a.y) * sin(a.x), sin(a.y), cos(a.y) * cos(a.x));
+}
+
+float box(float2 q, float2 b) {
+    q = abs(q) - b;
+    return max(q.x, q.y);
+}
+
+// The coast is made of runs of up to 16 edges, each with the box around it. s holds the squared distance to the
+// nearest edge so far, and 1 or -1 for land or sea. True if the run must be measured edge by edge: the pixel is in
+// its box or near it. If not, it can only change land to sea by crossing the whole run once: ends.x and
+// ends.y are the latitudes where the run starts and stops.
+bool reach(float2 q, float k, float4 frame, float2 ends, inout float2 s) {
+    float2 o = max(max(frame.xy - q, q - frame.zw), 0.0) * float2(k, 1.0);
+    if (dot(o, o) < s.x) return true;
+    if (q.x < frame.x && (ends.x >= q.y) != (ends.y >= q.y)) s.y = -s.y;
+    return false;
+}
+
+// Four edges of a coast at once: four points, and the first one of the next four. k is how wide a degree of
+// longitude is against one of latitude.
+float2 edges(float2 q, float k, float2 s, float4 x, float4 y, float2 next) {
+    x = (x - q.x) * k;
+    y -= q.y;
+    float4 x1 = float4(x.yzw, (next.x - q.x) * k);
+    float4 y1 = float4(y.yzw, next.y - q.y);
+    float4 dx = x1 - x;
+    float4 dy = y1 - y;
+    float4 h = clamp(-(x * dx + y * dy) / max(dx * dx + dy * dy, 0.000001), 0.0, 1.0);
+    float4 rx = x + h * dx;
+    float4 ry = y + h * dy;
+    float4 r = rx * rx + ry * ry;
+    float4 crossed = abs(step(0.0, y) - step(0.0, y1)) * step(0.0, (x * dy - y * dx) * dy);
+    float odd = mod(dot(crossed, float4(1.0)), 2.0);
+    return float2(min(s.x, min(min(r.x, r.y), min(r.z, r.w))), s.y * (1.0 - 2.0 * odd));
+}
+
+// The squared distances to four lines, each from (ax, ay) to (bx, by)0.0
+float4 lines(float2 q, float k, float4 ax, float4 ay, float4 bx, float4 by) {
+    float4 dx = (bx - ax) * k;
+    float4 dy = by - ay;
+    float4 x = (q.x - ax) * k;
+    float4 y = q.y - ay;
+    float4 h = clamp((x * dx + y * dy) / max(dx * dx + dy * dy, 0.000001), 0.0, 1.0);
+    x -= h * dx;
+    y -= h * dy;
+    return x * x + y * y;
+}
+
+float least(float4 a) {
+    return min(min(a.x, a.y), min(a.z, a.w));
+}
+
+// Mountains: ridges in ridges. The height, about 0 to 1, and its slopes. An octave goes before it is finer than a pixel.
+float3 ridges(float2 p, float px) {
+    float3 sum = float3(0.0);
+    float a = 0.50;
+    float f = 1.0;
+    float w = 1.0;
+    for (int i = 0; i < 4; i++) {
+        float v = a * w * fall(0.22, 0.60, px * f);
+        if (v > 0.004) {
+            float3 n = noise3(p * f + float(i) * 17.3);
+            float t = 2.0 * n.x - 1.0;
+            float r = 1.0 - abs(t);
+            // Half a sharp crest, half a plain slope: crests alone would close into rings, like craters. Steep
+            // ground gets less of the finer octaves, so valley floors and crests keep the detail.
+            sum += v * float3(0.45 * r * r + 0.55 * n.x, (1.35 - 1.8 * r * sign(t)) * n.yz);
+            w = 1.0 / (1.0 + 0.9 * dot(sum.yz, sum.yz));
+        }
+        a *= 0.62;
+        f *= 2.13;
+        p = float2(0.8 * p.x - 0.6 * p.y, 0.6 * p.x + 0.8 * p.y);
+        // The slopes are turned with the place, so the light stays where it is.
+        sum.yz = float2(0.8 * sum.y - 0.6 * sum.z, 0.6 * sum.y + 0.8 * sum.z);
+    }
+    // Four turns of 36.87 degrees, undone.
+    return float3(sum.x, -0.8432 * sum.y + 0.5376 * sum.z, -0.5376 * sum.y - 0.8432 * sum.z);
+}
+
+// How far it is to the shore, in degrees, up to 1.6: above 0 on land.
+float coast(float2 q, float k) {
+    float2 s = float2(2.56, -1.0);
+    if (reach(q, k, float4(18.13, 1.33, 133.71, 67.59), float2(59.32, 20.07), s)) {
+        if (reach(q, k, float4(18.13, 25.39, 133.71, 67.59), float2(59.32, 25.39), s)) {
+            s = edges(q, k, s, float4(18.13, 71.85, 69.19, 78.92), float4(59.32, 67.01, 66.58, 67.59), float2(133.71, 42.83));
+            s = edges(q, k, s, float4(133.71, 132.3, 131.94, 127.32), float4(42.83, 42.88, 43.3, 34.46), float2(125.36, 39.53));
+            s = edges(q, k, s, float4(125.36, 121.83, 118.98, 117.87), float4(39.53, 40.97, 39.18, 39.19), float2(122.52, 36.95));
+            s = edges(q, k, s, float4(122.52, 120.81, 119.17, 122.08), float4(36.95, 36.63, 34.85, 29.87), float2(119.62, 25.39));
+        }
+        if (reach(q, k, float4(105.62, 10.4, 119.62, 25.39), float2(25.39, 10.46), s)) {
+            s = edges(q, k, s, float4(119.62, 116.47, 114.65, 114.27), float4(25.39, 22.95, 22.76, 22.3), float2(113.52, 23.1));
+            s = edges(q, k, s, float4(113.52, 113.55, 110.41, 110.34), float4(23.1, 22.22, 21.34, 20.29), float2(109.93, 21.48));
+            s = edges(q, k, s, float4(109.93, 108.48, 106.68, 105.98), float4(21.48, 21.9, 21.0, 19.94), float2(105.62, 18.97));
+            s = edges(q, k, s, float4(105.62, 109.08, 108.99, 107.26), float4(18.97, 14.72, 11.34, 10.4), float2(106.61, 10.46));
+        }
+        if (reach(q, k, float4(99.17, 7.19, 106.61, 13.57), float2(10.46, 7.19), s)) {
+            s = edges(q, k, s, float4(106.61, 106.6, 106.14, 106.57), float4(10.46, 9.86, 10.22, 9.64), float2(105.83, 10.0));
+            s = edges(q, k, s, float4(105.83, 106.17, 104.77, 105.03), float4(10.0, 9.4, 8.6, 10.07), float2(103.59, 10.55));
+            s = edges(q, k, s, float4(103.59, 103.53, 103.15, 102.59), float4(10.55, 11.15, 10.91, 12.2), float2(100.9, 12.65));
+            s = edges(q, k, s, float4(100.9, 100.6, 100.02, 99.17), float4(12.65, 13.57, 13.35, 10.32), float2(100.42, 7.19));
+        }
+        if (reach(q, k, float4(95.39, 1.33, 104.25, 17.4), float2(7.19, 15.72), s)) {
+            s = edges(q, k, s, float4(100.42, 101.5, 103.2, 104.25), float4(7.19, 6.87, 5.26, 1.39), float2(103.98, 1.62));
+            s = edges(q, k, s, float4(103.98, 103.48, 101.3, 100.26), float4(1.62, 1.33, 2.89, 6.18), float2(99.6, 7.36));
+            s = edges(q, k, s, float4(99.6, 98.31, 98.88, 97.73), float4(7.36, 8.23, 11.72, 16.57), float2(96.85, 17.4));
+            s = edges(q, k, s, float4(96.85, 96.77, 96.19, 96.32), float4(17.4, 16.71, 16.77, 16.44), float2(95.39, 15.72));
+        }
+        if (reach(q, k, float4(93.25, 15.72, 95.39, 20.07), float2(15.72, 20.07), s)) {
+            s = edges(q, k, s, float4(95.39, 95.35, 95.18, 94.94), float4(15.72, 16.1, 15.83, 15.82), float2(94.89, 16.18));
+            s = edges(q, k, s, float4(94.89, 94.66, 94.7, 94.22), float4(16.18, 15.9, 16.51, 16.02), float2(94.59, 17.57));
+            s = edges(q, k, s, float4(94.59, 94.04, 93.93, 93.49), float4(17.57, 19.29, 18.9, 19.37), float2(93.82, 19.24));
+            s = edges(q, k, s, float4(93.82, 94.0, 93.61, 93.71), float4(19.24, 19.44, 19.78, 19.91), float2(93.25, 20.07));
+        }
+    }
+    if (reach(q, k, float4(72.88, 8.08, 93.25, 23.59), float2(20.07, 18.64), s)) {
+        if (reach(q, k, float4(90.16, 19.86, 93.25, 23.59), float2(20.07, 21.82), s)) {
+            s = edges(q, k, s, float4(93.25, 93.13, 93.07, 92.83), float4(20.07, 19.86, 20.38, 20.18), float2(92.74, 20.56));
+            s = edges(q, k, s, float4(92.74, 92.72, 92.31, 91.86), float4(20.56, 20.3, 20.79, 22.35), float2(91.48, 22.88));
+            s = edges(q, k, s, float4(91.48, 90.95, 90.6, 90.56), float4(22.88, 22.6, 23.59, 23.42), float2(90.27, 23.46));
+            s = edges(q, k, s, float4(90.27, 90.59, 90.44, 90.59), float4(23.46, 23.27, 22.75, 22.26), float2(90.16, 21.82));
+        }
+        if (reach(q, k, float4(87.94, 21.58, 90.21, 22.47), float2(21.82, 22.37), s)) {
+            s = edges(q, k, s, float4(90.16, 90.21, 89.95, 89.89), float4(21.82, 22.16, 22.02, 22.2), float2(89.99, 22.47));
+            s = edges(q, k, s, float4(89.99, 89.57, 89.48, 89.35), float4(22.47, 21.77, 22.28, 21.72), float2(89.05, 22.09));
+            s = edges(q, k, s, float4(89.05, 89.05, 88.86, 88.75), float4(22.09, 21.65, 21.74, 21.58), float2(88.64, 22.12));
+            s = edges(q, k, s, float4(88.64, 88.58, 88.06, 88.2), float4(22.12, 21.66, 21.69, 22.14), float2(87.94, 22.37));
+        }
+        if (reach(q, k, float4(80.98, 15.76, 88.16, 22.37), float2(22.37, 15.76), s)) {
+            s = edges(q, k, s, float4(87.94, 88.16, 87.95, 86.86), float4(22.37, 22.12, 21.83, 21.24), float2(86.98, 20.7));
+            s = edges(q, k, s, float4(86.98, 86.75, 86.22, 85.25), float4(20.7, 20.31, 19.9, 19.76), float2(85.18, 19.59));
+            s = edges(q, k, s, float4(85.18, 85.44, 84.77, 84.1), float4(19.59, 19.63, 19.13, 18.29), float2(82.36, 17.1));
+            s = edges(q, k, s, float4(82.36, 82.26, 81.76, 81.29), float4(17.1, 16.56, 16.33, 16.34), float2(80.98, 15.76));
+        }
+        if (reach(q, k, float4(78.42, 9.11, 80.98, 15.9), float2(15.76, 9.11), s)) {
+            s = edges(q, k, s, float4(80.98, 80.65, 80.29, 80.05), float4(15.76, 15.9, 15.71, 15.07), float2(80.31, 13.49));
+            s = edges(q, k, s, float4(80.31, 80.16, 80.06, 80.34), float4(13.49, 13.71, 13.61, 13.36), float2(79.69, 11.31));
+            s = edges(q, k, s, float4(79.69, 79.85, 79.84, 79.31), float4(11.31, 11.2, 10.32, 10.26), float2(78.94, 9.57));
+            s = edges(q, k, s, float4(78.94, 79.02, 79.41, 78.98), float4(9.57, 9.33, 9.19, 9.27), float2(78.42, 9.11));
+        }
+        if (reach(q, k, float4(72.88, 8.08, 78.42, 18.64), float2(9.11, 18.64), s)) {
+            s = edges(q, k, s, float4(78.42, 78.19, 78.06, 77.52), float4(9.11, 8.89, 8.38, 8.08), float2(77.07, 8.32));
+            s = edges(q, k, s, float4(77.07, 76.55, 76.32, 76.24), float4(8.32, 8.9, 9.45, 9.93), float2(76.46, 9.54));
+            s = edges(q, k, s, float4(76.46, 76.35, 75.72, 74.95), float4(9.54, 9.92, 11.36, 12.56), float2(74.38, 14.49));
+            s = edges(q, k, s, float4(74.38, 73.95, 73.83, 73.48), float4(14.49, 15.07, 15.66, 16.05), float2(72.88, 18.64));
+        }
+    }
+    if (reach(q, k, float4(32.57, -4.98, 73.11, 30.2), float2(18.64, -4.98), s)) {
+        if (reach(q, k, float4(72.52, 18.64, 73.11, 22.23), float2(18.64, 22.23), s)) {
+            s = edges(q, k, s, float4(72.88, 72.97, 72.8, 72.81), float4(18.64, 19.15, 19.08, 19.3), float2(72.99, 19.28));
+            s = edges(q, k, s, float4(72.99, 72.79, 72.67, 72.89), float4(19.28, 19.36, 19.83, 20.67), float2(72.62, 21.37));
+            s = edges(q, k, s, float4(72.62, 72.73, 72.61, 73.11), float4(21.37, 21.47, 21.46, 21.75), float2(72.54, 21.7));
+            s = edges(q, k, s, float4(72.54, 72.7, 72.52, 72.55), float4(21.7, 21.97, 21.98, 22.16), float2(72.81, 22.23));
+        }
+        if (reach(q, k, float4(68.17, 20.74, 72.81, 23.86), float2(22.23, 23.86), s)) {
+            s = edges(q, k, s, float4(72.81, 72.18, 72.27, 72.04), float4(22.23, 22.27, 22.09, 21.82), float2(72.25, 21.53));
+            s = edges(q, k, s, float4(72.25, 72.02, 70.72, 70.13), float4(21.53, 21.16, 20.74, 21.09), float2(68.97, 22.29));
+            s = edges(q, k, s, float4(68.97, 70.18, 70.49, 69.66), float4(22.29, 22.57, 23.09, 22.76), float2(68.82, 23.05));
+            s = edges(q, k, s, float4(68.82, 68.42, 68.78, 68.23), float4(23.05, 23.57, 23.85, 23.6), float2(68.17, 23.86));
+        }
+        if (reach(q, k, float4(47.72, 23.86, 68.17, 30.2), float2(23.86, 26.66), s)) {
+            s = edges(q, k, s, float4(68.17, 67.56, 67.17, 66.7), float4(23.86, 23.88, 24.76, 24.86), float2(66.7, 25.23));
+            s = edges(q, k, s, float4(66.7, 66.43, 64.66, 64.06), float4(25.23, 25.58, 25.18, 25.4), float2(62.66, 25.26));
+            s = edges(q, k, s, float4(62.66, 57.8, 56.36, 53.71), float4(25.26, 25.65, 27.2, 26.73), float2(51.28, 28.13));
+            s = edges(q, k, s, float4(51.28, 50.07, 47.98, 47.72), float4(28.13, 30.2, 30.01, 29.39), float2(50.15, 26.66));
+        }
+        if (reach(q, k, float4(39.28, 12.61, 59.8, 26.66), float2(26.66, 20.97), s)) {
+            s = edges(q, k, s, float4(50.15, 50.8, 51.54, 51.84), float4(26.66, 24.79, 25.9, 24.01), float2(54.4, 24.28));
+            s = edges(q, k, s, float4(54.4, 56.41, 56.91, 58.77), float4(24.28, 26.35, 24.15, 23.52), float2(59.8, 22.22));
+            s = edges(q, k, s, float4(59.8, 57.86, 57.81, 55.48), float4(22.22, 20.24, 19.02, 17.84), float2(55.06, 17.04));
+            s = edges(q, k, s, float4(55.06, 52.58, 51.6, 44.01), float4(17.04, 16.47, 15.34, 12.61), float2(39.28, 20.97));
+        }
+        if (reach(q, k, float4(32.57, -4.98, 51.38, 29.97), float2(20.97, -4.98), s)) {
+            s = edges(q, k, s, float4(39.28, 34.62, 34.97, 34.22), float4(20.97, 28.06, 29.56, 27.76), float2(32.57, 29.97));
+            s = edges(q, k, s, float4(32.57, 32.63, 35.7, 39.51), float4(29.97, 28.99, 22.95, 15.53), float2(43.08, 12.82));
+            s = edges(q, k, s, float4(43.08, 42.54, 44.94, 51.25), float4(12.82, 11.5, 10.44, 11.83), float2(51.38, 10.39));
+            s = edges(q, k, s, float4(51.38, 47.98, 43.72, 40.28), float4(10.39, 4.5, 0.86, -2.63), float2(39.12, -4.98));
+        }
+    }
+    if (reach(q, k, float4(13.07, -33.52, 40.84, 40.2), float2(-4.98, 40.2), s)) {
+        s = edges(q, k, s, float4(39.12, 39.3, 40.84, 39.84), float4(-4.98, -8.44, -14.79, -16.44), float2(37.51, -17.57));
+        s = edges(q, k, s, float4(37.51, 34.65, 35.49, 32.59), float4(-17.57, -19.7, -24.07, -26.0), float2(27.08, -33.52));
+        s = edges(q, k, s, float4(27.08, 13.07, 19.12, 22.19), float4(-33.52, -5.86, 30.27, 32.92), float2(25.23, 31.53));
+        s = edges(q, k, s, float4(25.23, 34.18, 36.18, 27.54), float4(31.53, 31.3, 36.81, 36.68), float2(26.48, 40.2));
+    }
+    if (reach(q, k, float4(18.13, 36.45, 41.7, 59.32), float2(40.2, 59.32), s)) {
+        s = edges(q, k, s, float4(26.48, 33.38, 41.7, 41.42), float4(40.2, 42.02, 41.71, 42.74), float2(36.63, 45.15));
+        s = edges(q, k, s, float4(36.63, 39.2, 28.13, 22.49), float4(45.15, 47.27, 43.4, 36.45), float2(21.12, 39.03));
+        s = edges(q, k, s, float4(21.12, 18.13, 18.13, 18.13), float4(39.03, 59.32, 59.32, 59.32), float2(18.13, 59.32));
+    }
+    if (reach(q, k, float4(108.92, -4.17, 119.26, 6.97), float2(6.61, 2.03), s)) {
+        s = edges(q, k, s, float4(116.79, 117.13, 117.5, 119.26), float4(6.61, 6.97, 5.88, 5.37), float2(117.06, 3.62));
+        s = edges(q, k, s, float4(117.06, 118.98, 117.91, 116.26), float4(3.62, 0.98, 1.1, -3.13), float2(114.69, -4.17));
+        s = edges(q, k, s, float4(114.69, 114.34, 113.71, 113.03), float4(-4.17, -3.24, -3.46, -2.93), float2(111.86, -3.55));
+        s = edges(q, k, s, float4(111.86, 111.69, 110.26, 108.92), float4(-3.55, -2.89, -2.97, 0.91), float2(109.63, 2.03));
+    }
+    if (reach(q, k, float4(109.63, 1.4, 116.79, 6.99), float2(2.03, 6.61), s)) {
+        s = edges(q, k, s, float4(109.63, 111.22, 111.51, 113.04), float4(2.03, 1.4, 2.74, 3.21), float2(114.01, 4.58));
+        s = edges(q, k, s, float4(114.01, 115.52, 116.78, 116.79), float4(4.58, 5.05, 6.99, 6.61), float2(116.79, 6.61));
+    }
+    if (reach(q, k, float4(96.62, -5.9, 106.04, 5.22), float2(5.22, -3.24), s)) {
+        s = edges(q, k, s, float4(96.62, 97.55, 100.52, 100.89), float4(5.22, 5.21, 2.19, 1.95), float2(101.05, 2.26));
+        s = edges(q, k, s, float4(101.05, 103.03, 102.55, 103.67), float4(2.26, 0.58, 0.22, 0.29), float2(103.44, -0.58));
+        s = edges(q, k, s, float4(103.44, 104.36, 104.65, 105.4), float4(-0.58, -1.04, -2.6, -2.38), float2(106.04, -3.11));
+        s = edges(q, k, s, float4(106.04, 105.75, 104.64, 104.6), float4(-3.11, -5.82, -5.52, -5.9), float2(101.65, -3.24));
+    }
+    s = edges(q, k, s, float4(101.65, 98.6, 95.58, 95.23), float4(-3.24, 1.86, 4.66, 5.56), float2(96.62, 5.22));
+    if (reach(q, k, float4(43.27, -25.57, 50.48, -12.08), float2(-12.54, -12.08), s)) {
+        s = edges(q, k, s, float4(49.58, 50.48, 50.21, 49.65), float4(-12.54, -15.39, -15.96, -15.57), float2(46.73, -25.15));
+        s = edges(q, k, s, float4(46.73, 45.21, 43.67, 43.27), float4(-25.15, -25.57, -24.3, -22.05), float2(44.4, -19.92));
+        s = edges(q, k, s, float4(44.4, 43.98, 44.48, 46.4), float4(-19.92, -17.39, -16.22, -15.92), float2(47.35, -14.77));
+        s = edges(q, k, s, float4(47.35, 47.96, 47.9, 48.8), float4(-14.77, -14.67, -13.73, -13.27), float2(49.21, -12.08));
+    }
+    s = edges(q, k, s, float4(49.21, 49.58, 49.58, 49.58), float4(-12.08, -12.54, -12.54, -12.54), float2(49.58, -12.54));
+    if (reach(q, k, float4(113.18, -34.34, 143.15, -11.96), float2(-12.08, -12.08), s)) {
+        s = edges(q, k, s, float4(143.15, 131.14, 123.21, 115.13), float4(-12.08, -31.5, -33.99, -34.34), float2(115.7, -31.69));
+        s = edges(q, k, s, float4(115.7, 113.18, 113.45, 114.22), float4(-31.69, -26.18, -25.6, -26.29), float2(113.96, -21.94));
+        s = edges(q, k, s, float4(113.96, 114.14, 120.88, 126.9), float4(-21.94, -22.48, -19.67, -13.74), float2(128.07, -15.33));
+        s = edges(q, k, s, float4(128.07, 129.63, 136.54, 138.25), float4(-15.33, -15.14, -11.96, -16.72), float2(143.15, -12.08));
+    }
+    if (reach(q, k, float4(118.78, -5.69, 124.99, 1.7), float2(0.83, 0.83), s)) {
+        s = edges(q, k, s, float4(124.7, 123.75, 120.19, 120.67), float4(0.83, 0.31, 0.27, -1.37), float2(123.17, -0.57));
+        s = edges(q, k, s, float4(123.17, 123.4, 121.36, 122.87), float4(-0.57, -0.96, -1.88, -4.39), float2(121.65, -4.79));
+        s = edges(q, k, s, float4(121.65, 120.77, 119.72, 118.78), float4(-4.79, -2.64, -5.69, -2.72), float2(120.27, 0.97));
+        s = edges(q, k, s, float4(120.27, 121.08, 123.85, 124.99), float4(0.97, 1.33, 0.84, 1.7), float2(124.7, 0.83));
+    }
+    if (reach(q, k, float4(79.71, 5.98, 81.87, 9.81), float2(9.81, 9.81), s)) {
+        s = edges(q, k, s, float4(80.08, 80.71, 81.37, 81.87), float4(9.81, 9.37, 8.43, 7.29), float2(81.64, 6.43));
+        s = edges(q, k, s, float4(81.64, 80.72, 80.1, 79.86), float4(6.43, 5.98, 6.15, 6.83), float2(79.71, 8.18));
+        s = edges(q, k, s, float4(79.71, 79.75, 79.78, 80.09), float4(8.18, 8.29, 8.02, 9.58), float2(80.43, 9.48));
+        s = edges(q, k, s, float4(80.43, 79.98, 80.08, 80.08), float4(9.48, 9.7, 9.81, 9.81), float2(80.08, 9.81));
+    }
+    if (reach(q, k, float4(46.71, 36.85, 54.7, 46.89), float2(46.88, 46.88), s)) {
+        s = edges(q, k, s, float4(50.58, 46.71, 47.73, 50.37), float4(46.88, 44.5, 42.68, 40.28), float2(49.17, 37.6));
+        s = edges(q, k, s, float4(49.17, 54.02, 52.73, 54.7), float4(37.6, 36.85, 40.4, 41.07), float2(53.75, 42.13));
+        s = edges(q, k, s, float4(53.75, 52.85, 52.6, 50.25), float4(42.13, 41.2, 42.76, 44.41), float2(53.03, 46.89));
+        s = edges(q, k, s, float4(53.03, 50.58, 50.58, 50.58), float4(46.89, 46.88, 46.88, 46.88), float2(50.58, 46.88));
+    }
+    if (reach(q, k, float4(105.26, -8.77, 114.58, -5.91), float2(-6.12, -6.12), s)) {
+        s = edges(q, k, s, float4(107.47, 108.78, 110.43, 110.83), float4(-6.12, -6.81, -6.95, -6.42), float2(112.54, -6.93));
+        s = edges(q, k, s, float4(112.54, 113.01, 114.41, 114.58), float4(-6.93, -7.66, -7.79, -8.77), float2(107.92, -7.72));
+        s = edges(q, k, s, float4(107.92, 105.26, 106.08, 107.47), float4(-7.72, -6.84, -5.91, -6.12), float2(107.47, -6.12));
+    }
+    if (reach(q, k, float4(121.9, 5.6, 126.09, 9.76), float2(9.26, 9.26), s)) {
+        s = edges(q, k, s, float4(126.09, 125.35, 123.61, 121.9), float4(9.26, 5.6, 7.83, 7.08), float2(123.43, 8.7));
+        s = edges(q, k, s, float4(123.43, 123.8, 125.5, 125.47), float4(8.7, 8.05, 9.01, 9.76), float2(126.09, 9.26));
+    }
+    if (reach(q, k, float4(120.08, 12.57, 124.06, 18.56), float2(18.56, 18.56), s)) {
+        s = edges(q, k, s, float4(121.25, 122.52, 121.77, 123.82), float4(18.56, 17.12, 14.17, 13.84), float2(124.06, 12.57));
+        s = edges(q, k, s, float4(124.06, 120.08, 121.25, 121.25), float4(12.57, 14.85, 18.56, 18.56), float2(121.25, 18.56));
+    }
+    if (reach(q, k, float4(108.67, 18.22, 110.94, 19.95), float2(19.95, 19.95), s)) {
+        s = edges(q, k, s, float4(110.94, 110.45, 109.52, 108.67), float4(19.95, 18.75, 18.22, 19.3), float2(109.31, 19.9));
+        s = edges(q, k, s, float4(109.31, 110.94, 110.94, 110.94), float4(19.9, 19.95, 19.95, 19.95), float2(110.94, 19.95));
+    }
+    if (reach(q, k, float4(92.53, 11.51, 93.06, 13.55), float2(11.51, 11.51), s)) {
+        s = edges(q, k, s, float4(92.7, 92.53, 92.79, 92.86), float4(11.51, 11.87, 12.23, 13.36), float2(93.06, 13.55));
+        s = edges(q, k, s, float4(93.06, 92.7, 92.7, 92.7), float4(13.55, 11.51, 11.51, 11.51), float2(92.7, 11.51));
+    }
+    s = edges(q, k, s, float4(106.08, 106.67, 105.13, 105.59), float4(-1.74, -3.07, -2.04, -1.53), float2(106.08, -1.74));
+    s = edges(q, k, s, float4(34.81, 32.76, 31.72, 33.27), float4(-0.28, -2.98, -0.79, 0.46), float2(34.81, -0.28));
+    s = edges(q, k, s, float4(79.02, 74.1, 74.1, 73.44), float4(46.77, 45.54, 44.99, 45.61), float2(79.02, 46.77));
+    s = edges(q, k, s, float4(120.95, 120.84, 121.52, 120.95), float4(22.5, 21.93, 25.28, 22.5), float2(120.95, 22.5));
+    return s.y * sqrt(s.x);
+}
+// Lamps, one to a cell, n cells to a degree. A lamp stands where the place is crowded, and burns if `on` says
+// so. Where a cell is smaller than a pixel only its average is left.
+float lamps(float2 q, float k, float n, float px, float crowd, float on, float seed) {
+    float u = px * n;
+    float gone = smoothstep(0.35, 0.9, u);
+    if (gone >= 1.0) return crowd * on * 0.10;
+    float2 g = float2(0.83 * q.x * k + 0.56 * q.y, 0.83 * q.y - 0.56 * q.x * k) * n;
+    float2 i = floor(g);
+    float h = hash2(i + seed);
+    float one = 0.0;
+    if (h < crowd) {
+        float w = hash2(i + seed + 61.0);
+        if (fract(w * 91.7) < on) {
+            float r = length(g - i - 0.12 - 0.76 * float2(w, fract(w * 37.3)));
+            float s = max(0.13, 0.75 * u);
+            one = exp(-r * r / (s * s)) * min(1.0, 0.21 / s) * (0.45 + 0.9 * fract(w * 7.9));
+        }
+    }
+    return mix(one, crowd * on * 0.10, gone);
+}
+
+// Four great towns: a core and a halo with rays. z is how big; the smaller ones go out first.
+float towns(float2 q, float k, float px, float ray, float on, float4 x, float4 y, float4 z) {
+    x = (x - q.x) * k;
+    y -= q.y;
+    float4 l = x * x + y * y;
+    float4 g = 1.5 * exp(-l / (0.036 * z * z + 0.4 * px * px)) + 0.70 * ray * exp(-sqrt(l) / (0.25 * z));
+    return dot(z * g * max(1.0 - 0.6 * l, 0.0), step((1.0 - z) * 0.95, float4(on)));
+}
+
+// The foot of the Himalaya is an arc: its latitude at a longitude, then level toward the west.
+float foot(float lon) {
+    float a = clamp(lon - 89.0, -15.6, 11.0);
+    return 26.95 + 0.0305 * a * a;
+}
+
+// Where the other mountains stand: 1 on a high range.
+float ranges(float2 q, float k) {
+    float s = 0.0;
+    float4 a;
+    a = lines(q, k, float4(73.5, 73.5, 76.0, 81.0), float4(36.3, 36.3, 37.6, 35.8), float4(78.5, 68.0, 81.0, 91.0), float4(35.0, 34.7, 35.8, 36.0));
+    s += dot(float4(1.0, 0.9, 0.95, 0.9), exp(-a * float4(1.0, 1.56, 1.56, 1.56)));
+    a = lines(q, k, float4(91.0, 72.0, 70.0, 80.0), float4(36.0, 38.5, 42.0, 42.2), float4(100.0, 75.0, 80.0, 90.0), float4(34.5, 38.5, 42.2, 43.5));
+    s += dot(float4(0.85, 0.95, 0.95, 0.9), exp(-a * float4(1.0, 0.69, 1.0, 1.23)));
+    a = lines(q, k, float4(85.0, 70.0, 68.0, 46.0), float4(49.0, 33.5, 28.5, 36.0), float4(95.0, 68.0, 66.0, 54.0), float4(46.5, 28.5, 26.5, 29.0));
+    s += dot(float4(0.8, 0.45, 0.5, 0.75), exp(-a * float4(0.44, 2.78, 2.78, 0.51)));
+    a = lines(q, k, float4(49.0, 93.5, 94.0, 98.0), float4(37.0, 23.5, 24.5, 24.0), float4(56.0, 94.3, 97.0, 98.5), float4(37.0, 18.0, 28.0, 18.0));
+    s += dot(float4(0.8, 0.55, 0.6, 0.5), exp(-a * float4(2.04, 2.78, 2.04, 0.69)));
+    a = lines(q, k, float4(98.0, 73.6, 74.4, 83.5), float4(31.0, 20.5, 15.0, 19.0), float4(101.0, 74.4, 77.1, 79.0), float4(26.0, 15.0, 8.9, 14.0));
+    s += dot(float4(0.85, 0.55, 0.65, 0.35), exp(-a * float4(0.39, 11.11, 11.11, 2.78)));
+    a = lines(q, k, float4(74.0, 72.8, 80.7, 91.0), float4(21.7, 24.5, 6.9, 25.4), float4(80.0, 76.0, 80.75, 93.0), float4(22.3, 27.5, 7.2, 25.6));
+    s += dot(float4(0.35, 0.4, 0.6, 0.5), exp(-a * float4(4.0, 6.25, 6.25, 11.11)));
+    return s;
+}
+
+float4 terrain(float2 q, float k, float px, float d, float2 lean, float3 j) {
+    float3 n = noise3(q * 0.33 + 12.3);
+    float3 m = noise3(q * float2(0.9, 1.1) + 9.0 + 0.7 * n.yz);
+    float2 p = q + 0.45 * (m.yz - 0.2);
+    float mass = clamp(ranges(p, k), 0.0, 1.0);
+    // How far north of the foot, in degrees across the arc. The range climbs from wooded hills to the snow in a degree
+    // and a half, and falls behind to the high plateau.
+    float a = clamp(q.x - 89.0, -15.6, 11.0);
+    float level = q.y - foot(q.x);
+    float up = level / sqrt(1.0 + 0.0037 * a * a) + 0.55 * (m.x - 0.5);
+    float along = smoothstep(72.0, 75.0, q.x) * fall(95.0, 99.0, q.x);
+    float wall = smoothstep(-0.1, 1.5, up) * (1.0 - 0.52 * smoothstep(2.2, 4.8, up + 1.6 * (n.x - 0.5))) * along;
+    float plateau = smoothstep(1.2, 2.6, up) * smoothstep(76.0, 80.0, q.x) * fall(98.0, 103.0, q.x) * fall(35.0, 37.0, q.y);
+    wall *= max(plateau, fall(3.0, 5.0, up));
+    mass = max(mass, wall);
+    // The ridges run down from the crest, with valleys between them.
+    float3 r = ridges(float2(q.x * 0.88, 0.74 * level) * 2.0 + 0.45 * m.yz + 0.10 * j.yz, 2.0 * px);
+
+    // Wet: the west coast under its hills, the east, Sri Lanka, Burma and what lies beyond.
+    float moist = smoothstep(78.0, 88.0, q.x + 5.0 * (n.x - 0.5)) * fall(27.0, 30.0, q.y);
+    moist = max(moist, exp(-max(d, 0.0) * 0.8) * fall(18.0, 22.0, q.y) * fall(76.0, 78.5, q.x));
+    moist = max(moist, max(fall(9.5, 11.5, q.y), 0.8 * fall(0.4, 1.3, abs(up - 0.35)) * along));
+    moist = max(moist, max(smoothstep(97.0, 101.0, q.x) * fall(33.0, 38.0, q.y), 0.8 * smoothstep(49.0, 55.0, q.y)));
+    moist = clamp(moist + 0.7 * (m.x - 0.5), 0.0, 1.0);
+    float2 e = (p - float2(71.4, 26.9)) / float2(2.9, 2.3);
+    float dry = exp(-dot(e, e)) + 0.9 * fall(66.0, 70.0, p.x) * smoothstep(12.0, 16.0, q.y) * fall(43.0, 50.0, q.y);
+    e = (p - float2(82.8, 39.1)) / float2(5.6, 1.9);
+    float basin = exp(-dot(e, e) * dot(e, e));
+    dry = clamp(dry + 0.75 * smoothstep(35.0, 38.0, q.y) * fall(43.0, 49.0, q.y) + basin, 0.0, 1.0);
+
+    float3 c = mix(float3(0.50, 0.44, 0.28), float3(0.40, 0.42, 0.24), smoothstep(0.35, 0.65, 0.5 * m.x + 0.5 * j.x));
+    // The plain: fields, a little greener and paler than the south.
+    c = mix(c, float3(0.45, 0.48, 0.27), smoothstep(22.5, 25.0, q.y) * fall(-0.2, 0.3, up));
+    c = mix(c, mix(float3(0.25, 0.34, 0.18), float3(0.17, 0.27, 0.14), m.x), 0.9 * moist);
+    float2 w = float2(0.80 * q.x * k + 0.60 * q.y, 0.80 * q.y - 0.60 * q.x * k);
+    float streak = noise3(w * float2(0.5, 2.6) + 0.8 * n.yz + 31.0).x - 0.5;
+    c = mix(c, mix(float3(0.70, 0.58, 0.42), float3(0.83, 0.69, 0.47), clamp(basin + smoothstep(0.4, 0.7, m.x), 0.0, 1.0)) * (1.0 + 0.32 * streak), 0.92 * dry);
+    c = mix(c, float3(0.60, 0.50, 0.38) * (0.92 + 0.35 * streak), max(plateau, 0.55 * smoothstep(1.2, 2.2, up) * along) * (1.0 - basin));
+    c = mix(c, float3(0.42, 0.36, 0.29), 0.55 * smoothstep(0.30, 0.85, mass) * (1.0 - 0.7 * moist));
+    // Snow lies high: on the crests first, and it runs down along the ridges.
+    float cold = mass * (0.27 + 1.22 * r.x) + 0.07 * smoothstep(0.7, 1.5, up) * along * fall(2.0, 3.2, up);
+    float snow = smoothstep(0.60, 0.92, cold - 0.4 * fall(22.0, 30.0, q.y));
+    c = mix(c, float3(0.89, 0.91, 0.95), snow);
+    float slope = dot(r.yz, lean) * (0.05 + 0.80 * mass);
+    return float4(c, clamp(1.0 - slope + 0.25 * (j.x - 0.5), 0.44, 1.5));
+}
+
+// Where the lamps are: the great plain, the coasts, the south, hardly any in the desert and the mountains.
+float burning(float2 q, float k, float px, float d, float on, float3 j) {
+    float clump = smoothstep(0.36, 0.74, noise3(q * 0.9 + 5.0).x * 0.55 + j.x * 0.45);
+    float up = q.y - foot(q.x);
+    float inner = smoothstep(-0.3, 0.6, up) * fall(40.0, 48.0, q.y) * step(68.0, q.x);
+    float plain = 0.0;
+    if (q.y > 19.0 && q.y < 36.0) {
+        float4 a = lines(q, 0.9, float4(72.4, 75.2, 77.3, 80.3), float4(30.8, 31.2, 28.7, 26.6), float4(75.2, 77.3, 80.3, 83.0), float4(31.2, 28.7, 26.6, 25.6));
+        float4 b = lines(q, 0.9, float4(83.0, 85.6, 88.2, 89.6), float4(25.6, 25.5, 24.2, 23.6), float4(85.6, 88.2, 88.5, 90.8), float4(25.5, 24.2, 22.7, 23.6));
+        plain = exp(-min(least(a), least(b)) / 1.9);
+    }
+    float mid = smoothstep(67.0, 70.0, q.x) * fall(91.0, 94.0, q.x) * fall(33.0, 36.0, q.y);
+    float southern = fall(11.5, 14.5, q.y) * smoothstep(75.0, 76.0, q.x) * fall(79.8, 80.6, q.x);
+    float shore = exp(-max(d, 0.0) * 2.6);
+    float2 e = (q - float2(71.3, 26.9)) / float2(2.3, 1.9);
+    float crowd = 0.05 + (0.03 + 0.46 * clump * clump) * mid + 0.26 * southern * (0.3 + clump) + shore * (0.24 + 0.40 * clump) + plain * (0.36 + 0.34 * clump);
+    crowd += 0.85 * exp(-max(d, 0.0) * 2.2) * fall(11.4, 12.6, q.y) * fall(77.0, 77.6, q.x);
+    crowd *= (1.0 - 0.88 * exp(-dot(e, e))) * (1.0 - 0.95 * inner);
+    crowd = clamp(crowd + 0.10 * clump * smoothstep(36.0, 40.0, q.y), 0.0, 1.0);
+    float sum = 0.70 * lamps(q, 0.93, 2.6, px, crowd * 0.7, on, 1.0) + 0.80 * lamps(q, 0.93, 7.0, px, crowd, on, 21.0);
+    sum += 0.75 * lamps(q, 0.93, 17.0, px, crowd * crowd * 1.5, on, 47.0);
+    sum = sum * (1.0 + 0.5 * plain) + 0.09 * plain * on;
+    if (mid > 0.0 && q.y > 8.0) {
+        // Trunk roads between the great towns.
+        float2 g = q + 0.05 * j.yz + 0.10 * noise3(q * 1.7 + 60.0).yz;
+        float road = 9.0;
+        road = min(road, least(lines(g, 0.93, float4(77.2, 75.8, 72.58, 73.2), float4(28.62, 26.9, 23.03, 22.3), float4(75.8, 72.58, 73.2, 72.88), float4(26.9, 23.03, 22.3, 21.2))));
+        road = min(road, least(lines(g, 0.93, float4(72.88, 72.95, 73.87, 77.6), float4(21.2, 19.08, 18.53, 12.97), float4(72.95, 73.87, 77.6, 80.2), float4(19.08, 18.53, 12.97, 13.07))));
+        road = min(road, least(lines(g, 0.93, float4(80.2, 80.62, 83.25, 85.8), float4(13.07, 16.52, 17.75, 20.3), float4(80.62, 83.25, 85.8, 88.36), float4(16.52, 17.75, 20.3, 22.6))));
+        road = min(road, least(lines(g, 0.93, float4(88.36, 77.2, 80.33, 83.0), float4(22.6, 28.62, 26.45, 25.32), float4(86.2, 80.33, 83.0, 85.13), float4(22.8, 26.45, 25.32, 25.6))));
+        road = min(road, least(lines(g, 0.93, float4(77.2, 77.4, 79.1, 78.47), float4(28.62, 23.25, 21.15, 17.4), float4(77.4, 79.1, 78.47, 77.6), float4(23.25, 21.15, 17.4, 12.97))));
+        road = min(road, least(lines(g, 0.93, float4(73.87, 79.1, 81.63, 77.6), float4(18.53, 21.15, 21.25, 12.97), float4(78.47, 81.63, 88.36, 76.98), float4(17.4, 21.25, 22.6, 11.02))));
+        road = min(road, least(lines(g, 0.93, float4(80.2, 78.47, 78.47, 78.47), float4(13.07, 17.4, 17.4, 17.4), float4(78.12, 80.62, 80.62, 80.62), float4(9.93, 16.52, 16.52, 16.52))));
+        sum += on * 0.30 * mid * clamp((0.016 - sqrt(road)) / px + 0.5, 0.0, 1.0) * min(1.0, 0.032 / px) * (0.4 + 0.8 * j.x);
+    }
+    float ray = 0.30 + 1.2 * j.x * j.x + 0.25 * clump;
+    if (box(q - float2(71.77, 32.95), float2(4.16, 2.9)) < 0.0) sum += sqrt(on) * towns(q, k, px, ray, on, float4(73.05, 69.2, 74.33, 73.1), float4(33.6, 34.5, 31.53, 31.4), float4(0.5, 0.3, 0.75, 0.4));
+    if (box(q - float2(74.35, 28.81), float2(4.45, 3.26)) < 0.0) sum += sqrt(on) * towns(q, k, px, ray, on, float4(76.8, 77.2, 75.8, 71.5), float4(30.72, 28.62, 26.9, 30.2), float4(0.36, 1.0, 0.5, 0.32));
+    if (box(q - float2(70.15, 23.62), float2(4.65, 2.67)) < 0.0) sum += sqrt(on) * towns(q, k, px, ray, on, float4(67.1, 70.8, 72.58, 73.2), float4(24.95, 22.3, 23.03, 22.3), float4(0.85, 0.32, 0.75, 0.36));
+    if (box(q - float2(74.37, 20.62), float2(3.09, 3.43)) < 0.0) sum += sqrt(on) * towns(q, k, px, ray, on, float4(72.88, 72.95, 73.87, 75.86), float4(21.2, 19.08, 18.53, 22.7), float4(0.5, 1.0, 0.62, 0.42));
+    if (box(q - float2(79.52, 24.0), float2(3.71, 4.2)) < 0.0) sum += sqrt(on) * towns(q, k, px, ray, on, float4(77.4, 79.1, 81.63, 80.95), float4(23.25, 21.15, 21.25, 26.85), float4(0.36, 0.45, 0.32, 0.45));
+    if (box(q - float2(82.82, 26.51), float2(4.09, 2.54)) < 0.0) sum += sqrt(on) * towns(q, k, px, ray, on, float4(80.33, 83.0, 85.13, 85.32), float4(26.45, 25.32, 25.6, 27.7), float4(0.45, 0.38, 0.4, 0.3));
+    if (box(q - float2(88.78, 23.23), float2(4.58, 4.27)) < 0.0) sum += sqrt(on) * towns(q, k, px, ray, on, float4(86.2, 88.36, 85.8, 91.75), float4(22.8, 22.6, 20.3, 26.15), float4(0.28, 0.95, 0.36, 0.28));
+    if (box(q - float2(93.28, 20.33), float2(4.47, 4.82)) < 0.0) sum += sqrt(on) * towns(q, k, px, ray, on, float4(90.4, 91.85, 96.15, 96.15), float4(23.8, 22.38, 16.85, 16.85), float4(0.85, 0.36, 0.42, 0.0));
+    if (box(q - float2(80.86, 15.41), float2(3.99, 3.69)) < 0.0) sum += sqrt(on) * towns(q, k, px, ray, on, float4(78.47, 80.62, 83.25, 80.2), float4(17.4, 16.52, 17.75, 13.07), float4(0.85, 0.38, 0.4, 0.8));
+    if (box(q - float2(76.69, 11.48), float2(2.51, 2.84)) < 0.0) sum += sqrt(on) * towns(q, k, px, ray, on, float4(77.6, 76.98, 75.78, 76.33), float4(12.97, 11.02, 11.25, 10.0), float4(0.9, 0.42, 0.34, 0.45));
+    if (box(q - float2(78.47, 8.43), float2(3.08, 2.85)) < 0.0) sum += sqrt(on) * towns(q, k, px, ray, on, float4(78.12, 76.98, 79.95, 79.95), float4(9.93, 8.52, 6.93, 6.93), float4(0.36, 0.36, 0.5, 0.0));
+    if (box(q - float2(69.5, 39.75), float2(19.7, 5.4)) < 0.0) sum += sqrt(on) * towns(q, k, px, ray, on, float4(69.3, 76.9, 87.6, 51.4), float4(41.3, 43.25, 43.8, 35.7), float4(0.45, 0.35, 0.35, 0.7));
+    return sum;
+}
+
+// Where clouds like to be: over the sea and the hills in the north east; the land is mostly clear.
+float wet(float2 q) {
+    float a = 0.13 * fall(3.0, 9.0, q.y) + 0.07 * fall(66.0, 72.0, q.x) * fall(18.0, 24.0, q.y) + 0.06 * smoothstep(91.0, 95.0, q.x);
+    a += 0.05 * smoothstep(38.0, 48.0, q.y) + 0.07 * smoothstep(84.0, 88.0, q.x) * fall(17.0, 20.0, q.y);
+    a -= 0.21 * fall(0.6, 1.3, length((q - float2(80.0, 24.0)) / float2(12.0, 14.0)));
+    return a - 0.14 * fall(0.7, 1.7, length((q - float2(80.6, 8.0)) / float2(2.2, 2.9)));
+}
+
+// The clouds over a place: how thick, how bright their side toward the light is, and how thick they are a
+// little toward the light, which is their shadow on the ground. They wander in a slow round, once an hour.
+float3 clouds(float2 q, float k, float2 lean, float px) {
+    float a = mod(time, 3600.0) / 3600.0 * TAU;
+    float2 e = (q - STORM) * float2(k, 1.0);
+    float r = length(e);
+    float2 p = float2(q.x * 0.84, q.y) * float2(0.30, 0.42) + 1.1 * float2(cos(a), sin(a));
+    float3 b = noise3(p * 0.45 + 3.0);
+    float3 b1 = noise3(p * 0.9 + 41.0);
+    p += float2(0.55, 0.40) * b.yz + 0.34 * float2(b1.z, -b1.y);
+    float3 n = float3(0.0);
+    float v = 0.5;
+    float f = 1.0;
+    for (int i = 0; i < 5; i++) {
+        if (0.42 * f * px < 0.5) {
+            float3 o = noise3(p * f + float(i) * 7.7);
+            n += v * float3(o.x, o.yz * min(f, 7.0));
+        } else {
+            n.x += 0.5 * v;
+        }
+        v *= 0.60;
+        f *= 2.17;
+    }
+    float rise = dot(n.yz, lean);
+    float m = n.x + wet(q) + 0.10 * (b.x - 0.5);
+    float c = smoothstep(0.56, 0.88, m);
+    float over = smoothstep(0.56, 0.88, m + 0.10 * rise);
+    float side = 0.80 - 0.26 * rise + 0.12 * c;
+    // The storm: two arms wound in to the eye, against the clock as they do north of the equator, once in ten minutes.
+    if (r < 5.5) {
+        float open = smoothstep(2.4, 5.4, r + 1.5 * (n.x - 0.5));
+        c *= open;
+        over *= open;
+        float spin = mod(time, 600.0) / 600.0 * TAU;
+        float wind = 2.6 * log(r + 0.25);
+        float t = wind - spin;
+        float2 w = float2(cos(t) * e.x - sin(t) * e.y, sin(t) * e.x + cos(t) * e.y);
+        float3 g = noise3(w * float2(1.3, 2.4) + 9.0);
+        float3 g1 = noise3(w * float2(3.4, 6.0) + 21.0);
+        float turn = 2.0 * (atan(e.y, e.x + 0.00001) + t);
+        float body = 0.45 * (0.5 + 0.5 * cos(turn)) + 0.70 * (0.52 * g.x + 0.48 * g1.x) + 0.42 * exp(-r * 0.9);
+        float s = smoothstep(0.36, 0.86, body) * fall(1.2, 4.2, r + 0.9 * (g.x - 0.5)) * smoothstep(0.10, 0.26, r);
+        side = mix(side, 0.72 + 0.22 * sin(turn) * smoothstep(0.2, 0.8, r) + 0.40 * (g1.x - 0.5) + 0.25 * s, s);
+        c = max(c, 0.94 * s);
+        over = max(over, 0.8 * s);
+    }
+    return float3(c, clamp(side, 0.25, 1.15), over);
+}
+
+// The satellite: a body in foil, two long wings and a dish that looks down. It crosses the screen in five
+// minutes. `sheen` is its light.
+float3 craft(float3 color, float2 q, float wide, float one, float3 pale, float3 lamp, float sheen) {
+    float x = (fract(mod(time, 300.0) / 300.0 + 0.66) * 2.0 - 1.0) * (wide + 0.06);
+    float2 s = q - float2(x, 0.42 + 0.14 * x - 0.10 * x * x);
+    if (dot(s, s) > 0.0025) return color;
+    const float SIZE = 0.030;
+    float v = one / SIZE;
+    s = float2(0.94 * s.x - 0.341 * s.y, 0.94 * s.y + 0.341 * s.x) / SIZE;
+    float e = min(box(s, float2(0.13, 0.20)), box(s, float2(0.36, 0.014)));
+    float2 dish = s + float2(0.0, 0.17);
+    e = min(e, max(abs(length(dish) - 0.20) - 0.025, dish.y + 0.08));
+    e = min(e, box(s - float2(0.0, 0.32), float2(0.010, 0.13)));
+    float2 a = float2(abs(s.x) - 0.80, s.y);
+    float cell = max(step(abs(fract(a.x * 6.67) - 0.5), 0.09), step(abs(a.y), 0.010)) * fall(0.05, 0.12, v);
+    float wing = clamp(0.5 - box(a, float2(0.45, 0.135)) / v, 0.0, 1.0);
+    float body = clamp(0.5 - e / v, 0.0, 1.0);
+    float3 panel = dark > 0.5 ? float3(bg.rgb) * 0.3 + mix(lamp, float3(accent.rgb), 0.4) * (0.55 - 0.35 * cell) * sheen : mix(float3(0.50, 0.55, 0.70), float3(0.74, 0.70, 0.66), cell);
+    color = mix(color, panel, wing);
+    color = mix(color, dark > 0.5 ? float3(bg.rgb) * 0.3 + pale * 0.85 * sheen : float3(0.52, 0.53, 0.60), body);
+    float blink = pow(0.5 + 0.5 * sin(mod(time, 60.0) / 60.0 * TAU * 13.0), 8.0);
+    return mix(color, float3(accent.rgb), 0.8 * fall(0.0, 0.14, length(s - float2(0.0, 0.45))) * blink);
+}
+
+// How much of the page is the theme's own toward the newest lines, over the log, with fade counted in.
+float ground(float y) {
+    return clamp(fade, 0.0, 1.0) * smoothstep(0.32, 0.80, y);
+}
+
+half4 main(float2 xy) {
+    float4 under = float4(content.eval(xy));
+    float down = xy.y / resolution.y;
+    if (down > 0.80 && wallpaper < 0.5 && fade >= 1.0) return half4(under);
+    // Text and pictures are opaque, and Kolahal draws the page a step under opaque. The color test keeps
+    // the soft edges of letters. Nothing is drawn over either.
+    float3 back = float3(bg.rgb);
+    float amount = (1.0 - clamp(length(under.rgb - back * under.a) * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, under.a));
+    if (amount <= 0.0) return half4(under);
+
+    // Measured in widths of a phone from the middle. Over the log the ball lies higher.
+    float one = 1.0 / min(resolution.x, resolution.y * 0.62);
+    float2 q = float2(xy.x - 0.5 * resolution.x, 0.5 * resolution.y - xy.y) * one;
+    q.y -= wallpaper > 0.5 ? 0.0 : 0.17;
+    float wide = 0.5 * resolution.x * one;
+
+    // The eye sways a little over its place, and the sun goes round once a day.
+    float hour = date.w / 3600.0;
+    float sway = mod(time, 3600.0) / 3600.0 * TAU;
+    float3 eye = onBall(EYE + float2(0.5 * sin(10.0 * sway), 0.3 * sin(7.0 * sway))) * ALT;
+    float3 ahead = normalize(onBall(LOOK) - eye);
+    float3 right = normalize(cross(ahead, float3(0.0, 1.0, 0.0)));
+    float3 up = cross(right, ahead);
+    float2 v = q + float2(0.0, DROP);
+    v = float2(cos(ROLL) * v.x + sin(ROLL) * v.y, cos(ROLL) * v.y - sin(ROLL) * v.x);
+    float3 ray = normalize(ahead * LENS + right * v.x + up * v.y);
+    float3 sun = onBall(float2(EYE.x + (12.0 - hour) * 15.0, SUN));
+
+    float3 pale = mix(float3(fg.rgb), float3(accent.rgb), 0.18);
+    float3 lamp = mix(float3(fg.rgb), float3(warn.rgb), 0.55);
+
+    // How near the ray comes to the middle of the ball, and the place in the air where it does.
+    float b = -dot(eye, ray);
+    float miss = sqrt(max(ALT * ALT - b * b, 0.0));
+    float edge = b * one / LENS;
+    float ball = clamp((1.0 - miss) / edge + 0.5, 0.0, 1.0);
+    float sunAt = dot(eye + ray * b, sun) / max(miss, 0.0001);
+    float dusk = smoothstep(-0.34, 0.10, sunAt);
+    float3 color = back;
+    if (dark > 0.5) color *= 0.62 + 0.20 * fall(0.0, 1.2, length(q - float2(0.0, 0.1)));
+
+    if (ball < 1.0) {
+        float high = max(miss - 1.0, 0.0);
+        float2 g = q * 17.0;
+        float2 cell = floor(g);
+        float h = hash2(cell + 11.0);
+        if (h > 0.62) {
+            float2 at = (cell + 0.2 + 0.6 * float2(hash2(cell + 3.0), hash2(cell + 5.0))) / 17.0;
+            float star = fall(0.3, 1.5, length(q - at) / one * mix(1.6, 0.85, step(0.95, h)) * min(1.0, 540.0 * one * 1.6));
+            star *= (0.2 + 0.8 * fract(h * 37.0)) * smoothstep(0.0, 0.05, high);
+            color = mix(color, float3(fg.rgb), star * mix(0.38, 0.62, dark));
+        }
+        // The line of air: a bright skin, a breath over it, and the thin separate line of the night's glow.
+        float line = (high - 0.017) * 420.0;
+        float skin = exp(-high * 330.0);
+        float breath = exp(-high * 75.0);
+        float glow = exp(-line * line);
+        float3 rim = mix(float3(accent.rgb), float3(warn.rgb), 0.4) * exp(-high * 150.0) * 0.35 * dusk * fall(0.1, 0.5, sunAt);
+        float disc = length(ray - sun);
+        float shine = fall(0.009, 0.012, disc) + 0.5 * exp(-disc * 22.0);
+        if (dark > 0.5) {
+            float3 blue = mix(pale, float3(0.45, 0.68, 1.0), 0.75 * smoothstep(-0.05, 0.4, sunAt));
+            color += blue * (skin * (0.24 + 0.85 * dusk) + breath * (0.05 + 0.36 * dusk)) + pale * 0.13 * glow + rim + pale * shine;
+        } else {
+            float3 air = mix(float3(0.62, 0.68, 0.80), float3(0.58, 0.76, 0.92), smoothstep(-0.1, 0.4, sunAt));
+            color = mix(color, air, 0.62 * breath + 0.20 * skin + 0.16 * glow);
+            color = mix(color, float3(1.0, 0.86, 0.66), clamp(0.8 * shine + 0.9 * dusk * fall(0.05, 0.4, sunAt) * exp(-high * 150.0), 0.0, 0.8));
+        }
+    }
+
+    if (ball > 0.0) {
+        float t = b - sqrt(max(1.0 - miss * miss, 0.0));
+        float3 n = normalize(eye + ray * t);
+        float mu = max(-dot(n, ray), 0.03);
+        float2 ll = float2(atan(n.x, n.z), asin(clamp(n.y, -1.0, 1.0))) * DEG;
+        float k = max(sqrt(1.0 - n.y * n.y), 0.05);
+        // A pixel, in degrees.
+        float px = t * one / LENS * DEG / sqrt(mu);
+
+        // The light: the moon from the north west at night, the sun by day, low and warm near the edge of day.
+        float high = dot(n, sun);
+        float day = smoothstep(-0.10, 0.30, high);
+        float3 east = float3(n.z, 0.0, -n.x) / k;
+        float2 toSun = float2(dot(sun, east), dot(sun, cross(n, east)));
+        float2 lean = mix(float2(-0.75, 0.62), toSun + float2(-0.35, 0.30), day);
+        float3 warm = mix(float3(1.0, 0.70, 0.50), float3(1.0), smoothstep(0.02, 0.42, high));
+        float3 sky = clouds(ll, k, lean, px);
+        float cloud = sky.x;
+
+        // The coast, its small bays broken out by noise.
+        float3 j = noise3(float2(0.8 * ll.x - 0.6 * ll.y, 0.6 * ll.x + 0.8 * ll.y) * 4.3 + 7.0);
+        float3 j1 = noise3(ll * 11.0 + 53.0);
+        float2 at = ll + j.yz * 0.055 + j1.yz * 0.034 * fall(0.02, 0.09, px);
+        float d = coast(at, k);
+        float land = clamp(d / px + 0.5, 0.0, 1.0);
+
+        float3 lit = mix(float3(0.64, 0.76, 0.85), float3(0.030, 0.085, 0.165), dark);
+        lit = mix(lit, mix(float3(0.72, 0.85, 0.87), float3(0.055, 0.190, 0.235), dark), exp(min(d, 0.0) * 2.2) * (0.6 + 0.5 * j.x));
+        float3 night = mix(float3(0.565, 0.625, 0.725), back * 0.20, dark);
+        // The sun and the moon on the water.
+        float3 bounce = reflect(ray, n);
+        float glint = pow(max(dot(bounce, sun), 0.0), 14.0) * smoothstep(0.0, 0.1, high);
+        lit = mix(lit, mix(float3(0.98, 0.97, 0.92), float3(0.62, 0.66, 0.68), dark), glint * mix(0.45, 0.55, dark));
+        night += pale * 0.10 * dark * pow(max(dot(bounce, normalize(onBall(MOON))), 0.0), 26.0);
+
+        float burn = 0.0;
+        if (land > 0.0) {
+            // The land's own color, and in w how the light falls on its slopes.
+            float4 soil = terrain(ll, k, px, d, lean * (1.0 + 0.5 * fall(0.1, 0.6, high)), j);
+            soil.rgb *= 1.0 + 0.30 * (j1.x - 0.5) * fall(0.03, 0.09, px);
+            float l = dot(soil.rgb, float3(0.30, 0.59, 0.11));
+            float3 ld = mix(1.0 - (1.0 - mix(float3(l), soil.rgb, 1.25)) * 0.52, soil.rgb * 0.74, dark);
+            ld *= mix(mix(float3(0.74, 0.81, 0.95), float3(1.0), smoothstep(0.35, 1.15, soil.w)) * (0.80 + 0.20 * soil.w), float3(soil.w), dark);
+            float3 ln = dark > 0.5 ? back * (0.34 + 0.42 * l * soil.w) + pale * 0.23 * l * soil.w
+                : mix(float3(0.60, 0.645, 0.73), float3(0.80, 0.83, 0.88), clamp(l * soil.w, 0.0, 1.0));
+            ln += pale * 0.09 * dark * clamp(1.0 - d / px * 0.6, 0.0, 1.0);
+            lit = mix(lit, ld, land);
+            night = mix(night, ln, land);
+            if (day < 1.0) burn = land * burning(ll, k, px, d, 0.03 + 0.97 * clamp(lights / 100.0, 0.0, 1.0), j) * (1.0 - day) * (1.0 - 0.85 * cloud);
+        }
+        lit *= mix(mix(float3(1.0), warm, 0.55), warm, dark);
+        float3 c = mix(night, lit, day) * (1.0 - mix(0.16, 0.50, dark) * sky.z * (1.0 - cloud));
+        c = dark > 0.5 ? c + lamp * burn * 1.2 : mix(c, float3(1.0, 0.915, 0.70), 1.0 - exp(-1.9 * burn));
+
+        // The clouds lie over it all.
+        float3 cn = dark > 0.5 ? back * 0.62 + pale * 0.25 * sky.y : mix(float3(0.62, 0.67, 0.76), float3(0.84, 0.865, 0.91), sky.y);
+        float3 cd = dark > 0.5 ? mix(float3(0.16, 0.20, 0.28), float3(0.70, 0.72, 0.74), sky.y) : mix(float3(0.76, 0.81, 0.88), float3(0.99, 0.99, 0.985), sky.y);
+        c = mix(c, mix(cn, cd * mix(float3(1.0), warm, mix(0.5, 1.0, dark)), day), cloud * mix(0.80, 0.93, day));
+        // Lightning, inside the clouds.
+        if (cloud > 0.05 && day < 1.0) {
+            float flash = 0.0;
+            for (int i = 0; i < 3; i++) {
+                float f = float(i);
+                float beat = mod(time, 3600.0) * (0.3 + 0.05 * f) + 0.31 * f;
+                float id = mod(floor(beat), 1080.0 + 180.0 * f);
+                float2 w = ll - float2(86.0 + 6.0 * hash2(float2(id, f)), 12.0 + 6.0 * hash2(float2(id, f + 4.0)));
+                flash += (exp(-fract(beat) * 16.0) + 0.6 * exp(-abs(fract(beat) - 0.16) * 42.0)) * exp(-0.9 * dot(w, w));
+            }
+            c = mix(c, mix(float3(1.0), pale, dark), min(0.75, flash * (0.10 + 0.6 * cloud * sky.y)) * (1.0 - day));
+        }
+        // Air over the ground, thicker toward the edge.
+        float haze = pow(1.0 - mu, 5.0);
+        float3 air = dark > 0.5 ? back * 0.8 + mix(pale, float3(0.45, 0.66, 0.95), 0.7 * day) * (0.12 + 0.45 * dusk)
+            : mix(float3(0.66, 0.71, 0.80), float3(0.74, 0.86, 0.95), day);
+        c = mix(c, air, haze * mix(0.35, 0.85, dusk) + 0.07 * day);
+        color = mix(color, c, ball);
+    }
+    color = craft(color, q, wide, one, pale, lamp, 0.4 + 0.6 * dusk);
+
+    if (wallpaper < 0.5) {
+        // Behind text the picture keeps its shapes but not its contrast: never bright under light text or
+        // dark under dark text, and it sinks into the page lower down.
+        float3 over = color - back;
+        float l = abs(dot(over, float3(0.30, 0.59, 0.11)));
+        color = max(back + over * mix(0.60, 0.80, dark) / (1.0 + 1.7 * l), 0.0);
+        amount *= 1.0 - ground(down);
+    }
+    // Dither, so the long gradients have no bands.
+    color += (hash2(xy) - 0.5) / 255.0;
+    return half4(float4(mix(under.rgb, clamp(color, 0.0, 1.0), amount), mix(under.a, 1.0, amount)));
+}

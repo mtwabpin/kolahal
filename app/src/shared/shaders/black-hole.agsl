@@ -1,0 +1,343 @@
+// @name Black hole
+// @description A black hole and its disc of glowing threads, bent over and under the dark: a bright knot goes round it as an hour hand, and the disc is as full as the battery
+// @author Kolahal
+// @version 1.0
+// @license MIT
+// @requires 1.12.0
+// @tags space, clock, battery
+// @suits dark good, light good, wallpaper poor
+// @param disc 0..100 = 80 Disc @follow battery
+// @param light 0.4..1.5 = 1.0 Brightness of the disc
+// @param fade 0.0..1.0 = 1.0 Fade toward the newest lines
+// @animated
+// @fps 10
+//
+// The disc lies flat around the hole and is seen from just above it. Its far side shows over the dark,
+// and its underside as a ring below, because the hole bends the light on its way to you. The gas goes
+// round clockwise, faster near the middle, and the side that comes toward you is brighter. The bright
+// knot is the hour hand of a clock lying in the disc: 12 is at the back, 3 at the right, 6 in front. It
+// is set by the clock (`date`). `disc` is how fed the hole is: a few threads at 0, a wide full disc at
+// 100. The small shape in front is a station: a truss with a wheel, tanks and panels.
+//
+// How the light is bent: a ray stays in one plane through the hole, and that plane cuts the disc in one
+// line. So the angle at which the ray meets the disc is known before it starts, and only its distance
+// there has to be found: u = 1 / distance follows u'' = 1.5 u u - u, in seven steps from the eye to the
+// disc. Rays near the hole go half a turn on, to the second image. The same steps carry how fast u
+// changes from one pixel to the next, so each thread knows its width on the screen and turns into its
+// average before it is finer than a pixel.
+//
+// What it costs: the sky above the disc is a few stars and no ray at all. Threads too fine to see are
+// not drawn, and the station is worked out only around its own place.
+
+uniform shader content;
+uniform float2 resolution;
+uniform float time;
+uniform float4 date;
+uniform float dark;
+uniform float wallpaper;
+uniform float disc;
+uniform float light;
+uniform float fade;
+layout(color) uniform half4 bg;
+layout(color) uniform half4 fg;
+layout(color) uniform half4 accent;
+layout(color) uniform half4 warn;
+
+const float TAU = 6.2831853;
+// Every motion makes whole turns in this many seconds, so nothing jumps when the clock starts again.
+const float ROUND = 3600.0;
+// How far away the eye is, in radii of the hole, and the sine and cosine of its height over the disc.
+const float EYE = 30.0;
+const float RISE = 0.188859;
+const float LEVEL = 0.982004;
+
+// A number from 0 to 1 that looks random for each p.
+float hash1(float2 p) {
+    p = fract(p * float2(123.34, 456.21));
+    p += dot(p, p + 45.32);
+    return fract(p.x * p.y);
+}
+
+// How u and its change from pixel to pixel are pulled, at the first two of `y`.
+float2 pull(float2 y) {
+    return float2(y.x * (1.5 * y.x - 1.0), y.y * (3.0 * y.x - 1.0));
+}
+
+// Follows a ray through `angle` around the hole. xy: u and its change from pixel to pixel; zw: how fast
+// the two change with the angle. A ray with u above 1 has fallen in.
+float4 follow(float4 ray, float angle) {
+    float h = angle / 7.0;
+    for (int i = 0; i < 7; i++) {
+        float2 a = pull(ray.xy);
+        float2 b = pull(ray.xy + h * (0.5 * ray.zw + 0.125 * h * a));
+        float2 c = pull(ray.xy + h * (ray.zw + 0.5 * h * b));
+        ray = float4(ray.xy + h * (ray.zw + h / 6.0 * (a + 2.0 * b)), ray.zw + h / 6.0 * (a + 4.0 * b + c));
+        if (ray.x > 1.0 || ray.x < 0.0) break;
+    }
+    return ray;
+}
+
+// One set of threads, `f` of them to a unit of distance; `wide` is a pixel's width on the disc there.
+float threads(float r, float phi, float f, float wide, float seed, float fed, float clock) {
+    float fw = wide * f;
+    float mean = 0.15 * mix(0.10, 1.0, fed);
+    float blur = smoothstep(0.28, 0.85, fw);
+    if (blur >= 1.0) return mean;
+    float bend = 0.022 * sin(phi * 2.0 + seed * 2.1) + 0.0132 * sin(phi * 3.0 - seed * 4.7);
+    float x = r * (1.0 + bend) * f;
+    float id = floor(x);
+    float h = hash1(float2(id * 0.37 + 3.1, seed));
+    float there = smoothstep(h - 0.12, h + 0.12, mix(0.10, 1.15, fed));
+    if (there <= 0.0) return mean * blur;
+    float h2 = hash1(float2(id * 0.71 + 9.7, seed + 4.0));
+    float thin = 0.05 + 0.17 * h2 * h2;
+    float soft = max(fw, 0.05);
+    float line = clamp((thin + 0.5 * soft - abs(x - id - 0.3 - 0.4 * h)) / soft, 0.0, 1.0) * min(1.0, 2.0 * thin / soft + 0.25);
+    // The gas on a thread is uneven along it, and goes round at the thread's own speed.
+    float away = max((id + 0.5) / f, 1.0);
+    float turns = floor(0.55 * ROUND / TAU / (away * sqrt(away)) + 0.5);
+    float cells = 5.0 + floor(9.0 * h2);
+    float turn = fract(phi / TAU + fract(turns * clock) + h) * cells;
+    float c = floor(turn);
+    float t = turn - c;
+    t = t * t * (3.0 - 2.0 * t);
+    float row = id * 0.13 + seed;
+    float gas = mix(hash1(float2(mod(c, cells), row)), hash1(float2(mod(c + 1.0, cells), row)), t);
+    return mix(line * (0.08 + 1.5 * gas * gas) * there, mean, blur);
+}
+
+// The disc where a ray meets it: x its light, y the knot's, z how much it hides. `side` is the direction
+// from the hole, `n` the ray's own, `wide` the width of a pixel on the disc.
+float3 glow(float r, float2 side, float3 n, float wide, float outer, float fed, float clock) {
+    float body = smoothstep(2.6, 3.3, r) * (1.0 - smoothstep(outer * 0.55, outer, r));
+    if (body <= 0.0) return float3(0.0);
+    float phi = atan(side.y, side.x);
+    float e = 0.45 * threads(r, phi, 1.3, wide, 1.0, fed, clock);
+    e += 0.95 * threads(r, phi, 4.1, wide, 2.0, fed, clock);
+    e += 1.15 * threads(r, phi, 12.7, wide, 3.0, fed, clock);
+    e += 1.0 * threads(r, phi, 39.0, wide, 5.0, fed, clock);
+    // Lanes that are nearly empty.
+    float x = r * 0.9 + 0.3 * sin(phi + 1.0);
+    float i = floor(x);
+    float t = x - i;
+    float gap = mix(hash1(float2(i, 4.0)), hash1(float2(i + 1.0, 4.0)), t * t * (3.0 - 2.0 * t));
+    float lane = 0.25 + 0.75 * smoothstep(0.25, 0.6, gap);
+    // Gas that comes toward the eye is brighter.
+    float speed = sqrt(0.5 / (r - 1.0));
+    float g = sqrt(1.0 - 1.5 / r) / (1.0 - speed * dot(float2(side.y, -side.x), -n.xz));
+    float heat = 2.9 * (pow(3.4 / r, 1.55) + 0.17 * smoothstep(6.0, 13.0, r)) * g * g * g * mix(0.55, 1.15, fed);
+    // The knot, as bright on the dim side as on the other, and the stream it trails.
+    float behind = fract((phi / TAU - 0.25) + fract(date.w / 43200.0) + 0.02) * TAU;
+    float past = (r - 4.8 - 0.5 * behind) / 1.3;
+    float stream = exp(-past * past - 1.7 * behind) * smoothstep(0.0, 0.13, behind);
+    float ahead = (behind > 3.1415927 ? behind - TAU : behind) - 0.1256637;
+    float core = exp(-(r - 4.8) * (r - 4.8) * 2.4 - ahead * ahead * 40.0);
+    float knot = stream * (0.7 + 5.0 * e) + core * (3.6 + 4.0 * e);
+    return float3(body * e * lane * heat, knot, clamp(body * (0.25 + 1.1 * e) * lane * mix(0.35, 0.95, fed), 0.0, 0.93));
+}
+
+float box(float2 p, float2 b) {
+    float2 d = abs(p) - b;
+    return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0);
+}
+
+// The station, in its own units (its wheel has radius 1): x how far outside of it, y a window's light.
+float2 station(float2 q, float clock, float px) {
+    // The spine: a truss of two rails and a zigzag.
+    float bay = abs(fract(q.x * 1.6) - 0.5) * 2.0;
+    float truss = min(abs(abs(q.y) - 0.13) - 0.035, abs(q.y - (bay - 0.5) * 0.26) * 0.77 - 0.025);
+    float d = max(truss, abs(q.x + 0.4) - 3.0);
+    // The wheel, seen at a slant, with six spokes; it turns once in two minutes.
+    float2 e = float2(q.x / 0.46, q.y);
+    float r = max(length(e), 0.001);
+    float slope = length(float2(e.x / 0.46, e.y)) / r;
+    float a = fract(atan(e.y, e.x) / TAU + fract(30.0 * clock));
+    d = min(d, (abs(r - 1.12) - 0.13) / slope);
+    float spoke = abs(fract(a * 6.0) - 0.5) / 6.0 * TAU * r;
+    d = min(d, max((spoke - 0.05) / slope, (r - 1.1) / slope));
+    // The hub, three tanks and a ship at the dock.
+    d = min(d, box(q, float2(0.26, 0.22)) - 0.05);
+    float2 tank = float2(q.x - 1.32 - 0.5 * clamp(floor((q.x - 1.32) / 0.5 + 0.5), -1.0, 1.0), q.y);
+    d = min(d, length(tank * float2(1.0, 0.8)) - 0.23);
+    d = min(d, box(q - float2(3.0, 0.0), float2(0.34, 0.10)) - 0.06);
+    // A mast with a dish, and two pairs of panels on their arm.
+    d = min(d, box(q - float2(2.25, -0.42), float2(0.035, 0.42)));
+    float2 dish = q - float2(2.25, -1.12);
+    d = min(d, max(abs(length(dish) - 0.34) - 0.045, -dish.y));
+    float2 s = float2(abs(q.x + 2.45), abs(q.y));
+    float pane = box(s - float2(0.42, 1.02), float2(0.32, 0.72));
+    float ribs = 0.5 - abs(fract(s.y * 2.8) - 0.5);
+    d = min(d, max(pane, (0.09 - ribs) / 2.8));
+    d = min(d, max(s.x - 0.04, s.y - 1.5));
+    d = min(d, box(s - float2(0.25, 0.30), float2(0.25, 0.03)));
+    float dots = abs(fract(a * 18.0) - 0.5) / 18.0 * TAU;
+    float lamp = clamp(0.5 - (max(dots - 0.075, abs(r - 1.12) - 0.06) / slope) / px, 0.0, 1.0);
+    // Some windows are lit.
+    lamp *= 0.75 * step(0.55, hash1(float2(floor(a * 18.0), 3.0)));
+    return float2(d, lamp);
+}
+
+half4 main(float2 xy) {
+    float4 under = float4(content.eval(xy));
+    float y = xy.y / resolution.y;
+    float ground = wallpaper > 0.5 ? 0.0 : clamp(fade, 0.0, 1.0) * smoothstep(0.32, 0.80, y);
+    if (ground >= 1.0) return half4(under);
+    // Text and pictures are opaque, and Kolahal draws the page a step under opaque. The color test keeps
+    // the soft edges of letters. Nothing is drawn over either.
+    float3 back = float3(bg.rgb);
+    float amount = (1.0 - clamp(length(under.rgb - back * under.a) * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, under.a));
+    if (amount <= 0.0) return half4(under);
+
+    // The hole lies low as a live wallpaper, and higher over the log. q is measured in screen widths.
+    float unit = min(resolution.x, resolution.y);
+    float2 q = (xy - resolution * float2(0.42, wallpaper > 0.5 ? 0.635 : 0.36)) / unit;
+    // The picture leans: s is the ray's slope to the right and up, along the disc and across it.
+    float2 s = float2(0.971338 * q.x - 0.237703 * q.y, -0.237703 * q.x - 0.971338 * q.y) * 0.56;
+    float pixel = 0.56 / unit;
+    float fed = clamp(disc / 100.0, 0.0, 1.0);
+    float clock = mod(time, ROUND) / ROUND;
+
+    float lit = 0.0;
+    float knot = 0.0;
+    float through = 1.0;
+    float hole = 0.0;
+    float edge = 0.0;
+    if (s.y < 0.27) {
+        float outer = mix(9.0, 25.0, sqrt(fed));
+        float rho = max(length(s), 0.0005);
+        float2 dir = s / rho;
+        float aim = EYE * rho / sqrt(1.0 + rho * rho);
+        // Light that would pass closer than this falls in.
+        hole = clamp(0.5 - (aim - 2.5977) / (EYE * pixel), 0.0, 1.0);
+
+        // The ray's plane: from the hole toward the eye, and across. Then where it cuts the disc.
+        float3 toEye = float3(0.0, RISE, -LEVEL);
+        float3 across = float3(dir.x, dir.y * LEVEL, dir.y * RISE);
+        float cut = 1.0 / sqrt(across.y * across.y + RISE * RISE);
+        float co = -across.y * cut;
+        float si = RISE * cut;
+        float3 side = co * toEye + si * across;
+        float3 ahead = co * across - si * toEye;
+        // How much that angle changes from pixel to pixel, going round the hole.
+        float swing = RISE * LEVEL * dir.x * cut * cut / rho;
+
+        float4 ray = float4(1.0 / EYE, 0.0, 1.0 / (EYE * rho), -1.0 / (EYE * rho * rho));
+        ray = follow(ray, atan(si, co));
+        float least = 1.0 / outer;
+        if (ray.x > least && ray.x < 0.39) {
+            float r = 1.0 / ray.x;
+            float wide = pixel * r * r * length(float2(ray.y, ray.z * swing));
+            float3 n = normalize(ahead - side * ray.z * r);
+            float3 g = glow(r, side.xz, n, wide, outer, fed, clock);
+            lit = g.x;
+            knot = g.y;
+            through = 1.0 - g.z;
+        }
+        // The second image: only light that passes close by is bent so far.
+        if (aim < 5.8 && ray.x > 0.0 && ray.x < 1.0 && through > 0.02) {
+            ray = follow(ray, 0.5 * TAU);
+            if (ray.x > least && ray.x < 0.39) {
+                float r = 1.0 / ray.x;
+                float wide = pixel * r * r * length(float2(ray.y, ray.z * swing));
+                float3 n = normalize(side * ray.z * r - ahead);
+                float3 g = glow(r, -side.xz, n, wide, outer, fed, clock);
+                // Where the whole disc is squeezed into a pixel or two, a smooth line stands in for it.
+                float fine = 1.0 - smoothstep(2.5, 9.0, wide);
+                lit += through * g.x * fine;
+                knot += through * g.y * fine;
+                through *= 1.0 - g.z * fine;
+            }
+            float off = (aim - 2.5977) / (EYE * pixel) - 0.9;
+            lit += through * (0.10 + 0.40 * fed) * (1.0 + 0.6 * dir.x) * exp(-off * off);
+            edge = through * (0.45 + 0.45 * fed) * exp(-off * off);
+        }
+        lit *= 1.2 * light;
+    }
+
+    // Stars, few and fine.
+    float star = 0.0;
+    if (hole < 1.0 && through > 0.05) {
+        float2 g = q * 25.8 + 40.0;
+        float2 id = floor(g);
+        float h = hash1(id + 7.0);
+        if (h > 0.80) {
+            float2 o = g - id - 0.2 - 0.6 * float2(hash1(id + 31.0), hash1(id + 57.0));
+            float size = 25.8 * max(1.0 / unit, 0.0009) * (0.65 + 0.6 * step(0.985, h));
+            star = clamp(1.3 - length(o) / size, 0.0, 1.0) * (0.14 + 0.60 * fract(h * 57.0)) * through * through * through * (1.0 - hole);
+        }
+    }
+
+    // The station drifts a little.
+    float scale = 0.027;
+    float2 v = q - float2(0.27, 0.175) - 0.006 * float2(sin(TAU * fract(40.0 * clock)), cos(TAU * fract(30.0 * clock)));
+    v = float2(0.913089 * v.x - 0.407760 * v.y, 0.407760 * v.x + 0.913089 * v.y) / scale;
+    float solid = 0.0;
+    float lamp = 0.0;
+    float rim = 0.0;
+    float halo = 0.0;
+    if (dot(v, v) < 25.0) {
+        float px = 1.0 / (unit * scale);
+        float2 st = station(v, clock, px);
+        solid = clamp(0.5 - st.x / px, 0.0, 1.0);
+        lamp = st.y;
+        rim = smoothstep(-0.07, 0.0, st.x) * smoothstep(0.0, 0.9, 0.4 - v.y);
+        halo = exp(-max(st.x, 0.0) * 1.8) * (1.0 - smoothstep(3.5, 5.0, length(v)));
+    }
+
+    float3 sky = back;
+    float3 color;
+    if (dark > 0.5) {
+        float3 warm = mix(float3(warn.rgb), float3(fg.rgb), 0.30);
+        float away = length(q);
+        float l = 1.0 - exp(-lit * 1.25);
+        sky = back * mix(0.42, 0.62, smoothstep(0.0, 1.0, away));
+        color = mix(sky + warm * 0.05 * exp(-3.6 * away) * (0.3 + fed), back * 0.10, hole);
+        color = color * (1.0 - 0.6 * l) + mix(warm * float3(0.95, 0.80, 0.66), mix(warm, float3(1.0), 0.55), l) * l;
+        float k = 1.0 - exp(-knot);
+        color = mix(color, mix(float3(accent.rgb), float3(1.0), 0.75 * k * k * k), 0.92 * k);
+        color += float3(fg.rgb) * star;
+        color += warm * 0.10 * halo;
+        color = mix(color, mix(back * 0.08 + warm * 0.40 * rim, mix(warm, float3(1.0), 0.4), lamp), solid);
+    } else {
+        // By day: a pale sky, warm around the hole, and the gas in soft gold, apricot and rose. A thread is
+        // colored at its edges and melts into light along its middle.
+        float away = length(q);
+        float warmth = exp(-2.0 * away);
+        float toward = smoothstep(-0.30, 0.24, s.x);
+        float3 gold = float3(1.0, 0.95, 0.80);
+        sky = mix(back * float3(0.915, 0.94, 0.985), float3(1.0, 0.89, 0.72), (0.50 + 0.70 * fed) * warmth);
+        // The hole is dusk, a little lighter toward its rim.
+        float3 dusk = mix(float3(0.33, 0.37, 0.47), float3(0.50, 0.52, 0.60), smoothstep(0.03, 0.156, away));
+        color = mix(sky, float3(0.52, 0.56, 0.66), star * 0.8);
+        color = mix(color, dusk, hole);
+        float l = 1.0 - exp(-lit * 1.25);
+        float3 gas = mix(float3(0.84, 0.68, 0.64), float3(0.95, 0.72, 0.43), toward);
+        gas = mix(gas, gold, smoothstep(0.30, 0.95, l * (1.0 + 0.35 * warmth)));
+        color = mix(color, gas, clamp(1.0 - through * through * (1.0 - l), 0.0, 1.0));
+        color = mix(color, gold, edge);
+        // The knot: white in the middle, coral around it.
+        float k = 1.0 - exp(-knot);
+        color = mix(color, mix(float3(0.93, 0.63, 0.54), float3(1.0, 0.98, 0.93), smoothstep(0.55, 1.0, k)), 0.92 * k);
+        color = mix(color, sky, 0.45 * halo);
+        float3 steel = mix(float3(0.46, 0.51, 0.60), float3(0.74, 0.79, 0.86), rim);
+        color = mix(color, mix(steel, float3(1.0, 0.95, 0.80), lamp), solid);
+    }
+
+    if (wallpaper < 0.5) {
+        // Behind text the picture keeps its shapes but not its contrast, and the knot a little more of it.
+        // It sinks into the page lower down.
+        float3 over = (color - sky) * mix(mix(0.55, 0.42, dark), 0.65, 1.0 - exp(-knot));
+        float l = max(dot(over, float3(0.30, 0.59, 0.11)), 0.0);
+        color = back + over / (1.0 + 1.5 * l * dark) + (sky - back) * 0.6;
+        if (dark < 0.5) {
+            // Dim text must stay readable: each color keeps its hue but is lifted until it is hardly darker
+            // than the page, the hole too.
+            float drop = max(dot(back - color, float3(0.2126, 0.7152, 0.0722)), 0.0);
+            color += drop - 0.068 * drop / (0.068 + drop);
+        }
+        amount *= 1.0 - ground;
+    }
+    // Dither, so the long gradients have no bands.
+    color += (hash1(xy * 0.37 + 0.5) - 0.5) / 255.0;
+    return half4(float4(mix(under.rgb, clamp(color, 0.0, 1.0), amount), mix(under.a, 1.0, amount)));
+}

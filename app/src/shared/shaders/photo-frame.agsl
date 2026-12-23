@@ -1,0 +1,334 @@
+// @name Photo frame
+// @description A photo of yours in a frame on the wall behind the text, with a mat around it and glass over it
+// @author Kolahal
+// @version 1.0
+// @license MIT
+// @tags photo
+// @suits dark good, light good, wallpaper good
+// @requires 1.4.0
+// @image photo Photo required
+// @param frame wood|gilt|white|black|theme = wood Frame
+// @param shape photo|portrait|square|landscape = photo Shape
+// @param size 0.3..1.0 = 0.75 Size
+// @param position 0.0..1.0 = 0.35 Position, top to bottom
+// @param mat 0.0..0.3 = 0.08 Mat
+// @param fade 0.0..1.0 = 0.2 Fade
+// @param angle -4.0..4.0 = 0.0 Tilt
+// @param lines 0.0..1.0 = 1.0 Fade toward the newest lines
+//
+// One framed photo hangs on the page as on a wall, lit from the top left. The frame is walnut with its grain
+// along each of the four mitred pieces, a carved gilt moulding with a soft sheen and a row of beads, a plain
+// white or black one, or one in the theme's card color. Inside it a mat (a passe-partout) a little wider at
+// the bottom, as framers cut it, with a bevelled edge that is lit on one side and in shade on the other; the
+// moulding throws a soft shadow on the mat, and the frame one on the wall. Over it all the glass: a faint,
+// still diagonal sheen.
+//
+// The photo fills the opening and is cropped to its shape from the middle. The opening is the photo's own
+// shape, or 3:4, 1:1 or 4:3; with no photo chosen it is 3:4 and shows the empty backing board. Size is the
+// frame's width against the screen's short side, and a frame too tall for the screen is made smaller. At
+// every position, and leaning by up to 4 degrees, the frame stays whole on the screen. Fade gives the photo
+// back to the page, so text over it reads; a light theme takes half as much again. In a dark theme the room
+// is dim, so the mat and the frame are too. Low on the screen, where the newest lines are, it all gives way
+// to the page a little, as much as lines says.
+//
+// It draws only where the page is, never over text or pictures. Nothing moves, so it is drawn only when a
+// value changes. Pixels away from the frame and its shadow return at once; the photo costs four lookups a
+// pixel, so a large photo drawn small doesn't sparkle.
+
+uniform shader content;
+uniform shader photo;
+uniform float2 photoSize;
+uniform float2 resolution;
+uniform float dark;
+uniform float wallpaper;
+uniform float frame;
+uniform float shape;
+uniform float size;
+uniform float position;
+uniform float mat;
+uniform float fade;
+uniform float angle;
+uniform float lines;
+layout(color) uniform half4 bg;
+layout(color) uniform half4 surface;
+layout(color) uniform half4 fg;
+layout(color) uniform half4 dim;
+
+// A number from 0 to 1 that looks random for each n or p (Dave Hoskins' hashes without sine).
+float hash(float n) {
+    float p = fract(n * 0.1031);
+    p *= p + 33.33;
+    p *= p + p;
+    return fract(p);
+}
+
+float hash2(float2 p) {
+    float3 q = fract(float3(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
+// Smooth noise along a line, 0 to 1.
+float noise1(float x) {
+    float at = floor(x);
+    float f = fract(x);
+    return mix(hash(at), hash(at + 1.0), f * f * (3.0 - 2.0 * f));
+}
+
+// How far p is outside a box of half size b around the middle, in pixels: below 0 inside it.
+float box(float2 p, float2 b) {
+    float2 d = abs(p) - b;
+    return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0);
+}
+
+// How much c, a pixel of what is drawn on the page, belongs to a picture rather than to text: 0 on the way
+// from the page to the text's color or the dim text's, 1 away from both.
+float picture(float3 c, float3 page, float3 ink, float3 faint) {
+    float3 o = c - page;
+    float3 a = ink - page;
+    float3 b = faint - page;
+    float off = min(length(o - a * clamp(dot(o, a) / max(dot(a, a), 0.0001), 0.0, 1.0)),
+                    length(o - b * clamp(dot(o, b) / max(dot(b, b), 0.0001), 0.0, 1.0)));
+    return smoothstep(0.015, 0.045, off);
+}
+
+// The slope of the moulding's face across it, at u from its outer edge (0) to the opening (1): above 0
+// where the face rises toward the opening and so turns outward, below 0 where it falls toward it. The gilt
+// one is carved: a rounded lip, a flat, a broad swell, a hollow and the row of beads (drawn apart), then the
+// drop to the opening. The others are plain, with rounded edges and a face that is barely crowned.
+float slope(float u, bool gilt) {
+    if (gilt) {
+        if (u < 0.14) return 2.0 * cos(3.1416 * u / 0.14);
+        if (u < 0.22) return 0.0;
+        if (u < 0.70) return 1.3 * cos(3.1416 * (u - 0.22) / 0.48);
+        if (u < 0.84) return -0.7 * sin(3.1416 * (u - 0.70) / 0.14);
+        if (u < 0.97) return 0.0;
+        return -2.6;
+    }
+    if (u < 0.12) return 2.4 * (1.0 - u / 0.12);
+    if (u < 0.86) return 0.22 * (1.0 - 2.0 * (u - 0.12) / 0.74);
+    return -2.4 * (u - 0.86) / 0.14;
+}
+
+half4 main(float2 xy) {
+    float4 here = float4(content.eval(xy));
+    float W = resolution.x;
+    float H = resolution.y;
+    float small = min(W, H);
+
+    bool wood = frame < 0.5;
+    bool gilt = frame > 0.5 && frame < 1.5;
+    bool theme = frame > 3.5;
+    bool hasPhoto = photoSize.x > 0.5 && photoSize.y > 0.5;
+
+    // The opening's shape, its width over its height: the photo's own, or 3:4 while there is none.
+    float aspect = shape < 0.5 ? (hasPhoto ? photoSize.x / photoSize.y : 0.75) : shape < 1.5 ? 0.75 : shape < 2.5 ? 1.0 : 4.0 / 3.0;
+    aspect = clamp(aspect, 0.4, 2.6);
+
+    // The moulding's width and the mat's, as parts of the frame's width. The mat is 12% wider at the bottom.
+    float mould = gilt ? 0.095 : wood ? 0.07 : 0.05;
+    float matPart = clamp(mat, 0.0, 0.3);
+    float inner = 1.0 - 2.0 * mould - 2.0 * matPart;
+    float tall = inner / aspect + 2.12 * matPart + 2.0 * mould;
+    // As wide as size says of the screen's short side, and no taller than 84% of the screen.
+    float fw = min(clamp(size, 0.3, 1.0) * small, 0.84 * H / tall);
+    float hx = 0.5 * fw;
+    float hy = 0.5 * fw * tall;
+    float m = mould * fw;
+    float mw = matPart * fw;
+    float2 holeHalf = float2(0.5 * inner * fw, 0.5 * inner * fw / aspect);
+    float2 holeAt = float2(0.0, -0.06 * mw);
+
+    // The frame leans by angle degrees; c and s turn the screen's pixels into the frame's own. Its height as
+    // it leans, and a margin over and under it, keep it whole at every position.
+    float turn = clamp(angle, -4.0, 4.0) * 0.0174533;
+    float c = cos(turn);
+    float s = sin(turn);
+    float reachY = hy * c + hx * abs(s);
+    float margin = 0.045 * small;
+    float2 shadowAt = float2(0.012, 0.026) * fw;
+    float blur = 0.035 * fw;
+    float2 center = float2(0.5 * W, mix(margin + reachY, H - margin - reachY - shadowAt.y, clamp(position, 0.0, 1.0)));
+    float2 d = xy - center;
+    float2 p = float2(c * d.x + s * d.y, -s * d.x + c * d.y);
+
+    // Away from the frame and its shadow the page is as it is.
+    float reach = length(shadowAt) + 2.5 * blur;
+    if (abs(p.x) > hx + reach || abs(p.y) > hy + reach) return half4(here);
+
+    // Not over text: a pixel that differs from the background is text or a line. Text and pictures (icons,
+    // photos, emoji) are opaque, and Kolahal draws the page a step under opaque: a pixel at full alpha is
+    // covered, whatever its color, and the frame stays behind it.
+    float3 page = float3(bg.rgb) * here.a;
+    float ink = length(here.rgb - page);
+    float amount = (1.0 - clamp(ink * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, here.a));
+    float outside = box(p, float2(hx, hy));
+    float cover = clamp(0.5 - outside, 0.0, 1.0);
+    // Faint text over the frame gets more of its own contrast, up to the full text's, as the page behind it
+    // is busier there. A picture keeps its own colors: only text, on the way from the page to its color.
+    float3 letters = here.rgb;
+    if (cover > 0.0 && ink > 0.008) {
+        float full = length(float3(fg.rgb) - float3(bg.rgb));
+        float gain = 1.0 + (clamp(full * 0.85 / max(ink, 0.001), 1.0, 2.1) - 1.0) * cover;
+        if (gain > 1.0) gain = mix(gain, 1.0, picture(here.rgb, page, float3(fg.rgb) * here.a, float3(dim.rgb) * here.a));
+        letters = clamp(page + (here.rgb - page) * gain, 0.0, 1.0);
+    }
+    if (amount <= 0.0) return half4(float4(letters, here.a));
+
+    // Low on the screen, over the newest lines, all of it gives way to the page a little, as much as lines
+    // says. As a live wallpaper there is no log, and it stays as it is.
+    float low = smoothstep(0.66, 0.92, xy.y / H) * 0.6 * clamp(lines, 0.0, 1.0) * (1.0 - wallpaper);
+
+    // The wall: the frame's shadow, soft and down to the right, and a closer, darker one along its edge. It
+    // darkens whatever the page is, also the phone's wallpaper where it shows through.
+    float4 under = float4(letters, here.a);
+    if (cover < 1.0) {
+        float2 e = d - shadowAt;
+        float2 ps = float2(c * e.x + s * e.y, -s * e.x + c * e.y);
+        float fall = 1.0 - smoothstep(-blur, 1.6 * blur, box(ps, float2(hx, hy) - 0.3 * blur));
+        float touch = (1.0 - smoothstep(0.0, 0.012 * fw, outside)) * 0.16;
+        float shade = fall * fall * mix(0.20, 0.42, dark) + touch;
+        under = mix(under, float4(0.0, 0.0, 0.0, 1.0), clamp(amount * shade * (1.0 - low), 0.0, 1.0));
+    }
+    if (cover <= 0.0) return half4(under);
+
+    // The light, from the top left, in the frame's own turn; and the direction halfway to the eye, for shine.
+    float3 L = float3(-0.42 * c - 0.62 * s, 0.42 * s - 0.62 * c, 0.66);
+    float3 toEye = normalize(L + float3(0.0, 0.0, 1.0));
+    // A dark theme's room is dim, so its text is readable; as a live wallpaper less so.
+    float room = mix(1.0, mix(0.55, 0.9, wallpaper), dark);
+
+    float inside = box(p, float2(hx - m, hy - m));
+    float3 mouldColor = float3(0.0);
+    float3 glassColor = float3(0.0);
+    float giveWay = 0.0;
+
+    if (inside > -0.5) {
+        // The moulding. Each side is a piece of its own, mitred at the corners: which side, how far in from
+        // the outer edge, and where along it.
+        float insetX = hx - abs(p.x);
+        float insetY = hy - abs(p.y);
+        bool upright = insetX < insetY;
+        float inset = min(insetX, insetY);
+        float u = clamp(inset / m, 0.0, 1.0);
+        float along = upright ? p.y : p.x;
+        float2 outward = upright ? float2(sign(p.x), 0.0) : float2(0.0, sign(p.y));
+        float2 tangent = upright ? float2(0.0, 1.0) : float2(1.0, 0.0);
+        float side = upright ? (p.x < 0.0 ? 0.0 : 1.0) : (p.y < 0.0 ? 2.0 : 3.0);
+
+        float3 n = normalize(float3(outward * slope(u, gilt), 1.0));
+        float hollow = 1.0;
+        if (gilt) {
+            // The hollow before the beads holds less light.
+            if (u > 0.70 && u < 0.84) hollow = 1.0 - 0.3 * sin(3.1416 * (u - 0.70) / 0.14);
+            if (u > 0.84 && u < 0.97) {
+                // A row of round beads, each lit as a small dome; between them, shade.
+                float bead = 0.12 * m;
+                float f = (fract(along / bead) - 0.5) * bead;
+                float g = (u - 0.905) * m;
+                float r = 0.056 * m;
+                float rr = f * f + g * g;
+                if (rr < r * r) n = normalize(float3(f * tangent - g * outward, sqrt(r * r - rr)));
+                else hollow = 0.55;
+            }
+        }
+        float diffuse = max(dot(n, L), 0.0);
+        float lit = (0.32 + diffuse) * hollow;
+        float shine = pow(max(dot(n, toEye), 0.0), gilt ? 22.0 : 30.0);
+
+        if (wood) {
+            // Walnut: bands of grain that wander along each piece, and fine fibres across them.
+            float g = inset / m * 5.0 + 1.6 * noise1(along / (2.3 * m) + side * 17.0) + 0.5 * noise1(along / (0.5 * m) + side * 5.0);
+            float band = 0.5 + 0.5 * sin(6.2832 * g);
+            float fibre = noise1(inset / (0.04 * m) + 7.0 * noise1(along / (3.0 * m) + side * 3.0) + side * 31.0);
+            float3 albedo = mix(float3(0.22, 0.13, 0.07), float3(0.50, 0.32, 0.18), 0.25 + 0.45 * band * band + 0.3 * fibre);
+            mouldColor = albedo * lit + float3(1.0, 0.92, 0.82) * shine * 0.10;
+        } else if (gilt) {
+            // Gold leaf, burnished unevenly: dark gold in shade, pale gold in the light, and a soft sheen.
+            float burnish = 0.85 + 0.15 * noise1(along / (0.8 * m) + u * 3.0 + side * 9.0);
+            float3 gold = mix(float3(0.42, 0.27, 0.11), float3(0.86, 0.67, 0.34), clamp(lit * burnish - 0.15, 0.0, 1.0));
+            mouldColor = gold + float3(1.0, 0.90, 0.64) * shine * 0.55 * hollow;
+        } else {
+            // Painted: white or black (a little glossy), or the theme's card color.
+            float3 albedo = frame < 2.5 ? float3(0.90, 0.89, 0.86) : frame < 3.5 ? float3(0.075, 0.075, 0.085) : float3(surface.rgb);
+            float gloss = frame < 2.5 ? 0.05 : frame < 3.5 ? 0.22 : 0.06;
+            mouldColor = albedo * lit + shine * gloss;
+        }
+        // The mitre: a fine seam where two pieces meet at a corner. The outer edge is a hair darker, where
+        // the frame's side turns away from the eye.
+        mouldColor *= 1.0 - 0.35 * (1.0 - smoothstep(0.0, 1.2, abs(insetX - insetY) * 0.7071));
+        mouldColor *= 0.8 + 0.2 * smoothstep(0.0, 1.5, inset);
+        if (!theme) mouldColor *= room;
+        // Over the log in a light theme the frame is a little paler, so dark text over it reads.
+        mouldColor = mix(mouldColor, float3(bg.rgb), 0.12 * (1.0 - dark) * (1.0 - wallpaper));
+    }
+
+    if (inside < 0.5) {
+        // The mat: off-white board with fine fibres, or the theme's own colors for a theme frame.
+        float3 matColor = theme ? mix(float3(bg.rgb), float3(fg.rgb), 0.07) : float3(0.95, 0.94, 0.91) * room;
+        matColor *= 1.0 + 0.025 * (hash2(floor(p / 1.5)) - 0.5);
+        glassColor = matColor;
+        float2 h = p - holeAt;
+        float hole = box(h, holeHalf);
+
+        // The mat's bevel: its cut edge slopes down toward the photo and shows the board's white core, lit
+        // along the bottom and the right and in shade along the top.
+        float bevel = mw > 0.0 ? max(0.006 * fw, 2.0) : 0.0;
+        if (bevel > 0.0 && hole > -0.5 && hole < bevel + 0.5) {
+            bool vert = abs(h.x) - holeHalf.x > abs(h.y) - holeHalf.y;
+            float2 toward = vert ? float2(-sign(h.x), 0.0) : float2(0.0, -sign(h.y));
+            float3 nb = normalize(float3(toward, 1.0));
+            float3 core = theme ? mix(float3(bg.rgb), float3(fg.rgb), 0.12) : float3(0.98, 0.97, 0.95) * room;
+            glassColor = mix(glassColor, core * (0.30 + max(dot(nb, L), 0.0)), clamp(min(hole, bevel - hole) + 0.5, 0.0, 1.0));
+        }
+
+        if (hole < 0.5) {
+            float3 pic;
+            float share = clamp(0.5 - hole, 0.0, 1.0);
+            if (hasPhoto) {
+                // Cover: one scale for both sides, the smaller, so the photo fills the opening and is cropped
+                // from the middle. Four lookups a quarter pixel apart.
+                float k = min(photoSize.x / (2.0 * holeHalf.x), photoSize.y / (2.0 * holeHalf.y));
+                float2 at = 0.5 * photoSize + h * k;
+                float t = 0.25 * k;
+                float2 lo = float2(0.5);
+                float2 hi = photoSize - 0.5;
+                float4 sum = float4(photo.eval(clamp(at + float2(-t, -t), lo, hi)))
+                    + float4(photo.eval(clamp(at + float2(t, -t), lo, hi)))
+                    + float4(photo.eval(clamp(at + float2(-t, t), lo, hi)))
+                    + float4(photo.eval(clamp(at + float2(t, t), lo, hi)));
+                sum *= 0.25;
+                // Where a photo is see-through, the backing board shows.
+                pic = sum.rgb + matColor * 0.9 * (1.0 - sum.a);
+                // A dark theme's room is dim for the photo too, if less than for the frame.
+                pic *= mix(1.0, mix(0.72, 0.95, wallpaper), dark);
+                giveWay = share * clamp(fade * mix(1.5, 1.0, dark), 0.0, 1.0);
+            } else {
+                // No photo yet: the backing board, a shade under the mat.
+                pic = matColor * 0.9;
+            }
+            // The mat's cut edge throws a hair of shadow on the photo along the top and the left.
+            if (mw > 0.0) pic *= 1.0 - 0.28 * smoothstep(-0.004 * fw, 0.002 * fw, box(h - float2(0.0025, 0.004) * fw, holeHalf));
+            glassColor = mix(glassColor, pic, share);
+        }
+
+        // The moulding stands out from the mat and throws a soft shadow on it along the top and the left.
+        float thrown = smoothstep(-0.12 * m, 0.12 * m, box(p - float2(0.10, 0.16) * m, float2(hx - m, hy - m)));
+        glassColor *= 1.0 - 0.32 * thrown;
+
+        // The glass: a broad, faint diagonal sheen and a narrow one beside it, and a little more light at the
+        // top. A dark theme's dim room has less of it.
+        float diag = (p.x + 0.65 * p.y) / fw;
+        float wide = (diag + 0.22) / 0.11;
+        float thin = (diag + 0.42) / 0.03;
+        float sheen = 0.06 * exp(-wide * wide) + 0.035 * exp(-thin * thin) + 0.025 * (0.5 - 0.5 * p.y / hy);
+        glassColor += (1.0 - glassColor) * max(sheen, 0.0) * mix(1.0, 0.55, dark);
+    }
+
+    float glass = clamp(0.5 - inside, 0.0, 1.0);
+    float3 color = mix(mouldColor, glassColor, glass);
+    // Dither, so the soft shadows and the sheen have no bands.
+    color = clamp(color + (hash2(xy) - 0.5) / 255.0, 0.0, 1.0);
+    float weight = amount * cover * (1.0 - low) * (1.0 - giveWay * glass);
+    return half4(mix(under, float4(color, 1.0), weight));
+}

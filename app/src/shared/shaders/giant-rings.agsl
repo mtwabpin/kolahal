@@ -1,0 +1,378 @@
+// @name Rings of a giant
+// @description A dark ringed planet with its sun behind it: hundreds of fine grooves are lit as far out as the battery is full, and the planet's shadow on them shows the hour
+// @author Kolahal
+// @version 1.0
+// @license MIT
+// @requires 1.12.0
+// @tags space, planet, battery
+// @suits dark good, light good, wallpaper poor
+// @param charge 0..100 = 80 Lit rings @follow battery
+// @param fade 0.0..1.0 = 1.0 Fade toward the newest lines
+// @animated
+// @fps 10
+//
+// The planet is a ball of radius 1 and the rings lie flat around its middle, from 1.22 to 2.33. A line from
+// the eye through each pixel is followed to where it meets them. There the distance from the middle says
+// which groove it is: each zone is split in two at a place a hash picks, and each part again, up to nine
+// times. Next to that are tight spiral waves, as far moons wind them up, and clumps that slide along their
+// ringlets, the inner ones ahead of the outer ones, as orbits do.
+//
+// `charge` is the lit share of the rings' area, and a hairline in the accent's color marks how far it goes.
+// The shadow turns with the clock (`date`): left at midnight, right at noon, and back. A shepherd moon keeps
+// one gap open and leaves waves in both of its edges. The probe flies high above the shadow, so its upper
+// edges are in the sun at any hour.
+//
+// A groove fades to the average of its zone before it is thinner than a pixel, so nothing shimmers. All
+// motion repeats after twelve hours. On a light theme it is painted in daylight: a pale globe, rings of sand
+// and ice, and a cool shadow. Over the log the picture lies higher, is dimmer and sinks into the page toward
+// the newest lines, as much as `fade` says.
+//
+// What it costs: a pixel first asks whether the rings are in front, and where they are dense it paints
+// nothing behind them. Empty sky is a star or nothing.
+
+uniform shader content;
+uniform float2 resolution;
+uniform float time;
+uniform float4 date;
+uniform float dark;
+uniform float wallpaper;
+uniform float charge;
+uniform float fade;
+layout(color) uniform half4 bg;
+layout(color) uniform half4 fg;
+layout(color) uniform half4 accent;
+
+const float TAU = 6.2831853;
+const float LOOP = 43200.0;                    // seconds after which every motion repeats
+const float3 EYE = float3(0.0, 1.0, 2.8);
+const float LENS = 1.45;
+const float INNER = 1.225;
+const float OUTER = 2.335;
+const float GAP = 2.085;                       // the shepherd's gap
+
+// A number from 0 to 1 that looks random for each p (Dave Hoskins' hash without sine).
+float hash2(float2 p) {
+    float3 q = fract(float3(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
+// Smooth noise along a line, 0 to 1.
+float noise(float x, float seed) {
+    float i = floor(x);
+    float f = x - i;
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(hash2(float2(i, seed)), hash2(float2(i + 1.0, seed)), f);
+}
+
+// How much of a pixel w wide lies on the inside, d from an edge (above 0 inside).
+float cover(float d, float w) {
+    return clamp(d / w + 0.5, 0.0, 1.0);
+}
+
+// The same for the rings, weighed over the pixel and its neighbors, so that a slanted edge has no steps.
+float soften(float d, float w) {
+    float x = clamp(d / w, -1.0, 1.0);
+    return 0.5 + x - 0.5 * x * abs(x);
+}
+
+// How much of a pixel w wide a line covers whose middle is d away and which reaches g to both sides. Two pixels
+// share a line that runs between them, so a fine one is never broken into dashes.
+float strip(float d, float g, float w) {
+    return soften(d + g, w) - soften(d - g, w);
+}
+
+// The ringlets of the zone from lo to hi, at r: x is brightness around 0, y what is cut away. w is a pixel's
+// width in r, th the angle and wt a pixel's width in it.
+float2 ringlets(float r, float lo, float hi, float w, float th, float wt, float seed, float clock) {
+    float id = 1.0;
+    float b = 0.0;
+    float cut = 0.0;
+    float amp = 0.42;
+    // 0 on the border of the part the pixel is in, so what differs beyond it has no hard edge.
+    float inside = 1.0;
+    for (int i = 0; i < 9; i++) {
+        float size = hi - lo;
+        float vis = smoothstep(3.0, 9.0, size / w) * inside;
+        if (vis <= 0.0) break;
+        float h = hash2(float2(id, seed));
+        float k = hash2(float2(id + 0.37, seed + 3.1));
+        float at = mix(lo, hi, 0.28 + 0.44 * h);
+        float groove = size * (k > 0.72 ? 0.055 : 0.016);
+        cut = max(cut, vis * strip(r - at, groove, w) * (0.45 + 0.5 * k));
+        b += (soften(r - at, w) - 0.5) * (k - 0.42) * 2.0 * amp * vis;
+        float side = step(at, r);
+        if (side > 0.5) lo = at; else hi = at;
+        inside = smoothstep(0.0, 3.0 * w, min(r - lo, hi - r));
+        id = id * 2.0 + side;
+        amp *= 0.80;
+    }
+    // Clumps along the ringlet. Each slides at its own speed, seen from beside the moon, and makes whole turns
+    // in a loop of the clock.
+    const float COUNT = 260.0;
+    float seen = (1.0 - smoothstep(0.12, 0.5, wt * COUNT / TAU)) * smoothstep(3.0, 9.0, (hi - lo) / w) * inside;
+    if (seen > 0.0) {
+        float turns = floor((GAP - 0.5 * (lo + hi)) * 40.0 + 0.5);
+        float x = (fract(th / TAU + 0.5) + hash2(float2(id, 7.0)) + fract(clock * turns)) * COUNT;
+        float i = floor(x);
+        float f = x - i;
+        f = f * f * (3.0 - 2.0 * f);
+        b += 0.30 * seen * (mix(hash2(float2(mod(i, COUNT), id)), hash2(float2(mod(i + 1.0, COUNT), id)), f) - 0.5);
+    }
+    return float2(b, cut);
+}
+
+// The rings at r: x how bright, y how dense.
+float2 rings(float r, float th, float w, float wt, float clock) {
+    // The last thread, alone outside.
+    if (r > 2.29) {
+        float d = r - 2.33 - 0.003 * sin(9.0 * th);
+        return float2(0.8, 0.8 * strip(d, 0.0022, w));
+    }
+    // The zones: from, to, brightness, density. A faint veil, the broad bright one, a gap with dust, the outer one.
+    float4 z = float4(1.22, 1.50, 0.34, 0.34);
+    if (r > 1.50) z = float4(1.50, 1.93, 0.92, 0.97);
+    if (r > 1.93) z = float4(1.93, 2.015, 0.30, 0.16);
+    if (r > 2.015) z = float4(2.015, 2.28, 0.66, 0.84);
+    float2 g = ringlets(r, z.x, z.y, w, th, wt, z.x * 10.0, clock);
+    float b = z.z * (1.0 + 0.95 * g.x);
+    float dense = z.w * (1.0 + (z.w < 0.5 ? 2.2 : 0.35) * g.x);
+    if (z.w < 0.5) dense *= 0.55 + 0.9 * (r - z.x) / (z.y - z.x);
+    // Density waves: spirals that a far moon winds up, ever finer outward.
+    bool broad = r < 1.93;
+    float k = broad ? floor((r - 1.565) / 0.125) : floor((r - 2.108) / 0.052);
+    if (k >= 0.0 && k < 3.0) {
+        float x = (r - (broad ? 1.565 + 0.125 * k : 2.108 + 0.052 * k)) / 0.05;
+        if (x < 1.0) {
+            float slope = (90.0 + 120.0 * x) / 0.05;
+            float arms = 2.0 + k + (broad ? 0.0 : 3.0);
+            b += 0.42 * cos(90.0 * x + 60.0 * x * x - arms * th) * exp(-2.6 * x) * smoothstep(0.0, 0.06, x) * (1.0 - x)
+                * (1.0 - smoothstep(0.6, 2.0, slope * w));
+        }
+    }
+    dense *= soften(min(r - z.x, z.y - r), w) * (1.0 - 0.9 * g.y);
+    b *= 1.0 - 0.55 * g.y;
+    // The shepherd's gap and a narrower one.
+    dense *= 1.0 - soften(0.0135 - abs(r - GAP), w);
+    dense *= 1.0 - 0.9 * strip(r - 2.252, 0.0025, w);
+    return float2(max(b, 0.0), clamp(dense, 0.0, 1.0));
+}
+
+float box(float2 q, float2 b) {
+    q = abs(q) - b;
+    return max(q.x, q.y);
+}
+
+// How far o is outside the probe: a dish on a body, a long boom and a lattice arm.
+float probe(float2 o) {
+    float d = box(o, float2(0.13, 0.17));
+    d = min(d, max(abs(length(o - float2(0.0, 0.62)) - 0.36) - 0.05, o.y - 0.50));
+    d = min(d, box(o - float2(0.0, 0.42), float2(0.018, 0.22)));
+    d = min(d, box(o - float2(0.95, -0.02), float2(0.9, 0.018)));
+    float x = o.x + 0.75;
+    float zig = abs(fract(x * 5.0) - 0.5) * 0.24 - 0.06;
+    float arm = min(abs(abs(o.y) - 0.07) - 0.015, abs(o.y - zig) - 0.015);
+    d = min(d, max(arm, abs(x) - 0.62));
+    return min(d, box(o - float2(-1.42, 0.0), float2(0.07, 0.15)));
+}
+
+// How much of the page is the theme's own toward the newest lines, over the log, with fade counted in.
+float ground(float y) {
+    return clamp(fade, 0.0, 1.0) * smoothstep(0.32, 0.80, y);
+}
+
+half4 main(float2 xy) {
+    float4 under = float4(content.eval(xy));
+    float y = xy.y / resolution.y;
+    if (y > 0.84 && wallpaper < 0.5 && fade >= 1.0) return half4(under);
+    // Text and pictures are opaque, and Kolahal draws the page a step under opaque. The color test keeps
+    // the soft edges of letters. Nothing is drawn over either.
+    float3 page = float3(bg.rgb) * under.a;
+    float amount = (1.0 - clamp(length(under.rgb - page) * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, under.a));
+    if (amount <= 0.0) return half4(under);
+
+    // The picture is as wide as a phone, from the middle of the screen, y up. Over the log it lies higher.
+    float unit = min(resolution.x, resolution.y * 0.62);
+    float px = 1.0 / unit;
+    float2 q = float2(xy.x - 0.5 * resolution.x, (wallpaper > 0.5 ? 0.5 : 0.33) * resolution.y - xy.y) * px;
+    float clock = mod(time, LOOP) / LOOP;
+
+    // The eye looks past the planet, a little down, with its head tilted.
+    float3 ahead = normalize(float3(0.75, -1.5, -2.4));
+    float3 level = normalize(float3(-ahead.z, 0.0, ahead.x));
+    float3 above = cross(level, ahead);
+    float3 right = 0.939373 * level + 0.342898 * above;
+    float3 up = 0.939373 * above - 0.342898 * level;
+    float3 ray = q.x * right + q.y * up + LENS * ahead;
+    float3 rd = normalize(ray);
+
+    // The sun, behind the planet: it swings with the hour, and the shadow with it.
+    float swing = 0.30 - 0.40 * cos(date.w / 86400.0 * TAU);
+    const float HIGH = 0.470626;               // sine and cosine of how high it stands
+    const float FLAT = 0.882333;
+    float3 sun = float3(-sin(swing) * FLAT, HIGH, -cos(swing) * FLAT);
+
+    float3 back = float3(bg.rgb);
+    float3 light = mix(float3(fg.rgb), float3(accent.rgb), 0.30);
+    bool day = dark < 0.5;
+
+    // Where the line of sight passes the planet's middle: how far along it, and how near.
+    float along = -dot(EYE, rd);
+    float miss = sqrt(max(dot(EYE, EYE) - along * along, 0.0));
+    float wide = along * px / LENS;
+    float disc = cover(1.0 - miss, wide);
+
+    // The rings.
+    float3 color = float3(0.0);
+    float mark = 0.0;
+    float ring = 0.0;
+    float drift = 0.30 + 0.05 * sin(TAU * fract(clock * 144.0));
+    float3 moon = float3(GAP * sin(drift), 0.0, GAP * cos(drift));
+    if (ray.y < -0.002) {
+        float t = -EYE.y / ray.y;
+        float3 p = EYE + ray * t;
+        float r = length(p.xz);
+        bool front = t * length(ray) < along;
+        if (r > 1.21 && r < 2.36 && (front || disc < 1.0)) {
+            // A pixel's width in r and in the angle.
+            float2 er = p.xz / r;
+            float2 et = float2(er.y, -er.x);
+            float2 dx = (right - ray * (right.y / ray.y)).xz * t * px;
+            float2 dy = (up - ray * (up.y / ray.y)).xz * t * px;
+            float w = max(length(float2(dot(dx, er), dot(dy, er))), 0.00001);
+            float wt = length(float2(dot(dx, et), dot(dy, et))) / r;
+            float th = atan(p.x, p.z);
+            // The moon's wake: ahead of it inside of the gap, behind it outside. It dies down in a few waves.
+            float away = r - GAP;
+            float rr = r;
+            if (abs(away) < 0.065) {
+                float s = away < 0.0 ? th - drift : drift - th;
+                s -= TAU * floor(s / TAU + 0.5);
+                if (s > 0.0) {
+                    float near = 1.0 - smoothstep(0.015, 0.065, abs(away));
+                    rr += 0.0042 * near * smoothstep(0.0, 0.05, s) * exp(-4.2 * s) * sin(s * 132.0 - abs(away) * 300.0 * min(s, 1.0));
+                }
+            }
+            float2 a = rings(rr, th, w, wt, clock);
+            // The planet's shadow, which is softer farther out, and the moon's.
+            float d = dot(p, sun);
+            float lit = 1.0;
+            if (d < 0.0) lit = smoothstep(0.996 + 0.010 * d, 1.004 - 0.010 * d, length(p - sun * d));
+            float3 v = p - moon;
+            float e = dot(v, sun);
+            if (e < 0.0) lit *= smoothstep(0.009, 0.0125 + w, length(v - sun * e));
+            // How far out they are lit, by area. The mark keeps clear of the shepherd's gap and its moon.
+            float full = clamp(charge / 100.0, 0.0, 1.0);
+            float reach = sqrt(mix(INNER * INNER, OUTER * OUTER, full));
+            reach = reach < GAP ? min(reach, GAP - 0.034) : max(reach, GAP + 0.034);
+            float on = 1.0 - smoothstep(reach - 0.012, reach + 0.012, r);
+            float toward = smoothstep(-0.55, 0.75, dot(rd, sun));
+            float lum = a.x * mix(0.42, 1.0, toward) * mix(0.36, 1.0, on) * lit;
+            lum *= 1.0 - 0.45 * smoothstep(0.45, 1.1, -q.y);
+            color = back * mix(0.24, 0.42, lit) + light * (0.80 * lum + 0.012 * a.x);
+            float hair = (r - reach) / max(0.0016, 0.8 * w);
+            float shown = front ? 1.0 : 1.0 - disc;
+            mark = exp(-hair * hair) * min(1.0, 0.0035 / w) * mix(0.5, 1.0, lit) * shown;
+            ring = a.y * shown;
+            if (day) {
+                // Sand in the grooves and ice on the bright ringlets. Beyond the mark they are gray, and thinner.
+                float ice = smoothstep(0.45, 1.30, a.x);
+                float3 warm = mix(float3(0.70, 0.59, 0.48), float3(1.0, 0.975, 0.93), ice);
+                float3 gray = mix(float3(0.74, 0.76, 0.80), float3(0.91, 0.92, 0.94), ice);
+                color = back * mix(gray, warm, on) * mix(float3(0.70, 0.76, 0.88), float3(1.0), lit);
+                ring *= mix(0.74, 0.93, on);
+            }
+        }
+    }
+
+    // What is behind them: the planet, or the sky.
+    float3 sky = back * (1.0 - 0.14 * smoothstep(0.0, 1.3, length(q - float2(0.3, 0.55))) * dark);
+    if (day) sky = back * mix(float3(1.0), float3(0.87, 0.92, 0.98), smoothstep(-1.0, 1.0, q.y));
+    if (ring < 0.995) {
+        float3 c = sky;
+        float facing = dot((EYE + rd * along) / max(miss, 0.0001), sun);
+        float limb = smoothstep(-0.25, 0.95, facing);
+        if (disc < 1.0) {
+            // Stars: few, and finer than anything else.
+            float2 cell = floor(q * 17.0);
+            float h = hash2(cell + 211.0);
+            if (h > 0.66) {
+                float2 at = (cell + 0.2 + 0.6 * float2(hash2(cell + 303.0), hash2(cell + 405.0))) / 17.0;
+                float far = length(q - at) / max(px, 0.0009) * (h > 0.984 ? 0.85 : 1.6);
+                float star = (1.0 - smoothstep(0.3, 1.5, far)) * (0.2 + 0.8 * fract(h * 37.0));
+                c = day ? mix(c, back * float3(0.52, 0.56, 0.66), 0.7 * star) : c + light * star * 0.75;
+            }
+            // A breath of air.
+            float air = limb * 0.20 * exp(-max(miss - 1.0, 0.0) * 55.0);
+            c = day ? mix(c, back, min(3.0 * air, 1.0)) : c + light * air;
+        }
+        if (disc > 0.0) {
+            float deep = sqrt(max(1.0 - miss * miss, 0.0));
+            float3 s = EYE + rd * (along - deep);
+            float rim = max(1.0 - miss, 0.0);
+            float bands = noise(s.y * 26.0 + 40.0, 3.0) * 0.6 + noise(s.y * 90.0 + 140.0, 9.0) * 0.4;
+            if (day) {
+                // Cream and sand along the latitudes, with a slow turn from daylight into a cool shade.
+                float belt = smoothstep(0.25, 0.75, noise(s.y * 9.0 + 20.0, 5.0)) * 0.65 + bands * 0.35;
+                float3 globe = mix(float3(0.97, 0.92, 0.83), float3(0.88, 0.79, 0.67), belt);
+                globe *= mix(float3(0.80, 0.84, 0.93), float3(1.0), smoothstep(-0.85, 0.45, dot(s, sun)));
+                globe = mix(globe, float3(0.97, 0.97, 0.98), limb * 0.55 * exp(-rim * 22.0));
+                c = mix(c, back * globe, disc);
+            } else {
+                float shine = exp(-6.0 * max(s.y + 0.05, 0.0)) * smoothstep(-0.3, 0.8, s.z) * 0.05;
+                float glow = limb * (exp(-rim * 26.0) * 0.16 + exp(-rim / (2.2 * wide)) * 0.95);
+                c = mix(c, back * (0.30 + 0.10 * bands) + light * (shine * (0.4 + bands) + glow), disc);
+            }
+        }
+        color = mix(c, color, ring);
+    }
+    color = day ? mix(color, float3(accent.rgb), 0.9 * mark) : color + float3(accent.rgb) * mark * 0.85;
+
+    // The shepherd moon: a lump with a ridge around it, lit from behind.
+    float3 toMoon = moon - EYE;
+    float reachMoon = dot(toMoon, rd);
+    float3 e = rd * reachMoon - toMoon;
+    if (dot(e, e) < 0.0004) {
+        float big = 0.0115 * (1.0 + 0.10 * sin(5.0 * atan(e.y, e.x + 0.000001) + 1.0));
+        float dm = length(e * float3(1.0, 1.25, 1.0));
+        float on = cover(big - dm, reachMoon * px / LENS);
+        float d = dot(moon, sun);
+        float lit = d < 0.0 ? smoothstep(0.98, 1.02, length(moon - sun * d)) : 1.0;
+        float edge = smoothstep(0.55, 1.0, dm / big) * smoothstep(-0.1, 0.8, dot(e / max(length(e), 0.00001), sun)) * mix(0.35, 1.0, lit);
+        float3 rock = day ? back * mix(float3(0.50, 0.48, 0.52), float3(1.0, 0.96, 0.90), edge) : back * 0.18 + light * edge;
+        color = mix(color, rock, on);
+    }
+
+    // The probe, dark before the bright rings, with the sun on its upper edges.
+    float2 o = q - float2(0.32 + 0.02 * sin(TAU * fract(clock * 90.0)), -0.265 + 0.008 * cos(TAU * fract(clock * 120.0)));
+    if (dot(o, o) < 0.006) {
+        const float SIZE = 0.030;
+        o = float2(o.x * 0.94 + o.y * 0.34, o.y * 0.94 - o.x * 0.34) / SIZE;
+        float w = px / SIZE;
+        float d = probe(o);
+        float on = cover(-d, w);
+        if (on > 0.0) {
+            float edge = clamp((probe(o + float2(-0.02, 0.06)) - d) / 0.05, 0.0, 1.0);
+            float3 hull = day ? back * mix(float3(0.34, 0.35, 0.43), float3(1.0), edge) : back * 0.12 + light * 0.62 * edge;
+            color = mix(color, hull, on);
+        }
+        // Its lamp breathes once in 4.8 seconds.
+        float lamp = (1.0 - smoothstep(0.0, 0.16, length(o - float2(1.85, -0.02))))
+            * (0.35 + 0.65 * pow(max(0.5 + 0.5 * sin(TAU * fract(clock * 9000.0)), 0.0), 6.0));
+        color = day ? mix(color, float3(accent.rgb), lamp) : color + float3(accent.rgb) * lamp;
+    }
+
+    if (wallpaper < 0.5) {
+        // Behind text the picture keeps its shapes but not its contrast, and the mark a little more of it. It
+        // is never bright under light text or dark under dark text, and it sinks into the page lower down.
+        float3 over = (color - back) * mix(mix(0.46, 0.50, dark), 0.70, mark);
+        float l = max(dot(over, float3(0.30, 0.59, 0.11)), 0.0);
+        color = max(back + over / (1.0 + 2.0 * l * dark), 0.0);
+        // Fades to the very page below, so no edge shows where the scene ends; the mark goes last.
+        float sunk = ground(y);
+        amount *= 1.0 - sunk * mix(1.0, sunk, mark);
+    }
+    // Dither, so the long gradients have no bands.
+    color += (hash2(xy) - 0.5) / 255.0;
+    return half4(float4(mix(under.rgb, clamp(color, 0.0, 1.0), amount), mix(under.a, 1.0, amount)));
+}

@@ -1,0 +1,527 @@
+// @name Great wheel
+// @description A machine as large as the paths of planets turns around one small star, and its bright arm points at the hour
+// @author Kolahal
+// @version 1.0
+// @license MIT
+// @requires 1.12.0
+// @tags space, gears, clock, battery
+// @suits dark good, light good, wallpaper poor
+// @param star 0..100 = 80 Star @follow battery
+// @param fade 0.0..1.0 = 1.0 Fade toward the newest lines
+// @animated
+// @fps 10
+//
+// The bright arm is the hour hand of a 24-hour dial: midnight on the far side, noon nearest to you, and
+// clockwise between them. The star in the middle burns as bright as `star` says.
+//
+// The train is geared as a real one. The middle wheel has 60 teeth outside and turns once in 11 minutes and
+// 41 seconds. It drives six wheels of 48, and they drive the ring of 156 around them all. Inside, the middle
+// wheel has 180 teeth more, for twelve small pinions between it and the dial. Each pinion is two gears on
+// one arbor. The lower, of 12 teeth, also rolls on a fixed gear of 156 that lies hidden under the hour ring,
+// so the pinions go around 66 times a day. The upper, of 10 teeth, turns the hour ring of 132, and that ring
+// carries the arm. For each round of the pinions it gains 1 - 156/12 x 10/132 = 1/66 of a turn: one a day.
+//
+// Every wheel is set by the clock (`date`), so all of them show the right time also after a pause, and at
+// midnight each stands as it stood the midnight before. A small planet with its moon goes around once in 15
+// minutes, over the near rims and behind the far ones. Only the two hoops at the star follow `time`.
+//
+// Over the log the machine lies higher, is dimmer, and sinks into the page toward the newest lines, as much
+// as `fade` says. A light theme shows it by day: pale brass and steel, bluer the farther away they are.
+//
+// What it costs: a pixel looks through the machine from the front to the back and stops at the first metal
+// that covers it. Most of the sky is only a glow and a few stars. Every tooth and girder turns into its
+// average before it is thinner than a pixel, so nothing crawls as it moves.
+
+uniform shader content;
+uniform float2 resolution;
+uniform float time;
+uniform float4 date;
+uniform float dark;
+uniform float wallpaper;
+uniform float star;
+uniform float fade;
+layout(color) uniform half4 bg;
+layout(color) uniform half4 fg;
+layout(color) uniform half4 accent;
+layout(color) uniform half4 warn;
+
+const float TAU = 6.2831853;
+
+// The camera: where it stands (the star is at 0, y up), where it looks, what is up for it, and its zoom.
+const float3 EYE = float3(0.0, 1.09876, -2.35638);
+const float3 AHEAD = float3(0.0, -0.4226, 0.9063);
+const float3 UP = float3(0.0, 0.9063, 0.4226);
+const float ZOOM = 1.25;
+
+// Where two gears meet, in the plane of the train: teeth times half a module.
+const float MIDDLE = 0.75;      // 60 teeth
+const float SIXTH = 0.60;       // 48 teeth
+const float RING = 1.95;        // 156 teeth, inward
+const float ARBORS = 0.50;      // the circle the pinions go around on
+const float INNER = 0.535714;   // 180 teeth, inward: 0.5 x 180/168
+const float HOURS = 0.464789;   // 132 teeth: 0.5 x 132/142
+
+// A number from 0 to 1 that looks random for each p (Dave Hoskins' hash without sine).
+float hash2(float2 p) {
+    float3 q = fract(float3(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
+// How far around something is, in radians, that turns n times a day.
+float turning(float n) {
+    return TAU * fract(date.w * (n / 86400.0));
+}
+
+// A line w to each side of its middle, d away, where a pixel is f wide. Thinner than a pixel it gets fainter.
+float line(float d, float w, float f) {
+    float g = max(w, 0.5 * f);
+    return clamp((g - abs(d)) / f + 0.5, 0.0, 1.0) * w / g;
+}
+
+// The same at every whole x, and its average once a pixel holds most of a period.
+float comb(float x, float w, float f) {
+    return mix(line(fract(x + 0.5) - 0.5, w, f), 2.0 * w, smoothstep(0.35, 0.8, f));
+}
+
+// A girder: two chords and the lacing between them. a is across it, l along it, w half its width.
+float beam(float a, float l, float w, float fa, float fl) {
+    if (abs(a) > w + fa) return 0.0;
+    float whole = line(a, w, fa);
+    float blur = smoothstep(0.30, 0.75, max(fa, fl) / w);
+    if (blur >= 1.0) return whole * 0.66;
+    float z = abs(fract(l / (2.4 * w)) * 2.0 - 1.0) * 2.0 - 1.0;
+    float c = max(line(abs(a) - 0.80 * w, 0.20 * w, fa), line((a - z * w) * 0.51, 0.13 * w, 0.51 * fa + 0.86 * fl));
+    return mix(c, whole * 0.66, blur);
+}
+
+// A ring of girders from `low` to `high` in so many bays: two rims, and in each bay a cross and a post. A
+// pixel is fr wide along r and ft around.
+float band(float r, float a, float fr, float ft, float low, float high, float bays, float thick) {
+    if (r < low - fr || r > high + fr) return 0.0;
+    float wide = high - low;
+    float e = min(r - low, high - r);
+    float edge = clamp(e / fr + 0.5, 0.0, 1.0) * min(1.0, wide / fr);
+    float s = TAU * r / bays;
+    float blur = smoothstep(0.3, 0.7, ft / s);
+    float c = 0.45;
+    if (blur < 1.0) {
+        float v = (r - low) / wide;
+        float u = a * bays / TAU;
+        float w = thick * wide;
+        float slope = sqrt(0.25 * s * s + wide * wide);
+        float n = 0.5 * s / slope;
+        float k = wide / slope;
+        float f = sqrt(fr * fr * n * n + ft * ft * k * k);
+        float g = sqrt(fr * fr * k * k + ft * ft * n * n);
+        float t = abs(fract(u) * 2.0 - 1.0);
+        c = max(beam((v - t) * wide * n, v * slope, w, f, g), beam((v - 1.0 + t) * wide * n, v * slope, w, f, g));
+        c = max(c, line((fract(u + 0.5) - 0.5) * s, 0.7 * w, ft));
+        c = max(c, line((fract(u) - 0.5) * s, 0.4 * w, ft));
+        c = mix(c, 0.45, blur);
+    }
+    return max(c, line(e - 0.045 * wide, 0.045 * wide, fr)) * edge;
+}
+
+// The teeth of a gear that meets others at `radius`; side is 1 for teeth that point outward, -1 for inward.
+// `turn` counts teeth: a tooth stands at every whole number.
+float teeth(float r, float turn, float fr, float ft, float radius, float count, float side) {
+    float m = radius / count;
+    float h = (r - radius) * side / (2.0 * m);
+    float f = fr / (2.0 * m);
+    float edge = clamp((1.0 - h) / f + 0.5, 0.0, 1.0) * clamp((h + 1.3) / f + 0.5, 0.0, 1.0);
+    if (edge <= 0.0) return 0.0;
+    return edge * comb(turn, clamp(0.235 - 0.085 * h, 0.1, 0.4), ft * count / (TAU * r));
+}
+
+// One of the six: rim, truss, spokes that are towers, cables, and a hub with a gear cut in it.
+float sixth(float r, float a, float fr, float ft) {
+    float c = 0.0;
+    float per = TAU * max(r, 0.01);
+    if (r > 0.535 - fr) {
+        c = teeth(r, a * 48.0 / TAU, fr, ft, SIXTH, 48.0, 1.0);
+        c = max(c, line(r - 0.545, 0.024, fr) - 0.8 * line(r - 0.543, 0.007, fr) * comb(a * 96.0 / TAU, 0.36, ft * 96.0 / per));
+    }
+    c = max(c, band(r, a, fr, ft, 0.405, 0.525, 24.0, 0.10));
+    c = max(c, line(r - 0.385, 0.003, fr));
+    if (r < 0.41 && r > 0.12) {
+        float s = (fract(a * 6.0 / TAU + 0.5) - 0.5) * TAU / 6.0;
+        c = max(c, beam(sin(s) * r, r, 0.018 + 0.1 * (0.41 - r), ft, fr));
+        c = max(c, comb(a * 48.0 / TAU, 0.0016 * 48.0 / per, ft * 48.0 / per));
+        c = max(c, band(r, a, fr, ft, 0.235, 0.280, 30.0, 0.10));
+    }
+    if (r < 0.155 + fr) {
+        c = max(c, line(r - 0.125, 0.028, fr) - line(r - 0.128, 0.010, fr) * comb(a * 18.0 / TAU, 0.33, ft * 18.0 / per));
+        c = max(c, line(r - 0.066, 0.012, fr));
+        c = max(c, comb(a * 12.0 / TAU, 0.14, ft * 12.0 / per) * step(0.05, r) * step(r, 0.10));
+    }
+    return c;
+}
+
+// The whole train in its plane: how much metal (x), how much of its small lamps (y),
+// and whether it is one of the six (z), which are steel where the rest is brass. P is x to the right
+// and y away; an angle runs clockwise from the far side. jx and jy are what a pixel to the side and one up
+// are in P. `big` holds how far the middle wheel, the six, the ring and the pinions' circle are turned, and
+// `little` the hour ring and the pinions, seen from their circle.
+float3 train(float2 P, float2 jx, float2 jy, float4 big, float2 little) {
+    float r = max(length(P), 0.0001);
+    if (r > 2.42 || r < 0.36) return float3(0.0);
+    float2 er = P / r;
+    float2 et = float2(er.y, -er.x);
+    float fr = length(float2(dot(jx, er), dot(jy, er)));
+    float ft = length(float2(dot(jx, et), dot(jy, et)));
+    float a = atan(P.x, P.y);
+    float per = TAU * r;
+    float c = 0.0;
+    float lamp = 0.0;
+    float steel = 0.0;
+    if (r < 0.55) {
+        // The dial stands still: a mark for each hour, a long one for each six, short ones for ten minutes.
+        if (r < 0.435) {
+            c = line(r - 0.427, 0.003, fr);
+            c = max(c, step(0.392, r) * comb(a * 24.0 / TAU, 0.05, ft * 24.0 / per));
+            c = max(c, comb(a * 4.0 / TAU, 0.0065, ft * 4.0 / per));
+            c = max(c, step(0.412, r) * comb(a * 144.0 / TAU, 0.16, ft * 144.0 / per));
+        }
+        // The hour ring, the pinions and the arms between them, and the teeth inside the middle wheel.
+        c = max(c, line(r - 0.4465, 0.0092, fr));
+        c = max(c, teeth(r, (a - little.x) * 132.0 / TAU, fr, ft, HOURS, 132.0, 1.0));
+        c = max(c, teeth(r, (a - big.x) * 180.0 / TAU, fr, ft, INNER, 180.0, -1.0));
+        c = max(c, line(r - ARBORS, 0.0035, fr));
+        float b = (fract((a - big.w) * 12.0 / TAU + 0.5) - 0.5) * TAU / 12.0;
+        float2 Q = float2(r * sin(b), r * cos(b) - ARBORS);
+        float q = max(length(Q), 0.0001);
+        if (q < 0.045 + fr) {
+            // The half toward the wheel shows the lower gear's 12 teeth, the other the upper gear's 10.
+            float f = max(fr, ft);
+            float pinion = Q.y > 0.0
+                ? teeth(q, atan(Q.x, Q.y) * 12.0 / TAU + little.y * 12.0 / TAU + 0.5, f, f, 0.035714, 12.0, 1.0)
+                : teeth(q, atan(-Q.x, -Q.y) * 10.0 / TAU + little.y * 10.0 / TAU + 0.5, f, f, 0.035211, 10.0, 1.0);
+            pinion = max(pinion, line(q - 0.021, 0.0085, f));
+            c = max(c, max(pinion, line(q, 0.007, f)));
+        }
+    }
+    if (r > 0.54 && r < 0.80) {
+        float b = a - big.x;
+        c = max(c, teeth(r, b * 60.0 / TAU, fr, ft, MIDDLE, 60.0, 1.0));
+        c = max(c, line(r - 0.702, 0.020, fr) - 0.8 * line(r - 0.702, 0.006, fr) * comb(b * 120.0 / TAU, 0.34, ft * 120.0 / per));
+        c = max(c, band(r, b, fr, ft, 0.560, 0.690, 30.0, 0.10));
+        c = max(c, line(r - 0.550, 0.009, fr));
+        lamp = comb(b * 60.0 / TAU, 0.07, ft * 60.0 / per) * line(r - 0.702, 0.004, fr)
+            * step(0.55, hash2(float2(mod(floor(b * 60.0 / TAU + 0.5), 12.0), 3.0)));
+    }
+    if (r > 0.72 && r < 1.98) {
+        float i = floor(a * 6.0 / TAU + 0.5);
+        float phi = i * TAU / 6.0;
+        float2 Q = P - (MIDDLE + SIXTH) * float2(sin(phi), cos(phi));
+        float q = max(length(Q), 0.0001);
+        float2 qr = Q / q;
+        float2 qt = float2(qr.y, -qr.x);
+        float gr = length(float2(dot(jx, qr), dot(jy, qr)));
+        if (q < 0.625 + gr) {
+            float gt = length(float2(dot(jx, qt), dot(jy, qt)));
+            // Turned so that one of its gaps meets each tooth of the middle wheel.
+            float b = atan(Q.x, Q.y) - (phi * 2.25 + 0.5 * TAU - 0.5 * TAU / 48.0 - big.y);
+            float own = sixth(q, b, gr, gt);
+            steel = step(c, own);
+            c = max(c, own);
+            lamp = max(lamp, comb(b * 48.0 / TAU, 0.05, gt * 48.0 / (TAU * q)) * line(q - 0.565, 0.0035, gr)
+                * step(0.6, hash2(float2(mod(floor(b * 48.0 / TAU + 0.5), 48.0), mod(i, 6.0) + 9.0))));
+        }
+    }
+    if (r > 1.90) {
+        float b = a + big.z;
+        c = max(c, teeth(r, b * 156.0 / TAU, fr, ft, RING, 156.0, -1.0));
+        c = max(c, line(r - 2.005, 0.025, fr) - 0.8 * line(r - 2.005, 0.008, fr) * comb(b * 312.0 / TAU, 0.34, ft * 312.0 / per));
+        c = max(c, band(r, b, fr, ft, 2.03, 2.33, 52.0, 0.09));
+        c = max(c, line(r - 2.365, 0.030, fr));
+        lamp = max(lamp, comb(b * 156.0 / TAU, 0.05, ft * 156.0 / per) * line(r - 2.365, 0.005, fr)
+            * step(0.6, hash2(float2(mod(floor(b * 156.0 / TAU + 0.5), 12.0), 5.0))));
+    }
+    return float3(c, lamp, steel);
+}
+
+// Lays a layer behind those in front of it. `seen` is the light so far (x), the metal (y), the small lamps (z)
+// and what can still be seen through (w). c is the layer's metal, l the light on it, k its lamps.
+float4 behind(float4 seen, float c, float l, float k, float haze) {
+    c *= 1.0 - 0.55 * haze;
+    seen.x += seen.w * l;
+    seen.y += seen.w * c;
+    seen.z += seen.w * k * (1.0 - 0.4 * haze);
+    seen.w *= 1.0 - c;
+    return seen;
+}
+
+// The metal in a light theme. In the shade it is cooler, in the star's light (lit) warmer and paler, an edge
+// that catches the star (rim) is nearly white, and the air in front of it turns it into a pale blue.
+float3 painted(float3 metal, float lit, float rim, float air) {
+    float3 c = metal * mix(float3(0.81, 0.83, 0.89), float3(1.14, 1.08, 0.98), lit);
+    c = mix(c, float3(1.0, 0.95, 0.84), clamp(rim, 0.0, 1.0));
+    return mix(c, float3(0.86, 0.89, 0.93), air);
+}
+
+// One of the two hoops around the star, tilted by `tilt` and turned by `spin`.
+float4 hoop(float4 seen, float3 d, float px, float spin, float tilt, float radius, float wide, float bays, bool front) {
+    float3 ex = float3(cos(spin), 0.0, -sin(spin));
+    float3 ey = float3(sin(spin) * cos(tilt), sin(tilt), cos(spin) * cos(tilt));
+    float3 n = cross(ey, ex);
+    float dn = dot(d, n);
+    if (abs(dn) < 0.004) return seen;
+    float t = -dot(EYE, n) / dn;
+    if (t <= 0.05 || (t < 2.08) != front) return seen;
+    float3 W = EYE + d * t;
+    float r = max(length(W), 0.0001);
+    if (r > radius + 0.05 || r < radius - wide - 0.05) return seen;
+    float2 P = float2(dot(W, ex), dot(W, ey));
+    float3 Jx = (float3(1.0, 0.0, 0.0) - d * n.x / dn) * t * px;
+    float3 Jy = (UP - d * dot(UP, n) / dn) * t * px;
+    float3 er = W / r;
+    float3 et = (ex * P.y - ey * P.x) / r;
+    float fr = length(float2(dot(Jx, er), dot(Jy, er)));
+    float ft = length(float2(dot(Jx, et), dot(Jy, et)));
+    float a = atan(P.x, P.y);
+    float c = band(r, a, fr, ft, radius - wide, radius, bays, 0.11);
+    c = max(c, comb(a * 2.0 * bays / TAU, 0.25, ft * 2.0 * bays / (TAU * r)) * line(r - radius - 0.006, 0.007, fr));
+    // The star lights the side that is turned to it, so what stands behind the star is bright.
+    float l = 0.5 * c * smoothstep(2.03, 2.28, t) + 0.4 * line(r - radius + wide, 0.003, fr);
+    return behind(seen, c, l * 0.9, 0.0, 0.0);
+}
+
+// A ball at c: how much of the pixel it covers, and how much of that the star lights.
+float2 ball(float3 dn, float3 c, float radius, float px) {
+    float along = dot(c - EYE, dn);
+    float off = length(EYE + dn * along - c);
+    float cover = clamp((radius - off) / (along * px / ZOOM) + 0.5, 0.0, 1.0);
+    if (cover <= 0.0) return float2(0.0);
+    float3 n = (EYE + dn * (along - sqrt(max(radius * radius - off * off, 0.0))) - c) / radius;
+    return float2(cover, smoothstep(-0.05, 0.55, dot(n, -normalize(c))));
+}
+
+// Where a point of the machine is in the picture.
+float2 seenAt(float3 w) {
+    float3 v = w - EYE;
+    return float2(v.x, dot(v, UP)) * ZOOM / dot(v, AHEAD);
+}
+
+// How much of the page is the theme's own toward the newest lines, over the log, with fade counted in.
+float ground(float y) {
+    return clamp(fade, 0.0, 1.0) * smoothstep(0.32, 0.80, y);
+}
+
+half4 main(float2 xy) {
+    float4 under = float4(content.eval(xy));
+    float y = xy.y / resolution.y;
+    if (y > 0.80 && wallpaper < 0.5 && fade >= 1.0) return half4(under);
+    // Text and pictures are opaque, and Kolahal draws the page a step under opaque. The color test keeps
+    // the soft edges of letters. Nothing is drawn over either.
+    float3 back = float3(bg.rgb);
+    float amount = (1.0 - clamp(length(under.rgb - back * under.a) * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, under.a));
+    if (amount <= 0.0) return half4(under);
+
+    // From the star, in widths of a phone, y up. A wide screen shows more of the machine to both sides.
+    float px = 1.0 / min(resolution.x, resolution.y * 0.62);
+    float2 q = float2(xy.x - 0.5 * resolution.x, resolution.y * (wallpaper > 0.5 ? 0.57 : 0.42) - xy.y) * px - float2(0.03, 0.0);
+    float v = clamp(star / 100.0, 0.0, 1.0);
+    float power = 0.10 + 0.90 * v;
+    float3 light = mix(mix(float3(accent.rgb), float3(warn.rgb), 0.35), float3(1.0, 0.96, 0.90), 0.32);
+
+    // The horizon leans. d is the pixel's ray; a step of 1 along it is ZOOM deep.
+    const float C = 0.971338;
+    const float S = 0.237703;
+    float2 s = float2(C * q.x - S * q.y, C * q.y + S * q.x);
+    float3 d = AHEAD * ZOOM + float3(s.x, 0.0, 0.0) + UP * s.y;
+    float dist = length(q);
+
+    float4 big = float4(turning(123.2), turning(154.0), turning(616.0 / 13.0), turning(66.0));
+    float2 little = float2(turning(1.0), -turning(858.0));
+    float spin = TAU * mod(time, 240.0) / 240.0;
+
+    // The planet and its moon.
+    float3 dn = normalize(d);
+    float w = turning(96.0) + 3.12;
+    float m = turning(800.0) + 1.0;
+    float3 planet = float3(1.02 * sin(w), -0.36 * cos(w), 1.02 * cos(w));
+    float2 body = float2(0.0);
+    if (length(s - seenAt(planet)) < 0.08) {
+        body = ball(dn, planet, 0.021, px);
+        float2 moon = ball(dn, planet + 0.062 * float3(sin(m), 0.25 * cos(m), cos(m)), 0.006, px);
+        body = float2(max(body.x, moon.x), mix(body.y, moon.y, moon.x));
+    }
+    bool over = planet.y > 0.0;
+
+    float4 seen = float4(0.0, 0.0, 0.0, 1.0);
+    float ballSeen = over ? body.x : 0.0;
+    float limb = ballSeen * body.y;
+    seen.w = 1.0 - ballSeen;
+
+    // The hour: an arm that the hour ring carries. It is drawn as wide on the far side as on the near one, and
+    // reaches farther there, so midnight reads as well as noon. A lamp burns at its tip.
+    float2 way = float2(sin(little.x), cos(little.x));
+    float2 foot = seenAt(float3(0.447 * way.x, 0.0, 0.447 * way.y));
+    float reach = 0.93 + 0.47 * smoothstep(-0.2, 1.0, way.y);
+    float2 tip = seenAt(float3(reach * way.x, 0.03, reach * way.y));
+    float2 arm = tip - foot;
+    float x = clamp(dot(s - foot, arm) / dot(arm, arm), 0.0, 1.0);
+    float from = length(s - foot - arm * x);
+    float knob = length(s - tip);
+    float edge = min(from - mix(0.0040, 0.0013, x), abs(knob - 0.0090) - 0.0012);
+    edge = min(edge, knob - 0.0040);
+    float hand = clamp(0.5 - edge / px, 0.0, 1.0);
+    float bed = 0.80 * (1.0 - smoothstep(0.0, 0.007, edge));
+    float halo = exp(-max(edge, 0.0) * 42.0) * (1.0 - hand);
+    seen.w *= 1.0 - max(hand, bed);
+
+    // The star, between the near halves of the hoops and the far ones.
+    if (dist < 0.36) {
+        seen = hoop(seen, d, px, spin, 0.55, 0.315, 0.040, 48.0, true);
+        seen = hoop(seen, d, px, -2.0 * spin, -0.95, 0.225, 0.026, 36.0, true);
+    }
+    float R = 0.011 + 0.013 * v;
+    float disc = clamp((R - dist) / px + 0.5, 0.0, 1.0) * seen.w;
+    seen.w -= disc;
+    if (dist < 0.36) {
+        seen = hoop(seen, d, px, spin, 0.55, 0.315, 0.040, 48.0, false);
+        seen = hoop(seen, d, px, -2.0 * spin, -0.95, 0.225, 0.026, 36.0, false);
+    }
+
+    // In a light theme each layer lays its own color down. The hoops are brass, close to the light.
+    float3 paint = float3(0.0);
+    float3 brass = float3(0.80, 0.665, 0.44);
+    float3 pewter = float3(0.715, 0.720, 0.750);
+    if (dark < 0.5) paint = seen.y * brass * 0.86 + seen.x * float3(0.34, 0.32, 0.27);
+
+    // The flat layers, from the top one down: the great ring, the train, the train's underside, the carrier.
+    if (d.y < -0.02) {
+        float3 Jy = UP - d * UP.y / d.y;
+        for (int i = 0; i < 4; i++) {
+            if (seen.w < 0.02) break;
+            float high = i == 0 ? 0.35 : (i == 1 ? 0.0 : (i == 2 ? -0.035 : -0.16));
+            float t = (high - EYE.y) / d.y;
+            float2 P = float2(d.x * t, EYE.z + d.z * t);
+            float r = max(length(P), 0.0001);
+            if (r > 9.0 || (i == 0 && r < 2.9) || (i > 0 && r > 3.0) || r < 0.36) continue;
+            float2 jx = float2(t * px, 0.0);
+            float2 jy = Jy.xz * t * px;
+            float2 er = P / r;
+            float2 et = float2(er.y, -er.x);
+            float fr = length(float2(dot(jx, er), dot(jy, er)));
+            float ft = length(float2(dot(jx, et), dot(jy, et)));
+            float facing = clamp(0.35 + 0.9 * er.y, 0.0, 1.0);
+            float away = exp(-0.50 * r) * 1.9;
+            float haze = 1.0 - exp(-max(t * ZOOM - 2.4, 0.0) * 0.13);
+            float c = 0.0;
+            float l = 0.0;
+            float k = 0.0;
+            float3 tone = pewter;
+            if (i == 0) {
+                // The outermost works: one great ring, and hoops beyond it that end as hairs.
+                float b = atan(P.x, P.y) + turning(18.0);
+                float per = TAU * r;
+                c = band(r, b, fr, ft, 3.0, 3.5, 60.0, 0.08);
+                c = max(c, 0.9 * comb(b * 240.0 / TAU, 0.2, ft * 240.0 / per) * line(r - 3.56, 0.06, fr));
+                float hair = line(r - 4.6, 0.030, fr) + 0.8 * line(r - 6.2, 0.028, fr) + 0.6 * line(r - 8.4, 0.030, fr);
+                c = max(c, hair);
+                k = comb(b * 240.0 / TAU, 0.05, ft * 240.0 / per) * line(r - 3.25, 0.007, fr)
+                    * step(0.5, hash2(float2(mod(floor(b * 240.0 / TAU + 0.5), 240.0), 1.0)));
+                l = facing * (line(r - 3.01, 0.007, fr) + 0.66 * hair) * 0.9;
+                away = 0.75 * exp(-0.09 * r);
+            } else if (i == 1) {
+                float3 g = train(P, jx, jy, big, little);
+                c = g.x;
+                k = g.y;
+                tone = mix(brass, pewter, g.z);
+                if (c > 0.02) {
+                    // An edge that looks at the star catches its light.
+                    float e = max(0.0060, 0.9 * fr);
+                    l = max(c - train(P - er * e, jx, jy, big, little).x, 0.0) * (0.45 + 0.55 * facing);
+                    l += 0.055 * c * exp(-1.6 * r);
+                }
+            } else if (i == 2) {
+                // The lower side of the same wheels, lit on the far half.
+                float3 g = train(P, jx, jy, big, little);
+                c = g.x;
+                tone = mix(brass, pewter, g.z) * 0.84;
+                l = c * smoothstep(-0.15, 0.7, er.y) * 0.85;
+            } else {
+                // The carrier that holds the six arbors.
+                float a = atan(P.x, P.y);
+                c = band(r, a, fr, ft, 1.27, 1.43, 72.0, 0.10);
+                float b = (fract(a * 6.0 / TAU + 0.5) - 0.5) * TAU / 6.0;
+                if (r > 1.43 && r < 2.30) c = max(c, beam(sin(b) * r, r, 0.05, ft, fr));
+                l = facing * line(r - 1.277, 0.004, fr);
+            }
+            if (dark < 0.5) {
+                float lit = (0.25 + 0.75 * power) * exp(-0.35 * r) * 1.5 * smoothstep(-0.9, 0.9, er.y);
+                float air = 1.0 - exp(-max(t * ZOOM - 2.0, 0.0) * 0.19);
+                paint += seen.w * c * (1.0 - 0.55 * haze) * painted(tone, clamp(lit, 0.0, 1.0), l * away * power * 1.8, air);
+            }
+            seen = behind(seen, c, l * away * power * 1.25, k, haze);
+        }
+    }
+    if (!over) {
+        ballSeen = body.x * seen.w;
+        limb = ballSeen * body.y;
+        seen.w -= ballSeen;
+    }
+
+    // What is left is sky: the star's glow in thin dust, and a few far stars.
+    float glow = power * (0.050 / (dist + 0.055) * exp(-dist * 2.3) + 0.30 * exp(-dist * dist * 3.0));
+    float bloom = power * 0.010 / (dist + 0.012) * exp(-dist * 7.0);
+    float open = seen.w;
+    float sky = 0.0;
+    float shine = 0.0;
+    if (open > 0.02) {
+        float2 g = q * 34.0;
+        float2 gi = floor(g);
+        float h = hash2(gi + 107.0);
+        if (h > 0.90) {
+            float2 at = 0.2 + 0.6 * float2(hash2(gi + 101.0), hash2(gi + 152.0));
+            float size = max(34.0 * px * 0.7, 0.028) * (1.0 + 11.0 * max(h - 0.96, 0.0));
+            sky = 1.0 - smoothstep(0.0, 1.0, length(fract(g) - at) / size);
+            shine = sky * (0.14 + 3.2 * (h - 0.90));
+        }
+    }
+
+    float3 color = float3(0.0);
+    if (dark > 0.5) {
+        float3 steel = back * 0.26;
+        float3 warm = mix(light, light * light, 0.35);
+        color = mix(steel, back * (0.80 + 0.2 * exp(-dist * 2.0)), open);
+        color += light * shine * open + warm * (glow * open + seen.x);
+        color = mix(color, steel * 0.6, ballSeen) + light * limb * 0.75 * power;
+        color += mix(float3(accent.rgb), float3(1.0), 0.25) * seen.z * 0.62;
+        color += mix(light, float3(1.0), 0.6 * v) * (0.45 + 0.55 * v) * disc + light * bloom * (1.0 - ballSeen);
+        color /= 1.0 + 0.54 * max(color - 0.6, 0.0);
+        color = mix(color, color * 0.35, bed * (1.0 - hand));
+        float3 bright = mix(float3(accent.rgb), float3(1.0, 0.98, 0.94), 0.70);
+        color = mix(color, bright, hand) + float3(accent.rgb) * 0.34 * halo;
+    } else {
+        // Day: the page's own color, a little blue in the distance, and a warm glow around the star.
+        float warmth = power * (0.80 * exp(-dist * 5.0) + 0.42 * exp(-dist * dist * 3.4));
+        float3 air = back * mix(float3(1.0), float3(0.925, 0.955, 1.0), 0.75 * smoothstep(-0.25, 0.75, -q.y));
+        air = mix(air, float3(0.98, 0.835, 0.56), clamp(warmth, 0.0, 0.85));
+        float core = v * exp(-max(dist - R, 0.0) * 26.0);
+        air = mix(air, float3(1.0, 0.975, 0.90), 0.9 * core);
+        air = mix(air, float3(0.52, 0.53, 0.62), 0.45 * sky);
+        color = paint + air * open;
+        // The star's light also hangs in the air in front of the metal.
+        color = mix(color, float3(1.0, 0.90, 0.68), 0.55 * power * exp(-dist * 5.5) * (1.0 - open) * (1.0 - ballSeen));
+        color += ballSeen * float3(0.47, 0.48, 0.57) + limb * float3(0.45, 0.37, 0.22);
+        color += mix(float3(0.94, 0.76, 0.50), float3(1.0, 0.99, 0.95), v) * disc;
+        color = mix(color, float3(0.80, 0.47, 0.25), clamp(seen.z * 0.8, 0.0, 1.0));
+        color = mix(color, back, bed * (1.0 - hand));
+        color = mix(color, float3(accent.rgb) * 0.80, hand);
+    }
+
+    if (wallpaper < 0.5) {
+        // Behind text the machine keeps its shapes but not its contrast, and the arm a little more of it. It
+        // is never bright under light text or dark under dark text, and it sinks into the page lower down.
+        float3 part = (color - back) * mix(mix(0.52, 0.64, dark), mix(0.90, 0.80, dark), hand);
+        float l = max(dot(part, float3(0.30, 0.59, 0.11)), 0.0);
+        color = max(back + part / (1.0 + 1.9 * l * dark), 0.0);
+        amount *= 1.0 - ground(y);
+    }
+    // Dither, so the long gradients have no bands.
+    color += (hash2(xy) - 0.5) / 255.0;
+    return half4(float4(mix(under.rgb, clamp(color, 0.0, 1.0), amount), mix(under.a, 1.0, amount)));
+}

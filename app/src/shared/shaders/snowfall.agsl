@@ -1,0 +1,156 @@
+// @name Snowfall
+// @description Snow falls behind the text, for Christmas
+// @author Kolahal
+// @version 1.0
+// @license MIT
+// @tags weather, winter, photo
+// @suits dark good, light fair, wallpaper good
+// @requires 1.4.0
+// @image photo Photo
+// @animated
+// @param amount 0.0..2.0 = 1.0 Amount of snow
+// @param size 0.5..1.5 = 1.0 Size of the flakes
+// @param lines 0.0..1.0 = 0.0 Fade toward the newest lines
+// @param fade 0.0..1.0 = 0.4 Photo fade
+//
+// Five layers of flakes: the near ones are bigger and fall faster. The snow only shows where the
+// background does, so text stays as it is. A touch blows the flakes away for a moment, and they
+// drift to the side the phone leans to.
+//
+// With a photo chosen, the snow falls over it. It fills the screen, cropped from the middle, and shows
+// only where the page does, never over text, pictures or cards. Fade gives it back to the page, so text
+// over it reads; a light theme takes half as much again. Over the photo a flake's color follows what is
+// behind it, not the theme: white over a dark part, a cold blue over a light one, and each flake has a
+// soft shadow around it, so it still reads on a busy photo. The touch and the lean move the flakes, not
+// the photo. Without a photo it draws as it always has; with one it costs a lookup a pixel.
+// lines makes all of it, the photo too, give way to the page lower down, where the newest lines are.
+
+uniform shader content;
+uniform shader photo;
+uniform float2 photoSize;
+uniform float2 resolution;
+uniform float time;
+uniform float2 touch;
+uniform float touchAge;
+uniform float2 tilt;
+uniform float dark;
+layout(color) uniform half4 bg;
+uniform float amount;
+uniform float size;
+uniform float lines;
+uniform float fade;
+
+// A number from 0 to 1 that looks random for each p (Dave Hoskins' hash without sine).
+float hash(float2 p) {
+    float3 q = fract(float3(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
+// With lines at 1, the page is this shader's where it is the background, and the theme's own lower down,
+// where the log ends.
+float foot(float y) {
+    return y < 0.64 ? 0.80 * clamp((y - 0.42) / 0.22, 0.0, 1.0) : 0.80 + 0.20 * clamp((y - 0.64) / 0.20, 0.0, 1.0);
+}
+
+half4 main(float2 xy) {
+    float4 here = float4(content.eval(xy));
+
+    // Not over text: a pixel that differs from the background is text or a line. Where it differs
+    // fully, there is nothing to draw.
+    // Text and pictures (icons, photos, emoji) are opaque, and Kolahal draws the page a step under
+    // opaque: a pixel at full alpha is covered, whatever its color, and the scene stays behind it.
+    float text = max(clamp(length(here.rgb - float3(bg.rgb) * here.a) * 5.0, 0.0, 1.0), step(0.999, here.a));
+    // Low down all of it gives way to the page, as much as lines says.
+    text += (1.0 - text) * foot(xy.y / resolution.y) * clamp(lines, 0.0, 1.0);
+    if (text >= 1.0) {
+        return half4(here);
+    }
+
+    // The photo, when one is chosen, is the ground where the page shows: one scale for both sides, the
+    // smaller, so it covers the screen and is cropped from the middle. Without one the ground is the page.
+    bool hasPhoto = photoSize.x > 0.5 && photoSize.y > 0.5;
+    float4 ground = here;
+    // How light the photo is here after its fade, from 0 (dark enough for white flakes) to 1.
+    float light = 0.0;
+    if (hasPhoto) {
+        float k = min(photoSize.x / resolution.x, photoSize.y / resolution.y);
+        float2 pt = clamp(0.5 * photoSize + (xy - 0.5 * resolution) * k, float2(0.5), photoSize - 0.5);
+        float4 shot = float4(photo.eval(pt));
+        // Where the photo is see-through the page shows. Fade gives it back to the page, more on a light theme.
+        float3 pic = mix(shot.rgb + float3(bg.rgb) * (1.0 - shot.a), float3(bg.rgb), clamp(fade * mix(1.5, 1.0, dark), 0.0, 1.0));
+        ground = mix(here, float4(pic, 1.0), 1.0 - text);
+        light = smoothstep(0.4, 0.8, dot(pic, float3(0.299, 0.587, 0.114)));
+    }
+    // How far a flake's shadow reaches, as a share of its radius: over a photo only.
+    float reach = hasPhoto ? 1.5 : 1.0;
+
+    // The flakes move out of the way of a touch, and come back within about a second.
+    float2 p = xy;
+    if (touch.x >= 0.0) {
+        float2 away = xy - touch;
+        float far = max(length(away), 1.0);
+        float gust = exp(-far / 220.0) * exp(-touchAge * 1.6);
+        p = xy - away / far * gust * 90.0;
+    }
+
+    float snow = 0.0;
+    float shade = 0.0;
+    for (int i = 0; i < 5; i++) {
+        float n = float(i);
+
+        // Cells of this layer, in columns across the screen's shorter side, so flakes are no larger on a wide
+        // screen. Nearer layers (small n) have bigger cells.
+        float2 uv = p / (min(resolution.x, resolution.y) / (6.0 + n * 4.0));
+
+        // It falls, and the wind sways the whole layer.
+        uv.y -= time * (0.95 - 0.11 * n);
+        uv.x += 0.45 * sin(time * 0.35 + n * 1.9) + 0.10 * sin(time * 0.9 + uv.y * 0.7 + n);
+
+        // A lean of the phone moves it aside, the near layers most: a place, not a speed, so it glides
+        // there and back with the phone.
+        uv -= tilt * (1.0 - 0.15 * n);
+
+        // One flake in each cell, and about half of them are there (an amount of 1). Its place, size and sway are its own.
+        // A flake's middle is at most 0.225 of a cell above or below the cell's middle, and its
+        // radius at most 0.13 of a cell times the size, and its shadow reach times that: a pixel
+        // farther up or down misses it. So does a pixel in a cell without a flake, or above or below
+        // the flake in its own cell.
+        float2 at = fract(uv);
+        if (abs(at.y - 0.5) >= 0.2251 + 0.1301 * size * reach) {
+            continue;
+        }
+        float2 id = floor(uv);
+        float r1 = hash(id + n * 17.0);
+        if (r1 < 1.0 - 0.45 * amount) {
+            continue;
+        }
+        float radius = mix(0.05, 0.13, hash(id + n * 47.0 + 9.7)) * size;
+        float2 center = 0.5 + (float2(0.0, hash(id + n * 59.0 + 2.4)) - 0.5) * 0.45;
+        if (abs(at.y - center.y) >= radius * reach) {
+            continue;
+        }
+        center.x = 0.5 + (hash(id + n * 31.0 + 5.2) - 0.5) * 0.45;
+        center.x += 0.10 * sin(time * 1.2 + r1 * 6.28);
+
+        float d = length(at - center);
+        float flake = 1.0 - smoothstep(radius * 0.35, radius, d);
+        snow += flake * mix(0.95, 0.45, n / 4.0);
+        if (hasPhoto) shade += (1.0 - smoothstep(radius * 0.6, radius * reach, d)) * mix(0.95, 0.45, n / 4.0);
+    }
+    float cover = clamp(snow, 0.0, 1.0) * 0.9;
+    // Less over the edges of text.
+    cover *= 1.0 - text;
+
+    // White on a dark theme, a cold blue on a light one, where white would not show.
+    float3 color = mix(float3(0.43, 0.58, 0.80), float3(0.96, 0.98, 1.0), dark);
+    if (hasPhoto) {
+        // Over a photo: white over a dark part and a deeper cold blue over a light one, on a soft shadow that
+        // is darker the lighter the photo is.
+        color = mix(float3(0.96, 0.98, 1.0), float3(0.33, 0.46, 0.68), light);
+        float s = clamp(shade, 0.0, 1.0) * mix(0.16, 0.4, light) * (1.0 - text);
+        ground = ground * (1.0 - s) + float4(float3(0.03, 0.05, 0.10) * s, s);
+    }
+    float4 flakes = float4(color * cover, cover);
+    return half4(ground * (1.0 - cover) + flakes);
+}

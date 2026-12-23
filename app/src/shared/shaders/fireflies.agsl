@@ -1,0 +1,142 @@
+// @name Fireflies
+// @description Small lights wander behind the text and glow on and off; on a light theme, soft motes in the sun. A touch draws them near
+// @author Kolahal
+// @version 1.0
+// @license MIT
+// @requires 1.16.0
+// @tags nature, night, touch
+// @suits dark good, light fair, wallpaper good
+// @animated
+// @fps 20
+// @settles 10
+// @param amount 0.3..2.0 = 1.0 Number of lights
+// @param fade 0.0..1.0 = 0.0 Fade toward the newest lines
+//
+// Two layers of flies, one in each square of its layer. They only show where the page does, so
+// text stays as it is. On a light theme, where a light can't show, they are motes in the sun: soft
+// round patches of warm color with a finer rim, out of focus, that drift and fade the same way.
+// fade makes them give way to the page lower down, where the newest lines are.
+
+uniform shader content;
+uniform float2 resolution;
+uniform float2 cell;
+uniform float time;
+uniform float2 touch;
+uniform float touchAge;
+uniform float dark;
+layout(color) uniform half4 bg;
+layout(color) uniform half4 surface;
+layout(color) uniform half4 fg;
+layout(color) uniform half4 warn;
+layout(color) uniform half4 good;
+uniform float amount;
+uniform float fade;
+
+// A rate in radians a second, made a whole number of thousandths so it repeats at the time's wrap.
+float thousandths(float rate) {
+    return floor(rate * 1000.0 + 0.5) * 0.001;
+}
+
+// A number from 0 to 1 that looks random for each p (Dave Hoskins' hash without sine).
+float hash(float2 p) {
+    float3 q = fract(float3(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
+// With fade at 1, the page is this shader's where it is the background, and the theme's own lower down,
+// where the log ends.
+float ground(float y) {
+    return y < 0.64 ? 0.80 * clamp((y - 0.42) / 0.22, 0.0, 1.0) : 0.80 + 0.20 * clamp((y - 0.64) / 0.20, 0.0, 1.0);
+}
+
+half4 main(float2 xy) {
+    float4 here = float4(content.eval(xy));
+
+    // Not over text: a pixel that differs from the page is text or a line. Where it differs clearly,
+    // nothing is drawn, so the page is left as it is.
+    float page = min(length(here.rgb - float3(bg.rgb) * here.a), length(here.rgb - float3(surface.rgb) * here.a));
+    // Text and pictures (icons, photos, emoji) are opaque, and Kolahal draws the page a step under
+    // opaque: a pixel at full alpha is covered, whatever its color, and the scene stays behind it.
+    float open = (1.0 - clamp(page * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, here.a));
+    // Low down it gives way to the page, as much as fade says.
+    open *= 1.0 - ground(xy.y / resolution.y) * clamp(fade, 0.0, 1.0);
+    if (open <= 0.0) return half4(here);
+
+    // Time, wrapped so it stays exact for days. The wrap is 2 pi times 1000 s, and every rate below
+    // is a whole number of thousandths of a radian a second, so every motion repeats at the wrap
+    // and nothing jumps there.
+    float t = mod(time, 6283.1853);
+
+    // The flies come toward a touch, and wander off again within a few seconds.
+    float2 p = xy;
+    float small = min(resolution.x, resolution.y);
+    if (touch.x >= 0.0) {
+        float2 away = xy - touch;
+        float far = max(length(away), 1.0);
+        float pull = exp(-far / (small * 0.45)) * exp(-touchAge * 0.6);
+        p = xy + away / far * pull * min(far, small * 0.12);
+    }
+
+    float glow = 0.0;
+    float core = 0.0;
+    float patch1 = 0.0;
+    float3 tint = float3(0.0);
+    for (int i = 0; i < 2; i++) {
+        float n = float(i);
+
+        // Squares of this layer, about four or six across the screen's shorter side, the second layer shifted.
+        float size = small / ((3.6 + n * 2.3) * sqrt(amount));
+        float2 uv = p / size + n * float2(0.37, 0.61);
+        float2 id = floor(uv);
+        float r1 = hash(id + n * 17.0);
+        float r2 = hash(id + n * 31.0 + 5.2);
+        float r3 = hash(id + n * 47.0 + 9.7);
+
+        // Three squares in four have a fly. It wanders on a slow loop of its own inside the square,
+        // far enough from the edges that its glow ends before them.
+        if (r3 < 0.25) continue;
+        float2 center = 0.5 + 0.27 * float2(
+            sin(t * thousandths(0.11 + 0.10 * r1) + r2 * 6.28) + 0.3 * sin(t * 0.53 + r1 * 6.28),
+            cos(t * thousandths(0.09 + 0.10 * r2) + r1 * 6.28) + 0.3 * sin(t * 0.47 + r3 * 6.28)) / 1.3;
+
+        float d = length(fract(uv) - center) * size;
+        float body = cell.y * (0.10 + 0.05 * r1);
+        float round1 = size * (0.085 + 0.095 * r1);
+        // A pixel beyond the glow of a dark theme, or the patch of a light one, adds nothing.
+        if (d >= (dark >= 0.5 ? max(0.22 * size, body) : round1)) continue;
+
+        // It glows for a moment and rests longer, each at its own pace.
+        float pulse = pow(0.5 + 0.5 * sin(t * thousandths(0.5 + 0.5 * r2) + r3 * 6.28), 3.0);
+
+        if (dark >= 0.5) {
+            glow += pulse * exp(-d * d / (body * body * 30.0)) * (1.0 - smoothstep(0.17 * size, 0.22 * size, d));
+            core += (0.12 + 0.88 * pulse) * (1.0 - smoothstep(body * 0.6, body, d));
+        } else {
+            // On a light theme: a round patch, bigger in the first layer, even inside and a little
+            // stronger at its rim, as a point of light out of focus. Each has its own warm color.
+            float disc = 1.0 - smoothstep(round1 * 0.90, round1, d);
+            float rim = disc * smoothstep(round1 * 0.72, round1 * 0.90, d);
+            float shown = (0.30 + 0.70 * pulse) * (disc * 0.62 + rim * 0.38);
+            patch1 += shown;
+            tint += shown * mix(float3(warn.rgb), float3(good.rgb), r2 * r2);
+        }
+    }
+
+    // A warm green-yellow light, with a bright middle.
+    float3 light = mix(float3(warn.rgb), float3(good.rgb), 0.35);
+    float3 middle = mix(light, float3(1.0), 0.6);
+    float halo = clamp(glow, 0.0, 1.0) * 0.45;
+    float dot1 = clamp(core, 0.0, 1.0) * 0.85;
+    float cover = halo * (1.0 - dot1) + dot1;
+    float3 color = (light * halo * (1.0 - dot1) + middle * dot1) / max(cover, 0.001);
+
+    // On a light theme the patches instead, as washes of their color.
+    if (dark < 0.5) {
+        cover = clamp(patch1, 0.0, 1.0) * 0.25;
+        color = tint / max(patch1, 0.001);
+    }
+
+    cover *= open;
+    return half4(here * (1.0 - cover) + float4(color * cover, cover));
+}

@@ -1,0 +1,483 @@
+// @name Tether
+// @description An elevator from a planet to the stars: a lattice tower rises from a port among city lights, and its bright car is as high as the battery is full
+// @author Kolahal
+// @version 1.0
+// @license MIT
+// @requires 1.12.0
+// @tags space, planet, tower, battery
+// @suits dark good, light good, wallpaper poor
+// @param car 0..100 = 70 Height of the bright car @follow battery
+// @param lights 0.0..1.5 = 1.0 City lights
+// @param fade 0.0..1.0 = 1.0 Fade toward the newest lines
+// @animated
+// @fps 12
+//
+// We hang beside the tower and see all of it at once, as with a very wide lens: a place on it is an angle,
+// up or down from where we are. So it is widest beside us, dives to its foot below and thins to a thread
+// above. The bright car stands at its foot when `car` is 0 and near the top at 100, and the rail below it
+// is lit. Small cars climb on the right and come down on the left.
+//
+// The hour moves the sun along the planet's edge: it rises at the left, stands over the edge at noon and
+// sets at the right. By night the planet's shadow climbs up the tower, and only the top is still lit.
+//
+// The roads are the borders between scattered points (a Voronoi pattern) on bent ground. Three of them
+// meet in a junction, and there the towns grow, along the roads as real ones do.
+//
+// What it costs: at most one dock is near a pixel, so that one is found from the angle, without a loop.
+// The sky and the planet are worked out only where the dock and the tower leave them open, and the roads
+// only on land. The cars follow `date`, and each ends a whole number of trips at midnight.
+
+uniform shader content;
+uniform float2 resolution;
+uniform float4 date;
+uniform float dark;
+uniform float wallpaper;
+uniform float car;
+uniform float lights;
+uniform float fade;
+layout(color) uniform half4 bg;
+layout(color) uniform half4 fg;
+layout(color) uniform half4 accent;
+layout(color) uniform half4 warn;
+
+const float TAU = 6.2831853;
+// The docks stand this far apart, in a measure that grows evenly along the tower.
+const float STEP = 0.62;
+// The lowest and highest place of the bright car, as angles from where we hang.
+const float LOW = -1.30;
+const float HIGH = 1.30;
+
+// A number from 0 to 1 that looks random for each p (Dave Hoskins' hash without sine).
+float hash2(float2 p) {
+    float3 q = fract(float3(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
+// Smooth noise, 0 to 1.
+float noise(float2 p) {
+    float2 i = floor(p);
+    float2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash2(i), hash2(i + float2(1.0, 0.0)), f.x),
+        mix(hash2(i + float2(0.0, 1.0)), hash2(i + float2(1.0, 1.0)), f.x), f.y);
+}
+
+// How much of a pixel a bar covers: d from its middle, h half its width, px the size of a pixel. A bar
+// thinner than a pixel gets fainter instead of breaking up.
+float bar(float d, float h, float px) {
+    return clamp((h - abs(d)) / px + 0.5, 0.0, 1.0) * min(1.0, 2.0 * h / px);
+}
+
+// A row of bars, one to a unit of x, that turns into its average as it gets too fine.
+float row(float x, float h, float px) {
+    return mix(bar(fract(x) - 0.5, h, px), 2.0 * h, smoothstep(0.35, 0.8, px));
+}
+
+// Crossed bars between x = -1 and 1, one bay to a unit of y. px and py are a pixel's size.
+float lattice(float2 q, float px, float py, float thick) {
+    if (abs(q.x) > 1.0) return 0.0;
+    float f = fract(q.y);
+    float cross1 = bar(abs(abs(f - 0.5) * 2.0 - abs(q.x)), thick, max(px, 2.0 * py));
+    float rung = bar(min(f, 1.0 - f), 0.7 * thick, py);
+    return mix(max(cross1, rung), min(1.0, 4.0 * thick), smoothstep(0.22, 0.6, py));
+}
+
+// Roads and towns at g: x is how much road is there, y how far the nearest junction is. px is a pixel's size,
+// and `wide` half a road's width, more near a junction. Many roads are left out, so that some end in a town.
+float2 roads(float2 g, float px, float wide) {
+    float2 cell = floor(g);
+    float3 d = float3(9.0);
+    float2 first = float2(0.0);
+    float2 second = float2(0.0);
+    for (int y = -1; y <= 1; y++) {
+        for (int x = -1; x <= 1; x++) {
+            float2 at = cell + float2(float(x), float(y));
+            float2 spot = at + 0.14 + 0.72 * float2(hash2(at + 5.0), hash2(at + 61.0));
+            float2 v = g - spot;
+            float l = dot(v, v);
+            if (l < d.x) {
+                d = float3(l, d.xy);
+                second = first;
+                first = spot;
+            } else if (l < d.y) {
+                d = float3(d.x, l, d.y);
+                second = spot;
+            } else if (l < d.z) {
+                d.z = l;
+            }
+        }
+    }
+    float edge = (d.y - d.x) / (2.0 * max(length(first - second), 0.05));
+    float away = 0.5 * length(d.yz - d.x);
+    float busy = hash2(floor((first + second) * 64.0));
+    float lit = bar(edge, wide * (1.0 + 1.3 * exp(-away * 7.0)), px) * smoothstep(0.40, 0.80, busy);
+    return float2(lit, away);
+}
+
+// One dock: d is the pixel from the middle of its floor, R its radius, T its wall's height, all in pixels.
+// `lean` is how round its floor looks, from 0.05 (seen from the side) to 1. Returns how much it covers,
+// the light on it, its lamps, and how much of a boom is there.
+float4 dock(float2 d, float R, float lean, float T, float k, float side) {
+    bool level = k == 0.0;
+    float high = clamp(-d.y, 0.0, T);
+    // The face we see: the floor of a dock above us, the roof of one below.
+    float2 e = float2(d.x, (d.y + (k < 0.0 ? T : 0.0)) / lean) / R;
+    float r = length(e);
+    float swept = length(float2(d.x, (d.y + high) / lean) / R);
+    float pr = 1.0 / R;
+    float pd = mix(pr, pr / lean, abs(e.y) / max(r, 0.01));
+    float hull = clamp((1.0 - swept) / pd + 0.5, 0.0, 1.0);
+    float face = level ? 0.0 : clamp((1.0 - r) / pd + 0.5, 0.0, 1.0);
+    float turn = atan(e.y, abs(e.x) < 0.00001 ? 0.00001 : e.x) / TAU;
+    float lit = clamp(0.55 + 0.45 * e.x * side, 0.0, 1.0);
+
+    // Booms, each with a ship at its end.
+    float boom = 0.0;
+    if (r > 0.98 && r < 1.42) {
+        float off = (fract(turn * 8.0) - 0.5) * TAU / 8.0 * r;
+        boom = bar(off, 0.012, pd) * step(r, 1.32) + bar(r - 1.30, 0.07, pd) * bar(off, 0.034, pd);
+        boom = min(boom, 1.0) * (1.0 - max(hull, face));
+    }
+
+    float light = 0.0;
+    float lamp = 0.0;
+    float cover = max(hull, face);
+    if (face > 0.0) {
+        float n24 = turn * 24.0;
+        float rib = bar((fract(n24) - 0.5) * TAU / 24.0 * r, 0.010, pd);
+        float fine = bar((fract(turn * 96.0) - 0.5) * TAU / 96.0 * r, 0.004, pd) * step(0.66, r);
+        float rings = max(max(bar(r - 0.97, 0.022, pd), bar(r - 0.66, 0.014, pd)), max(bar(r - 0.82, 0.006, pd), bar(r - 0.44, 0.012, pd)));
+        float ribs = max(max(rib, 0.6 * fine), rings);
+        // Plates between the ribs. Some fields of the inner ring are open to the sky.
+        float plate = step(0.5, hash2(float2(floor(n24 + 0.5) + k * 31.0 + 200.0, floor(r * 6.0))));
+        float open = step(0.44, r) * step(r, 0.66) * (1.0 - plate);
+        cover *= 1.0 - open * (1.0 - ribs) * face;
+        light = face * lit * (0.40 * ribs + 0.05 * plate);
+        light += 0.9 * face * bar(r - 0.985, 0.020, pd) * smoothstep(-0.2, 1.0, e.x * side);
+        // A ring of small lamps near the edge.
+        lamp = 0.75 * face * bar(r - 0.90, 0.014, pd) * row(turn * 48.0, 0.16, 48.0 / TAU * pd);
+    }
+    float wall = hull * (1.0 - face);
+    if (wall > 0.0) {
+        float around = asin(clamp(d.x / R, -1.0, 1.0)) * (level ? 34.0 : 20.0);
+        float floors = level ? 5.0 : 3.0;
+        float up = high / T * floors;
+        float on = step(0.50, hash2(float2(floor(around) + k * 17.0 + 300.0, floor(up))));
+        float window = mix(on * bar(fract(around) - 0.5, 0.28, 34.0 * pr), 0.28, smoothstep(0.5, 1.0, 34.0 * pr)) * bar(fract(up) - 0.5, 0.22, floors / T);
+        light += wall * (0.06 + 0.30 * smoothstep(0.55, 1.0, d.x / R * side) + 0.22 * bar(high - T, 1.0, 1.0));
+        lamp += wall * window * 0.95;
+    }
+    if (level) {
+        // The station beside us has a smaller deck above, one below, and masts.
+        float a = -d.y - T;
+        float ax = abs(d.x) / R;
+        float deck = bar(ax, 0.60 - 0.10 * step(0.55 * T, a), pr) * step(0.0, a) * clamp(1.1 * T - a + 0.5, 0.0, 1.0);
+        float keel = bar(ax, 0.72 - 0.30 * step(0.45 * T, d.y), pr) * step(0.0, d.y) * clamp(0.9 * T - d.y + 0.5, 0.0, 1.0);
+        float mast = step(0.0, a) * (bar(ax - 0.52, 0.004, pr) * step(a, 2.4 * T) + bar(ax - 0.80, 0.005, pr) * step(a, 1.6 * T));
+        float more = max(max(deck, keel), min(mast, 1.0)) * (1.0 - cover);
+        float line = bar(a - 1.1 * T, 1.0, 1.0) + bar(a - 0.55 * T, 0.6, 1.0) + bar(d.y - 0.45 * T, 0.6, 1.0) + bar(d.y - 0.9 * T, 0.6, 1.0);
+        light += more * (0.05 + 0.30 * min(line, 1.0) + 0.20 * mast);
+        float at = d.x / R * 34.0;
+        float tier = (a > 0.0 ? a : d.y) / T / 0.275;
+        lamp += max(deck, keel) * (1.0 - cover) * step(0.62, hash2(float2(floor(at) + 400.0, floor(tier) + step(0.0, a) * 9.0)))
+            * bar(fract(at) - 0.5, 0.24, 34.0 * pr) * bar(fract(tier) - 0.5, 0.20, 1.0 / (0.275 * T)) * 0.8;
+        cover = max(cover, more);
+    }
+    return float4(cover, light, lamp, boom);
+}
+
+// How much of the page is the theme's own toward the newest lines, over the log, with fade counted in.
+float ground(float y) {
+    return clamp(fade, 0.0, 1.0) * smoothstep(0.32, 0.80, y);
+}
+
+half4 main(float2 xy) {
+    float4 under = float4(content.eval(xy));
+    float y = xy.y / resolution.y;
+    if (y > 0.84 && wallpaper < 0.5 && fade >= 1.0) return half4(under);
+    // Text and pictures are opaque, and Kolahal draws the page a step under opaque. The color test keeps
+    // the soft edges of letters. Nothing is drawn over either.
+    float3 page = float3(bg.rgb) * under.a;
+    float amount = (1.0 - clamp(length(under.rgb - page) * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, under.a));
+    if (amount <= 0.0) return half4(under);
+
+    // The picture fills the live wallpaper. Over the log it is smaller, ends above the newest lines, and the
+    // tower stands at the right edge, where lines seldom reach. `unit` is the measure of all that follows.
+    bool full = wallpaper > 0.5;
+    float high = (full ? 1.0 : 0.63) * resolution.y;
+    float lift = full ? 0.0 : 0.06 * resolution.y;
+    float unit = min(resolution.x, 0.47 * high);
+    float axis = full ? 0.675 * resolution.x : resolution.x - 0.25 * unit;
+    float2 p = float2(xy.x, xy.y - lift);
+    float one = 1.0 / unit;
+
+    // The sun: 1 at noon and -1 at midnight, on its way along the planet's edge.
+    float clock = date.w / 86400.0 * TAU;
+    float day = -cos(clock);
+    float risen = smoothstep(-0.35, 0.12, day);
+    float sunX = resolution.x * (0.45 - 0.40 * sin(clock));
+    float side = clamp((sunX - axis) / (0.12 * unit), -1.0, 1.0);
+
+    // The tower. t is the angle up from where we hang, s the height, `bay` the height in bays of the truss.
+    float level = 0.60 * high;
+    float above = level / 1.515;
+    float below = 0.268 * high;
+    float reach = p.y < level ? above : below;
+    float t = clamp((level - p.y) / reach, -1.50, 1.545);
+    float co = cos(t);
+    float s = tan(t);
+    float half1 = 0.066 * unit;
+    float ax = axis - 0.05 * unit * sin(0.9 * t);
+    float pu = 1.0 / (half1 * co);
+    float u = (p.x - ax) * pu;
+    float au = abs(u);
+    // The planet's shadow reaches up to here.
+    float shadow = mix(1.22, -1.75, smoothstep(-1.0, 0.05, day));
+    float sunlit = smoothstep(shadow - 0.14, shadow + 0.14, t);
+    float carT = mix(LOW, HIGH, clamp(car / 100.0, 0.0, 1.0));
+
+    float solid = 0.0;
+    float rim = 0.0;
+    float lamp = 0.0;
+    float rail = 0.0;
+
+    // The one dock that can be here, and whether this half of it is before the tower or behind it.
+    float k = clamp(floor(sign(s) * log(abs(s) + sqrt(s * s + 1.0)) / STEP + 0.5), -3.0, 5.0);
+    float sk = 0.5 * (exp(STEP * k) - exp(-STEP * k));
+    float ck = 1.0 / sqrt(1.0 + sk * sk);
+    float tk = atan(sk);
+    float R = half1 * ck * (k == 0.0 ? 3.7 : 2.2 + 0.6 * hash2(float2(k + 9.0, 5.0)));
+    float T = max(half1 * ck * ck * (k == 0.0 ? 0.36 : 0.30), 1.0);
+    float2 d = float2(p.x - axis + 0.05 * unit * sin(0.9 * tk), p.y - level + tk * (k < 0.0 ? below : above));
+    float4 deck = float4(0.0);
+    float before = 1.0;
+    if (abs(d.x) < 1.45 * R && abs(d.y) < 1.45 * R + 3.0 * T) {
+        deck = dock(d, R, max(abs(sin(tk)), 0.05), T, k, side);
+        if (k != 0.0) before = (k < 0.0 ? d.y + T : -d.y) > 0.0 ? 1.0 : 0.0;
+    }
+
+    bool built = p.y < level + 1.40 * below;
+    if (built && au < 2.4 && deck.x * before < 0.999) {
+        float bay = s / 0.15;
+        float pv = 1.0 / (reach * co * co * 0.15);
+        if (au < 1.75) {
+            // The far face, the shaft and its frame, the near face, and its legs, each a truss itself.
+            float back = 0.75 * lattice(float2(u / 0.72, bay + 0.5), pu / 0.72, pv, 0.045);
+            float front = lattice(float2(u, bay), pu, pv, 0.075);
+            float leg = 0.0;
+            if (au > 0.70 && au < 1.20) {
+                leg = max(max(bar(au - 0.83, 0.028, pu), bar(au - 1.07, 0.028, pu)), lattice(float2((au - 0.95) / 0.13, bay * 8.0), pu / 0.13, pv * 8.0, 0.16));
+                leg = mix(leg, 0.8 * bar(au - 0.95, 0.15, pu), smoothstep(0.10, 0.25, pu));
+            }
+            float shaft = bar(u, 0.13, pu);
+            float frame = max(bar(au - 0.42, 0.03, pu), au < 0.42 ? 0.8 * lattice(float2(au / 0.21 - 1.0, bay * 3.0), pu / 0.21, pv * 3.0, 0.09) : 0.0);
+            float cable = max(bar(au - 1.45, 0.022, pu), bar(au - 1.62, 0.014, pu));
+            // A collar every fourth bay ties the cables to the tower.
+            float collar = bar((fract(bay / 4.0 + 0.5) - 0.5) * 4.0, 0.10, pv) * step(au, 1.70) * (1.0 - smoothstep(0.5, 1.0, pv));
+            solid = max(max(max(back, front), max(leg, shaft)), max(max(frame, cable), collar));
+            // The side that faces the sun is brighter.
+            rim = (0.10 * back + 0.34 * front + 0.75 * leg + 0.22 * frame + 0.55 * cable + 0.6 * collar) * (0.36 + 0.64 * smoothstep(-0.3, 1.0, u * side));
+            rim += 0.30 * bar(u - 0.10 * side, 0.03, pu);
+            float story = bay * 10.0;
+            float on = step(0.66, hash2(float2(floor(story) + 900.0, 3.0)));
+            lamp = mix(on * bar(fract(story) - 0.5, 0.25, pv * 10.0), 0.14, smoothstep(0.4, 1.0, pv * 10.0)) * bar(u, 0.05, pu);
+        }
+        rail = max(bar(u, 0.11, pu), 0.45 * exp(-2.6 * au) * (1.0 - smoothstep(1.6, 2.4, au))) * smoothstep(0.0, 0.01, carT - t);
+
+        // Small cars on the cables: up on the right, down on the left, three to a side.
+        if (au > 1.1) {
+            float way = u < 0.0 ? -1.0 : 1.0;
+            for (int i = 0; i < 3; i++) {
+                float n = float(i);
+                float trip = fract(way * date.w / (480.0 + 60.0 * n) + 0.37 * n + 0.17 * way);
+                float ct = mix(-1.33, 1.42, trip);
+                float cs = max(cos(ct), 0.05);
+                float2 v = float2(p.x - axis + 0.05 * unit * sin(0.9 * ct) - way * 1.53 * half1 * cs, p.y - level + ct * (ct > 0.0 ? above : below));
+                float2 size = max(float2(0.0070, 0.016) * unit * cs, float2(0.7, 1.0));
+                if (abs(v.y) > size.y + 1.0) continue;
+                float b = clamp(size.x - abs(v.x) + 0.5, 0.0, 1.0) * clamp(size.y - abs(v.y) + 0.5, 0.0, 1.0) * smoothstep(0.0, 0.03, trip) * (1.0 - smoothstep(0.97, 1.0, trip));
+                solid = max(solid, b);
+                rim = mix(rim, 0.25, b);
+                lamp += b * 0.9 * bar(v.x, 0.6 * size.x, 1.0) * row(v.y / size.y * 2.0 + 0.2, 0.27, 2.0 / size.y);
+            }
+        }
+    }
+    // High up all of it is thinner than a pixel: a hairline of light stays.
+    if (built) {
+        float thread = bar(p.x - ax, max(0.0009 * unit, 0.5), 1.0);
+        solid = max(solid, 0.9 * thread);
+        rim = max(rim, 0.5 * thread * smoothstep(1.0, 1.4, t));
+    }
+    // The dock goes over the tower, or behind it.
+    float shown = mix(1.0 - solid, 1.0, before);
+    float cover = deck.x * shown;
+    float boom = deck.w * shown;
+    rim = mix(max(rim, 0.45 * boom), deck.y, cover);
+    lamp = mix(lamp, deck.z, cover);
+    rail *= 1.0 - 0.85 * cover;
+    solid = max(max(solid, boom), cover);
+
+    // The bright car.
+    float cc = max(cos(carT), 0.42);
+    float2 cd = float2(p.x - axis + 0.05 * unit * sin(0.9 * carT), p.y - level + carT * (carT > 0.0 ? above : below)) * one;
+    float2 cs = float2(0.021, 0.040) * cc;
+    float cb = length(max(abs(cd) - cs + 0.004 * cc, float2(0.0))) - 0.004 * cc;
+    float cabin = clamp(0.5 - cb * unit, 0.0, 1.0);
+    float halo = cb < 0.25 ? exp(-max(cb, 0.0) * 34.0) : 0.0;
+    float pane = bar(fract(cd.y / cs.y * 2.5) - 0.5, 0.36, 2.5 / (cs.y * unit)) * bar(cd.x, 0.72 * cs.x, one);
+
+    // The planet: `out1` is how far the pixel is above its edge, in units, and below 0 on it.
+    float Rp = 1.72 * resolution.x;
+    float2 mid = float2(0.34 * resolution.x, 0.745 * high + Rp);
+    float2 n = (p - mid) / Rp;
+    float rr = length(n);
+    float out1 = (rr - 1.0) * Rp * one;
+    float planet = clamp(0.5 - out1 * unit, 0.0, 1.0);
+    float along = (p.x - sunX) * one;
+    float2 sun = float2(sunX, mid.y - sqrt(max(Rp * Rp - (sunX - mid.x) * (sunX - mid.x), 0.0)) - 0.075 * unit * day);
+    float ds = length(p - sun) * one;
+    float glow = 0.10 + 0.90 * risen * exp(-along * along * mix(9.0, 2.6, risen)) + 0.10 * smoothstep(-1.0, 0.0, day);
+    float sky = 0.0;
+    float disc = 0.0;
+    float star = 0.0;
+    float land = 0.0;
+    float towns = 0.0;
+    float soil = 0.0;
+    float shore = 0.0;
+    float green = 0.0;
+    if (solid < 0.999 && planet < 1.0) {
+        // The air: thin shells, brightest over the sun.
+        if (out1 < 0.4) {
+            float o = max(out1, 0.0);
+            float shell = (o - 0.030) * 300.0;
+            sky = (1.1 * exp(-o * 260.0) + 0.34 * exp(-o * 62.0) + 0.10 * exp(-shell * shell)) * glow;
+        }
+        if (ds < 1.4) {
+            sky += risen * (0.20 * exp(-ds * 5.0) + 0.42 * exp(-ds * 17.0));
+            sky += 0.9 * exp(-max(ds - 0.017, 0.0) * 85.0) * smoothstep(-0.25, 0.0, day);
+            disc = clamp((0.017 - ds) * unit + 0.5, 0.0, 1.0) * (1.0 - planet);
+        }
+        float2 cell = p * one * 26.0;
+        float2 id = floor(cell);
+        float sh = hash2(id + 103.0);
+        if (sh > 0.80) {
+            float2 spot = 0.2 + 0.6 * float2(hash2(id + 211.0), hash2(id + 323.0));
+            float size = max(0.6, 0.0007 * unit) * (sh > 0.98 ? 1.7 : 1.0);
+            star = clamp(size + 0.5 - length(fract(cell) - spot) * unit / 26.0, 0.0, 1.0) * (0.15 + 0.6 * fract(sh * 71.0)) * (1.0 - clamp(sky * 3.0, 0.0, 1.0));
+        }
+    }
+    if (solid < 0.999 && planet > 0.0) {
+        // Where on the globe the pixel is, laid out flat around the middle of what we see of it.
+        float z = sqrt(max(1.0 - rr * rr, 0.0004));
+        float2 g = float2(n.x, 0.6 * n.y + 0.8 * z) * sqrt(2.0 / max(1.0 - 0.8 * n.y + 0.6 * z, 0.2)) * (Rp * one / 1.72);
+        float px = one / (1.72 * mix(z, 1.0, 0.25));
+        float coast = 0.53 * noise(g * 6.0 + 43.7) + 0.27 * noise(g * 13.0 + 71.0) + 0.13 * noise(g * 29.0 + 17.0) + 0.07 * noise(g * 67.0 + 5.0);
+        shore = coast - 0.45;
+        soil = smoothstep(-0.006, 0.006, shore);
+        land = 0.05 * soil + 0.05 * bar(shore, 0.004, px * 5.0);
+        if (soil > 0.0) {
+            // The ground is bent twice, so roads swing in wide curves and wind a little too.
+            float2 bent = g + 0.040 * (float2(noise(g * 11.0 + 90.0), noise(g * 11.0 + 150.0)) - 0.5) + 0.005 * (float2(noise(g * 46.0 + 30.0), noise(g * 46.0 + 210.0)) - 0.5);
+            // People live in some regions and along the coasts.
+            float crowd = smoothstep(0.35, 0.80, 0.65 * noise(g * 9.0 + 120.0) + 0.35 * noise(g * 23.0 + 60.0));
+            float beach = 1.0 - smoothstep(0.004, 0.050, shore);
+            crowd = clamp(crowd + 0.45 * beach * noise(g * 17.0 + 260.0), 0.0, 1.0);
+            green = crowd;
+            float2 major = roads(bent * 11.0 + 40.0, px * 11.0, 0.007);
+            float2 minor = roads(bent * 37.0 + 80.0, px * 37.0, 0.016);
+            // A town is a round of streets, large where many people live, with a bright middle.
+            float wideTown = 0.05 + 0.17 * crowd;
+            float city = exp(-major.y * major.y / (wideTown * wideTown));
+            float village = exp(-minor.y * minor.y * mix(160.0, 40.0, crowd)) * (0.15 + 0.85 * crowd);
+            // Its blocks, one more size down: a grid of streets, each block lit in its own way.
+            float2 st = float2(0.8 * g.x + 0.6 * g.y, 0.8 * g.y - 0.6 * g.x) * 290.0;
+            float ps = px * 290.0;
+            float streets = max(row(st.x, 0.12, ps), row(st.y, 0.12, ps)) * 0.7 + 1.1 * pow(hash2(floor(st) + 700.0), 3.0);
+            towns = major.x * (0.16 + 0.35 * crowd + 0.35 * exp(-major.y * 6.0));
+            towns += minor.x * (0.02 + 0.22 * crowd + 0.60 * city + 0.20 * exp(-major.y * 5.0));
+            towns += village * (0.25 + 1.1 * streets) * 0.65;
+            towns += city * (0.12 + 1.5 * streets) * (0.45 + 0.75 * crowd) + 0.9 * city * city * city * city;
+            // The road along the coast, where people live.
+            towns += bar(shore - 0.014, 0.0020, px * 5.0) * 0.55 * smoothstep(0.15, 0.7, crowd);
+            towns *= soil * smoothstep(0.02, 0.24, z);
+        }
+        // The port at the foot: rings of streets, and roads that run out from it.
+        float2 fd = float2(p.x - axis - 0.0476 * unit, (p.y - level - 1.40 * below) * 1.9) * one;
+        float fr = length(fd);
+        if (fr < 0.25) {
+            float around = atan(fd.y, abs(fd.x) < 0.00001 ? 0.00001 : fd.x) / TAU;
+            float spoke = abs(fract(around * 14.0) - 0.5) * TAU / 14.0 * fr;
+            float ring = bar(fract(fr * 70.0) - 0.5, 0.09, 110.0 * one) * step(0.35, hash2(float2(floor(fr * 70.0) + 50.0, floor(around * 31.0) + 50.0)));
+            towns = max(towns, exp(-fr * fr * 160.0) * (0.25 + 1.3 * max(ring, bar(spoke, 0.0011, 1.4 * one))) + 0.9 * exp(-fr * fr * 5000.0));
+        }
+        towns *= max(lights, 0.0);
+        // Light that comes round the edge.
+        land += 0.55 * glow * exp(out1 * 48.0) + 0.10 * glow * exp(out1 * 9.0);
+    }
+
+    float power = 0.34 + 0.82 * sunlit * (0.55 + 0.45 * risen);
+    float3 back = float3(bg.rgb);
+    float3 ac = float3(accent.rgb);
+    float3 color = back;
+    float3 empty = back;
+    if (dark > 0.5) {
+        float3 warm = mix(float3(warn.rgb), float3(fg.rgb), 0.42);
+        float l = 1.0 - exp(-sky * 1.3);
+        empty = back * mix(0.42, 0.72, smoothstep(0.0, 0.8, p.y / high));
+        color = empty + mix(warm, mix(warm, float3(1.0), 0.5), l) * l + float3(fg.rgb) * star;
+        float3 globe = back * 0.26 + warm * (0.75 * land + 0.85 * (1.0 - exp(-towns * 1.3)) * (1.0 - 0.45 * risen));
+        color = mix(color, globe, planet);
+        color = mix(color, float3(1.0, 0.98, 0.94), disc);
+        color = mix(color, back * 0.16, solid);
+        color += warm * (1.2 * rim * power + 0.95 * lamp) + ac * (0.85 * rail + 0.55 * halo);
+        color = mix(color, mix(ac * 0.30, mix(ac, float3(1.0), 0.6), pane), cabin);
+    } else {
+        // The same picture by daylight, in pale paint: a band of blue air that thins out into the page.
+        float dusk = 1.0 - risen;
+        float o = max(out1, 0.0);
+        float3 airy = mix(float3(0.67, 0.80, 0.91), float3(0.74, 0.75, 0.86), dusk);
+        float3 sunny = float3(1.0, 0.87, 0.66);
+        color = mix(color, airy, 0.62 * exp(-o * 4.2) + 0.25 * exp(-o * 40.0));
+        color = mix(color, sunny, clamp(risen * (0.50 * exp(-ds * 6.0) + 0.45 * exp(-ds * 22.0)), 0.0, 1.0));
+        color = mix(color, float3(fg.rgb), 0.45 * star);
+        color = mix(color, float3(1.0, 0.985, 0.92), disc);
+        if (planet > 0.0) {
+            // Shallow water is paler. Low land is green where people live, and high land is sand and ocher.
+            float3 sea = mix(float3(0.58, 0.72, 0.81), float3(0.70, 0.83, 0.87), smoothstep(-0.13, 0.0, shore));
+            float3 plain = mix(float3(0.89, 0.83, 0.70), float3(0.73, 0.77, 0.63), 0.75 * green);
+            float3 globe = mix(sea, mix(plain, float3(0.84, 0.73, 0.59), smoothstep(0.03, 0.24, shore)), soil);
+            globe = mix(globe, float3(0.74, 0.43, 0.27), 0.72 * (1.0 - exp(-towns * 1.1)));
+            // Farther from the sun it is in a soft shade, and at the edge the air lies over it.
+            float shade = 1.0 - exp(-along * along * 0.8 + 1.6 * min(out1, 0.0));
+            globe *= mix(float3(1.0), float3(0.80, 0.84, 0.92), 0.75 * max(shade, dusk));
+            globe = mix(globe, mix(airy, float3(1.0), 0.45), 0.80 * exp(out1 * 30.0) + 0.22 * exp(out1 * 6.0));
+            globe = mix(globe, sunny, 0.45 * risen * exp(-ds * 9.0));
+            color = mix(color, globe, planet);
+        }
+        // Painted steel with a lit and a shaded side. The air takes its contrast far above and far below.
+        float across = clamp((p.x - ax) / (2.6 * half1 * co), -1.0, 1.0) * side;
+        float tone = clamp(0.10 + 1.05 * rim * power + 0.20 * across, 0.0, 1.0);
+        float3 steel = mix(float3(0.44, 0.49, 0.58), float3(0.87, 0.83, 0.76), tone);
+        steel = mix(steel, float3(1.0, 0.90, 0.66), 0.85 * clamp(lamp, 0.0, 1.0));
+        steel = mix(steel, mix(airy, back, smoothstep(-0.2, 0.6, t)), 0.50 * smoothstep(0.35, 1.45, t) + 0.28 * smoothstep(0.4, 1.4, -t));
+        color = mix(color, steel, solid);
+        color = mix(color, ac, 0.85 * clamp(rail, 0.0, 1.0));
+        color = mix(color, mix(ac, float3(1.0), 0.75), 0.6 * halo * (1.0 - cabin));
+        color = mix(color, mix(ac * 0.85, float3(1.0, 0.97, 0.90), 0.9 * pane), cabin);
+    }
+
+    if (!full) {
+        // Behind text the picture keeps its shapes but not its contrast, and the car and its rail a little
+        // more of it. It is never bright under light text or dark under dark text.
+        float mark = clamp(max(cabin, max(rail, 0.5 * halo)), 0.0, 1.0);
+        float3 over = (color - empty) * mix(mix(0.44, 0.46, dark), 0.80, mark);
+        float l = max(dot(over, float3(0.30, 0.59, 0.11)), 0.0);
+        color = max(back + over / (1.0 + 1.4 * l * dark), 0.0);
+        // It sinks into the page lower down, the car less than the rest, so that a low one can be seen.
+        amount *= 1.0 - ground(y) * mix(1.0, 0.30, mark * (1.0 - smoothstep(0.72, 0.84, y)));
+    }
+    // Dither, so the long gradients have no bands.
+    color += (hash2(xy) - 0.5) / 255.0;
+    return half4(float4(mix(under.rgb, clamp(color, 0.0, 1.0), amount), mix(under.a, 1.0, amount)));
+}
