@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:13]
+// LAST_UPDATED: [2026-12-23 Wed 21:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -12,6 +12,7 @@ import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.data.Stores
+import com.mtwabpin.kolahal.shader.ShaderUpdates
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -23,7 +24,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * - At most once a day, when home shows ([homeShown]): at a start, and each time it comes back to the
  *   front. No job runs in the background. A check that fails (offline, a list that can't be read)
  *   says nothing and doesn't count: the next time home shows tries again, after [RETRY_MS].
- * - The list is read once for everything that updates from it ([updaters]): the plugins here.
+ * - The list is read once for everything that updates from it ([updaters]): the plugins here, and shaders ([ShaderUpdates]).
  * - Each update is [ScriptCatalog.install], as Update in Get plugins does, with the same checks:
  *   the file against the list's SHA-256, its `@uses` against the list's. What the new version newly
  *   declares starts off, with a line to allow it, and a changed About this service switches it off to
@@ -164,7 +165,7 @@ object PluginUpdates {
     }
 
     /** What updates from the one read of the list, in order. */
-    private val updaters: List<Updater> = listOf(Updater(::updatePlugins))
+    private val updaters: List<Updater> = listOf(Updater(::updatePlugins), Updater(ShaderUpdates::update))
 
     /** Reads kolahal-scripts' list now, for each of the [updaters]. True when it was read and none asks to try again later. */
     private fun check(context: Context): Boolean {
