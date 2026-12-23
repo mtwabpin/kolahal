@@ -109,7 +109,7 @@ ic_sd_storage            sd_card                outline
 ic_search                search                 outline
 ic_send                  send                   outline
 ic_settings              settings               outline
-ic_shader                dvr                    outline
+ic_shader                gradient               outline
 ic_share                 share                  outline
 ic_shield                security               outline
 ic_shortcut              shortcut               outline
@@ -134,7 +134,7 @@ ic_vertical_align_top    vertical_align_top     outline
 ic_visibility            visibility             outline
 ic_visibility_off        visibility_off         outline
 ic_volume                volume_up              outline
-ic_wallpaper             image                  outline
+ic_wallpaper             wallpaper              outline
 ic_widgets               widgets                outline
 ic_wifi                  wifi                   outline
 ic_work                  work                   outline
