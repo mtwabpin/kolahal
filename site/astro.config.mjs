@@ -116,6 +116,11 @@ export default defineConfig({
 					focusBorder: 'var(--s-link)',
 					scrollbarThumbColor: 'var(--s-code-rule)',
 					scrollbarThumbHoverColor: 'var(--s-code-label)',
+					// Lines a step changed ({3-5} after the language), in the block's own colors.
+					textMarkers: {
+						markBackground: 'color-mix(in srgb, var(--s-code-label) 20%, transparent)',
+						markBorderColor: 'var(--s-code-label)',
+					},
 					frames: {
 						frameBoxShadowCssValue: 'none',
 						editorBackground: 'var(--s-code)',
