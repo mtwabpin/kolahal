@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:31]
+// LAST_UPDATED: [2026-12-24 Thu 11:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -334,6 +334,7 @@ open class TerminalUiStub : TerminalUi {
     override fun offerUndo(text: String, undo: () -> Unit) = Unit
     override fun pickContact(then: (com.mtwabpin.kolahal.contacts.Contact) -> Unit) = Unit
     override fun freshScreen() = Unit
+    override fun fillPrompt(line: String) = Unit
     override fun requestCalendarPermission() = Unit
     override fun requestCallLogPermission() = Unit
     override fun requestTermuxPermission() = Unit

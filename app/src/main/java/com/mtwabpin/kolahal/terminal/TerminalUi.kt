@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:31]
+// LAST_UPDATED: [2026-12-24 Thu 11:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -60,6 +60,12 @@ interface TerminalUi {
      * [text], for a few seconds, as after `clear`. Its Undo runs [undo] off the main thread.
      */
     fun offerUndo(text: String, undo: () -> Unit)
+
+    /**
+     * For `reply`: puts [line] in the prompt with the keyboard up, for the user to read, change and enter. A line
+     * already being typed there stays.
+     */
+    fun fillPrompt(line: String)
 
     /** For `fresh`: hides what is on screen now. `log.fresh` does the same after you are away for a while. */
     fun freshScreen()

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:32]
+// LAST_UPDATED: [2026-12-24 Thu 11:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.notifications
 
@@ -49,7 +49,10 @@ class KolahalNotificationListener : NotificationListenerService() {
         instance = WeakReference(this)
         val active = runCatching { activeNotifications }.getOrNull().orEmpty()
         val accepted = active.filter(::accept).map { it to toNotif(it) }
-        NotificationStore.replaceAll(accepted.map { (sbn, n) -> n to sbn.notification.contentIntent })
+        NotificationStore.replaceAll(
+            accepted.map { (sbn, n) -> n to sbn.notification.contentIntent },
+            accepted.mapNotNull { (sbn, n) -> NotifActions.of(sbn.notification)?.let { n.key to it } }.toMap(),
+        )
         // The notifications still showing were logged when they arrived, before access was removed or
         // the process ended. So an unchanged re-post of one of them isn't a new line.
         accepted.forEach { (sbn, n) ->
@@ -141,7 +144,7 @@ class KolahalNotificationListener : NotificationListenerService() {
         // Android may not list the private space for Kolahal (it isn't the home app): the space's lines hide by this.
         if (private) ProfileMemory.get(this).remember(mapOf(n.userSerial to ProfileKind.PRIVATE))
         val shown = NotificationStore.find(n.key)?.takeIf { !it.removed }
-        NotificationStore.put(n, sbn.notification.contentIntent)
+        NotificationStore.put(n, sbn.notification.contentIntent, NotifActions.of(sbn.notification))
         val extras = sbn.notification.extras
         val message =
             isMessage(extras.getString(Notification.EXTRA_TEMPLATE), sbn.notification.category)

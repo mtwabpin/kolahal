@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:47]
+// LAST_UPDATED: [2026-12-24 Thu 11:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -106,7 +106,7 @@ private val PLAIN_SHORTS = setOf(
     "Copy", "Copy output", "Fresh", "Star", "Unstar", "Only this", "Delete", "Delete with output", "Run again",
     "Edit in prompt", "Open", "Copy command", "App info", "Copy package", "Favorite", "Unfavorite",
     "Hide", "Unhide", "Uninstall", "Personal profile", "Work profile", "Private space",
-    "Clone profile", "Mute app", "Dismiss", "Call", "Message", "Contact", "Share", "Run now",
+    "Clone profile", "Mute app", "Dismiss", "Reply", "Call", "Message", "Contact", "Share", "Run now",
     "Pin to top", "Unpin", "Edit", "Turn off", "Turn on", "Mute", "Notify", "Done", "Not done",
     "Cancel",
 ) + PLAIN_LABELS

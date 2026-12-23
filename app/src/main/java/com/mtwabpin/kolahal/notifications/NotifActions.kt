@@ -1,0 +1,126 @@
+// LAST_UPDATED: [2026-12-24 Thu 11:47]
+// REVIEWED: no
+package com.mtwabpin.kolahal.notifications
+
+import android.app.Notification
+import android.app.PendingIntent
+import android.app.RemoteInput
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import android.os.Bundle
+import androidx.core.app.NotificationCompat
+import com.mtwabpin.kolahal.apps.AppRepository
+import com.mtwabpin.kolahal.data.StyledText
+
+/**
+ * What a notification lets you do from the shade besides opening it: its [reply] box, and its other [buttons]
+ * (Mark as read). Kept in memory while the notification is there ([NotificationStore.actions]).
+ */
+class NotifActions(val reply: Reply?, val buttons: List<Button>) {
+    /** A button of the app's: its words, and what it sends. */
+    class Button(val title: String, val intent: PendingIntent)
+
+    /**
+     * The reply box: [name] is who the answer goes to, a [group] or a person ([ReplyTo.chat]), and [sender] wrote
+     * the last message.
+     */
+    class Reply(
+        val intent: PendingIntent,
+        val name: String,
+        val group: Boolean,
+        val sender: String?,
+        private val inputs: Array<RemoteInput>,
+        private val box: String,
+    ) {
+        /** The intent that carries [text] as typed in the box, as the shade fills it in. */
+        fun answer(text: String): Intent = Intent().addFlags(Intent.FLAG_RECEIVER_FOREGROUND).also { fill ->
+            RemoteInput.addResultsToIntent(inputs, fill, Bundle().apply { putCharSequence(box, text) })
+            RemoteInput.setResultsSource(fill, RemoteInput.SOURCE_FREE_FORM_INPUT)
+        }
+    }
+
+    companion object {
+        /** The most buttons kept of one notification. The shade shows three. */
+        private const val MAX_BUTTONS = 3
+
+        /** What [n] offers, or null when it has neither a reply box nor a button. Another app made it: nothing in it may throw. */
+        fun of(n: Notification): NotifActions? = runCatching {
+            val all = n.actions?.filterNotNull().orEmpty()
+            val reply = all.firstNotNullOfOrNull { a -> box(a)?.let { replyOf(n, a, it) } }
+            val buttons = all.filter { it.actionIntent != null && it.remoteInputs.isNullOrEmpty() && !contextual(it) }
+                .mapNotNull { a -> words(a.title)?.let { Button(it, a.actionIntent) } }.take(MAX_BUTTONS)
+            NotifActions(reply, buttons).takeIf { reply != null || buttons.isNotEmpty() }
+        }.getOrNull()
+
+        /** A suggestion of Android's (a link or a place in the message), not a button of the app's. */
+        private fun contextual(a: Notification.Action) = Build.VERSION.SDK_INT >= 29 && a.isContextual
+
+        /**
+         * The box of [a] that takes typed text, or null. Not one that the app says is for something else than a reply,
+         * nor one whose intent can't be changed: the app would never get the text, and nothing would say so.
+         */
+        private fun box(a: Notification.Action): RemoteInput? {
+            val intent = a.actionIntent ?: return null
+            val meant = a.semanticAction
+            if (meant != Notification.Action.SEMANTIC_ACTION_REPLY && meant != Notification.Action.SEMANTIC_ACTION_NONE) return null
+            if (Build.VERSION.SDK_INT >= 31 && intent.isImmutable) return null
+            return a.remoteInputs?.firstOrNull { it.allowFreeFormInput }
+        }
+
+        private fun replyOf(n: Notification, a: Notification.Action, box: RemoteInput): Reply? {
+            val extras = n.extras
+            val style = NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(n)
+            // A message without a person, or by the one the app calls you, is yours.
+            val you = words(style?.user?.name)
+            val senders = style?.messages.orEmpty().mapNotNull { words(it.person?.name) }.filter { it != you }
+            val (name, group) = ReplyTo.chat(
+                title = words(extras.getCharSequence(Notification.EXTRA_TITLE)),
+                conversation = words(extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)),
+                saysGroup = if (extras.containsKey(Notification.EXTRA_IS_GROUP_CONVERSATION)) {
+                    extras.getBoolean(Notification.EXTRA_IS_GROUP_CONVERSATION)
+                } else null,
+                senders = senders,
+            ) ?: return null
+            return Reply(a.actionIntent, name, group, senders.lastOrNull(), a.remoteInputs, box.resultKey)
+        }
+
+        /** [text] on one line, without styles: another app's words must not style a line. Null when nothing is left. */
+        private fun words(text: CharSequence?): String? =
+            text?.toString()?.let(StyledText::strip)?.let { NotifFormat.line(null, it, MAX_NAME) }?.ifEmpty { null }
+
+        private const val MAX_NAME = 80
+    }
+}
+
+/** Who can be answered now, for `reply`, its suggestions and Reply in a line's long-press sheet. */
+object Replies {
+    /**
+     * Everyone whose notification is showing with a reply box, the newest first. Left out, as their lines and apps
+     * are elsewhere: a hidden app's, and those of a work profile that is paused or a private space that is locked.
+     */
+    fun targets(context: Context): List<ReplyTarget> {
+        val showing = NotificationStore.active().filter { NotificationStore.actions(it.key)?.reply != null }
+        if (showing.isEmpty()) return emptyList()
+        val apps = AppRepository.get(context)
+        val locked = apps.lockedSerials()
+        return showing.filter { n ->
+            // A profile Android doesn't list may be a private space. Below 0 is one posted for every user.
+            val on = n.userSerial < 0 || n.userSerial !in locked && apps.profileBySerial(n.userSerial)?.quiet == false
+            on && apps.find(n.pkg, null, n.userSerial.takeIf { it >= 0 })?.hidden != true
+        }.mapNotNull { n ->
+            val box = NotificationStore.actions(n.key)?.reply ?: return@mapNotNull null
+            ReplyTarget(
+                n.key, box.name, box.group, n.app, n.pkg, n.userSerial,
+                message = NotifFormat.line(null, n.text), sender = box.sender,
+            )
+        }
+    }
+
+    /**
+     * Who Reply on the line [text] of notification [key] answers, or null. A line may be older than what the
+     * notification shows now, and some apps show every chat under one key: then the line doesn't name the chat.
+     */
+    fun forLine(key: String, text: String, targets: List<ReplyTarget>): ReplyTarget? =
+        targets.firstOrNull { it.key == key && StyledText.plain(text).contains(it.name, ignoreCase = true) }
+}

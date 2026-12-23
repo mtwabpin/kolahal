@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:47]
+// LAST_UPDATED: [2026-12-24 Thu 11:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -104,7 +104,7 @@ object QuickMenu {
      * profile, and losing an alias or the running app. The rest of [CommandCatalog.SENSITIVE] is there so a prefix never
      * runs it; a whole line of it, tapped, does what Enter does.
      */
-    private val HARM = setOf("call", "sms", "uninstall", "clear", "work", "private", "unalias", "restart")
+    private val HARM = setOf("call", "sms", "reply", "uninstall", "clear", "work", "private", "unalias", "restart")
 
     /**
      * Whether one tap on [line] could do harm: a command of it is one of [HARM], its arguments make it sensitive

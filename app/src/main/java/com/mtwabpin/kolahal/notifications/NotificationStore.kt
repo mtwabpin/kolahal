@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-21 Sat 14:05]
+// LAST_UPDATED: [2026-12-24 Thu 11:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.notifications
 
@@ -22,9 +22,16 @@ object NotificationStore {
     /** contentIntents by key. They are kept outside [Notif] so that [Notif] stays a plain value. */
     private val intents = ConcurrentHashMap<String, PendingIntent>()
 
+    /**
+     * The reply box and the buttons of the notifications showing, by key ([NotifActions]). In memory only, as
+     * [intents]: they are never written to disk, and scripts don't get them.
+     */
+    private val actions = ConcurrentHashMap<String, NotifActions>()
+
     /** Adds a notification, or replaces the one with the same key, and moves it to the top. */
-    fun put(n: Notif, intent: PendingIntent?) {
+    fun put(n: Notif, intent: PendingIntent?, own: NotifActions? = null) {
         if (intent != null) intents[n.key] = intent else intents.remove(n.key)
+        if (own != null) actions[n.key] = own else actions.remove(n.key)
         _items.update { list ->
             val out = ArrayList<Notif>(minOf(list.size + 1, CAP))
             out += n
@@ -37,8 +44,10 @@ object NotificationStore {
      * Replaces the whole feed when the listener connects. Entries already in memory that are no
      * longer active stay below the active ones, marked as removed.
      */
-    fun replaceAll(active: List<Pair<Notif, PendingIntent?>>) {
+    fun replaceAll(active: List<Pair<Notif, PendingIntent?>>, own: Map<String, NotifActions> = emptyMap()) {
         intents.clear()
+        actions.clear()
+        actions.putAll(own)
         active.forEach { (n, pi) -> if (pi != null) intents[n.key] = pi }
         val keys = active.mapTo(HashSet()) { it.first.key }
         _items.update { list ->
@@ -49,12 +58,16 @@ object NotificationStore {
 
     fun markRemoved(key: String) {
         intents.remove(key)
+        actions.remove(key)
         _items.update { list -> list.map { if (it.key == key && !it.removed) it.copy(removed = true) else it } }
     }
 
     fun find(key: String): Notif? = _items.value.firstOrNull { it.key == key }
 
     internal fun intent(key: String): PendingIntent? = intents[key]
+
+    /** The reply box and buttons of notification [key] while it is showing, or null when it has none. */
+    internal fun actions(key: String): NotifActions? = actions[key]
 
     fun active(): List<Notif> = _items.value.filter { !it.removed }
 
@@ -80,12 +93,14 @@ object NotificationStore {
 
     fun clear() {
         intents.clear()
+        actions.clear()
         _items.value = emptyList()
     }
 
     private fun dropIntentsNotIn(kept: List<Notif>) {
-        if (intents.size <= kept.size) return
+        if (intents.size <= kept.size && actions.size <= kept.size) return
         val keys = kept.mapTo(HashSet()) { it.key }
         intents.keys.retainAll(keys)
+        actions.keys.retainAll(keys)
     }
 }

@@ -47,6 +47,7 @@ To filter a command's output or run several commands in a row, see [Pipes](/gett
 | --- | --- | --- |
 | `call <name\|number>` | `dial` | call a contact or number (in the Play build, without a name it opens the contact picker) |
 | `sms <name\|number> [<text>]` | `text` | start a text message (in the Play build, without a name it opens the contact picker) |
+| `reply [<who> <text>]` | | answer a message through its notification, without opening its app; alone, lists who can be answered ([Replying to a message](/guides/notifications/#replying-to-a-message)) |
 | `contacts [<query>]` | `contact` | find contacts (without a query, shows favorites). In the Play build, pick a contact, or use `--forget <name>` |
 | `calls [<n>]` | | recent incoming, outgoing and missed calls (20 by default; `allow calls` asks for call log access) |
 
@@ -299,7 +300,7 @@ instead. The [setup checklist](/getting-started/setup/) has the same list.
 | --- | --- | --- |
 | `allow usage` | Usage access | screen time, data use and accurate unlock counts |
 | `allow send-notifications` | Notifications | Kolahal sends you notifications: reminders, plugins, feeds |
-| `allow read-notifications` | Notification access | Kolahal reads your notifications: `notifs`, `media`, plugins with `@uses notifications` |
+| `allow read-notifications` | Notification access | Kolahal reads your notifications: `notifs`, `reply`, `media`, plugins with `@uses notifications` |
 | `allow lock` | Accessibility (Kolahal screen lock) | `lock` and double-tap to lock. Kolahal first says what the service does and asks |
 | `allow dnd` | Do Not Disturb access | `dnd`, `ring silent` and plugins with `@uses dnd` |
 | `allow settings` | Modify system settings | `brightness`, `rotate` and `screen-timeout` |

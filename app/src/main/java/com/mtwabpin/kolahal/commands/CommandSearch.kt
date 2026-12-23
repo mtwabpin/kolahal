@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:35]
+// LAST_UPDATED: [2026-12-24 Thu 11:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -52,6 +52,7 @@ object CommandSearch {
         "fetch" to "version about battery uptime",
         "backup" to "export restore",
         "sms" to "message",
+        "reply" to "respond message chat notification",
         "lock" to "screen off",
     )
 

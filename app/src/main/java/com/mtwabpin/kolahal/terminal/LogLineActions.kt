@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 08:44]
+// LAST_UPDATED: [2026-12-24 Thu 11:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -27,6 +27,9 @@ import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.data.shownText
 import com.mtwabpin.kolahal.notifications.NotifPrefs
 import com.mtwabpin.kolahal.notifications.NotificationActions
+import com.mtwabpin.kolahal.notifications.NotificationStore
+import com.mtwabpin.kolahal.notifications.Replies
+import com.mtwabpin.kolahal.notifications.ReplyTo
 import com.mtwabpin.kolahal.script.Json
 import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptMeta
@@ -191,13 +194,14 @@ class LogLineActions(
         val command = ctx.command ?: entry.text.takeIf { entry.kind == LogKind.COMMAND }
         val commandGroup = ActionPlace.Group(COMMAND_GROUP, "Command")
         if (command != null) {
-            actions += LogAction("Run again", icon = icon(R.drawable.ic_restart), place = commandGroup) { host.setText(command); host.submit() }
+            // A reply is sent only from the prompt: no tap here sends the same words to somebody again.
+            if (!isReply(command)) actions += LogAction("Run again", icon = icon(R.drawable.ic_restart), place = commandGroup) { host.setText(command); host.submit() }
             actions += LogAction("Edit in prompt", icon = icon(R.drawable.ic_edit), place = commandGroup) { host.setText(command); host.emit(UiEvent.FocusPrompt) }
         } else if (entry.kind != LogKind.SCRIPT || LogContext.FROM in ctx.values) {
             // For output (also a script's output, when a command started the run), offer the command that printed it.
             producingCommand(entry)?.let { cmd ->
                 val printed = ActionPlace.Group(COMMAND_GROUP, "Command · ${clip(cmd.text)}", own = true)
-                actions += LogAction("Run '${cmd.text}' again", short = "Run again", icon = icon(R.drawable.ic_restart), place = printed) { host.setText(cmd.text); host.submit() }
+                if (!isReply(cmd.text)) actions += LogAction("Run '${cmd.text}' again", short = "Run again", icon = icon(R.drawable.ic_restart), place = printed) { host.setText(cmd.text); host.submit() }
                 actions += LogAction("Edit '${cmd.text}' in prompt", short = "Edit in prompt", icon = icon(R.drawable.ic_edit), place = printed) {
                     host.setText(cmd.text); host.emit(
                     UiEvent.FocusPrompt
@@ -224,6 +228,24 @@ class LogLineActions(
                         key
                     )
                 ) appFor(ctx)?.let { app -> host.opening { processor.launch(app) } }
+            }
+            // Only while the notification is there. Reply fills the prompt: what you type after the name is sent on Enter.
+            val people = Replies.targets(context)
+            Replies.forLine(key, entry.text, people)?.let { who ->
+                actions += LogAction("Reply to ${who.name}", short = "Reply", icon = icon(R.drawable.ic_send), place = notification) {
+                    host.setText(ReplyTo.line(who, people))
+                    host.emit(UiEvent.FocusPrompt)
+                }
+            }
+            // The app's own buttons, such as Mark as read. Only on the line the notification is still about: they may
+            // delete or archive, and an older line's message isn't the one they act on ([DismissOnDelete.about]).
+            val shown = NotificationStore.find(key)?.takeIf { DismissOnDelete.about(entry.ts, it.postTime) }
+            if (shown != null) NotificationStore.actions(key)?.buttons?.forEachIndexed { i, button ->
+                actions += LogAction("${button.title} in ${shown.app}", short = button.title, icon = icon(R.drawable.ic_touch), place = notification) {
+                    if (!NotificationActions.press(context, key, i, button.title)) host.io {
+                        logs.add(LogKind.ERROR, "The notification is gone\nOpen the app to do it there")
+                    }
+                }
             }
             ctx.pkg?.let { pkg ->
                 actions += LogAction("Mute this app's notifications", short = "Mute app", icon = icon(R.drawable.ic_notifications_off), place = notification) {
@@ -559,6 +581,9 @@ class LogLineActions(
             )
         }
 
+    /** Whether [line] is a `reply` ([com.mtwabpin.kolahal.terminal.commands.ReplyCommands]). */
+    private fun isReply(line: String) = line.trimStart().substringBefore(' ').equals("reply", ignoreCase = true)
+
     /** An action's icon, in the header's style. */
     private fun icon(id: Int) = ActionIcon.Drawable(id)
 
@@ -585,9 +610,9 @@ class LogLineActions(
     /** Swipe right on a log line. */
     fun swipeCopy(entry: LogEntry) = copy(entry.shownText, sensitive(entry))
 
-    /** True for notification and call lines. They contain other people's messages, codes and numbers. */
+    /** True for notification and call lines, and those that say who you answered. They contain other people's messages, codes and numbers. */
     private fun sensitive(entry: LogEntry) =
-        entry.ctx.values.containsKey(NOTIF) || entry.source == com.mtwabpin.kolahal.calls.CallEvents.SOURCE
+        entry.ctx.values.containsKey(NOTIF) || entry.ctx.values.containsKey(LogContext.PERSONAL) || entry.source == com.mtwabpin.kolahal.calls.CallEvents.SOURCE
 
     /**
      * Copies [text]. [sensitive] text is marked, so the keyboard's clipboard preview and history hide it.

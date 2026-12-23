@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 00:06]
+// LAST_UPDATED: [2026-12-24 Thu 11:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -57,6 +57,9 @@ class PromptActions(private val host: Host) {
         /** Runs [line] as a typed command. It is called on the command queue. */
         suspend fun run(line: String)
 
+        /** Runs [line], which the user wrote and pressed Enter on: only such a line may send words to somebody (`reply`). */
+        suspend fun runEntered(line: String) = run(line)
+
         /** Opens [app]. It is called in [opening]. */
         suspend fun launch(app: AppEntry)
     }
@@ -110,12 +113,12 @@ class PromptActions(private val host: Host) {
     /**
      * When [text] is an eager alias's name ([Host.eager]), puts what it stands for in the
      * prompt, the cursor at the end, and true. What follows is what typing that line does; with
-     * [Aliases.RET] at its end, Enter is pressed too ([submit]).
+     * [Aliases.RET] at its end, Enter is pressed too ([submit]), but not by the user: such a line sends nothing to anybody.
      */
     private fun eager(text: String): Boolean {
         val (line, enter) = Aliases.typed(host.eager(text) ?: return false)
         input = TextFieldValue(line, TextRange(line.length))
-        if (enter) submit() else afterTyping(line, forward = true, typed = true)
+        if (enter) submit(byUser = false) else afterTyping(line, forward = true, typed = true)
         return true
     }
 
@@ -148,8 +151,10 @@ class PromptActions(private val host: Host) {
      * The line runs as it is ([asTyped]) when it ran once already: Run again in the log, or a line recalled
      * with ↑ or ↓ and not edited, so an old `script run he` doesn't reach another script now. Once it is
      * edited, Enter goes by the highlight again. A failure in working it out runs the line as typed.
+     *
+     * [byUser]: the user pressed Enter on the line, rather than Run again or an eager alias ([Host.runEntered]).
      */
-    fun submit(asTyped: Boolean = false) {
+    fun submit(asTyped: Boolean = false, byUser: Boolean = !asTyped) {
         val line = input.text
         // Enter in a log search hides the keyboard to make room for the results. Results are tapped, not run.
         if (searchWords(line) != null) {
@@ -166,7 +171,7 @@ class PromptActions(private val host: Host) {
         if (line.isBlank()) return
         host.io {
             try {
-                host.run(run)
+                if (byUser) host.runEntered(run) else host.run(run)
             } finally {
                 entered = null
             }

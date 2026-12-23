@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:44]
+// LAST_UPDATED: [2026-12-24 Thu 11:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -56,6 +56,7 @@ class BackupReviewTest {
     fun linesThatCallOrTextSomeoneAreFound() {
         assertTrue(FullBackup.toSomeone("sms Mom running late"))
         assertTrue(FullBackup.toSomeone("clear && sms Mom running late"))
+        assertTrue(FullBackup.toSomeone("reply Mom running late"))
         assertTrue(FullBackup.toSomeone("echo ok&&text Mom running late"))
         assertTrue(FullBackup.toSomeone(" call Mom && clear"))
         assertFalse(FullBackup.toSomeone("todo call Mom && clear"))

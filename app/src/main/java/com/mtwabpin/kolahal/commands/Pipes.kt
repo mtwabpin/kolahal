@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:34]
+// LAST_UPDATED: [2026-12-24 Thu 11:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -24,7 +24,7 @@ import java.util.concurrent.atomic.AtomicInteger
  *   ([keepsItsWords]). So `grep head|tail` is one pattern.
  * - Error lines always pass through.
  * - Output that a command prints later (network replies, scripts) is not captured.
- * - `t` keeps its whole line, `|` included: Termux's shell runs it.
+ * - `t` keeps its whole line, `|` included: Termux's shell runs it. So does `reply`: it is a message.
  * - At the end of the line, a [TAKERS] name takes what is left: `help | grep feed | copy`.
  */
 object Pipes {
@@ -103,8 +103,8 @@ object Pipes {
         return t.startsWith("=") || InstantRun.canonical(t.substringBefore(' ')) in KEEP_WORDS || t.count { it == '"' } % 2 == 1 || t.count { it == '\'' } % 2 == 1
     }
 
-    /** Commands whose whole line is theirs: `t` hands it to Termux's shell, its own `|` included. */
-    private val WHOLE_LINE = setOf("t")
+    /** Commands whose whole line is theirs: `t` hands it to Termux's shell, its own `|` included, and `reply` to somebody. */
+    private val WHOLE_LINE = setOf("t", "reply")
 
     fun split(line: String): List<String> {
         if (InstantRun.canonical(line.trimStart().substringBefore(' ')) in WHOLE_LINE) return listOf(line.trim()).filter { it.isNotEmpty() }

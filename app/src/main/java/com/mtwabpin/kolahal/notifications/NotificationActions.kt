@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-27 Fri 17:03]
+// LAST_UPDATED: [2026-12-24 Thu 11:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.notifications
 
@@ -71,6 +71,43 @@ object NotificationActions {
         return sent
     }
 
+    /** How sending an answer ended ([reply]). */
+    enum class Sent {
+        /** The app has the text. Whether it reached anyone only the app knows. */
+        HANDED,
+
+        /** The notification isn't there any more, or it is another chat's now. */
+        GONE,
+
+        /** The app took its reply box back (Android says the action is canceled). */
+        REFUSED,
+    }
+
+    /**
+     * Hands [text] to the app of [target]'s notification, through the notification's own reply box, as the shade
+     * does. The notification is asked for again first: it must still be there and still be this chat's, as an app
+     * may show another chat under the same key. Only `reply` calls this, for a line the user pressed Enter on.
+     */
+    fun reply(context: Context, target: ReplyTarget, text: String): Sent {
+        val now = KolahalNotificationListener.connected?.let { l ->
+            runCatching { l.getActiveNotifications(arrayOf(target.key)) }.getOrNull()
+        } ?: return Sent.GONE
+        val sbn = now.firstOrNull { it?.key == target.key }
+        if (sbn == null) {
+            NotificationStore.markRemoved(target.key)
+            return Sent.GONE
+        }
+        val box = NotifActions.of(sbn.notification)?.reply ?: return Sent.GONE
+        if (box.name != target.name || box.group != target.group) return Sent.GONE
+        return if (send(context, box.intent, box.answer(text))) Sent.HANDED else Sent.REFUSED
+    }
+
+    /** Presses button [index] of notification [key], called [title]: false when it is gone, or isn't that button now. */
+    fun press(context: Context, key: String, index: Int, title: String): Boolean {
+        val button = NotificationStore.actions(key)?.buttons?.getOrNull(index)?.takeIf { it.title == title } ?: return false
+        return send(context, button.intent)
+    }
+
     /** Removes the notification from the shade. False when the listener isn't connected. */
     fun dismiss(key: String): Boolean {
         val listener = KolahalNotificationListener.connected ?: return false
@@ -102,7 +139,8 @@ object NotificationActions {
         return runCatching { listener.cancelAllNotifications() }.isSuccess
     }
 
-    private fun send(context: Context, pi: PendingIntent): Boolean = runCatching {
+    /** Sends [pi], with [fill] put into its intent if the app allows that. False when it was canceled. */
+    private fun send(context: Context, pi: PendingIntent, fill: Intent? = null): Boolean = runCatching {
         // On Android 14+, the target can start an activity only if we lend it our foreground privilege.
         val options = if (Build.VERSION.SDK_INT >= 34) {
             ActivityOptions.makeBasic().setPendingIntentBackgroundActivityStartMode(
@@ -110,6 +148,6 @@ object NotificationActions {
                 else @Suppress("DEPRECATION") ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED,
             ).toBundle()
         } else null
-        pi.send(context, 0, null, null, null, null, options)
+        pi.send(context, 0, fill, null, null, null, options)
     }.isSuccess
 }

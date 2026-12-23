@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:43]
+// LAST_UPDATED: [2026-12-24 Thu 11:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -324,7 +324,7 @@ object FullBackup {
 
     /**
      * Lines with other people's messages and numbers stay on the device: notifications, calls,
-     * anything that carries a number, and the `call` and `sms` lines you type ([toSomeone]). Lines from a private
+     * anything that carries a number, and the `call`, `sms` and `reply` lines you type ([toSomeone]). Lines from a private
      * space also stay. They are found by the profile's serial ([isPrivate], [ProfileMemory.privateCheck]),
      * or by the `[S]` after the app's name.
      */
@@ -335,7 +335,7 @@ object FullBackup {
         val ctx = LogContext.fromJson(row["ctx"] as? String)
         if (ctx.values.containsKey(KolahalNotificationListener.CTX_KEY) || ctx.values.containsKey(
                 LogContext.PHONE
-            )
+            ) || ctx.values.containsKey(LogContext.PERSONAL)
         ) return true
         if (ctx.userSerial?.let(isPrivate) == true) return true
         // A grid of apps has only the app names in its text. The [S] is in what it copies.
@@ -343,8 +343,8 @@ object FullBackup {
     }
 
     /**
-     * Whether a typed [line] calls or texts someone, in any command of a `&&` chain: it holds their name, and what an
-     * `sms` says. A first word of [aliases] counts as what it stands for (`m = sms Mom`), a few aliases deep.
+     * Whether a typed [line] calls, texts or answers someone, in any command of a `&&` chain: it holds their name, and
+     * what an `sms` or a `reply` says. A first word of [aliases] counts as what it stands for (`m = sms Mom`), a few aliases deep.
      */
     internal fun toSomeone(line: String, aliases: Map<String, String> = emptyMap(), depth: Int = 0): Boolean =
         Chains.split(line).any { command ->
@@ -355,7 +355,7 @@ object FullBackup {
 
     private const val MAX_ALIASES = 6
 
-    private val TYPED_TO_SOMEONE = setOf("call", "sms")
+    private val TYPED_TO_SOMEONE = setOf("call", "sms", "reply")
 
     private val PRIVATE_TAG = Regex(
         " \\[${com.mtwabpin.kolahal.apps.ProfileKind.PRIVATE.tag}](?= \\S*$|$)",

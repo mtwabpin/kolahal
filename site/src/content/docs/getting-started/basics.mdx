@@ -48,7 +48,7 @@ Type a command, or any part of an app name, and press Enter. Kolahal reads what 
   - A line with arguments also runs as soon as it is complete. This works when you type it, pick it from the suggestions or tap it
     in the log. Examples: `torch on`, `dnd off`, `ring silent`, `media pause`, `gui notes`.
   - Some lines wait for Enter because more could follow: `torch o`, `volume up` (a number could come next) and `apps work` (`-l` could come next).
-  - Sensitive commands never run without Enter: `call`, `sms`, `uninstall`, `clear`, `restart`, `lock`, `plugin`, `config`,
+  - Sensitive commands never run without Enter: `call`, `sms`, `reply`, `uninstall`, `clear`, `restart`, `lock`, `plugin`, `config`,
     `alias`, `work`, `private` and similar commands.
   - Calls are an exception: they open the dialer, where you confirm the call. So one tap is enough. If you tap a contact in
     the suggestions for `call`, or tap a `call` line in the log, the dialer opens at once.
@@ -93,6 +93,7 @@ The suggestions above the prompt change as you type:
   - Contacts after `call`, `sms` and `contacts`: favorites first, then everyone. They appear even before you
     type a name. A contact with several numbers has one row for each number. Choosing a row fills in
     that number. In the Play build, you see the people you've picked ([People](/guides/people/#in-the-play-build)).
+  - People whose message can be answered, after `reply` ([Replying to a message](/guides/notifications/#replying-to-a-message)).
   - Plugin names after `plugin run|edit|…`, keys and values after `config`, theme and font names,
     feeds after `feed read|rm|…`, aliases after `unalias`, and status lines after `status clear`.
   - The options listed in a command's usage, such as `clear history|all`, `torch on|off`,

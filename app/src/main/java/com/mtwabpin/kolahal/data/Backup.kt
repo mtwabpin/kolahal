@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:26]
+// LAST_UPDATED: [2026-12-24 Thu 11:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -640,6 +640,7 @@ class Backup(private val context: Context) {
             "wallpaper",
             "call",
             "sms",
+            "reply",
             "url",
         )
 

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:33]
+// LAST_UPDATED: [2026-12-24 Thu 11:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -1107,6 +1107,10 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
             processor.run(line)
         }
 
+        override suspend fun runEntered(line: String) {
+            processor.run(line, entered = true)
+        }
+
         override suspend fun launch(app: AppEntry) {
             processor.launch(app)
         }
@@ -2208,6 +2212,13 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
     override fun offerUndo(text: String, undo: () -> Unit) {
         viewModelScope.launch(Dispatchers.Main) {
             offerUndo(UndoOffer(text) { viewModelScope.launch(deleteIo) { runCatching(undo) } })
+        }
+    }
+
+    override fun fillPrompt(line: String) {
+        viewModelScope.launch(Dispatchers.Main) {
+            if (input.text.isBlank()) setText(line)
+            _events.tryEmit(UiEvent.FocusPrompt)
         }
     }
 

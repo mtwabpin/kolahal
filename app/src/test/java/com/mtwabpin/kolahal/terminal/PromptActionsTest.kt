@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 00:06]
+// LAST_UPDATED: [2026-12-24 Thu 11:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -19,6 +19,9 @@ class PromptActionsTest {
         val queued = mutableListOf<suspend () -> Unit>()
         val events = mutableListOf<UiEvent>()
         val ran = mutableListOf<String>()
+
+        /** The lines the user pressed Enter on, which are in [ran] too. */
+        val entered = mutableListOf<String>()
 
         /** The lines instant launch was asked about. */
         val asked = mutableListOf<String>()
@@ -77,6 +80,11 @@ class PromptActionsTest {
         }
         override suspend fun run(line: String) {
             ran += line
+        }
+
+        override suspend fun runEntered(line: String) {
+            entered += line
+            run(line)
         }
 
         override suspend fun launch(app: AppEntry) {}
@@ -451,6 +459,22 @@ class PromptActionsTest {
         host.eagerAliases = mapOf("gg" to "hh", "hh" to "echo chained")
         type("gg")
         assertEquals("hh", prompt.input.text)
+    }
+
+    /** Only the user's own Enter counts as one (`reply` sends on nothing else): not Run again, nor an eager alias's RET. */
+    @Test
+    fun onlyTheUsersEnterCountsAsEntered() {
+        type("reply sam hi")
+        prompt.submit()
+        host.drain()
+        assertEquals(listOf("reply sam hi"), host.entered)
+        prompt.setText("reply sam hi")
+        prompt.submit(asTyped = true)
+        host.eagerAliases = mapOf("brb" to "reply sam back soon RET")
+        type("brb")
+        host.drain()
+        assertEquals(listOf("reply sam hi", "reply sam hi", "reply sam back soon"), host.ran)
+        assertEquals(listOf("reply sam hi"), host.entered)
     }
 
     /** A closing RET presses Enter: the rest runs, and the prompt empties. */

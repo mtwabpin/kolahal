@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:35]
+// LAST_UPDATED: [2026-12-24 Thu 11:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -428,6 +428,18 @@ object CommandCatalog {
             args = "[<name|number> [<text>]]",
             aka = listOf("text"),
             sensitive = true
+        ),
+        CommandSpec(
+            "reply",
+            "reply [<who> <text>]",
+            "Answer a message through its notification, without opening its app",
+            short = "Answer a message",
+            args = "<who> <text>",
+            uses = listOf(
+                "reply" to "who can be answered: messages whose notification is still there",
+                "reply <who> <text>" to "send the text through the notification's app, once you press Enter",
+            ),
+            sensitive = true,
         ),
         if (com.mtwabpin.kolahal.BuildConfig.CONTACTS) CommandSpec(
             "contacts",
@@ -1143,6 +1155,7 @@ object CommandCatalog {
         "people" to listOf(
             "call",
             "sms",
+            "reply",
             "contacts",
             "calls",
         ),

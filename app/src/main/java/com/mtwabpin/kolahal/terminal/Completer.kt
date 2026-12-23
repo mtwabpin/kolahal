@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:42]
+// LAST_UPDATED: [2026-12-24 Thu 11:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -36,6 +36,9 @@ import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.SettingTitles
 import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.notifications.NotifPrefs
+import com.mtwabpin.kolahal.notifications.NotificationStore
+import com.mtwabpin.kolahal.notifications.Replies
+import com.mtwabpin.kolahal.notifications.ReplyTo
 import com.mtwabpin.kolahal.productivity.DayPhrase
 import com.mtwabpin.kolahal.script.PluginTemplates
 import com.mtwabpin.kolahal.script.ScriptAccess
@@ -139,6 +142,14 @@ class Completer(private val context: Context, private val data: Data) {
     private val loading: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
     private val _loaded = MutableStateFlow(0)
     val loaded: StateFlow<Int> = _loaded.asStateFlow()
+
+    /** Whether the suggestions last made were for `reply`: a message that arrives or goes then changes them. */
+    @Volatile
+    private var answering = false
+
+    init {
+        loads.launch { NotificationStore.items.collect { if (answering) _loaded.update { it + 1 } } }
+    }
 
     /** Runs [load] off the main thread, once at a time for each [key]. */
     private fun loadSoon(key: String, load: () -> Unit) {
@@ -399,6 +410,7 @@ class Completer(private val context: Context, private val data: Data) {
     }
 
     fun suggestions(text: String): List<Suggestion> {
+        answering = InstantRun.canonical(text.trimStart().substringBefore(' ')) == REPLY
         // After `&&` comes a new command: its suggestions are those of a fresh line, the commands before it kept in front.
         Chains.lastStart(text)?.let { at ->
             val before = text.substring(0, at).trimEnd() + " "
@@ -460,7 +472,7 @@ class Completer(private val context: Context, private val data: Data) {
                     )
                 )
             } else emptyList()
-            val options = if (cmd in names) usageOptions(
+            val options = if (cmd == REPLY && cmd in names) replyRows(head, "", inFull = true) else if (cmd in names) usageOptions(
                 cmd,
                 listOf(head, "")
             ).map { it.copy(label = "$head ${it.label}") } else emptyList()
@@ -483,6 +495,8 @@ class Completer(private val context: Context, private val data: Data) {
         // Commands that this build leaves out (Play build: the call log, `update`) and
         // those offered to nobody (`skill.md`; in the gui style `tty` and the screen scripts) get no suggestions.
         if (unoffered(cmd, tty, off)) return emptyList()
+        // Only who can be answered now: an earlier line would offer somebody whose message is gone.
+        if (cmd == REPLY) return replyRows(head, text.trimStart().substringAfter(' '))
         val specific = argSuggestions(cmd, head, parts, scriptList)
         // Commands without their own completer still get the options that their usage line lists.
         val options = if (specific.isEmpty()) usageOptions(cmd, parts) else emptyList()
@@ -1830,6 +1844,27 @@ class Completer(private val context: Context, private val data: Data) {
         } + listOfNotNull(pick)
     }
 
+    /**
+     * `reply …`: who can be answered, the newest first, each with its app and how the message begins. [rest] is what
+     * follows the command. Once it names one person the one row says who gets the text, and Enter is marked on it when
+     * there is a text to send. Picking a row only fills the prompt. [inFull]: the rows show the command too.
+     */
+    private fun replyRows(head: String, rest: String, inFull: Boolean = false): List<Suggestion> {
+        val targets = Replies.targets(context)
+        val sends = (ReplyTo.read(rest, targets) as? ReplyTo.Read.Named)?.text?.isNotEmpty() == true
+        return ReplyTo.offered(rest, targets).take(cap).map { (who, text) ->
+            Suggestion.Completion(
+                if (inFull) "$head ${who.name}" else who.name,
+                ReplyTo.line(who, targets, text, head),
+                app = appsRepo.find(who.pkg, null, who.userSerial.takeIf { it >= 0 }),
+                icon = R.drawable.ic_forum,
+                help = who.help,
+                enter = sends,
+                ownFrom = if (inFull) head.length + 1 else 0,
+            )
+        }
+    }
+
     /** The flag that picks [app]'s profile; for a personal app, only when another profile has the same app. */
     private fun flagFor(app: AppEntry) = when (app.profile.kind) {
         ProfileKind.PERSONAL -> if (appsRepo.apps.value.any { it.pkg == app.pkg && it.profile.kind != ProfileKind.PERSONAL }) " -p" else ""
@@ -1949,6 +1984,9 @@ class Completer(private val context: Context, private val data: Data) {
     companion object {
         /** The most app shortcuts among the suggestions: the apps matter more. */
         private const val SHORTCUT_ROWS = 3
+
+        /** The command that answers a message ([replyRows]). */
+        private const val REPLY = "reply"
 
         /** Profile flags typed after an app name (`-w`, `-p`). They are removed before searching. */
         private val FLAGS = Regex("\\s-\\w+")

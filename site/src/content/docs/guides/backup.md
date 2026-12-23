@@ -114,7 +114,7 @@ Some things always stay on the phone:
 
 - notification and call lines
 - lines with someone's number
-- the `call` and `sms` lines you type
+- the `call`, `sms` and `reply` lines you type, and the lines that say who you answered
 - your [2FA codes](/guides/two-factor-codes/#what-is-kept-and-where): export them from the 2FA settings instead
 - plugin secrets, such as the password of a server: set them again on a new phone
 - the [Assistant](/guides/assistant/)'s API keys and conversations

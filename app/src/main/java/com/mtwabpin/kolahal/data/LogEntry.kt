@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 11:25]
+// LAST_UPDATED: [2026-12-24 Thu 11:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -199,6 +199,12 @@ data class LogContext(val values: Map<String, String> = emptyMap()) {
          */
         const val PERSON = "person"
         const val PHOTO = "photo"
+
+        /**
+         * The line names somebody the user wrote to (`reply`): it stays out of backups, as a notification's line
+         * does, and a copy of it is marked sensitive.
+         */
+        const val PERSONAL = "personal"
 
         /**
          * A feed item's line: its author, its comment count, and when it was published, in
