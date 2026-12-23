@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-23 Wed 23:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.onboarding
 
@@ -126,7 +126,7 @@ fun OnboardingScreen(vm: TerminalViewModel) {
     GuiTheme {
         Scaffold(
             containerColor = MaterialTheme.colorScheme.surface,
-            // The room the top had when Skip was there: the pages start where they did.
+            // Room over the pages, with nothing in it.
             topBar = { Spacer(Modifier.fillMaxWidth().height(80.dp)) },
             bottomBar = {
                 TourBar(

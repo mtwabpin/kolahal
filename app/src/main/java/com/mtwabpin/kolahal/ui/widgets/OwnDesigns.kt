@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 21:48]
+// LAST_UPDATED: [2026-12-23 Wed 23:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -250,7 +250,7 @@ internal object OwnDesigns {
     // ---- notes: a stack of paper ------------------------------------------------------------
 
     /**
-     * The Notes card in the Stack look: the newest note's [text], when it was written ([at], with
+     * The Notes card in the Stack look: the first note's [text] (a pinned one, or else the newest), when it was written ([at], with
      * its date always written out, as the Plain card's caption), and how many notes there are.
      */
     @Immutable
@@ -259,18 +259,18 @@ internal object OwnDesigns {
         val behind: Int get() = (count - 1).coerceIn(0, 2)
     }
 
-    /** The Stack look of [list], which is newest first. Null with no notes: the card then says so. */
+    /** The Stack look of [list], which has the pinned notes first, then the newest. Null with no notes: the card then says so. */
     fun stack(
         list: List<Note>,
         zone: ZoneId = ZoneId.systemDefault(),
         clock24: Boolean = true,
         locale: Locale = Locale.getDefault()
     ): NoteStack? {
-        val newest = OwnCards.notes(list, 1, zone, clock24, locale) ?: return null
+        val first = OwnCards.notes(list, 1, zone, clock24, locale) ?: return null
         val written = Instant.ofEpochMilli(list[0].updated).atZone(zone)
         val at = written.format(TimeFormats.dayFormat(locale)) + " " +
                 TimeFormats.clockFormat(clock24, locale).format(written)
-        return NoteStack(newest.text, at, list.size)
+        return NoteStack(first.text, at, list.size)
     }
 
     /** "3 notes", "1 note". */

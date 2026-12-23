@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:02]
+// LAST_UPDATED: [2026-12-23 Wed 23:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -796,9 +796,9 @@ private fun NotificationAppsRow(apps: List<EventApp>, checked: Boolean, onChange
     }
 }
 
-/** The test tags of an app's line and its icon on the notification event's switch ([NotificationAppsRow]), before a space and its package. */
 /** The room between two apps' lines on the notification event's switch, and under its first line. */
 private val APP_LINE_GAP = 6.dp
 
+/** The test tags of an app's line and its icon on the notification event's switch ([NotificationAppsRow]), before a space and its package. */
 internal const val EVENT_APP_LINE_TAG = "event-app-line"
 internal const val EVENT_APP_ICON_TAG = "event-app-icon"

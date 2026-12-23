@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:56]
+// LAST_UPDATED: [2026-12-23 Wed 23:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -141,7 +141,7 @@ internal fun AliasesScreen(vm: TerminalViewModel) {
     }
 }
 
-/** One alias: the name over what it stands for, the Eager switch and Remove. A tap edits it. */
+/** One alias: the name over what it stands for, and the Eager switch. A tap opens it, to change or remove it. */
 @Composable
 private fun AliasRow(
     row: AliasEditing.Row,

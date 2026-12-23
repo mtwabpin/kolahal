@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 21:48]
+// LAST_UPDATED: [2026-12-23 Wed 23:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -911,13 +911,13 @@ private fun RemindersCard(height: Dp, actions: WidgetCardActions?, own: OwnFeed?
 /**
  * The built-in Notes card: the first note, or the first three in a large card, pinned ones first. A tap opens the
  * Notes window ([com.mtwabpin.kolahal.terminal.GuiWindow.NOTES]), as `gui notes` does. In the Stack
- * look the newest note is on a stack of sheets, with + for a new note ([OwnDesigns.stack]).
+ * look the first note is on a stack of sheets, with + for a new note ([OwnDesigns.stack]).
  */
 @Composable
 private fun NotesWidget(height: Dp, actions: WidgetCardActions?, own: OwnFeed?) {
     val list by (own?.notes ?: NOT_READ).collectAsStateWithLifecycle()
     val stack = LocalWidgetLook.current.drawnFor(WidgetKind.TEXT, WidgetSource.NOTES) == WidgetLook.STACK
-    // The stack shows the newest note alone, so a screen reader hears that one too.
+    // The stack shows the first note alone, so a screen reader hears that one too.
     val count = if (height >= LARGE && !stack) OwnCards.MAX_NOTES else 1
     val clock24 = rememberClock24()
     val zone = remember(rememberZoneChanges()) { ZoneId.systemDefault() }

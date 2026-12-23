@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-27 Fri 17:03]
+// LAST_UPDATED: [2026-12-23 Wed 23:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -208,7 +208,7 @@ private fun midway(a: Color, b: Color, from: Color, toward: Color): Color {
 /**
  * Split's corners. Its tiles are the card's outline, so they follow widgets.corners ([CardCorners]),
  * read from the card they are drawn in ([LocalCardCorners]):
- * - With the cards' own: 28 dp on the card's outside corners, 8 dp where tiles meet, as Split has always had.
+ * - With the cards' own: 28 dp on the card's outside corners, 8 dp where tiles meet.
  * - With a corner chosen: that corner outside ([CardCorners.splitOuter]), and inside the chosen one
  *   less the gap, 8 dp at most ([CardCorners.splitInner]): Square is square everywhere. No corner is more than half
  *   the tile's shorter side ([CappedCorner]), so Very rounded can't swallow a small tile.
@@ -224,7 +224,7 @@ object SplitCorners {
     fun tile(corners: CardCorners?, topStart: Boolean, topEnd: Boolean, bottomEnd: Boolean, bottomStart: Boolean): Shape {
         val outer = CardCorners.splitOuter(corners).dp
         val inner = CardCorners.splitInner(corners).dp
-        // The cards' own: the corners as they have always been.
+        // The cards' own corners.
         if (corners == null) return RoundedCornerShape(
             topStart = if (topStart) outer else inner,
             topEnd = if (topEnd) outer else inner,

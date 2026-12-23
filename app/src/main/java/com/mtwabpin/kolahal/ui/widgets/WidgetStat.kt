@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 12:40]
+// LAST_UPDATED: [2026-12-23 Wed 23:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -787,7 +787,7 @@ private fun targetFitsAfter(spec: WidgetSpec.Stat, target: String, style: TextSt
  * Whether a large stat ([StatBody]) has room for its name over the value ([NameOverLabel]) with its
  * label still whole at its own size. A long label ("Lanthanum · Used in camera lenses and hybrid car
  * batteries") takes the room between the value and the smaller values ([FittedLines]); where the name
- * would make it smaller or cut it, the name gives way, and the label is the card's words as before.
+ * would make it smaller or cut it, the name gives way, and the label is the card's words.
  * The label's room is the card's [height] less the name, the value's line, the smaller values ([look]:
  * Tonal has them in chips), the bar and the share past a target; its width is [width] less the change
  * beside it. A card with points has its label on one line over them, and the name always fits.

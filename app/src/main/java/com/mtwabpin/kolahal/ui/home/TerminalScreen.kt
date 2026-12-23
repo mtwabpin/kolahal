@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 22:38]
+// LAST_UPDATED: [2026-12-23 Wed 23:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -255,7 +255,7 @@ fun TerminalScreen(vm: TerminalViewModel, preview: TerminalViewModel.Peek? = nul
             // Down already, or a hardware keyboard and no on-screen one: no wait.
             if (height() > 0) {
                 currentKeyboard?.hide()
-                // If the keyboard never says it is gone, the sheet opens anyway, as it did before.
+                // If the keyboard never says it is gone, the sheet opens anyway.
                 withTimeoutOrNull(KEYBOARD_DOWN_MS) { snapshotFlow(height).first { it == 0 } }
             }
         }

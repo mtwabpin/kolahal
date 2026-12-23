@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 21:48]
+// LAST_UPDATED: [2026-12-23 Wed 23:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -69,8 +69,8 @@ private const val TURN_BACK = -8f
 private const val TURN_MIDDLE = 5f
 
 /**
- * The Notes card in the Stack look ([com.mtwabpin.kolahal.widgets.WidgetLook.STACK]): the newest
- * note readable on a sheet, on top of a sheet for each other note, two at most, turned a little
+ * The Notes card in the Stack look ([com.mtwabpin.kolahal.widgets.WidgetLook.STACK]): the first
+ * note (a pinned one, or else the newest) readable on a sheet, on top of a sheet for each other note, two at most, turned a little
  * and tinted. A tap on the card opens the Notes window, as in the other looks. + opens the Notes
  * window on a new note, as its New note does: a new note in one tap.
  * - 2×2 and larger: the stack, with "3 notes" and + under it.
@@ -181,7 +181,7 @@ private const val NOTE_START = 200
 
 /**
  * The stack, [width] wide: a sheet for each of [OwnDesigns.NoteStack.behind] turned a little, in
- * the accent's and the link's tint, and on top the newest note in [style] with, with [time], when
+ * the accent's and the link's tint, and on top the first note in [style] with, with [time], when
  * it was written. In a [narrow] card they are not turned, and the note has more of the width. The sheets are tints of the card, so they read in a light and a dark theme.
  */
 @Composable

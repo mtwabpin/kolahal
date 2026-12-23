@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 11:23]
+// LAST_UPDATED: [2026-12-23 Wed 23:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -19,7 +19,7 @@ package com.mtwabpin.kolahal.widgets
  * - [NEXT]: one of Kolahal's own cards only. Todos: a ring of the ticked ones, and the next todo
  *   large with a check to tap. Reminders: the next one as a pill that empties as its time comes,
  *   the later ones on a line.
- * - [STACK]: Notes only. The newest note on a stack of sheets, and + for a new note.
+ * - [STACK]: Notes only. The first note, a pinned one or else the newest, on a stack of sheets, and + for a new note.
  * - [NOW]: an agenda's now and next: what is on now and how far along it is, the free time until
  *   the next event, and that event; a large card has the day with the free time between its
  *   events. Only for an agenda.

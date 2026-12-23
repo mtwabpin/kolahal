@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 21:48]
+// LAST_UPDATED: [2026-12-23 Wed 23:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -466,7 +466,7 @@ internal fun boldLines(
 /** The room after Bold's first row's picture, in dp. */
 private const val BOLD_PICTURE_GAP = 12
 
-/** The size of Bold's first row in a large card, in sp: a step under the 26 it had, so a long one wraps less. */
+/** The size of Bold's first row in a large card, in sp: small enough that a long one seldom wraps. */
 private const val BOLD_FIRST_SP = 22
 
 /** The size of the first row in Bold's narrow card ([ListForm.NARROW]), in sp. */

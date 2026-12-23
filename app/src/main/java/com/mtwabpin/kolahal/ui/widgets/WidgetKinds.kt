@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 13:47]
+// LAST_UPDATED: [2026-12-23 Wed 23:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -382,7 +382,7 @@ private val LINES_FLOOR = 11.sp
 /**
  * A text that takes the lines its room has, as many as [maxLines]: in [style] while it fits,
  * smaller down to [least] (11 sp) when it doesn't, and cut with "…" only when it is too long even
- * then. A short text is one line in [style], as before. Its line height goes down with its size,
+ * then. A short text is one line in [style]. Its line height goes down with its size,
  * so a smaller size has room for more lines. A large stat's label ("Hydrogen · The most common
  * element in the universe"), a text card's quote in Plain and Tonal, a 4×1 match's caption.
  */

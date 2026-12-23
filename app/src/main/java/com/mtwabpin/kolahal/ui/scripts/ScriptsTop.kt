@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-23 Wed 23:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -165,7 +165,7 @@ private fun ChosenChip(label: String, onRemove: () -> Unit, modifier: Modifier =
         selected = true,
         onClick = onRemove,
         label = { Text(label) },
-        // The Expressive shapes. These colors are the ones the chip had before it took shapes.
+        // The Expressive shapes, with the input chip's standard colors.
         shapes = InputChipDefaults.shapes(),
         modifier = modifier,
         colors = InputChipDefaults.inputChipColors(),

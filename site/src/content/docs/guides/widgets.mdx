@@ -209,7 +209,7 @@ reminders, what is playing. Kolahal draws them as cards, in the theme's colors.
 | **Todos** | your open todos, each with a small dot | on a dot: marks the todo done. On a todo's words: opens [its page](/guides/productivity/#a-todos-page). Elsewhere: opens the [Todo screen](/guides/productivity/#todo-screen) |
 | **Agenda** | your calendar's events for today and the next days | on an event: opens it in your calendar app. On the card: opens the [Agenda screen](/guides/productivity/#agenda-screen) |
 | **Reminders** | the time to the next reminder, with its text, and the reminders after it | opens the [Reminders screen](/guides/productivity/#reminders-screen) |
-| **Notes** | your newest note, or the newest three in a taller card | opens the [Notes screen](/guides/productivity/#notes-screen). In the **Stack** look, on +: starts a new note |
+| **Notes** | your newest note, or the newest three in a taller card, pinned ones first | opens the [Notes screen](/guides/productivity/#notes-screen). In the **Stack** look, on +: starts a new note |
 
 <Cards items={[
   { src: battery, alt: "The Battery and network card: 68% in a shape filled to that level, Charging, and Wi-Fi", size: "2x1", caption: "Battery and network" },
@@ -263,7 +263,7 @@ where there is room.
 - In the **Next** look, **Reminders** shows the time to the next reminder in a pill ("in 42m")
   that empties in the last hour before it, and the reminders after it as points on a line. The
   pill moves by the minute.
-- In the **Stack** look, **Notes** shows your newest note on a stack of sheets, one for each other
+- In the **Stack** look, **Notes** shows your first note (a pinned one, or else the newest) on a stack of sheets, one for each other
   note. Tap **+** to write a new note: the [Notes screen](/guides/productivity/#notes-screen)
   opens on a new note, as its **New note** does.
 
@@ -583,7 +583,7 @@ it in the toolbar's **Look** row.
 | Shape | a 1×1 or 2×2 card is a shape (a cookie, a clover, a sun); in a wider card the main value sits in one. Buttons and switches each take a shape. Some shapes change with what they show: a countdown's sun loses a ray each day (each hour on its last day), a habit's week is a flower with a leaf for each day done, and the battery goes from round when full to spiky when low. A picture is cut to a shape |
 | Poster | the value so large that the card's edge crops it, with the label small in a corner. Only a number, a countdown and a clock have it |
 | Next | Todos: the next todo large with a check to tap, and a ring of the ticked ones. Reminders: the next one in a pill that empties as its time comes, and the later ones on a line |
-| Stack | Notes: the newest note on a stack of sheets, and + for a new note |
+| Stack | Notes: the first note (a pinned one, or else the newest) on a stack of sheets, and + for a new note |
 | Now | what is on now and how far along it is, the free time until the next event, and that event. A 2×2 or larger card has the day, with the free time between its events. Only an agenda has it |
 
 <Cards items={[

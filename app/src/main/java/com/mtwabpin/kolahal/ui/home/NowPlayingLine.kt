@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:57]
+// LAST_UPDATED: [2026-12-23 Wed 23:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -83,7 +83,7 @@ internal fun NowPlayingLine(
 ) {
     // The track progress. It is computed every 250 ms, but stored only when the filled part of the
     // bar changes by at least a pixel, and it is read only when drawing the bar. An hour-long track
-    // moves the bar one pixel every few seconds. Before, each change rebuilt and re-measured the whole line.
+    // moves the bar one pixel every few seconds.
     val barWidth = remember { intArrayOf(0) }
     var progress by remember(np) { mutableFloatStateOf(np.progressNow()) }
     fun update() {
