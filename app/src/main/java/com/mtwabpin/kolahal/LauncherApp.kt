@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:25]
+// LAST_UPDATED: [2026-12-23 Wed 23:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -167,10 +167,25 @@ class LauncherApp : Application(), Configuration.Provider {
     private fun startInEveryProcess() {
         // Install this before anything else can fail, so a crash in either process leaves a report (see `crashes`).
         CrashReports.install(this)
+        if (Singleton.inMainProcess) readAhead()
         Notifier.createChannels(this)
         // A script's widget may name a Material Symbols icon: the font in the assets has its names.
         SymbolFonts.install(this)
     }
+
+    /**
+     * Opens the settings files that home's start reads on the main thread, so that Android reads them now, each on a thread
+     * of its own: while the notification channels are made, and beside each other. Opened only where they are read, the main
+     * thread would wait for one after the other.
+     */
+    private fun readAhead() = listOf(
+        // Whether the last starts crashed (PlainStart), then every setting.
+        Stores.CRASH, Stores.CONFIG,
+        // The live wallpaper's shader (Shaders.load), and what the app list has of the user's (AppPrefs).
+        Stores.WALLPAPER_SHADER, Stores.APPS, Stores.ALIASES, Stores.APP_USAGE,
+        // Whether home shows its real text: asked in its first frame (HomeScramble).
+        Stores.SCRAMBLE,
+    ).forEach { it.open(this) }
 
     /**
      * What the first frame needs: the widget host, made on a thread of its own, the wallpaper's
