@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-23 Wed 22:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -168,8 +168,8 @@ class SystemCommands(
      * - `wallpaper live` opens Android's own list of live wallpapers, for a phone whose wallpaper settings don't
      *   link to it.
      * - With Lab's pictures on ([com.mtwabpin.kolahal.data.Lab.Feature.PICTURE]), `wallpaper picture <name>` opens
-     *   the composer for a still picture of that scene, with the same refusals as `wallpaper shader`. While they are
-     *   off, it is the usage line, as any other word.
+     *   the composer for a still picture of that scene, with the same refusals as `wallpaper shader`, and not for one that only a touch
+     *   draws. While they are off, it is the usage line, as any other word.
      */
     fun wallpaper(args: List<String>) {
         val match = com.mtwabpin.kolahal.control.WallpaperMatch
@@ -245,6 +245,7 @@ class SystemCommands(
                     ?: return error("Shader $name can't be read")
                 (com.mtwabpin.kolahal.shader.WallpaperChoice.problem(name, meta) ?: shaders.problem(context, name))
                     ?.let { return error(shaders.problemLine(name, it)) }
+                if (com.mtwabpin.kolahal.shader.ShaderStill.needsTouch(meta)) return error("$name shows nothing without a touch, so its picture would be empty")
                 com.mtwabpin.kolahal.terminal.PictureRequest.ask(name)
                 ui.openScreen(Screen.PICTURE)
             }

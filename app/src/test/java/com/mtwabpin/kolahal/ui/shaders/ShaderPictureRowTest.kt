@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-23 Wed 22:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -25,6 +25,11 @@ class ShaderPictureRowTest {
     @Test
     fun aOneOffOrAShaderOnTextHasNone() {
         for (name in listOf("hearts", "comet", "crt", "eink")) assertFalse(name, ShaderPage.makesPicture(meta(name), drawable = true, picturesOn = true))
+    }
+
+    @Test
+    fun oneThatOnlyATouchDrawsHasNone() {
+        assertFalse(ShaderPage.makesPicture(meta("ink"), drawable = true, picturesOn = true))
     }
 
     @Test

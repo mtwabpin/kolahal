@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:45]
+// LAST_UPDATED: [2026-12-23 Wed 22:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -117,10 +117,11 @@ internal object ShaderPage {
     /**
      * Whether a shader's sheet has Make a picture (Lab's pictures): only while they are on ([picturesOn]), for one
      * that is drawn there ([drawable]: shaders are drawn on this phone, it wasn't turned off and has no problem) and
-     * can be a wallpaper ([WallpaperChoice.suits]): a scene, not a one-off nor one on text.
+     * can be a wallpaper ([WallpaperChoice.suits]): a scene, not a one-off nor one on text. Not for one that shows nothing
+     * without a touch ([ShaderStill.needsTouch]): its picture would be empty.
      */
     fun makesPicture(meta: ShaderMeta, drawable: Boolean, picturesOn: Boolean): Boolean =
-        picturesOn && drawable && WallpaperChoice.suits(meta)
+        picturesOn && drawable && WallpaperChoice.suits(meta) && !ShaderStill.needsTouch(meta)
 
     /**
      * Play, on a one-off's row and in its sheet: null where there is none (a shader that isn't a one-off, or a screen
