@@ -683,7 +683,7 @@ Screens, is the reference).
   nothing runs: a surface that had to stop waits for a touch or a change of the battery. A still shader is
   drawn again at each change; an animated one reads the lean as it draws, and follows it only while its
   clock stands still. The preview in Settings follows it too.
-- *Keep shaders still* (`screen.shader-still`): `shader/ShaderStill.kt` says which shaders it holds (`keeps`, those that
+- *Battery optimization mode* (`screen.shader-still`): `shader/ShaderStill.kt` says which shaders it holds (`keeps`, those that
   can be a wallpaper) and at which moment of their clock (`moment`: `@still` or 40 s, then steps of 37.3 s, 16 of them).
   `count` is the moment's number: a plugin's `shader.redraw` raises it, and it is kept, so a look or a restart doesn't
   change the picture. Home reads it when the run asks, shown or not (`LauncherApp.followShadersOfRuns`), so its first frame on

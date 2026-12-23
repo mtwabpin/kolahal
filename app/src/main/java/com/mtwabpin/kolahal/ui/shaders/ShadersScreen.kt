@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 10:29]
+// LAST_UPDATED: [2026-12-23 Wed 16:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -137,7 +137,7 @@ private const val PHONE_CHECK_MS = 5_000L
  * - Over the list, Sort by ([SortBy]) and the filter chips ([ShaderPage.Filter]); the search is behind its button.
  *   Each group is in alphabetical order by title, or in Kolahal's order ([ShaderPage.Sort]). The order, the chips and
  *   the search last while the page does; Show all clears the chips and the search, not the order.
- * - Under the chips, over the groups, React to touch and Keep shaders still ([ShaderSwitch]): they are about every shader. Not
+ * - Under the chips, over the groups, React to touch and Battery optimization mode ([ShaderSwitch]): they are about every shader. Not
  *   while the search or a chip narrows the list, nor where no shader is drawn (Android 12 and older).
  * - A shader's sheet swipes to the others in the page's order. Its Edit opens the shader's code in the editor
  *   ([onEdit]).
@@ -555,8 +555,8 @@ private fun SortBy(sort: ShaderPage.Sort, onSort: (ShaderPage.Sort) -> Unit) {
 }
 
 /**
- * A setting about every shader, over the list: React to touch (`screen.shader-touch`) and Keep shaders still
- * (`screen.shader-still`), the row [index] of the two. A switch, as a setting's row in Settings, built as
+ * A setting about every shader, over the list: React to touch (`screen.shader-touch`) and Battery optimization
+ * mode (`screen.shader-still`), the row [index] of the two. A switch, as a setting's row in Settings, built as
  * [OverAppsSwitch]'s. One tap changes it, and home and the live wallpaper follow at once. It needs no access.
  */
 @Composable

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 10:43]
+// LAST_UPDATED: [2026-12-23 Wed 16:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -51,7 +51,7 @@ object SettingTitles {
         "screen.saver-after" to "Start after (minutes)",
         "screen.shader" to "Shader",
         "screen.shader-touch" to "React to touch",
-        "screen.shader-still" to "Keep shaders still",
+        "screen.shader-still" to "Battery optimization mode",
         "screen.shader-over-apps" to "Play over other apps",
         "font.family" to "Font",
         "font.sans" to "System font",

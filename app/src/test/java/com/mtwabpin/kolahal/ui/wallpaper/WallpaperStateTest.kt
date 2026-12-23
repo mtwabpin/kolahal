@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 11:04]
+// LAST_UPDATED: [2026-12-23 Wed 16:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -47,7 +47,7 @@ class WallpaperStateTest {
         assertEquals(state, WallpaperState.decode(before))
     }
 
-    /** Keep shaders still and a plugin's `shader.redraw` go over; a file written before there were the fields has neither. */
+    /** Battery optimization mode and a plugin's `shader.redraw` go over; a file written before there were the fields has neither. */
     @Test
     fun keepingStillGoesOver() {
         assertFalse(state.still)

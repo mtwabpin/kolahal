@@ -27,7 +27,8 @@ between **Name** and **Kolahal's order**. **Show all** clears the search and the
 Turn it off and no shader changes with a touch, on home, the screens or the
 [live wallpaper](#as-a-live-wallpaper). `config set screen.shader-touch off` does the same.
 
-**Keep shaders still**, under it, is off at first. It saves battery: see [Keep shaders still](#keep-shaders-still).
+**Battery optimization mode**, under it, is off at first. It shows moving shaders as still pictures: see
+[Battery optimization mode](#battery-optimization-mode).
 
 Each row shows what the shader looks like and what it is: in use, yours or from a
 [shared list](#getting-shaders-from-others), animated, using [tilt](#tilt-and-power), edited, turned off (and why),
@@ -285,10 +286,10 @@ most 15 times a second. A line at the top of the **Shaders** tab says when they 
 and why, and so does `shader`. Shaders that follow the phone's lean stop following
 it [at the same times](#tilt-and-power).
 
-### Keep shaders still
+### Battery optimization mode
 
-A moving shader is drawn many times a second, which uses battery. Turn on **Keep shaders still** on the **Shaders** tab
-(`config set screen.shader-still on`), and it is drawn once, as a still picture. This works on home, the full-screen
+A moving shader is drawn many times a second, which uses battery. Turn on **Battery optimization mode** on the **Shaders**
+tab (`config set screen.shader-still on`), and it is drawn once, as a still picture. This works on home, the full-screen
 screens, behind the widgets pages and as the [live wallpaper](#as-a-live-wallpaper).
 
 - It stays the same picture when you unlock the phone, turn the screen on or close an app.
@@ -472,7 +473,7 @@ Good to know:
 ### A scene of its own
 
 A shader that isn't `@animated` still runs again over the whole screen each time something on home changes, such as a
-letter you type or a line that scrolls. So does one that is [kept still](#keep-shaders-still). Put what it draws behind the text in a function of its own, and Kolahal
+letter you type or a line that scrolls. So does one that is [kept still](#battery-optimization-mode). Put what it draws behind the text in a function of its own, and Kolahal
 works it out once, keeps it as a picture and reads it from there:
 
 ```glsl
@@ -639,7 +640,7 @@ of another name stays 0. `shader check` lists both.
 | `cutout` | `float4` | the camera's cutout at the top of the screen, in pixels: left, top, right, bottom. All 0 when there is none, in landscape (where the camera is at a side), and where the surface isn't the whole screen. Use it to keep what you draw at the top clear of the camera |
 | `wallpaper` | `float` | 1 as a [live wallpaper](#as-a-live-wallpaper), where `content` is the theme's background alone, otherwise 0 |
 | `dark` | `float` | 1 in a dark theme, 0 in a light one |
-| `date` | `float4` | the phone's date and time: the year, the month (1 to 12), the day of the month, and the seconds since midnight, in local time. A shader that isn't `@animated` is drawn again once a minute when it declares it. One that is [kept still](#keep-shaders-still) gets the time without its seconds |
+| `date` | `float4` | the phone's date and time: the year, the month (1 to 12), the day of the month, and the seconds since midnight, in local time. A shader that isn't `@animated` is drawn again once a minute when it declares it. One that is [kept still](#battery-optimization-mode) gets the time without its seconds |
 | `bg` `surface` `fg` `dim` `accent` `error` `warn` `good` `info` `link` | `half4` | the theme's colors. Declare them with `layout(color)`, so they match the screen's colors |
 | `photo`, `photoSize` | `shader`, `float2` | a photo the person picks and its width and height in pixels, with an `@image photo` line. See [A photo](#a-photo) |
 
@@ -651,7 +652,7 @@ gets a touch, on home, the screens or the live wallpaper: `touch` stays `-1, -1`
 before the first touch, and a touch doesn't draw a shader again. A shader whose only clock is `touchAge`, with
 `@settles`, stands still. So draw something worth seeing before the first touch too.
 
-With [Keep shaders still](#keep-shaders-still) on, an `@animated` shader is drawn at one `time`, with no touch and no tilt. The first
+With [Battery optimization mode](#battery-optimization-mode) on, an `@animated` shader is drawn at one `time`, with no touch and no tilt. The first
 is 40 seconds, or what a `// @still 41.5` line in its header says (0 to 120), and later ones are up to about ten minutes on.
 
 A shader that isn't `@animated` and declares `battery` or `charging` is drawn again when they change. `corner`

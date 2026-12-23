@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 10:29]
+// LAST_UPDATED: [2026-12-23 Wed 16:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -17,7 +17,7 @@ import com.mtwabpin.kolahal.ui.widgets.STILL
 internal object ShaderPage {
     /** While shaders are kept still (`screen.shader-still`): what to know of one that only a touch moves. Null for any other. */
     fun needsTouch(meta: ShaderMeta): String? =
-        "This shader shows nothing without a touch, so it stays empty while Keep shaders still is on".takeIf { ShaderStill.needsTouch(meta) }
+        "This shader shows nothing without a touch, so it stays empty while Battery optimization mode is on".takeIf { ShaderStill.needsTouch(meta) }
 
     /** Under a shader's description: whether it is on or was turned off, where it is from and what differs. [inUse] is the one set. */
     fun notes(row: ShaderRow, inUse: String, words: String? = null, wallpaper: WallpaperChoice.Where? = null): List<String> = listOfNotNull(

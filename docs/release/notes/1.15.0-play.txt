@@ -1,5 +1,5 @@
 What's new:
-• Keep shaders still, on the Shaders tab, stops moving shaders to save battery.
+• Battery optimization mode, on the Shaders tab, shows moving shaders as still pictures.
 • Some shaders that don't move use less battery.
 • The header shows when a VPN is on.
 • Kolahal can speak a text aloud with your phone's voice.

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 10:29]
+// LAST_UPDATED: [2026-12-23 Wed 16:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -496,14 +496,14 @@ class ShadersScreenTest {
         compose.waitFor("it shows while the search narrows the list") { compose.onAllNodes(touchSwitch()).fetchSemanticsNodes().isEmpty() }
     }
 
-    /** Keep shaders still is under React to touch, off at first, and one tap turns it on and off. */
+    /** Battery optimization mode is under React to touch, off at first, and one tap turns it on and off. */
     @Test
     fun keepShadersStillIsASwitchOverTheList() {
         needsAndroid13()
         show()
         val still = compose.onNode(hasTestTag("shader-still") and isToggleable())
         still.assertIsDisplayed().assertIsOff()
-        compose.onNode(hasTestTag("shader-still") and hasText("Keep shaders still")).assertExists()
+        compose.onNode(hasTestTag("shader-still") and hasText("Battery optimization mode")).assertExists()
         compose.onNode(hasTestTag("shader-still") and hasText(Keys.SHADER_STILL.key)).assertExists()
         still.performClick()
         compose.waitFor("the setting isn't on") { config[Keys.SHADER_STILL] }

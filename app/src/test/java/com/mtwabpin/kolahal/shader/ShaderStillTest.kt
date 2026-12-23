@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 11:04]
+// LAST_UPDATED: [2026-12-23 Wed 16:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -8,7 +8,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Which shaders Keep shaders still holds, and which moments they show ([ShaderStill]). */
+/** Which shaders Battery optimization mode holds, and which moments they show ([ShaderStill]). */
 class ShaderStillTest {
     private fun meta(vararg header: String) =
         ShaderMeta.parse(header.joinToString("") { "// $it\n" } + "uniform shader content;\nuniform float time;\nhalf4 main(float2 p) { return content.eval(p); }")

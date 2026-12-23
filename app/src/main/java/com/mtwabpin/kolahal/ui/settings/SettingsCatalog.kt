@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 10:43]
+// LAST_UPDATED: [2026-12-23 Wed 16:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -405,7 +405,7 @@ internal val SCREEN_ROWS = listOf(
         R.drawable.ic_shader,
         Screen.SHADERS,
         after = null,
-        words = "${Keys.SCREEN_SHADER.key} ${Keys.SHADER_TOUCH.key} ${Keys.SHADER_STILL.key} ${Keys.SHADER_OVER_APPS.key} shader effect crt rain paper scanlines glow agsl glsl one-off play over other apps react to touch keep shaders still battery",
+        words = "${Keys.SCREEN_SHADER.key} ${Keys.SHADER_TOUCH.key} ${Keys.SHADER_STILL.key} ${Keys.SHADER_OVER_APPS.key} shader effect crt rain paper scanlines glow agsl glsl one-off play over other apps react to touch battery optimization mode still",
     ),
 ) + headerModuleRows()
 

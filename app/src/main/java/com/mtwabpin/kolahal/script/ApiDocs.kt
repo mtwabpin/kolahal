@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 14:55]
+// LAST_UPDATED: [2026-12-23 Wed 16:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -566,7 +566,7 @@ object ApiDocs {
         ApiDoc(
             "shader.redraw",
             "shader.redraw()",
-            "Draw the shader on home and the live wallpaper again, at another moment, while Keep shaders still is on. " +
+            "Draw the shader on home and the live wallpaper again, at another moment, while Battery optimization mode is on. " +
                 "Once a run, and once a minute in runs you didn't start. Needs Kolahal 1.15.0",
         ),
         ApiDoc(

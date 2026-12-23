@@ -890,7 +890,7 @@ The facts are in =shader/=, part of the Model and plain Kotlin where it can be:
   most every five minutes while home is in front), and keeps them with the
   scripts' values, so the live wallpaper gets them in its state. It counts the open to-dos
   (=ShaderValues.TODOS=) in the same way, after each change of the list.
-- =ShaderStill=: Keep shaders still (=screen.shader-still=): which moving shaders are drawn as one frame,
+- =ShaderStill=: Battery optimization mode (=screen.shader-still=): which moving shaders are drawn as one frame,
   at which moment, and what shows another one (a plugin's =shader.redraw=).
 - =ShaderCard= (=widgets/=, pure): what a plugin gives a shader on a card or in a picture, against the shader's header.
   =WidgetShader.kt= draws the card, [[src:ui/widgets/FullScene.kt::internal class FullScene][FullScene]] opens its scene over the whole screen from a tap on a plugin's

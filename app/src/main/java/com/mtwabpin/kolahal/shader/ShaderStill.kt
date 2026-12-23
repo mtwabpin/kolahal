@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 16:35]
+// LAST_UPDATED: [2026-12-23 Wed 16:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * Keep shaders still (`screen.shader-still`): home, the full-screen screens, the widgets pages' backgrounds and the
+ * Battery optimization mode (`screen.shader-still`): home, the full-screen screens, the widgets pages' backgrounds and the
  * live wallpaper draw a moving shader as one frame.
  * - The frame is drawn again when something it shows changes, at the same moment of its clock.
  * - It shows another moment only when a plugin asks with `shader.redraw` ([count]), so it is the same picture each time
