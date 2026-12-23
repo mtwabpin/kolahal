@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:36]
+// LAST_UPDATED: [2026-12-23 Wed 19:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -26,6 +26,7 @@ import java.util.concurrent.TimeUnit
 object AutoBackup {
     private const val KEY_FOLDER = "folder"
     private const val KEY_LAST = "last"
+    private const val KEY_LAST_INCOMPLETE = "last_incomplete"
     private const val WORK = "auto-backup"
     private val NAME = Regex("""^kolahal-backup-\d{4}-\d{2}-\d{2}(-incomplete)?\.(json|zip)$""")
 
@@ -88,6 +89,9 @@ object AutoBackup {
     /** When the last backup was written, or null. */
     fun last(context: Context): Long? = prefs(context).getLong(KEY_LAST, 0L).takeIf { it > 0 }
 
+    /** Whether the last backup is one called incomplete ([Saved.missing]). */
+    fun lastIncomplete(context: Context): Boolean = prefs(context).getBoolean(KEY_LAST_INCOMPLETE, false)
+
     /** Schedules the backups that `backup.auto` asks for, or cancels them. */
     fun sync(context: Context) {
         val wm = WorkManager.getInstance(context)
@@ -113,7 +117,7 @@ object AutoBackup {
     }
 
     private const val DAMAGED =
-        "Without what was in the damaged database\nOlder backups are kept until you import one, or run '${DamagedDb.START_OVER}'"
+        "${DamagedDb.WITHOUT}\nOlder backups are kept until you import one, or run '${DamagedDb.START_OVER}'"
 
     /**
      * Writes today's backup to the folder and deletes the oldest ones past `backup.keep`. One at a time: a second one
@@ -139,7 +143,10 @@ object AutoBackup {
                 deletesOld = !held,
                 whole = { uri -> Files.sizeOf(context, uri).let { it == null || it == file.length() } },
             ) { uri -> Files.writeFile(context, uri, file) }
-            prefs(context).edit { putLong(KEY_LAST, System.currentTimeMillis()) }
+            prefs(context).edit {
+                putLong(KEY_LAST, System.currentTimeMillis())
+                putBoolean(KEY_LAST_INCOMPLETE, made.leftOut.isNotEmpty() || held)
+            }
             Saved(saved, made.leftOut, held)
         }
     }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:34]
+// LAST_UPDATED: [2026-12-23 Wed 19:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -2045,7 +2045,10 @@ class HostApi(
         flush() // show what was logged before the wait
         stretchFor(waitMs)
         return try {
-            make()
+            make().also {
+                // The plugin may keep it in place of a good one, so the person must know.
+                if (com.mtwabpin.kolahal.data.DamagedDb.held(context)) logError("$scriptName: its backup is without what was in the damaged database")
+            }
         } catch (e: com.mtwabpin.kolahal.data.Backup.TooBig) {
             // Its own words, which say what to make smaller ("the backup would be 70 MB, more than …").
             throw IllegalStateException(e.message.orEmpty().replaceFirstChar { it.uppercase() })

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:36]
+// LAST_UPDATED: [2026-12-23 Wed 19:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -7,6 +7,7 @@ import android.net.Uri
 import com.mtwabpin.kolahal.apps.AppRepository
 import com.mtwabpin.kolahal.data.Backup
 import com.mtwabpin.kolahal.data.BackupZip
+import com.mtwabpin.kolahal.data.DamagedDb
 import com.mtwabpin.kolahal.terminal.commands.reason
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -36,6 +37,7 @@ class BackupActions(
                     },
                     "Without notifications and calls",
                     BackupZip.without(saved.leftOut),
+                    DamagedDb.WITHOUT.takeIf { saved.damaged },
                 ).joinToString("\n")
             )
         }
@@ -73,6 +75,7 @@ class BackupActions(
                     },
                     r.skipped.takeIf { it.isNotEmpty() }?.let { "Skipped ${it.joinToString()}" },
                     r.review.takeIf { it.isNotEmpty() }?.let { "Check these from the file: ${it.joinToString()}" },
+                    if (r.damaged) DamagedDb.WITHOUT + (if (DamagedDb.held(context)) "\nImport an older backup to get that back" else "") else null,
                     if (r.newer) "This backup is from a newer Kolahal, so what this version doesn't know was skipped" else null,
                 ).joinToString("\n")
             )
@@ -108,7 +111,8 @@ class BackupActions(
             "last backup " + java.text.DateFormat.getDateTimeInstance(
                 java.text.DateFormat.MEDIUM,
                 java.text.DateFormat.SHORT
-            ).format(java.util.Date(it))
+            ).format(java.util.Date(it)) +
+                    if (com.mtwabpin.kolahal.data.AutoBackup.lastIncomplete(context)) ", incomplete" else ""
         }
         return listOfNotNull(name, last ?: "no backup yet").joinToString(" · ")
     }

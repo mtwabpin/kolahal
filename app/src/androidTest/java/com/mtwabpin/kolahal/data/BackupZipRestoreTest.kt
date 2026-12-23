@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 23:45]
+// LAST_UPDATED: [2026-12-23 Wed 19:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -160,6 +160,37 @@ class BackupZipRestoreTest {
         assertEquals(1000L, rows("bz-two"))
         assertNull(rows("bz-none"))
         assertTrue("${result.skipped}", result.skipped.none { "bz-" in it })
+    }
+
+    /**
+     * A backup made while a damaged database is set aside is almost empty, and the newest in the folder. Importing it ended
+     * the wait, and the next start deleted the plugins' databases, the next backups the good ones.
+     */
+    @Test
+    fun aBackupMadeWhileOneIsDamagedDoesntEndTheWait() {
+        val aside = File(DamagedDb.folder(context), "kolahal.db-20010203-040506-008").apply { parentFile!!.mkdirs(); writeText("") }
+        try {
+            assertTrue(Backup(context).export(Uri.fromFile(zip)).damaged)
+            ZipFile(zip).use { z ->
+                val text = z.getInputStream(z.getEntry("kolahal.json")).bufferedReader().use { it.readText() }
+                assertEquals(true, (Json.parse(text) as Map<*, *>)["damaged"])
+            }
+            fun full(vararg more: Pair<String, Any>) = Json.stringify(mapOf("kolahal" to 3, "data" to emptyMap<String, Any>()) + more).toByteArray()
+
+            zipOf("kolahal.json" to full("damaged" to true))
+            val since = importZip()
+            assertTrue(since.full && since.damaged)
+            assertTrue("it still waits", DamagedDb.held(context))
+
+            zipOf("kolahal.json" to full())
+            val before = importZip()
+            assertTrue(before.full && !before.damaged)
+            assertFalse(DamagedDb.held(context))
+            assertFalse(Backup(context).export(Uri.fromFile(zip)).damaged)
+        } finally {
+            aside.delete()
+            File(aside.path + ".done").delete()
+        }
     }
 
     /** A backup made while a run writes has the database as it was at one moment: whole pairs, and sound. */

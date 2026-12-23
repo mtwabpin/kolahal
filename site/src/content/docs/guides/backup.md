@@ -170,6 +170,9 @@ can damage one of them. Then:
 - To get your data back, tap that line and choose **Backup → Import a backup**.
 - Until you do, nothing older is deleted: automatic backups have `-incomplete` in their name and remove no earlier backup,
   `plugin export` removes no file, and the databases of your plugins stay on the phone.
+- Pick a backup from before the damage. One made since says that it lacks your older data, and importing it leaves all of
+  this in place.
+- If the phone's storage is full, Kolahal empties its cache to make room for the new database.
 - If you have no backup, run `backup start-over`. Older backups and unused plugin databases are then deleted as usual.
 
 ## Moving to a new phone

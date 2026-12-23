@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:36]
+// LAST_UPDATED: [2026-12-23 Wed 19:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -55,7 +55,8 @@ import com.mtwabpin.kolahal.widgets.Shortcuts
  *   "themes":  { "mine": { "background": "#0B0D0B", ... } },    // made in the theme builder
  *   "scriptSources": [ "https://owner.github.io/name/index.json" ],    // added to Get more scripts
  *   "shaders": [ { "name": "glow", "code": "..." } ],                 // the user's own .agsl files
- *   "shaderImages": [ { "shader": "photo-frame", "image": "photo", "base64": "..." } ] }   // photos picked for shaders
+ *   "shaderImages": [ { "shader": "photo-frame", "image": "photo", "base64": "..." } ],    // photos picked for shaders
+ *   "damaged": true }                                       // only when made while a damaged database is set aside ([DAMAGED])
  * ```
  */
 class Backup(private val context: Context) {
@@ -63,13 +64,16 @@ class Backup(private val context: Context) {
     private val prefs = AppPrefs.get(context)
     private val scripts = ScriptRepository.get(context)
 
-    /** What [export] saved: how many plugins, how many of their databases, and the plugins whose database couldn't be copied. */
-    class Exported(val plugins: Int, val databases: Int, val leftOut: List<String>)
+    /**
+     * What [export] saved: how many plugins, how many of their databases, and the plugins whose database couldn't be
+     * copied. [damaged]: it is without what was in a damaged database ([DamagedDb.held]).
+     */
+    class Exported(val plugins: Int, val databases: Int, val leftOut: List<String>, val damaged: Boolean)
 
     /** Writes the backup to [uri]. It is made whole on the phone first, so a failure to make it leaves [uri] as it was. */
     fun export(uri: Uri): Exported = BackupZip.make(context) { file, made ->
         Files.writeFile(context, uri, file)
-        Exported(scripts.all().size, made.parts.count { it.name != BackupZip.JSON }, made.leftOut)
+        Exported(scripts.all().size, made.parts.count { it.name != BackupZip.JSON }, made.leftOut, DamagedDb.held(context))
     }
 
     /** The backup's JSON, without the plugins' databases. Throws when it's too big to import again. */
@@ -155,7 +159,8 @@ class Backup(private val context: Context) {
                 Shaders.own(context, name)?.let { mapOf("name" to name, "code" to it) }
             },
             "shaderImages" to photos,
-        )
+            // Asked last: whatever was read above from an empty database, this knows.
+        ) + (if (DamagedDb.held(context)) mapOf<String, Any?>(DAMAGED to true) else emptyMap<String, Any?>())
         val text = Json.stringify(data)
         val size = utf8Size(text)
         val mb = size / (1024 * 1024)
@@ -195,6 +200,8 @@ class Backup(private val context: Context) {
         val shaders: Int = 0,
         /** The plugins' databases put in place. Those that weren't are in [skipped]. */
         val databases: Int = 0,
+        /** The file was made while a damaged database was set aside, so it is without what was in that ([DAMAGED]). */
+        val damaged: Boolean = false,
     )
 
     /**
@@ -204,7 +211,8 @@ class Backup(private val context: Context) {
      * No backup is made while it runs ([settled]). [restarts]: the caller starts Kolahal again after a full restore, and no
      * backup is made until then either.
      *
-     * A full restore also ends what a damaged database holds back ([DamagedDb.startOver]).
+     * A full restore also ends what a damaged database holds back ([DamagedDb.startOver]), but not one from a file that is
+     * without the same ([Result.damaged]): the older backups and plugin databases are still the only ones with it.
      */
     fun import(uri: Uri, restarts: Boolean = false): Result = BackupZip.work(context) { folder ->
         val stream = context.contentResolver.openInputStream(uri) ?: throw IllegalStateException("can't open the file")
@@ -214,6 +222,7 @@ class Backup(private val context: Context) {
                 restoreFrom(file).also {
                     if (!it.full) return@also
                     awaitsRestart = restarts
+                    if (it.damaged) return@also
                     // Left as it was when the mark can't be written: then nothing old is deleted, and the restore is still done.
                     runCatching { DamagedDb.startOver(context) }
                 }
@@ -457,6 +466,7 @@ class Backup(private val context: Context) {
             newer = newer,
             shaders = shaders,
             databases = databases,
+            damaged = root[DAMAGED] == true,
         )
     }
 
@@ -485,6 +495,9 @@ class Backup(private val context: Context) {
         }
 
     companion object {
+        /** The key of a backup that is without what was in a damaged database ([DamagedDb.held]). A complete one doesn't have it. */
+        internal const val DAMAGED = "damaged"
+
         /** Held while an import replaces what is here, and while a backup is made of it. */
         private val lock = Any()
 
