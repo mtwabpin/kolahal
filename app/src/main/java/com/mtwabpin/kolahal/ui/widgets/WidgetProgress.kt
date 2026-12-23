@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 21:48]
+// LAST_UPDATED: [2026-12-23 Wed 23:17]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -201,23 +201,24 @@ internal fun NarrowBarsOr(spec: WidgetSpec.Progress, box: WidgetSizes.Box, color
 }
 
 /**
- * A ring from 0 to 1 in [color], [side] across. It moves to a new value on the theme's spring.
+ * A ring from 0 to 1 in [color], [side] across, with a line [line] wide: a bigger ring gets a thicker one, an eighth
+ * of its side. It moves to a new value on the theme's spring.
  * Like [LevelBar], it is a wave only with [moving] and in view, and it is no item for a screen reader.
  */
 @Composable
-internal fun Ring(fraction: Float, moving: Boolean, color: Color, side: Dp) {
+internal fun Ring(
+    fraction: Float,
+    moving: Boolean,
+    color: Color,
+    side: Dp,
+    line: Dp = (side / 8).coerceIn(4.dp, 14.dp),
+) {
     val shown by animateFloatAsState(
         fraction,
         MaterialTheme.motionScheme.defaultSpatialSpec(),
         label = "ring"
     )
-    // A bigger ring gets a thicker line: an eighth of its side.
-    val stroke = with(LocalDensity.current) {
-        Stroke(
-            width = (side / 8).coerceIn(4.dp, 14.dp).toPx(),
-            cap = StrokeCap.Round
-        )
-    }
+    val stroke = with(LocalDensity.current) { Stroke(width = line.toPx(), cap = StrokeCap.Round) }
     val wave = moving && cardSeen()
     CircularWavyProgressIndicator(
         progress = { shown.coerceIn(0f, 1f) },

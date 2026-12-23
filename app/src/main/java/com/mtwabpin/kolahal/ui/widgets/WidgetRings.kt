@@ -1,8 +1,7 @@
-// LAST_UPDATED: [2026-12-22 Tue 21:48]
+// LAST_UPDATED: [2026-12-23 Wed 23:17]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,25 +17,19 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.WavyProgressIndicatorDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.AlignmentLine
 import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -339,7 +332,7 @@ private fun NestedRings(spec: WidgetSpec.Progress, color: Color, side: Dp) {
         ProgressStyles.ringSides(side.value, spec.items.size).forEachIndexed { i, (ring, line) ->
             key(i) {
                 val bar = spec.items[i]
-                NestRing(
+                Ring(
                     WidgetWords.fraction(bar.value, bar.max),
                     spec.moving || bar.moving,
                     tintOf(bar, color),
@@ -349,35 +342,6 @@ private fun NestedRings(spec: WidgetSpec.Progress, color: Color, side: Dp) {
             }
         }
     }
-}
-
-/**
- * One of the nested rings: as the card's [Ring], [side] across with a line [line] wide. It moves
- * to a new value on the theme's spring, is a wave only with [moving] and in view, and is no item
- * for a screen reader.
- */
-@Composable
-private fun NestRing(fraction: Float, moving: Boolean, color: Color, side: Dp, line: Dp) {
-    val shown by animateFloatAsState(
-        fraction,
-        MaterialTheme.motionScheme.defaultSpatialSpec(),
-        label = "ring"
-    )
-    val stroke = with(LocalDensity.current) { Stroke(width = line.toPx(), cap = StrokeCap.Round) }
-    val wave = moving && cardSeen()
-    CircularWavyProgressIndicator(
-        progress = { shown.coerceIn(0f, 1f) },
-        modifier = Modifier
-            .size(side)
-            .clearAndSetSemantics {},
-        color = color,
-        trackColor = color.copy(alpha = 0.24f),
-        stroke = stroke,
-        trackStroke = stroke,
-        amplitude = if (wave) WavyProgressIndicatorDefaults.indicatorAmplitude else STILL,
-        wavelength = WavyProgressIndicatorDefaults.CircularWavelength,
-        waveSpeed = if (wave) WavyProgressIndicatorDefaults.CircularWavelength else 0.dp,
-    )
 }
 
 /** What marks ring [index]'s value: a dot in [tint], or in Shape ([RingType.shaped]) a small shape. */
