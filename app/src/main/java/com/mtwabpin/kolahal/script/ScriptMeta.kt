@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 14:17]
+// LAST_UPDATED: [2026-12-23 Wed 15:55]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -293,7 +293,7 @@ object ScriptMeta {
     /** Whether the code opens a screen of its own (`tty.screen`): its run may go on as long as the screen does. */
     fun opensScreen(code: String) = screenCall.containsMatchIn(bare(code))
 
-    private val internetRef = Regex("""\b(http|rss|image|web)\b|(?<!\bevent\??\.)\burl\b|\b(launcher|termux)\s*(\.\s*run\b|\?\.|\[)|[=(,]\s*(launcher|termux)\b|["'`\[](launcher|termux)["'`\]]""")
+    private val internetRef = Regex("""\b(http|rss|image|web)\b|(?<!\bevent\??\.)\burl\b|\b(launcher|termux)\s*(\.\s*run\b|\?\.|\[)|[=(,]\s*(launcher|termux)\b|["'`\[](launcher|termux)["'`\]]|\bfmt["'`\]\s]*((\?\.|\.)\s*link\b|(\?\.\s*)?\[\s*(["'`]|\[=*\[)\s*link\b)|\{[^{}]{0,200}\blink\b[^{}]{0,200}\}\s*=\s*fmt\b""")
 
     // Not the name of a table's field: `status = "On time"` in Lua, `status: "On time"` after `{` or `,` in JavaScript.
     private val statusRef = Regex("""(?<![.:\w])(?:status\b(?!\s*(?::|=(?!=)))|(?<![{,]\s{0,60})status\s*:)""")
@@ -303,7 +303,7 @@ object ScriptMeta {
      * What a script uses beyond `@uses`, read from the names in its code. [ScriptAccess] switches and
      * allows only these:
      * - the internet, for `http` and `rss`, for the links and pictures its lines carry (`url`,
-     *   `image`), for `launcher.run` (a search sends its words to a site), for `termux.run` (a
+     *   `image`, `fmt.link`), for `launcher.run` (a search sends its words to a site), for `termux.run` (a
      *   command in Termux reaches any site), and for `web` (`web.open`: an address can carry data to
      *   its site),
      * - its header line, for `status`,
@@ -316,6 +316,7 @@ object ScriptMeta {
      * that you shared with it: reading it sends nothing.
      * `launcher` and `termux` are words in prose too: each counts as `launcher.run`, `launcher?.`,
      * `launcher[`, or after `=`, `(` or `,` (`const {run} = launcher`), and the same for `termux`.
+     * `link` alone is a common word too: it counts only as `fmt.link`, `fmt["link"]` or `const {link} = fmt`.
      *
      * The answer is what a run may do, not only what is shown: a run of code that names none of these has no
      * internet ([ScriptAccess.Grants.allows]), however it gets at the call, and says so ([HostApi.UNNAMED]).

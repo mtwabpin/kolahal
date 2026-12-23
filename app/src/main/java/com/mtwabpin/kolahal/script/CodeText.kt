@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 14:17]
+// LAST_UPDATED: [2026-12-23 Wed 15:50]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -41,9 +41,10 @@ internal object CodeText {
      * - all of it, when the code can run text ([runsText]): `load("return http")`. The code in a template's
      *   `${ … }` is code.
      * When its language isn't known ([langOf]), it is read as both, and what either leaves in stays.
+     * U+FEFF, a space in JavaScript, is made a plain one: beside it, Android's `\b` finds no end of a word.
      */
     fun names(code: String): String =
-        langOf(code)?.let { names(code, it) } ?: ScriptLang.entries.joinToString("\n") { names(code, it) }
+        (langOf(code)?.let { names(code, it) } ?: ScriptLang.entries.joinToString("\n") { names(code, it) }).replace('\uFEFF', ' ')
 
     private fun names(code: String, lang: ScriptLang): String {
         val out = StringBuilder(code.length)

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 14:17]
+// LAST_UPDATED: [2026-12-23 Wed 15:55]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -298,7 +298,13 @@ class HostApi(
     /** Whether this run said that a link was left out, as its code names none ([saysUnnamed]). */
     private var linkUnnamed = false
 
-    /** Says once a run that [link] was left out because the code never names `url` or `image`. */
+    /**
+     * Whether this run made a link with `fmt.link`: only then is a link left out of a text worth a line. Its name can be out of the code's sight
+     * (`local f = fmt`). Markdown may come from anywhere.
+     */
+    internal var madeLink = false
+
+    /** Says once a run that [link] was left out because the code never names `url`, `image` or `fmt.link`. */
     private fun saysUnnamed(link: String) {
         if (linkUnnamed || grants == null || grants.namesInternet || Net.webUrl(link) == null) return
         linkUnnamed = true
@@ -423,9 +429,11 @@ class HostApi(
      * [text] with each link (`fmt.link`, `[text](url)` in `md.log`) checked as a line's `url` is
      * ([safeCtx]): only web links, none with internet switched off for the script, and none that
      * carries a secret anywhere but the sites its `@secret` line names. A link that fails keeps its
-     * text, as plain text.
+     * text, as plain text. One made with `fmt.link`, but under another name, says so ([saysUnnamed]).
      */
-    private fun safeLinks(text: String): String = StyledText.mapLinks(text) { safeWebUrl(it) }
+    private fun safeLinks(text: String): String = StyledText.mapLinks(text) { link ->
+        safeWebUrl(link).also { if (it == null && madeLink) saysUnnamed(link) }
+    }
 
     /**
      * [link], if a link from this script may leave the phone: a tap opens it in another app, and home
@@ -2398,8 +2406,8 @@ class HostApi(
         /** Stops a run at an internet call that its code never names, such as one it built the name of. */
         internal const val UNNAMED = "the code doesn't name what it uses the internet for\nWrite it out, such as http.get, to get the Internet switch"
 
-        /** Said once a run when a line's or notification's link is dropped, because the code never names `url` or `image`. */
-        internal const val LINK_UNNAMED = "Left a link out: the code doesn't name url or image\nWrite the name out to get the Internet switch"
+        /** Said once a run when a line's or notification's link is dropped, because the code never names `url`, `image` or `fmt.link`. */
+        internal const val LINK_UNNAMED = "Left a link out: the code doesn't name url, image or fmt.link\nWrite the name out to get the Internet switch"
 
         const val EXTRA_COMMAND = "command"
 

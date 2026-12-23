@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 13:59]
+// LAST_UPDATED: [2026-12-23 Wed 15:50]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -448,7 +448,7 @@ class LuaEngine : ScriptEngine {
                 1
             },
             "tag" to { l: Lua -> l.pushValue(fmt.tag(l.args())); 1 },
-            "link" to { l: Lua -> l.pushValue(fmt.link(l.args())); 1 },
+            "link" to { l: Lua -> l.pushValue(fmt.link(l.args())); host.madeLink = true; 1 },
             "bar" to { l: Lua -> l.pushValue(fmt.bar(l.args())); 1 },
             "bars" to { l: Lua -> l.pushValue(fmt.bars(l.args())); 1 },
             "ranges" to { l: Lua -> l.pushValue(fmt.ranges(l.args())); 1 },

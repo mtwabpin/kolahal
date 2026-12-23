@@ -1,10 +1,11 @@
-// LAST_UPDATED: [2026-11-21 Sat 14:05]
+// LAST_UPDATED: [2026-12-23 Wed 15:50]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
 import androidx.core.content.edit
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.mtwabpin.kolahal.script.Json
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.script.SecretStore
 import org.junit.After
@@ -179,5 +180,81 @@ class ScriptLifecycleTest {
         // What you switched off stays off.
         assertFalse(now.grants.allows("internet"))
         assertNull(status.get("lc-a"))
+    }
+
+    private val offline = "-- makes no http requests\nlog(\"ok\")"
+    private val online = "http.get(\"https://example.com\")"
+
+    /**
+     * An installed plugin whose comment gave it an Internet switch before 1.15.0, with the switch as it was stored:
+     * none, on or off. It keeps running, and asks once when an update of it goes online, not at each later one.
+     */
+    @Test
+    fun aSwitchThatACommentGaveAsksWhenTheCodeGoesOnline() {
+        for ((stored, name) in listOf(null to "lc-a", true to "lc-b", false to "lc-c")) {
+            val s = repo.create(name, ScriptLang.LUA, offline)
+            stored?.let { repo.setAccess(s.id, "internet", it) }
+            repo.saveCode(s.id, "$offline -- 2")
+            repo.byId(s.id)!!.let {
+                assertTrue(it.enabled)
+                assertFalse(it.grants.allows("internet"))
+                // What you switched off is kept; an allowance of what the code no longer has goes.
+                assertEquals("$stored", stored.takeIf { on -> on == false }, it.access["internet"])
+            }
+            repo.saveCode(s.id, online)
+            assertFalse("$stored", repo.byId(s.id)!!.grants.allows("internet"))
+            // Turned on, it stays on through the updates that follow.
+            repo.setAccess(s.id, "internet", true)
+            repo.saveCode(s.id, "$online -- 3")
+            assertTrue("$stored", repo.byId(s.id)!!.grants.allows("internet"))
+        }
+    }
+
+    /** One that used the internet before still does, with no switch stored or with it on, and after your own edit. */
+    @Test
+    fun oneThatWasOnlineStaysOnline() {
+        for ((stored, name) in listOf(null to "lc-a", true to "lc-b")) {
+            val s = repo.create(name, ScriptLang.LUA, online)
+            stored?.let { repo.setAccess(s.id, "internet", it) }
+            assertTrue(repo.byId(s.id)!!.grants.allows("internet"))
+            repo.saveCode(s.id, "-- 2\n$online")
+            assertTrue("$stored", repo.byId(s.id)!!.grants.allows("internet"))
+        }
+        val mine = repo.create("lc-c", ScriptLang.LUA, offline)
+        repo.saveCode(mine.id, online, byUser = true)
+        assertTrue(repo.byId(mine.id)!!.grants.allows("internet"))
+    }
+
+    /**
+     * A backup from before 1.15.0, which holds the switches that are off, one that a comment gave among them: the plugins come back as they were, and one
+     * switched off stays off. Here for a phone without them, and for one that has them.
+     */
+    @Test
+    fun aBackupFromBeforeKeepsTheSwitches() {
+        fun entry(name: String, code: String, access: Map<String, Boolean>) =
+            mapOf("name" to name, "lang" to "lua", "code" to code, "every" to 0, "at" to emptyList<String>(), "notify" to true, "enabled" to true, "access" to access)
+
+        val file = java.io.File(context.cacheDir, "kolahal-backup-lc.json")
+        val backup = (Json.parse(Backup(context).text()) as Map<*, *>).filterKeys { it in setOf("kolahal", "version", "format", "app", "exported") } + mapOf(
+            "scripts" to listOf(
+                entry("lc-a", offline, emptyMap()),
+                entry("lc-b", offline, mapOf("internet" to false)),
+                entry("lc-c", online, emptyMap()),
+                entry("lc-d", online, mapOf("internet" to false)),
+            ),
+        )
+        try {
+            file.writeText(Json.stringify(backup))
+            repeat(2) { again ->
+                val result = Backup(context).import(android.net.Uri.fromFile(file))
+                for (name in names) assertEquals("$name $again $result", if (name in setOf("lc-a", "lc-b")) offline else online, repo.byName(name)?.code)
+                // New ones wait for a review, as before; you turn them on here.
+                for (name in names) repo.setEnabled(repo.byName(name)!!.id, true, grant = true)
+                assertEquals(listOf(false, false, true, false), names.map { repo.byName(it)!!.grants.allows("internet") })
+                assertEquals(false, repo.byName("lc-b")!!.access["internet"])
+            }
+        } finally {
+            file.delete()
+        }
     }
 }

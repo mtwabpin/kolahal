@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 13:59]
+// LAST_UPDATED: [2026-12-23 Wed 15:50]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -407,7 +407,7 @@ class JsEngine : ScriptEngine {
             }
             val fmt = Fmt(now = host::now, text = ::render)
             function("tag") { args -> fmt.tag(args.toList()) }
-            function("link") { args -> fmt.link(args.toList()) }
+            function("link") { args -> fmt.link(args.toList()).also { host.madeLink = true } }
             function("bar") { args -> fmt.bar(args.toList()) }
             function("bars") { args -> fmt.bars(args.toList()) }
             function("ranges") { args -> fmt.ranges(args.toList()) }

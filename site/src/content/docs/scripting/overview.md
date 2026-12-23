@@ -892,9 +892,9 @@ The pills in the card's details switch the same things, in the same two groups.
 
 Kolahal reads what a plugin uses from its code:
 
-- **Internet**: when it uses `http` or `rss`, puts links or pictures on its lines (`url`, `image`),
-  runs commands (`launcher.run`, because a search goes to a site), runs commands in Termux
-  (`termux.run`, which can reach any site), or opens links (`web.open`).
+- **Internet**: when it uses `http` or `rss`, puts links or pictures on its lines (`url`, `image`,
+  `fmt.link`), runs commands (`launcher.run`, because a search goes to a site), runs commands in
+  Termux (`termux.run`, which can reach any site), or opens links (`web.open`).
 - **Pinned at the top**: when it calls `status`.
 - **Post notifications**: when it calls `notify`.
 - Everything its `@uses` line names.

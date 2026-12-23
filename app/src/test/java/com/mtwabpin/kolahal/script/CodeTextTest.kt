@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 14:17]
+// LAST_UPDATED: [2026-12-23 Wed 15:50]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -85,5 +85,11 @@ class CodeTextTest {
             CodeText.names(text)
             for (lang in ScriptLang.entries) CodeText.codeOnly(text, lang)
         }
+    }
+
+    /** U+FEFF is a space in JavaScript. It goes, as Android's regular expressions see no end of a word beside it (OfflinePluginsTest). */
+    @Test
+    fun anOddSpaceIsAPlainOne() {
+        assertEquals("  \nawait http .get(link)", CodeText.names("// a\nawait\uFEFFhttp\uFEFF.get(link)").replace(Regex("^ +"), "  "))
     }
 }

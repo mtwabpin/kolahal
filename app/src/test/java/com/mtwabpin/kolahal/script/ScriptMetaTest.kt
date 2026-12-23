@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 14:17]
+// LAST_UPDATED: [2026-12-23 Wed 15:55]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -494,6 +494,29 @@ class ScriptMetaTest {
             assertEquals("hn", ScriptMeta.usage(code, "hn"))
             assertFalse(ScriptAccess.Grants(emptySet(), emptyMap(), ScriptAccess.base(code).toSet()).allows(ScriptAccess.INTERNET))
         }
+    }
+
+    /** A plugin whose only link is one of `fmt.link` has the internet for it. `link` is a common word: alone it is no use. */
+    @Test
+    fun aLinkOfFmtLinkUsesTheInternet() {
+        for (code in listOf(
+            "log(fmt.link('x', 'http://example.com'))", "-- a\nlog(fmt . link('x', a))", "-- a\nlog(fmt['link']('x', a))", "-- a\nlog(fmt[ [[link]] ]('x', a))",
+            "// a\nlog(fmt?.link('x', a))", "// a\nlog(fmt?.['link']('x', a))", "// a\nlog(globalThis['fmt'].link('x', a))", "// a\nconst { tag, link: l } = fmt",
+        )) {
+            assertTrue(code, ScriptMeta.usesInternet(code))
+            // A link waits for a tap: the plugin makes no request of its own.
+            assertFalse(code, ScriptMeta.makesRequests(code))
+        }
+        for (code in listOf(
+            "-- fmt.link\nlog('the fmt.link call')", "local link = event.url\nlog(link)", "log(fmt.tag('link'))", "log('x', nil, { actions = { { label = 'Go', style = 'link' } } })",
+            "// a\nconst { bar } = fmt, { link } = item", "-- a\nlog(fmt.links, t.link)",
+        )) assertFalse(code, ScriptMeta.usesInternet(code))
+    }
+
+    /** The names are looked for in one pass, also in text made to be slow. */
+    @Test(timeout = 20_000)
+    fun oddTextIsSearchedInOnePass() {
+        for (unit in listOf("fmt ", "fmt]", "fmt[ ", "{link ", "link ", "{ link } ", "{", "}= ", "launcher ")) ScriptMeta.usesInternet("-- a\n{" + unit.repeat(256 * 1024 / unit.length))
     }
 
     /** What an offline plugin may not start: a command that has the internet, however it names its requests. */

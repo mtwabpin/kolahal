@@ -1,4 +1,4 @@
-// Copied from mtwabpin/kolahal-scripts (1.15.0, ec9b6902ab38), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
+// Copied from mtwabpin/kolahal-scripts (1.15.0, 348ce30a1732), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
 // The rules a Kolahal script (Lua or JavaScript) or shader (AGSL) is checked by, as plain functions of its
 // text: no file system, no compiler, no dependencies. It runs in Node and in a browser.
 //
@@ -158,10 +158,11 @@ const REQUIRED = ['title', 'desc', 'author', 'version'];
 const SECRET_NAME = /^[A-Za-z][A-Za-z0-9_]{0,39}$/;
 const HOST = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
 // As Kolahal's ScriptMeta.usesInternet, makesRequests, setsStatus and postsNotifications, looked for in [namesIn]: a
-// script that names one of these may reach the internet. launcher.run may search a site, and a command that
+// script that names one of these may reach the internet. A link of fmt.link is one, but the word `link` alone is
+// not. launcher.run may search a site, and a command that
 // termux.run runs may reach any website (Kolahal 1.10.1 counts it). `event.url` is the link that was shared with
 // it: reading it sends nothing.
-export const INTERNET = /\b(http|rss|image|web)\b|(?<!\bevent\??\.)\burl\b|\b(launcher|termux)\s*(\.\s*run\b|\?\.|\[)|[=(,]\s*(launcher|termux)\b|["'`\[](launcher|termux)["'`\]]/;
+export const INTERNET = /\b(http|rss|image|web)\b|(?<!\bevent\??\.)\burl\b|\b(launcher|termux)\s*(\.\s*run\b|\?\.|\[)|[=(,]\s*(launcher|termux)\b|["'`\[](launcher|termux)["'`\]]|\bfmt["'`\]\s]*((\?\.|\.)\s*link\b|(\?\.\s*)?\[\s*(["'`]|\[=*\[)\s*link\b)|\{[^{}]{0,200}\blink\b[^{}]{0,200}\}\s*=\s*fmt\b/;
 export const REQUESTS = /\b(http|rss|image)\b/;
 export const STATUS = /(?<![.:\w])(?:status\b(?!\s*(?::|=(?!=)))|(?<![{,]\s{0,60})status\s*:)/;
 export const NOTIFY = /(?<![.:\w@])notify\b/;
