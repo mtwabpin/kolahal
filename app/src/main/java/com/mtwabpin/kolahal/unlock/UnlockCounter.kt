@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-24 Tue 00:50]
+// LAST_UPDATED: [2026-12-23 Wed 18:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.unlock
 
@@ -11,7 +11,6 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.Build
 import androidx.core.content.ContextCompat
-import androidx.core.content.edit
 import com.mtwabpin.kolahal.data.Singleton
 import com.mtwabpin.kolahal.data.Stores
 import com.mtwabpin.kolahal.usage.UsageAccess
@@ -55,7 +54,6 @@ class UnlockCounter private constructor(private val context: Context) {
     fun start() {
         if (registered) return
         registered = true
-        scope.launch { moveFromPrefs() }
         ContextCompat.registerReceiver(context, object : BroadcastReceiver() {
             override fun onReceive(c: Context, intent: Intent) {
                 val day = LocalDate.now()
@@ -184,15 +182,6 @@ class UnlockCounter private constructor(private val context: Context) {
     private fun savedCount(day: LocalDate): Int? = counts.get(savedKey(day))?.toIntOrNull()
 
     private fun fallbackCount(day: LocalDate): Int = counts.get(dayKey(day))?.toIntOrNull() ?: 0
-
-    /** Counts from before 0.5.7 were in the "unlocks" prefs file: moved here once. A count already here is kept. */
-    @androidx.annotation.VisibleForTesting
-    internal fun moveFromPrefs() {
-        val prefs = Stores.OLD_UNLOCKS.open(context)
-        val old = prefs.all.takeIf { it.isNotEmpty() } ?: return
-        for ((k, v) in old) if (v is Int && counts.get(k) == null) counts.set(k, v.toString())
-        prefs.edit(commit = true) { clear() }
-    }
 
     companion object : Singleton<UnlockCounter>(::UnlockCounter)
 }

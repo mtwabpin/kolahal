@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 22:38]
+// LAST_UPDATED: [2026-12-23 Wed 18:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -72,17 +72,8 @@ object Stores {
     /** The sources added to Get more scripts: a backup has them in a section of their own, added to what is here. */
     val SCRIPT_SOURCES = Prefs("script_sources", inBackup = false)
 
-    /** How often you unlock, from before 0.5.7 (now in the [UNLOCKS] scope): not for the cloud. */
-    val OLD_UNLOCKS = Prefs("unlocks", inBackup = true, toCloud = false)
-
     /** Home's own state: the first run's tour, one-time moves, the pinned status lines. */
     val LAUNCHER = Prefs("launcher", inBackup = true)
-
-    /**
-     * The log's marks (cleared, hidden, seen), from before 0.5.8: now in the [LOG_MARKS] scope. A backup
-     * from before still brings them here, and [LogMarks] moves them on. Not for the cloud, like the log.
-     */
-    val OLD_LOGS = Prefs("logs", inBackup = true, toCloud = false)
 
     /** The Play build's picked contacts: names and numbers stay on the phone. */
     val PICKED_CONTACTS = Prefs("picked_contacts", inBackup = false, toCloud = false)
@@ -137,9 +128,7 @@ object Stores {
         SHADER_WORDS,
         WALLPAPER_SHADER,
         SCRIPT_SOURCES,
-        OLD_UNLOCKS,
         LAUNCHER,
-        OLD_LOGS,
         PICKED_CONTACTS,
         WALLPAPER_MATCH,
         CRASH,
@@ -231,9 +220,6 @@ object Stores {
     /** The Todo list's choices that go with the todos: its sort ([com.mtwabpin.kolahal.productivity.TodoStore.sort]). In a backup. */
     const val TODO_LIST = "todos"
 
-    /** Pinned status lines, from before they moved to [LAUNCHER]: emptied at start. */
-    const val OLD_PINS = "pin"
-
     /** A script's own store (`store`, `rss.fresh`): "script:<id>". A backup keys it by the script's name, as ids differ between phones. */
     const val SCRIPT_PREFIX = "script:"
 
@@ -267,5 +253,5 @@ object Stores {
         ASSISTANT,
     )
 
-    val SCOPES = THIS_PHONE + listOf(STATUS, STATUS_EXTRAS, FX, UNLOCKS, LOG_MARKS, TODO_LIST, OLD_PINS)
+    val SCOPES = THIS_PHONE + listOf(STATUS, STATUS_EXTRAS, FX, UNLOCKS, LOG_MARKS, TODO_LIST)
 }

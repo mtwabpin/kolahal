@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 02:31]
+// LAST_UPDATED: [2026-12-23 Wed 18:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -43,7 +43,7 @@ object ScriptScheduler {
     /** Schedules or cancels the interval and daily runs for [script], and those it set for itself, based on its settings. */
     fun sync(context: Context, script: Script) {
         val wm = WorkManager.getInstance(context)
-        syncDaily(context, wm, script)
+        syncDaily(context, script)
         syncInterval(context, wm, script)
         PlannedRuns.sync(context, script)
     }
@@ -75,15 +75,13 @@ object ScriptScheduler {
      * Daily times. Each time gets an alarm ([ScriptAlarms]) that runs the script and sets the next
      * day's alarm. The alarm is exact when Kolahal may set exact alarms; otherwise it is at most an
      * hour late. Alarms are set again on every sync, because they don't survive a reboot and the next
-     * one moves with the clock. A daily WorkManager job ([dailyTag]) waits for a network
-     * and, at night, for Doze, so one a script still has is removed.
+     * one moves with the clock.
      */
-    private fun syncDaily(context: Context, wm: WorkManager, script: Script) {
+    private fun syncDaily(context: Context, script: Script) {
         val prefs = Stores.DAILY_SCHEDULE.open(context)
         val key = "script:${script.id}"
         val wanted = if (script.enabled) dailyTimes(script) else emptyList()
         val before = prefs.getString(key, null).orEmpty().split(',').filter { it.isNotEmpty() }
-        wm.cancelAllWorkByTag(dailyTag(script.id))
         (before - wanted.toSet()).forEach { ScriptAlarms.cancel(context, script.id, it) }
         wanted.forEach { ScriptAlarms.set(context, script.id, it) }
         prefs.edit { putString(key, wanted.joinToString(",")) }
@@ -139,8 +137,6 @@ object ScriptScheduler {
     private fun online() =
         Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
 
-    private fun dailyTag(id: Long) = "script-$id-daily"
-
     /** "8:00" / "08:00" -> "08:00", for an `@at` line and for `script at`. Null for anything that isn't a valid clock time. */
     fun normalizeTime(raw: String): String? = runCatching {
         val parts = raw.trim().split(':').map { it.toInt() }
@@ -179,7 +175,7 @@ object ScriptScheduler {
         val wm = WorkManager.getInstance(context)
         ScriptRepository.get(context).all().forEach { s ->
             com.mtwabpin.kolahal.data.Quietly.run(context, "Scheduling ${s.name}") {
-                syncDaily(context, wm, s)
+                syncDaily(context, s)
                 syncInterval(context, wm, s)
             }
         }
@@ -189,7 +185,6 @@ object ScriptScheduler {
 
     fun cancel(context: Context, scriptId: Long) {
         WorkManager.getInstance(context).cancelUniqueWork(uniqueName(scriptId))
-        WorkManager.getInstance(context).cancelAllWorkByTag(dailyTag(scriptId))
         val prefs = Stores.DAILY_SCHEDULE.open(context)
         prefs.getString("script:$scriptId", null).orEmpty().split(',').filter { it.isNotEmpty() }
             .forEach { ScriptAlarms.cancel(context, scriptId, it) }

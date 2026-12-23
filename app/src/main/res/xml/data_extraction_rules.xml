@@ -3,8 +3,8 @@
     Android 12+ backup rules. To the cloud, settings (shared prefs) are backed up; the databases are
     not: kolahal.db holds the terminal log (which can contain other apps' notification text), script
     key-value data, the notification mirror and the log's marks; feeds.db is just a re-fetchable cache.
-    The "logs" prefs held those marks before 0.5.8, and a backup from before still brings them. A transfer from your old phone to your new one, over a cable or
-    Wi-Fi, carries those too: your scripts, todos, notes, reminders and feeds are in them.
+    A transfer from your old phone to your new one, over a cable or Wi-Fi, carries those
+    too: your scripts, todos, notes, reminders and feeds are in them.
     The 2FA accounts (totp.TotpStore) are in no_backup/, which neither the cloud nor a transfer
     copies, so no rule names them. Their key stays in this phone's Keystore, too.
 -->
@@ -25,11 +25,9 @@
         <exclude domain="database" path="androidx.work.workdb-shm" />
         <!-- The plugins' own databases (db.exec), a folder of them: what they hold is theirs, as their stores are. -->
         <exclude domain="database" path="plugins" />
-        <exclude domain="sharedpref" path="logs.xml" />
-        <!-- Which apps you open and when, how often you unlock, and which app played last: not for the cloud. -->
+        <!-- Which apps you open and when, and which app played last: not for the cloud. -->
         <exclude domain="sharedpref" path="app_usage.xml" />
         <exclude domain="sharedpref" path="shader_words.xml" />
-        <exclude domain="sharedpref" path="unlocks.xml" />
         <exclude domain="sharedpref" path="media.xml" />
         <!-- The Play build's picked contacts: names and numbers stay on the phone. -->
         <exclude domain="sharedpref" path="picked_contacts.xml" />

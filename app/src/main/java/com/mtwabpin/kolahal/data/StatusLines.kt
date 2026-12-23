@@ -1,12 +1,9 @@
-// LAST_UPDATED: [2026-11-21 Sat 16:22]
+// LAST_UPDATED: [2026-12-23 Wed 18:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
 import android.content.Context
-import androidx.core.content.edit
 import com.mtwabpin.kolahal.script.Json
-import com.mtwabpin.kolahal.script.ScriptAccess
-import com.mtwabpin.kolahal.script.ScriptMeta
 
 /**
  * A script's status line (`status(text, opts)`). It holds:
@@ -100,37 +97,4 @@ object StatusLines {
      * home reads them again only then (LogRepository.statusVersion).
      */
     fun clear(context: Context, name: String) = set(context, name, null, null)
-
-    /** Saved after [pinShownOnce] has run on this phone. */
-    private const val PINS_CARRIED = "pins_carried"
-
-    /**
-     * Runs once, on the first start of a version where you pin scripts (0.4.14).
-     * - Scripts whose line the header showed before are pinned, so no line disappears without notice.
-     * - A script whose line was switched off there stays unpinned.
-     * - The dev builds' `pin()` items are removed too.
-     */
-    fun pinShownOnce(context: Context) {
-        val prefs = Stores.LAUNCHER.open(context)
-        if (prefs.getBoolean(PINS_CARRIED, false)) return
-        val scripts = ScriptRepository.get(context)
-        val lines = KvStore(context, Stores.STATUS).all().keys
-        for (s in scripts.all()) {
-            if (s.name in lines && ScriptAccess.HEADER !in s.access && ScriptMeta.setsStatus(s.code)) scripts.setAccess(
-                s.id,
-                ScriptAccess.HEADER,
-                true
-            )
-        }
-        KvStore(context, Stores.OLD_PINS).let { old ->
-            old.all().keys.forEach {
-                old.set(
-                    it,
-                    null
-                )
-            }
-        }
-        prefs.edit { putBoolean(PINS_CARRIED, true) }
-        LogRepository.get(context).onStatusChanged()
-    }
 }

@@ -17,10 +17,8 @@
     <exclude domain="database" path="androidx.work.workdb-shm" />
     <!-- The plugins' own databases (db.exec), a folder of them: what they hold is theirs, as their stores are. -->
     <exclude domain="database" path="plugins" />
-    <exclude domain="sharedpref" path="logs.xml" />
     <exclude domain="sharedpref" path="app_usage.xml" />
     <exclude domain="sharedpref" path="shader_words.xml" />
-    <exclude domain="sharedpref" path="unlocks.xml" />
     <exclude domain="sharedpref" path="media.xml" />
     <exclude domain="sharedpref" path="picked_contacts.xml" />
     <!-- wallpaper theme's wallpaper id: another phone's same number is someone's own wallpaper. -->

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:57]
+// LAST_UPDATED: [2026-12-23 Wed 18:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -173,8 +173,7 @@ object FullBackup {
             }
             importPrefs(context, PREFS.getValue(file), safe)
         }
-        // The log's marks came as kv rows, or in the old "logs" prefs (a backup from before 0.5.8).
-        // Now that the lines are in, no mark may point past the newest one ([LogMarks.restored]).
+        // The log's marks came as kv rows. Now that the lines are in, no mark may point past the newest one ([LogMarks.restored]).
         LogRepository.get(context).let { it.marks.restored(it.maxId()) }
         // The same clean-up as after an update, in case an older file holds what a limit now refuses.
         runCatching { KvStore.repairOversized(context) }

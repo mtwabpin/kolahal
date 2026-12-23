@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 16:35]
+// LAST_UPDATED: [2026-12-23 Wed 18:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -25,7 +25,6 @@ import com.mtwabpin.kolahal.data.PluginBackup
 import com.mtwabpin.kolahal.data.Quietly
 import com.mtwabpin.kolahal.data.SharedSettings
 import com.mtwabpin.kolahal.data.Singleton
-import com.mtwabpin.kolahal.data.StatusLines
 import com.mtwabpin.kolahal.data.Stores
 import com.mtwabpin.kolahal.feeds.FeedScheduler
 import com.mtwabpin.kolahal.notifications.NotifIcons
@@ -39,7 +38,6 @@ import com.mtwabpin.kolahal.script.PluginDb
 import com.mtwabpin.kolahal.script.PluginShare
 import com.mtwabpin.kolahal.script.PluginUpdates
 import com.mtwabpin.kolahal.script.RunFiles
-import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptLibrary
 import com.mtwabpin.kolahal.script.ScriptScheduler
 import com.mtwabpin.kolahal.script.ShareTargets
@@ -230,12 +228,6 @@ class LauncherApp : Application(), Configuration.Provider {
             // Reminders and the scripts' timers. At boot and after an update, ReminderBootReceiver
             // asks for them too, in this process: they are set once, and it waits for that.
             StartScheduling.once(this)
-            // Once: secret values from before 0.4.0 have no sites, and must be set again. Each script with one says so.
-            quietly.run(
-                this,
-                "Checking plugin secrets"
-            ) { ScriptAccess.askForSecretsWithoutSites(this) }
-            runCatching { StatusLines.pinShownOnce(this) }
             // The placed widgets decide which scripts may store a widget: a restore or an older version may have left the two apart.
             runCatching { WidgetHost.get(this).syncAccess() }
             quietly.run(this, "Scheduling feeds") {

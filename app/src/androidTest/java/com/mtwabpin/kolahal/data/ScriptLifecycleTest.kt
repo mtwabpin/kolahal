@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 15:50]
+// LAST_UPDATED: [2026-12-23 Wed 18:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -86,22 +86,6 @@ class ScriptLifecycleTest {
         assertEquals(mapOf("apps" to false), back.access)
         assertFalse(back.grants.allows("clipboard"))
         assertFalse(back.grants.allows("apps"))
-    }
-
-    /**
-     * A secret value from before 0.4.0 has no sites stored. It is no longer sent until it is set
-     * again, so you see where it goes. A line that names no sites never sends it, so it still counts there.
-     */
-    @Test
-    fun aSecretFromBeforeSitesIsSetAgain() {
-        secrets.setWithoutSites("lc-a", "KEY", "value-1234")
-        assertTrue(secrets.withoutSites("lc-a", key))
-        assertFalse(secrets.isSet("lc-a", key))
-        assertEquals(emptyMap<String, String>(), secrets.usable("lc-a", listOf(key)))
-        assertTrue(secrets.isSet("lc-a", ScriptMeta.Secret("KEY", emptyList(), "")))
-        secrets.set("lc-a", "KEY", "value-1234", key.hosts)
-        assertFalse(secrets.withoutSites("lc-a", key))
-        assertTrue(secrets.isSet("lc-a", key))
     }
 
     @Test

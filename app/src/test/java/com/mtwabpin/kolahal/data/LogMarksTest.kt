@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-21 Sat 14:05]
+// LAST_UPDATED: [2026-12-23 Wed 18:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -6,7 +6,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The log's marks after a restore, and as they come from the old prefs: what keeps new lines in view. */
+/** The log's marks after a restore: what keeps new lines in view. */
 class LogMarksTest {
     /** Every id the log keeps, so one added later is tested too. */
     private val ids = LogMarks.ID_KEYS.toList()
@@ -75,32 +75,5 @@ class LogMarksTest {
             )
             assertTrue("hidden up to $hiddenUpTo", newest + 1 > back)
         }
-    }
-
-    /**
-     * The old prefs held numbers, and an edited backup could give one as text. Both come over as
-     * numbers; text that isn't one, a switch, or a key the log never had doesn't. The filter is text.
-     */
-    @Test
-    fun oldPrefsBecomeMarks() {
-        assertEquals(
-            mapOf(
-                "hidden_up_to" to "300",
-                "cleared_up_to" to "5",
-                "trimmed_at" to "1790000000000",
-                "filter" to "only feeds"
-            ),
-            LogMarks.fromPrefs(
-                mapOf(
-                    "hidden_up_to" to " 300 ",
-                    "cleared_up_to" to 5,
-                    "seen_up_to" to true,
-                    "purge_up_to" to "lots",
-                    "trimmed_at" to 1_790_000_000_000L,
-                    "filter" to "only feeds",
-                    "other" to 1L,
-                ),
-            ),
-        )
     }
 }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:47]
+// LAST_UPDATED: [2026-12-23 Wed 18:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -9,7 +9,7 @@ import org.junit.Test
 import java.security.UnrecoverableKeyException
 
 /**
- * Which Keystore errors delete the key, and with it every secret of every plugin: only the key's own
+ * Where a value may go, and which Keystore errors delete the key, and with it every secret of every plugin: only the key's own
  * ([SecretStore.mayPass] is false). One that may pass, or that is the Keystore's, keeps it.
  */
 class SecretStoreTest {
@@ -20,6 +20,14 @@ class SecretStoreTest {
 
     /** As the Keystore throws it: Android's error is the cause. */
     private fun unreadable(cause: Throwable) = UnrecoverableKeyException("unreadable").apply { initCause(cause) }
+
+    /** A value stored without its sites goes to none: it must be set again. A line that names no sites sends it nowhere. */
+    @Test
+    fun aValueWithoutItsSitesIsNotSent() {
+        val value = SecretStore.Stored("value-1234", null)
+        assertFalse(value.covers(ScriptMeta.Secret("KEY", listOf("api.example.com"), "")))
+        assertTrue(value.covers(ScriptMeta.Secret("KEY", emptyList(), "")))
+    }
 
     @Test
     fun anErrorThatMayPassKeepsTheKey() {

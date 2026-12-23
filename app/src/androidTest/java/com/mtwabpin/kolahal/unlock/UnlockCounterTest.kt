@@ -1,16 +1,13 @@
-// LAST_UPDATED: [2026-11-21 Sat 14:05]
+// LAST_UPDATED: [2026-12-23 Wed 18:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.unlock
 
-import android.content.Context
-import androidx.core.content.edit
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.data.KvStore
 import com.mtwabpin.kolahal.data.Stores
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeFalse
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -30,23 +27,6 @@ class UnlockCounterTest {
     @After
     fun tearDown() {
         days.forEach { kv.set(it, null) }
-        context.getSharedPreferences("unlocks", Context.MODE_PRIVATE)
-            .edit(commit = true) { days.forEach(::remove) }
-    }
-
-    /** Counts from before 0.5.7, in the "unlocks" prefs file, move to the database once; a count there already stays. */
-    @Test
-    fun countsFromBeforeMoveToTheDatabase() {
-        kv.set(days[1], "7")
-        val prefs = context.getSharedPreferences("unlocks", Context.MODE_PRIVATE)
-        prefs.edit(commit = true) {
-            putInt(days[0], 3)
-            putInt(days[1], 1)
-        }
-        counter.moveFromPrefs()
-        assertEquals("3", kv.get(days[0]))
-        assertEquals("7", kv.get(days[1]))
-        assertTrue(prefs.all.toString(), prefs.all.isEmpty())
     }
 
     @Test

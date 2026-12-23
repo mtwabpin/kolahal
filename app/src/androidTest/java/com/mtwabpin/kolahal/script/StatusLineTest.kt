@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-21 Sat 16:22]
+// LAST_UPDATED: [2026-12-23 Wed 18:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -280,29 +280,5 @@ class StatusLineTest {
         KvStore(context, ScriptRepository.scopeOf(s.id)).set("ok", null)
         runBlocking { ScriptRun.run(context, refresh) }
         assertEquals(2, lines("liner: offline"))
-    }
-
-    /** Once, on the first start of a version with pinning: the scripts whose line the header showed are pinned. */
-    @Test
-    fun theLinesTheHeaderShowedArePinnedOnce() {
-        val prefs = context.getSharedPreferences("launcher", android.content.Context.MODE_PRIVATE)
-        val had = prefs.getBoolean("pins_carried", false)
-        try {
-            val shown = script()
-            val hidden = scripts.create("liner2", ScriptLang.LUA, "status('y')")
-            scripts.setAccess(hidden.id, ScriptAccess.HEADER, false)
-            host(shown).status("a line")
-            host(hidden).status("hidden line")
-            prefs.edit().putBoolean("pins_carried", false).commit()
-            StatusLines.pinShownOnce(context)
-            assertTrue(scripts.byId(shown.id)!!.grants.allows(ScriptAccess.HEADER))
-            assertFalse(scripts.byId(hidden.id)!!.grants.allows(ScriptAccess.HEADER))
-            // Once: unpinned after, it stays unpinned.
-            scripts.setAccess(shown.id, ScriptAccess.HEADER, false)
-            StatusLines.pinShownOnce(context)
-            assertFalse(scripts.byId(shown.id)!!.grants.allows(ScriptAccess.HEADER))
-        } finally {
-            prefs.edit().putBoolean("pins_carried", had).commit()
-        }
     }
 }

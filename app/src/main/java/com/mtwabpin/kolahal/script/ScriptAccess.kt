@@ -1,14 +1,12 @@
-// LAST_UPDATED: [2026-12-23 Wed 14:17]
+// LAST_UPDATED: [2026-12-23 Wed 18:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
 import android.content.Context
-import androidx.core.content.edit
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.data.Script
-import com.mtwabpin.kolahal.data.Stores
 
 /**
  * What a script may do, as the user set it. The user sets this with the script's Access switches in
@@ -389,24 +387,6 @@ object ScriptAccess {
         values.takeIf { it.isNotEmpty() }?.let(Json::stringify)
 
     /**
-     * Once per install: each switched-on script with a secret value from before 0.4.0 (stored without
-     * its sites) asks for it again ([askForSecrets]). Such a value is no longer used until then.
-     */
-    fun askForSecretsWithoutSites(context: Context) {
-        val prefs = Stores.LAUNCHER.open(context)
-        if (prefs.getBoolean(SECRET_SITES_ASKED, false)) return
-        val store = SecretStore(context)
-        com.mtwabpin.kolahal.data.ScriptRepository.get(context).all()
-            .filter { s ->
-                s.enabled && ScriptMeta.secrets(s.code).any { store.withoutSites(s.name, it) }
-            }
-            .forEach { askForSecrets(context, it) }
-        prefs.edit { putBoolean(SECRET_SITES_ASKED, true) }
-    }
-
-    private const val SECRET_SITES_ASKED = "secret_sites_asked"
-
-    /**
      * For a switched-on script, logs a line for each `@secret` that has no usable value. The line asks
      * the user to set it. A value that was set for other sites than the ones the line names now must
      * be set again.
@@ -416,17 +396,9 @@ object ScriptAccess {
         val store = SecretStore(context)
         for (d in ScriptMeta.secrets(s.code)) {
             if (store.isSet(s.name, d)) continue
-            val text = if (store.withoutSites(
-                    s.name,
-                    d
-                )
-            ) "${s.name}: set ${d.name} again\nThen it goes only to ${d.hosts.joinToString()}\nTap to set it"
-            else if (store.hostsChanged(
-                    s.name,
-                    d
-                )
-            ) "${s.name}: set ${d.name} again\nIt now goes to ${d.hosts.joinToString()}\nTap to set it again"
-            else "${s.name} needs ${d.name}" + (if (d.desc.isBlank()) "" else "\n${d.desc}") + "\nTap to set it"
+            val text =
+                if (store.hostsChanged(s.name, d)) "${s.name}: set ${d.name} again\nIt now goes to ${d.hosts.joinToString()}\nTap to set it again"
+                else "${s.name} needs ${d.name}" + (if (d.desc.isBlank()) "" else "\n${d.desc}") + "\nTap to set it"
             LogRepository.get(context).add(
                 LogKind.INFO,
                 text,

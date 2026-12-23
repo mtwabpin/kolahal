@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 11:23]
+// LAST_UPDATED: [2026-12-23 Wed 18:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -652,11 +652,6 @@ class ScriptCommands(
                 out(
                     d.name.padEnd(16) + when {
                         store.isSet(s.name, d) -> StyledText.tag(StyledText.ColorRole.GOOD, "set")
-                        store.withoutSites(s.name, d) -> StyledText.tag(
-                            StyledText.ColorRole.WARN,
-                            "set it again"
-                        )
-
                         store.hostsChanged(s.name, d) -> StyledText.tag(
                             StyledText.ColorRole.WARN,
                             "set for other sites"
