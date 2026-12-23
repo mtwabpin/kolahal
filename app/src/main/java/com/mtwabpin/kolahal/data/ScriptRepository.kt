@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:18]
+// LAST_UPDATED: [2026-12-23 Wed 23:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -713,7 +713,7 @@ class ScriptRepository private constructor(private val context: Context) {
         PluginFolders.clear(context, id)
         PluginWallpaper.forget(context, id)
         PluginDb.delete(context, id, except = keep)
-        // The last error of its quiet runs, and of each further widget's.
+        // The last errors of its quiet runs, its further widgets' too, and of the runs Kolahal started by itself.
         val error = ScriptRun.errorKey(id, "")
         KvStore(context, Stores.WORKER).run {
             set(error, null)

@@ -1150,7 +1150,7 @@ Sets this plugin's status line. Kolahal uses the first line of `text`, at most 8
     only a typed command needs.
   - These runs happen only while home is on screen and the plugin is pinned.
   - When the line stops changing, set it without `refresh`.
-  - If these runs fail, the error shows once, until a run works again.
+  - If these runs fail, the same error is logged once, until one of them works again.
   - What these runs return isn't logged. Their own `log` lines are.
 
 Any other key, a `progress` or `refresh` that isn't a number, or a `color` that isn't a role, is an
@@ -7615,7 +7615,7 @@ Rules for a `"widget"` run:
 - There are never two at once for one plugin. A plugin that goes online (`http`, `rss`) waits for a
   network.
 - If it fails, the card keeps the content from before the run and says "Failed 10:42" under it. A card with no content
-  shows the error's first line. The error shows in the log once, until a run works again.
+  shows the error's first line. The same error is logged once, until one of the card's `"widget"` runs works again.
 - The next run that works and calls `widget.show` clears the failure.
 - A plugin that is switched off isn't run.
 

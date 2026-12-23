@@ -400,6 +400,18 @@ The first line of a run ends with the plugin's name, unless the line is right un
 that ran it. When a plugin fails, you can tap the error line. It opens the editor at the line that
 failed.
 
+A run you start always logs its error. In runs that start by themselves, the same error is not
+logged each time:
+
+- On an interval (`@every`) or for an event (`@on`), it is logged once, until such a run works.
+- At a daily time (`@at`) or a time the plugin set (`schedule`), it is logged once a day, until such
+  a run works.
+- Each kind of start, and each event, counts for itself. A different error is logged, and so is the
+  same one after the plugin's code changed.
+
+The **Plugins** tab shows the error of the last run either way. What the plugin logs itself is logged
+each time.
+
 ### One-liners
 
 ```sh

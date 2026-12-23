@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:18]
+// LAST_UPDATED: [2026-12-23 Wed 23:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -242,9 +242,18 @@ internal object ScriptRun {
         val widgetId = (forWidget ?: pageWidget(event)).orEmpty()
         val refresh =
             script != null && (on == ScriptScheduler.REFRESH || widgetRun) && !interactive
-        val refreshes = KvStore(ctx, Stores.WORKER)
-        val refreshKey = errorKey(script?.id, widgetId)
-        val lastError = if (refresh) refreshes.get(refreshKey) else null
+        // A run Kolahal started by itself, on a timer, at a time or for an event: its error isn't
+        // logged again while it stays the same ([OwnRuns]). All else of the run is reported as usual.
+        val own = if (script != null && !interactive) OwnRuns.kind(on) else null
+        val errors = KvStore(ctx, Stores.WORKER)
+        val errorAt = when {
+            refresh -> errorKey(script?.id, widgetId)
+            script != null && own != null -> OwnRuns.errorKey(script.id, own)
+            else -> null
+        }
+        val stamp = if (own != null) OwnRuns.stamp(own, script?.changedAt, java.time.LocalDate.now()) else ""
+        val kept = errorAt?.let { errors.get(it) }
+        val lastError = kept?.takeIf { it.startsWith(stamp) }?.removePrefix(stamp)
         var failed: String? = null
         // A switch that is off for the script stopped the run ([RunOutcome.switchOff]).
         var switchOff = false
@@ -255,6 +264,11 @@ internal object ScriptRun {
             failed = if (same) lastError else text
             if (!same) logs.add(LogKind.ERROR, text, name, context)
         }
+        // Keeps this run's error for the next run, or after a run that worked, none.
+        fun keepError() {
+            val now = failed?.let { stamp + it }
+            if (errorAt != null && now != kept) errors.set(errorAt, now)
+        }
         // A script with a screen of its own is a command only. Something still queued by itself (a timer set
         // before it declared the screen) doesn't run.
         if (script != null && ScriptMeta.isScreen(code) && inputData.getBoolean(
@@ -263,7 +277,7 @@ internal object ScriptRun {
             )
         ) {
             fail("$name ${ScriptMeta.SCREEN_ONLY}", LogContext.of(LogContext.SCRIPT to name))
-            if (refresh) refreshes.set(refreshKey, failed)
+            keepError()
             return true
         }
 
@@ -421,7 +435,7 @@ internal object ScriptRun {
         if (script != null && host.undecided.isNotEmpty() && interactive) {
             ScriptAccess.askToAllow(ctx, name, host.undecided.toList(), "needs permission for")
         }
-        if (refresh && failed != lastError) refreshes.set(refreshKey, failed)
+        keepError()
         script?.let {
             // If a refresh ended the same way as the last one, leave the script's row as it is. Writing it
             // every few seconds would make home read every script again.
@@ -503,7 +517,7 @@ internal object ScriptRun {
     }
 
     /**
-     * The key of the last error of a script's quiet runs, in [Stores.WORKER]: such an error is
+     * The key of the last error of a script's quiet runs, in [Stores.WORKER]: the same error is
      * logged once, until a run works. Each further widget has its own (`refresh-error:12#2`), so
      * one widget's failed run does not hide another's.
      */

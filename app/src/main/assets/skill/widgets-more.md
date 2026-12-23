@@ -67,7 +67,7 @@ Runs for a widget: its own timers and events, and `"widget"` runs. A `"widget"` 
 
 - A `"widget"` run comes only while the widgets page shows the card: when it has no content yet, or content older than `staleAfter` (checked each minute). After a failed run the next try waits `staleAfter` too. `refresh` runs it again every so many seconds while the card shows.
 - A card shows each `widget.show` while the run goes on (before 1.12.0: only the last, at the end). So a button can have any number of states: show "Connecting…", then `sleep` or a request, then show "Connected". If the run fails, the card goes back to what it showed before it, unless `widget.show` came right before the error.
-- A timer run's failure doesn't mark the card; its error is logged once, until a run works.
+- A failed timer or event run doesn't mark the card. The same error is logged once, until such a run works; for `@at` and `schedule`, once a day.
 - The age ("Updated 3 min ago") shows on a large card once the content is older than `staleAfter`. With **Last updated** on, it always shows, also on a wide card with room for it; never at 1x1, nor in Bold, Split, Shape or Poster. The last line is the `note`, the `footer` (cut first), then the age; the footer shows where the age may.
 
 ### Taps
