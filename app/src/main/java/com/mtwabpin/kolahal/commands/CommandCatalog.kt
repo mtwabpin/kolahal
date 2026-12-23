@@ -966,11 +966,11 @@ object CommandCatalog {
             sensitive = true
         ),
         CommandSpec(
-            "notes", "notes [grep <text>|rm <n>]", "Your notes, pinned first, then newest (tap to copy)",
-            short = "Your notes", args = "grep <text> · rm <n>",
+            "notes", "notes [<text>|rm <n>]", "Your notes, pinned first, then newest (tap to copy)",
+            short = "Your notes", args = "<text> · rm <n>",
             uses = listOf(
                 "notes" to "your notes, pinned first, then newest; tap one to copy it",
-                "notes grep <text>" to "only the notes with this text",
+                "notes <text>" to "only the notes with this text",
                 "notes rm <n>" to "remove one",
             ),
             sensitive = true,

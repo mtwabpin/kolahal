@@ -137,7 +137,7 @@ See [Productivity](/guides/productivity/), and [Text editor](/guides/text-editor
 | `gui todo` | | open the [Todo screen](/guides/productivity/#todo-screen): add, tick, edit, date, pin, tag, reorder and delete items |
 | `gui totp` | `gui 2fa` | open the [2FA codes](/guides/two-factor-codes/) behind the phone's unlock: copy a code, add, import from Aegis and export |
 | `note <text>` | | save a quick note |
-| `notes [grep <text>\|rm <n>]` | | show notes, pinned first, then newest (tap one to copy it) |
+| `notes [<text>\|rm <n>]` | | show notes, or those with a text, pinned first, then newest (tap one to copy it) |
 | `edit` | | pick any file with Android's file picker, and open it in the text editor: a window of its own, which stays open when you go home |
 | `edit new [<name>]` | | make a new file (the picker asks where), and open it |
 | `edit recent` | | list the files opened lately, and those with unsaved text; tap one to open it |

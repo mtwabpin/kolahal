@@ -296,7 +296,8 @@ class ProductivityCommands(context: Context, private val ui: TerminalUi) : Comma
             }
 
             "add" -> addNote(rest.trim().substringAfter(' ', ""))
-            else -> error("Usage: notes [grep <text>|rm <n>]\n'note <text>' adds one")
+            // `notes milk`: the notes with that text.
+            else -> listNotes(rest.trim())
         }
     }
 

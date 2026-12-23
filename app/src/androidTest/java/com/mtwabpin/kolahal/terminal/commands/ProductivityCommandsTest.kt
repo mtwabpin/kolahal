@@ -162,8 +162,8 @@ class ProductivityCommandsTest {
             run("notes rm #999999")
         )
         assertEquals(
-            listOf("Usage: notes [grep <text>|rm <n>]\n'note <text>' adds one"),
-            run("notes bogus")
+            listOf("No note contains 'pctest-bogus'"),
+            run("notes pctest-bogus")
         )
         assertEquals(listOf("No note contains 'pctest-nowhere'"), run("notes grep pctest-nowhere"))
         assertEquals(listOf("Removed note: pctest plan"), run("notes rm #${n.id}"))

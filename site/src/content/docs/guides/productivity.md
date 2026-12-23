@@ -144,7 +144,7 @@ back to the list if the todo is deleted.
 ```sh
 note gate code 4821       # save a note
 notes                     # pinned first, then newest first
-notes grep gate           # search
+notes gate                # search (notes grep gate for a text such as "rm")
 notes rm 2                # delete
 ```
 
