@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 16:37]
+// LAST_UPDATED: [2026-12-23 Wed 23:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -1233,7 +1233,8 @@ private val SPLIT_TOGGLE_TALL = 76.dp
 
 /**
  * One switch of the Shape look: a 48 dp shape with the icon, its label and "On" or "Off" beside it
- * where the cell is wide enough, or its label under it where the cell is tall enough.
+ * where the cell is wide enough, or its label under it where the cell is tall enough, with "On" or "Off" under that where
+ * the shape keeps [SHAPE_STATED].
  * - On, the shape is a cookie in the card's [cardRole] color; off, a circle a little lighter than the
  *   card. A change of state morphs one into the other and settles ([settleSpec]). Only the drawing
  *   runs again while it does.
@@ -1266,8 +1267,22 @@ private fun ShapeToggle(
         disabledContentColor = content,
     )
     val beside = width >= CONTROL_MIN + SHAPE_LABEL_MIN
-    val under = !beside && height >= CONTROL_MIN + LABEL_UNDER
     val label = MaterialTheme.typography.labelMediumEmphasized
+    val stateStyle = MaterialTheme.typography.labelSmall
+    // Under the shape, the label with "On" or "Off" under it: the shape gets a little smaller for the two lines.
+    val shapeRoom = height - linesDp(label, stateStyle).dp
+    val stated = !beside && shapeRoom >= SHAPE_STATED
+    val under = stated || !beside && height >= CONTROL_MIN + LABEL_UNDER
+    val side = if (stated) minOf(CONTROL_MIN, shapeRoom) else CONTROL_MIN
+    val stateLine: @Composable () -> Unit = {
+        Text(
+            if (toggle.on) "On" else "Off",
+            style = stateStyle.copy(fontWeight = if (toggle.on) FontWeight.Bold else FontWeight.Normal),
+            color = if (toggle.on) looks.accent else looks.muted,
+            maxLines = 1,
+            modifier = Modifier.clearAndSetSemantics {},
+        )
+    }
     // A short value takes the icon's place in the shape ([ControlValues.inShape]); a longer one is left out.
     val inside = ControlValues.inShape(toggle.value)
     // The label as a screen reader hears it, with the value in the shape after it.
@@ -1294,7 +1309,7 @@ private fun ShapeToggle(
         val shape: @Composable () -> Unit = {
             Box(
                 Modifier
-                    .size(CONTROL_MIN)
+                    .size(side)
                     .morphFill(
                         TOGGLE_MORPH,
                         scheme.surfaceContainerHighest,
@@ -1331,11 +1346,12 @@ private fun ShapeToggle(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
-                        .height(LABEL_UNDER)
+                        .then(if (stated) Modifier else Modifier.height(LABEL_UNDER))
                         .widthIn(max = width - 12.dp)
                         .wrapContentHeight()
                         .then(labelSaid)
                 )
+                if (stated) stateLine()
             }
             return@ToggleButton
         }
@@ -1356,17 +1372,14 @@ private fun ShapeToggle(
                     overflow = TextOverflow.Ellipsis,
                     modifier = labelSaid
                 )
-                Text(
-                    if (toggle.on) "On" else "Off",
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = if (toggle.on) FontWeight.Bold else FontWeight.Normal),
-                    color = if (toggle.on) looks.accent else looks.muted,
-                    maxLines = 1,
-                    modifier = Modifier.clearAndSetSemantics {},
-                )
+                stateLine()
             }
         }
     }
 }
+
+/** The least a Shape switch's shape gets for "On" or "Off" under its label ([ShapeToggle]). The whole switch takes the tap. */
+private val SHAPE_STATED = 40.dp
 
 /** The least room for a Shape switch's label beside its shape. */
 private val SHAPE_LABEL_MIN = 48.dp
