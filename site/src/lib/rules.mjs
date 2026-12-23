@@ -1,4 +1,4 @@
-// Copied from mtwabpin/kolahal-scripts (1.16.0, f2b6b7436b9a), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
+// Copied from mtwabpin/kolahal-scripts (1.16.0, 7b2cc592b140), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
 // The rules a Kolahal script (Lua or JavaScript) or shader (AGSL) is checked by, as plain functions of its
 // text: no file system, no compiler, no dependencies. It runs in Node and in a browser.
 //
@@ -220,6 +220,7 @@ const SINCE = {
   schedule: '1.12.0', // @uses schedule, schedule.at, schedule.list, schedule.cancel
   files: '1.13.0', // @uses files, files.list, files.read, files.write, files.delete
   wallpaper: '1.13.0', // @uses wallpaper, wallpaper.set
+  wallpaperHome: '1.15.0', // wallpaper.set's home: an older Kolahal stops at it with "no option home"
   add: '1.14.0', // @uses add, todos.add, notes.add, reminders.add
   share: '1.14.0', // @share: an older Kolahal has no such line
   notifyActions: '1.14.0', // notify's actions: an older Kolahal shows the notification without its buttons
@@ -1084,6 +1085,27 @@ function ownFields(text) {
   return out;
 }
 
+/**
+ * Where [body] ([fieldsOf]'s) calls wallpaper.set with a `home` among its options, or null: a field of the table
+ * written out as its second value, not the word "home" of `where`. Options in a variable aren't seen.
+ */
+function wallpaperHome(body, lang) {
+  const gives = lang === 'js' ? /[{,]\s*(?:["']?home["']?\s*:|home\s*[,}])/ : /[{,;]\s*home\s*=(?!=)/;
+  for (const { index, text } of callArguments(body, /(?<![.\w])wallpaper\s*\.\s*set\s*\(/g)) {
+    let depth = 0;
+    for (let i = 0; i < text.length; i++) {
+      if ('({['.includes(text[i])) depth++;
+      else if (')}]'.includes(text[i])) depth--;
+      else if (depth === 1 && text[i] === ',') {
+        const options = text.slice(i + 1).trimStart();
+        if (options.startsWith('{') && gives.test(ownFields(options))) return index;
+        break;
+      }
+    }
+  }
+  return null;
+}
+
 /** The strings of [code], as written with their marks. */
 function stringsOf(code, lang) {
   const out = [];
@@ -1294,6 +1316,8 @@ function libraryIssues(name, code, lang) {
   if (uses.includes('schedule')) needs(lineOf(code, 'uses'), 'It uses schedule', SINCE.schedule);
   if (uses.includes('files')) needs(lineOf(code, 'uses'), 'It uses files', SINCE.files);
   if (uses.includes('wallpaper')) needs(lineOf(code, 'uses'), 'It uses wallpaper', SINCE.wallpaper);
+  const home = wallpaperHome(body, lang);
+  if (home !== null) needs(lineAt(body, home), 'It calls wallpaper.set with home', SINCE.wallpaperHome);
   if (uses.includes('add')) needs(lineOf(code, 'uses'), 'It uses add', SINCE.add);
   // The files it brings. Whether they are there is [packIssues]' to say: a plugin alone has none to look at.
   for (const [line, what, max] of [['shaders', 'shaders', PACK_MAX], ['web', 'files', WEB_MAX]]) {
