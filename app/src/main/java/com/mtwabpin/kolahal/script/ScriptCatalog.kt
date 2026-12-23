@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:46]
+// LAST_UPDATED: [2026-12-23 Wed 18:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -221,7 +221,7 @@ class ScriptCatalog(private val context: Context) {
     /** The names of the scripts that come with the app ([ScriptLibrary]). */
     private val libraryNames: Set<String> by lazy {
         runCatching {
-            ScriptLibrary(context).entries.map { it.name }.toSet()
+            ScriptLibrary(context).names.toSet()
         }.getOrDefault(emptySet())
     }
 

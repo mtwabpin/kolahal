@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:47]
+// LAST_UPDATED: [2026-12-23 Wed 18:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -270,7 +270,7 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
     val screenScripts: StateFlow<Set<String>> = _screenScripts.asStateFlow()
 
     /** The script names in the bundled library, read once, off the main thread when home starts. `script install` completes them. */
-    private val libraryNames: List<String> by lazy { ScriptLibrary(context).entries.map { it.name } }
+    private val libraryNames: List<String> by lazy { ScriptLibrary(context).names }
 
     /**
      * [commandUsages] as the home style offers them ([guiUsages] in the gui style), without the

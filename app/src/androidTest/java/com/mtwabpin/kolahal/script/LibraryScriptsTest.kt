@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 17:58]
+// LAST_UPDATED: [2026-12-23 Wed 18:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -41,6 +41,10 @@ class LibraryScriptsTest {
     private val id = 900_000_000L + System.nanoTime() % 1_000_000
     private val store = KvStore(context, ScriptRepository.scopeOf(id))
     private val status = KvStore(context, Stores.STATUS)
+
+    /** The names, which are read without the files, are those of the entries. */
+    @Test
+    fun theNamesAreTheEntries() = assertEquals(library.entries.map { it.name }, library.names)
 
     /** [options]: the ones you set; the rest are the script's defaults. [before]: code to run first, such as a stand-in for the network. */
     private fun run(

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:56]
+// LAST_UPDATED: [2026-12-23 Wed 18:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -56,12 +56,16 @@ class ScriptLibrary(private val context: Context) {
     /** Every `.lua` and `.js` file in assets/library, by name. */
     val entries: List<Entry> get() = bundled.entries
 
+    /** The names of [entries]. It reads no file, so it is quick, where the first [entries] reads and searches them all. */
+    val names: List<String> get() = bundled.files.map { it.name }
+
     fun code(entry: Entry): String = bundled.read(entry.file)
 
     /**
      * The library files, their entries and their history (assets): read once for the whole app, as
      * they don't change while it runs. Every ScriptLibrary shares them: a command, a screen, the
-     * completion of `script install`.
+     * completion of `script install`. The entries take a while (each file is searched some ten times), so
+     * nothing asks for them while Kolahal starts.
      */
     private class Bundled(private val assets: android.content.res.AssetManager) {
         private val codes = HashMap<String, String>()
@@ -72,12 +76,21 @@ class ScriptLibrary(private val context: Context) {
             }
         }
 
-        val entries: List<Entry> by lazy {
+        /** A library file by its name alone: [name] is what a copy of it is called ([Entry.name]). */
+        inner class LibraryFile(val file: String, val lang: ScriptLang) {
+            val name = file.substringBeforeLast('.')
+            val code get() = read(file)
+            fun entry() = Entry.of(file, lang, code)
+        }
+
+        /** Every `.lua` and `.js` file in assets/library, by name, from the folder's list. */
+        val files: List<LibraryFile> by lazy {
             assets.list("library").orEmpty().sorted().mapNotNull { file ->
-                val lang = ScriptLang.of(file.substringAfterLast('.', "")) ?: return@mapNotNull null
-                Entry.of(file, lang, read(file))
+                ScriptLang.of(file.substringAfterLast('.', ""))?.let { LibraryFile(file, it) }
             }
         }
+
+        val entries: List<Entry> by lazy { files.map { it.entry() } }
 
         /** Every version of each library file, by file: the first 16 hex digits of its SHA-256 (tools/library-history.sh). */
         val history: Map<String, Set<String>> by lazy {
@@ -189,21 +202,24 @@ class ScriptLibrary(private val context: Context) {
      * copies are left alone ([State.MODIFIED]); Reset brings back the library's version.
      * A copy that is the library's version but has no recorded original gets one, so it shows as installed.
      * It logs the names updated and records them with this version, for the note in the Scripts tab ([selfUpdate]).
-     * Returns the names updated. It runs at every start: it reads the scripts once and compares a few texts.
+     * Returns the names updated. It runs at every start, so it reads only the files you have a copy of, and searches
+     * only those whose copy differs.
      */
     fun updateUnedited(): List<String> {
         val installed = ScriptRepository.get(context).all()
-        for (e in entries) {
-            val script = installed.firstOrNull { it.name == e.name } ?: continue
-            if (recorded(e.name) == null && script.lang == e.lang && script.code == code(e)) prefs.edit {
+        val copies = bundled.files.mapNotNull { f -> installed.firstOrNull { it.name == f.name }?.let { f to it } }
+        for ((file, script) in copies) {
+            if (recorded(file.name) == null && script.lang == file.lang && script.code == file.code) prefs.edit {
                 putString(
-                    "installed:${e.name}",
+                    "installed:${file.name}",
                     script.code
                 )
             }
         }
         // If one fails (a locked database), it is tried again on the next start.
-        val updated = entries.filter { state(it, installed) == State.UPDATE_AVAILABLE }
+        val updated = copies.filter { (file, script) -> script.code != file.code }
+            .map { (file, _) -> file.entry() }
+            .filter { state(it, installed) == State.UPDATE_AVAILABLE }
             .filter { e -> runCatching { install(e, followTimers = true) }.isSuccess }
             .map { it.name }
         recordSelfUpdate(updated)
@@ -280,10 +296,10 @@ class ScriptLibrary(private val context: Context) {
     fun installStartingScripts(): List<String> {
         val repo = ScriptRepository.get(context)
         return STARTING_SCRIPTS.filter { name ->
-            val entry = entries.firstOrNull { it.name == name }
-            if (entry == null || repo.byName(name) != null) false
+            val file = bundled.files.firstOrNull { it.name == name }
+            if (file == null || repo.byName(name) != null) false
             else {
-                install(entry, notifications = false)
+                install(file.entry(), notifications = false)
                 true
             }
         }
