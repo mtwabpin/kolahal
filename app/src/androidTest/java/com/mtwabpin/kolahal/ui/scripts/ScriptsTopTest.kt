@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-23 Wed 22:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -184,6 +184,17 @@ class ScriptsTopTest {
         compose.onNode(hasText("Clear") and chosen).performClick()
         compose.waitFor("all three") { cards().size == 3 }
         compose.onNodeWithTag("chosen-filters").assertDoesNotExist()
+    }
+
+    /** The tab has the plugins alone: its settings are behind the gear. */
+    @Test
+    fun thePluginsTabHasNoSettings() {
+        scripts.create("sft-a", ScriptLang.LUA, "return 1")
+        show("sft-")
+        compose.waitFor("only the test's script") { cards() == listOf("sft-a.lua") }
+        compose.waitForNode(hasText("Tap a plugin for its timers", substring = true))
+        compose.onNodeWithText("Update plugins and shaders automatically").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Plugin settings").assertExists()
     }
 
     /** A search and a chip that no plugin passes say so, with Show all under the words, in line with them; it clears both. */

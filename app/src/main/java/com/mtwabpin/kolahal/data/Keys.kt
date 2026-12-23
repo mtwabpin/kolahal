@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:36]
+// LAST_UPDATED: [2026-12-23 Wed 22:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -665,29 +665,29 @@ object Keys {
     /**
      * Whether a touch reaches shaders: on home, the full-screen screens and the live wallpaper. Off, each is drawn as
      * before the first touch, and a touch starts no frames for it (ui/tty/TtyShader.kt, ui/wallpaper/ShaderWallpaper.kt).
-     * The Shaders tab sets it.
+     * Settings → Shaders sets it.
      */
     val SHADER_TOUCH = ConfigKey.Bool(
         "screen.shader-touch",
         true,
         "Shaders react to touch, such as a ripple where you tap.\nOff: a touch changes nothing in a shader"
     )
-    /**
-     * A moving shader is drawn as one frame, and again only when something it shows changes, or when a
-     * plugin asks (shader/ShaderStill.kt): on home, the full-screen screens, the widgets pages and the live wallpaper. The Shaders tab sets it.
-     */
     val SHADER_FADE = ConfigKey.Num(
         "screen.shader-fade",
         100,
         0..100,
         "How much a shader's picture gives way low on the screen, where the newest lines are (%).\nAt 0 the picture goes down to the bottom. Effects over the text, such as crt and paper, don't fade"
     )
+    /**
+     * A moving shader is drawn as one frame, and again only when something it shows changes, or when a
+     * plugin asks (shader/ShaderStill.kt): on home, the full-screen screens, the widgets pages and the live wallpaper. Settings → Shaders sets it.
+     */
     val SHADER_STILL = ConfigKey.Bool(
         "screen.shader-still",
         false,
         "Shaders don't animate, so they use less battery.\nA shader is drawn again only when something it shows changes, such as the theme or the time, or when a plugin asks. It doesn't react to touch"
     )
-    /** A one-off shader that a notification's word plays is drawn over the app in front (shader/ShaderOverApps.kt). Only in a build that has it ([ALL]). The Shaders tab sets it. */
+    /** A one-off shader that a notification's word plays is drawn over the app in front (shader/ShaderOverApps.kt). Only in a build that has it ([ALL]). Settings → Shaders sets it. */
     val SHADER_OVER_APPS = ConfigKey.Bool(
         "screen.shader-over-apps",
         false,
@@ -864,7 +864,7 @@ object Keys {
         "Scheduled refreshes only on Wi-Fi (unmetered networks).\n'feed fetch' always runs"
     )
 
-    // Read when home shows ([com.mtwabpin.kolahal.script.PluginUpdates]). Settings shows it in the Plugins tab.
+    // Read when home shows ([com.mtwabpin.kolahal.script.PluginUpdates]). It is under Settings → Plugins.
     val PLUGINS_AUTO_UPDATE = ConfigKey.Bool(
         "plugins.auto-update",
         true,
@@ -1167,7 +1167,7 @@ object Keys {
     /**
      * Settings that the pages of the Settings screen leave out. Only `config` changes them, or a screen
      * of their own (the header's sides: Settings → Header → Arrange the header; a header module's options: its page, a tap on it there; the order of home's pages:
-     * Settings → Widgets → Page order; the shader, whether shaders react to touch and where a one-off plays: the Shaders tab).
+     * Settings → Widgets → Page order; the shader: the Shaders tab).
      */
     val CONFIG_ONLY: Set<ConfigKey<*>> = setOf(
         LOG_KEEP_LINES,
@@ -1205,9 +1205,6 @@ object Keys {
         TTY_QUICK_ACTIONS,
         TTY_MENU,
         SCREEN_SHADER,
-        SHADER_TOUCH,
-        SHADER_STILL,
-        SHADER_OVER_APPS,
     )
 
     /** A setting by name. */

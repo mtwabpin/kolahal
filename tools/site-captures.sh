@@ -884,23 +884,16 @@ one_offs() {
   done
 }
 
-# raw/shaders-over-apps.png, oneoff-over-app.png: the Shaders tab scrolled to its one-off shaders,
+# raw/shaders-over-apps.png, oneoff-over-app.png: Settings → Shaders (the gear on the Shaders tab),
 # Play over other apps turned on (Display over other apps allowed by appops, as Android's page
 # would); then `hearts` given the word "picnic", Android's Clock on its Stopwatch tab (its Clock tab
 # shows the machine's home zone: never that one), and a notification from Alex with the word in it:
 # hearts plays over Clock. The switch, the access and the word go back after; `restore`'s
 # `notifs clear` takes the notification away.
 over_apps() {
-  local i
   home; kbup; t "config set screen.shader-over-apps off" 2; t "shader words hearts picnic" 2
   sh_ appops set "$APP" SYSTEM_ALERT_WINDOW allow
-  t shaders 3
-  for i in $(seq 20); do
-    sh_ uiautomator dump /sdcard/ui.xml > /dev/null
-    sh_ grep -q 'text=\"Play over other apps\"' /sdcard/ui.xml && break
-    sh_ input swipe 540 2000 540 700 300; sleep 1
-  done
-  sh_ input swipe 540 1800 540 1300 400; sleep 1.5   # the switch's card whole, above Add shader
+  t shaders 3; tap_ui "Shader settings"; sleep 2; sh_ input swipe 540 1800 540 900 400; sleep 1.5
   tap_ui "Play over other apps"; sleep 2
   cap shaders-over-apps
   home

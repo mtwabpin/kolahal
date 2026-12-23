@@ -393,7 +393,7 @@ a reset, **Undo** (for 10 seconds) puts your copy back.
 - **Add plugin** has **Get plugins** ([the plugins people share](#getting-plugins-from-others)), **New plugin**
   (your own, from a [template](/scripting/library/#templates)) and **Import a file**. With no plugins yet, the page has a
   **Get plugins** button too.
-- Under the cards, **Settings** has **Update plugins and shaders automatically** ([automatic updates](#automatic-updates)).
+- The gear at the top opens **Settings → Plugins**, which has **Update plugins and shaders automatically** ([automatic updates](#automatic-updates)).
 
 The plugin's **return value** is printed into the log. Tables and objects are printed as JSON.
 The first line of a run ends with the plugin's name, unless the line is right under the command
@@ -1204,7 +1204,7 @@ Plugins you installed from kolahal-scripts, and never edited, update by themselv
 - One line in the log names what was updated, for example "Plugins updated: Daily mood 2.6, Live
   chess 3.0". It has no **Undo**.
 
-To turn it off, switch off **Update plugins and shaders automatically** under the cards in the Plugins tab, or
+To turn it off, switch off **Update plugins and shaders automatically** in **Settings → Plugins**, or
 run `config plugins.auto-update off`. Then Kolahal reads the list only when you ask. Shaders you installed update in the
 same check, and the same switch turns that off.
 

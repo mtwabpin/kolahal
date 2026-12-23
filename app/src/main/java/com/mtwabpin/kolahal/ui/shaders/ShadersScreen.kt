@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:29]
+// LAST_UPDATED: [2026-12-23 Wed 22:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -25,12 +24,10 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SegmentedListItem
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -58,11 +55,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.mtwabpin.kolahal.R
-import com.mtwabpin.kolahal.commands.Access
 import com.mtwabpin.kolahal.commands.Accesses
-import com.mtwabpin.kolahal.data.ConfigKey
-import com.mtwabpin.kolahal.data.Keys
-import com.mtwabpin.kolahal.data.SettingTitles
 import com.mtwabpin.kolahal.shader.ShaderCatalog
 import com.mtwabpin.kolahal.shader.ShaderClock
 import com.mtwabpin.kolahal.shader.ShaderMeta
@@ -82,7 +75,6 @@ import com.mtwabpin.kolahal.ui.AddButtons
 import com.mtwabpin.kolahal.ui.MenuPopup
 import com.mtwabpin.kolahal.ui.launchPicker
 import com.mtwabpin.kolahal.ui.rememberReveal
-import com.mtwabpin.kolahal.ui.AccessNeeded
 import com.mtwabpin.kolahal.ui.AccessNeeds
 import com.mtwabpin.kolahal.ui.Action
 import com.mtwabpin.kolahal.ui.ActionGroup
@@ -98,17 +90,14 @@ import com.mtwabpin.kolahal.ui.NoMatchNote
 import com.mtwabpin.kolahal.ui.PageBack
 import com.mtwabpin.kolahal.ui.PageHint
 import com.mtwabpin.kolahal.ui.PageSearch
-import com.mtwabpin.kolahal.ui.home.OverlayAccessDialog
+import com.mtwabpin.kolahal.ui.TabTitle
 import com.mtwabpin.kolahal.ui.home.rememberScreenReader
 import com.mtwabpin.kolahal.ui.noMatchText
 import com.mtwabpin.kolahal.ui.produceIo
 import com.mtwabpin.kolahal.ui.rememberMissing
 import com.mtwabpin.kolahal.ui.rememberNoticeSnackbar
 import com.mtwabpin.kolahal.ui.rememberSheetCloser
-import com.mtwabpin.kolahal.ui.saysSwitch
-import com.mtwabpin.kolahal.ui.settings.NEEDS_ACCESS
 import com.mtwabpin.kolahal.ui.settings.PEEK_FADE_MS
-import com.mtwabpin.kolahal.ui.settings.groupShows
 import com.mtwabpin.kolahal.ui.settings.HOLD_THE_EYE
 import com.mtwabpin.kolahal.ui.settings.PeekButton
 import com.mtwabpin.kolahal.ui.settings.PeekHint
@@ -139,8 +128,6 @@ private const val PHONE_CHECK_MS = 5_000L
  *   what uses one is drawn without it, and this is where to see why.
  * - The menu has Uninstall all, while it would do something: one question, with the number. It leaves the shaders in use, those
  *   the user edited and the user's own ([ShaderActions.uninstallable]).
- * - Under the chips, over the groups, React to touch and Battery optimization mode ([ShaderSwitch]): they are about every shader. Not
- *   while the search or a chip narrows the list, nor where no shader is drawn (Android 12 and older).
  * - A shader's sheet swipes to the others in the page's order. Its Edit opens the shader's code in the editor
  *   ([onEdit]).
  * - Add shader: Get shaders, Import a file, Read the script folder again, Start from a template
@@ -151,7 +138,7 @@ private const val PHONE_CHECK_MS = 5_000L
  *   the like, [ShaderPage.noPlay]), Play says why.
  * - While moving shaders are paused (hot, battery saver and the like) or drawn less often (warm), a line at the top
  *   says so, and why ([ShaderClock.note]).
- * - Under the one-off shaders, Play over other apps ([OverAppsSwitch]), in a build that has it.
+ * - No setting is here: the gear at the end of the title row opens Settings → Shaders ([onSettings]), also with none installed.
  * - On Android 12 and older the shaders are listed, but can't be used.
  * - While it is open, the values from the phone's use that any listed shader follows are worked out ([UsageWatch.list]),
  *   so its details and previews show them even when it isn't in use.
@@ -170,6 +157,7 @@ fun ShadersScreen(
     onPeek: (TerminalViewModel.Peek?) -> Unit = {},
     onAskNotifications: () -> Unit = {},
     onEdit: (String) -> Unit = {},
+    onSettings: () -> Unit = {},
     tabs: (@Composable () -> Unit)? = null,
     onTabSwipe: ((next: Boolean) -> Unit)? = null,
 ) {
@@ -286,7 +274,7 @@ fun ShadersScreen(
         }
 
         GuiListPage(
-            title = { Text("Shaders") },
+            title = { TabTitle("Shaders") },
             subtitle = null,
             onBack = onBack,
             snackbar = snackbar,
@@ -297,6 +285,7 @@ fun ShadersScreen(
                     onTap = sayHold,
                 )
                 if (removable.isNotEmpty()) ShadersMenu(onUninstallAll = { askAll = true })
+                LabeledIconButton(R.drawable.ic_settings, "Shader settings", onClick = onSettings)
             },
             fade = { shown.value },
             // The rows also fade in once read, the first time the page opens.
@@ -316,14 +305,7 @@ fun ShadersScreen(
             onTabSwipe = onTabSwipe,
             top = 0.dp,
         ) {
-            if (!Shaders.supported) item(key = "needs") {
-                Text(
-                    "${Shaders.NEEDS}. This phone has Android ${Build.VERSION.RELEASE}, so no shader is drawn.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
-                )
-            }
+            if (!Shaders.supported) item(key = "needs") { ShadersNeedAndroid() }
             // Without it, a shader that is paused looks broken.
             slowed?.let { why ->
                 item(key = "slowed") {
@@ -373,13 +355,6 @@ fun ShadersScreen(
                     }
                 }
             }
-            // About every shader, so over all the groups, and seen at once when Settings' search opens the tab.
-            if (!looking && Shaders.supported) animatedItem(key = "touch") {
-                Column(Modifier.padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
-                    ShaderSwitch(Keys.SHADER_TOUCH, 0, actions, "shader-touch", actions::touch, actions::setTouch)
-                    ShaderSwitch(Keys.SHADER_STILL, 1, actions, "shader-still", actions::still, actions::setStill)
-                }
-            }
             if (looking && found.isEmpty()) animatedItem(key = "none-found") {
                 NoMatchNote(noMatchText("shader", query, filters.isNotEmpty())) { query = ""; chips = emptyList() }
             }
@@ -411,7 +386,6 @@ fun ShadersScreen(
                     onDetails = { details = r.name },
                 )
             }
-            if (actions.overAppsOffered && once.isNotEmpty()) animatedItem(key = "over-apps") { OverAppsSwitch(actions, onAskNotifications) }
             animatedItem(key = "hint") {
                 PageHint(
                     "If a shader makes home hard to read, hold two fingers still on it for a second. " +
@@ -463,6 +437,17 @@ fun ShadersScreen(
         PeekHint(peeking != null, Modifier.align(Alignment.TopCenter))
       }
     }
+}
+
+/** Before Android 13: that no shader is drawn, and why. On the Shaders tab, and in place of the settings on Settings → Shaders. */
+@Composable
+internal fun ShadersNeedAndroid(modifier: Modifier = Modifier) {
+    Text(
+        "${Shaders.NEEDS}. This phone has Android ${Build.VERSION.RELEASE}, so no shader is drawn.",
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.error,
+        modifier = modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
+    )
 }
 
 /**
@@ -535,7 +520,7 @@ private fun ShaderChoice(
     ) { Text(row.title) }
 }
 
-/** Uninstall all, behind More options, at the end of the page's bar. There only while it would do something. */
+/** Uninstall all, behind More options, in the page's bar, before the gear. There only while it would do something. */
 @Composable
 private fun ShadersMenu(onUninstallAll: () -> Unit) {
     var open by remember { mutableStateOf(false) }
@@ -555,99 +540,6 @@ private fun ShadersMenu(onUninstallAll: () -> Unit) {
             }
         }
     }
-}
-
-/**
- * A setting about every shader, over the list: React to touch (`screen.shader-touch`) and Battery optimization
- * mode (`screen.shader-still`), the row [index] of the two. A switch, as a setting's row in Settings, built as
- * [OverAppsSwitch]'s. One tap changes it, and home and the live wallpaper follow at once. It needs no access.
- */
-@Composable
-private fun ShaderSwitch(
-    key: ConfigKey.Bool, index: Int, actions: ShaderActions, tag: String, read: () -> Boolean, set: (Boolean) -> Unit,
-) {
-    val title = SettingTitles[key.key] ?: key.key
-    val settings by actions.settings.collectAsStateWithLifecycle()
-    val on = remember(settings) { read() }
-    SegmentedListItem(
-        checked = on,
-        onCheckedChange = set,
-        shapes = segShapes(index, 2),
-        colors = segColors(),
-        supportingContent = {
-            Column {
-                Text(key.help.replaceFirstChar { it.uppercase() })
-                Text(
-                    key.key,
-                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
-                    color = MaterialTheme.colorScheme.outline,
-                    modifier = Modifier.padding(top = 2.dp),
-                )
-            }
-        },
-        trailingContent = { Switch(checked = on, onCheckedChange = null) },
-        modifier = Modifier.saysSwitch().testTag(tag),
-    ) { Text(title) }
-}
-
-/**
- * Play over other apps (`screen.shader-over-apps`), under the one-off shaders: a switch, as a setting's row in
- * Settings. Only a build and an Android that can do it show it ([ShaderActions.overAppsOffered]).
- * - It needs notification access, as no word plays a shader without it, and Android's Display over other apps
- *   access ([NEEDS_ACCESS]). While one is missing, its name stands over a line and a button for each missing
- *   access in the switch's place ([AccessNeeded]), as in Settings. What is stored stays, and nothing plays over apps.
- * - The button for Display over other apps first says what the access is for and asks ([OverlayAccessDialog]),
- *   as `allow overlay` does. Only Allow opens Android's page; Not now leaves everything as it was.
- */
-@Composable
-private fun OverAppsSwitch(actions: ShaderActions, onAskNotifications: () -> Unit) {
-    val key = Keys.SHADER_OVER_APPS
-    val title = SettingTitles[key.key] ?: key.key
-    val shows = groupShows(listOf(key), rememberMissing(remember { NEEDS_ACCESS[key].orEmpty().toSet() }))
-    if (key !in shows.keys) {
-        var asking by remember { mutableStateOf(false) }
-        val ask = { access: Access ->
-            if (access.word == Accesses.OVERLAY) asking = true else onAskNotifications()
-        }
-        Column(Modifier.testTag("shader-over-apps")) {
-            GroupHeader(title)
-            shows.asks.forEachIndexed { i, word ->
-                AccessNeeded(word, ask, Modifier.padding(start = 16.dp, end = 16.dp, top = if (i == 0) 0.dp else 8.dp))
-            }
-        }
-        if (asking) OverlayAccessDialog(
-            onAllow = {
-                asking = false
-                actions.askOverApps()
-            },
-            onDismiss = { asking = false },
-        )
-        return
-    }
-    val settings by actions.settings.collectAsStateWithLifecycle()
-    val on = remember(settings) { actions.overApps() }
-    SegmentedListItem(
-        checked = on,
-        onCheckedChange = { actions.setOverApps(it) },
-        shapes = segShapes(0, 1),
-        colors = segColors(),
-        supportingContent = {
-            Column {
-                Text(key.help.replaceFirstChar { it.uppercase() })
-                Text(
-                    key.key,
-                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
-                    color = MaterialTheme.colorScheme.outline,
-                    modifier = Modifier.padding(top = 2.dp),
-                )
-            }
-        },
-        trailingContent = { Switch(checked = on, onCheckedChange = null) },
-        modifier = Modifier
-            .padding(top = 8.dp)
-            .saysSwitch()
-            .testTag("shader-over-apps"),
-    ) { Text(title) }
 }
 
 /** The ways to add a shader. A choice slides the sheet down, then runs. */

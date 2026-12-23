@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-23 Wed 22:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -63,6 +63,8 @@ import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.feeds.FeedsScreen
 import com.mtwabpin.kolahal.ui.scripts.ScriptsScreen
+import com.mtwabpin.kolahal.ui.settings.PLUGINS_CATEGORY
+import com.mtwabpin.kolahal.ui.settings.SHADERS_CATEGORY
 import com.mtwabpin.kolahal.ui.settings.SettingsOverHome
 import com.mtwabpin.kolahal.ui.settings.ShadersOverHome
 import com.mtwabpin.kolahal.ui.theme.KolahalTheme
@@ -229,7 +231,7 @@ class FeatureTabsTest {
 
     /**
      * The tabs' actions are in the title row, and none is at the bottom: Scripts' Filters, Sort and
-     * Show details, Shaders' eye, and Feeds' Refresh all with Import OPML and Export OPML in its menu.
+     * Show details, Shaders' eye, the gear at the end of both, and Feeds' Refresh all with Import OPML and Export OPML in its menu.
      */
     @Test
     fun theActionsAreInTheTitleRow() {
@@ -237,8 +239,8 @@ class FeatureTabsTest {
         show(Screen.SETTINGS)
         val near = with(compose.density) { 96.dp.toPx() }
         val actions = mapOf(
-            Screen.SCRIPTS to listOf("Filters", "Sort", "Show details"),
-            Screen.SHADERS to listOf("Hold to see the home screen"),
+            Screen.SCRIPTS to listOf("Filters", "Sort", "Show details", "Plugin settings"),
+            Screen.SHADERS to listOf("Hold to see the home screen", "Shader settings"),
             Screen.FEEDS to listOf("Refresh all", "More options"),
         )
         val labels = listOf("Settings", "Plugins", "Shaders", "Feeds")
@@ -260,6 +262,68 @@ class FeatureTabsTest {
         compose.onNodeWithContentDescription("More options").performClick()
         compose.waitForNode(hasText("Export OPML"))
         assertEquals(before + 1, imports())
+    }
+
+    /**
+     * The gear on Plugins and on Shaders opens their page of settings, and Back there returns to the tab.
+     * From Settings' own list, Back on the same page goes to that list.
+     */
+    @Test
+    fun theGearOpensTheSettingsAndBackReturnsToTheTab() {
+        show(Screen.SETTINGS)
+        for ((label, screen, gear) in listOf(
+            Triple("Plugins", Screen.SCRIPTS, "Plugin settings" to PLUGINS_CATEGORY),
+            Triple("Shaders", Screen.SHADERS, "Shader settings" to SHADERS_CATEGORY),
+        )) {
+            val (name, category) = gear
+            // By Android's Back, then by the arrow in the title row.
+            for (arrow in listOf(false, true)) {
+                open(label, screen)
+                compose.waitForNode(hasContentDescription(name) and hasClickAction())
+                compose.onNode(hasContentDescription(name) and hasClickAction()).performClick()
+                compose.waitFor("$name isn't open") { vm.screen.value == Screen.SETTINGS && vm.settingsCategory.value == category }
+                compose.waitFor("the tabs still show") { compose.onAllNodes(hasTestTag("feature-tabs")).fetchSemanticsNodes().isEmpty() }
+                if (arrow) compose.onNodeWithContentDescription("Back").performClick() else compose.pressBack()
+                compose.waitFor("Back doesn't return to $label") { vm.screen.value == screen }
+                compose.waitForNode(tab and isSelected() and hasText(label))
+            }
+        }
+        open("Settings", Screen.SETTINGS)
+        compose.waitForNode(hasText("Fade, touch, battery optimization"))
+        compose.onNodeWithText("Fade, touch, battery optimization").performClick()
+        compose.waitFor("the page isn't open") { vm.settingsCategory.value == SHADERS_CATEGORY }
+        compose.pressBack()
+        compose.waitFor("Back doesn't go to the list") { vm.settingsCategory.value == null }
+        assertEquals(Screen.SETTINGS, vm.screen.value)
+    }
+
+    /** Plugins' bar has four buttons: on a narrow phone at twice the font size its title is still whole, on one line. */
+    @Test
+    fun thePluginsTitleFitsBesideFourButtons() {
+        addScript()
+        compose.runOnUiThread { vm = vms.terminal(app) }
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 2f)) {
+                KolahalTheme {
+                    Box(Modifier.size(360.dp, 700.dp).consumeWindowInsets(WindowInsets.safeDrawing)) { ScriptsScreen(vm) }
+                }
+            }
+        }
+        compose.waitForNode(hasContentDescription("Show details") and !hasAnyAncestor(hasTestTag("script-card")))
+        compose.onNodeWithContentDescription("Plugin settings").assertExists()
+        val titles = compose.onAllNodes(
+            SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult) and hasText("Plugins") and
+                    !hasAnyAncestor(hasTestTag("feature-tabs")),
+            useUnmergedTree = true,
+        ).fetchSemanticsNodes()
+        assertTrue("no title", titles.isNotEmpty())
+        for (node in titles) {
+            val layouts = mutableListOf<TextLayoutResult>()
+            node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+            val layout = layouts.single()
+            assertEquals(1, layout.lineCount)
+            assertFalse("the title ends in …", layout.isLineEllipsized(0))
+        }
     }
 
     /**

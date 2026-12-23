@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:26]
+// LAST_UPDATED: [2026-12-23 Wed 22:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -508,8 +508,8 @@ class SettingsScreenTest {
     }
 
     /**
-     * Shaders is a tab, not a row of the main page. A search for it, for what it does or for one of its
-     * settings offers a row that switches to the tab.
+     * The main page has a row for the shaders' settings, not for the tab. A search for the tab or for what it
+     * does offers a row that switches to it; a search for a setting finds the setting alone.
      */
     @Test
     fun shadersIsATabTheSearchFinds() {
@@ -520,9 +520,12 @@ class SettingsScreenTest {
         compose.onNodeWithText("Look & feel").assertExists()
         compose.onNodeWithText("Effects over home", substring = true).assertDoesNotExist()
         compose.onNode(hasScrollToKeyAction()).performScrollToIndex(0)
-        for (q in listOf("crt", Keys.SHADER_OVER_APPS.key, "over other apps")) {
+        compose.openSearch("Search settings").performTextReplacement("crt scanlines")
+        compose.onNode(row).assertExists()
+        if (com.mtwabpin.kolahal.shader.Shaders.supported) for (q in listOf(Keys.SHADER_TOUCH.key, "react to touch")) {
             compose.openSearch("Search settings").performTextReplacement(q)
-            compose.onNode(row).assertExists()
+            compose.onNode(hasText(Keys.SHADER_TOUCH.key) and !hasSetTextAction()).assertExists()
+            compose.onNode(row).assertDoesNotExist()
         }
         compose.openSearch("Search settings").performTextReplacement("shaders")
         compose.onNode(row).performClick()

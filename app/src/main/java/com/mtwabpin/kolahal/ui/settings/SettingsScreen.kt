@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:26]
+// LAST_UPDATED: [2026-12-23 Wed 22:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -50,6 +50,7 @@ import com.mtwabpin.kolahal.data.ConfigKey
 import com.mtwabpin.kolahal.data.CustomThemes
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.Lab
+import com.mtwabpin.kolahal.shader.Shaders
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.AccessNeeded
@@ -72,6 +73,7 @@ import com.mtwabpin.kolahal.ui.home.TerminalScreen
 import com.mtwabpin.kolahal.ui.produceIo
 import com.mtwabpin.kolahal.ui.rememberMissing
 import com.mtwabpin.kolahal.ui.rememberNoticeSnackbar
+import com.mtwabpin.kolahal.ui.shaders.ShadersNeedAndroid
 import com.mtwabpin.kolahal.ui.shaders.ShadersScreen
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.widgets.WidgetPanel
@@ -98,9 +100,12 @@ fun SettingsOverHome(vm: TerminalViewModel) {
 fun ShadersOverHome(vm: TerminalViewModel) {
     Box(Modifier.fillMaxSize()) {
         HomeUnder(vm)
-        ShadersScreen(vm.shaderActions, vm.notice, vm::openScreen, vm::closeScreen, vm.peek, vm::peek, vm::askNotificationAccess, vm::openShaderEditor, onTabSwipe = { next -> vm.swipeTab(Screen.SHADERS, next) }, tabs = {
-            FeatureTabs(vm, Screen.SHADERS)
-        })
+        ShadersScreen(
+            vm.shaderActions, vm.notice, vm::openScreen, vm::closeScreen, vm.peek, vm::peek, vm::askNotificationAccess, vm::openShaderEditor,
+            onSettings = { vm.openSettingsCategory(SHADERS_CATEGORY) },
+            onTabSwipe = { next -> vm.swipeTab(Screen.SHADERS, next) },
+            tabs = { FeatureTabs(vm, Screen.SHADERS) },
+        )
     }
 }
 
@@ -151,7 +156,14 @@ fun SettingsScreen(vm: TerminalViewModel) {
     val config = vm.config
     val version = vm.config.version.collectAsStateWithLifecycle()
     // The view model holds the open page, so returning from a manager screen (Feeds, Widgets) reopens it.
-    var openId by vm.settingsCategory
+    val category = vm.settingsCategory
+    val drawnId = remember { arrayOf(category.value) }
+    val asked = category.value
+    // Once another page has taken Settings' place, this one moves out as it was: Back to the tab that opened a
+    // category puts the category before back. (No page at all: Settings drawn on its own, or its window closing.)
+    val shownPage = vm.page.value?.screen
+    if (shownPage == null || shownPage == Screen.SETTINGS) drawnId[0] = asked
+    val openId = drawnId[0]
     var query by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     // The page open now. Each page drawn works out its own from its id (PageStack).
     val now = SettingsPage(openId)
@@ -163,11 +175,14 @@ fun SettingsScreen(vm: TerminalViewModel) {
         )
     }
     // Crash reports open from About, so Back returns to About; a page of Lab's returns to Lab,
-    // and a table to the list of tables.
+    // and a table to the list of tables. A category opened from a tab's gear returns to the tab.
     // It asks which page is open when it runs: a second Back can come before this is composed again.
     val closePage = {
-        val at = SettingsPage(openId)
-        openId = if (at.crash) ABOUT_PAGE else if (at.table != null) TABLES_PAGE else if (at.inLab) LAB_CATEGORY else null
+        val at = SettingsPage(category.value)
+        if (at.open != null && vm.categoryClosesToPage()) vm.closeScreen()
+        else {
+            category.value = if (at.crash) ABOUT_PAGE else if (at.table != null) TABLES_PAGE else if (at.inLab) LAB_CATEGORY else null
+        }
     }
     // For Look & feel → Your themes.
     val customThemes by CustomThemes.themes.collectAsStateWithLifecycle()
@@ -176,14 +191,12 @@ fun SettingsScreen(vm: TerminalViewModel) {
     val inUse = themeInUse
     // Some settings only apply when another setting is on (for example, the key bar's rows need the
     // key bar). They show only once that setting is on.
+    // Not every build, Android and phone can play a shader over other apps: one that can't has no setting for it.
+    val overApps = remember { vm.shaderActions.overAppsOffered }
     val applicable by remember {
         derivedStateOf {
-            version.value; Keys.ALL.filterTo(HashSet()) {
-            applies(
-                it,
-                config
-            )
-        }
+            version.value
+            Keys.ALL.filterTo(HashSet()) { applies(it, config) && (it != Keys.SHADER_OVER_APPS || overApps) }
         }
     }
     // Read it here, not in the list's content below. Reading a derived value while the list measures
@@ -270,7 +283,7 @@ fun SettingsScreen(vm: TerminalViewModel) {
             val labPage = now.open?.id == LAB_CATEGORY
             LaunchedEffect(labOn, labPage, now.inLab) {
                 if ((labPage || now.inLab) && !labOn) {
-                    openId = null
+                    category.value = null
                     hint("Lab is off")
                 }
             }
@@ -388,6 +401,8 @@ fun SettingsScreen(vm: TerminalViewModel) {
                     }
                     if (open != null) {
                         if (open.id == LAB_CATEGORY) labIntro()
+                        // In place of the settings, which nothing would follow.
+                        if (open.id == SHADERS_CATEGORY && !Shaders.supported) item(key = "needs") { ShadersNeedAndroid(Modifier.padding(top = 8.dp)) }
                         if (manage.isNotEmpty()) {
                             item(key = "manage:${open.id}") {
                                 PeekFade(peek, Modifier.animateItem()) {
@@ -470,9 +485,9 @@ fun SettingsScreen(vm: TerminalViewModel) {
                             when (feature) {
                                 // Make a picture is in a scene's details, on the Shaders tab.
                                 Lab.Feature.PICTURE -> vm.switchTab(Screen.SHADERS)
-                                Lab.Feature.HAPTICS -> { openId = HAPTICS_PAGE }
-                                Lab.Feature.FOLDERS -> { openId = FOLDERS_PAGE }
-                                Lab.Feature.TABLES -> { openId = TABLES_PAGE }
+                                Lab.Feature.HAPTICS -> { category.value = HAPTICS_PAGE }
+                                Lab.Feature.FOLDERS -> { category.value = FOLDERS_PAGE }
+                                Lab.Feature.TABLES -> { category.value = TABLES_PAGE }
                                 Lab.Feature.QUICK_MENU -> Unit
                             }
                         }
@@ -531,7 +546,7 @@ fun SettingsScreen(vm: TerminalViewModel) {
                             canBeHome = canBeHome,
                             onRefreshIsHome = { vm.refreshIsHome() },
                             onTour = { vm.openScreen(Screen.ONBOARDING) },
-                            onCrashReports = { openId = CRASHES_PAGE },
+                            onCrashReports = { category.value = CRASHES_PAGE },
                             say = say,
                             labOn = { Lab.on(config) },
                             onLabOn = { config.set(Keys.LAB_ON, "on") },
@@ -551,7 +566,7 @@ fun SettingsScreen(vm: TerminalViewModel) {
                     }
 
                     if (page.tables) {
-                        if (labOn) tablesPage(databaseList) { openId = Tables.pageId(it) }
+                        if (labOn) tablesPage(databaseList) { category.value = Tables.pageId(it) }
                         return@GuiListPage
                     }
 
@@ -616,7 +631,7 @@ fun SettingsScreen(vm: TerminalViewModel) {
                         ActionGroup(shownCategories(labOn)
                             .flatMap { c ->
                                 listOf(Action(c.icon, c.title, c.subtitle, chevron = true) {
-                                    openId = c.id
+                                    category.value = c.id
                                 }) + SCREEN_ROWS.filter { it.after == c.id }
                                     .map { it.action(vm::openScreen) }
                             })
@@ -637,13 +652,13 @@ fun SettingsScreen(vm: TerminalViewModel) {
                                     backup.title,
                                     backup.subtitle,
                                     chevron = true
-                                ) { openId = BACKUP_CATEGORY },
+                                ) { category.value = BACKUP_CATEGORY },
                                 Action(
                                     R.drawable.ic_info,
                                     "About",
                                     "Guide, tour, crash reports, version",
                                     chevron = true
-                                ) { openId = ABOUT_PAGE },
+                                ) { category.value = ABOUT_PAGE },
                             )
                         )
                     }

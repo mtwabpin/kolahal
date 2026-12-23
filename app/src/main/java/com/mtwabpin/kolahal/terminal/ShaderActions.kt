@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:02]
+// LAST_UPDATED: [2026-12-23 Wed 22:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -204,30 +204,11 @@ class ShaderActions(
     /** Whether Kolahal may see notifications. */
     fun seesNotifications(): Boolean = NotificationActions.isEnabled(context)
 
-    /** Whether a touch reaches shaders (`screen.shader-touch`). */
-    fun touch(): Boolean = config[Keys.SHADER_TOUCH]
-
-    fun setTouch(on: Boolean) = host.io { config.set(Keys.SHADER_TOUCH, if (on) "on" else "off") }
-
     /** Whether moving shaders are drawn as one frame (`screen.shader-still`). */
     fun still(): Boolean = config[Keys.SHADER_STILL]
 
-    fun setStill(on: Boolean) = host.io { config.set(Keys.SHADER_STILL, if (on) "on" else "off") }
-
     /** Whether this build, this Android and this phone can play a one-off shader over other apps ([ShaderOverApps.offered]). */
     val overAppsOffered: Boolean get() = ShaderOverApps.offered(context)
-
-    /** Whether a word's one-off shader plays over the app in front (`screen.shader-over-apps`). */
-    fun overApps(): Boolean = config[Keys.SHADER_OVER_APPS]
-
-    fun setOverApps(on: Boolean) = host.io { config.set(Keys.SHADER_OVER_APPS, if (on) "on" else "off") }
-
-    /** Opens Android's page where Display over other apps is given, as `allow overlay` does. */
-    fun askOverApps() {
-        if (runCatching { context.startActivity(ShaderOverApps.accessIntent(context)) }.isFailure) {
-            host.notice("Can't open display over other apps", error = true)
-        }
-    }
 
     /**
      * The values there are to follow, for the Follow menu: Kolahal's, and those of the scripts that are on. The rows

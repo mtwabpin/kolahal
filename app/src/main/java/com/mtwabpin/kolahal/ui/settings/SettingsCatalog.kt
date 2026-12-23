@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:05]
+// LAST_UPDATED: [2026-12-23 Wed 22:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -12,6 +12,7 @@ import com.mtwabpin.kolahal.data.HomeStyles
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.SearchWords
 import com.mtwabpin.kolahal.data.SettingTitles
+import com.mtwabpin.kolahal.shader.Shaders
 import com.mtwabpin.kolahal.terminal.LineSwipes
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.ScreenSaver
@@ -31,6 +32,8 @@ internal val PEEK_SLIDERS: Map<String, Boolean> = mapOf(
     // The phone's wallpaper behind the log, and behind the widgets page (that page shows instead of the log).
     Keys.LOG_WALLPAPER.key to false,
     Keys.WIDGETS_WALLPAPER.key to false,
+    // How far down a shader's picture goes shows only behind the log.
+    Keys.SHADER_FADE.key to false,
     Keys.KEYBAR_HEIGHT.key to true,
     Keys.PROMPT_HEIGHT_TYPING.key to true,
     // The space shows with the keyboard closed: the keyboard covers it.
@@ -82,6 +85,11 @@ private val SHOWN_WHEN: Map<ConfigKey<*>, (Config) -> Boolean> = run {
         // The tty style has no gap between a list's items, and no taller lines (HomeStyles.GUI_ONLY).
         Keys.LOG_ITEM_SPACING to { c: Config -> HomeStyles.applies(Keys.LOG_ITEM_SPACING, HomeStyles.ttyNow(c)) },
         Keys.LOG_TALLER_TAPS to { c: Config -> HomeStyles.applies(Keys.LOG_TALLER_TAPS, HomeStyles.ttyNow(c)) },
+        // No shader is drawn before Android 13: the Shaders page says so instead ([SHADERS_CATEGORY]).
+        Keys.SHADER_FADE to { _: Config -> Shaders.supported },
+        Keys.SHADER_TOUCH to { _: Config -> Shaders.supported },
+        Keys.SHADER_STILL to { _: Config -> Shaders.supported },
+        Keys.SHADER_OVER_APPS to { _: Config -> Shaders.supported },
         // Lab's switch shows on its page, which is there only while Lab is on ([Lab.shows]).
         Keys.LAB_ON to on(Keys.LAB_ON),
         Keys.LAB_QUICK_MENU to on(Keys.LAB_ON),
@@ -142,7 +150,7 @@ internal val NEEDS_ACCESS: Map<ConfigKey<*>, List<String>> = buildMap {
     put(Keys.USAGE_SCREEN_TIME_LIMIT, listOf(Accesses.USAGE))
     put(Keys.USAGE_UNLOCK_LIMIT, listOf(Accesses.USAGE))
     // No word plays a one-off shader without notification access, and none plays over an app without
-    // Display over other apps. The Shaders tab shows its switch. A build without it (BuildConfig.SHADER_OVER_APPS) has neither the setting nor that access.
+    // Display over other apps. A build without it (BuildConfig.SHADER_OVER_APPS) has neither the setting nor that access.
     if (BuildConfig.SHADER_OVER_APPS) put(Keys.SHADER_OVER_APPS, listOf(Accesses.READ_NOTIFICATIONS, Accesses.OVERLAY))
 }
 
@@ -167,6 +175,7 @@ internal fun groupShows(
 /** Pages with an eye button that shows home while held. The value is the same typing flag as in [PEEK_SLIDERS]. */
 internal val PEEK_PAGES: Map<String, Boolean> = mapOf(
     "look" to false,
+    SHADERS_CATEGORY to false,
     "header" to false,
     "selector" to false,
     "log" to false,
@@ -212,6 +221,19 @@ private val CATEGORIES = listOf(
             ),
             "Screen" to listOf(Keys.SCREEN_HIDE_BARS),
             "Screensaver" to listOf(Keys.SCREEN_SAVER, Keys.SCREEN_SAVER_AFTER),
+        ),
+    ),
+    // What is for every shader. The shaders themselves are on the Shaders tab, whose gear opens this page.
+    Category(
+        SHADERS_CATEGORY, "Shaders", "Fade, touch, battery optimization", R.drawable.ic_shader,
+        listOf(
+            null to listOf(
+                Keys.SHADER_FADE,
+                Keys.SHADER_TOUCH,
+                Keys.SHADER_STILL,
+            ),
+            // Its title stands over what the setting needs, while an access is missing ([NEEDS_ACCESS]).
+            "Over other apps" to listOfNotNull(Keys.SHADER_OVER_APPS.takeIf { BuildConfig.SHADER_OVER_APPS }),
         ),
     ),
     Category(
@@ -372,6 +394,11 @@ private val CATEGORIES = listOf(
         R.drawable.ic_terminal,
         listOf(null to emptyList())
     ),
+    // The gear on the Plugins tab opens it.
+    Category(
+        PLUGINS_CATEGORY, "Plugins", "Automatic updates", R.drawable.ic_extension,
+        listOf(null to listOf(Keys.PLUGINS_AUTO_UPDATE)),
+    ),
     Category(
         "gestures", "Gestures", "Double-tap and swipes", R.drawable.ic_touch,
         listOf(
@@ -408,7 +435,7 @@ internal class ScreenRow(
         SearchWords.allIn(SearchWords.of(q), listOf(title, subtitle, words))
 }
 
-/** The screens Settings search finds besides the settings. The Shaders row is found by the names of its settings too. */
+/** The screens Settings search finds besides the settings. The Shaders row is the tab: its settings are found on their page. */
 internal val SCREEN_ROWS = listOf(
     ScreenRow(
         "Shaders",
@@ -416,7 +443,7 @@ internal val SCREEN_ROWS = listOf(
         R.drawable.ic_shader,
         Screen.SHADERS,
         after = null,
-        words = "${Keys.SCREEN_SHADER.key} ${Keys.SHADER_TOUCH.key} ${Keys.SHADER_STILL.key} ${Keys.SHADER_OVER_APPS.key} shader effect crt rain paper scanlines glow agsl glsl one-off play over other apps react to touch battery optimization mode still",
+        words = "${Keys.SCREEN_SHADER.key} shader effect crt rain paper scanlines glow agsl glsl one-off",
     ),
 ) + headerModuleRows()
 
@@ -460,17 +487,11 @@ private val BACKUP = Category(
 /** The feeds category. It shows in the Feeds tab ([categorySettings]), not in the Settings list. */
 internal const val FEEDS_CATEGORY = "feeds"
 
-/** The plugins category. It shows in the Plugins tab, under the plugins ([categorySettings]), not in the Settings list. */
+/** The Plugins page. The gear on the Plugins tab opens it too. */
 internal const val PLUGINS_CATEGORY = "plugins"
 
-private val PLUGINS = Category(
-    PLUGINS_CATEGORY,
-    "Plugins",
-    "Automatic updates",
-    R.drawable.ic_code,
-    // Under the plugins, its group title is the only header, as "Settings" is in the Feeds tab.
-    listOf("Settings" to listOf(Keys.PLUGINS_AUTO_UPDATE)),
-)
+/** The Shaders page. The gear on the Shaders tab opens it too. */
+internal const val SHADERS_CATEGORY = "shaders"
 
 /** The Assistant's page: its rows are drawn by ui/assistant (assistantSettings), these keys are what search finds. */
 const val ASSISTANT_CATEGORY = "assistant"
@@ -507,14 +528,14 @@ private val LAB = Category(
  * Every settings page. Each setting is on one, except the [Keys.CONFIG_ONLY] ones: a test checks this.
  * A build without the Assistant (BuildConfig.ASSISTANT) has no page for it.
  */
-internal fun allCategories() = CATEGORIES + (if (BuildConfig.ASSISTANT) listOf(assistantCategory()) else emptyList()) + PLUGINS + BACKUP + LAB
+internal fun allCategories() = CATEGORIES + (if (BuildConfig.ASSISTANT) listOf(assistantCategory()) else emptyList()) + BACKUP + LAB
 
 /**
- * The pages the main list of Settings has a row for, in order: every page but Feeds and Plugins (in their tabs)
+ * The pages the main list of Settings has a row for, in order: every page but Feeds (in its tab)
  * and Backup (under the list), and Lab only while it is on ([labOn]), last.
  */
 internal fun shownCategories(labOn: Boolean): List<Category> =
-    allCategories().filter { it.id != FEEDS_CATEGORY && it.id != PLUGINS_CATEGORY && it.id != BACKUP_CATEGORY && (it.id != LAB_CATEGORY || labOn) }
+    allCategories().filter { it.id != FEEDS_CATEGORY && it.id != BACKUP_CATEGORY && (it.id != LAB_CATEGORY || labOn) }
 
 /**
  * Whether Settings search for [q] finds [key]: each word of [q], in any order, is in the setting's

@@ -1,7 +1,8 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-23 Wed 22:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
+import com.mtwabpin.kolahal.BuildConfig
 import com.mtwabpin.kolahal.data.ConfigKey
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.SettingTitles
@@ -125,7 +126,7 @@ class SettingsCatalogTest {
         assertTrue(SCREEN_ROWS.none { "Apps page" in it.title })
     }
 
-    /** Shaders is a tab, with no row on the main page; the search finds it by what it does and by its settings. */
+    /** The Shaders tab has no [ScreenRow] on the main page; the search finds it by what it does. */
     @Test
     fun shadersIsATabTheSearchFinds() {
         val row = SCREEN_ROWS.single { it.screen == Screen.SHADERS }
@@ -133,29 +134,45 @@ class SettingsCatalogTest {
         assertTrue(Screen.SHADERS in FEATURE_TABS)
         assertNull(row.after)
         for (q in listOf(
-            "shaders", "shader", "CRT", "effect", "paper effect", "screen.shader", "screen.shader-over-apps", "over other apps",
-            "screen.shader-touch", "react to touch", "shader touch",
-            "screen.shader-still", "battery optimization mode", "still shaders", "shader battery",
+            "shaders", "shader", "CRT", "effect", "paper effect", "screen.shader",
         )) {
             assertTrue(q, row.matches(q))
         }
         assertFalse(row.matches("weather"))
-        // The screen sets them, so no page has them.
+        // The tab sets the shader, so no page has it.
         assertTrue(Keys.SCREEN_SHADER in Keys.CONFIG_ONLY)
-        assertTrue(Keys.SHADER_TOUCH in Keys.CONFIG_ONLY)
-        assertEquals("React to touch", SettingTitles[Keys.SHADER_TOUCH.key])
-        assertTrue(Keys.SHADER_STILL in Keys.CONFIG_ONLY)
-        assertEquals("Battery optimization mode", SettingTitles[Keys.SHADER_STILL.key])
+        // The settings have their own page, so the tab isn't found by them too.
+        for (q in listOf("react to touch", "battery optimization mode", "over other apps", "screen.shader-fade")) assertFalse(q, row.matches(q))
     }
 
-    /** Automatic plugin updates: on by default, in the Plugins tab (not a row of the main list), and search finds them. */
+    /** What is for every shader is on a page of its own, in this order, and the search finds each by its key, its title and other words. */
     @Test
-    fun pluginUpdatesAreInThePluginsTab() {
+    fun theShaderSettingsHaveAPage() {
+        val page = shownCategories(labOn = false).single { it.id == SHADERS_CATEGORY }
+        assertEquals("Shaders", page.title)
+        val overApps = listOf(Keys.SHADER_OVER_APPS).filter { BuildConfig.SHADER_OVER_APPS }
+        assertEquals(listOf(Keys.SHADER_FADE, Keys.SHADER_TOUCH, Keys.SHADER_STILL) + overApps, page.keys)
+        assertEquals("Fade toward the newest lines", SettingTitles[Keys.SHADER_FADE.key])
+        assertEquals("React to touch", SettingTitles[Keys.SHADER_TOUCH.key])
+        assertEquals("Battery optimization mode", SettingTitles[Keys.SHADER_STILL.key])
+        // While its slider is dragged, home shows through, as the log.
+        assertEquals(false, PEEK_SLIDERS[Keys.SHADER_FADE.key])
+        for ((key, words) in mapOf(
+            Keys.SHADER_FADE to listOf("screen.shader-fade", "fade", "shader fade"),
+            Keys.SHADER_TOUCH to listOf("screen.shader-touch", "react to touch", "shader touch"),
+            Keys.SHADER_STILL to listOf("screen.shader-still", "battery optimization mode", "still shaders", "shader battery"),
+            Keys.SHADER_OVER_APPS to listOf("screen.shader-over-apps", "over other apps", "one-off"),
+        )) for (q in words) assertTrue("$q: ${key.key}", matches(key, q))
+    }
+
+    /** Automatic plugin updates: on by default, on the Plugins page of the main list, and search finds them. */
+    @Test
+    fun pluginUpdatesAreOnThePluginsPage() {
         assertTrue(Keys.PLUGINS_AUTO_UPDATE.default)
         assertTrue(Keys.PLUGINS_AUTO_UPDATE in Keys.ALL)
         assertEquals("plugins.auto-update", Keys.PLUGINS_AUTO_UPDATE.key)
         assertEquals(listOf(Keys.PLUGINS_AUTO_UPDATE), allCategories().single { it.id == PLUGINS_CATEGORY }.keys)
-        assertTrue(shownCategories(labOn = true).none { it.id == PLUGINS_CATEGORY })
+        assertTrue(shownCategories(labOn = false).any { it.id == PLUGINS_CATEGORY })
         assertEquals("Update plugins and shaders automatically", SettingTitles[Keys.PLUGINS_AUTO_UPDATE.key])
         assertTrue(matches(Keys.PLUGINS_AUTO_UPDATE, "update plugins"))
         assertTrue(matches(Keys.PLUGINS_AUTO_UPDATE, "automatic"))

@@ -25,11 +25,16 @@ at the top of the list keep the shaders that work well in a
 [dark theme, a light one or over a wallpaper](#what-it-works-well-over), are still or animated, use tilt, can be adjusted, are one-off or are yours.
 Yours, the installed ones and the one-offs are in alphabetical order. **Show all** clears the search and the chips.
 
-**React to touch**, under the chips, is on at first: ripples start where you tap, and lights gather near your finger.
+What is for every shader is in **Settings → Shaders**; the gear at the top of the **Shaders** tab opens it too.
+
+**Fade toward the newest lines** says how much a shader's picture gives way low on the screen, where the newest lines are.
+At 0 it goes down to the bottom. `config set screen.shader-fade 0` does the same.
+
+**React to touch** is on at first: ripples start where you tap, and lights gather near your finger.
 Turn it off and no shader changes with a touch, on home, the screens or the
 [live wallpaper](#as-a-live-wallpaper). `config set screen.shader-touch off` does the same.
 
-**Battery optimization mode**, under it, is off at first. With it on, shaders don't animate: see
+**Battery optimization mode** is off at first. With it on, shaders don't animate: see
 [Battery optimization mode](#battery-optimization-mode).
 
 Each row shows what the shader looks like and what it is: in use, yours or from a
@@ -234,7 +239,7 @@ same.
 
 A one-off can play over the app you are in, so you see it without going home. It is off until you turn it on:
 
-1. On the **Shaders** tab, under the one-off shaders, **Play over other apps** says what it needs first:
+1. In **Settings → Shaders**, under **Over other apps**, it says what this needs first:
    "Needs display over other apps", and "Needs notification access" while Kolahal can't see your notifications.
    Tap **Allow display over other apps**. Kolahal says what it will draw and when: tap **Allow**, and Android's
    **Display over other apps** page opens: turn Kolahal on there. `allow overlay` does the same.
@@ -298,8 +303,8 @@ it [at the same times](#tilt-and-power).
 
 ### Battery optimization mode
 
-A moving shader is drawn many times a second, which uses battery. Turn on **Battery optimization mode** on the **Shaders**
-tab (`config set screen.shader-still on`), and it is drawn once, as a still picture. This works on home, the full-screen
+A moving shader is drawn many times a second, which uses battery. Turn on **Battery optimization mode** in
+**Settings → Shaders** (`config set screen.shader-still on`), and it is drawn once, as a still picture. This works on home, the full-screen
 screens, behind the widgets pages and as the [live wallpaper](#as-a-live-wallpaper).
 
 - It stays the same picture when you unlock the phone, turn the screen on or close an app.
@@ -661,7 +666,7 @@ of another name stays 0. `shader check` lists both.
 `half` and `float` are both fine for the numbers; `half2` and `float2` as well. The types have to match:
 a `time` declared as `float2` is an error, and so is one declared as an array.
 
-A person can turn touch off with **React to touch** on the **Shaders** tab (`screen.shader-touch`). Then no shader
+A person can turn touch off with **React to touch** in **Settings → Shaders** (`screen.shader-touch`). Then no shader
 gets a touch, on home, the screens or the live wallpaper: `touch` stays `-1, -1`, `touchAge` 1000 and `pressed` 0, as
 before the first touch, and a touch doesn't draw a shader again. A shader whose only clock is `touchAge`, with
 `@settles`, stands still. So draw something worth seeing before the first touch too.

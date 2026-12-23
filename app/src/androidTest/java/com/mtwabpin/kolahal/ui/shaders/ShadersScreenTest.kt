@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:29]
+// LAST_UPDATED: [2026-12-23 Wed 22:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -25,6 +25,7 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToKeyAction
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasTestTag
@@ -40,6 +41,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextClearance
@@ -63,6 +65,7 @@ import com.mtwabpin.kolahal.SharedShaderLists
 import com.mtwabpin.kolahal.TestViewModels
 import com.mtwabpin.kolahal.commands.Accesses
 import com.mtwabpin.kolahal.data.Config
+import com.mtwabpin.kolahal.data.ConfigKey
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.openSearch
 import com.mtwabpin.kolahal.script.ScriptCatalog
@@ -80,6 +83,9 @@ import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.SHEET_FOOT_TAG
 import com.mtwabpin.kolahal.ui.editor.ShaderEditor
+import com.mtwabpin.kolahal.ui.home.WindowQuestions
+import com.mtwabpin.kolahal.ui.settings.SHADERS_CATEGORY
+import com.mtwabpin.kolahal.ui.settings.SettingsOverHome
 import com.mtwabpin.kolahal.ui.theme.KolahalTheme
 import com.mtwabpin.kolahal.ui.tty.ActiveShaders
 import com.mtwabpin.kolahal.ui.tty.LocalShaderSources
@@ -447,7 +453,7 @@ class ShadersScreenTest {
             compose.openSearch("Search shaders", "shader-search").performTextInput("hearts")
             compose.waitForNode(hasTestTag("shader hearts"))
             openSheet("hearts")
-            // On the sheet: the page under it asks for the same access, where Play over other apps needs it.
+            // On the sheet, not on the page under it.
             val onSheet = androidx.compose.ui.test.hasAnyAncestor(hasTestTag("shader-pager"))
             compose.onNode(hasTestTag("needs-access ${Accesses.READ_NOTIFICATIONS}") and onSheet).performScrollTo()
             compose.onNode(hasText("Needs notification access") and onSheet).assertExists()
@@ -471,65 +477,71 @@ class ShadersScreenTest {
         }
     }
 
-    private fun touchSwitch() = hasTestTag("shader-touch") and isToggleable()
+    /** Settings → Shaders, with the questions its window asks (com.mtwabpin.kolahal.ui.PagesActivity). */
+    private fun showSettings(): TerminalViewModel {
+        val vm = vms.terminal(app)
+        compose.runOnUiThread { vm.settingsCategory.value = SHADERS_CATEGORY }
+        compose.setContent {
+            KolahalTheme {
+                SettingsOverHome(vm)
+                WindowQuestions(vm, overHome = false)
+            }
+        }
+        compose.waitForNode(hasScrollToKeyAction())
+        return vm
+    }
+
+    /** The switch of [key] on Settings → Shaders. */
+    private fun switch(key: ConfigKey.Bool) = hasText(key.key) and isToggleable()
 
     /**
-     * React to touch is over the list, before the groups: on at first, and one tap turns it off and on. It says what it
-     * does and its setting's name. While the search narrows the list it goes.
+     * Settings → Shaders has what is for every shader: how far down it fades, React to touch, on at first, and Battery
+     * optimization mode, off at first. A change is kept.
      */
     @Test
-    fun reactToTouchIsASwitchOverTheList() {
+    fun theSettingsPageHasTheShadersSettings() {
         needsAndroid13()
-        show()
-        val touch = compose.onNode(touchSwitch())
-        touch.assertIsDisplayed().assertIsOn()
-        compose.onNode(hasTestTag("shader-touch") and hasText("React to touch")).assertExists()
-        compose.onNode(hasTestTag("shader-touch") and hasText(Keys.SHADER_TOUCH.key)).assertExists()
-        compose.onNode(hasTestTag("shader-touch") and hasText("a touch changes nothing in a shader", substring = true)).assertExists()
-        // Over the first row, and not in the one-off group.
-        val top = { tag: String -> compose.onNodeWithTag(tag).fetchSemanticsNode().positionInRoot.y }
-        assertTrue(top("shader-touch") < top("shader aura"))
-        touch.performClick()
-        compose.waitFor("the setting isn't off") { !config[Keys.SHADER_TOUCH] }
-        compose.onNode(touchSwitch()).assertIsOff().performClick()
-        compose.waitFor("the setting isn't on") { config[Keys.SHADER_TOUCH] }
-        compose.onNode(touchSwitch()).assertIsOn()
-        // `config set` changes it too, and the switch follows.
-        config.set(Keys.SHADER_TOUCH, "off")
-        compose.waitFor("the switch doesn't follow") {
-            compose.onAllNodes(touchSwitch()).fetchSemanticsNodes().singleOrNull()
-                ?.config?.getOrNull(SemanticsProperties.ToggleableState) == androidx.compose.ui.state.ToggleableState.Off
+        showSettings()
+        val list = compose.onNode(hasScrollToKeyAction())
+        list.performScrollToKey(Keys.SHADER_FADE.key)
+        compose.onNodeWithText("Fade toward the newest lines").assertExists()
+        compose.onNodeWithTag("slider ${Keys.SHADER_FADE.key}").performSemanticsAction(SemanticsActions.SetProgress) { it(40f) }
+        compose.waitFor("the fade isn't kept") { config[Keys.SHADER_FADE] == 40 }
+        for ((key, on) in listOf(Keys.SHADER_TOUCH to true, Keys.SHADER_STILL to false)) {
+            list.performScrollToKey(key.key)
+            assertEquals(key.key, on, config[key])
+            compose.onNode(switch(key)).performSemanticsAction(SemanticsActions.OnClick)
+            compose.waitFor("${key.key} didn't change") { config[key] == !on }
+            if (on) compose.onNode(switch(key)).assertIsOff() else compose.onNode(switch(key)).assertIsOn()
         }
-        compose.openSearch("Search shaders", "shader-search").performTextInput("rain")
-        compose.waitFor("it shows while the search narrows the list") { compose.onAllNodes(touchSwitch()).fetchSemanticsNodes().isEmpty() }
     }
 
-    /** Battery optimization mode is under React to touch, off at first, and one tap turns it on and off. */
+    /** The tab is the list alone: no switch on it, and the gear is there, also with none installed. */
     @Test
-    fun keepShadersStillIsASwitchOverTheList() {
-        needsAndroid13()
+    fun theTabHasNoSettings() {
         show()
-        val still = compose.onNode(hasTestTag("shader-still") and isToggleable())
-        still.assertIsDisplayed().assertIsOff()
-        compose.onNode(hasTestTag("shader-still") and hasText("Battery optimization mode")).assertExists()
-        compose.onNode(hasTestTag("shader-still") and hasText(Keys.SHADER_STILL.key)).assertExists()
-        still.performClick()
-        compose.waitFor("the setting isn't on") { config[Keys.SHADER_STILL] }
-        still.assertIsOn().performClick()
-        compose.waitFor("the setting isn't off") { !config[Keys.SHADER_STILL] }
-        still.assertIsOff()
+        compose.onNodeWithContentDescription("Shader settings").assertExists()
+        compose.onAllNodes(isToggleable() and hasText("screen.shader", substring = true)).assertCountEquals(0)
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("If a shader makes home hard to read", substring = true))
+        compose.onAllNodes(isToggleable() and hasText("screen.shader", substring = true)).assertCountEquals(0)
+        compose.onNodeWithText("Play over other apps").assertDoesNotExist()
     }
 
-    private fun overApps() = hasTestTag("shader-over-apps")
+    private fun overApps() = switch(Keys.SHADER_OVER_APPS)
 
-    /** Scrolls the list to Play over other apps, under the one-off shaders. */
-    private fun showOverApps() {
-        show()
-        compose.onNode(hasScrollToNodeAction()).performScrollToNode(overApps())
+    /** Scrolls Settings → Shaders to Play over other apps, or to what it needs in its place. */
+    private fun showOverApps(): TerminalViewModel {
+        val vm = showSettings()
+        compose.onNode(hasScrollToKeyAction()).performScrollToKey("h:$SHADERS_CATEGORY:Over other apps")
+        return vm
     }
+
+    /** Scrolls to the line and button for the access [word]. */
+    private fun scrollToAccess(word: String) =
+        compose.onNode(hasScrollToKeyAction()).performScrollToKey("access:$SHADERS_CATEGORY:Over other apps:$word")
 
     /**
-     * Play over other apps needs Display over other apps. Without it there is no switch: its name stands over one
+     * Play over other apps needs Display over other apps. Without it there is no switch: its group's title stands over one
      * line and one button that asks for the access, as an option that needs an access has them everywhere.
      */
     @Test
@@ -539,8 +551,9 @@ class ShadersScreenTest {
         access.set(true)
         withOverlayAccess("ignore") {
             showOverApps()
-            compose.onNode(overApps() and isToggleable()).assertDoesNotExist()
-            compose.onNodeWithText("Play over other apps").assertExists()
+            compose.onNode(overApps()).assertDoesNotExist()
+            compose.onNodeWithText("Over other apps").assertExists()
+            scrollToAccess(Accesses.OVERLAY)
             compose.onNodeWithTag("needs-access ${Accesses.OVERLAY}").assertExists()
             compose.onNodeWithText("Needs display over other apps").assertExists()
             compose.onNode(hasText("Allow display over other apps") and hasClickAction()).assertExists()
@@ -557,7 +570,8 @@ class ShadersScreenTest {
         access.set(false)
         withOverlayAccess("ignore") {
             showOverApps()
-            compose.onNode(overApps() and isToggleable()).assertDoesNotExist()
+            compose.onNode(overApps()).assertDoesNotExist()
+            scrollToAccess(Accesses.OVERLAY)
             val asked = compose.onAllNodes(SemanticsMatcher("needs an access") { it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("needs-access ") == true })
                 .fetchSemanticsNodes().sortedBy { it.positionInRoot.y }.map { it.config[SemanticsProperties.TestTag] }
             assertEquals(listOf("needs-access ${Accesses.READ_NOTIFICATIONS}", "needs-access ${Accesses.OVERLAY}"), asked)
@@ -576,9 +590,10 @@ class ShadersScreenTest {
             showOverApps()
             compose.onNodeWithTag("needs-access ${Accesses.OVERLAY}").assertDoesNotExist()
             compose.onNodeWithTag("needs-access ${Accesses.READ_NOTIFICATIONS}").assertDoesNotExist()
-            compose.onNode(overApps() and isToggleable()).assertIsOff().performClick()
+            compose.onNode(hasScrollToKeyAction()).performScrollToKey(Keys.SHADER_OVER_APPS.key)
+            compose.onNode(overApps()).assertIsOff().performClick()
             compose.waitFor("the setting isn't on") { config[Keys.SHADER_OVER_APPS] }
-            compose.onNode(overApps() and isToggleable()).assertIsOn().performClick()
+            compose.onNode(overApps()).assertIsOn().performClick()
             compose.waitFor("the setting isn't off") { !config[Keys.SHADER_OVER_APPS] }
         }
     }
@@ -593,8 +608,10 @@ class ShadersScreenTest {
         assumeTrue("this build plays nothing over other apps", BuildConfig.SHADER_OVER_APPS)
         access.set(true)
         withOverlayAccess("ignore") {
-            showOverApps()
-            compose.onNode(hasText("Allow display over other apps") and hasClickAction()).performClick()
+            val vm = showOverApps()
+            scrollToAccess(Accesses.OVERLAY)
+            compose.onNode(hasText("Allow display over other apps") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
+            compose.waitFor("nothing asked") { vm.overlayAccessAsk.value }
             compose.waitForNode(hasTestTag("overlay-access-dialog"))
             compose.onNodeWithText("Let Kolahal display over other apps?").assertExists()
             compose.onNodeWithText("10 at most", substring = true).assertExists()
@@ -973,6 +990,7 @@ class ShadersScreenTest {
         compose.setContent { ShadersScreen(vm.shaderActions, vm.notice, vm::openScreen, vm::closeScreen) }
         compose.waitForText("No shaders installed")
         compose.onNode(listUp).assertDoesNotExist()
+        compose.onNodeWithContentDescription("Shader settings").assertExists()
         compose.onNodeWithTag("get-more").performClick()
         compose.waitUntil(5_000) { vm.screen.value == Screen.GET_SHADERS }
     }

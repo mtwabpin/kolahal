@@ -673,6 +673,7 @@ Screens, is the reference).
 - *Shaders tab*: `ui/shaders/ShadersScreen.kt` (a shader's sheet in `ui/shaders/ShaderSheet.kt`,
   what a row says in `ui/shaders/ShaderPage.kt`, a shared one's sheet in `ui/shaders/SharedShaderPage.kt`), by the maintainer's
   request of 22 November. The key itself is in `Keys.CONFIG_ONLY`, on no settings page.
+  What is for every shader is on Settings → Shaders (`SHADERS_CATEGORY`), which the tab's gear opens.
 - *Tilt*: `ShaderTilt` (pure, JVM-tested) turns gravity into the lean: compared with a level that follows
   the phone (6 s), smoothed (0.12 s), on the screen's own sides, 1 at 30 degrees, and changed only by more
   than 0.012 and at most 30 times a second, so it rests on a table. `LiveTilt` has the one sensor listener

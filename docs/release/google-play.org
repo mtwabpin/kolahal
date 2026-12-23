@@ -44,7 +44,7 @@ window that plays a one-off shader over the app in front. Google's review approv
 build with it and with the live wallpaper, on the day it was sent (25 November 2026). No rule of Play's forbids it and it has no
 declaration form; Play's permission rules ask that the feature be in the store listing (it is, under A
 SCENE BEHIND IT), that the access be asked for in context after an explanation, and that the app work
-without it. So the setting is off until the user turns it on, on the Shaders tab; before Android's page
+without it. So the setting is off until the user turns it on, in Settings → Shaders; before Android's page
 opens, =OverlayAccessDialog= says what is drawn, when and for how long, that touches go through and that
 nothing of the app in front is read, and only *Allow* opens the page (=allow overlay= does the same).
 Without the access a one-off plays over home, as before. The window takes no touch or focus and is no
@@ -58,8 +58,8 @@ becomes ="false"=, and =app/src/play/AndroidManifest.xml= gets back
 place that reads the switch then hides the setting, =allow overlay= and the window, and R8 drops the
 window's code. Take its sentence out of the store listing too.
 
-How a reviewer sees it, for App content → App access if Play asks: on the Shaders tab, under the
-one-off shaders, Play over other apps asks for notification access and Display over other apps; allow
+How a reviewer sees it, for App content → App access if Play asks: in Settings → Shaders, under
+Over other apps, it asks for notification access and Display over other apps; allow
 both (Kolahal explains each first), then turn on Play over other apps. Give =hearts= a word in its
 details (or run =shader words hearts test=), open another app, and send the phone a notification with
 that word: hearts play over the app for a few seconds, and touches go through them.

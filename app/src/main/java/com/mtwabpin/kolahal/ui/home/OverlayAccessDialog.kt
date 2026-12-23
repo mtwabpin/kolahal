@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-25 Wed 16:15]
+// LAST_UPDATED: [2026-12-23 Wed 22:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -20,7 +20,7 @@ import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 
 /**
- * Shown before Android's Display over other apps page opens: by the Shaders tab's Play over other apps, and by
+ * Shown before Android's Display over other apps page opens: by Settings → Shaders' Play over other apps, and by
  * `allow overlay` when the access isn't given. It says what is drawn over the app in front, when, that touches
  * go through, and that nothing of that app is read. In the form of [NotificationAccessDialog]:
  * - It shows inside the app, before the system page.
@@ -78,4 +78,4 @@ internal const val OVERLAY_ACCESS_POINTS =
 /** What is read, and how to turn it off. */
 internal const val OVERLAY_ACCESS_DATA =
     "Notifications are read on this phone to find the words, and sent nowhere. " +
-            "You can turn this off at any time, on the Shaders tab or in Android's settings."
+            "You can turn this off at any time, in Settings → Shaders or in Android's settings."

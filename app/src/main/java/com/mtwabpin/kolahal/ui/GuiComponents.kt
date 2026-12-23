@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:32]
+// LAST_UPDATED: [2026-12-23 Wed 22:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -189,6 +189,14 @@ internal fun shrinkToFit(style: TextStyle = LocalTextStyle.current, smallest: Te
         maxFontSize = style.fontSize,
         stepSize = 1.sp,
     )
+
+/**
+ * A tab page's title, on one line beside its actions. At a large font size a full bar (Plugins has four buttons)
+ * leaves less than the word needs on a narrow phone: the word shrinks ([shrinkToFit]).
+ */
+@Composable
+internal fun TabTitle(text: String) =
+    Text(text, maxLines = 1, overflow = TextOverflow.Ellipsis, autoSize = shrinkToFit(smallest = 14.sp))
 
 /**
  * Single-select connected button group (Material 3 Expressive). [label] gives the words shown for a choice; the test tag keeps the choice itself.

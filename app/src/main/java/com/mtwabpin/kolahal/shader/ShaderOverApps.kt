@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:39]
+// LAST_UPDATED: [2026-12-23 Wed 22:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -109,12 +109,12 @@ object ShaderOverApps {
     /**
      * Whether the phone can give Display over other apps at all. Android Go and other low-memory phones
      * ([lowRam], as [ShaderPhone.lowRam] reads it) never do: Android refuses it there, as drawing over apps takes
-     * too much memory. On such a phone nothing offers it: no switch on the Shaders tab, no line in `allow` and the
+     * too much memory. On such a phone nothing offers it: no switch in Settings → Shaders, no line in `allow` and the
      * setup checklist, and `allow overlay` says the phone can't give it.
      */
     fun phoneGives(lowRam: Boolean): Boolean = !lowRam
 
-    /** Whether this build, this Android and this phone can play one over other apps at all: the Shaders tab shows its switch then. */
+    /** Whether this build, this Android and this phone can play one over other apps at all: Settings → Shaders shows its switch then. */
     fun offered(context: Context): Boolean = BuildConfig.SHADER_OVER_APPS && Shaders.supported && phoneGives(ShaderPhone.lowRam(context))
 
     /** Whether Android's Display over other apps access is given. */

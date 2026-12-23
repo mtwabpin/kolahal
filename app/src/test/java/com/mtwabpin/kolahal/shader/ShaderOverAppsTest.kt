@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-23 Wed 22:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -212,16 +212,17 @@ class ShaderOverAppsTest {
         assertFalse(Accesses.offered(32) { true }.any { it.word == "overlay" })
         assertTrue(Accesses.offered(33) { true }.any { it.word == "overlay" })
 
-        // The setting: `config` knows it only in a build that has it, and the Shaders screen has its switch.
+        // The setting: `config` knows it only in a build that has it, and Settings → Shaders has its switch.
         val key = Keys.SHADER_OVER_APPS
         assertEquals("screen.shader-over-apps", key.key)
         assertFalse(key.default)
         assertEquals("Play over other apps", SettingTitles[key.key])
         assertEquals(BuildConfig.SHADER_OVER_APPS, key in Keys.ALL)
         assertEquals(BuildConfig.SHADER_OVER_APPS, Keys.byName(key.key) != null)
-        assertTrue(key in Keys.CONFIG_ONLY)
+        assertFalse(key in Keys.CONFIG_ONLY)
         assertTrue(""".takeIf { com.mtwabpin.kolahal.BuildConfig.SHADER_OVER_APPS }""" in sourceFile("src/main/java/com/mtwabpin/kolahal/data/Keys.kt").readText())
-        assertTrue("if (actions.overAppsOffered && once.isNotEmpty())" in sourceFile("src/main/java/com/mtwabpin/kolahal/ui/shaders/ShadersScreen.kt").readText())
+        assertTrue("Keys.SHADER_OVER_APPS.takeIf { BuildConfig.SHADER_OVER_APPS }" in sourceFile("src/main/java/com/mtwabpin/kolahal/ui/settings/SettingsCatalog.kt").readText())
+        assertTrue("(it != Keys.SHADER_OVER_APPS || overApps)" in sourceFile("src/main/java/com/mtwabpin/kolahal/ui/settings/SettingsScreen.kt").readText())
         assertTrue("fun offered(context: Context): Boolean = BuildConfig.SHADER_OVER_APPS && Shaders.supported && phoneGives(ShaderPhone.lowRam(context))" in model)
 
         // The two ways in, each behind the switch: a word's shader, and the window that home sets.
@@ -254,7 +255,7 @@ class ShaderOverAppsTest {
         assertTrue("overlay" in all)
         assertEquals(Accesses.offered(36) { false }, Accesses.offered(36, lowRam = true) { false })
 
-        // Each place reads the phone and asks the rule: the Shaders tab's switch, the checklist and `allow`, the window.
+        // Each place reads the phone and asks the rule: Settings' switch, the checklist and `allow`, the window.
         assertTrue("phoneGives(ShaderPhone.lowRam(context))" in model)
         assertTrue("lowRam = ShaderPhone.lowRam(context)," in model)
         assertTrue("phoneGives(now.lowRam)" in model)
@@ -283,7 +284,7 @@ class ShaderOverAppsTest {
 
     /**
      * Before Android's page opens, Kolahal says what is drawn, when and for how long, that touches go through, and
-     * that nothing of the app in front is read; the Shaders tab's button and `allow overlay` both ask so first.
+     * that nothing of the app in front is read; the button in Settings → Shaders runs `allow overlay`, which asks so first.
      */
     @Test
     fun theAccessIsExplainedBeforeAndroidsPage() {
@@ -296,12 +297,10 @@ class ShaderOverAppsTest {
         assertTrue(points, "Touches go through" in points)
         assertTrue(points, "reads nothing of that app" in points)
         assertTrue("sent nowhere" in com.mtwabpin.kolahal.ui.home.OVERLAY_ACCESS_DATA)
-        // The switch's button shows it and opens Android's page only from Allow.
-        val screen = sourceFile("src/main/java/com/mtwabpin/kolahal/ui/shaders/ShadersScreen.kt").readText()
-        assertTrue("if (access.word == Accesses.OVERLAY) asking = true else onAskNotifications()" in screen)
-        assertEquals(1, Regex("""actions\.askOverApps\(\)""").findAll(screen).count())
-        assertTrue(Regex("""onAllow = \{\s*asking = false\s*actions\.askOverApps\(\)""").containsMatchIn(screen))
-        assertFalse("Toast" in screen)
+        // The button in the switch's place runs the command, as every setting that needs an access does.
+        val screen = sourceFile("src/main/java/com/mtwabpin/kolahal/ui/settings/SettingsScreen.kt").readText()
+        assertTrue("vm.runCommand(Accesses.command(access))" in screen)
+        assertEquals("allow overlay", Accesses.command(Accesses.find("overlay")!!))
         // `allow overlay` asks first while the access isn't given.
         val allow = sourceFile("src/main/java/com/mtwabpin/kolahal/terminal/commands/AllowCommands.kt").readText()
         assertTrue("else ui.askOverlayAccess()" in allow)
