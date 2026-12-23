@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:43]
+// LAST_UPDATED: [2026-12-23 Wed 21:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -159,7 +159,7 @@ object FullBackup {
             if (refused > 0) skipped += "$refused of the file's ${t.what}"
         }
         (data["prefs"] as? Map<*, *>)?.forEach { (file, entries) ->
-            if (file !is String || file !in PREFS || entries !is Map<*, *>) return@forEach
+            if (file !is String || !replaces(file) || entries !is Map<*, *>) return@forEach
             val safe = when (file) {
                 // The same rule as `alias`: an alias never hides a built-in command. One named after a
                 // screen comes back: it works in the gui style, where that name is no command.
@@ -225,6 +225,18 @@ object FullBackup {
     }
 
     // ---- preferences: values are tagged so that ints, longs and string sets survive JSON ---------
+
+    /**
+     * Whether a restore puts the backup's preference file [file] in place of the one here. Not where the shaders came from:
+     * between this and the shaders themselves, those here would be without a record and count as the user's. [Backup] takes what
+     * it needs of it with each shader ([texts]).
+     */
+    internal fun replaces(file: String): Boolean = file in PREFS && file != Stores.SHADER_CATALOG.name
+
+    /** The texts that the preference file [prefs] had, by key, as a backup's raw [data] has them. */
+    internal fun texts(data: Map<*, *>, prefs: Stores.Prefs): Map<String, String> =
+        ((data["prefs"] as? Map<*, *>)?.get(prefs.name) as? Map<*, *>).orEmpty().entries
+            .mapNotNull { (k, v) -> ((v as? Map<*, *>)?.get("s") as? String)?.let { k.toString() to it } }.toMap()
 
     /** The tags of values that aren't text ([importPrefs]). */
     private val TYPED = setOf("b", "i", "l", "f", "set")

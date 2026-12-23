@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-23 Wed 21:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -275,16 +275,12 @@ class Backup(private val context: Context) {
         // The Shortcuts widget's list as it is before the file's data replaces it. What the file brings is listed for a look below.
         val shortcutsBefore = runCatching { Shortcuts.read(context) }.getOrDefault(emptyList())
 
-        // Where the shaders on this phone came from: the file's data has the records of those it brings, which come below.
-        val store = ShaderStore(context)
-        val origins = Shaders.names.associateWith { store.recorded(it) ?: store.origin(it)?.text() }
-
         // Raw data first, so the readable sections below (which people edit by hand) win.
         val data = root["data"] as? Map<*, *>
         val restored = data?.let { FullBackup.importRaw(context, it, skipped) } ?: 0
-        // A shader here that the file doesn't bring keeps its own record: without one it would count as the user's.
-        val brought = if (data == null) emptyMap() else origins.mapValues { (name, _) -> store.recorded(name) }
-        if (data != null) origins.forEach { (name, raw) -> store.record(name, raw) }
+        // Where the file's shaders came from. Each one's is recorded with it below; the shaders here keep theirs.
+        val store = ShaderStore(context)
+        val records = data?.let(store::recordsIn)
 
         // Themes before settings, because `theme.name` may name one of them.
         (root["themes"] as? Map<*, *>)?.forEach { (name, roles) ->
@@ -308,14 +304,15 @@ class Backup(private val context: Context) {
         var shaders = 0
         // Those that came with their code, and those that are fetched from kolahal-scripts ([ShaderStore.wanted]).
         val withCode = HashSet<String>()
-        val wanted = LinkedHashSet<String>()
+        val wanted = LinkedHashSet(data?.let(store::wantedIn).orEmpty())
         (root["shaders"] as? List<*>)?.filterIsInstance<Map<*, *>>()?.forEach { m ->
             val name = m["name"]?.toString().orEmpty()
             val code = m["code"] as? String
             when {
                 code == null && m["source"] == ScriptCatalog.SOURCE && ShaderCatalog.valid(name) -> if (!Shaders.exists(name)) wanted += name
-                code != null && runCatching { Shaders.save(context, name, code) }.isSuccess -> {
-                    if (name in brought) store.record(name, brought[name])
+                code != null && runCatching {
+                    if (records == null) Shaders.save(context, name, code) else store.restore(name, code, records[name])
+                }.isSuccess -> {
                     withCode += name
                     shaders++
                 }

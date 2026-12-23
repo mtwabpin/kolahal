@@ -929,6 +929,7 @@ The facts are in =shader/=, part of the Model and plain Kotlin where it can be:
   something else in the header leaves it off. The marks of 1.15 are renamed once (=renew=). =ShaderClock= says when an animated shader's time may move
   (not in battery saver, when hot, or long untouched).
 - =ShaderStore= and =SharedShaders= install shaders from the sources of Get plugins, and record which file came from where.
+  The record is on the storage before the file, and has the version before too until the file is written, so it fits either.
   =ShaderUpdates= is the part for shaders of the daily check of =PluginUpdates=. A new version of a shader whose picture is kept
   still waits in a file beside it until that picture is drawn again.
 - =ShaderUses= (=widgets/=): what uses which shader (home, the live wallpaper, widgets pages, cards, words), for Uninstall all,

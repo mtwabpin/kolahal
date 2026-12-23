@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:40]
+// LAST_UPDATED: [2026-12-23 Wed 21:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -99,9 +99,16 @@ object SharedShaders {
         /** Whether [text] is still what was installed. */
         fun isCode(text: String): Boolean = hashOf(text) == code
 
-        /** The record as it is stored. [read] gives it back. [redraw]: for a version that waits, how often the still picture was drawn again by then. */
-        fun text(redraw: Int? = null): String =
-            Json.stringify(mapOf("sha256" to sha256, "code" to code, "source" to source) + if (redraw != null) mapOf("redraw" to redraw) else emptyMap())
+        /**
+         * The record as it is stored. [read] gives it back. [redraw]: for a version that waits, how often the still picture was
+         * drawn again by then. [before]: the record of the version whose file this one's is about to replace, for as long as
+         * that isn't done. Should Kolahal end meanwhile, the record still fits the file, whichever it is ([read]).
+         */
+        fun text(redraw: Int? = null, before: Origin? = null): String = Json.stringify(
+            fields() + (if (redraw != null) mapOf("redraw" to redraw) else emptyMap()) + (if (before != null) mapOf("before" to before.fields()) else emptyMap())
+        )
+
+        private fun fields(): Map<String, Any?> = mapOf("sha256" to sha256, "code" to code, "source" to source)
 
         companion object {
             /** The record of [e], installed with the code [text]. */
@@ -111,9 +118,23 @@ object SharedShaders {
             fun shared(text: String) = hashOf(text).let { Origin(it, it, ScriptCatalog.SOURCE) }
 
             /** A stored record; null when [raw] isn't one. */
-            fun read(raw: String?): Origin? {
-                val m = raw?.let { runCatching { Json.parse(it) as? Map<*, *> }.getOrNull() }
-                    ?: return null
+            fun read(raw: String?): Origin? = parsed(raw)?.let(::fromMap)
+
+            /**
+             * The stored record that fits the file, whose code is [mine]: where [raw] has the version before too ([text]), that
+             * one's when the file is still its. Null when [raw] isn't a record.
+             */
+            fun read(raw: String?, mine: () -> String?): Origin? {
+                val m = parsed(raw) ?: return null
+                val now = fromMap(m) ?: return null
+                val before = (m["before"] as? Map<*, *>)?.let(::fromMap) ?: return now
+                val code = mine() ?: return now
+                return if (!now.isCode(code) && before.isCode(code)) before else now
+            }
+
+            private fun parsed(raw: String?): Map<*, *>? = raw?.let { runCatching { Json.parse(it) as? Map<*, *> }.getOrNull() }
+
+            private fun fromMap(m: Map<*, *>): Origin? {
                 return Origin(
                     m["sha256"]?.toString() ?: return null,
                     m["code"]?.toString() ?: return null,

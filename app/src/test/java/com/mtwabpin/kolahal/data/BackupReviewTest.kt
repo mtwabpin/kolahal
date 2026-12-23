@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:57]
+// LAST_UPDATED: [2026-12-23 Wed 21:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -22,6 +22,17 @@ class BackupReviewTest {
     }
 
     /** A typed line with a call or a message stays on the phone, wherever in a chain that is. */
+    /** A restore never empties the records of where the shaders here came from: it reads the file's and takes them one by one. */
+    @Test
+    fun whereShadersCameFromIsntReplaced() {
+        assertFalse(FullBackup.replaces("shader_catalog"))
+        assertTrue(FullBackup.replaces("shader_params"))
+        assertFalse(FullBackup.replaces("nothing-of-ours"))
+        val data = mapOf("prefs" to mapOf("shader_catalog" to mapOf("installed:rain" to mapOf("s" to "{}"), "n" to mapOf("i" to 3), "none" to mapOf("s" to null))))
+        assertEquals(mapOf("installed:rain" to "{}"), FullBackup.texts(data, Stores.SHADER_CATALOG))
+        assertTrue(FullBackup.texts(emptyMap<String, Any?>(), Stores.SHADER_CATALOG).isEmpty())
+    }
+
     @Test
     fun linesThatCallOrTextSomeoneAreFound() {
         assertTrue(FullBackup.toSomeone("sms Mom running late"))

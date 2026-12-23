@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:40]
+// LAST_UPDATED: [2026-12-23 Wed 21:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -7,6 +7,7 @@ import android.content.Context
 import android.os.Build
 import androidx.core.content.edit
 import com.mtwabpin.kolahal.BuildConfig
+import com.mtwabpin.kolahal.data.FullBackup
 import com.mtwabpin.kolahal.data.Stores
 import com.mtwabpin.kolahal.script.ScriptCatalog
 import com.mtwabpin.kolahal.script.ScriptMeta
@@ -65,7 +66,7 @@ class ShaderStore(
 
             else -> Unit
         }
-        put(e.name, code, SharedShaders.Origin.of(e, code).text())
+        put(e.name, code, SharedShaders.Origin.of(e, code))
     }
 
     /** Throws when [code], the file of [e], can't be used here: it needs a newer Kolahal, or something is wrong with it. */
@@ -79,17 +80,31 @@ class ShaderStore(
     }
 
     /** Saves [code] as shader [name], installed as [origin] says. A version that waited ([hold]) is no longer wanted. */
-    private fun put(name: String, code: String, origin: String) {
-        // Recorded first: saving the file makes the screens read it again, with where it is from.
+    private fun put(name: String, code: String, origin: SharedShaders.Origin) {
         val before = recorded(name)
-        record(name, origin)
+        val was = origin(name)
         try {
+            // Recorded first: saving the file makes the screens read it again, with where it is from. On the storage before the
+            // file, and with the version before: Kolahal may end between the two.
+            commit(mapOf(name to origin.text(before = was)))
             Shaders.save(context, name, code)
         } catch (failed: Exception) {
             record(name, before)
             throw failed
         }
+        if (was != null) record(name, origin.text())
         drop(name)
+    }
+
+    /**
+     * Saves [code] as shader [name], from a backup in which [raw] was recorded of it ([recordsIn]). Null, or no record: it
+     * was the user's own there, and is here.
+     */
+    fun restore(name: String, code: String, raw: String?) {
+        val origin = SharedShaders.Origin.read(raw) { code }
+        if (origin != null) return put(name, code, origin)
+        Shaders.save(context, name, code)
+        forget(name)
     }
 
     /**
@@ -104,7 +119,7 @@ class ShaderStore(
         // Asked last: it may have been edited or uninstalled while its file came.
         if (state(e) != ScriptCatalog.State.UPDATE_AVAILABLE) return false
         val origin = SharedShaders.Origin.of(e, code)
-        if (redraw == null) put(e.name, code, origin.text())
+        if (redraw == null) put(e.name, code, origin)
         else {
             Shaders.write(held(e.name), code)
             record(NEXT + e.name, origin.text(redraw))
@@ -130,7 +145,7 @@ class ShaderStore(
             if (next == null || code == null || !next.isCode(code) || now == null || mine == null || !now.isCode(mine) ||
                 now.source != next.source
             ) drop(name)
-            else if (SharedShaders.Origin.redrawOf(raw) != redraw || !still(name)) put(name, code, next.text())
+            else if (SharedShaders.Origin.redrawOf(raw) != redraw || !still(name)) put(name, code, next)
         }
     }
 
@@ -156,6 +171,17 @@ class ShaderStore(
         Shaders.names.filter { name -> cardCode(name)?.let(ShaderMeta::parse)?.let(StatScenes::isScene) == true }
 
     // ---- shaders a backup had ------------------------------------------------------------------
+
+    /**
+     * What was [recorded] of each shader on the phone that a backup is from, by name: [data] is its raw data. A restore takes
+     * those of the shaders it brings; what is recorded of the others here stays.
+     */
+    fun recordsIn(data: Map<*, *>): Map<String, String> = FullBackup.texts(data, Stores.SHADER_CATALOG)
+        .filterKeys { it.startsWith(PREFIX) && !it.startsWith(PREFIX + NEXT) }.mapKeys { it.key.removePrefix(PREFIX) }
+
+    /** What was still [wanted] on the phone that a backup is from, by its raw [data]. */
+    fun wantedIn(data: Map<*, *>): List<String> =
+        FullBackup.texts(data, Stores.SHADER_CATALOG)[WANTED].orEmpty().split(' ').filter { ShaderCatalog.valid(it) && !Shaders.exists(it) }
 
     /** The shaders of kolahal-scripts that a restored backup named without their code: [ShaderUpdates] installs them. */
     fun wanted(): List<String> = prefs.getString(WANTED, null).orEmpty().split(' ').filter { ShaderCatalog.valid(it) && !Shaders.exists(it) }
@@ -195,10 +221,13 @@ class ShaderStore(
      * Records that shaders that came with Kolahal up to 1.15 are installed from kolahal-scripts, each with its code, all at
      * once. Throws when it can't be written: a file without its record would count as the user's own.
      */
+    fun recordShared(codes: Map<String, String>) = commit(codes.mapValues { SharedShaders.Origin.shared(it.value).text() })
+
+    /** Records [raws], by name, all on the storage when this returns. Throws when that can't be. */
     @SuppressLint("ApplySharedPref", "UseKtx") // Whether it was written matters here.
-    fun recordShared(codes: Map<String, String>) {
+    private fun commit(raws: Map<String, String>) {
         val edit = prefs.edit()
-        codes.forEach { (name, code) -> edit.putString(key(name), SharedShaders.Origin.shared(code).text()) }
+        raws.forEach { (name, raw) -> edit.putString(key(name), raw) }
         if (!edit.commit()) throw IOException("where the shaders came from can't be saved")
     }
 
@@ -214,7 +243,7 @@ class ShaderStore(
      */
     fun origin(name: String): SharedShaders.Origin? =
         if (!Shaders.exists(name)) null
-        else SharedShaders.Origin.read(recorded(name))
+        else SharedShaders.Origin.read(recorded(name)) { Shaders.sourceAnywhere(context, name) }
             ?: Shaders.sourceAnywhere(context, name)?.takeIf { Shaders.inBox(context, name) }?.let(SharedShaders.Origin::shared)
 
     private fun key(name: String) = PREFIX + name

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:40]
+// LAST_UPDATED: [2026-12-23 Wed 21:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -241,6 +241,22 @@ class SharedShadersTest {
         for (raw in listOf(null, "", "x", "[]", "{}", """{"sha256":"a","code":"b"}""")) {
             assertNull(raw, Origin.read(raw))
         }
+    }
+
+    /** An update writes the record, then the file. Wherever Kolahal ends between the two, the record fits: it is no edited one. */
+    @Test
+    fun aRecordFitsTheFileBeforeAndAfter() {
+        val old = Origin.shared("old")
+        val next = Origin.shared("next")
+        val between = next.text(before = old)
+        assertEquals("the file is still the old one", old, Origin.read(between) { "old" })
+        assertEquals(next, Origin.read(between) { "next" })
+        assertFalse("edited, whichever it was", Origin.read(between) { "mine" }!!.isCode("mine"))
+        assertEquals("the file can't be read", next, Origin.read(between) { null })
+        // Stopped, the shader updates the next day, as it is the version before.
+        assertEquals(State.UPDATE_AVAILABLE, SharedShaders.state(glow.copy(sha256 = next.sha256, source = next.source), "old", Origin.read(between) { "old" }, "1.16.0"))
+        assertEquals("an ordinary one", next, Origin.read(next.text()) { error("not asked") })
+        assertNull(Origin.read("x") { "old" })
     }
 
     /** A card draws what came from kolahal-scripts. Over the user's own file it draws the shader of 1.15 with that name, as 1.15 did. */
