@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:08]
+// LAST_UPDATED: [2026-12-23 Wed 20:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -9,6 +9,7 @@ import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
+import com.mtwabpin.kolahal.data.Quietly
 import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
@@ -57,10 +58,13 @@ class ScriptCommands(
 
     /**
      * Runs the `@command` script named [name]. Returns null if there is no such script, or when [typed]
-     * alone it has an installed app's name: the app opens then ([ScriptNames.opensApp]).
+     * alone it has an installed app's name: the app opens then ([ScriptNames.opensApp]). While the plugins can't be read
+     * (a full phone) there is none, so that apps still open by their name.
      */
     fun runCommand(name: String, args: List<String>, typed: Boolean = true): Unit? {
-        val script = scripts.byName(name)?.takeIf { ScriptMeta.isCommand(it.code) } ?: return null
+        var named: Script? = null
+        Quietly.storing(context, "Reading the plugins") { named = scripts.byName(name) }
+        val script = named?.takeIf { ScriptMeta.isCommand(it.code) } ?: return null
         // Typed alone, a plugin with an app's name opens the app, as `maps` does; with words it runs.
         // Kolahal's own buttons and tap-to-run lines run the plugin.
         if (typed && ScriptNames.opensApp(name, args.joinToString(" "), ScriptNames.appNames(context)) != null) return null

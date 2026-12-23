@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:47]
+// LAST_UPDATED: [2026-12-23 Wed 20:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -23,6 +23,7 @@ import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
+import com.mtwabpin.kolahal.data.Quietly
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.data.TimeFormats
@@ -106,18 +107,23 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
         // - `fresh` is not logged at all, because it would put a line straight back on the clean screen.
         // - A line that contains a script secret's value is not logged. So the log, and the history
         //   built from it, never see the value.
+        // - One that the full phone has no room for isn't logged. It still runs: apps open.
         val secret = carriesSecret(typed) || commands?.any(ScriptCommands::carriesSecret) == true
-        val last = logs.last()
-        val commandId = when {
-            typed.lowercase() == "fresh" || secret -> null
-            // The output joins the existing line.
-            last != null && last.second == LogKind.COMMAND && last.third == typed -> last.first
-            else -> logs.add(
-                LogKind.COMMAND,
-                typed,
-                ctx = LogContext.of(LogContext.COMMAND to typed)
-            )
+        var logged: Long? = null
+        Quietly.storing(context, "Logging a command") {
+            val last = logs.last()
+            logged = when {
+                typed.lowercase() == "fresh" || secret -> null
+                // The output joins the existing line.
+                last != null && last.second == LogKind.COMMAND && last.third == typed -> last.first
+                else -> logs.add(
+                    LogKind.COMMAND,
+                    typed,
+                    ctx = LogContext.of(LogContext.COMMAND to typed)
+                )
+            }
         }
+        val commandId = logged
         // Running a command ends `log only`, because what you typed and what it prints must be visible.
         if (!ScriptScheduler.runningSentCommand && typed.substringBefore(' ')
                 .lowercase() != "log"

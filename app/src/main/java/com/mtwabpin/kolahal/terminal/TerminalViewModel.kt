@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:23]
+// LAST_UPDATED: [2026-12-23 Wed 20:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -37,6 +37,8 @@ import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogEntry
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
+import com.mtwabpin.kolahal.data.Quietly
+import com.mtwabpin.kolahal.data.Reserve
 import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.data.StatusLine
@@ -746,6 +748,8 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
                         throw e
                     } catch (e: Throwable) {
                         android.util.Log.w("Kolahal", "log reload failed", e)
+                        // Home was started, and has no line to show: it says why.
+                        if (Quietly.isPhones(e)) pager.showInstead(unreadableLine(Reserve.isPhoneFull(context, e), System.currentTimeMillis()))
                     }
                 }
         }
@@ -1692,7 +1696,9 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
     /** Logs what [request]'s run answered when its sheet is gone ([FormRuns.lost]), as the script's error line. */
     private fun formLost(request: FormRequest, outcome: FormRuns.Outcome) {
         val text = FormRuns.lost(outcome) ?: return
-        logs.add(LogKind.ERROR, text, request.script, LogContext.of(LogContext.SCRIPT to request.script))
+        Quietly.storing(context, "Logging a form's failure") {
+            logs.add(LogKind.ERROR, text, request.script, LogContext.of(LogContext.SCRIPT to request.script))
+        }
     }
 
     /**
@@ -2009,7 +2015,7 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
         ctx: LogContext = LogContext.EMPTY,
     ) {
         show(text, undo)
-        logs.add(if (error) LogKind.ERROR else LogKind.INFO, text, ctx = ctx)
+        Quietly.storing(context, "Logging a message") { logs.add(if (error) LogKind.ERROR else LogKind.INFO, text, ctx = ctx) }
     }
 
     /**
@@ -2391,23 +2397,29 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
      * On the first start: a welcome, the tour, which sets up the first few things, and the library
      * scripts a new install starts with ([ScriptLibrary.installStartingScripts]). A phone restored
      * from a backup has the flag and its log, so it is not a first start: its scripts came with it.
+     * When the log can't be read (a full phone), that isn't known, and a later start looks again.
      */
     private fun checkFirstRun() {
         viewModelScope.launch(Dispatchers.IO) {
             // Use a persistent flag, so `clear all` doesn't look like a first run.
             val prefs = Stores.LAUNCHER.open(context)
-            val firstRun = !prefs.getBoolean("intro_shown", false) && logs.recent(1).isEmpty()
+            if (prefs.getBoolean("intro_shown", false)) return@launch
+            var firstRun: Boolean? = null
+            Quietly.storing(context, "Reading the log") { firstRun = logs.recent(1).isEmpty() }
+            if (firstRun == null) return@launch
             prefs.edit { putBoolean("intro_shown", true) }
-            if (firstRun) {
-                logs.add(
-                    LogKind.INFO,
-                    "Kolahal, a touch optimized terminal style launcher\nType 'help' or start typing an app name",
-                    ctx = LogContext.of(LogContext.COPY to "help"),
-                )
-                logs.add(
-                    LogKind.INFO,
-                    "↑/↓ recall commands\nTap a line to reuse or open it\nLong-press a line for actions"
-                )
+            if (firstRun == true) {
+                Quietly.storing(context, "Writing the welcome") {
+                    logs.add(
+                        LogKind.INFO,
+                        "Kolahal, a touch optimized terminal style launcher\nType 'help' or start typing an app name",
+                        ctx = LogContext.of(LogContext.COPY to "help"),
+                    )
+                    logs.add(
+                        LogKind.INFO,
+                        "↑/↓ recall commands\nTap a line to reuse or open it\nLong-press a line for actions"
+                    )
+                }
                 openScreen(Screen.ONBOARDING) // first run: the tour, which sets up the first few things
                 // After the welcome and the tour, so a failure here stops neither. It is logged once a day.
                 com.mtwabpin.kolahal.data.Quietly.run(context, "Installing the starting plugins") {

@@ -1,8 +1,9 @@
-// LAST_UPDATED: [2026-12-23 Wed 20:01]
+// LAST_UPDATED: [2026-12-23 Wed 20:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
 import android.content.Context
+import android.database.sqlite.SQLiteFullException
 import android.util.Log
 import androidx.annotation.VisibleForTesting
 import java.io.File
@@ -29,6 +30,10 @@ internal object Reserve {
 
     /** What [keep] writes before it is whole. */
     private fun part(context: Context) = File(file(context).path + ".part")
+
+    /** Whether [e], from a database that couldn't be opened or read, comes from a phone with no room left. */
+    fun isPhoneFull(context: Context, e: Throwable): Boolean =
+        e is SQLiteFullException || context.noBackupFilesDir.usableSpace < SIZE
 
     /** Frees the space. Nothing happens when the other process did it already. */
     fun giveUp(context: Context) {

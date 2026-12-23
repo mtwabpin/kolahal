@@ -1,9 +1,11 @@
-// LAST_UPDATED: [2026-12-20 Sun 10:25]
+// LAST_UPDATED: [2026-12-23 Wed 20:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
+import android.content.Context
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
+import com.mtwabpin.kolahal.data.Quietly
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -39,7 +41,9 @@ data class Notice(val text: String, val seq: Long, val undo: (() -> Unit)? = nul
  * it too: the log is one store for every window. One that is only for the page is not ([show] with
  * `log` false): the Todo window's "Marked done", which would fill the log at every tick.
  */
-class Notices(private val logs: LogRepository) {
+class Notices(context: Context) {
+    private val app = context.applicationContext
+    private val logs = LogRepository.get(app)
     private val _current = MutableStateFlow<Notice?>(null)
     private val seq = AtomicLong()
 
@@ -53,6 +57,6 @@ class Notices(private val logs: LogRepository) {
     /** Shows [text], with Undo when [undo] is given, and writes it in the log unless [log] is false. */
     fun show(text: String, undo: (() -> Unit)? = null, log: Boolean = true) {
         _current.value = Notice(text, seq.incrementAndGet(), undo)
-        if (log) writes.launch { logs.add(LogKind.INFO, text) }
+        if (log) writes.launch { Quietly.storing(app, "Logging a message") { logs.add(LogKind.INFO, text) } }
     }
 }

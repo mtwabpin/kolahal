@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-21 Sat 14:05]
+// LAST_UPDATED: [2026-12-23 Wed 20:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -10,6 +10,8 @@ import com.mtwabpin.kolahal.data.Db
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.waitUntil
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -105,6 +107,25 @@ class LogPagingTest {
         waitUntil("moved down") { vm.entries.value.lastOrNull()?.text == "$token launched" }
         assertEquals(1, vm.entries.value.count { it.text == "$token launched" })
         assertEquals("$token after", vm.entries.value[vm.entries.value.size - 2].text)
+    }
+
+    /** While the database can't be opened, one line says why. It goes with the first read that works. */
+    @Test
+    fun aLineStandsForALogThatCantBeRead() {
+        add("$token is back")
+        val pager = LogPager(logs, MutableStateFlow(null), { emptySet() }, { Long.MAX_VALUE }, { Long.MAX_VALUE }, {})
+        fun texts() = pager.rows.value.filterIsInstance<LogRow.Entry>().map { it.entry.text }
+        val line = unreadableLine(isFull = true, now = System.currentTimeMillis())
+        repeat(2) { pager.showInstead(line) }
+        assertEquals(listOf(line.text), texts())
+        assertTrue(line.text.startsWith("The phone's storage is full\n"))
+
+        runBlocking { pager.reload({}) }
+        assertEquals("$token is back", texts().last())
+        assertTrue(line.text !in texts())
+        // Lines that show stay.
+        pager.showInstead(line)
+        assertTrue(line.text !in texts())
     }
 
     @Test

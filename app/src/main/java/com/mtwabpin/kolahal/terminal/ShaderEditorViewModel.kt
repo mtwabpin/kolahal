@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:44]
+// LAST_UPDATED: [2026-12-23 Wed 20:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -7,6 +7,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
+import com.mtwabpin.kolahal.data.Quietly
 import com.mtwabpin.kolahal.shader.ShaderCatalog
 import com.mtwabpin.kolahal.shader.Shaders
 import kotlinx.coroutines.CoroutineScope
@@ -103,7 +104,9 @@ class ShaderEditorViewModel(app: Application) : AndroidViewModel(app) {
         val problem = check?.problem ?: check?.warnings?.firstOrNull()
         val line = savedLine(name, problem)
         // Not on the view model's scope: the window is closing.
-        CoroutineScope(Dispatchers.IO).launch { logs.add(if (problem != null) LogKind.ERROR else LogKind.INFO, line) }
+        CoroutineScope(Dispatchers.IO).launch {
+            Quietly.storing(getApplication(), "Logging a message") { logs.add(if (problem != null) LogKind.ERROR else LogKind.INFO, line) }
+        }
     }
 
     companion object {

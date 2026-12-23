@@ -1,10 +1,9 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:54]
+// LAST_UPDATED: [2026-12-23 Wed 20:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
-import com.mtwabpin.kolahal.data.LogRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -20,7 +19,7 @@ import kotlinx.coroutines.SupervisorJob
  * when the window closes ([onCleared]).
  */
 class NotesViewModel(app: Application) : AndroidViewModel(app) {
-    val notices = Notices(LogRepository.get(app))
+    val notices = Notices(app)
 
     // Not the view model's own scope: that one stops in onCleared, before the last save could run.
     // Each save ends by itself, so nothing is left running.

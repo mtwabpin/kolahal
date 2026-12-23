@@ -391,7 +391,8 @@ deleted, as Android would. [[src:data/DamagedDb.kt::object DamagedDb][DamagedDb]
 new, sound file, and what may not be deleted until its owner imports a backup. A phone with no room left can't open
 an undamaged one either: =KeptDb= then gives up the [[src:data/Reserve.kt::internal object Reserve][Reserve]], 1 MB that Kolahal keeps for this, and after it the cache.
 
-Home goes on when the phone is at fault (its storage is full, the database is locked or damaged): reads and writes that
+While the database can't be opened, home shows one line in the log's place (=LogPager.showInstead=), and apps still open.
+It goes on when the phone is at fault (its storage is full, the database is locked or damaged): reads and writes that
 nothing else catches go through =Quietly.storing=, and =Quietly.isPhones= tells these errors from faults in our SQL.
 
 Every preferences file and every =kv= scope is declared once in [[src:data/Stores.kt::object Stores][data/Stores.kt]], with where it

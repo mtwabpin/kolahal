@@ -1,8 +1,9 @@
-// LAST_UPDATED: [2026-11-27 Fri 17:03]
+// LAST_UPDATED: [2026-12-23 Wed 20:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
 import com.mtwabpin.kolahal.commands.LogFilter
+import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogEntry
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
@@ -210,6 +211,16 @@ internal fun canPatchFilter(
     incremental && filter == filteredFor && limit <= filteredLimit && !removed && locked == filteredLocks
 
 /**
+ * What the log's place says while the database can't be opened, for the phone's own reason
+ * ([com.mtwabpin.kolahal.data.Quietly.isPhones]). It is in no database, so it has no id. [isFull]: the phone has no room left.
+ */
+internal fun unreadableLine(isFull: Boolean, now: Long): LogEntry {
+    val text = if (isFull) "The phone's storage is full\nThe log, notes and plugins can't be opened\nApps still open\nTap for Android's settings to free some space"
+    else "Kolahal's database can't be opened\nThe log, notes and plugins don't show\nApps still open\nTap to restart home"
+    return LogEntry(0, now, LogKind.ERROR, null, text, LogContext.of(LogContext.RUN to if (isFull) "system" else "restart"))
+}
+
+/**
  * The page of the log that home shows: the newest lines, and older ones as the user scrolls back.
  * It keeps the page between reloads, so a reload usually reads only what changed. The view model
  * holds one as `pager`, and its reload collector calls [reload]. The pager starts no work itself.
@@ -366,6 +377,14 @@ class LogPager(
         _rowsLoaded.value = false
         _rows.value = buildRows(kept, seenUpTo(), unreadUntil())
         return true
+    }
+
+    /**
+     * The log can't be read: [line] shows in its place, until a reload can read it. Only while no line shows: those that do
+     * stay. The page itself stays empty, so that reload reads all of it.
+     */
+    fun showInstead(line: LogEntry) {
+        if (_rows.value.isEmpty()) _rows.value = buildRows(listOf(line))
     }
 
     /**

@@ -1,10 +1,9 @@
-// LAST_UPDATED: [2026-12-21 Mon 20:18]
+// LAST_UPDATED: [2026-12-23 Wed 20:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
-import com.mtwabpin.kolahal.data.LogRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -19,7 +18,7 @@ import kotlinx.coroutines.flow.asStateFlow
  * here shows in `reminders` and on the Reminders card at once, and the reverse.
  */
 class RemindersViewModel(app: Application) : AndroidViewModel(app) {
-    val notices = Notices(LogRepository.get(app))
+    val notices = Notices(app)
 
     // Not the view model's own scope: that one stops in onCleared, and a write still waiting then
     // (an Add just before Back) would be lost. Each write ends by itself, as in Notes.

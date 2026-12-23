@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:44]
+// LAST_UPDATED: [2026-12-23 Wed 20:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import com.mtwabpin.kolahal.data.LogEntry
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
+import com.mtwabpin.kolahal.data.Quietly
 import com.mtwabpin.kolahal.data.Script
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -151,7 +152,7 @@ class ScriptEditorViewModel(app: Application) : AndroidViewModel(app) {
         if (saved != null) {
             val line = ScriptEdits.savedLine(s, saved.changed)
             // Not on the view model's scope: the window is closing.
-            CoroutineScope(Dispatchers.IO).launch { logs.add(LogKind.INFO, line) }
+            CoroutineScope(Dispatchers.IO).launch { Quietly.storing(getApplication(), "Logging a message") { logs.add(LogKind.INFO, line) } }
         }
     }
 }
