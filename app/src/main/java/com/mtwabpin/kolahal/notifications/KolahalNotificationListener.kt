@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:54]
+// LAST_UPDATED: [2026-12-23 Wed 19:32]
 // REVIEWED: no
 package com.mtwabpin.kolahal.notifications
 
@@ -15,6 +15,7 @@ import com.mtwabpin.kolahal.control.MediaRepository
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
+import com.mtwabpin.kolahal.data.Quietly
 import com.mtwabpin.kolahal.data.Stores
 import com.mtwabpin.kolahal.data.StyledText
 import kotlinx.coroutines.CoroutineScope
@@ -84,9 +85,13 @@ class KolahalNotificationListener : NotificationListenerService() {
         mirrorJob = scope.launch(mirrorWork) {
             kotlinx.coroutines.delay(400.milliseconds)
             // Keep a copy only while a script may read it (`@uses notifications`). Otherwise keep no copy.
-            if (!com.mtwabpin.kolahal.script.TriggerDispatcher.get(this@KolahalNotificationListener)
-                    .wantsNotifications()
-            ) {
+            var wanted: Boolean? = null
+            Quietly.storing(this@KolahalNotificationListener, "Reading which plugins use notifications") {
+                wanted = com.mtwabpin.kolahal.script.TriggerDispatcher.get(this@KolahalNotificationListener).wantsNotifications()
+            }
+            // Not known now: the copy stays as it is until the next notification.
+            if (wanted == null) return@launch
+            if (wanted == false) {
                 // Only this listener writes the copy, so after a clear it stays cleared.
                 if (!mirrorCleared) mirrorCleared = clearMirror(this@KolahalNotificationListener)
                 return@launch

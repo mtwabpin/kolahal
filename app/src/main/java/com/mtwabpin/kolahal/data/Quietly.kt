@@ -1,8 +1,10 @@
-// LAST_UPDATED: [2026-12-04 Fri 16:59]
+// LAST_UPDATED: [2026-12-23 Wed 19:32]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
 import android.content.Context
+import android.database.sqlite.SQLiteException
+import com.mtwabpin.kolahal.BuildConfig
 
 /**
  * Work whose failure must not stop what comes after it (setting reminders again at start, scheduling
@@ -10,7 +12,8 @@ import android.content.Context
  * fire.
  *
  * [run] does the work. On failure, it logs one error line naming `what` failed and why, at most once
- * a day for each `what`, so a step that fails at every start doesn't fill the log.
+ * a day for each `what`, so a step that fails at every start doesn't fill the log. [storing] is for a write that nobody
+ * asked for, where only the phone's storage may fail.
  */
 object Quietly {
 
@@ -19,6 +22,21 @@ object Quietly {
             block()
         } catch (e: Throwable) {
             if (e is kotlinx.coroutines.CancellationException) throw e
+            report(context, what, e)
+        }
+    }
+
+    /**
+     * Runs [block], which reads or writes the database on a thread where nothing catches what it throws. A full phone, a
+     * locked database or a file that can't be read is logged as [run] does, and Kolahal goes on without that write. Any
+     * other failure is a fault in the code, and still stops Kolahal. With [strict], a storage failure does too: a build for
+     * developers hides neither.
+     */
+    inline fun storing(context: Context, what: String, strict: Boolean = BuildConfig.DEV_BUILD, block: () -> Unit) {
+        try {
+            block()
+        } catch (e: SQLiteException) {
+            if (strict) throw e
             report(context, what, e)
         }
     }

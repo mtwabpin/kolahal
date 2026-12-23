@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:43]
+// LAST_UPDATED: [2026-12-23 Wed 19:32]
 // REVIEWED: no
 package com.mtwabpin.kolahal.unlock
 
@@ -11,6 +11,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.Build
 import androidx.core.content.ContextCompat
+import com.mtwabpin.kolahal.data.Quietly
 import com.mtwabpin.kolahal.data.Singleton
 import com.mtwabpin.kolahal.data.Stores
 import com.mtwabpin.kolahal.usage.UsageAccess
@@ -57,7 +58,9 @@ class UnlockCounter private constructor(private val context: Context) {
         ContextCompat.registerReceiver(context, object : BroadcastReceiver() {
             override fun onReceive(c: Context, intent: Intent) {
                 val day = LocalDate.now()
-                scope.launch { counts.set(dayKey(day), (fallbackCount(day) + 1).toString()) }
+                scope.launch {
+                    Quietly.storing(context, "Counting an unlock") { counts.set(dayKey(day), (fallbackCount(day) + 1).toString()) }
+                }
                 com.mtwabpin.kolahal.script.TriggerDispatcher.get(context).fire("unlock")
                 refresh()
                 _unlocked.tryEmit(Unit)
@@ -76,7 +79,7 @@ class UnlockCounter private constructor(private val context: Context) {
     fun refresh() {
         scope.launch {
             val today = LocalDate.now()
-            _today.value = countFor(today)
+            Quietly.storing(context, "Counting today's unlocks") { _today.value = countFor(today) }
             runCatching { countOrNull(today.minusDays(1)) }
         }
     }
