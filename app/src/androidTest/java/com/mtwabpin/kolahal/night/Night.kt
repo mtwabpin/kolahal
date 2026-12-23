@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:53]
+// LAST_UPDATED: [2026-12-23 Wed 23:59]
 // REVIEWED: no
 package com.mtwabpin.kolahal.night
 
@@ -60,7 +60,7 @@ internal fun stack(e: Throwable): String = generateSequence(e) { it.cause }.take
  * All that went wrong in one test. The same fault in many places is one entry, with the places. [assertNone] fails with the
  * list; the whole of it is also in logcat (tag KolahalNight) and in the app's external `files/night/<name>.txt`.
  */
-internal class Findings(private val name: String) {
+class Findings(private val name: String) {
     private val found = LinkedHashMap<String, MutableList<String>>()
 
     /** [wrong] went wrong when [done] was done. */
