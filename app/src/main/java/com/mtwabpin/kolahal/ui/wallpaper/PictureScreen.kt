@@ -132,13 +132,16 @@ fun PictureScreen(vm: TerminalViewModel) {
     }
 }
 
-/** What keeps a picture from being made ([PictureComposer]'s error), in the words it shows. */
+/** What keeps a picture from being made ([PictureComposer]'s error), in the words it shows. [smaller]: a smaller size is offered too. */
 internal sealed class PictureProblem(val text: String) {
-    data object TooLarge : PictureProblem("This phone can't draw a picture this large\nPick a smaller size")
-    data object NoMemory : PictureProblem("There isn't enough memory for a picture this large\nUse 2K")
+    data object NoSize : PictureProblem("This phone can't draw a picture as large as its screen")
+    class TooLarge(smaller: Boolean) : PictureProblem("This phone can't draw a picture this large" + if (smaller) PICK_SMALLER else "")
+    class NoMemory(smaller: Boolean) : PictureProblem("There isn't enough memory for a picture this large" + if (smaller) PICK_SMALLER else "")
     class Compile(why: String) : PictureProblem("The shader doesn't compile\n${why.replaceFirstChar(Char::uppercase)}")
     class Failed(why: String) : PictureProblem("The picture couldn't be made\n${why.replaceFirstChar(Char::uppercase)}")
 }
+
+private const val PICK_SMALLER = "\nPick a smaller size"
 
 /** The picture Kolahal saved last ([uri]), and what it was made with ([key]): Share and Set as wallpaper use it while nothing changed. */
 private class Saved(val uri: Uri, val key: Any)
@@ -208,7 +211,7 @@ private fun PictureComposer(name: String, config: Config, onBack: () -> Unit, on
         }
     }
     val sizes = remember(maxSide) { PictureMath.sizes(screen.width(), screen.height(), maxSide) }
-    val size = sizes.firstOrNull { it.id == sizeId && it.why == null } ?: PictureMath.firstSize(sizes)
+    val size = PictureMath.size(sizes, sizeId)
 
     var job by remember { mutableStateOf<Job?>(null) }
     var problem by remember { mutableStateOf<PictureProblem?>(null) }
@@ -224,7 +227,7 @@ private fun PictureComposer(name: String, config: Config, onBack: () -> Unit, on
     }
     val preview = compiled?.getOrNull()
     val compileError = compiled?.exceptionOrNull()?.message?.let { PictureProblem.Compile(it) }
-    val shown = compileError ?: problem
+    val shown = compileError ?: problem ?: PictureProblem.NoSize.takeIf { sizes.isEmpty() }
     val busy = job != null
     val ready = look != null && preview != null && size != null && code != null && !busy
 
@@ -250,8 +253,8 @@ private fun PictureComposer(name: String, config: Config, onBack: () -> Unit, on
                     } finally {
                         result.bitmap.recycle()
                     }
-                    PictureResult.TooLarge -> problem = PictureProblem.TooLarge
-                    PictureResult.OutOfMemory -> problem = PictureProblem.NoMemory
+                    PictureResult.TooLarge -> problem = PictureProblem.TooLarge(smaller = s != sizes.first())
+                    PictureResult.OutOfMemory -> problem = PictureProblem.NoMemory(smaller = s != sizes.first())
                     is PictureResult.Failed -> problem = PictureProblem.Failed(result.why)
                 }
             } finally {
@@ -372,10 +375,10 @@ private fun PictureComposer(name: String, config: Config, onBack: () -> Unit, on
                 }
                 // The page's actions, within reach, over its two buttons: there is no room beside them.
                 Row(Modifier.testTag("picture-actions")) {
-                    LabeledIconButton(R.drawable.ic_share, "Share", onShare, enabled = ready)
+                    if (sizes.isNotEmpty()) LabeledIconButton(R.drawable.ic_share, "Share", onShare, enabled = ready)
                     LabeledIconButton(R.drawable.ic_image, "Full screen", { full = true }, enabled = look != null && preview != null)
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (sizes.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     val height = ButtonDefaults.MediumContainerHeight
                     FilledTonalButton(
                         onClick = onSet,
@@ -448,18 +451,22 @@ private fun PictureComposer(name: String, config: Config, onBack: () -> Unit, on
                 }
             }
         }
-        item(key = "h:size") { GroupHeader("Size") }
-        item(key = "size") {
+        // With one size there is nothing to pick.
+        if (sizes.size > 1) item(key = "h:size") { GroupHeader("Size") }
+        if (sizes.size > 1) item(key = "size") {
             Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
                 sizes.forEachIndexed { i, s ->
                     SegmentedListItem(
                         selected = s.id == size?.id,
-                        onClick = { sizeId = s.id },
+                        onClick = {
+                            sizeId = s.id
+                            // It was about the size before.
+                            problem = null
+                        },
                         shapes = segShapes(i, sizes.size),
-                        enabled = s.why == null,
                         colors = segColors(),
-                        leadingContent = { RadioButton(selected = s.id == size?.id, onClick = null, enabled = s.why == null) },
-                        supportingContent = { Text(s.why ?: s.pixels) },
+                        leadingContent = { RadioButton(selected = s.id == size?.id, onClick = null) },
+                        supportingContent = { Text(s.pixels) },
                         modifier = Modifier.testTag("picture-size ${s.id}"),
                     ) { Text(s.label) }
                 }

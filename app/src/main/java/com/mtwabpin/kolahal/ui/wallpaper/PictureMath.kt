@@ -15,10 +15,9 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
 /**
- * A size a picture can be drawn at ([PictureMath.sizes]): its [id], its [label] (This screen, 2K, 4K), its pixels,
- * and why it can't be drawn on this phone ([why], null when it can).
+ * A size a picture can be drawn at ([PictureMath.sizes]): its [id], its [label] (This screen, 2K, 4K) and its pixels.
  */
-data class PictureSize(val id: String, val label: String, val width: Int, val height: Int, val why: String? = null) {
+data class PictureSize(val id: String, val label: String, val width: Int, val height: Int) {
     /** Its pixels as people read them: 2160 × 4800. */
     val pixels: String get() = "$width × $height"
 }
@@ -76,8 +75,8 @@ object PictureMath {
 
     /**
      * The sizes offered for a screen of [screenW] × [screenH] pixels: This screen, then 2K and 4K, each at the
-     * screen's proportions with that short side. One that is no larger than the screen is left out. One with a side
-     * longer than [maxSide] (the GPU's largest texture, null when it isn't known) is there with the reason it can't be drawn.
+     * screen's proportions with that short side. Left out are one that is no larger than the screen, and one that this
+     * phone can't draw: with a side longer than [maxSide] (the GPU's largest texture, null when it isn't known).
      */
     fun sizes(screenW: Int, screenH: Int, maxSide: Int?): List<PictureSize> {
         val w = screenW.coerceAtLeast(1)
@@ -85,18 +84,17 @@ object PictureMath {
         val short = minOf(w, h)
         fun at(id: String, label: String, side: Int): PictureSize {
             val (pw, ph) = if (w <= h) side to Math.round(side.toDouble() * h / w).toInt() else Math.round(side.toDouble() * w / h).toInt() to side
-            val why = if (maxSide != null && maxOf(pw, ph) > maxSide) "This phone draws up to $maxSide px a side" else null
-            return PictureSize(id, label, pw, ph, why)
+            return PictureSize(id, label, pw, ph)
         }
         return listOfNotNull(
             at(SCREEN, "This screen", short),
             at(K2, "2K", SHORT_2K).takeIf { SHORT_2K > short },
             at(K4, "4K", SHORT_4K).takeIf { SHORT_4K > short },
-        )
+        ).filter { maxSide == null || maxOf(it.width, it.height) <= maxSide }
     }
 
-    /** The size offered at first: This screen, or the first that can be drawn. */
-    fun firstSize(sizes: List<PictureSize>): PictureSize? = sizes.firstOrNull { it.why == null }
+    /** The size a picture has: the one picked ([id]) while it is offered, or else the first, This screen. Null when none can be drawn. */
+    fun size(sizes: List<PictureSize>, id: String?): PictureSize? = sizes.firstOrNull { it.id == id } ?: sizes.firstOrNull()
 
     /** The picture's file name: `kolahal-pond-20261127-193005.png`, for shader [shader] saved [at]. */
     fun fileName(shader: String, at: LocalDateTime): String =

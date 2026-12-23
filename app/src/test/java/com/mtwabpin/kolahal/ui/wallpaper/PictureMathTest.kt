@@ -33,7 +33,6 @@ class PictureMathTest {
         val sizes = PictureMath.sizes(1080, 2400, maxSide = null)
         assertEquals(listOf("This screen", "2K", "4K"), sizes.map { it.label })
         assertEquals(listOf("1080 × 2400", "1440 × 3200", "2160 × 4800"), sizes.map { it.pixels })
-        assertTrue(sizes.all { it.why == null })
         // On its side, the short side is the height.
         assertEquals(listOf("2400 × 1080", "3200 × 1440", "4800 × 2160"), PictureMath.sizes(2400, 1080, null).map { it.pixels })
     }
@@ -45,18 +44,27 @@ class PictureMathTest {
     }
 
     @Test
-    fun aSizeTheGpuCantDrawSaysWhy() {
-        val sizes = PictureMath.sizes(1080, 2400, maxSide = 4096)
-        assertNull(sizes[0].why)
-        assertNull(sizes[1].why)
-        assertEquals("This phone draws up to 4096 px a side", sizes[2].why)
-        assertEquals("screen", PictureMath.firstSize(sizes)?.id)
+    fun aSizeTheGpuCantDrawIsLeftOut() {
+        fun ids(maxSide: Int?) = PictureMath.sizes(1080, 2400, maxSide).map { it.id }
+        assertEquals(listOf("screen", "2k"), ids(4096))
         // 16384, as on most phones now: all of them.
-        assertTrue(PictureMath.sizes(1080, 2400, 16384).all { it.why == null })
+        assertEquals(listOf("screen", "2k", "4k"), ids(16384))
         // A limit at exactly the long side still draws it.
-        assertNull(PictureMath.sizes(1080, 2400, 4800)[2].why)
-        // None that can be drawn: nothing to pick, and the buttons wait.
-        assertNull(PictureMath.firstSize(PictureMath.sizes(1080, 2400, 2000)))
+        assertEquals(listOf("screen", "2k", "4k"), ids(4800))
+        assertEquals(listOf("screen", "2k"), ids(4799))
+        assertEquals(listOf("screen"), ids(2400))
+        // None that can be drawn.
+        assertEquals(emptyList<String>(), ids(2000))
+    }
+
+    @Test
+    fun thePictureHasTheSizePickedOrTheScreens() {
+        val sizes = PictureMath.sizes(1080, 2400, maxSide = 4096)
+        assertEquals("screen", PictureMath.size(sizes, null)?.id)
+        assertEquals("2k", PictureMath.size(sizes, "2k")?.id)
+        // One picked before it was known that this phone can't draw it.
+        assertEquals("screen", PictureMath.size(sizes, "4k")?.id)
+        assertNull(PictureMath.size(emptyList(), "2k"))
     }
 
     @Test
