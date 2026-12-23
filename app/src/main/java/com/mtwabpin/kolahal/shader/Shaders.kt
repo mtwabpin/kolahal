@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:39]
+// LAST_UPDATED: [2026-12-23 Wed 21:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -406,6 +406,13 @@ object Shaders {
     fun reportCard(context: Context, plugin: String, name: String, id: String, problem: String) {
         if (reported.add("$id: $problem")) log(
             context, LogKind.ERROR, "The shader $name of $plugin can't be drawn\n${problem.replaceFirstChar { it.uppercase() }}", "plugin edit $plugin",
+        )
+    }
+
+    /** Logs that a card names shader [name] as its scene and draws without it, and why ([problem]): once while Kolahal runs. */
+    fun reportScene(context: Context, name: String, problem: String) {
+        if (reported.add("$name: scene")) log(
+            context, LogKind.ERROR, "A card can't show the shader $name\n${problem.replaceFirstChar { it.uppercase() }}", "shader check $name",
         )
     }
 

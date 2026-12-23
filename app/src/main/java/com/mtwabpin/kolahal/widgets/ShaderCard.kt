@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 10:48]
+// LAST_UPDATED: [2026-12-23 Wed 21:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -64,6 +64,17 @@ object ShaderCard {
         }
         return null
     }
+
+    /**
+     * What is wrong with the first card of [specs] whose shader hasn't got what it is given ([problem]), as an error says it;
+     * null when all is well. [metaOf]: a shader's header by its name, null when it isn't there. That is no error: the card
+     * shows its texts, and home says so in the log. Nor is a stat's scene ever one, whatever the phone has under its name:
+     * the card shows without it ([StatScenes]).
+     */
+    fun refused(specs: List<WidgetSpec>, metaOf: (String) -> ShaderMeta?): String? =
+        specs.filterIsInstance<WidgetSpec.Shader>().firstNotNullOfOrNull { spec ->
+            metaOf(spec.shader)?.let { problem(spec.shader, it, spec.params, spec.data, spec.sliders) }
+        }
 
     /** Where [slider] starts: at its own value, else at what [params] or the shader's header [meta] (null while it isn't read) says. */
     fun start(slider: WidgetSpec.ShaderSlider, meta: ShaderMeta?, params: Map<String, String>): Float {

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-23 Wed 21:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -67,9 +67,9 @@ class StatFieldsTest {
     }
 
     /**
-     * The shaders `widget.show` refuses as a scene are those that can't be a wallpaper (they work on the
+     * The shaders that a card leaves out as a scene are those that can't be a wallpaper (they work on the
      * text, or they play once) and those that need a photo (`@image … required`): a card has none. Read from their
-     * headers. One whose photo is optional is a scene, drawn without it. One that isn't installed isn't refused.
+     * headers. One whose photo is optional is a scene, drawn without it.
      */
     @Test
     fun theShadersThatAreNoSceneAreTheOnesOnTextPlayedOnceOrNeedingAPhoto() {

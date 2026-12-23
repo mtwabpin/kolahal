@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:40]
+// LAST_UPDATED: [2026-12-23 Wed 21:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -14,8 +14,8 @@ import com.mtwabpin.kolahal.shader.WallpaperChoice
  *   photo (`@image photo Photo required`, `photo-frame`), though it can be a wallpaper: a card has no photo, and an
  *   empty frame says nothing. One whose photo is optional (`@image` without `required`) is a scene: a card draws it
  *   with none, in the theme's colors. The rule is read from the header ([isScene]).
- * - `widget.show` refuses an installed one that is no scene ([problem]). One that isn't installed is no error: the card
- *   draws without it.
+ * - `widget.show` takes any shader's name. For an installed one that is no scene the card draws without it, and home says
+ *   why in the log ([problem]). For one that isn't installed it draws without it, too.
  * - Only shaders installed from kolahal-scripts that nobody edited are drawn on a card
  *   ([com.mtwabpin.kolahal.shader.ShaderStore.cardCode]). For a user's own shader the
  *   card draws the plain stat: a card's shader can't be turned off after a crash as home's can. One with the name of a shader

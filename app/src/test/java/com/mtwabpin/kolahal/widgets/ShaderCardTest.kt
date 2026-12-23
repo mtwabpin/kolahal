@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 10:48]
+// LAST_UPDATED: [2026-12-23 Wed 21:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -30,6 +30,18 @@ class ShaderCardTest {
         assertEquals(listOf(4f, 0.25f, 0f), ShaderCard.params(meta, mapOf("count" to "4", "amp" to "1"), mapOf("amp" to 0.25f)))
         // Out of its range, it is brought into it, whoever gives it.
         assertEquals(1f, ShaderCard.params(meta, emptyMap(), mapOf("amp" to 9f))[1])
+    }
+
+    /** The weather plugin says "rain" as it rains. Whatever is installed under that name, the run goes on; a shader card's own is checked. */
+    @Test
+    fun aScenesShaderNeverStopsARun() {
+        val once = ShaderMeta.parse("// @once 3\nuniform shader content;")
+        val stat = WidgetSpec.Stat(WidgetBase(), value = "7", scene = "rain")
+        val card = WidgetSpec.Shader(WidgetBase(), "shells", "Shells", params = mapOf("size" to "4"))
+        val metas = mapOf("rain" to once, "shells" to meta)
+        assertNull(ShaderCard.refused(listOf(stat), metas::get))
+        assertEquals("the shader shells has no parameter 'size': it has count, amp, shape", ShaderCard.refused(listOf(stat, card), metas::get))
+        assertNull("it isn't installed", ShaderCard.refused(listOf(card)) { null })
     }
 
     @Test

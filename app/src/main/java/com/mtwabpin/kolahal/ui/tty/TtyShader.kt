@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:39]
+// LAST_UPDATED: [2026-12-23 Wed 21:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
@@ -1198,8 +1198,8 @@ private class LoadedShader(
         /**
          * The shader [name] for a card ([rememberShaderStill]), at the
          * versions [files] and [trips]: home's when it is loaded with the same code, else one compiled once and
-         * kept ([stillShaders]). Nothing is marked or logged. Null when it isn't installed as kolahal-scripts shares it, is no
-         * scene, can't be drawn or was turned off. Not on the main thread.
+         * kept ([stillShaders]). Nothing is marked. Null when it isn't installed as kolahal-scripts shares it, is no
+         * scene (that goes in the log, once), can't be drawn or was turned off. Not on the main thread.
          */
         fun still(context: Context, name: String, files: Int, trips: Int): LoadedShader? {
             if (!Shaders.exists(name)) Shaders.miss(name)
@@ -1208,8 +1208,11 @@ private class LoadedShader(
             if (ShaderSafety.get(context).isTripped(id)) return null
             val kept = loadedShaders.get(name, files, trips)?.takeIf { it.id == id }
                 ?: stillShaders.get(name, files, trips)
-            if (kept != null) return kept.takeIf { StatScenes.isScene(it.meta) }
-            if (!StatScenes.isScene(ShaderMeta.parse(code))) return null
+            StatScenes.problem(name, kept?.meta ?: ShaderMeta.parse(code))?.let {
+                Shaders.reportScene(context, name, it)
+                return null
+            }
+            if (kept != null) return kept
             return compile(name, code)?.also { stillShaders.put(name, files, trips, it) }
         }
     }
