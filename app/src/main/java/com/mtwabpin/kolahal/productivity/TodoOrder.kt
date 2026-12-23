@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:46]
+// LAST_UPDATED: [2026-12-24 Thu 11:34]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -130,19 +130,32 @@ object TodoDue {
 
     /**
      * A typed todo and its due day: `pay rent due fri` is "pay rent", due on Friday. The last `due`
-     * whose words after it are all a day ([TimeSpec.parseDue]) splits them; without one the whole
-     * text is the todo, as in "pay the dues" or "due date for the tax form".
+     * or `by` whose words after it are all a day ([TimeSpec.parseDue]) splits them. Without one, the last words do
+     * when they are a day by the rule `remind` has ([ReminderPhrase.endsWithATime]): `call mom tomorrow`, `gym on fri`,
+     * but not `pack for sat`. Else the whole text is the todo, as in "pay the dues" or "due date for the tax form".
      */
     fun split(typed: String, now: LocalDateTime): Pair<String, TimeSpec.Due?> {
         val words = Regex("\\S+").findAll(typed).toList()
         for (i in words.indices.reversed()) {
-            if (i == 0 || !words[i].value.equals("due", ignoreCase = true)) continue
+            if (i == 0 || words[i].value.lowercase(Locale.ROOT) !in DUE_WORDS) continue
             val after = words.drop(i + 1).map { it.value }
             val due = TimeSpec.parseDue(after, now)?.takeIf { it.consumed == after.size } ?: continue
             return typed.substring(0, words[i].range.first).trim() to due
         }
+        for (i in 1 until words.size) {
+            val tail = words.drop(i).map { it.value }
+            if (!ReminderPhrase.endsWithATime(tail)) continue
+            // "due tomorrow" alone is no todo with a day. An hour before 6 more likely isn't one: "meet at 5".
+            if (words[i - 1].value.lowercase(Locale.ROOT) in DUE_WORDS) break
+            val due = TimeSpec.parseDue(tail, now)
+                ?.takeIf { it.consumed == tail.size && (it.time == null || !TimeSpec.inTheSmallHours(it.day.atTime(it.time))) }
+                ?: continue
+            return typed.substring(0, words[i].range.first).trim() to due
+        }
         return typed.trim() to null
     }
+
+    private val DUE_WORDS = setOf("due", "by")
 
     /** A time of day as the table keeps it: minutes from midnight. */
     fun minutes(time: LocalTime): Int = time.hour * 60 + time.minute

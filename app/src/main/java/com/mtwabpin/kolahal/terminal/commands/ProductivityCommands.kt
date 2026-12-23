@@ -189,7 +189,7 @@ class ProductivityCommands(context: Context, private val ui: TerminalUi) : Comma
 
     /**
      * Adds the todo [typed]: its text, its tags typed in it (`#home`, [TodoTags.split]), and its due day
-     * when it ends with `due <when>` ([TodoDue.split]): `todo add Pay rent #home due fri`.
+     * when it ends with one ([TodoDue.split]): `todo add Pay rent #home due fri`.
      */
     private fun addTodo(typed: String) {
         val tagged = TodoTags.split(typed)

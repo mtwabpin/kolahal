@@ -12,7 +12,8 @@ Enter. This is true even when [instant launch](/guides/apps/) is set to `all`.
 
 ```sh
 todo buy milk             # add (same as: todo add buy milk)
-todo pay rent due fri     # add one due on Friday
+todo pay rent due fri     # add one due on Friday (by fri works too)
+todo call mom tomorrow    # a day at the end is its due date
 todo buy milk #errands    # add one tagged errands
 todo #errands             # the open items tagged errands
 todo                      # open items, numbered
@@ -32,7 +33,9 @@ todo clear                # delete all finished items
   `todo done `, the suggestion strip lists the open items. So you rarely need to remember numbers.
 - A due date is a day, with a time if you like: `today`, `tomorrow`, `fri`, `next week`, `19 dec`, `2027-01-05`,
   `in 2 weeks`, `fri 18:30`, `tomorrow at 9`. A weekday is the next one, today included. A date without a year is
-  the next one to come. `due` counts only at the end of the text: `todo pay the dues` is just a todo.
+  the next one to come. `due` and `by` count only at the end of the text: `todo pay the dues` is just a todo.
+- Without `due`, the last words are the due date when they are `today`, `tomorrow` or `tonight`, start with a word such as
+  `on`, `in` or `next`, or have a clock time. A day's name alone stays text: `todo pack for sat`.
 - An item with a date shows it after its text: `[ ] pay rent · Tomorrow`.
 - If your todo starts with a subcommand word (`all`, `done`, `clear`, `due`, `pin`, …), use `todo add …`.
 - The header can have a `todo` module. By default it is on the header's right side (`header.right`).

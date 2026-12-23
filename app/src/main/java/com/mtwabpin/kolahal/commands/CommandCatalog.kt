@@ -927,7 +927,7 @@ object CommandCatalog {
             uses = listOf(
                 "todo" to "the list",
                 "todo <text>" to "add an item",
-                "todo <text> due <when>" to "add one due on a day",
+                "todo <text> due <when>" to "add one due on a day (or by fri, tomorrow)",
                 "todo <text> #<tag>" to "add one with a tag",
                 "todo #<tag>" to "the ones with that tag",
                 "todo done <n>" to "tick one",
