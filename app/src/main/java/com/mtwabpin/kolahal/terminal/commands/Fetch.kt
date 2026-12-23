@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:04]
+// LAST_UPDATED: [2026-12-23 Wed 13:59]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -246,7 +246,7 @@ object Fetch {
                     )
                 )
             }
-            add(Row("Network", status.network))
+            add(Row("Network", com.mtwabpin.kolahal.status.NetworkKind.label(status.network, status.vpn)))
             // From the daily limit, in the warning or error color, with the limit after it.
             val unlocks = com.mtwabpin.kolahal.unlock.UnlockCounter.get(context).today.value
             val limit = config[Keys.USAGE_UNLOCK_LIMIT]

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-30 Mon 19:59]
+// LAST_UPDATED: [2026-12-23 Wed 13:59]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.tty
 
@@ -16,7 +16,7 @@ import kotlin.math.floor
  * - time `14:02` bold, date `Tue 17 Nov` muted;
  * - alarm `◷ 07:00`, todos `✓ 3`, unlocks `unl 41` (the count in its part's ink: warning or error
  *   from the daily limit);
- * - network as its name (`wifi`, `cell`, red `offline`);
+ * - network as its name (`wifi`, `cell+vpn`, red `offline`);
  * - battery as a battery the painter draws ([BoxShapes.battery]), filled to its level, with a bolt
  *   in it while charging, then `82%`: it reads as a battery at any level, 100 % too;
  * - a profile as its tag, inverse in the profile's color (` W `), muted while it is off;

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 13:47]
+// LAST_UPDATED: [2026-12-23 Wed 13:59]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -183,6 +183,7 @@ class JsEngine : ScriptEngine {
         js.define("device") {
             function("battery") { toJs(host.battery()) }
             function("network") { host.network() }
+            function("vpn") { host.vpn() }
             function("unlocks") { args -> toJs(host.unlocks(args.getOrNull(0))) }
             function("unlockLimit") { host.unlockLimit() }
             function("dnd") { host.dnd() }

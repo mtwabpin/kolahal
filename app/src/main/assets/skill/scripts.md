@@ -158,24 +158,25 @@ local rows = db.query("SELECT day, kg FROM weight WHERE kg > ? ORDER BY day", { 
 | Call | What it does |
 | --- | --- |
 | `device.battery()` | → `{ level, charging }`; `level` 0 to 100 or nil. |
-| `device.network()` | → `"wifi"`, `"cell"`, `"eth"`, `"vpn"`, `"net"` or `"offline"`. |
+| `device.network()` | → `"wifi"`, `"cell"`, `"eth"`, `"vpn"`, `"net"` or `"offline"`; under a VPN, its connection. |
+| `device.vpn()` | → bool: a VPN is on (1.15.0). |
 | `device.unlocks(days?)` | → today's count; `days` (1 to 30): daily counts, oldest first. |
 | `device.unlockLimit()` | → the limit or nil. |
 | `device.dnd()` | → `"off"`, `"priority"`, `"alarms"` or `"none"`. |
-| `device.setDnd(mode)` | `"off"`, `"on"` (priority), `"alarms"` or `"none"`; → false without Do Not Disturb access. |
-| `clipboard.get()` | → text or nil; usually nil in timer runs, always for a copy marked sensitive. |
-| `clipboard.set(text)` | Copies text, up to 100,000 characters. |
-| `apps.list()` | → `[{ label, pkg, profile }]`, the launchable apps; `profile` is `"personal"` or `"other"`. |
+| `device.setDnd(mode)` | `"off"`, `"on"` (priority), `"alarms"` or `"none"`; → false without access. |
+| `clipboard.get()` | → text or nil; usually nil in timer runs, always for a sensitive copy. |
+| `clipboard.set(text)` | Copies up to 100,000 characters. |
+| `apps.list()` | → `[{ label, pkg, profile }]`, launchable apps; `profile`: `"personal"` or `"other"`. |
 | `notifications.recent(n?)` | → `[{ pkg, app, title, text, time }]`, newest first, 20 (up to 50); `time` in ms. |
-| `launcher.run(command)` | → bool. Runs a command as typed. Only in a run started from the prompt, 10 a run; commands that change things (`clear`, `plugin`…) are refused. |
+| `launcher.run(command)` | → bool. Runs a command as typed, only in a run started from the prompt, 10 a run; none that changes things (`clear`, `plugin`…). |
 | `web.open(url)` | → bool. Opens an http(s) link in a user-started run; 3 a run, no secret |
-| `termux.run(line, opts?)` | → `{ stdout, stderr, code }` of the line run in Termux; `opts.timeout` s (30). |
+| `termux.run(line, opts?)` | → `{ stdout, stderr, code }` of a line in Termux; `opts.timeout` s (30). |
 | `wallpaper.set(file, { where?, home? })` | Sets an answer's `file` or a name in its folder. `where`: `"lock"` (default), `"home"` or `"both"`. `home` (1.15.0): home's own file. On a timer or event, once in 15 minutes. |
 | `backup.text()` | → the backup as JSON, without databases. One backup call a run. |
-| `backup.zip()` | → `{ file, size, left }`: the whole backup, for `http.request`'s `file`. `left`: plugins whose database couldn't be read. |
-| `backup.files()` | → `{ files = [{ name, file, size }], left }`: what the zip has in it. |
+| `backup.zip()` | → `{ file, size, left }`: the whole backup, for `http.request`'s `file`. `left`: plugins with an unreadable database. |
+| `backup.files()` | → `{ files = [{ name, file, size }], left }`: what is in the zip. |
 | `device.work()` | → `"on"`, `"paused"`, or nil without a work profile. |
-| `device.setWork(on)` | Resumes (true) or pauses (false) the work profile; → false if Android refuses (only in the foreground). |
+| `device.setWork(on)` | Turns the work profile on or off; → false if Android refuses (only in the foreground). |
 
 #### Your lists and app usage
 

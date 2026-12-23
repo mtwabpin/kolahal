@@ -362,7 +362,7 @@ framework. Two things to know:
 1. *Value flows*: the repository keeps the current value in a =StateFlow=, and observers get
    the value itself.
    - =AppRepository.apps= and =.profiles= (installed apps across personal / work / private profiles)
-   - =DeviceStatus.status= (battery, network, next alarm)
+   - =DeviceStatus.status= (battery, network, VPN, next alarm)
    - =UnlockCounter.today=, =MediaRepository.nowPlaying=, =ContactsRepository.contacts=
 
 2. *Version counters*: the repository bumps a number on every write, and observers re-read

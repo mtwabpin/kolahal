@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 13:47]
+// LAST_UPDATED: [2026-12-23 Wed 13:59]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -782,7 +782,12 @@ object ApiDocs {
         ApiDoc(
             "device.network",
             "device.network() -> string",
-            "What the phone is connected to: \"wifi\", \"cell\", \"eth\", \"vpn\", \"net\" (another network) or \"offline\"",
+            "What the phone is connected to: \"wifi\", \"cell\", \"eth\", \"vpn\", \"net\" (another network) or \"offline\". With a VPN on, the connection under it; \"vpn\" when Android doesn't say which",
+        ),
+        ApiDoc(
+            "device.vpn",
+            "device.vpn() -> bool",
+            "true while a VPN is on, whatever the connection under it. Needs Kolahal 1.15.0",
         ),
         ApiDoc(
             "device.unlocks",

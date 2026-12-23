@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 18:56]
+// LAST_UPDATED: [2026-12-23 Wed 13:59]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -57,6 +57,14 @@ class ScriptEngineTest {
         } finally {
             com.mtwabpin.kolahal.data.SharedSettings.set(context, key, before)
         }
+    }
+
+    /** `device.vpn()`: a boolean, false where no VPN is on, as on the emulator. */
+    @Test
+    fun vpnInBothLanguages() {
+        val on = com.mtwabpin.kolahal.status.NetworkKind.vpn(context).toString()
+        assertEquals(on, lua("tostring(device.vpn())"))
+        assertEquals(on, js("String(device.vpn())"))
     }
 
     @Test

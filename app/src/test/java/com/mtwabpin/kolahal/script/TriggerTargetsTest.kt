@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-25 Wed 21:49]
+// LAST_UPDATED: [2026-12-23 Wed 13:59]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -30,6 +30,36 @@ class TriggerTargetsTest {
     fun anotherAppRunsOnlyTheScriptsForEveryApp() {
         assertEquals(listOf(2L), TriggerDispatcher.targets(subs, "notification", "net.example.other"))
         assertEquals(listOf(2L), TriggerDispatcher.targets(subs, "notification", null))
+    }
+
+    /** The events of the networks [kinds], one after the other; the first is the one Kolahal starts with. */
+    private fun events(vararg kinds: String): List<String> {
+        var state: String? = TriggerDispatcher.netKind(kinds.first())
+        return kinds.drop(1).map(TriggerDispatcher::netKind).mapNotNull { kind ->
+            TriggerDispatcher.netEvent(state, kind).also { state = TriggerDispatcher.netAfter(state, kind) }
+        }
+    }
+
+    @Test
+    fun joiningWifiAndGoingOffline() {
+        assertEquals(listOf("wifi"), events("cell", "wifi", "wifi"))
+        assertEquals(listOf("offline", "wifi"), events("wifi", "offline", "wifi"))
+        assertEquals(emptyList<String>(), events("wifi", "cell", "eth", "net"))
+    }
+
+    /** A VPN that doesn't say what is under it ("vpn") is no change of the connection. */
+    @Test
+    fun aVpnIsNoNewWifi() {
+        assertEquals(emptyList<String>(), events("wifi", "vpn", "wifi"))
+        assertEquals(emptyList<String>(), events("wifi", "vpn", "vpn", "wifi"))
+        // Kolahal started under it.
+        assertEquals(emptyList<String>(), events("vpn", "wifi"))
+        assertEquals(listOf("wifi"), events("vpn", "cell", "wifi"))
+        // A Wi-Fi that is new still fires, and so does going offline.
+        assertEquals(listOf("wifi"), events("cell", "vpn", "wifi"))
+        assertEquals(listOf("wifi"), events("offline", "vpn", "wifi"))
+        assertEquals(listOf("offline"), events("offline", "vpn", "offline"))
+        assertEquals(listOf("offline", "wifi"), events("wifi", "vpn", "offline", "wifi"))
     }
 
     /** The names concern notifications only: another event runs the script as before. */

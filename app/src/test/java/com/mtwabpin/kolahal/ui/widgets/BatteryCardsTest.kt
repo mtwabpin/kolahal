@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-22 Sun 23:10]
+// LAST_UPDATED: [2026-12-23 Wed 13:59]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -47,6 +47,19 @@ class BatteryCardsTest {
             BatteryCards.spec(status(82, network = "offline")).labelIcon
         )
         assertNull(BatteryCards.spec(status(82, network = "vpn")).labelIcon)
+    }
+
+    /** With a VPN on, the card shows a key by the connection's name, and a screen reader hears both. */
+    @Test
+    fun aVpnHasItsKey() {
+        val on = status(82).copy(vpn = true)
+        assertEquals(com.mtwabpin.kolahal.R.drawable.ic_key, BatteryCards.spec(on).labelIcon)
+        assertEquals("Wi-Fi", BatteryCards.spec(on).label)
+        assertEquals("Battery: 82%, Wi-Fi, VPN", BatteryCards.said(on))
+        assertEquals("Battery: 82%, Mobile data, VPN, no internet", BatteryCards.said(on.copy(network = "cell?")))
+        assertEquals("Battery: 82%, VPN", BatteryCards.said(on.copy(network = "vpn")))
+        assertEquals("Battery: 82%, Offline", BatteryCards.said(on.copy(network = "offline")))
+        assertEquals(networkIcon("offline"), BatteryCards.spec(on.copy(network = "offline")).labelIcon)
     }
 
     /** A battery is a level that stands. A wave would say "working". */

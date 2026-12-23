@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-30 Mon 19:59]
+// LAST_UPDATED: [2026-12-23 Wed 13:59]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -9,6 +9,7 @@ import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.TimeFormats
 import com.mtwabpin.kolahal.data.headerSide
+import com.mtwabpin.kolahal.status.NetworkKind
 import com.mtwabpin.kolahal.status.Status
 import com.mtwabpin.kolahal.usage.UsageLimits
 import java.text.SimpleDateFormat
@@ -199,11 +200,12 @@ private fun partsOf(
     "network" -> listOf(
         HeaderPart(
             HeaderPart.Kind.NETWORK,
-            status.network,
+            NetworkKind.label(status.network, status.vpn),
             if (status.network == "offline") Ink.ERROR else Ink.FG,
             "network",
             "network",
-            description = "network ${status.network}",
+            description = "network ${status.network}" +
+                    if (NetworkKind.label(status.network, status.vpn) != status.network) ", VPN on" else "",
             target = HeaderTarget.NETWORK,
         )
     )

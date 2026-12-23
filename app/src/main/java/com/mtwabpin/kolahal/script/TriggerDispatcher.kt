@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-25 Wed 21:49]
+// LAST_UPDATED: [2026-12-23 Wed 13:59]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -21,6 +21,7 @@ import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.data.Singleton
 import com.mtwabpin.kolahal.data.Stores
 import com.mtwabpin.kolahal.data.takeWhole
+import com.mtwabpin.kolahal.status.NetworkKind
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -182,18 +183,13 @@ class TriggerDispatcher private constructor(private val context: Context) {
         }
     }
 
-    private fun kindOf(caps: NetworkCapabilities?): String = when {
-        caps == null -> "offline"
-        caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "wifi"
-        else -> "other"
-    }
+    private fun kindOf(caps: NetworkCapabilities?): String = netKind(NetworkKind.of(caps))
 
     @Synchronized
     private fun transition(kind: String) {
         val previous = netState
-        netState = kind
-        if (kind == previous) return
-        when (kind) {
+        netState = netAfter(previous, kind)
+        when (netEvent(previous, kind)) {
             "wifi" -> fire("wifi", mapOf("network" to "wifi"))
             "offline" -> fire("offline")
         }
@@ -245,5 +241,26 @@ class TriggerDispatcher private constructor(private val context: Context) {
             subscriptions.filter {
                 event in it.events && (event != "notification" || ScriptMeta.runsFor(it.apps, pkg))
             }.map { it.id }
+
+        /** What the network events tell apart of a [NetworkKind]: "wifi", "offline", "vpn" (a VPN over an unnamed connection) or "other". */
+        internal fun netKind(kind: String): String = if (kind == "wifi" || kind == "offline" || kind == "vpn") kind else "other"
+
+        /**
+         * The state after [previous] when the network is now [kind]. A "vpn" doesn't say what is under
+         * it, so the connection counts as unchanged: turning one on and off on Wi-Fi is no new Wi-Fi.
+         */
+        internal fun netAfter(previous: String?, kind: String): String? = when {
+            kind != "vpn" -> kind
+            previous == "offline" -> "other"
+            else -> previous
+        }
+
+        /** The event of going from [previous] to [kind], or null. After a "vpn" Kolahal started under, Wi-Fi may not be new. */
+        internal fun netEvent(previous: String?, kind: String): String? = when {
+            kind == previous -> null
+            kind == "offline" -> "offline"
+            kind == "wifi" && previous != "vpn" -> "wifi"
+            else -> null
+        }
     }
 }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-30 Mon 19:59]
+// LAST_UPDATED: [2026-12-23 Wed 13:59]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -54,6 +54,7 @@ import com.mtwabpin.kolahal.apps.ProfileKind
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.headerSide
+import com.mtwabpin.kolahal.status.NetworkKind
 import com.mtwabpin.kolahal.status.Status
 import com.mtwabpin.kolahal.terminal.HeaderFigures
 import com.mtwabpin.kolahal.terminal.HeaderPart
@@ -559,8 +560,12 @@ internal fun HeaderPartShown(part: HeaderPart, offline: Boolean) {
         }
 
         HeaderPart.Kind.NETWORK -> {
-            val res = networkIcon(part.text)
-            if (res != null) TintedIcon(res, color, iconSize) else Text(
+            // With a VPN on, a key after the connection's icon, as in Android's status bar.
+            val res = networkIcon(part.text.removeSuffix(NetworkKind.PLUS_VPN))
+            if (res != null) {
+                TintedIcon(res, color, iconSize)
+                if (part.text.endsWith(NetworkKind.PLUS_VPN)) TintedIcon(R.drawable.ic_key, color, iconSize)
+            } else Text(
                 part.text,
                 style = bold.copy(color = color)
             )

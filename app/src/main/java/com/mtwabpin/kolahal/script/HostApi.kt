@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 12:40]
+// LAST_UPDATED: [2026-12-23 Wed 13:59]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -1674,6 +1674,9 @@ class HostApi(
     fun network(): String = com.mtwabpin.kolahal.status.NetworkKind.of(
         com.mtwabpin.kolahal.status.NetworkKind.active(context)
     )
+
+    /** `device.vpn()`: whether a VPN is on, whatever is under it. */
+    fun vpn(): Boolean = com.mtwabpin.kolahal.status.NetworkKind.vpn(context)
 
     fun unlocksToday(): Int =
         com.mtwabpin.kolahal.unlock.UnlockCounter.get(context).countFor(java.time.LocalDate.now())

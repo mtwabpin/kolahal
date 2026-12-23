@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-21 Sat 14:05]
+// LAST_UPDATED: [2026-12-23 Wed 13:59]
 // REVIEWED: no
 package com.mtwabpin.kolahal.status
 
@@ -10,7 +10,11 @@ import android.content.IntentFilter
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.os.BatteryManager
+import android.os.Build
+import androidx.annotation.ChecksSdkIntAtLeast
+import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
 import com.mtwabpin.kolahal.data.Singleton
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,7 +25,10 @@ import kotlinx.coroutines.flow.update
 data class Status(
     val batteryPct: Int? = null,
     val charging: Boolean = false,
+    /** The connection's kind ([NetworkKind.of]), with "?" after it when Android found no internet. */
     val network: String = "offline",
+    /** Whether a VPN is on. [NetworkKind.label] names both. */
+    val vpn: Boolean = false,
     /** Epoch millis of the next alarm clock, if any. */
     val nextAlarm: Long? = null,
 )
@@ -62,12 +69,52 @@ class DeviceStatus private constructor(private val context: Context) {
                 // Named as scripts name it (NetworkKind); "?" marks a network without internet.
                 val type = NetworkKind.of(caps)
                 _status.update { it.copy(network = if (NetworkKind.validated(caps)) type else "$type?") }
+                if (!VPN_CALLBACK) refreshVpn(NetworkKind.isVpn(caps))
             }
 
             override fun onLost(network: Network) {
                 _status.update { it.copy(network = "offline") }
+                if (!VPN_CALLBACK) refreshVpn()
             }
         })
+        if (VPN_CALLBACK) watchVpn(cm)
+    }
+
+    /**
+     * Follows every VPN, also one that leaves Kolahal out: the default network doesn't change with that
+     * one. Before Android 12 no callback tells of it, so [homeShown] looks.
+     */
+    @RequiresApi(Build.VERSION_CODES.S)
+    private fun watchVpn(cm: ConnectivityManager) {
+        val request = NetworkRequest.Builder()
+            .addTransportType(NetworkCapabilities.TRANSPORT_VPN)
+            .removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+            .setIncludeOtherUidNetworks(true)
+            .build()
+        cm.registerNetworkCallback(request, object : ConnectivityManager.NetworkCallback() {
+            private val on = HashSet<Network>()
+
+            override fun onAvailable(network: Network) {
+                on += network
+                _status.update { it.copy(vpn = true) }
+            }
+
+            override fun onLost(network: Network) {
+                on -= network
+                _status.update { it.copy(vpn = on.isNotEmpty()) }
+            }
+        })
+    }
+
+    /** [active]: whether the active network is known to be a VPN. */
+    private fun refreshVpn(active: Boolean = false) {
+        val on = active || NetworkKind.vpn(context)
+        _status.update { it.copy(vpn = on) }
+    }
+
+    /** Home is on screen again: before Android 12, a VPN that leaves Kolahal out may have gone on or off. */
+    fun homeShown() {
+        if (!VPN_CALLBACK) refreshVpn()
     }
 
     private val battery = object : BroadcastReceiver() {
@@ -108,5 +155,9 @@ class DeviceStatus private constructor(private val context: Context) {
         _status.update { it.copy(nextAlarm = am.nextAlarmClock?.triggerTime) }
     }
 
-    companion object : Singleton<DeviceStatus>(::DeviceStatus)
+    companion object : Singleton<DeviceStatus>(::DeviceStatus) {
+        /** Android 12 and newer tell a callback of VPNs that leave Kolahal out. */
+        @ChecksSdkIntAtLeast(api = Build.VERSION_CODES.S)
+        private val VPN_CALLBACK = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    }
 }

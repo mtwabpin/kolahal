@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 10:48]
+// LAST_UPDATED: [2026-12-23 Wed 13:59]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -901,6 +901,23 @@ object ApiExamples {
               log("On Wi-Fi", "Loading the pictures too");
             } else {
               log("Not on Wi-Fi", "Loading the text only");
+            }
+            """,
+        )
+        add(
+            "device.vpn",
+            lua = """
+            if device.vpn() then
+              log("The VPN is on", "Over " .. device.network())
+            else
+              log("The VPN is off")
+            end
+            """,
+            js = """
+            if (device.vpn()) {
+              log("The VPN is on", `Over ${'$'}{device.network()}`);
+            } else {
+              log("The VPN is off");
             }
             """,
         )

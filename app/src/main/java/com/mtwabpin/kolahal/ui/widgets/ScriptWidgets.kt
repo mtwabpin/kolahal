@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 11:23]
+// LAST_UPDATED: [2026-12-23 Wed 13:59]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -72,6 +72,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.StyledText
@@ -1531,9 +1532,10 @@ internal object BatteryCards {
     /**
      * The network in words. [network] is [Status.network]: a kind (`wifi`, `cell`, `eth`, `vpn`,
      * `net`), with `?` after it while Android has not found the internet through it, or `offline`.
-     * With [short], such a network is "No internet" alone, to fit beside the ring.
+     * With [short], such a network is "No internet" alone, to fit beside the ring. [vpn] is said after
+     * the connection; [short] has no room for it, and the card shows a key.
      */
-    fun network(network: String, short: Boolean = false): String {
+    fun network(network: String, short: Boolean = false, vpn: Boolean = false): String {
         val kind = network.trim().lowercase()
         val word = when (kind.removeSuffix("?")) {
             "wifi" -> "Wi-Fi"
@@ -1543,10 +1545,11 @@ internal object BatteryCards {
             "offline", "" -> "Offline"
             else -> "Online"
         }
+        val named = if (vpn && !short && word != "VPN" && word != "Offline") "$word, VPN" else word
         return when {
-            !kind.endsWith("?") || word == "Offline" -> word
+            !kind.endsWith("?") || word == "Offline" -> named
             short -> "No internet"
-            else -> "$word, no internet"
+            else -> "$named, no internet"
         }
     }
 
@@ -1583,7 +1586,9 @@ internal object BatteryCards {
             text = level?.let { "$it%" } ?: "–",
             label = network(status.network, short = true),
             // The network's icon before its name, as the header has it. A network with no internet keeps its icon.
-            labelIcon = networkIcon(status.network.trim().lowercase().removeSuffix("?")),
+            // With a VPN on, the key takes that place.
+            labelIcon = if (status.vpn && status.network != "offline") R.drawable.ic_key
+            else networkIcon(status.network.trim().lowercase().removeSuffix("?")),
             // A ring in every box. Without this a wide box draws a bar.
             style = "ring",
         )
@@ -1599,7 +1604,7 @@ internal object BatteryCards {
         }
         return "Battery: " + listOfNotNull(level?.let { "$it%" } ?: "level unknown",
             power,
-            network(status.network)).joinToString(", ")
+            network(status.network, vpn = status.vpn)).joinToString(", ")
     }
 }
 
@@ -1619,7 +1624,8 @@ private fun BatteryWidget(height: Dp, actions: WidgetCardActions?, sample: Statu
     val shown = remember(
         status.batteryPct,
         status.charging,
-        status.network
+        status.network,
+        status.vpn,
     ) { status.copy(nextAlarm = null) }
     val spec = remember(shown) { BatteryCards.spec(shown) }
     val description = remember(shown) { BatteryCards.said(shown) }

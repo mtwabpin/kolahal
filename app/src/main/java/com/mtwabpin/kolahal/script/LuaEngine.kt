@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 13:47]
+// LAST_UPDATED: [2026-12-23 Wed 13:59]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -251,6 +251,7 @@ class LuaEngine : ScriptEngine {
             "device",
             "battery" to { l: Lua -> l.pushValue(host.battery()); 1 },
             "network" to { l: Lua -> l.push(host.network()); 1 },
+            "vpn" to { l: Lua -> l.push(host.vpn()); 1 },
             "unlocks" to { l: Lua -> l.pushValue(host.unlocks(l.args().firstOrNull())); 1 },
             "unlockLimit" to { l: Lua -> l.pushValue(host.unlockLimit()); 1 },
             "dnd" to { l: Lua -> l.pushValue(host.dnd()); 1 },

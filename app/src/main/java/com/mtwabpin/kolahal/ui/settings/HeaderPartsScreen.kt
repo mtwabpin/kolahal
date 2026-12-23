@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:46]
+// LAST_UPDATED: [2026-12-23 Wed 13:59]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -163,7 +163,7 @@ private val PART_INFO: Map<String, Triple<String, String, Int>> = mapOf(
         R.drawable.ic_alarm
     ),
     "todo" to Triple("Todos", "How many are open; only while some are", R.drawable.ic_check),
-    "network" to Triple("Network", "Wi-Fi, mobile data or offline", R.drawable.ic_wifi),
+    "network" to Triple("Network", "Wi-Fi, mobile data or offline, and a VPN", R.drawable.ic_wifi),
     "unlocks" to Triple("Unlocks", "Today's count", R.drawable.ic_lock_open),
     "profiles" to Triple(
         "Profiles",

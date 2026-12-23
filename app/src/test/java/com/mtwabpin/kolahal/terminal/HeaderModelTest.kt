@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-25 Wed 02:48]
+// LAST_UPDATED: [2026-12-23 Wed 13:59]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -80,6 +80,23 @@ class HeaderModelTest {
         assertEquals(Ink.ERROR, offline.ink)
         assertEquals("network offline", offline.description)
         assertEquals(Ink.FG, parts("network", "", Status(network = "wifi")).left.single().ink)
+    }
+
+    /** A VPN is after the connection under it. "vpn" alone and "offline" stay as they are. */
+    @Test
+    fun theNetworkWithAVpn() {
+        fun network(kind: String) = parts("network", "", Status(network = kind, vpn = true)).left.single()
+        assertEquals("wifi+vpn", network("wifi").text)
+        assertEquals("network wifi, VPN on", network("wifi").description)
+        assertEquals("cell+vpn", network("cell").text)
+        assertEquals("cell+vpn?", network("cell?").text)
+        assertEquals("eth+vpn", network("eth").text)
+        assertEquals("vpn", network("vpn").text)
+        assertEquals("vpn?", network("vpn?").text)
+        assertEquals("network vpn", network("vpn").description)
+        assertEquals("offline", network("offline").text)
+        assertEquals(Ink.ERROR, network("offline").ink)
+        assertEquals("cell", parts("network", "", Status(network = "cell")).left.single().text)
     }
 
     /**

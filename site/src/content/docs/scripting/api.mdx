@@ -129,6 +129,7 @@ each function. A tap on an example copies it, or puts it in the plugin you are e
 | [`clipboard.get()` / `clipboard.set(text)`](#clipboardget--clipboardsettext) | string or nil |
 | [`device.battery()`](#devicebattery) | `{ level, charging }` |
 | [`device.network()`](#devicenetwork) | `"wifi"`, `"cell"`, `"eth"`, `"vpn"`, `"net"` or `"offline"` |
+| [`device.vpn()`](#devicevpn) | `true` while a VPN is on |
 | [`device.unlocks(days?)`](#deviceunlocksdays) | today's unlock count, or a list of the last days' counts |
 | [`device.unlockLimit()`](#deviceunlocklimit) | your daily unlock limit, or nil |
 | [`device.dnd()` / `device.setDnd(mode)`](#devicednd--devicesetdndmode) | Do Not Disturb |
@@ -9821,7 +9822,10 @@ log(
 
 ### device.network()
 
-Returns the active network: `"wifi"`, `"cell"`, `"eth"`, `"vpn"`, `"net"` (any other kind) or `"offline"`. The header names it the same way.
+Returns the active network: `"wifi"`, `"cell"`, `"eth"`, `"vpn"`, `"net"` (any other kind) or `"offline"`. The header names it the same way, and shows that a VPN is on with a key, or `+vpn` in the TTY style.
+
+With a VPN on, it names the connection under the VPN, such as `"wifi"`. It is `"vpn"` only when Android
+doesn't say what that connection is. To know whether a VPN is on, ask [`device.vpn()`](#devicevpn).
 
 <Tabs syncKey="lang">
 <TabItem label="Lua">
@@ -9843,6 +9847,38 @@ if (device.network() === "wifi") {
 ```
 </TabItem>
 </Tabs>
+
+### device.vpn()
+
+Returns `true` while a VPN is on, else `false`, whatever the connection under it. It needs no `@uses`
+line. Needs Kolahal 1.15.0.
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+if device.vpn() then
+  log("The VPN is on", "Over " .. device.network())
+else
+  log("The VPN is off")
+end
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+if (device.vpn()) {
+  log("The VPN is on", `Over ${device.network()}`);
+} else {
+  log("The VPN is off");
+}
+```
+</TabItem>
+</Tabs>
+
+- A VPN counts also when it leaves Kolahal out (split tunneling), and when it is another profile's, such as
+  the work profile's. Android doesn't say which apps a VPN carries, so `true` doesn't mean that this
+  plugin's own requests go through it.
+- An app that protects the phone without a VPN, such as a private DNS or a proxy, doesn't count. One that
+  works as a local VPN, such as some ad blockers, does.
 
 ### device.unlocks(days?)
 
