@@ -44,6 +44,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -64,6 +65,7 @@ import com.mtwabpin.kolahal.ui.home.colorOf
 import com.mtwabpin.kolahal.ui.home.rememberNow
 import com.mtwabpin.kolahal.ui.rememberStartPress
 import com.mtwabpin.kolahal.ui.startPress
+import com.mtwabpin.kolahal.ui.withText
 import com.mtwabpin.kolahal.widgets.WidgetLook
 import com.mtwabpin.kolahal.widgets.WidgetSizes
 import com.mtwabpin.kolahal.widgets.WidgetSpec
@@ -216,7 +218,7 @@ private fun DrawnAgenda(
             headingFits = headingDp <= maxWidth
         )
         // The time column is as wide as the longest time in this form, so the titles line up.
-        val timeWidth = if (clock24 && !saysPlace(days)) 48.dp else 68.dp
+        val timeWidth = if (saysPlace(days)) 68.dp.withText() else if (clock24) 48.dp else 68.dp
         Column(Modifier.fillMaxSize()) {
             var left = shown
             var usedDp = 0
@@ -392,16 +394,16 @@ internal val PLAN_GAP = 8.dp
 
 /**
  * What an entry of Kolahal's Agenda card has before its title when it is no event ([WidgetSpec.Plan]): a todo's
- * box ([RowCheck]), a reminder's bell, or the calendar the card asks for. A screen reader hears it in a word
- * ([WidgetWords.description]).
+ * box ([RowCheck]), a reminder's bell, or the calendar the card asks for. A screen reader hears the first two in
+ * a word on the entry's row too, as in the card's description ([WidgetWords.description]).
  */
 @Composable
 internal fun PlanMark(plan: WidgetSpec.Plan, modifier: Modifier = Modifier) {
     val muted = lookColors().muted
     when (plan.kind) {
         // Always open: a ticked todo leaves the card.
-        WidgetSpec.Plan.Kind.TODO -> RowCheck(false, muted, modifier.testTag(PLAN_BOX_TAG))
-        WidgetSpec.Plan.Kind.REMINDER -> Icon(painterResource(R.drawable.wi_bell), null, modifier.size(PLAN_MARK), tint = muted)
+        WidgetSpec.Plan.Kind.TODO -> RowCheck(false, muted, modifier.semantics { contentDescription = "todo" }.testTag(PLAN_BOX_TAG))
+        WidgetSpec.Plan.Kind.REMINDER -> Icon(painterResource(R.drawable.wi_bell), "reminder", modifier.size(PLAN_MARK), tint = muted)
         WidgetSpec.Plan.Kind.ASK -> Icon(painterResource(R.drawable.wi_calendar), null, modifier.size(PLAN_MARK), tint = muted)
     }
 }
@@ -602,7 +604,7 @@ private fun DatedAgenda(
     val month = remember(today) { today.format(DateTimeFormatter.ofPattern("MMM", locale)) }
     val dayNumber = today.dayOfMonth.toString()
     val looks = lookColors(look, role)
-    val timeWidth = if (saysPlace(days)) 72.dp else if (clock24) 44.dp else 64.dp
+    val timeWidth = if (saysPlace(days)) 72.dp.withText() else if (clock24) 44.dp else 64.dp
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val boxWidth = maxWidth
         val boxHeight = maxHeight

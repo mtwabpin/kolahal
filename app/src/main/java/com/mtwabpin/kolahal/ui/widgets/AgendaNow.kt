@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.mtwabpin.kolahal.data.TimeFormats
 import com.mtwabpin.kolahal.ui.home.colorOf
+import com.mtwabpin.kolahal.ui.withText
 import com.mtwabpin.kolahal.widgets.WidgetLook
 import com.mtwabpin.kolahal.widgets.WidgetSizes
 import com.mtwabpin.kolahal.widgets.WidgetSpec
@@ -309,7 +310,7 @@ private fun NowDay(
     val shown = fit(eventDp)
     val left = lines.count { it is AgendaFree.Line.Event } - lines.take(shown).count { it is AgendaFree.Line.Event }
     // The time chips are as wide as the longest time in this form, so the titles line up.
-    val chipWidth = if (spec.events.any(::saysPlace)) 76.dp else if (clock24) 52.dp else 72.dp
+    val chipWidth = if (spec.events.any(::saysPlace)) 76.dp.withText() else if (clock24) 52.dp else 72.dp
     Column(Modifier.fillMaxSize()) {
         lines.take(shown).forEachIndexed { i, line ->
             key(i) {

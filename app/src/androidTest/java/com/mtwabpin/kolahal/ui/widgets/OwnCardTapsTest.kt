@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.click
@@ -299,6 +300,8 @@ class OwnCardTapsTest {
             }
             val node = row.fetchSemanticsNode()
             assertTrue("$look", node.config.getOrElseNullable(SemanticsActions.CustomActions) { null }.orEmpty().any { it.label == "mark as done" })
+            // Its box is a word for a screen reader.
+            assertTrue("$look", "todo" in node.config.getOrElseNullable(SemanticsProperties.ContentDescription) { null }.orEmpty())
         }
         compose.runOnIdle {
             shown = WidgetLook.PLAIN
