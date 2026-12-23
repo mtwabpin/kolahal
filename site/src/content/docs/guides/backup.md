@@ -166,7 +166,7 @@ you. Only allow it for a plugin you trust, and send the file only to a server yo
 Kolahal keeps the log, plugins, todos, notes and reminders in one database, and feeds in another. A fault in the phone's storage
 can damage one of them. Then:
 
-- Kolahal sets the damaged file aside on the phone, starts with an empty database, and says so in a line in the log.
+- Kolahal keeps the damaged file on the phone, starts with an empty database, and says in a line in the log what is now empty.
 - To get your data back, tap that line and choose **Backup → Import a backup**.
 - Until you do, nothing older is deleted: automatic backups have `-incomplete` in their name and remove no earlier backup,
   `plugin export` removes no file, and the databases of your plugins stay on the phone.

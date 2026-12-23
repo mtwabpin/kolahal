@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 20:01]
+// LAST_UPDATED: [2026-12-23 Wed 20:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -92,8 +92,9 @@ object DamagedDb {
 
     /** The log's line about the damaged database [name], while it is [held] ([LogRepository.tellDamaged]). */
     internal fun line(name: String): String =
-        (if (name == FEEDS) "The feeds' database was damaged" else "Kolahal's database was damaged") +
-            "\nIt was set aside, and an empty one is in use\nTap for Settings → Backup → Import a backup\nWithout a backup, run '$START_OVER'"
+        (if (name == FEEDS) "The feeds' database was damaged\nFeeds, their items and what you saved start empty"
+        else "Kolahal's database was damaged\nNotes, todos, reminders, plugins and the log start empty") +
+            "\nThe damaged file is kept\nTap for Settings → Backup → Import a backup\nWithout a backup, run '$START_OVER'"
 
     /** What a backup made while a database is [held] says of itself, wherever it is made. */
     internal const val WITHOUT = "Without what was in the damaged database"
