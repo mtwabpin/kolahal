@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 15:04]
+// LAST_UPDATED: [2026-12-23 Wed 18:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -71,24 +71,24 @@ internal class UpdateCommands(
         /** Reads the latest release from GitHub's response: the full build's APK, which is what `update` installs. */
         fun parseRelease(body: String): Release {
             val data = Json.decode(body) as? Map<*, *>
-                ?: throw IllegalStateException("Invalid GitHub release response.")
+                ?: throw IllegalStateException("GitHub's answer can't be read")
             val tag = data["tag_name"] as? String
-                ?: throw IllegalStateException("Release has no version tag.")
+                ?: throw IllegalStateException("The release has no version")
             val version = tag.removePrefix("v")
-            if (!version.matches(VERSION)) throw IllegalStateException("Invalid release version: $tag")
+            if (!version.matches(VERSION)) throw IllegalStateException("The release has no valid version: $tag")
 
             val assets =
-                data["assets"] as? List<*> ?: throw IllegalStateException("Release has no assets.")
+                data["assets"] as? List<*> ?: throw IllegalStateException("The release has no files")
             val asset = assets.filterIsInstance<Map<*, *>>()
                 .firstOrNull { it["name"] == "kolahal-$version.apk" }
-                ?: throw IllegalStateException("Release APK not found.")
+                ?: throw IllegalStateException("The release has no APK")
             // Normalize the URL first. OkHttp resolves a ../ when it sends the request, which could lead outside Kolahal's releases.
             val url = (asset["browser_download_url"] as? String)?.let(Net::webUrl)
-                ?: throw IllegalStateException("Release APK has no download URL.")
-            if (!url.startsWith(DOWNLOAD_PREFIX)) throw IllegalStateException("Unexpected APK download address.")
+                ?: throw IllegalStateException("The APK has no download link")
+            if (!url.startsWith(DOWNLOAD_PREFIX)) throw IllegalStateException("The APK's link isn't one of Kolahal's releases")
             val size = (asset["size"] as? Number)?.toLong()
-                ?: throw IllegalStateException("Release APK has no valid size.")
-            if (size !in 1..MAX_APK_SIZE) throw IllegalStateException("Release APK has an invalid size.")
+                ?: throw IllegalStateException("The release doesn't say the APK's size")
+            if (size !in 1..MAX_APK_SIZE) throw IllegalStateException("The APK is empty or over 100 MB")
             val digest = (asset["digest"] as? String)?.takeIf { it.startsWith("sha256:") }
                 ?.substringAfter("sha256:")
             return Release(version, url, size, digest)
@@ -123,7 +123,7 @@ internal class UpdateCommands(
         fun signerDigests(packageInfo: PackageInfo): Set<String> {
             val signatures = packageInfo.signingInfo?.apkContentsSigners
                 ?: packageInfo.signatures
-                ?: throw IllegalStateException("Could not read APK signing certificates.")
+                ?: throw IllegalStateException("Can't read the APK's signature")
             return signatures.map { com.mtwabpin.kolahal.data.sha256Hex(it.toByteArray()) }.toSet()
         }
 
@@ -138,25 +138,25 @@ internal class UpdateCommands(
          * - is signed with the release key.
          */
         fun verify(context: Context, apk: File, release: Release) {
-            if (apk.length() != release.size) throw IllegalStateException("Downloaded APK size does not match the release.")
+            if (apk.length() != release.size) throw IllegalStateException("The download isn't the size the release says")
             if (release.digest != null && !sha256(apk).equals(release.digest, ignoreCase = true)) {
-                throw IllegalStateException("APK SHA-256 checksum verification failed.")
+                throw IllegalStateException("The download's checksum isn't the release's")
             }
 
             val archive = apkPackageInfo(context, apk)
-                ?: throw IllegalStateException("Downloaded file is not a valid APK.")
-            if (archive.packageName != context.packageName) throw IllegalStateException("Downloaded APK has an unexpected package ID.")
-            if (archive.versionName != release.version) throw IllegalStateException("Downloaded APK isn't version ${release.version}.")
-            if (!isFullBuild(archive)) throw IllegalStateException("Downloaded APK isn't the full build.")
+                ?: throw IllegalStateException("The download isn't a valid APK")
+            if (archive.packageName != context.packageName) throw IllegalStateException("The download isn't Kolahal")
+            if (archive.versionName != release.version) throw IllegalStateException("The download isn't version ${release.version}")
+            if (!isFullBuild(archive)) throw IllegalStateException("The download isn't the full build")
 
             val installed = installedPackage(context)
             if (archive.longVersionCode <= installed.longVersionCode) {
-                throw IllegalStateException("Downloaded APK is not newer than the installed version.")
+                throw IllegalStateException("The download isn't newer than the installed version")
             }
 
             val signers = signerDigests(archive)
             if (signers != signerDigests(installed) || OFFICIAL_CERT !in signers) {
-                throw IllegalStateException("Downloaded APK has an unexpected signing certificate.")
+                throw IllegalStateException("The download isn't signed with Kolahal's release key")
             }
         }
 
@@ -187,7 +187,7 @@ internal class UpdateCommands(
             return
         }
         if (!running.compareAndSet(false, true)) {
-            error("An update operation is already running.")
+            error("An update is already running")
             return
         }
         val install = args.firstOrNull() == "install"
@@ -213,7 +213,7 @@ internal class UpdateCommands(
             !isNewer(
                 release.version,
                 installed
-            ) -> info("Kolahal is already up to date (${release.version}).")
+            ) -> info("Kolahal is already up to date (${release.version})")
 
             else -> {
                 info("Update available: $installed → ${release.version}", releaseLink)
@@ -268,14 +268,14 @@ internal class UpdateCommands(
         // Delete any APK from an earlier try only now. Until this point, an installer may still be reading it.
         val directory = updatesDir(context)
         directory.deleteRecursively()
-        if (!directory.mkdirs() && !directory.isDirectory) throw IllegalStateException("Could not create update cache directory.")
+        if (!directory.mkdirs() && !directory.isDirectory) throw IllegalStateException("Couldn't make a folder for the download")
 
         val part = File.createTempFile("kolahal-${release.version}-", ".apk", directory)
         try {
             info("Downloading Kolahal ${release.version} (${release.size / (1024 * 1024)} MB)…")
             fetch(release, part)
             verify(context, part, release)
-            if (!part.renameTo(apk)) throw IllegalStateException("Could not keep the downloaded APK.")
+            if (!part.renameTo(apk)) throw IllegalStateException("Couldn't save the download")
         } finally {
             part.delete()
             _progress.value = null
@@ -286,9 +286,9 @@ internal class UpdateCommands(
         val request =
             Request.Builder().url(release.url).header("User-Agent", Net.USER_AGENT).build()
         downloadClient.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) throw IllegalStateException("APK download returned HTTP ${response.code}")
+            if (!response.isSuccessful) throw IllegalStateException("GitHub answered with HTTP ${response.code}")
             val body = response.body
-            if (body.contentLength() > release.size) throw IllegalStateException("Downloaded APK is larger than expected.")
+            if (body.contentLength() > release.size) throw IllegalStateException("The download is larger than the release says")
 
             var total = 0L
             _progress.value = Progress(total, release.size)
@@ -299,7 +299,7 @@ internal class UpdateCommands(
                         val count = input.read(buffer)
                         if (count == -1) break
                         total += count
-                        if (total > release.size) throw IllegalStateException("Downloaded APK is larger than expected.")
+                        if (total > release.size) throw IllegalStateException("The download is larger than the release says")
                         output.write(buffer, 0, count)
                         // Update only per whole percent. The bar shows no finer steps, and a fast connection would redraw it for nothing.
                         val progress = Progress(total, release.size)

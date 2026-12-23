@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-22 Sun 22:51]
+// LAST_UPDATED: [2026-12-23 Wed 18:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -57,36 +57,36 @@ class UpdateReleaseTest {
 
     @Test
     fun whatItWontTake() {
-        refused("[]", "Invalid GitHub release response")
-        refused("""{ "assets": [] }""", "no version tag")
-        refused(answer(tag = "nightly"), "Invalid release version")
-        refused(answer(tag = "v0.4"), "Invalid release version")
-        refused(answer(tag = "v0.4.11-dev"), "Invalid release version")
-        refused("""{ "tag_name": "v0.4.11" }""", "no assets")
-        refused(answer(name = "other.apk"), "APK not found")
+        refused("[]", "answer can't be read")
+        refused("""{ "assets": [] }""", "no version")
+        refused(answer(tag = "nightly"), "no valid version")
+        refused(answer(tag = "v0.4"), "no valid version")
+        refused(answer(tag = "v0.4.11-dev"), "no valid version")
+        refused("""{ "tag_name": "v0.4.11" }""", "no files")
+        refused(answer(name = "other.apk"), "no APK")
         refused(
             answer(url = "http://github.com/mtwabpin/kolahal/releases/download/v0.4.11/a.apk"),
-            "Unexpected APK download address"
+            "isn't one of Kolahal's releases"
         )
-        refused(answer(url = "https://example.com/a.apk"), "Unexpected APK download address")
+        refused(answer(url = "https://example.com/a.apk"), "isn't one of Kolahal's releases")
         refused(
             answer(url = "https://github.com.example.com/a.apk"),
-            "Unexpected APK download address"
+            "isn't one of Kolahal's releases"
         )
         refused(
             answer(url = "https://github.com/someone/else/releases/download/v0.4.11/a.apk"),
-            "Unexpected APK download address"
+            "isn't one of Kolahal's releases"
         )
         refused(
             answer(url = "https://github.com/mtwabpin/kolahal/releases/download/../../../../someone/else/a.apk"),
-            "Unexpected APK download address"
+            "isn't one of Kolahal's releases"
         )
         refused(
             answer(url = "https://github.com/mtwabpin/kolahal/releases/download/%2e%2e/%2e%2e/%2e%2e/%2e%2e/someone/else/a.apk"),
-            "Unexpected APK download address"
+            "isn't one of Kolahal's releases"
         )
-        refused(answer(size = "0"), "invalid size")
-        refused(answer(size = "999999999999"), "invalid size")
+        refused(answer(size = "0"), "empty or over 100 MB")
+        refused(answer(size = "999999999999"), "empty or over 100 MB")
     }
 
     /** This test's own APK is the release here: each check is reached with the ones before it passing. A wrong signer needs a second signed APK. */
@@ -110,14 +110,14 @@ class UpdateReleaseTest {
             apk.length(),
             null
         )
-        fileRefused(apk, release.copy(size = apk.length() + 1), "size does not match")
+        fileRefused(apk, release.copy(size = apk.length() + 1), "isn't the size")
         fileRefused(apk, release.copy(digest = "00"), "checksum")
         fileRefused(apk, release.copy(version = "99.0.0"), "isn't version")
-        fileRefused(apk, release, "not newer")
+        fileRefused(apk, release, "isn't newer")
 
         val notAnApk = File(context.cacheDir, "not-an-apk.apk").apply { writeText("not an APK") }
         try {
-            fileRefused(notAnApk, release.copy(size = notAnApk.length()), "not a valid APK")
+            fileRefused(notAnApk, release.copy(size = notAnApk.length()), "isn't a valid APK")
         } finally {
             notAnApk.delete()
         }
