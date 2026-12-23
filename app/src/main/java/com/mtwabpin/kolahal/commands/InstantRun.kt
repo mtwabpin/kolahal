@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:13]
+// LAST_UPDATED: [2026-12-24 Thu 11:34]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -45,7 +45,10 @@ object InstantRun {
 
     private fun sensitiveCommand(line: String, tty: Boolean): Boolean {
         // Without its filters, as it runs: `torch|head` runs `torch`, and a script may not send that.
-        val command = Pipes.split(line).firstOrNull() ?: return false
+        val stages = Pipes.split(line)
+        val command = stages.firstOrNull() ?: return false
+        // `… | copy` changes the clipboard, `… | note` your notes, and `… | share` opens another app.
+        if (Pipes.taker(stages) != null) return true
         // `=…` runs code in the calculator. (`=notify(…)` has no space after the `=`.)
         if (command.startsWith("=")) return true
         val words = CommandParsing.words(command)

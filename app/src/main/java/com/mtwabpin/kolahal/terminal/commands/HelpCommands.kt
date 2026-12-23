@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 19:04]
+// LAST_UPDATED: [2026-12-24 Thu 11:34]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -117,6 +117,7 @@ class HelpCommands(
         info(key("long-press") + muted(" for more"))
         // No-break spaces keep the example on one line. A line may still break after "|" there; the word joiner stops it.
         info(muted("Pipes: ") + Pipes.SHOWN.joinToString(" ") { key(it) } + muted(" · help\u00A0|\u2060\u00A0grep\u00A0feed"))
+        info(muted("Last in a pipe: ") + Pipes.TAKERS.keys.joinToString(" ") { key(it) } + muted(" · notes\u00A0|\u2060\u00A0copy"))
         // The next command runs only if the one before it worked.
         info(muted("Chains: ") + key(Chains.AND) + muted(" · feed\u00A0fetch\u00A0&&\u2060\u00A0feed\u00A0read"))
     }

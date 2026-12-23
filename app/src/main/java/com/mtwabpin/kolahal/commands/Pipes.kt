@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:50]
+// LAST_UPDATED: [2026-12-24 Thu 11:34]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -25,6 +25,7 @@ import java.util.concurrent.atomic.AtomicInteger
  * - Error lines always pass through.
  * - Output that a command prints later (network replies, scripts) is not captured.
  * - `t` keeps its whole line, `|` included: Termux's shell runs it.
+ * - At the end of the line, a [TAKERS] name takes what is left: `help | grep feed | copy`.
  */
 object Pipes {
     val FILTERS = listOf("grep", "head", "tail", "count", "wc", "sort", "uniq", "tac")
@@ -32,7 +33,18 @@ object Pipes {
     /** The filters that `help` names. `wc` is another name for `count`. */
     val SHOWN = listOf("grep", "head", "tail", "sort", "uniq", "tac", "count")
 
-    private val SPLIT = Regex("""(?<!\|)(\s*)\|\s*(?=(?:${FILTERS.joinToString("|")})\b)""")
+    /** What takes the output on, last in a line, by what each does with it. */
+    val TAKERS: Map<String, String> = linkedMapOf(
+        "copy" to "Copy the output",
+        "share" to "Share the output with an app",
+        "note" to "Save the output as a note",
+        "search" to "Search the web for the output",
+        "tts" to "Speak the output aloud",
+    )
+
+    private val SPLIT = Regex(
+        """(?<!\|)(\s*)\|\s*(?=(?:${FILTERS.joinToString("|")})\b|(${TAKERS.keys.joinToString("|")})\s*$)"""
+    )
 
     /** Commands whose arguments are a regex, code, or words that are kept or sent exactly as typed. */
     private val KEEP_WORDS = setOf(
@@ -52,6 +64,40 @@ object Pipes {
         "rename"
     )
 
+    /**
+     * Commands whose words are a text to keep, send or look up, or code: `todo wash up | share` is a todo. What the
+     * others print can go on to a [TAKERS] name.
+     */
+    private val OWN_TEXT = KEEP_WORDS - setOf("grep", "echo", "config") + setOf("search", "yt", "wiki", "maps", "play", "tts")
+
+    /** The name in [TAKERS] that takes the output of a line split into [stages], or null. */
+    fun taker(stages: List<String>): String? = stages.takeIf { it.size > 1 }?.last()?.takeIf { it in TAKERS }
+
+    private val AT_A_PIPE = Regex("""^(.*[^\s|]\s*\|\s*)([a-z]*)$""")
+
+    /**
+     * What may follow the pipe that [line] ends with, or the start of a name after it (`help | gr`): the line up to that name,
+     * and each name with what it does. Null when the line doesn't end so, or its command keeps the `|` as text.
+     */
+    fun offers(line: String): Pair<String, List<Pair<String, String>>>? {
+        val (before, typed) = AT_A_PIPE.matchEntire(line)?.destructured ?: return null
+        val command = InstantRun.canonical(line.trimStart().substringBefore(' ').substringBefore('|'))
+        if (command in OWN_TEXT || command in WHOLE_LINE || line.trimStart().startsWith("=")) return null
+        val names = (SHOWN_HELP + TAKERS).filter { it.key.startsWith(typed) && it.key != typed }.toList()
+        return if (names.isEmpty()) null else before to names
+    }
+
+    /** What each filter in [SHOWN] does. */
+    private val SHOWN_HELP: Map<String, String> = linkedMapOf(
+        "grep" to "Only the lines with a text",
+        "head" to "The first lines",
+        "tail" to "The last lines",
+        "sort" to "In order; -n by number, -r the other way",
+        "uniq" to "Without repeats",
+        "tac" to "The last line first",
+        "count" to "How many lines",
+    )
+
     private fun keepsItsWords(stage: String): Boolean {
         val t = stage.trimStart()
         return t.startsWith("=") || InstantRun.canonical(t.substringBefore(' ')) in KEEP_WORDS || t.count { it == '"' } % 2 == 1 || t.count { it == '\'' } % 2 == 1
@@ -66,6 +112,7 @@ object Pipes {
         var start = 0
         for (pipe in SPLIT.findAll(line)) {
             val stage = line.substring(start, pipe.range.first)
+            if (pipe.groupValues[2].isNotEmpty() && InstantRun.canonical(line.trimStart().substringBefore(' ')) in OWN_TEXT) continue
             if (pipe.groupValues[1].isEmpty() && keepsItsWords(stage)) continue
             stages += stage
             start = pipe.range.last + 1
@@ -79,6 +126,20 @@ object Pipes {
      * command, which is how checks and aliases read the line.
      */
     fun spaced(line: String): String = split(line).joinToString(" | ")
+
+    /**
+     * What a [TAKERS] name is given of [lines]: a single answer's value (`= 5*3`: 15), else the text of each line with its
+     * second column. Hints under an output stay out; without an output, they are all there is.
+     */
+    fun text(lines: List<Pending>): String {
+        val data = lines.filter { it.kind != LogKind.ERROR && it.kind != LogKind.COMMAND }
+        val taken = data.filter { it.kind != LogKind.INFO }.ifEmpty { data }
+        taken.singleOrNull()?.ctx?.copy?.let { return StyledText.plain(it).trim() }
+        return taken.joinToString("\n") { p ->
+            listOfNotNull(p.text, p.ctx.values[LogContext.DESC]?.takeIf { it.isNotBlank() })
+                .joinToString("  ") { StyledText.plain(it) }.trimEnd()
+        }.trim('\n')
+    }
 
     fun apply(lines: List<Pending>, stages: List<String>): Result<List<Pending>> = runCatching {
         var out = lines

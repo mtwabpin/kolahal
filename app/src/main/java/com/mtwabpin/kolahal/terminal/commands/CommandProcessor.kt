@@ -2,6 +2,8 @@
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -9,6 +11,7 @@ import android.provider.Settings
 import com.mtwabpin.kolahal.apps.AppEntry
 import com.mtwabpin.kolahal.apps.AppPrefs
 import com.mtwabpin.kolahal.apps.AppRepository
+import com.mtwabpin.kolahal.calls.CallEvents
 import com.mtwabpin.kolahal.commands.Answers
 import com.mtwabpin.kolahal.commands.ApiCommand
 import com.mtwabpin.kolahal.commands.Chains
@@ -19,6 +22,7 @@ import com.mtwabpin.kolahal.commands.InstantRun
 import com.mtwabpin.kolahal.commands.Pipes
 import com.mtwabpin.kolahal.commands.TtyCommands
 import com.mtwabpin.kolahal.data.Config
+import com.mtwabpin.kolahal.data.HomeScramble
 import com.mtwabpin.kolahal.data.HomeStyles
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.LogContext
@@ -29,6 +33,7 @@ import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.data.TimeFormats
 import com.mtwabpin.kolahal.data.WorkWatch
+import com.mtwabpin.kolahal.notifications.KolahalNotificationListener
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.script.ScriptScheduler
 import com.mtwabpin.kolahal.terminal.Screen
@@ -209,9 +214,10 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
         ) listOf(expanded) else Pipes.split(expanded)
         if (stages.size > 1) {
             // `cmd | grep x | head 5`: capture what the command prints right away, then filter it.
+            val taker = Pipes.taker(stages)
             val (_, captured) = logs.capture { execute(stages[0], fromApp) }
-            val shown = Pipes.apply(captured, stages.drop(1)).fold(
-                onSuccess = { logs.addAll(it); it },
+            val shown = Pipes.apply(captured, if (taker == null) stages.drop(1) else stages.subList(1, stages.lastIndex)).fold(
+                onSuccess = { if (taker == null) logs.addAll(it) else handOn(taker, it, fromApp); it },
                 onFailure = { logs.addAll(captured); error(it.message ?: "Invalid pipe"); captured },
             )
             // `feed read | head 3`: only the items the filters left count as read.
@@ -219,6 +225,36 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
             return@batched
         }
         execute(expanded, fromApp)
+    }
+
+    /** Gives what the filters left ([lines]) to [taker], the name after the last pipe ([Pipes.TAKERS]). Only its errors are printed. */
+    private fun handOn(taker: String, lines: List<LogRepository.Pending>, fromApp: Boolean) {
+        logs.addAll(lines.filter { it.kind == LogKind.ERROR })
+        val text = Pipes.text(lines)
+        if (text.isBlank()) return error("Nothing to $taker\nOnly what a command prints at once can go through a pipe")
+        if (!fromApp && CommandsOff.isOff(taker, off())) return error("$taker is turned off in Settings → Commands")
+        val count = text.count { it == '\n' } + 1
+        when (taker) {
+            "copy" -> {
+                // Lines from notifications and calls hold other people's words: the keyboard doesn't show them.
+                val private = lines.any { KolahalNotificationListener.CTX_KEY in it.ctx.values || it.source == CallEvents.SOURCE }
+                val clip = ClipData.newPlainText("kolahal", text)
+                if (private || HomeScramble.get(context).on) clip.description.extras =
+                    android.os.PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) }
+                context.getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
+                info(if (count == 1) "Copied" else "Copied $count lines", LogContext.of(LogContext.COPY to text))
+            }
+
+            "share" -> startActivity(
+                Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null)
+            )
+
+            // A search takes words, not a page of them.
+            "search" -> webCommands.search(text.replace('\n', ' ').take(SEARCH_MAX))
+            "note" -> execute("note $text", fromApp)
+            // In quotes, a text is always spoken: `stop` too.
+            "tts" -> execute("tts \"$text\"", fromApp)
+        }
     }
 
     /** Runs one command whose aliases are already expanded. [fromApp]: see [run]. */
@@ -481,5 +517,8 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
          * or a long download is let go then, and the rest of the line doesn't run.
          */
         const val CHAIN_WAIT_MS = 3 * 60_000L
+
+        /** The most characters of an output that `| search` looks up. */
+        private const val SEARCH_MAX = 300
     }
 }

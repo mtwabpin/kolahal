@@ -366,6 +366,19 @@ Filters:
 - `tac`: the last line first
 - `count` (or `wc`)
 
+Last in the line, one of these takes the output on, and it isn't printed:
+
+- `copy` copies it, and `share` hands it to another app
+- `note` saves it as a note
+- `search` searches the web for it
+- `tts` speaks it aloud
+
+```sh
+agenda | share
+history | tail 20 | note
+= 199*12 | copy               # the number alone
+```
+
 Rules:
 
 - If a `grep` pattern takes more than a second, you get an error. If it is still running, `restart` stops it.

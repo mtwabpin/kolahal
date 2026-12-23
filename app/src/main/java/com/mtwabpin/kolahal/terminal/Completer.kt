@@ -19,6 +19,7 @@ import com.mtwabpin.kolahal.commands.CommandParsing
 import com.mtwabpin.kolahal.commands.CommandsOff
 import com.mtwabpin.kolahal.commands.InstantRun
 import com.mtwabpin.kolahal.commands.LogFilter
+import com.mtwabpin.kolahal.commands.Pipes
 import com.mtwabpin.kolahal.commands.SkillText
 import com.mtwabpin.kolahal.commands.TtyCommands
 import com.mtwabpin.kolahal.commands.UsageLine
@@ -401,6 +402,10 @@ class Completer(private val context: Context, private val data: Data) {
         Chains.lastStart(text)?.let { at ->
             val before = text.substring(0, at).trimEnd() + " "
             return suggestions(text.substring(at).trimStart()).map { it.after(before) }.distinctBy { it.key }
+        }
+        // After a pipe: the filters, and what takes the output on.
+        Pipes.offers(text)?.let { (before, names) ->
+            return names.map { (name, help) -> Suggestion.Completion(name, before + name + if (name in Pipes.TAKERS) "" else " ", help = help) }
         }
         if (text.isBlank()) {
             return if (config[Keys.SUGGEST_IDLE]) openRows(appsRepo.top(config[Keys.SUGGESTIONS])) else emptyList()

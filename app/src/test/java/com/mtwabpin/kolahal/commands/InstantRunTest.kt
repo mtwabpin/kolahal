@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:43]
+// LAST_UPDATED: [2026-12-24 Thu 11:34]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -520,5 +520,12 @@ class InstantRunTest {
         assertFalse(InstantRun.isSensitive("ok && w london", aliases))
         // A cycle through `&&` is refused.
         assertTrue(InstantRun.isSensitive("a", mapOf("a" to "b && a", "b" to "help")))
+    }
+
+    /** What takes a pipe's output changes the clipboard or the notes, or opens an app: a plugin may not send that. */
+    @Test
+    fun aPipeThatHandsItsOutputOnIsSensitive() {
+        for (line in listOf("help | copy", "help | grep feed | share", "date|note", "date && help | copy")) assertTrue(line, InstantRun.isSensitive(line))
+        assertFalse(InstantRun.isSensitive("help | grep copy"))
     }
 }
