@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:52]
+// LAST_UPDATED: [2026-12-23 Wed 22:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -27,7 +27,7 @@ data class PictureSize(val id: String, val label: String, val width: Int, val he
  * What a picture is drawn with ([PictureShader]), beside its size: the theme's [colors] by role ([ShaderMeta.COLORS])
  * and whether they are the [dark] ones, the value of each parameter in its header's order ([params]), the moment
  * ([time], in seconds of `time`), the hour ([date], [ShaderDate]; null for now), the arrangement ([seed]), and the
- * screen it is a copy of: its width in pixels ([screenW]) and the text cell's size there ([cellW], [cellH]). The phone's
+ * screen it is a copy of: its size in pixels ([screenW], [screenH]) and the text cell's size there ([cellW], [cellH]). The phone's
  * battery as it was when the picture was made ([battery], [charging]), and the scene's [photo].
  */
 data class PictureLook(
@@ -46,14 +46,16 @@ data class PictureLook(
     val photo: Bitmap? = null,
     /** The lists of numbers a plugin gives the shader ([ShaderMeta.data]). */
     val data: Map<String, List<Float>> = emptyMap(),
+    /** The screen's height; 0 where the picture has the screen's proportions and its own height says it. */
+    val screenH: Int = 0,
 ) {
     // A FloatArray compares by its values here, so a look made again with the same choices is equal.
     override fun equals(other: Any?): Boolean = other is PictureLook && colors == other.colors && dark == other.dark &&
         params == other.params && time == other.time && date.contentEquals(other.date) && seed == other.seed &&
         screenW == other.screenW && cellW == other.cellW && cellH == other.cellH && battery == other.battery &&
-        charging == other.charging && photo === other.photo && data == other.data
+        charging == other.charging && photo === other.photo && data == other.data && screenH == other.screenH
 
-    override fun hashCode(): Int = listOf(colors, dark, params, time, date?.toList(), seed, screenW, cellW, cellH, battery, charging, photo?.let(System::identityHashCode), data).hashCode()
+    override fun hashCode(): Int = listOf(colors, dark, params, time, date?.toList(), seed, screenW, cellW, cellH, battery, charging, photo?.let(System::identityHashCode), data, screenH).hashCode()
 }
 
 /** What Lab's pictures work out without Android: the sizes, the file's name, the uniforms of a frame and which controls show. */
@@ -111,6 +113,21 @@ object PictureMath {
         return cellW * scale to cellH * scale
     }
 
+    /**
+     * The columns and rows of text on the screen that a picture [width] × [height] of [look] is a copy of, as the live
+     * wallpaper counts them there ([com.mtwabpin.kolahal.shader.ShaderUniforms]). Counted again in the picture, with a cell
+     * made larger or smaller, a rounding error can lose the last one where the cell divides the screen exactly.
+     */
+    fun grid(look: PictureLook, width: Int, height: Int): Pair<Int, Int> {
+        val w = if (look.screenW > 0) look.screenW else width
+        val h = when {
+            look.screenH > 0 -> look.screenH
+            look.screenW > 0 && width > 0 -> Math.round(height.toDouble() * look.screenW / width).toInt()
+            else -> height
+        }
+        return (w / look.cellW).toInt() to (h / look.cellH).toInt()
+    }
+
     /** The `date` uniform of [day] at [minute] of the day (0 to 1439). */
     fun date(day: LocalDate, minute: Int): FloatArray {
         val m = minute.coerceIn(0, MINUTES - 1)
@@ -134,13 +151,16 @@ object PictureMath {
     /**
      * [frame] filled for one picture [width] × [height] of [look]: its moment, hour and arrangement, the phone's
      * battery, no touch, level, and no corner or cutout (a picture isn't the screen). The same frame, larger,
-     * is the same picture larger.
+     * is the same picture larger, with the same [grid].
      */
     fun frame(look: PictureLook, width: Int, height: Int, frame: ShaderFrame = ShaderFrame()): ShaderFrame = frame.apply {
         this.width = width.toFloat()
         this.height = height.toFloat()
         cols = 0
         left = 0
+        val (columns, rows) = grid(look, width, height)
+        copyCols = columns
+        copyRows = rows
         seconds = look.time
         untouched()
         battery = look.battery

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 10:48]
+// LAST_UPDATED: [2026-12-23 Wed 22:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -20,6 +20,13 @@ class ShaderFrame {
     /** The grid's columns and where they start, in px, when they are known; otherwise what fits, in the middle. */
     var cols = 0
     var left = 0
+
+    /**
+     * The columns and rows of the screen that a picture is a copy of, larger or smaller: they stay the same at every size,
+     * in the middle. 0 on a surface that is no copy: what fits.
+     */
+    var copyCols = 0
+    var copyRows = 0
 
     /** The shader's own clock. */
     var seconds = 0f
@@ -159,8 +166,9 @@ class ShaderUniforms(
         if (once != null) float1(ShaderMeta.PROGRESS, ((f.seconds % (once + 1f)) / once).coerceAtMost(1f))
         float2("resolution", f.width, f.height)
         float2("cell", cellW, cellH)
-        val columns = if (f.cols > 0) f.cols else (f.width / cellW).toInt()
-        float2("grid", columns.toFloat(), (f.height / cellH).toInt().toFloat())
+        val columns = if (f.cols > 0) f.cols else if (f.copyCols > 0) f.copyCols else (f.width / cellW).toInt()
+        val rows = if (f.copyRows > 0) f.copyRows else (f.height / cellH).toInt()
+        float2("grid", columns.toFloat(), rows.toFloat())
         float2("origin", if (f.cols > 0) f.left.toFloat() else (f.width - columns * cellW) / 2f, 0f)
         float1("dark", if (dark) 1f else 0f)
         float1(ShaderMeta.WALLPAPER, if (wallpaper) 1f else 0f)

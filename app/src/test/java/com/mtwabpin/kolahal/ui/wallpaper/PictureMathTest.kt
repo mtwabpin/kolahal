@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:52]
+// LAST_UPDATED: [2026-12-23 Wed 22:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -72,6 +72,28 @@ class PictureMathTest {
         assertEquals(20f to 42f, PictureMath.cell(10f, 21f, screenW = 1080, width = 2160))
         assertEquals(10f to 21f, PictureMath.cell(10f, 21f, screenW = 1080, width = 1080))
         assertEquals(5f to 10.5f, PictureMath.cell(10f, 21f, screenW = 1080, width = 540))
+    }
+
+    /** The preview, this screen, 2K and 4K have the screen's own columns and rows, whatever the font's size makes the cell. */
+    @Test
+    fun theGridIsTheSameAtEachSize() {
+        for ((w, h) in listOf(1080 to 2400, 1080 to 2340, 1440 to 3120, 720 to 1600, 2400 to 1080)) {
+            val sizes = PictureMath.sizes(w, h, null).map { it.width to it.height } + (w * 3 / 8 to h * 3 / 8) + (271 to Math.round(271f * h / w))
+            // Cells that divide the screen exactly, where the least rounding error loses a column, and others.
+            for (cellW in (20..120).map { w.toFloat() / it } + (20..60).map { it * 0.6f }) {
+                val screen = PictureLook(emptyMap(), true, emptyList(), 0f, null, 0f, w, cellW, cellW * 2f, screenH = h)
+                val own = (w / cellW).toInt() to (h / (cellW * 2f)).toInt()
+                for ((pw, ph) in sizes) {
+                    val f = PictureMath.frame(screen, pw, ph)
+                    assertEquals("cell $cellW of $w x $h at $pw x $ph", own, f.copyCols to f.copyRows)
+                }
+            }
+        }
+        // Without the screen's height the picture's own says it.
+        assertEquals(108 to 114, PictureMath.grid(look(), 2160, 4800))
+        assertEquals(108 to 114, PictureMath.grid(look(), 1080, 2400))
+        // Home and the live wallpaper are no copy: what fits.
+        assertEquals(0 to 0, ShaderFrame().let { it.copyCols to it.copyRows })
     }
 
     @Test

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:39]
+// LAST_UPDATED: [2026-12-23 Wed 22:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -67,7 +67,7 @@ internal object PluginPicture {
         val id = ShaderSafety.id("$plugin/${asked.shader}", code)
         if (safety.pageBarred(id)) return Result.Refused("Kolahal stopped while it drew the shader ${asked.shader}\nIt is drawn again when its code changes, or once you turn a shader on")
         val (width, height) = screen(context)
-        val look = look(context, asked, meta, width)
+        val look = look(context, asked, meta, width, height)
         safety.begin(id, ShaderSafety.Mark.PAGE)
         val drawn = try {
             PictureRender.draw(code, look, width, height, cancelled)
@@ -106,7 +106,7 @@ internal object PluginPicture {
      * What the frame is drawn with: the colors of the theme home has ([SharedSettings]), dark or light as [asked] says or
      * as they are now, and the scene's moment, its own without one ([ShaderStill.moment]).
      */
-    private fun look(context: Context, asked: ShaderPicture, meta: ShaderMeta, width: Int): PictureLook {
+    private fun look(context: Context, asked: ShaderPicture, meta: ShaderMeta, width: Int, height: Int): PictureLook {
         // Neither a theme someone made nor the wallpaper's colors are read in this process otherwise.
         CustomThemes.loadForRun(context)
         val theme = SharedSettings.get(context, Keys.THEME)
@@ -127,6 +127,7 @@ internal object PluginPicture {
             cellW = cellW,
             cellH = cellH,
             data = asked.data,
+            screenH = height,
         )
     }
 

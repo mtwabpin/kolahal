@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:52]
+// LAST_UPDATED: [2026-12-23 Wed 22:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -203,6 +203,7 @@ private fun PictureComposer(name: String, config: Config, onBack: () -> Unit, on
             PictureLook(
                 colors, dark, params.now(m.params), time, PictureMath.date(LocalDate.now(), minute),
                 seed.toFloat(), screen.width(), cell.first, cell.second, phone.battery, phone.charging, photo,
+                screenH = screen.height(),
             )
         }
     }
