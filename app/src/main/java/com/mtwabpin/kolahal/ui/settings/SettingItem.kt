@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:41]
+// LAST_UPDATED: [2026-12-24 Thu 11:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -116,7 +116,7 @@ internal fun undoMessage(
 }
 
 /**
- * One setting's row in Settings (and in the Feeds tab's settings).
+ * One setting's row in Settings.
  * - Reset to default, once the value is changed: a 20 dp icon with a 48 dp touch area. It shows
  *   "Reset “<name>”" with Undo through [onUndoMessage], which puts the old value back.
  * - A text setting applies its typed value when the field loses focus or the row leaves the screen

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:43]
+// LAST_UPDATED: [2026-12-24 Thu 11:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -530,6 +530,21 @@ class SettingsScreenTest {
         compose.openSearch("Search settings").performTextReplacement("shaders")
         compose.onNode(row).performClick()
         compose.waitUntil(5_000) { vm.screen.value == Screen.SHADERS }
+    }
+
+    /** Settings → Feeds has the settings for all feeds, and a switch there changes its setting. The search finds one once. */
+    @Test
+    fun theFeedsPageHasTheFeedSettings() {
+        show(null)
+        val key = Keys.FEEDS_BACKLOG_READ
+        compose.openSearch("Search settings").performTextInput(key.key)
+        assertEquals(1, compose.onAllNodes(hasText(key.key) and !hasSetTextAction()).fetchSemanticsNodes().size)
+        compose.runOnIdle { vm.settingsCategory.value = FEEDS_CATEGORY }
+        for (k in listOf(Keys.FEEDS_LOG, Keys.FEEDS_LOG_LINES, Keys.FEEDS_READ_SHOWN, Keys.FEEDS_WIFI)) scrollTo(k)
+        scrollTo(key)
+        assertFalse(config[key])
+        compose.onNodeWithText(SettingTitles[key.key]!!).performClick()
+        compose.waitUntil(5_000) { config[key] }
     }
 
     /**

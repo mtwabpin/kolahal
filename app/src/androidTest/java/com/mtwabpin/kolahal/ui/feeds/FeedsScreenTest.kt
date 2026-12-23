@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-19 Sat 19:53]
+// LAST_UPDATED: [2026-12-24 Thu 11:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
@@ -16,7 +16,6 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
-import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.assertCountEquals
@@ -30,7 +29,6 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
-import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
@@ -41,7 +39,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.work.WorkManager
 import com.mtwabpin.kolahal.commands.CommandParsing
-import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.feeds.Feed
@@ -58,7 +55,6 @@ import com.mtwabpin.kolahal.waitFor
 import com.mtwabpin.kolahal.waitForText
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -82,7 +78,6 @@ class FeedsScreenTest {
         InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as Application
     private val repo = FeedRepository.get(app)
     private val logs = LogRepository.get(app)
-    private val config = Config.get(app)
     private var logStart = 0L
     private val sent = SentEvents()
     private lateinit var vm: TerminalViewModel
@@ -106,7 +101,6 @@ class FeedsScreenTest {
         val ids = mine.mapTo(HashSet()) { it.toString() }
         logs.recent(200).filter { it.id > logStart && it.ctx.values[FeedWorker.CTX_FEED] in ids }
             .forEach { logs.delete(it.id) }
-        config.reset(Keys.FEEDS_BACKLOG_READ)
     }
 
     /** A feed of the test's: fetched just now (so no timer is due for it), with [unread] unread and [read] read items. */
@@ -193,6 +187,7 @@ class FeedsScreenTest {
         show()
         compose.waitForText("No feeds yet", substring = true)
         compose.onNodeWithContentDescription("Refresh all").assertIsNotEnabled()
+        compose.onNodeWithContentDescription("Feed settings").assertIsEnabled()
         compose.onNodeWithContentDescription("More options").performClick()
         compose.waitForText("Export OPML")
         // The page's own Import OPML row says what OPML is; the menu's item is the word alone.
@@ -506,46 +501,36 @@ class FeedsScreenTest {
         }
     }
 
-    /** Scrolls the list to the row titled [title], and on until the row is above the navigation bar. */
-    private fun scrollAboveTheBar(title: String) {
-        val list = compose.onNode(hasScrollToNodeAction())
-        list.performScrollToNode(hasText(title))
-        // The list runs on under the navigation bar, where a tap lands on the bar: on until the row is above it.
-        val barTop = compose.onNode(hasTestTag("feature-tabs")).fetchSemanticsNode().boundsInRoot.top
-        val over = compose.onNodeWithText(title).fetchSemanticsNode().boundsInRoot.bottom - barTop
-        if (over > 0f) list.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, over + 1f) }
-        compose.waitForIdle()
-    }
-
-    /** The feeds settings sit under the subscriptions, and a switch there changes the setting. */
+    /** The tab has the feeds alone: the settings for all of them are behind the gear. */
     @Test
-    fun theFeedsSettingsAreInTheTab() {
+    fun theFeedsTabHasNoSettings() {
+        feed("KT Alpha")
         show()
-        val title = "Mark existing posts read when subscribing"
-        scrollAboveTheBar(title)
-        assertFalse(config[Keys.FEEDS_BACKLOG_READ])
-        compose.onNodeWithText(title).performClick()
-        compose.waitFor("feeds.backlog-read on") { config[Keys.FEEDS_BACKLOG_READ] }
+        compose.waitForText("KT Alpha")
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Drag it by its handle", substring = true))
+        for (key in listOf(Keys.FEEDS_LOG, Keys.FEEDS_BACKLOG_READ, Keys.FEEDS_WIFI)) {
+            compose.onNodeWithText(key.key, substring = true).assertDoesNotExist()
+        }
+        compose.onNodeWithContentDescription("Feed settings").assertExists()
     }
 
     /**
-     * A switch row slid a little sideways, as a thumb often moves a switch, changes when the finger
+     * A switch slid a little sideways, as a thumb often moves one, changes when the finger
      * lifts, and the tab stays: a slide shorter than a swipe is a press.
      */
     @Test
     fun aSwitchSlidALittleSidewaysStillChanges() {
+        val f = feed("KT Alpha")
         show()
         compose.runOnIdle { vm.openScreen(Screen.FEEDS) }
-        val title = "Mark existing posts read when subscribing"
-        scrollAboveTheBar(title)
-        assertFalse(config[Keys.FEEDS_BACKLOG_READ])
-        compose.onNodeWithText(title).performTouchInput {
+        compose.waitForText("KT Alpha")
+        switchOf("KT Alpha").assertIsOn().performTouchInput {
             down(center)
-            // 24 dp toward the end, past the touch slop: a swipe that way would go to Shaders.
-            repeat(6) { moveBy(Offset(4.dp.toPx(), 0f)) }
+            // 20 dp toward the end, past the touch slop: a swipe that way would go to Shaders.
+            repeat(5) { moveBy(Offset(4.dp.toPx(), 0f)) }
             up()
         }
-        compose.waitFor("feeds.backlog-read on") { config[Keys.FEEDS_BACKLOG_READ] }
+        compose.waitFor("switched off") { !repo.byId(f.id)!!.enabled }
         assertEquals(Screen.FEEDS, vm.screen.value)
     }
 

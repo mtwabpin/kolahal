@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:43]
+// LAST_UPDATED: [2026-12-24 Thu 11:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -176,6 +176,20 @@ class SettingsCatalogTest {
         assertEquals("Update plugins and shaders automatically", SettingTitles[Keys.PLUGINS_AUTO_UPDATE.key])
         assertTrue(matches(Keys.PLUGINS_AUTO_UPDATE, "update plugins"))
         assertTrue(matches(Keys.PLUGINS_AUTO_UPDATE, "automatic"))
+    }
+
+    /** What is for every feed is on the Feeds page of the main list, after Plugins, and search finds each setting. */
+    @Test
+    fun theFeedSettingsHaveAPage() {
+        val pages = shownCategories(labOn = false)
+        val page = pages.single { it.id == FEEDS_CATEGORY }
+        assertEquals("Feeds", page.title)
+        assertEquals(pages.indexOfFirst { it.id == PLUGINS_CATEGORY } + 1, pages.indexOf(page))
+        assertEquals(Keys.ALL.filter { it.key.startsWith("feeds.") }.toSet(), page.keys.toSet())
+        for (key in page.keys) {
+            assertNotNull(key.key, SettingTitles[key.key])
+            assertTrue(key.key, matches(key, key.key))
+        }
     }
 
     /** The full build has a page for the Assistant with all its settings, each with a title; search finds them by service. */

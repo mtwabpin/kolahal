@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:43]
+// LAST_UPDATED: [2026-12-24 Thu 11:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -63,6 +63,7 @@ import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.feeds.FeedsScreen
 import com.mtwabpin.kolahal.ui.scripts.ScriptsScreen
+import com.mtwabpin.kolahal.ui.settings.FEEDS_CATEGORY
 import com.mtwabpin.kolahal.ui.settings.PLUGINS_CATEGORY
 import com.mtwabpin.kolahal.ui.settings.SHADERS_CATEGORY
 import com.mtwabpin.kolahal.ui.settings.SettingsOverHome
@@ -231,7 +232,7 @@ class FeatureTabsTest {
 
     /**
      * The tabs' actions are in the title row, and none is at the bottom: Scripts' Filters, Sort and
-     * Show details, Shaders' eye, the gear at the end of both, and Feeds' Refresh all with Import OPML and Export OPML in its menu.
+     * Show details, Shaders' eye, Feeds' Refresh all with Import OPML and Export OPML in its menu, and the gear at the end of all three.
      */
     @Test
     fun theActionsAreInTheTitleRow() {
@@ -241,7 +242,7 @@ class FeatureTabsTest {
         val actions = mapOf(
             Screen.SCRIPTS to listOf("Filters", "Sort", "Show details", "Plugin settings"),
             Screen.SHADERS to listOf("Hold to see the home screen", "Shader settings"),
-            Screen.FEEDS to listOf("Refresh all", "More options"),
+            Screen.FEEDS to listOf("Refresh all", "More options", "Feed settings"),
         )
         val labels = listOf("Settings", "Plugins", "Shaders", "Feeds")
         for ((label, screen) in labels.zip(FEATURE_TABS)) {
@@ -265,7 +266,7 @@ class FeatureTabsTest {
     }
 
     /**
-     * The gear on Plugins and on Shaders opens their page of settings, and Back there returns to the tab.
+     * The gear on Plugins, Shaders and Feeds opens their page of settings, and Back there returns to the tab.
      * From Settings' own list, Back on the same page goes to that list.
      */
     @Test
@@ -274,6 +275,7 @@ class FeatureTabsTest {
         for ((label, screen, gear) in listOf(
             Triple("Plugins", Screen.SCRIPTS, "Plugin settings" to PLUGINS_CATEGORY),
             Triple("Shaders", Screen.SHADERS, "Shader settings" to SHADERS_CATEGORY),
+            Triple("Feeds", Screen.FEEDS, "Feed settings" to FEEDS_CATEGORY),
         )) {
             val (name, category) = gear
             // By Android's Back, then by the arrow in the title row.
