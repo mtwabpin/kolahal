@@ -98,6 +98,7 @@ import com.mtwabpin.kolahal.ui.rememberMissing
 import com.mtwabpin.kolahal.ui.scripts.Fact
 import com.mtwabpin.kolahal.ui.settings.HOLD_THE_EYE
 import com.mtwabpin.kolahal.ui.settings.PeekButton
+import com.mtwabpin.kolahal.ui.shrinkToFit
 import kotlinx.coroutines.launch
 
 /**
@@ -607,7 +608,10 @@ private fun SuitsRow(suits: Map<ShaderSurface, ShaderFit>, modifier: Modifier = 
                         null, Modifier.size(20.dp), tint = colors.onSurfaceVariant,
                     )
                     Spacer(Modifier.height(4.dp))
-                    Text(surface.label, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant, maxLines = 1)
+                    Text(
+                        surface.label, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant, maxLines = 1,
+                        autoSize = shrinkToFit(MaterialTheme.typography.labelMedium),
+                    )
                     Text(
                         fit.label, style = MaterialTheme.typography.titleSmall,
                         color = when (fit) {
