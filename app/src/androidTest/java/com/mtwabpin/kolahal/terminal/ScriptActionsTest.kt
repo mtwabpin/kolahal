@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 22:38]
+// LAST_UPDATED: [2026-12-23 Wed 18:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -614,8 +614,7 @@ class ScriptActionsTest {
     /** Get more scripts lists the copy of the list kept for the hour, without going online. */
     @Test
     fun getMoreScriptsListsTheCopyKept() {
-        catalogFile.writeText(catalog("sa-shared", sha = "a".repeat(64)))
-        catalogPrefs.edit(commit = true) { putLong("fetched", System.currentTimeMillis()) }
+        ScriptCatalog(context).keep(ScriptSources.DEFAULT, catalog("sa-shared", sha = "a".repeat(64)))
         actions.loadSharedScripts()
         waitUntil("the list is read") { !actions.sharedScripts.value.loading }
         val shared = actions.sharedScripts.value
@@ -685,8 +684,7 @@ class ScriptActionsTest {
      */
     @Test
     fun aSharedScriptInstallsAndUpdates() {
-        catalogFile.writeText(catalog("sa-shared", sha = "a".repeat(64)))
-        catalogPrefs.edit(commit = true) { putLong("fetched", System.currentTimeMillis()) }
+        ScriptCatalog(context).keep(ScriptSources.DEFAULT, catalog("sa-shared", sha = "a".repeat(64)))
         val entry = ScriptCatalog(context).cached()!!.single()
         // What reading it for the sheet keeps, so no download is needed here.
         val read = actions.sharedCode
@@ -798,8 +796,7 @@ class ScriptActionsTest {
     /** A shared copy you edited gets the newer version from the list, and Undo brings your edits and its old origin back. */
     @Test
     fun aSharedUpdateIsUndone() {
-        catalogFile.writeText(catalog("sa-shared", sha = "a".repeat(64)))
-        catalogPrefs.edit(commit = true) { putLong("fetched", System.currentTimeMillis()) }
+        ScriptCatalog(context).keep(ScriptSources.DEFAULT, catalog("sa-shared", sha = "a".repeat(64)))
         val catalog = ScriptCatalog(context)
         val entry = catalog.cached()!!.single()
         val installed = catalog.install(entry, "-- @command\nlog('v1')")
@@ -825,8 +822,7 @@ class ScriptActionsTest {
      */
     @Test
     fun aSharedScriptCanArriveOff() {
-        catalogFile.writeText(catalog("sa-asks", sha = "c".repeat(64), uses = """"clipboard""""))
-        catalogPrefs.edit(commit = true) { putLong("fetched", System.currentTimeMillis()) }
+        ScriptCatalog(context).keep(ScriptSources.DEFAULT, catalog("sa-asks", sha = "c".repeat(64), uses = """"clipboard""""))
         val catalog = ScriptCatalog(context)
         val entry = catalog.cached()!!.single()
         val s =

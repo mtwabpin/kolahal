@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 11:23]
+// LAST_UPDATED: [2026-12-23 Wed 18:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -159,10 +159,7 @@ class ScriptCatalog(private val context: Context) {
         val shaders: List<SharedShader> = emptyList(),
     )
 
-    /**
-     * What one index.json lists. [by]: the version of Kolahal that read it, null for a list kept by
-     * a Kolahal up to 0.5.16.
-     */
+    /** What one index.json lists. [by]: the version of Kolahal that read it, for a list kept ([readKept]). */
     private class Index(
         val scripts: List<Entry>,
         val shaders: List<SharedShader>,
@@ -254,7 +251,7 @@ class ScriptCatalog(private val context: Context) {
                 0
             ) < KEEP_MS
         ) {
-            index(source)?.takeIf { it.by == null || it.by == BuildConfig.VERSION_NAME }
+            index(source)?.takeIf { it.by == BuildConfig.VERSION_NAME }
                 ?.let { return listing(source, it, null) }
         }
         return try {

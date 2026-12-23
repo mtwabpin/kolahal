@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 20:07]
+// LAST_UPDATED: [2026-12-23 Wed 18:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -255,11 +255,7 @@ class GetScriptsScreenTest {
 
     /** The list as last downloaded a moment ago: kept for an hour, so it is read without going online. */
     private fun listed(vararg shared: Shared) {
-        cacheFile.writeText(
-            JSONObject().put("format", 1).put("scripts", JSONArray(shared.map { it.json() }))
-                .toString()
-        )
-        prefs.edit { putLong("fetched", System.currentTimeMillis()) }
+        catalog.keep(ScriptSources.DEFAULT, json(*shared))
         assertEquals(shared.map { it.name }, catalog.cached()?.map { it.name })
     }
 
@@ -367,11 +363,7 @@ class GetScriptsScreenTest {
             emptyList(),
             "log('weather')"
         )
-        cacheFile.writeText(
-            JSONObject().put("format", 1)
-                .put("scripts", JSONArray(listOf(tide, own).map { it.json() })).toString()
-        )
-        prefs.edit { putLong("fetched", System.currentTimeMillis()) }
+        catalog.keep(ScriptSources.DEFAULT, json(tide, own))
         assertEquals(listOf(tide.name), catalog.cached()?.map { it.name })
         show()
         compose.waitForNode(row("Tide times", "gstide.lua · command", "The next high and low tide"))
@@ -406,8 +398,7 @@ class GetScriptsScreenTest {
     /** An empty list says nothing is shared yet. */
     @Test
     fun anEmptyListSaysSo() {
-        cacheFile.writeText("""{"format":1,"scripts":[]}""")
-        prefs.edit { putLong("fetched", System.currentTimeMillis()) }
+        catalog.keep(ScriptSources.DEFAULT, json())
         assertEquals(emptyList<ScriptCatalog.Entry>(), catalog.cached())
         lateinit var vm: TerminalViewModel
         compose.runOnUiThread { vm = vms.terminal(app); vm.openScreen(Screen.GET_SCRIPTS) }

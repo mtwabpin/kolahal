@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 18:56]
+// LAST_UPDATED: [2026-12-23 Wed 18:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -66,8 +66,7 @@ object ScriptSources {
 
     /**
      * A list kept between runs: the [list] as read, the version [folder] it came from (null: the
-     * general list), and the version of Kolahal that read it ([by]; null when a Kolahal up to 0.5.16
-     * kept it).
+     * general list), and the version of Kolahal that read it ([by]).
      */
     class Kept(val list: Map<*, *>, val folder: String?, val by: String?)
 
@@ -82,16 +81,10 @@ object ScriptSources {
                 listOfNotNull(read.folder?.let { KEPT_FOLDER to it })
     )
 
-    /**
-     * The list kept as [text] ([keptText]). A file with the list alone was kept by a Kolahal up to
-     * 0.5.16: it came from the general list. Throws when it isn't a list, or its folder isn't a
-     * version's.
-     */
+    /** The list kept as [text] ([keptText]). Throws when it isn't one, or its folder isn't a version's. */
     fun kept(text: String): Kept {
         val root = root(text)
-        // A list always has a format, so a list kept alone is never read as a kept one.
-        val list = root[KEPT_LIST] as? String
-        if (root["format"] != null || list == null) return Kept(root, null, null)
+        val list = root[KEPT_LIST] as? String ?: throw IOException("its index.json isn't a plugin list")
         val folder = root[KEPT_FOLDER]?.toString()
         if (folder != null && !FOLDER.matches(folder)) throw IOException("its index.json isn't a plugin list")
         return Kept(root(list), folder, root[KEPT_BY]?.toString())

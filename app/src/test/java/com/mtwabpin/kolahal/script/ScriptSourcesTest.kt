@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:53]
+// LAST_UPDATED: [2026-12-23 Wed 18:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -292,14 +292,11 @@ class ScriptSourcesTest {
         assertEquals("0.5.17", general.by)
     }
 
-    /** A list kept by a Kolahal up to 0.5.16 is the list alone: it came from the general list. */
+    /** A file that isn't a kept list isn't read, so the list is downloaded again. */
     @Test
-    fun anOlderKeptListIsTheGeneralOne() {
-        val old = ScriptSources.kept("""{"format":1,"scripts":[],"list":"{}","folder":"0.5.17"}""")
-        assertNull(old.folder)
-        assertNull(old.by)
-        assertEquals(1, (old.list["format"] as Number).toInt())
-        // A kept list whose folder isn't a version's isn't read at all.
+    fun aFileThatIsntAKeptListIsntRead() {
+        assertThrows(IOException::class.java) { ScriptSources.kept("""{"format":1,"scripts":[]}""") }
+        // Nor is one whose folder isn't a version's.
         assertThrows(IOException::class.java) {
             ScriptSources.kept("""{"list":"{\"format\":1}","by":"0.5.17","folder":"../x"}""")
         }
