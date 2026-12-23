@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:46]
+// LAST_UPDATED: [2026-12-23 Wed 18:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -62,9 +62,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -90,6 +87,7 @@ import com.mtwabpin.kolahal.ui.Labeled
 import com.mtwabpin.kolahal.ui.rememberInkEdge
 import com.mtwabpin.kolahal.ui.home.HomeClock
 import com.mtwabpin.kolahal.ui.home.colorOf
+import com.mtwabpin.kolahal.ui.saysValue
 import com.mtwabpin.kolahal.ui.theme.Term
 import com.mtwabpin.kolahal.ui.tty.ArmWhileShown
 import com.mtwabpin.kolahal.ui.tty.CHECK_MS
@@ -371,10 +369,7 @@ internal fun SceneSliders(controls: SceneControls) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag(SCENE_SLIDER_TAG + s.param)
-                        .semantics {
-                            contentDescription = s.label
-                            stateDescription = words
-                        },
+                        .saysValue(s.label, words),
                 )
             }
         }
