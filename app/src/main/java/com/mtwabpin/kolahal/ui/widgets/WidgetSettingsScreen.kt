@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:50]
+// LAST_UPDATED: [2026-12-23 Wed 18:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -93,6 +93,7 @@ import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.produceIo
 import com.mtwabpin.kolahal.ui.PageBack
 import com.mtwabpin.kolahal.ui.home.colorOf
+import com.mtwabpin.kolahal.ui.saysSwitch
 import com.mtwabpin.kolahal.ui.scripts.OptionDialog
 import com.mtwabpin.kolahal.ui.settings.UndoMessage
 import com.mtwabpin.kolahal.ui.settings.undoMessage
@@ -771,7 +772,7 @@ private fun PartsGroup(
                 shapes = segShapes(i, rows),
                 supportingContent = { Text(if (why == null) WidgetParts.detail(part) else WidgetParts.detail(part) + "\n" + why) },
                 trailingContent = { Switch(checked = shown, onCheckedChange = null) },
-                modifier = Modifier.testTag("part $part"),
+                modifier = Modifier.saysSwitch().testTag("part $part"),
             ) { Text(WidgetParts.label(part)) }
         }
     }

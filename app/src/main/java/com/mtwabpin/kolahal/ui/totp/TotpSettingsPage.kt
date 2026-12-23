@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 16:34]
+// LAST_UPDATED: [2026-12-23 Wed 18:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.totp
 
@@ -31,6 +31,7 @@ import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.GuiSheet
 import com.mtwabpin.kolahal.ui.PageHint
 import com.mtwabpin.kolahal.ui.SectionTitle
+import com.mtwabpin.kolahal.ui.saysSwitch
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
 import com.mtwabpin.kolahal.ui.theme.navigationBarScrim
@@ -94,7 +95,7 @@ internal fun TotpSettingsPage(
                 shapes = segShapes(0, 1),
                 supportingContent = { Text("A tap shows the code until it changes, and copies it") },
                 trailingContent = { Switch(checked = hideCodes, onCheckedChange = null) },
-                modifier = Modifier.testTag("totp-hide"),
+                modifier = Modifier.saysSwitch().testTag("totp-hide"),
             ) { Text("Hide codes until tapped") }
 
             GroupHeader("Import and export")

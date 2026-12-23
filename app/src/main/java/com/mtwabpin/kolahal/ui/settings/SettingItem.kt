@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:47]
+// LAST_UPDATED: [2026-12-23 Wed 18:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -82,6 +82,7 @@ import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.ui.home.rememberWidgetPages
 import com.mtwabpin.kolahal.widgets.WidgetPages
 import com.mtwabpin.kolahal.ui.rememberHoldToType
+import com.mtwabpin.kolahal.ui.saysSwitch
 import com.mtwabpin.kolahal.ui.theme.Palettes
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
@@ -191,6 +192,7 @@ internal fun SettingItem(
                 shapes = shapes,
                 supportingContent = supporting,
                 trailingContent = { Switch(checked = value == "on", onCheckedChange = null) },
+                modifier = Modifier.saysSwitch(),
             ) { Text(title) }
 
             is ConfigKey.Choice -> SegmentedListItem(

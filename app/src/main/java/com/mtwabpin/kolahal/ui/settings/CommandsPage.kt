@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 19:04]
+// LAST_UPDATED: [2026-12-23 Wed 18:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -33,6 +33,7 @@ import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.NoMatchNote
 import com.mtwabpin.kolahal.ui.PageHint
 import com.mtwabpin.kolahal.ui.SearchField
+import com.mtwabpin.kolahal.ui.saysSwitch
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
 
@@ -167,7 +168,7 @@ private fun CommandSwitch(
                 )
             },
             trailingContent = { Switch(checked = on, onCheckedChange = null) },
-            modifier = Modifier.testTag("command ${spec.name}"),
+            modifier = Modifier.saysSwitch().testTag("command ${spec.name}"),
         ) { Text(spec.name, fontFamily = FontFamily.Monospace) }
     }
 }

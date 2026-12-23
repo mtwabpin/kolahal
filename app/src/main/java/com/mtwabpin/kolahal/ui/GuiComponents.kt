@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:41]
+// LAST_UPDATED: [2026-12-23 Wed 18:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -114,6 +114,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.SpanStyle
@@ -866,8 +867,14 @@ private fun relativeSpan(time: Long, short: Boolean = false): String =
     ).toString()
 
 /**
+ * On a list item with a switch at its end (`SegmentedListItem` with `checked`): a screen reader hears "on, switch",
+ * as in Android's settings. Without it Material's list item is heard as a checkbox.
+ */
+internal fun Modifier.saysSwitch(): Modifier = semantics { role = Role.Switch }
+
+/**
  * A full-width row (56 dp or more). A tap anywhere on it toggles the switch, and a screen reader
- * hears it as a checkbox, on or off. [color] is the background it sits on.
+ * hears it as a switch, on or off. [color] is the background it sits on.
  */
 @Composable
 internal fun SwitchRow(
@@ -893,7 +900,8 @@ internal fun SwitchRow(
         trailingContent = { Switch(checked = checked, onCheckedChange = null) },
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 56.dp),
+            .heightIn(min = 56.dp)
+            .saysSwitch(),
     ) { Text(title, style = MaterialTheme.typography.bodyLarge) }
 }
 
@@ -923,7 +931,8 @@ internal fun SwitchRow(
         trailingContent = { Switch(checked = checked, onCheckedChange = null) },
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 56.dp),
+            .heightIn(min = 56.dp)
+            .saysSwitch(),
     ) { Text(title, style = MaterialTheme.typography.bodyLarge) }
 }
 

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 16:54]
+// LAST_UPDATED: [2026-12-23 Wed 18:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -110,6 +110,7 @@ import com.mtwabpin.kolahal.ui.produceIo
 import com.mtwabpin.kolahal.ui.rememberMissing
 import com.mtwabpin.kolahal.ui.rememberNoticeSnackbar
 import com.mtwabpin.kolahal.ui.rememberSheetCloser
+import com.mtwabpin.kolahal.ui.saysSwitch
 import com.mtwabpin.kolahal.ui.settings.NEEDS_ACCESS
 import com.mtwabpin.kolahal.ui.settings.PEEK_FADE_MS
 import com.mtwabpin.kolahal.ui.settings.groupShows
@@ -583,7 +584,7 @@ private fun ShaderSwitch(
             }
         },
         trailingContent = { Switch(checked = on, onCheckedChange = null) },
-        modifier = Modifier.testTag(tag),
+        modifier = Modifier.saysSwitch().testTag(tag),
     ) { Text(title) }
 }
 
@@ -642,6 +643,7 @@ private fun OverAppsSwitch(actions: ShaderActions, onAskNotifications: () -> Uni
         trailingContent = { Switch(checked = on, onCheckedChange = null) },
         modifier = Modifier
             .padding(top = 8.dp)
+            .saysSwitch()
             .testTag("shader-over-apps"),
     ) { Text(title) }
 }

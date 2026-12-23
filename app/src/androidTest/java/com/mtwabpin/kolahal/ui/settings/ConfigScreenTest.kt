@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:45]
+// LAST_UPDATED: [2026-12-23 Wed 18:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -12,6 +12,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -154,6 +158,8 @@ class ConfigScreenTest {
         val title = SettingTitles[Keys.NOTIFS_DISMISS_ON_DELETE.key]!!
         val row = compose.onNode(isToggleable() and hasText(title))
         row.assertIsOn()
+        // A screen reader hears a switch, not the checkbox Material's list item says.
+        row.assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch))
         row.performClick()
         compose.waitUntil(5_000) { !config[Keys.NOTIFS_DISMISS_ON_DELETE] }
         row.assertIsOff()

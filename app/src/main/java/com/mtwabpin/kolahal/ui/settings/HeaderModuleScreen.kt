@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:46]
+// LAST_UPDATED: [2026-12-23 Wed 18:42]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -70,6 +70,7 @@ import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.ui.home.HeaderMonitor
 import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.openIn
+import com.mtwabpin.kolahal.ui.saysSwitch
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.theme.Term
 import com.mtwabpin.kolahal.ui.theme.navigationBarScrim
@@ -361,7 +362,7 @@ private fun OptionRow(
                 shapes = shapes,
                 supportingContent = { Text(HeaderModuleWords.switchLine(key)) },
                 trailingContent = { Switch(checked = on, onCheckedChange = null) },
-                modifier = Modifier.testTag("option ${key.key}"),
+                modifier = Modifier.saysSwitch().testTag("option ${key.key}"),
             ) { Text(title) }
         }
 
