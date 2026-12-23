@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:53]
+// LAST_UPDATED: [2026-12-23 Wed 09:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -28,6 +28,12 @@ data class SharedShader(
     /** It follows how the phone leans (it declares `tilt`). An older list doesn't say. */
     val tilt: Boolean = false,
     override val folder: String? = null,
+    /** How well it works over each surface (`@suits`). An older list doesn't say, as for [adjustable] and [once]. */
+    val suits: Map<ShaderSurface, ShaderFit> = emptyMap(),
+    /** It has parameters (`@param`). */
+    val adjustable: Boolean = false,
+    /** It is a one-off (`@once`). */
+    val once: Boolean = false,
 ) : ScriptSources.Listed
 
 /**
@@ -70,8 +76,17 @@ object SharedShaders {
                 source = source,
                 tilt = m["tilt"] == true,
                 folder = folder,
+                suits = suits(m["suits"]),
+                adjustable = (m["params"] as? Number ?: 0).toDouble() > 0,
+                once = (m["once"] as? Number ?: 0).toDouble() > 0,
             )
         }.distinctBy { it.name }
+
+    /** An entry's `suits`, `{"dark":"good"}`: what isn't a surface or a fit is left out. */
+    private fun suits(said: Any?): Map<ShaderSurface, ShaderFit> = (said as? Map<*, *>).orEmpty().entries.mapNotNull { (k, v) ->
+        val surface = ShaderSurface.named(k.toString()) ?: return@mapNotNull null
+        ShaderFit.named(v.toString())?.let { surface to it }
+    }.toMap()
 
     /** Where the file of shader [name] is in its source. */
     fun pathOf(name: String): String = "shaders/$name/$name.${ShaderCatalog.EXT}"

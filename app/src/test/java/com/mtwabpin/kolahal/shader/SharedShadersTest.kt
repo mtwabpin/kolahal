@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:53]
+// LAST_UPDATED: [2026-12-23 Wed 09:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -93,6 +93,21 @@ class SharedShadersTest {
         fun tilt(value: String) = parsed(entry("glow").dropLast(1) + ""","tilt":$value}""").single().tilt
         assertTrue(tilt("true"))
         for (other in listOf("false", "null", "1", "\"true\"", "[]")) assertFalse(other, tilt(other))
+    }
+
+    /** What the filters of Get more shaders go by. An older list has none of it, and what can't be read is left out. */
+    @Test
+    fun suitsParamsAndOnceAreReadWhenTheListHasThem() {
+        fun e(more: String) = parsed(entry("glow").dropLast(1) + ",$more}").single()
+        assertEquals(
+            mapOf(ShaderSurface.DARK to ShaderFit.GOOD, ShaderSurface.LIGHT to ShaderFit.POOR),
+            e(""""suits":{"dark":"good","light":"poor","desk":"good","wallpaper":"great","apps":1}""").suits,
+        )
+        assertTrue(e(""""suits":"dark good"""").suits.isEmpty())
+        assertTrue(e(""""params":3""").adjustable)
+        assertTrue(e(""""once":6.5""").once)
+        for (other in listOf("0", "null", "true", "\"3\"", "[]")) e(""""params":$other,"once":$other""").let { assertFalse(other, it.adjustable || it.once) }
+        parsed(entry("glow")).single().let { assertFalse(it.adjustable || it.once || it.suits.isNotEmpty()) }
     }
 
     /** An index without shaders, as every index was before, has none; nor has one with another thing there. */

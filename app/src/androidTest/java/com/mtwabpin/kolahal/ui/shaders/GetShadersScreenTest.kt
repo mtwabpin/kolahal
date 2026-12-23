@@ -1,10 +1,13 @@
-// LAST_UPDATED: [2026-12-10 Thu 20:07]
+// LAST_UPDATED: [2026-12-23 Wed 09:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
 import android.app.Application
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -15,6 +18,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.ConfigReset
@@ -30,7 +36,10 @@ import com.mtwabpin.kolahal.shader.Shaders
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.ScriptActions
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
+import com.mtwabpin.kolahal.ui.scripts.SHARED_CHIPS_TAG
+import com.mtwabpin.kolahal.ui.scripts.SHARED_PAGER_TAG
 import com.mtwabpin.kolahal.ui.scripts.ScriptSourcesScreen
+import com.mtwabpin.kolahal.ui.scripts.sharedPageTag
 import com.mtwabpin.kolahal.searchList
 import com.mtwabpin.kolahal.waitFor
 import com.mtwabpin.kolahal.waitForNode
@@ -125,8 +134,8 @@ class GetShadersScreenTest {
         show()
         compose.waitForNode(row("Soft glow", "gz-glow.agsl", "A glow around text"))
         compose.waitForNode(row("Night storm", "gz-storm.agsl · animated", "Drops and thunder"))
-        compose.waitForNode(row("From the future", "Needs a newer Kolahal · Needs Kolahal 99.0"))
-        compose.waitForNode(row("Own", "A name of yours · Name taken"))
+        compose.waitForNode(row("From the future", "Needs a newer Kolahal", "Needs 99.0"))
+        compose.waitForNode(row("Own", "A name of yours", "Name taken"))
         compose.onNodeWithText("Shared in ${ScriptCatalog.SOURCE} on GitHub").assertExists()
     }
 
@@ -194,7 +203,7 @@ class GetShadersScreenTest {
             compose.waitFor("it isn't on") { config[Keys.SCREEN_SHADER] == glow.name }
             compose.waitForNode(hasText("Turn off") and hasClickAction())
         }
-        compose.waitForNode(row("Soft glow", "A glow around text · Installed"))
+        compose.waitForNode(row("Soft glow", "A glow around text", "Installed"))
     }
 
     /** A newer version of one installed from here shows as an update, and Update brings its code. */
@@ -203,11 +212,48 @@ class GetShadersScreenTest {
         lists.installed(glow)
         lists.listed(glowNext)
         show(glowNext)
-        compose.waitForNode(row("Soft glow", "A glow around text · Update to 1.1"))
+        compose.waitForNode(row("Soft glow", "A glow around text", "Update"))
         open("Soft glow")
         tapWhenEnabled("Update to 1.1")
         compose.waitFor("it isn't updated") { Shaders.own(app, glow.name) == glowNext.code }
-        compose.waitForNode(row("Soft glow", "A glow around text · Installed"))
+        compose.waitForNode(row("Soft glow", "A glow around text", "Installed"))
+    }
+
+    private fun chip(label: String) = hasText(label) and hasClickAction() and hasAnyAncestor(hasTestTag(SHARED_CHIPS_TAG))
+
+    /** The chips narrow the list by where each stands and by tag; All clears them. */
+    @Test
+    fun theChipsNarrowTheList() {
+        val mist = storm.copy(name = "gz-mist", title = "Mist", tags = listOf("weather", "soft"))
+        lists.installed(storm)
+        lists.listed(glow, storm, mist)
+        show()
+        compose.waitForNode(chip("Installed · 1"))
+        compose.onNode(chip("Weather · 2")).performScrollTo().performClick()
+        compose.waitFor("Soft glow stays") { compose.onAllNodes(row("Soft glow")).fetchSemanticsNodes().isEmpty() }
+        compose.onNode(row("Mist")).assertExists()
+        compose.onNode(chip("Installed · 1")).performScrollTo().performClick()
+        compose.waitFor("Mist stays") { compose.onAllNodes(row("Mist")).fetchSemanticsNodes().isEmpty() }
+        compose.onNode(row("Night storm", "Installed")).assertExists()
+        compose.onNode(chip("All · 3")).performScrollTo().performClick()
+        compose.waitForNode(row("Soft glow"))
+        compose.waitForNode(row("Mist"))
+    }
+
+    /** A swipe on the sheet shows the next shader of the list, and one back the one before. */
+    @Test
+    fun aSwipeShowsTheNextShader() {
+        lists.listed(glow, storm)
+        show(glow, storm)
+        open("Soft glow")
+        fun page(e: ListedShader, text: String) = hasText(text) and hasAnyAncestor(hasTestTag(sharedPageTag(ScriptCatalog.SOURCE, e.name)))
+        compose.waitForNode(page(glow, "1 of 2"))
+        compose.onNode(hasTestTag(SHARED_PAGER_TAG)).performTouchInput { swipeLeft() }
+        compose.waitForNode(page(storm, "2 of 2"))
+        compose.onNode(page(storm, "2 of 2")).assertIsDisplayed()
+        compose.onNode(hasTestTag(SHARED_PAGER_TAG)).performTouchInput { swipeRight() }
+        compose.waitForNode(page(glow, "1 of 2"))
+        compose.onNode(page(glow, "1 of 2")).assertIsDisplayed()
     }
 
     /** A copy the user edited is replaced only after asking. */
@@ -217,7 +263,7 @@ class GetShadersScreenTest {
         val mine = "$code\n// mine"
         Shaders.save(app, glow.name, mine)
         show(glow)
-        compose.waitForNode(row("Soft glow", "A glow around text · Installed, edited"))
+        compose.waitForNode(row("Soft glow", "A glow around text", "Edited"))
         open("Soft glow")
         tapWhenEnabled("Replace your edited copy")
         compose.waitForText("Replace gz-glow.agsl?")
@@ -234,11 +280,12 @@ class GetShadersScreenTest {
         lists.installed(glow)
         lists.listed(glow.copy(title = "Other glow", code = "$code\n// other"), source = lists.other)
         show()
-        compose.waitForNode(row("Soft glow", "A glow around text · Installed"))
+        compose.waitForNode(row("Soft glow", "A glow around text", "Installed"))
         compose.waitForNode(
             row(
                 "Other glow",
-                "A glow around text · From ${lists.other.name} · Installed from ${ScriptCatalog.SOURCE}"
+                "A glow around text · From ${lists.other.name}",
+                "Name taken",
             )
         )
         open("Other glow")

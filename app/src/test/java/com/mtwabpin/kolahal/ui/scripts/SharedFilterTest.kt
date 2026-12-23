@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:04]
+// LAST_UPDATED: [2026-12-23 Wed 09:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -112,5 +112,7 @@ class SharedFilterTest {
         assertEquals("No plugin with an update matches “sea”", sharedNoMatch("sea", SharedFilter.UPDATES))
         assertEquals("No installed plugins", sharedNoMatch("", SharedFilter.INSTALLED))
         assertEquals("No updates", sharedNoMatch("", SharedFilter.UPDATES))
+        assertEquals("No shaders shared yet", sharedNoMatch("", SharedFilter.ALL, "shader"))
+        assertEquals("No installed shader matches “sea”", sharedNoMatch("sea", SharedFilter.INSTALLED, "shader"))
     }
 }

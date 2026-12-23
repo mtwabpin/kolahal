@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:46]
+// LAST_UPDATED: [2026-12-23 Wed 09:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -10,10 +10,10 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -21,8 +21,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mtwabpin.kolahal.R
@@ -39,7 +37,6 @@ import com.mtwabpin.kolahal.ui.animatedItem
 import com.mtwabpin.kolahal.ui.animatedItemsIndexed
 import com.mtwabpin.kolahal.ui.ConfirmDialog
 import com.mtwabpin.kolahal.ui.GuiListPage
-import com.mtwabpin.kolahal.ui.GuiSheet
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.NoMatchNote
 import com.mtwabpin.kolahal.ui.PageBack
@@ -53,27 +50,36 @@ import com.mtwabpin.kolahal.ui.scripts.ListLoading
 import com.mtwabpin.kolahal.ui.scripts.ReadOnlyCode
 import com.mtwabpin.kolahal.ui.scripts.SharedButtons
 import com.mtwabpin.kolahal.ui.scripts.SharedCode
+import com.mtwabpin.kolahal.ui.scripts.SharedChip
+import com.mtwabpin.kolahal.ui.scripts.SharedChips
 import com.mtwabpin.kolahal.ui.scripts.SharedFailures
+import com.mtwabpin.kolahal.ui.scripts.SharedFilter
+import com.mtwabpin.kolahal.ui.scripts.SharedPageFrame
+import com.mtwabpin.kolahal.ui.scripts.SharedRow
+import com.mtwabpin.kolahal.ui.scripts.SharedSheet
 import com.mtwabpin.kolahal.ui.scripts.SharedState
 import com.mtwabpin.kolahal.ui.scripts.addedSource
+import com.mtwabpin.kolahal.ui.scripts.chipLabel
+import com.mtwabpin.kolahal.ui.scripts.key
+import com.mtwabpin.kolahal.ui.scripts.sharedChips
+import com.mtwabpin.kolahal.ui.scripts.sharedCounts
+import com.mtwabpin.kolahal.ui.scripts.sharedFilter
 import com.mtwabpin.kolahal.ui.scripts.sharedIn
-import com.mtwabpin.kolahal.ui.scripts.stateLabel
+import com.mtwabpin.kolahal.ui.scripts.sharedNoMatch
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
-import com.mtwabpin.kolahal.ui.theme.segColors
-import com.mtwabpin.kolahal.ui.theme.segShapes
 import kotlinx.coroutines.flow.StateFlow
-
-/** A shared shader's key in the list: the same name can be in two sources. */
-private val SharedShader.key get() = "$source/$name"
 
 /** Where a shared shader stands, and the sentence for why its name is taken, if it is. */
 private data class ShaderState(val shared: SharedState, val taken: String?)
 
 /**
  * Shaders → Get more shaders: the shaders shared in kolahal-scripts and in the sources the
- * user added, as Get more scripts does for scripts ([com.mtwabpin.kolahal.ui.scripts.GetScriptsScreen]): the same lists, the same
- * search, Refresh and Sources. Each shader's sheet shows its code before Install; installing doesn't
- * turn it on, and the sheet then offers Use.
+ * user added, as Get more plugins does for plugins ([com.mtwabpin.kolahal.ui.scripts.GetScriptsScreen]): the same lists, the same
+ * search, Refresh and Sources, the same rows, with where each stands at the end, and the same sheet, which a sideways
+ * swipe takes to the next shader of the list or the one before.
+ * - Chips under the search: All, Installed and Updates ([SharedFilter]), then what the shaders are and their tags
+ *   ([SharedShaderChips]). All of the chosen ones must match. All clears them.
+ * - Each shader's sheet shows its code before Install; installing doesn't turn it on, and the sheet then offers Use.
  */
 @Composable
 fun GetShadersScreen(
@@ -89,6 +95,11 @@ fun GetShadersScreen(
     val entries = remember(shared) { shared.shaders }
     var query by rememberSaveable { mutableStateOf("") }
     var details by rememberSaveable { mutableStateOf<String?>(null) }
+    // The chips chosen, and the shaders the list showed when the sheet opened: they stay in the list and on the sheet
+    // while it is open, so updating one under Updates doesn't take it away.
+    var chosen by rememberSaveable { mutableStateOf(SharedFilter.ALL) }
+    var picked by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    var kept by rememberSaveable { mutableStateOf(emptyList<String>()) }
     val inUse = remember(settings, files) { actions.inUse() }
     PageBack(own = query.isNotEmpty()) { if (query.isNotEmpty()) query = "" else onBack() }
 
@@ -107,7 +118,32 @@ fun GetShadersScreen(
             e.key to ShaderState(SharedState(state, takenBy), taken)
         }
     }
-    val shown = remember(entries, query) { SharedShaders.found(entries, query) }
+    val matched = remember(entries, query) { SharedShaders.found(entries, query) }
+    val more = remember(entries, picked) { SharedShaderChips.of(entries, picked) }
+    val passing = remember(matched, more, picked) { matched.filter { SharedShaderChips.keeps(it, more, picked) } }
+    // The states are read off the main thread: until then no chip counts anything.
+    val ready = states.isNotEmpty() || entries.isEmpty()
+    val counts = remember(passing, states) { sharedCounts(passing.map { states[it.key]?.shared }) }
+    val on = sharedFilter(chosen, counts, hold = !ready || query.isNotBlank() || picked.isNotEmpty() || details != null)
+    // A chip that keeps nothing any more (the last update installed) gives way to All.
+    LaunchedEffect(on) { if (on != chosen) chosen = on }
+    val shown = remember(passing, states, on, kept) {
+        passing.filter { on.keeps(states[it.key]?.shared) || it.key in kept }
+    }
+    val chips = remember(matched, more, picked, counts, states, on) {
+        // All is on while no other chip is, and counts what the search finds.
+        val all = SharedChip("all", chipLabel(SharedFilter.ALL, matched.size), on == SharedFilter.ALL && picked.isEmpty()) {
+            chosen = SharedFilter.ALL
+            picked = emptyList()
+        }
+        val standing = sharedChips(counts, on).filter { it != SharedFilter.ALL }.map { f ->
+            SharedChip(f.name, chipLabel(f, counts[f] ?: 0), f == on) { chosen = if (f == on) SharedFilter.ALL else f }
+        }
+        val kinds = SharedShaderChips.counted(more, matched.filter { on.keeps(states[it.key]?.shared) }, picked).map { (c, count) ->
+            SharedChip(c.id, "${c.label} · $count", c.id in picked) { picked = if (c.id in picked) picked - c.id else picked + c.id }
+        }
+        listOf(all) + standing + kinds
+    }
     val added = shared.sources.count { !it.source.builtIn }
 
     GuiTheme {
@@ -141,6 +177,7 @@ fun GetShadersScreen(
                     clear = "Clear the search"
                 )
             }
+            if (entries.isNotEmpty()) animatedItem(key = "chips") { SharedChips(chips) }
             if (shared.loading) animatedItem(key = "loading") {
                 ListLoading()
             }
@@ -150,11 +187,14 @@ fun GetShadersScreen(
                 }
             }
             animatedItemsIndexed(shown, key = { _, e -> e.key }) { i, e ->
-                SharedShaderRow(e, states[e.key]?.shared, i, shown.size) { details = e.key }
+                SharedRow(e, ShaderPage.fileLine(e), e.title, e.desc, states[e.key]?.shared, e.version, e.requires, i, shown.size) {
+                    kept = shown.map { it.key }
+                    details = e.key
+                }
             }
-            if (!shared.loading && shown.isEmpty() && shared.failed.isEmpty()) {
+            if (!shared.loading && ready && shown.isEmpty() && shared.failed.isEmpty()) {
                 animatedItem(key = "none") {
-                    NoMatchNote(if (query.isBlank()) "No shaders shared yet" else "No shader matches “$query”")
+                    NoMatchNote(if (picked.isEmpty()) sharedNoMatch(query, on, "shader") else SharedShaderChips.noMatch(query))
                 }
             }
             animatedItem(key = "about") {
@@ -167,127 +207,89 @@ fun GetShadersScreen(
             }
         }
 
-        details?.let { key -> entries.firstOrNull { it.key == key } }?.let { e ->
-            SharedShaderSheet(
-                actions,
-                e,
-                states[e.key],
-                on = inUse == e.name,
-                problem = problems[e.name],
-                onDismiss = { details = null }
-            )
+        details?.takeIf { key -> shown.any { it.key == key } }?.let { key ->
+            SharedSheet(shown, key, onShow = { details = it.key }, onDismiss = {
+                details = null
+                kept = emptyList()
+            }) { e, place ->
+                SharedShaderPage(actions, e, states[e.key], place, on = inUse == e.name, problem = problems[e.name])
+            }
         }
     }
 }
 
-@Composable
-private fun SharedShaderRow(
-    e: SharedShader,
-    shared: SharedState?,
-    index: Int,
-    count: Int,
-    onClick: () -> Unit
-) {
-    SegmentedListItem(
-        onClick = onClick,
-        shapes = segShapes(index, count),
-        colors = segColors(),
-        overlineContent = {
-            Text(
-                ShaderPage.fileLine(e),
-                style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        },
-        supportingContent = {
-            Text(
-                listOfNotNull(
-                    e.desc.ifBlank { null },
-                    addedSource(e)?.let { "From $it" },
-                    stateLabel(shared, e.version, e.requires)
-                ).joinToString(" · "),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                color = if (shared?.state == ScriptCatalog.State.UPDATE_AVAILABLE) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        },
-    ) { Text(e.title) }
-}
-
 /**
- * The sheet for one shared shader: what it is, its code, and Install or Update. Once it is installed, it
- * offers Use, or Turn off while it is [on]. [problem] says why it couldn't be used.
+ * One shared shader's page of the sheet: what it is, its code, and Install or Update. Once it is installed, it
+ * offers Use, or Turn off while it is [on]. [problem] says why it couldn't be used. [place] is where it is in the
+ * list ("3 of 40").
  */
 @Composable
-private fun SharedShaderSheet(
+private fun SharedShaderPage(
     actions: ShaderActions,
     e: SharedShader,
     state: ShaderState?,
+    place: String,
     on: Boolean,
     problem: String?,
-    onDismiss: () -> Unit
 ) {
     var confirmReplace by remember(e.key) { mutableStateOf(false) }
     // Download the file and check it against the list, so the user can read it before installing.
     val code by produceState<Result<String>?>(null, e.sha256) {
         value = runCatching { actions.sharedCode(e) }
     }
-    val once = remember(code) { code?.getOrNull()?.let { ShaderMeta.parse(it).once } != null }
-    val tilt = remember(e, code) { ShaderPage.usesTilt(e, code?.getOrNull()) }
+    // The file says more than an older list does.
+    val meta = remember(code) { code?.getOrNull()?.let(ShaderMeta::parse) }
+    val once = e.once || meta?.once != null
+    val suits = meta?.suits ?: e.suits
 
-    GuiSheet(onDismiss, scroll = true) {
-        Text(e.title, style = MaterialTheme.typography.titleLarge)
-        Text(
-            listOfNotNull(
-                "${e.name}.${ShaderCatalog.EXT}",
-                e.version.ifBlank { null }?.let { "v$it" },
-                e.author.ifBlank { null }?.let { "by $it" }).joinToString(" · "),
-            style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        if (e.desc.isNotBlank()) {
-            Spacer(Modifier.height(8.dp))
-            Text(e.desc, style = MaterialTheme.typography.bodyLarge)
-        }
-        Spacer(Modifier.height(12.dp))
-        Fact("Moves", if (e.animated) "yes" else "no")
-        if (tilt) Fact(ShaderPage.USES_TILT, "yes")
-        if (e.license.isNotBlank()) Fact("License", e.license)
-        if (e.tags.isNotEmpty()) Fact("Tags", e.tags.joinToString(", "))
-        addedSource(e)?.let { Fact("From", "$it, a source you added") }
-
-        Spacer(Modifier.height(16.dp))
-        SharedButtons(
-            state?.shared?.state,
-            e.version,
-            e.requires,
-            taken = "${state?.taken ?: "The name ${e.name} is taken"}.",
-            ready = code?.isSuccess == true,
-            onInstall = { actions.install(e) },
-            onUpdate = { actions.install(e) },
-            onReplace = { confirmReplace = true },
-            installed = {
-                if (on) OutlinedButton(
-                    shapes = ButtonDefaults.shapes(),
-                    onClick = { actions.off() }) { Text("Turn off") }
-                else if (once) Text("A one-off: 'shader play ${e.name}' plays it", style = MaterialTheme.typography.bodyMedium)
-                else Button(
-                    shapes = ButtonDefaults.shapes(),
-                    onClick = { actions.use(e.name) },
-                    enabled = Shaders.supported
-                ) { Text("Use") }
-            },
-        )
+    SharedPageFrame(
+        e, e.title,
+        file = listOfNotNull(
+            "${e.name}.${ShaderCatalog.EXT}",
+            e.version.ifBlank { null }?.let { "v$it" },
+            e.author.ifBlank { null }?.let { "by $it" }).joinToString(" · "),
+        about = e.desc,
+        place = place,
+        actions = {
+            SharedButtons(
+                state?.shared?.state,
+                e.version,
+                e.requires,
+                taken = "${state?.taken ?: "The name ${e.name} is taken"}.",
+                ready = code?.isSuccess == true,
+                onInstall = { actions.install(e) },
+                onUpdate = { actions.install(e) },
+                onReplace = { confirmReplace = true },
+                installed = {
+                    if (on) OutlinedButton(
+                        shapes = ButtonDefaults.shapes(),
+                        onClick = { actions.off() }) { Text("Turn off") }
+                    else if (once) Text("A one-off: 'shader play ${e.name}' plays it", style = MaterialTheme.typography.bodyMedium)
+                    else Button(
+                        shapes = ButtonDefaults.shapes(),
+                        onClick = { actions.use(e.name) },
+                        enabled = Shaders.supported
+                    ) { Text("Use") }
+                },
+            )
+        },
+    ) {
         val error = problem?.let { "Can't be used: $it" } ?: Shaders.NEEDS.takeIf { !Shaders.supported }
         error?.let {
             Text(
                 it,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(top = 8.dp)
+                modifier = Modifier.padding(bottom = 8.dp)
             )
         }
+        Fact("Moves", if (e.animated) "yes" else "no")
+        if (ShaderPage.usesTilt(e, code?.getOrNull())) Fact(ShaderPage.USES_TILT, "yes")
+        SharedShaderChips.worksWellOver(suits)?.let { Fact("Works well over", it) }
+        meta?.params?.takeIf { it.isNotEmpty() }?.let { params -> Fact("Adjustable", params.joinToString(", ") { it.title }) }
+        if (e.license.isNotBlank()) Fact("License", e.license)
+        if (e.tags.isNotEmpty()) Fact("Tags", e.tags.joinToString(", "))
+        addedSource(e)?.let { Fact("From", "$it, a source you added") }
 
         Spacer(Modifier.height(16.dp))
         SharedCode(code) { ReadOnlyCode(it, Syntax.AGSL) }

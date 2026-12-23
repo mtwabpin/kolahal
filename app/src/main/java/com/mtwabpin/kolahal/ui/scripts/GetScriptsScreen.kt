@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 02:31]
+// LAST_UPDATED: [2026-12-23 Wed 09:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -32,7 +32,9 @@ import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -84,8 +86,8 @@ import com.mtwabpin.kolahal.ui.theme.segShapes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** A shared script's key in the list: the same name can be in two sources. */
-private val ScriptCatalog.Entry.key get() = "$source/$name"
+/** A shared script's or shader's key in the list: the same name can be in two sources. */
+internal val ScriptSources.Listed.key get() = "$source/$name"
 
 /** Where a shared script or shader stands, and the other source its name was installed from, if that is why it is taken. */
 internal data class SharedState(val state: ScriptCatalog.State, val takenBy: String? = null)
@@ -173,7 +175,7 @@ fun GetScriptsScreen(vm: TerminalViewModel) {
                 )
             }
             if (shared.entries.isNotEmpty()) animatedItem(key = "chips") {
-                SharedChips(counts, on) { chosen = it }
+                SharedChips(sharedChips(counts, on).map { f -> SharedChip(f.name, chipLabel(f, counts[f] ?: 0), f == on) { chosen = f } })
             }
             if (shared.loading) animatedItem(key = "loading") {
                 ListLoading()
@@ -186,7 +188,7 @@ fun GetScriptsScreen(vm: TerminalViewModel) {
                 }
             }
             animatedItemsIndexed(shown, key = { _, e -> e.key }) { i, e ->
-                SharedRow(e, states[e.key], i, shown.size) {
+                SharedRow(e, sharedFile(e), e.title, e.desc, states[e.key], e.version, e.requires, i, shown.size) {
                     kept = shown.map { it.key }
                     open = e.key
                 }
@@ -210,13 +212,17 @@ fun GetScriptsScreen(vm: TerminalViewModel) {
         // The sheet goes through the scripts as the list shows them; a swipe makes the one it rests on
         // the one open, so the sheet stays on it when the list changes.
         open?.takeIf { key -> shown.any { it.key == key } }?.let { key ->
-            SharedSheet(vm, shown, key, states, onShow = { open = it.key }, onDismiss = {
+            SharedSheet(shown, key, onShow = { open = it.key }, onDismiss = {
                 open = null
                 kept = emptyList()
-            })
+            }) { e, place -> SharedPage(vm, e, states[e.key], place) }
         }
     }
 }
+
+/** A shared script's file and how it runs, in the list: `weather.lua · command · every 1h`. */
+private fun sharedFile(e: ScriptCatalog.Entry): String =
+    listOf("${e.name}.${e.lang.ext}", runs(e)).filter { it.isNotEmpty() }.joinToString(" · ")
 
 /** How a shared script runs: `command · every 1h · daily 06:00 · on unlock`. */
 private fun runs(e: ScriptCatalog.Entry): String = runsLine(e.command, e.every, e.at, e.on)
@@ -360,24 +366,32 @@ internal fun SharedCode(result: Result<String>?, show: @Composable (String) -> U
     }
 }
 
+/**
+ * A shared script's or shader's row: its [file] and what it does, its [title], what it is ([about]), the source it is
+ * from when you added that, and where it stands at the end ([shortStateLabel]). [version] and [requires] are [e]'s.
+ */
 @Composable
-private fun SharedRow(
-    e: ScriptCatalog.Entry,
+internal fun SharedRow(
+    e: ScriptSources.Listed,
+    file: String,
+    title: String,
+    about: String,
     shared: SharedState?,
+    version: String,
+    requires: String?,
     index: Int,
     count: Int,
     onClick: () -> Unit
 ) {
     val state = shared?.state
-    val mark = shortStateLabel(shared, e.requires)
+    val mark = shortStateLabel(shared, requires)
     SegmentedListItem(
         onClick = onClick,
         shapes = segShapes(index, count),
         colors = segColors(),
         overlineContent = {
             Text(
-                listOf("${e.name}.${e.lang.ext}", runs(e)).filter { it.isNotEmpty() }
-                    .joinToString(" · "),
+                file,
                 style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -386,7 +400,7 @@ private fun SharedRow(
         supportingContent = {
             Text(
                 listOfNotNull(
-                    e.desc.ifBlank { null },
+                    about.ifBlank { null },
                     addedSource(e)?.let { "From $it" },
                 ).joinToString(" · "),
                 maxLines = 2,
@@ -398,10 +412,10 @@ private fun SharedRow(
             { StateMark(mark, update = state == ScriptCatalog.State.UPDATE_AVAILABLE) }
         },
         // A screen reader says where it stands in full: "Update to 1.3", "Installed from gsowner/gsscripts".
-        modifier = stateLabel(shared, e.version, e.requires)?.let { full ->
+        modifier = stateLabel(shared, version, requires)?.let { full ->
             Modifier.semantics { stateDescription = full }
         } ?: Modifier,
-    ) { Text(e.title) }
+    ) { Text(title) }
 }
 
 /**
@@ -430,9 +444,12 @@ private fun StateMark(label: String, update: Boolean) {
     )
 }
 
-/** The chips under the search: All, Installed and Updates, each with how many scripts the search finds under it ([counts]). [on] is the one chosen. */
+/** One chip under the search: its words, whether it is [on], and what a tap does. [id] tells it from the others while they come and go. */
+internal class SharedChip(val id: String, val label: String, val on: Boolean, val onTap: () -> Unit)
+
+/** The row of [chips] under the search, which scrolls sideways where they don't fit. */
 @Composable
-private fun SharedChips(counts: Map<SharedFilter, Int>, on: SharedFilter, onChoose: (SharedFilter) -> Unit) {
+internal fun SharedChips(chips: List<SharedChip>) {
     Row(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier
@@ -440,11 +457,11 @@ private fun SharedChips(counts: Map<SharedFilter, Int>, on: SharedFilter, onChoo
             .horizontalScroll(rememberScrollState())
             .testTag(SHARED_CHIPS_TAG),
     ) {
-        for (f in sharedChips(counts, on)) {
+        for (c in chips) key(c.id) {
             FilterChip(
-                selected = f == on,
-                onClick = { onChoose(f) },
-                label = { Text(chipLabel(f, counts[f] ?: 0)) },
+                selected = c.on,
+                onClick = c.onTap,
+                label = { Text(c.label) },
                 shapes = FilterChipDefaults.shapes(),
                 colors = FilterChipDefaults.filterChipColors(),
             )
@@ -462,24 +479,22 @@ internal const val SHARED_PAGER_TAG = "shared-script-pager"
 internal fun sharedPageTag(source: String, name: String) = "shared-page-$source/$name"
 
 /**
- * The sheet of the shared scripts [entries] (the list as it shows them, after the search), open on
- * the one keyed [shown].
- * - A swipe left shows the next script, a swipe right the one before, also in a right-to-left
- *   layout, as on a shader's sheet ([SheetPager]). [onShow] gets the script each swipe comes to
- *   rest on. The script shown stays by its key when [entries] change.
- * - Each page is one script's whole sheet ([SharedPage]), with its own download, buttons and
- *   dialogs: installing on one page leaves the others as they were. [states] says where each
- *   stands, by key.
+ * The sheet of the shared scripts or shaders [entries] (the list as it shows them, after the search and
+ * the chips), open on the one keyed [shown].
+ * - A swipe left shows the next one, a swipe right the one before, also in a right-to-left
+ *   layout, as on a shader's sheet ([SheetPager]). [onShow] gets the one each swipe comes to
+ *   rest on. The one shown stays by its key when [entries] change.
+ * - Each [page] is the whole sheet of one, with its own download, buttons and dialogs: installing on
+ *   one page leaves the others as they were. It gets where it is in the list ("3 of 40").
  * - The sheet is always as tall as it can be, so its height doesn't change under the finger.
  */
 @Composable
-private fun SharedSheet(
-    vm: TerminalViewModel,
-    entries: List<ScriptCatalog.Entry>,
+internal fun <T : ScriptSources.Listed> SharedSheet(
+    entries: List<T>,
     shown: String,
-    states: Map<String, SharedState>,
-    onShow: (ScriptCatalog.Entry) -> Unit,
+    onShow: (T) -> Unit,
     onDismiss: () -> Unit,
+    page: @Composable (T, place: String) -> Unit,
 ) {
     // The pager's count, its keys and its pages all read this one state, so they never disagree
     // for a frame while the list changes.
@@ -494,9 +509,68 @@ private fun SharedSheet(
             modifier = Modifier
                 .fillMaxHeight()
                 .testTag(SHARED_PAGER_TAG),
-        ) { page ->
-            current.getOrNull(page)?.let { e -> SharedPage(vm, e, states[e.key], placeOf(page, current.size)) }
+        ) { index ->
+            current.getOrNull(index)?.let { e -> page(e, placeOf(index, current.size)) }
         }
+    }
+}
+
+/**
+ * What a page of the sheet has for a script and for a shader alike: the [title], the [file] line with the [place] in the
+ * list at its end, what it is ([about]), then [facts], the code and whatever else, which scroll. [actions], Install or
+ * Update, stay at its foot, in thumb reach.
+ */
+@Composable
+internal fun SharedPageFrame(
+    e: ScriptSources.Listed,
+    title: String,
+    file: String,
+    about: String,
+    place: String,
+    actions: @Composable () -> Unit,
+    facts: @Composable ColumnScope.() -> Unit,
+) {
+    Column(
+        Modifier
+            .testTag(sharedPageTag(e.source, e.name))
+            .fillMaxHeight()
+    ) {
+        Column(
+            Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp)
+        ) {
+            Text(title, style = MaterialTheme.typography.titleLarge)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    file,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
+                // At the end of the grey line, as on a feed item's preview.
+                SheetPlace(
+                    place,
+                    Modifier.padding(start = 12.dp),
+                    style = MaterialTheme.typography.labelLarge.copy(lineHeight = MaterialTheme.typography.bodyMedium.lineHeight),
+                )
+            }
+            if (about.isNotBlank()) {
+                Spacer(Modifier.height(8.dp))
+                Text(about, style = MaterialTheme.typography.bodyLarge)
+            }
+            Spacer(Modifier.height(12.dp))
+            facts()
+            Spacer(Modifier.height(16.dp))
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .padding(start = 24.dp, end = 24.dp, top = 12.dp)
+                .testTag("shared-actions"),
+        ) { actions() }
     }
 }
 
@@ -532,42 +606,31 @@ private fun SharedPage(
     // is what installing grants. Until then, use the list's values.
     val text = code?.getOrNull()
     val uses = remember(text) { text?.let { ScriptMeta.uses(it).toList() } ?: e.uses }
-    // The page scrolls above, and Install or Update stays at its foot, in thumb reach.
-    Column(
-        Modifier
-            .testTag(sharedPageTag(e.source, e.name))
-            .fillMaxHeight()
-    ) {
-    Column(
-        Modifier
-            .weight(1f)
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp)
-    ) {
-        Text(e.title, style = MaterialTheme.typography.titleLarge)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                listOfNotNull(
-                    "${e.name}.${e.lang.ext}",
-                    e.version.ifBlank { null }?.let { "v$it" },
-                    e.author.ifBlank { null }?.let { "by $it" })
-                    .joinToString(" · "),
-                style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f),
+    SharedPageFrame(
+        e, e.title,
+        file = listOfNotNull("${e.name}.${e.lang.ext}", e.version.ifBlank { null }?.let { "v$it" }, e.author.ifBlank { null }?.let { "by $it" })
+            .joinToString(" · "),
+        about = e.desc,
+        place = place,
+        actions = {
+            SharedButtons(
+                state,
+                e.version,
+                e.requires,
+                taken = shared?.takenBy?.let { "You installed ${e.name} from $it." }
+                    ?: "One of your plugins, a command or an app already has the name ${e.name}.",
+                ready = code?.isSuccess == true,
+                onInstall = {
+                    afterNotice { seen ->
+                        installSeen = seen
+                        if (uses.isEmpty()) vm.scriptActions.installSharedScript(e, serviceSeen = seen) else asking = true
+                    }
+                },
+                onUpdate = { afterNotice { seen -> vm.scriptActions.installSharedScript(e, serviceSeen = seen) } },
+                onReplace = { confirmReplace = true },
             )
-            // At the end of the grey line, as on a feed item's preview.
-            SheetPlace(
-                place,
-                Modifier.padding(start = 12.dp),
-                style = MaterialTheme.typography.labelLarge.copy(lineHeight = MaterialTheme.typography.bodyMedium.lineHeight),
-            )
-        }
-        if (e.desc.isNotBlank()) {
-            Spacer(Modifier.height(8.dp))
-            Text(e.desc, style = MaterialTheme.typography.bodyLarge)
-        }
-        Spacer(Modifier.height(12.dp))
+        },
+    ) {
         Fact(
             "Runs",
             remember(text) { text?.let { scriptRuns(it) } ?: runs(e) }.ifEmpty { "manually" })
@@ -595,32 +658,6 @@ private fun SharedPage(
 
         Spacer(Modifier.height(16.dp))
         SharedCode(code) { ReadOnlyCode(it, e.lang) }
-        Spacer(Modifier.height(16.dp))
-    }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .padding(start = 24.dp, end = 24.dp, top = 12.dp)
-                .testTag("shared-actions"),
-        ) {
-            SharedButtons(
-                state,
-                e.version,
-                e.requires,
-                taken = shared?.takenBy?.let { "You installed ${e.name} from $it." }
-                    ?: "One of your plugins, a command or an app already has the name ${e.name}.",
-                ready = code?.isSuccess == true,
-                onInstall = {
-                    afterNotice { seen ->
-                        installSeen = seen
-                        if (uses.isEmpty()) vm.scriptActions.installSharedScript(e, serviceSeen = seen) else asking = true
-                    }
-                },
-                onUpdate = { afterNotice { seen -> vm.scriptActions.installSharedScript(e, serviceSeen = seen) } },
-                onReplace = { confirmReplace = true },
-            )
-        }
     }
 
     if (asking) {

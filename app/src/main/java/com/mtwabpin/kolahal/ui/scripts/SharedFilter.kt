@@ -1,12 +1,12 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:04]
+// LAST_UPDATED: [2026-12-23 Wed 09:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
 import com.mtwabpin.kolahal.script.ScriptCatalog
 
 /**
- * The chips under the search of Get more scripts: which shared scripts the list shows. One is
- * chosen at a time; [ALL] at start.
+ * The chips under the search of Get more plugins and Get more shaders, by where each stands: which of them the list
+ * shows. One is chosen at a time; [ALL] at start. Shaders have more after them ([com.mtwabpin.kolahal.ui.shaders.SharedShaderChips]).
  */
 internal enum class SharedFilter(val label: String) {
     ALL("All"),
@@ -58,13 +58,13 @@ internal fun sharedChips(counts: Map<SharedFilter, Int>, on: SharedFilter): List
 /** A chip's label with its count: "Installed · 6". */
 internal fun chipLabel(f: SharedFilter, count: Int): String = "${f.label} · $count"
 
-/** What the list says when it shows no script under the chip [on] and the search [query]. */
-internal fun sharedNoMatch(query: String, on: SharedFilter): String {
+/** What the list says when it shows no [thing] ("plugin", "shader") under the chip [on] and the search [query]. */
+internal fun sharedNoMatch(query: String, on: SharedFilter, thing: String = "plugin"): String {
     val q = query.trim()
     return when (on) {
-        SharedFilter.ALL -> if (q.isEmpty()) "No plugins shared yet" else "No plugin matches “$q”"
-        SharedFilter.INSTALLED -> if (q.isEmpty()) "No installed plugins" else "No installed plugin matches “$q”"
-        SharedFilter.UPDATES -> if (q.isEmpty()) "No updates" else "No plugin with an update matches “$q”"
+        SharedFilter.ALL -> if (q.isEmpty()) "No ${thing}s shared yet" else "No $thing matches “$q”"
+        SharedFilter.INSTALLED -> if (q.isEmpty()) "No installed ${thing}s" else "No installed $thing matches “$q”"
+        SharedFilter.UPDATES -> if (q.isEmpty()) "No updates" else "No $thing with an update matches “$q”"
     }
 }
 

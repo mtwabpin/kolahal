@@ -349,11 +349,22 @@ from you, and **Remove** brings Kolahal's back.
 [kolahal-scripts](https://github.com/mtwabpin/kolahal-scripts) on GitHub, beside its plugins. Each is
 reviewed before it is added.
 
-1. Tap a shader to see what it looks like, its license and its code.
+The end of each row says where that shader stands: **Update**, **Installed**, **Edited** for a copy you changed,
+**Name taken**, or **Needs** and the Kolahal version it needs. The chips under the search field narrow the list, each with
+how many shaders it leaves:
+
+- **All** shows every shader and turns the other chips off. **Installed** and **Updates** go by where each stands.
+- **Light theme**, **Still**, **Tilt**, **One-off** and the like go by what a shader is, and the rest are the tags that
+  several shaders share. Choose more than one to see the shaders that match them all.
+- A chip that would make no difference isn't there.
+
+A sideways swipe on a shader's sheet goes through the list the chips and the search show.
+
+1. Tap a shader to see what it is, what you can change in it, its license and its code.
 2. Tap **Install**. The file must match the checksum in its list.
 3. Tap **Use**. Installing doesn't turn it on.
 
-It is then one of your shaders. When the list has a newer version, its row says **Update to …**. One you
+It is then one of your shaders. When the list has a newer version, its row says **Update**. One you
 edited is replaced only when you ask, and **Undo** puts your copy back.
 
 The sources are the same as for plugins: [add your own](/scripting/overview/#your-own-plugins-repository)
