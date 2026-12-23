@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 13:37]
+// LAST_UPDATED: [2026-12-23 Wed 16:35]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -6,6 +6,10 @@ import android.content.Context
 import com.mtwabpin.kolahal.shader.ShaderCatalog
 import com.mtwabpin.kolahal.shader.ShaderMeta
 import com.mtwabpin.kolahal.shader.Shaders
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import java.io.File
 import java.io.IOException
 
@@ -32,6 +36,17 @@ object PluginPack {
 
     /** Held while a plugin's files change. */
     private val LOCK = Any()
+
+    private val _versions = MutableStateFlow(emptyMap<String, Int>())
+
+    /**
+     * How often each plugin's files changed in this process, by its name: a card that shows one reads it again then. Files
+     * change in the main process alone, where the cards are. The other processes read a file each time they need it.
+     * A delete, or a rename for the old name, counts nothing: a page still open then keeps what it shows, as its files are gone.
+     */
+    val versions: StateFlow<Map<String, Int>> = _versions.asStateFlow()
+
+    private fun changed(plugin: String) = _versions.update { it + (plugin to (it[plugin] ?: 0) + 1) }
 
     /** The folder's name is from when plugins brought only shaders. */
     private fun root(context: Context) = File(context.filesDir, "plugin-shaders")
@@ -112,6 +127,7 @@ object PluginPack {
         val dir = File(root, plugin)
         mend(root, plugin)
         if (files.isEmpty() && !dir.exists()) return change()
+        val same = runCatching { files == all(root, plugin) }.getOrDefault(false)
         val new = File(root, "$plugin.new")
         val old = old(root, plugin)
         new.deleteRecursively()
@@ -135,6 +151,8 @@ object PluginPack {
         } finally {
             new.deleteRecursively()
             old.deleteRecursively()
+            // Also when it failed: the new files were there for a moment, and a card may have read them.
+            if (!same) changed(plugin)
         }
     }
 
@@ -162,6 +180,7 @@ object PluginPack {
         delete(context, to)
         mend(root(context), from)
         dir(context, from).takeIf { it.exists() }?.renameTo(dir(context, to))
+        changed(to)
     }
 
     /** [plugin] was deleted. */

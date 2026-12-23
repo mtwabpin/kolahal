@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 15:12]
+// LAST_UPDATED: [2026-12-23 Wed 16:35]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -25,7 +25,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.data.StyledText
+import com.mtwabpin.kolahal.script.PluginPack
 import com.mtwabpin.kolahal.shader.ShaderClock
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.theme.KolahalTheme
@@ -148,6 +150,38 @@ class ShaderSceneCardTest {
         assertTrue("the scene went", drawn())
         assertTrue(compose.runOnIdle { controls!!.values.isEmpty() && controls!!.meta != null })
         assertTrue(compose.onAllNodes(hasText("3"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+    }
+
+    /** An update of the plugin, or its Undo, changes the shader under an open card: the card reads it again. */
+    @Test
+    fun anOpenCardFollowsThePluginsFiles() {
+        needsShaders()
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        fun paint(color: String) = "uniform shader content; uniform float4 date; half4 main(float2 p) { return $color + content.eval(p) * 0.0; }"
+        fun put(color: String) = PluginPack.put(context, "zz-pack", mapOf("ground" to paint(color))) {}
+        fun middle() = compose.onRoot().captureToImage().toPixelMap().let { it[it.width / 2, it.height / 4] }
+        try {
+            put("half4(1.0, 0.0, 0.0, 1.0)")
+            compose.setContent {
+                KolahalTheme {
+                    GuiTheme {
+                        CompositionLocalProvider(LocalPictureScript provides "zz-pack", LocalWidgetsShown provides false) {
+                            Box(Modifier.width(368.dp)) {
+                                WidgetCard(title = "", height = 368.dp, spec = WidgetSpec.Shader(WidgetBase(), "ground", "Ground"), note = null, description = "card")
+                            }
+                        }
+                    }
+                }
+            }
+            compose.waitFor("not red", 10_000) { middle().let { it.red > 0.8f && it.blue < 0.2f } }
+            put("half4(0.0, 0.0, 1.0, 1.0)")
+            compose.waitFor("the card has the shader before", 10_000) { middle().let { it.blue > 0.8f && it.red < 0.2f } }
+            // A card that is one still frame has the minute's start.
+            put("half4(step(0.001, mod(date.w, 60.0)), 1.0, 0.0, 1.0)")
+            compose.waitFor("the card has the seconds", 10_000) { middle().let { it.green > 0.8f && it.red < 0.2f } }
+        } finally {
+            PluginPack.delete(context, "zz-pack")
+        }
     }
 
     @Test

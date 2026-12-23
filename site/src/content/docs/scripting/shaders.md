@@ -274,8 +274,9 @@ Shaders also stop on their own:
 
 A shader that was turned off stays off until its file changes or you turn it on again; a one-off, until
 you turn a shader on. One that was playing [over another app](#over-other-apps) stays away from other apps until then,
-too, and one that was behind a widgets page stays away from the pages. After three times in a row, `screen.shader`
-is set to `off`; a shader turned off behind a widgets page doesn't count toward these.
+too, one that was behind a widgets page stays away from the pages, and one that a plugin drew as
+a [picture](/scripting/api/#shaderpictureopts) is not drawn as one. After three times in a row, `screen.shader` is set
+to `off`; a shader turned off behind a widgets page doesn't count toward these.
 
 Shaders are off while TalkBack or another screen reader is on. Moving shaders stand still in battery
 saver, with **Remove animations** on, when the phone is hot or nearly out of battery, and after a
@@ -292,7 +293,7 @@ screens, behind the widgets pages and as the [live wallpaper](#as-a-live-wallpap
 
 - It stays the same picture when you unlock the phone, turn the screen on or close an app.
 - It is drawn again when something it shows changes: its settings, the theme, a [value it follows](#values-to-follow), the
-  battery, or the minute for a shader that shows the time.
+  battery, or the minute for a shader that shows the time. Such a shader gets the time without its seconds.
 - A plugin can ask for another moment with [`shader.redraw`](/scripting/api/#shaderredraw).
 - It reacts to neither touch nor tilt. A shader that shows nothing without a touch, such as `ink`, stays empty, and its
   details say so.
@@ -638,7 +639,7 @@ of another name stays 0. `shader check` lists both.
 | `cutout` | `float4` | the camera's cutout at the top of the screen, in pixels: left, top, right, bottom. All 0 when there is none, in landscape (where the camera is at a side), and where the surface isn't the whole screen. Use it to keep what you draw at the top clear of the camera |
 | `wallpaper` | `float` | 1 as a [live wallpaper](#as-a-live-wallpaper), where `content` is the theme's background alone, otherwise 0 |
 | `dark` | `float` | 1 in a dark theme, 0 in a light one |
-| `date` | `float4` | the phone's date and time: the year, the month (1 to 12), the day of the month, and the seconds since midnight, in local time. A shader that isn't `@animated` is drawn again once a minute when it declares it |
+| `date` | `float4` | the phone's date and time: the year, the month (1 to 12), the day of the month, and the seconds since midnight, in local time. A shader that isn't `@animated` is drawn again once a minute when it declares it. One that is [kept still](#keep-shaders-still) gets the time without its seconds |
 | `bg` `surface` `fg` `dim` `accent` `error` `warn` `good` `info` `link` | `half4` | the theme's colors. Declare them with `layout(color)`, so they match the screen's colors |
 | `photo`, `photoSize` | `shader`, `float2` | a photo the person picks and its width and height in pixels, with an `@image photo` line. See [A photo](#a-photo) |
 

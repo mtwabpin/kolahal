@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 10:43]
+// LAST_UPDATED: [2026-12-23 Wed 16:35]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -13,6 +13,9 @@ import com.mtwabpin.kolahal.control.Speech
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.LogContext
+import com.mtwabpin.kolahal.data.LogKind
+import com.mtwabpin.kolahal.data.LogRepository
+import com.mtwabpin.kolahal.waitUntil
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -27,6 +30,7 @@ class TtsCommandTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val config = Config.get(context)
     private val speech = Speech.get(context)
+    private val logs = LogRepository.get(context)
 
     @get:Rule
     val configReset = ConfigReset()
@@ -83,6 +87,41 @@ class TtsCommandTest {
         offlineVoices()
         assertEquals(listOf("No offline voice 'nosuchvoice'\n'tts voices' lists them"), commands.run("tts voice nosuchvoice"))
         assertEquals("", config[Keys.TTS_VOICE])
+    }
+
+    /** `&&` after a text: it waits for the end, and a text that was stopped, by hand, by a new one or by a call, ends the line silently. */
+    @Test
+    fun aStoppedTextEndsItsLine() {
+        offlineVoices()
+        commands.run("tts speed 2")
+        val long = "This is a long sentence that goes on for a while. ".repeat(20).trim()
+        var from = logs.maxId()
+        fun printed() = logs.recent(400, afterId = from).filter { it.kind != LogKind.COMMAND }.map { it.text }
+        commands.run("tts \"Done\" && echo after")
+        waitUntil("the next command never came", 20_000) { "after" in printed() }
+
+        fun stopped(how: String, by: () -> Unit) {
+            from = logs.maxId()
+            commands.run("tts \"$long\" && echo after")
+            Thread.sleep(2_000)
+            by()
+            Thread.sleep(1_500)
+            assertEquals(how, emptyList<String>(), printed())
+        }
+        stopped("stopped by hand") { commands.run("tts stop") }
+        stopped("a new text") { commands.run("tts \"$long\"") }
+        assertTrue("the new text was cut off", speech.stop())
+        val inCall = speech.inCall
+        try {
+            stopped("a call") {
+                speech.inCall = { true }
+                // It looks every five seconds.
+                Thread.sleep(6_000)
+            }
+            assertTrue("it speaks on in a call", !speech.stop())
+        } finally {
+            speech.inCall = inCall
+        }
     }
 
     /** [Speech.speak] comes back when the text is spoken, and at once when it is stopped or a new one starts. */

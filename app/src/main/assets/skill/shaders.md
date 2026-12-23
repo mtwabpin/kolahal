@@ -62,7 +62,7 @@ Declare only those you use; Kolahal sets them. A uniform of another name stays 0
 | `cutout` | `float4` | the camera cutout at the top: left, top, right, bottom in pixels; all 0 without one |
 | `wallpaper` | `float` | 1 as the live wallpaper (then `content` is the theme's background alone), else 0 |
 | `dark` | `float` | 1 in a dark theme, 0 in a light one |
-| `date` | `float4` | year, month (1 to 12), day of the month, seconds since midnight, local time. A still shader with it is drawn again each minute |
+| `date` | `float4` | year, month (1 to 12), day of the month, seconds since midnight, local time. A still shader with it is drawn again each minute; with `screen.shader-still` on it gets no seconds |
 | `bg` `surface` `fg` `dim` `accent` `error` `warn` `good` `info` `link` | `half4` | the theme's colors; declare each as `layout(color) uniform half4 accent;` |
 
 A still shader (no `@animated`) is drawn again when `pressed`, `battery`, `charging`, `tilt` or a parameter changes.

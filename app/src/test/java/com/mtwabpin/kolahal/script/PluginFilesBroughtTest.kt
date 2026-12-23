@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 13:37]
+// LAST_UPDATED: [2026-12-23 Wed 16:35]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -154,6 +154,25 @@ class PluginFilesBroughtTest {
         assertThrows(IllegalStateException::class.java) { put("lattice" to "two") { throw IllegalStateException("no") } }
         assertEquals(mapOf("shells" to "one"), all())
         assertEquals(listOf("atoms"), folder.root.list()?.toList())
+    }
+
+    /** A card reads its shader again when this counts on: at each change of the files, a failed one too, and at no other. */
+    @Test
+    fun eachChangeCounts() {
+        fun count() = PluginPack.versions.value["atoms"] ?: 0
+        val start = count()
+        put()
+        assertEquals("nothing to change", start, count())
+        put("shells" to "one")
+        assertEquals(start + 1, count())
+        put("shells" to "one")
+        assertEquals("the same files", start + 1, count())
+        put("shells" to "two")
+        assertEquals(start + 2, count())
+        assertThrows(IllegalStateException::class.java) { put("shells" to "three") { throw IllegalStateException("no") } }
+        assertEquals("a card may have read the new one", start + 3, count())
+        put()
+        assertEquals(start + 4, count())
     }
 
     /** When the plugin can't be changed, the old ones are as they were. */

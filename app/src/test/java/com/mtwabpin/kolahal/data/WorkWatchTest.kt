@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-01 Tue 21:49]
+// LAST_UPDATED: [2026-12-23 Wed 16:35]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -31,6 +31,14 @@ class WorkWatchTest {
         val watch = WorkWatch()
         assertFalse(watch.erred)
         watch.noteError()
+        assertTrue(watch.erred)
+    }
+
+    /** One that was stopped ends its line as an error does. */
+    @Test
+    fun aStoppedOneEndsTheLine() {
+        val watch = WorkWatch()
+        watch.noteStopped()
         assertTrue(watch.erred)
     }
 

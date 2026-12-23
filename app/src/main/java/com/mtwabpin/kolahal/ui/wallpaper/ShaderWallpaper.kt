@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 11:04]
+// LAST_UPDATED: [2026-12-23 Wed 16:35]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -635,6 +635,7 @@ class ShaderWallpaper : WallpaperService() {
             frame.battery = battery
             frame.charging = if (charging) 1f else 0f
             frame.seconds = if (kept) moment() else elapsed.seconds
+            frame.date = if (kept && set.usesDate) ShaderDate.minuteOf(LocalDateTime.now()) else null
             frame.tiltX = if (kept) 0f else tilt.x
             frame.tiltY = if (kept) 0f else tilt.y
             WallpaperDraws.fillTouch(frame, reaches, touchX, touchY, touchSeconds, down, meta?.animated == true)

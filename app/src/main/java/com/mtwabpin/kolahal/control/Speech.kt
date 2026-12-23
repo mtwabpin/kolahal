@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 10:43]
+// LAST_UPDATED: [2026-12-23 Wed 16:35]
 // REVIEWED: no
 package com.mtwabpin.kolahal.control
 
@@ -10,6 +10,7 @@ import android.os.Handler
 import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import androidx.annotation.VisibleForTesting
 import com.mtwabpin.kolahal.data.Singleton
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -36,6 +37,10 @@ class Speech(private val context: Context) {
 
     private val audio = context.getSystemService(AudioManager::class.java)
     private val main = Handler(Looper.getMainLooper())
+
+    /** Whether the phone rings or is in a call, also an app's own. Tests say so themselves. */
+    @VisibleForTesting
+    internal var inCall: () -> Boolean = { audio.mode != AudioManager.MODE_NORMAL }
 
     /** Held while the engine starts or is given up. The main thread only tries it: the engine starts there. */
     private val starting = ReentrantLock()
@@ -85,8 +90,9 @@ class Speech(private val context: Context) {
     /**
      * Speaks [text] and waits until it is spoken or stopped, so never call it on the main thread. [wanted] is
      * `tts.voice` ([Tts.choose]), [speed] is 1 for the normal one. Throws [Failed] when it can't be spoken.
+     * Returns whether it was spoken to its end: false when it was stopped, by [stop], a newer text, another player or a call.
      */
-    fun speak(text: String, wanted: String, speed: Float) {
+    fun speak(text: String, wanted: String, speed: Float): Boolean {
         val parts = Tts.split(text, TextToSpeech.getMaxSpeechInputLength())
         val run = synchronized(this) {
             stop()
@@ -96,7 +102,7 @@ class Speech(private val context: Context) {
         try {
             val engine = engine()
             val voice = choose(engine, wanted) ?: throw Failed(Problem.NO_VOICE)
-            if (audio.mode != AudioManager.MODE_NORMAL) throw Failed(Problem.IN_CALL)
+            if (inCall()) throw Failed(Problem.IN_CALL)
             // Music lowers while it speaks. A call, or a player started meanwhile, stops it. Android may refuse
             // the focus to an app in the background: the text is spoken all the same.
             val focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
@@ -110,7 +116,7 @@ class Speech(private val context: Context) {
             try {
                 synchronized(this) {
                     // Stopped, or a newer text came, while the engine started.
-                    if (current !== run) return
+                    if (current !== run) return false
                     var ok = engine.setVoice(voice) == TextToSpeech.SUCCESS
                     engine.setSpeechRate(speed)
                     parts.forEachIndexed { i, part ->
@@ -128,16 +134,24 @@ class Speech(private val context: Context) {
                 starting.withLock { if (tts === engine) release() }
                 throw Failed(Problem.FAILED)
             }
+            return current === run
         } finally {
             synchronized(this) { if (current === run) current = null }
             idle()
         }
     }
 
-    /** Waits for the end of [run]. An engine that crashed says nothing: it is silent at two looks in a row. */
+    /**
+     * Waits for the end of [run]. An engine that crashed says nothing: it is silent at two looks in a row. A call that
+     * began is seen here too: Android may have refused the focus, and then nothing tells of the call.
+     */
     private fun await(run: Run, engine: TextToSpeech) {
         var silent = 0
         while (!run.ended.await(LOOK_S, TimeUnit.SECONDS)) {
+            if (inCall()) {
+                synchronized(this) { if (current === run) stop() }
+                return
+            }
             silent = if (engine.isSpeaking) 0 else silent + 1
             if (silent == 2) {
                 run.failed = true

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-01 Tue 21:49]
+// LAST_UPDATED: [2026-12-23 Wed 16:35]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -25,6 +25,9 @@ class WorkWatch {
         errors.incrementAndGet()
     }
 
+    /** The command was stopped on request: the commands after it don't run, as after an error, and no line says so. */
+    fun noteStopped() = noteError()
+
     fun jobStarted() {
         jobs.incrementAndGet()
     }
@@ -37,7 +40,7 @@ class WorkWatch {
         works += id
     }
 
-    /** Whether an error line was added, or a WorkManager run failed. */
+    /** Whether an error line was added, a WorkManager run failed, or it was stopped ([noteStopped]). */
     val erred: Boolean get() = errors.get() > 0
 
     /** Whether work it started may still be running. */

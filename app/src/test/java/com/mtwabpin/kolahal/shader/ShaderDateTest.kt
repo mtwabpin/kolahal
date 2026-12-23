@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-22 Sun 22:51]
+// LAST_UPDATED: [2026-12-23 Wed 16:35]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -14,6 +14,17 @@ class ShaderDateTest {
     fun itIsTheYearTheMonthTheDayAndTheSecondsOfTheDay() {
         val evening = LocalDateTime.of(2026, 11, 22, 18, 15, 30)
         assertArrayEquals(floatArrayOf(2026f, 11f, 22f, 18 * 3600f + 15 * 60f + 30f), ShaderDate.of(evening), 0f)
+    }
+
+    /** What is kept still has the minute's start, so it is the same from the minute's first moment to its last. */
+    @Test
+    fun aKeptPictureHasTheMinute() {
+        val start = LocalDateTime.of(2026, 12, 23, 18, 15)
+        val kept = floatArrayOf(2026f, 12f, 23f, 18 * 3600f + 15 * 60f)
+        for (at in listOf(start, start.plusSeconds(30), start.plusSeconds(59).plusNanos(999_999_999))) {
+            assertArrayEquals("$at", kept, ShaderDate.minuteOf(at), 0f)
+        }
+        assertEquals(kept[3] + 60f, ShaderDate.minuteOf(start.plusMinutes(1))[3], 0f)
     }
 
     /** Months and days count from 1, and the seconds from midnight, up to the last of the day. */

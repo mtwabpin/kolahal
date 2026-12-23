@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 13:37]
+// LAST_UPDATED: [2026-12-23 Wed 16:35]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -44,6 +44,8 @@ import com.mtwabpin.kolahal.script.ScriptLibrary
 import com.mtwabpin.kolahal.script.ScriptScheduler
 import com.mtwabpin.kolahal.script.ShareTargets
 import com.mtwabpin.kolahal.script.TriggerDispatcher
+import com.mtwabpin.kolahal.shader.ShaderStill
+import com.mtwabpin.kolahal.shader.ShaderValues
 import com.mtwabpin.kolahal.shader.Shaders
 import com.mtwabpin.kolahal.status.DeviceStatus
 import com.mtwabpin.kolahal.unlock.UnlockCounter
@@ -54,6 +56,8 @@ import com.mtwabpin.kolahal.widgets.WidgetStates
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.SendChannel
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
@@ -262,8 +266,12 @@ class LauncherApp : Application(), Configuration.Provider {
     private fun listenToOtherProcesses(): LogRepository {
         // The :script process writes to the log too, and says so in a message. The log reads its own message.
         val logs = LogRepository.get(this)
+        val shaders = followShadersOfRuns()
         ContextCompat.registerReceiver(this, object : BroadcastReceiver() {
-            override fun onReceive(context: Context, intent: Intent) = logs.onExternal(intent)
+            override fun onReceive(context: Context, intent: Intent) {
+                logs.onExternal(intent)
+                if (logs.saysStatus(intent)) shaders.trySend(Unit)
+            }
         }, IntentFilter(LogRepository.ACTION_LOGS_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED)
         // A script's widget has its own message, so new content redraws the cards and the log is not read again.
         ContextCompat.registerReceiver(
@@ -290,6 +298,22 @@ class LauncherApp : Application(), Configuration.Provider {
             ContextCompat.RECEIVER_NOT_EXPORTED
         )
         return logs
+    }
+
+    /**
+     * Reads what runs gave shaders (`shader.give`, `shader.redraw`) each time the channel gets something, home shown or not:
+     * home's first frame on return has it, and the live wallpaper gets it before the phone is unlocked
+     * ([com.mtwabpin.kolahal.ui.wallpaper.WallpaperWriter]). Messages that come together are one read. Off the main thread.
+     */
+    private fun followShadersOfRuns(): SendChannel<Unit> {
+        val asked = Channel<Unit>(Channel.CONFLATED)
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            for (one in asked) {
+                runCatching { ShaderStill.load(this@LauncherApp) }
+                runCatching { ShaderValues.load(this@LauncherApp) }
+            }
+        }
+        return asked
     }
 
     /**

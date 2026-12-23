@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 10:43]
+// LAST_UPDATED: [2026-12-23 Wed 16:35]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -9,6 +9,7 @@ import com.mtwabpin.kolahal.control.Tts
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.LogContext
+import com.mtwabpin.kolahal.data.WorkWatch
 
 /**
  * `tts <text>` speaks the text aloud with the phone's own text to speech engine ([Speech]). It writes to the log
@@ -25,9 +26,13 @@ class TtsCommands(
         when (val ask = Tts.parse(rest)) {
             null -> if (!speech.stop()) usage(NAME)
             Tts.Ask.Stop -> if (!speech.stop()) info("Nothing is being spoken")
-            // It waits until the text is spoken, off the command's thread. So `tts one && tts two` speaks both.
+            // It waits until the text is spoken, off the command's thread. So `tts one && tts two` speaks both. One that
+            // is stopped, also by a new text or a call, ends its `&&` line: the rest would speak over what stopped it.
             is Tts.Ask.Say -> background(NAME) {
-                attempt { speech.speak(ask.text, conf[Keys.TTS_VOICE], conf[Keys.TTS_SPEED].toFloat()) }
+                attempt {
+                    val spoken = speech.speak(ask.text, conf[Keys.TTS_VOICE], conf[Keys.TTS_SPEED].toFloat())
+                    if (!spoken) WorkWatch.now?.noteStopped()
+                }
             }
 
             Tts.Ask.Voices -> attempt(::voices)

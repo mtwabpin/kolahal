@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 11:04]
+// LAST_UPDATED: [2026-12-23 Wed 16:35]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
@@ -23,6 +23,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -113,6 +115,9 @@ internal object ActiveShaders {
 
     fun moving(name: String, on: Boolean) = _moving.update { if (on) it + name else it - name }
 
+    /** The moment that the last effect of a shader kept still was made for ([KeptStill]), for tests. Main thread. */
+    internal var keptAt = 0f
+
     /** How many effects read a still shader's scene from its picture so far ([KeepScene]). Main thread. */
     var fromPicture = 0
         private set
@@ -139,13 +144,24 @@ private fun rememberShaderTouch(): Boolean {
  * when the setting changes. Null while it isn't kept still.
  */
 @Composable
-private fun rememberKeptStill(meta: ShaderMeta): Float? {
+private fun rememberKeptStill(meta: ShaderMeta): KeptStill? {
     val context = LocalContext.current.applicationContext
     val config = remember(context) { Config.get(context) }
     val version by config.version.collectAsStateWithLifecycle()
     val on = remember(config, version) { config[Keys.SHADER_STILL] }
-    val count by ShaderStill.count.collectAsStateWithLifecycle()
-    return if (ShaderStill.keeps(on, meta)) ShaderStill.moment(meta, count) else null
+    // Followed also while home is stopped ([KeptStill]).
+    val count = ShaderStill.count.collectAsState()
+    val keeps = ShaderStill.keeps(on, meta)
+    return remember(meta, keeps, count) { if (keeps) KeptStill(meta, count) else null }
+}
+
+/**
+ * The [moment] of its clock that a shader is kept still at. Read as the effect is made, not in composition: another one
+ * makes the effect again at once, also while home is stopped, which draws nothing then. So home's first frame on return has
+ * it; what is composed on return comes a frame later.
+ */
+private class KeptStill(private val meta: ShaderMeta, private val count: State<Int>) {
+    val moment: Float get() = ShaderStill.moment(meta, count.value)
 }
 
 /** What a shader's drawing asks of the phone: its [phone] state for [ShaderClock], and where its [gravity] comes from. A test has its own. */
@@ -296,11 +312,11 @@ private fun shaderLayer(name: String, grid: TtyGrid, cols: Int, left: Int, home:
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 private fun Modifier.shaderEffect(
     inputs: ShaderInputs, clock: ShaderTime, touch: ShaderTouch, battery: ShaderBattery, corner: WindowCorner,
-    day: ShaderDay? = null, hidden: Boolean = false, touchOn: Boolean = true, still: Float? = null,
+    day: ShaderDay? = null, hidden: Boolean = false, touchOn: Boolean = true, still: KeptStill? = null,
 ): Modifier =
     graphicsLayer {
         renderEffect = if (size.width > 0f && size.height > 0f) {
-            inputs.effect(size.width, size.height, clock, touch, battery, corner, day, hidden, touchOn, still)
+            inputs.effect(size.width, size.height, clock, touch, battery, corner, day, hidden, touchOn, still?.moment)
         } else null
         clip = true
     }
@@ -889,6 +905,12 @@ private fun rememberLiveParams(shader: LoadedShader, glides: Boolean = true): Li
     }
     if (params.isEmpty()) return live
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    // Kept still, it takes a new value also while home is stopped, for the first frame on return, as its moment ([KeptStill]).
+    if (!glides) LaunchedEffect(shader, live) {
+        combine(ShaderValues.given, status) { _, now -> valuesPhone(now) }.collect { phone ->
+            params.forEachIndexed { i, param -> live[i] = ShaderParams.now(shader.name, param, phone) }
+        }
+    }
     LaunchedEffect(shader, live, glides) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             val aims = live.all().toFloatArray()
@@ -1255,8 +1277,8 @@ private class ShaderInputs(
             frame.width = w
             frame.height = h
             frame.seconds = seconds
-            // Now, unless the scene's picture sets it ([overScene]).
-            frame.date = null
+            // Now, to the second only for one that isn't kept still. Null: the scene's picture ([overScene]) or the uniforms take the time.
+            frame.date = if (still != null && uniforms.usesDate) ShaderDate.minuteOf(LocalDateTime.now()) else null
             frame.untouched()
             if (touched) frame.touched(touch.x, touch.y, touch.atSeconds, animated)
             if (touchOn && uniforms.usesPressed) frame.pressed = touch.pressed
@@ -1275,6 +1297,7 @@ private class ShaderInputs(
             }
             // Read, so the minute's change draws a still shader again.
             if (uniforms.usesDate) day?.minute
+            if (still != null) ActiveShaders.keptAt = still
             if (!animated || still != null) overScene()?.let { return it.asComposeRenderEffect() }
             uniforms.photo(photo)
             uniforms.set(frame) { params[it] }
@@ -1293,7 +1316,7 @@ private class ShaderInputs(
     private fun overScene(): RenderEffect? {
         if (shader.scene == null) return null
         // One time for the key and for what is drawn.
-        if (uniforms.usesDate) frame.date = ShaderDate.of(LocalDateTime.now())
+        if (uniforms.usesDate && frame.date == null) frame.date = ShaderDate.of(LocalDateTime.now())
         val key = SceneKey.of(frame, params.all(), photo)
         wanted.value = key
         val scene = kept?.takeIf { it.key == key } ?: return null

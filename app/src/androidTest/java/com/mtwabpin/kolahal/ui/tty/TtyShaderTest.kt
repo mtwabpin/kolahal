@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 11:04]
+// LAST_UPDATED: [2026-12-23 Wed 16:35]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
@@ -725,6 +725,30 @@ class TtyShaderTest {
             compose.waitFor("no other moment after a plugin asked") { isRed(homeColor()) }
             config.set(Keys.SHADER_STILL, "off")
             compose.waitFor("it doesn't move again") { "zz-still" in ActiveShaders.moving.value }
+        } finally {
+            config.reset(Keys.SHADER_STILL)
+        }
+    }
+
+    /** Kept still, a shader that reads the seconds has the minute's start: drawn again within the minute it is the same. */
+    @Test
+    fun keptStillTheDateIsTheMinutes() {
+        needsAndroid13()
+        val body = "float t = step(0.001, mod(date.w, 60.0)); return half4(t, 0.0, 1.0 - t, 1.0)"
+        config.set(Keys.SHADER_STILL, "on")
+        try {
+            ttyHome(sources)
+            Shaders.save(app, "zz-still", "// @animated\nuniform shader content;\nuniform float time;\nuniform float4 date;\n" +
+                "half4 main(float2 xy) { $body + content.eval(xy) * 0.0 * time; }")
+            config.set(Keys.SCREEN_SHADER, "zz-still")
+            compose.waitFor("it has the seconds") { "zz-still" in drawn() && isBlue(homeColor()) }
+            // The same with a scene of its own, read from its picture.
+            val start = ActiveShaders.fromPicture
+            Shaders.save(app, "zz-scene", "// @animated\nuniform shader content;\nuniform float time;\nuniform float4 date;\n" +
+                "half4 scene(float2 xy) { $body + 0.0 * time; }\nhalf4 main(float2 xy) { return scene(xy) + content.eval(xy) * 0.0; }")
+            config.set(Keys.SCREEN_SHADER, "zz-scene")
+            compose.waitFor("its scene isn't read from a picture") { ActiveShaders.fromPicture > start }
+            assertTrue("its picture has the seconds", isBlue(homeColor()))
         } finally {
             config.reset(Keys.SHADER_STILL)
         }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:40]
+// LAST_UPDATED: [2026-12-23 Wed 16:35]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -41,6 +41,18 @@ class ShaderSafetyTest {
         assertEquals(id, ShaderSafety.id("crt", "half4 main() {}"))
         assertNotEquals(id, other)
         assertNotEquals(id, ShaderSafety.id("lcd", "half4 main() {}"))
+    }
+
+    /** The marks of plugins' pictures are elsewhere: turning a shader on frees them too, also when nothing of home's is off. */
+    @Test
+    fun turningAShaderOnFreesWhatIsKeptElsewhere() {
+        val pictures = ShaderSafety(Memory())
+        val home = ShaderSafety(store) { pictures.turnedOn() }
+        pictures.begin(id, ShaderSafety.Mark.PAGE)
+        assertEquals(listOf(id), pictures.pageRecover(Exit.UNKNOWN))
+        assertTrue(pictures.pageBarred(id))
+        home.turnedOn()
+        assertFalse(pictures.pageBarred(id))
     }
 
     /** The mark is on disk before the shader compiles, so a crash in it is found at the next start. */

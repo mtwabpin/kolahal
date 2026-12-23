@@ -686,8 +686,10 @@ Screens, is the reference).
 - *Keep shaders still* (`screen.shader-still`): `shader/ShaderStill.kt` says which shaders it holds (`keeps`, those that
   can be a wallpaper) and at which moment of their clock (`moment`: `@still` or 40 s, then steps of 37.3 s, 16 of them).
   `count` is the moment's number: a plugin's `shader.redraw` raises it, and it is kept, so a look or a restart doesn't
-  change the picture. The live wallpaper gets it as `WallpaperState.redraw`. What a still shader
-  is drawn again for keeps the moment, so a slider doesn't make the picture jump. No frame loop, touch or sensor runs.
+  change the picture. Home reads it when the run asks, shown or not (`LauncherApp.followShadersOfRuns`), so its first frame on
+  return has it. `date` is the minute's start for what is kept still (`ShaderDate.minuteOf`), on a card too.
+  The live wallpaper gets the count as `WallpaperState.redraw`. What a still shader is drawn again for
+  keeps the moment, so a slider doesn't make the picture jump. No frame loop, touch or sensor runs.
 - *A still scene as a picture*: a still shader, or one kept still, with `half4 scene(float2 xy)` that reads neither `content`, the touch nor
   the lean is made into two programs (`ShaderScene`, pure): one draws only the scene, into a hardware bitmap as large as
   the surface; the other is the shader with the scene read from it. `KeepScene` makes the picture 0.3 s after what it

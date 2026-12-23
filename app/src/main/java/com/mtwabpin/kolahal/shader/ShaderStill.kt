@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 11:04]
+// LAST_UPDATED: [2026-12-23 Wed 16:35]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -76,7 +76,11 @@ object ShaderStill {
         LogRepository.get(context).onStatusChanged()
     }
 
-    /** Reads how many times plugins asked. Main process, not its main thread. */
+    /**
+     * Reads how many times plugins asked: at start, and when one may have asked, home shown or not. Main process, not its
+     * main thread. One read at a time, so the last to finish is the last to read.
+     */
+    @Synchronized
     fun load(context: Context) {
         _count.value = asked(context).count
     }

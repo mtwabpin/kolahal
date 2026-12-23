@@ -1231,6 +1231,7 @@ Draws the shader on home and the live wallpaper again, at another moment, while
 - A run can ask once. Runs you didn't start, such as timers, can ask once a minute, all plugins together. A call too many does
   nothing.
 - The live wallpaper follows while Kolahal is your home app or open.
+- A run can ask while the phone is locked: the new picture is there when you unlock it.
 - Needs Kolahal 1.15.0. A plugin that uses it has `@requires 1.15.0`.
 
 <Tabs syncKey="lang">
@@ -1282,6 +1283,8 @@ under the lock screen's clock, and clear of its padlock and shortcuts at the bot
 - It needs Android 13. On an older phone it returns nil (`null` in JavaScript) and draws nothing. In Lua the reason is the
   second value; in JavaScript it goes to the log.
 - A shader that isn't there or can't be drawn, and a parameter or a list the shader hasn't got, are errors.
+- So is a shader that stopped Kolahal while its picture was drawn. It is drawn again when its code changes, or once you turn a
+  shader on.
 - It needs no permission. `wallpaper.set` has its own.
 - Needs Kolahal 1.15.0. A plugin that uses it has `@requires 1.15.0`.
 

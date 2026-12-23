@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 15:21]
+// LAST_UPDATED: [2026-12-23 Wed 16:35]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -77,6 +77,7 @@ import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.script.PluginPack
 import com.mtwabpin.kolahal.shader.ShaderClock
+import com.mtwabpin.kolahal.shader.ShaderDate
 import com.mtwabpin.kolahal.shader.ShaderFrame
 import com.mtwabpin.kolahal.shader.ShaderMeta
 import com.mtwabpin.kolahal.shader.ShaderSafety
@@ -103,6 +104,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import java.time.LocalDateTime
 
 /** The tags of a shader card's scene once it is drawn, its play button and each of its sliders (with the parameter's name after it), for tests. */
 internal const val SCENE_TAG = "shader-scene"
@@ -407,8 +409,9 @@ private fun rememberScene(spec: WidgetSpec.Shader, controls: SceneControls?): Dr
     // Read again when a shader's file changes, or one is turned off or on again.
     val files by Shaders.version.collectAsStateWithLifecycle()
     val trips by safety.version.collectAsStateWithLifecycle()
-    // The file is read again for each [spec], as an update of the plugin may have changed it.
-    val read by produceState<ReadScene?>(null, plugin, spec, files, trips) {
+    // And when the plugin's own files change: an update, an Undo, a rename.
+    val packs by PluginPack.versions.collectAsStateWithLifecycle()
+    val read by produceState<ReadScene?>(null, plugin, spec, files, trips, packs[plugin]) {
         val before = value?.scene
         var scene: Scene? = null
         try {
@@ -460,7 +463,7 @@ private fun sceneDrawing(drawn: DrawnScene, clock: SceneClock, card: Color): Dra
         val seconds = clock.seconds
         val values = params
         drawIntoCanvas { canvas ->
-            scene.draw(canvas.nativeCanvas, size.width, size.height, seconds, uniforms, card.toArgb(), values)?.let { why ->
+            scene.draw(canvas.nativeCanvas, size.width, size.height, seconds, uniforms, card.toArgb(), values, kept = controls == null)?.let { why ->
                 if (plugin != null) Shaders.reportCard(context, plugin, spec.shader, scene.id, why)
             }
         }
@@ -556,15 +559,16 @@ private class Scene @RequiresApi(Build.VERSION_CODES.TIRAMISU) constructor(val i
         return ShaderUniforms(meta, runtime, cellW, cellH, colors, dark, wallpaper = true, data = data)
     }
 
-    /** Draws it, [page] being the color under it. Returns why Android refuses it, once: it isn't drawn again then, until it gets other [uniforms]. */
+    /** Draws it, [page] being the color under it. One that is [kept] is one still frame: its date is the minute's. Returns why Android refuses it, once: it isn't drawn again then, until it gets other [uniforms]. */
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-    fun draw(canvas: Canvas, width: Float, height: Float, seconds: Float, uniforms: ShaderUniforms, page: Int, params: List<Float>): String? {
+    fun draw(canvas: Canvas, width: Float, height: Float, seconds: Float, uniforms: ShaderUniforms, page: Int, params: List<Float>, kept: Boolean): String? {
         // A shader needs the GPU: a picture taken of the card without it has the words alone.
         if (failed || width < 1f || height < 1f || !canvas.isHardwareAccelerated) return null
         return try {
             frame.width = width
             frame.height = height
             frame.seconds = seconds
+            frame.date = if (kept && uniforms.usesDate) ShaderDate.minuteOf(LocalDateTime.now()) else null
             givePage(runtime, page)
             uniforms.set(frame) { params.getOrElse(it) { 0f } }
             canvas.drawRect(0f, 0f, width, height, paint)

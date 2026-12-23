@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 13:47]
+// LAST_UPDATED: [2026-12-23 Wed 16:35]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -32,11 +32,9 @@ import androidx.core.content.res.ResourcesCompat
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.data.CustomThemes
 import com.mtwabpin.kolahal.data.Keys
-import com.mtwabpin.kolahal.data.KvStore
 import com.mtwabpin.kolahal.data.MaterialYou
 import com.mtwabpin.kolahal.data.SharedSettings
 import com.mtwabpin.kolahal.data.Singleton
-import com.mtwabpin.kolahal.data.Stores
 import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.script.PluginPictures
 import com.mtwabpin.kolahal.script.PluginPictures.Result
@@ -55,7 +53,7 @@ import com.mtwabpin.kolahal.widgets.ShaderPicture
  * shows the picture enlarged ([PictureWords.ZOOM]).
  * - It is drawn in the :script process, where runs are, off the screen ([PictureRender]). A shader that takes the graphics
  *   driver down ends the run and nothing of home's.
- * - Such a shader isn't drawn again until its code changes: it is marked in a store of its own while it is drawn ([safety]).
+ * - Such a shader isn't drawn again until its code changes or the user turns a shader on ([ShaderSafety.turnedOn]): it is marked in a store of its own while it is drawn ([safety]).
  */
 internal object PluginPicture {
     /** Draws [asked], whose shader is [code], for [plugin]. Not on the main thread. [cancelled] is asked while it waits for the frame. */
@@ -66,7 +64,7 @@ internal object PluginPicture {
         ShaderCard.problem(asked.shader, meta, asked.params, asked.data)?.let { return Result.Refused(it) }
         val safety = safety.get(context)
         val id = ShaderSafety.id("$plugin/${asked.shader}", code)
-        if (safety.pageBarred(id)) return Result.Refused("Kolahal stopped while it drew the shader ${asked.shader}\nIt is drawn again when its code changes")
+        if (safety.pageBarred(id)) return Result.Refused("Kolahal stopped while it drew the shader ${asked.shader}\nIt is drawn again when its code changes, or once you turn a shader on")
         val (width, height) = screen(context)
         val look = look(context, asked, meta, width)
         safety.begin(id, ShaderSafety.Mark.PAGE)
@@ -227,17 +225,8 @@ internal object PluginPicture {
      * :script process was drawing when it crashed is barred as this is made, once in each process.
      */
     private val safety = Singleton({ context ->
-        ShaderSafety(Marks(context)).also { it.pageRecover(ShaderSafety.lastExit(context, "${context.packageName}:script")) }
+        ShaderSafety.pictures(context).also { it.pageRecover(ShaderSafety.lastExit(context, "${context.packageName}:script")) }
     })
-
-    /** The marks in the database: each is written when [set] returns. */
-    private class Marks(context: Context) : ShaderSafety.Store {
-        private val store = KvStore(context, Stores.WORKER)
-        override fun get(key: String): String? = store.get(PREFIX + key)
-        override fun set(key: String, value: String?, now: Boolean) = store.set(PREFIX + key, value)
-    }
-
-    private const val PREFIX = "picture:"
 }
 
 /**

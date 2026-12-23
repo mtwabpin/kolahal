@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:54]
+// LAST_UPDATED: [2026-12-23 Wed 16:35]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -929,7 +929,7 @@ class LogRepository private constructor(private val context: Context) {
     fun onExternal(intent: Intent) {
         val trimmed = intent.getLongExtra(EXTRA_TRIMMED_UP_TO, 0L)
         val updated = intent.getLongArrayExtra(EXTRA_UPDATED)
-        if (intent.getBooleanExtra(EXTRA_STATUS, false)) statusChanges.incrementAndGet()
+        if (saysStatus(intent)) statusChanges.incrementAndGet()
         when {
             intent.getBooleanExtra(EXTRA_RESTRUCTURE, false) -> onExternalRestructure()
             trimmed > 0 -> onExternalTrim(trimmed)
@@ -937,6 +937,9 @@ class LogRepository private constructor(private val context: Context) {
             else -> onExternalChange()
         }
     }
+
+    /** Whether [intent], a message [onExternal] takes, says that a status line, or what a plugin gives shaders, changed. */
+    fun saysStatus(intent: Intent): Boolean = intent.getBooleanExtra(EXTRA_STATUS, false)
 
     /** Another process added lines, or asks home to look again. */
     private fun onExternalChange() {

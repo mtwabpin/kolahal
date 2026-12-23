@@ -221,7 +221,7 @@ The old forms `script` and `gui scripts` still work when typed in full.
 | `unalias <name>` | | remove an alias |
 | `config [ls\|set\|get\|reset] <key> <v>` | `set` | settings (with no arguments, opens the settings screen) |
 | `echo <text>` | | print text |
-| `tts <text>` | | speak a text aloud with the phone's text to speech engine. A new text stops the one before. Music gets quieter while it speaks. In quotes, a text is always spoken: `tts "stop"` |
+| `tts <text>` | | speak a text aloud with the phone's text to speech engine. A new text or a call stops it, and then the commands after its `&&` don't run. Music gets quieter while it speaks. In quotes, a text is always spoken: `tts "stop"` |
 | `tts stop` | | stop speaking (`tts` alone does the same) |
 | `tts voices` | | list the voices that work offline (tap one to use it) |
 | `tts voice <name>` | | use a voice, or the best one for a language, such as `en-GB`. `tts voice default` goes back to the phone's own |

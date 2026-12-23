@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 13:37]
+// LAST_UPDATED: [2026-12-23 Wed 16:35]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -65,10 +65,12 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.data.StyledText
+import com.mtwabpin.kolahal.script.PluginPack
 import com.mtwabpin.kolahal.ui.home.colorOf
 import com.mtwabpin.kolahal.web.WebCardService
 import com.mtwabpin.kolahal.web.WebDrags
@@ -377,7 +379,10 @@ internal val LocalWebArea = compositionLocalOf<WebArea?> { null }
 @Composable
 internal fun rememberWebArea(spec: WidgetSpec.Web, plugin: String, onTap: (WidgetTap) -> Unit): WebArea {
     val context = LocalContext.current.applicationContext
-    val area = remember(plugin, spec.file, spec.html) { WebArea(context, plugin, spec) }
+    // The plugin's files changed (an update, an Undo): a page made of one loads again.
+    val packs by PluginPack.versions.collectAsStateWithLifecycle()
+    val pack = if (spec.file != null) packs[plugin] else null
+    val area = remember(plugin, spec.file, spec.html, pack) { WebArea(context, plugin, spec) }
     SideEffect {
         area.onTap = onTap
         area.give(spec.data)

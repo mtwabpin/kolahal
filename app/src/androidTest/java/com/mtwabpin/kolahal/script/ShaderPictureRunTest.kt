@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 13:47]
+// LAST_UPDATED: [2026-12-23 Wed 16:35]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -14,6 +14,7 @@ import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.data.StyledText
+import com.mtwabpin.kolahal.shader.ShaderSafety
 import com.mtwabpin.kolahal.ui.wallpaper.PictureWords
 import com.mtwabpin.kolahal.ui.wallpaper.PluginPicture
 import com.mtwabpin.kolahal.widgets.ShaderPicture
@@ -110,6 +111,25 @@ class ShaderPictureRunTest {
         fun differ(from: Int, to: Int) = (from until to step 7).sumOf { y -> (0 until plain.width step 7).count { x -> plain.getPixel(x, y) != words.getPixel(x, y) } }
         assertEquals(0, differ(0, plain.height / 2))
         assertTrue(differ(plain.height / 2, plain.height) > 100)
+    }
+
+    /** One that was being drawn when the runs' process ended isn't drawn again, until a shader is turned on. */
+    @Test
+    fun aShaderTurnedOnFreesABarredPicture() {
+        assumeTrue("shaders need Android 13", shaders)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        val code = PluginPack.shader(context, "picturer", "meadow")!!
+        fun draw() = PluginPicture.draw(context, "picturer", ShaderPicture("meadow"), code) { false }
+        assertTrue(draw() is PluginPictures.Result.Drawn)
+        val marks = ShaderSafety.pictures(context)
+        marks.begin(ShaderSafety.id("picturer/meadow", code), ShaderSafety.Mark.PAGE)
+        marks.pageRecover(ShaderSafety.Exit.UNKNOWN)
+        try {
+            assertTrue("${draw()}", (draw() as PluginPictures.Result.Refused).why.endsWith("or once you turn a shader on"))
+        } finally {
+            ShaderSafety.get(context).turnedOn()
+        }
+        assertTrue(draw() is PluginPictures.Result.Drawn)
     }
 
     @Test

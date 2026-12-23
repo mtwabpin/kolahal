@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 10:48]
+// LAST_UPDATED: [2026-12-23 Wed 16:35]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -9,6 +9,7 @@ import android.content.SharedPreferences
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.core.content.edit
+import com.mtwabpin.kolahal.data.KvStore
 import com.mtwabpin.kolahal.data.Singleton
 import com.mtwabpin.kolahal.data.Stores
 import com.mtwabpin.kolahal.data.sha256Hex
@@ -31,7 +32,7 @@ import kotlinx.coroutines.flow.update
  * - The shaders behind widgets pages have marks of their own ([Mark.PAGE]), several at a time, one for each
  *   shader drawn there; one that was drawn when Kolahal crashed or hung is kept from the pages ([pageRecover]).
  */
-class ShaderSafety(private val store: Store) {
+class ShaderSafety(private val store: Store, private val alsoOn: () -> Unit = {}) {
     interface Store {
         fun get(key: String): String?
 
@@ -157,9 +158,10 @@ class ShaderSafety(private val store: Store) {
 
     /**
      * The user turned a shader on: it may be drawn again, and tripped again. One kept from other apps may play there
-     * again, and one kept from widgets pages may be drawn there again.
+     * again, and one kept from widgets pages may be drawn there again. [alsoOn] does the same for the marks kept elsewhere.
      */
     fun turnedOn() {
+        alsoOn()
         if (store.get(OVER_BARRED) != null) store.set(OVER_BARRED, null)
         val pages = store.get(PAGE_BARRED) != null
         if (pages) store.set(PAGE_BARRED, null)
@@ -262,7 +264,14 @@ class ShaderSafety(private val store: Store) {
 
         fun get(context: Context): ShaderSafety = holder.get(context)
 
-        private fun create(context: Context) = ShaderSafety(PrefsStore(Stores.CRASH.open(context)))
+        /** A shader turned on lets plugins' pictures be drawn again too ([pictures]). */
+        private fun create(context: Context) = ShaderSafety(PrefsStore(Stores.CRASH.open(context))) { pictures(context).turnedOn() }
+
+        /**
+         * The marks of the shaders that `shader.picture` draws, in the `:script` process ([Mark.PAGE]). They are in the
+         * database, as only the main process may read home's file. Nothing is kept in memory, so each process has them as they are.
+         */
+        fun pictures(context: Context) = ShaderSafety(PictureMarks(context))
 
         /** How the last process of Kolahal's that is gone ended: the exit that left a mark. [process]: home's, or another by its name. */
         fun lastExit(context: Context, process: String = context.packageName): Exit {
@@ -292,6 +301,13 @@ class ShaderSafety(private val store: Store) {
                 else -> Exit.UNKNOWN
             }
         }
+    }
+
+    /** Each is written when [set] returns. */
+    private class PictureMarks(context: Context) : Store {
+        private val store = KvStore(context, Stores.WORKER)
+        override fun get(key: String): String? = store.get("picture:$key")
+        override fun set(key: String, value: String?, now: Boolean) = store.set("picture:$key", value)
     }
 
     private class PrefsStore(private val prefs: SharedPreferences) : Store {
