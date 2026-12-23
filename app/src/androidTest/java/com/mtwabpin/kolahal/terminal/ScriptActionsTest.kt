@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:02]
+// LAST_UPDATED: [2026-12-23 Wed 23:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -611,7 +611,7 @@ class ScriptActionsTest {
         actions.newScript("sa-cmd", ScriptLang.LUA, "timer")
         waitUntil("About this service shows") { ServiceAsks.ask.value?.notice?.script == "sa-cmd" }
         assertNull(repo.byName("sa-cmd"))
-        InstrumentationRegistry.getInstrumentation().runOnMainSync { ServiceAsks.answer(true) }
+        InstrumentationRegistry.getInstrumentation().runOnMainSync { ServiceAsks.answer(ServiceAsks.ask.value!!, agreed = true) }
         waitUntil("made") { host.opened.any { it.name == "sa-cmd" } }
         assertEquals(360, repo.byName("sa-cmd")!!.intervalMin)
     }

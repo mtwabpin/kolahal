@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:31]
+// LAST_UPDATED: [2026-12-23 Wed 23:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -28,6 +28,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -205,15 +206,18 @@ internal fun ServiceNoticeHost(vm: TerminalViewModel, overHome: Boolean) {
     val shown = ask ?: return
     val configVersion by vm.config.version.collectAsStateWithLifecycle()
     val onGrid = overHome && remember(configVersion) { TtyParts.of { vm.config[it] }.menu }
-    if (onGrid) TtyServiceSheet(
-        shown.notice,
-        onCancel = { ServiceAsks.answer(false) },
-        onAgree = { ServiceAsks.answer(true) },
-    ) else GuiTheme {
-        ServiceNoticePage(
+    // A page of its own for each, so the next one starts at its top.
+    key(shown) {
+        if (onGrid) TtyServiceSheet(
             shown.notice,
-            onCancel = { ServiceAsks.answer(false) },
-            onAgree = { ServiceAsks.answer(true) },
-        )
+            onCancel = { ServiceAsks.answer(shown, false) },
+            onAgree = { ServiceAsks.answer(shown, true) },
+        ) else GuiTheme {
+            ServiceNoticePage(
+                shown.notice,
+                onCancel = { ServiceAsks.answer(shown, false) },
+                onAgree = { ServiceAsks.answer(shown, true) },
+            )
+        }
     }
 }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:43]
+// LAST_UPDATED: [2026-12-23 Wed 23:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -673,6 +673,9 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
         runCatching { context.unregisterReceiver(runCommandReceiver) }
         runCatching { context.unregisterReceiver(screenReceiver) }
         scriptScreens.stop()
+        // The process may live on, and home come back in it: agreeing then would run in this view model, and do nothing.
+        InstallAsks.clear()
+        ServiceAsks.clear()
     }
 
     /** Now playing, scripts' commands, and the log's reloads while home is shown. Started by the init at the end. */

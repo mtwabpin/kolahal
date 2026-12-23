@@ -1,11 +1,9 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:31]
+// LAST_UPDATED: [2026-12-23 Wed 23:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
 import com.mtwabpin.kolahal.script.ServiceNotice
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * About this service, waiting to be read: one at a time, over whatever screen is open
@@ -16,14 +14,12 @@ object ServiceAsks {
     /** A notice to show, and what Cancel ([onCancel]) and I understand ([onAgree]) do. They run on the main thread. */
     class Ask(val notice: ServiceNotice, val onCancel: () -> Unit, val onAgree: () -> Unit)
 
-    private val _ask = MutableStateFlow<Ask?>(null)
-    val ask: StateFlow<Ask?> = _ask.asStateFlow()
+    private val line = QuestionLine<Ask> { it.notice.script }
+    val ask: StateFlow<Ask?> = line.first
 
-    /** Shows [notice]. One that shows already is answered with Cancel first. */
+    /** Shows [notice], once those asked before it are answered. One about the same plugin is answered with Cancel first. */
     fun show(notice: ServiceNotice, onCancel: () -> Unit = {}, onAgree: () -> Unit) {
-        val before = _ask.value
-        _ask.value = Ask(notice, onCancel, onAgree)
-        before?.onCancel?.invoke()
+        line.ask(Ask(notice, onCancel, onAgree))?.onCancel?.invoke()
     }
 
     /**
@@ -39,10 +35,12 @@ object ServiceAsks {
         show(notice, onCancel) { then(notice.fingerprint) }
     }
 
-    /** The page's answer: [agreed] for I understand, false for Cancel or Back. It closes the page. */
-    fun answer(agreed: Boolean) {
-        val ask = _ask.value ?: return
-        _ask.value = null
+    /** The page's answer to [ask]: [agreed] for I understand, false for Cancel or Back. It closes the page. */
+    fun answer(ask: Ask, agreed: Boolean) {
+        if (!line.answered(ask)) return
         if (agreed) ask.onAgree() else ask.onCancel()
     }
+
+    /** Drops every question, as when the windows are gone: what agreeing would run is gone with them. */
+    fun clear() = line.clear()
 }

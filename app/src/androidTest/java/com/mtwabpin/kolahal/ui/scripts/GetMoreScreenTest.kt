@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:02]
+// LAST_UPDATED: [2026-12-23 Wed 23:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -217,7 +217,7 @@ class GetMoreScreenTest {
 
     @After
     fun tearDown() {
-        InstallAsks.ask.value?.let { InstallAsks.answer(it, agreed = false) }
+        InstallAsks.clear()
         // Adding it first makes sure its list is forgotten too, also when the test only kept its list.
         catalog.add(other)
         catalog.remove(other.name)
@@ -702,6 +702,29 @@ class GetMoreScreenTest {
         val s = scripts.byName(clipWeb.name)!!
         assertTrue(s.enabled)
         for (item in clipWeb.uses) assertTrue(item, s.grants.allows(item))
+    }
+
+    /** Two that ask, installed one right after the other: the second question comes once the first is answered, and each counts. */
+    @Test
+    fun twoThatAskWaitInLine() {
+        listed(clip, clipWeb)
+        val vm = show(clip, clipWeb)
+        val entries = vm.scriptActions.sharedScripts.value.entries
+        compose.runOnUiThread { vm.scriptActions.getShared(entries.first { it.name == clip.name }) }
+        compose.waitForNode(asked("Install Clipboard cleaner?"))
+        compose.runOnUiThread { vm.scriptActions.getShared(entries.first { it.name == clipWeb.name }) }
+        compose.waitFor("the second is still on its way") { vm.scriptActions.getting.value.isEmpty() }
+        compose.onNode(asked("Install Clipboard cleaner?")).assertExists()
+        assertTrue(scripts.byName(clip.name) == null && scripts.byName(clipWeb.name) == null)
+
+        compose.onNode(hasTestTag(INSTALL_AGREE_TAG)).performClick()
+        compose.waitForNode(asked("Install Clipboard to the web?"))
+        compose.waitFor("the first is installed") { scripts.byName(clip.name)?.enabled == true }
+        assertTrue(scripts.byName(clipWeb.name) == null)
+        compose.onNode(hasTestTag(INSTALL_CANCEL_TAG)).performClick()
+        compose.waitFor("the sheet closed") { InstallAsks.ask.value == null }
+        noQuestion()
+        assertTrue(scripts.byName(clipWeb.name) == null)
     }
 
     /** About this service is on the same sheet, whole, and agreeing there is the answer to it too: nothing asks again. */
