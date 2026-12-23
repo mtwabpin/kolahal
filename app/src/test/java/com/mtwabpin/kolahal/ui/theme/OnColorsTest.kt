@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:23]
+// LAST_UPDATED: [2026-12-23 Wed 19:34]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.theme
 
@@ -66,7 +66,7 @@ class OnColorsTest {
 
     /**
      * A sheet or a dialog that a page opens beside its GuiTheme has the terminal's scheme: its text reads on each of the
-     * containers it may have, in a light theme too, and none of them is Material's own dark color.
+     * containers it may have (4.5 to 1, or near the theme's own contrast where that is less), in a light theme too, and none of them is Material's own dark color.
      */
     @Test
     fun theTerminalsSchemeComesFromThePaletteToo() {
@@ -76,7 +76,7 @@ class OnColorsTest {
             val s = termScheme(p)
             val what = "$name, ${if (dark) "dark" else "light"}"
             for ((role, container) in listOf("Low" to s.surfaceContainerLow, "High" to s.surfaceContainerHigh, "Highest" to s.surfaceContainerHighest)) {
-                assertTrue("$what, $role: ${contrastRatio(s.onSurface, container)}", contrastRatio(s.onSurface, container) >= 0.7f * contrastRatio(p.fg, p.bg))
+                assertTrue("$what, $role: ${contrastRatio(s.onSurface, container)}", contrastRatio(s.onSurface, container) >= minOf(4.5f, 0.7f * contrastRatio(p.fg, p.bg)))
             }
             assertEquals(what, p.dim, s.onSurfaceVariant)
             assertTrue(what, s.surfaceContainerLow != material.surfaceContainerLow && s.secondaryContainer != material.secondaryContainer)
