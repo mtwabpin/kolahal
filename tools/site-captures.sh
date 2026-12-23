@@ -112,11 +112,11 @@ tap_ui() {
   tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 ))
 }
 
-# agree "<command>": after `plugin on`, I understand on About this service, which a plugin
-# that uses a web service (weather: wttr.in) shows before it turns the plugin on. The keyboard goes
+# agree "<command>": after `plugin get`, Allow and install on the sheet that names what the plugin
+# uses (weather: the internet, wttr.in). One that uses nothing private has none. The keyboard goes
 # down with the sheet: kbup brings it back, or the next command is typed into nothing.
 agree() {
-  case $1 in "plugin on "*) sleep 1; tap_ui "I understand" 2> /dev/null && { sleep 2; kbup; } || true ;; esac
+  case $1 in "plugin get "*) sleep 2; tap_ui "Allow and install" 2> /dev/null && { sleep 2; kbup; } || true ;; esac
 }
 
 # w_search <name>: on Arrange widgets, + and a search for name (the picker keeps the last search:
@@ -176,15 +176,15 @@ setup() {
     "config set selector.rail on" "config set suggestions.idle on" "config set log.tips off" \
     "config set log.fresh 0" \
     "todo Buy coffee beans" "todo Book the dentist" "todo Renew the passport" "todo Water the plants" \
-    "plugin get weather" "plugin on weather" "plugin get world-clocks" "plugin on world-clocks" "plugin get habit" "plugin on habit" \
-    "plugin get forecast" "plugin on forecast" "plugin get unlock-chart" "plugin on unlock-chart"; do t "$c" 1.5; agree "$c"; done
+    "plugin get weather" "plugin get world-clocks" "plugin get habit" \
+    "plugin get forecast" "plugin get unlock-chart"; do t "$c" 1.5; agree "$c"; done
   # The cities before the scripts' first runs, then the lines they wrote are cleared.
   for c in "plugin set weather city Tokyo" "plugin set forecast city Lisbon" \
     "plugin set world-clocks zones Asia/Tokyo Africa/Nairobi Europe/Lisbon" "status clear all" \
     "clear"; do t "$c" 1; done
   for c in "habit done" "feed add https://www.nasa.gov/feeds/iotd-feed/" \
     "feed add https://feeds.bbci.co.uk/news/science_and_environment/rss.xml" \
-    "rename kolahal debug = Kolahal" "plugin get countdown" "plugin on countdown" "plugin get charge-reminder" "plugin on charge-reminder" \
+    "rename kolahal debug = Kolahal" "plugin get countdown" "plugin get charge-reminder" \
     "pin maps" "pin clock" "pin camera" "todo toggle #1"; do t "$c" 2; agree "$c"; done
   sh_ "cmd notification post -S bigtext -t Maya maya 'Are we still on for Saturday? I can bring the tent.'"
   t "alarm 7:00" 4   # the Clock app sets it; `restore` deletes it
@@ -344,7 +344,7 @@ pinning() {
 
 # shots/schedule/times.png: night-dnd's sheet at its end: Runs every, Daily at 07:00, 23:00.
 schedule_times() {
-  home; kbup; t "plugin get night-dnd" 3; t "plugin on night-dnd" 3; agree "plugin on night-dnd"; t plugins 3
+  home; kbup; t "plugin get night-dnd" 3; agree "plugin get night-dnd"; t plugins 3
   tap_ui "Night Do Not Disturb"; sleep 2.5   # its card, the sixth by name
   sh_ input swipe 540 2000 540 400 300; sleep 1; sh_ input swipe 540 2000 540 400 300; sleep 1.5
   cap schedule-times; site_shot schedule-times shots/schedule/times.png

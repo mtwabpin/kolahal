@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-23 Wed 21:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -21,6 +21,7 @@ import com.mtwabpin.kolahal.script.ScriptScheduler
 import com.mtwabpin.kolahal.script.ScriptSources
 import com.mtwabpin.kolahal.script.SecretStore
 import com.mtwabpin.kolahal.script.ServiceNotice
+import com.mtwabpin.kolahal.terminal.InstallAsks
 import com.mtwabpin.kolahal.terminal.ServiceAsks
 import com.mtwabpin.kolahal.waitUntil
 import org.junit.After
@@ -199,6 +200,40 @@ class ScriptCommandsTest {
     }
 
     /**
+     * `plugin get` of one that needs your word asks once, on the sheet Get plugins has: Cancel installs nothing, and agreeing
+     * installs it, on, allowed, with its timer, and with About this service read.
+     */
+    @Test
+    fun getAsksOnceAndInstallsItOn() {
+        org.junit.Assume.assumeTrue("weather is installed here already", scripts.byName("weather") == null)
+        shared.listed("weather")
+        val code = shared.code(shared.named("weather"))
+        fun answer(agreed: Boolean) {
+            waitUntil("the sheet asks") { InstallAsks.ask.value?.consent?.entry?.name == "weather" }
+            assertTrue("nothing is installed before the answer", scripts.byName("weather") == null)
+            val ask = InstallAsks.ask.value!!
+            assertEquals(ScriptAccess.asksFor(code), ask.consent.uses)
+            InstrumentationRegistry.getInstrumentation().runOnMainSync { InstallAsks.answer(ask, agreed) }
+            assertTrue(InstallAsks.ask.value == null)
+        }
+        try {
+            run("plugin get weather")
+            answer(agreed = false)
+            run("plugin get weather")
+            answer(agreed = true)
+            waitUntil("weather is on") { scripts.byName("weather")?.enabled == true }
+            val s = scripts.byName("weather")!!
+            assertTrue(s.grants.allows(ScriptAccess.INTERNET))
+            assertEquals(60, s.intervalMin)
+            assertEquals(ServiceNotice.of("weather", code)!!.fingerprint, s.serviceSeen)
+            assertTrue("no second question", ServiceAsks.ask.value == null)
+        } finally {
+            InstallAsks.ask.value?.let { InstallAsks.answer(it, agreed = false) }
+            scripts.byName("weather")?.let { ScriptScheduler.cancel(context, it.id); scripts.delete(it.id) }
+        }
+    }
+
+    /**
      * `plugin get` lists the shared plugins but not Kolahal's templates, which `plugin new` has. An edited copy is replaced
      * only when asked. `plugin install` is another spelling.
      */
@@ -225,10 +260,6 @@ class ScriptCommandsTest {
             run("plugin get ${entry.name} --replace")
             waitUntil("the shared version") { scripts.byName(entry.name)!!.code == shared.code(entry) }
         } finally {
-            // A notice left open would answer the next one's ask with Cancel.
-            if (ServiceAsks.ask.value != null) {
-                InstrumentationRegistry.getInstrumentation().runOnMainSync { ServiceAsks.answer(false) }
-            }
             scripts.byName(entry.name)
                 ?.let { ScriptScheduler.cancel(context, it.id); scripts.delete(it.id) }
         }

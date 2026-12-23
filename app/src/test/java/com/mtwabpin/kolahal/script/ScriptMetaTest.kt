@@ -513,7 +513,7 @@ class ScriptMetaTest {
         assertFalse(ScriptMeta.sendsOut("-- @uses internet\n-- @connects\nhttp.get(args[1])"))
     }
 
-    /** `script get` names the internet and each `@uses` before a shared script is switched on; events and pinning don't count. */
+    /** The internet and each `@uses` are named before a shared script is installed; events and pinning don't count. */
     @Test
     fun aSharedScriptNamesWhatItAsksFor() {
         assertEquals(

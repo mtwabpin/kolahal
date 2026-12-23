@@ -391,7 +391,8 @@ class ScriptCatalog(private val context: Context) {
      * Installs [e] with [code] from [download].
      * - A new script gets the timers it suggests. With [switchOn], it is switched on: [allow] gives
      *   the answers for what it declares, and anything not in [allow] is allowed, as `script on`
-     *   does. Without it, the script stays off and nothing it declares is decided yet.
+     *   does, so the caller has asked first ([InstallConsent]). Without it, the script stays off and nothing
+     *   it declares is decided yet: the daily check installs so, should the copy be deleted meanwhile.
      * - Over the copy installed from the same source, it updates the code. Anything newly declared
      *   starts off, with a line to allow it. A timer you never changed follows the new version's
      *   suggestion; one you set or switched off stays ([ScriptRepository.followSuggested]).
@@ -551,6 +552,9 @@ class ScriptCatalog(private val context: Context) {
 
         /** Why a list couldn't be read, when nothing answered: the phone is offline, or the site can't be reached ([unreachable]). */
         const val UNREACHABLE = "it can't be reached"
+
+        /** What a message says when [unreachable] is why something wasn't downloaded. */
+        const val OFFLINE = "Can't reach GitHub\nCheck your internet connection"
 
         /** Whether [e] says that nothing answered, as when the phone is offline. An answer that is no list is another matter. */
         internal fun unreachable(e: Throwable): Boolean = when (e) {

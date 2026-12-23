@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-23 Wed 21:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -46,6 +46,9 @@ interface TerminalUi {
 
     /** For `shader edit <name>`: opens the shader in the editor ([ShaderActions.edit]). */
     fun openShaderEditor(name: String)
+
+    /** After `plugin get`, for a plugin that was allowed its files: asks for the folder they are in ([ScriptActions.pickPluginFolder]). */
+    fun pickPluginFolder(script: Script)
 
     /** For `script secret <name> <NAME>`: shows a masked box for that secret's value. */
     fun askSecret(script: Script, name: String)

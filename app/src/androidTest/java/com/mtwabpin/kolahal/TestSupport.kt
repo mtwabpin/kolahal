@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-23 Wed 21:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -328,6 +328,7 @@ open class TerminalUiStub : TerminalUi {
     override fun openEditor(script: Script) = Unit
     override fun openShaderEditor(name: String) = Unit
     override fun askSecret(script: Script, name: String) = Unit
+    override fun pickPluginFolder(script: Script) = Unit
     override fun requestNotificationPermission() = Unit
     override fun clearScreen() = Unit
     override fun offerUndo(text: String, undo: () -> Unit) = Unit

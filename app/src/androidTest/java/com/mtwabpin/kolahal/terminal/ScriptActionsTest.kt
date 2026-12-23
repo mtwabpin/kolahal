@@ -702,6 +702,16 @@ class ScriptActionsTest {
             host.lastNotice()
         )
         assertTrue(repo.byName("sa-shared")!!.enabled)
+        // Undo takes it off again, but not once you changed its code.
+        val takeBack = host.undo!!.second
+        takeBack()
+        assertTrue(repo.byName("sa-shared") == null)
+        actions.installSharedScript(entry)
+        val again = repo.byName("sa-shared")!!
+        repo.saveCode(again.id, again.code + "\n-- mine", byUser = true)
+        host.undo!!.second()
+        assertTrue(repo.byName("sa-shared") != null)
+        repo.saveCode(again.id, again.code, byUser = true)
 
         val newer = entry.copy(version = "1.1", sha256 = "b".repeat(64))
         read[newer.sha256] = "-- @command\nlog('v2')"
@@ -843,8 +853,8 @@ class ScriptActionsTest {
     }
 
     /**
-     * `script get` installs a script that asks for access switched off: nothing it declares is
-     * allowed, and no timer runs, until `script on` (the line's tap) switches it on.
+     * The daily check installs without switching on, should the copy have been deleted meanwhile: nothing it declares is
+     * allowed, and no timer runs, until `script on` switches it on.
      */
     @Test
     fun aSharedScriptCanArriveOff() {

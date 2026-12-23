@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:08]
+// LAST_UPDATED: [2026-12-23 Wed 21:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -14,7 +14,7 @@ import java.io.File
  * The `@uses` items ([ScriptMeta.USES]), and the five that let a script read your own lists:
  * `todos`, `notes`, `reminders`, `calendar` and `feeds`.
  * - An item is off until you allow it.
- * - `script get` names it before the script is switched on.
+ * - A shared script's install names it first.
  * - Every item has its words for the access and install dialogs, and its calls for the editor.
  * - The `@uses` tables of skill.md and the guide name every item, and nothing else.
  */
@@ -83,11 +83,11 @@ class ScriptUsesTest {
     }
 
     /**
-     * `script get` switches a shared script on only when it asks for nothing ([ScriptAccess.asksFor]).
-     * A script that reads a list asks for it, so it arrives switched off, and the list is named.
+     * A shared script is installed at once only when it asks for nothing ([ScriptAccess.asksFor], [InstallConsent]).
+     * A script that reads a list asks for it, so the list is named first.
      */
     @Test
-    fun aSharedScriptThatReadsAListArrivesSwitchedOff() {
+    fun aSharedScriptThatReadsAListAsksForItFirst() {
         for (item in lists) assertEquals(
             listOf(item),
             ScriptAccess.asksFor("-- @uses $item\nlog(1)")

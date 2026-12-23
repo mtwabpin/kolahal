@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 01:48]
+// LAST_UPDATED: [2026-12-23 Wed 21:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -118,41 +118,7 @@ internal fun ServiceNoticePage(notice: ServiceNotice, onCancel: () -> Unit, onAg
                         )
                         Text(notice.subtitle, style = type.bodyLarge, color = colors.onSurfaceVariant)
                     }
-                    notice.lines.forEach { line ->
-                        // One row is read as one: the icon says nothing the text doesn't.
-                        Row(
-                            Modifier.semantics(mergeDescendants = true) {},
-                            horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        ) {
-                            Surface(
-                                Modifier.size(32.dp),
-                                shape = RoundedCornerShape(8.dp),
-                                color = colors.surfaceContainerHigh,
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(painterResource(icon(line.kind)), null, Modifier.size(18.dp), tint = colors.primary)
-                                }
-                            }
-                            Text(line.text, style = type.bodyLarge, modifier = Modifier.weight(1f))
-                        }
-                    }
-                    notice.terms?.let { terms ->
-                        val uri = LocalUriHandler.current
-                        Surface(
-                            onClick = { runCatching { uri.openUri(terms) } },
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(16.dp),
-                            color = colors.surfaceContainerHigh,
-                        ) {
-                            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(notice.termsLabel, style = type.titleSmall)
-                                    Text(notice.termsShown.orEmpty(), style = type.bodySmall, color = colors.onSurfaceVariant)
-                                }
-                                Icon(painterResource(R.drawable.ic_open_in_new), null, tint = colors.onSurfaceVariant)
-                            }
-                        }
-                    }
+                    ServiceNoticeText(notice)
                     Spacer(Modifier.height(8.dp))
                 }
                 Row(
@@ -175,6 +141,53 @@ internal fun ServiceNoticePage(notice: ServiceNotice, onCancel: () -> Unit, onAg
                             .weight(1f)
                             .testTag(SERVICE_AGREE_TAG),
                     ) { Text(ServiceNotice.AGREE) }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * What About this service says under its title: a line for each thing to know with its icon, and the service's terms as a
+ * box that opens them. The page has it, and so has the sheet before an install ([InstallSheet]).
+ */
+@Composable
+internal fun ServiceNoticeText(notice: ServiceNotice) {
+    val colors = MaterialTheme.colorScheme
+    val type = MaterialTheme.typography
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        notice.lines.forEach { line ->
+            // One row is read as one: the icon says nothing the text doesn't.
+            Row(
+                Modifier.semantics(mergeDescendants = true) {},
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Surface(
+                    Modifier.size(32.dp),
+                    shape = RoundedCornerShape(8.dp),
+                    color = colors.surfaceContainerHigh,
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(painterResource(icon(line.kind)), null, Modifier.size(18.dp), tint = colors.primary)
+                    }
+                }
+                Text(line.text, style = type.bodyLarge, modifier = Modifier.weight(1f))
+            }
+        }
+        notice.terms?.let { terms ->
+            val uri = LocalUriHandler.current
+            Surface(
+                onClick = { runCatching { uri.openUri(terms) } },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                color = colors.surfaceContainerHigh,
+            ) {
+                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(notice.termsLabel, style = type.titleSmall)
+                        Text(notice.termsShown.orEmpty(), style = type.bodySmall, color = colors.onSurfaceVariant)
+                    }
+                    Icon(painterResource(R.drawable.ic_open_in_new), null, tint = colors.onSurfaceVariant)
                 }
             }
         }

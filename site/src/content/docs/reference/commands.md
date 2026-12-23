@@ -170,7 +170,7 @@ See [Productivity](/guides/productivity/), and [Text editor](/guides/text-editor
 | Subcommand | Description |
 | --- | --- |
 | `plugin ls` | list plugins with their timers, flags and last result (plain `plugin` does the same) |
-| `plugin get [<name>\|<source>/<name>] [--refresh] [--replace]` | list the [shared plugins](/scripting/overview/#getting-plugins-from-others) of every source, or install or update one; a name goes to the first source that has it; one that asks for access arrives switched off; `--replace` overwrites a copy you edited (alias `install`) |
+| `plugin get [<name>\|<source>/<name>] [--refresh] [--replace]` | list the [shared plugins](/scripting/overview/#getting-plugins-from-others) of every source, or install or update one; a name goes to the first source that has it; one that uses something private, or comes from a source you added, asks first on a sheet; `--replace` overwrites a copy you edited (alias `install`) |
 | `plugin sources` | list the [sources](/scripting/overview/#your-own-plugins-repository) of Get plugins, with their addresses, how many plugins each has and when it was read |
 | `plugin source add <owner/name\|link>` | add a source: a GitHub repository as `owner/name`, or an `https://` link to an `index.json`. Kolahal doesn't check its plugins |
 | `plugin source rm <name>` | remove a source you added; the plugins you installed from it stay |

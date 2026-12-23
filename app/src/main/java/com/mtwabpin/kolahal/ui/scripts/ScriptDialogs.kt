@@ -307,11 +307,7 @@ internal fun AccessDialog(
                 items.forEach { item ->
                     SwitchRow(
                         ScriptAccess.label(item),
-                        when (item) {
-                            PluginFolders.USES -> FOLDER_NEEDED
-                            ScriptAccess.INTERNET -> hosts ?: ScriptAccess.help(item)
-                            else -> ScriptAccess.help(item)
-                        },
+                        accessHelp(item, hosts),
                         choices[item] == true,
                         color = Color.Transparent
                     ) { choices[item] = it }

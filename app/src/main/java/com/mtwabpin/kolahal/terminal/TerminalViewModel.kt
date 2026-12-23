@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-23 Wed 21:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -2025,6 +2025,7 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
     }
 
     override fun askSecret(script: Script, name: String) = scriptActions.askSecret(script, name)
+    override fun pickPluginFolder(script: Script) = scriptActions.pickPluginFolder(script)
 
     override fun askBackupFolder(thenBackUp: Boolean) = backupActions.askBackupFolder(thenBackUp)
 

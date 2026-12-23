@@ -15,6 +15,7 @@ import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.data.StatusLines
 import com.mtwabpin.kolahal.data.Stores
+import com.mtwabpin.kolahal.script.InstallConsent
 import com.mtwabpin.kolahal.script.PlannedRuns
 import com.mtwabpin.kolahal.script.PluginData
 import com.mtwabpin.kolahal.script.PluginDb
@@ -718,8 +719,62 @@ class ScriptActions(
         e.files.associate { f -> f.name to sharedCode.getOrPut(f.sha256) { scriptCatalog.download(e, f) } }
     }
 
+    /** The shared plugins being downloaded and installed or updated, as `source/name`: their rows in Get plugins say so. */
+    private val _getting = MutableStateFlow(emptySet<String>())
+    val getting: StateFlow<Set<String>> = _getting.asStateFlow()
+
+    /** Runs [block] as an install of [e] that its row shows ([getting]). Offline, one message says so. */
+    private fun installing(e: ScriptCatalog.Entry, block: suspend () -> Unit) {
+        val key = "${e.source}/${e.name}"
+        _getting.update { it + key }
+        fileOp("install") {
+            try {
+                block()
+            } catch (x: IOException) {
+                if (!ScriptCatalog.unreachable(x)) throw x
+                notice(ScriptCatalog.OFFLINE, error = true)
+            } finally {
+                _getting.update { it - key }
+            }
+        }
+    }
+
     /**
-     * Installs or updates [e]. The page shows About this service first ([ServiceAsks.before]).
+     * Install or Update on the row of [e] in Get plugins.
+     * - One that needs nobody's word is installed at once, on, with the timers it suggests. Otherwise one sheet asks first
+     *   ([InstallConsent]), and agreeing installs it, on and allowed.
+     * - An update shows About this service first when that changed, as on the plugin's page ([ServiceAsks.before]).
+     * - Another tap while it is being installed does nothing.
+     */
+    fun getShared(e: ScriptCatalog.Entry) {
+        if ("${e.source}/${e.name}" in _getting.value) return
+        installing(e) {
+            val code = sharedScriptCode(e)
+            // Downloaded before the question, so that agreeing to it installs.
+            sharedScriptFiles(e)
+            val installed = scripts.all()
+            when (scriptCatalog.state(e, installed)) {
+                ScriptCatalog.State.NOT_INSTALLED -> {
+                    val consent = InstallConsent.of(e, code)
+                    if (consent == null) installSharedScript(e)
+                    else InstallAsks.show(consent) {
+                        installSharedScript(e, consent.allow, serviceSeen = consent.notice?.fingerprint)
+                    }
+                }
+
+                ScriptCatalog.State.UPDATE_AVAILABLE ->
+                    ServiceAsks.before(e.name, code, installed.firstOrNull { it.name == e.name }?.serviceSeen) { seen ->
+                        installSharedScript(e, serviceSeen = seen)
+                    }
+
+                else -> Unit
+            }
+        }
+    }
+
+    /**
+     * Installs or updates [e]. The page shows About this service first ([ServiceAsks.before]). The message after an
+     * install offers Undo, which deletes the plugin again unless its code was changed since.
      * - [allow]: the user's answers for the access it declares.
      * - [replace]: overwrite your own edits.
      * - [serviceSeen]: the fingerprint of the service lines just read in About this service, if they were.
@@ -730,7 +785,7 @@ class ScriptActions(
         replace: Boolean = false,
         serviceSeen: String? = null,
     ) {
-        fileOp("install") {
+        installing(e) {
             val code = sharedScriptCode(e)
             val files = sharedScriptFiles(e)
             val update = scripts.byName(e.name) != null
@@ -741,8 +796,14 @@ class ScriptActions(
             changes.noFilesWithoutFolder(s.id)
             if (asksFolder) pickPluginFolder(s)
             refreshScriptCaches()
-            notice(if (update) "Updated ${s.name}.${s.lang.ext} to ${e.version}" else "Installed ${s.name}.${s.lang.ext}" + if (e.command) "\nRun it as '${s.name}'" else "")
+            if (update) notice("Updated ${s.name}.${s.lang.ext} to ${e.version}")
+            else notice("Installed ${s.name}.${s.lang.ext}" + if (e.command) "\nRun it as '${s.name}'" else "", undo = { takeBack(s) })
         }
+    }
+
+    /** Undo of an install: deletes [s], unless its place was taken or its code changed since. */
+    private fun takeBack(s: Script) = io {
+        if (scripts.byId(s.id)?.let { it.name == s.name && it.code == s.code } == true) deleteScript(s)
     }
 
     /** Refreshes the scripts list and the command names after edits or imports, not only when the log changes. */

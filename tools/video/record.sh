@@ -510,8 +510,8 @@ p_05-scripts() {
 }
 
 # To change before it is recorded again: since 1.16 there is no library, night-dnd is in Get plugins (Add plugin → Get
-# plugins), so the places tapped from "from the library" on are others, and `plugin get` leaves a plugin that asks for
-# access off until `plugin on`.
+# plugins), so the places tapped from "from the library" on are others, and `plugin get` of a plugin that asks for
+# access opens a sheet with Allow and install.
 #
 # 06-permissions: the script manager, Add script → From the library, a search for night, Night Do
 # Not Disturb's page (it runs daily, uses Do Not Disturb, no internet), Install, back to the

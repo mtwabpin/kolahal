@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-23 Wed 21:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -6,8 +6,8 @@ package com.mtwabpin.kolahal.script
  * About this service: what a script's notice says about the outside service it talks to, from its
  * `@connects`, `@service`, `@terms` and `@content` lines ([ScriptMeta.Service]). The GUI's page and
  * the TTY style's box show the same lines, in this order.
- * - It shows once per script before its access step: when it is installed from Get plugins, and when it is
- *   turned on for the first time. Again when the four lines change ([due]).
+ * - It shows once per script before its access step, or on the same sheet as it ([InstallConsent]): when it is
+ *   installed from Get plugins, and when it is turned on for the first time. Again when the four lines change ([due]).
  * - A script without `@connects` has none: there is nothing to say ([of]).
  */
 class ServiceNotice private constructor(

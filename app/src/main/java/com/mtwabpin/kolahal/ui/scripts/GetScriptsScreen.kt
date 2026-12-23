@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-23 Wed 21:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.calculateStartPadding
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -26,6 +28,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
@@ -34,6 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.key
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -45,8 +49,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontFamily
@@ -94,11 +102,13 @@ internal data class SharedState(val state: ScriptCatalog.State, val takenBy: Str
 /**
  * Plugins → Get plugins: the plugins shared in kolahal-scripts and in the sources you added. It is the one place Kolahal
  * gets plugins from; none come with it. Its templates are under New plugin instead ([ScriptCatalog.Listing.offered]).
- * - The list is searchable. A script from a source you added says which one. At the end of a row
- *   is where it stands: Update, Installed, Edited and so on ([shortStateLabel]).
+ * - The list is searchable. A script from a source you added says which one. At the end of a row is its
+ *   button, Install or Update, which does it at one tap; one that needs your word asks once, on one sheet
+ *   ([InstallSheet]). Where there is nothing to tap it says so: Installed, Edited and so on ([RowButton]).
  * - Chips under the search show all scripts, those installed, with an update or not installed, each with
  *   how many the search finds ([SharedFilter]). A swipe on the sheet goes through the list they keep.
- * - Each script has a sheet that shows what it does, what it uses and its code, before install.
+ * - A tap on the row opens the script's sheet, which shows what it does, what it uses and its code, and where
+ *   you choose what it may use as you install it.
  *   A swipe sideways on it shows the next script of the list or the one before.
  * - The lists are read only when this screen opens (each kept for an hour) or on refresh. A source
  *   that can't be read says why, and the others still show. Offline, the lists read before show ([SharedFailures]).
@@ -108,6 +118,7 @@ internal data class SharedState(val state: ScriptCatalog.State, val takenBy: Str
 fun GetScriptsScreen(vm: TerminalViewModel) {
     val shared by vm.scriptActions.sharedScripts.collectAsStateWithLifecycle()
     val scripts by vm.scriptList.collectAsStateWithLifecycle()
+    val getting by vm.scriptActions.getting.collectAsStateWithLifecycle()
     var query by rememberSaveable { mutableStateOf("") }
     var open by rememberSaveable { mutableStateOf<String?>(null) }
     PageBack(own = query.isNotEmpty()) { if (query.isNotEmpty()) query = "" else vm.closeScreen() }
@@ -141,6 +152,7 @@ fun GetScriptsScreen(vm: TerminalViewModel) {
         matched.filter { on.keeps(states[it.key]) || it.key in kept }
     }
     val added = shared.sources.count { !it.source.builtIn }
+    val names = remember(scripts) { scripts.mapTo(HashSet()) { it.name } }
 
     GuiTheme {
         val snackbar = rememberNoticeSnackbar(vm)
@@ -187,7 +199,13 @@ fun GetScriptsScreen(vm: TerminalViewModel) {
                 }
             }
             animatedItemsIndexed(shown, key = { _, e -> e.key }) { i, e ->
-                SharedRow(e, sharedFile(e), e.title, e.desc, states[e.key], e.version, e.requires, i, shown.size) {
+                val state = states[e.key]
+                // Just installed, its state is read a moment later: until then the row still shows it working.
+                val busy = e.key in getting || state?.state == ScriptCatalog.State.NOT_INSTALLED && e.name in names
+                SharedRow(
+                    e, sharedFile(e), e.title, e.desc, state, e.version, e.requires, i, shown.size,
+                    button = { RowButton(e, state, busy) { vm.scriptActions.getShared(e) } },
+                ) {
                     kept = shown.map { it.key }
                     open = e.key
                 }
@@ -201,7 +219,7 @@ fun GetScriptsScreen(vm: TerminalViewModel) {
                 PageHint(
                     (if (added == 0) "Every plugin here is reviewed before it is added. "
                     else "Every plugin in ${ScriptCatalog.SOURCE} is reviewed before it is added. Kolahal doesn't check plugins from sources you added. ") +
-                            "When you install one, you choose what it can " +
+                            "When you install one, you allow what it asks to " +
                             "use; its Access switches change that later. Share your own at github.com/mtwabpin/${ScriptCatalog.SOURCE}.",
                 )
             }
@@ -221,6 +239,11 @@ fun GetScriptsScreen(vm: TerminalViewModel) {
 /** A shared script's file and how it runs, in the list: `weather.lua · command · every 1h`. */
 private fun sharedFile(e: ScriptCatalog.Entry): String =
     listOf("${e.name}.${e.lang.ext}", runs(e)).filter { it.isNotEmpty() }.joinToString(" · ")
+
+/** A shared script's file, version and author, on its sheets: `weather.lua · v1.13 · by Kolahal`. */
+internal fun sharedFacts(e: ScriptCatalog.Entry): String =
+    listOfNotNull("${e.name}.${e.lang.ext}", e.version.ifBlank { null }?.let { "v$it" }, e.author.ifBlank { null }?.let { "by $it" })
+        .joinToString(" · ")
 
 /** How a shared script runs: `command · every 1h · daily 06:00 · on unlock`. */
 private fun runs(e: ScriptCatalog.Entry): String = runsLine(e.command, e.every, e.at, e.on)
@@ -392,6 +415,7 @@ internal fun <T> SharedCode(result: Result<T>?, what: String = "code", show: @Co
 /**
  * A shared script's or shader's row: its [file] and what it does, its [title], what it is ([about]), the source it is
  * from when you added that, and where it stands at the end ([shortStateLabel]). [version] and [requires] are [e]'s.
+ * With a [button], that is at the end in its place; with large text it is under the words, which need the width.
  */
 @Composable
 internal fun SharedRow(
@@ -404,10 +428,12 @@ internal fun SharedRow(
     requires: String?,
     index: Int,
     count: Int,
+    button: (@Composable () -> Unit)? = null,
     onClick: () -> Unit
 ) {
     val state = shared?.state
     val mark = shortStateLabel(shared, requires)
+    val under = button != null && LocalDensity.current.fontScale > BUTTON_BESIDE_UP_TO
     SegmentedListItem(
         onClick = onClick,
         shapes = segShapes(index, count),
@@ -421,18 +447,24 @@ internal fun SharedRow(
             )
         },
         supportingContent = {
-            Text(
-                listOfNotNull(
-                    about.ifBlank { null },
-                    addedSource(e)?.let { "From $it" },
-                ).joinToString(" · "),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Column {
+                Text(
+                    listOfNotNull(
+                        about.ifBlank { null },
+                        addedSource(e)?.let { "From $it" },
+                    ).joinToString(" · "),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (under) button?.invoke()
+            }
         },
-        trailingContent = if (mark == null) null else {
-            { StateMark(mark, update = state == ScriptCatalog.State.UPDATE_AVAILABLE) }
+        trailingContent = when {
+            under -> null
+            button != null -> button
+            mark == null -> null
+            else -> ({ StateMark(mark, update = state == ScriptCatalog.State.UPDATE_AVAILABLE) })
         },
         // A screen reader says where it stands in full: "Update to 1.3", "Installed from gsowner/gsscripts".
         modifier = stateLabel(shared, version, requires)?.let { full ->
@@ -440,6 +472,61 @@ internal fun SharedRow(
         } ?: Modifier,
     ) { Text(title) }
 }
+
+/** The largest text with which a row's button is beside the words. */
+private const val BUTTON_BESIDE_UP_TO = 1.3f
+
+/** The words of a row's button. All rows' buttons are as wide as the longest of them. */
+private val ROW_WORDS = listOf("Install", "Update", "Installed")
+
+/**
+ * The button of a shared plugin's row: Install or Update ([onGet]). While it is [busy] it shows that it is working, and a tap does
+ * nothing. Where there is nothing to do, the word alone, in the same place: Installed, or why it can't be got ([shortStateLabel]).
+ * A screen reader hears the plugin's title with the word. Until its state is read, only its room is there.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun RowButton(e: ScriptCatalog.Entry, shared: SharedState?, busy: Boolean, onGet: () -> Unit) {
+    val state = shared?.state
+    val padding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+    val label: @Composable (String) -> Unit = { word ->
+        Box(contentAlignment = Alignment.Center) {
+            for (each in ROW_WORDS) Text(
+                each,
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier
+                    .alpha(0f)
+                    .clearAndSetSemantics {},
+            )
+            if (busy) LoadingIndicator(Modifier.size(24.dp), color = LocalContentColor.current)
+            else Text(word, style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
+        }
+    }
+    val get = state == ScriptCatalog.State.NOT_INSTALLED || state == ScriptCatalog.State.UPDATE_AVAILABLE
+    if (!get) return Box(Modifier.padding(padding)) {
+        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant) {
+            label(shortStateLabel(shared, e.requires).orEmpty())
+        }
+    }
+    val update = state == ScriptCatalog.State.UPDATE_AVAILABLE
+    val says = when {
+        busy -> if (update) "Updating ${e.title}" else "Installing ${e.title}"
+        else -> if (update) "Update ${e.title}" else "Install ${e.title}"
+    }
+    FilledTonalButton(
+        shapes = ButtonDefaults.shapes(),
+        onClick = { if (!busy) onGet() },
+        contentPadding = padding,
+        modifier = Modifier
+            .testTag(rowButtonTag(e.source, e.name))
+            .semantics { contentDescription = says },
+    ) { label(if (update) "Update" else "Install") }
+}
+
+/** The Install or Update button on the row of [name] from [source]. */
+internal fun rowButtonTag(source: String, name: String) = "get-$source/$name"
 
 /**
  * Where a shared script stands, at the end of its row: a small tonal pill in the accent for an
@@ -646,8 +733,7 @@ private fun SharedPage(
     val uses = remember(text) { text?.let { ScriptMeta.uses(it).toList() } ?: e.uses }
     SharedPageFrame(
         e, e.title,
-        file = listOfNotNull("${e.name}.${e.lang.ext}", e.version.ifBlank { null }?.let { "v$it" }, e.author.ifBlank { null }?.let { "by $it" })
-            .joinToString(" · "),
+        file = sharedFacts(e),
         about = e.desc,
         place = place,
         actions = {
@@ -678,11 +764,7 @@ private fun SharedPage(
             if (uses.isEmpty()) "nothing private" else uses.joinToString(", ") {
                 ScriptAccess.label(it).lowercase()
             })
-        code?.getOrNull()?.let(ScriptMeta::secrets)?.takeIf { it.isNotEmpty() }?.let { keys ->
-            Fact(
-                "Keys",
-                keys.joinToString(", ") { "${it.name} (you set it; sent only to ${it.hosts.joinToString()})" })
-        }
+        code?.getOrNull()?.let(::keysWords)?.let { Fact("Keys", it) }
         bringsWords(e.files.map { it.name })?.let { Fact("Brings", it) }
         if (e.tags.isNotEmpty()) Fact("Tags", e.tags.joinToString(", "))
         addedSource(e)?.let { Fact("From", "$it, a source you added") }

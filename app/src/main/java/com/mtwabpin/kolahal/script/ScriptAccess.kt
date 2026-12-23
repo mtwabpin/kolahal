@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:09]
+// LAST_UPDATED: [2026-12-23 Wed 21:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -44,9 +44,8 @@ object ScriptAccess {
     const val WIDGET = "widget"
 
     /**
-     * What a shared script asks for, named before `script get` switches it on: what it declares with
-     * `@uses`. Empty when it declares nothing: then it may arrive switched on. (Pinning is off until
-     * you pin, and events only start runs.)
+     * What a shared script asks for, named before it is installed ([InstallConsent]): what it declares with
+     * `@uses`. Empty when it declares nothing. (Pinning is off until you pin, and events only start runs.)
      */
     fun asksFor(code: String): List<String> = ScriptMeta.parse(code).uses.toList()
 

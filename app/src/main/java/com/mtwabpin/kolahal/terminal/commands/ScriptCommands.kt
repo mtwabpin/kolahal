@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-23 Wed 21:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -18,6 +18,7 @@ import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.data.TimeFormats
 import com.mtwabpin.kolahal.data.shortTime
 import com.mtwabpin.kolahal.notify.Notifier
+import com.mtwabpin.kolahal.script.InstallConsent
 import com.mtwabpin.kolahal.script.LineDiff
 import com.mtwabpin.kolahal.script.PlannedRuns
 import com.mtwabpin.kolahal.script.PluginData
@@ -34,6 +35,7 @@ import com.mtwabpin.kolahal.script.ScriptScheduler
 import com.mtwabpin.kolahal.script.ScriptSources
 import com.mtwabpin.kolahal.script.SecretStore
 import com.mtwabpin.kolahal.script.ServiceNotice
+import com.mtwabpin.kolahal.terminal.InstallAsks
 import com.mtwabpin.kolahal.terminal.ScriptActions
 import com.mtwabpin.kolahal.terminal.ScriptChanges
 import com.mtwabpin.kolahal.terminal.ServiceAsks
@@ -355,10 +357,9 @@ class ScriptCommands(
      * - with a name, installs or updates that script, from the first source that has it, or from
      *   the source named. The lists are read again first, so "up to date" is said of the version
      *   it would get; a list that can't be read gives its kept copy, and then nothing is called up
-     *   to date. A new script that asks for nothing ([ScriptAccess.asksFor]: the internet,
-     *   or anything with `@uses`) is switched on. One that asks is installed off, with a line naming
-     *   what it asks for: a tap switches it on and allows that, as `script on` does. You see the
-     *   access before anything is allowed.
+     *   to date. A new script that needs nobody's word is installed on. For the others one sheet asks first, the
+     *   one that Install on its row in Get plugins shows ([InstallConsent]); agreeing installs it, on and allowed, and
+     *   Cancel installs nothing.
      */
     private fun getShared(args: List<String>) {
         val catalog = ScriptCatalog(context)
@@ -435,7 +436,7 @@ class ScriptCommands(
         val listings = catalog.listings(refresh = true)
         val entry = ScriptSources.pick(listings.flatMap { it.entries }, ref, sources)
             ?: return if (listings.any { it.error == ScriptCatalog.UNREACHABLE && it.readAt == null }) {
-                error("Can't reach GitHub\nCheck your internet connection")
+                error(ScriptCatalog.OFFLINE)
             } else error("No shared plugin '$ref'\n'plugin get' lists them", copy("plugin get"))
         // The source whose list was read only from the copy kept, and why. Null when it was read now.
         val unread = listings.firstOrNull { it.source.name == entry.source }?.error
@@ -463,45 +464,47 @@ class ScriptCommands(
             else -> Unit
         }
         val update = scripts.byName(entry.name) != null
-        val code = catalog.download(entry)
-        val files = catalog.downloadFiles(entry)
-        val asks = ScriptAccess.asksFor(code)
-        // One with About this service arrives off too: `script on` shows it first.
-        val notice = ServiceNotice.of(entry.name, code)
-        val s = catalog.install(entry, code, replace = replace, switchOn = asks.isEmpty() && notice == null, files = files)
+        val (code, files) = try {
+            catalog.download(entry) to catalog.downloadFiles(entry)
+        } catch (e: java.io.IOException) {
+            if (!ScriptCatalog.unreachable(e)) throw e
+            return error(ScriptCatalog.OFFLINE)
+        }
         if (update) {
+            val s = catalog.install(entry, code, replace = replace, files = files)
             info("Updated ${s.name}.${s.lang.ext} to ${entry.version}", scriptCtx(s))
             return
         }
+        val consent = InstallConsent.of(entry, code) ?: return installed(catalog.install(entry, code, files = files), entry)
+        InstallAsks.show(consent) {
+            background("plugin get") {
+                val s = catalog.install(entry, code, consent.allow, serviceSeen = consent.notice?.fingerprint, files = files)
+                installed(s, entry)
+                if (PluginFolders.USES in consent.uses) ui.pickPluginFolder(s)
+            }
+        }
+    }
+
+    /** What `plugin get` says of [s], just installed from [entry]: its timers, and what it may use. */
+    private fun installed(s: Script, entry: ScriptCatalog.Entry) {
+        changes.noFilesWithoutFolder(s.id)
         val timer = listOfNotNull(
             s.intervalMin.takeIf { it > 0 }?.let { "Runs every ${CommandParsing.formatInterval(it)}" },
             s.atTimes.takeIf { it.isNotEmpty() }?.let { "Runs daily at ${it.joinToString(", ")}" },
         )
         // An app with the plugin's name opens by its name alone: the line says how to reach each.
         val shared = ScriptNames.appNamed(context, s.name)?.let { "\n" + ScriptNames.sharedWithApp(s.name, it) }.orEmpty()
-        val installed =
-            "Installed ${s.name}.${s.lang.ext} from ${entry.source}" + shared + timer.joinToString("") { "\n$it" }
-        if (s.enabled) {
-            info(installed, scriptCtx(s))
-            return
-        }
-        info("$installed\nIt is off", scriptCtx(s))
-        if (asks.isEmpty()) return info(
-            "${s.name} is off until you read About this service\nTap to read it and turn it on",
-            LogContext.of(
-                LogContext.SCRIPT to s.name,
-                LogContext.RUN to "plugin on ${s.name}",
-                LogContext.COPY to "plugin on ${s.name}",
-            ),
-        )
-        info(
-            "${s.name} asks to use: ${asks.joinToString()}\nTap to switch it on and allow that\nOr run 'plugin on ${s.name}'" +
-                    ScriptAccess.warningHint(ScriptAccess.privateWithInternet(asks)),
-            LogContext.of(
-                LogContext.SCRIPT to s.name,
-                LogContext.RUN to "plugin on ${s.name}",
-                LogContext.COPY to "plugin on ${s.name}",
-            ),
+        info("Installed ${s.name}.${s.lang.ext} from ${entry.source}" + shared + timer.joinToString("") { "\n$it" }, scriptCtx(s))
+        canUse(s)
+    }
+
+    /** Says what [s], just switched on or installed, may use, and how to turn one off. Nothing for one that uses nothing. */
+    private fun canUse(s: Script) {
+        val grants = scripts.byId(s.id)?.grants ?: return
+        val uses = grants.declared.filter(grants::allows)
+        if (uses.isNotEmpty()) info(
+            "${s.name} can use: ${uses.joinToString()}\n'plugin deny ${s.name} <what>' turns one off",
+            scriptCtx(s)
         )
     }
 
@@ -968,13 +971,7 @@ class ScriptCommands(
             "${s.name}: ${if (enabled) "turned on" else "turned off"}" + ScriptAccess.warningHint(pair),
             scriptCtx(s)
         )
-        val uses = grants?.declared.orEmpty().filter { grants?.allows(it) == true }
-        if (enabled && uses.isNotEmpty()) {
-            info(
-                "${s.name} can use: ${uses.joinToString()}\n'plugin deny ${s.name} <what>' turns one off",
-                scriptCtx(s)
-            )
-        }
+        if (enabled) canUse(s)
         if (enabled) scripts.byId(s.id)?.let { ScriptAccess.askForSecrets(context, it) }
     }
 
@@ -1008,7 +1005,7 @@ class ScriptCommands(
             catalog.sourceCode(s.name, entry)
         } catch (e: java.io.IOException) {
             if (!ScriptCatalog.unreachable(e)) throw e
-            return error("Can't reach GitHub\nCheck your internet connection")
+            return error(ScriptCatalog.OFFLINE)
         } ?: return info(
                 "$file isn't from Get plugins\nThere is nothing to compare it with",
                 scriptCtx(s)

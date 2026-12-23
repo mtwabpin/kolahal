@@ -32,8 +32,8 @@ plugin every hn 30m        # and every 30 minutes
 ```
 
 The fastest way to start is [Get plugins](#getting-plugins-from-others). `plugin get` lists the plugins people share,
-[Kolahal's own](/scripting/library/) among them. `plugin get weather` installs one, with useful timers already set, and
-`plugin on weather` turns it on.
+[Kolahal's own](/scripting/library/) among them. `plugin get weather` asks once for
+what it uses, then installs it, on and with useful timers already set.
 
 ## Writing one with an assistant
 
@@ -778,8 +778,8 @@ outside service may name it too, so About this service can say what it is:
 
 ### About this service
 
-Before a plugin with `@connects` gets its access, a page shows what it talks to: what its answers
-are (an AI's, or people's on the web), that Kolahal isn't made by or connected to the service, that
+Before a plugin with `@connects` gets its access, a page shows what it talks to (as you install it from the list or with
+`plugin get`, it is part of the sheet that asks): what its answers are (an AI's, or people's on the web), that Kolahal isn't made by or connected to the service, that
 what it shows may be wrong or out of date, and that what you type into it is sent to the service.
 The terms are a link at the end. **Cancel** leaves the plugin off; **I understand** goes on to its
 access.
@@ -976,8 +976,8 @@ access switches, and names what it can read:
   from Get plugins. In the editor, a save that gives your plugin both says what it can now do.
 - Its card has a small shield mark after its file, and the card's details have the line. The
   **Access** filter, **Internet and private data**, shows only these plugins.
-- In the terminal, `plugin ls` tags these plugins. `plugin access`, `plugin on`, `plugin allow`
-  and `plugin get` say it under their first line.
+- In the terminal, `plugin ls` tags these plugins. `plugin access`, `plugin on` and `plugin allow`
+  say it under their first line, and the sheet of `plugin get` has it before you agree.
 - It is a warning only: nothing stops working, and nothing asks again.
 - A plugin that runs commands in Termux can send what it reads to any site, whatever its
   `@connects` lines list.
@@ -1119,22 +1119,29 @@ them. It is the one place Kolahal gets plugins from: none come with the app. Eac
 before it is added. Kolahal asks for the list of its own version first, and for the general list when
 there is none.
 
-The end of each row says where that plugin stands: **Update** when a newer version is shared,
-**Installed**, **Edited** for a copy you changed, **Name taken**, or **Needs** and the Kolahal
-version it needs. The chips under the search field show **All**, **Installed** (every plugin you
+At the end of each row is its button: **Install**, or **Update** when a newer version is shared. Where
+there is nothing to do, it says where the plugin stands: **Installed**, **Edited** for a copy you changed,
+**Name taken**, or **Needs** and the Kolahal version it needs.
+
+The chips under the search field show **All**, **Installed** (every plugin you
 have a copy of), **Updates** or **Not installed**, each with how many plugins the search finds. A chip
 shows only when it has plugins. A sideways swipe on a plugin's sheet goes through the list the
 chip and the search show.
 
 The list is kept on the phone. When GitHub can't be reached, the one from before shows, and a line says so.
 
-To install one:
+To install one, tap **Install** on its row:
 
-1. Tap a plugin to see what it does, what it uses and its code.
-2. Tap **Install**.
-3. Read [About this service](#about-this-service), when the plugin has `@connects`, and tap **I understand**.
-4. Choose what it can use (everything starts on).
-5. The plugin switches on, with the timer it suggests.
+- A plugin that uses nothing private is installed at once, switched on, with the timers it suggests.
+  **Undo** on the message takes it off again.
+- For one that uses something, such as the internet or your notifications, one sheet lists what it uses, with
+  [About this service](#about-this-service) when it has `@connects`. **Allow and install** installs it, on, with all
+  of that allowed. **Cancel** installs nothing.
+- For one from a [source you added](#your-own-plugins-repository), the sheet always shows, and names the source.
+- One that keeps files asks for a folder after that.
+
+To read its code first, or to choose what it can use, tap the row instead. The plugin's page has **Install** too:
+it asks with a switch for each thing it uses, and everything but its files starts on.
 
 Updates:
 
@@ -1158,9 +1165,8 @@ In the terminal:
 
 - `plugin get` lists the plugins, with the source of those from a
   [source you added](#your-own-plugins-repository).
-- `plugin get <name>` installs or updates one. A plugin that asks for access, or has `@connects`,
-  arrives switched off, with a line naming what it asks for. Tap the line (or type
-  `plugin on <name>`) to read About this service, switch it on and allow that.
+- `plugin get <name>` installs or updates one, as **Install** on its row does: on at once when it uses
+  nothing private, otherwise after the same sheet.
 - The list is kept for an hour. `--refresh` reads it again. `plugin get <name>` always reads it
   again first.
 - `--replace` replaces a copy you edited.
@@ -1210,7 +1216,7 @@ Kolahal doesn't check the plugins of a source you add: only kolahal-scripts is r
 repositories you trust. The rest works as for kolahal-scripts:
 
 - A plugin from a source you added names that source, in Get plugins and on its card.
-- Installing it shows what it uses, and you choose what it can use.
+- **Install** on its row and `plugin get` always ask first: the sheet names the source and what the plugin uses.
 - Each file must match the checksum in its list, or it isn't installed.
 - Its updates come from the source you installed it from.
 - When two sources have a plugin with the same name, Get plugins shows both. One that is

@@ -7,20 +7,22 @@ import android.content.Context
 import android.graphics.Bitmap
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTouchHeightIsEqualTo
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
@@ -40,19 +42,26 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.BuildConfig
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
+import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptCatalog
 import com.mtwabpin.kolahal.script.ScriptSources
+import com.mtwabpin.kolahal.script.ServiceNotice
+import com.mtwabpin.kolahal.terminal.InstallAsks
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.ScriptActions
+import com.mtwabpin.kolahal.terminal.ServiceAsks
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.searchList
+import com.mtwabpin.kolahal.ui.home.WindowQuestions
 import com.mtwabpin.kolahal.waitFor
 import com.mtwabpin.kolahal.waitForNode
 import com.mtwabpin.kolahal.waitForText
@@ -184,6 +193,7 @@ class GetScriptsScreenTest {
 
     @After
     fun tearDown() {
+        InstallAsks.ask.value?.let { InstallAsks.answer(it, agreed = false) }
         // Adding it first makes sure its list is forgotten too, also when the test only kept its list.
         catalog.add(other)
         catalog.remove(other.name)
@@ -287,6 +297,8 @@ class GetScriptsScreenTest {
         compose.setContent {
             if (direction == null) GetScriptsScreen(vm)
             else CompositionLocalProvider(LocalLayoutDirection provides direction) { GetScriptsScreen(vm) }
+            // The questions before an install, as the window in front has them.
+            WindowQuestions(vm, overHome = false)
         }
         compose.waitUntil(5_000) { vm.scriptActions.sharedScripts.value.let { !it.loading && it.entries.isNotEmpty() } }
         return vm
@@ -310,11 +322,11 @@ class GetScriptsScreenTest {
     }
 
     /**
-     * Taps the button [label] once it can be tapped: a sheet's buttons wait for the script's code,
+     * Taps the button [label] on a script's sheet once it can be tapped: a sheet's buttons wait for the script's code,
      * read off the main thread, and in a full run that can take a while.
      */
     private fun tapWhenEnabled(label: String) {
-        val button = hasText(label) and hasClickAction() and isEnabled()
+        val button = hasText(label) and hasClickAction() and isEnabled() and hasAnyAncestor(hasTestTag(SHARED_PAGER_TAG))
         compose.waitForNode(button, 15_000)
         compose.onNode(button).performScrollTo().performClick()
     }
@@ -450,7 +462,7 @@ class GetScriptsScreenTest {
         compose.onNodeWithText("Show code").performScrollTo().performClick()
         compose.waitForText(tide.code)
         compose.onNodeWithText(tide.code).performScrollTo().assertExists()
-        compose.onNodeWithText("Install").performScrollTo().assertIsEnabled()
+        compose.waitForNode(inSheet("Install") and isEnabled(), 15_000)
         assertTrue(scripts.byName(tide.name) == null)
     }
 
@@ -534,6 +546,175 @@ class GetScriptsScreenTest {
         compose.waitForNode(inSheet("1 of 3"))
         compose.onNode(inSheet("Tide times")).assertIsDisplayed()
     }
+
+    // ---- the button on each row --------------------------------------------------------
+
+    /** The Install or Update button on the row of [s] from [source]. */
+    private fun rowButton(s: Shared, source: String = ScriptCatalog.SOURCE) = hasTestTag(rowButtonTag(source, s.name))
+
+    private fun tapRow(s: Shared, source: String = ScriptCatalog.SOURCE) {
+        compose.waitForNode(rowButton(s, source))
+        compose.onNode(rowButton(s, source)).performClick()
+    }
+
+    /** [text] on the sheet that asks before an install. */
+    private fun asked(text: String) = hasText(text, substring = true) and hasAnyAncestor(hasTestTag(INSTALL_SHEET_TAG))
+
+    private fun noQuestion() {
+        compose.waitForIdle()
+        compose.onAllNodes(hasTestTag(INSTALL_SHEET_TAG)).assertCountEquals(0)
+        assertTrue(InstallAsks.ask.value == null)
+    }
+
+    /**
+     * One that asks for nothing: a tap on its row's Install installs it, on, with the timers it suggests, and opens nothing.
+     * Undo on the message takes it off again.
+     */
+    @Test
+    fun installOnARowTakesOneTap() {
+        listed(tide, jokeOften)
+        show(tide, jokeOften)
+        tapRow(jokeOften)
+        compose.waitForText("Installed gsjoke.js")
+        noQuestion()
+        compose.onNode(hasTestTag(SHARED_PAGER_TAG)).assertDoesNotExist()
+        val s = scripts.byName(joke.name)!!
+        assertTrue(s.enabled)
+        assertEquals(360, s.intervalMin)
+        assertEquals(listOf("08:00"), s.atTimes)
+        compose.waitForNode(row("Joke of the day", "Installed"))
+        compose.onNode(rowButton(joke)).assertDoesNotExist()
+        compose.onNodeWithText("Undo").performClick()
+        compose.waitFor("Undo takes it off") { scripts.byName(joke.name) == null }
+        compose.waitForNode(rowButton(joke) and hasText("Install"))
+        assertTrue("its record went too", catalog.installedFrom(joke.name) == null)
+    }
+
+    /** The buttons and the words in their place are of one width and end at one edge, each at least 48 dp to touch. */
+    @Test
+    fun theRowsButtonsLineUp() {
+        catalog.install(joke.entry(), joke.code)
+        listed(tide, jokeNext)
+        show()
+        compose.waitForNode(rowButton(joke) and hasText("Update"))
+        val install = compose.onNode(rowButton(tide)).assertTouchHeightIsEqualTo(48.dp).fetchSemanticsNode().boundsInRoot
+        val update = compose.onNode(rowButton(joke)).fetchSemanticsNode().boundsInRoot
+        assertEquals(install.left, update.left, 1f)
+        assertEquals(install.right, update.right, 1f)
+    }
+
+    /** With the largest text the button is under the words, and still installs. */
+    @Test
+    fun withLargeTextTheButtonIsUnderTheWords() {
+        listed(tide)
+        lateinit var vm: TerminalViewModel
+        compose.runOnUiThread {
+            vm = vms.terminal(app)
+            vm.scriptActions.sharedCode[tide.sha] = tide.code
+            vm.openScreen(Screen.GET_SCRIPTS)
+        }
+        compose.setContent {
+            val density = LocalDensity.current.density
+            CompositionLocalProvider(LocalDensity provides Density(density, 2f)) { GetScriptsScreen(vm) }
+        }
+        compose.waitForNode(rowButton(tide))
+        val desc = compose.onNode(hasText("The next high and low tide"), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val button = compose.onNode(rowButton(tide)).fetchSemanticsNode().boundsInRoot
+        assertTrue("$button is under $desc", button.top >= desc.bottom - 1f)
+        tapRow(tide)
+        compose.waitFor("installed") { scripts.byName(tide.name)?.enabled == true }
+    }
+
+    /** One that asks for something: Install opens one sheet that names it. Cancel installs nothing; agreeing installs it, on and allowed. */
+    @Test
+    fun installOnARowAsksOnceForAccess() {
+        listed(clipWeb)
+        show(clipWeb)
+        tapRow(clipWeb)
+        compose.waitForNode(asked("Install Clipboard to the web?"))
+        for (item in clipWeb.uses) compose.onNode(hasText(ScriptAccess.label(item)) and hasAnyAncestor(hasTestTag(INSTALL_SHEET_TAG))).assertExists()
+        compose.onNode(asked("This plugin can read your clipboard and use the internet.")).assertExists()
+        compose.onNode(hasTestTag(INSTALL_CANCEL_TAG)).performClick()
+        compose.waitFor("the sheet closed") { InstallAsks.ask.value == null }
+        assertTrue(scripts.byName(clipWeb.name) == null)
+
+        tapRow(clipWeb)
+        compose.waitForNode(hasTestTag(INSTALL_AGREE_TAG) and hasText("Allow and install"))
+        compose.onNode(hasTestTag(INSTALL_AGREE_TAG)).performClick()
+        compose.waitForText("Installed gsclipweb.lua")
+        noQuestion()
+        val s = scripts.byName(clipWeb.name)!!
+        assertTrue(s.enabled)
+        for (item in clipWeb.uses) assertTrue(item, s.grants.allows(item))
+    }
+
+    /** About this service is on the same sheet, whole, and agreeing there is the answer to it too: nothing asks again. */
+    @Test
+    fun aboutThisServiceIsOnTheSameSheet() {
+        val code = "-- @uses internet\n-- @connects api.example.com\n-- @service Example\n-- @terms https://example.com/terms\n" +
+                "-- @content people\nlocal r = http.get('https://api.example.com/x')\n"
+        val moonWeb = moon.copy(code = code, uses = listOf("internet"))
+        listed(moonWeb)
+        show(moonWeb)
+        tapRow(moonWeb)
+        val notice = ServiceNotice.of(moonWeb.name, code)!!
+        compose.waitForNode(asked(ServiceNotice.TITLE))
+        for (text in notice.lines.map { it.text } + notice.subtitle + notice.termsLabel) compose.onNode(asked(text)).assertExists()
+        compose.onNode(hasTestTag(INSTALL_AGREE_TAG)).performClick()
+        compose.waitForText("Installed gsmoon.lua")
+        noQuestion()
+        assertTrue(ServiceAsks.ask.value == null)
+        val s = scripts.byName(moon.name)!!
+        assertTrue(s.enabled && s.grants.allows("internet"))
+        assertEquals(notice.fingerprint, s.serviceSeen)
+    }
+
+    /** One from a source you added is asked about too, though it uses nothing: the sheet names the source. */
+    @Test
+    fun aSourceYouAddedIsNamedBeforeAnInstall() {
+        listed(tide)
+        listedIn(other, moon)
+        show(moon)
+        tapRow(moon, other.name)
+        compose.waitForNode(asked("From gsowner/gsscripts, a source you added."))
+        compose.onNode(asked("It uses nothing private.")).assertExists()
+        assertTrue(scripts.byName(moon.name) == null)
+        compose.onNode(hasTestTag(INSTALL_AGREE_TAG) and hasText("Install")).performClick()
+        compose.waitForText("Installed gsmoon.lua")
+        assertEquals(other.name, catalog.installedFrom(moon.name))
+        assertTrue(scripts.byName(moon.name)!!.enabled)
+    }
+
+    /** Update on a row brings the new version at one tap. */
+    @Test
+    fun updateOnARowTakesOneTap() {
+        catalog.install(tide.entry(), tide.code)
+        listed(tideNext)
+        show(tideNext)
+        compose.waitForNode(rowButton(tide) and hasText("Update"))
+        compose.onNode(rowButton(tide)).performClick()
+        compose.waitForText("Updated gstide.lua to 1.1")
+        assertEquals(tideNext.code, scripts.byName(tide.name)!!.code)
+        compose.waitForNode(row("Tide times", "Installed"))
+    }
+
+    /** Offline, Install says so in one message, and the row can be tapped again. */
+    @Test
+    fun installOfflineSaysSo() {
+        listed(tide)
+        ScriptCatalog.reader = { throw java.net.UnknownHostException("no network") }
+        try {
+            show()
+            tapRow(tide)
+            compose.waitForText(ScriptCatalog.OFFLINE)
+            compose.waitForNode(rowButton(tide) and hasContentDescription("Install Tide times"))
+            assertTrue(scripts.byName(tide.name) == null)
+        } finally {
+            ScriptCatalog.reader = null
+        }
+    }
+
+    // ---- from a script's sheet ---------------------------------------------------------
 
     /** One that uses nothing private installs at the tap, says how to run it, and shows as Installed. */
     @Test
@@ -623,7 +804,8 @@ class GetScriptsScreenTest {
         catalog.install(tide.entry(), tide.code)
         listed(tideNext)
         show(tideNext)
-        compose.waitForNode(row("Tide times", "The next high and low tide", "Update") and fullState("Update to 1.1"))
+        compose.waitForNode(row("Tide times", "The next high and low tide") and fullState("Update to 1.1"))
+        compose.onNode(rowButton(tide) and hasText("Update")).assertExists()
         compose.onNodeWithText("Tide times").performClick()
         compose.waitForText("gstide.lua · v1.1 · by ann")
         tapWhenEnabled("Update to 1.1")
@@ -713,7 +895,7 @@ class GetScriptsScreenTest {
 
     /**
      * Where each script stands is a short label at the end of its row, never part of its
-     * description: Installed, Update, Edited, Needs 99.0, Name taken; one not installed has none.
+     * description: Installed, Edited, Needs 99.0, Name taken; one to install or update has its button there.
      * A screen reader hears the full sentence.
      */
     @Test
@@ -726,7 +908,8 @@ class GetScriptsScreenTest {
         val desc = compose.onNode(hasText("The next high and low tide"), useUnmergedTree = true)
             .fetchSemanticsNode().boundsInRoot
         assertTrue("the label is after the description", label.left >= desc.right - 1f)
-        seeRow(row("Joke of the day", "A joke each morning", "Update") and fullState("Update to 2.2"))
+        seeRow(row("Joke of the day", "A joke each morning") and fullState("Update to 2.2"))
+        compose.onNode(rowButton(joke) and hasText("Update")).assertExists()
         seeRow(row("Clipboard cleaner", "Trims what you copy", "Edited") and fullState("Installed, edited"))
         seeRow(row("From the future", "Needs a newer Kolahal", "Needs 99.0") and fullState("Needs Kolahal 99.0"))
         seeRow(row("Help me", "Its name is a command's", "Name taken") and fullState("Name taken"))
@@ -737,6 +920,7 @@ class GetScriptsScreenTest {
         listOf("Installed", "Update", "Edited", "Name taken").forEach {
             compose.onNode(row("Moon phase") and hasText(it)).assertDoesNotExist()
         }
+        compose.onNode(rowButton(moon) and hasText("Install")).assertExists()
     }
 
     /**
@@ -760,7 +944,7 @@ class GetScriptsScreenTest {
 
         compose.onNode(chip("Updates · 1")).performClick()
         compose.waitForNode(chip("Updates · 1") and isSelected())
-        seeRow(row("Joke of the day", "Update"))
+        seeRow(row("Joke of the day") and fullState("Update to 2.2"))
         listOf("Tide times", "Clipboard cleaner", "Moon phase").forEach { compose.onNode(row(it)).assertDoesNotExist() }
 
         compose.onNode(chip("All · 6")).performClick()
