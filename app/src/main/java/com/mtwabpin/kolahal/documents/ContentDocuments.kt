@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-21 Sat 16:22]
+// LAST_UPDATED: [2026-12-23 Wed 23:17]
 // REVIEWED: no
 package com.mtwabpin.kolahal.documents
 
@@ -217,7 +217,8 @@ class ContentDocuments(context: Context) : DocumentSource {
      */
     fun refusal(uri: Uri): String? {
         if (uri.scheme != "content") return "Kolahal opens files from a file picker or another app (content: addresses) only"
-        val owner = uri.authority?.let {
+        // Android reads "10@authority" as the provider of the user 10.
+        val owner = uri.authority?.substringAfterLast('@')?.let {
             runCatching {
                 context.packageManager.resolveContentProvider(
                     it,

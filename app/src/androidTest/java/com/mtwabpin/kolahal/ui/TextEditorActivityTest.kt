@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:53]
+// LAST_UPDATED: [2026-12-23 Wed 23:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -30,6 +30,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.MainActivity
 import com.mtwabpin.kolahal.closeTasksOf
+import com.mtwabpin.kolahal.documents.ContentDocuments
 import com.mtwabpin.kolahal.documents.Documents
 import com.mtwabpin.kolahal.resumed
 import com.mtwabpin.kolahal.ui.editor.TextEditorViewModel
@@ -336,6 +337,11 @@ class TextEditorActivityTest {
         launch(Uri.parse("content://${context.packageName}.fileprovider/updates/kolahal.apk")).use {
             compose.waitForText("That is one of Kolahal's own files.", ms = 10_000)
         }
+        // The same address with a user before it.
+        assertEquals(
+            "That is one of Kolahal's own files",
+            ContentDocuments(context).refusal(Uri.parse("content://0@${context.packageName}.fileprovider/updates/kolahal.apk")),
+        )
     }
 
     /** What the installed app says of the editor's window: a task of its own in Recents, one per file, and "Open with" for text. */
