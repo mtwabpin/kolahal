@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-23 Wed 22:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -194,6 +194,7 @@ fun SettingsScreen(vm: TerminalViewModel) {
     val missing = rememberMissing(remember { NEEDS_ACCESS.values.flatten().toSet() })
     val ask = { access: Access -> vm.runCommand(Accesses.command(access)) }
     val context = LocalContext.current
+    val widgetPages by remember { WidgetHost.get(context) }.pages.collectAsStateWithLifecycle()
     // Lab's countdown on About (aboutItems): a toast, which takes no touches, so each tap lands on the Version row
     // even where a message covers it. The one before is taken away, so they don't wait in line.
     val toasts = remember { arrayOfNulls<android.widget.Toast>(1) }
@@ -311,6 +312,7 @@ fun SettingsScreen(vm: TerminalViewModel) {
                 }
                 // Read here, not in the list's content below, as [applicableKeys] is.
                 val grantList = grants
+                val manage = remember(version.value, widgetPages, open) { open?.manage.orEmpty().filter { it.shows(config, widgetPages) } }
                 val hapticSupport = remember { if (hapticsPage) readHapticSupport(context) else emptyList() }
                 GuiListPage(
                     title = { Text(page.title) },
@@ -379,12 +381,12 @@ fun SettingsScreen(vm: TerminalViewModel) {
                     }
                     if (open != null) {
                         if (open.id == LAB_CATEGORY) labIntro()
-                        if (open.manage.isNotEmpty()) {
+                        if (manage.isNotEmpty()) {
                             item(key = "manage:${open.id}") {
-                                PeekFade(peek) {
+                                PeekFade(peek, Modifier.animateItem()) {
                                     Spacer(Modifier.height(8.dp))
                                     ActionGroup(
-                                        open.manage.map { m ->
+                                        manage.map { m ->
                                             Action(
                                                 m.icon ?: open.icon,
                                                 m.title,

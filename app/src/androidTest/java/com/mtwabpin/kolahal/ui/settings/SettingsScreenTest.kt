@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:47]
+// LAST_UPDATED: [2026-12-23 Wed 22:11]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -434,6 +434,7 @@ class SettingsScreenTest {
     /** The header's parts are arranged on a screen of their own, from the top of the Header page. */
     @Test
     fun arrangeTheHeaderOpensItsScreen() {
+        config.set(Keys.HEADER_SHOW, "on")
         show("header")
         compose.onNodeWithText("Arrange the header").performClick()
         compose.waitUntil(5_000) { vm.screen.value == com.mtwabpin.kolahal.terminal.Screen.HEADER_PARTS }
@@ -978,6 +979,26 @@ class SettingsScreenTest {
     }
 
     /** The top of the first node that says [text]. */
+    /** A row that opens another screen is left out while that screen has nothing to change, and comes back with it. */
+    @Test
+    fun aRowThatLeadsToNothingIsLeftOut() {
+        listOf(Keys.WIDGETS_SHOW, Keys.ASSISTANT_PAGE, Keys.APPS_PAGE, Keys.HEADER_SHOW).forEach { config.set(it, "off") }
+        show("widgets")
+        compose.waitForText("Widgets")
+        // The log is home's only page.
+        compose.onNodeWithText("Arrange widgets").assertDoesNotExist()
+        compose.onNodeWithText("Page order").assertDoesNotExist()
+        compose.runOnIdle { config.set(Keys.WIDGETS_SHOW, "on") }
+        compose.waitForText("Arrange widgets")
+        compose.waitForText("Page order")
+
+        compose.runOnIdle { vm.settingsCategory.value = "header" }
+        compose.waitForText("Header")
+        compose.onNodeWithText("Arrange the header").assertDoesNotExist()
+        compose.runOnIdle { config.set(Keys.HEADER_SHOW, "on") }
+        compose.waitForText("Arrange the header")
+    }
+
     private fun topOf(text: String) = compose.onAllNodesWithText(text)[0].fetchSemanticsNode().boundsInRoot.top
 
     private fun px(dp: androidx.compose.ui.unit.Dp) = with(compose.density) { dp.toPx() }

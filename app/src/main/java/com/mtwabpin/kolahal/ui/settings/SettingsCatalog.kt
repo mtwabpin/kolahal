@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:15]
+// LAST_UPDATED: [2026-12-23 Wed 22:05]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -7,6 +7,7 @@ import com.mtwabpin.kolahal.BuildConfig
 import com.mtwabpin.kolahal.commands.Accesses
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.ConfigKey
+import com.mtwabpin.kolahal.data.HomeOrder
 import com.mtwabpin.kolahal.data.HomeStyles
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.SearchWords
@@ -186,8 +187,17 @@ internal class Category(
     val keys get() = groups.flatMap { it.second }
 }
 
-/** A manager screen a Settings page links to: its row's title, subtitle and icon (null: the page's own). */
-internal class Manage(val title: String, val subtitle: String, val screen: Screen, val icon: Int? = null)
+/**
+ * A manager screen a Settings page links to: its row's title, subtitle and icon (null: the page's own). The row is there
+ * while [shows] says the screen has something to change, from the settings and the widgets pages there are.
+ */
+internal class Manage(
+    val title: String,
+    val subtitle: String,
+    val screen: Screen,
+    val icon: Int? = null,
+    val shows: (Config, List<WidgetPage>) -> Boolean = { _, _ -> true },
+)
 
 private val CATEGORIES = listOf(
     Category(
@@ -225,7 +235,8 @@ private val CATEGORIES = listOf(
             Manage(
                 "Arrange the header",
                 "The modules on each side and their order",
-                Screen.HEADER_PARTS
+                Screen.HEADER_PARTS,
+                shows = { c, _ -> c[Keys.HEADER_SHOW] },
             )
         ),
     ),
@@ -240,9 +251,9 @@ private val CATEGORIES = listOf(
             ),
         ),
         manage = listOf(
-            Manage("Arrange widgets", "Add, resize and reorder widgets", Screen.WIDGETS),
-            // home.pages: the order of the log, the widgets pages and the Assistant.
-            Manage("Page order", "The order of home's pages", Screen.HOME_PAGES, R.drawable.ic_sort),
+            Manage("Arrange widgets", "Add, resize and reorder widgets", Screen.WIDGETS, shows = { c, _ -> c[Keys.WIDGETS_SHOW] }),
+            // home.pages: the order of the log, the widgets pages, the Assistant and the Apps page. The log alone has none.
+            Manage("Page order", "The order of home's pages", Screen.HOME_PAGES, R.drawable.ic_sort, shows = { c, pages -> HomeOrder.of(c, pages).count > 1 }),
         ),
     ),
     Category(
