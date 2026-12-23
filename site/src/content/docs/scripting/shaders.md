@@ -55,8 +55,8 @@ off**, or **Play** for a [one-off](#one-off-shaders)) and **Edit** are at the bo
   it is kept for when you install it again. One you edited asks first, as your changes would be lost.
 - **Remove** deletes one of yours. **Undo** brings it back.
 
-**Uninstall all**, under **More options** at the top of the tab, asks once and leaves the shaders in use, the ones you edited and
-your own.
+**Uninstall all**, under **More options** at the top of the tab, asks once and leaves the shaders in use, those that one of your plugins,
+aliases or gestures names, the ones you edited and your own.
 
 When something uses a shader that isn't installed, such as a widgets page or a plugin's card, it is drawn without it. The tab
 then has **Shaders that aren't installed**, with their names. Tap it to get them.

@@ -1,18 +1,20 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-23 Wed 21:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
 import android.content.Context
+import com.mtwabpin.kolahal.apps.AppPrefs
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.script.PluginPack
+import com.mtwabpin.kolahal.script.ScriptRepository
 import com.mtwabpin.kolahal.shader.ShaderCatalog
 import com.mtwabpin.kolahal.shader.ShaderWords
 import com.mtwabpin.kolahal.shader.Shaders
 import com.mtwabpin.kolahal.shader.WallpaperChoice
 
 /**
- * Where shaders are in use, by name: Uninstall all leaves those, an update of one that is kept still waits for it
+ * Where shaders are in use, by name: Uninstall all leaves those and the ones that something can turn to ([named]), an update of one that is kept still waits for it
  * ([com.mtwabpin.kolahal.shader.ShaderUpdates]), and one that isn't installed is named where people find out why
  * nothing is drawn ([missing]).
  */
@@ -38,6 +40,34 @@ object ShaderUses {
         context,
         if (!WallpaperChoice.isWallpaper(context)) null else WallpaperChoice.drawn() ?: WallpaperChoice.name.value,
     )
+
+    /**
+     * The [shaders] that may come into use though nothing shows them now, for Uninstall all to leave: each that one of the
+     * [commands] has as a word ("shader rain"), and each whose name is a text of its own in the code of a plugin ([codes]),
+     * for a card tomorrow, a page or a picture. It is a guess on the safe side: it only says what to keep, never what a
+     * plugin may do.
+     */
+    internal fun named(shaders: Collection<String>, commands: Collection<String>, codes: Collection<String>): Set<String> {
+        val words = commands.flatMapTo(HashSet()) { it.lowercase().split(NOT_NAME) }
+        codes.forEach { code -> TEXT.findAll(code).forEach { words += it.value } }
+        return shaders.filterTo(LinkedHashSet()) { it in words }
+    }
+
+    /** [named] on this phone: the aliases, the commands of gestures, header taps and shortcuts, and every plugin. Not on the main thread. */
+    fun named(context: Context, shaders: Collection<String>): Set<String> {
+        val config = Config.get(context)
+        val settings = listOf(Keys.GESTURE_DOUBLE_TAP, Keys.GESTURE_PROMPT_DOUBLE_TAP, Keys.GESTURE_SWIPE_DOWN, Keys.GESTURE_SWIPE_UP) + Keys.HEADER_TAPS.values
+        return named(
+            shaders,
+            AppPrefs.get(context).aliases().values + settings.map { config[it] } + Shortcuts.read(context).map { it.command },
+            ScriptRepository.get(context).all().map { it.code },
+        )
+    }
+
+    private val NOT_NAME = Regex("[^a-z0-9_-]+")
+
+    /** A shader's name between quotes, or in Lua's long brackets. The quotes aren't taken, as the next text may begin with one. */
+    private val TEXT = Regex("""(?<=["'`]|\[\[)[a-z0-9][a-z0-9_-]{0,39}(?=["'`]|\]\])""")
 
     /**
      * The shaders that something names and that aren't installed, by name: what the settings, the pages and the cards name

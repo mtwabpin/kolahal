@@ -932,7 +932,7 @@ The facts are in =shader/=, part of the Model and plain Kotlin where it can be:
   =ShaderUpdates= is the part for shaders of the daily check of =PluginUpdates=. A new version of a shader whose picture is kept
   still waits in a file beside it until that picture is drawn again.
 - =ShaderUses= (=widgets/=): what uses which shader (home, the live wallpaper, widgets pages, cards, words), for Uninstall all,
-  and the ones in use that aren't installed.
+  and the ones in use that aren't installed. Uninstall all also leaves those that a plugin's code or a command names (=named=).
 
 Where it is drawn: [[src:ui/tty/TtyShader.kt::internal fun rememberTtyShader][rememberTtyShader]] in =ui/tty/TtyShader.kt= puts the shader on a surface's
 layer as a =RenderEffect=, so neither the GUI nor the grid knows about it. It hands the shader only

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-23 Wed 21:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -378,9 +378,12 @@ class ShaderActions(
         }
     }
 
-    /** What Uninstall all takes away: every shader from a list that nobody edited, but those in use ([ShaderUses.now]). */
+    /**
+     * What Uninstall all takes away: every shader from a list that nobody edited, but those in use ([ShaderUses.now]) and
+     * those that a plugin, an alias or another command names ([ShaderUses.named]).
+     */
     suspend fun uninstallable(): List<String> = withContext(Dispatchers.IO) {
-        val used = ShaderUses.now(context).keys
+        val used = ShaderUses.now(context).keys + ShaderUses.named(context, Shaders.names)
         Shaders.names.filter { it !in used && unedited(it) }
     }
 
