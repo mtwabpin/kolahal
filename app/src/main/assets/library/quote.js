@@ -5,12 +5,13 @@
 // @title Quote of the day
 // @icon quote
 // @author Kolahal
-// @version 1.2
+// @version 1.3
 // @requires 0.5.38
 // @widget text 2x2
 // @page show
 // @at 08:00
 // @notify
+// @uses internet
 // @connects zenquotes.io
 // @service ZenQuotes
 // @terms https://docs.zenquotes.io/terms-and-conditions/

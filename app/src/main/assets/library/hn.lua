@@ -3,7 +3,7 @@
 -- @title Hacker News
 -- @icon news
 -- @author Kolahal
--- @version 1.7
+-- @version 1.8
 -- @requires 0.5.38
 -- @widget list 4x2
 -- @page front
@@ -11,6 +11,7 @@
 -- @notify
 -- @option points 50 Only stories with at least this many points; 0: every story
 -- @option lines 10 Maximum stories logged per run
+-- @uses internet
 -- @connects hnrss.org
 -- @service Hacker News (through hnrss.org)
 -- @content people

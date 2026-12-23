@@ -5,12 +5,13 @@
 // @title Forecast
 // @icon partly_cloudy_day
 // @author Kolahal
-// @version 1.9
+// @version 1.10
 // @requires 0.5.38
 // @widget list 2x2
 // @page week
 // @at 07:00
 // @option city "" Default city; empty: London
+// @uses internet
 // @connects geocoding-api.open-meteo.com api.open-meteo.com
 // @service Open-Meteo
 // @terms https://open-meteo.com/en/terms

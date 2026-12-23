@@ -1,11 +1,12 @@
 // @title Template: command (JavaScript)
 // @desc A starting point for a command you type, in JavaScript: reads its words, logs lines that do something when tapped
 // @author Kolahal
-// @version 1.2
+// @version 1.3
 // @command
 // @usage [name]
 // @tags template, javascript
 // @requires 0.4.1
+// @uses internet
 // @connects mtwabpin.github.io
 //
 // The JavaScript version of template-command. Try `template-command-js`, then `template-command-js Ada`.

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 18:56]
+// LAST_UPDATED: [2026-12-23 Wed 19:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -11,6 +11,7 @@ object ScriptTemplates {
         ScriptLang.LUA -> """
             -- @command
             -- @desc Current weather: $name [city]
+            -- @uses internet
             -- @connects wttr.in
             -- The @connects line lists the sites this reaches: Kolahal stops a request to any other.
             -- Run as '$name london'. Arguments: args (table), argline (string). The return value is printed.
@@ -23,6 +24,7 @@ object ScriptTemplates {
         ScriptLang.JS -> """
             // @command
             // @desc Current weather: $name [city]
+            // @uses internet
             // @connects wttr.in
             // The @connects line lists the sites this reaches: Kolahal stops a request to any other.
             // Run as '$name london'. Arguments: args (array), argline (string). The return value is printed.
@@ -38,6 +40,7 @@ object ScriptTemplates {
             -- $name.lua — runs on its timer in the plugin process.
             -- API: log(title, body, ctx)  notify(title, body, ctx)  http.get(url)  rss.fresh(url)
             --      rss.fetch(url)  store.get(k)  store.set(k, v)  json.encode(v)  json.decode(s)
+            -- @uses internet
             -- @connects hnrss.org
             -- The @connects line lists the sites this reaches: Kolahal stops a request to any other.
             local feed = rss.fresh("https://hnrss.org/frontpage")
@@ -54,6 +57,7 @@ object ScriptTemplates {
             // $name.js — runs on its timer in the plugin process. Top-level await works.
             // API: log(title, body, ctx)  notify(title, body, ctx)  await http.get(url)  await rss.fresh(url)
             //      await rss.fetch(url)  store.get(k)  store.set(k, v)  JSON.*
+            // @uses internet
             // @connects hnrss.org
             // The @connects line lists the sites this reaches: Kolahal stops a request to any other.
             const feed = await rss.fresh("https://hnrss.org/frontpage");

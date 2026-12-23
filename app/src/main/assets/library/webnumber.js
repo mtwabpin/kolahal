@@ -3,7 +3,7 @@
 // @title Web number
 // @desc One number from a JSON address, set by its url and path options: a widget, and a page of its last readings
 // @author Kolahal
-// @version 1.6
+// @version 1.7
 // @widget stat 2x1
 // @page history
 // @every 1h
@@ -12,6 +12,7 @@
 // @option url "" The address of a JSON document (https://…)
 // @option path "" Where the number is in it, such as data.price or items.0.count
 // @option label "" What to call the number; empty: the last word of the path
+// @uses internet
 // @connects *
 //
 // Talks to: the address in its url option.

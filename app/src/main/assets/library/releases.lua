@@ -5,12 +5,13 @@
 -- @title GitHub releases
 -- @icon new_releases
 -- @author Kolahal
--- @version 1.8
+-- @version 1.9
 -- @requires 0.5.38
 -- @widget list 4x2
 -- @page list
 -- @every 3h
 -- @notify
+-- @uses internet
 -- @connects github.com avatars.githubusercontent.com
 -- @service GitHub
 -- @terms https://docs.github.com/en/site-policy/github-terms/github-terms-of-service

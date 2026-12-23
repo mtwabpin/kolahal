@@ -5,12 +5,13 @@
 // @title xkcd
 // @icon comic_bubble
 // @author Kolahal
-// @version 1.8
+// @version 1.9
 // @requires 0.5.38
 // @widget image 4x2
 // @page comic
 // @every 6h
 // @notify
+// @uses internet
 // @connects xkcd.com imgs.xkcd.com
 // @service xkcd
 // @content data

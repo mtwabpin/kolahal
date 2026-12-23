@@ -1,12 +1,13 @@
 // @title Template: timer (JavaScript)
 // @desc A starting point for a plugin on a timer, in JavaScript: checks something, remembers it, tells you when it changes
 // @author Kolahal
-// @version 1.1
+// @version 1.2
 // @every 6h
 // @notify
 // @tags template, javascript, github
 // @requires 0.4.7
 // @option repo mtwabpin/kolahal The GitHub project to watch, as owner/name
+// @uses internet
 // @connects api.github.com
 // @service GitHub
 // @terms https://docs.github.com/en/site-policy/github-terms/github-terms-of-service

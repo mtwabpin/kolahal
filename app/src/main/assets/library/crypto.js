@@ -6,13 +6,14 @@
 // @title Crypto prices
 // @icon currency_bitcoin
 // @author Kolahal
-// @version 1.9
+// @version 1.10
 // @requires 0.5.38
 // @widget list 2x2
 // @page coins
 // @every 30m
 // @option coins "bitcoin ethereum" Default CoinGecko ids
 // @option currency usd Price currency, unless set with --vs
+// @uses internet
 // @connects api.coingecko.com
 // @service CoinGecko
 // @terms https://www.coingecko.com/en/terms

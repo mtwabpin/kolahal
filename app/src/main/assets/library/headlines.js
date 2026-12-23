@@ -2,13 +2,14 @@
 // @title Feed headlines
 // @desc The newest items of one feed, set by its url option: a widget, and a page of all its items with pictures
 // @author Kolahal
-// @version 1.10
+// @version 1.11
 // @widget list 4x2
 // @page items
 // @every 1h
 // @tags news, feed, rss, atom
 // @requires 0.5.38
 // @option url https://hnrss.org/frontpage The feed's address (RSS or Atom)
+// @uses internet
 // @connects *
 //
 // Talks to: the feed in its url option.

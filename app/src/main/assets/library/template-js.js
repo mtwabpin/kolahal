@@ -1,11 +1,12 @@
 // @title Template: JavaScript
 // @desc A starting point in JavaScript: a command that fetches JSON and logs a line you can tap
 // @author Kolahal
-// @version 1.5
+// @version 1.6
 // @command
 // @usage [topic]
 // @tags template, javascript
 // @requires 0.4.1
+// @uses internet
 // @connects en.wikipedia.org
 // @service Wikipedia
 // @terms https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use

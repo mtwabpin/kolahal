@@ -3,13 +3,14 @@
 -- @title Lobsters
 -- @icon news
 -- @author Kolahal
--- @version 1.6
+-- @version 1.7
 -- @requires 0.5.38
 -- @every 1h
 -- @page front
 -- @notify
 -- @option score 5 Only stories with at least this score; 0: every story
 -- @option lines 10 Maximum stories logged per run
+-- @uses internet
 -- @connects lobste.rs
 -- @service Lobsters
 -- @terms https://lobste.rs/privacy

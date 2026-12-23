@@ -2,10 +2,11 @@
 // @icon terminal
 // @desc Every kind of line a plugin can log, each with the code that makes it, in JavaScript: copy what you need
 // @author Kolahal
-// @version 1.3
+// @version 1.4
 // @command
 // @tags template, javascript
 // @requires 0.5.0
+// @uses internet
 // @connects imgs.xkcd.com
 // @service xkcd
 // @content data

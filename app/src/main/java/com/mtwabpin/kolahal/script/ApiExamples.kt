@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 14:55]
+// LAST_UPDATED: [2026-12-23 Wed 19:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -25,6 +25,7 @@ object ApiExamples {
         add(
             "log",
             lua = """
+            -- @uses internet
             log(
               "Tokyo",
               "Today: clear, 24–31°C\nTomorrow: rain",
@@ -32,6 +33,7 @@ object ApiExamples {
             )
             """,
             js = """
+            // @uses internet
             log(
               "Tokyo",
               "Today: clear, 24–31°C\nTomorrow: rain",
@@ -154,6 +156,7 @@ object ApiExamples {
         add(
             "notify",
             lua = """
+            -- @uses internet
             -- @notify
             local posted = notify(
               "Bins",
@@ -168,6 +171,7 @@ object ApiExamples {
             end
             """,
             js = """
+            // @uses internet
             // @notify
             const posted = notify(
               "Bins",
@@ -562,6 +566,7 @@ object ApiExamples {
         add(
             "http.get",
             lua = """
+            -- @uses internet
             local ok, r = pcall(http.get,
               "https://api.github.com/repos/neovim/neovim")
             if not ok then
@@ -575,6 +580,7 @@ object ApiExamples {
             log("neovim", repo.stargazers_count .. " stars")
             """,
             js = """
+            // @uses internet
             try {
               const r = await http.get(
                 "https://api.github.com/repos/neovim/neovim",
@@ -590,6 +596,7 @@ object ApiExamples {
         add(
             "http.cached",
             lua = """
+            -- @uses internet
             -- One request every 6 hours at most.
             local r = http.cached(
               "https://open.er-api.com/v6/latest/USD",
@@ -600,6 +607,7 @@ object ApiExamples {
             log("1 USD", rates.JPY .. " JPY")
             """,
             js = """
+            // @uses internet
             // One request every 6 hours at most.
             const r = await http.cached(
               "https://open.er-api.com/v6/latest/USD",
@@ -613,6 +621,7 @@ object ApiExamples {
         add(
             "http.request",
             lua = """
+            -- @uses internet
             local r = http.request{
               url = "https://httpbin.org/post",
               method = "POST",
@@ -623,6 +632,7 @@ object ApiExamples {
             log("Sent", json.decode(r.body).json.text)
             """,
             js = """
+            // @uses internet
             const r = await http.request({
               url: "https://httpbin.org/post",
               method: "POST",
@@ -636,6 +646,7 @@ object ApiExamples {
         add(
             "rss.fetch",
             lua = """
+            -- @uses internet
             local ok, feed = pcall(rss.fetch,
               "https://lobste.rs/rss")
             if not ok then
@@ -647,6 +658,7 @@ object ApiExamples {
             end
             """,
             js = """
+            // @uses internet
             try {
               const feed = await rss.fetch(
                 "https://lobste.rs/rss",
@@ -662,6 +674,7 @@ object ApiExamples {
         add(
             "rss.fresh",
             lua = """
+            -- @uses internet
             -- @every 1h
             -- @notify
             local feed = rss.fresh("https://lobste.rs/rss")
@@ -673,6 +686,7 @@ object ApiExamples {
             end
             """,
             js = """
+            // @uses internet
             // @every 1h
             // @notify
             const feed = await rss.fresh("https://lobste.rs/rss");
@@ -687,6 +701,7 @@ object ApiExamples {
         add(
             "rss.parse",
             lua = """
+            -- @uses internet
             -- The feed, loaded once an hour at most.
             local r = http.cached(
               "https://lobste.rs/rss", 3600)
@@ -695,6 +710,7 @@ object ApiExamples {
             log(feed.title, #feed.items .. " stories")
             """,
             js = """
+            // @uses internet
             // The feed, loaded once an hour at most.
             const r = await http.cached(
               "https://lobste.rs/rss", 3600);
@@ -706,6 +722,7 @@ object ApiExamples {
         add(
             "http.base64",
             lua = """
+            -- @uses internet
             -- @connects httpbin.org
             local zip = files.zip(true, {
               { name = "hello.txt", text = "Hello" },
@@ -719,6 +736,7 @@ object ApiExamples {
             log(r.ok and "Sent" or "HTTP " .. r.status)
             """,
             js = """
+            // @uses internet
             // @connects httpbin.org
             const zip = files.zip(true, [
               { name: "hello.txt", text: "Hello" },
@@ -835,6 +853,7 @@ object ApiExamples {
         add(
             "secrets.get",
             lua = """
+            -- @uses internet
             -- @secret API_KEY api.example.com Your key
             local key = secrets.get("API_KEY")
             if not key then
@@ -847,6 +866,7 @@ object ApiExamples {
             log(r.ok and "Signed in" or "HTTP " .. r.status)
             """,
             js = """
+            // @uses internet
             // @secret API_KEY api.example.com Your key
             const key = secrets.get("API_KEY");
             if (!key) {
@@ -1224,13 +1244,13 @@ object ApiExamples {
         add(
             "feeds.unread",
             lua = """
-            -- @uses feeds
+            -- @uses internet, feeds
             for _, item in ipairs(feeds.unread(5)) do
               log(item.title, item.feed, { url = item.link })
             end
             """,
             js = """
-            // @uses feeds
+            // @uses internet, feeds
             for (const item of feeds.unread(5)) {
               log(item.title, item.feed, { url: item.link });
             }
@@ -1415,7 +1435,7 @@ object ApiExamples {
         add(
             "backup.text",
             lua = """
-            -- @uses backup
+            -- @uses internet, backup
             -- @secret DAV_PASSWORD dav.example.com Password
             local r = http.request{
               url = "https://dav.example.com/backup.json",
@@ -1429,7 +1449,7 @@ object ApiExamples {
             log("Backup uploaded")
             """,
             js = """
-            // @uses backup
+            // @uses internet, backup
             // @secret DAV_PASSWORD dav.example.com Password
             const r = await http.request({
               url: "https://dav.example.com/backup.json",
@@ -1446,7 +1466,7 @@ object ApiExamples {
         add(
             "backup.zip",
             lua = """
-            -- @uses backup
+            -- @uses internet, backup
             -- @secret DAV_PASSWORD dav.example.com Password
             local r = http.request{
               url = "https://dav.example.com/backup.zip",
@@ -1460,7 +1480,7 @@ object ApiExamples {
             log("Backup uploaded")
             """,
             js = """
-            // @uses backup
+            // @uses internet, backup
             // @secret DAV_PASSWORD dav.example.com Password
             const r = await http.request({
               url: "https://dav.example.com/backup.zip",
@@ -1660,7 +1680,7 @@ object ApiExamples {
             lua = """
             -- @command
             -- @connects picsum.photos *.picsum.photos
-            -- @uses wallpaper
+            -- @uses internet, wallpaper
             local r = http.request{
               url = "https://picsum.photos/1080/2400",
               save = true, -- for this run only
@@ -1672,7 +1692,7 @@ object ApiExamples {
             js = """
             // @command
             // @connects picsum.photos *.picsum.photos
-            // @uses wallpaper
+            // @uses internet, wallpaper
             const r = await http.request({
               url: "https://picsum.photos/1080/2400",
               save: true, // for this run only
@@ -1685,6 +1705,7 @@ object ApiExamples {
         add(
             "web.open",
             lua = """
+            -- @uses internet
             -- @command
             -- @option page https://example.com Page to open
             if not web.open(options.page) then
@@ -1692,6 +1713,7 @@ object ApiExamples {
             end
             """,
             js = """
+            // @uses internet
             // @command
             // @option page https://example.com Page to open
             if (!web.open(options.page)) {

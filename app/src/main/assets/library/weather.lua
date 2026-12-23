@@ -6,13 +6,14 @@
 -- @title Weather
 -- @icon cloud
 -- @author Kolahal
--- @version 1.12
+-- @version 1.13
 -- @requires 0.5.38
 -- @widget stat 2x1
 -- @page today
 -- @gives rain, snow
 -- @every 1h
 -- @option city "" Default city; empty: your IP address's location
+-- @uses internet
 -- @connects wttr.in
 -- @service wttr.in
 -- @content data

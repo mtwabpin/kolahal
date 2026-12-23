@@ -1,11 +1,12 @@
 -- @title Template: API key
 -- @desc A starting point for a plugin that needs an API key: you set the key on the phone, never in the code
 -- @author Kolahal
--- @version 1.5
+-- @version 1.6
 -- @every 6h
 -- @secret GITHUB_TOKEN api.github.com A GitHub token: github.com → Settings → Developer settings → Fine-grained tokens (no permissions needed)
 -- @tags template, github
 -- @requires 0.4.1
+-- @uses internet
 -- @connects api.github.com
 -- @service GitHub
 -- @terms https://docs.github.com/en/site-policy/github-terms/github-terms-of-service

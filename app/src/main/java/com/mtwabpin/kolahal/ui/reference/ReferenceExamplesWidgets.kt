@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 11:23]
+// LAST_UPDATED: [2026-12-23 Wed 19:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reference
 
@@ -79,6 +79,7 @@ internal object ReferenceExamplesWidgets {
         Widget(
             "list", WidgetKind.LIST, WidgetSize.S4X2, "List",
             lua = """
+            -- @uses internet
             widget.show{
               kind = "list",
               title = "Reading list",
@@ -120,6 +121,7 @@ internal object ReferenceExamplesWidgets {
             }
             """,
             js = """
+            // @uses internet
             widget.show({
               kind: "list",
               title: "Reading list",
@@ -284,6 +286,7 @@ internal object ReferenceExamplesWidgets {
         Widget(
             "buttons", WidgetKind.BUTTONS, WidgetSize.S4X1, "Buttons",
             lua = """
+            -- @uses internet
             -- A work timer: Start keeps the time, and
             -- Stop logs how long it ran.
             local started = tonumber(store.get("started"))
@@ -324,6 +327,7 @@ internal object ReferenceExamplesWidgets {
             }
             """,
             js = """
+            // @uses internet
             // A work timer: Start keeps the time, and
             // Stop logs how long it ran.
             const now = Math.floor(Date.now() / 1000);
@@ -513,6 +517,7 @@ internal object ReferenceExamplesWidgets {
         Widget(
             "agenda", WidgetKind.AGENDA, WidgetSize.S4X2, "Agenda",
             lua = """
+            -- @uses internet
             local t = os.date("*t")
 
             -- A time on the day `day` days from today.
@@ -563,6 +568,7 @@ internal object ReferenceExamplesWidgets {
             }
             """,
             js = """
+            // @uses internet
             const t = new Date();
 
             // A time on the day `day` days from today.
@@ -636,6 +642,7 @@ internal object ReferenceExamplesWidgets {
         Widget(
             "image", WidgetKind.IMAGE, WidgetSize.S4X2, "Picture of the day",
             lua = """
+            -- @uses internet
             -- The address answers with the picture of
             -- the day: its url, title, description and
             -- page.
@@ -660,6 +667,7 @@ internal object ReferenceExamplesWidgets {
             }
             """,
             js = """
+            // @uses internet
             // The address answers with the picture of
             // the day: its url, title, description and
             // page.
@@ -801,6 +809,7 @@ internal object ReferenceExamplesWidgets {
         Widget(
             "tiles", WidgetKind.TILES, WidgetSize.S4X2, "Tiles",
             lua = """
+            -- @uses internet
             widget.show{
               kind = "tiles",
               title = "Home",
@@ -841,6 +850,7 @@ internal object ReferenceExamplesWidgets {
             }
             """,
             js = """
+            // @uses internet
             widget.show({
               kind: "tiles",
               title: "Home",
@@ -1427,6 +1437,7 @@ internal object ReferenceExamplesWidgets {
         Widget(
             "deck", WidgetKind.DECK, WidgetSize.S4X1, "Deck",
             lua = """
+            -- @uses internet
             -- The second card's button runs this plugin
             -- with "done".
             if args[1] == "done" then
@@ -1472,6 +1483,7 @@ internal object ReferenceExamplesWidgets {
             }
             """,
             js = """
+            // @uses internet
             // The second card's button runs this plugin
             // with "done".
             if (args[0] === "done") {

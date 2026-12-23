@@ -1,12 +1,13 @@
 -- @title Template: timer
 -- @desc A starting point for a plugin on a timer: checks something, remembers it, tells you when it changes
 -- @author Kolahal
--- @version 1.5
+-- @version 1.6
 -- @every 6h
 -- @notify
 -- @tags template, github
 -- @requires 0.4.7
 -- @option repo mtwabpin/kolahal The GitHub project to watch, as owner/name
+-- @uses internet
 -- @connects api.github.com
 -- @service GitHub
 -- @terms https://docs.github.com/en/site-policy/github-terms/github-terms-of-service

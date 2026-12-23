@@ -5,13 +5,14 @@
 // @title Currency converter
 // @icon currency_exchange
 // @author Kolahal
-// @version 1.3
+// @version 1.4
 // @requires 0.5.38
 // @widget list 2x2
 // @page rates
 // @every 6h
 // @option from USD Default currency to convert from
 // @option to "EUR GBP INR JPY" Default currencies to convert to
+// @uses internet
 // @connects open.er-api.com
 // @service ExchangeRate-API
 // @terms https://www.exchangerate-api.com/terms

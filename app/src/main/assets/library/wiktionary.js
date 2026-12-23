@@ -2,12 +2,13 @@
 // @icon dictionary
 // @desc A word's meanings from Wiktionary, in any language: wiktionary <word>
 // @author Kolahal
-// @version 1.1
+// @version 1.2
 // @command
 // @usage <word>
 // @tags dictionary, words, languages
 // @option lang English The language to show, as Wiktionary names it (English, German, Hindi…), or all
 // @requires 0.4.7
+// @uses internet
 // @connects en.wiktionary.org
 // @service Wiktionary
 // @terms https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use

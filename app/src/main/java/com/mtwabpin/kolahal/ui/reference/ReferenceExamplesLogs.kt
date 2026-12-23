@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 13:47]
+// LAST_UPDATED: [2026-12-23 Wed 19:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reference
 
@@ -27,6 +27,7 @@ internal object ReferenceExamplesLogs {
         Log(
             "log", "log(title, body?, ctx?)",
             lua = """
+            -- @uses internet
             log(
               "neovim/neovim",
               "Nvim 0.11.4",
@@ -77,6 +78,7 @@ internal object ReferenceExamplesLogs {
             )
             """,
             js = """
+            // @uses internet
             log(
               "neovim/neovim",
               "Nvim 0.11.4",
@@ -154,6 +156,7 @@ internal object ReferenceExamplesLogs {
         Log(
             "md", "md.log(title, body?, ctx?)",
             lua = """
+            -- @uses internet
             local item = {
               title = "Show HN: Kolahal, a launcher",
               link = "https://example.com/hn",
@@ -171,6 +174,7 @@ internal object ReferenceExamplesLogs {
             )
             """,
             js = """
+            // @uses internet
             const item = {
               title: "Show HN: Kolahal, a launcher",
               link: "https://example.com/hn",
@@ -201,6 +205,7 @@ internal object ReferenceExamplesLogs {
         Log(
             "styles", "fmt: styles and colors",
             lua = """
+            -- @uses internet
             local item = {
               score = 128,
               title = "$STORY_1",
@@ -231,6 +236,7 @@ internal object ReferenceExamplesLogs {
             )
             """,
             js = """
+            // @uses internet
             const item = {
               score: 128,
               title: "$STORY_1",
@@ -328,6 +334,7 @@ internal object ReferenceExamplesLogs {
         Log(
             "links", "fmt.link(text, url)",
             lua = """
+            -- @uses internet
             local item = {
               title = "$STORY_1",
               comments = "https://example.com/c",
@@ -348,6 +355,7 @@ internal object ReferenceExamplesLogs {
             )
             """,
             js = """
+            // @uses internet
             const item = {
               title: "$STORY_1",
               comments: "https://example.com/c",
@@ -733,6 +741,7 @@ internal object ReferenceExamplesLogs {
         Log(
             "fmt.link", "fmt.link",
             lua = """
+            -- @uses internet
             log(
               "Read "
                 .. fmt.link(
@@ -742,6 +751,7 @@ internal object ReferenceExamplesLogs {
             )
             """,
             js = """
+            // @uses internet
             log(
               "Read "
                 + fmt.link(

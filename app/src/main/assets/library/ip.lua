@@ -5,10 +5,11 @@
 -- @title Public IP
 -- @icon globe
 -- @author Kolahal
--- @version 1.2
+-- @version 1.3
 -- @requires 0.5.0
 -- @every 30m
 -- @notify
+-- @uses internet
 -- @connects api.ipify.org
 -- @service ipify
 -- @content data

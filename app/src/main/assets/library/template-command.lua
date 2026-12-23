@@ -1,11 +1,12 @@
 -- @title Template: command
 -- @desc A starting point for a command you type: reads its words, logs lines that do something when tapped
 -- @author Kolahal
--- @version 1.5
+-- @version 1.6
 -- @command
 -- @usage [name]
 -- @tags template
 -- @requires 0.4.1
+-- @uses internet
 -- @connects mtwabpin.github.io
 --
 -- A starting point for a command of your own. Try `template-command`, then `template-command Ada`.

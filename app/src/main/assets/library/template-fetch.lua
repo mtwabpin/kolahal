@@ -1,11 +1,12 @@
 -- @title Template: fetch
 -- @desc A starting point for a command that fetches JSON from the web and logs a line you can tap
 -- @author Kolahal
--- @version 1.2
+-- @version 1.3
 -- @command
 -- @usage [topic]
 -- @tags template
 -- @requires 0.4.1
+-- @uses internet
 -- @connects en.wikipedia.org
 -- @service Wikipedia
 -- @terms https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use

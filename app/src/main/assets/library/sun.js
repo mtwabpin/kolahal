@@ -5,11 +5,12 @@
 // @title Sunrise and sunset
 // @icon sun
 // @author Kolahal
-// @version 1.9
+// @version 1.10
 // @requires 0.5.38
 // @widget sky 2x2
 // @page today
 // @at 05:00
+// @uses internet
 // @connects geocoding-api.open-meteo.com api.open-meteo.com
 // @service Open-Meteo
 // @terms https://open-meteo.com/en/terms

@@ -1,11 +1,12 @@
 // @title Template: widget (JavaScript)
 // @desc A starting point for a widget, in JavaScript: a number from the web, large, on a card on the widgets page
 // @author Kolahal
-// @version 1.3
+// @version 1.4
 // @widget stat 2x1
 // @tags template, widget, javascript, github
 // @requires 0.5.9
 // @option repo mtwabpin/kolahal The GitHub project to show, as owner/name
+// @uses internet
 // @connects api.github.com
 // @service GitHub
 // @terms https://docs.github.com/en/site-policy/github-terms/github-terms-of-service

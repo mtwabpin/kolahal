@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 11:23]
+// LAST_UPDATED: [2026-12-23 Wed 19:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reference
 
@@ -915,6 +915,7 @@ internal object ReferenceExamplesVariants {
         Widget(
             "list-pictures", WidgetKind.LIST, WidgetSize.S4X2, "List",
             lua = """
+            -- @uses internet
             widget.show{
               kind = "list",
               title = "Calls",
@@ -942,6 +943,7 @@ internal object ReferenceExamplesVariants {
             }
             """,
             js = """
+            // @uses internet
             widget.show({
               kind: "list",
               title: "Calls",
@@ -2683,6 +2685,7 @@ internal object ReferenceExamplesVariants {
         Widget(
             "agenda-week", WidgetKind.AGENDA, WidgetSize.S4X2, "Agenda",
             lua = """
+            -- @uses internet
             local t = os.date("*t")
 
             -- A time on the day `day` days from
@@ -2745,6 +2748,7 @@ internal object ReferenceExamplesVariants {
             }
             """,
             js = """
+            // @uses internet
             const t = new Date();
 
             // A time on the day `day` days from
@@ -2879,6 +2883,7 @@ internal object ReferenceExamplesVariants {
         Widget(
             "image-whole", WidgetKind.IMAGE, WidgetSize.S4X2, "xkcd",
             lua = """
+            -- @uses internet
             -- The latest xkcd comic. "fit" shows all of
             -- it, where a card without it crops.
             local res = http.cached(
@@ -2903,6 +2908,7 @@ internal object ReferenceExamplesVariants {
             }
             """,
             js = """
+            // @uses internet
             // The latest xkcd comic. "fit" shows all of
             // it, where a card without it crops.
             const res = await http.cached(
@@ -3734,6 +3740,7 @@ internal object ReferenceExamplesVariants {
         Widget(
             "terminal-failed", WidgetKind.TERMINAL, WidgetSize.S4X2, "Terminal",
             lua = """
+            -- @uses internet
             -- Without running there is no cursor: the
             -- program has ended.
             widget.show{
@@ -3754,6 +3761,7 @@ internal object ReferenceExamplesVariants {
             }
             """,
             js = """
+            // @uses internet
             // Without running there is no cursor: the
             // program has ended.
             widget.show({
