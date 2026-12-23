@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:33]
+// LAST_UPDATED: [2026-12-24 Thu 11:34]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -373,6 +373,8 @@ class ProductivityCommands(context: Context, private val ui: TerminalUi) : Comma
                 return info("Canceled reminder: ${r.text}")
             }
         }
+        // `remind me to call mom at 6pm`, as people say it.
+        w = ReminderPhrase.withoutMe(w)
         val zone = ZoneId.systemDefault()
         val nowMs = System.currentTimeMillis()
         val now = LocalDateTime.ofInstant(Instant.ofEpochMilli(nowMs), zone)

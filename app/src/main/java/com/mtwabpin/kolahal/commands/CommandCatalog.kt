@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:33]
+// LAST_UPDATED: [2026-12-24 Thu 11:34]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -979,7 +979,7 @@ object CommandCatalog {
         CommandSpec(
             "remind",
             "remind <when> <text>",
-            "Notify later · 10m · 18:30 · tomorrow 9:00 · fri 8am · dec 3 10:00 · every mon 19:00 · rm <n> · past: the ones that went off · past clear",
+            "Notify later · 10m · in 2 weeks · 18:30 · tonight · tomorrow 9:00 · fri 8am · next fri · dec 3 10:00 · every mon 19:00 · rm <n> · past: the ones that went off · past clear",
             short = "Remind you later",
             args = "<when> <text> · rm <n> · past · past clear · past rm <n>",
             sensitive = true

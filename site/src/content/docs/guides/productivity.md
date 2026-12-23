@@ -30,8 +30,8 @@ todo clear                # delete all finished items
   **Delete**, under **Todo**.
 - `<n>` is the number that `todo` shows, in the list's order: pinned todos first. After you type
   `todo done `, the suggestion strip lists the open items. So you rarely need to remember numbers.
-- A due date is a day, with a time if you like: `today`, `tomorrow`, `fri`, `19 dec`, `2027-01-05`,
-  `fri 18:30`, `tomorrow at 9`. A weekday is the next one, today included. A date without a year is
+- A due date is a day, with a time if you like: `today`, `tomorrow`, `fri`, `next week`, `19 dec`, `2027-01-05`,
+  `in 2 weeks`, `fri 18:30`, `tomorrow at 9`. A weekday is the next one, today included. A date without a year is
   the next one to come. `due` counts only at the end of the text: `todo pay the dues` is just a todo.
 - An item with a date shows it after its text: `[ ] pay rent · Tomorrow`.
 - If your todo starts with a subcommand word (`all`, `done`, `clear`, `due`, `pin`, …), use `todo add …`.
@@ -203,12 +203,13 @@ its own notes.
 
 ```sh
 remind 10m tea            # in ten minutes
-remind in 20 min call mom # also: in 2 hours, in 3 days
+remind in 20 min call mom # also: in 2 hours, in half an hour, in 2 weeks
 remind call mom in 20 min # the time may also come last (below)
 remind 1h30m stretch
 remind 18:30 gym          # today, or tomorrow if 18:30 has passed
-remind 6pm call home
+remind 6pm call home      # or 6 pm, noon, tonight
 remind tomorrow 9:00 call the bank
+remind tomorrow evening water the plants
 remind fri 8am standup notes  # today, if it's Friday and 8am is still ahead
 remind dec 3 10:30 dentist    # or 3 dec, december 3rd, 2027-12-03; 9:00 without a time
 remind on dec 3 2027 at 10 renew passport
@@ -217,13 +218,20 @@ remind rm 1               # cancel
 remind past               # the ones that went off, the last one first
 ```
 
-A time can also come after the text, when it starts with in, at, on or every (`call mom in 20 min`, `gym on fri`,
-`bins every mon 19:00`), is today, tomorrow or tonight, or holds a clock time (`gym fri 8am`). A day's name alone at
-the end stays part of the text, so `dry clothes in the sun` is no reminder for Sunday.
+A time can also come after the text, when it starts with in, at, on, every, this, next or the (`call mom in 20 min`,
+`gym on fri`, `bins every mon 19:00`, `dentist next week`), is today, tomorrow or tonight, or holds a clock time
+(`gym fri 8am`) or a part of the day (`party fri evening`). A day's name alone at the end stays part of the text, so
+`dry clothes in the sun` is no reminder for Sunday.
 
 How Kolahal reads dates and times:
 
-- After `in`, a number and its unit can be two words: `in 20 min`, `in 2 hours`, `in 3 days`.
+- After `in`, a number and its unit can be two words: `in 20 min`, `in 1 hour 30 min`, `in 3 days`, `in 2 months`.
+- `morning` is 9:00, `afternoon` 15:00, `evening` 18:00 and `tonight` 20:00: `tomorrow morning`, `in the evening`. With a
+  time, the part of the day says which half you mean: `fri evening at 7`, `tonight 9`.
+- `fri` and `this fri` are the coming Friday, `next fri` is the one in next week. `next week` is its Monday, `next month`
+  its first day, `the 1st` the next one to come, and `this weekend` Saturday.
+- `14/3` is in the order your phone's language writes a date.
+- `remind me to call mom at 6pm` works too: `me` and `to` aren't part of the text.
 - The time comes first, or last, after the text: `remind gym fri 8am`, `remind bins every mon 19:00`.
   Only the last words that are a time and nothing else count, so `remind buy 2 tickets` has no time.
 - If a date has no year and has already passed this year, it means next year.
@@ -240,7 +248,8 @@ How Kolahal reads dates and times:
 remind every day 8:00 pills
 remind every weekday 9:30 standup     # Monday to Friday
 remind every weekend 10:00 long run
-remind every mon,thu 19:00 bins       # days with commas, no spaces
+remind every mon,thu 19:00 bins       # or mon and thu
+remind every morning vitamins         # every day at 9:00
 remind every month 1st rent           # the last day in shorter months for the 29th to 31st
 remind every year mar 14 Alice's birthday
 ```
