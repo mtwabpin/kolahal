@@ -1,4 +1,4 @@
-// Copied from mtwabpin/kolahal-scripts (1.15.0, f6e6c7b0b1c9), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
+// Copied from mtwabpin/kolahal-scripts (1.15.0, a884061528bf), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
 // The rules a Kolahal script (Lua or JavaScript) or shader (AGSL) is checked by, as plain functions of its
 // text: no file system, no compiler, no dependencies. It runs in Node and in a browser.
 //
@@ -213,6 +213,7 @@ const SINCE = {
   base64: '1.13.0', // http.base64
   requestFiles: '1.13.0', // http.request's save and file: an older Kolahal leaves them out
   pack: '1.15.0', // @shaders, @web, shader.redraw, shader.picture, and a card of kind shader or web
+  mono: '1.15.0', // fmt.mono
   requestAuth: '1.12.0', // http.request's auth: an older Kolahal sends the request without it
   widgetKinds: '1.12.0', // the widget kinds of KINDS_NEW, and a countdown's since
 };
@@ -1192,6 +1193,7 @@ function libraryIssues(name, code, lang) {
     ['files', 'zip', SINCE.zip],
     ['http', 'base64', SINCE.base64],
     ['shader', 'redraw|picture', SINCE.pack],
+    ['fmt', 'mono', SINCE.mono],
   ]) {
     const hit = new RegExp(`(?<![.\\w])${ns}\\s*\\.\\s*(${names})\\b`).exec(body);
     if (hit) needs(lineAt(body, hit.index), `It calls ${ns}.${hit[1]}`, version);

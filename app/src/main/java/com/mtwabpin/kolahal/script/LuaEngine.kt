@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 10:48]
+// LAST_UPDATED: [2026-12-23 Wed 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -411,6 +411,7 @@ class LuaEngine : ScriptEngine {
             "italic" to { l: Lua -> l.styled(StyledText.Style.ITALIC); 1 },
             "underline" to { l: Lua -> l.styled(StyledText.Style.UNDERLINE); 1 },
             "strike" to { l: Lua -> l.styled(StyledText.Style.STRIKE); 1 },
+            "mono" to { l: Lua -> l.styled(StyledText.Style.MONO); 1 },
             "code" to { l: Lua -> l.styled(StyledText.Style.CODE); 1 },
             "color" to { l: Lua ->
                 l.pushValue(

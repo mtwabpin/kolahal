@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 17:58]
+// LAST_UPDATED: [2026-12-23 Wed 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -191,7 +191,7 @@ private fun tableLines(spec: WidgetSpec.Table, room: Dp): List<Int> {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val fonts = LocalFontFamilyResolver.current
-    return remember(spec, room, type, density, fonts, Term.palette) {
+    return remember(spec, room, type, density, fonts, Term.palette, Term.code.fontFamily) {
         val columns = tableColumnCount(spec)
         val cell = type.bodyMedium.copy(fontFeatureSettings = "tnum")
         val head = type.bodySmall.copy(fontFeatureSettings = "tnum")

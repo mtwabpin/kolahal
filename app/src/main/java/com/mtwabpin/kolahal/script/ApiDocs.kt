@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 12:40]
+// LAST_UPDATED: [2026-12-23 Wed 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -321,7 +321,7 @@ object ApiDocs {
         ApiDoc(
             "fmt",
             "fmt",
-            "Styles for any log line: bold, italic, underline, strike, code, color, tag, link, list, table, bar, bars, ranges, stats, plain; and times in Kolahal's words: clock, day, ago, duration",
+            "Styles for any log line: bold, italic, underline, strike, mono, code, color, tag, link, list, table, bar, bars, ranges, stats, plain; and times in Kolahal's words: clock, day, ago, duration",
             kind = NS
         ),
         ApiDoc(
@@ -336,6 +336,11 @@ object ApiDocs {
             "Text shown underlined in the log"
         ),
         ApiDoc("fmt.strike", "fmt.strike(text) -> string", "Text shown struck through in the log"),
+        ApiDoc(
+            "fmt.mono",
+            "fmt.mono(text) -> string",
+            "Text in the terminal font, in the log and on cards; join it with fmt.bold and fmt.color. Needs Kolahal 1.15.0"
+        ),
         ApiDoc(
             "fmt.code",
             "fmt.code(text) -> string",

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 10:48]
+// LAST_UPDATED: [2026-12-23 Wed 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -363,6 +363,12 @@ class JsEngine : ScriptEngine {
             function("strike") { args ->
                 StyledText.wrap(
                     StyledText.Style.STRIKE,
+                    args.str(0) ?: "undefined"
+                )
+            }
+            function("mono") { args ->
+                StyledText.wrap(
+                    StyledText.Style.MONO,
                     args.str(0) ?: "undefined"
                 )
             }

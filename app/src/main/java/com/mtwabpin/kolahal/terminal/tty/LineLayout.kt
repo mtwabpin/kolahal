@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 21:34]
+// LAST_UPDATED: [2026-12-23 Wed 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.tty
 
@@ -408,6 +408,7 @@ internal fun seg(text: String, styles: Set<StyledText.Style>, ink: Ink?, base: C
         StyledText.Style.UNDERLINE -> flags = flags or CellStyle.UNDERLINE
         StyledText.Style.STRIKE -> flags = flags or CellStyle.STRIKE
         StyledText.Style.CODE -> bg = Ink.SURFACE
+        StyledText.Style.MONO -> Unit // all of it is in the terminal font
         StyledText.Style.TAG -> {
             flags = flags or CellStyle.INVERSE or CellStyle.BOLD
             shown = " $text "

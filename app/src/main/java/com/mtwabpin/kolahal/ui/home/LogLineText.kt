@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:51]
+// LAST_UPDATED: [2026-12-23 Wed 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -355,8 +355,8 @@ private fun styleOf(styles: Set<StyledText.Style>, strong: Color?): SpanStyle {
         fontWeight = if (bold) FontWeight.Bold else null,
         fontStyle = if (StyledText.Style.ITALIC in styles) FontStyle.Italic else null,
         textDecoration = if (decorations.isEmpty()) null else TextDecoration.combine(decorations),
-        // The terminal font is already monospace. This keeps code monospace when `font.sans` is on.
-        fontFamily = if (code) Term.code.fontFamily else null,
+        // The terminal font is already monospace. This keeps code and `fmt.mono` in it when `font.sans` is on.
+        fontFamily = if (code || StyledText.Style.MONO in styles) Term.code.fontFamily else null,
         background = if (code) Term.surface else Color.Unspecified,
     )
 }
@@ -426,7 +426,7 @@ internal fun styledText(text: String): AnnotatedString =
 
 /**
  * A widget's text, with the styles a card draws: weight (bold), slant (italic), lines (underline,
- * strike) and color. Plain text comes back as it is.
+ * strike), the terminal font (mono) and color. Plain text comes back as it is.
  * - It is never a link. A tap on a card's text is the card's own tap, and a card opens a link only
  *   through its `tap`. So this does not use the log's span code, which makes links that open.
  * - Anything else the log draws (a tag, a code chip, a table, a bar, a list) shows as its plain
@@ -470,11 +470,13 @@ private fun widgetStyle(styles: Set<StyledText.Style>, color: StyledText.ColorRo
         TextDecoration.Underline.takeIf { StyledText.Style.UNDERLINE in styles },
         TextDecoration.LineThrough.takeIf { StyledText.Style.STRIKE in styles },
     )
-    if (!bold && !italic && lines.isEmpty() && color == null) return null
+    val mono = StyledText.Style.MONO in styles
+    if (!bold && !italic && !mono && lines.isEmpty() && color == null) return null
     return SpanStyle(
         color = colorOf(color),
         fontWeight = if (bold) FontWeight.Bold else null,
         fontStyle = if (italic) FontStyle.Italic else null,
+        fontFamily = if (mono) Term.code.fontFamily else null,
         textDecoration = if (lines.isEmpty()) null else TextDecoration.combine(lines),
     )
 }

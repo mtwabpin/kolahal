@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 08:10]
+// LAST_UPDATED: [2026-12-23 Wed 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -338,6 +338,7 @@ class PluginPagesGalleryTest {
             "italic" -> StyledText.wrap(StyledText.Style.ITALIC, text(a.getOrNull(0)))
             "underline" -> StyledText.wrap(StyledText.Style.UNDERLINE, text(a.getOrNull(0)))
             "strike" -> StyledText.wrap(StyledText.Style.STRIKE, text(a.getOrNull(0)))
+            "mono" -> StyledText.wrap(StyledText.Style.MONO, text(a.getOrNull(0)))
             "code" -> StyledText.wrap(StyledText.Style.CODE, text(a.getOrNull(0)))
             "color" -> StyledText.color(Fmt.color("fmt.color", a.getOrNull(0)?.toString()), text(a.getOrNull(1)))
             "list" -> StyledText.list((a[0] as List<*>).map(::text), numbered = a.getOrNull(1) == true)

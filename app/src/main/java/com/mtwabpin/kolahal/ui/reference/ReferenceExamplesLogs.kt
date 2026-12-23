@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:04]
+// LAST_UPDATED: [2026-12-23 Wed 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reference
 
@@ -647,6 +647,12 @@ internal object ReferenceExamplesLogs {
                     ) + " 480"
                 )
             ),
+        ),
+        Log(
+            "fmt.mono", "fmt.mono",
+            lua = """log("Gate " .. fmt.bold(fmt.mono("B24")))""",
+            js = """log("Gate " + fmt.bold(fmt.mono("B24")));""",
+            lines = listOf(Line("Gate " + StyledText.wrap(StyledText.Style.BOLD, StyledText.wrap(StyledText.Style.MONO, "B24")))),
         ),
         Log(
             "fmt.code", "fmt.code",

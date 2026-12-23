@@ -1,7 +1,10 @@
-// LAST_UPDATED: [2026-12-23 Wed 13:37]
+// LAST_UPDATED: [2026-12-23 Wed 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
 import android.os.Build
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -10,6 +13,8 @@ import com.mtwabpin.kolahal.data.KvStore
 import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
+import com.mtwabpin.kolahal.data.StyledText
+import com.mtwabpin.kolahal.ui.wallpaper.PictureWords
 import com.mtwabpin.kolahal.ui.wallpaper.PluginPicture
 import com.mtwabpin.kolahal.widgets.ShaderPicture
 import kotlinx.coroutines.runBlocking
@@ -50,10 +55,42 @@ class ShaderPictureRunTest {
     /** The value's font is the app's own, and Android's fonts draw the letters it doesn't have. */
     @Test
     fun aValueInAnyScriptHasItsLetters() {
-        val paint = Paint().apply { typeface = PluginPicture.valueFont.get(context) }
+        val paint = Paint().apply { typeface = PluginPicture.fonts.get(context).bold }
         assertEquals("a fixed width", paint.measureText("i"), paint.measureText("W"))
         for (letter in listOf("Fe", "नमस्ते", "铁", "🙂")) for (at in letter.codePoints().toArray()) {
             assertTrue(letter, paint.hasGlyph(String(Character.toChars(at))))
+        }
+    }
+
+    /** On a flat ground 1080 px wide, each line's leftmost ink is on one edge: the symbol, the name, the caption and the lines. */
+    @Test
+    fun theLinesStartOnOneEdge() {
+        val ground = 0xFF000000.toInt()
+        val colors = listOf("fg", "dim", "accent", "warn").associateWith { 0xFFFFFFFF.toInt() } + ("bg" to ground)
+        val edge = PictureWords.side(1080, 3f)
+        for ((symbol, name) in listOf("Fe" to "Iron", "Cm" to "Curium", "W" to "Tungsten", "I" to "Iodine")) {
+            // As a plugin gives it, with a color; without one Android draws a line another way.
+            for (value in listOf(symbol, StyledText.color(StyledText.ColorRole.WARN, symbol))) {
+                val picture = Bitmap.createBitmap(1080, 2400, Bitmap.Config.ARGB_8888).apply { eraseColor(ground) }
+                val asked = ShaderPicture(
+                    "pond", value = value, label = name, caption = "Number 26, mass 55.845",
+                    lines = listOf("Transition metal", StyledText.wrap(StyledText.Style.MONO, "Shells 2, 8, 14, 2")),
+                )
+                PluginPicture.words(Canvas(picture), 1080, 2400, asked, colors, PluginPicture.fonts.get(context))
+                // The first pixel with ink in each row, and the rows as lines: a row without ink is between two.
+                val row = IntArray(1080)
+                val lines = ArrayList<Int>()
+                var open = false
+                for (y in 0 until 2400) {
+                    picture.getPixels(row, 0, 1080, 0, y, 1080, 1)
+                    val x = row.indexOfFirst { Color.red(it) >= 64 }
+                    if (x >= 0) if (open) lines[lines.lastIndex] = minOf(lines.last(), x) else lines += x
+                    open = x >= 0
+                }
+                assertEquals("$name: $lines", 5, lines.size)
+                assertTrue("$name: $lines", lines.max() - lines.min() <= 1)
+                assertTrue("$name: $lines, and the edge at $edge", lines.all { kotlin.math.abs(it - edge) <= 1.5f })
+            }
         }
     }
 

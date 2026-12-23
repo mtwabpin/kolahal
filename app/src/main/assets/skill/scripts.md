@@ -92,12 +92,12 @@ A run logs at most 500 lines and 256K characters.
 
 #### Styles
 
-Each returns styled text to join with other text. Roles: `accent`, `link`, `info`, `muted`, `text`, `good`, `warn`, `bad`; the theme picks the colors, so never give a color value.
+Each returns styled text. Roles: `accent`, `link`, `info`, `muted`, `text`, `good`, `warn`, `bad`; the theme picks the colors, so never give a color value.
 
 | Call | What it makes |
 | --- | --- |
 | `fmt.bold(text)`, `fmt.italic(text)`, `fmt.underline(text)`, `fmt.strike(text)` | bold, italic, underlined, struck through |
-| `fmt.code(text)` | a shaded chip in the terminal font |
+| `fmt.mono(text)`, `fmt.code(text)` | the terminal font (1.15.0); it on a shaded chip |
 | `fmt.color(role, text)` | text in a role's color |
 | `fmt.tag(role?, text)` | a short label on a shaded chip; accent without a role |
 | `fmt.link(text, url)` | text that opens a web link |

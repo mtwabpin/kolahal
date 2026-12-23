@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 11:23]
+// LAST_UPDATED: [2026-12-23 Wed 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -25,7 +25,7 @@ import java.time.LocalDate
  * - Plain, with a few exceptions. A text loses its styles (`fmt.bold`, `fmt.color`, …). Only the
  *   fields read with `styled = true` keep them: a text's text and caption, a list row's title,
  *   detail and trailing, a stat's label, an image's and a versus card's caption, a table's cells,
- *   a terminal's lines, and a shader's texts. They keep bold, italic, underline, strike and the color roles; a row's three keep its
+ *   a terminal's lines, and a shader's texts. They keep bold, italic, underline, strike, mono and the color roles; a row's three keep its
  *   tags too (`fmt.tag`), drawn as chips. A link, a code chip, a table, a bar and any other tag
  *   are for the log: there too they lose their marks and keep their words.
  *

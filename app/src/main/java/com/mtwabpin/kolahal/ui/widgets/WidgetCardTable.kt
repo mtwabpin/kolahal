@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 21:48]
+// LAST_UPDATED: [2026-12-23 Wed 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -288,7 +288,7 @@ private fun cardTableWidths(spec: WidgetSpec.Table): List<Float> {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val style = MaterialTheme.typography.bodyMedium
-    return remember(spec.rows, style, density, measurer, Term.palette) {
+    return remember(spec.rows, style, density, measurer, Term.palette, Term.code.fontFamily) {
         val bold = style.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold)
         List(tableColumnCount(spec)) { c ->
             val px = spec.rows.maxOf { row ->

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:22]
+// LAST_UPDATED: [2026-12-23 Wed 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -110,6 +110,14 @@ class ScriptFormattingTest {
             ),
             StyledText.lines(second.text).single().spans.map { it.styles },
         )
+    }
+
+    @Test
+    fun monoWorksInBothLanguages() {
+        val styles = setOf(StyledText.Style.BOLD, StyledText.Style.MONO)
+        lua("""log(fmt.bold(fmt.mono(fmt.color("good", "Fe"))))""")
+        js("""log(fmt.bold(fmt.mono(fmt.color("good", "Fe"))));""")
+        assertEquals(List(2) { styles }, lines().map { StyledText.lines(it.text).single().spans.single().styles })
     }
 
     @Test

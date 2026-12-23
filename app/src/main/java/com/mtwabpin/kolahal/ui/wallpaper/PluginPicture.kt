@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 13:22]
+// LAST_UPDATED: [2026-12-23 Wed 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -10,22 +10,20 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.LinearGradient
 import android.graphics.Paint
-import android.graphics.Rect
 import android.graphics.Shader
 import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
 import android.text.Layout
-import android.text.SpannableString
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.StaticLayout
-import android.text.TextDirectionHeuristics
 import android.text.TextPaint
 import android.text.TextUtils
 import android.text.style.ForegroundColorSpan
 import android.text.style.StrikethroughSpan
 import android.text.style.StyleSpan
+import android.text.style.TypefaceSpan
 import android.text.style.UnderlineSpan
 import android.util.TypedValue
 import android.view.WindowManager
@@ -45,11 +43,11 @@ import com.mtwabpin.kolahal.script.PluginPictures.Result
 import com.mtwabpin.kolahal.shader.ShaderMeta
 import com.mtwabpin.kolahal.shader.ShaderSafety
 import com.mtwabpin.kolahal.shader.ShaderStill
+import com.mtwabpin.kolahal.ui.inkStart
 import com.mtwabpin.kolahal.ui.theme.MaterialYouPalettes
 import com.mtwabpin.kolahal.ui.theme.Palettes
 import com.mtwabpin.kolahal.widgets.ShaderCard
 import com.mtwabpin.kolahal.widgets.ShaderPicture
-import java.text.BreakIterator
 
 /**
  * The picture of `shader.picture`: one frame of a shader at the size of the phone's screen, with a few words over its
@@ -91,7 +89,7 @@ internal object PluginPicture {
         } finally {
             scene.recycle()
         } ?: return Result.Refused("there isn't enough memory for the picture")
-        words(Canvas(picture), width, height, asked, look.colors, valueFont.get(context))
+        words(Canvas(picture), width, height, asked, look.colors, fonts.get(context))
         return Result.Drawn(picture)
     }
 
@@ -135,10 +133,10 @@ internal object PluginPicture {
 
     /**
      * The words, from the foot up: their places are parts of the screen, so they look the same on every phone. The value is
-     * large, in [valueFont], and gets smaller until it fits on its line; its first letter stands exactly over the label's. Under them the picture fades to its page's color a little, so
+     * large, in the bold one of [fonts], and gets smaller until it fits on its line. Each line's first letter is on one edge. Under them the picture fades to its page's color a little, so
      * they read over any scene.
      */
-    private fun words(canvas: Canvas, width: Int, height: Int, asked: ShaderPicture, colors: Map<String, Int>, valueFont: Typeface) {
+    internal fun words(canvas: Canvas, width: Int, height: Int, asked: ShaderPicture, colors: Map<String, Int>, fonts: Fonts) {
         val scale = PictureWords.scale(width, height)
         val side = PictureWords.side(width, scale)
         val room = (width - 2 * side).toInt().coerceAtLeast(1)
@@ -152,28 +150,24 @@ internal object PluginPicture {
 
         class Block(val layout: StaticLayout, val gap: Float, val shift: Float)
 
-        fun block(text: String, paint: TextPaint, lines: Int, spacing: Float, gap: Float, shift: Float = 0f): Block {
-            // Always with spans: Android draws a line without them another way, which starts elsewhere with a letter spacing.
-            val styled = SpannableString(styled(text, colors))
-            return Block(
+        fun block(text: String, paint: TextPaint, lines: Int, spacing: Float, gap: Float, regular: Typeface = fonts.regular): Block {
+            val styled = styled(text, colors, regular, fonts.bold)
+            val layout =
                 StaticLayout.Builder.obtain(styled, 0, styled.length, paint, room)
                     .setAlignment(Layout.Alignment.ALIGN_NORMAL).setMaxLines(lines).setEllipsize(TextUtils.TruncateAt.END)
-                    .setLineSpacing(0f, spacing).setIncludePad(false).build(),
-                gap * scale,
-                shift,
-            )
+                    .setLineSpacing(0f, spacing).setIncludePad(false).build()
+            val ink = if (layout.getParagraphDirection(0) == Layout.DIR_RIGHT_TO_LEFT) 0 else inkStart(layout.getLineBottom(0)) { layout.draw(it) }
+            return Block(layout, gap * scale, -ink.toFloat())
         }
 
         val blocks = ArrayList<Block>()
         asked.value?.let { value ->
             val paint = paint(PictureWords.VALUE, 700, colors.getValue("accent")).apply {
-                typeface = valueFont
+                typeface = fonts.bold
                 letterSpacing = PictureWords.VALUE_SPACING
             }
-            val text = SpannableString(styled(value, colors))
-            paint.textSize = PictureWords.valueSize(Layout.getDesiredWidth(text, paint), room, scale)
-            val over = asked.label?.let { bearing(styled(it, colors), paint(PictureWords.LABEL, 500, fg)) } ?: 0
-            blocks += block(value, paint, 1, 1f, 0f, shift = (over - bearing(text, paint)).toFloat())
+            paint.textSize = PictureWords.valueSize(Layout.getDesiredWidth(styled(value, colors, fonts.bold, fonts.bold), paint), room, scale)
+            blocks += block(value, paint, 1, 1f, 0f, regular = fonts.bold)
         }
         asked.label?.let { blocks += block(it, paint(PictureWords.LABEL, 500, fg), 2, 1.1f, PictureWords.LABEL_GAP) }
         // The first small line in the text's color, those after it quieter.
@@ -197,27 +191,20 @@ internal object PluginPicture {
         }
     }
 
-    /** How far right of its start the first letter of [text] is drawn, in px. 0 for a text that runs from the right. */
-    private fun bearing(text: CharSequence, paint: TextPaint): Int {
-        val plain = text.toString()
-        if (plain.isEmpty() || TextDirectionHeuristics.FIRSTSTRONG_LTR.isRtl(plain, 0, plain.length)) return 0
-        val at = TextPaint(paint)
-        // As the layout draws a line's first letter: without the half of the letter spacing before it.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) at.flags = at.flags or Paint.TEXT_RUN_FLAG_LEFT_EDGE
-        val letter = BreakIterator.getCharacterInstance().apply { setText(plain) }.next()
-        return Rect().also { at.getTextBounds(plain, 0, letter, it) }.left
-    }
+    /** The app's JetBrains Mono. */
+    internal class Fonts(val regular: Typeface, val bold: Typeface)
 
     /**
-     * The value's font: the app's JetBrains Mono, bold, whatever font is chosen in Settings. Read once, in the process that
-     * draws. Android draws a letter it doesn't have with the phone's fonts, as with any font made from a file.
+     * The font of the value, and of `fmt.mono` in the other words, whatever font is chosen in Settings. Read once, in the
+     * process that draws. Android draws a letter it doesn't have with the phone's fonts, as with any font made from a file.
      */
-    internal val valueFont = Singleton({ context ->
-        runCatching { ResourcesCompat.getFont(context, R.font.jetbrains_mono_bold) }.getOrNull() ?: Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+    internal val fonts = Singleton({ context ->
+        fun font(id: Int, style: Int) = runCatching { ResourcesCompat.getFont(context, id) }.getOrNull() ?: Typeface.create(Typeface.MONOSPACE, style)
+        Fonts(font(R.font.jetbrains_mono_regular, Typeface.NORMAL), font(R.font.jetbrains_mono_bold, Typeface.BOLD))
     })
 
-    /** [text] with its styles and its colors, the theme's by their roles, as a card draws it. */
-    private fun styled(text: String, colors: Map<String, Int>): CharSequence {
+    /** [text] with its styles and its colors, the theme's by their roles, as a card draws it, and `fmt.mono` in [regular] or [bold]. */
+    private fun styled(text: String, colors: Map<String, Int>, regular: Typeface, bold: Typeface): CharSequence {
         if (!StyledText.has(text)) return text
         val out = SpannableStringBuilder()
         for (span in StyledText.lines(StyledText.inline(text)).flatMap { it.spans }) {
@@ -225,6 +212,8 @@ internal object PluginPicture {
             out.append(span.text)
             fun mark(what: Any) = out.setSpan(what, from, out.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             span.color?.let { mark(ForegroundColorSpan(colors.getValue(PictureWords.colorName(it)))) }
+            // Before bold, which is then in the font already.
+            if (StyledText.Style.MONO in span.styles) mark(TypefaceSpan(if (StyledText.Style.BOLD in span.styles) bold else regular))
             if (StyledText.Style.BOLD in span.styles) mark(StyleSpan(Typeface.BOLD))
             if (StyledText.Style.ITALIC in span.styles) mark(StyleSpan(Typeface.ITALIC))
             if (StyledText.Style.UNDERLINE in span.styles) mark(UnderlineSpan())

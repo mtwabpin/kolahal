@@ -403,6 +403,7 @@ Nothing else in the line is read as a style.
 | `fmt.italic(text)` | italic | <Image src={fItalic} alt="Simplicity first in italics, then Dijkstra" width={240} densities={[1, 2]} class="fmt-shot" /> |
 | `fmt.underline(text)` | underlined | <Image src={fUnderline} alt="Read the terms first, with terms underlined" width={240} densities={[1, 2]} class="fmt-shot" /> |
 | `fmt.strike(text)` | struck through | <Image src={fStrike} alt="Price 520 480, with 520 struck through" width={240} densities={[1, 2]} class="fmt-shot" /> |
+| `fmt.mono(text)` | in the terminal font, also where the text around it is in another font (needs Kolahal 1.15.0) | the same text, in the terminal font |
 | `fmt.code(text)` | on a shaded chip, in the terminal font | <Image src={fCode} alt="Run, then plugin lib on a shaded chip" width={240} densities={[1, 2]} class="fmt-shot" /> |
 | `fmt.color(role, text)` | in one of the theme's colors: `accent`, `link`, `info`, `muted`, `text`, `good`, `warn` or `bad` | <Image src={fColor} alt="Each role's name in its color: accent, link, info, muted, text, good, warn and bad" width={240} densities={[1, 2]} class="fmt-shot" /> |
 | `fmt.tag(role?, text)` | a short label on a shaded chip: see [Tags](#tags) | <Image src={fTag} alt="Three tags: a red LIVE, an accent NEW and a teal v1.2" width={240} densities={[1, 2]} class="fmt-shot" /> |
@@ -1275,6 +1276,8 @@ under the lock screen's clock, and clear of its padlock and shortcuts at the bot
   your shader a tenth of the width away from the sides.
 - For the home screen, draw the picture again without words, and give both to `wallpaper.set`:
   `wallpaper.set(lock.file, { home = home.file })`.
+- `fmt.mono` in the `label`, the `caption` and the `lines` is JetBrains Mono, as the value is, whatever font is chosen in
+  Settings.
 - It needs Android 13. On an older phone it returns nil (`null` in JavaScript) and draws nothing. In Lua the reason is the
   second value; in JavaScript it goes to the log.
 - A shader that isn't there or can't be drawn, and a parameter or a list the shader hasn't got, are errors.
@@ -7107,7 +7110,7 @@ it uses no battery. Needs Kolahal 1.15.0.
 | `alt` | text, up to 200 | Needed. What the scene shows, in words. A screen reader says it. |
 | `params` | `{ name = value }` | Values for the shader's [parameters](/scripting/shaders/#parameters), up to 24: numbers, or words for a parameter that takes words. The others keep their own. |
 | `data` | `{ name = { … } }` | Lists of numbers for the shader's [`@data` lines](/scripting/shaders/#lists-of-numbers): up to 4 lists of up to 64. |
-| `value` | text, up to 40 | The large text, such as "Fe" or a formula. A long one is smaller, on one line. |
+| `value` | text, up to 40 | The large text, such as "Fe" or a formula. A long one is smaller, on one line. For the look of `shader.picture`: `fmt.bold(fmt.mono("Fe"))`. |
 | `label` | text, up to 60 | The line under it. Without it, the card's `title`. |
 | `caption` | text, up to 60 | A small line under that. |
 | `moves` | true or false | On a page, false for a still scene. Without it, true. |
@@ -7328,8 +7331,8 @@ under the value.
 
 ### Styles in a widget
 
-Some texts of a card keep styles from [`fmt`](#styles-fmt): bold, italic, underline, strike and a
-color. A list row's texts keep [tags](#tags) too.
+Some texts of a card keep styles from [`fmt`](#styles-fmt): bold, italic, underline, strike, the
+terminal font and a color. A list row's texts keep [tags](#tags) too.
 
 | Kind | Texts that keep styles |
 | --- | --- |
@@ -7338,8 +7341,9 @@ color. A list row's texts keep [tags](#tags) too.
 | `stat` | `label` |
 | `image` | `caption` |
 | `versus` | `caption` |
+| `shader` | `value`, `label` and `caption` |
 
-- These work there: `fmt.bold`, `fmt.italic`, `fmt.underline`, `fmt.strike` and
+- These work there: `fmt.bold`, `fmt.italic`, `fmt.underline`, `fmt.strike`, `fmt.mono` and
   `fmt.color(role, text)`. You join them with other text, as in the log.
 - Every other text is plain. A style there is removed, and its text stays.
 - In a list row's `title`, `detail` and `trailing`, `fmt.tag(role, text)` is a chip, as in the

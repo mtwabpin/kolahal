@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 11:23]
+// LAST_UPDATED: [2026-12-23 Wed 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -12,6 +12,7 @@ import androidx.annotation.RequiresApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -79,6 +80,7 @@ import com.mtwabpin.kolahal.shader.ShaderStill
 import com.mtwabpin.kolahal.shader.ShaderUniforms
 import com.mtwabpin.kolahal.shader.Shaders
 import com.mtwabpin.kolahal.ui.Labeled
+import com.mtwabpin.kolahal.ui.rememberInkEdge
 import com.mtwabpin.kolahal.ui.home.colorOf
 import com.mtwabpin.kolahal.ui.theme.Term
 import com.mtwabpin.kolahal.ui.tty.ArmWhileShown
@@ -86,6 +88,7 @@ import com.mtwabpin.kolahal.ui.tty.CHECK_MS
 import com.mtwabpin.kolahal.ui.tty.LocalShaderSources
 import com.mtwabpin.kolahal.ui.tty.ProveWhenShown
 import com.mtwabpin.kolahal.ui.tty.rememberTtyGrid
+import com.mtwabpin.kolahal.ui.wallpaper.PictureWords
 import com.mtwabpin.kolahal.ui.wallpaper.WallpaperWriter
 import com.mtwabpin.kolahal.ui.wallpaper.givePage
 import com.mtwabpin.kolahal.widgets.ShaderCard
@@ -210,43 +213,59 @@ internal fun ShaderTexts(spec: WidgetSpec.Shader, box: WidgetSizes.Box) =
 
 /**
  * The large value, the line under it (the card's [title] where [spec] has no label) and the caption. A symbol of a few
- * letters is much larger than a formula, which gets smaller until it fits on its line. A small card has no caption.
+ * letters is much larger than a formula, which gets smaller until it fits on its line. A symbol in the terminal font
+ * (`fmt.mono`) stands to its label as in `shader.picture`. Each line's first letter is on one edge. A small card has no caption.
  */
 @Composable
-private fun SceneWords(spec: WidgetSpec.Shader, title: String?, box: WidgetSizes.Box, colors: LookColors) {
+private fun ColumnScope.SceneWords(spec: WidgetSpec.Shader, title: String?, box: WidgetSizes.Box, colors: LookColors) {
     val type = MaterialTheme.typography
     val large = box == WidgetSizes.Box.LARGE
+    val mono = spec.value?.let(::inMono) == true
     spec.value?.let { value ->
+        val edge = rememberInkEdge()
         val symbol = StyledText.plain(value).length <= SYMBOL
-        val most = if (symbol) (if (large) 56.sp else 32.sp) else (if (large) 26.sp else 18.sp)
+        val most = if (symbol) (if (!large) 32.sp else if (mono) 66.sp else 56.sp) else (if (large) 26.sp else 18.sp)
         Text(
             cardText(value),
             style = type.displayMedium.copy(
-                fontWeight = if (symbol) FontWeight.Light else FontWeight.Normal,
+                fontWeight = if (symbol && !mono) FontWeight.Light else FontWeight.Normal,
                 lineHeight = 1.1.em,
-                letterSpacing = if (symbol) (-0.03).em else 0.em,
+                letterSpacing = if (!symbol) 0.em else if (mono) PictureWords.VALUE_SPACING.em else (-0.03).em,
             ),
             color = if (symbol) roleColor(spec.base) else colors.content,
             autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = most, stepSize = 1.sp),
             maxLines = 1,
             softWrap = false,
             overflow = TextOverflow.Ellipsis,
+            onTextLayout = edge.read,
+            // It takes what the other lines leave, and gets smaller where that is little: a large font on a low card.
+            modifier = Modifier.weight(1f, fill = false).then(edge.modifier),
         )
     }
     (spec.label ?: title)?.let {
+        val edge = rememberInkEdge()
         Text(
             cardText(it),
             style = if (large) type.titleLarge.copy(fontSize = 20.sp, fontWeight = FontWeight.Medium) else type.titleSmall,
             color = colors.content,
             maxLines = if (large) 2 else 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = if (large && spec.value != null) 6.dp else 0.dp),
+            onTextLayout = edge.read,
+            modifier = Modifier.padding(top = if (!large || spec.value == null) 0.dp else if (mono) 12.dp else 6.dp).then(edge.modifier),
         )
     }
     spec.caption?.takeIf { box != WidgetSizes.Box.SMALL }?.let {
-        Text(cardText(it), style = type.bodyMedium, color = colors.muted, maxLines = if (large) 2 else 1, overflow = TextOverflow.Ellipsis)
+        val edge = rememberInkEdge()
+        Text(
+            cardText(it), style = type.bodyMedium, color = colors.muted, maxLines = if (large) 2 else 1, overflow = TextOverflow.Ellipsis,
+            onTextLayout = edge.read, modifier = edge.modifier,
+        )
     }
 }
+
+/** Whether all of [text] is in the terminal font (`fmt.mono`). */
+private fun inMono(text: String): Boolean =
+    StyledText.has(text) && StyledText.lines(text).flatMap { it.spans }.all { StyledText.Style.MONO in it.styles }
 
 /** The most letters of a value drawn as a symbol: Fe, H₂O. */
 private const val SYMBOL = 4

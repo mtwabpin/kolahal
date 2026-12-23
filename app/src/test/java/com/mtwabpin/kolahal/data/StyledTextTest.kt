@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:54]
+// LAST_UPDATED: [2026-12-23 Wed 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -493,6 +493,20 @@ class StyledTextBlocksTest {
                 pieces(StyledText.inline(StyledText.color(it, "x"))).single().third
             )
         }
+    }
+
+    /** `fmt.mono` stays on a card with the other styles, however they are nested, and older texts keep their markers. */
+    @Test
+    fun monoIsAStyleOfItsOwn() {
+        fun mono(s: String) = StyledText.wrap(Style.MONO, s)
+        val all = setOf(Style.BOLD, Style.MONO)
+        for (text in listOf(bold(mono(green("Fe"))), green(mono(bold("Fe"))), mono(green(bold("Fe"))))) {
+            assertEquals(listOf(Triple("Fe", all, StyledText.ColorRole.GOOD)), pieces(StyledText.inline(text)))
+            assertEquals("Fe", StyledText.plain(text))
+            assertEquals("Fe", StyledText.strip(text))
+        }
+        assertEquals(6, Style.MONO.ordinal)
+        assertTrue("its markers are before a list item's", StyledText.close(Style.MONO).codePointAt(0) < StyledText.item(1).codePointAt(0))
     }
 
     /** What only the log draws loses its marks and keeps its words: a link, a tag, a code chip, a table, a bar, big numbers, a list. */

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:54]
+// LAST_UPDATED: [2026-12-23 Wed 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -14,8 +14,8 @@ import kotlin.math.roundToLong
  *   removed ([plain]).
  */
 object StyledText {
-    /** [TAG]: a short label on a shaded chip, in its color (`fmt.tag`). New styles go at the end: stored lines keep their markers. */
-    enum class Style { BOLD, ITALIC, UNDERLINE, STRIKE, CODE, TAG }
+    /** [TAG]: a short label on a shaded chip, in its color (`fmt.tag`). [MONO]: the terminal font alone (`fmt.mono`). New styles go at the end: stored lines keep their markers. */
+    enum class Style { BOLD, ITALIC, UNDERLINE, STRIKE, CODE, TAG, MONO }
 
     /**
      * Colors by role, never by value. The theme picks each one, in its dark and light version,
@@ -860,7 +860,7 @@ object StyledText {
     // ---- styled text outside the log ---------------------------------------------------------
 
     /** The styles [inline] keeps, in the order it writes them. A color is kept too. */
-    private val INLINE = listOf(Style.BOLD, Style.ITALIC, Style.UNDERLINE, Style.STRIKE)
+    private val INLINE = listOf(Style.BOLD, Style.ITALIC, Style.UNDERLINE, Style.STRIKE, Style.MONO)
 
     /** The styles [inline] keeps with `tags`: those of [INLINE], and a tag last. */
     private val INLINE_TAGS = INLINE + Style.TAG
@@ -928,7 +928,7 @@ object StyledText {
 
     /**
      * [text] with only the styles that text outside the log may have: bold, italic, underline,
-     * strike and the color roles. A widget's text is kept so.
+     * strike, the terminal font and the color roles. A widget's text is kept so.
      * - A link, a tag, a code chip, a table, a bar and a line of big numbers lose their marks and
      *   keep their words. A link's address goes. What the text shows is what [plain] gives.
      * - With [tags], a tag keeps its mark: a list row's texts draw it on its chip (`fmt.tag`).

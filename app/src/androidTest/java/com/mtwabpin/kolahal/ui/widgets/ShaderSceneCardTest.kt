@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 13:37]
+// LAST_UPDATED: [2026-12-23 Wed 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -13,15 +13,19 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.shader.ShaderClock
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.theme.KolahalTheme
@@ -37,6 +41,7 @@ import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import kotlin.math.abs
 
 /** A `shader` card on a plugin's page and as a widget: its words, its play button, its sliders, and what it does without a scene. */
 @RunWith(AndroidJUnit4::class)
@@ -121,6 +126,37 @@ class ShaderSceneCardTest {
         compose.waitFor("the scene never came", 10_000) { drawn() }
         compose.onAllNodes(hasTestTag(SCENE_PLAY_TAG)).assertCountEquals(0)
         compose.onAllNodes(hasTestTag(SCENE_SLIDER_TAG + "birds")).assertCountEquals(0)
+    }
+
+    /** The symbol in the terminal font, the name and the caption: each line's leftmost ink is on one edge, on the card's flat color. */
+    @Test
+    fun theWordsStartOnOneEdge() {
+        var spec by mutableStateOf(pond)
+        compose.setContent {
+            KolahalTheme {
+                GuiTheme {
+                    CompositionLocalProvider(LocalOnPage provides true) {
+                        Box(Modifier.width(368.dp)) { WidgetCard(title = "", height = 368.dp, spec = spec, note = null, description = "card") }
+                    }
+                }
+            }
+        }
+        for ((symbol, name) in listOf("Fe" to "Iron", "Cm" to "Curium", "W" to "Tungsten", "I" to "Iodine")) {
+            val value = StyledText.wrap(StyledText.Style.BOLD, StyledText.wrap(StyledText.Style.MONO, symbol))
+            compose.runOnIdle { spec = pond.copy(shader = "not-there", value = value, label = name, caption = "Number 26, mass 55.845") }
+            compose.waitForIdle()
+            val picture = compose.onRoot().captureToImage().toPixelMap()
+            val starts = listOf(symbol, name, "Number 26, mass 55.845").map { words ->
+                val box = compose.onNode(hasText(words), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+                val ground = picture[box.left.toInt() - 8, box.top.toInt()]
+                fun off(x: Int, y: Int) = picture[x, y].let { abs(it.red - ground.red) + abs(it.green - ground.green) + abs(it.blue - ground.blue) }
+                val rows = box.top.toInt() + 1 until box.bottom.toInt() - 1
+                val columns = box.left.toInt() - 8 until minOf(box.right.toInt(), picture.width)
+                val most = columns.maxOf { x -> rows.maxOf { y -> off(x, y) } }
+                columns.first { x -> rows.any { y -> off(x, y) >= most / 4 } }
+            }
+            assertTrue("$name: $starts", starts.max() - starts.min() <= 1)
+        }
     }
 
     /** A shader that isn't there: the words alone, without sliders that would change nothing. */

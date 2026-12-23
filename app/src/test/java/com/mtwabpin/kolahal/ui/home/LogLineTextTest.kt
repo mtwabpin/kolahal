@@ -1,7 +1,8 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:51]
+// LAST_UPDATED: [2026-12-23 Wed 13:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -266,6 +267,15 @@ class LogLineTextTest {
     }
 
     // ---- a widget's text --------------------------------------------------------------------
+
+    @Test
+    fun aWidgetsMonoTextIsInTheTerminalFont() {
+        val text = widgetText("a " + StyledText.wrap(StyledText.Style.BOLD, StyledText.wrap(StyledText.Style.MONO, "Fe")))
+        assertEquals(Term.code.fontFamily, text.at("Fe").fontFamily)
+        assertEquals(FontWeight.Bold, text.at("Fe").fontWeight)
+        assertEquals("nothing behind it", Color.Unspecified, text.at("Fe").background)
+        assertEquals(1, text.spanStyles.size)
+    }
 
     /** A card draws weight, slant, lines and color, and leaves plain pieces to the Text's own style. */
     @Test
