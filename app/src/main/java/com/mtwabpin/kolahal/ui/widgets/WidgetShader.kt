@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:45]
+// LAST_UPDATED: [2026-12-23 Wed 18:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -95,6 +95,7 @@ import com.mtwabpin.kolahal.ui.tty.ArmWhileShown
 import com.mtwabpin.kolahal.ui.tty.CHECK_MS
 import com.mtwabpin.kolahal.ui.tty.LocalShaderSources
 import com.mtwabpin.kolahal.ui.tty.ProveWhenShown
+import com.mtwabpin.kolahal.ui.tty.ShaderCache
 import com.mtwabpin.kolahal.ui.tty.rememberTtyGrid
 import com.mtwabpin.kolahal.ui.wallpaper.PictureWords
 import com.mtwabpin.kolahal.ui.wallpaper.WallpaperWriter
@@ -399,9 +400,19 @@ private class DrawnScene(val scene: Scene, val spec: WidgetSpec.Shader, val cont
 private class ReadScene(val shader: String, val scene: Scene?)
 
 /**
+ * The shaders cards drew last, by [compiledKey]. Cards can share one: they are drawn on the main thread, one after the
+ * other, and each draw sets every uniform ([ShaderUniforms.set]).
+ */
+private val compiledShaders = ShaderCache<Compiled>(max = 4)
+
+/** The shader [name] of [plugin]'s in [compiledShaders], with the plugin's files as they were at the version [pack] ([PluginPack.versions]). */
+private fun compiledKey(plugin: String, name: String, pack: Int?): String = "$plugin/$name@${pack ?: 0}"
+
+/**
  * The scene of [spec] for the card of the plugin around it ([LocalPictureScript]), read and compiled off the main thread.
  * Null until then, and when it can't be drawn. New values for the same shader go to the scene that is there, at once.
  * With another shader the scene before stays, with its own values, until the new one can be drawn.
+ * One that a card drew lately ([compiledShaders]) is there in the first frame.
  *
  * A scene is marked in [ShaderSafety] before it compiles and while it is drawn, as the shaders behind widgets pages are:
  * one that Kolahal crashed with isn't drawn on a card again until its code changes or a shader is turned on.
@@ -417,12 +428,17 @@ private fun rememberScene(spec: WidgetSpec.Shader, controls: SceneControls?): Dr
     val trips by safety.version.collectAsStateWithLifecycle()
     // And when the plugin's own files change: an update, an Undo, a rename.
     val packs by PluginPack.versions.collectAsStateWithLifecycle()
-    val read by produceState<ReadScene?>(null, plugin, spec, files, trips, packs[plugin]) {
-        val before = value?.scene
+    val pack = packs[plugin]
+    // It was drawn without a crash, so its mark needn't be on the disk first: [ArmWhileShown] writes it, as when home comes back.
+    val known = remember(plugin, spec.shader, files, trips, pack) {
+        compiledShaders.get(compiledKey(plugin, spec.shader, pack), files, trips)?.takeIf { it.drawn }?.let(::Scene)
+    }
+    val read by produceState<ReadScene?>(null, plugin, spec, files, trips, pack) {
+        val before = value?.takeIf { it.shader == spec.shader }?.scene ?: known ?: value?.scene
         var scene: Scene? = null
         try {
             // It finishes even when the card goes meanwhile, so its mark in the store is known.
-            withContext(NonCancellable + Dispatchers.IO) { scene = Scene.load(context, plugin, spec, safety, before) }
+            withContext(NonCancellable + Dispatchers.IO) { scene = Scene.load(context, plugin, spec, safety, before, files, trips, pack) }
             value = ReadScene(spec.shader, scene)
             awaitCancellation()
         } finally {
@@ -430,7 +446,8 @@ private fun rememberScene(spec: WidgetSpec.Shader, controls: SceneControls?): Dr
         }
     }
     val drawn = remember { arrayOfNulls<DrawnScene>(1) }
-    read?.takeIf { it.shader == spec.shader }?.let { now ->
+    val here = read?.takeIf { it.shader == spec.shader } ?: known?.let { ReadScene(spec.shader, it) }
+    here?.let { now ->
         drawn[0] = now.scene?.let { DrawnScene(it, spec, controls) }
         if (controls != null) SideEffect {
             controls.meta = now.scene?.meta
@@ -557,8 +574,17 @@ private fun MoveScene(scene: Scene, controls: SceneControls, clock: SceneClock, 
     }
 }
 
-/** A plugin's shader compiled for a card: its header, and its name in [ShaderSafety]. Drawn on the main thread. */
-private class Scene @RequiresApi(Build.VERSION_CODES.TIRAMISU) constructor(val id: String, val meta: ShaderMeta, private val runtime: RuntimeShader) {
+/** A plugin's shader compiled for cards: its header, and its name in [ShaderSafety]. */
+private class Compiled(val id: String, val meta: ShaderMeta, val runtime: RuntimeShader) {
+    /** A card has drawn it. Main thread. */
+    var drawn = false
+}
+
+/** What one card draws of a [compiled] shader. Drawn on the main thread. */
+private class Scene @RequiresApi(Build.VERSION_CODES.TIRAMISU) constructor(private val compiled: Compiled) {
+    val id get() = compiled.id
+    val meta get() = compiled.meta
+    private val runtime = compiled.runtime
     private val paint = Paint().apply { shader = runtime }
     private val frame = ShaderFrame()
 
@@ -589,6 +615,7 @@ private class Scene @RequiresApi(Build.VERSION_CODES.TIRAMISU) constructor(val i
             givePage(runtime, page)
             uniforms.set(frame) { params.getOrElse(it) { 0f } }
             canvas.drawRect(0f, 0f, width, height, paint)
+            compiled.drawn = true
             null
         } catch (e: RuntimeException) {
             failed = true
@@ -599,10 +626,13 @@ private class Scene @RequiresApi(Build.VERSION_CODES.TIRAMISU) constructor(val i
     companion object {
         /**
          * The scene of [spec] on a card of [plugin]'s, or null when it can't be drawn. The log says what is wrong with
-         * it. Reads a file, and compiles it unless [before] is the scene of the same code.
+         * it. Reads a file, and compiles it unless [before] is the scene of the same code, or [compiledShaders] has it at
+         * the versions [files], [trips] and [pack].
          */
         @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-        fun load(context: Context, plugin: String, spec: WidgetSpec.Shader, safety: ShaderSafety, before: Scene?): Scene? {
+        fun load(
+            context: Context, plugin: String, spec: WidgetSpec.Shader, safety: ShaderSafety, before: Scene?, files: Int, trips: Int, pack: Int?,
+        ): Scene? {
             // One drawn when Kolahal last crashed or hung is turned off first.
             Shaders.recover(context)
             fun report(id: String, problem: String) {
@@ -616,14 +646,20 @@ private class Scene @RequiresApi(Build.VERSION_CODES.TIRAMISU) constructor(val i
             }
             val id = ShaderSafety.id(name, code)
             if (safety.keptFromPages(id)) return null
-            if (before?.id == id) return before
+            val key = compiledKey(plugin, spec.shader, pack)
+            val known = before?.compiled?.takeIf { it.id == id } ?: compiledShaders.get(key, files, trips)?.takeIf { it.id == id }
+            if (known != null) {
+                safety.begin(id, ShaderSafety.Mark.PAGE)
+                compiledShaders.put(key, files, trips, known)
+                return before?.takeIf { it.compiled === known } ?: Scene(known)
+            }
             ShaderMeta.problems(code).firstOrNull()?.let {
                 report(id, it)
                 return null
             }
             safety.begin(id, ShaderSafety.Mark.PAGE)
             return try {
-                Scene(id, ShaderMeta.parse(code), RuntimeShader(code))
+                Scene(Compiled(id, ShaderMeta.parse(code), RuntimeShader(code)).also { compiledShaders.put(key, files, trips, it) })
             } catch (e: RuntimeException) {
                 safety.cancel(id, ShaderSafety.Mark.PAGE)
                 report(id, ShaderMeta.compileError(e.message.orEmpty()).toString())

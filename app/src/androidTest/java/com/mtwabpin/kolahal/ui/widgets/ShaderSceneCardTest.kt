@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:45]
+// LAST_UPDATED: [2026-12-23 Wed 18:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -191,6 +191,41 @@ class ShaderSceneCardTest {
         compose.waitFor("the scene never came", 10_000) { drawn() }
         compose.onAllNodes(hasTestTag(SCENE_PLAY_TAG)).assertCountEquals(0)
         compose.onAllNodes(hasTestTag(SCENE_SLIDER_TAG + "birds")).assertCountEquals(0)
+    }
+
+    /** Scrolled away and back, a card has its scene in its first frame: the shader isn't read and compiled again. */
+    @Test
+    fun aCardThatComesBackHasItsSceneAtOnce() {
+        needsShaders()
+        var there by mutableStateOf(true)
+        compose.setContent {
+            KolahalTheme {
+                GuiTheme {
+                    CompositionLocalProvider(LocalWidgetsShown provides false) {
+                        Box(Modifier.width(368.dp)) {
+                            if (there) WidgetCard(title = "", height = 368.dp, spec = pond, note = null, description = "card")
+                        }
+                    }
+                }
+            }
+        }
+        compose.waitFor("the scene never came", 10_000) { drawn() }
+        // A picture of the card, so it was drawn.
+        compose.onNode(hasTestTag(SCENE_TAG), useUnmergedTree = true).captureToImage()
+        compose.runOnUiThread { there = false }
+        compose.waitForIdle()
+        assertFalse(drawn())
+        fun card() = compose.onAllNodes(hasTestTag("widget-card"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        compose.mainClock.autoAdvance = false
+        try {
+            compose.runOnUiThread { there = true }
+            var frames = 0
+            while (!card() && frames++ < 10) compose.mainClock.advanceTimeByFrame()
+            assertTrue("the card never came back", card())
+            assertTrue("the card came without its scene", drawn())
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
     }
 
     /** A still frame keeps its pixels, and is drawn again when its plugin gives it another value. */
