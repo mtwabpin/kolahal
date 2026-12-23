@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:31]
+// LAST_UPDATED: [2026-12-23 Wed 22:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -265,10 +265,33 @@ class ScriptActions(
         notice("Renamed ${s.name}.${s.lang.ext} to $to.${s.lang.ext}")
     }
 
-    fun deleteScript(s: Script) = io {
-        scripts.delete(s.id)
+    /**
+     * Deletes [s]: Delete on its sheet, and Uninstall in Get more, each after its question. The message, which begins with
+     * [said], offers Undo: it brings the plugin back with everything it had ([ScriptRepository.undelete]).
+     */
+    fun deleteScript(s: Script, said: String = "Deleted") = io {
+        val deleted = scripts.deleteForUndo(s.id)
         listReads.read()
-        notice("Deleted ${s.name}")
+        notice("$said ${s.name}", undo = deleted?.let { { undelete(it) } })
+    }
+
+    private fun undelete(deleted: ScriptRepository.Deleted) = io {
+        val s = deleted.script
+        val file = "${s.name}.${s.lang.ext}"
+        val lost = try {
+            if (!scripts.undelete(deleted)) return@io notice("$file can't come back\nAnother plugin has its name", error = true)
+            null
+        } catch (e: IOException) {
+            e.message
+        }
+        val back = scripts.byId(s.id) ?: return@io notice("$file can't come back\n$lost", error = true)
+        ScriptScheduler.sync(context, back)
+        logs.onStatusChanged()
+        listReads.read()
+        // Its cards show what they showed. Those that said it was removed meanwhile are filled again.
+        accessAllowed(context, s.name)
+        val folder = "Pick its folder again to turn its files on".takeIf { s.access[PluginFolders.USES] == true }
+        notice(listOfNotNull(if (lost == null) "$file is as it was" else "$file is back", folder, lost).joinToString("\n"), error = lost != null)
     }
 
     /**
@@ -803,7 +826,11 @@ class ScriptActions(
 
     /** Undo of an install: deletes [s], unless its place was taken or its code changed since. */
     private fun takeBack(s: Script) = io {
-        if (scripts.byId(s.id)?.let { it.name == s.name && it.code == s.code } == true) deleteScript(s)
+        if (scripts.byId(s.id)?.let { it.name == s.name && it.code == s.code } == true) {
+            scripts.delete(s.id)
+            listReads.read()
+            notice("Deleted ${s.name}")
+        }
     }
 
     /** Refreshes the scripts list and the command names after edits or imports, not only when the log changes. */

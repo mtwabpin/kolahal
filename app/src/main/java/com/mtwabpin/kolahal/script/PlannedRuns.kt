@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 18:30]
+// LAST_UPDATED: [2026-12-23 Wed 22:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -146,6 +146,17 @@ object PlannedRuns {
     /** Whether [script] may set runs, and have them: it is on, declares `@uses schedule`, is allowed it, and has no screen of its own. */
     fun may(script: Script): Boolean =
         script.enabled && script.grants.allows(USES) && !ScriptMeta.isScreen(script.code)
+
+    /** Puts back the waiting [runs] of a deleted script, for Undo ([ScriptRepository.undelete]). [sync] then sets its alarm. */
+    internal fun putBack(context: Context, scriptId: Long, runs: List<PlannedRun>) =
+        Db.get(context).writableDatabase.transaction(exclusive = false) {
+            for (run in runs) insertOrThrow(TABLE, null, ContentValues().apply {
+                put("script", scriptId)
+                put("id", run.id)
+                put("at", run.at)
+                put("args", run.args)
+            })
+        }
 
     /** Forgets everything kept for a script, and its alarm: the script is deleted. */
     internal fun forget(context: Context, scriptId: Long) =

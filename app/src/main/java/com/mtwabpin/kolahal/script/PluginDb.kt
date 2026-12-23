@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:36]
+// LAST_UPDATED: [2026-12-23 Wed 22:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -198,15 +198,16 @@ object PluginDb {
     }
 
     /**
-     * Deletes the database of [scriptId], and what was kept of it for an Undo.
+     * Deletes the database of [scriptId], and what was kept of it for an Undo, but for [except].
      *
      * A run may still have it open. Then the file is marked first, and goes once that run has ended, or at the next
      * start ([sweep]). The mark matters because the next plugin may get this id: it must never find these rows, so
      * nothing opens a marked database ([gone]).
      */
-    fun delete(context: Context, scriptId: Long) {
-        if (files(context, scriptId).isEmpty()) return
-        val now = { files(context, scriptId).sortedBy { it.name.endsWith(GONE) }.forEach { it.delete() } }
+    fun delete(context: Context, scriptId: Long, except: Aside? = null) {
+        val all = { files(context, scriptId).filter { except == null || !it.path.startsWith(except.file.path) } }
+        if (all().isEmpty()) return
+        val now = { all().sortedBy { it.name.endsWith(GONE) }.forEach { it.delete() } }
         try {
             alone(context, scriptId, DELETE_WAIT_MS, now)
         } catch (_: Busy) {

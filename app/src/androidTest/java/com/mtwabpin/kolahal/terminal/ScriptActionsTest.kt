@@ -1,8 +1,9 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:31]
+// LAST_UPDATED: [2026-12-23 Wed 22:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
 import android.content.Context
+import android.database.sqlite.SQLiteDatabase
 import android.net.Uri
 import androidx.core.content.edit
 import androidx.lifecycle.SavedStateHandle
@@ -20,11 +21,15 @@ import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.data.Stores
 import com.mtwabpin.kolahal.data.StyledText
+import com.mtwabpin.kolahal.script.PlannedRun
+import com.mtwabpin.kolahal.script.PlannedRuns
+import com.mtwabpin.kolahal.script.PluginDb
 import com.mtwabpin.kolahal.script.PluginFolders
 import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptCatalog
 import com.mtwabpin.kolahal.script.PluginTemplates
 import com.mtwabpin.kolahal.script.ScriptMeta
+import com.mtwabpin.kolahal.script.ScriptOptions
 import com.mtwabpin.kolahal.script.ScriptScheduler
 import com.mtwabpin.kolahal.script.ScriptSources
 import com.mtwabpin.kolahal.script.ScriptTemplates
@@ -357,6 +362,56 @@ class ScriptActionsTest {
         assertTrue(list.value.none { it.name == "sa-one" })
         assertEquals(RecordingHost.Notice("Deleted sa-one", false), host.lastNotice())
         waitUntil("its timer is gone") { work(s).all { it.isFinished } }
+    }
+
+    /** Undo of a delete brings back the plugin with everything it had: its id, switches, timers, planned runs, options, data and line. */
+    @Test
+    fun undoOfADeleteBringsBackAllItHad() {
+        val s = create("sa-one", "-- @uses schedule, clipboard\nlocal x = 1")
+        actions.enableScript(s, mapOf("schedule" to true, "clipboard" to false))
+        repo.setInterval(s.id, 60)
+        val run = PlannedRun("later", System.currentTimeMillis() + 3_600_000, "a b")
+        PlannedRuns.set(context, now(s), run)
+        val kept = listOf(
+            KvStore(context, ScriptRepository.scopeOf(s.id)) to "count",
+            KvStore(context, ScriptOptions.scope("sa-one")) to "city",
+        )
+        kept.forEach { (store, key) -> store.set(key, "before") }
+        status.set("sa-one", "its line")
+        val file = PluginDb.file(context, s.id).apply { parentFile!!.mkdirs() }
+        SQLiteDatabase.openOrCreateDatabase(file, null).use { it.execSQL("CREATE TABLE marks AS SELECT 7 AS n") }
+        val before = now(s)
+
+        actions.deleteScript(before)
+        assertNull(repo.byId(s.id))
+        assertTrue(PlannedRuns.of(context, s.id).isEmpty())
+        assertFalse(file.exists())
+        kept.forEach { (store, key) -> assertNull(store.get(key)) }
+
+        host.undo!!.second()
+        assertEquals(RecordingHost.Notice("sa-one.lua is as it was", false), host.lastNotice())
+        // But for a run its timer may have started since.
+        assertEquals(before, now(s).copy(lastRun = before.lastRun, lastStatus = before.lastStatus))
+        assertTrue(list.value.any { it.name == "sa-one" })
+        assertEquals(listOf(run), PlannedRuns.of(context, s.id))
+        kept.forEach { (store, key) -> assertEquals("before", store.get(key)) }
+        assertEquals("its line", status.get("sa-one"))
+        val n = SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY).use { db ->
+            db.rawQuery("SELECT n FROM marks", null).use { it.moveToFirst(); it.getInt(0) }
+        }
+        assertEquals(7, n)
+        waitUntil("its timer is set again") { work(s).any { !it.isFinished } }
+    }
+
+    /** A plugin that took the name meanwhile stays: Undo says so and changes nothing. */
+    @Test
+    fun undoOfADeleteLeavesAnotherPluginAlone() {
+        actions.deleteScript(create("sa-one", "return 1"))
+        val other = create("sa-one", "return 2")
+        host.undo!!.second()
+        assertEquals(RecordingHost.Notice("sa-one.lua can't come back\nAnother plugin has its name", true), host.lastNotice())
+        assertEquals("return 2", repo.byName("sa-one")!!.code)
+        assertEquals(other.id, repo.byName("sa-one")!!.id)
     }
 
     /** A new script, its name tidied, opens in the editor with the template for its kind. */

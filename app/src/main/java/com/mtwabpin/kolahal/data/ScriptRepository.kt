@@ -1,13 +1,17 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:31]
+// LAST_UPDATED: [2026-12-23 Wed 22:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
 import android.content.ContentValues
 import android.content.Context
 import android.database.Cursor
+import android.database.DatabaseUtils
 import android.database.sqlite.SQLiteDatabase
 import androidx.core.database.sqlite.transaction
 import com.mtwabpin.kolahal.script.KeptInternet
+import com.mtwabpin.kolahal.script.PlannedRun
+import com.mtwabpin.kolahal.script.PlannedRuns
+import com.mtwabpin.kolahal.script.PluginData
 import com.mtwabpin.kolahal.script.PluginDb
 import com.mtwabpin.kolahal.script.PluginFolders
 import com.mtwabpin.kolahal.script.PluginParts
@@ -27,6 +31,7 @@ import com.mtwabpin.kolahal.widgets.PlacedIds
 import com.mtwabpin.kolahal.widgets.WidgetHost
 import com.mtwabpin.kolahal.widgets.WidgetRef
 import com.mtwabpin.kolahal.widgets.WidgetStates
+import java.io.IOException
 
 enum class ScriptLang(val ext: String) {
     LUA("lua"),
@@ -675,6 +680,11 @@ class ScriptRepository private constructor(private val context: Context) {
     private fun forgetOrigin(name: String) = ScriptCatalog(context).forget(name)
 
     fun delete(id: Long) {
+        delete(id, keep = null)
+    }
+
+    /** Deletes the script [id] with all that is its own, but for [keep], its database moved aside ([deleteForUndo]). */
+    private fun delete(id: Long, keep: PluginDb.Aside?) {
         // Its timers, secrets, options, status line and widget content are deleted with it.
         ScriptScheduler.cancel(context, id)
         val name = byId(id)?.also {
@@ -701,10 +711,86 @@ class ScriptRepository private constructor(private val context: Context) {
         // By its id, which the next plugin may get. After its row is gone, so no run of it finds them again.
         PluginFolders.clear(context, id)
         PluginWallpaper.forget(context, id)
-        PluginDb.delete(context, id)
+        PluginDb.delete(context, id, except = keep)
         name?.let { PluginPack.delete(context, it) }
         changed()
     }
+
+    /** All that [deleteForUndo] took away with [script], as it was stored, for [undelete]. */
+    class Deleted internal constructor(
+        val script: Script,
+        internal val row: ContentValues,
+        internal val named: List<ContentValues>,
+        internal val runs: List<PlannedRun>,
+        internal val files: Map<String, String>,
+        internal val origin: String?,
+        internal val data: PluginData.Kept,
+    )
+
+    /**
+     * Deletes the script [id] as [delete] does, and returns what brings it back ([undelete]). Null when nothing can: it was
+     * gone already, or a run keeps its database open for long, and then it is deleted all the same.
+     */
+    fun deleteForUndo(id: Long): Deleted? {
+        val s = byId(id) ?: return null
+        val row = rows("scripts", "id = ?", listOf(id.toString())).firstOrNull() ?: return null
+        val named = named(s.name).flatMap { (where, args) -> rows("kv", where, args) }
+        val runs = PlannedRuns.of(context, id)
+        // No timer starts it from here on.
+        ScriptScheduler.cancel(context, id)
+        val data = try {
+            PluginData.clear(context, s)
+        } catch (_: IOException) {
+            delete(id)
+            return null
+        }
+        val deleted = Deleted(s, row, named, runs, PluginPack.all(context, s.name), ScriptCatalog(context).recorded(s.name), data)
+        delete(id, keep = data.database)
+        return deleted
+    }
+
+    /**
+     * Brings [deleted] back as it was: its code, switches, timers and the runs it set, its options and keys, its files, what
+     * it stored, its status line and what its widgets showed. The caller sets its timers again ([ScriptScheduler.sync]).
+     * - Its folder can't come back, as Kolahal gave up the access to it: its files are off until it has one ([PluginFolders]).
+     * - Its place on the widgets page is as the placed list has it now ([placedAccess]).
+     * False, with nothing changed, when a script has taken its name since. Throws when only what it stored couldn't be put back.
+     */
+    fun undelete(deleted: Deleted): Boolean {
+        val s = deleted.script
+        if (byName(s.name) != null || byId(s.id) != null) return false
+        val access = s.access.filterNot { (item, on) -> on && item == PluginFolders.USES }
+        val row = ContentValues(deleted.row)
+        row.put("access", ScriptAccess.encode(ScriptAccess.keepingWidget(access, placedAccess(s.name, s.code))))
+        PluginPack.put(context, s.name, deleted.files) {
+            db.writableDatabase.transaction {
+                insertOrThrow("scripts", null, row)
+                deleted.named.forEach { insertWithOnConflict("kv", null, it, SQLiteDatabase.CONFLICT_REPLACE) }
+            }
+        }
+        PlannedRuns.putBack(context, s.id, deleted.runs)
+        ScriptCatalog(context).record(s.name, deleted.origin)
+        changed()
+        if (!Singleton.inScriptProcess) ShaderValues.load(context)
+        WidgetStates.bump()
+        PluginData.restore(context, s, deleted.data)
+        return true
+    }
+
+    /** Where the `kv` table keeps what is stored by the name [script] and goes with a delete, as WHERE clauses with their arguments. */
+    private fun named(script: String): List<Pair<String, List<String>>> = listOf(
+        "scope = ?" to listOf(SecretStore.scope(script)),
+        namedOrFurther("scope", ScriptOptions.scope(script), ScriptOptions.furtherScopes(script)),
+    ) + listOf(Stores.STATUS, Stores.STATUS_EXTRAS, Stores.SHADER_VALUES, Stores.WIDGET, Stores.WIDGET_META).map { scope ->
+        val (where, args) = namedOrFurther("k", script, WidgetRef.further(script))
+        "scope = ? AND $where" to listOf(scope) + args
+    }
+
+    /** The rows of [table] as they are stored. */
+    private fun rows(table: String, where: String, args: List<String>): List<ContentValues> =
+        db.readableDatabase.query(table, null, where, args.toTypedArray(), null, null, null).use { c ->
+            buildList { while (c.moveToNext()) add(ContentValues().also { DatabaseUtils.cursorRowToContentValues(c, it) }) }
+        }
 
     /** After every write: the caches reload, and the share menus of other apps have what the plugins take now. */
     private fun changed() {
