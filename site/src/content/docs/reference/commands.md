@@ -170,17 +170,15 @@ See [Productivity](/guides/productivity/), and [Text editor](/guides/text-editor
 | Subcommand | Description |
 | --- | --- |
 | `plugin ls` | list plugins with their timers, flags and last result (plain `plugin` does the same) |
-| `plugin lib` | show the bundled [library](/scripting/library/) |
-| `plugin install <name> [--replace]` | install or update a library plugin; `--replace` overwrites a copy you edited |
-| `plugin get [<name>\|<source>/<name>] [--refresh] [--replace]` | list the [shared plugins](/scripting/overview/#getting-plugins-from-others) of every source, or install or update one; a name goes to the first source that has it; one that asks for access arrives switched off |
-| `plugin sources` | list the [sources](/scripting/overview/#your-own-plugins-repository) of Get more plugins, with their addresses, how many plugins each has and when it was read |
+| `plugin get [<name>\|<source>/<name>] [--refresh] [--replace]` | list the [shared plugins](/scripting/overview/#getting-plugins-from-others) of every source, or install or update one; a name goes to the first source that has it; one that asks for access arrives switched off; `--replace` overwrites a copy you edited (alias `install`) |
+| `plugin sources` | list the [sources](/scripting/overview/#your-own-plugins-repository) of Get plugins, with their addresses, how many plugins each has and when it was read |
 | `plugin source add <owner/name\|link>` | add a source: a GitHub repository as `owner/name`, or an `https://` link to an `index.json`. Kolahal doesn't check its plugins |
 | `plugin source rm <name>` | remove a source you added; the plugins you installed from it stay |
-| `plugin new <name>[.lua\|.js] [lua\|js] [--cmd]` | create a plugin from a template and open the editor |
+| `plugin new <name>[.lua\|.js] [lua\|js] [<template>]` | create a plugin of your own and open the editor; a [template](/scripting/library/#templates) is a word such as `command`, `widget`, `page` or `timer` |
 | `plugin edit <name>` | open the plugin in the [editor](/scripting/editor/), a window of its own with its own card in Recents |
 | `plugin run <name> [<words>]` | run now; the words become its `args`, as when you run it by name. It writes to the log: `gui <name>` opens a plugin's [page](/scripting/api/#pages). It runs one that shares an app's name, which typed alone opens the app |
 | `plugin cat <name>` | print the code with line numbers (alias `show`) |
-| `plugin diff <name>` | compare your copy with the library version. Lines only in the library show as `-` (red), your lines as `+`, with three unchanged lines around each change. Copy text on the first line copies a plain diff |
+| `plugin diff <name>` | compare your copy with the shared version; a newer one is downloaded. Lines only in the shared version show as `-` (red), your lines as `+`, with three unchanged lines around each change. Copy text on the first line copies a plain diff |
 | `plugin every <name> <15m\|30m\|2h\|1d\|off>` | set an interval timer |
 | `plugin at <name> <HH:mm[,HH:mm…]\|off>` | set daily times |
 | `plugin notify <name> on\|off` | allow `notify()` for this plugin, or not |

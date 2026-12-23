@@ -365,8 +365,8 @@ A [plugin](/scripting/overview/#widgets) can have a widget too: a card that Kola
 plugin tells it. For example the weather, a feed's headlines, or your unlocks of the last 7 days.
 
 - The picker lists these in the **Kolahal** group, after Kolahal's own: a row for each of your plugins
-  that has a widget, with its kind and the size it starts with. Many
-  [library plugins](/scripting/library/#widgets) have one. To make your own, start from a
+  that has a widget, with its kind and the size it starts with. Many plugins in
+  Get plugins [have one](/scripting/library/#widgets). To make your own, start from a
   [widget template](/scripting/library/#templates).
 - A plugin's [status line](/scripting/overview/#status-lines) is not a widget. It shows at the top
   of home.
@@ -391,7 +391,7 @@ plugin tells it. For example the weather, a feed's headlines, or your unlocks of
   its [settings page](#a-widgets-settings-page), it always does. After a run that failed, it says
   "Failed 10:42" and keeps what it had.
 
-A few of the library's widgets:
+A few of them, from Get plugins:
 
 <Cards items={[
   { src: weather, alt: "The weather card: 27° in Tokyo, Sunny, 62% humidity", size: "2x1", caption: "weather" },
@@ -400,7 +400,7 @@ A few of the library's widgets:
   { src: hn, alt: "The Hacker News card: three stories with their points, and +5 more", size: "4x2", caption: "hn" },
 ]} />
 
-The [library](/scripting/library/#widgets) shows all of them.
+[Kolahal's plugins](/scripting/library/#widgets) shows more.
 
 ### The same widget more than once
 

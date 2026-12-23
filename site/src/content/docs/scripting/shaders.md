@@ -582,7 +582,7 @@ shaders it lists: after you unlock the phone, when home comes back after five mi
 while home stays in front. Your open to-dos are counted only then too, and again each time the list changes: on the
 Todo page, in a widget, with `todo` or by a plugin. They need no permission.
 
-Plugins give more, with [`shader.give`](/scripting/api/#shadergivename-value). The library's `weather` gives `weather.rain` and
+Plugins give more, with [`shader.give`](/scripting/api/#shadergivename-value). The [`weather` plugin](/scripting/library/#weather) gives `weather.rain` and
 `weather.snow`: let the amount of `rain` follow `weather.rain`, and it rains on home as hard as it rains outside.
 
 - A number is spread over the parameter's range: a full battery is its most and an empty one its least. A plugin's number

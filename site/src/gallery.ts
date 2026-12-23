@@ -63,7 +63,7 @@ export const PICTURES: Picture[] = [
 	{ section: 'log', file: 'fmt/italic.png', caption: 'Italics', alt: 'Simplicity first in italics, then Dijkstra', href: '/scripting/api/#styles-fmt' },
 	{ section: 'log', file: 'fmt/underline.png', caption: 'Underlined', alt: 'Read the terms first, with terms underlined', href: '/scripting/api/#styles-fmt' },
 	{ section: 'log', file: 'fmt/strike.png', caption: 'Struck through', alt: 'Price 520 480, with 520 struck through', href: '/scripting/api/#styles-fmt' },
-	{ section: 'log', file: 'fmt/code.png', caption: 'Code', alt: 'Run, then plugin lib on a shaded chip', href: '/scripting/api/#styles-fmt' },
+	{ section: 'log', file: 'fmt/code.png', caption: 'Code', alt: 'Run, then plugin get on a shaded chip', href: '/scripting/api/#styles-fmt' },
 	{ section: 'log', file: 'fmt/color.png', caption: 'Colors', alt: "Each role's name in its color: accent, link, info, muted, text, good, warn and bad", href: '/scripting/api/#styles-fmt' },
 	{ section: 'log', file: 'fmt/tag.png', caption: 'Tags', alt: 'Three tags: a red LIVE, an accent NEW and a teal v1.2', href: '/scripting/api/#styles-fmt' },
 	{ section: 'log', file: 'fmt/link.png', caption: 'A link', alt: 'Read the guide, with the guide underlined in the link color', href: '/scripting/api/#styles-fmt' },
@@ -124,7 +124,7 @@ export const PICTURES: Picture[] = [
 	// Scripts and the editor
 	{ section: 'scripts', file: 'shots/access/cards.png', caption: 'The plugin manager', alt: 'The Plugins tab: Filters, Sort and a menu in the top bar, then a card for each plugin with its file name, how it runs, a Run button and a switch, a search button and Add plugin, and the Settings, Plugins, Shaders and Feeds tabs in a bar at the bottom', href: '/getting-started/parts/#plugins-tab' },
 	{ section: 'scripts', file: 'shots/access/switches.png', caption: 'A plugin’s sheet', alt: 'The weather plugin’s sheet: run, options, edit and share buttons, then Access with a switch for the internet and one for Pinned at the top, its options and its timer', href: '/scripting/overview/#what-a-plugin-may-use' },
-	{ section: 'scripts', file: 'shots/access/library.png', caption: 'The library', alt: 'The library: a search box, chips for templates, widgets and commands, and each plugin with what it is, a code button and Install, or Installed for the ones you have', href: '/scripting/library/' },
+	{ section: 'scripts', file: 'shots/access/library.png', caption: 'Get plugins', alt: 'Get plugins: a search box, chips for the installed ones and the rest, and each shared plugin with what it is and who wrote it', href: '/scripting/overview/#getting-plugins-from-others' },
 	{ section: 'scripts', file: 'shots/scripts/editor.png', caption: 'The editor', alt: 'The plugin editor on unlock-chart.lua: line numbers, colored Lua and the symbol bar', href: '/scripting/editor/' },
 	{ section: 'scripts', file: 'shots/scripts/weather.png', caption: 'A plugin as a command', alt: 'The weather plugin’s answer in the log: Tokyo, 16 °C and moderate rain, humidity, wind and UV', href: '/scripting/overview/#command-plugins' },
 	{ section: 'scripts', file: 'shots/scripts/forecast.png', caption: 'forecast lisbon', alt: 'The forecast plugin’s answer: three days in Lisbon, each with its low and its high', href: '/scripting/library/' },

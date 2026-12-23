@@ -37,7 +37,7 @@ The user guide is at [[https://mtwabpin.github.io/kolahal/][mtwabpin.github.io/k
   [[https://mtwabpin.github.io/kolahal/guides/people/][People]] · [[https://mtwabpin.github.io/kolahal/guides/productivity/][Productivity]] · [[https://mtwabpin.github.io/kolahal/guides/web-and-calculator/][Web, calculator & units]] · [[https://mtwabpin.github.io/kolahal/guides/termux/][Termux]] · [[https://mtwabpin.github.io/kolahal/guides/widgets/][Widgets]] ·
   [[https://mtwabpin.github.io/kolahal/guides/gestures/][Gestures]] · [[https://mtwabpin.github.io/kolahal/guides/themes-and-settings/][Themes & settings]] · [[https://mtwabpin.github.io/kolahal/guides/backup/][Backup & moving devices]] ·
   [[https://mtwabpin.github.io/kolahal/guides/profiles/][Work profile & private space]]
-- Plugins :: [[https://mtwabpin.github.io/kolahal/scripting/overview/][Overview]] · [[https://mtwabpin.github.io/kolahal/scripting/api/][API reference]] · [[https://mtwabpin.github.io/kolahal/scripting/library/][Plugin library]] · [[https://mtwabpin.github.io/kolahal/scripting/editor/][Editor]] ·
+- Plugins :: [[https://mtwabpin.github.io/kolahal/scripting/overview/][Overview]] · [[https://mtwabpin.github.io/kolahal/scripting/api/][API reference]] · [[https://mtwabpin.github.io/kolahal/scripting/library/][Kolahal's plugins]] · [[https://mtwabpin.github.io/kolahal/scripting/editor/][Editor]] ·
   [[https://mtwabpin.github.io/kolahal/scripting/examples/][Examples]]
 - Reference :: [[https://mtwabpin.github.io/kolahal/reference/commands/][Commands]] · [[https://mtwabpin.github.io/kolahal/reference/config/][Configuration keys]] · [[https://mtwabpin.github.io/kolahal/reference/privacy/][Privacy & permissions]] ·
   [[https://mtwabpin.github.io/kolahal/reference/security/][Security]]

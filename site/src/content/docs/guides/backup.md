@@ -24,7 +24,7 @@ the system file picker. The zip contains:
 - your own [shaders](/scripting/shaders/), and where the installed ones came from
 - the photos you chose for shaders ([A photo](/scripting/shaders/#a-photo))
 - the widgets you placed, with their pages, sizes, looks, colors and shapes, and the Todos card's tag ([Backups](/guides/widgets/#backups))
-- the [sources you added](/scripting/overview/#your-own-plugins-repository) to Get more plugins (their addresses only)
+- the [sources you added](/scripting/overview/#your-own-plugins-repository) to Get plugins (their addresses only)
 - **everything else** under `data`:
   - todos with their tags, notes and reminders
   - feed subscriptions, with their items and read state
@@ -91,7 +91,7 @@ When you import a file:
 - It also lists each shortcut that the file brought for the
   [Shortcuts widget](/guides/widgets/#shortcuts), for example `shortcut Torch = torch`. A button
   of that widget runs its command at one tap.
-- Sources of Get more plugins that the phone doesn't have yet are added after its own, and listed
+- Sources of Get plugins that the phone doesn't have yet are added after its own, and listed
   for you to check. Sources already on the phone stay.
 - Timer intervals under 15 minutes are raised to 15, because that is Android's minimum.
 
@@ -150,7 +150,7 @@ folder your cloud drive app syncs, or a memory card.
 ### To a server, with a plugin
 
 A plugin can send the backup file to a server of yours. The **WebDAV backup** plugin, in
-**Plugins → Add plugin → Get more plugins**, uploads it to a WebDAV folder on its
+**Plugins → Add plugin → Get plugins**, uploads it to a WebDAV folder on its
 timer. Set the folder's address and your user name in its sheet, and your password as its secret.
 
 **GitHub backup**, in the same place, keeps `kolahal.json` and the databases as files in a private GitHub

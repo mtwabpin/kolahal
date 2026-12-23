@@ -31,8 +31,9 @@ plugin run hn              # run it now
 plugin every hn 30m        # and every 30 minutes
 ```
 
-The fastest way to start is the [plugin library](/scripting/library/). `plugin lib` lists its
-ready-made plugins. `plugin install weather` installs one, with useful timers already set.
+The fastest way to start is [Get plugins](#getting-plugins-from-others). `plugin get` lists the plugins people share,
+[Kolahal's own](/scripting/library/) among them. `plugin get weather` installs one, with useful timers already set, and
+`plugin on weather` turns it on.
 
 ## Writing one with an assistant
 
@@ -66,7 +67,7 @@ Read the code before you allow what it asks for, as for any plugin you didn't wr
 | Arguments | `args` (table), `argline` (string) | `args` (array), `argline` (string) |
 | Top level | `return value` prints it | `return value` prints it; top-level `await` works |
 
-Use the language you like. The bundled library has plugins in both.
+Use the language you like. Get plugins has plugins in both.
 
 ### How fast each is
 
@@ -303,14 +304,14 @@ The plugin manager (`gui plugins`, or the **Plugins** tab in Settings;
 [its parts, numbered](/getting-started/parts/#plugins-tab)) shows one card per plugin. A card
 shows:
 
-- the plugin's title and file. The file of a plugin from Get more plugins says "Shared" (or the name of
+- the plugin's title and file. The file of a plugin from Get plugins says "Shared" (or the name of
   [a source you added](#your-own-plugins-repository)); one of yours says "Yours".
 - how it runs and how its last run went (red if it failed),
 - **Run**, for a command,
 - its on/off switch,
 - a pill when something needs doing:
-  - **New version · Update**: the library or GitHub has a newer version.
-  - **Edited · Reset**: you edited a library or shared plugin, and nothing newer exists.
+  - **New version · Update**: a newer version was shared.
+  - **Edited · Reset**: you edited a shared plugin, and nothing newer exists.
   - **Add key**: it needs a key ([`@secret`](#api-keys-and-other-secrets)) that has no value yet.
     The pill opens the box for the key.
 - a small shield mark after its file, when it has internet access together with access to
@@ -330,8 +331,8 @@ details are, from the top:
 - a line for each problem, with its button at the right end:
   - **Failed 10:42** and the error (the run's time and message are said only here).
   - **API_KEY is not set** · **Add key**.
-  - **Edited by you** · **Compare**, **Reset to library version**.
-  - **Newer version in the library** · **Update** (and **Compare** when you edited it; then
+  - **Edited by you** · **Compare**, **Reset to shared version**.
+  - **Newer shared version** · **Update** (and **Compare** when you edited it; then
     updating replaces your edits).
 - lines with a small icon in front:
   - clock: how it runs, its next run and its last run. An event plugin has a pill for each event
@@ -351,15 +352,15 @@ At the top, beside the title, are **Filters**, **Sort** and the arrow for all de
 - **Filters** (the sliders) opens the filter chips, in groups:
   - Status: On, Off, Failed, Needs a key.
   - How it runs: Command, Timer, Event, Pinned.
-  - Source: Library, Shared (from Get more plugins), Yours.
-  - Library version: Up to date, New version, Edited. For library and shared plugins.
+  - Source: Shared (from Get plugins), Yours.
+  - Version: Up to date, New version, Edited. For shared plugins.
   - Access: Internet and private data, for plugins that have both
     ([why](#internet-and-private-data)).
   - Uses: what plugins declare with `@uses`.
   - Language: Lua, JavaScript.
 
-  In a group, any chip may match: Library *or* Shared. Across groups, all must: Command *and*
-  (Library or Shared). Each chip shows how many plugins it would show with the chips of the other
+  In a group, any chip may match: Command *or* Timer. Across groups, all must: Shared *and*
+  (Command or Timer). Each chip shows how many plugins it would show with the chips of the other
   groups. A chip with 0 is gray, but it still works. **Show N plugins** closes the sheet.
 - The chips that are on show above the cards, each with ×. **Clear** turns them all off. The
   badge on Filters counts them.
@@ -372,11 +373,10 @@ At the top, beside the title, are **Filters**, **Sort** and the arrow for all de
 - The search, the filters and the sort stay while you open a plugin, the editor or another page.
   Going home resets them.
 
-When library or shared plugins differ from their source, a banner says how many: new versions and
+When shared plugins differ from their source, a banner says how many: new versions and
 edited ones. **Review** shows only those. **Update all…** lists them: those with a new version are
 ticked, edited ones with nothing newer are not. **Update N** updates the ticked ones. × hides the
-banner until another plugin differs. After an app update, one line says which library plugins
-Kolahal updated by itself ([updates](/scripting/library/)). **Show** lists them; × closes the line.
+banner until another plugin differs.
 
 Update and Reset change only the code. The timers, options, access and pinning stay. A copy you
 edited asks first, and offers **Compare first** and **Export your copy first**. After an update or
@@ -389,9 +389,10 @@ a reset, **Undo** (for 10 seconds) puts your copy back.
   an event to simulate, as in the [editor](/scripting/editor/).
   Swipe left or right on the sheet for the other plugins, in the list's order; under the name it says
   where the plugin is in the list, such as "3 of 12".
-- **Add plugin** creates a new plugin. It can also add one from the library, from
-  [the plugins people share](#getting-plugins-from-others), or from a file.
-- Under the cards, **Settings** has **Update plugins automatically** ([automatic updates](#automatic-updates)).
+- **Add plugin** has **Get plugins** ([the plugins people share](#getting-plugins-from-others)), **New plugin**
+  (your own, from a [template](/scripting/library/#templates)) and **Import a file**. With no plugins yet, the page has a
+  **Get plugins** button too.
+- Under the cards, **Settings** has **Update plugins and shaders automatically** ([automatic updates](#automatic-updates)).
 
 The plugin's **return value** is printed into the log. Tables and objects are printed as JSON.
 The first line of a run ends with the plugin's name, unless the line is right under the command
@@ -500,9 +501,9 @@ isn't logged ([when a widget's plugin runs](/scripting/api/#when-a-widgets-plugi
 A plugin with no timer is a good widget. It runs only when you look at it or tap it, so it uses no
 battery in the background.
 
-Widgets need Kolahal 0.5.8 or newer. Many [library](/scripting/library/#widgets) plugins have one,
+Widgets need Kolahal 0.5.8 or newer. Many of [Kolahal's plugins](/scripting/library/#widgets) have one,
 for example weather, hn and countdown. Three [templates](/scripting/library/#templates) are a start
-for your own: **template-widget**, **template-widget-list** and **template-widget-form**.
+for your own: **Widget**, **Checklist widget** and **Widget with forms**.
 
 <span id="command-scripts"></span>
 
@@ -535,7 +536,7 @@ In JavaScript, use `// @command` and `// @desc …`. The arguments are in `args`
 
 A command plugin that you run from the prompt can also call
 [`launcher.run`](/scripting/api/#launcherruncommand) (with `@uses commands`). When the same plugin
-runs on a timer, it gets no arguments. Most library plugins use this to tell the two cases apart.
+runs on a timer, it gets no arguments. Most of Kolahal's plugins use this to tell the two cases apart.
 
 When `launch.instant` is `all`, a command that takes no arguments runs as soon as you have typed
 enough of its name, like the built-in commands. A plugin counts as taking no arguments if:
@@ -653,7 +654,7 @@ A plugin with a `@share` line takes what you share from other apps. Name one or 
 ## Describing a plugin
 
 More comment lines describe a plugin, so the file is complete on its own. The plugin manager shows
-them, and the [library](/scripting/library/) plugins have them too.
+them, and [Kolahal's plugins](/scripting/library/) have them too.
 
 ```lua
 -- @title Hacker News
@@ -672,7 +673,7 @@ them, and the [library](/scripting/library/) plugins have them too.
 | `@icon <name>` | An [icon](/scripting/api/#icons) at the end of the plugin's lines in the log, in place of its name: Kolahal's own names or Material Symbols Rounded names, as a widget's `icon` takes. It is drawn in the line's dim color, and a screen reader reads the plugin's name. The TTY style shows the name. |
 | `@desc <text>` | A one-line description, shown in `help`, suggestions and the plugin manager. |
 | `@author <name>`, `@version <x.y>` | Shown in the plugin's sheet in the plugin manager. |
-| `@every <15m\|1h\|1d>`, `@at <HH:mm>[, …]` | The suggested timer. Kolahal sets it when you add the plugin from a file, a folder or the library. |
+| `@every <15m\|1h\|1d>`, `@at <HH:mm>[, …]` | The suggested timer. Kolahal sets it when you add the plugin from Get plugins, a file or a folder. |
 | `@notify` | Suggests notifications. Kolahal switches them on when you add the plugin. |
 | `@gives <name>[, …]` | The values it gives [shaders](/scripting/shaders/#values-to-follow) with `shader.give`. |
 | `@shaders <name>[, …]` | The [shaders the plugin brings](#shaders-a-plugin-brings) with it. |
@@ -680,15 +681,15 @@ them, and the [library](/scripting/library/) plugins have them too.
 | `@widget <kind> [<size>]` | The plugin has a [widget](#widgets) for the widgets page, of this kind. The size is the one it starts with. |
 | `@page [<args>]` | The plugin has a [page](/scripting/api/#pages): `gui <name>` runs it with these arguments to open it. |
 | `@share <kind>[, …]` | The plugin takes what you [share with it](#share-with-a-plugin): `text`, `link`, `image`. |
-| `@tags <word>[, …]` | Search keywords for Get more plugins. |
-| `@requires <x.y.z>` | The oldest Kolahal version the plugin works with. Kolahal won't add it from a file, a folder, a backup or Get more plugins until you have that version or newer. |
+| `@tags <word>[, …]` | Search keywords for Get plugins. |
+| `@requires <x.y.z>` | The oldest Kolahal version the plugin works with. Kolahal won't add it from a file, a folder, a backup or Get plugins until you have that version or newer. |
 
 The [Plugin check](/tools/script-check/) reads a plugin's header and syntax in your browser, as the
 editor would, before the plugin goes on the phone.
 
 ## Shaders a plugin brings
 
-A plugin in Get more plugins can bring [shaders](/scripting/shaders/) of its own, up to 8, for its page
+A plugin in Get plugins can bring [shaders](/scripting/shaders/) of its own, up to 8, for its page
 and its pictures:
 
 ```lua
@@ -709,7 +710,7 @@ and its pictures:
 
 ## Web files a plugin brings
 
-A plugin in Get more plugins can bring HTML, CSS, JavaScript and SVG files, for the
+A plugin in Get plugins can bring HTML, CSS, JavaScript and SVG files, for the
 [web cards](/scripting/api/#a-web-card-on-a-page) of its page:
 
 ```lua
@@ -782,7 +783,7 @@ what it shows may be wrong or out of date, and that what you type into it is sen
 The terms are a link at the end. **Cancel** leaves the plugin off; **I understand** goes on to its
 access.
 
-- It shows when you install a plugin from Get more plugins or the library, and when you turn on a
+- It shows when you install a plugin from Get plugins, when you start one from a template that has `@connects`, and when you turn on a
   plugin with `@connects` for the first time: with its switch, with `plugin on`, or from a line.
   A timer doesn't turn such a plugin on until you have read the page.
 - It shows again when the plugin's `@connects`, `@service`, `@terms` or `@content` lines change.
@@ -946,7 +947,7 @@ Imported plugins and updates:
   and pick one.
 - If you turn a plugin on another way (you give it a timer, or you import one that was on), it
   doesn't get what it asks for. A line in the log lets you allow it.
-- If an update from the library or Get more plugins declares something new, or runs on a new event,
+- If an update from Get plugins declares something new, or runs on a new event,
   that new item starts switched off. A line in the log offers to allow it.
 - Restoring a backup brings back only the switches you turned off, never the ones you turned on.
 
@@ -970,13 +971,12 @@ access switches, and names what it can read:
 
 - The line goes as soon as you switch either side off. What counts is what is switched on, not
   what the plugin declares.
-- The same line shows where access is given: when you switch a plugin on, when you install one
-  from Get more plugins, and on a library plugin's page. An install from the library says it in
-  its message. In the editor, a save that gives your plugin both says what it can now do.
+- The same line shows where access is given: when you switch a plugin on, and when you install one
+  from Get plugins. In the editor, a save that gives your plugin both says what it can now do.
 - Its card has a small shield mark after its file, and the card's details have the line. The
   **Access** filter, **Internet and private data**, shows only these plugins.
-- In the terminal, `plugin ls` tags these plugins. `plugin access`, `plugin on`, `plugin allow`,
-  `plugin install` and `plugin get` say it under their first line.
+- In the terminal, `plugin ls` tags these plugins. `plugin access`, `plugin on`, `plugin allow`
+  and `plugin get` say it under their first line.
 - It is a warning only: nothing stops working, and nothing asks again.
 - A plugin that runs commands in Termux can send what it reads to any site, whatever its
   `@connects` lines list.
@@ -1044,8 +1044,8 @@ them.
 ## Options
 
 Options are settings that a plugin reads when it runs, such as a city, a feed's address or units.
-They are `@option` lines, so you can change them without editing the code. If you edit a library
-plugin, it stops getting the library's updates. If you only change its options, it still gets
+They are `@option` lines, so you can change them without editing the code. If you edit a shared
+plugin, it stops updating by itself. If you only change its options, it still gets
 them.
 
 ```lua
@@ -1112,8 +1112,9 @@ Stored data goes into the [backup file](/guides/backup/) and is deleted with the
 
 ## Getting plugins from others
 
-**Plugins → Add plugin → Get more plugins** lists the plugins that people share in
-[kolahal-scripts](https://github.com/mtwabpin/kolahal-scripts) on GitHub. Each plugin is reviewed
+**Plugins → Add plugin → Get plugins** lists the plugins that people share in
+[kolahal-scripts](https://github.com/mtwabpin/kolahal-scripts) on GitHub, [Kolahal's own](/scripting/library/) among
+them. It is the one place Kolahal gets plugins from: none come with the app. Each plugin is reviewed
 before it is added. Kolahal asks for the list of its own version first, and for the general list when
 there is none.
 
@@ -1123,6 +1124,10 @@ version it needs. The chips under the search field show **All**, **Installed** (
 have a copy of), **Updates** or **Not installed**, each with how many plugins the search finds. A chip
 shows only when it has plugins. A sideways swipe on a plugin's sheet goes through the list the
 chip and the search show.
+
+The list is kept on the phone. When GitHub can't be reached, the one from before shows, and a line says so.
+
+To install one:
 
 1. Tap a plugin to see what it does, what it uses and its code.
 2. Tap **Install**.
@@ -1134,16 +1139,16 @@ Updates:
 
 - Plugins from kolahal-scripts that you never edited update by themselves, once a day
   ([automatic updates](#automatic-updates)). The rest wait for you, as below.
-- When Get more plugins (or `plugin get`) finds a newer version of a shared plugin, its card in the
+- When Get plugins (or `plugin get`) finds a newer version of a shared plugin, its card in the
   plugin manager shows **New version · Update**. The plugin's sheet has an **Update to …** button.
-  Both use the list from the last time Get more plugins read it, so nothing is downloaded until
+  Both use the list from the last time Get plugins read it, so nothing is downloaded until
   you update.
 - Anything new that the update asks for starts switched off.
 - An update that changes the plugin's `@connects`, `@service`, `@terms` or `@content` lines shows
   [About this service](#about-this-service) first. One that removes `@connects` switches the plugin
   off: turn it on again to let it reach any website.
 - A copy you edited is replaced only when you ask: Update asks first. A copy you edited with nothing
-  newer shows **Edited · Reset**, which brings the shared version back.
+  newer shows **Edited · Reset**, which brings the shared version back. **Compare** shows what you changed.
 - Updates and resets change only the code, and **Undo** puts your copy back, switched on again if
   the update switched it off.
 
@@ -1161,13 +1166,8 @@ In the terminal:
 To share one of your plugins, see the repository's
 [contributing guide](https://github.com/mtwabpin/kolahal-scripts/blob/main/CONTRIBUTING.md).
 
-The plugins named `template-…` are starting points. Their comments explain each part. There is a
-template for a command, a timer, an API key, an event and fetching from the web, each in Lua and in
-JavaScript (the JavaScript one ends in `-js`). `template-logs` shows every kind of line a plugin can
-log, next to the code that makes it. `template-screen` opens a full-screen screen of its own
-with `tty.screen`, and the library's `tty-…` plugins, such as `tty-matrix`, draw Kolahal's own
-screens as longer examples. Install one and [rename it](#renaming-a-plugin) to make it yours.
-See [Templates](/scripting/library/#templates).
+To write your own, start from a [template](/scripting/library/#templates): **Add plugin → New plugin**, or
+`plugin new <name> <template>`. Templates come with Kolahal, so they aren't in Get plugins.
 
 ### Automatic updates
 
@@ -1184,15 +1184,16 @@ Plugins you installed from kolahal-scripts, and never edited, update by themselv
 - One line in the log names what was updated, for example "Plugins updated: Daily mood 2.6, Live
   chess 3.0". It has no **Undo**.
 
-To turn it off, switch off **Update plugins automatically** under the cards in the Plugins tab, or
-run `config plugins.auto-update off`. Then Kolahal reads the list only when you ask.
+To turn it off, switch off **Update plugins and shaders automatically** under the cards in the Plugins tab, or
+run `config plugins.auto-update off`. Then Kolahal reads the list only when you ask. Shaders you installed update in the
+same check, and the same switch turns that off.
 
 <span id="your-own-scripts-repository"></span>
 
 ### Your own plugins repository
 
-Get more plugins can also list plugins from other repositories, yours or someone else's. Tap
-**Sources** at the bottom of Get more plugins to see them:
+Get plugins can also list plugins from other repositories, yours or someone else's. Tap
+**Sources** at the bottom of Get plugins to see them:
 
 - Each source shows its name, the address Kolahal reads, how many plugins it has, when it was last
   read, and why it couldn't be read, if it couldn't.
@@ -1205,11 +1206,11 @@ Get more plugins can also list plugins from other repositories, yours or someone
 Kolahal doesn't check the plugins of a source you add: only kolahal-scripts is reviewed. Only add
 repositories you trust. The rest works as for kolahal-scripts:
 
-- A plugin from a source you added names that source, in Get more plugins and on its card.
+- A plugin from a source you added names that source, in Get plugins and on its card.
 - Installing it shows what it uses, and you choose what it can use.
 - Each file must match the checksum in its list, or it isn't installed.
 - Its updates come from the source you installed it from.
-- When two sources have a plugin with the same name, Get more plugins shows both. One that is
+- When two sources have a plugin with the same name, Get plugins shows both. One that is
   installed from the other source shows **Name taken**, and its sheet says where you installed it from.
 - A source that can't be read shows why, and the other sources' plugins still show.
 
@@ -1249,7 +1250,7 @@ Tap the ✎ next to a plugin's name in its sheet (Plugins → tap the plugin), o
 
 - A command plugin then runs by its new name.
 - Its timers, access switches, stored data, keys and status line stay with it.
-- A plugin from the library or Get more plugins becomes yours. It no longer gets updates, and you
+- A plugin from Get plugins becomes yours. It no longer gets updates, and you
   can install the original again.
 - Lines already in the log keep the old name.
 

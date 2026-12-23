@@ -1,6 +1,6 @@
 ---
-title: Plugin library
-description: The 60 ready-made Lua and JavaScript plugins bundled with Kolahal.
+title: Kolahal's plugins
+description: The Lua and JavaScript plugins that Kolahal shares in Get plugins, what each one does, and the templates to start your own from.
 ---
 
 import Cards from "../../../components/Cards.astro";
@@ -24,18 +24,22 @@ import webnumber from "../../../assets/widgets/webnumber-2x1.png";
 import football from "../../../assets/widgets/bold-kind-versus-2x2.png";
 import sun from "../../../assets/widgets/shape-kind-sky-2x2.png";
 
-Kolahal includes 60 ready-made plugins, 22 of them templates to start your own from. You can install one with a single tap in the plugin manager
-(**Add plugin → From the library**), or from the prompt:
+Kolahal comes with no plugins. These 38 are its own, shared with everyone else's in
+[kolahal-scripts](https://github.com/mtwabpin/kolahal-scripts) on GitHub. Install one in **Plugins → Add plugin → Get plugins**,
+or from the prompt:
 
 ```sh
-plugin lib                 # list them, with a tag on the installed ones
-plugin install weather     # install (or update) one
+plugin get                 # list the shared plugins, with a tag on the installed ones
+plugin get weather         # install (or update) one
+plugin on weather          # turn it on, and allow what it asks for
 ```
 
-**Reading a plugin before you install it**
+[Getting plugins from others](/scripting/overview/#getting-plugins-from-others) says how an install goes, what the list
+shows, and how updates work.
 
-On **Add plugin → From the library**, each row has a code button (`<>`) beside Install. It
-opens the plugin:
+**What it does before you install it**
+
+Tap a plugin in Get plugins to see:
 
 - what it is, its version and its author;
 - how it runs (a command, a timer, daily times, events), and what it uses, such as the internet or
@@ -43,44 +47,7 @@ opens the plugin:
 - its code, as Kolahal would install it, colored as in the editor. It is read-only: you can
   select a part to copy, but not change it.
 
-Install is there too. **Get more plugins** shows a shared plugin the same way.
-
-**Finding a plugin**
-
-**Add plugin → From the library** has a search field at the top, and a row of chips under it.
-The plugins that do something come first; the [templates](#templates) come after them, under
-"Templates". **Get more plugins** lists its templates last too.
-
-- **Search**: type a few letters. The list keeps the plugins that have every word you type, in
-  their name, their title or their description. `clock` finds World clocks; `live score` finds
-  Live cricket and Live football. Upper and lower case are the same.
-- **Chips**: each chip shows one kind of plugin. Its number is how many plugins it shows.
-
-  | Chip | Shows the plugins that |
-  | --- | --- |
-  | Template | you start your own plugin from: the [templates](#templates) |
-  | Widget | have a [widget](#widgets) for the widgets page |
-  | Command | you run by typing their name |
-  | Timer | suggest a timer: every hour, or daily at a set time |
-  | Event | run when something happens on the phone, such as plugging in the charger |
-  | Internet | declare the internet (`@uses internet`). Once installed, they have the **Internet** switch |
-  | Offline | don't, so they never go online |
-
-- With several chips on, the list shows the plugins of any of them: **Widget** and **Template**
-  show every widget and every template. Swipe the row sideways to see all the chips.
-- The search and the chips work together: the list shows the plugins that the search finds among
-  those the chips show. With a search, a chip's number counts only the plugins found.
-- To see every plugin again, tap × in the search field and tap the chips that are on. Back empties
-  the search too.
-- You don't set these kinds: Kolahal reads them from each plugin, from its `@widget`, `@command`,
-  `@every`, `@at`, `@on` and `@uses` lines.
-
-People who use Kolahal share more plugins. Find them in **Plugins → Add plugin → Get more plugins**
-or with `plugin get` ([getting plugins from others](/scripting/overview/#getting-plugins-from-others)).
-
-These ready-made plugins are also in the
-[kolahal-scripts](https://github.com/mtwabpin/kolahal-scripts) repository on GitHub, the same files,
-to read or download there. Get more plugins leaves them out: in the app they are here.
+**Timers and options**
 
 When you install a plugin, Kolahal sets its suggested timers and turns its notifications on or off
 as suggested. These are only suggestions. Change them with `plugin every`, `plugin at` and
@@ -89,47 +56,36 @@ as suggested. These are only suggestions. Change them with `plugin every`, `plug
 Some plugins have [options](/scripting/overview/#options), for example weather's city, the coins
 that crypto shows, or how many stories hn logs. Change them in the plugin's sheet (**Options**) or
 with `plugin set weather city Tokyo`. `plugin set weather` lists them. Changing options doesn't count
-as editing, so the plugin still updates with Kolahal.
+as editing, so the plugin still updates.
+
+<span id="updates"></span>
 
 **Updates**
 
-- If you haven't edited your copy, it updates with Kolahal. When a Kolahal update has a newer
-  version, it replaces yours automatically, at the next start.
-  - Kolahal knows every version the library ever had. A copy that is one of them counts as not edited,
-    even an old copy, or one restored from a backup.
-  - Its switches are kept. So are its timers, unless they are still what the old version set: then
-    they become what the new version sets.
-  - Anything new that it asks for with `@uses` or `@on` stays off until you allow it. A line in the
-    log lets you allow it.
-  - The log lists the updated plugins. The plugin manager shows one line, for example "Kolahal 0.5.1
-    updated 3 plugins". **Show** lists them, and their cards say "Updated in 0.5.1" until you close
-    the line with ×.
-- If you edited your copy, it isn't updated. It is marked **(edited)** in `plugin lib`. In the
-  plugin manager, its card shows a pill:
-  - **Edited · Reset** when the library has nothing newer;
-  - **New version · Update** when the library changed since you installed it.
-
-  The **Library version** filters (Up to date, New version, Edited) list them. When any differ, a
-  banner says how many; **Review** shows them, and **Update all…** updates the ones you tick. New
-  versions start ticked; edited copies with nothing newer don't.
-- **Compare** (in the card's details, the plugin's sheet, or the question before a reset) shows the
-  differences. Lines only in the library version are red. Lines only in yours are in the theme's
-  color. `plugin diff weather` prints the same in the log.
-- Your edited copy is replaced only when you ask: run `plugin install weather --replace`, or tap the
-  pill, or **Reset to library version** in the card's details, in the sheet or at
+- If you haven't edited your copy, it [updates by itself](/scripting/overview/#automatic-updates).
+- If you edited it, it waits for you. **Compare** (in the card's details, the plugin's sheet, or the
+  question before a reset) shows the differences. Lines only in the shared version are red. Lines only
+  in yours are in the theme's color. `plugin diff weather` prints the same in the log. When a newer
+  version was shared, both download it to compare.
+- Your edited copy is replaced only when you ask: run `plugin get weather --replace`, or tap the
+  pill on its card, or **Reset to shared version** in the card's details, in the sheet or at
   the bottom of Compare. The app asks first, and offers **Compare first** and **Export your copy first**.
 - A reset or an update changes only the code. The timers, options, access and pinning stay. The
-  message after it ("lobsters.lua is back to the library version", "hn.lua is updated") has
+  message after it ("lobsters.lua is back to the shared version", "hn.lua is updated") has
   **Undo** for 10 seconds: it puts your copy back.
-- **Add plugin → From the library** lists your copies that differ first, under "Your copy differs",
-  with Compare and Update or Reset.
+
+**If you had them before Kolahal 1.16**
+
+Until 1.15, these plugins came with the app and updated with it. The ones you installed stay as they
+are, with their options, timers, access and data. They now update from kolahal-scripts, as any
+shared plugin does. A copy you edited stays yours, and shows as edited.
 
 Some plugins keep a status line (weather, countdown, cricket and others). To show it at the top of home,
 pin the plugin: run `plugin pin weather`, or long-press the line.
 
 Twenty-four plugins have a [widget](#widgets) for the widgets page (weather, hn, countdown and others),
 and four [templates](#templates), each in Lua and in JavaScript, show how to make your own. Twenty-three
-have a [page](#pages) of their own, with more than their widget holds; template-page shows how to make one.
+have a [page](#pages) of their own, with more than their widget holds; the Page template shows how to make one.
 
 None of the network plugins need an API key.
 
@@ -173,28 +129,6 @@ None of the network plugins need an API key.
 | [tty-top](#screens) | Lua | yes | | |
 | [tty-decode](#screens) | Lua | yes | | |
 | [tty-boot](#screens) | Lua | yes | | |
-| [template-command](#templates) | Lua | yes | | |
-| [template-command-js](#templates) | JS | yes | | |
-| [template-timer](#templates) | Lua | | every 6h | yes |
-| [template-timer-js](#templates) | JS | | every 6h | yes |
-| [template-event](#templates) | Lua | | on charger and unplug | |
-| [template-event-js](#templates) | JS | | on charger and unplug | |
-| [template-api-key](#templates) | Lua | | every 6h | |
-| [template-api-key-js](#templates) | JS | | every 6h | |
-| [template-fetch](#templates) | Lua | yes | | |
-| [template-js](#templates) | JS | yes | | |
-| [template-logs](#templates) | Lua | yes | | |
-| [template-logs-js](#templates) | JS | yes | | |
-| [template-widget](#templates) | Lua | | | |
-| [template-widget-js](#templates) | JS | | | |
-| [template-widget-list](#templates) | Lua | | daily 00:01 | |
-| [template-widget-list-js](#templates) | JS | | daily 00:01 | |
-| [template-widget-form](#templates) | Lua | | | |
-| [template-widget-form-js](#templates) | JS | | | |
-| [template-page](#templates) | Lua | yes | | |
-| [template-page-js](#templates) | JS | yes | | |
-| [template-screen](#templates) | Lua | yes | | |
-| [template-screen-js](#templates) | JS | yes | | |
 
 ## Widgets
 
@@ -264,9 +198,9 @@ turns to the log.
 - Old content stays on the card, with its age under it ("Updated 2 h ago"). After a run for the widget
   failed, the card says "Failed 10:42" and keeps its content.
 - A long-press on a card opens **Arrange widgets**. There you resize, move or remove it.
-- To make a widget of your own, start from a [template](#templates): **template-widget** shows a
-  number from the web, **template-widget-list** is a checklist you tap, and
-  **template-widget-form** asks for a row to add in a sheet.
+- To make a widget of your own, start from a [template](#templates): **Widget** shows a
+  number from the web, **Checklist widget** is a checklist you tap, and
+  **Widget with forms** asks for a row to add in a sheet.
 
 ## Pages
 
@@ -312,7 +246,7 @@ page. A typed command writes to the log: `weather today` writes what the page sh
 A plugin that needs access it doesn't have, such as usage access for screen-time, says so on its
 card, and a tap opens its page, which says what to do.
 
-To make a page of your own, start from **template-page** ([Templates](#templates)).
+To make a page of your own, start from the **Page** [template](#templates).
 
 Each plugin's sheet has a **Page** switch, under **Enabled**. With it off, `gui <name>` and its
 card run the plugin, and it writes to the log ([widget and page](/scripting/overview/#widget-and-page)).
@@ -613,12 +547,12 @@ doesn't use the network.
 - It logs each session when you unplug: the battery large, then how much the charge added and how
   long it took, and a bar from the level it started at to the level
   when you unplugged.
-- It notifies you when you unplug below 30% (its `low` option), when its notifications are on. A
-  library install turns them on; the copy a new install starts with has them off.
+- It notifies you when you unplug below 30% (its `low` option), when its notifications are on. Installing it
+  turns them on.
 - When you run it yourself, it shows the last session.
 
-A new install of Kolahal has it installed and switched on. Switch it off or delete it in Plugins,
-like any other plugin.
+Until 1.15, a new install of Kolahal had it, switched on. Switch it off or delete it in Plugins, like
+any other plugin.
 
 ## screen-time
 
@@ -853,10 +787,10 @@ Seven plugins draw Kolahal's own full-screen screens as a plugin does, with
 command: type its name. A tap, a key or Back closes it; tty-sl and tty-boot also close by
 themselves. Where the plugin API can't read what the built-in shows, the plugin shows the nearest
 thing it can read, and says so in its comments. To start a screen of your own, use
-[template-screen](#templates).
+the Screen [template](#templates).
 
 They belong to the [TTY home style](/reference/config/#tty-home-style). With the other style,
-the library marks each **TTY style only**, and home doesn't suggest them.
+the Plugins tab marks each **TTY style only**, and home doesn't suggest them.
 
 | Plugin | Draws | Not as the built-in |
 | --- | --- | --- |
@@ -870,48 +804,54 @@ the library marks each **TTY style only**, and home doesn't suggest them.
 
 ## Templates
 
-Short, commented plugins to start your own from. Each shows one way of working. Most come in Lua
-and in JavaScript: the JavaScript one has `-js` at the end of its name.
+Short, commented plugins to start your own from. They come with Kolahal. **Plugins → Add plugin → New plugin** has a
+chip for each, with a line about the one you pick, and makes the plugin in Lua or in JavaScript, under
+your name. Or from the prompt:
 
-- **template-command** / **template-command-js**: a command you type. It reads its words and logs
+```sh
+plugin new mood page        # a plugin of your own from the Page template
+plugin new mood page js     # the same in JavaScript
+```
+
+- **Command** (`command`): a command you type. It reads its words and logs
   lines that do something when tapped.
-- **template-timer** / **template-timer-js**: runs on a timer, remembers what it saw and tells you
+- **Timer** (`timer`): runs on a timer, remembers what it saw and tells you
   when it changes (here, a GitHub project's latest release; its `repo` option picks the project).
-- **template-event** / **template-event-js**: runs when something happens on the phone (here,
+- **Event** (`event`): runs when something happens on the phone (here,
   plugging the charger in and out).
-- **template-api-key** / **template-api-key-js**: uses an API key that you set on the phone, never
-  in the code (`plugin secret template-api-key GITHUB_TOKEN`).
-- **template-fetch** / **template-js**: a command that fetches JSON from the web and logs a line you
+- **API key** (`api-key`): uses an API key that you set on the phone, never
+  in the code (`plugin secret <name> GITHUB_TOKEN`).
+- **Fetch** (`fetch`): a command that fetches JSON from the web and logs a line you
   can tap (here, a Wikipedia article's summary).
-- **template-logs** / **template-logs-js**: a reference for logging. Run it, and each of its lines
+- **Log lines** (`logs`): a reference for logging. Run it, and each of its lines
   shows one kind of line next to the code that makes it: plain lines and bodies, links and Copy
   text, styles and colors, tags, Markdown, lists, tables, bars, big numbers, a picture, a list with
   a space between its items, buttons, `line.set`, and the status line.
-- **template-widget** / **template-widget-js**: a [widget](#widgets). It fills a card on the widgets
+- **Widget** (`widget`): a [widget](#widgets). It fills a card on the widgets
   page with a number from the web, large, with smaller ones under it (here, a GitHub project's
   stars, forks and open issues; its `repo` option picks the project). A tap opens the project. It
   has no timer: the widgets page runs it when it needs to. It shows how a run for the widget
   differs from a run by hand.
-- **template-widget-list** / **template-widget-list-js**: a widget you tap. A checklist for each
+- **Checklist widget** (`widget-list`): a widget you tap. A checklist for each
   day, with a checkbox on each row (its `items` option lists the things). A tap on a row runs the
   plugin again, which ticks the row and fills the card again. Each new day starts with no ticks,
   and each placed widget keeps its own.
-- **template-widget-form** / **template-widget-form-js**: a widget that asks for values with a
+- **Widget with forms** (`widget-form`): a widget that asks for values with a
   [form](/scripting/forms/). The **+** in the card's title row opens a sheet with one text field,
   and **Add** puts a row in the list; the field says "Already in the list" for a row it has. A
-  long-press on a row shows **Remove**, which asks first. The rows are kept in `store`. Needs
-  Kolahal 0.5.33.
-- **template-page** / **template-page-js**: a [page of its own](/scripting/api/#pages), opened by a
+  long-press on a row shows **Remove**, which asks first. The rows are kept in `store`.
+- **Page** (`page`): a [page of its own](/scripting/api/#pages), opened by a
   tap on its card. The page lists ideas you write down, newest first, in two titled lists with their
   counts, this week's and the rest, each with its age at its end. **Add** writes one in a sheet,
   **Remove** is in a row's long-press menu, and **Refresh** is the page's own. Typed, it writes the
   same page to the log with `page.log`. It follows
-  [How a page is laid out](/scripting/api/#how-a-page-is-laid-out). Needs Kolahal 0.5.38.
-- **template-screen** / **template-screen-js**: a [screen of its own](/scripting/api/#screens),
+  [How a page is laid out](/scripting/api/#how-a-page-is-laid-out).
+- **Screen** (`screen`): a [screen of its own](/scripting/api/#screens),
   drawn with `tty.screen` on the character grid: a line of text, and a block that goes back and
   forth under it. A tap or Space changes the block's color, and Q closes the screen. Its comments
   say what each part of a screen is for, how time passes and how the grid is addressed, and the
-  limits a screen has. The [tty- plugins](#screens) are longer screens to read.
+  limits a screen has. The [tty- plugins](#screens) are longer screens to read. New plugin has this one
+  only in the [TTY home style](/reference/config/#tty-home-style), as home draws a full screen only there.
 
-Install one, then copy it under a new name to make it yours, so library updates don't replace your
-changes: `plugin mv template-command mycommand`.
+The files are in [kolahal-scripts](https://github.com/mtwabpin/kolahal-scripts) too, named `template-…`, to read
+on GitHub.

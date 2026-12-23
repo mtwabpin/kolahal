@@ -410,7 +410,7 @@ Nothing else in the line is read as a style.
 | `fmt.underline(text)` | underlined | <Image src={fUnderline} alt="Read the terms first, with terms underlined" width={240} densities={[1, 2]} class="fmt-shot" /> |
 | `fmt.strike(text)` | struck through | <Image src={fStrike} alt="Price 520 480, with 520 struck through" width={240} densities={[1, 2]} class="fmt-shot" /> |
 | `fmt.mono(text)` | in the terminal font, also where the text around it is in another font (needs Kolahal 1.15.0) | the same text, in the terminal font |
-| `fmt.code(text)` | on a shaded chip, in the terminal font | <Image src={fCode} alt="Run, then plugin lib on a shaded chip" width={240} densities={[1, 2]} class="fmt-shot" /> |
+| `fmt.code(text)` | on a shaded chip, in the terminal font | <Image src={fCode} alt="Run, then plugin get on a shaded chip" width={240} densities={[1, 2]} class="fmt-shot" /> |
 | `fmt.color(role, text)` | in one of the theme's colors: `accent`, `link`, `info`, `muted`, `text`, `good`, `warn` or `bad` | <Image src={fColor} alt="Each role's name in its color: accent, link, info, muted, text, good, warn and bad" width={240} densities={[1, 2]} class="fmt-shot" /> |
 | `fmt.tag(role?, text)` | a short label on a shaded chip: see [Tags](#tags) | <Image src={fTag} alt="Three tags: a red LIVE, an accent NEW and a teal v1.2" width={240} densities={[1, 2]} class="fmt-shot" /> |
 | `fmt.link(text, url)` | text that opens a link: see [Links](#links) | <Image src={fLink} alt="Read the guide, with the guide underlined in the link color" width={240} densities={[1, 2]} class="fmt-shot" /> |
@@ -1401,10 +1401,10 @@ the assistant ([more](/scripting/overview/#writing-one-with-an-assistant)).
 3. Place the widget: run `widget add`, or tap **Add widget** in Arrange widgets. The picker lists your plugins'
    widgets in the **Kolahal** group. A plugin can't place its own widget.
 
-Widgets need Kolahal 0.5.8 or newer. To start from a widget that works, install a template from the
-[library](/scripting/library/#templates): **template-widget** shows a number from the web,
-**template-widget-list** is a checklist you tap, and **template-widget-form** asks for a row with a
-[form](/scripting/forms/). Each also comes in JavaScript (`-js`).
+Widgets need Kolahal 0.5.8 or newer. To start from a widget that works, make a plugin from a
+[template](/scripting/library/#templates): `plugin new <name> widget` shows a number from the web,
+`widget-list` is a checklist you tap, and `widget-form` asks for a row with a
+[form](/scripting/forms/). Each also comes in JavaScript (`plugin new <name> widget js`).
 
 <Tabs syncKey="lang">
 <TabItem label="Lua">
@@ -5179,7 +5179,7 @@ Each phase is `{ phase, waxing, at }`. `phase` and `at` are needed.
 - The times change little from day to day. Give it a `staleAfter` of a day (86400), so the widgets
   page runs the plugin once a day, not each hour.
 - On a day the sun doesn't set or doesn't rise, it has no path: a set a whole day after the rise is
-  an error. Show another kind then, such as a `stat` with the day's length, as the library's `sun`
+  an error. Show another kind then, such as a `stat` with the day's length, as [Kolahal's `sun`](/scripting/library/#sun)
   does.
 - `color` is the color of the sun or the moon and of its path: `warn` suits the sun, `link` the moon.
 - Kolahal writes each time in 12-hour or 24-hour form, as the header does
@@ -7739,10 +7739,10 @@ run fails later.
 A plugin can open a full-screen screen of its own over home, and draw on the character grid, as
 `matrix` and `clock` do. It is the same in both home styles, in your theme's colors and font.
 
-To start from a screen that works, install the library's
-[`template-screen`](/scripting/library/#templates), or `template-screen-js` in JavaScript: a short
-screen with a comment on each part. For longer examples, the library's
-[screens](/scripting/library/#screens) `tty-matrix`, `tty-pipes`, `tty-sl`, `tty-clock`,
+To start from a screen that works, make a plugin from the screen
+[template](/scripting/library/#templates) with `plugin new <name> screen`, or `screen js` for JavaScript: a short
+screen with a comment on each part. For longer examples, the
+[screens](/scripting/library/#screens) in Get plugins, `tty-matrix`, `tty-pipes`, `tty-sl`, `tty-clock`,
 `tty-top`, `tty-decode` and `tty-boot` each draw one of Kolahal's screens, in Lua, with comments on
 how it works.
 
@@ -8576,8 +8576,8 @@ if (!page.show(p)) page.log(p);
 ### How a page is laid out
 
 Kolahal draws every plugin's page the same way. These rules make what a plugin puts on it read the
-same way too, so a person who knows one page knows the next. The library's
-[template-page](/scripting/library/#templates) follows them.
+same way too, so a person who knows one page knows the next. The page
+[template](/scripting/library/#templates) (`plugin new <name> page`) follows them.
 
 **The title and the subtitle.** The title is the thing, in one or two words, and stays the same on
 every view. The subtitle says which part shows, such as a period, a place or one object, and at
@@ -10618,7 +10618,7 @@ Kolahal too, as `usage` does, so it can be more than the list adds up to.
 `limit` is your daily limit for screen time in minutes (`usage.screen-time-limit`), nil (null in
 JavaScript) when you set none. `color` is the role Kolahal gives `total` against it, as `usage`
 colors it: `"warn"` from the limit, `"bad"` from one and a half times it, nil under it or without a limit. A card can take it as
-its `color`: the library's **screen-time** card does. Kolahal before 0.5.17 gives neither.
+its `color`: Kolahal's **screen-time** card does. Kolahal before 0.5.17 gives neither.
 
 This card shows today's screen time, or says why it can't:
 

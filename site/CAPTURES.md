@@ -106,7 +106,7 @@ start at the screen's top with the status bar hidden, so the script's taps there
 | `shots/scripts/editor.png` | the editor | (Play captures) | `editor-script` |
 | `shots/scripts/forecast.png` | `forecast lisbon` | `forecast` | `scripts-forecast` |
 | `shots/access/switches.png` | weather.lua's sheet: its switches and its city | `play_sheets` | `script-sheet-switches` |
-| `shots/access/library.png` | the library: its chips with their counts, setup's scripts Installed | `library` | `library` |
+| `shots/access/library.png` | Get plugins: its chips with their counts, setup's plugins Installed | `library` | `library` |
 | `shots/access/cards.png` | the Plugins tab as it opens, in its navigation bar: Filters, Sort and a card for each of setup's plugins | `parts_scripts` | `scripts-list` |
 | `shots/schedule/times.png` | night-dnd's sheet: Runs every, Daily at 07:00, 23:00 | `schedule_times` | `schedule-times` |
 | `shots/schedule/charger.png` | charge-reminder on unplugging: 62%, +12%, a bar | `schedule_charger` | `schedule-charger` |
@@ -180,7 +180,7 @@ a span of time on the cards as the terminal does ("Sunset in 1h 31m", "in 42m", 
 | Files | What they show | Test |
 | --- | --- | --- |
 | `widgets/example-*.png` (15) | the API reference's widget examples | `WidgetGalleryTest#theGuidesExamplesAreDrawnAndSaved` (`docs-*`) |
-| `widgets/*.png` (27 others) | the library's cards and Kolahal's own, with Next and Stack | the same test (`real-*`) |
+| `widgets/*.png` (27 others) | the shared plugins' cards and Kolahal's own, with Next and Stack | the same test (`real-*`) |
 | `widgets/<look>-*.png` (14) | the test's own cards in one look: new kinds, styles and looks | `WidgetGalleryTest#everyLookIsDrawnAndSaved` |
 | `log/*.png` (10) | the scripting guide's log examples | `LogGalleryTest#theGuidesLogExamplesAreDrawnAndSaved` |
 | `fmt/*.png` (11) | the fmt samples, one line each | `LogGalleryTest#theFmtSamplesAreDrawnAndSaved` |
