@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:08]
+// LAST_UPDATED: [2026-12-23 Wed 19:09]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -99,12 +99,6 @@ class ServiceNoticeFlowTest {
         compose.onNode(isToggleable() and hasAnyAncestor(card)).performClick()
     }
 
-    /** The access dialog that follows the notice, as the plugin declares the internet: allows it. */
-    private fun allowAccess() {
-        compose.waitForNode(isDialog() and androidx.compose.ui.test.hasAnyDescendant(hasText("Turn on $NAME.lua?")))
-        compose.onNode(hasText("Turn on") and hasAnyAncestor(isDialog())).performClick()
-    }
-
     private fun noticeShown() = compose.onAllNodes(hasTestTag(SERVICE_NOTICE_TAG)).fetchSemanticsNodes().isNotEmpty()
 
     @Test
@@ -130,9 +124,10 @@ class ServiceNoticeFlowTest {
         tapSwitch()
         compose.waitForNode(hasTestTag(SERVICE_NOTICE_TAG))
         compose.onNodeWithTag(SERVICE_AGREE_TAG).performClick()
-        allowAccess()
         compose.waitFor("on") { script().enabled }
         assertEquals(ScriptMeta.service(code).fingerprint, script().serviceSeen)
+        // It asks for the internet alone, and the notice listed its website: that was the answer, with no second dialog.
+        assertTrue(script().grants.allows(com.mtwabpin.kolahal.script.ScriptAccess.INTERNET))
 
         // Off and on again: no notice.
         tapSwitch()
@@ -152,7 +147,6 @@ class ServiceNoticeFlowTest {
         compose.waitForNode(hasTestTag(SERVICE_NOTICE_TAG))
         compose.onNodeWithText("Answers are written by an AI and can be wrong.").assertExists()
         compose.onNodeWithTag(SERVICE_AGREE_TAG).performClick()
-        allowAccess()
         compose.waitFor("on") { script().enabled }
     }
 

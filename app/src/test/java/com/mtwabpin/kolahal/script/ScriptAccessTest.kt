@@ -1,9 +1,11 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:08]
+// LAST_UPDATED: [2026-12-23 Wed 19:09]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -137,5 +139,17 @@ class ScriptAccessTest {
                 now = mapOf("apps" to true, widget to true)
             )
         )
+    }
+
+    /** I understand answers for the internet alone: the notice listed the websites. Anything private still asks. */
+    @Test
+    fun theNoticeAnswersForTheInternetAlone() {
+        val net = listOf(ScriptAccess.INTERNET)
+        assertFalse(ScriptAccess.asksAfterNotice(net, "read"))
+        assertTrue("no notice was shown", ScriptAccess.asksAfterNotice(net, null))
+        assertTrue(ScriptAccess.asksAfterNotice(net + "notes", "read"))
+        assertTrue(ScriptAccess.asksAfterNotice(listOf("effects"), "read"))
+        assertTrue("it reads the clipboard already", ScriptAccess.asksAfterNotice(net, "read", has = listOf("clipboard")))
+        assertFalse(ScriptAccess.asksAfterNotice(emptyList(), null))
     }
 }

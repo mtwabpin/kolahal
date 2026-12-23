@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:08]
+// LAST_UPDATED: [2026-12-23 Wed 19:09]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -340,6 +340,14 @@ object ScriptAccess {
     /** The same as hint lines, under a log line about the script. Empty when [items] is empty. */
     fun warningHint(items: List<String>): String =
         if (items.isEmpty()) "" else "\nIt ${canRead(items)}\n$TRUST"
+
+    /**
+     * Whether [items] still need the access dialog. About this service comes before it and lists the websites that the
+     * script reaches, so I understand there ([seen] isn't null) answers for the internet too. The dialog shows when the
+     * script asks for anything else, or [has] something private on already: then the two together are worth the question.
+     */
+    fun asksAfterNotice(items: Collection<String>, seen: String?, has: Collection<String> = emptyList()): Boolean =
+        items.any { it != INTERNET } || items.isNotEmpty() && (seen == null || has.any { it in PRIVATE })
 
     /** Whether [item] is never allowed by itself, only together with a folder that you pick ([PluginFolders]). */
     fun needsFolder(item: String): Boolean = item == PluginFolders.USES

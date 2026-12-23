@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:08]
+// LAST_UPDATED: [2026-12-23 Wed 19:09]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -640,7 +640,8 @@ private fun SharedPage(
                 onInstall = {
                     afterNotice { seen ->
                         installSeen = seen
-                        if (uses.isEmpty()) vm.scriptActions.installSharedScript(e, serviceSeen = seen) else asking = true
+                        if (ScriptAccess.asksAfterNotice(uses, seen)) asking = true
+                        else vm.scriptActions.installSharedScript(e, uses.associateWith { true }, serviceSeen = seen)
                     }
                 },
                 onUpdate = { afterNotice { seen -> vm.scriptActions.installSharedScript(e, serviceSeen = seen) } },

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:08]
+// LAST_UPDATED: [2026-12-23 Wed 19:09]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -368,14 +368,17 @@ fun ScriptsScreen(vm: TerminalViewModel) {
 
     // Switching a script on shows About this service first, when it is due ([ServiceAsks.before]). Then, if
     // the script declares access that nobody has allowed yet, it asks for that. All access is on in that dialog.
+    // The internet alone was answered by the first ([ScriptAccess.asksAfterNotice]).
     // Cancel in either leaves it off.
     fun setEnabled(s: Script, on: Boolean) {
         if (!on) return vm.scriptActions.setScriptEnabled(s, false)
         ServiceAsks.before(s.name, s.code, s.serviceSeen) { seen ->
-            if (s.grants.undecided.isNotEmpty()) {
+            val asks = s.grants.undecided
+            if (ScriptAccess.asksAfterNotice(asks, seen, has = ScriptAccess.PRIVATE.keys.filter(s.grants::allows))) {
                 consentSeen = seen
                 consentFor = s
-            } else vm.scriptActions.setScriptEnabled(s, true, seen)
+            } else if (asks.isNotEmpty()) vm.scriptActions.enableScript(s, asks.associateWith { true }, seen)
+            else vm.scriptActions.setScriptEnabled(s, true, seen)
         }
     }
 
