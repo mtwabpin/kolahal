@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-23 Wed 22:06]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -750,7 +750,8 @@ private data class SceneRow(val look: WidgetLook, val script: String?)
  * ([updatedWhy]). With [art] (the Now playing card, [MediaArt.offered]), Album art: where the track's
  * cover shows, None (the default), Play button or Background, one tap each ([ConnectedChoices]).
  * Last, Scene ([CardScenes]): what the card has, and why it doesn't show in a look that keeps its
- * own ground. A tap opens the choice ([SceneDialog]).
+ * own ground. A tap opens the choice ([SceneDialog]). With no shader installed, and no scene on the card, there is none to
+ * choose: the row is left out, and with nothing else to show the whole group.
  */
 @Composable
 private fun PartsGroup(
@@ -761,7 +762,11 @@ private fun PartsGroup(
     art: Boolean,
     scene: SceneRow
 ) {
-    val rows = offered.size + (if (art) 1 else 0) + 1
+    val named = CardScenes.shown(w.scene, scene.script)
+    val files by Shaders.version.collectAsStateWithLifecycle()
+    val scenes = remember(w.scene, named, files) { w.scene != null || named != null || Shaders.names.isNotEmpty() }
+    val rows = offered.size + (if (art) 1 else 0) + (if (scenes) 1 else 0)
+    if (rows == 0) return
     var choosing by remember { mutableStateOf(false) }
     GroupHeader("What shows")
     offered.forEachIndexed { i, part ->
@@ -783,7 +788,7 @@ private fun PartsGroup(
     if (art) Box(Modifier.padding(bottom = ListItemDefaults.SegmentedGap)) {
         SegmentedListItem(
             colors = segColors(),
-            shapes = segShapes(rows - 2, rows),
+            shapes = segShapes(offered.size, rows),
             supportingContent = {
                 Column {
                     Text(MediaArt.DETAIL)
@@ -799,9 +804,8 @@ private fun PartsGroup(
             modifier = Modifier.testTag(ALBUM_ART_TAG),
         ) { Text(MediaArt.LABEL) }
     }
-    val shown = CardScenes.shown(w.scene, scene.script)
-    val files by Shaders.version.collectAsStateWithLifecycle()
-    val installed = remember(shown, files) { shown == null || Shaders.exists(shown) }
+    if (!scenes) return
+    val installed = remember(named, files) { named == null || Shaders.exists(named) }
     Box(Modifier.padding(bottom = ListItemDefaults.SegmentedGap)) {
         SegmentedListItem(
             onClick = { choosing = true },
@@ -811,8 +815,8 @@ private fun PartsGroup(
                 Text(WidgetSettingsWords.sceneLine(w.scene, scene.script, scene.look, art = art && w.art == AlbumArt.BACKGROUND, installed = installed))
             },
             trailingContent = {
-                if (shown != null && installed) SceneStill(
-                    shown,
+                if (named != null && installed) SceneStill(
+                    named,
                     Modifier
                         .size(width = 48.dp, height = 32.dp)
                         .clip(RoundedCornerShape(8.dp))

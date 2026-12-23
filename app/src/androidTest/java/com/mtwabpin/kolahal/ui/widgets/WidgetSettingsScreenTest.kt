@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-23 Wed 22:06]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -555,8 +555,9 @@ class WidgetSettingsScreenTest {
         compose.onNodeWithTag(SCENE_ROW_TAG).performClick()
         compose.onNodeWithTag("scene own").assertIsSelected()
         // Each installed shader that suits a card is a choice, once they are read.
-        compose.waitForNode(hasTestTag("scene-choices"))
-        compose.onNodeWithTag("scene-choices").performScrollToNode(hasTestTag("scene pond"))
+        compose.waitFor("pond is no choice") {
+            runCatching { compose.onNodeWithTag("scene-choices").performScrollToNode(hasTestTag("scene pond")) }.isSuccess
+        }
         compose.onNodeWithTag("scene pond").performClick()
         compose.waitFor("the scene isn't kept") { t.entry(s.name)?.scene == "pond" }
         compose.onNodeWithTag("scene-choices").assertDoesNotExist()
