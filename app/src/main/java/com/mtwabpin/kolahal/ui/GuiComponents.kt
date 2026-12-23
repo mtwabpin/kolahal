@@ -116,6 +116,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -943,6 +944,12 @@ internal fun Modifier.saysValue(name: String, value: String): Modifier = semanti
     contentDescription = name
     stateDescription = value
 }
+
+/**
+ * On a name or a value beside a slider that says both ([saysValue]): a screen reader passes it by, so each is heard once.
+ * It stays in the tree tests read.
+ */
+internal fun Modifier.saidBySlider(): Modifier = semantics { hideFromAccessibility() }
 
 /**
  * A full-width row (56 dp or more). A tap anywhere on it toggles the switch, and a screen reader

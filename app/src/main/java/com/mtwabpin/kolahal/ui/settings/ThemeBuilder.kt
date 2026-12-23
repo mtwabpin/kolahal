@@ -62,6 +62,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
@@ -88,6 +89,7 @@ import com.mtwabpin.kolahal.ui.launchPicker
 import com.mtwabpin.kolahal.ui.home.BatteryGlyph
 import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.rememberNoticeSnackbar
+import com.mtwabpin.kolahal.ui.saidBySlider
 import com.mtwabpin.kolahal.ui.saysValue
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.theme.Palette
@@ -622,7 +624,7 @@ private fun ColorSheet(
                     Modifier
                         .touchArea(32.dp)
                         .clip(CircleShape)
-                        .clickable { take(c) }
+                        .clickable(onClickLabel = "Use this color", role = Role.Button) { take(c) }
                         .semantics { contentDescription = CustomThemes.hex(c) },
                     contentAlignment = Alignment.Center,
                 ) { Swatch(Color(c), 32.dp) }
@@ -650,7 +652,8 @@ private fun GradientSlider(
     Text(
         label,
         style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.saidBySlider(),
     )
     val state = remember(label) { SliderState(value, 0, range) }
     state.value = value

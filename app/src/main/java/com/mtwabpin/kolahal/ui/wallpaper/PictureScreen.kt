@@ -107,6 +107,7 @@ import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.GuiListPage
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.PageBack
+import com.mtwabpin.kolahal.ui.saidBySlider
 import com.mtwabpin.kolahal.ui.saysValue
 import com.mtwabpin.kolahal.ui.shaders.ResetHeading
 import com.mtwabpin.kolahal.ui.shaders.ShaderParamRows
@@ -618,8 +619,8 @@ private fun ValueSlider(
 ) {
     Column(Modifier.padding(horizontal = 16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-            Text(value, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+            Text(title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f).saidBySlider())
+            Text(value, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.saidBySlider())
         }
         Slider(
             value = at.coerceIn(range.start, range.endInclusive),

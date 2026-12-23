@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:57]
+// LAST_UPDATED: [2026-12-23 Wed 23:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -88,6 +88,7 @@ import com.mtwabpin.kolahal.ui.Labeled
 import com.mtwabpin.kolahal.ui.rememberInkEdge
 import com.mtwabpin.kolahal.ui.home.HomeClock
 import com.mtwabpin.kolahal.ui.home.colorOf
+import com.mtwabpin.kolahal.ui.saidBySlider
 import com.mtwabpin.kolahal.ui.saysValue
 import com.mtwabpin.kolahal.ui.theme.Term
 import com.mtwabpin.kolahal.ui.tty.ArmWhileShown
@@ -351,11 +352,12 @@ internal fun SceneSliders(controls: SceneControls) {
                 val words = ShaderCard.text(s, value)
                 val color = colorOf(s.color ?: StyledText.ColorRole.ACCENT)
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(s.label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                    Text(s.label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f).saidBySlider())
                     Text(
                         words,
                         style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.saidBySlider(),
                     )
                 }
                 Slider(

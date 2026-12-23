@@ -39,4 +39,15 @@ class ScreenReaderTest {
         assertTrue("no connected buttons found", connected.size >= 4)
         assertEquals("add saysChoice()", emptyList<String>(), connected.filter { "saysChoice()" !in it.arguments }.map { it.at })
     }
+
+    /** A slider says what it sets and the value as the page shows it: Material's alone says a percentage. */
+    @Test
+    fun everySliderSaysItsNameAndValue() {
+        val sliders = calls("Slider")
+        assertTrue("no sliders found", sliders.size >= 5)
+        val silent = sliders.filterNot {
+            ".saysValue(" in it.arguments || ("contentDescription =" in it.arguments && "stateDescription =" in it.arguments)
+        }
+        assertEquals("add saysValue(name, value)", emptyList<String>(), silent.map { it.at })
+    }
 }
