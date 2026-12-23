@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:25]
+// LAST_UPDATED: [2026-12-23 Wed 23:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -28,12 +28,18 @@ internal fun LazyListScope.animatedItem(
     Column(Modifier.animateItem()) { scope.content() }
 }
 
+/**
+ * The content type of a list's rows, apart from its single items (a search field, a header, a hint): a row that scrolls into
+ * view then takes over what a row that left was made of, not what a header was, of which it can use nothing.
+ */
+internal const val ROW = "row"
+
 /** [LazyListScope.items] whose rows move with the list. */
 internal inline fun <T> LazyListScope.animatedItems(
     items: List<T>,
     noinline key: (T) -> Any,
     crossinline content: @Composable LazyItemScope.(T) -> Unit,
-) = items(items.size, key = { key(items[it]) }) {
+) = items(items.size, key = { key(items[it]) }, contentType = { ROW }) {
     val scope = this
     Column(Modifier.animateItem()) { scope.content(items[it]) }
 }
@@ -43,7 +49,7 @@ internal inline fun <T> LazyListScope.animatedItemsIndexed(
     items: List<T>,
     noinline key: (Int, T) -> Any,
     crossinline content: @Composable LazyItemScope.(Int, T) -> Unit,
-) = items(items.size, key = { key(it, items[it]) }) {
+) = items(items.size, key = { key(it, items[it]) }, contentType = { ROW }) {
     val scope = this
     Column(Modifier.animateItem()) { scope.content(it, items[it]) }
 }
