@@ -121,12 +121,17 @@ Answers smaller than 0.0001, or bigger than 15 digits, are written like `1.000e+
 
 ## Currency
 
-Three-letter codes that aren't units are read as currencies:
+Currencies are read by their code, their sign or their name:
 
 ```sh
 = 100 usd in eur
 = 2500 inr to gbp
+= $100 in euros
+= $5k                # alone: in the currency of your phone's region
+= usd to inr         # the rate of one
 ```
+
+`$` is the US dollar and `¥` the yen. `= 100 pounds` alone is a weight, and `= 100 pounds in dollars` is money.
 
 Rates come from [open.er-api.com](https://open.er-api.com). Kolahal caches them on the device for six
 hours per base currency. This is the only network request the calculator makes. For a

@@ -4,6 +4,7 @@ package com.mtwabpin.kolahal.terminal.commands
 
 import android.content.Context
 import com.mtwabpin.kolahal.commands.CalcLine
+import com.mtwabpin.kolahal.commands.Money
 import com.mtwabpin.kolahal.commands.Units
 import com.mtwabpin.kolahal.data.KvStore
 import com.mtwabpin.kolahal.data.LogContext
@@ -44,6 +45,8 @@ class CalcCommands(
             answer.of.takeIf { it.length <= ANSWER_LABEL_MAX }.orEmpty(),
             fallback = answer.line
         )
+        Money.read(expr)?.let { (amount, from, to) -> return background("convert") { currency(amount, from, to) } }
+        // A code this phone doesn't know may still have a rate.
         val money = Units.parse(expr)
         if (money != null) {
             val (amount, from, to) = money
