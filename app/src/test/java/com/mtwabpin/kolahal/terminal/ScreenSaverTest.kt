@@ -1,8 +1,7 @@
-// LAST_UPDATED: [2026-11-24 Tue 09:15]
+// LAST_UPDATED: [2026-12-23 Wed 18:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
-import com.mtwabpin.kolahal.data.ConfigKey
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.terminal.ScreenSaver.Next
 import com.mtwabpin.kolahal.terminal.tty.screens.TtyScreens

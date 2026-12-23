@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:46]
+// LAST_UPDATED: [2026-12-23 Wed 18:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -35,10 +35,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
-import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight

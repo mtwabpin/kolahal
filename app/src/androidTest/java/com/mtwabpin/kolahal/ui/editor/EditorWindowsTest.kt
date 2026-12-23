@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:44]
+// LAST_UPDATED: [2026-12-23 Wed 18:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
@@ -40,7 +40,6 @@ import com.mtwabpin.kolahal.terminal.ScriptEdits
 import com.mtwabpin.kolahal.terminal.SharedTerminal
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.waitFor
-import com.mtwabpin.kolahal.waitForValue
 import com.mtwabpin.kolahal.waitUntil
 import kotlinx.coroutines.runBlocking
 import org.junit.After

@@ -1,8 +1,7 @@
-// LAST_UPDATED: [2026-12-23 Wed 16:37]
+// LAST_UPDATED: [2026-12-23 Wed 18:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
-import android.app.Activity
 import android.os.Build
 import android.webkit.WebView
 import androidx.compose.ui.semantics.SemanticsActions
@@ -81,7 +80,6 @@ import com.mtwabpin.kolahal.ui.widgets.WEB_TAG
 import com.mtwabpin.kolahal.ui.widgets.WidgetMenus
 import com.mtwabpin.kolahal.ui.widgets.pageButtonTag
 import com.mtwabpin.kolahal.ui.widgets.pageCardTag
-import com.mtwabpin.kolahal.waitForValue
 import com.mtwabpin.kolahal.waitUntil
 import com.mtwabpin.kolahal.widgets.PluginPage
 import com.mtwabpin.kolahal.widgets.WidgetKind

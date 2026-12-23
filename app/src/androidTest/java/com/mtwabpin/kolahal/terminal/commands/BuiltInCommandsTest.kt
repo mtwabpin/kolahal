@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 20:07]
+// LAST_UPDATED: [2026-12-23 Wed 18:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -42,7 +42,6 @@ import com.mtwabpin.kolahal.script.Json
 import com.mtwabpin.kolahal.script.ScriptScheduler
 import com.mtwabpin.kolahal.script.ScriptWorker
 import com.mtwabpin.kolahal.setUsageAccess
-import com.mtwabpin.kolahal.shell
 import com.mtwabpin.kolahal.usageAccess
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.waitUntil

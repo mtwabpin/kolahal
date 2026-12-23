@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 14:55]
+// LAST_UPDATED: [2026-12-23 Wed 18:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -53,7 +53,6 @@ import com.mtwabpin.kolahal.script.Fmt
 import com.mtwabpin.kolahal.script.Json
 import com.mtwabpin.kolahal.shell
 import com.mtwabpin.kolahal.terminal.PluginPageState
-import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.home.LogImages
 import com.mtwabpin.kolahal.ui.theme.KolahalTheme
 import com.mtwabpin.kolahal.ui.theme.Palettes

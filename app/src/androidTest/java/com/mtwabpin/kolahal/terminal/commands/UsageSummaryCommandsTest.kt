@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 17:09]
+// LAST_UPDATED: [2026-12-23 Wed 18:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -10,7 +10,6 @@ import com.mtwabpin.kolahal.apps.AppRepository
 import com.mtwabpin.kolahal.apps.ProfileKind
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.StyledText
-import com.mtwabpin.kolahal.shell
 import com.mtwabpin.kolahal.withUsageAccess
 import com.mtwabpin.kolahal.waitUntil
 import org.junit.Assert.assertEquals
