@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 09:04]
+// LAST_UPDATED: [2026-12-23 Wed 09:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -15,13 +15,17 @@ internal enum class SharedFilter(val label: String) {
     INSTALLED("Installed"),
 
     /** The scripts with an update. */
-    UPDATES("Updates");
+    UPDATES("Updates"),
+
+    /** Every script without a copy installed, also one that can't be: its name is taken, or it needs a newer Kolahal. */
+    NOT_INSTALLED("Not installed");
 
     /** Whether the list shows a script that stands at [state] under this chip. */
     fun keeps(state: SharedState?): Boolean = when (this) {
         ALL -> true
         INSTALLED -> state.installed()
         UPDATES -> state?.state == ScriptCatalog.State.UPDATE_AVAILABLE
+        NOT_INSTALLED -> state != null && !state.installed()
     }
 }
 
@@ -51,9 +55,15 @@ internal fun sharedCounts(states: List<SharedState?>): Map<SharedFilter, Int> =
 internal fun sharedFilter(chosen: SharedFilter, counts: Map<SharedFilter, Int>, hold: Boolean): SharedFilter =
     if (chosen == SharedFilter.ALL || hold || (counts[chosen] ?: 0) > 0) chosen else SharedFilter.ALL
 
-/** The chips to show: All always, the others when they keep a script or are the one chosen ([on]). */
+/**
+ * The chips to show: All always, the others when they keep a script or are the one chosen ([on]). Not installed only
+ * once something is installed: before that it is All.
+ */
 internal fun sharedChips(counts: Map<SharedFilter, Int>, on: SharedFilter): List<SharedFilter> =
-    SharedFilter.entries.filter { it == SharedFilter.ALL || it == on || (counts[it] ?: 0) > 0 }
+    SharedFilter.entries.filter {
+        val count = counts[it] ?: 0
+        it == SharedFilter.ALL || it == on || (count > 0 && (it != SharedFilter.NOT_INSTALLED || count != counts[SharedFilter.ALL]))
+    }
 
 /** A chip's label with its count: "Installed · 6". */
 internal fun chipLabel(f: SharedFilter, count: Int): String = "${f.label} · $count"
@@ -65,6 +75,7 @@ internal fun sharedNoMatch(query: String, on: SharedFilter, thing: String = "plu
         SharedFilter.ALL -> if (q.isEmpty()) "No ${thing}s shared yet" else "No $thing matches “$q”"
         SharedFilter.INSTALLED -> if (q.isEmpty()) "No installed ${thing}s" else "No installed $thing matches “$q”"
         SharedFilter.UPDATES -> if (q.isEmpty()) "No updates" else "No $thing with an update matches “$q”"
+        SharedFilter.NOT_INSTALLED -> if (q.isEmpty()) "All ${thing}s are installed" else "No $thing to install matches “$q”"
     }
 }
 

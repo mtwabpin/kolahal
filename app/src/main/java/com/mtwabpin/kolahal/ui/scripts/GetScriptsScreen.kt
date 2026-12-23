@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 09:04]
+// LAST_UPDATED: [2026-12-23 Wed 09:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -96,7 +96,7 @@ internal data class SharedState(val state: ScriptCatalog.State, val takenBy: Str
  * Scripts → Get more scripts: the scripts shared in kolahal-scripts and in the sources you added.
  * - The list is searchable. A script from a source you added says which one. At the end of a row
  *   is where it stands: Update, Installed, Edited and so on ([shortStateLabel]).
- * - Chips under the search show all scripts, those installed, or those with an update, each with
+ * - Chips under the search show all scripts, those installed, with an update or not installed, each with
  *   how many the search finds ([SharedFilter]). A swipe on the sheet goes through the list they keep.
  * - Each script has a sheet that shows what it does, what it uses and its code, before install.
  *   A swipe sideways on it shows the next script of the list or the one before.

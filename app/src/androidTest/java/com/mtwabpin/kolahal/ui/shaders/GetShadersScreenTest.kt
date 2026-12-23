@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 09:04]
+// LAST_UPDATED: [2026-12-23 Wed 09:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -238,6 +238,18 @@ class GetShadersScreenTest {
         compose.onNode(chip("All · 3")).performScrollTo().performClick()
         compose.waitForNode(row("Soft glow"))
         compose.waitForNode(row("Mist"))
+    }
+
+    /** Not installed lists only those without a copy, and isn't there while nothing is installed. */
+    @Test
+    fun notInstalledLeavesOutTheInstalled() {
+        lists.installed(storm)
+        lists.listed(glow, storm)
+        show()
+        compose.waitForNode(chip("Not installed · 1"))
+        compose.onNode(chip("Not installed · 1")).performScrollTo().performClick()
+        compose.waitFor("Night storm stays") { compose.onAllNodes(row("Night storm")).fetchSemanticsNodes().isEmpty() }
+        compose.onNode(row("Soft glow")).assertExists()
     }
 
     /** A swipe on the sheet shows the next shader of the list, and one back the one before. */

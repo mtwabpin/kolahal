@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 09:04]
+// LAST_UPDATED: [2026-12-23 Wed 09:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -77,7 +77,7 @@ private data class ShaderState(val shared: SharedState, val taken: String?)
  * user added, as Get more plugins does for plugins ([com.mtwabpin.kolahal.ui.scripts.GetScriptsScreen]): the same lists, the same
  * search, Refresh and Sources, the same rows, with where each stands at the end, and the same sheet, which a sideways
  * swipe takes to the next shader of the list or the one before.
- * - Chips under the search: All, Installed and Updates ([SharedFilter]), then what the shaders are and their tags
+ * - Chips under the search: All, Installed, Updates and Not installed ([SharedFilter]), then what the shaders are and their tags
  *   ([SharedShaderChips]). All of the chosen ones must match. All clears them.
  * - Each shader's sheet shows its code before Install; installing doesn't turn it on, and the sheet then offers Use.
  */

@@ -353,7 +353,8 @@ The end of each row says where that shader stands: **Update**, **Installed**, **
 **Name taken**, or **Needs** and the Kolahal version it needs. The chips under the search field narrow the list, each with
 how many shaders it leaves:
 
-- **All** shows every shader and turns the other chips off. **Installed** and **Updates** go by where each stands.
+- **All** shows every shader and turns the other chips off. **Installed**, **Updates** and **Not installed** go by where
+  each stands.
 - **Light theme**, **Still**, **Tilt**, **One-off** and the like go by what a shader is, and the rest are the tags that
   several shaders share. Choose more than one to see the shaders that match them all.
 - A chip that would make no difference isn't there.

@@ -605,7 +605,8 @@ A plugin with a `@share` line takes what you share from other apps. Name one or 
 | `link` | Text with a web address, as a browser shares a page |
 | `image` | One picture |
 
-1. In the other app, tap **Share** and choose **Kolahal plugin**.
+1. In the other app, tap **Share** and choose **Kolahal plugin**. For text, Android can show one Kolahal icon
+   that opens to it and **Add to Notes**.
 2. A sheet shows the plugins that take it, the ones you shared with last first. Tap one.
 3. The plugin runs in the background and a short notice says **Shared with** and its name. You stay in the
    other app, and what the plugin logs is in the log.
@@ -1040,8 +1041,8 @@ there is none.
 The end of each row says where that plugin stands: **Update** when a newer version is shared,
 **Installed**, **Edited** for a copy you changed, **Name taken**, or **Needs** and the Kolahal
 version it needs. The chips under the search field show **All**, **Installed** (every plugin you
-have a copy of) or **Updates**, each with how many plugins the search finds. Installed and Updates
-show only when they have plugins. A sideways swipe on a plugin's sheet goes through the list the
+have a copy of), **Updates** or **Not installed**, each with how many plugins the search finds. A chip
+shows only when it has plugins. A sideways swipe on a plugin's sheet goes through the list the
 chip and the search show.
 
 1. Tap a plugin to see what it does, what it uses and its code.

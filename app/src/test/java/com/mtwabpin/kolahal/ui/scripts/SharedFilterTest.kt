@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 09:04]
+// LAST_UPDATED: [2026-12-23 Wed 09:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -68,7 +68,7 @@ class SharedFilterTest {
     fun theChipsCount() {
         val counts = sharedCounts(listOf(notInstalled, installed, update, edited, fromOther, taken, newer, null))
         assertEquals(
-            mapOf(SharedFilter.ALL to 8, SharedFilter.INSTALLED to 4, SharedFilter.UPDATES to 1),
+            mapOf(SharedFilter.ALL to 8, SharedFilter.INSTALLED to 4, SharedFilter.UPDATES to 1, SharedFilter.NOT_INSTALLED to 3),
             counts
         )
         assertEquals("All · 8", chipLabel(SharedFilter.ALL, 8))
@@ -76,21 +76,26 @@ class SharedFilterTest {
         assertEquals("Updates · 1", chipLabel(SharedFilter.UPDATES, 1))
     }
 
-    /** All always shows; Installed and Updates only with a count above 0, or while chosen. */
+    /** Not installed keeps what Installed doesn't, once its state is read. */
+    @Test
+    fun notInstalledKeepsTheRest() {
+        listOf(notInstalled, taken, newer).forEach { assertTrue("$it", SharedFilter.NOT_INSTALLED.keeps(it)) }
+        listOf(installed, update, edited, fromOther, null).forEach { assertFalse("$it", SharedFilter.NOT_INSTALLED.keeps(it)) }
+    }
+
+    /** All always shows; the others only with a count above 0, or while chosen; Not installed not while nothing is installed. */
     @Test
     fun aChipWithNothingIsHidden() {
         val none = sharedCounts(listOf(notInstalled, taken))
         assertEquals(listOf(SharedFilter.ALL), sharedChips(none, SharedFilter.ALL))
         val some = sharedCounts(listOf(installed, notInstalled))
-        assertEquals(listOf(SharedFilter.ALL, SharedFilter.INSTALLED), sharedChips(some, SharedFilter.ALL))
+        assertEquals(listOf(SharedFilter.ALL, SharedFilter.INSTALLED, SharedFilter.NOT_INSTALLED), sharedChips(some, SharedFilter.ALL))
+        assertEquals(SharedFilter.entries.toList(), sharedChips(some, SharedFilter.UPDATES))
         assertEquals(
             listOf(SharedFilter.ALL, SharedFilter.INSTALLED, SharedFilter.UPDATES),
-            sharedChips(some, SharedFilter.UPDATES)
-        )
-        assertEquals(
-            SharedFilter.entries.toList(),
             sharedChips(sharedCounts(listOf(update)), SharedFilter.ALL)
         )
+        assertEquals(listOf(SharedFilter.ALL, SharedFilter.NOT_INSTALLED), sharedChips(none, SharedFilter.NOT_INSTALLED))
     }
 
     /** A chosen chip that keeps nothing gives way to All, unless held (a search typed, the sheet open). */
@@ -112,6 +117,8 @@ class SharedFilterTest {
         assertEquals("No plugin with an update matches “sea”", sharedNoMatch("sea", SharedFilter.UPDATES))
         assertEquals("No installed plugins", sharedNoMatch("", SharedFilter.INSTALLED))
         assertEquals("No updates", sharedNoMatch("", SharedFilter.UPDATES))
+        assertEquals("All plugins are installed", sharedNoMatch("", SharedFilter.NOT_INSTALLED))
+        assertEquals("No plugin to install matches “sea”", sharedNoMatch("sea", SharedFilter.NOT_INSTALLED))
         assertEquals("No shaders shared yet", sharedNoMatch("", SharedFilter.ALL, "shader"))
         assertEquals("No installed shader matches “sea”", sharedNoMatch("sea", SharedFilter.INSTALLED, "shader"))
     }
