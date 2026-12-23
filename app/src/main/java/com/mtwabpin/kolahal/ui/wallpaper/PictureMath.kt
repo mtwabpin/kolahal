@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:53]
+// LAST_UPDATED: [2026-12-23 Wed 22:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -10,6 +10,7 @@ import com.mtwabpin.kolahal.shader.ShaderParam
 import com.mtwabpin.kolahal.shader.ShaderParams
 import com.mtwabpin.kolahal.shader.ShaderStill
 import com.mtwabpin.kolahal.shader.ShaderValues
+import com.mtwabpin.kolahal.shader.UsageValues
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -191,7 +192,14 @@ object PictureMath {
     fun hasSeed(meta: ShaderMeta): Boolean = meta.uniforms.any { it.name == ShaderMeta.SEED && it.floats == 1 }
 
     /**
-     * Each parameter's value in a picture: what it follows, worked out for the [phone], or else what is [set], as
+     * The values from the phone's use, and [ShaderValues.TODOS], that [params] follow and [given] has none of. Kolahal reads them only
+     * for the shaders in use ([com.mtwabpin.kolahal.shader.UsageWatch]), so the picture has to read these itself. What plugins gave is all in [given].
+     */
+    fun unread(params: List<ShaderParam>, followed: Map<String, String>, given: Map<String, String>): Set<String> =
+        params.mapNotNull { ShaderParams.follow(followed, it) }.filter { (UsageValues.has(it) || it == ShaderValues.TODOS) && it !in given }.toSet()
+
+    /**
+     * Each parameter's value in a picture: what it follows, worked out from [given] and for the [phone], or else what is [set], as
      * home works them out ([ShaderParams]). [followed] and [formulas] are the picture's own, by parameter. How much it gives way to
      * the newest lines is the shader's own default ([ShaderParam.isFade]), as in the live wallpaper: a picture has no lines over it.
      */
@@ -201,10 +209,11 @@ object PictureMath {
         followed: Map<String, String>,
         formulas: Map<String, String>,
         phone: ShaderValues.Phone,
+        given: Map<String, String>,
     ): List<Float> = params.map { p ->
         if (p.isFade) p.default
         else ShaderParams.follow(followed, p)
-            ?.let { ShaderParams.followed(p, it, ShaderParams.formula(formulas, followed, p), phone) }
+            ?.let { ShaderParams.followed(p, it, ShaderParams.formula(formulas, followed, p), phone, given) }
             ?: ShaderParams.of(set, p)
     }
 }

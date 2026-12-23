@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:53]
+// LAST_UPDATED: [2026-12-23 Wed 22:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -212,16 +212,56 @@ class PictureMathTest {
     fun theParametersAreThePicturesOwn() {
         val birds = ShaderParam.read("birds 0..7 = 5 Birds")!!
         val phone = ShaderValues.Phone(0.5f, false, LocalTime.NOON)
-        assertEquals(listOf(5f), PictureMath.values(listOf(birds), emptyMap(), emptyMap(), emptyMap(), phone))
-        assertEquals(listOf(2f), PictureMath.values(listOf(birds), mapOf("birds" to "2"), emptyMap(), emptyMap(), phone))
+        assertEquals(listOf(5f), PictureMath.values(listOf(birds), emptyMap(), emptyMap(), emptyMap(), phone, emptyMap()))
+        assertEquals(listOf(2f), PictureMath.values(listOf(birds), mapOf("birds" to "2"), emptyMap(), emptyMap(), phone, emptyMap()))
         // No lines are over a picture: `screen.shader-fade` doesn't change it, and nor does what an older version kept.
         val fade = ShaderParam.read("lines 0.0..1.0 = 0.0 Fade toward the newest lines")!!
         ShaderParams.showFade(1f)
         try {
-            assertEquals(listOf(0f), PictureMath.values(listOf(fade), mapOf("lines" to "0.4"), emptyMap(), emptyMap(), phone))
+            assertEquals(listOf(0f), PictureMath.values(listOf(fade), mapOf("lines" to "0.4"), emptyMap(), emptyMap(), phone, emptyMap()))
         } finally {
             ShaderParams.showFade(null)
         }
+    }
+
+    /** Each kind of parameter takes what it follows from the picture's hour, its phone and its own values. */
+    @Test
+    fun aParameterThatFollowsAValueHasThePictures() {
+        val amount = ShaderParam.read("amount 0.0..2.0 = 1.0 Amount")!!
+        val birds = ShaderParam.read("birds 0..7 = 5 Birds")!!
+        val sky = ShaderParam.read("sky night|black = night Sky")!!
+        fun at(hour: Int, battery: Float = 0.5f) = ShaderValues.Phone(battery, false, LocalTime.of(hour, 0))
+        fun value(p: ShaderParam, id: String, phone: ShaderValues.Phone, given: Map<String, String> = emptyMap(), formula: String = "") =
+            PictureMath.values(listOf(p), emptyMap(), mapOf(p.name to id), mapOf(p.name to formula), phone, given).single()
+        // The hour picked, not the phone's.
+        assertEquals(0.5f, value(amount, "day", at(6)))
+        assertEquals(1.5f, value(amount, "day", at(18)))
+        assertEquals(6f, value(birds, "day", at(6), formula = "day"))
+        // The battery the picture has.
+        assertEquals(1f, value(amount, "battery", at(6, battery = 0.5f)))
+        assertEquals(0f, value(amount, "battery", at(6, battery = 0f)))
+        // A value of a plugin's, and one that only the picture has: home's own stay out of it.
+        assertEquals(2f, value(amount, "weather.rain", at(6), mapOf("weather.rain" to "1.0")))
+        assertEquals(1f, value(sky, "weather.sky", at(6), mapOf("weather.sky" to "black")))
+        assertEquals(3f, value(birds, "todos", at(6), mapOf("todos" to "3")))
+        // None yet: what is set, here the default.
+        assertEquals(5f, value(birds, "todos", at(6)))
+    }
+
+    @Test
+    fun thePictureReadsWhatNothingElseFollows() {
+        val birds = ShaderParam.read("birds 0..7 = 5 Birds")!!
+        val boats = ShaderParam.read("boats 0..7 = 3 Open to-dos @follow todos")!!
+        val both = listOf(birds, boats)
+        // What the header suggests counts, until the user picks Nothing.
+        assertEquals(setOf("todos"), PictureMath.unread(both, emptyMap(), emptyMap()))
+        assertEquals(emptySet<String>(), PictureMath.unread(both, mapOf("boats" to ""), emptyMap()))
+        assertEquals(setOf("unlocks", "todos"), PictureMath.unread(both, mapOf("birds" to "unlocks"), emptyMap()))
+        // Known already, as a shader in use follows it too.
+        assertEquals(setOf("unlocks"), PictureMath.unread(both, mapOf("birds" to "unlocks"), mapOf("todos" to "2")))
+        // The phone has these at once, and a plugin's value is there or isn't.
+        assertEquals(setOf("todos"), PictureMath.unread(both, mapOf("birds" to "battery"), emptyMap()))
+        assertEquals(setOf("todos"), PictureMath.unread(both, mapOf("birds" to "weather.rain"), emptyMap()))
     }
 
     @Test

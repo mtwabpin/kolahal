@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:53]
+// LAST_UPDATED: [2026-12-23 Wed 22:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -7,11 +7,13 @@ import com.mtwabpin.kolahal.shader.ParamTarget
 import com.mtwabpin.kolahal.shader.ShaderParam
 import com.mtwabpin.kolahal.shader.ShaderParams
 import com.mtwabpin.kolahal.shader.ShaderValues
+import com.mtwabpin.kolahal.shader.UsageWatch
 import com.mtwabpin.kolahal.terminal.ShaderActions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import java.time.LocalTime
@@ -35,6 +37,27 @@ internal class PictureParams(
     override val values: StateFlow<Map<String, Map<String, String>>> = _values.asStateFlow()
     override val follows: StateFlow<Map<String, Map<String, String>>> = _follows.asStateFlow()
     override val formulas: StateFlow<Map<String, Map<String, String>>> = _formulas.asStateFlow()
+
+    private val _given = MutableStateFlow(ShaderValues.given.value)
+
+    /** The values there are for what the picture follows: home's ([ShaderValues.given]), and those that only the picture follows ([keepRead]). */
+    override val given: StateFlow<Map<String, String>> = _given.asStateFlow()
+
+    /** What [keepRead] read, for this picture alone. */
+    private var read = emptyMap<String, String>()
+
+    /**
+     * Keeps [given] up to date for a picture with [params] until it is cancelled. A value that nothing in use follows is read
+     * here ([PictureMath.unread]), once: home and the live wallpaper aren't told of it, and it stays as it is, so the picture does too.
+     */
+    suspend fun keepRead(params: List<ShaderParam>) = combine(ShaderValues.given, _follows) { home, followed -> home to followed[shader].orEmpty() }
+        .collect { (home, followed) ->
+            _given.value = read + home
+            val unread = PictureMath.unread(params, followed, _given.value)
+            if (unread.isEmpty()) return@collect
+            read = read + withContext(Dispatchers.IO) { runCatching { UsageWatch.values(context, unread) }.getOrDefault(emptyMap()) }
+            _given.value = read + home
+        }
 
     private fun MutableStateFlow<Map<String, Map<String, String>>>.put(name: String, param: String, value: String) =
         update { it + (name to it[name].orEmpty() + (param to value)) }
@@ -70,5 +93,6 @@ internal class PictureParams(
         _follows.value[shader].orEmpty(),
         _formulas.value[shader].orEmpty(),
         phone(),
+        _given.value,
     )
 }

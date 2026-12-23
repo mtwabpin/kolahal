@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:53]
+// LAST_UPDATED: [2026-12-23 Wed 22:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -134,7 +134,7 @@ internal fun ShaderParamRows(
     val all by actions.values.collectAsStateWithLifecycle()
     val set = all[shader].orEmpty()
     val follows by actions.follows.collectAsStateWithLifecycle()
-    val given by ShaderValues.given.collectAsStateWithLifecycle()
+    val given by actions.given.collectAsStateWithLifecycle()
     val formulas by actions.formulas.collectAsStateWithLifecycle()
     val phone = remember(given, follows, formulas, at) { at ?: actions.phone() }
     // A run is found from what the header says each parameter follows, so it stays one row whatever is picked.
@@ -142,7 +142,7 @@ internal fun ShaderParamRows(
     val inRun = remember(runs) { runs.flatMap { it.indices }.toSet() }
     val follow = params.map { ShaderParams.follow(follows[shader].orEmpty(), it) }
     val formula = params.map { ShaderParams.formula(formulas[shader].orEmpty(), follows[shader].orEmpty(), it) }
-    val followed = params.mapIndexed { i, param -> follow[i]?.let { ShaderParams.followed(param, it, formula[i], phone) } }
+    val followed = params.mapIndexed { i, param -> follow[i]?.let { ShaderParams.followed(param, it, formula[i], phone, given) } }
     val now = params.mapIndexed { i, param -> followed[i] ?: ShaderParams.of(set, param) }
     fun opener(run: ShaderSeries.Run) = "$shader ${params[run.first].name}"
     // What is on screen, in order: a parameter by its index, or a run's own row, then its parameters while it is open.
@@ -299,7 +299,7 @@ private fun ParamRow(
                     }
                     else -> ValueBar(param, value)
                 }
-                if (field && follow != null) FormulaField(param, follow, formula, phone) { actions.follow(shader, param, follow, it) }
+                if (field && follow != null) FormulaField(param, follow, formula, given, phone) { actions.follow(shader, param, follow, it) }
             }
         },
     ) {
@@ -657,17 +657,24 @@ private fun FollowButton(
  * the parameter's whole range. It counts as soon as it can be worked out. Under it is what it makes now.
  */
 @Composable
-private fun FormulaField(param: ShaderParam, follow: String, formula: String?, phone: ShaderValues.Phone, onFormula: (String?) -> Unit) {
+private fun FormulaField(
+    param: ShaderParam,
+    follow: String,
+    formula: String?,
+    given: Map<String, String>,
+    phone: ShaderValues.Phone,
+    onFormula: (String?) -> Unit,
+) {
     var text by remember(param.name, follow) { mutableStateOf(formula.orEmpty()) }
     val name = follow.substringAfter('.')
-    val now = ShaderParams.followed(param, follow, text.trim().ifEmpty { null }, phone)
-    val value = ShaderValues.of(follow, ShaderValues.given.value, phone)
+    val now = ShaderParams.followed(param, follow, text.trim().ifEmpty { null }, phone, given)
+    val value = ShaderValues.of(follow, given, phone)
     TextField(
         value = text,
         onValueChange = {
             text = it.take(ShaderParams.MAX_FORMULA)
             val typed = text.trim().ifEmpty { null }
-            if (typed == null || ShaderParams.followed(param, follow, typed, phone) != null) onFormula(typed)
+            if (typed == null || ShaderParams.followed(param, follow, typed, phone, given) != null) onFormula(typed)
         },
         label = { Text("Formula") },
         placeholder = { Text("$name / 2") },

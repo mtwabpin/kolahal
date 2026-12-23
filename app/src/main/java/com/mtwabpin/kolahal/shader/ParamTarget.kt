@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-27 Fri 23:39]
+// LAST_UPDATED: [2026-12-23 Wed 22:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -18,6 +18,9 @@ interface ParamTarget {
 
     /** The formulas for what is followed, by shader and parameter ([ShaderParams.formulas]). */
     val formulas: StateFlow<Map<String, Map<String, String>>>
+
+    /** What plugins gave, and Kolahal's values from the phone's use, by id: those of [ShaderValues], or with what only a picture follows. */
+    val given: StateFlow<Map<String, String>> get() = ShaderValues.given
 
     /** Sets [param] of [name] to [value], and keeps it. */
     fun setParam(name: String, param: ShaderParam, value: Float)

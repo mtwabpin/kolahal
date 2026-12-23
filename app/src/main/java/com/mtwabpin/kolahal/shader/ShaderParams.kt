@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:45]
+// LAST_UPDATED: [2026-12-23 Wed 22:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -157,9 +157,14 @@ object ShaderParams {
     fun followed(shader: String, param: ShaderParam, phone: ShaderValues.Phone): Float? =
         follow(shader, param)?.let { followed(param, it, formula(shader, param), phone) }
 
-    /** What the value [id] makes [param], with [formula] or over its whole range; [ShaderValues.TODOS] is the number itself, in its range. Null: there is none, or one that it can't have. */
-    fun followed(param: ShaderParam, id: String, formula: String?, phone: ShaderValues.Phone): Float? {
-        val value = ShaderValues.of(id, ShaderValues.given.value, phone) ?: return null
+    /**
+     * What the value [id] makes [param], with [formula] or over its whole range; [ShaderValues.TODOS] is the number itself, in its range.
+     * Null: there is none, or one that it can't have. [given]: the values there are, a picture's own where it has some.
+     */
+    fun followed(
+        param: ShaderParam, id: String, formula: String?, phone: ShaderValues.Phone, given: Map<String, String> = ShaderValues.given.value,
+    ): Float? {
+        val value = ShaderValues.of(id, given, phone) ?: return null
         if (formula != null) return ShaderValues.work(formula, id, value)?.let(param::clean)
         // A count has no most to be a part of: 3 to-dos are 3 stones.
         if (id == ShaderValues.TODOS) return value.toFloatOrNull()?.let(param::clean)

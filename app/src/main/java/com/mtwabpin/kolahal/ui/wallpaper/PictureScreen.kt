@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:53]
+// LAST_UPDATED: [2026-12-23 Wed 22:54]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -75,7 +75,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.control.PictureWallpaper
 import com.mtwabpin.kolahal.data.Config
@@ -199,6 +202,12 @@ private fun PictureComposer(name: String, config: Config, onBack: () -> Unit, on
     val set by params.values.collectAsStateWithLifecycle()
     val follows by params.follows.collectAsStateWithLifecycle()
     val formulas by params.formulas.collectAsStateWithLifecycle()
+    val given by params.given.collectAsStateWithLifecycle()
+    // Again when the page comes back to the front: usage access may have been given meanwhile.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(params, meta, lifecycle) {
+        if (meta != null) lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { params.keepRead(meta.params) }
+    }
     val theme = remember(version) { config[Keys.THEME] }
     val colors = remember(theme, dark) { WallpaperWriter.colors(Palettes.named(theme, dark)) }
     // The scene's photo, when it takes one: read off the main thread, again when one is picked.
@@ -206,7 +215,7 @@ private fun PictureComposer(name: String, config: Config, onBack: () -> Unit, on
     val photo by produceState<Bitmap?>(null, name, meta, photos) {
         value = meta?.let { m -> withContext(Dispatchers.IO) { ShaderImages.read(app, name, m) } }
     }
-    val look = remember(meta, set, follows, formulas, time, phone, day, dark, seed, colors, cell, photo) {
+    val look = remember(meta, set, follows, formulas, given, time, phone, day, dark, seed, colors, cell, photo) {
         meta?.let { m ->
             PictureLook(
                 colors, dark, params.now(m.params), time, PictureMath.date(day, minute),
