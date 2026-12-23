@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 14:00]
+// LAST_UPDATED: [2026-12-23 Wed 18:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reminders
 
@@ -6,21 +6,28 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.absoluteOffset
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemShapes
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
@@ -60,6 +67,7 @@ import com.mtwabpin.kolahal.ui.home.detectLineSwipe
 import com.mtwabpin.kolahal.ui.rememberSheetCloser
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
+import com.mtwabpin.kolahal.ui.widgets.fitLabel
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 import kotlin.math.sign
@@ -287,14 +295,14 @@ internal fun ReminderActionsSheet(
     onDelete: () -> Unit,
 ) {
     ActionsSheet(r.text, time, onDismiss) { closer ->
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            BigAction(R.drawable.ic_schedule, "Snooze 10 min", "reminder-action-snooze10") { closer.close { onSnooze(10) } }
-            BigAction(R.drawable.ic_schedule, "Snooze 1 h", "reminder-action-snooze60") { closer.close { onSnooze(60) } }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            BigAction(R.drawable.ic_edit, "Edit", "reminder-action-edit") { closer.close(onEdit) }
-            BigAction(R.drawable.ic_delete, "Delete", "reminder-action-delete", danger = true) { closer.close(onDelete) }
-        }
+        BigActionRow(
+            BigAction(R.drawable.ic_schedule, "Snooze 10 min", "reminder-action-snooze10") { closer.close { onSnooze(10) } },
+            BigAction(R.drawable.ic_schedule, "Snooze 1 h", "reminder-action-snooze60") { closer.close { onSnooze(60) } },
+        )
+        BigActionRow(
+            BigAction(R.drawable.ic_edit, "Edit", "reminder-action-edit") { closer.close(onEdit) },
+            BigAction(R.drawable.ic_delete, "Delete", "reminder-action-delete", danger = true) { closer.close(onDelete) },
+        )
     }
 }
 
@@ -314,22 +322,25 @@ internal fun PastActionsSheet(
     onRemove: () -> Unit,
 ) {
     ActionsSheet(p.text, time, onDismiss) { closer ->
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            BigAction(R.drawable.ic_schedule, "Remind in 10 min", "reminder-past-action-in10") { closer.close { onRemind(10) } }
-            BigAction(R.drawable.ic_schedule, "Remind in 1 hour", "reminder-past-action-in60") { closer.close { onRemind(60) } }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            BigAction(R.drawable.ic_edit, "Remind again…", "reminder-past-action-again") { closer.close(onAgain) }
-            BigAction(R.drawable.ic_delete, "Remove", "reminder-past-action-remove", danger = true) { closer.close(onRemove) }
-        }
+        BigActionRow(
+            BigAction(R.drawable.ic_schedule, "Remind in 10 min", "reminder-past-action-in10") { closer.close { onRemind(10) } },
+            BigAction(R.drawable.ic_schedule, "Remind in 1 hour", "reminder-past-action-in60") { closer.close { onRemind(60) } },
+        )
+        BigActionRow(
+            BigAction(R.drawable.ic_edit, "Remind again…", "reminder-past-action-again") { closer.close(onAgain) },
+            BigAction(R.drawable.ic_delete, "Remove", "reminder-past-action-remove", danger = true) { closer.close(onRemove) },
+        )
     }
 }
 
-/** The frame of the actions sheets: [text] and [time] over the rows of [buttons]. A button slides the sheet down, then acts. */
+/**
+ * The frame of the actions sheets: [text] and [time] over the rows of [buttons]. A button slides the sheet down, then acts.
+ * It scrolls where a large font makes it taller than the screen.
+ */
 @Composable
 private fun ActionsSheet(text: String, time: String, onDismiss: () -> Unit, buttons: @Composable ColumnScope.(SheetCloser) -> Unit) {
     val closer = rememberSheetCloser(onDismiss)
-    GuiSheet(onDismiss = onDismiss, closer = closer) {
+    GuiSheet(onDismiss = onDismiss, scroll = true, closer = closer) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(text, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(time, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -339,26 +350,57 @@ private fun ActionsSheet(text: String, time: String, onDismiss: () -> Unit, butt
     }
 }
 
+/** One of the actions sheets' buttons ([BigActionRow]): its icon, its [label], and its test [tag]. In the error color with [danger]. */
+internal class BigAction(val icon: Int, val label: String, val tag: String, val danger: Boolean = false, val onClick: () -> Unit)
+
 /**
- * One of the actions sheets' buttons: half the row, 56 dp tall, its icon and word at its start. A
- * longer word (Remind in 1 hour) wraps on a narrow phone rather than being cut.
+ * A row of the actions sheets: its [actions] as buttons of one width, 56 dp tall, each with its icon and words at its
+ * start. Words too long for a line go on under each other, and the row's buttons all grow with them, so at a large font
+ * none is cut. A single word wider than its button is drawn smaller ([fitLabel]).
  */
 @Composable
-private fun RowScope.BigAction(icon: Int, label: String, tag: String, danger: Boolean = false, onClick: () -> Unit) {
+internal fun BigActionRow(vararg actions: BigAction) {
+    // The row asks its buttons for their height, which a layout that waits for its width can't say: the words are fitted from here.
+    BoxWithConstraints {
+        val wordsDp = ((maxWidth - BIG_ACTION_GAP * (actions.size - 1)) / actions.size - BIG_ACTION_SIDE * 2 - BIG_ACTION_ICON - BIG_ACTION_ICON_GAP).value
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(BIG_ACTION_GAP),
+            modifier = Modifier.height(IntrinsicSize.Min),
+        ) {
+            for (action in actions) BigActionButton(action, wordsDp)
+        }
+    }
+}
+
+/** The room between two of [BigActionRow]'s buttons, and in one: its sides, its icon, and the room after the icon. */
+private val BIG_ACTION_GAP = 8.dp
+private val BIG_ACTION_SIDE = 16.dp
+private val BIG_ACTION_ICON = 24.dp
+private val BIG_ACTION_ICON_GAP = 12.dp
+
+/** The most lines of a button's words: one for each word of the longest, Remind in 10 min. */
+private const val BIG_ACTION_LINES = 4
+
+/** One of [BigActionRow]'s buttons, with [wordsDp] of width for its words. */
+@Composable
+private fun RowScope.BigActionButton(action: BigAction, wordsDp: Float) {
     FilledTonalButton(
-        shapes = ButtonDefaults.shapes(),
-        onClick = onClick,
-        colors = if (danger) ButtonDefaults.filledTonalButtonColors(contentColor = MaterialTheme.colorScheme.error)
+        // Fully round at 56 dp. A taller one keeps these corners, so they stay clear of its words.
+        shapes = ButtonDefaults.shapes(shape = RoundedCornerShape(28.dp)),
+        onClick = action.onClick,
+        colors = if (action.danger) ButtonDefaults.filledTonalButtonColors(contentColor = MaterialTheme.colorScheme.error)
         else ButtonDefaults.filledTonalButtonColors(),
-        contentPadding = PaddingValues(horizontal = 16.dp),
+        contentPadding = PaddingValues(horizontal = BIG_ACTION_SIDE, vertical = 6.dp),
         modifier = Modifier
             .weight(1f)
-            .height(56.dp)
-            .testTag(tag),
+            .fillMaxHeight()
+            .heightIn(min = 56.dp)
+            .testTag(action.tag),
     ) {
-        Icon(painterResource(icon), null)
-        Spacer(Modifier.width(12.dp))
-        Text(label, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Icon(painterResource(action.icon), null, Modifier.size(BIG_ACTION_ICON))
+        Spacer(Modifier.width(BIG_ACTION_ICON_GAP))
+        val fit = fitLabel(action.label, LocalTextStyle.current, wordsDp, BIG_ACTION_LINES)
+        Text(action.label, style = fit.style, maxLines = fit.lines, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.weight(1f))
     }
 }

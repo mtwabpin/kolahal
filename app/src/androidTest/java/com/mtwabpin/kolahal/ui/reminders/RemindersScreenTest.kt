@@ -1,8 +1,17 @@
-// LAST_UPDATED: [2026-12-22 Tue 14:45]
+// LAST_UPDATED: [2026-12-23 Wed 18:46]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reminders
 
 import android.app.Application
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -11,7 +20,9 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -26,9 +37,13 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.productivity.ReminderScheduler
 import com.mtwabpin.kolahal.productivity.ReminderStore
@@ -38,6 +53,7 @@ import com.mtwabpin.kolahal.productivity.reminderAlarmSet
 import com.mtwabpin.kolahal.productivity.storageFull
 import com.mtwabpin.kolahal.stays
 import com.mtwabpin.kolahal.terminal.RemindersViewModel
+import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.waitFor
 import com.mtwabpin.kolahal.waitForNode
 import com.mtwabpin.kolahal.waitForText
@@ -706,6 +722,50 @@ class RemindersScreenTest {
         val r = mine().single { it.text == "$MARK hold" }
         assertTrue("due at ${r.at}", r.at in before + 59 * 60_000L..System.currentTimeMillis() + 60 * 60_000L)
         waitUntil("handled") { store.pastById(p.id)?.handled == true }
+    }
+
+    /**
+     * The actions sheets' buttons at each font size up to 200%, on a narrow phone too: each word whole, no "…", inside
+     * the button, and the two buttons of a row as tall as each other. At the usual size they are 56 dp tall.
+     */
+    @Test
+    fun theSheetsButtonsShowTheirWordsAtALargeFont() {
+        var font by mutableStateOf(1f)
+        var widthDp by mutableStateOf(345)
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, font)) {
+                GuiTheme {
+                    Column(Modifier.requiredWidth(widthDp.dp)) {
+                        BigActionRow(BigAction(R.drawable.ic_schedule, "Remind in 10 min", "a") {}, BigAction(R.drawable.ic_schedule, "Snooze 1 h", "b") {})
+                        BigActionRow(BigAction(R.drawable.ic_edit, "Remind again…", "c") {}, BigAction(R.drawable.ic_delete, "Remove", "d", danger = true) {})
+                    }
+                }
+            }
+        }
+        val rows = listOf(listOf("a" to "Remind in 10 min", "b" to "Snooze 1 h"), listOf("c" to "Remind again…", "d" to "Remove"))
+        for (width in listOf(345, 272)) for (size in listOf(1f, 1.5f, 2f)) {
+            widthDp = width
+            font = size
+            compose.waitForIdle()
+            for (row in rows) {
+                val heights = row.map { (tag, words) ->
+                    val at = " at  dp, font "
+                    val button = compose.onNodeWithTag(tag).getUnclippedBoundsInRoot()
+                    if (width == 345 && size == 1f) assertEquals(at, 56f, button.height.value, 1f)
+                    val label = compose.onNode(hasText(words) and SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true)
+                    val layouts = mutableListOf<TextLayoutResult>()
+                    label.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+                    val lines = layouts.single()
+                    assertFalse(" ends in an ellipsis", (0 until lines.lineCount).any { lines.isLineEllipsized(it) })
+                    assertEquals(": the end is missing", words.length, lines.getLineEnd(lines.lineCount - 1, visibleEnd = true))
+                    for (line in 0 until lines.lineCount - 1) assertTrue(": a word is broken", words[lines.getLineEnd(line) - 1] == ' ')
+                    val place = label.getUnclippedBoundsInRoot()
+                    assertTrue(":  is out of ", place.top >= button.top && place.bottom <= button.bottom && place.right <= button.right)
+                    button.height
+                }
+                assertEquals("one height in a row at  dp, font ", heights[0].value, heights[1].value, 1f)
+            }
+        }
     }
 
     /** Remove in the long-press sheet takes it out, with Undo. */
