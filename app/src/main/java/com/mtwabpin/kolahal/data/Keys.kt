@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-23 Wed 22:36]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -676,6 +676,12 @@ object Keys {
      * A moving shader is drawn as one frame, and again only when something it shows changes, or when a
      * plugin asks (shader/ShaderStill.kt): on home, the full-screen screens, the widgets pages and the live wallpaper. The Shaders tab sets it.
      */
+    val SHADER_FADE = ConfigKey.Num(
+        "screen.shader-fade",
+        100,
+        0..100,
+        "How much a shader's picture gives way low on the screen, where the newest lines are (%).\nAt 0 the picture goes down to the bottom. Effects over the text, such as crt and paper, don't fade"
+    )
     val SHADER_STILL = ConfigKey.Bool(
         "screen.shader-still",
         false,
@@ -1091,6 +1097,7 @@ object Keys {
         HOME_STYLE,
         HOME_ASK_DEFAULT,
         SCREEN_SHADER,
+        SHADER_FADE,
         SHADER_TOUCH,
         SHADER_STILL,
         // A build without drawing over other apps (BuildConfig.SHADER_OVER_APPS) has no setting for it.
