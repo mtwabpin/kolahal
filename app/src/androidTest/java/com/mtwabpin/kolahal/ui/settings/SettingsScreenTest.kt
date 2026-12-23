@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:11]
+// LAST_UPDATED: [2026-12-23 Wed 22:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -103,6 +103,10 @@ class SettingsScreenTest {
 
     @get:Rule
     val crashReports = CrashReportsAside()
+
+    /** One shader is installed: what leads to the Shaders tab opens Get more while there is none. */
+    @get:Rule(order = -1)
+    val installedShaders = com.mtwabpin.kolahal.InstalledShaders(listOf("pond"))
 
     @After
     fun tearDown() {
@@ -947,6 +951,17 @@ class SettingsScreenTest {
         assertEquals("only asked", before, wallpapers.getWallpaperId(system))
         compose.onNodeWithText("Shader").performClick()
         compose.waitUntil(5_000) { vm.screen.value == Screen.SHADERS }
+    }
+
+    /** With no shader installed there is none to pick in Shaders: its row opens Get more, with the shaders. */
+    @Test
+    fun withNoShaderTheWallpaperGroupsShaderOpensGetMore() {
+        com.mtwabpin.kolahal.shader.Shaders.remove(app, "pond")
+        show("look")
+        compose.onNode(hasScrollToKeyAction()).performScrollToKey("wallpaper")
+        compose.waitForText("Shader")
+        compose.onNodeWithText("Shader").performClick()
+        compose.waitUntil(5_000) { vm.screen.value == Screen.GET_SHADERS }
     }
 
     /**
