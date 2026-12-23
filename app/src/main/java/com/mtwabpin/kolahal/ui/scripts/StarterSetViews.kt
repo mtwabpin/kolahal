@@ -26,8 +26,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mtwabpin.kolahal.R
@@ -45,7 +48,11 @@ import com.mtwabpin.kolahal.ui.ActionGroup
 import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.GuiSheet
 import com.mtwabpin.kolahal.ui.SectionTitle
+import com.mtwabpin.kolahal.ui.SheetTitle
+import com.mtwabpin.kolahal.ui.announced
+import com.mtwabpin.kolahal.ui.largeText
 import com.mtwabpin.kolahal.ui.shaders.SmallShaderPreview
+import com.mtwabpin.kolahal.ui.withText
 
 /** The tags of the row of sets, and of a set's sheet: tests find them by these. */
 internal const val SET_SHELF_TAG = "starter-sets"
@@ -88,6 +95,7 @@ internal fun shaderLabel(plan: SetPlan, stays: String?, inUse: String, draws: Bo
 /** The starter sets, side by side, each a picture, its title and what is in it. A tap opens its sheet ([onOpen]). */
 @Composable
 internal fun SetShelf(vm: TerminalViewModel, sets: List<StarterSet>, onOpen: (StarterSet) -> Unit) {
+    val width = PICTURE.withText()
     Column(Modifier.padding(bottom = 8.dp)) {
         GroupHeader(STARTER_SETS)
         LazyRow(
@@ -97,12 +105,13 @@ internal fun SetShelf(vm: TerminalViewModel, sets: List<StarterSet>, onOpen: (St
             items(sets, key = { it.key }) { set ->
                 Surface(
                     onClick = { onOpen(set) },
+                    modifier = Modifier.semantics { role = Role.Button },
                     shape = MaterialTheme.shapes.small,
                     color = Color.Transparent,
                     contentColor = MaterialTheme.colorScheme.onSurface,
                 ) {
-                    Column(Modifier.width(PICTURE)) {
-                        SetPicture(vm, set)
+                    Column(Modifier.width(width)) {
+                        SetPicture(vm, set, width)
                         Text(
                             set.title,
                             style = MaterialTheme.typography.titleSmall,
@@ -126,7 +135,7 @@ internal fun SetShelf(vm: TerminalViewModel, sets: List<StarterSet>, onOpen: (St
  * downloaded for it, and is here already when the set is installed. Until then, and where it can't be drawn, the lines are alone.
  */
 @Composable
-private fun SetPicture(vm: TerminalViewModel, set: StarterSet) {
+private fun SetPicture(vm: TerminalViewModel, set: StarterSet, width: Dp = PICTURE) {
     val code by produceState<String?>(null, set.shader.sha256) {
         if (Shaders.supported) value = runCatching { vm.shaderActions.sharedCode(set.shader) }.getOrNull()
     }
@@ -135,7 +144,7 @@ private fun SetPicture(vm: TerminalViewModel, set: StarterSet) {
         code,
         // The theme's page is the ground of Get more too, so an outline shows where the picture ends.
         Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.small),
-        width = PICTURE,
+        width = width,
         lines = set.lines,
     )
 }
@@ -176,12 +185,19 @@ internal fun SetSheet(vm: TerminalViewModel, set: StarterSet, plan: SetPlan, sta
         },
     ) {
         Column(Modifier.testTag(SET_SHEET_TAG), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                SetPicture(vm, set)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(set.title, style = type.titleLarge, modifier = Modifier.semantics { heading() })
+            val words = @Composable { modifier: Modifier ->
+                Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SheetTitle(set.title)
                     if (set.desc.isNotEmpty()) Text(set.desc, style = type.bodyMedium, color = quiet)
                 }
+            }
+            // Large text needs the sheet's whole width: the words go under the picture.
+            if (largeText()) {
+                SetPicture(vm, set)
+                words(Modifier)
+            } else Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                SetPicture(vm, set)
+                words(Modifier.weight(1f))
             }
             if (set.source != ScriptCatalog.SOURCE) Text(
                 "From ${set.source}, a source you added. Kolahal doesn't check plugins from it.",
@@ -189,7 +205,7 @@ internal fun SetSheet(vm: TerminalViewModel, set: StarterSet, plan: SetPlan, sta
             )
             files?.exceptionOrNull()?.let { failed ->
                 Column {
-                    Text(downloadFailed(failed), style = type.bodyMedium, color = MaterialTheme.colorScheme.error)
+                    Text(downloadFailed(failed), style = type.bodyMedium, color = MaterialTheme.colorScheme.error, modifier = Modifier.announced())
                     TextButton(shapes = ButtonDefaults.shapes(), onClick = { tries++ }) { Text("Try again") }
                 }
             }
@@ -205,7 +221,8 @@ internal fun SetSheet(vm: TerminalViewModel, set: StarterSet, plan: SetPlan, sta
             }
             SectionTitle("Plugins")
             for (e in set.plugins) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Column(Modifier.semantics(mergeDescendants = true) {}) {
+                // A heading, as each plugin has its own "It requests:" under it.
+                Column(Modifier.semantics(mergeDescendants = true) { heading() }) {
                     Text(e.title, style = type.titleMedium)
                     if (e.desc.isNotEmpty()) Text(e.desc, style = type.bodyMedium, color = quiet)
                     staysLabel(states[e.key], e.requires)?.let { Text(it, style = type.bodyMedium) }

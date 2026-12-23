@@ -7,6 +7,9 @@ import android.os.Build
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
@@ -14,6 +17,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -192,6 +196,15 @@ class StarterSetsScreenTest {
         compose.waitForText("Removed A calm home", substring = true)
         nothingInstalled()
         compose.waitForNode(card)
+    }
+
+    /** A screen reader hears a set as a button, and jumps to the title of its sheet and to each plugin on it. */
+    @Test
+    fun aScreenReaderFindsItsWay() {
+        show()
+        compose.waitForNode(card and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button), 15_000)
+        openSheet()
+        for (title in listOf("A calm home") + plugins.map { it.title }) compose.onNode(onSheet(title) and isHeading()).assertExists()
     }
 
     /** What is there already stays, and so does the shader that is in use. Undo leaves both, and what was changed since. */
