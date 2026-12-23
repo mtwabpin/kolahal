@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-29 Sun 13:35]
+// LAST_UPDATED: [2026-12-23 Wed 17:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -174,8 +174,10 @@ class ReadOnlyFilesTest {
     @Test
     fun aFileFromRecentSavesInPlace() {
         val (name, _) = othersFile("one\n")
-        val doc = pickInRecent(name)
-        assertEquals(ContentDocuments.MEDIA_DOCUMENTS, doc.authority)
+        // Recent lists the file from Downloads or from the media files, whichever answers it first. This is about the second.
+        val doc = (1..6).firstNotNullOfOrNull { pickInRecent(name).takeIf(ContentDocuments::isMediaDocument) }
+        assertNotNull("Recent never offered the file from the media files", doc)
+        doc!!
 
         // What the Model says of it.
         val source = Documents.source(context)
