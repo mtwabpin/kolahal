@@ -903,6 +903,9 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
 
         /** True when nothing is typed yet (or only `@`). Then a hint shows instead of results. */
         val isEmpty: Boolean get() = query.isEmpty
+
+        /** True when something was asked for and no line has it. A screen reader says so as it shows. */
+        val foundNothing: Boolean get() = !isEmpty && total == 0
     }
 
     /** The search that follows the prompt and the log. Started by the init at the end. */

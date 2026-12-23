@@ -59,6 +59,7 @@ import com.mtwabpin.kolahal.terminal.gapAbove
 import com.mtwabpin.kolahal.terminal.LogRow
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.terminal.TimeMode
+import com.mtwabpin.kolahal.ui.announced
 import com.mtwabpin.kolahal.ui.theme.Term
 import java.text.SimpleDateFormat
 import java.time.LocalDate
@@ -264,6 +265,7 @@ fun LogSearchSummary(search: TerminalViewModel.LogSearch, modifier: Modifier = M
         modifier = modifier
             .fillMaxWidth()
             .testTag("log-search-summary")
+            .then(if (search.foundNothing) Modifier.announced() else Modifier)
             .padding(horizontal = 12.dp, vertical = 4.dp),
     )
 }

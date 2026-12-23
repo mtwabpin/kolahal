@@ -96,7 +96,10 @@ internal fun TtySearchSummary(search: TerminalViewModel.LogSearch) {
         cells.rows * frame.cellH + with(LocalDensity.current) { 8.dp.roundToPx() },
         Modifier
             .testTag("log-search-summary")
-            .semantics { this.text = AnnotatedString(text) },
+            .semantics {
+                this.text = AnnotatedString(text)
+                if (search.foundNothing) liveRegion = LiveRegionMode.Polite
+            },
     )
 }
 
