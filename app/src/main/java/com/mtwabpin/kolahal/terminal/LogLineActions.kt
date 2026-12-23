@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:53]
+// LAST_UPDATED: [2026-12-23 Wed 18:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -522,52 +522,25 @@ class LogLineActions(
     }
 
     /**
-     * Returns the command line that printed [entry]:
-     * - the command that the line is marked with; or
-     * - for an older line without a mark, the command at the start of its group. A pause longer
-     *   than [GROUP_GAP_MS] ends the group, as in the log display.
-     *
-     * A line that came on its own (a tap launch, a call) has no command.
+     * Returns the command line that printed [entry]: the one it is marked with ([LogContext.FROM]). A line
+     * that came on its own (a tap launch, a call) has no mark and no command.
      */
     private fun producingCommand(entry: LogEntry): LogEntry? {
-        val all = host.entries
-        entry.ctx.values[LogContext.FROM]?.toLongOrNull()
-            ?.let { from -> return all.firstOrNull { it.id == from } }
-        val index = all.indexOfFirst { it.id == entry.id }
-        if (index < 0) return null
-        var next = entry
-        for (i in index - 1 downTo 0) {
-            val e = all[i]
-            if (next.ts - e.ts > GROUP_GAP_MS) return null
-            if (e.kind == LogKind.COMMAND) return e
-            // Timer script lines can appear inside a block, but they are not part of it.
-            if (e.kind != LogKind.SCRIPT) next = e
-        }
-        return null
+        val from = entry.ctx.values[LogContext.FROM]?.toLongOrNull() ?: return null
+        return host.entries.firstOrNull { it.id == from }
     }
 
     /**
      * Returns a command line plus its output: the lines marked as its output ([LogContext.FROM]),
      * wherever they are in the log. (A script's lines arrive when its run is done, after other lines.)
+     * A line without the mark came on its own, such as a call, even right under the command.
      */
     private fun blockOf(command: LogEntry): List<LogEntry> {
         val all = host.entries
         val start = all.indexOfFirst { it.id == command.id }
         if (start < 0) return listOf(command)
-        val after = all.subList(start + 1, all.size)
         val id = command.id.toString()
-        val marked = after.filter { it.ctx.values[LogContext.FROM] == id }
-        if (marked.isNotEmpty()) return listOf(command) + marked
-        // Lines from before 0.4.2 have no mark. Take the lines that followed the command, up to the next
-        // command or a pause longer than [GROUP_GAP_MS], as the log groups them. Leave out script lines.
-        val block = arrayListOf(command)
-        var previous = command
-        for (e in after) {
-            if (e.kind == LogKind.COMMAND || e.ts - previous.ts > GROUP_GAP_MS) break
-            if (e.kind != LogKind.SCRIPT) block += e
-            previous = e
-        }
-        return block
+        return listOf(command) + all.subList(start + 1, all.size).filter { it.ctx.values[LogContext.FROM] == id }
     }
 
     /** Returns the apps in a grid line. `ctx.apps` is a JSON list of {pkg, cls, user}. */

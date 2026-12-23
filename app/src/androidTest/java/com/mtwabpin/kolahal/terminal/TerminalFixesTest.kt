@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:47]
+// LAST_UPDATED: [2026-12-23 Wed 18:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -447,36 +447,12 @@ class TerminalFixesTest {
             logs.recent(50).map { it.text }.filter { it.startsWith("tf ") })
     }
 
-    /** A line that came on its own (a tap launch, a call) long after a command isn't that command's output. */
+    /** A line that came on its own (a tap launch, a call) right after a command isn't that command's output. */
     @Test
     fun aLineOnItsOwnOffersNoCommandToRunAgain() {
-        val now = System.currentTimeMillis()
-        logs.addAll(
-            listOf(
-                LogRepository.Pending(
-                    LogKind.COMMAND,
-                    "tf battery",
-                    null,
-                    LogContext.EMPTY,
-                    now - 7_200_000
-                ),
-                // Its output from before the marks: within the group.
-                LogRepository.Pending(
-                    LogKind.OUTPUT,
-                    "tf 80%",
-                    null,
-                    LogContext.EMPTY,
-                    now - 7_199_000
-                ),
-                LogRepository.Pending(
-                    LogKind.INFO,
-                    "tf Launched Maps",
-                    null,
-                    LogContext.of(LogContext.PKG to "com.example.maps"),
-                    now
-                ),
-            ),
-        )
+        val command = logs.add(LogKind.COMMAND, "tf battery")
+        logs.add(LogKind.OUTPUT, "tf 80%", ctx = LogContext.of(LogContext.FROM to command.toString()))
+        logs.add(LogKind.INFO, "tf Launched Maps", ctx = LogContext.of(LogContext.PKG to "com.example.maps"))
         val vm = viewModel()
         waitUntil("the lines load") { vm.entries.value.any { it.text == "tf Launched Maps" } }
         val output = vm.entries.value.single { it.text == "tf 80%" }
@@ -506,54 +482,19 @@ class TerminalFixesTest {
         }
     }
 
-    /** Lines from before 0.4.2 carry no mark: the lines after the command, as the log groups them. */
+    /** A command that printed nothing has no output to copy or delete: a call logged right after it stays. */
     @Test
-    fun deleteCommandAndOutputStopsWhereTheGroupDoes() {
-        val now = System.currentTimeMillis()
-        logs.addAll(
-            listOf(
-                LogRepository.Pending(LogKind.COMMAND, "tf echo", null, LogContext.EMPTY, now),
-                LogRepository.Pending(
-                    LogKind.OUTPUT,
-                    "tf output",
-                    null,
-                    LogContext.EMPTY,
-                    now + 100
-                ),
-                // A timer script's line inside the block is its own.
-                LogRepository.Pending(
-                    LogKind.SCRIPT,
-                    "tf script",
-                    "tfs",
-                    LogContext.EMPTY,
-                    now + 200
-                ),
-                LogRepository.Pending(
-                    LogKind.OUTPUT,
-                    "tf more output",
-                    null,
-                    LogContext.EMPTY,
-                    now + 300
-                ),
-                // Much later, with no command in between: a call or an install, not output.
-                LogRepository.Pending(
-                    LogKind.INFO,
-                    "tf installed",
-                    null,
-                    LogContext.EMPTY,
-                    now + 60_000
-                ),
-            ),
-        )
+    fun aSilentCommandTakesNoLineThatFollowsIt() {
+        val command = logs.add(LogKind.COMMAND, "tf silent")
+        val call = logs.add(LogKind.INFO, "tf missed call", com.mtwabpin.kolahal.calls.CallEvents.SOURCE)
         val vm = viewModel()
-        waitUntil("the lines load") { vm.entries.value.any { it.text == "tf installed" } }
-        val command = vm.entries.value.single { it.text == "tf echo" }
-        val delete = vm.actionsFor(command).single { it.label == "Delete command and output" }
-        instrumentation.runOnMainSync { delete.run() }
-        fun left() = logs.recent(50).map { it.text }.filter { it.startsWith("tf ") }
-        // They go one at a time.
-        waitUntil("the block goes") { left().size <= 2 }
-        assertEquals(listOf("tf script", "tf installed"), left())
-        logs.recent(50).filter { it.text.startsWith("tf ") }.forEach { logs.delete(it.id) }
+        waitUntil("the lines load") { vm.entries.value.any { it.id == call } }
+        val onCommand = vm.actionsFor(vm.entries.value.single { it.id == command }).map { it.label }
+        assertTrue("Run again" in onCommand)
+        assertTrue("Copy output" !in onCommand)
+        assertTrue("Delete command and output" !in onCommand)
+        // The call's own menu offers no command either.
+        val onCall = vm.actionsFor(vm.entries.value.single { it.id == call }).map { it.label }
+        assertTrue(onCall.none { it.startsWith("Run '") })
     }
 }
