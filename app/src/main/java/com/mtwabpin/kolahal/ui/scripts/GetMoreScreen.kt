@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:28]
+// LAST_UPDATED: [2026-12-23 Wed 23:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -73,6 +73,7 @@ import com.mtwabpin.kolahal.shader.SharedShader
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.ServiceAsks
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
+import com.mtwabpin.kolahal.ui.SheetTitle
 import com.mtwabpin.kolahal.ui.animatedItem
 import com.mtwabpin.kolahal.ui.animatedItemsIndexed
 import com.mtwabpin.kolahal.ui.ConfirmDialog
@@ -695,7 +696,7 @@ internal fun SharedPageFrame(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp)
         ) {
-            Text(title, style = MaterialTheme.typography.titleLarge)
+            SheetTitle(title)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     file,

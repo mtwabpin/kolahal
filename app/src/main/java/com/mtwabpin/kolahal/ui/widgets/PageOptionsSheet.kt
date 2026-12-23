@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:25]
+// LAST_UPDATED: [2026-12-23 Wed 23:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -58,6 +58,7 @@ import com.mtwabpin.kolahal.ui.ErrorTextButton
 import com.mtwabpin.kolahal.ui.GuiSheet
 import com.mtwabpin.kolahal.ui.IconLabel
 import com.mtwabpin.kolahal.ui.PlainSwitchRow
+import com.mtwabpin.kolahal.ui.SheetTitle
 import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.theme.Term
@@ -141,7 +142,7 @@ internal fun PageOptionsSheet(
             ) { Text("Done") }
         },
     ) { sheet ->
-        Text(title, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        SheetTitle(title, maxLines = 1)
         TextField(
             shape = TextFieldDefaults.roundedShape,
             colors = fieldColors(),

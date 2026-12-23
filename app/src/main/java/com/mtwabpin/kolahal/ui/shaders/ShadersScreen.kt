@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:25]
+// LAST_UPDATED: [2026-12-23 Wed 23:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -74,6 +74,7 @@ import com.mtwabpin.kolahal.terminal.Notice
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.AddButtons
 import com.mtwabpin.kolahal.ui.MenuPopup
+import com.mtwabpin.kolahal.ui.SheetTitle
 import com.mtwabpin.kolahal.ui.launchPicker
 import com.mtwabpin.kolahal.ui.rememberReveal
 import com.mtwabpin.kolahal.ui.AccessNeeds
@@ -642,11 +643,7 @@ private fun TemplateSheet(
                 .navigationBarsPadding()
                 .padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
         ) {
-            Text(
-                "Start from a template",
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.padding(start = 8.dp)
-            )
+            SheetTitle("Start from a template", Modifier.padding(start = 8.dp))
             Text(
                 "It becomes one of your shaders, as a file in the plugin folder. Edit in its details opens it; for a file you changed elsewhere, 'shader reload' reads it again.",
                 style = MaterialTheme.typography.bodySmall,

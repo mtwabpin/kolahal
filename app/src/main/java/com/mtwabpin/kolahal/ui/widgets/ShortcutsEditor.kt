@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:47]
+// LAST_UPDATED: [2026-12-23 Wed 23:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -49,6 +49,7 @@ import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.EmptyNote
 import com.mtwabpin.kolahal.ui.GuiSheet
 import com.mtwabpin.kolahal.ui.LabeledIconButton
+import com.mtwabpin.kolahal.ui.SheetTitle
 import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.theme.segColors
@@ -109,7 +110,7 @@ internal fun ShortcutsEditor(vm: TerminalViewModel, onDismiss: () -> Unit) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
 
     GuiSheet(onDismiss = onDismiss, scroll = true) {
-        Text("Shortcuts", style = MaterialTheme.typography.titleLarge)
+        SheetTitle("Shortcuts")
         Text(
             "Each button runs a command, as if you typed it and pressed Enter.",
             style = MaterialTheme.typography.bodyMedium,

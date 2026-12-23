@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:57]
+// LAST_UPDATED: [2026-12-23 Wed 23:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.totp
 
@@ -61,6 +61,7 @@ import com.mtwabpin.kolahal.ui.ErrorTextButton
 import com.mtwabpin.kolahal.ui.GuiSheet
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.SectionTitle
+import com.mtwabpin.kolahal.ui.SheetTitle
 import com.mtwabpin.kolahal.ui.closeOut
 import com.mtwabpin.kolahal.ui.fadeSwap
 import com.mtwabpin.kolahal.ui.fieldColors
@@ -279,7 +280,7 @@ internal fun AddSheet(onDismiss: () -> Unit, add: suspend (TotpAccount) -> Strin
         },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Add account", style = MaterialTheme.typography.titleLarge)
+            SheetTitle("Add account")
             SectionTitle("Paste a link")
             // A password keyboard, not hidden: the link holds the secret, so no keyboard learns it.
             TotpField(

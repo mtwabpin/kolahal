@@ -84,6 +84,7 @@ import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.GuiSheet
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.PageBack
+import com.mtwabpin.kolahal.ui.SheetTitle
 import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.ui.launchPicker
 import com.mtwabpin.kolahal.ui.home.BatteryGlyph
@@ -563,7 +564,7 @@ private fun ColorSheet(
             Swatch(Color(color), 40.dp)
             Spacer(Modifier.width(16.dp))
             Column {
-                Text(title, style = MaterialTheme.typography.titleLarge)
+                SheetTitle(title)
                 Text(
                     help,
                     style = MaterialTheme.typography.bodySmall,

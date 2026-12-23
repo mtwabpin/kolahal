@@ -97,6 +97,7 @@ import com.mtwabpin.kolahal.terminal.GuiWindow
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.MenuPopup
+import com.mtwabpin.kolahal.ui.SheetTitle
 import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.onHandle
 import com.mtwabpin.kolahal.ui.pageSides
@@ -739,12 +740,7 @@ private fun FeedSheet(
     // Show items and Remove slide the sheet down first.
     val closer = rememberSheetCloser(onDismiss)
     GuiSheet(onDismiss, closer = closer) {
-        Text(
-            feed.displayTitle(),
-            style = MaterialTheme.typography.titleLarge,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
-        )
+        SheetTitle(feed.displayTitle(), maxLines = 2)
         Text(
             feed.url,
             style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),

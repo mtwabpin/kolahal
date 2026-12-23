@@ -303,6 +303,18 @@ fun GroupHeader(title: String) {
     )
 }
 
+/** The title of a sheet, or of a page's part as large as one: a heading for a screen reader, which can jump to it. */
+@Composable
+internal fun SheetTitle(title: String, modifier: Modifier = Modifier, maxLines: Int = Int.MAX_VALUE) {
+    Text(
+        title,
+        style = MaterialTheme.typography.titleLarge,
+        maxLines = maxLines,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier.semantics { heading() },
+    )
+}
+
 /** The title over a group of rows on a sheet, a heading for a screen reader. A page uses [GroupHeader]. */
 @Composable
 internal fun SectionTitle(title: String) {

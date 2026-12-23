@@ -112,6 +112,7 @@ import com.mtwabpin.kolahal.assistant.Summary
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.ui.ComposerAdd
+import com.mtwabpin.kolahal.ui.SheetTitle
 import com.mtwabpin.kolahal.ui.copyText
 import com.mtwabpin.kolahal.ui.ComposerBar
 import com.mtwabpin.kolahal.ui.DialogBars
@@ -751,7 +752,7 @@ private fun HistorySheet(
         }
     }
     GuiSheet(onDismiss = onDismiss) { sheet ->
-        Text("Earlier conversations", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(bottom = 12.dp))
+        SheetTitle("Earlier conversations", Modifier.padding(bottom = 12.dp))
         val rows = list ?: return@GuiSheet
         if (rows.isEmpty()) EmptyNote("No conversations kept yet")
         // The list scrolls; the snackbar under it stays in view.

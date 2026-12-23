@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:31]
+// LAST_UPDATED: [2026-12-23 Wed 23:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -33,6 +33,7 @@ import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.script.ServiceNotice
 import com.mtwabpin.kolahal.terminal.InstallAsks
 import com.mtwabpin.kolahal.ui.GuiSheet
+import com.mtwabpin.kolahal.ui.SheetTitle
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 
 /** The sheet's tag, and its buttons': tests find them by these. */
@@ -108,7 +109,7 @@ private fun InstallSheet(consent: InstallConsent, onCancel: () -> Unit, onAgree:
     ) {
         Column(Modifier.testTag(INSTALL_SHEET_TAG), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Column {
-                Text("Install ${e.title}?", style = type.titleLarge, modifier = Modifier.semantics { heading() })
+                SheetTitle("Install ${e.title}?")
                 Text(
                     sharedFacts(e),
                     style = type.bodyMedium.copy(fontFamily = FontFamily.Monospace),
@@ -120,7 +121,7 @@ private fun InstallSheet(consent: InstallConsent, onCancel: () -> Unit, onAgree:
             }
             if (consent.uses.isEmpty()) Text("It uses nothing private.", style = type.bodyMedium)
             else {
-                Text("It requests:", style = type.titleSmall)
+                Text("It requests:", style = type.titleSmall, modifier = Modifier.semantics { heading() })
                 for (item in consent.uses) Column(Modifier.semantics(mergeDescendants = true) {}) {
                     Text(ScriptAccess.label(item), style = type.bodyLarge)
                     Text(accessHelp(item, ScriptAccess.internetHelp(consent.code)), style = type.bodyMedium, color = quiet)

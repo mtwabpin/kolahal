@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 11:21]
+// LAST_UPDATED: [2026-12-23 Wed 23:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reminders
 
@@ -27,6 +27,7 @@ import com.mtwabpin.kolahal.productivity.Reminder
 import com.mtwabpin.kolahal.productivity.ReminderChoice
 import com.mtwabpin.kolahal.productivity.ReminderPhrase
 import com.mtwabpin.kolahal.ui.GuiSheet
+import com.mtwabpin.kolahal.ui.SheetTitle
 import com.mtwabpin.kolahal.ui.rememberSheetCloser
 
 /**
@@ -148,7 +149,7 @@ private fun ReminderSheet(
         },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(title, style = MaterialTheme.typography.titleLarge)
+            SheetTitle(title)
             ReminderField(
                 draft,
                 look,

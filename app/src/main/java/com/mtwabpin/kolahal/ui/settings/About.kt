@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:57]
+// LAST_UPDATED: [2026-12-23 Wed 23:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -32,6 +32,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import com.mtwabpin.kolahal.ui.SheetTitle
 import com.mtwabpin.kolahal.ui.home.rememberScreenReader
 import kotlinx.coroutines.delay
 import androidx.compose.ui.Modifier
@@ -279,7 +280,7 @@ internal fun CrashSheet(
         say("Crash report deleted")
     }
     GuiSheet(onDismiss) { sheet ->
-        Text(crash.title, style = MaterialTheme.typography.titleLarge)
+        SheetTitle(crash.title)
         Text(
             crash.summary,
             style = MaterialTheme.typography.bodyMedium,

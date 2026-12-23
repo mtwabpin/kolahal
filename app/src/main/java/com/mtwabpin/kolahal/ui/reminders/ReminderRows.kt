@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:23]
+// LAST_UPDATED: [2026-12-23 Wed 23:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reminders
 
@@ -64,6 +64,7 @@ import com.mtwabpin.kolahal.productivity.ReminderGroups
 import com.mtwabpin.kolahal.terminal.SHORT_SWIPE_DP
 import com.mtwabpin.kolahal.ui.GuiSheet
 import com.mtwabpin.kolahal.ui.SheetCloser
+import com.mtwabpin.kolahal.ui.SheetTitle
 import com.mtwabpin.kolahal.ui.home.detectLineSwipe
 import com.mtwabpin.kolahal.ui.rememberSheetCloser
 import com.mtwabpin.kolahal.ui.theme.segColors
@@ -343,7 +344,7 @@ private fun ActionsSheet(text: String, time: String, onDismiss: () -> Unit, butt
     val closer = rememberSheetCloser(onDismiss)
     GuiSheet(onDismiss = onDismiss, scroll = true, closer = closer) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(text, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            SheetTitle(text, maxLines = 2)
             Text(time, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(4.dp))
             buttons(closer)

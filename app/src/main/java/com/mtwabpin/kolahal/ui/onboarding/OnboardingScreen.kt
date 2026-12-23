@@ -52,6 +52,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -277,7 +278,9 @@ private fun Page(
         Text(
             title,
             style = MaterialTheme.typography.headlineMedium,
-            modifier = Modifier.padding(top = 8.dp, bottom = 12.dp)
+            modifier = Modifier
+                .padding(top = 8.dp, bottom = 12.dp)
+                .semantics { if (title.isNotEmpty()) heading() }
         )
         if (preview != null) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { preview() }
         Column(
@@ -303,7 +306,7 @@ private fun Body(text: String) = Text(
 private fun Setting(title: String, detail: String, content: @Composable () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Column {
-            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
             Text(
                 detail,
                 style = MaterialTheme.typography.bodyMedium,
@@ -373,7 +376,9 @@ private fun Welcome() = Page("") {
     Text(
         "Kolahal",
         style = MaterialTheme.typography.displaySmall,
-        modifier = Modifier.padding(top = 8.dp)
+        modifier = Modifier
+            .padding(top = 8.dp)
+            .semantics { heading() }
     )
     Text("A home screen you type into.", style = MaterialTheme.typography.titleLarge)
     Body("Open apps, run commands and see what's happening on your phone, all from one line at the bottom of the screen. This tour takes a minute, and sets up a few things on the way: each page shows what a choice does as you make it.")
@@ -590,9 +595,9 @@ private fun Access(vm: TerminalViewModel) = Page("Permissions") {
 @Composable
 private fun Done(vm: TerminalViewModel) = Page("You're all set") {
     BodyCode("`help` lists every command, `tour` reopens this, and Settings has everything you set here and more.")
-    Text("Plugins", style = MaterialTheme.typography.titleMedium)
+    Text("Plugins", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
     BodyCode("Plugins add commands, widgets and timers, written in Lua or JavaScript. `plugins` shows yours, and Get plugins there has ready-made ones to read and install.")
-    Text("Try one on the home screen:", style = MaterialTheme.typography.titleMedium)
+    Text("Try one on the home screen:", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf("fetch", "cal", "date tokyo", "help", "plugins").forEach { cmd ->
             FilledTonalButton(

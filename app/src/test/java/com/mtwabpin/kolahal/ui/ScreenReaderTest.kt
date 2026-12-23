@@ -50,4 +50,19 @@ class ScreenReaderTest {
         }
         assertEquals("add saysValue(name, value)", emptyList<String>(), silent.map { it.at })
     }
+
+    /** A sheet's title is a heading, as [SheetTitle] is: any other text of a title's size says so itself. */
+    @Test
+    fun titlesAreHeadings() {
+        val titles = calls("Text").filter {
+            Regex("""style = (MaterialTheme\.typography|type)\.(titleLarge|headlineSmall|headlineMedium)\b""").containsMatchIn(it.arguments)
+        }
+        // A letter beside the finger, a clock's numbers, the tour's second line, a bar's word, words alone on a page, a title being typed.
+        val notTitles = setOf("AppsPage.kt", "ReminderPickSheets.kt", "ServicePicker.kt", "TotpScreen.kt", "NotesScreen.kt")
+        val silent = titles.filter { "heading()" !in it.arguments && it.at.substringBefore(':') !in notTitles }
+            // The numbers on cards.
+            .filterNot { it.at.startsWith("Widget") || it.at.startsWith("OwnNext") }
+            .filterNot { "A home screen you type into." in it.arguments }
+        assertEquals("use SheetTitle(title)", emptyList<String>(), silent.map { it.at })
+    }
 }

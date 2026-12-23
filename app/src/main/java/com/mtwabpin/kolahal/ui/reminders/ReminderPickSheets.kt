@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:47]
+// LAST_UPDATED: [2026-12-23 Wed 23:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reminders
 
@@ -45,6 +45,7 @@ import com.mtwabpin.kolahal.productivity.TimeSpec
 import com.mtwabpin.kolahal.ui.GuiSheet
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.SectionTitle
+import com.mtwabpin.kolahal.ui.SheetTitle
 import com.mtwabpin.kolahal.ui.forms.FormDays
 import com.mtwabpin.kolahal.ui.rememberSheetCloser
 import java.time.DayOfWeek
@@ -162,7 +163,7 @@ internal fun PickSheet(
         },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Pick a time", style = MaterialTheme.typography.titleLarge)
+            SheetTitle("Pick a time")
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -296,7 +297,7 @@ internal fun MoreSheet(
         },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Repeat", style = MaterialTheme.typography.titleLarge)
+            SheetTitle("Repeat")
             SectionTitle("On these days")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (d in DayOfWeek.entries) {

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 14:00]
+// LAST_UPDATED: [2026-12-23 Wed 23:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reminders
 
@@ -27,6 +27,7 @@ import com.mtwabpin.kolahal.productivity.ReminderPhrase
 import com.mtwabpin.kolahal.productivity.Repeat
 import com.mtwabpin.kolahal.ui.GuiSheet
 import com.mtwabpin.kolahal.ui.SectionTitle
+import com.mtwabpin.kolahal.ui.SheetTitle
 import com.mtwabpin.kolahal.ui.rememberSheetCloser
 import java.time.LocalTime
 
@@ -77,7 +78,7 @@ internal fun ReminderHelpSheet(at: Moment, clock24: Boolean, onDismiss: () -> Un
         },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.testTag("reminder-help-sheet")) {
-            Text("What you can type", style = MaterialTheme.typography.titleLarge)
+            SheetTitle("What you can type")
             for ((kind, examples) in EXAMPLES_BY_KIND) {
                 Column(Modifier.fillMaxWidth()) {
                     SectionTitle(kind)

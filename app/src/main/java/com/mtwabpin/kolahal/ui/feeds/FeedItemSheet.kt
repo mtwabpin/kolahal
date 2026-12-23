@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:57]
+// LAST_UPDATED: [2026-12-23 Wed 23:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
@@ -39,6 +39,7 @@ import com.mtwabpin.kolahal.ui.SheetActions
 import com.mtwabpin.kolahal.ui.OnSettled
 import com.mtwabpin.kolahal.ui.SheetPager
 import com.mtwabpin.kolahal.ui.SheetPlace
+import com.mtwabpin.kolahal.ui.SheetTitle
 import com.mtwabpin.kolahal.ui.placeOf
 
 /** The preview sheet's summary. */
@@ -157,7 +158,7 @@ private fun ItemPreview(item: FeedItem, feed: FeedInfo?, now: Long, place: Strin
             )
         }
         Spacer(Modifier.height(8.dp))
-        Text(item.title, style = MaterialTheme.typography.titleLarge)
+        SheetTitle(item.title)
         item.summary?.takeIf { it.isNotBlank() }?.let {
             Spacer(Modifier.height(12.dp))
             Text(
