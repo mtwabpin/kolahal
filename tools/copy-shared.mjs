@@ -11,8 +11,8 @@
 //   node tools/copy-shared.mjs --check      exit 1 when a copy was changed here, or isn't the file on GitHub now, on the
 //                                           branch it came from (main, once that is gone)
 //
-// The same files give the same bytes: the box has its files in the order of their names, with one fixed time. Another
-// Node.js may pack them differently, so a box that already holds the right files is left as it is.
+// The same files give the same bytes: the box has its files in the order of their names, with one fixed time. They aren't
+// packed in it: the APK packs the box as a whole, which is a fifth smaller, as the shaders have much in common.
 //
 // The copies are renewed when a release is prepared (docs/release/README.org). Plugins and shaders change without the
 // app, so no workflow runs --check: a push to kolahal-scripts never fails a build here. When GitHub can't be reached, it
@@ -23,7 +23,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { crc32, deflateRawSync, inflateRawSync } from 'node:zlib';
+import { crc32 } from 'node:zlib';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const REPO = 'mtwabpin/kolahal-scripts';
@@ -66,24 +66,22 @@ function boxOf(files) {
 	return new Map(BOX.map((name) => [`${name}.agsl`, files.get(`shaders/${name}.agsl`)]));
 }
 
-/** A zip of [files], in their order, each with the time 1 January 1980 0:00, the first a zip can say. */
+/** A zip of [files] as they are, not packed, in their order, each with the time 1 January 1980 0:00, the first a zip can say. */
 function zip(files) {
 	const DATE = 0x21;
 	const parts = [];
 	const directory = [];
 	let offset = 0;
 	for (const [name, bytes] of files) {
-		const packed = deflateRawSync(bytes, { level: 9 });
-		// What a file's own header and its line in the directory share: version, flags, deflate, time, date, CRC, sizes, name length.
+		// What a file's own header and its line in the directory share: version, flags, method (0: stored), time, date, CRC, sizes, name length.
 		const shared = Buffer.alloc(26);
 		shared.writeUInt16LE(20, 0);
-		shared.writeUInt16LE(8, 4);
 		shared.writeUInt16LE(DATE, 8);
 		shared.writeUInt32LE(crc32(bytes), 10);
-		shared.writeUInt32LE(packed.length, 14);
+		shared.writeUInt32LE(bytes.length, 14);
 		shared.writeUInt32LE(bytes.length, 18);
 		shared.writeUInt16LE(Buffer.byteLength(name), 22);
-		const local = Buffer.concat([Buffer.from('PK\x03\x04', 'latin1'), shared, Buffer.from(name), packed]);
+		const local = Buffer.concat([Buffer.from('PK\x03\x04', 'latin1'), shared, Buffer.from(name), bytes]);
 		const tail = Buffer.alloc(14);
 		tail.writeUInt32LE(offset, 10);
 		directory.push(Buffer.concat([Buffer.from('PK\x01\x02', 'latin1'), Buffer.from([20, 0]), shared, tail, Buffer.from(name)]));
@@ -100,31 +98,8 @@ function zip(files) {
 	return Buffer.concat([...parts, list, end]);
 }
 
-/** The files in a zip that [zip] made, by name. */
-function unzip(bytes) {
-	const files = new Map();
-	let at = 0;
-	while (bytes.readUInt32LE(at) === 0x04034b50) {
-		const packed = bytes.readUInt32LE(at + 18);
-		const name = at + 30;
-		const data = name + bytes.readUInt16LE(at + 26) + bytes.readUInt16LE(at + 28);
-		files.set(bytes.toString('utf8', name, name + bytes.readUInt16LE(at + 26)), inflateRawSync(bytes.subarray(data, data + packed)));
-		at = data + packed;
-	}
-	return files;
-}
-
-/** Whether the box in the app holds [files], in their order. */
-function boxHolds(files) {
-	if (!existsSync(BOX_FILE)) return false;
-	try {
-		const there = [...unzip(readFileSync(BOX_FILE))];
-		const wanted = [...files];
-		return there.length === wanted.length && there.every(([name, bytes], i) => name === wanted[i][0] && bytes.equals(wanted[i][1]));
-	} catch {
-		return false;
-	}
-}
+/** Whether the box in the app is the zip of [files]. */
+const boxHolds = (files) => existsSync(BOX_FILE) && readFileSync(BOX_FILE).equals(zip(files));
 
 /** The names that [a] and [b], two { path: SHA-256 }, don't have alike. */
 const differing = (a, b) => [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((path) => a[path] !== b[path]).sort();
