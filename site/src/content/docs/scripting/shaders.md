@@ -428,6 +428,8 @@ in `shaders/<name>/<name>.agsl` with a full [header](#the-header).
 
 ## Writing one
 
+[Your first shader](/scripting/first-shader/) goes from one that changes nothing to a whole scene, in eight short steps.
+
 The quickest start is a template: a working shader of 20 to 50 lines whose comments say what each line is for.
 
 1. **Shaders → Add shader → Start from a template**, and pick one: each row shows a small picture of the

@@ -1,0 +1,457 @@
+---
+title: Your first shader
+description: Write a shader from nothing in eight short steps, a low sun over two hills behind your log, with a setting of its own.
+---
+
+import Cards from '../../../components/Cards.astro';
+import tint from '../../../assets/first-shader/tint.webp';
+import place from '../../../assets/first-shader/place.webp';
+import behind from '../../../assets/first-shader/behind.webp';
+import sun from '../../../assets/first-shader/sun.webp';
+import hills from '../../../assets/first-shader/hills.webp';
+import high from '../../../assets/first-shader/high.webp';
+import done from '../../../assets/first-shader/done.webp';
+import light from '../../../assets/first-shader/light.webp';
+
+A shader is a small program that decides the color of each pixel of home. This page takes you from one that
+changes nothing to a scene behind your log: a low sun over two hills, in your theme's colors, with a setting for the
+sun's height.
+
+You need Android 13 or newer, and no experience with graphics. The language is AGSL, Android's own for shaders. Each
+step has the whole code so far, with the changed lines marked, so you can paste it in and carry on from any step.
+
+**If the screen becomes hard to read**, type `shader off`, or hold two fingers still on the screen for a second. Nothing you
+write here can break more than the picture.
+
+## 1. Change nothing
+
+Make a shader of your own from the empty template, turn it on and open it. Type these at the prompt, one after the
+other:
+
+```sh
+shader save template-empty
+shader my-empty
+shader edit my-empty
+```
+
+If a red line asks for a plugin folder, you can leave it: that is for editing the file on a computer.
+
+In the editor, delete all of it and put this there:
+
+```glsl
+// @name Evening
+// @description A low sun over two hills
+
+uniform shader content;
+
+half4 main(float2 xy) {
+    return content.eval(xy);
+}
+```
+
+Tap **Save**, the button at the bottom right.
+
+- `main` runs once for every pixel. `xy` is the pixel, counted from the top left corner.
+- `content` is what is on the screen. `content.eval(xy)` is its color at this pixel, and `return` hands it back
+  unchanged.
+- The lines that start with `// @` are the [header](/scripting/shaders/#the-header), which Kolahal reads.
+
+**What you see:** "Saved · compiles" in the editor, and home as it was.
+
+The shader is on, so from now on each **Save** shows at once. Keep the editor and home in
+[split screen](/scripting/shaders/#editing-one), or go back and forth.
+
+## 2. Color everything
+
+```glsl
+// @name Evening
+// @description A low sun over two hills
+
+uniform shader content;
+layout(color) uniform half4 warn;
+
+half4 main(float2 xy) {
+    float4 c = float4(content.eval(xy));
+    return half4(mix(c, float4(warn), 0.2));
+}
+```
+
+- `warn` is one of your theme's [colors](/scripting/shaders/#uniforms), here its yellow or orange. The line that starts
+  with `layout(color)` asks for it.
+- A color is four numbers from 0 to 1: red, green, blue, and how opaque it is.
+- `mix(a, b, 0.2)` is 80% of `a` and 20% of `b`.
+- Every number has a decimal point: `2.0`, not `2`. Forgetting it is the most common error.
+
+**What you see:** all of home, text too, with a tint.
+
+<Cards items={[{ src: tint, alt: 'Home in a dark theme with a brown tint over all of it, the text too', width: 220 }]} />
+
+## 3. Know where you are
+
+```glsl {5, 10-12}
+// @name Evening
+// @description A low sun over two hills
+
+uniform shader content;
+uniform float2 resolution;
+layout(color) uniform half4 warn;
+
+half4 main(float2 xy) {
+    float4 c = float4(content.eval(xy));
+    // Across and down the screen, both from 0 to 1.
+    float2 p = xy / resolution;
+    return half4(mix(c, float4(warn), 0.35 * p.y));
+}
+```
+
+`xy` is in pixels, and phones differ. `xy / resolution` is the same place on every phone: `p.x` goes from 0 at the left to 1 at
+the right, and `p.y` from 0 at the top to 1 at the bottom. Here `p.y` is how much color a pixel gets.
+
+**What you see:** the tint grows from nothing at the top to its most at the bottom.
+
+<Cards items={[{ src: place, alt: 'Home with a tint that grows from none at the top to brown at the bottom', width: 220 }]} />
+
+## 4. Stay behind the text
+
+A scene should leave the text alone. This step is the longest, and you write it once: the rest of the page changes only
+`scene`.
+
+```glsl {6-7, 10-16, 20-25}
+// @name Evening
+// @description A low sun over two hills
+
+uniform shader content;
+uniform float2 resolution;
+layout(color) uniform half4 bg;
+layout(color) uniform half4 surface;
+layout(color) uniform half4 warn;
+
+// The picture: the color of this pixel, and in a how much of it there is.
+half4 scene(float2 xy) {
+    float2 p = xy / resolution;
+    float amount = 0.35 * p.y;
+    return half4(float4(float3(warn.rgb) * amount, amount));
+}
+
+half4 main(float2 xy) {
+    float4 c = float4(content.eval(xy));
+
+    // 1 on the bare page, 0 on text, icons and pictures.
+    float differs = min(length(c.rgb - float3(bg.rgb) * c.a), length(c.rgb - float3(surface.rgb) * c.a));
+    float open = (1.0 - clamp(differs * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, c.a));
+
+    float4 s = float4(scene(xy)) * open;
+    return half4(c * (1.0 - s.a) + s);
+}
+```
+
+- `scene` is the picture. It returns a color and, as the fourth number, how much of it there is. The color is
+  multiplied by that number, as [everything on the screen is](/scripting/shaders/#writing-one).
+- `open` says if a pixel is bare page. Text is unlike the background color, `bg`, and the color of cards, `surface`. Kolahal
+  also draws the page a tiny step under opaque, so a pixel that is fully opaque is text, an icon or a picture.
+- The last line lays the scene over the page.
+- A function named `scene` that reads only the place and the theme is
+  [worked out once and kept](/scripting/shaders/#a-scene-of-its-own), so the shader costs little.
+
+**What you see:** the same colors, but the letters have their own again. Look at the times at the right.
+
+<Cards items={[{ src: behind, alt: 'The same tint behind the text, whose gray and white letters keep their colors', width: 220 }]} />
+
+## 5. Draw a sun
+
+```glsl {13-23}
+// @name Evening
+// @description A low sun over two hills
+
+uniform shader content;
+uniform float2 resolution;
+layout(color) uniform half4 bg;
+layout(color) uniform half4 surface;
+layout(color) uniform half4 warn;
+
+// The picture: the color of this pixel, and in a how much of it there is.
+half4 scene(float2 xy) {
+    float2 p = xy / resolution;
+    // The sky glows more toward the horizon, which is at 0.5.
+    float3 color = float3(warn.rgb);
+    float amount = 0.2 * clamp(p.y / 0.5, 0.0, 1.0);
+
+    // The sun. Its distances are in screen widths, so that it is round.
+    float2 center = float2(0.7, 0.36 * resolution.y / resolution.x);
+    float away = length(xy / resolution.x - center);
+    float sun = 1.0 - smoothstep(0.140, 0.144, away);
+    amount = mix(amount, 0.55, sun);
+
+    return half4(float4(color * amount, amount));
+}
+
+half4 main(float2 xy) {
+    float4 c = float4(content.eval(xy));
+
+    // 1 on the bare page, 0 on text, icons and pictures.
+    float differs = min(length(c.rgb - float3(bg.rgb) * c.a), length(c.rgb - float3(surface.rgb) * c.a));
+    float open = (1.0 - clamp(differs * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, c.a));
+
+    float4 s = float4(scene(xy)) * open;
+    return half4(c * (1.0 - s.a) + s);
+}
+```
+
+- `length(a - b)` is how far two points are apart. Every pixel closer to `center` than 0.14 is in the sun.
+- Phones are taller than wide. So the sun's distances are all in screen widths, or it would be an egg.
+- `smoothstep(0.140, 0.144, away)` goes from 0 to 1 between those two distances. That is the soft edge: a hard one
+  shows steps.
+- The sky changed too: its color now grows down to the middle of the screen and stays.
+
+**What you see:** a round sun at the right, a little above the middle.
+
+<Cards items={[{ src: sun, alt: 'A round, pale orange sun at the right over a sky that gets warmer toward the middle', width: 220 }]} />
+
+Move it: change `0.7` for left and right, `0.36` for up and down.
+
+## 6. Put hills in front
+
+```glsl {9-10, 25-35}
+// @name Evening
+// @description A low sun over two hills
+
+uniform shader content;
+uniform float2 resolution;
+layout(color) uniform half4 bg;
+layout(color) uniform half4 surface;
+layout(color) uniform half4 warn;
+layout(color) uniform half4 link;
+layout(color) uniform half4 good;
+
+// The picture: the color of this pixel, and in a how much of it there is.
+half4 scene(float2 xy) {
+    float2 p = xy / resolution;
+    // The sky glows more toward the horizon, which is at 0.5.
+    float3 color = float3(warn.rgb);
+    float amount = 0.2 * clamp(p.y / 0.5, 0.0, 1.0);
+
+    // The sun. Its distances are in screen widths, so that it is round.
+    float2 center = float2(0.7, 0.36 * resolution.y / resolution.x);
+    float away = length(xy / resolution.x - center);
+    float sun = 1.0 - smoothstep(0.140, 0.144, away);
+    amount = mix(amount, 0.55, sun);
+
+    // Two hills. Each has a top line that waves; below the line is the hill.
+    float edge = 2.0 / resolution.y;
+    float far = 0.46 + 0.03 * sin(p.x * 5.0 + 1.0);
+    float hill = smoothstep(far, far + edge, p.y);
+    color = mix(color, float3(link.rgb), hill);
+    amount = mix(amount, 0.22, hill);
+    float near = 0.55 + 0.04 * sin(p.x * 3.0 + 4.0);
+    hill = smoothstep(near, near + edge, p.y);
+    color = mix(color, float3(good.rgb), hill);
+    amount = mix(amount, 0.35, hill);
+
+    return half4(float4(color * amount, amount));
+}
+
+half4 main(float2 xy) {
+    float4 c = float4(content.eval(xy));
+
+    // 1 on the bare page, 0 on text, icons and pictures.
+    float differs = min(length(c.rgb - float3(bg.rgb) * c.a), length(c.rgb - float3(surface.rgb) * c.a));
+    float open = (1.0 - clamp(differs * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, c.a));
+
+    float4 s = float4(scene(xy)) * open;
+    return half4(c * (1.0 - s.a) + s);
+}
+```
+
+- `sin` goes up and down in waves. `far` is the height of the hill's top line at this place across the screen.
+- A pixel lower than the line is in the hill, and takes its color. `edge`, two pixels, keeps the line smooth.
+- What is drawn later is in front. So the order is the sky, the sun, the far hill, the near hill.
+
+**What you see:** a pale hill, and a deeper one before it down to the bottom of the screen.
+
+<Cards items={[{ src: hills, alt: 'Two hills under the sun, a pale one behind and a deep blue one that fills the lower half', width: 220 }]} />
+
+Try other numbers: `5.0` is how many waves there are, `0.03` how high they go, and `1.0` moves them sideways.
+
+## 7. Give it a setting
+
+```glsl {3, 7, 22-23}
+// @name Evening
+// @description A low sun over two hills
+// @param height 0.0..1.0 = 0.4 Height of the sun
+
+uniform shader content;
+uniform float2 resolution;
+uniform float height;
+layout(color) uniform half4 bg;
+layout(color) uniform half4 surface;
+layout(color) uniform half4 warn;
+layout(color) uniform half4 link;
+layout(color) uniform half4 good;
+
+// The picture: the color of this pixel, and in a how much of it there is.
+half4 scene(float2 xy) {
+    float2 p = xy / resolution;
+    // The sky glows more toward the horizon, which is at 0.5.
+    float3 color = float3(warn.rgb);
+    float amount = 0.2 * clamp(p.y / 0.5, 0.0, 1.0);
+
+    // The sun. Its distances are in screen widths, so that it is round.
+    float down = mix(0.52, 0.12, height);
+    float2 center = float2(0.7, down * resolution.y / resolution.x);
+    float away = length(xy / resolution.x - center);
+    float sun = 1.0 - smoothstep(0.140, 0.144, away);
+    amount = mix(amount, 0.55, sun);
+
+    // Two hills. Each has a top line that waves; below the line is the hill.
+    float edge = 2.0 / resolution.y;
+    float far = 0.46 + 0.03 * sin(p.x * 5.0 + 1.0);
+    float hill = smoothstep(far, far + edge, p.y);
+    color = mix(color, float3(link.rgb), hill);
+    amount = mix(amount, 0.22, hill);
+    float near = 0.55 + 0.04 * sin(p.x * 3.0 + 4.0);
+    hill = smoothstep(near, near + edge, p.y);
+    color = mix(color, float3(good.rgb), hill);
+    amount = mix(amount, 0.35, hill);
+
+    return half4(float4(color * amount, amount));
+}
+
+half4 main(float2 xy) {
+    float4 c = float4(content.eval(xy));
+
+    // 1 on the bare page, 0 on text, icons and pictures.
+    float differs = min(length(c.rgb - float3(bg.rgb) * c.a), length(c.rgb - float3(surface.rgb) * c.a));
+    float open = (1.0 - clamp(differs * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, c.a));
+
+    float4 s = float4(scene(xy)) * open;
+    return half4(c * (1.0 - s.a) + s);
+}
+```
+
+- The `@param` line makes a slider: its name, its least and most, what it is at first, and its words for people. The
+  `uniform` of the same name holds the value.
+- `mix(0.52, 0.12, height)` turns the setting into a place: 0 is behind the hills, 1 is near the top.
+
+**What you see:** no change yet. Open the **Shaders** tab and tap **Evening**: its details have **Height of the sun**. Or
+type it:
+
+```sh
+shader set my-empty height 0.9
+```
+
+<Cards items={[{ src: high, alt: 'The same scene with the sun high on the screen', width: 220, caption: 'The height at 0.9' }]} />
+
+A setting can also follow a value. With this one the sun is as high as your battery is full:
+
+```sh
+shader follow my-empty height battery
+```
+
+`shader follow my-empty height off` ends that. [Values to follow](/scripting/shaders/#values-to-follow) has the others, such
+as your unlocks and what a plugin gives.
+
+## 8. Make room for the newest lines
+
+The newest lines are at the bottom, and there the picture should give way. Kolahal has one setting for that, for all
+shaders: **Fade toward the newest lines**, in **Settings → Shaders**. A shader takes part with one parameter:
+
+```glsl {3, 5, 10-12, 44-48}
+// @name Evening
+// @description A low sun over two hills
+// @suits dark good, light good, wallpaper good
+// @param height 0.0..1.0 = 0.4 Height of the sun
+// @param fade 0.0..1.0 = 1.0 Fade toward the newest lines
+
+uniform shader content;
+uniform float2 resolution;
+uniform float height;
+uniform float fade;
+uniform float dark;
+uniform float wallpaper;
+layout(color) uniform half4 bg;
+layout(color) uniform half4 surface;
+layout(color) uniform half4 warn;
+layout(color) uniform half4 link;
+layout(color) uniform half4 good;
+
+// The picture: the color of this pixel, and in a how much of it there is.
+half4 scene(float2 xy) {
+    float2 p = xy / resolution;
+    // The sky glows more toward the horizon, which is at 0.5.
+    float3 color = float3(warn.rgb);
+    float amount = 0.2 * clamp(p.y / 0.5, 0.0, 1.0);
+
+    // The sun. Its distances are in screen widths, so that it is round.
+    float down = mix(0.52, 0.12, height);
+    float2 center = float2(0.7, down * resolution.y / resolution.x);
+    float away = length(xy / resolution.x - center);
+    float sun = 1.0 - smoothstep(0.140, 0.144, away);
+    amount = mix(amount, 0.55, sun);
+
+    // Two hills. Each has a top line that waves; below the line is the hill.
+    float edge = 2.0 / resolution.y;
+    float far = 0.46 + 0.03 * sin(p.x * 5.0 + 1.0);
+    float hill = smoothstep(far, far + edge, p.y);
+    color = mix(color, float3(link.rgb), hill);
+    amount = mix(amount, 0.22, hill);
+    float near = 0.55 + 0.04 * sin(p.x * 3.0 + 4.0);
+    hill = smoothstep(near, near + edge, p.y);
+    color = mix(color, float3(good.rgb), hill);
+    amount = mix(amount, 0.35, hill);
+
+    // Paler low on the screen, as much as the fade says. A wallpaper has no lines to make room for.
+    float low = smoothstep(0.4, 0.9, p.y);
+    amount *= 1.0 - fade * low * (1.0 - wallpaper);
+    // Less of it on a light theme, where the text is dark.
+    amount *= mix(0.7, 1.0, dark);
+    return half4(float4(color * amount, amount));
+}
+
+half4 main(float2 xy) {
+    float4 c = float4(content.eval(xy));
+
+    // 1 on the bare page, 0 on text, icons and pictures.
+    float differs = min(length(c.rgb - float3(bg.rgb) * c.a), length(c.rgb - float3(surface.rgb) * c.a));
+    float open = (1.0 - clamp(differs * 5.0, 0.0, 1.0)) * (1.0 - step(0.999, c.a));
+
+    float4 s = float4(scene(xy)) * open;
+    return half4(c * (1.0 - s.a) + s);
+}
+```
+
+- The `@param fade` line has to have exactly this range and these words. By them Kolahal knows it is the shared setting,
+  gives it the value from Settings, and shows no slider for it.
+- `low` is 0 down to 40% of the screen and 1 from 90% on. So with the fade at 100% the scene is gone at the bottom, and
+  with 0 nothing changes.
+- `wallpaper` is 1 when the shader is your live wallpaper, where no lines are over it.
+- `dark` is 1 in a dark theme and 0 in a light one, whose dark text needs a paler scene.
+- `@suits` tells people what it looks good on. Try it in both kinds of theme before you write "good".
+
+**What you see:** the hills fade into the page before the prompt. Try `config set screen.shader-fade 0` and
+back to `100`.
+
+<Cards items={[
+  { src: done, alt: 'The finished scene in a dark theme: the hills fade out toward the prompt at the bottom', width: 220, caption: 'A dark theme' },
+  { src: light, alt: 'The same scene in a light theme, paler, with the dark text easy to read', width: 220, caption: 'A light theme' },
+]} />
+
+To use it behind any launcher, type `wallpaper shader my-empty`.
+
+## When something goes wrong
+
+- **The editor says "line 12: …" in red.** Tap it to go to that line. Most often a number has no decimal point, a `;` is missing
+  at the end of the line before, or a color has no `uniform` line.
+- **It compiles and nothing shows.** Check that the shader is on: `shader` says which one is. A `uniform` with a misspelled
+  name is always 0. `shader check my-empty` lists the ones that Kolahal sets.
+- **You want to see it larger, or in another theme.** Paste it into the [shader preview](/tools/shader-preview/), in a
+  browser. It has the settings and the themes beside the picture.
+
+## Where to go next
+
+- `template-moving` has a scene that moves, and `template-touch` one that answers a touch. All the
+  [templates](/scripting/shaders/#writing-one) are short, with comments.
+- [Shaders](/scripting/shaders/#uniforms) lists everything a shader can read, such as the time, the battery and how the phone
+  is held.
+- The shaders in [kolahal-scripts](https://github.com/mtwabpin/kolahal-scripts) are there to read and to change.
+  `shader edit` opens any you have installed.
+- [Your first plugin](/scripting/first-plugin/) is the same kind of tour for plugins.
