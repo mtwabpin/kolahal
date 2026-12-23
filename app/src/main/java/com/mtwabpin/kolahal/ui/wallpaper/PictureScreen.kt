@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:40]
+// LAST_UPDATED: [2026-12-23 Wed 23:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -107,6 +107,7 @@ import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.GuiListPage
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.PageBack
+import com.mtwabpin.kolahal.ui.announced
 import com.mtwabpin.kolahal.ui.saidBySlider
 import com.mtwabpin.kolahal.ui.saysValue
 import com.mtwabpin.kolahal.ui.shaders.ResetHeading
@@ -406,6 +407,7 @@ private fun PictureComposer(name: String, config: Config, onBack: () -> Unit, on
                         "Drawing the picture. Back cancels it",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.announced(),
                     )
                 }
                 // The page's actions, within reach, over its two buttons: there is no room beside them.
@@ -641,7 +643,7 @@ private fun ValueSlider(
 private fun LazyListScope.problemItem(problem: PictureProblem, onEdit: (() -> Unit)?) {
     item(key = "problem") {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).testTag("picture-problem")) {
-            Text(problem.text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+            Text(problem.text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error, modifier = Modifier.announced())
             if (onEdit != null) TextButton(shapes = ButtonDefaults.shapes(), onClick = onEdit) { Text("Edit") }
         }
     }

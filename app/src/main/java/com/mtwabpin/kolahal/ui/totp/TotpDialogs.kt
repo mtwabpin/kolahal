@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:40]
+// LAST_UPDATED: [2026-12-23 Wed 23:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.totp
 
@@ -62,6 +62,7 @@ import com.mtwabpin.kolahal.ui.GuiSheet
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.SectionTitle
 import com.mtwabpin.kolahal.ui.SheetTitle
+import com.mtwabpin.kolahal.ui.announced
 import com.mtwabpin.kolahal.ui.closeOut
 import com.mtwabpin.kolahal.ui.fadeSwap
 import com.mtwabpin.kolahal.ui.fieldColors
@@ -265,6 +266,7 @@ internal fun AddSheet(onDismiss: () -> Unit, add: suspend (TotpAccount) -> Strin
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier
                         .padding(bottom = 8.dp)
+                        .announced()
                         .testTag("totp-add-error"),
                 )
             }
@@ -348,7 +350,7 @@ internal fun AddSheet(onDismiss: () -> Unit, add: suspend (TotpAccount) -> Strin
                     )
                 }
             }
-            if (!options) errorFor(TotpText.AddField.OPTIONS)?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            if (!options) errorFor(TotpText.AddField.OPTIONS)?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.announced()) }
             Text(
                 "QR codes aren't scanned. On the site, pick “Can't scan?” and paste the link or the key it shows.",
                 style = MaterialTheme.typography.bodySmall,

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:41]
+// LAST_UPDATED: [2026-12-23 Wed 23:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.forms
 
@@ -77,6 +77,7 @@ import com.mtwabpin.kolahal.ui.PlainSwitchRow
 import com.mtwabpin.kolahal.ui.SearchField
 import com.mtwabpin.kolahal.ui.SheetCloser
 import com.mtwabpin.kolahal.ui.TimePickDialog
+import com.mtwabpin.kolahal.ui.announced
 import com.mtwabpin.kolahal.ui.fadeSwap
 import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.ui.home.AppIcon
@@ -217,6 +218,7 @@ fun FormSheet(
                 color = MaterialTheme.colorScheme.error,
                 modifier = Modifier
                     .padding(top = 4.dp)
+                    .announced()
                     .testTag(FORM_TOP_TAG),
             )
         }
@@ -308,7 +310,9 @@ private fun FieldMessage(message: String?) {
             shown,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.error,
-            modifier = Modifier.padding(start = 16.dp, top = 4.dp),
+            modifier = Modifier
+                .padding(start = 16.dp, top = 4.dp)
+                .announced(),
         )
     }
 }

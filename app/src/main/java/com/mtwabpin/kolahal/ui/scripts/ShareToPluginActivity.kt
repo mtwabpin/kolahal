@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 02:31]
+// LAST_UPDATED: [2026-12-23 Wed 23:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -48,6 +48,7 @@ import com.mtwabpin.kolahal.script.PluginShare
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.script.ScriptScheduler
 import com.mtwabpin.kolahal.ui.GuiSheet
+import com.mtwabpin.kolahal.ui.announced
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.theme.MaterialYouPalettes
 import com.mtwabpin.kolahal.ui.theme.applyTermSettings
@@ -144,7 +145,7 @@ class ShareToPluginActivity : ComponentActivity() {
         Text(
             if (busy == null) TITLE else "Sharing with $busy",
             style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.semantics { heading() },
+            modifier = Modifier.semantics { heading() }.announced(),
         )
         Spacer(Modifier.height(16.dp))
         if (busy != null) Working() else Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {

@@ -113,10 +113,12 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.hideFromAccessibility
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -890,7 +892,9 @@ internal fun NoMatchNote(text: String, onShowAll: (() -> Unit)? = null) {
         Text(
             text,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(16.dp)
+            modifier = Modifier
+                .padding(16.dp)
+                .announced()
         )
         // The button's own padding puts its label where the line above starts.
         if (onShowAll != null) TextButton(
@@ -963,6 +967,9 @@ internal fun Modifier.saysValue(name: String, value: String): Modifier = semanti
     contentDescription = name
     stateDescription = value
 }
+
+/** A result or a problem that comes by itself: a screen reader says it as it shows, without looking for it. */
+internal fun Modifier.announced(): Modifier = semantics { liveRegion = LiveRegionMode.Polite }
 
 /**
  * On a name or a value beside a slider that says both ([saysValue]): a screen reader passes it by, so each is heard once.

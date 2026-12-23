@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:40]
+// LAST_UPDATED: [2026-12-23 Wed 23:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -70,6 +70,7 @@ import com.mtwabpin.kolahal.ui.SheetAction
 import com.mtwabpin.kolahal.ui.SheetActions
 import com.mtwabpin.kolahal.ui.SheetPager
 import com.mtwabpin.kolahal.ui.SheetPlace
+import com.mtwabpin.kolahal.ui.announced
 import com.mtwabpin.kolahal.ui.placeOf
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.shader.ShaderCatalog
@@ -514,6 +515,7 @@ private fun CheckResult(check: Shaders.Check) {
     Column(
         Modifier
             .padding(top = 12.dp)
+            .announced()
             .testTag("shader-check")
     ) {
         val problem = check.problem

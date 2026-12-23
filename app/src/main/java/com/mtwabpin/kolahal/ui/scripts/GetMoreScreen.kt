@@ -86,6 +86,7 @@ import com.mtwabpin.kolahal.ui.NoMatchNote
 import com.mtwabpin.kolahal.ui.OnSettled
 import com.mtwabpin.kolahal.ui.PageBack
 import com.mtwabpin.kolahal.ui.PageHint
+import com.mtwabpin.kolahal.ui.announced
 import com.mtwabpin.kolahal.ui.largeText
 import com.mtwabpin.kolahal.ui.placeOf
 import com.mtwabpin.kolahal.ui.produceIo
@@ -345,7 +346,7 @@ internal fun sharedIn(added: Int): String =
 internal fun SharedFailures(failed: List<ScriptCatalog.Listing>, onRetry: () -> Unit) {
     val (unreached, wrong) = failed.partition { it.error == ScriptCatalog.UNREACHABLE }
     val nothing = unreached.any { it.readAt == null }
-    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).announced()) {
         if (unreached.isNotEmpty()) Text(
             if (nothing) UNREACHED else UNREACHED_KEPT,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
