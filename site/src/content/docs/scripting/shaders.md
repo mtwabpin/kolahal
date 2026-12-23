@@ -113,7 +113,7 @@ nothing while the screen is still.
 | `meadow` | a meadow of tall grass under low hills and a line of trees, at dusk, with fireflies that rise from the grass and glow on and off; on a light theme it is morning, and seeds drift in the sun. It moves |
 | `woods` | tall trunks at a wood's edge in mist, with leaves in the top corners and grass below. At night fireflies drift between the trunks and glow on and off; on a light theme it is morning, and motes drift in shafts of sun. It moves |
 | `trails` | fireflies over a dark hill and tall grass as a long exposure shows them: looping trails of soft dashes that travel slowly along their paths; on a light theme, a pale morning with seeds drifting over the land. It moves |
-| `starry` | a still night sky as a long look up shows it: hundreds of faint stars, a few bright ones with a small glow, and a small cluster; on a light theme, the same sky as a photographic negative in ink dots. The number of stars can be changed, and so can how much it fades toward the newest lines (not at all at first). With sky set to black, a dark theme's sky is pure black, for AMOLED screens. It stands still |
+| `starry` | a still night sky as a long look up shows it: hundreds of faint stars, a few bright ones with a small glow, and a small cluster; on a light theme, the same sky as a photographic negative in ink dots. The number of stars can be changed. With sky set to black, a dark theme's sky is pure black, for AMOLED screens. It stands still |
 | `plant-shadow` | sunlight from a window on a plain wall, with the soft shadow of a potted plant in it. It follows the hour, and at night it is moonlight. How far the plant has grown can be changed. It stands still |
 | `stained-glass` | a tall window of stained glass in the theme's colors, in a stone hall, and the colored light it lays on the floor. The patch turns and stretches with the hour, and the moon lays a faint one at night. How clear the sky is can be changed. It stands still |
 | `paper-boats` | folded paper boats on a still canal beside an old stone quay, one for each open to-do, seven at most; when one is done, the farthest boat drifts away into the haze. It follows the hour and your open to-dos. It moves |
@@ -150,9 +150,10 @@ nothing while the screen is still.
 | `northern-lights` | a [one-off](#one-off-shaders): a curtain of soft color falls from the top edge, its folds drifting slowly, and fades like northern lights. Its colors can be changed. It can play [over other apps](#over-other-apps) |
 | `photo-frame` | a photo you pick, in a frame on the wall behind the text: walnut, gilt, white, black or the theme's card color, with a mat around the photo, glass with a faint sheen over it, and a soft shadow on the wall. The photo fills the opening, cropped from the middle. The frame, the opening's shape, its size, its place from top to bottom, the mat, how much the photo fades and a slight tilt can be changed. It stands still |
 
-Many of the scenes and textures have a slider, **Fade toward the newest lines**: how much the picture gives way
-low on the screen, where the newest lines are. At 0 it fills the screen to the bottom. The parameter is `fade`,
-or `lines` in a shader that can show a photo: `shader set koi fade 0`.
+Many of the scenes and textures give way low on the screen, where the newest lines are. How much is one setting for
+all of them, **Fade toward the newest lines** in Settings → Shaders, or `config set screen.shader-fade 50`. At 0 the picture
+fills the screen to the bottom. Effects over the text, such as `crt` and `paper`, don't fade. The live wallpaper has no lines
+over it, so the setting doesn't change it.
 
 On the **Shaders** tab, a tap on a shader opens its details, with a preview: swipe left or right for the
 others, and hold the eye to see your own home with it, without turning it on.
@@ -189,7 +190,8 @@ shader takes the old one's place. `wallpaper` says what your wallpaper is, and `
 list of live wallpapers, for a phone whose wallpaper settings don't link to it.
 
 - It is apart from the shader over home: both can be on, or one of them.
-- Its parameters, and what they follow, are the same as on home. The theme's colors are Kolahal's.
+- Its parameters, and what they follow, are the same as on home. The setting **Fade toward the newest lines** doesn't
+  change it. The theme's colors are Kolahal's.
 - Kolahal works out the values it follows (your screen time, your unlocks, your open to-dos, what plugins give) while it is your home
   app or open. Behind another launcher they stay as they were when Kolahal was last open.
 - It moves only while you can see it: behind an app and with the screen off its frames stop. In battery saver, with **Remove
@@ -565,6 +567,11 @@ uniform float shape;
 - Values are kept for each shader, in the [backup file](/guides/backup/) too, and when the shader is updated. One that
   the new version can't have becomes the default again.
 - A shader that isn't `@animated` is drawn again when one changes.
+- A parameter with exactly the title `Fade toward the newest lines` and the range `0.0..1.0` is the user's setting for all
+  shaders, whatever its name: `// @param fade 0.0..1.0 = 1.0 Fade toward the newest lines`. Kolahal gives it the value of
+  [`screen.shader-fade`](/reference/config/), 1 for 100%, and it has no slider among the shader's own. As the live wallpaper
+  it has its default, and so it does on a plugin's card or in its picture when the plugin gives no value. Kolahal 1.15 and
+  older show it as the shader's own slider.
 
 #### Values to follow
 

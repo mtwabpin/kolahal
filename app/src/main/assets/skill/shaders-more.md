@@ -24,6 +24,7 @@
 ### Parameters, more
 
 - People change them in its details or with `shader set <name> <param> <value>`.
+- `// @param fade 0.0..1.0 = 1.0 Fade toward the newest lines`, with exactly this title and range, is the user's setting for all shaders (`screen.shader-fade`): 1 gives way low on the screen, where the newest lines are, 0 fills it to the bottom.
 
 To follow a value, end the line with `@follow <value>` (or a formula such as `@follow battery / 20`), and the parameter follows it until the user picks another. A number from Kolahal is spread over the range (a full battery is `max`); a formula's result is the value itself, kept in the range.
 
