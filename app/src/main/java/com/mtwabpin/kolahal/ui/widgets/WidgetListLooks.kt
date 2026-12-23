@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:18]
+// LAST_UPDATED: [2026-12-23 Wed 23:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -590,6 +590,8 @@ private fun boldDetailsFit(lines: List<WidgetSpec.Row>, bars: RangeBars?, width:
  * What starts a row of Split or Shape: its checkbox, or its icon, or else its rank. The rank is on
  * [shape], [side] across: the first in the role's color, a row with a color in that color, the
  * others in the role's container ([roleContainer]). With [inShape], an icon sits on that shape too.
+ * Rows under a list's lead have no rank ([ranked] false), as the lead is the first of them (the next reminder): a dot in
+ * its place, in the row's color or the role's.
  */
 @Composable
 private fun RowMark(
@@ -598,7 +600,8 @@ private fun RowMark(
     role: Color,
     shape: Shape,
     side: Dp,
-    inShape: Boolean
+    inShape: Boolean,
+    ranked: Boolean = true
 ) {
     val type = MaterialTheme.typography
     val colors = lookColors()
@@ -613,6 +616,10 @@ private fun RowMark(
             color ?: colors.muted,
             size = 18.dp
         )
+
+        icon == null && !ranked -> Box(Modifier.size(side), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(DoneDots.DOT_DP.dp).background(color ?: role, CircleShape))
+        }
 
         else -> {
             val strong = color != null || index == 0
@@ -865,8 +872,51 @@ private fun LeadWords(
 }
 
 /**
+ * What a lead has in Shape's cookie, [side] across: its value, with the unit under it ("42" over "min") where the cookie
+ * holds the unit, or after it where it is a sign ("62%"). A longer unit is [beside] the cookie, null when it is inside.
+ */
+private class LeadInShape(val value: String, val under: String?, val beside: String?)
+
+@Composable
+private fun leadInShape(lead: WidgetSpec.Lead, side: Dp): LeadInShape {
+    val unit = lead.unit ?: return LeadInShape(lead.value, null, null)
+    val whole = WidgetWords.joined(lead.value, unit)
+    if (whole == lead.value + unit) return LeadInShape(whole, null, null)
+    // The cookie is about two thirds of its width across where the unit sits.
+    val fits = widestText(listOf(unit), MaterialTheme.typography.labelSmallEmphasized) <= side * 0.68f
+    return if (fits) LeadInShape(lead.value, unit, null) else LeadInShape(lead.value, null, unit)
+}
+
+/** A lead's cookie in Shape, [side] across, with [parts] in it ([leadInShape]). */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun LeadCookie(parts: LeadInShape, c: LookColors, side: Dp) = ShapedBox(MaterialShapes.Cookie12Sided, c.shapeFill, side) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        BigText(
+            parts.value,
+            shapeValueStyle(side, if (parts.under != null) 0.3f else 0.35f),
+            Modifier.padding(horizontal = side / 7)
+        )
+        parts.under?.let {
+            Text(it, style = MaterialTheme.typography.labelSmallEmphasized, color = c.content, maxLines = 1, softWrap = false)
+        }
+    }
+}
+
+/**
+ * How tall the tile of a lead is over [rows] rows in Split's large list, in dp. Pure, so it is unit tested. The tiles
+ * share [roomDp]: the lead's is as tall as one and a half of a row's, and at least [leadDp]; a row's is at least [rowDp].
+ * So one or two rows are not stretched over a lead that keeps its least height.
+ */
+internal fun splitLeadDp(roomDp: Float, rows: Int, rowDp: Float, leadDp: Float): Float =
+    if (rows <= 0) roomDp else maxOf(leadDp, roomDp - rows * maxOf(rowDp, roomDp / (rows + SPLIT_LEAD_SHARE)))
+
+/** The height of a lead's tile as a part of a row's ([splitLeadDp]). */
+private const val SPLIT_LEAD_SHARE = 1.5f
+
+/**
  * Split's list: a header tile with the title and "+3 more", then a tile for each row that fits,
- * with its rank on a round chip. A 1-row card has the title in a tile at the start and the rows
+ * with its rank on a round chip (a dot under a lead). A 1-row card has the title in a tile at the start and the rows
  * beside it; a small one has the rows alone. Rows with a range have a bar before their end text
  * ([RangeBars]), where the tiles have room: the ranks give way first. A small card's rows have
  * their titles alone, so no bars either. The card's badge is in the title's tile, at the title's
@@ -973,6 +1023,9 @@ private fun SplitRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widg
                 val moreTile = tall?.moreLine ?: (!headed && more > 0 && !moreEnds)
                 val count = (if (headed) 1 else 0) + (if (lead != null) 1 else 0) + fit + (if (moreTile) 1 else 0)
                 val firstRow = count - fit - (if (moreTile) 1 else 0)
+                // What the lead and the rows share: the card less the title's tile, the "+3 more" tile and the gaps.
+                val sharedDp = maxHeight - (if (headed) 40.dp + gap else 0.dp) - (if (moreTile) SPLIT_MORE_TILE else 0.dp) - gap * fit
+                val leadTile = if (tall != null) leadHeight else splitLeadDp(sharedDp.value, fit, rowDp.value, leadHeight.value).dp
                 val picture = if (items.take(fit).any { it.hasPicture }) RowPictures.SPLIT_DP.dp else 0.dp
                 // A row's words start 10 dp in, after its mark: a check at 6 dp, or a rank at 10 dp. Its end has 16 dp.
                 val bars = lookBars(
@@ -1029,7 +1082,7 @@ private fun SplitRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widg
                         c.tile,
                         Modifier
                             .fillMaxWidth()
-                            .then(if (fit == 0) Modifier.weight(1f) else Modifier.height(leadHeight))
+                            .then(if (fit == 0) Modifier.weight(1f) else Modifier.height(leadTile))
                     ) {
                         LeadWords(
                             lead,
@@ -1076,7 +1129,8 @@ private fun SplitRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widg
                                         role,
                                         CircleShape,
                                         24.dp,
-                                        inShape = false
+                                        inShape = false,
+                                        ranked = lead == null
                                     )
                                     RowWords(
                                         row,
@@ -1295,7 +1349,8 @@ private fun SplitRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widg
 
 /**
  * Shape's list: the title with "+3 more" (in a large card), then as many rows as fit, each with
- * its rank in a small shape: a cookie, a clover, a sun, in turn. A list's lead is in a cookie.
+ * its rank in a small shape: a cookie, a clover, a sun, in turn. A list's lead is in a cookie, with its unit
+ * ([leadInShape]), and the rows under it have a dot, not a rank ([RowMark]).
  * Rows with a range have a bar before their end text ([RangeBars]) where they have room: the
  * shapes give way first. A large card has the card's badge at the title's end, before "+3 more",
  * where the title leaves it room; the others have no title line, and no badge. In a large card a
@@ -1337,10 +1392,9 @@ private fun ShapeRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widg
                     )
                     if (lead != null) {
                         val across = min(this@BoxWithConstraints.maxWidth, 64.dp)
-                        ShapedBox(MaterialShapes.Cookie12Sided, c.shapeFill, across) {
-                            BigText(lead.value, shapeValueStyle(across), Modifier.padding(horizontal = across / 7))
-                        }
-                        lead.unit?.let {
+                        val parts = leadInShape(lead, across)
+                        LeadCookie(parts, c, across)
+                        parts.beside?.let {
                             Text(
                                 it,
                                 style = type.titleSmallEmphasized,
@@ -1474,39 +1528,23 @@ private fun ShapeRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widg
                         .height(leadHeight),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    ShapedBox(
-                        MaterialShapes.Cookie12Sided,
-                        c.shapeFill,
-                        leadSide
-                    ) {
-                        BigText(
-                            lead.value,
-                            shapeValueStyle(leadSide),
-                            Modifier.padding(horizontal = leadSide / 7)
-                        )
-                    }
+                    val parts = leadInShape(lead, leadSide)
+                    LeadCookie(parts, c, leadSide)
                     Column(
                         Modifier
                             .padding(start = 12.dp)
                             .weight(1f)
                     ) {
-                        lead.unit?.let {
+                        parts.beside?.let {
                             Text(
                                 it,
                                 style = type.titleSmallEmphasized,
                                 color = c.content,
-                                maxLines = 1
-                            )
-                        }
-                        lead.label?.let {
-                            Text(
-                                it,
-                                style = type.bodySmall,
-                                color = c.muted,
-                                maxLines = 2,
+                                maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
+                        lead.label?.let { DotText(it, type.bodySmall, c.muted, lines = 2) }
                     }
                 }
             }
@@ -1536,7 +1574,8 @@ private fun ShapeRows(spec: WidgetSpec.Rows, box: WidgetSizes.Box, onTap: ((Widg
                                 role,
                                 rankPolygon(i).toShape(),
                                 mark,
-                                inShape = true
+                                inShape = true,
+                                ranked = lead == null
                             )
                             RowWords(
                                 row,

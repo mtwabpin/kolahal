@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:21]
+// LAST_UPDATED: [2026-12-23 Wed 23:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
@@ -219,15 +220,26 @@ private fun EmptyWords(words: String, detail: String?, centered: Boolean, lines:
         maxLines = lines,
         overflow = TextOverflow.Ellipsis,
     )
-    if (detail == null) return
-    val style = if (small) type.labelSmall else type.bodySmall
+    if (detail != null) DotText(detail, if (small) type.labelSmall else type.bodySmall, c.muted, lines, Modifier.padding(top = 2.dp), align)
+}
+
+/** [text] on up to [lines] lines, broken between its parts where it has some joined with " · " ([DotLines]). */
+@Composable
+internal fun DotText(
+    text: String,
+    style: TextStyle,
+    color: Color,
+    lines: Int,
+    modifier: Modifier = Modifier,
+    textAlign: TextAlign = TextAlign.Unspecified
+) {
     val measurer = rememberTextMeasurer()
-    BoxWithConstraints(Modifier.padding(top = 2.dp)) {
+    BoxWithConstraints(modifier) {
         val room = constraints.maxWidth
-        val broken = remember(detail, style, room, lines, measurer) {
-            DotLines.wrap(detail, lines) { measurer.measure(it, style, maxLines = 1, softWrap = false).size.width <= room }
+        val broken = remember(text, style, room, lines, measurer) {
+            DotLines.wrap(text, lines) { measurer.measure(it, style, maxLines = 1, softWrap = false).size.width <= room }
         }
-        Text(broken, style = style, color = c.muted, textAlign = align, maxLines = lines, overflow = TextOverflow.Ellipsis)
+        Text(broken, style = style, color = color, textAlign = textAlign, maxLines = lines, overflow = TextOverflow.Ellipsis)
     }
 }
 
