@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-23 Wed 23:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -472,6 +472,10 @@ class CommandFamiliesTest {
                 listOf("cptestopt: city reset to default, London"),
                 run("script set cptestopt city --reset")
             )
+            // An empty text, and the option's name alone still says its value.
+            assertEquals(listOf("cptestopt: city = \"\""), run("plugin set cptestopt city \"\""))
+            assertEquals(listOf("cptestopt: city = \"\""), run("plugin set cptestopt city"))
+            assertEquals("", com.mtwabpin.kolahal.script.ScriptOptions(context).values(s.name, com.mtwabpin.kolahal.script.ScriptMeta.options(s.code))["city"])
             assertTrue(
                 run("script set cptestopt town x").single()
                     .startsWith("cptestopt has no @option town")

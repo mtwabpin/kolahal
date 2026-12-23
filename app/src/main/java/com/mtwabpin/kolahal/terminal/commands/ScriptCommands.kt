@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:31]
+// LAST_UPDATED: [2026-12-23 Wed 23:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -123,7 +123,8 @@ class ScriptCommands(
         }
     }
 
-    fun script(args: List<String>) {
+    /** [raw]: what [args] were read from, for an empty text at its end, which they don't have ([CommandParsing.endsEmpty]). */
+    fun script(args: List<String>, raw: String = "") {
         val sub = args.firstOrNull() ?: "ls"
         val target = args.getOrNull(1)
         when (sub) {
@@ -268,7 +269,10 @@ class ScriptCommands(
             "sources" -> listSources()
             "source" -> source(args.drop(1))
             "secret", "secrets" -> withScript(target) { s -> secret(s, args.drop(2)) }
-            "set", "option", "options" -> withScript(target) { s -> option(s, args.drop(2)) }
+            "set", "option", "options" -> withScript(target) { s ->
+                val words = args.drop(2)
+                option(s, if (words.size == 1 && CommandParsing.endsEmpty(raw)) words + "" else words)
+            }
             "data" -> data(args.drop(1))
             "access" -> withScript(target) { listAccess(it) }
             "pin", "unpin" -> withScript(target) { s ->
@@ -654,7 +658,8 @@ class ScriptCommands(
 
     /**
      * `script set <name> [<option> [<value…>|--reset]]`: lists the script's `@option`s and their
-     * values, or changes one. A change goes as one in the Scripts sheet does ([ScriptActions.optionSet]).
+     * values, or changes one; the value "" is an empty text. A change goes as one in the Scripts sheet
+     * does ([ScriptActions.optionSet]).
      */
     private fun option(s: Script, args: List<String>) {
         val declared = ScriptMeta.options(s.code)
@@ -714,7 +719,7 @@ class ScriptCommands(
                     }"
                 )
                 store.set(s.name, o.name, value)
-                info("${s.name}: ${o.name} = $value", scriptCtx(s))
+                info("${s.name}: ${o.name} = ${shown(value)}", scriptCtx(s))
                 ScriptActions.optionSet(context, s.name, o.name)
             }
         }

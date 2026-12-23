@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-21 Sat 16:22]
+// LAST_UPDATED: [2026-12-23 Wed 23:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -9,6 +9,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CommandParsingTest {
+    /** An empty text at the end isn't a word, but can be told from none. */
+    @Test
+    fun anEmptyTextAtTheEndIsSeen() {
+        for (line in listOf("set wx city \"\"", "set wx city ''", "set wx city \"\" ")) {
+            assertEquals(listOf("set", "wx", "city"), CommandParsing.tokenize(line))
+            assertTrue(line, CommandParsing.endsEmpty(line))
+        }
+        for (line in listOf("", "set wx city", "set wx city \"New York\"", "set wx city x\"\"", "set \"\" city")) assertFalse(line, CommandParsing.endsEmpty(line))
+    }
+
     @Test
     fun tokenizeHonorsQuotes() {
         assertEquals(

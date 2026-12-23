@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:54]
+// LAST_UPDATED: [2026-12-23 Wed 23:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -31,6 +31,11 @@ object CommandParsing {
         if (cur.isNotEmpty()) out += cur.toString()
         return out
     }
+
+    /** Whether [s] ends in an empty text of its own, `""` or `''`, which [tokenize] leaves out. */
+    fun endsEmpty(s: String): Boolean = EMPTY_END.containsMatchIn(s)
+
+    private val EMPTY_END = Regex("(?:^|\\s)(?:\"\"|'')\\s*$")
 
     /** One command as it runs: its [name] in lowercase, what follows it as typed ([rest]), and that split into [args]. */
     data class Words(val name: String, val rest: String, val args: List<String>)

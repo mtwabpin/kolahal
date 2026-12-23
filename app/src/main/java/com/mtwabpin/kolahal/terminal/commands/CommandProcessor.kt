@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 20:02]
+// LAST_UPDATED: [2026-12-23 Wed 23:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -260,11 +260,9 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
                 "restart", "reboot" -> systemCommands.restart(args)
                 "history" -> logCommands.history()
                 // `scripts` and `script` are the commands' other names: typed in full, they still run.
-                "plugins", "scripts" -> if (args.isEmpty()) ui.openScreen(Screen.SCRIPTS) else scriptCommands.script(
-                    args
-                )
+                "plugins", "scripts" -> if (args.isEmpty()) ui.openScreen(Screen.SCRIPTS) else scriptCommands.script(args, rest)
 
-                "plugin", "script" -> scriptCommands.script(args)
+                "plugin", "script" -> scriptCommands.script(args, rest)
                 "edit" -> editCommands.run(args)
                 "lua" -> calcCommands.eval(ScriptLang.LUA, rest)
                 "js" -> calcCommands.eval(ScriptLang.JS, rest)
