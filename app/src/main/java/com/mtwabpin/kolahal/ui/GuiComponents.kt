@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:45]
+// LAST_UPDATED: [2026-12-23 Wed 19:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -836,7 +836,6 @@ internal fun NoMatchNote(text: String, onShowAll: (() -> Unit)? = null) {
         if (onShowAll != null) TextButton(
             shapes = ButtonDefaults.shapes(),
             onClick = onShowAll,
-            modifier = Modifier.padding(start = 4.dp)
         ) { Text("Show all") }
     }
 }
