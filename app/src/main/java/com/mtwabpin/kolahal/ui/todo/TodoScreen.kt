@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:56]
+// LAST_UPDATED: [2026-12-23 Wed 21:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.todo
 
@@ -708,7 +708,7 @@ private fun TodoRow(
         todo.pinned && !todo.done -> {
             {
                 Icon(
-                    painterResource(R.drawable.ic_push_pin),
+                    painterResource(R.drawable.ic_push_pin_fill),
                     contentDescription = "Pinned",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier
@@ -841,7 +841,7 @@ private fun TodoMenu(
             if (open) {
                 DropdownMenuItem(
                     text = { Text(if (todo.pinned) "Unpin" else "Pin to top") },
-                    leadingIcon = { Icon(painterResource(R.drawable.ic_push_pin), null) },
+                    leadingIcon = { Icon(painterResource(if (todo.pinned) R.drawable.ic_push_pin_fill else R.drawable.ic_push_pin), null) },
                     shape = MenuDefaults.itemShape(i++, count).shape,
                     onClick = onPin,
                 )

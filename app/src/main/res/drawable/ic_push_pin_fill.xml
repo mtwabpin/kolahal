@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Material Symbols Rounded "push_pin", filled (Apache License 2.0), made by tools/app-icons.sh. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FFFFFFFF" android:pathData="M16 5V12L17.7 13.7Q17.85 13.85 17.93 14.04Q18 14.22 18 14.42V15Q18 15.42 17.71 15.71Q17.43 16 17 16H13V21.85Q13 22.27 12.71 22.56Q12.43 22.85 12 22.85Q11.58 22.85 11.29 22.56Q11 22.27 11 21.85V16H7Q6.58 16 6.29 15.71Q6 15.42 6 15V14.42Q6 14.22 6.08 14.04Q6.15 13.85 6.3 13.7L8 12V5Q7.58 5 7.29 4.71Q7 4.42 7 4Q7 3.57 7.29 3.29Q7.58 3 8 3H16Q16.43 3 16.71 3.29Q17 3.57 17 4Q17 4.42 16.71 4.71Q16.43 5 16 5ZM8.85 14H15.15L14 12.85V5H10V12.85ZM8.85 14L10 12.85V5H14V12.85L15.15 14Z" />
+</vector>

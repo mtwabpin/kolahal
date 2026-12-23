@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:45]
+// LAST_UPDATED: [2026-12-23 Wed 21:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.notes
 
@@ -278,7 +278,7 @@ private fun NoteRow(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (note.pinned) {
                         Icon(
-                            painterResource(R.drawable.ic_push_pin),
+                            painterResource(R.drawable.ic_push_pin_fill),
                             "Pinned",
                             Modifier
                                 .size(16.dp)
@@ -302,7 +302,7 @@ private fun NoteRow(
             DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
                 DropdownMenuItem(
                     text = { Text(if (note.pinned) "Unpin" else "Pin to top") },
-                    leadingIcon = { Icon(painterResource(R.drawable.ic_push_pin), null) },
+                    leadingIcon = { Icon(painterResource(if (note.pinned) R.drawable.ic_push_pin_fill else R.drawable.ic_push_pin), null) },
                     shape = MenuDefaults.leadingItemShape,
                     onClick = {
                         menu = false

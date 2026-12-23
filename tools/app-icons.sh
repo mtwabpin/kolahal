@@ -95,6 +95,7 @@ ic_power                 power_settings_new     outline
 ic_privacy_tip           privacy_tip            outline
 ic_public                public                 outline
 ic_push_pin              push_pin               outline
+ic_push_pin_fill         push_pin               filled
 ic_redo                  redo                   outline
 ic_refresh               refresh                outline
 ic_remove                remove                 outline
