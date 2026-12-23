@@ -691,10 +691,17 @@ object CommandCatalog {
         ),
         CommandSpec(
             "date",
-            "date [<place>...]",
-            "Current date and time, or the time in a city, a zone, utc or an offset",
+            "date [<place>...|<day>|until <day>|since <day>]",
+            "Current date and time, the time in a city, a zone, utc or an offset, or what day a date is and how far away",
             short = "Date and time",
-            args = "<place>…",
+            args = "<place>… · <day> · until <day> · since <day> · <day> to <day>",
+            uses = listOf(
+                "date" to "now",
+                "date tokyo london" to "the time in other places",
+                "date 14 march" to "its weekday, and how far away it is",
+                "date until 14 march" to "the days until then",
+                "date 3 dec to 14 march" to "the days between",
+            ),
             aka = listOf("time"),
             sensitive = false
         ),

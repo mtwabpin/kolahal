@@ -228,6 +228,7 @@ The old forms `script` and `gui scripts` still work when typed in full.
 | `tts speed <0.5-2>` | | how fast it speaks: `0.5` `0.75` `1` `1.25` `1.5` `1.75` `2` |
 | `tts settings` | | open Android's text to speech settings, where you choose the engine and add voices |
 | `date [<place>...]` | `time` | current date and time. With places, shows the time in each place and how far ahead or behind it is. A place can be a city (`tokyo`, `new york`), a zone (`Asia/Tokyo`), `utc`, or an offset like `+5:30` |
+| `date <day>` | | the weekday of a day and how far away it is: `date 14 march`, `date next fri`, `date in 3 weeks`, `date 90 days ago`. `date until 14 march` and `date since 3 dec` count the days, and `date 3 dec to 14 march` those between. Tap a day still to come to set a reminder on it |
 | `cal [<month>] [<year>]` | | show the month as a calendar, with today in bold: `cal`, `cal dec`, `cal dec 2027`, `cal 2027-12` |
 | `t <command>` | | run a command line in [Termux](/guides/termux/) in the background: what it prints comes back to the log, stderr in the error color, and a non-zero exit code on a line under it. The whole line is Termux's, its `\|` and `&&` too. Off until you [turn it on](#turning-commands-off). Never runs without Enter, and plugins can't send it |
 | `t open <command>` | | run the line in a new Termux session, and open Termux on it |

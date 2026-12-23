@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-24 Thu 11:34]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -8,9 +8,12 @@ import com.mtwabpin.kolahal.commands.CommandCatalog
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
+import com.mtwabpin.kolahal.data.StyledText
+import com.mtwabpin.kolahal.productivity.DayPhrase
 import com.mtwabpin.kolahal.shader.ShaderBox
 import com.mtwabpin.kolahal.shader.ShaderStore
 import com.mtwabpin.kolahal.shader.Shaders
+import java.time.LocalDate
 
 /** What went wrong, for a line the user reads: the error's message, or the error's class name when it has none. */
 internal fun Throwable.reason(): String = message ?: javaClass.simpleName
@@ -38,6 +41,16 @@ abstract class CommandGroup(protected val context: Context) {
     /** Prints [text] as an error that a tap fixes: the tap runs [command] ("… needs usage access", and "Tap to allow it" under it). */
     protected fun fix(text: String, command: String) =
         error(text, LogContext.of(LogContext.RUN to command))
+
+    /**
+     * [a], about a day ([DayPhrase]): the day or the count large, and what it is under it. Copy gives the value. A tap on
+     * a day still to come puts `remind` and its date in the prompt.
+     */
+    protected fun dayAnswer(a: DayPhrase.Answer) {
+        val remind = a.day?.takeIf { it.isAfter(LocalDate.now()) }?.let { LogContext.COMMAND to "remind $it " }
+        val ctx = LogContext.of(*listOfNotNull(LogContext.COPY to a.value, remind).toTypedArray())
+        out(if (a.value.length > ANSWER_MAX) "${a.value}\n${a.label}" else StyledText.stats(listOf(a.value to a.label)), ctx)
+    }
 
     /** [reason] as a line of its own, with a capital letter: "HTTP 404 from …". */
     protected fun sentence(reason: String) = reason.replaceFirstChar { it.uppercaseChar() }

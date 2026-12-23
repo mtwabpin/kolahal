@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:25]
+// LAST_UPDATED: [2026-12-24 Thu 11:34]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -710,6 +710,11 @@ class CommandFamiliesTest {
         // The time elsewhere: each place on a line of its own, the detail in its second column.
         assertEquals(listOf("Tokyo", "New York"), run("date tokyo new york"))
         assertTrue(run("date nowhere").single().startsWith("Unknown place"))
+        // A day: how far away it is, and a tap starts a reminder on it.
+        with(commands.lines("date until 2099-03-14").single()) {
+            assertTrue(text, text.contains("days") && text.contains("2099"))
+            assertEquals("remind 2099-03-14 ", ctx.values[LogContext.COMMAND])
+        }
         // The title, the day names, and four to six weeks (a February starting on the week's first day has four).
         val cal = run("cal")
         assertTrue(cal.toString(), cal.size in 6..8 && cal[1].trim().split(" ").size == 7)
