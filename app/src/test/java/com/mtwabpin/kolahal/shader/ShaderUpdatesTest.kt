@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:45]
+// LAST_UPDATED: [2026-12-23 Wed 23:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -73,6 +73,15 @@ class ShaderUpdatesTest {
         // The list has it again: what was counted is gone.
         val twice = mapOf("koi" to ShaderUpdates.Absence(2, 2))
         assertTrue(ShaderUpdates.absences(twice, emptyList(), true, 3).isEmpty())
+    }
+
+    /** What a backup named and didn't come is named in one line, with the reasons under it. */
+    @Test
+    fun whatDidntComeIsNamedWithTheReason() {
+        assertEquals(
+            "Not restored from your backup: koi, rain\nkoi needs Kolahal 1.17.0\nYou have your own shader named rain",
+            ShaderUpdates.notRestored(listOf("koi", "rain"), listOf("koi needs Kolahal 1.17.0", "You have your own shader named rain")),
+        )
     }
 
     @Test

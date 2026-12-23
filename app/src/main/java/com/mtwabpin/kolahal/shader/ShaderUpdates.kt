@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:45]
+// LAST_UPDATED: [2026-12-23 Wed 23:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -158,22 +158,32 @@ object ShaderUpdates {
 
     /**
      * Installs the shaders a restored backup named without their code ([ShaderStore.wanted]), and says so in the log. True when
-     * each that the list has was looked at; false to try again later, as offline. One that [ShaderStore] refuses isn't asked for again.
+     * each that the list has was looked at; false to try again later, as offline. One that [ShaderStore] refuses, or whose name is
+     * taken, isn't asked for again, and a line says why ([notRestored]).
      * One the list doesn't have stays wanted for the next days' lists, until it was missing [MAX_ABSENCES] times ([absences]).
      */
-    private fun installWanted(context: Context): Boolean {
+    internal fun installWanted(context: Context): Boolean {
         val catalog = ScriptCatalog(context)
         val store = ShaderStore(context, catalog)
+        val taken = store.wantedButTaken()
         val wanted = store.wanted()
+        if (taken.isNotEmpty()) {
+            store.want(wanted)
+            say(context, notRestored(taken.keys, taken.values))
+        }
         if (wanted.isEmpty()) return true
         val source = catalog.sources().firstOrNull { it.builtIn } ?: return true
         val listing = catalog.listing(source)
         if (listing.error != null) return false
-        val (installed, whole) = each(store, listing.shaders.filter { it.name in wanted }) { e, code ->
+        val (installed, refused, whole) = each(store, listing.shaders.filter { it.name in wanted }) { e, code ->
             store.install(e, code)
             true
         }
         if (installed.isNotEmpty()) say(context, "Shaders installed from your backup: ${installed.joinToString()}")
+        if (refused.isNotEmpty()) {
+            store.want(store.wanted() - refused.keys)
+            say(context, notRestored(refused.keys, refused.values))
+        }
         if (!whole) return false
         val missing = wanted - listing.shaders.map { it.name }.toSet()
         val well = listing.shaders.any { it.folder != null && it.folder == ScriptSources.folderOf(BuildConfig.VERSION_NAME) }
@@ -182,9 +192,13 @@ object ShaderUpdates {
         // A backup that came in meanwhile may want more.
         store.want(store.wanted() - (wanted - missing.toSet()).toSet() - gone)
         store.absences = counted - gone
-        if (gone.isNotEmpty()) say(context, "Not restored from your backup: ${gone.joinToString()}\n${ScriptCatalog.SOURCE} doesn't have ${if (gone.size == 1) "it" else "them"}")
+        if (gone.isNotEmpty()) say(context, notRestored(gone, listOf("${ScriptCatalog.SOURCE} doesn't have ${if (gone.size == 1) "it" else "them"}")))
         return true
     }
+
+    /** The log line that names the shaders of a backup that don't come, with [why] under it, one reason to a line. */
+    internal fun notRestored(names: Collection<String>, why: Collection<String>): String =
+        (listOf("Not restored from your backup: ${names.joinToString()}") + why).joinToString("\n")
 
     /** What `PluginUpdates` runs from its one read of the list: updates each shader that [toUpdate] names. True when no download failed. */
     internal fun update(context: Context, catalog: ScriptCatalog, listing: ScriptCatalog.Listing): Boolean {
@@ -195,14 +209,18 @@ object ShaderUpdates {
         val due = toUpdate(
             Shaders.names, { Shaders.source(context, it) }, store::origin, listing.shaders, BuildConfig.VERSION_NAME, store::waiting,
         )
-        val (updated, whole) = each(store, due) { e, code -> store.update(e, code, ShaderStill.count.value.takeIf { still(e.name) }) }
+        val (updated, _, whole) = each(store, due) { e, code -> store.update(e, code, ShaderStill.count.value.takeIf { still(e.name) }) }
         line(updated)?.let { say(context, it) }
         return whole
     }
 
-    /** Downloads each of [entries] and has [take] take it: the names of those it took, for the log, and whether no download failed. */
-    private fun each(store: ShaderStore, entries: List<SharedShader>, take: (SharedShader, String) -> Boolean): Pair<List<String>, Boolean> {
+    /** What [each] did: the shaders [taken], named for the log, why each of the others was [refused], by name, and whether no download failed ([whole]). */
+    private data class Done(val taken: List<String>, val refused: Map<String, String>, val whole: Boolean)
+
+    /** Downloads each of [entries] and has [take] take it. */
+    private fun each(store: ShaderStore, entries: List<SharedShader>, take: (SharedShader, String) -> Boolean): Done {
         var whole = true
+        val refused = LinkedHashMap<String, String>()
         val taken = entries.mapNotNull { e ->
             try {
                 val code = store.download(e)
@@ -212,11 +230,12 @@ object ShaderUpdates {
             } catch (_: IOException) {
                 whole = false
                 null
-            } catch (_: IllegalStateException) {
+            } catch (no: IllegalStateException) {
+                refused[e.name] = no.message ?: "${e.name} can't be used"
                 null
             }
         }
-        return taken to whole
+        return Done(taken, refused, whole)
     }
 
     private fun say(context: Context, text: String) = LogRepository.get(context).add(LogKind.INFO, text)

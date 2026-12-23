@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:24]
+// LAST_UPDATED: [2026-12-23 Wed 23:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -305,7 +305,7 @@ class Backup(private val context: Context) {
         // Those that came with their code, and those that are fetched from kolahal-scripts ([ShaderStore.wanted]).
         val withCode = HashSet<String>()
         val wanted = LinkedHashSet(data?.let(store::wantedIn).orEmpty())
-        (root[SHARED_SHADERS] as? List<*>)?.mapNotNull { it?.toString() }?.filterTo(wanted) { ShaderCatalog.valid(it) && !Shaders.exists(it) }
+        (root[SHARED_SHADERS] as? List<*>)?.mapNotNull { it?.toString() }?.filterTo(wanted, ShaderCatalog::valid)
         (root["shaders"] as? List<*>)?.filterIsInstance<Map<*, *>>()?.forEach { m ->
             val name = m["name"]?.toString().orEmpty()
             val code = m["code"] as? String
@@ -320,6 +320,8 @@ class Backup(private val context: Context) {
                 else -> skipped += "shader $name"
             }
         }
+        // One whose name the user's own shader has stays among them: a line then says that it didn't come.
+        wanted -= withCode
         store.want(store.wanted() + wanted)
         if (wanted.isNotEmpty()) {
             store.absences = emptyMap()

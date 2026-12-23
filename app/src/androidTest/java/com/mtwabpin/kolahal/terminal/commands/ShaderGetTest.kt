@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:25]
+// LAST_UPDATED: [2026-12-23 Wed 23:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -21,6 +21,7 @@ import com.mtwabpin.kolahal.script.ScriptCatalog
 import com.mtwabpin.kolahal.script.ScriptSources
 import com.mtwabpin.kolahal.shader.ShaderImages
 import com.mtwabpin.kolahal.shader.ShaderStore
+import com.mtwabpin.kolahal.shader.ShaderUpdates
 import com.mtwabpin.kolahal.shader.Shaders
 import com.mtwabpin.kolahal.waitUntil
 import org.junit.After
@@ -164,6 +165,28 @@ class ShaderGetTest {
             assertFalse(ShaderImages.has(context, "sg-own", "photo"))
         } finally {
             ShaderImages.removeAll(context, "sg-glow")
+        }
+    }
+
+    /** The shaders a backup named: one comes, and a line says why each other doesn't. None is asked for again. */
+    @Test
+    fun aBackupsShaderThatIsRefusedIsNamed() {
+        val before = lists.store.wanted()
+        try {
+            lists.listed(glow, later)
+            Shaders.save(context, "sg-own", code)
+            lists.store.want(listOf("sg-glow", "sg-later", "sg-own"))
+            val from = logs.maxId()
+            assertTrue(ShaderUpdates.installWanted(context))
+            val said = logs.recent(400, afterId = from).map { StyledText.plain(it.text) }
+            assertTrue("$said", "Not restored from your backup: sg-own\nYou have your own shader named sg-own" in said)
+            assertTrue("$said", "Not restored from your backup: sg-later\nsg-later needs Kolahal 99.0" in said)
+            assertTrue(Shaders.exists("sg-glow"))
+            assertEquals(code, Shaders.source(context, "sg-own"))
+            assertEquals(emptyList<String>(), lists.store.wanted())
+            assertTrue(lists.store.wantedButTaken().isEmpty())
+        } finally {
+            lists.store.want(before)
         }
     }
 

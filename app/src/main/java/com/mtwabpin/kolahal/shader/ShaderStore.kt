@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:45]
+// LAST_UPDATED: [2026-12-23 Wed 23:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -44,11 +44,13 @@ class ShaderStore(
     )
 
     /** Why [e]'s name is taken ([ScriptCatalog.State.NAME_TAKEN]). */
-    fun taken(e: SharedShader): String {
-        val from = installedFrom(e.name)
+    fun taken(e: SharedShader): String = taken(e.name, e.source)
+
+    private fun taken(name: String, source: String): String {
+        val from = installedFrom(name)
         return when {
-            from != null && from != e.source -> "You installed ${e.name} from $from"
-            else -> "You have your own shader named ${e.name}"
+            from != null && from != source -> "You installed $name from $from"
+            else -> "You have your own shader named $name"
         }
     }
 
@@ -180,8 +182,9 @@ class ShaderStore(
         .filterKeys { it.startsWith(PREFIX) && !it.startsWith(PREFIX + NEXT) }.mapKeys { it.key.removePrefix(PREFIX) }
 
     /** What was still [wanted] on the phone that a backup is from, by its raw [data]. */
-    fun wantedIn(data: Map<*, *>): List<String> =
-        FullBackup.texts(data, Stores.SHADER_CATALOG)[WANTED].orEmpty().split(' ').filter { ShaderCatalog.valid(it) && !Shaders.exists(it) }
+    fun wantedIn(data: Map<*, *>): List<String> = names(FullBackup.texts(data, Stores.SHADER_CATALOG)[WANTED])
+
+    private fun names(said: String?): List<String> = said.orEmpty().split(' ').filter(ShaderCatalog::valid)
 
     /**
      * Installs the shaders [names] of 1.15 from the box, with no download: what a backup from then uses. One that can't be
@@ -193,14 +196,21 @@ class ShaderStore(
             code != null && runCatching { put(name, code, SharedShaders.Origin.shared(code)) }.isSuccess
         }
         if (left.isEmpty()) return
-        want(wanted() + left)
+        want(wanted() + wantedButTaken().keys + left)
         ShaderUpdates.again()
     }
 
     /** The shaders of kolahal-scripts that a restored backup named without their code: [ShaderUpdates] installs them. */
-    fun wanted(): List<String> = prefs.getString(WANTED, null).orEmpty().split(' ').filter { ShaderCatalog.valid(it) && !Shaders.exists(it) }
+    fun wanted(): List<String> = names(prefs.getString(WANTED, null)).filterNot(Shaders::exists)
 
-    /** Sets what [wanted] gives. */
+    /**
+     * Those that a restored backup named and that can't come, as another shader here has the name: why, by name. One that is
+     * from kolahal-scripts already isn't among them. Reads files: not on the main thread.
+     */
+    fun wantedButTaken(): Map<String, String> = names(prefs.getString(WANTED, null))
+        .filter { Shaders.exists(it) && installedFrom(it) != ScriptCatalog.SOURCE }.associateWith { taken(it, ScriptCatalog.SOURCE) }
+
+    /** Sets what [wanted] and [wantedButTaken] go by. */
     fun want(names: Collection<String>) = prefs.edit {
         if (names.isEmpty()) remove(WANTED) else putString(WANTED, names.distinct().joinToString(" "))
     }

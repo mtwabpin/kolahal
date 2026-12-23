@@ -93,6 +93,7 @@ When you import a file:
   **Get shaders**.
 - A shader that the list doesn't have is looked for again on the next days. After three days without it, a line in the log
   says that it wasn't restored.
+- A shader that needs a newer Kolahal, or whose name another shader of yours has, isn't downloaded. A line in the log says why.
 - When the file uses shaders that it doesn't bring, one line names them. Tap it to get them.
 - It also lists each shortcut that the file brought for the
   [Shortcuts widget](/guides/widgets/#shortcuts), for example `shortcut Torch = torch`. A button
