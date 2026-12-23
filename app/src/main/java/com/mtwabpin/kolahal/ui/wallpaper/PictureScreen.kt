@@ -14,10 +14,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -68,6 +71,7 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -75,6 +79,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -108,6 +114,8 @@ import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.theme.Palettes
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
+import com.mtwabpin.kolahal.ui.widgets.SHORT_WINDOW
+import com.mtwabpin.kolahal.ui.widgets.fitLabel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
@@ -341,6 +349,34 @@ private fun PictureComposer(name: String, config: Config, onBack: () -> Unit, on
         } else onBack()
     }
 
+    // On a phone held sideways the picture scrolls with the controls: pinned over them, it left them no room.
+    val short = configuration.screenHeightDp.dp < SHORT_WINDOW
+    val picture: @Composable () -> Unit = {
+        val high = (configuration.screenHeightDp * 0.36f).dp
+        Box(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp), contentAlignment = Alignment.Center) {
+            if (preview != null && look != null) PicturePreview(
+                preview, look,
+                Modifier
+                    .height(high)
+                    .aspectRatio(screen.width().toFloat() / screen.height().coerceAtLeast(1))
+                    .clip(MaterialTheme.shapes.large)
+                    .clickable { full = true }
+                    .semantics {
+                        contentDescription = "Picture of ${meta?.title ?: name}"
+                        role = Role.Button
+                        onClick(label = "Full screen") { full = true; true }
+                    }
+                    .testTag("picture-preview"),
+            ) else Box(
+                Modifier
+                    .height(high)
+                    .aspectRatio(screen.width().toFloat() / screen.height().coerceAtLeast(1))
+                    .clip(MaterialTheme.shapes.large)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+            )
+        }
+    }
+
     GuiListPage(
         title = { Text("Make a picture") },
         subtitle = { Text(meta?.title ?: name) },
@@ -348,31 +384,7 @@ private fun PictureComposer(name: String, config: Config, onBack: () -> Unit, on
             job?.cancel()
             onBack()
         },
-        pinned = {
-            val high = (LocalConfiguration.current.screenHeightDp * 0.36f).dp
-            Box(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp), contentAlignment = Alignment.Center) {
-                if (preview != null && look != null) PicturePreview(
-                    preview, look,
-                    Modifier
-                        .height(high)
-                        .aspectRatio(screen.width().toFloat() / screen.height().coerceAtLeast(1))
-                        .clip(MaterialTheme.shapes.large)
-                        .clickable { full = true }
-                        .semantics {
-                            contentDescription = "Picture of ${meta?.title ?: name}"
-                            role = Role.Button
-                            onClick(label = "Full screen") { full = true; true }
-                        }
-                        .testTag("picture-preview"),
-                ) else Box(
-                    Modifier
-                        .height(high)
-                        .aspectRatio(screen.width().toFloat() / screen.height().coerceAtLeast(1))
-                        .clip(MaterialTheme.shapes.large)
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-                )
-            }
-        },
+        pinned = picture.takeUnless { short },
         bottomBar = {
             Column(
                 Modifier
@@ -400,26 +412,11 @@ private fun PictureComposer(name: String, config: Config, onBack: () -> Unit, on
                     if (sizes.isNotEmpty()) LabeledIconButton(R.drawable.ic_share, "Share", onShare, enabled = ready)
                     LabeledIconButton(R.drawable.ic_image, "Full screen", { full = true }, enabled = look != null && preview != null)
                 }
-                if (sizes.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val height = ButtonDefaults.MediumContainerHeight
-                    FilledTonalButton(
-                        onClick = onSet,
-                        shapes = ButtonDefaults.shapesFor(height),
-                        enabled = ready,
-                        contentPadding = ButtonDefaults.contentPaddingFor(height),
-                        modifier = Modifier.weight(1f).heightIn(height).testTag("picture-set"),
-                    ) { Text("Set as wallpaper", style = ButtonDefaults.textStyleFor(height), maxLines = 1) }
-                    Button(
-                        onClick = onSave,
-                        shapes = ButtonDefaults.shapesFor(height),
-                        enabled = ready,
-                        contentPadding = ButtonDefaults.contentPaddingFor(height),
-                        modifier = Modifier.weight(1f).heightIn(height).testTag("picture-save"),
-                    ) { Text("Save to gallery", style = ButtonDefaults.textStyleFor(height), maxLines = 1) }
-                }
+                if (sizes.isNotEmpty()) PictureButtons(ready, onSet, onSave)
             }
         },
     ) {
+        if (short) item(key = "picture") { picture() }
         shown?.let { p -> problemItem(p, onEdit.takeIf { p is PictureProblem.Compile }) }
         val m = meta ?: return@GuiListPage
         if (m.ownParams.isNotEmpty()) {
@@ -549,6 +546,41 @@ private fun cellOf(context: Context, config: Config): Pair<Float, Float> {
     val metrics = context.resources.displayMetrics
     fun px(size: Int) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, size.toFloat(), metrics)
     return WallpaperState.cell(px(config[Keys.FONT_SIZE]), px(config[Keys.LOG_LINE_HEIGHT]))
+}
+
+/**
+ * Set as wallpaper and Save to gallery, as wide and as tall as each other. At a large font size their words take two
+ * lines, and a word too long for its line makes them smaller ([fitLabel]).
+ */
+@Composable
+private fun PictureButtons(ready: Boolean, onSet: () -> Unit, onSave: () -> Unit) {
+    val height = ButtonDefaults.MediumContainerHeight
+    val padding = ButtonDefaults.contentPaddingFor(height)
+    val direction = LocalLayoutDirection.current
+    val gap = 8.dp
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val room = (maxWidth - gap) / 2 - padding.calculateLeftPadding(direction) - padding.calculateRightPadding(direction)
+        val words = @Composable { text: String ->
+            val fit = fitLabel(text, ButtonDefaults.textStyleFor(height), room.value)
+            Text(text, style = fit.style, textAlign = TextAlign.Center, maxLines = fit.lines, overflow = TextOverflow.Ellipsis)
+        }
+        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(gap)) {
+            FilledTonalButton(
+                onClick = onSet,
+                shapes = ButtonDefaults.shapesFor(height),
+                enabled = ready,
+                contentPadding = padding,
+                modifier = Modifier.weight(1f).fillMaxHeight().heightIn(height).testTag("picture-set"),
+            ) { words("Set as wallpaper") }
+            Button(
+                onClick = onSave,
+                shapes = ButtonDefaults.shapesFor(height),
+                enabled = ready,
+                contentPadding = padding,
+                modifier = Modifier.weight(1f).fillMaxHeight().heightIn(height).testTag("picture-save"),
+            ) { words("Save to gallery") }
+        }
+    }
 }
 
 /** The scene drawn as [look] says, at this box's own size: a smaller copy of the picture. Nothing where Android refuses it. */
