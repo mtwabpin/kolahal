@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:43]
+// LAST_UPDATED: [2026-12-23 Wed 23:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.BottomSheetDefaults
@@ -90,6 +91,7 @@ import com.mtwabpin.kolahal.ui.NoMatchNote
 import com.mtwabpin.kolahal.ui.PageBack
 import com.mtwabpin.kolahal.ui.PageHint
 import com.mtwabpin.kolahal.ui.PageSearch
+import com.mtwabpin.kolahal.ui.StayAtTop
 import com.mtwabpin.kolahal.ui.TabTitle
 import com.mtwabpin.kolahal.ui.home.rememberScreenReader
 import com.mtwabpin.kolahal.ui.noMatchText
@@ -272,6 +274,10 @@ fun ShadersScreen(
             val why = ShaderPage.noPlay(sources.phone(context))
             if (why != null) say(why) else actions.playHere(name)
         }
+        val list = rememberLazyListState()
+        val showMissing = all != null && missing.isNotEmpty() && !looking
+        // Both come in over the chips: in view, when the list is at its top.
+        StayAtTop(list, (slowed != null) to showMissing)
 
         GuiListPage(
             title = { TabTitle("Shaders") },
@@ -304,6 +310,7 @@ fun ShadersScreen(
             tabs = tabs,
             onTabSwipe = onTabSwipe,
             top = 0.dp,
+            state = list,
         ) {
             if (!Shaders.supported) item(key = "needs") { ShadersNeedAndroid() }
             // Without it, a shader that is paused looks broken.
@@ -320,7 +327,7 @@ fun ShadersScreen(
                 }
             }
             if (all == null) return@GuiListPage
-            if (missing.isNotEmpty() && !looking) animatedItem(key = "missing") {
+            if (showMissing) animatedItem(key = "missing") {
                 Column(Modifier.padding(bottom = 8.dp).testTag("shaders-missing")) {
                     ActionGroup(
                         listOf(

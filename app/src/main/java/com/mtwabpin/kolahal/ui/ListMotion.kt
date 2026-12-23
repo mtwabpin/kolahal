@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:19]
+// LAST_UPDATED: [2026-12-23 Wed 23:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -57,7 +57,8 @@ internal inline fun <T> LazyListScope.animatedItemsIndexed(
 internal fun StayAtTop(list: LazyListState, rows: Any) {
     val before = remember(list) { arrayOf(rows) }
     SideEffect {
-        if (before[0] != rows && !list.canScrollBackward) list.requestScrollToItem(0)
+        // Not before the list has rows: a page come back to still has its place to go to then.
+        if (before[0] != rows && list.layoutInfo.totalItemsCount > 0 && !list.canScrollBackward) list.requestScrollToItem(0)
         before[0] = rows
     }
 }

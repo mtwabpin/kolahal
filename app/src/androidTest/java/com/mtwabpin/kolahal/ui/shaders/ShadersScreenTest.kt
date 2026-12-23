@@ -391,6 +391,25 @@ class ShadersScreenTest {
         compose.waitFor("the line stays", 10_000) { compose.onAllNodesWithTag("shaders-slowed").fetchSemanticsNodes().isEmpty() }
     }
 
+    /** The line about a hot phone comes in over a list longer than the screen, and is in view, not behind the top bar. */
+    @Test
+    fun theLineAboutAHotPhoneIsInView() {
+        needsAndroid13()
+        val vm = vms.terminal(app)
+        var phone by mutableStateOf(ShaderClock.Phone(false, false, hot = false, charging = true, batteryPercent = 100))
+        compose.setContent {
+            CompositionLocalProvider(LocalShaderSources provides remember { ShaderSources(phone = { phone }) }) {
+                ShadersScreen(vm.shaderActions, vm.notice, vm::openScreen, vm::closeScreen)
+            }
+        }
+        compose.waitForNode(listUp)
+        phone = phone.copy(hot = true)
+        compose.waitForText("Moving shaders are paused while the phone is hot", ms = 10_000)
+        val bar = compose.onNodeWithContentDescription("Back").fetchSemanticsNode().boundsInRoot
+        val line = compose.onNodeWithTag("shaders-slowed").fetchSemanticsNode().positionInRoot.y
+        assertTrue("the line starts at $line, the top bar's Back ends at ${bar.bottom}", line >= bar.bottom)
+    }
+
     /** In battery saver a one-off doesn't play: its Play, on its row or in its sheet, says why, and nothing plays. */
     @Test
     fun inBatterySaverATapSaysWhyItDoesntPlay() {
