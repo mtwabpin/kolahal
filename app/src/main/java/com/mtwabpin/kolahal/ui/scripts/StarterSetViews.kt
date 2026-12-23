@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.script.InstallConsent
 import com.mtwabpin.kolahal.script.ScriptCatalog
 import com.mtwabpin.kolahal.script.ScriptMeta
@@ -39,6 +40,8 @@ import com.mtwabpin.kolahal.script.StarterSet
 import com.mtwabpin.kolahal.shader.ShaderCatalog
 import com.mtwabpin.kolahal.shader.Shaders
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
+import com.mtwabpin.kolahal.ui.Action
+import com.mtwabpin.kolahal.ui.ActionGroup
 import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.GuiSheet
 import com.mtwabpin.kolahal.ui.SectionTitle
@@ -222,3 +225,12 @@ internal fun SetSheet(vm: TerminalViewModel, set: StarterSet, plan: SetPlan, sta
         }
     }
 }
+
+/**
+ * Under the note of an empty Plugins or Shaders tab: a row that opens Get more, with the starter sets at its top ([onOpen]). It shows
+ * when nothing is installed yet ([com.mtwabpin.kolahal.terminal.SetActions.leadsToSets]).
+ */
+@Composable
+internal fun StarterSetsRow(onOpen: () -> Unit) = ActionGroup(
+    listOf(Action(R.drawable.ic_download, STARTER_SETS, "A shader and a few plugins that go together, installed in one tap", chevron = true, onClick = onOpen))
+)

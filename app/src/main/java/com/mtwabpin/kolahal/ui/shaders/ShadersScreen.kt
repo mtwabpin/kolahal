@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:49]
+// LAST_UPDATED: [2026-12-24 Thu 11:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -104,6 +104,7 @@ import com.mtwabpin.kolahal.ui.settings.PEEK_FADE_MS
 import com.mtwabpin.kolahal.ui.settings.HOLD_THE_EYE
 import com.mtwabpin.kolahal.ui.settings.PeekButton
 import com.mtwabpin.kolahal.ui.settings.PeekHint
+import com.mtwabpin.kolahal.ui.scripts.StarterSetsRow
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
@@ -163,6 +164,7 @@ fun ShadersScreen(
     onSettings: () -> Unit = {},
     tabs: (@Composable () -> Unit)? = null,
     onTabSwipe: ((next: Boolean) -> Unit)? = null,
+    leadsToSets: suspend () -> Boolean = { false },
 ) {
     val files by Shaders.version.collectAsStateWithLifecycle()
     val trips by actions.trips.collectAsStateWithLifecycle()
@@ -202,6 +204,8 @@ fun ShadersScreen(
         where?.let { screens -> WallpaperChoice.drawn(chosen)?.let { ShaderPage.Wallpaper(it, screens) } }
     }
     val missed by Shaders.missed.collectAsStateWithLifecycle()
+    // With nothing installed yet, the page leads to the starter sets, where their shader can be drawn.
+    val sets by produceIo(false, files, what = "Looking for starter sets") { Shaders.supported && leadsToSets() }
     val missing by produceIo(emptyList<String>(), files, settings, chosen, missed, what = "Looking for shaders in use") { actions.missing() }
     // What Uninstall all takes away: again when one comes, or is in use.
     val removable by produceIo(emptyList<String>(), files, settings, chosen, where, what = "Reading the shaders in use") { actions.uninstallable() }
@@ -343,7 +347,10 @@ fun ShadersScreen(
             }
             if (all.isEmpty()) {
                 // Get shaders is at the bottom, over Add shader.
-                animatedItem(key = "empty") { EmptyNote("No shaders installed") }
+                animatedItem(key = "empty") {
+                    EmptyNote("No shaders installed")
+                    if (sets) StarterSetsRow { open(Screen.GET_SHADERS) }
+                }
                 return@GuiListPage
             }
             // The filter chips stay over the list; the search is behind its button.

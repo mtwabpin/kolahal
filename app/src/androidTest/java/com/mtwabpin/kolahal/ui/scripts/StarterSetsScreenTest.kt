@@ -4,6 +4,9 @@ package com.mtwabpin.kolahal.ui.scripts
 
 import android.app.Application
 import android.os.Build
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
@@ -13,8 +16,10 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -36,10 +41,14 @@ import com.mtwabpin.kolahal.shader.Shaders
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.home.WindowQuestions
+import com.mtwabpin.kolahal.ui.onboarding.OnboardingScreen
+import com.mtwabpin.kolahal.ui.shaders.ShadersScreen
+import com.mtwabpin.kolahal.ui.theme.KolahalTheme
 import com.mtwabpin.kolahal.waitFor
 import com.mtwabpin.kolahal.waitForNode
 import com.mtwabpin.kolahal.waitForText
 import java.security.MessageDigest
+import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
@@ -53,7 +62,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** The starter sets on Get more: their sheet, installing one whole, one that fails, and Undo. Nothing goes online. */
+/** The starter sets on Get more: their sheet, installing one whole, one that fails, Undo, and what leads to them. Nothing goes online. */
 @RunWith(AndroidJUnit4::class)
 class StarterSetsScreenTest {
     @get:Rule(order = -2)
@@ -107,8 +116,8 @@ class StarterSetsScreenTest {
         catalog.forget(p.name)
     }
 
-    /** Get more with one set of both plugins and [shader]. Their files are here as if downloaded, but for those named in [missing]. */
-    private fun show(shader: ListedShader = pond, missing: Set<String> = emptySet()): TerminalViewModel {
+    /** The list with one set, of both plugins and [shader], as if read a moment ago. */
+    private fun listed(shader: ListedShader = pond) {
         lists.serve(shader)
         val set = JSONObject().put("name", "calm").put("title", "A calm home").put("desc", "Water, near and far")
             .put("shader", shader.name).put("plugins", JSONArray(plugins.map { it.name })).put("lines", JSONArray(listOf("$ ststide", "high tide")))
@@ -117,6 +126,11 @@ class StarterSetsScreenTest {
             JSONObject().put("format", 1).put("scripts", JSONArray(plugins.map { it.json() })).put("shaders", JSONArray(listOf(shader.json())))
                 .put("sets", JSONArray(listOf(set))).toString(),
         )
+    }
+
+    /** Get more with that list. The files are here as if downloaded, but for those of the plugins named in [missing]. */
+    private fun show(shader: ListedShader = pond, missing: Set<String> = emptySet()): TerminalViewModel {
+        listed(shader)
         lateinit var vm: TerminalViewModel
         compose.runOnUiThread {
             vm = vms.terminal(app)
@@ -240,5 +254,64 @@ class StarterSetsScreenTest {
         compose.onNode(card).assertExists()
         compose.onNode(hasSetTextAction()).performTextInput("pond")
         compose.waitFor("the sets still show") { compose.onAllNodes(card).fetchSemanticsNodes().isEmpty() }
+    }
+
+    /** The row that leads to the sets, in an empty tab. */
+    private val row = hasText(STARTER_SETS) and hasClickAction()
+
+    /** With nothing installed, both tabs lead to them. Once a plugin is there, neither does. */
+    @Test
+    fun theEmptyTabsLeadToThem() {
+        assumeTrue("the phone has plugins of its own", scripts.all().isEmpty())
+        listed()
+        val vm = vms.terminal(app)
+        var tab by mutableStateOf(Screen.SCRIPTS)
+        compose.setContent {
+            if (tab == Screen.SCRIPTS) ScriptsScreen(vm)
+            else ShadersScreen(vm.shaderActions, vm.notice, vm::openScreen, vm::closeScreen, leadsToSets = vm.setActions::leadsToSets)
+        }
+        compose.waitForNode(row, 15_000)
+        compose.onNode(row).performClick()
+        compose.waitUntil(5_000) { vm.screen.value == Screen.GET_SCRIPTS }
+
+        compose.runOnUiThread { tab = Screen.SHADERS }
+        compose.waitForText("No shaders installed")
+        compose.waitForNode(row)
+        compose.onNode(row).performClick()
+        compose.waitUntil(5_000) { vm.screen.value == Screen.GET_SHADERS }
+
+        scripts.create(tide.name, ScriptLang.LUA, tide.code, enabled = false)
+        assertFalse(runBlocking { vm.setActions.leadsToSets() })
+    }
+
+    /** So does the last page of the tour. */
+    @Test
+    fun theToursEndLeadsToThem() {
+        assumeTrue("the phone has plugins of its own", scripts.all().isEmpty())
+        listed()
+        lateinit var vm: TerminalViewModel
+        compose.runOnUiThread {
+            vm = vms.terminal(app)
+            vm.openScreen(Screen.ONBOARDING)
+        }
+        compose.setContent { KolahalTheme { OnboardingScreen(vm) } }
+        repeat(8) {
+            compose.onNodeWithTag("tour-next").performClick()
+            compose.waitForIdle()
+        }
+        compose.waitForNode(hasTestTag("tour-sets"))
+        compose.onNodeWithTag("tour-sets").performScrollTo().performClick()
+        compose.waitUntil(5_000) { vm.screen.value == Screen.GET_SCRIPTS }
+    }
+
+    /** With a list that has no sets, nothing leads to them. */
+    @Test
+    fun aListWithoutSetsLeadsNowhere() {
+        assumeTrue("the phone has plugins of its own", scripts.all().isEmpty())
+        lists.listed(pond)
+        val vm = vms.terminal(app)
+        assertFalse(runBlocking { vm.setActions.leadsToSets() })
+        listed()
+        assertTrue(runBlocking { vm.setActions.leadsToSets() })
     }
 }

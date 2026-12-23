@@ -103,6 +103,7 @@ fun ShadersOverHome(vm: TerminalViewModel) {
             onSettings = { vm.openSettingsCategory(SHADERS_CATEGORY) },
             onTabSwipe = { next -> vm.swipeTab(Screen.SHADERS, next) },
             tabs = { FeatureTabs(vm, Screen.SHADERS) },
+            leadsToSets = vm.setActions::leadsToSets,
         )
     }
 }
