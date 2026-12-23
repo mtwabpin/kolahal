@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:45]
+// LAST_UPDATED: [2026-12-23 Wed 23:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -81,6 +81,7 @@ import com.mtwabpin.kolahal.ui.NoMatchNote
 import com.mtwabpin.kolahal.ui.noMatchText
 import com.mtwabpin.kolahal.ui.SearchField
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
+import com.mtwabpin.kolahal.ui.theme.cutoutSafePadding
 import com.mtwabpin.kolahal.ui.theme.page
 import com.mtwabpin.kolahal.ui.theme.Term
 import com.mtwabpin.kolahal.ui.theme.segShapes
@@ -188,6 +189,7 @@ internal fun AppsPage(vm: TerminalViewModel, shown: Boolean) {
                 Modifier
                     .fillMaxSize()
                     .systemBarsPadding()
+                    .cutoutSafePadding()
                     .imePadding()
             ) {
                 BoxWithConstraints(

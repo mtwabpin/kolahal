@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:56]
+// LAST_UPDATED: [2026-12-23 Wed 23:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -32,6 +31,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.BottomAppBarDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -110,6 +110,7 @@ import com.mtwabpin.kolahal.ui.PageBack
 import com.mtwabpin.kolahal.ui.PageStack
 import com.mtwabpin.kolahal.ui.PopIn
 import com.mtwabpin.kolahal.ui.animatedItemsIndexed
+import com.mtwabpin.kolahal.ui.clearOfSides
 import com.mtwabpin.kolahal.ui.closeOut
 import com.mtwabpin.kolahal.ui.crossFade
 import com.mtwabpin.kolahal.ui.fadeSwap
@@ -627,7 +628,7 @@ private enum class PageStage { LOADING, FAILED, SHOWN }
 /** The page's [content], the whole window's height and [PAGE_WIDTH] wide at most, in the middle of a wider window. */
 @Composable
 private fun PageColumn(content: @Composable () -> Unit) {
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+    Box(Modifier.fillMaxSize().clearOfSides(), contentAlignment = Alignment.TopCenter) {
         Box(
             Modifier
                 .fillMaxHeight()
@@ -878,7 +879,7 @@ internal fun PageButtons(
             BoxWithConstraints(
                 Modifier
                     .fillMaxWidth()
-                    .navigationBarsPadding(),
+                    .windowInsetsPadding(BottomAppBarDefaults.windowInsets),
                 contentAlignment = Alignment.TopCenter,
             ) {
                 val rowDp = minOf(maxWidth, PAGE_WIDTH).value

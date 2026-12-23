@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:06]
+// LAST_UPDATED: [2026-12-23 Wed 23:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -15,11 +15,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -28,6 +28,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.BottomAppBarDefaults
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ListItemDefaults
@@ -92,6 +93,7 @@ import com.mtwabpin.kolahal.ui.BackButton
 import com.mtwabpin.kolahal.ui.ConnectedChoices
 import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.GroupHeader
+import com.mtwabpin.kolahal.ui.clearOfSides
 import com.mtwabpin.kolahal.ui.produceIo
 import com.mtwabpin.kolahal.ui.PageBack
 import com.mtwabpin.kolahal.ui.home.colorOf
@@ -353,7 +355,7 @@ fun WidgetSettingsScreen(vm: TerminalViewModel) {
             // card made tall (4×4) never pushes it away. Undo's message shows over it.
             bottomBar = {
                 if (!short) Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
-                    sizes(Modifier.navigationBarsPadding())
+                    sizes(Modifier.windowInsetsPadding(BottomAppBarDefaults.windowInsets))
                 }
             },
         ) { padding ->
@@ -363,6 +365,7 @@ fun WidgetSettingsScreen(vm: TerminalViewModel) {
                     // Between the bars: the list ends over the Size bar, never under it, so a row scrolled into view is one
                     // a tap reaches. The bar covers the navigation bar itself.
                     .padding(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding())
+                    .clearOfSides()
             ) {
                 // The room between the top bar and the Size bar, or the window's end without that bar.
                 val room = maxHeight

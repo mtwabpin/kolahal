@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:46]
+// LAST_UPDATED: [2026-12-23 Wed 23:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -52,6 +52,8 @@ import com.mtwabpin.kolahal.ui.GuiListPage
 import com.mtwabpin.kolahal.ui.keepPlace
 import com.mtwabpin.kolahal.ui.PageBack
 import com.mtwabpin.kolahal.ui.PageHint
+import com.mtwabpin.kolahal.ui.onHandle
+import com.mtwabpin.kolahal.ui.pageSides
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
@@ -125,6 +127,7 @@ internal fun HomePagesScreen(vm: TerminalViewModel) {
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val snackbar = remember { SnackbarHostState() }
     val undo = undoMessage(rememberCoroutineScope(), snackbar)
+    val sides = pageSides()
     GuiTheme {
         GuiListPage(
             title = { Text("Page order") },
@@ -134,13 +137,10 @@ internal fun HomePagesScreen(vm: TerminalViewModel) {
             state = list,
             // A drag that starts on a handle (the end of a row) moves the page; anywhere else, the list
             // scrolls. Tracked on the list, as in Arrange the header: the list stays while the row moves.
-            listModifier = Modifier.pointerInput(rtl) {
-                val handleWidth = 72.dp.toPx()
+            listModifier = Modifier.pointerInput(rtl, sides) {
                 awaitEachGesture {
                     val down = awaitFirstDown(pass = PointerEventPass.Initial)
-                    val onHandle =
-                        if (rtl) down.position.x < handleWidth else down.position.x >= size.width - handleWidth
-                    if (!onHandle) return@awaitEachGesture
+                    if (!onHandle(down.position.x, sides, reach = 72.dp, rtl = rtl)) return@awaitEachGesture
                     val info = list.layoutInfo
                     val y = down.position.y + info.viewportStartOffset
                     val item = info.visibleItemsInfo.firstOrNull { y >= it.offset && y < it.offset + it.size }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:45]
+// LAST_UPDATED: [2026-12-23 Wed 23:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reference
 
@@ -66,6 +66,7 @@ import com.mtwabpin.kolahal.script.ApiDoc
 import com.mtwabpin.kolahal.script.ApiDocs
 import com.mtwabpin.kolahal.script.ApiExamples
 import com.mtwabpin.kolahal.ui.NoMatchNote
+import com.mtwabpin.kolahal.ui.clearOfSides
 import com.mtwabpin.kolahal.ui.noMatchText
 import com.mtwabpin.kolahal.ui.SearchField
 import com.mtwabpin.kolahal.ui.editor.EditorLogic
@@ -211,6 +212,7 @@ internal fun ReferencePage(
                     Modifier
                         .fillMaxSize()
                         .padding(top = padding.calculateTopPadding())
+                        .clearOfSides()
                 ) {
                     SearchField(
                         query, { ref.search(it) }, "Search functions, widgets, icons",

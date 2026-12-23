@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:57]
+// LAST_UPDATED: [2026-12-23 Wed 23:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.assistant
 
@@ -137,6 +137,7 @@ import com.mtwabpin.kolahal.ui.settings.emailDeveloper
 import com.mtwabpin.kolahal.ui.settings.openLink
 import com.mtwabpin.kolahal.ui.shrinkAway
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
+import com.mtwabpin.kolahal.ui.theme.cutoutSafePadding
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
 import kotlinx.coroutines.CancellationException
@@ -222,6 +223,7 @@ fun AssistantPage(config: Config, onSettings: () -> Unit, asker: Asker? = null, 
                 Modifier
                     .fillMaxSize()
                     .systemBarsPadding()
+                    .cutoutSafePadding()
                     .imePadding()
                     .padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),

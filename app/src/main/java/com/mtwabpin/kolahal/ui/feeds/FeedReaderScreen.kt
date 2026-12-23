@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:29]
+// LAST_UPDATED: [2026-12-23 Wed 23:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
@@ -8,12 +8,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -83,6 +80,7 @@ import com.mtwabpin.kolahal.ui.ListReach
 import com.mtwabpin.kolahal.ui.PageHint
 import com.mtwabpin.kolahal.ui.SearchTopBar
 import com.mtwabpin.kolahal.ui.inViewAtOpen
+import com.mtwabpin.kolahal.ui.pageSides
 import com.mtwabpin.kolahal.ui.produceIo
 import com.mtwabpin.kolahal.ui.shrinkToFit
 import com.mtwabpin.kolahal.ui.theme.navigationBarScrim
@@ -546,10 +544,11 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
         ) {
             // The last row scrolls clear of the bottom row.
             val bottom = padding.calculateBottomPadding() + 16.dp
+            val sides = pageSides()
             LazyColumn(
                 state = listState,
                 // LIST_TOP at the top, and the room the list is brought down by.
-                contentPadding = remember(reach, bottom) { reach.padding(start = 16.dp, end = 16.dp, bottom = bottom) },
+                contentPadding = remember(reach, bottom, sides) { reach.padding(sides.start, sides.end, bottom = bottom) },
                 verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
                 modifier = Modifier
                     .fillMaxSize()
@@ -694,9 +693,7 @@ private fun FeedBar(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .fillMaxWidth()
-                .windowInsetsPadding(
-                    WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
-                )
+                .windowInsetsPadding(BottomAppBarDefaults.windowInsets)
                 .height(BAR_HEIGHT)
                 .padding(horizontal = 16.dp)
                 .testTag(FEED_BAR_TAG),

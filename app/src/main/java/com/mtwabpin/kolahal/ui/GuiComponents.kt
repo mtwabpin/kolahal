@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:43]
+// LAST_UPDATED: [2026-12-23 Wed 23:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -545,12 +545,14 @@ internal fun GuiListPage(
         val frame = if (pinned != null) 0.dp else padding.calculateTopPadding()
         // Clear of the bars at the bottom (or the navigation bar, on a page without one) and the floating buttons over them.
         val listBottom = padding.calculateBottomPadding() + fabRoom + bottom
+        // Clear of the camera and of navigation buttons at a side, as the bars are.
+        val sides = pageSides()
         val listPadding = if (comesDown != null) {
-            remember(comesDown, frame, listBottom) { comesDown.padding(start = 16.dp, end = 16.dp, bottom = listBottom, frame = frame) }
-        } else PaddingValues(start = 16.dp, end = 16.dp, top = frame + top, bottom = listBottom)
+            remember(comesDown, frame, listBottom, sides) { comesDown.padding(sides.start, sides.end, bottom = listBottom, frame = frame) }
+        } else sides.padding(top = frame + top, bottom = listBottom)
         Column(Modifier.fillMaxSize()) {
             // With a pinned item, the bar padding goes above that item instead of inside the list.
-            if (pinned != null) Box(Modifier.padding(top = padding.calculateTopPadding())) { pinned() }
+            if (pinned != null) Box(Modifier.padding(top = padding.calculateTopPadding()).padding(sides.beyond)) { pinned() }
             LazyColumn(
                 state = state ?: rememberLazyListState(),
                 contentPadding = listPadding,

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:24]
+// LAST_UPDATED: [2026-12-23 Wed 23:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -49,6 +48,7 @@ import com.mtwabpin.kolahal.ui.BackButton
 import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.home.TtyParts
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
+import com.mtwabpin.kolahal.ui.theme.cutoutSafePadding
 import com.mtwabpin.kolahal.ui.tty.TtyServiceSheet
 
 /** The page's tag, and its buttons': tests find them by these. */
@@ -91,7 +91,7 @@ internal fun ServiceNoticePage(notice: ServiceNotice, onCancel: () -> Unit, onAg
         ) {
             Column(
                 Modifier
-                    .statusBarsPadding()
+                    .cutoutSafePadding()
                     .navigationBarsPadding()
             ) {
                 Box(Modifier.padding(start = 4.dp, top = 4.dp)) { BackButton(onCancel) }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 13:59]
+// LAST_UPDATED: [2026-12-23 Wed 23:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -61,6 +61,8 @@ import com.mtwabpin.kolahal.ui.GuiListPage
 import com.mtwabpin.kolahal.ui.PageBack
 import com.mtwabpin.kolahal.ui.PageHint
 import com.mtwabpin.kolahal.ui.home.HeaderMonitor
+import com.mtwabpin.kolahal.ui.onHandle
+import com.mtwabpin.kolahal.ui.pageSides
 import com.mtwabpin.kolahal.ui.rememberMissing
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.theme.segColors
@@ -274,6 +276,7 @@ internal fun HeaderPartsScreen(vm: TerminalViewModel) {
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     DragEdgeScroll(list, { dragging }, offset) { follow() }
 
+    val sides = pageSides()
     GuiTheme {
         GuiListPage(
             title = { Text("Arrange the header") },
@@ -285,13 +288,10 @@ internal fun HeaderPartsScreen(vm: TerminalViewModel) {
             // right-to-left language) moves the part. Anywhere else, the list scrolls, and a tap opens
             // the part's page. The drag is tracked on the list, not on the part, because the list stays
             // in place while the part moves under the finger. The chevron before the handle is outside it.
-            listModifier = Modifier.pointerInput(rtl) {
-                val handleWidth = HANDLE_WIDTH.toPx()
+            listModifier = Modifier.pointerInput(rtl, sides) {
                 awaitEachGesture {
                     val down = awaitFirstDown(pass = PointerEventPass.Initial)
-                    val onHandle =
-                        if (rtl) down.position.x < handleWidth else down.position.x >= size.width - handleWidth
-                    if (!onHandle) return@awaitEachGesture
+                    if (!onHandle(down.position.x, sides, reach = HANDLE_WIDTH, rtl = rtl)) return@awaitEachGesture
                     val info = list.layoutInfo
                     val y = down.position.y + info.viewportStartOffset
                     val item =

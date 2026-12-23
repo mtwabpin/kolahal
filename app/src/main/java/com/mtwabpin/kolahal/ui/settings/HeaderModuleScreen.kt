@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:42]
+// LAST_UPDATED: [2026-12-23 Wed 23:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -65,6 +65,7 @@ import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.BackButton
 import com.mtwabpin.kolahal.ui.ConnectedChoices
 import com.mtwabpin.kolahal.ui.PageBack
+import com.mtwabpin.kolahal.ui.clearOfSides
 import com.mtwabpin.kolahal.ui.closeOut
 import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.ui.home.HeaderMonitor
@@ -274,6 +275,7 @@ internal fun HeaderModuleScreen(vm: TerminalViewModel) {
                     .fillMaxSize()
                     .padding(top = padding.calculateTopPadding())
                     .navigationBarScrim()
+                    .clearOfSides()
             ) {
                 ModulePreview(module, inputs)
                 // Each page opens at its top.

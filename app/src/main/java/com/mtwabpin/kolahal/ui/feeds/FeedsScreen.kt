@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:46]
+// LAST_UPDATED: [2026-12-23 Wed 23:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
@@ -98,6 +98,8 @@ import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.MenuPopup
 import com.mtwabpin.kolahal.ui.noAutofill
+import com.mtwabpin.kolahal.ui.onHandle
+import com.mtwabpin.kolahal.ui.pageSides
 import com.mtwabpin.kolahal.ui.rememberReveal
 import com.mtwabpin.kolahal.ui.Action
 import com.mtwabpin.kolahal.ui.ActionGroup
@@ -463,6 +465,7 @@ private fun FeedListPage(
 
     val rows = arranged(feeds, order)
     val reveal = rememberReveal(feeds != null && rows != null)
+    val sides = pageSides()
     GuiListPage(
         title = { Text("Feeds") },
         subtitle = null,
@@ -476,13 +479,10 @@ private fun FeedListPage(
         // scrolls and the switch works. Tracked on the list, as in Page order: the list stays while the
         // row moves.
         // The rows fade in once read, the first time the page opens.
-        listModifier = Modifier.graphicsLayer { alpha = reveal.value }.pointerInput(rtl) {
-            val handleWidth = HANDLE_WIDTH.toPx()
+        listModifier = Modifier.graphicsLayer { alpha = reveal.value }.pointerInput(rtl, sides) {
             awaitEachGesture {
                 val down = awaitFirstDown(pass = PointerEventPass.Initial)
-                val onHandle =
-                    if (rtl) down.position.x >= size.width - handleWidth else down.position.x < handleWidth
-                if (!onHandle) return@awaitEachGesture
+                if (!onHandle(down.position.x, sides, reach = HANDLE_WIDTH, rtl = rtl, atStart = true)) return@awaitEachGesture
                 val info = list.layoutInfo
                 val y = down.position.y + info.viewportStartOffset
                 val item = info.visibleItemsInfo.firstOrNull { y >= it.offset && y < it.offset + it.size }

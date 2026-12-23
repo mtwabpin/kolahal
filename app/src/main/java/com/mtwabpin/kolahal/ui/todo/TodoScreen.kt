@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:57]
+// LAST_UPDATED: [2026-12-23 Wed 23:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.todo
 
@@ -107,6 +107,8 @@ import com.mtwabpin.kolahal.productivity.TodoStore
 import com.mtwabpin.kolahal.productivity.TodoTags
 import com.mtwabpin.kolahal.terminal.TodoViewModel
 import com.mtwabpin.kolahal.ui.CommandScreen
+import com.mtwabpin.kolahal.ui.onHandle
+import com.mtwabpin.kolahal.ui.pageSides
 import com.mtwabpin.kolahal.ui.rememberStartPress
 import com.mtwabpin.kolahal.ui.startPress
 import com.mtwabpin.kolahal.ui.ComposerAdd
@@ -475,11 +477,10 @@ private fun TodoList(vm: TodoViewModel, snackbar: SnackbarHostState, onClose: ()
             }
         },
     ) { padding ->
+        val sides = pageSides()
         LazyColumn(
             state = list,
-            contentPadding = PaddingValues(
-                start = 16.dp,
-                end = 16.dp,
+            contentPadding = sides.padding(
                 top = padding.calculateTopPadding() + 8.dp,
                 bottom = padding.calculateBottomPadding() + 24.dp,
             ),
@@ -489,14 +490,11 @@ private fun TodoList(vm: TodoViewModel, snackbar: SnackbarHostState, onClose: ()
                 .navigationBarScrim()
                 // In Reorder, a drag that starts on a handle (the end of a row) moves the todo; anywhere
                 // else, and always outside Reorder, the list scrolls. Tracked on the list, as Page order does: the list stays while the row moves.
-                .pointerInput(rtl) {
-                    val handleWidth = 64.dp.toPx()
+                .pointerInput(rtl, sides) {
                     awaitEachGesture {
                         val down = awaitFirstDown(pass = PointerEventPass.Initial)
                         if (!dragOk) return@awaitEachGesture
-                        val onHandle =
-                            if (rtl) down.position.x < handleWidth else down.position.x >= size.width - handleWidth
-                        if (!onHandle) return@awaitEachGesture
+                        if (!onHandle(down.position.x, sides, reach = 64.dp, rtl = rtl)) return@awaitEachGesture
                         val info = list.layoutInfo
                         val y = down.position.y + info.viewportStartOffset
                         val item = info.visibleItemsInfo.firstOrNull { y >= it.offset && y < it.offset + it.size }

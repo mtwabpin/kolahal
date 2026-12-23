@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:48]
+// LAST_UPDATED: [2026-12-23 Wed 23:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -64,6 +64,7 @@ import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.Labeled
 import com.mtwabpin.kolahal.ui.SheetPager
 import com.mtwabpin.kolahal.ui.barIcons
+import com.mtwabpin.kolahal.ui.clearOfSides
 import com.mtwabpin.kolahal.ui.theme.Term
 import com.mtwabpin.kolahal.ui.theme.page
 import com.mtwabpin.kolahal.ui.tty.rememberShaderPreview
@@ -189,6 +190,7 @@ internal fun ShaderFullScreen(rows: List<ShaderRow>, start: String, onClose: (St
                 Modifier
                     .align(Alignment.BottomStart)
                     .navigationBarsPadding()
+                    .clearOfSides()
                     // Clear of Exit full screen, at the height of its middle.
                     .padding(start = 24.dp, end = 80.dp, bottom = 16.dp)
                     .heightIn(min = 48.dp)
@@ -199,7 +201,7 @@ internal fun ShaderFullScreen(rows: List<ShaderRow>, start: String, onClose: (St
             }
             // The corner is a box's own: the label's tooltip box doesn't pass an alignment on to its parent.
             // Gone, it can't be tapped: a touch in the corner then only brings it back.
-            Box(Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp)) {
+            Box(Modifier.align(Alignment.BottomEnd).navigationBarsPadding().clearOfSides().padding(16.dp)) {
                 AnimatedVisibility(exitShown, enter = fadeIn(), exit = fadeOut(tween(400))) {
                     Labeled("Exit full screen") {
                         IconButton(

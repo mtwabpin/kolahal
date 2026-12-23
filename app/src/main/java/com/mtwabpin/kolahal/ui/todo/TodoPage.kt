@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:41]
+// LAST_UPDATED: [2026-12-23 Wed 23:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.todo
 
@@ -71,6 +71,7 @@ import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.MenuPopup
 import com.mtwabpin.kolahal.ui.PlainSwitchRow
 import com.mtwabpin.kolahal.ui.TimePickDialog
+import com.mtwabpin.kolahal.ui.clearOfSides
 import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.ui.home.rememberToday
 import com.mtwabpin.kolahal.ui.forms.FormDays
@@ -252,6 +253,7 @@ private fun TodoPageContent(todo: Todo, known: List<String>, vm: TodoViewModel, 
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding())
+                .clearOfSides()
                 .padding(horizontal = 16.dp, vertical = 8.dp)
                 .testTag(TodoPageTags.PAGE),
         ) {
