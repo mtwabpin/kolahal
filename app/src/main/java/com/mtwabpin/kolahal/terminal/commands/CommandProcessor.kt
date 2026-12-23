@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:25]
+// LAST_UPDATED: [2026-12-24 Thu 11:34]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -9,6 +9,7 @@ import android.provider.Settings
 import com.mtwabpin.kolahal.apps.AppEntry
 import com.mtwabpin.kolahal.apps.AppPrefs
 import com.mtwabpin.kolahal.apps.AppRepository
+import com.mtwabpin.kolahal.commands.Answers
 import com.mtwabpin.kolahal.commands.ApiCommand
 import com.mtwabpin.kolahal.commands.Chains
 import com.mtwabpin.kolahal.commands.CommandCatalog.PRODUCTIVITY
@@ -395,6 +396,8 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
         // Just after a start, with no saved list, the apps may not be read yet: wait a little rather than "not found".
         if (apps.apps.value.isEmpty()) apps.awaitLoaded(3_000)
         val ranked = apps.searchRanked(text)
+        // A sum or a question: only a name that holds those letters in one piece wins over its answer.
+        if ((ranked.firstOrNull()?.second ?: Int.MAX_VALUE) > 3 && answered(text)) return
         val matches = ranked.map { it.first }
         when {
             matches.isEmpty() -> notFound(text)
@@ -409,6 +412,31 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
                 info("${matches.size} matches\nTap one to launch it")
             }
         }
+    }
+
+    /**
+     * Answers [text] when it asks something without naming a command ([Answers]): `5 km in mi`, `days until 14 march`.
+     * Returns whether it did. A plugin's command never reaches the network this way: `=` isn't one it may send.
+     */
+    private fun answered(text: String): Boolean {
+        val off = off()
+        when (Answers.of(text) ?: return false) {
+            Answers.Kind.SUM -> if ("=" in off) return false else calcCommands.calc(text)
+            Answers.Kind.MONEY -> if ("=" in off || ScriptScheduler.runningSentCommand) return false else calcCommands.calc(text)
+            Answers.Kind.DAY -> if ("date" in off) return false else systemCommands.askedDay(text)
+            Answers.Kind.PHONE -> if ("call" in off) return false else didYouMean(text, "call $text")
+        }
+        return true
+    }
+
+    /** Says that [head] is no command, with the line it may be. A tap puts it in the prompt. */
+    private fun didYouMean(head: String, line: String) {
+        logs.add(
+            LogKind.ERROR,
+            "Command not found: $head\nDid you mean '$line'?\nTap to put it in the prompt",
+            // The trailing space marks it as a line to fill in, not to run, whatever launch.instant says.
+            ctx = LogContext.of(LogContext.COMMAND to "$line ", LogContext.COPY to line),
+        )
     }
 
     /** The built-in commands turned off (commands.off), as far as they are commands in the home style ([TtyCommands.off]). */
@@ -439,13 +467,7 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
         if (best == null) {
             error("Command not found: $text\n'help' lists the commands", LogContext.of(LogContext.COPY to "help"))
         } else {
-            val corrected = "$best $rest".trim()
-            logs.add(
-                LogKind.ERROR,
-                "Command not found: $head\nDid you mean '$corrected'?\nTap to put it in the prompt",
-                // The trailing space marks it as a line to fill in, not to run, whatever launch.instant says.
-                ctx = LogContext.of(LogContext.COMMAND to "$corrected ", LogContext.COPY to corrected),
-            )
+            didYouMean(head, "$best $rest".trim())
         }
     }
 

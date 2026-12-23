@@ -37,6 +37,8 @@ Type a calculation after `=`. Kolahal calculates it on the phone right away, and
 
 - Tap the answer to put it in the prompt and keep calculating from it.
 - Press Enter to add it to the log.
+- The `=` can be left out: `5+3`, `5 km in mi` and `$100 in eur` are answered too, unless an app has that name.
+  So are questions about a day, such as `days until 14 march` and `what day is next fri`.
 
 ```sh
 = 2^10            # 1024

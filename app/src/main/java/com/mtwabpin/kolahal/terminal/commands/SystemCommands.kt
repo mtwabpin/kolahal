@@ -24,6 +24,7 @@ import com.mtwabpin.kolahal.terminal.TerminalUi
 import com.mtwabpin.kolahal.terminal.WorldClock
 import com.mtwabpin.kolahal.widgets.listing
 import java.text.DateFormat
+import java.time.LocalDate
 import java.util.Date
 
 /**
@@ -74,7 +75,7 @@ class SystemCommands(
      * it is. One place shows its time large, with the place under it.
      */
     fun date(words: List<String>) {
-        DayPhrase.date(words, java.time.LocalDate.now())?.let { return dayAnswer(it) }
+        DayPhrase.date(words, LocalDate.now())?.let { return dayAnswer(it) }
         val places = WorldClock.parse(words)
             ?: return error("Unknown place or day '${words.joinToString(" ")}'\nUse a city (tokyo, new york), a zone (Asia/Tokyo), utc, or an offset like +5:30\nOr a day: 14 march, next fri, in 3 weeks, until 14 march")
         val now = java.time.Instant.now()
@@ -92,6 +93,12 @@ class SystemCommands(
             val line = WorldClock.line(place, now, java.time.ZoneId.systemDefault(), clock24)
             out(line.place, LogContext.of(LogContext.DESC to line.detail))
         }
+    }
+
+    /** `days until 14 march`, or a date alone, typed without a command ([com.mtwabpin.kolahal.commands.Answers]). */
+    fun askedDay(line: String) {
+        val today = LocalDate.now()
+        (DayPhrase.question(line, today) ?: DayPhrase.date(listOf(line), today))?.let(::dayAnswer)
     }
 
     // ---- widgets ----------------------------------------------------------------------------

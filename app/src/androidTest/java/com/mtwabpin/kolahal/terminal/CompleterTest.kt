@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 00:06]
+// LAST_UPDATED: [2026-12-24 Thu 11:34]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -421,6 +421,10 @@ class CompleterTest {
             (completer.suggestions("= 5 km in mi").first() as Suggestion.Completion).big
         )
         assertTrue(completer.suggestions("= 2 +").isEmpty())
+        // Without the `=` too, when no command or app has that name.
+        assertEquals("= 1024", completer.suggestions("2^10").first().label)
+        assertEquals("5 km = 3.1069 mi", completer.suggestions("5 km in mi").first().label)
+        assertEquals("remind 2099-03-14 ", (completer.suggestions("days until 2099-03-14").first() as Suggestion.Completion).replacement)
     }
 
     @Test

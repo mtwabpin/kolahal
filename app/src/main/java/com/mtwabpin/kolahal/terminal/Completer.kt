@@ -11,6 +11,7 @@ import com.mtwabpin.kolahal.apps.Fuzzy
 import com.mtwabpin.kolahal.apps.NamedShortcut
 import com.mtwabpin.kolahal.apps.ProfileKind
 import com.mtwabpin.kolahal.apps.ShortcutSearch
+import com.mtwabpin.kolahal.commands.Answers
 import com.mtwabpin.kolahal.commands.CalcLine
 import com.mtwabpin.kolahal.commands.Chains
 import com.mtwabpin.kolahal.commands.CommandCatalog
@@ -33,6 +34,7 @@ import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.SettingTitles
 import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.notifications.NotifPrefs
+import com.mtwabpin.kolahal.productivity.DayPhrase
 import com.mtwabpin.kolahal.script.PluginTemplates
 import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptMeta
@@ -59,6 +61,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 
 /**
  * Builds the suggestion strip for the typed text:
@@ -411,6 +414,7 @@ class Completer(private val context: Context, private val data: Data) {
         // Commands turned off (commands.off) aren't offered: their names are plain words, for apps.
         val tty = tty()
         val off = TtyCommands.off(CommandsOff.off(config), tty)
+        answerRow(text, off)?.let { return (listOf(it) + historySuggestions(text)).distinctBy { row -> row.key } }
         if (parts.size == 1) {
             val first = firstWords()
             val names = first.set
@@ -830,15 +834,43 @@ class Completer(private val context: Context, private val data: Data) {
      * in the prompt, so you can continue from it. Then come earlier calculations that continue the line.
      */
     private fun calcSuggestions(text: String): List<Suggestion> {
-        val expr = text.trimStart().drop(1).trim()
-        val row = runCatching { CalcLine.read(expr) }.getOrNull()?.takeIf { it.next != expr }?.let {
+        return (listOfNotNull(sumRow(text.trimStart().drop(1).trim())) + historySuggestions(text)).distinctBy { it.key }
+    }
+
+    /** The answer to [expr] as a row. */
+    private fun sumRow(expr: String): Suggestion.Completion? =
+        runCatching { CalcLine.read(expr) }.getOrNull()?.takeIf { it.next != expr }?.let {
             // Large, as Enter will show it in the log: the value, and what it answers under it.
             Suggestion.Completion(
                 if (it.line == it.value) "= ${it.value}" else it.line, "= ${it.next}", help = "the answer · tap to continue from it",
                 big = (it.value to "${it.of} · tap to continue").takeIf { big -> big.first.length <= ANSWER_MAX },
             )
         }
-        return (listOfNotNull(row) + historySuggestions(text)).distinctBy { it.key }
+
+    /**
+     * The answer to a line that names no command ([Answers]), as Enter would give it: `5 km in mi`, `days until 14 march`.
+     * Null when it is none, or when a command or an app has that name.
+     */
+    private fun answerRow(text: String, off: Set<String>): Suggestion.Completion? {
+        val line = text.trim()
+        val head = line.substringBefore(' ').lowercase()
+        if (head in firstWords().set || head in CommandCatalog.SYNONYMS) return null
+        val row = when (Answers.of(line)) {
+            Answers.Kind.SUM -> if ("=" in off) null else sumRow(line)
+            Answers.Kind.DAY -> if ("date" in off) null else {
+                val today = LocalDate.now()
+                (DayPhrase.question(line, today) ?: DayPhrase.date(listOf(line), today))?.let {
+                    val ahead = it.day?.isAfter(today) == true
+                    Suggestion.Completion(
+                        it.value, if (ahead) "remind ${it.day} " else "date ${it.day}", help = it.label,
+                        big = (it.value to it.label + if (ahead) " · tap to set a reminder" else "").takeIf { big -> big.first.length <= ANSWER_MAX },
+                    )
+                }
+            }
+            // A rate comes from the network, only on Enter.
+            else -> null
+        } ?: return null
+        return row.takeIf { (appsRepo.searchRanked(line).firstOrNull()?.second ?: Int.MAX_VALUE) > 3 }
     }
 
     /**

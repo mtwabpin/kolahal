@@ -148,6 +148,21 @@ class CommandFamiliesTest {
         assertEquals(listOf("1/0: can't divide by zero"), run("= 1/0"))
     }
 
+    /** A sum, a conversion or a question about a day needs no command; a phone number is offered to `call`. */
+    @Test
+    fun answersWithoutACommand() {
+        fun said(line: String) = run(line).single().let(com.mtwabpin.kolahal.data.StyledText::plain)
+        assertEquals("1024 2^10", said("2^10"))
+        assertTrue(said("5 km in mi").startsWith("3.1069 mi"))
+        assertTrue(said("days until 2099-03-14").contains("Until"))
+        assertEquals("1/0: can't divide by zero", said("1/0"))
+        with(commands.lines("555-1234").single()) {
+            assertEquals("Command not found: 555-1234\nDid you mean 'call 555-1234'?\nTap to put it in the prompt", text)
+            assertEquals("call 555-1234 ", ctx.values[LogContext.COMMAND])
+        }
+        assertTrue(said("zzcptest 5").startsWith("Command not found"))
+    }
+
     @Test
     fun unitConversion() {
         val out = run("= 5 km in mi")
