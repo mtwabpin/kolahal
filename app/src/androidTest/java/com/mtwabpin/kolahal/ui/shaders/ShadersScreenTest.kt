@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:43]
+// LAST_UPDATED: [2026-12-23 Wed 18:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -233,7 +233,7 @@ class ShadersScreenTest {
         row("pond").assertExists()
         // The pond hides a wallpaper.
         compose.onNodeWithTag("shader-filter WALLPAPER").performScrollTo().performClick()
-        compose.waitForText("No shader matches")
+        compose.waitForText("No shader matches “pond” and the filters")
         compose.onNodeWithText("Show all").performClick()
         // By name, Aura is the first.
         compose.waitForNode(hasTestTag("shader aura"))
@@ -924,7 +924,7 @@ class ShadersScreenTest {
         compose.onNodeWithTag("shader-sort NAME").assertIsNotSelected()
         compose.onNodeWithTag("shader-sort KOLAHAL").performClick()
         compose.openSearch("Search shaders", "shader-search").performTextInput("zz-nothing")
-        compose.waitForText("No shader matches")
+        compose.waitForText("No shader matches “zz-nothing”")
         compose.onNodeWithText("Show all").performClick()
         // In Kolahal's order, CRT is the first.
         compose.waitForNode(hasTestTag("shader crt"))

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 22:25]
+// LAST_UPDATED: [2026-12-23 Wed 18:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reference
 
@@ -66,6 +66,7 @@ import com.mtwabpin.kolahal.script.ApiDoc
 import com.mtwabpin.kolahal.script.ApiDocs
 import com.mtwabpin.kolahal.script.ApiExamples
 import com.mtwabpin.kolahal.ui.NoMatchNote
+import com.mtwabpin.kolahal.ui.noMatchText
 import com.mtwabpin.kolahal.ui.SearchField
 import com.mtwabpin.kolahal.ui.editor.EditorLogic
 import com.mtwabpin.kolahal.ui.home.markMatches
@@ -323,6 +324,7 @@ internal fun ReferencePage(
                         val found = remember(query, lang) { ReferenceSearch.find(query, lang) }
                         Results(
                             found,
+                            query,
                             words,
                             lang,
                             resultsList,
@@ -736,13 +738,14 @@ private fun ResultsHead(tab: RefTab, count: Int) {
 }
 
 /**
- * What the search found ([found]), by tab, each group under its name and count, with [words] marked.
+ * What the search for [query] found ([found]), by tab, each group under its name and count, with [words] marked.
  * A tap does what it does in the tab: it puts an entry, a directive or an icon in, or opens an
  * example ([onWidget], [onLog]). [onForm] also gets the code of an entry's example. [tty]: the log examples' lines are on the grid.
  */
 @Composable
 private fun Results(
     found: ReferenceSearch.Results,
+    query: String,
     words: List<String>,
     lang: ScriptLang,
     state: LazyListState,
@@ -762,7 +765,7 @@ private fun Results(
             .fillMaxSize()
             .testTag("reference-results"),
     ) {
-        if (found.count == 0) item { NoMatchNote("Nothing found") }
+        if (found.count == 0) item { NoMatchNote(noMatchText("entry", query)) }
         if (found.functions.isNotEmpty()) {
             item { ResultsHead(RefTab.FUNCTIONS, found.functions.size) }
             items(found.functions) { EntryRow(it, lang, words, onPick, onForm) }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:54]
+// LAST_UPDATED: [2026-12-23 Wed 18:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.todo
 
@@ -768,7 +768,7 @@ class TodoScreenTest {
         assertTrue("the finished one isn't after the open one", finished.top >= open.bottom)
 
         search.performTextReplacement("$MARK nowhere-to-be-found")
-        compose.waitForText("No todos match “$MARK nowhere-to-be-found”")
+        compose.waitForText("No todo matches “$MARK nowhere-to-be-found”")
 
         compose.onNodeWithContentDescription("Close search").performClick()
         compose.waitForText("$MARK call the plumber")

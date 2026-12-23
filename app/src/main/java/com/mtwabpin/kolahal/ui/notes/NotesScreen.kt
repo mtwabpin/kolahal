@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 15:18]
+// LAST_UPDATED: [2026-12-23 Wed 18:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.notes
 
@@ -84,6 +84,7 @@ import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.MenuPopup
 import com.mtwabpin.kolahal.ui.NoMatchNote
+import com.mtwabpin.kolahal.ui.noMatchText
 import com.mtwabpin.kolahal.ui.PageWay
 import com.mtwabpin.kolahal.ui.SearchField
 import com.mtwabpin.kolahal.ui.closeOut
@@ -221,7 +222,7 @@ private fun NotesList(
             when {
                 notes == null -> Unit // the first read; the rows come within a frame or two
                 notes!!.isEmpty() -> item(key = "empty") { EmptyNote("No notes yet") }
-                shown.isNullOrEmpty() -> item(key = "none") { NoMatchNote("No notes match “$query”") }
+                shown.isNullOrEmpty() -> item(key = "none") { NoMatchNote(noMatchText("note", query)) }
                 // Laid out from the bottom while searching: the first is the lowest, its shape the last's.
                 // The pinned ones come first ([NoteStore.all]): nearest the field.
                 searching -> itemsIndexed(shown, key = { _, n -> n.id }) { i, note ->

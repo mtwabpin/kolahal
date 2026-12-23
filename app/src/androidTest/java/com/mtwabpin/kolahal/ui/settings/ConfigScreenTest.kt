@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:42]
+// LAST_UPDATED: [2026-12-23 Wed 18:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -147,7 +147,7 @@ class ConfigScreenTest {
         assertFalse(keyShown(Keys.LOG_TABLES))
 
         search.performTextReplacement("zzqx")
-        waitForText("No settings match")
+        waitForText("No setting matches “zzqx”")
     }
 
     /** A switch changes the stored value; a changed choice's reset icon puts the default back, and Undo the value before. */

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:43]
+// LAST_UPDATED: [2026-12-23 Wed 18:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -820,16 +820,37 @@ internal fun EmptyNote(
 }
 
 /**
- * The line a page's search shows when it finds nothing. It starts where the rows' text starts, under
- * the search field. A page with nothing to list uses [EmptyNote].
+ * The line a page's search or filters show when they keep nothing ([noMatchText]). It starts where the rows' text
+ * starts, under the search field. With [onShowAll], a Show all button under it clears them. A page with
+ * nothing to list uses [EmptyNote].
  */
 @Composable
-internal fun NoMatchNote(text: String) {
-    Text(
-        text,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(16.dp)
+internal fun NoMatchNote(text: String, onShowAll: (() -> Unit)? = null) {
+    Column {
+        Text(
+            text,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(16.dp)
+        )
+        // The button's own padding puts its label where the line above starts.
+        if (onShowAll != null) TextButton(
+            shapes = ButtonDefaults.shapes(),
+            onClick = onShowAll,
+            modifier = Modifier.padding(start = 4.dp)
+        ) { Text("Show all") }
+    }
+}
+
+/**
+ * What a list says when its search for [query], or its filters ([filtered]: some are on), keep no [thing]
+ * ("setting"): No setting matches “dark”, No shader matches the filters, or both.
+ */
+internal fun noMatchText(thing: String, query: String, filtered: Boolean = false): String {
+    val why = listOfNotNull(
+        query.trim().takeIf { it.isNotEmpty() }?.let { "“$it”" },
+        "the filters".takeIf { filtered },
     )
+    return ("No $thing matches " + why.joinToString(" and ")).trimEnd()
 }
 
 /** Small text under a page's rows. It explains how they work and names the terminal commands that do the same. */

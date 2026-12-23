@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 01:17]
+// LAST_UPDATED: [2026-12-23 Wed 18:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -194,6 +194,20 @@ class ScriptsTopTest {
         compose.onNode(hasText("Clear") and chosen).performClick()
         compose.waitFor("all three") { cards().size == 3 }
         compose.onNodeWithTag("chosen-filters").assertDoesNotExist()
+    }
+
+    /** A search and a chip that no plugin passes say so, with Show all under the words, in line with them; it clears both. */
+    @Test
+    fun aSearchThatFindsNothingOffersShowAll() {
+        scripts.create("sft-a", ScriptLang.LUA, "return 1")
+        show("sft-zzqx")
+        compose.waitForText("No plugin matches “sft-zzqx”")
+        val words = compose.onNodeWithText("No plugin matches “sft-zzqx”").fetchSemanticsNode().boundsInRoot
+        val button = compose.onNodeWithText("Show all", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertEquals("Show all isn't in line with the words", words.left, button.left, 2f)
+        compose.onNodeWithText("Show all").performClick()
+        compose.waitFor("the plugins are back") { cards().isNotEmpty() }
+        compose.onNodeWithText("Show all").assertDoesNotExist()
     }
 
     /** Sort by last run puts the latest run first and those that never ran last; it and the chips survive a rotation. */

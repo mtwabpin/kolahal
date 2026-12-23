@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 13:44]
+// LAST_UPDATED: [2026-12-23 Wed 18:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.totp
 
@@ -79,6 +79,7 @@ import com.mtwabpin.kolahal.ui.EmptyNote
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.MenuPopup
 import com.mtwabpin.kolahal.ui.NoMatchNote
+import com.mtwabpin.kolahal.ui.noMatchText
 import com.mtwabpin.kolahal.ui.PageWay
 import com.mtwabpin.kolahal.ui.SearchField
 import com.mtwabpin.kolahal.ui.crossFade
@@ -498,7 +499,7 @@ private fun CodesPage(
                         )
                     }
                 }
-                shown.isEmpty() -> item(key = "none") { NoMatchNote("No accounts match “$query”") }
+                shown.isEmpty() -> item(key = "none") { NoMatchNote(noMatchText("account", query)) }
                 else -> itemsIndexed(shown, key = { _, a -> a.id }) { i, account ->
                     val position = all.indexOfFirst { it.id == account.id }
                     AccountItem(

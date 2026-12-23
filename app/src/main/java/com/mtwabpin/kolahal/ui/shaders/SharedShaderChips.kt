@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 09:21]
+// LAST_UPDATED: [2026-12-23 Wed 18:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -6,6 +6,7 @@ import com.mtwabpin.kolahal.shader.ShaderFit
 import com.mtwabpin.kolahal.shader.ShaderSuits
 import com.mtwabpin.kolahal.shader.ShaderSurface
 import com.mtwabpin.kolahal.shader.SharedShader
+import com.mtwabpin.kolahal.ui.noMatchText
 
 /**
  * The chips of Get more shaders after those of where each stands: what the shaders are, in the words of the Shaders
@@ -59,8 +60,7 @@ internal object SharedShaderChips {
     }
 
     /** What the list says when it shows no shader with chips of these on, and the search [query]. */
-    fun noMatch(query: String): String =
-        query.trim().let { if (it.isEmpty()) "No shader matches the filters" else "No shader matches “$it” and the filters" }
+    fun noMatch(query: String): String = noMatchText("shader", query, filtered = true)
 
     /** What a shader works well over, on its sheet: "a dark theme, a light theme". Null when nothing is said. */
     fun worksWellOver(suits: Map<ShaderSurface, ShaderFit>): String? =

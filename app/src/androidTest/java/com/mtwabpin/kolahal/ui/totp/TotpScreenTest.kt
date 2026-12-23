@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:45]
+// LAST_UPDATED: [2026-12-23 Wed 18:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.totp
 
@@ -245,7 +245,7 @@ class TotpScreenTest {
         compose.waitFor("only GitHub is left") { compose.gone("Mastodon") && compose.gone("Bank 1234") }
         compose.onNodeWithText("GitHub").assertExists()
         field.performTextInput(" nothing")
-        compose.waitForText("No accounts match", substring = true)
+        compose.waitForText("No account matches “git nothing”")
         compose.onNodeWithContentDescription("Close the search").performClick()
         compose.waitFor("every account is back") { !compose.gone("Mastodon") && !compose.gone("Bank 1234") }
         compose.waitFor("the field closes") { !shown("totp-search") }

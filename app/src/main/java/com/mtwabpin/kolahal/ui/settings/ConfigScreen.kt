@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:20]
+// LAST_UPDATED: [2026-12-23 Wed 18:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -48,6 +48,7 @@ import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.GuiListPage
 import com.mtwabpin.kolahal.ui.Labeled
 import com.mtwabpin.kolahal.ui.NoMatchNote
+import com.mtwabpin.kolahal.ui.noMatchText
 import com.mtwabpin.kolahal.ui.PageBack
 import com.mtwabpin.kolahal.ui.SearchField
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
@@ -173,7 +174,7 @@ internal fun ConfigScreen(vm: TerminalViewModel) {
             },
         ) {
             if (groups.isEmpty()) item(key = "none") {
-                PeekFade(peek, Modifier.animateItem()) { NoMatchNote(if (changedOnly && q.isEmpty()) "No settings changed" else "No settings match") }
+                PeekFade(peek, Modifier.animateItem()) { NoMatchNote(if (changedOnly && q.isEmpty()) "No settings changed" else noMatchText("setting", q)) }
             }
             groups.forEach { (name, keys) ->
                 item(key = "h:$name") { PeekFade(peek, Modifier.animateItem()) { GroupHeader(name) } }

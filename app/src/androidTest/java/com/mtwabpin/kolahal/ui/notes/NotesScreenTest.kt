@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:54]
+// LAST_UPDATED: [2026-12-23 Wed 18:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.notes
 
@@ -134,7 +134,7 @@ class NotesScreenTest {
         compose.onNodeWithText("$MARK buy milk").assertExists()
 
         compose.onNodeWithTag("notes-search").performTextReplacement("$MARK nowhere-to-be-found")
-        compose.waitForText("No notes match", substring = true)
+        compose.waitForText("No note matches “$MARK nowhere-to-be-found”")
 
         compose.onNodeWithContentDescription("Clear the search").performClick()
         compose.waitForText("$MARK books")

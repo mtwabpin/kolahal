@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:42]
+// LAST_UPDATED: [2026-12-23 Wed 18:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -245,7 +245,7 @@ class AppsPageTest {
         assertTrue(count(tagged("apps-heading-letter ")) == 0)
         assertTrue(count(hasTestTag("apps-strip")) == 0)
         compose.onNodeWithTag("apps-search").performTextInput("zzqxw")
-        compose.waitForText("No apps match")
+        compose.waitForText("No app matches “zzqxw”", substring = true)
     }
 
     /** A long-press on an app opens the menu an app has everywhere, with App info. */

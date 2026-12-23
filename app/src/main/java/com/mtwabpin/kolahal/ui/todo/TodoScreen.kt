@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:54]
+// LAST_UPDATED: [2026-12-23 Wed 18:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.todo
 
@@ -124,6 +124,7 @@ import com.mtwabpin.kolahal.ui.FoldHeader
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.MenuPopup
 import com.mtwabpin.kolahal.ui.NoMatchNote
+import com.mtwabpin.kolahal.ui.noMatchText
 import com.mtwabpin.kolahal.ui.PageWay
 import com.mtwabpin.kolahal.ui.animatedItem
 import com.mtwabpin.kolahal.ui.fieldColors
@@ -560,7 +561,7 @@ private fun TodoList(vm: TodoViewModel, snackbar: SnackbarHostState, onClose: ()
                 shown == null -> Unit // the first read; the rows come within a frame or two
                 // It fades out as the first todo comes.
                 todos.isNullOrEmpty() -> animatedItem(key = "empty") { EmptyNote("No todos yet") }
-                shown.isEmpty() -> item(key = "none") { NoMatchNote("No todos match “$query”") }
+                shown.isEmpty() -> item(key = "none") { NoMatchNote(noMatchText("todo", query)) }
                 else -> {
                     itemsIndexed(pinned, key = { _, t -> t.id }) { i, todo ->
                         row(todo, segShapes(i, pinned.size), i, pinned.size, Modifier.animateItem())

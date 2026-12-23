@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:45]
+// LAST_UPDATED: [2026-12-23 Wed 18:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -78,6 +78,7 @@ import com.mtwabpin.kolahal.currentHaptics
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.NoMatchNote
+import com.mtwabpin.kolahal.ui.noMatchText
 import com.mtwabpin.kolahal.ui.SearchField
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.theme.page
@@ -226,7 +227,7 @@ internal fun AppsPage(vm: TerminalViewModel, shown: Boolean) {
                             }
                         }
                     }
-                    if (found?.isEmpty() == true) Box(Modifier.align(Alignment.BottomStart)) { NoMatchNote("No apps match") }
+                    if (found?.isEmpty() == true) Box(Modifier.align(Alignment.BottomStart)) { NoMatchNote(noMatchText("app", query)) }
                     // Only while nothing is typed: a search's matches have no letters.
                     if (found == null && plan.letters.size > 1) LetterStrip(
                         plan.letters.map { it.first },

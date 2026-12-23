@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:42]
+// LAST_UPDATED: [2026-12-23 Wed 18:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -38,7 +38,6 @@ import androidx.compose.material3.SelectableDropdownMenuItem
 import androidx.compose.material3.SmallExtendedFloatingActionButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -106,6 +105,7 @@ import com.mtwabpin.kolahal.ui.PageHint
 import com.mtwabpin.kolahal.ui.PageSearch
 import com.mtwabpin.kolahal.ui.home.OverlayAccessDialog
 import com.mtwabpin.kolahal.ui.home.rememberScreenReader
+import com.mtwabpin.kolahal.ui.noMatchText
 import com.mtwabpin.kolahal.ui.produceIo
 import com.mtwabpin.kolahal.ui.rememberMissing
 import com.mtwabpin.kolahal.ui.rememberNoticeSnackbar
@@ -356,15 +356,8 @@ fun ShadersScreen(
                 }
             }
             if (looking && found.isEmpty()) animatedItem(key = "none-found") {
-                Column {
-                    NoMatchNote("No shader matches")
-                    // The button's own padding puts its label where the line above starts. The order stays as it is.
-                    TextButton(
-                        shapes = ButtonDefaults.shapes(),
-                        onClick = { query = ""; chips = emptyList() },
-                        modifier = Modifier.padding(start = 4.dp)
-                    ) { Text("Show all") }
-                }
+                // The order stays as it is.
+                NoMatchNote(noMatchText("shader", query, filters.isNotEmpty())) { query = ""; chips = emptyList() }
             }
             // The user's own come first: the ones that come with Kolahal fill several screens.
             if (mine.isNotEmpty()) animatedItem(key = "mine") { GroupHeader("Your shaders") }

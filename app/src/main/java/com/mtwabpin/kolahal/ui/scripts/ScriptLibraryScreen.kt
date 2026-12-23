@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:20]
+// LAST_UPDATED: [2026-12-23 Wed 18:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -18,7 +18,6 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -170,7 +169,7 @@ fun ScriptLibraryScreen(vm: TerminalViewModel) {
             if (rows.isEmpty() && (words.isNotEmpty() || chosen.isNotEmpty())) {
                 animatedItem(key = "none") {
                     // With chips on, the × of the search field is not enough to show everything again.
-                    NoLibraryMatch(
+                    NoMatchNote(
                         libraryNoMatch(query, chosen),
                         onShowAll = if (chosen.isEmpty()) null else ({
                             chips = emptyList(); query = ""
@@ -349,20 +348,6 @@ internal fun libraryNoMatch(query: String, chosen: Collection<LibraryTag>): Stri
         .joinToString() + " or " + labels.last()
     val scripts = if (kinds.isEmpty()) "No plugin" else "No $kinds plugin"
     return if (query.isBlank()) "$scripts in the library" else "$scripts matches “${query.trim()}”"
-}
-
-/** The line for no match ([libraryNoMatch]). With [onShowAll], a button under it empties the search and turns the chips off. */
-@Composable
-private fun NoLibraryMatch(text: String, onShowAll: (() -> Unit)?) {
-    Column {
-        NoMatchNote(text)
-        // The button's own padding puts its label where the line above starts.
-        if (onShowAll != null) TextButton(
-            shapes = ButtonDefaults.shapes(),
-            onClick = onShowAll,
-            modifier = Modifier.padding(start = 4.dp)
-        ) { Text("Show all") }
-    }
 }
 
 /**
