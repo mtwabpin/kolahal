@@ -164,8 +164,8 @@ processes, is [[file:codebase-guide.org::*The big picture][codebase-guide.org â†
   ten minutes; home's binding then keeps the process. A script with =@uses tty= is a command only
   (=ScriptMeta.isScreen=).
 - Access :: =ScriptAccess= decides what a run may use: each =@uses= item only once the user allows
-  it; the internet and pinning at the top only if the code mentions them (=ScriptMeta.usesInternet=,
-  =setsStatus=; pinning stays off until the user pins it), and code from outside that starts using the internet starts with it off.
+  it; the internet and pinning at the top only if the code names them (=ScriptMeta.usesInternet=,
+  =setsStatus=, which search what =CodeText.names= leaves of it, without comments and prose in strings; pinning stays off until the user pins it), and code from outside that starts using the internet starts with it off.
   =secrets.get= returns a stand-in; =HostApi.fillSecrets= puts the value in a request only for the
   =@secret= line's sites, over https. Lines a script logs keep only =url=, =image=, =copy=, =mono=
   and =gap= from their context, and their buttons (=actions=).

@@ -220,7 +220,7 @@ Without usage access, usage calls return nil. Switched off, list calls return em
 
 ### What a plugin may use
 
-Internet has no `@uses` line: code mentioning `http`, `rss`, `url`, `image`, `web` or `launcher.run` has it unless switched off. Each `@uses` item is a switch of its own.
+Internet has no `@uses` line: code naming `http`, `rss`, `url`, `image`, `web`, `launcher.run` or `termux.run` has it unless switched off. Each `@uses` item has a switch.
 
 | `@uses` | Allows | Also needs |
 | --- | --- | --- |

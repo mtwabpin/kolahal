@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 08:23]
+// LAST_UPDATED: [2026-12-23 Wed 14:17]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -73,7 +73,7 @@ class LibraryWidgetsTest {
 
     /**
      * habit asks for nothing: its days are in its own store. A word such as `url` or `status`
-     * anywhere in its text, even in a comment, would give it a switch.
+     * anywhere in its code would give it a switch.
      */
     @Test
     fun habitAsksForNoAccess() {
@@ -881,8 +881,8 @@ class LibraryWidgetsTest {
     }
 
     /**
-     * A library script that never calls `status(…)` doesn't say the word at all. Any mention counts
-     * as setting a status line ([ScriptMeta.setsStatus]), so a comment such as "keeps no status line"
+     * A library script that never calls `status(…)` doesn't say the word at all. Any mention in the code
+     * counts as setting a status line ([ScriptMeta.setsStatus]), so a variable of that name
      * would let you pin Hacker News to the top of home, for a line it never sets.
      */
     @Test

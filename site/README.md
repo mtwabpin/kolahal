@@ -23,6 +23,7 @@ site/
 ├── scripts/check-links.mjs post-build link, anchor and new-tab checker (part of pnpm build)
 ├── scripts/check-feed.mjs  post-build check of the blog's feed: its links and one item per post (part of pnpm build)
 ├── scripts/check-shaders.mjs compiles every shader of the app with the Shader preview's CanvasKit (part of pnpm build)
+├── scripts/check-rules.mjs what the Script check reads from a plugin, against scripts/plugin-cases.json, which the app's tests read too (part of pnpm build)
 ├── scripts/copy-rules.mjs  copies kolahal-scripts' tools/rules.mjs for the Script check, or checks the copy
 ├── public/favicon.svg
 └── src/

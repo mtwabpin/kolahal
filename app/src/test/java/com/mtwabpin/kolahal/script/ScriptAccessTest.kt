@@ -1,9 +1,11 @@
-// LAST_UPDATED: [2026-11-21 Sat 14:05]
+// LAST_UPDATED: [2026-12-23 Wed 14:17]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -15,6 +17,22 @@ import org.junit.Test
  */
 class ScriptAccessTest {
     private val widget = ScriptAccess.WIDGET
+
+    /**
+     * An update that starts to use the internet asks first, also when the switch was on for code that only said
+     * `http` in a comment. One that is off stays off.
+     */
+    @Test
+    fun anUpdateThatStartsToUseTheInternetAsks() {
+        val before = "-- makes no http requests\nlog('ok')"
+        val after = "-- @desc A\nhttp.get('https://example.com')"
+        val on = mapOf(ScriptAccess.INTERNET to true)
+        assertTrue(ScriptAccess.startsInternet(before, after, emptyMap()))
+        assertTrue(ScriptAccess.startsInternet(before, after, on))
+        assertFalse(ScriptAccess.startsInternet(before, after, mapOf(ScriptAccess.INTERNET to false)))
+        assertFalse(ScriptAccess.startsInternet(after, after, on))
+        assertFalse(ScriptAccess.startsInternet(after, before, on))
+    }
 
     /** What the widgets page writes when the script's widget is placed or removed. */
     private fun placed(on: Boolean) =

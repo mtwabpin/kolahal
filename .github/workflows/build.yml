@@ -7,8 +7,8 @@ on:
   push:
     branches: ['**']
     # A push runs Build when it changes a file the build or a unit test reads; a push of only other
-    # files is skipped. The unit tests read the guide's pages (but its blog), three files of the
-    # site's data, README.org and every text in docs/ (OldAccessFormsTest: .org, .md and .txt, but
+    # files is skipped. The unit tests read the guide's pages (but its blog), four of the
+    # site's other files, README.org and every text in docs/ (OldAccessFormsTest: .org, .md and .txt, but
     # the release notes and tasks.org). The list starts from every file; a `!` line leaves out what
     # it matches, a later line without one takes it back in, and the last line that matches wins.
     paths:
@@ -18,6 +18,7 @@ on:
       - 'site/src/data/themes.json'
       - 'site/src/data/api-names.json'
       - 'site/src/lib/rules.mjs'
+      - 'site/scripts/plugin-cases.json'
       - '!site/src/content/docs/blog/**'
       - '!docs/**'
       - 'docs/**.org'

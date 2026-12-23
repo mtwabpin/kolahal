@@ -3,7 +3,8 @@
  * The Script check (tools/script-check.mdx): a Lua or JavaScript script, or a shader, checked in the browser
  * as Kolahal would check it. Nothing runs and nothing is uploaded.
  * - The rules are kolahal-scripts' tools/rules.mjs, copied to src/lib/rules.mjs (scripts/copy-rules.mjs), in the
- *   words of Kolahal's editor; calls are checked against the API's names, src/data/api-names.json, which the
+ *   words of Kolahal's editor. What a plugin uses is read from its code as the app reads it, by the same cases
+ *   (scripts/plugin-cases.json); calls are checked against the API's names, src/data/api-names.json, which the
  *   app's SiteScriptCheckTest keeps current.
  * - Lua's syntax is checked by Lua 5.4 itself (wasmoon, in WebAssembly): `load(code, "=name")` compiles without
  *   running and gives the message the phone logs. JavaScript's by acorn, for ES2023 with `return` and `await`
@@ -391,6 +392,9 @@
 	.sc-reads :global(li:first-child) {
 		font-weight: 700;
 	}
+	.sc-reads :global(.warn) {
+		color: var(--k-warn);
+	}
 	.sc-reads :global(.dim),
 	.sc-not :global(li) {
 		color: var(--k-dim);
@@ -431,6 +435,8 @@
 		const not = $<HTMLUListElement>('[data-not]');
 		const fileInput = $<HTMLInputElement>('[data-file]');
 		const editor = $<HTMLElement>('[data-drop]');
+		// How many problems the log shows: odd text can have thousands.
+		const SHOWN = 200;
 		// The language follows the code until someone picks one.
 		let langPicked = false;
 		let marked: number | null = null;
@@ -580,9 +586,18 @@
 				if (h.gives.length) out.push(item(`Gives shaders: ${h.gives.join(', ')}`));
 				if (h.shaders.length) out.push(item(`Brings shaders: ${h.shaders.join(', ')}`));
 				if (h.web.length) out.push(item(`Brings web files: ${h.web.join(', ')}`));
-				if (h.notify) out.push(item('Suggests allowing notifications'));
-				const asks = [...(h.internet ? ['internet'] : []), ...h.uses].map((a) => (ACCESS_LABELS as Record<string, string>)[a] ?? a);
-				out.push(item(asks.length ? `Asks for: ${asks.join(', ')}` : 'Asks for no access'));
+				// The switches of its page in Kolahal, and what the app says of the internet (ScriptAccess).
+				const access = h.access.map((a: string) => (ACCESS_LABELS as Record<string, string>)[a] ?? a);
+				out.push(item(access.length ? `Access: ${access.join(', ')}` : 'Access: none'));
+				if (h.internet) {
+					const hosts = [
+						...(h.reach.includes('*') ? ['any website you give it'] : h.reach),
+						...(h.uses.includes('termux') ? ['any website through Termux'] : []),
+					];
+					out.push(item(hosts.length ? `Internet: ${hosts.join(', ')}` : 'Internet: no requests of its own'));
+				} else out.push(item('Internet: no'));
+				if (h.notify && h.notifies) out.push(item('Suggests allowing notifications'));
+				if (h.warning) out.push(item(h.warning, 'warn'));
 			}
 			if (h.requires) out.push(item(`Needs Kolahal ${h.requires} or newer`));
 			reads.replaceChildren(...out);
@@ -642,7 +657,8 @@
 			countOut.textContent = parts.length ? parts.join(', ') : 'No problems';
 			countOut.classList.toggle('bad', errors > 0);
 			countOut.classList.toggle('ok', errors === 0);
-			log.replaceChildren(...issues.map((x) => drawIssue(x, lang === 'agsl' ? name : null)));
+			log.replaceChildren(...issues.slice(0, SHOWN).map((x) => drawIssue(x, lang === 'agsl' ? name : null)));
+			if (issues.length > SHOWN) log.append(item(`And ${issues.length - SHOWN} more`));
 			drawReads(lang, name, result);
 			drawNot(lang);
 			drawGutter(new Set(issues.map((x) => x.line)));

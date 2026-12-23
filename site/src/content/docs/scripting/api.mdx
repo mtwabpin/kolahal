@@ -1332,7 +1332,8 @@ You switch these on and off for each plugin
 can do something else instead.
 
 - A plugin has `"internet"` only if its code uses `http`, `rss`, `url`, `image`, `launcher.run`,
-  `termux.run` or `web.open`.
+  `termux.run` or `web.open`. A word in a comment or a text doesn't count
+  ([what counts](/scripting/overview/#switching-access-off)).
 - `"header"` means you pinned the plugin, so its status line shows at the top of home. A plugin has
   it only if it calls `status`.
 - `"widget"` means you placed the plugin's [widget](#widgets) on the widgets page. A plugin has it
@@ -10772,7 +10773,7 @@ Runs a terminal command as if you typed it. This includes another plugin's comma
 - The same applies when the plugin has no internet access, to:
   - `search`, `yt`, `wiki`, `maps` and `play` with search words,
   - another `@command` plugin that goes online, shows a picture from the web or runs commands in Termux
-    (`http`, `rss`, `image`, `@uses termux`) when it gets words.
+    (`http`, `rss`, `image`, an `@connects` line with a site, `@uses termux`) when it gets words.
 
   These send the words to a site.
 - `tts` speaks a text aloud: `launcher.run('tts "Tea is ready"')`. In quotes, a text is always spoken, also one such as `stop`.

@@ -879,7 +879,15 @@ Kolahal reads what a plugin uses from its code:
 - **Post notifications**: when it calls `notify`.
 - Everything its `@uses` line names.
 
-A plugin gets only these. For example, a plugin that never mentions `http` can't go online.
+A plugin gets only these. For example, a plugin whose code never names `http` can't make a request.
+
+A name counts where it is code. It doesn't count in a comment, or as a word in a text, such as
+`print("phone off, launcher not running")`. A text that is only the name counts, as in `_G["http"]`. When the
+code runs text as code (`load` in Lua, `eval` or `Function` in JavaScript), every word in its texts counts.
+
+If the code builds a name from parts, Kolahal can't see it. The plugin then has no internet and no switch
+for it, and a line in the log says so. Write the name out, such as `http.get`. The
+[Plugin check](/tools/script-check/) shows what Kolahal reads from your code.
 
 When a switch is off, a call returns nothing if that is a valid result. Otherwise the plugin stops:
 

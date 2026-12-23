@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 11:23]
+// LAST_UPDATED: [2026-12-23 Wed 14:17]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -476,6 +476,34 @@ class ScriptMetaTest {
         assertTrue(ScriptMeta.postsNotifications("notify(\"Battery\", \"low\")"))
         assertFalse(ScriptMeta.postsNotifications("-- @notify\nlog(\"no notification\")"))
         assertFalse(ScriptMeta.postsNotifications("if s.notify then log(1) end"))
+    }
+
+    /** A comment and a string's words are no use of anything: a report of a plugin that asked for the internet for its comment. */
+    @Test
+    fun wordsInCommentsAndStringsAreNoUse() {
+        val prose = "http.get, rss, image, web, url, launcher.run, termux.run, status, notify, page.show, tty.screen, args"
+        for (code in listOf("-- $prose\nlog(\"$prose\")", "// $prose\nlog(`$prose`); /* $prose */")) {
+            assertFalse(ScriptMeta.usesInternet(code))
+            assertFalse(ScriptMeta.makesRequests(code))
+            assertFalse(ScriptMeta.goesOnline(code))
+            assertFalse(ScriptMeta.setsStatus(code))
+            assertFalse(ScriptMeta.postsNotifications(code))
+            assertFalse(ScriptMeta.opensScreen(code))
+            assertFalse(ScriptMeta.hasPage(code))
+            assertEquals(ScriptMeta.Connects(emptyList(), false), ScriptMeta.connects(code))
+            assertEquals("hn", ScriptMeta.usage(code, "hn"))
+            assertFalse(ScriptAccess.Grants(emptySet(), emptyMap(), ScriptAccess.base(code).toSet()).allows(ScriptAccess.INTERNET))
+        }
+    }
+
+    /** What an offline plugin may not start: a command that has the internet, however it names its requests. */
+    @Test
+    fun aPluginSendsOutThroughItsHostsOrTermux() {
+        assertTrue(ScriptMeta.sendsOut("-- @command\nhttp.get(args[1])"))
+        assertTrue(ScriptMeta.sendsOut("-- @connects a.com\nlocal h = _G['ht' .. 'tp']\nlog('a', { url = h.get('https://a.com').body })"))
+        assertTrue(ScriptMeta.sendsOut("-- @uses termux\ntermux.run('ls')"))
+        assertFalse(ScriptMeta.sendsOut("-- @command\nweb.open(args[1])"))
+        assertFalse(ScriptMeta.sendsOut("-- @connects a.com\nlog('nothing')"))
     }
 
     /** `script get` names the internet and each `@uses` before a shared script is switched on; events and pinning don't count. */

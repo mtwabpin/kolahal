@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 11:23]
+// LAST_UPDATED: [2026-12-23 Wed 14:17]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -53,6 +53,7 @@ object ScriptMeta {
      * and each access check read the details from here, not from the code again.
      */
     class Parsed(private val code: String) {
+        private val names by lazy { Names(code) }
         val title by lazy { title(code) }
         val icon by lazy { icon(code) }
         val description by lazy { description(code) }
@@ -69,14 +70,14 @@ object ScriptMeta {
         val gives by lazy { gives(code) }
         val shaders by lazy { shaders(code) }
         val web by lazy { web(code) }
-        val goesOnline by lazy { goesOnline(code) }
-        val usesInternet by lazy { usesInternet(code) }
+        val goesOnline get() = names.online
+        val usesInternet get() = names.internet
         val connects by lazy { connects(code) }
         val service by lazy { service(code) }
-        val setsStatus by lazy { setsStatus(code) }
-        val postsNotifications by lazy { postsNotifications(code) }
+        val setsStatus get() = names.status
+        val postsNotifications get() = names.notify
         val page by lazy { page(code) }
-        val hasPage by lazy { hasPage(code) }
+        val hasPage by lazy { page != null || names.showsPage }
         val shares by lazy { shares(code) }
 
         /** The command line's usage for a script called [name] ([usage]). */
@@ -203,8 +204,30 @@ object ScriptMeta {
         return if (named.isEmpty() || isScreen(code)) emptySet() else SHARES.filterTo(LinkedHashSet()) { it in named }
     }
 
-    /** [code] without its `@share` lines: their word `image` isn't a picture that the script fetches. */
-    private fun withoutShare(code: String) = if ("@share" in code) shareLine.replace(code, "") else code
+    /**
+     * [code] without its comments and the prose in its strings ([CodeText.names]). Where its language isn't known, its
+     * `@share` lines go first: their word `image` isn't a picture that the script fetches.
+     */
+    private fun bare(code: String) =
+        CodeText.names(if ("@share" in code && CodeText.langOf(code) == null) shareLine.replace(code, "") else code)
+
+    /** The names in the code of a script, all read from one scan of it ([bare]). */
+    private class Names(code: String) {
+        val internet: Boolean
+        val status: Boolean
+        val notify: Boolean
+        val online: Boolean
+        val showsPage: Boolean
+
+        init {
+            val bare = bare(code)
+            internet = internetRef.containsMatchIn(bare)
+            status = statusRef.containsMatchIn(bare)
+            notify = notifyRef.containsMatchIn(bare)
+            online = onlineRef.containsMatchIn(bare)
+            showsPage = pageShowRef.containsMatchIn(bare)
+        }
+    }
 
     /**
      * An `event` like the one that [name] brings (or that a daily [time] brings, `at`), with made-up
@@ -259,17 +282,17 @@ object ScriptMeta {
         else -> mapOf("name" to name)
     }
 
-    private val online = Regex("""\b(http|rss)\s*\.\s*\w""")
+    private val onlineRef = Regex("""\b(http|rss)\s*\.\s*\w""")
 
     /** Whether the code makes web requests or reads feeds (`http.`, `rss.`). A timed run of it waits for a network. */
-    fun goesOnline(code: String) = online.containsMatchIn(code)
+    fun goesOnline(code: String) = onlineRef.containsMatchIn(bare(code))
 
     private val screenCall = Regex("""\btty\s*\.\s*screen\b""")
 
     /** Whether the code opens a screen of its own (`tty.screen`): its run may go on as long as the screen does. */
-    fun opensScreen(code: String) = screenCall.containsMatchIn(code)
+    fun opensScreen(code: String) = screenCall.containsMatchIn(bare(code))
 
-    private val internetRef = Regex("""\b(http|rss|image|web)\b|(?<!\bevent\??\.)\burl\b|\b(launcher|termux)\s*(\.\s*run\b|\?\.|\[)|[=(,]\s*(launcher|termux)\b""")
+    private val internetRef = Regex("""\b(http|rss|image|web)\b|(?<!\bevent\??\.)\burl\b|\b(launcher|termux)\s*(\.\s*run\b|\?\.|\[)|[=(,]\s*(launcher|termux)\b|["'`\[](launcher|termux)["'`\]]""")
 
     // Not the name of a table's field: `status = "On time"` in Lua, `status: "On time"` after `{` or `,` in JavaScript.
     private val statusRef = Regex("""(?<![.:\w])(?:status\b(?!\s*(?::|=(?!=)))|(?<![{,]\s{0,60})status\s*:)""")
@@ -284,16 +307,21 @@ object ScriptMeta {
      *   its site),
      * - its header line, for `status`,
      * - posting notifications, for `notify`.
-     * Any mention of the name counts (a comment, `local status`, `const {open} = web`), so a script that
-     * calls one by name always has it. A field such as `res.status`, a table's own
+     * Any mention of the name in the code counts (`local status`, `const {open} = web`), so a script that
+     * calls one by name always has it. A comment doesn't count, nor prose in a string. A string that is the name
+     * does (`_G["http"]`, `{ "url": link }`), and so does all text where the code can run text (`load("return http")`):
+     * [CodeText.names]. A field such as `res.status`, a table's own
      * (`status = "On time"`, as a trip has), or the `@notify` line, doesn't count. Nor does `event.url`, the link
      * that you shared with it: reading it sends nothing.
      * `launcher` and `termux` are words in prose too: each counts as `launcher.run`, `launcher?.`,
      * `launcher[`, or after `=`, `(` or `,` (`const {run} = launcher`), and the same for `termux`.
+     *
+     * The answer is what a run may do, not only what is shown: a run of code that names none of these has no
+     * internet ([ScriptAccess.Grants.allows]), however it gets at the call, and says so ([HostApi.UNNAMED]).
      */
-    fun usesInternet(code: String) = internetRef.containsMatchIn(withoutShare(code))
+    fun usesInternet(code: String) = internetRef.containsMatchIn(bare(code))
 
-    fun setsStatus(code: String) = statusRef.containsMatchIn(code)
+    fun setsStatus(code: String) = statusRef.containsMatchIn(bare(code))
 
     private val requestRef = Regex("""\b(http|rss|image)\b""")
 
@@ -302,9 +330,16 @@ object ScriptMeta {
      * fetches for its line or widget. A link that a person taps isn't one. Any mention counts, as in
      * [usesInternet]. Only such a script needs `@connects` ([connects]).
      */
-    fun makesRequests(code: String) = requestRef.containsMatchIn(withoutShare(code))
+    fun makesRequests(code: String) = requestRef.containsMatchIn(bare(code))
 
-    fun postsNotifications(code: String) = notifyRef.containsMatchIn(code)
+    fun postsNotifications(code: String) = notifyRef.containsMatchIn(bare(code))
+
+    /**
+     * Whether a run of the script can send something out by itself: it uses the internet, and has a host for its
+     * requests ([connects]) or runs commands in Termux.
+     */
+    fun sendsOut(code: String): Boolean =
+        parse(code).run { usesInternet && (connects.hosts.isNotEmpty() || HostApi.TERMUX in uses) }
 
     /** `@connects *`: any address, for a script that fetches the addresses you give it. */
     const val ANY_HOST = "*"
@@ -552,7 +587,7 @@ object ScriptMeta {
     private val pageShowRef = Regex("""(?<![.:\w])page\.show\b""")
 
     /** Whether the script has a page: a `@page` line ([page]), or a call of `page.show`. */
-    fun hasPage(code: String): Boolean = page(code) != null || pageShowRef.containsMatchIn(code)
+    fun hasPage(code: String): Boolean = page(code) != null || pageShowRef.containsMatchIn(bare(code))
 
     private val givesLine = Regex("""^\s*(--|//)\s*@gives\b(.*)$""", RegexOption.MULTILINE)
 
@@ -662,7 +697,7 @@ object ScriptMeta {
      * - Null when unknown. Then nothing is suggested after the name, and it never runs without Enter.
      */
     fun usage(code: String, name: String): String? {
-        val m = usageLine.find(code) ?: return if (argRef.containsMatchIn(code)) null else name
+        val m = usageLine.find(code) ?: return if (argRef.containsMatchIn(bare(code))) null else name
         val rest = words(m.groupValues[2])
         val args =
             if (rest == name || rest.startsWith("$name ")) rest.removePrefix(name).trim() else rest

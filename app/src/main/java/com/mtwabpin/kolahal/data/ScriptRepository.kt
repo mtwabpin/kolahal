@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 11:23]
+// LAST_UPDATED: [2026-12-23 Wed 14:17]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -289,17 +289,13 @@ class ScriptRepository private constructor(private val context: Context) {
     }
 
     /**
-     * The internet item, if [code] uses it, [s]'s current code doesn't, and it isn't decided yet.
+     * The internet item, if [code] starts to use it ([ScriptAccess.startsInternet]).
      * Code you didn't write that starts making requests starts with internet off, like a new `@uses`.
      * So an update to a script that was allowed your clipboard or notifications can't send them out
      * without asking.
      */
     private fun newInternet(s: Script, code: String): List<String> =
-        listOf(ScriptAccess.INTERNET).filter {
-            it in ScriptAccess.items(code) && it !in ScriptAccess.items(
-                s.code
-            ) && it !in s.access
-        }
+        listOf(ScriptAccess.INTERNET).filter { ScriptAccess.startsInternet(s.code, code, s.access) }
 
     /** Forgets the values of `@secret` lines that the code no longer has, instead of keeping them unseen. */
     private fun forgetRemovedSecrets(script: String, code: String) {

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 10:58]
+// LAST_UPDATED: [2026-12-23 Wed 14:17]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -268,13 +268,13 @@ class ScriptCheckTest {
     @Test
     fun codeOnlyKeepsEveryOffset() {
         val code = "local a = \"x.y\" -- c\nlocal b = [[\nz.w]]\n"
-        val out = ScriptCheck.codeOnly(code, ScriptLang.LUA)
+        val out = CodeText.codeOnly(code, ScriptLang.LUA)
         assertEquals(code.length, out.length)
         assertEquals(code.indices.filter { code[it] == '\n' }, out.indices.filter { out[it] == '\n' })
         fun spaces(n: Int) = " ".repeat(n)
         assertEquals("local a =${spaces(11)}\nlocal b =${spaces(3)}\n${spaces(5)}\n", out)
         // A string that no quote closes ends with its line, as Lua and JavaScript read it.
-        assertEquals("local a =${spaces(5)}\nnotes.lst()", ScriptCheck.codeOnly("local a = 'x.y\nnotes.lst()", ScriptLang.LUA))
-        assertEquals("const a =${spaces(5)}\nnotes.lst()", ScriptCheck.codeOnly("const a = \"x.y\nnotes.lst()", ScriptLang.JS))
+        assertEquals("local a =${spaces(5)}\nnotes.lst()", CodeText.codeOnly("local a = 'x.y\nnotes.lst()", ScriptLang.LUA))
+        assertEquals("const a =${spaces(5)}\nnotes.lst()", CodeText.codeOnly("const a = \"x.y\nnotes.lst()", ScriptLang.JS))
     }
 }

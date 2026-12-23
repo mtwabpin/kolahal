@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 02:31]
+// LAST_UPDATED: [2026-12-23 Wed 14:17]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -232,6 +232,9 @@ object ScriptAccess {
             else -> values[item] != false
         }
 
+        /** Whether the code names what it uses the internet for ([ScriptMeta.usesInternet]). Without it there is no switch to turn on. */
+        val namesInternet: Boolean get() = INTERNET in base
+
         /** Items that are declared but not yet allowed or switched off. Switching the script on asks for these. */
         val undecided: List<String> get() = declared.filter { it !in values }
     }
@@ -336,6 +339,14 @@ object ScriptAccess {
     /** The same as hint lines, under a log line about the script. Empty when [items] is empty. */
     fun warningHint(items: List<String>): String =
         if (items.isEmpty()) "" else "\nIt ${canRead(items)}\n$TRUST"
+
+    /**
+     * Whether an update from [old] to [new] starts to use the internet, with the access [values], so that it asks
+     * first. Not when it is switched off already. Switched on doesn't count: until 1.15.0 a comment that said
+     * `http` was enough for the switch, so it may have been on for code that never went online.
+     */
+    fun startsInternet(old: String, new: String, values: Map<String, Boolean>): Boolean =
+        ScriptMeta.parse(new).usesInternet && !ScriptMeta.parse(old).usesInternet && values[INTERNET] != false
 
     /** Whether [item] is never allowed by itself, only together with a folder that you pick ([PluginFolders]). */
     fun needsFolder(item: String): Boolean = item == PluginFolders.USES

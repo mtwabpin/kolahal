@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 11:23]
+// LAST_UPDATED: [2026-12-23 Wed 14:17]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -32,7 +32,7 @@ class ApiExamplesTest {
             assertTrue(
                 "${d.name} isn't in its example in $lang",
                 Regex("""(?<![.\w])${Regex.escape(d.name)}\b""")
-                    .containsMatchIn(ScriptCheck.codeOnly(code!!, lang)),
+                    .containsMatchIn(CodeText.codeOnly(code!!, lang)),
             )
         }
     }

@@ -1418,7 +1418,7 @@ from "fixing" deliberate choices, and from copying shortcuts where they don't fi
    framework, but you can't easily swap a fake repository into a test. Kolahal's answer is to
    pull logic into pure functions and objects that need no Android at all (=buildRows=,
    =lineModel=, =InstantRun=, =Pipes=, =Units=, =Calc=, =TimeSpec=, =Repeat=, =Fuzzy=,
-   =ScriptCheck=, =Tips=, =WidgetModel=, =WidgetParser=, =SelectorMath=, =ScreenSaver=, the grid's
+   =CodeText=, =ScriptCheck=, =Tips=, =WidgetModel=, =WidgetParser=, =SelectorMath=, =ScreenSaver=, the grid's
    layout and its screens) and test those on the JVM; to give the ViewModel's helpers a =Host= a
    test can fake; and to test the rest on a device with real singletons.
 

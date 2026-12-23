@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 11:23]
+// LAST_UPDATED: [2026-12-23 Wed 14:17]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -12,6 +12,7 @@ import com.mtwabpin.kolahal.widgets.WidgetSize
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
@@ -23,6 +24,8 @@ import java.io.File
  * - site/src/lib/rules.mjs, kolahal-scripts' rules, copied by site/scripts/copy-rules.mjs. Its lists must be the
  *   app's. When they aren't, change tools/rules.mjs in kolahal-scripts (on the branch of this version), then
  *   copy it again.
+ * - site/scripts/plugin-cases.json, plugins and what each is read to use. The app reads them here, and rules.mjs in
+ *   site/scripts/check-rules.mjs, so that the page says what a run may do.
  */
 class SiteScriptCheckTest {
     /** A file of the site, from where the tests run: `app/` under Gradle, the repository's root in some IDEs. */
@@ -96,6 +99,46 @@ class SiteScriptCheckTest {
         ).associate { it.groupValues[1] to it.groupValues[2] }
         assertEquals("NEEDS", ScriptCheck.NEEDS.mapValues { it.value.pattern }, needs)
         assertEquals("NEEDS order", ScriptCheck.NEEDS.keys.toList(), needs.keys.toList())
+    }
+
+    @Test
+    fun theRulesHaveTheAccessesWords() {
+        fun words(name: String) = Regex("""(\w+): '([^']*)'""").findAll(block(name)).map { it.groupValues[1] to it.groupValues[2] }.toList()
+        val labels = (listOf(ScriptAccess.INTERNET, ScriptAccess.HEADER) + ScriptMeta.USES).associateWith(ScriptAccess::label)
+        assertEquals("ACCESS_LABELS", labels, words("ACCESS_LABELS").toMap() - "notify")
+        assertEquals("PRIVATE", ScriptAccess.PRIVATE.map { (item, reads) -> item to reads.what }, words("PRIVATE"))
+    }
+
+    /** What each of the cases uses, what it asks for and what the editor and the access dialogs say of it. */
+    @Test
+    fun thePluginCasesAreReadAsTheSiteReadsThem() {
+        val cases = JSONArray(site("scripts/plugin-cases.json").readText())
+        fun JSONObject.words(name: String) = optJSONArray(name)?.let { a -> List(a.length()) { a.getString(it) } }.orEmpty()
+        assertTrue(cases.length() > 100)
+        for (k in 0 until cases.length()) {
+            val case = cases.getJSONObject(k)
+            val code = case.getString("code")
+            val about = "${case.getString("about")} (${case.getString("lang")})\n$code\n"
+            val reads = case.words("reads")
+            val uses = case.words("uses")
+            assertEquals(about, reads, listOfNotNull(
+                "internet".takeIf { ScriptMeta.usesInternet(code) },
+                "requests".takeIf { ScriptMeta.makesRequests(code) },
+                "status".takeIf { ScriptMeta.setsStatus(code) },
+                "notify".takeIf { ScriptMeta.postsNotifications(code) },
+            ))
+            // One read of the code for all of them, which is what a run is held to.
+            val parsed = ScriptMeta.Parsed(code)
+            assertEquals(about, listOf("internet", "status", "notify").map { it in reads },
+                listOf(parsed.usesInternet, parsed.setsStatus, parsed.postsNotifications))
+            assertEquals(about, listOf("internet" to "internet", "status" to "header").filter { it.first in reads }.map { it.second } + uses,
+                ScriptAccess.switchable(code))
+            val lang = ScriptLang.entries.first { it.ext == case.getString("lang") }
+            val said = ScriptCheck.check(code, lang).map { it.text }
+            assertEquals(about, case.words("needs"), ScriptMeta.USES.filter { use -> said.any { it.endsWith("@uses $use` line") } })
+            assertEquals(about, case.optString("warning").ifEmpty { null },
+                ScriptAccess.warning(ScriptAccess.privateWithInternet(ScriptAccess.asksFor(code))))
+        }
     }
 
     /**
