@@ -89,8 +89,9 @@ When you import a file:
 - It also lists every eager alias that ends in `RET`, whatever it runs: typing its name runs it at
   once. An eager alias in the list is marked `(eager)`.
 - Shaders in the file replace yours of the same name. If one of them is in use, the result lists it.
-- When the file uses shaders that aren't installed, as one from Kolahal 1.15.0 or older can, one line names them. Tap it to get
-  them.
+- A file from Kolahal 1.15.0 or older brings the shaders of that version that it uses, without a download. The others are in
+  **Get shaders**.
+- When the file uses shaders that it doesn't bring, one line names them. Tap it to get them.
 - It also lists each shortcut that the file brought for the
   [Shortcuts widget](/guides/widgets/#shortcuts), for example `shortcut Torch = torch`. A button
   of that widget runs its command at one tap.

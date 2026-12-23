@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:40]
+// LAST_UPDATED: [2026-12-23 Wed 21:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -17,6 +17,8 @@ import java.util.zip.ZipInputStream
  * - A shader the user has a file of stays the user's, unless it is the one of 1.15, saved as it was: that is an installed one
  *   too. One they removed doesn't come back ([removed]).
  * - What is done is kept in [dir] beside the shaders, so Android's backup of the app brings it back with them.
+ *
+ * A backup from 1.15 or older gets the ones it uses from here too, on any phone ([original], `ShaderStore.installFromBox`).
  *
  * A later version drops this class and the box: whoever updates from 1.15 straight to that one gets them from Get shaders.
  *

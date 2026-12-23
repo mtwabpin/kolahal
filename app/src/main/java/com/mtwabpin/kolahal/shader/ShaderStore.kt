@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:43]
+// LAST_UPDATED: [2026-12-23 Wed 21:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -182,6 +182,20 @@ class ShaderStore(
     /** What was still [wanted] on the phone that a backup is from, by its raw [data]. */
     fun wantedIn(data: Map<*, *>): List<String> =
         FullBackup.texts(data, Stores.SHADER_CATALOG)[WANTED].orEmpty().split(' ').filter { ShaderCatalog.valid(it) && !Shaders.exists(it) }
+
+    /**
+     * Installs the shaders [names] of 1.15 from the box, with no download: what a backup from then uses. One that can't be
+     * written, as on a full phone, is [wanted] and comes later. Not on the main thread.
+     */
+    fun installFromBox(names: Collection<String>) {
+        val left = names.filterNot { name ->
+            val code = Shaders.original(context, name)
+            code != null && runCatching { put(name, code, SharedShaders.Origin.shared(code)) }.isSuccess
+        }
+        if (left.isEmpty()) return
+        want(wanted() + left)
+        ShaderUpdates.again()
+    }
 
     /** The shaders of kolahal-scripts that a restored backup named without their code: [ShaderUpdates] installs them. */
     fun wanted(): List<String> = prefs.getString(WANTED, null).orEmpty().split(' ').filter { ShaderCatalog.valid(it) && !Shaders.exists(it) }

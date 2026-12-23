@@ -21,6 +21,7 @@ import com.mtwabpin.kolahal.script.ScriptCatalog
 import com.mtwabpin.kolahal.script.ScriptImport
 import com.mtwabpin.kolahal.script.ScriptScheduler
 import com.mtwabpin.kolahal.script.ScriptSources
+import com.mtwabpin.kolahal.shader.ShaderBox
 import com.mtwabpin.kolahal.shader.ShaderCatalog
 import com.mtwabpin.kolahal.shader.ShaderImages
 import com.mtwabpin.kolahal.shader.ShaderParams
@@ -500,6 +501,11 @@ class Backup(private val context: Context) {
                 listOfNotNull(config[Keys.SCREEN_SHADER].takeIf { it in withCode && store.installedFrom(it) != ScriptCatalog.SOURCE }
                     ?.let { "${Keys.SCREEN_SHADER.key} = $it" }) +
                 sensitiveAliases + shortcuts + newSources
+        // A backup of 1.15.0 or older names no shader that came with Kolahal then. Those it uses are installed at once, offline too.
+        if (data != null) Quietly.run(context, "Installing the shaders of the backup") {
+            val used = ShaderUses.missing(context) + ShaderUses.named(context, ShaderBox.NAMES)
+            store.installFromBox(unnamed(root, used).filterNot(Shaders::exists))
+        }
         // What came is drawn without a shader that isn't here, and this says which: a tap gets them.
         Quietly.run(context, "Looking for shaders in use") {
             (ShaderUses.missing(context) - store.wanted().toSet()).takeIf { it.isNotEmpty() }?.let {
@@ -552,6 +558,13 @@ class Backup(private val context: Context) {
 
         /** The key of the names of the shaders that are fetched again. A backup of 1.15.0 or older doesn't have it. */
         internal const val SHARED_SHADERS = "sharedShaders"
+
+        /**
+         * Those of the [used] shaders that the backup [root] relied on without saying so: what came with Kolahal 1.15, in a file
+         * of that or an older version. A later one names every shader that was installed ([shaderSections]).
+         */
+        internal fun unnamed(root: Map<*, *>, used: Collection<String>): List<String> =
+            if (root[SHARED_SHADERS] != null) emptyList() else used.filter { it in ShaderBox.NAMES }.distinct()
 
         /**
          * The two sections of the backup for [shaders], each name with its code, or with null for one that is fetched from

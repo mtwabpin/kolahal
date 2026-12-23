@@ -896,7 +896,8 @@ The facts are in =shader/=, part of the Model and plain Kotlin where it can be:
   Each becomes a file, recorded as installed from kolahal-scripts, on a background thread after an update. Until all are
   written, =Shaders= answers from the zip too, in every process, so nothing in use is gone for a moment. Two mark files beside the
   shaders say that it is done and which were removed meanwhile. A file of the user's with the text of 1.15 is recorded as
-  installed, too; behind a card's scene an edited one is still the box's (=ShaderStore.cardCode=). It can go once updates from 1.15 no longer matter.
+  installed, too; behind a card's scene an edited one is still the box's (=ShaderStore.cardCode=). A backup
+  from then gets the ones it uses from the box, on any phone (=ShaderStore.installFromBox=). It can go once updates from 1.15 no longer matter.
 - =ShaderMeta=: what a file says about itself in comments (=// @name=, =// @animated=, =// @param=,
   =// @once=, ...), read without compiling it. =ShaderParam= and =ShaderParams= are the parameters
   and what you set them to; =ShaderValues= are the values a parameter can follow: Kolahal's own

@@ -33,6 +33,14 @@ class BackupReviewTest {
         assertEquals(mapOf("shaders" to emptyList<Any>(), "sharedShaders" to emptyList<Any>()), Backup.shaderSections(emptyMap()))
     }
 
+    /** 1.15.0 had 62 shaders in the app and never said which it used. A later backup names what was installed, so it is left at that. */
+    @Test
+    fun anOldBackupGetsTheShadersItUses() {
+        val used = listOf("koi", "my-sky", "pond", "koi")
+        assertEquals(listOf("koi", "pond"), Backup.unnamed(mapOf("kolahal" to 3, "shaders" to emptyList<Any>()), used))
+        assertEquals(emptyList<String>(), Backup.unnamed(Backup.shaderSections(emptyMap()), used))
+    }
+
     /** A restore never empties the records of where the shaders here came from: it reads the file's and takes them one by one. */
     @Test
     fun whereShadersCameFromIsntReplaced() {
