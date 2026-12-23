@@ -168,22 +168,11 @@ internal fun ShaderParamRows(
         inSeries = i in inRun && follow[i] == params[i].follow,
     )
     Column(modifier, verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
-        // The heading, with Reset at its end once something differs from what the shader comes with: at the top,
-        // where it is seen without going past every parameter. The line keeps its height, so the rows stay put.
-        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-            SectionTitle("Parameters")
-            Spacer(Modifier.weight(1f))
-            AnimatedVisibility(
-                params.any { ShaderParams.of(set, it) != it.default || ShaderParams.follow(follows[shader].orEmpty(), it) != it.follow },
-                enter = fadeIn(),
-                exit = fadeOut(),
-            ) {
-                TextButton(
-                    onClick = { actions.resetParams(shader) },
-                    shapes = ButtonDefaults.shapes(),
-                ) { Text("Reset") }
-            }
-        }
+        ResetHeading(
+            "Parameters",
+            changed = params.any { ShaderParams.of(set, it) != it.default || ShaderParams.follow(follows[shader].orEmpty(), it) != it.follow },
+            onReset = { actions.resetParams(shader) },
+        )
         var k = 0
         rows.forEach { (i, run) ->
             if (run == null) key(i, false) { Param(i, k++, total) }
@@ -212,6 +201,21 @@ internal fun ShaderParamRows(
                 }
                 if (open) k += run.indices.count()
             }
+        }
+    }
+}
+
+/**
+ * A heading with Reset at its end once something differs from what the shader comes with ([changed]): at the top, where it is
+ * seen without going past every row. The line keeps its height, so the rows stay put.
+ */
+@Composable
+internal fun ResetHeading(title: String, changed: Boolean, onReset: () -> Unit, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+        SectionTitle(title)
+        Spacer(Modifier.weight(1f))
+        AnimatedVisibility(changed, enter = fadeIn(), exit = fadeOut()) {
+            TextButton(onClick = onReset, shapes = ButtonDefaults.shapes()) { Text("Reset") }
         }
     }
 }

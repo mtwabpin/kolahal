@@ -99,6 +99,7 @@ import com.mtwabpin.kolahal.ui.GuiListPage
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.PageBack
 import com.mtwabpin.kolahal.ui.saysValue
+import com.mtwabpin.kolahal.ui.shaders.ResetHeading
 import com.mtwabpin.kolahal.ui.shaders.ShaderParamRows
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.theme.Palettes
@@ -441,7 +442,10 @@ private fun PictureComposer(name: String, config: Config, onBack: () -> Unit, on
             }
         }
         if (PictureMath.hasSeed(m)) {
-            item(key = "h:seed") { GroupHeader("Arrangement") }
+            // The same place and height as the page's other headings, which have no button.
+            item(key = "h:seed") {
+                ResetHeading("Arrangement", changed = seed != 0, onReset = { seed = 0 }, Modifier.padding(start = 16.dp, top = 8.dp).testTag("picture-seed-heading"))
+            }
             item(key = "seed") {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(
