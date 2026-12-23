@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:43]
+// LAST_UPDATED: [2026-12-23 Wed 23:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -261,7 +261,8 @@ fun SettingsScreen(vm: TerminalViewModel) {
     PageBack(own = inner) {
         when {
             commandsNow && commandQuery.isNotEmpty() -> commandQuery = ""
-            !now.main -> closePage()
+            // As closePage does, it asks which page is open now: Back can come before a category just opened is composed.
+            !SettingsPage(category.value).main -> closePage()
             else -> vm.closeScreen()
         }
     }
