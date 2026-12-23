@@ -226,7 +226,7 @@ class ScriptRunService : Service() {
          * - the script goes online and there's no network. The queue then waits for one.
          */
         fun start(context: Context, script: Script, event: String, args: List<String> = emptyList()): Boolean {
-            if (ScriptMeta.goesOnline(script.code) && !online(context)) return false
+            if (ScriptMeta.parse(script.code).goesOnline && !online(context)) return false
             val intent = Intent(context, ScriptRunService::class.java)
                 .putExtra(EXTRA_ID, script.id)
                 .putExtra(EXTRA_NAME, script.name)

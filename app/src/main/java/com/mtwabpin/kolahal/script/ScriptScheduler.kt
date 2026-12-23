@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:43]
+// LAST_UPDATED: [2026-12-23 Wed 18:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -56,7 +56,7 @@ object ScriptScheduler {
         val minutes = script.intervalMin.coerceAtLeast(MIN_INTERVAL_MIN).toLong()
         val request = PeriodicWorkRequestBuilder<ScriptWorker>(minutes, TimeUnit.MINUTES)
             // Only a script that goes online waits for a network. A battery log runs offline too.
-            .apply { if (ScriptMeta.goesOnline(script.code)) setConstraints(online()) }
+            .apply { if (ScriptMeta.parse(script.code).goesOnline) setConstraints(online()) }
             .setInputData(remoteData(context) {
                 putLong(ScriptWorker.KEY_SCRIPT_ID, script.id)
                 putBoolean(ScriptWorker.KEY_SCHEDULED, true)
@@ -119,7 +119,7 @@ object ScriptScheduler {
     fun runScheduled(context: Context, script: Script, event: String, args: List<String> = emptyList(), queue: String? = null) {
         val request = OneTimeWorkRequestBuilder<ScriptWorker>()
             .apply {
-                if (ScriptMeta.goesOnline(script.code)) setConstraints(online())
+                if (ScriptMeta.parse(script.code).goesOnline) setConstraints(online())
             }
             .setInputData(remoteData(context) {
                 putLong(ScriptWorker.KEY_SCRIPT_ID, script.id)
@@ -400,7 +400,7 @@ object ScriptScheduler {
         val wm = WorkManager.getInstance(context)
         val queue = refreshQueue(script.id)
         val request = OneTimeWorkRequestBuilder<ScriptWorker>()
-            .apply { if (ScriptMeta.goesOnline(script.code)) setConstraints(online()) }
+            .apply { if (ScriptMeta.parse(script.code).goesOnline) setConstraints(online()) }
             .setInputData(remoteData(context) {
                 putLong(ScriptWorker.KEY_SCRIPT_ID, script.id)
                 putBoolean(ScriptWorker.KEY_SCHEDULED, true)

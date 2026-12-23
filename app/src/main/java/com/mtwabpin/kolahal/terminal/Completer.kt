@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:44]
+// LAST_UPDATED: [2026-12-23 Wed 18:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -765,9 +765,7 @@ class Completer(private val context: Context, private val data: Data) {
     private class Pins(val list: List<Script>) {
         val pinnable by lazy {
             list.filter {
-                it.enabled && !it.grants.allows(ScriptAccess.HEADER) && ScriptMeta.setsStatus(
-                    it.code
-                )
+                it.enabled && !it.grants.allows(ScriptAccess.HEADER) && ScriptMeta.parse(it.code).setsStatus
             }.map { it.name }
         }
         val pinned by lazy { list.filter { it.grants.allows(ScriptAccess.HEADER) }.map { it.name } }
