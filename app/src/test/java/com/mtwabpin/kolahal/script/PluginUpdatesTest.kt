@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 11:23]
+// LAST_UPDATED: [2026-12-23 Wed 21:13]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -127,7 +127,7 @@ class PluginUpdatesTest {
         assertEquals(emptyList<String>(), due(listOf(mood), origins(installedFrom(mood)), emptyList()))
     }
 
-    /** Your own plugins and library copies have no record from Get more plugins. */
+    /** Your own plugins have no record from Get plugins. */
     @Test
     fun aPluginNotInstalledFromTheListStays() {
         assertEquals(emptyList<String>(), due(listOf(script("mood")), origins(), listOf(entry("mood"))))
@@ -149,6 +149,16 @@ class PluginUpdatesTest {
             listOf("mood", "chess"),
             due(listOf(mood, mine, chess), origins(installedFrom(mood), installedFrom(chess)), list)
         )
+    }
+
+    /** Each taker gets the one list read, also after one that asks for another try; the check counts only when none does. */
+    @Test
+    fun everythingUpdatesFromTheOneRead() {
+        val asked = ArrayList<String>()
+        fun updater(name: String, ok: Boolean) = { asked += name; ok }
+        assertFalse(PluginUpdates.allDone(listOf(updater("plugins", false), updater("shaders", true))))
+        assertEquals(listOf("plugins", "shaders"), asked)
+        assertTrue(PluginUpdates.allDone(listOf(updater("plugins", true), updater("shaders", true))))
     }
 
     @Test

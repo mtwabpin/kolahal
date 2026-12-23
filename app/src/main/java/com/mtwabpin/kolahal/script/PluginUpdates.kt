@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 11:23]
+// LAST_UPDATED: [2026-12-23 Wed 21:13]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -16,14 +16,15 @@ import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Shared plugins update by themselves, as the library's do with Kolahal ([ScriptLibrary.updateUnedited]):
+ * Shared plugins update by themselves:
  * - Only copies installed from kolahal-scripts ([ScriptCatalog.SOURCE]) that nobody edited, to the
  *   list's newer version, unless that one needs a newer Kolahal ([toUpdate]). A source the user added
  *   is never read for it.
  * - At most once a day, when home shows ([homeShown]): at a start, and each time it comes back to the
  *   front. No job runs in the background. A check that fails (offline, a list that can't be read)
  *   says nothing and doesn't count: the next time home shows tries again, after [RETRY_MS].
- * - Each update is [ScriptCatalog.install], as Update in Get more plugins does, with the same checks:
+ * - The list is read once for everything that updates from it ([updaters]): the plugins here.
+ * - Each update is [ScriptCatalog.install], as Update in Get plugins does, with the same checks:
  *   the file against the list's SHA-256, its `@uses` against the list's. What the new version newly
  *   declares starts off, with a line to allow it, and a changed About this service switches it off to
  *   ask again ([ScriptRepository.saveCode]).
@@ -155,16 +156,36 @@ object PluginUpdates {
         runCatching { Class.forName("androidx.test.platform.app.InstrumentationRegistry") }.isSuccess
 
     /**
-     * Reads kolahal-scripts' list now, and updates each plugin [toUpdate] names. True when the list was
-     * read and no download failed; false to try again later. An update [ScriptCatalog.install] refuses
-     * (the file no longer matches the list's `@uses`) is skipped until the next day's check.
+     * Updates something from [listing], kolahal-scripts' list as just read, with [catalog] to download from it, and says so in
+     * the log. True when no download failed; false to try the whole check again later.
      */
+    internal fun interface Updater {
+        fun update(context: Context, catalog: ScriptCatalog, listing: ScriptCatalog.Listing): Boolean
+    }
+
+    /** What updates from the one read of the list, in order. */
+    private val updaters: List<Updater> = listOf(Updater(::updatePlugins))
+
+    /** Reads kolahal-scripts' list now, for each of the [updaters]. True when it was read and none asks to try again later. */
     private fun check(context: Context): Boolean {
+        // The plugins from the library that came with Kolahal until 1.15 update too, once they are recorded.
+        if (!LibraryTakeover.once(context)) return false
         val catalog = ScriptCatalog(context)
         val source = catalog.sources().firstOrNull { it.builtIn } ?: return true
         // Today's list, not the copy kept for an hour.
         val listing = catalog.listing(source, refresh = true)
         if (listing.error != null) return false
+        return allDone(updaters.map { u -> { u.update(context, catalog, listing) } })
+    }
+
+    /** Runs each of [updates], also after one that failed. True when none asks to try again later. */
+    internal fun allDone(updates: List<() -> Boolean>): Boolean = updates.map { it() }.all { it }
+
+    /**
+     * Updates each plugin [toUpdate] names. An update [ScriptCatalog.install] refuses (the file no longer matches the list's
+     * `@uses`) is skipped until the next day's check.
+     */
+    private fun updatePlugins(context: Context, catalog: ScriptCatalog, listing: ScriptCatalog.Listing): Boolean {
         val due = toUpdate(
             ScriptRepository.get(context).all(),
             catalog::origin,
