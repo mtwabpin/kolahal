@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 16:54]
+// LAST_UPDATED: [2026-12-23 Wed 16:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -742,7 +742,7 @@ object Keys {
     val SHADER_STILL = ConfigKey.Bool(
         "screen.shader-still",
         false,
-        "Shows moving shaders as still pictures, so they use less battery.\nA picture is drawn again only when something it shows changes, such as the theme or the time, or when a plugin asks. It doesn't react to touch"
+        "Shaders don't animate, so they use less battery.\nA shader is drawn again only when something it shows changes, such as the theme or the time, or when a plugin asks. It doesn't react to touch"
     )
     /** A one-off shader that a notification's word plays is drawn over the app in front (shader/ShaderOverApps.kt). Only in a build that has it ([ALL]). The Shaders tab sets it. */
     val SHADER_OVER_APPS = ConfigKey.Bool(

@@ -27,7 +27,7 @@ between **Name** and **Kolahal's order**. **Show all** clears the search and the
 Turn it off and no shader changes with a touch, on home, the screens or the
 [live wallpaper](#as-a-live-wallpaper). `config set screen.shader-touch off` does the same.
 
-**Battery optimization mode**, under it, is off at first. It shows moving shaders as still pictures: see
+**Battery optimization mode**, under it, is off at first. With it on, shaders don't animate: see
 [Battery optimization mode](#battery-optimization-mode).
 
 Each row shows what the shader looks like and what it is: in use, yours or from a
