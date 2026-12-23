@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 14:55]
+// LAST_UPDATED: [2026-12-23 Wed 23:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -41,7 +41,7 @@ import com.mtwabpin.kolahal.widgets.cardBadge
 import kotlin.math.abs
 
 /** The corners of a picture inside its card. The card's own corners are rounder. */
-private val PICTURE_SHAPE = RoundedCornerShape(12.dp)
+internal val PICTURE_SHAPE = RoundedCornerShape(12.dp)
 
 /**
  * On a plugin's page (PluginPageScreen), the heights of the cards of pictures that show whole

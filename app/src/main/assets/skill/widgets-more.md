@@ -45,7 +45,7 @@ A card draws for the space it gets: **small** (1x1), **wide** (one row: 2x1, 4x1
 - `countdown`: the `from` bar is left out on small, takes the label's place on wide, and is at the bottom with dates at its ends on large.
 - `buttons`: 2 fit at 2x1, 4 at 2x2 and 4x1, 8 at 4x2, and a taller card has more rows; a button is never under 48 dp, so later ones drop: put the most used first. A button's or switch's `value` is left out in icon-only and low cells.
 - `clock`: small, or one zone: one large time. Wide: zones side by side. Large: a row a zone.
-- `image`: `caption` on large only. Cropped (`fit = "crop"`, the default), the picture covers a wide or large card.
+- `image`: `caption` on large only. Cropped (`fit = "crop"`, the default), the picture covers a wide or large card. With `fit = "fit"` it is whole in every look.
 - `agenda`: as many events as fit, then "+3 more".
 - `tiles`: as many as fit, the first ones first. `columns`: from the one before `now`; `level` and `detail` on large only.
 - `table`: as many rows as fit, always with the marked one; columns that don't fit are left out, the last first.

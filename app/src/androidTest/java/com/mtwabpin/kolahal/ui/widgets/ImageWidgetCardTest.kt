@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:56]
+// LAST_UPDATED: [2026-12-23 Wed 23:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -26,6 +26,7 @@ import com.mtwabpin.kolahal.ui.theme.KolahalTheme
 import com.mtwabpin.kolahal.downloadedPicture
 import com.mtwabpin.kolahal.waitFor
 import com.mtwabpin.kolahal.widgets.WidgetBase
+import com.mtwabpin.kolahal.widgets.WidgetLook
 import com.mtwabpin.kolahal.widgets.WidgetSpec
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -87,12 +88,13 @@ class ImageWidgetCardTest {
         height: Dp = 200.dp,
         footer: WidgetWords.Footer? = null,
         onPage: Boolean = false,
+        look: WidgetLook = WidgetLook.PLAIN,
     ) {
         inView = shown
         compose.setContent {
             KolahalTheme {
                 GuiTheme {
-                    CompositionLocalProvider(LocalWidgetsShown provides inView, LocalOnPage provides onPage) {
+                    CompositionLocalProvider(LocalWidgetsShown provides inView, LocalOnPage provides onPage, LocalWidgetLook provides look) {
                         Box(Modifier.width(width)) {
                             WidgetCard(
                                 title = spec.base.title ?: "image",
@@ -198,6 +200,16 @@ class ImageWidgetCardTest {
         show(picture.copy(base = WidgetBase(), caption = null), shown = true, onPage = true)
         compose.waitFor("the picture isn't drawn; the card draws ${texts()}") { hasPicture() }
         assertEquals(0, chips())
+    }
+
+    /** In the Shape look a picture that fits is whole over its shape: as wide for its height as the file, not cut to a square. */
+    @Test
+    fun aFittedPictureIsWholeInShape() {
+        downloaded(800, 400)
+        show(picture.copy(fit = "fit"), shown = true, width = 200.dp, look = WidgetLook.SHAPE)
+        compose.waitFor("the picture isn't drawn; the card draws ${texts()}") { hasPicture() }
+        val drawn = compose.onNodeWithTag("widget-picture", useUnmergedTree = true).fetchSemanticsNode().size
+        assertEquals("$drawn", 2f, drawn.width.toFloat() / drawn.height, 0.05f)
     }
 
     /** A picture that fits keeps the card's frame: room around the picture. */

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:56]
+// LAST_UPDATED: [2026-12-23 Wed 23:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -38,6 +39,9 @@ import com.mtwabpin.kolahal.widgets.WidgetSizes
 import com.mtwabpin.kolahal.widgets.WidgetSpec
 import com.mtwabpin.kolahal.widgets.cardBadge
 
+/** The room a whole picture keeps inside its shape's square, as a share of its side: the shape shows around it. */
+private const val WHOLE_INSET = 0.05f
+
 /** From this many times as wide as it is tall, a large card has its picture at the start and the words beside it. */
 private const val BESIDE_FROM = 1.6f
 
@@ -51,7 +55,8 @@ private const val BESIDE_FROM = 1.6f
  * - The card's badge ([cardBadge]) is at the end of the first line beside the picture, the
  *   caption's or else the title's ([BadgedLine]): never on the picture. A card that is the shape, a
  *   small one, and a large one with the words under the picture have none.
- * - A shape is always covered: the picture loses its edges, also with `fit = "fit"`.
+ * - The picture covers its shape and loses its edges. With `fit = "fit"` (a comic, a chart) it is whole, over the shape,
+ *   but in a small card.
  * - Until the picture is there, and when it fails, the shape is in the card's color with the
  *   card's icon in it, or the words the card says in its place ([WidgetWords.pictureNote]).
  * Home fetches the picture as for the other looks ([ImageBody]). The card's description says its
@@ -143,7 +148,7 @@ internal fun ShapedImage(spec: WidgetSpec.Image, box: WidgetSizes.Box) {
 
 /**
  * [spec]'s picture cut to the card's shape ([cardShape]: its own at its size, or the one chosen), [side] across,
- * covering it. Without the picture, the shape in the card's color, with the card's icon in its
+ * covering it; with `fit = "fit"`, whole over the shape. Without the picture, the shape in the card's color, with the card's icon in its
  * role's color, or else the words the card says in the picture's place. [small] makes those words
  * smaller.
  */
@@ -157,16 +162,11 @@ private fun PictureInShape(
     val inView = LocalWidgetsShown.current
     val role = roleColor(spec.base)
     val c = lookColors(WidgetLook.SHAPE, role)
-    BoxWithConstraints(
-        Modifier
-            .size(side)
-            .clip(cardShape().toShape())
-            .background(c.shapeFill),
-        contentAlignment = Alignment.Center
-    ) {
+    val whole = spec.fit == "fit" && !small
+    BoxWithConstraints(Modifier.size(side), contentAlignment = Alignment.Center) {
         val size = WidgetWords.pictureSize(constraints.maxWidth, constraints.maxHeight)
         // A very tall picture shows its top in the shape, a very wide one its start ([pictureDraw]).
-        val place = PicturePlace(constraints.maxWidth, constraints.maxHeight, cover = true)
+        val place = PicturePlace(constraints.maxWidth, constraints.maxHeight, cover = !whole)
         val state = rememberWebImage(
             spec.image,
             size.widthPx,
@@ -178,7 +178,26 @@ private fun PictureInShape(
         )
         val picture = state?.getOrNull()
         val icon = spec.base.icon
+        val shape = Modifier.fillMaxSize().clip(cardShape().toShape())
+        Box(shape.background(c.shapeFill))
+        // A very tall or wide one shows a part of it in the shape, as elsewhere.
+        val draw = pictureDraw(spec.image, place)
         when {
+            picture != null && draw.scale == ContentScale.Fit -> {
+                val backdrop = pictureBackdrop(LogImages.inkOf(spec.image), c.shapeFill)
+                Image(
+                    picture,
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .padding(side * WHOLE_INSET)
+                        .aspectRatio(picture.width.toFloat() / picture.height.coerceAtLeast(1))
+                        .clip(PICTURE_SHAPE)
+                        .then(if (backdrop == null) Modifier else Modifier.background(backdrop))
+                        .testTag("widget-picture"),
+                )
+            }
+
             picture != null -> {
                 // A see-through picture whose lines barely show on the card: on a backdrop (pictureBackdrop).
                 val backdrop = pictureBackdrop(LogImages.inkOf(spec.image), c.shapeFill)
@@ -186,9 +205,8 @@ private fun PictureInShape(
                     picture,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
-                    alignment = pictureDraw(spec.image, place).alignment,
-                    modifier = Modifier
-                        .fillMaxSize()
+                    alignment = draw.alignment,
+                    modifier = shape
                         .then(if (backdrop == null) Modifier else Modifier.background(backdrop))
                         .testTag("widget-picture"),
                 )
