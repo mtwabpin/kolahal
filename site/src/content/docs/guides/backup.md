@@ -91,6 +91,8 @@ When you import a file:
 - Shaders in the file replace yours of the same name. If one of them is in use, the result lists it.
 - A file from Kolahal 1.15.0 or older brings the shaders of that version that it uses, without a download. The others are in
   **Get shaders**.
+- A shader that the list doesn't have is looked for again on the next days. After three days without it, a line in the log
+  says that it wasn't restored.
 - When the file uses shaders that it doesn't bring, one line names them. Tap it to get them.
 - It also lists each shortcut that the file brought for the
   [Shortcuts widget](/guides/widgets/#shortcuts), for example `shortcut Torch = torch`. A button

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-23 Wed 21:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -11,6 +11,7 @@ import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.data.Quietly
 import com.mtwabpin.kolahal.script.PluginUpdates
 import com.mtwabpin.kolahal.script.ScriptCatalog
+import com.mtwabpin.kolahal.script.ScriptSources
 import com.mtwabpin.kolahal.widgets.ShaderUses
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
@@ -44,11 +45,33 @@ object ShaderUpdates {
     @Volatile
     private var left = true
 
+    /** When all was done but shaders that the list doesn't have ([absences]), in this process: the next day's list may. */
+    @Volatile
+    private var lastDone: Long? = null
+
     /** Looks again the next time home shows. */
     fun again() {
         left = true
         lastTry = null
+        lastDone = null
     }
+
+    /** That the list was without a shader a backup wants: on how many days in a row it was read ([times]), and the last of them ([day]). */
+    data class Absence(val times: Int, val day: Long)
+
+    /** On so many days in a row the list is without a wanted shader before it is given up. */
+    internal const val MAX_ABSENCES = 3
+
+    /**
+     * The absences of the wanted shaders [missing] from the list read on [today], after those [before]. It counts once a day, and
+     * only a list that was read [well]: this version's own. The general one, read while that isn't published, may lack them.
+     */
+    internal fun absences(before: Map<String, Absence>, missing: Collection<String>, well: Boolean, today: Long): Map<String, Absence> =
+        missing.mapNotNull { name ->
+            val was = before[name]
+            val now = if (!well || was?.day == today) was else Absence((was?.times ?: 0) + 1, today)
+            now?.let { name to it }
+        }.toMap()
 
     /**
      * The shaders that update, each with its entry in [list]: installed from kolahal-scripts ([originOf]: what was recorded
@@ -84,7 +107,7 @@ object ShaderUpdates {
     fun homeShown(context: Context) {
         if (underTest || !left) return
         val now = System.currentTimeMillis()
-        if (!PluginUpdates.checkDue(true, null, lastTry, now)) return
+        if (!PluginUpdates.checkDue(true, lastDone, lastTry, now)) return
         if (!running.compareAndSet(false, true)) return
         lastTry = now
         val app = context.applicationContext
@@ -102,6 +125,11 @@ object ShaderUpdates {
                 Quietly.run(app, "Setting up shaders") {
                     Shaders.moveIn(app)
                     done = installWanted(app)
+                    // Unless a backup asked again meanwhile.
+                    if (done && !left && ShaderStore(app).wanted().isNotEmpty()) {
+                        lastDone = now
+                        left = true
+                    }
                 }
                 if (!done) left = true
             } finally {
@@ -130,7 +158,8 @@ object ShaderUpdates {
 
     /**
      * Installs the shaders a restored backup named without their code ([ShaderStore.wanted]), and says so in the log. True when
-     * none is left; false to try again later, as offline. One the list doesn't have, or that [ShaderStore] refuses, isn't asked for again.
+     * each that the list has was looked at; false to try again later, as offline. One that [ShaderStore] refuses isn't asked for again.
+     * One the list doesn't have stays wanted for the next days' lists, until it was missing [MAX_ABSENCES] times ([absences]).
      */
     private fun installWanted(context: Context): Boolean {
         val catalog = ScriptCatalog(context)
@@ -145,8 +174,16 @@ object ShaderUpdates {
             true
         }
         if (installed.isNotEmpty()) say(context, "Shaders installed from your backup: ${installed.joinToString()}")
-        if (whole) store.want(store.wanted() - wanted)
-        return whole
+        if (!whole) return false
+        val missing = wanted - listing.shaders.map { it.name }.toSet()
+        val well = listing.shaders.any { it.folder != null && it.folder == ScriptSources.folderOf(BuildConfig.VERSION_NAME) }
+        val counted = absences(store.absences, missing, well, System.currentTimeMillis() / PluginUpdates.DAY_MS)
+        val gone = counted.filterValues { it.times >= MAX_ABSENCES }.keys
+        // A backup that came in meanwhile may want more.
+        store.want(store.wanted() - (wanted - missing.toSet()).toSet() - gone)
+        store.absences = counted - gone
+        if (gone.isNotEmpty()) say(context, "Not restored from your backup: ${gone.joinToString()}\n${ScriptCatalog.SOURCE} doesn't have ${if (gone.size == 1) "it" else "them"}")
+        return true
     }
 
     /** What `PluginUpdates` runs from its one read of the list: updates each shader that [toUpdate] names. True when no download failed. */

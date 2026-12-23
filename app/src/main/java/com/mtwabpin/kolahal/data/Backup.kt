@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:44]
+// LAST_UPDATED: [2026-12-23 Wed 21:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -321,7 +321,10 @@ class Backup(private val context: Context) {
             }
         }
         store.want(store.wanted() + wanted)
-        if (wanted.isNotEmpty()) ShaderUpdates.again()
+        if (wanted.isNotEmpty()) {
+            store.absences = emptyMap()
+            ShaderUpdates.again()
+        }
         // Their photos, after them. One that isn't a picture, or whose names can't be a photo's, is skipped.
         (root["shaderImages"] as? List<*>)?.filterIsInstance<Map<*, *>>()?.forEach { m ->
             val shader = m["shader"]?.toString().orEmpty()

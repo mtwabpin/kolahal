@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:44]
+// LAST_UPDATED: [2026-12-23 Wed 21:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -205,6 +205,16 @@ class ShaderStore(
         if (names.isEmpty()) remove(WANTED) else putString(WANTED, names.distinct().joinToString(" "))
     }
 
+    /** How often the list was without each [wanted] one ([ShaderUpdates.absences]). A backup that comes in starts it over. */
+    var absences: Map<String, ShaderUpdates.Absence>
+        get() = prefs.getString(ABSENT, null).orEmpty().split(' ').mapNotNull { said ->
+            val (name, times, day) = said.split(':').takeIf { it.size == 3 } ?: return@mapNotNull null
+            name to ShaderUpdates.Absence(times.toIntOrNull() ?: return@mapNotNull null, day.toLongOrNull() ?: return@mapNotNull null)
+        }.toMap()
+        set(all) = prefs.edit {
+            if (all.isEmpty()) remove(ABSENT) else putString(ABSENT, all.entries.joinToString(" ") { (name, a) -> "$name:${a.times}:${a.day}" })
+        }
+
     /**
      * The user's shader [name] with code [mine], compared with what was installed and with the newest
      * version in [latest], the sources' lists. Null when it wasn't installed from a list.
@@ -268,5 +278,6 @@ class ShaderStore(
         /** Before a name: the record of the version that waits. No shader's name has a colon. */
         const val NEXT = "next:"
         const val WANTED = "wanted"
+        const val ABSENT = "absent"
     }
 }

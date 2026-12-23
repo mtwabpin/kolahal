@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:23]
+// LAST_UPDATED: [2026-12-23 Wed 21:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -57,6 +57,22 @@ class ShaderUpdatesTest {
     fun aVersionThatWaitsIsntFetchedAgain() {
         assertTrue(updated(waiting = entry().sha256).isEmpty())
         assertEquals(listOf("rain"), updated(waiting = Origin.shared("another").sha256))
+    }
+
+    /** A shader of a backup that the list lacks stays wanted: it is given up after three days of this version's own list, not before. */
+    @Test
+    fun oneTheListLacksIsGivenUpAfterThreeDays() {
+        val koi = listOf("koi")
+        fun after(vararg lists: Pair<Long, Boolean>) = lists.fold(emptyMap<String, ShaderUpdates.Absence>()) { before, (day, well) ->
+            ShaderUpdates.absences(before, koi, well, day)
+        }["koi"]?.times ?: 0
+        assertEquals("the general list, while this version's isn't there", 0, after(1L to false, 2L to false, 3L to false, 4L to false))
+        assertEquals("a day counts once", 1, after(1L to true, 1L to true, 1L to true))
+        assertEquals(2, after(1L to true, 2L to false, 2L to true))
+        assertEquals(ShaderUpdates.MAX_ABSENCES, after(1L to true, 2L to true, 3L to true))
+        // The list has it again: what was counted is gone.
+        val twice = mapOf("koi" to ShaderUpdates.Absence(2, 2))
+        assertTrue(ShaderUpdates.absences(twice, emptyList(), true, 3).isEmpty())
     }
 
     @Test

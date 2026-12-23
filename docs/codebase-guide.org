@@ -932,7 +932,8 @@ The facts are in =shader/=, part of the Model and plain Kotlin where it can be:
 - =ShaderStore= and =SharedShaders= install shaders from the sources of Get plugins, and record which file came from where.
   The record is on the storage before the file, and has the version before too until the file is written, so it fits either.
   =ShaderUpdates= is the part for shaders of the daily check of =PluginUpdates=. A new version of a shader whose picture is kept
-  still waits in a file beside it until that picture is drawn again.
+  still waits in a file beside it until that picture is drawn again. It also installs what a restored backup named without its
+  code; one that the list lacks is given up after three days of this version's list (=absences=).
 - =ShaderUses= (=widgets/=): what uses which shader (home, the live wallpaper, widgets pages, cards, words), for Uninstall all,
   and the ones in use that aren't installed. Uninstall all also leaves those that a plugin's code or a command names (=named=).
 
