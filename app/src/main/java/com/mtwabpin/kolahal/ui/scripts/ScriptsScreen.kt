@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:19]
+// LAST_UPDATED: [2026-12-23 Wed 23:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -582,6 +584,7 @@ fun ScriptsScreen(vm: TerminalViewModel) {
                 DialogBars()
                 Column(
                     Modifier
+                        .verticalScroll(rememberScrollState())
                         .navigationBarsPadding()
                         .padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
                 ) {

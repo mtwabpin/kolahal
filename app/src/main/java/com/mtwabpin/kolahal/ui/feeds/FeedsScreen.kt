@@ -739,7 +739,7 @@ private fun FeedSheet(
     var confirmRemove by remember(feed.id) { mutableStateOf(false) }
     // Show items and Remove slide the sheet down first.
     val closer = rememberSheetCloser(onDismiss)
-    GuiSheet(onDismiss, closer = closer) {
+    GuiSheet(onDismiss, scroll = true, closer = closer) {
         SheetTitle(feed.displayTitle(), maxLines = 2)
         Text(
             feed.url,

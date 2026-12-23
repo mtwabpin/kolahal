@@ -570,6 +570,7 @@ private fun AddShaderSheet(
         DialogBars()
         Column(
             Modifier
+                .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
                 .padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
         ) {

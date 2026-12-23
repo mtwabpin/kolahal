@@ -279,7 +279,7 @@ internal fun CrashSheet(
         onDeleted()
         say("Crash report deleted")
     }
-    GuiSheet(onDismiss) { sheet ->
+    GuiSheet(onDismiss, scroll = true) { sheet ->
         SheetTitle(crash.title)
         Text(
             crash.summary,

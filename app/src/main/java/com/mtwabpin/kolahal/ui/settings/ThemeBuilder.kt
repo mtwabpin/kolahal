@@ -559,7 +559,7 @@ private fun ColorSheet(
     }
     val (title, help) = ROLE_TEXT.getValue(role)
 
-    GuiSheet(onDismiss, scrimColor = Color.Transparent) { sheet ->
+    GuiSheet(onDismiss, scroll = true, scrimColor = Color.Transparent) { sheet ->
         Row(verticalAlignment = Alignment.CenterVertically) {
             Swatch(Color(color), 40.dp)
             Spacer(Modifier.width(16.dp))

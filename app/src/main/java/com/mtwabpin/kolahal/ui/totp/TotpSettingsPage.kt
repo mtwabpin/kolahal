@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:42]
+// LAST_UPDATED: [2026-12-23 Wed 23:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.totp
 
@@ -126,7 +126,7 @@ internal fun TotpSettingsPage(
     }
     when (export) {
         // A choice slides the sheet down, then its dialog takes the sheet's place.
-        ExportStep.CHOOSE -> GuiSheet(onDismiss = { export = null }) { sheet ->
+        ExportStep.CHOOSE -> GuiSheet(onDismiss = { export = null }, scroll = true) { sheet ->
             SectionTitle("Export")
             ActionGroup(
                 listOf(
