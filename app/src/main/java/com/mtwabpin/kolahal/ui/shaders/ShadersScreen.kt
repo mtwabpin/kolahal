@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 21:29]
+// LAST_UPDATED: [2026-12-23 Wed 09:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -62,7 +62,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.compose.currentStateAsState
 import androidx.lifecycle.repeatOnLifecycle
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.commands.Access
@@ -124,7 +123,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
-/** How often the page asks the phone whether moving shaders are paused or slowed down. */
+/** How often the page asks the phone whether moving shaders are paused or slowed down, and which screens the live wallpaper is on. */
 private const val PHONE_CHECK_MS = 5_000L
 
 /**
@@ -191,12 +190,20 @@ fun ShadersScreen(
         UsageWatch.list(all.orEmpty().filter { it.meta.params.isNotEmpty() }.associate { it.name to it.meta.params })
         onDispose { UsageWatch.list(emptyMap()) }
     }
-    // Asked again on the way back from Android's preview.
     val chosen by WallpaperChoice.name.collectAsStateWithLifecycle()
-    val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
-    val isWallpaper by produceState(false, chosen, lifecycle) { value = actions.isWallpaper() }
+    // Asked again while the page is in front, at once on the way back from Android's preview: a plugin or another app
+    // can change the wallpaper at any time.
+    val front = LocalLifecycleOwner.current.lifecycle
+    val where by produceState<WallpaperChoice.Where?>(null, chosen, front) {
+        front.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                value = actions.wallpaperWhere()
+                delay(PHONE_CHECK_MS)
+            }
+        }
+    }
     // The one the wallpaper draws: Kolahal's when the chosen one is gone, or none was chosen.
-    val wallpaper = ShaderCommands.wallpaperDrawn(chosen).takeIf { isWallpaper }
+    val wallpaper = where?.let { ShaderPage.Wallpaper(ShaderCommands.wallpaperDrawn(chosen), it) }
     var query by rememberSaveable { mutableStateOf("") }
     var chips by rememberSaveable { mutableStateOf(emptyList<String>()) }
     // Kept as the search and the chips are, while the page is: not a setting.
@@ -243,9 +250,8 @@ fun ShadersScreen(
     val context = LocalContext.current.applicationContext
     val sources = LocalShaderSources.current
     // Whether moving shaders are paused or slowed down now, read again while the page is in front: a phone cools down.
-    val page = LocalLifecycleOwner.current.lifecycle
-    val slowed by produceState<String?>(null, sources, page) {
-        if (Shaders.supported) page.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+    val slowed by produceState<String?>(null, sources, front) {
+        if (Shaders.supported) front.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             while (true) {
                 value = ShaderClock.note(sources.phone(context))
                 delay(PHONE_CHECK_MS)
@@ -357,7 +363,7 @@ fun ShadersScreen(
             animatedItemsIndexed(mine, key = { _, r -> "shader:" + r.name }) { i, r ->
                 ShaderChoice(
                     r, inUse, problems[r.name], i, mine.size,
-                    wallpaper = r.name == wallpaper,
+                    wallpaper = wallpaper?.of(r.name),
                     onDetails = { details = r.name },
                 )
             }
@@ -365,7 +371,7 @@ fun ShadersScreen(
             animatedItemsIndexed(bundled, key = { _, r -> "shader:" + r.name }) { i, r ->
                 ShaderChoice(
                     r, inUse, problems[r.name], i, bundled.size,
-                    wallpaper = r.name == wallpaper,
+                    wallpaper = wallpaper?.of(r.name),
                     onDetails = { details = r.name },
                 )
             }
@@ -374,7 +380,7 @@ fun ShadersScreen(
                 val play = ShaderPage.play(r, problems[r.name], Shaders.supported, screenReader)
                 ShaderChoice(
                     r, inUse, problems[r.name], i, once.size,
-                    wallpaper = false,
+                    wallpaper = null,
                     play = play,
                     onPlay = { playOrSay(r.name) },
                     onDetails = { details = r.name },
@@ -441,7 +447,7 @@ private fun ShaderChoice(
     problem: String?,
     index: Int,
     count: Int,
-    wallpaper: Boolean,
+    wallpaper: WallpaperChoice.Where?,
     onDetails: () -> Unit,
     play: Boolean? = null,
     onPlay: () -> Unit = {},

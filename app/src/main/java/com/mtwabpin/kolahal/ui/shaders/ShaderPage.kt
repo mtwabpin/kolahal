@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 21:29]
+// LAST_UPDATED: [2026-12-23 Wed 09:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -8,13 +8,14 @@ import com.mtwabpin.kolahal.shader.ShaderFit
 import com.mtwabpin.kolahal.shader.ShaderMeta
 import com.mtwabpin.kolahal.shader.ShaderSurface
 import com.mtwabpin.kolahal.shader.SharedShader
+import com.mtwabpin.kolahal.shader.WallpaperChoice
 import com.mtwabpin.kolahal.terminal.ShaderRow
 import com.mtwabpin.kolahal.ui.widgets.STILL
 
 /** What the Shaders screen says of a shader, as plain functions (ShaderPageTest). */
 internal object ShaderPage {
     /** Under a shader's description: whether it is on or was turned off, where it is from and what differs. [inUse] is the one set. */
-    fun notes(row: ShaderRow, inUse: String, words: String? = null, wallpaper: Boolean = false): List<String> = listOfNotNull(
+    fun notes(row: ShaderRow, inUse: String, words: String? = null, wallpaper: WallpaperChoice.Where? = null): List<String> = listOfNotNull(
         when {
             row.turnedOff -> turnedOff(row)
             row.name == inUse -> "In use"
@@ -26,9 +27,22 @@ internal object ShaderPage {
         if (row.meta.tilt) USES_TILT else null,
         if (row.meta.params.isNotEmpty()) "Adjustable" else null,
         words?.let { "Plays on: $it" },
-        if (wallpaper) "Your wallpaper" else null,
+        wallpaper?.label,
         if (row.origin?.newer == true) update(row) else null,
     )
+
+    /** The shader Kolahal's live wallpaper draws, and the screens it is on. */
+    data class Wallpaper(val name: String, val where: WallpaperChoice.Where) {
+        /** The screens the shader [name] is on as the wallpaper; null for any other. */
+        fun of(name: String): WallpaperChoice.Where? = where.takeIf { name == this.name }
+    }
+
+    /**
+     * What the wallpaper's button on a shader's sheet says. With it on one screen only ([where]), as after a picture
+     * was put on the lock screen, it can be set again, for the other.
+     */
+    fun wallpaperButton(where: WallpaperChoice.Where?): String =
+        if (where == WallpaperChoice.Where.BOTH) where.label else "Set as wallpaper"
 
     /** The chips under the search field: each keeps the shaders that [keeps] it. */
     enum class Filter(val label: String, val keeps: (ShaderRow) -> Boolean) {
@@ -94,10 +108,10 @@ internal object ShaderPage {
     /**
      * Whether a shader's sheet has Make a picture (Lab's pictures): only while they are on ([picturesOn]), for one
      * that is drawn there ([drawable]: shaders are drawn on this phone, it wasn't turned off and has no problem) and
-     * can be a wallpaper ([com.mtwabpin.kolahal.shader.WallpaperChoice.suits]): a scene, not a one-off nor one on text.
+     * can be a wallpaper ([WallpaperChoice.suits]): a scene, not a one-off nor one on text.
      */
     fun makesPicture(meta: ShaderMeta, drawable: Boolean, picturesOn: Boolean): Boolean =
-        picturesOn && drawable && com.mtwabpin.kolahal.shader.WallpaperChoice.suits(meta)
+        picturesOn && drawable && WallpaperChoice.suits(meta)
 
     /**
      * Play, on a one-off's row and in its sheet: null where there is none (a shader that isn't a one-off, or a screen

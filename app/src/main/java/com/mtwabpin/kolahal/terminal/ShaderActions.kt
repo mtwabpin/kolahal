@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 14:39]
+// LAST_UPDATED: [2026-12-23 Wed 09:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -158,8 +158,8 @@ class ShaderActions(
         }
     }
 
-    /** Whether Kolahal's live wallpaper is the phone's. */
-    suspend fun isWallpaper(): Boolean = withContext(Dispatchers.IO) { WallpaperChoice.isWallpaper(context) }
+    /** The screens Kolahal's live wallpaper is on now; null for neither. */
+    suspend fun wallpaperWhere(): WallpaperChoice.Where? = withContext(Dispatchers.IO) { WallpaperChoice.shown(context).where }
 
     /**
      * [name] is the live wallpaper's shader, shown in Android's own preview, where people set it: always,

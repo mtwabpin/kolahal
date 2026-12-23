@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:54]
+// LAST_UPDATED: [2026-12-23 Wed 09:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -63,7 +63,21 @@ object WallpaperChoice {
      * wallpaper of its own, apart from the home screen's. [lock]: that one is Kolahal's, which Android says from
      * Android 14.
      */
-    data class Shown(val home: Boolean, val lockOwn: Boolean, val lock: Boolean)
+    data class Shown(val home: Boolean, val lockOwn: Boolean, val lock: Boolean) {
+        /** The screens it is on; null when it is on neither. A lock screen without a wallpaper of its own shows home's. */
+        val where: Where?
+            get() = when {
+                home && (!lockOwn || lock) -> Where.BOTH
+                home -> Where.HOME
+                lock -> Where.LOCK
+                else -> null
+            }
+    }
+
+    /** The screens Kolahal's live wallpaper is on, and what the Shaders tab says of its shader there. */
+    enum class Where(val label: String) {
+        BOTH("Your wallpaper"), HOME("Your home screen wallpaper"), LOCK("Your lock screen wallpaper")
+    }
 
     /** [Shown], as Android says it now. Asks Android: not on the main thread. */
     fun shown(context: Context): Shown = runCatching {

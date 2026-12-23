@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 21:29]
+// LAST_UPDATED: [2026-12-23 Wed 09:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -7,6 +7,7 @@ import com.mtwabpin.kolahal.shader.ShaderClock
 import com.mtwabpin.kolahal.shader.ShaderMeta
 import com.mtwabpin.kolahal.shader.ShaderSuits
 import com.mtwabpin.kolahal.shader.SharedShader
+import com.mtwabpin.kolahal.shader.WallpaperChoice
 import com.mtwabpin.kolahal.terminal.ShaderActions
 import com.mtwabpin.kolahal.terminal.ShaderRow
 import java.util.Locale
@@ -99,6 +100,26 @@ class ShaderPageTest {
         // A scene: pond is rated poor over a wallpaper, and hides it.
         assertNull(warning("wallpaper poor", 40, ""))
         assertNull(warning("wallpaper poor", 100, ""))
+    }
+
+    /** With a picture put on the lock screen alone, the shader is still home's, and can be set for the lock screen again. */
+    @Test
+    fun aWallpaperOnOneScreenCanBeSetAgain() {
+        fun where(home: Boolean, lockOwn: Boolean, lock: Boolean) = WallpaperChoice.Shown(home, lockOwn, lock).where
+        val both = where(home = true, lockOwn = false, lock = false)
+        val home = where(home = true, lockOwn = true, lock = false)
+        val lock = where(home = false, lockOwn = true, lock = true)
+        assertEquals(WallpaperChoice.Where.BOTH, both)
+        assertEquals(WallpaperChoice.Where.BOTH, where(home = true, lockOwn = true, lock = true))
+        assertNull(where(home = false, lockOwn = true, lock = false))
+        assertNull(where(home = false, lockOwn = false, lock = false))
+        assertEquals("Your wallpaper", ShaderPage.wallpaperButton(both))
+        for (other in listOf(home, lock, null)) assertEquals("Set as wallpaper", ShaderPage.wallpaperButton(other))
+        assertEquals(listOf("Animated", "Your home screen wallpaper"), ShaderPage.notes(bundled, "off", wallpaper = home))
+        assertEquals(listOf("Animated", "Your lock screen wallpaper"), ShaderPage.notes(bundled, "off", wallpaper = lock))
+        val wallpaper = ShaderPage.Wallpaper(bundled.name, both!!)
+        assertEquals(both, wallpaper.of(bundled.name))
+        assertNull(wallpaper.of(mine.name))
     }
 
     /** One that was turned off isn't in use, even while it is the one set; the reason shows when it is known. */

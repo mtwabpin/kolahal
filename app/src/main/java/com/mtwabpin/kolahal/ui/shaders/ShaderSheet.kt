@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:46]
+// LAST_UPDATED: [2026-12-23 Wed 09:04]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -122,7 +122,7 @@ internal fun ShaderSheet(
     rows: List<ShaderRow>,
     name: String,
     inUse: String,
-    wallpaper: String?,
+    wallpaper: ShaderPage.Wallpaper?,
     problems: Map<String, String>,
     actions: ShaderActions,
     shown: () -> Float,
@@ -284,7 +284,7 @@ private fun canDraw(row: ShaderRow, problem: String?) = Shaders.supported && !ro
 private fun ShaderDetails(
     row: ShaderRow,
     place: String,
-    wallpaper: String?,
+    wallpaper: ShaderPage.Wallpaper?,
     problem: String?,
     actions: ShaderActions,
     front: Boolean,
@@ -397,18 +397,19 @@ private fun ShaderDetails(
         }
         val wallpaperButton = drawable && WallpaperChoice.problem(row.name, row.meta) == null
         if (wallpaperButton) {
+            val where = wallpaper?.of(row.name)
             Spacer(Modifier.height(if (row.origin?.newer == true) 8.dp else 16.dp))
             FilledTonalButton(
                 onClick = { actions.setWallpaper(row.name) },
                 shapes = ButtonDefaults.shapes(),
-                enabled = row.name != wallpaper,
+                enabled = where != WallpaperChoice.Where.BOTH,
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("set-wallpaper"),
             ) {
                 Icon(painterResource(R.drawable.ic_wallpaper), null, Modifier.size(ButtonDefaults.IconSize))
                 Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                Text(if (row.name == wallpaper) "Your wallpaper" else "Set as wallpaper")
+                Text(ShaderPage.wallpaperButton(where))
             }
             if (onPicture != null && ShaderPage.makesPicture(row.meta, drawable, picturesOn = true)) {
                 Spacer(Modifier.height(8.dp))
