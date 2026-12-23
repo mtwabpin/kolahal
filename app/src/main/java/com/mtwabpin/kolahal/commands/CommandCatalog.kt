@@ -988,7 +988,7 @@ object CommandCatalog {
         CommandSpec(
             "timer",
             "timer <5m|1h30m> [<label>]",
-            "Start a timer in the clock app (no args: show timers)",
+            "Start a timer in the clock app: 5m · 1 hour 30 min · 25 · tea 5m (no args: show timers)",
             short = "A timer in the clock app",
             args = "<5m|1h30m> [<label>]",
             sensitive = true
@@ -996,9 +996,9 @@ object CommandCatalog {
         CommandSpec(
             "alarm",
             "alarm <HH:MM> [<label>]",
-            "Set an alarm in the clock app",
+            "Set an alarm in the clock app · 7am · in 8h · weekdays 6:30 gym · every mon,wed 7:00",
             short = "An alarm in the clock app",
-            args = "<HH:MM> [<label>]",
+            args = "[<days>] <HH:MM> [<label>]",
             sensitive = true
         ),
         CommandSpec(

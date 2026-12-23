@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:33]
+// LAST_UPDATED: [2026-12-24 Thu 11:34]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -259,6 +259,13 @@ class ProductivityCommandsTest {
         assertEquals(5_400, opened.single().getIntExtra(AlarmClock.EXTRA_LENGTH, 0))
         opened.clear()
 
+        // A number and its unit apart, and the label first.
+        assertEquals(listOf("Timer 10m — pctest tea"), run("timer 10 min pctest tea"))
+        assertEquals(600, opened.single().getIntExtra(AlarmClock.EXTRA_LENGTH, 0))
+        opened.clear()
+        assertEquals(listOf("Timer 5m — pctest tea"), run("timer pctest tea 5m"))
+        opened.clear()
+
         assertEquals(listOf("Timers can be at most 24h"), run("timer 25h"))
         assertEquals(listOf("Usage: timer <5m|1h30m|90s|25> [label]"), run("timer soon"))
         assertEquals(emptyList<Intent>(), opened.toList())
@@ -283,6 +290,15 @@ class ProductivityCommandsTest {
         assertEquals(45, opened.single().getIntExtra(AlarmClock.EXTRA_MINUTES, -1))
         assertFalse(opened.single().hasExtra(AlarmClock.EXTRA_MESSAGE))
         opened.clear()
+        assertEquals(listOf("Alarm 19:00 every weekday — pctest gym"), run("alarm weekdays 7 pm pctest gym"))
+        assertEquals(19, opened.single().getIntExtra(AlarmClock.EXTRA_HOUR, -1))
+        assertEquals(listOf(2, 3, 4, 5, 6), opened.single().getIntegerArrayListExtra(AlarmClock.EXTRA_DAYS)?.sorted())
+        opened.clear()
+        // One day further on than the clock app can be given: a tap sets a reminder.
+        with(commands.lines("alarm 2099-12-03 7am pctest").single()) {
+            assertTrue(text, text.startsWith("The clock app can't be given a day\nTap to set a reminder for "))
+            assertEquals("remind --yes 2099-12-03 07:00 pctest", ctx.values[LogContext.RUN])
+        }
         assertEquals(listOf("Usage: alarm <HH:MM|7am> [label]"), run("alarm 25:00"))
         assertEquals(emptyList<Intent>(), opened.toList())
 

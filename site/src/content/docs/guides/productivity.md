@@ -367,12 +367,17 @@ Timers and alarms use your clock app. The clock app makes the sound:
 
 ```sh
 timer 25m focus           # starts at once (timer 25 also means 25 minutes)
+timer 1 hour 30 min       # or 1h30m; the label may come first: timer tea 5m
 timer                     # show running timers
 alarm 7:30 gym            # opens the clock app with the alarm filled in
-alarm 6am
+alarm 6am                 # or 6 am, 0600, in 8h
+alarm weekdays 6:30 gym   # on days that repeat: every day, mon,wed, weekends
 alarms                    # show your alarms
 stopwatch                 # open the clock app (Android has no stopwatch shortcut)
 ```
+
+Android's clock apps can't be given one day further on, such as `alarm fri 7:00` on a Monday. Then a tap on the
+answer sets a [reminder](#reminders) for that time.
 
 ## Agenda
 

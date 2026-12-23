@@ -306,7 +306,7 @@ object TimeSpec {
      * is true. An hour that doesn't say which half of the day it is belongs to the part of the day before it, and
      * to the evening when [night] is true (`tonight 9`). Gives the time and the word after it, or null and [i].
      */
-    private fun timeAfter(tokens: List<String>, i: Int, bareHour: Boolean, night: Boolean = false): Pair<LocalTime?, Int> {
+    internal fun timeAfter(tokens: List<String>, i: Int, bareHour: Boolean, night: Boolean = false): Pair<LocalTime?, Int> {
         fun clock(from: Int, bare: Boolean, late: Boolean): Pair<LocalTime, Int>? {
             val at = tokens.getOrNull(from)?.lowercase() == "at"
             val j = if (at) from + 1 else from
@@ -500,9 +500,16 @@ object TimeSpec {
      * Returns null when [tokens] don't start with `every` and one of these.
      */
     fun parseRepeat(tokens: List<String>, now: LocalDateTime): Repeating? {
+        val (rule, j) = repeatRule(tokens, now.toLocalDate()) ?: return null
+        val (time, end) = timeAfter(tokens, j, bareHour = false)
+        if (time == null && tokens.getOrNull(j)?.lowercase() == "at") return null
+        return Repeating(rule, Repeat.next(rule, time ?: DEFAULT_TIME, now), end)
+    }
+
+    /** The [Repeat] rule that [tokens] start with (`every weekday`), without its time, and the word after it. Null when they don't. */
+    internal fun repeatRule(tokens: List<String>, today: LocalDate): Pair<String, Int>? {
         if (tokens.getOrNull(0)?.lowercase() != "every") return null
         val head = tokens.getOrNull(1)?.lowercase() ?: return null
-        val today = now.toLocalDate()
         var j = 2
         val rule = when (head) {
             "day", "days", "daily" -> "day"
@@ -550,9 +557,7 @@ object TimeSpec {
                 all.distinct().sorted().joinToString(",") { it.name.lowercase().take(3) }
             }
         }
-        val (time, end) = timeAfter(tokens, j, bareHour = false)
-        if (time == null && tokens.getOrNull(j)?.lowercase() == "at") return null
-        return Repeating(rule, Repeat.next(rule, time ?: DEFAULT_TIME, now), end)
+        return rule to j
     }
 
     private val SMALL_HOURS_END: LocalTime = LocalTime.of(6, 0)

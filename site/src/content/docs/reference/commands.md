@@ -146,8 +146,8 @@ See [Productivity](/guides/productivity/), and [Text editor](/guides/text-editor
 | `reminders` / `remind rm <n>` | | list pending reminders / cancel one |
 | `remind past [clear\|rm <n>]` | | list the [reminders that went off](/guides/productivity/#past-reminders), the last one first (tap one to put `remind 10m <text>` in the prompt) / remove them all / remove one |
 | `gui reminders` | | open the [Reminders screen](/guides/productivity/#reminders-screen): add, edit, snooze and cancel reminders, and set again the ones that went off |
-| `timer <5m\|1h30m\|25> [<label>]` | | start a timer in the clock app (with no arguments, show timers) |
-| `alarm <HH:MM\|7am> [<label>]` | | set an alarm in the clock app (with no arguments, show alarms) |
+| `timer <5m\|1h30m\|25> [<label>]` | | start a timer in the clock app (with no arguments, show timers). `timer 10 min tea` and `timer tea 10m` work too |
+| `alarm [<days>] <HH:MM\|7am> [<label>]` | | set an alarm in the clock app (with no arguments, show alarms): `alarm in 8h`, or on days that repeat, `alarm weekdays 6:30 gym` |
 | `alarms` / `stopwatch` | | open the clock app |
 | `agenda [<days>]` | | upcoming calendar events, reminders and todos with a due day (3 days by default, up to 31); tap an event to open it, a todo to mark it done. `allow calendar` asks for calendar access |
 | `gui agenda` | | open the [Agenda screen](/guides/productivity/#agenda-screen): your events, reminders and todos of the next 14 days, by day; tap one to open it |

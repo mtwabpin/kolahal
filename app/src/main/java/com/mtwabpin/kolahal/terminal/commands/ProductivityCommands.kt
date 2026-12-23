@@ -14,10 +14,12 @@ import com.mtwabpin.kolahal.notify.Notifier
 import com.mtwabpin.kolahal.productivity.Agenda
 import com.mtwabpin.kolahal.productivity.AgendaEvent
 import com.mtwabpin.kolahal.productivity.AgendaList
+import com.mtwabpin.kolahal.productivity.ClockWords
 import com.mtwabpin.kolahal.productivity.DayPlan
 import com.mtwabpin.kolahal.productivity.NoteStore
 import com.mtwabpin.kolahal.productivity.RemindPast
 import com.mtwabpin.kolahal.productivity.Reminder
+import com.mtwabpin.kolahal.productivity.ReminderChoice
 import com.mtwabpin.kolahal.productivity.ReminderGroups
 import com.mtwabpin.kolahal.productivity.ReminderPhrase
 import com.mtwabpin.kolahal.productivity.ReminderScheduler
@@ -37,6 +39,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Calendar
 import java.util.Locale
 
 /**
@@ -518,10 +521,9 @@ class ProductivityCommands(context: Context, private val ui: TerminalUi) : Comma
     private fun timer(rest: String) {
         val w = words(rest)
         if (w.isEmpty()) return startActivity(Intent(AlarmClock.ACTION_SHOW_TIMERS))
-        val seconds = TimeSpec.parseDuration(w[0], bareMinutes = true)
+        val (seconds, label) = ClockWords.timer(w)
             ?: return error("Usage: timer <5m|1h30m|90s|25> [label]")
         if (seconds > 86_400) return error("Timers can be at most 24h")
-        val label = w.drop(1).joinToString(" ")
         val intent = Intent(AlarmClock.ACTION_SET_TIMER)
             .putExtra(AlarmClock.EXTRA_LENGTH, seconds.toInt())
             .putExtra(AlarmClock.EXTRA_SKIP_UI, true)
@@ -533,12 +535,28 @@ class ProductivityCommands(context: Context, private val ui: TerminalUi) : Comma
     private fun alarm(rest: String) {
         val w = words(rest)
         if (w.isEmpty()) return startActivity(Intent(AlarmClock.ACTION_SHOW_ALARMS))
-        val time = TimeSpec.parseClock(w[0], allowBareHour = true)
-            ?: return error("Usage: alarm <HH:MM|7am> [label]")
-        val label = w.drop(1).joinToString(" ")
+        val now = LocalDateTime.now()
+        val (time, rule, label) = when (val read = ClockWords.alarm(w, now)) {
+            is ClockWords.Alarm.At -> read
+            // The clock app takes a time, and days that repeat, but not one day: a reminder does.
+            is ClockWords.Alarm.OtherDay -> return fix(
+                "The clock app can't be given a day\nTap to set a reminder for ${
+                    whenLabel(read.at.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())
+                }",
+                "remind --yes ${TimeSpec.exactWords(read.at, read.label.ifEmpty { "Alarm" })}"
+            )
+
+            is ClockWords.Alarm.Passed -> return error("${read.time} has passed today")
+            null -> return error("Usage: alarm <HH:MM|7am> [label]")
+        }
         val intent = Intent(AlarmClock.ACTION_SET_ALARM)
             .putExtra(AlarmClock.EXTRA_HOUR, time.hour)
             .putExtra(AlarmClock.EXTRA_MINUTES, time.minute)
+        // Calendar counts the days from Sunday, 1.
+        if (rule != null) intent.putExtra(
+            AlarmClock.EXTRA_DAYS,
+            ReminderChoice.daysOf(rule).mapTo(ArrayList()) { it.value % 7 + Calendar.SUNDAY }
+        )
         if (label.isNotEmpty()) intent.putExtra(AlarmClock.EXTRA_MESSAGE, label)
         startActivity(intent)
         info(
@@ -549,7 +567,7 @@ class ProductivityCommands(context: Context, private val ui: TerminalUi) : Comma
                     time.hour,
                     time.minute
                 )
-            }" + if (label.isNotEmpty()) " — $label" else ""
+            }" + (if (rule != null) " ${Repeat.label(rule)}" else "") + if (label.isNotEmpty()) " — $label" else ""
         )
     }
 
