@@ -75,7 +75,7 @@ Kolahal is young, and its code is still being reviewed. Treat it as beta softwar
 - **Only reviewed plugins and shaders update by themselves.** At most once a day, when the home screen shows, those you
   installed from kolahal-scripts and never edited update to the newer version
   ([automatic updates](/scripting/overview/#automatic-updates)). Each must match the checksum in the list, and anything new a plugin asks for starts off. Those from sources you added update only when you ask.
-  `config plugins.auto-update off` turns it off: then the list is read only when you ask.
+  `config plugins.auto-update off` turns it off: then the list is read only when you ask, and after you import a backup that names shaders to download.
 - **A plugin never holds your keys.** `secrets.get` gives the plugin a placeholder. The real value goes only to the
   sites that its `@secret` line names, over https. Values are encrypted with a key kept in Android's
   Keystore, and they are not included in backups ([API keys and other secrets](/scripting/overview/#api-keys-and-other-secrets)).

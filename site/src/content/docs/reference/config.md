@@ -245,7 +245,7 @@ See [Automatic updates](/scripting/overview/#automatic-updates).
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
-| `plugins.auto-update` | bool | `on` | plugins and shaders from kolahal-scripts that you never edited update to new versions by themselves, at most once a day, when the home screen shows. Those from sources you added, and edited ones, wait for **Update**. Off: nothing is read or updated until you ask. It is in **Settings → Plugins** |
+| `plugins.auto-update` | bool | `on` | plugins and shaders from kolahal-scripts that you never edited update to new versions by themselves, at most once a day, when the home screen shows. Those from sources you added, and edited ones, wait for **Update**. Off: nothing is read or updated until you ask, except that the shaders an imported backup names are still downloaded. It is in **Settings → Plugins** |
 
 ## Backups
 

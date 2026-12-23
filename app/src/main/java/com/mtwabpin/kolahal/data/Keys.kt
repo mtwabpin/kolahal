@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:25]
+// LAST_UPDATED: [2026-12-23 Wed 23:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -872,7 +872,7 @@ object Keys {
     val PLUGINS_AUTO_UPDATE = ConfigKey.Bool(
         "plugins.auto-update",
         true,
-        "Plugins and shaders from kolahal-scripts that you never edited update to new versions by themselves, once a day.\nThose from sources you added don't.\nOff: they update when you choose Update"
+        "Plugins and shaders from kolahal-scripts that you never edited update to new versions by themselves, once a day.\nThose from sources you added don't.\nOff: they update when you choose Update. Shaders that an imported backup names are still downloaded"
     )
     val SEARCH_ENGINE = ConfigKey.Choice(
         "search.engine", "duckduckgo",

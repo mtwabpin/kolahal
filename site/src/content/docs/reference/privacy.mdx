@@ -57,7 +57,8 @@ Kolahal itself makes network requests in exactly seven cases:
    kolahal-scripts from GitHub Pages, and the file of each plugin and shader it
    [updates](/scripting/overview/#automatic-updates). It does this also when you installed none,
    and tries a check that failed again later. Nothing else is read: not the sources you added. To turn it off, switch off **Update plugins and shaders automatically** in **Settings → Plugins**, or run
-   `config plugins.auto-update off`.
+   `config plugins.auto-update off`. After you import a backup, Kolahal also downloads this list and the
+   [shaders the backup names](/guides/backup/), even with automatic updates off.
 6. **Kolahal updates**, in the full build only, and only when you run them. `update` asks GitHub for the
    latest release, and `update install` downloads its APK from GitHub. Nothing checks in the background.
 7. **The [Assistant](/guides/assistant/)**, in the full build only, and only when you ask it something: a request to

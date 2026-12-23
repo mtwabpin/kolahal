@@ -1205,7 +1205,8 @@ Plugins you installed from kolahal-scripts, and never edited, update by themselv
   chess 3.0". It has no **Undo**.
 
 To turn it off, switch off **Update plugins and shaders automatically** in **Settings → Plugins**, or
-run `config plugins.auto-update off`. Then Kolahal reads the list only when you ask. Shaders you installed update in the
+run `config plugins.auto-update off`. Then Kolahal reads the list only when you ask, and after you import a
+backup that names shaders to download. Shaders you installed update in the
 same check, and the same switch turns that off.
 
 <span id="your-own-scripts-repository"></span>
