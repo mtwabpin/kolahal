@@ -257,6 +257,8 @@ scripts, at the same lengths. That evening both went into Play Console and were 
 still held an older text (the opening from before 5 December, five widgets pages, 39 ready-made
 scripts, 45 shaders), so those changes went in with them.
 The graphics and screenshots were not changed then.
+On 23 December 2026 the lines on plugins and shaders lost their numbers: from 1.16 people get both from
+kolahal-scripts, and none come with the app. Play Console has the older text until this one is pasted.
 
 App name (30 characters at most; this is 27):
 
@@ -321,11 +323,11 @@ PLUGINS IN LUA OR JAVASCRIPT
 • Run a plugin on a timer, at set times, or on an unlock, plugging in and more.
 • Make a plugin into a command of your own that takes arguments.
 • Pin a status line at the top, post a notification, fetch from the web.
-• Start from 38 ready-made plugins, such as weather, live scores and seven terminal screens, in an editor with completion.
+• Get plugins that people share, such as weather, live scores and terminal screens, or write your own in the editor.
 • Each plugin has a switch for each thing it uses, and runs sandboxed in a separate process.
 
 A SCENE BEHIND IT
-• On Android 13 and newer, 62 shaders draw on home: rain, snowfall, mountains in mist, a pond, an old CRT and more.
+• On Android 13 and newer, shaders you add draw on home: rain, snowfall, mountains in mist, a pond, an old CRT and more.
 • Some are drawn from your screen time and unlocks, such as a candle that burns down through the day.
 • Sliders change a shader, or follow the battery, the time of day or a plugin.
 • A scene can also be your phone's live wallpaper, and you can write shaders of your own.
@@ -421,7 +423,7 @@ pixels all round hold nothing that must be seen.
 | =10-widgets-light=          | =widgets-page-light=          | the same, light                                                          |
 | =11-widget-looks=           | =arrange-widgets-look=        | Arrange widgets, Habit streak chosen: its Look and Size rows             |
 | =12-script-switches=        | =script-sheet-switches=       | =weather.lua='s sheet: Enabled, Internet, Pinned, its =city= option       |
-| =13-library=                | =library=                     | Add script → From the library                                            |
+| =13-library=                | =library=                     | Add plugin → Get plugins                                                 |
 | =14-editor=                 | =editor-script=               | =unlock-chart.lua= in the editor, at its =widget.show=                    |
 | =15-shader-sliders=         | =shader-details-slider=       | =mountains='s details: preview, the Birds slider                          |
 | =16-shader-follows=         | =shader-details-follows=      | =candle='s details: a parameter that follows screen time                  |
