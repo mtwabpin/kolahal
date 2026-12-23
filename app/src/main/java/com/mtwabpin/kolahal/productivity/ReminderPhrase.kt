@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:47]
+// LAST_UPDATED: [2026-12-24 Thu 00:06]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -90,9 +90,11 @@ object ReminderPhrase {
      */
     fun find(w: List<String>, now: LocalDateTime, nowMs: Long, zone: ZoneId): When? {
         start(w, now, nowMs, zone)?.let { return it }
+        // [endsWithATime] for each end, its clock time looked for once: the suggestions read a line on each key.
+        val lastClock = w.indexOfLast(::isClock)
         for (k in 1 until w.size) {
+            if (k > lastClock && !startsAnEnd(w[k])) continue
             val tail = w.subList(k, w.size)
-            if (!endsWithATime(tail)) continue
             start(tail, now, nowMs, zone)?.takeIf { it.consumed == tail.size }?.let { return it.copy(from = k) }
         }
         return null
@@ -105,9 +107,13 @@ object ReminderPhrase {
      * and "pack for sat" stay text: a day's name alone at the end is too often a word.
      */
     internal fun endsWithATime(tail: List<String>): Boolean {
-        val first = tail.firstOrNull()?.lowercase(Locale.ROOT) ?: return false
-        return first in END_STARTS || tail.any { CLOCK_WORD.matches(it.lowercase(Locale.ROOT)) }
+        val first = tail.firstOrNull() ?: return false
+        return startsAnEnd(first) || tail.any(::isClock)
     }
+
+    private fun startsAnEnd(word: String) = word.lowercase(Locale.ROOT) in END_STARTS
+
+    private fun isClock(word: String) = CLOCK_WORD.matches(word.lowercase(Locale.ROOT))
 
     private val END_STARTS = setOf("in", "at", "on", "every", "today", "tomorrow", "tonight")
 

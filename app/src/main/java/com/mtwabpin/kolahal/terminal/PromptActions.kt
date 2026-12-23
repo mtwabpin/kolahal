@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:17]
+// LAST_UPDATED: [2026-12-24 Thu 00:06]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -142,7 +142,8 @@ class PromptActions(private val host: Host) {
      * the history show `gui feeds` ([Host.enterLine]). It is worked out from the text when Enter is pressed,
      * against the lists as they are then, not from the rows on screen: an Enter typed before the suggestions
      * came gives the same line, and a line queued behind `script rm hello` isn't decided after it ran. An
-     * app's highlighted row needs nothing here: the command picks the same app itself.
+     * app's highlighted row needs nothing here: the command picks the same app itself. A line that is
+     * no command and no app, but has a time in it, runs as a reminder: `remind dentist mon 10:30`.
      *
      * The line runs as it is ([asTyped]) when it ran once already: Run again in the log, or a line recalled
      * with ↑ or ↓ and not edited, so an old `script run he` doesn't reach another script now. Once it is
@@ -309,7 +310,11 @@ class PromptActions(private val host: Host) {
                 host.opening { host.launch(s.app) }
             }
 
-            is Suggestion.Completion -> pickCompletion(s.replacement, tapped = true)
+            is Suggestion.Completion -> if (s.runs) {
+                setText("")
+                host.emit(UiEvent.ScrollToBottom)
+                host.io { host.run(s.replacement.trim()) }
+            } else pickCompletion(s.replacement, tapped = true)
         }
     }
 

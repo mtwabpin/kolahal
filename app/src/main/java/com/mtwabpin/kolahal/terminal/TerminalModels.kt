@@ -111,6 +111,8 @@ sealed interface Suggestion {
      *
      * [ownFrom]: where the user's own words start in [label] (an earlier note's text, an app named in
      * the log), which `scramble` hides from there on. Null when the label holds none.
+     *
+     * [runs]: a tap runs [replacement] at once, as Enter would, rather than put it in the prompt.
      */
     @androidx.compose.runtime.Immutable
     data class Completion(
@@ -123,6 +125,7 @@ sealed interface Suggestion {
         /** The calculator's answer while you type: (the value, what goes under it), drawn large as in the log. */
         val big: Pair<String, String>? = null,
         val ownFrom: Int? = null,
+        val runs: Boolean = false,
     ) : Suggestion {
         override val key get() = "c:" + replacement.trimEnd()
     }

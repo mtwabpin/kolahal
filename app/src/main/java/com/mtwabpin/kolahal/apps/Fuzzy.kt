@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-21 Sat 16:22]
+// LAST_UPDATED: [2026-12-24 Thu 00:06]
 // REVIEWED: no
 package com.mtwabpin.kolahal.apps
 
@@ -44,7 +44,8 @@ internal object Fuzzy {
         return names.any { name ->
             // One table covers every length. Its last row holds the edit count to each start of the name.
             val longest = minOf(name.length, q.length + max)
-            longest >= 1 && lastRow(q, name, longest).let { last ->
+            // A name too short for so many mistakes needs no table: a long typed line meets only such names.
+            longest >= maxOf(1, q.length - max) && lastRow(q, name, longest).let { last ->
                 (maxOf(
                     1,
                     q.length - max

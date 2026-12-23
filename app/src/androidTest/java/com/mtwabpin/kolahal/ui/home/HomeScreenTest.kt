@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 17:32]
+// LAST_UPDATED: [2026-12-24 Thu 00:06]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -208,6 +208,36 @@ class HomeScreenTest {
         type(vm, "tod")
         compose.waitUntil(5_000) { suggested("todo") }
         assertFalse("still suggests settings", suggested("settings"))
+    }
+
+    /**
+     * A line that matches nothing offers to save it, in the GUI's rows and on the grid: the reminder's row says
+     * when it goes off, and a tap on the note's row saves the line at once and empties the prompt.
+     */
+    @Test
+    fun aLineThatMatchesNothingIsSavedByATap() {
+        val notes = com.mtwabpin.kolahal.productivity.NoteStore.get(app)
+        val word = "zqsave${System.nanoTime() % 100_000}"
+        val typed = "$word tomorrow 10:30"
+        fun row(text: String) = hasText(text, substring = true) and
+                androidx.compose.ui.test.hasAnyAncestor(hasTestTag("suggestions"))
+        fun shows(text: String) = compose.onAllNodes(row(text)).fetchSemanticsNodes().isNotEmpty()
+        config.set(Keys.CLOCK_24H, "on")
+        val vm = show(360.dp, 700.dp)
+        try {
+            for (part in listOf("gui", "tty")) {
+                compose.runOnIdle { config.set(Keys.TTY_SUGGESTIONS, part) }
+                type(vm, typed)
+                compose.waitUntil(5_000) { shows("Save as a note") }
+                assertTrue(part, shows("Remind me") && shows("$word, Tomorrow 10:30"))
+                compose.onNode(row("Save as a note")).performClick()
+                compose.waitUntil(5_000) { notes.all().any { it.text == typed } }
+                compose.runOnIdle { assertEquals("", vm.input.text) }
+                notes.all().filter { it.text == typed }.forEach { notes.remove(it.id) }
+            }
+        } finally {
+            notes.all().filter { it.text == typed }.forEach { notes.remove(it.id) }
+        }
     }
 
     /** A script with a status line, pinned or not, for as long as [block] runs. */

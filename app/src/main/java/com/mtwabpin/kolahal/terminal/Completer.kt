@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:17]
+// LAST_UPDATED: [2026-12-24 Thu 00:06]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -64,6 +64,9 @@ import kotlinx.coroutines.launch
  *
  * The first row is highlighted when Enter does what it says: an app Enter opens, a command typed in full,
  * or the one value of a fixed list that fits the argument typed ([enterLine]: `gui fe` runs `gui feeds`).
+ *
+ * A line that is no command and no app gets rows to save it: a reminder when it has a time, a todo, a note, or
+ * a web search ([SaveLine]).
  *
  * A synonym (`ls`, `cls`, `launch`) completes like the command it stands for, but keeps its own spelling.
  */
@@ -206,7 +209,97 @@ class Completer(private val context: Context, private val data: Data) {
      */
     private fun Suggestion.after(before: String): Suggestion.Completion = when (this) {
         is Suggestion.App -> Suggestion.Completion(tagged(app), before + line, app = app, enter = enter)
-        is Suggestion.Completion -> copy(replacement = before + replacement)
+        // The commands before it haven't run yet: the line waits for Enter.
+        is Suggestion.Completion -> copy(replacement = before + replacement, runs = false)
+    }
+
+    /**
+     * Whether a line that starts with [head] ([cmd]: the command it stands for) is no command's, so Enter
+     * takes the whole line as an app's name (CommandProcessor's fallback): no built-in one, on or off, no
+     * alias and no command script.
+     */
+    private fun isFree(head: String, cmd: String, tty: Boolean): Boolean {
+        val names = firstWords().set
+        return head.isNotEmpty() && head !in names && cmd !in names && !TtyCommands.isCommand(head, tty) &&
+                head !in TtyCommands.hidden(tty) && data.scripts.none { it.name.equals(head, ignoreCase = true) && ScriptMeta.isCommand(it.code) }
+    }
+
+    /**
+     * Whether Enter opens the first app of [ranked] for [text], as the prompt's fallback does: on its whole
+     * name, on the only match, or with launch.top on a prefix match.
+     */
+    private fun enterOpens(text: String, ranked: List<Pair<AppEntry, Int>>): Boolean {
+        val top = ranked.firstOrNull() ?: return false
+        return top.first.label.equals(text, ignoreCase = true) || (ranked.size == 1 && config[Keys.AUTO_LAUNCH]) ||
+                (config[Keys.LAUNCH_TOP] && top.second <= 2)
+    }
+
+    /**
+     * The rows of a line of several words that is no command's ([isFree]): the apps it names (`google ma`),
+     * or else what it can be saved as, and then earlier lines.
+     */
+    private fun freeRows(text: String): List<Suggestion> {
+        val typed = text.trim()
+        val ranked = appsRepo.searchRanked(typed).take(cap)
+        val apps = openRows(ranked.map { it.first })
+        val shown: List<Suggestion> = when {
+            apps.isEmpty() -> saveRows(typed)
+            enterOpens(typed, ranked) -> listOf(apps.first().copy(enter = true)) + apps.drop(1)
+            else -> apps
+        }
+        return (shown + historySuggestions(text).filter { it.replacement.trim() != typed }).distinctBy { it.key }
+    }
+
+    /**
+     * What [typed], which is no command and no app, can be saved as or searched for ([SaveLine]). Asked
+     * only when nothing else matches. A tap runs a row; Enter runs the first one when it is a reminder.
+     * None while the apps aren't read yet: it may be an app's name.
+     */
+    private fun saveRows(typed: String): List<Suggestion.Completion> {
+        val offers = saveOffers(typed)
+        if (offers.isEmpty()) return emptyList()
+        val enter = savedByEnter(typed, offers)
+        // A chip has only its label, so a reminder's says when it goes off too.
+        val chips = config[Keys.SUGGESTIONS_STYLE] == "chips"
+        return offers.map { offer ->
+            Suggestion.Completion(
+                offer.kind.label + offer.due?.takeIf { chips }?.let { ", $it" }.orEmpty(),
+                offer.line,
+                icon = when (offer.kind) {
+                    SaveLine.Kind.REMIND -> R.drawable.ic_alarm
+                    SaveLine.Kind.TODO -> R.drawable.ic_check
+                    SaveLine.Kind.NOTE -> R.drawable.ic_edit
+                    SaveLine.Kind.SEARCH -> R.drawable.ic_search
+                },
+                help = offer.says,
+                enter = offer == enter,
+                ownFrom = offer.kind.label.length,
+                runs = true,
+            )
+        }
+    }
+
+    private fun saveOffers(typed: String): List<SaveLine.Offer> {
+        if (appsRepo.apps.value.isEmpty()) return emptyList()
+        val now = SaveLine.Moment(System.currentTimeMillis(), java.time.ZoneId.systemDefault(), config[Keys.CLOCK_24H])
+        return SaveLine.offers(typed, TtyCommands.off(CommandsOff.off(config), tty()), now)
+    }
+
+    /** The one of [offers] that Enter runs for [typed], or null ([SaveLine.takesEnter]). */
+    private fun savedByEnter(typed: String, offers: List<SaveLine.Offer>): SaveLine.Offer? =
+        offers.firstOrNull()?.takeIf { first ->
+            SaveLine.takesEnter(first, typed.substringBefore(' ').lowercase(), firstWords().names) {
+                it in appPrefs.aliases() || it in data.commandNames
+            }
+        }
+
+    /**
+     * What Enter runs for a line that is no command's ([isFree]): the reminder it reads as, when no app
+     * matches. Null with no suggestions shown (`suggestions.max 0`): nothing would say what Enter does.
+     */
+    private fun freeLine(typed: String): String? {
+        if (config[Keys.SUGGESTIONS] == 0 || appsRepo.searchRanked(typed).isNotEmpty()) return null
+        return savedByEnter(typed, saveOffers(typed))?.line
     }
 
     /** Where each command was last used: 0 for the newest. Made again only when the history changes. */
@@ -258,15 +351,9 @@ class Completer(private val context: Context, private val data: Data) {
             // match, or with launch.top on a prefix match. Then that app is the first, highlighted row,
             // so Enter, TAB and the highlight agree. A command offered to nobody (`skill.md`, and in the
             // gui style `tty` and the screen scripts) runs on Enter, so then no app is that row.
-            val top = ranked.firstOrNull()
             val enterLaunches =
-                top != null && head !in names && head !in TtyCommands.hidden(tty) && !unofferedScript(head, tty) &&
-                        (head !in CommandCatalog.SYNONYMS || cmd in off) &&
-                        (top.first.label.equals(
-                            head,
-                            ignoreCase = true
-                        ) || (ranked.size == 1 && config[Keys.AUTO_LAUNCH]) ||
-                                (config[Keys.LAUNCH_TOP] && top.second <= 2))
+                head !in names && head !in TtyCommands.hidden(tty) && !unofferedScript(head, tty) &&
+                        (head !in CommandCatalog.SYNONYMS || cmd in off) && enterOpens(head, ranked)
             val apps = openRows(ranked.map { it.first })
             // The text is already a whole command name. Enter runs it, so it is the first row. Then come
             // its options, then longer commands (`feed` offers `feed add` before `feeds`). TAB adds the space.
@@ -290,12 +377,15 @@ class Completer(private val context: Context, private val data: Data) {
             val about = if (cmd !in names) described(
                 head,
                 shown = cmds.take(3).mapTo(HashSet()) { it.label } + off) else emptyList()
-            return (if (enterLaunches) listOf(
+            val rows: List<Suggestion> = (if (enterLaunches) listOf(
                 apps.first().copy(enter = true)
             ) + cmds.take(3) + apps.drop(1) + about else whole + options + cmds.take(3) + apps + about).distinctBy { it.key }
+            // Nothing matches: what the word can be saved as.
+            return rows.ifEmpty { if (isFree(head, cmd, tty)) saveRows(text.trim()) else rows }
         }
         // `skill.md` typed in full offers its words (`shaders`, `widgets`), though nothing offers its name.
         if (cmd == SkillText.NAME && parts.size == 2) return withEnterRow(usageOptions(cmd, parts), argumentLine(cmd, parts))
+        if (isFree(head, cmd, tty)) return freeRows(text)
         // Commands that this build leaves out (Play build: the call log, `update`) and
         // those offered to nobody (`skill.md`; in the gui style `tty` and the screen scripts) get no suggestions.
         if (unoffered(cmd, tty, off)) return emptyList()
@@ -349,6 +439,9 @@ class Completer(private val context: Context, private val data: Data) {
      * `theme rose-pine`. The suggestions show that line as their first row, highlighted ([suggestions]),
      * and TAB puts it in the prompt.
      *
+     * A line that is no command and no app, but has a time in it, runs as a reminder: `dentist mon 10:30`
+     * gives `remind dentist mon 10:30`, its highlighted row too ([SaveLine]).
+     *
      * It is worked out from [text] alone, not from the rows on screen, so an Enter faster than the
      * suggestions gives the same line. Only the prompt's Enter asks ([PromptActions.submit]), at the moment
      * it is pressed: a line from a script, a widget, an alias, a tap in the log or ↑ runs as given.
@@ -366,7 +459,9 @@ class Completer(private val context: Context, private val data: Data) {
         if (text.isBlank() || text.trimStart().startsWith("=")) return null
         val parts = text.trimStart().split(' ')
         if (parts.size < 2) return null
-        val cmd = InstantRun.canonical(parts.first().lowercase())
+        val head = parts.first().lowercase()
+        val cmd = InstantRun.canonical(head)
+        if (isFree(head, cmd, tty())) return freeLine(text.trim())
         if (cmd != SkillText.NAME) {
             val tty = tty()
             if (unoffered(cmd, tty, TtyCommands.off(CommandsOff.off(config), tty))) return null

@@ -6,8 +6,9 @@ description: Every built-in Kolahal command with its usage, aliases and subcomma
 This page lists every built-in command, in about the same sections as `help`.
 
 If what you type isn't a command, an [alias](/guides/apps/#aliases) or a
-[plugin command](/scripting/overview/#command-plugins), Kolahal matches it against app names. You can
-[turn off](#turning-commands-off) the commands you don't use.
+[plugin command](/scripting/overview/#command-plugins), Kolahal matches it against app names. When no
+app matches either, the suggestions offer to [save the line](/getting-started/basics/#the-prompt) as a reminder, a todo
+or a note, or to search the web for it. You can [turn off](#turning-commands-off) the commands you don't use.
 
 How to read the usage:
 

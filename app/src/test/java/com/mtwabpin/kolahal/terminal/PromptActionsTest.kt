@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:52]
+// LAST_UPDATED: [2026-12-24 Thu 00:06]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -118,6 +118,22 @@ class PromptActionsTest {
         assertEquals("", prompt.input.text)
         host.drain()
         assertEquals(listOf("gui feeds"), host.ran)
+    }
+
+    /** A tap on a row that saves the line runs it at once; on any other completion it fills the prompt. */
+    @Test
+    fun aTapRunsARowThatRuns() {
+        type("milk")
+        prompt.onSuggestion(Suggestion.Completion("Add a todo", "todo add milk", runs = true))
+        assertEquals("", prompt.input.text)
+        assertEquals(listOf(UiEvent.ScrollToBottom), host.events)
+        host.drain()
+        assertEquals(listOf("todo add milk"), host.ran)
+
+        prompt.onSuggestion(Suggestion.Completion("note", "note "))
+        assertEquals("note ", prompt.input.text)
+        host.drain()
+        assertEquals(listOf("todo add milk"), host.ran)
     }
 
     /** `todo li` adds a todo "li": nothing is highlighted, and Enter runs the line as typed. */
