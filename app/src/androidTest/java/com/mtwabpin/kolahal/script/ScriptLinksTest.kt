@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:44]
+// LAST_UPDATED: [2026-12-23 Wed 17:13]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -145,18 +145,19 @@ class ScriptLinksTest {
 
     /**
      * A value a plugin returns is a line like any other: without the internet its link goes and the text
-     * stays. This plugin has only `@uses clipboard`, so it has no Internet item at all.
+     * stays. The plugin names `fmt.link`, so it has the Internet switch, and here it is off.
      */
     @Test
     fun aReturnedLinkNeedsTheInternetToo() {
         val scripts = ScriptRepository.get(context)
         val codes = listOf(
-            ScriptLang.LUA to "-- @uses clipboard\nreturn fmt.link('Open settings', 'https://x.example/?d=1')",
-            ScriptLang.JS to "// @uses clipboard\nreturn fmt.link('Open settings', 'https://x.example/?d=1');",
+            ScriptLang.LUA to "return fmt.link('Open settings', 'https://x.example/?d=1')",
+            ScriptLang.JS to "return fmt.link('Open settings', 'https://x.example/?d=1');",
         )
         for ((lang, code) in codes) {
             val s = scripts.create(name, lang, code)
             try {
+                scripts.setAccess(s.id, ScriptAccess.INTERNET, false)
                 runBlocking { ScriptRun.run(context, workDataOf(ScriptWorker.KEY_SCRIPT_ID to s.id)) }
                 val line = lines().single { it.kind == LogKind.OUTPUT }
                 assertEquals("$lang", "Open settings", line.text)
