@@ -291,7 +291,8 @@ fun ShadersScreen(
             onBack = onBack,
             snackbar = snackbar,
             actions = {
-                PeekButton(
+                // With no shader there is none to see over home.
+                if (all?.isEmpty() != true) PeekButton(
                     onHold = { holding -> onPeek(if (holding) TerminalViewModel.Peek(null, false, inUse.takeIf { it != ShaderCatalog.OFF }) else null) },
                     onTap = sayHold,
                 )

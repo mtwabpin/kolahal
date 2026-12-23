@@ -434,8 +434,8 @@ fun ScriptsScreen(vm: TerminalViewModel) {
                     onFilters = { filtering = true },
                     sort,
                 ) { sortName = it.name }
-                // The arrow turns as the cards open or close, as each card's own does.
-                LabeledIconButton(
+                // The arrow turns as the cards open or close, as each card's own does. With no card it isn't there.
+                if (scripts.isNotEmpty()) LabeledIconButton(
                     R.drawable.ic_expand_more,
                     if (expandAll) "Hide details" else "Show details",
                     onClick = { expandAll = !expandAll; flipped = emptyList() },
