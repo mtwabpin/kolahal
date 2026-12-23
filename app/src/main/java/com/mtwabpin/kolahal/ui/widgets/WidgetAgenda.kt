@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 21:48]
+// LAST_UPDATED: [2026-12-23 Wed 23:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -37,8 +37,11 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -103,7 +106,8 @@ private val AGENDA_PLACES = 200.dp
  *   heading and the event's line need, whichever is more: 44 dp. So a 4x2 card has two events
  *   of today and one of tomorrow, as the mockup has them, and every event keeps a 44 dp tap. A
  *   tap on the heading is a tap on that event.
- * - "+3 more" is the line under the events.
+ * - "+3 more" is the line under the events, or ends the first day's heading where that line would
+ *   cost an event or has no room, as on a 4x1 card ([AgendaMore]).
  * - With nothing to show it says the description's `empty` text, under the card's icon ([EmptyCard]).
  * - The Now look draws what is on now, the free time and what is next ([NowAgenda]), for [box].
  * - The card's badge ([cardBadge]) is at the end of the first day's heading; in the dated looks
@@ -166,13 +170,17 @@ internal fun AgendaBody(spec: WidgetSpec.Agenda, onTap: ((WidgetTap) -> Unit)?, 
         val titleLines = if (fits(roomy)) 2 else 1
         val under = wheres && (titleLines == 2 || fits(placed))
         val (rowDp, headedDp, headDp) = if (titleLines == 2) roomy else if (under) placed else agendaRows(days, narrow)
+        // Room for the first heading and "+3 more" on one line, 8 dp apart.
+        val headingDp = widestText(listOf(days.first().label.uppercase()), dayHeadingStyle()) +
+            widestText(listOf("+$total more"), MaterialTheme.typography.labelMedium) + 8.dp
         // On a plugin's page, every event: the card is as tall as they need ([pageAgendaDp]).
-        val shown = if (LocalOnPage.current) total else WidgetWords.agendaShown(
+        val (shown, inHeading) = if (LocalOnPage.current) AgendaMore.Shown(total, false) else AgendaMore.shown(
             days.map { it.lines.size },
             heightDp,
             headedDp - rowDp,
             rowDp,
-            moreDp
+            moreDp,
+            headingFits = headingDp <= maxWidth
         )
         // The time column is as wide as the longest time in this form, so the titles line up.
         val timeWidth = if (clock24) 48.dp else 68.dp
@@ -201,8 +209,12 @@ internal fun AgendaBody(spec: WidgetSpec.Agenda, onTap: ((WidgetTap) -> Unit)?, 
                                     under,
                                     titleLines,
                                 ) {
-                                    // The badge is at the end of the first day's heading.
-                                    BadgedLine(badge.takeIf { d == 0 }, color) { DayHeading(day.label, heading, headDp) }
+                                    // The badge is at the end of the first day's heading, before "+3 more" where that is there.
+                                    if (d == 0 && inHeading && shown < total) Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Box(Modifier.weight(1f)) { BadgedLine(badge, color) { DayHeading(day.label, heading, headDp) } }
+                                        MoreWords(total - shown, muted)
+                                    }
+                                    else BadgedLine(badge.takeIf { d == 0 }, color) { DayHeading(day.label, heading, headDp) }
                                 }
                                 else AgendaRow(line, rowDp.dp, places, narrow, timeWidth, onTap, under, titleLines)
                             }
@@ -210,7 +222,7 @@ internal fun AgendaBody(spec: WidgetSpec.Agenda, onTap: ((WidgetTap) -> Unit)?, 
                     }
                 }
             }
-            if (shown < total && usedDp + AGENDA_MORE_DP <= heightDp) {
+            if (shown < total && !inHeading && usedDp + AGENDA_MORE_DP <= heightDp) {
                 Text(
                     "+${total - shown} more",
                     style = MaterialTheme.typography.labelMedium,
@@ -322,10 +334,7 @@ internal fun pageAgendaDp(spec: WidgetSpec.Agenda, widthDp: Int, sizeDp: Int): I
 private fun DayHeading(label: String, color: Color, heightDp: Int) {
     Text(
         label.uppercase(),
-        style = MaterialTheme.typography.labelMedium.copy(
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 0.08.em
-        ),
+        style = dayHeadingStyle(),
         color = color,
         maxLines = 1,
         modifier = Modifier
@@ -333,6 +342,11 @@ private fun DayHeading(label: String, color: Color, heightDp: Int) {
             .wrapContentHeight(),
     )
 }
+
+/** The type of a day's heading ([DayHeading]). */
+@Composable
+private fun dayHeadingStyle(): TextStyle =
+    MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.08.em)
 
 /**
  * One event: its time, a dot in its color (none without one), its title, and its place at its end
@@ -471,8 +485,10 @@ internal val DATED_SIDE = 240.dp
  *   around the day at display size. Today's times are in the role color.
  * - Shape: the date in a sunny shape of the role color.
  * - Split: the date in a tile of its own, and each event in a tile with its time in a chip.
- * - An event of another day says so: "Gym · tomorrow", dim (Split: "Tomorrow" at its end).
- * - As many events as fit are shown, never under 42 dp; "+3 more" is left out. Each keeps its tap.
+ * - An event of another day says so: "Gym · tomorrow", dim, or the day under the title where the
+ *   line would cut it (Split: "Tomorrow" at its end, or under its title in a narrow box).
+ * - As many events as fit are shown, never under 42 dp, and "+3 more" under them, or at the end of
+ *   the last one ([AgendaMore.place]). Split has it in the date's tile at the start. Each keeps its tap.
  * - A [badge] is at the end of the date's row on top of a narrow box. Beside the date it is at the
  *   top end of the events, or of Split's date tile, where the room over them holds it ([TopEndBadge]).
  * - One cell wide ([NarrowCard]): the date's parts are under each other, and an event is a row of a narrow
@@ -599,7 +615,8 @@ private fun DatedAgenda(
                     looks,
                     look == WidgetLook.BOLD,
                     onTap,
-                    Modifier.weight(1f)
+                    Modifier.weight(1f),
+                    heightDp
                 ) else TopEndBadge(badge, role, Modifier.weight(1f).fillMaxHeight()) {
                     DatedRows(
                         lines,
@@ -608,7 +625,9 @@ private fun DatedAgenda(
                         looks,
                         look == WidgetLook.BOLD,
                         onTap,
-                        Modifier.fillMaxWidth()
+                        Modifier.fillMaxWidth(),
+                        // The room over and under the events is the badge's: "+3 more" ends the last of them.
+                        roomDp = 0
                     )
                 }
             }
@@ -663,8 +682,10 @@ private fun DatedAgenda(
                     look == WidgetLook.BOLD,
                     onTap,
                     Modifier.fillMaxWidth(),
+                    heightDp - 56,
                     rowDp,
-                    titleLines = if (roomy) 2 else 1
+                    titleLines = if (roomy) 2 else 1,
+                    wide = false
                 )
             }
         }
@@ -757,7 +778,8 @@ private fun SunnyDate(weekday: String?, day: String, looks: LookColors, side: Dp
 /**
  * The events of a dated agenda: the first [count] of [lines], [rowDp] each, centered in their room, their titles on up to [titleLines].
  * Today's time is in the role color and bold; an event of another day is dim, with its day after
- * its title.
+ * its title ([TitleAndDay]). "+3 more" is under them where [roomDp] has a line for it, else at the end of
+ * the last one of a [wide] card ([AgendaMore.place]).
  */
 @Composable
 private fun DatedRows(
@@ -768,8 +790,10 @@ private fun DatedRows(
     bold: Boolean,
     onTap: ((WidgetTap) -> Unit)?,
     modifier: Modifier,
+    roomDp: Int,
     rowDp: Int = DATED_ROW_DP,
-    titleLines: Int = 1
+    titleLines: Int = 1,
+    wide: Boolean = true
 ) {
     val type = MaterialTheme.typography
     val titleStyle =
@@ -777,6 +801,11 @@ private fun DatedRows(
             fontWeight = FontWeight.SemiBold
         )
     val timeStyle = (if (bold) type.titleSmall else type.labelLarge).asValue()
+    val shown = minOf(count, lines.size)
+    val more = lines.size - shown
+    val moreDp = linesDp(type.labelMedium) + 2
+    val place = AgendaMore.place(more, roomDp - shown * rowDp, moreDp, wide)
+    val stacks = linesDp(titleStyle, type.labelMedium) <= rowDp
     Column(modifier, verticalArrangement = Arrangement.Center) {
         val keys = rowKeys(lines.take(count).map { it.line.event.title to it.line.event.starts })
         lines.take(count).forEachIndexed { i, d ->
@@ -801,18 +830,49 @@ private fun DatedRows(
                             .widthIn(min = timeWidth)
                             .padding(end = 10.dp)
                     )
-                    val title =
-                        if (d.today) d.line.event.title else "${d.line.event.title} · ${dayWord(d)}"
-                    Text(
-                        title,
-                        style = titleStyle,
-                        color = ink,
-                        maxLines = titleLines,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
+                    TitleAndDay(
+                        d.line.event.title,
+                        if (d.today) null else dayWord(d),
+                        titleStyle,
+                        ink,
+                        titleLines,
+                        stacks,
+                        Modifier.weight(1f)
                     )
+                    if (place == AgendaMore.Place.END && i == shown - 1) MoreWords(more, looks.muted)
                 }
             }
+        }
+        if (place == AgendaMore.Place.LINE) Text(
+            "+$more more",
+            style = type.labelMedium,
+            color = looks.muted,
+            maxLines = 1,
+            modifier = Modifier
+                .height(moreDp.dp)
+                .wrapContentHeight()
+        )
+    }
+}
+
+/**
+ * An event's [title] and its [day] ("tomorrow"; null for today): "Gym · tomorrow" where that fits whole on [lines] lines,
+ * else the day on a line of its own under the title, which is cut first. Without the height for that ([stacks]) it is the
+ * one text, cut at its end.
+ */
+@Composable
+private fun TitleAndDay(title: String, day: String?, style: TextStyle, color: Color, lines: Int, stacks: Boolean, modifier: Modifier) {
+    val measurer = rememberTextMeasurer()
+    BoxWithConstraints(modifier) {
+        val joined = if (day == null) title else "$title${DotJoin.DOT}$day"
+        val room = constraints.maxWidth
+        val apart = day != null && stacks && remember(joined, style, room, lines, measurer) {
+            measurer.measure(joined, style, TextOverflow.Ellipsis, maxLines = lines, constraints = Constraints(maxWidth = room)).hasVisualOverflow
+        }
+        if (day == null || !apart) Text(joined, style = style, color = color, maxLines = lines, overflow = TextOverflow.Ellipsis)
+        else Column {
+            Text(title, style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(day, style = MaterialTheme.typography.labelMedium, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -859,7 +919,8 @@ private fun dayWord(d: DatedLine): String =
 /**
  * Split's agenda: today's date in a tile at the start ("Fri" over "20" over "Nov"), or along the top
  * of a narrow box, and each event in a tile of its own with its time in a chip. Today's chips are in
- * the role's container; another day's are gray, with the day at the tile's end. A [badge] in
+ * the role's container; another day's are gray, with the day at the tile's end, or under the title
+ * in a narrow box. "+3 more" is in the date's tile at the start, where it has the height. A [badge] in
  * [role] is at the top end of the date's tile: at the end of its row along the top, or over the
  * date at the start where the tile has the room ([TopEndBadge]). In a [tall] card a title takes two
  * lines where its tile has the height.
@@ -883,6 +944,10 @@ private fun SplitAgenda(
     val dim = type.labelMediumEmphasized
     if (side) {
         val count = ((heightDp + 4) / (DATED_ROW_DP + 4)).coerceIn(1, maxOf(1, lines.size))
+        val more = lines.size - count
+        // The weekday and the day, the month from 120 dp, and a line for "+3 more" where the tile has the height.
+        val dateDp = linesDp(dim, type.headlineLarge) + (if (heightDp >= 120) linesDp(dim) else 0)
+        val sayMore = more > 0 && dateDp + linesDp(type.labelMedium) + 8 <= heightDp
         Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(gap)) {
             val dateTile = Modifier
                 .width(84.dp)
@@ -900,6 +965,7 @@ private fun SplitAgenda(
                 Text(weekday, style = dim, color = looks.muted, maxLines = 1)
                 Text(day, style = type.headlineLarge.asValue(), color = looks.content, maxLines = 1)
                 if (heightDp >= 120) Text(month, style = dim, color = looks.muted, maxLines = 1)
+                if (sayMore) Text("+$more more", style = type.labelMedium, color = looks.muted, maxLines = 1)
             }
             if (badge == null) Column(
                 dateTile,
@@ -960,6 +1026,7 @@ private fun SplitAgenda(
             val keys = rowKeys((0 until count).map { i -> lines.getOrNull(i)?.let { it.line.event.title to it.line.event.starts } })
             val tileDp = (heightDp - 44) / count - gap.value
             val titleLines = if (tall && tileDp >= linesDp(type.bodyMedium, type.bodyMedium) + 4) 2 else 1
+            val dayUnder = titleLines == 1 && tileDp >= linesDp(type.bodyMedium, type.labelSmall) + 2
             for (i in 0 until count) key(keys[i]) {
                 val shape = SplitCorners.tile(
                     topStart = false,
@@ -976,7 +1043,8 @@ private fun SplitAgenda(
                         .moving()
                         .weight(1f),
                     dayAtEnd = false,
-                    titleLines = titleLines
+                    titleLines = titleLines,
+                    dayUnder = dayUnder
                 )
             }
         }
@@ -985,8 +1053,8 @@ private fun SplitAgenda(
 
 /**
  * One event's tile in Split's agenda: its time in a chip, its title, and its day at the end when
- * it is not today. A narrow box has no room for the day: [dayAtEnd] false leaves it out, and the
- * gray chip says the event is not today.
+ * it is not today. A narrow box has no room for the day at the end: [dayAtEnd] false leaves it out there,
+ * and [dayUnder] has it under the title. Without either, the gray chip says the event is not today.
  */
 @Composable
 private fun SplitEvent(
@@ -996,7 +1064,8 @@ private fun SplitEvent(
     onTap: ((WidgetTap) -> Unit)?,
     modifier: Modifier,
     dayAtEnd: Boolean = true,
-    titleLines: Int = 1
+    titleLines: Int = 1,
+    dayUnder: Boolean = false
 ) {
     val type = MaterialTheme.typography
     Row(
@@ -1023,14 +1092,22 @@ private fun SplitEvent(
                 .padding(horizontal = 10.dp, vertical = 5.dp),
         )
         Spacer(Modifier.width(10.dp))
-        Text(
-            d.line.event.title,
-            style = type.bodyMedium.copy(fontWeight = FontWeight.Bold),
-            color = looks.content,
-            maxLines = titleLines,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f)
-        )
+        Column(Modifier.weight(1f)) {
+            Text(
+                d.line.event.title,
+                style = type.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                color = looks.content,
+                maxLines = titleLines,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (!d.today && dayUnder) Text(
+                d.label,
+                style = type.labelSmall,
+                color = looks.muted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
         if (!d.today && dayAtEnd) Text(
             d.label,
             style = type.labelSmall,

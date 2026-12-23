@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:17]
+// LAST_UPDATED: [2026-12-23 Wed 23:20]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -1025,6 +1025,22 @@ class WidgetGalleryTest {
                 ),
             ),
         ),
+        // More events than fit on a low card and beside a date: "+3 more" is said, and tomorrow's day is never cut.
+        *listOf(WidgetSize.S4X1, WidgetSize.S4X2, WidgetSize.S2X2).map { size ->
+            Shot(
+                "kind-agenda-more", size, "Calendar",
+                WidgetSpec.Agenda(
+                    base("Calendar", "calendar", ColorRole.INFO),
+                    listOf(
+                        WidgetSpec.Event("Design review", at(0, 23, 30)),
+                        WidgetSpec.Event("Dentist appointment", at(1, 9, 0), where = "Main Street 4"),
+                        WidgetSpec.Event("Lunch with the team", at(1, 13, 0)),
+                        WidgetSpec.Event("Gym", at(1, 18, 0)),
+                        WidgetSpec.Event("Piano lesson", at(2, 16, 0)),
+                    ),
+                ),
+            )
+        }.toTypedArray(),
         // The Now look (sheet 10): a call 60% through, an hour and a half free, then lunch and the dentist.
         Shot("kind-agenda-now", WidgetSize.S4X1, "Agenda", agendaNow, look = WidgetLook.NOW),
         Shot("kind-agenda-now", WidgetSize.S4X2, "Agenda", agendaNow, look = WidgetLook.NOW),
