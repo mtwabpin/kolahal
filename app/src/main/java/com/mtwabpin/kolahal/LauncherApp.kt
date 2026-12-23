@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 20:01]
+// LAST_UPDATED: [2026-12-23 Wed 20:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -71,6 +71,12 @@ class LauncherApp : Application(), Configuration.Provider {
             // How many jobs Android holds for us at once: 50 is the most WorkManager takes, 20 its usual. Each plugin
             // with a timer keeps one, and work beyond the limit isn't started until another ends.
             .setMaxSchedulerLimit(50)
+            // WorkManager has a database of its own, and would end Kolahal when it can't open it. On a full phone home goes
+            // on without it: what is scheduled stays with Android, and WorkManager looks again at the next start.
+            .setInitializationExceptionHandler { e ->
+                val cause = e.cause?.takeIf(Quietly::isPhones) ?: throw e
+                Quietly.report(this, "Starting background work", cause)
+            }
             .build()
 
     /**

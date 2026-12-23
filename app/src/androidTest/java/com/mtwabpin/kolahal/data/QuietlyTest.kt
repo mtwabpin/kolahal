@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 20:00]
+// LAST_UPDATED: [2026-12-23 Wed 20:21]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -14,6 +14,7 @@ import android.database.sqlite.SQLiteOutOfMemoryException
 import android.database.sqlite.SQLiteReadOnlyDatabaseException
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.mtwabpin.kolahal.LauncherApp
 import com.mtwabpin.kolahal.LogLinesSince
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -57,6 +58,18 @@ class QuietlyTest {
         assertEquals(1, logs.recent(50, afterId = logLines.start).count { it.text == "$what failed: database or disk is full" })
         assertThrows(SQLiteException::class.java) { Quietly.storing(context, what) { throw SQLiteException("no such table: x") } }
         assertThrows(IllegalStateException::class.java) { Quietly.storing(context, what) { error("a fault") } }
+    }
+
+    /** WorkManager can't open its own database on a full phone. It tells the app, which goes on, and stops for anything else. */
+    @Test
+    fun homeGoesOnWithoutWorkManager() {
+        val told = (context.applicationContext as LauncherApp).workManagerConfiguration.initializationExceptionHandler!!
+        val step = "Starting background work"
+        KvStore(context, "worker").set("failed:$step", null)
+        told.accept(IllegalStateException("a bad state", SQLiteFullException("database or disk is full")))
+        KvStore(context, "worker").set("failed:$step", null)
+        assertEquals(1, logs.recent(50, afterId = logLines.start).count { it.text == "$step failed: database or disk is full" })
+        assertThrows(IllegalStateException::class.java) { told.accept(IllegalStateException("a fault", SQLiteException("no such table: x"))) }
     }
 
     @Test
