@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:39]
+// LAST_UPDATED: [2026-12-23 Wed 23:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -69,7 +69,8 @@ internal fun rememberPageBackground(page: WidgetPage?): String? {
  *   same rules as on home ([com.mtwabpin.kolahal.shader.ShaderClock]): battery saver, Remove animations, a minute
  *   without a touch unless the phone charges. A still one is drawn once, and again when what it shows changes.
  * - One that follows the day is drawn again each minute, at the cards' minute tick.
- * - Its parameters are the ones set for it ([com.mtwabpin.kolahal.shader.ShaderParams]), as on home.
+ * - Its parameters are the ones set for it ([com.mtwabpin.kolahal.shader.ShaderParams]), as on home, but for `screen.shader-fade`: a page
+ *   doesn't have the newest lines.
  * - A touch anywhere on the page reaches it, on a card too, as on home under `screen.shader-touch`. It takes none.
  * - With [marked], it has home's crash guard, under the pages' own marks ([ShaderSafety.Mark.PAGE]): it is marked
  *   before it compiles and while it is drawn, until it has been in front for a while with its page [seen]. One that

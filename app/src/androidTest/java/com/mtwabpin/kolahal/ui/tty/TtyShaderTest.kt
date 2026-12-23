@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:45]
+// LAST_UPDATED: [2026-12-23 Wed 23:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
@@ -737,7 +737,7 @@ class TtyShaderTest {
     }
 
     /**
-     * `screen.shader-fade` is the value of the parameter of its title in each shader: a change shows at once, also while its
+     * `screen.shader-fade` is the value of the parameter of its title in each shader over home: a change shows at once, also while its
      * slider is dragged ([Config.preview]), in a still shader and in one that is kept still. `shader set` names the setting.
      */
     @Test

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:45]
+// LAST_UPDATED: [2026-12-23 Wed 23:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -258,7 +258,8 @@ class ShaderCommands(
     private fun reset(args: List<String>) {
         val name = args.firstOrNull()?.lowercase() ?: return usage("shader")
         if (args.size >= 2 && saysFade(name, args[1])) return
-        val params = paramsOf(name) ?: return
+        // One with only the fade has nothing to set, but can have a value kept for it, from 1.15 ([ShaderParams]).
+        val params = if (args.size == 1 && Shaders.fade(context, name) != null) emptyList<ShaderParam>() else paramsOf(name) ?: return
         val param = args.getOrNull(1)?.let {
             params.find(it) ?: return error("$name has no parameter '$it'\nIt has ${params.joinToString { p -> p.name }}")
         }

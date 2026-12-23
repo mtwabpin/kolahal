@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:54]
+// LAST_UPDATED: [2026-12-23 Wed 23:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -214,11 +214,12 @@ class PictureMathTest {
         val phone = ShaderValues.Phone(0.5f, false, LocalTime.NOON)
         assertEquals(listOf(5f), PictureMath.values(listOf(birds), emptyMap(), emptyMap(), emptyMap(), phone, emptyMap()))
         assertEquals(listOf(2f), PictureMath.values(listOf(birds), mapOf("birds" to "2"), emptyMap(), emptyMap(), phone, emptyMap()))
-        // No lines are over a picture: `screen.shader-fade` doesn't change it, and nor does what an older version kept.
+        // No lines are over a picture: `screen.shader-fade` doesn't change it. It has what was set for the shader, else its default.
         val fade = ShaderParam.read("lines 0.0..1.0 = 0.0 Fade toward the newest lines")!!
         ShaderParams.showFade(1f)
         try {
-            assertEquals(listOf(0f), PictureMath.values(listOf(fade), mapOf("lines" to "0.4"), emptyMap(), emptyMap(), phone, emptyMap()))
+            assertEquals(listOf(0.4f), PictureMath.values(listOf(fade), mapOf("lines" to "0.4"), emptyMap(), emptyMap(), phone, emptyMap()))
+            assertEquals(listOf(0f), PictureMath.values(listOf(fade), emptyMap(), emptyMap(), emptyMap(), phone, emptyMap()))
         } finally {
             ShaderParams.showFade(null)
         }

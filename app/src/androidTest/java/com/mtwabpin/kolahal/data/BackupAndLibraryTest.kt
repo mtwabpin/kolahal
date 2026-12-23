@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:44]
+// LAST_UPDATED: [2026-12-23 Wed 23:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -185,7 +185,7 @@ class BackupAndLibraryTest {
 
     /**
      * A backup from when each shader had its own fade toward the newest lines: `screen.shader-fade` becomes what the shader over home
-     * had, and the shader's value goes. Done once: a later start leaves the setting alone.
+     * had, and the shader's value stays, for a page or a card. Done once: a later start leaves the setting alone.
      */
     @Test
     fun anOlderBackupKeepsHomesFade() {
@@ -201,7 +201,7 @@ class BackupAndLibraryTest {
             Backup(context).import(Uri.fromFile(file))
             assertEquals("bk-fade", config[Keys.SCREEN_SHADER])
             assertEquals(30, config[Keys.SHADER_FADE])
-            assertNull(stored.getString("bk-fade:fade", null))
+            assertEquals("0.3", stored.getString("bk-fade:fade", null))
             assertEquals("0.4", stored.getString("bk-fade:glow", null))
             config.reset(Keys.SHADER_FADE)
             com.mtwabpin.kolahal.shader.ShaderParams.moveFade(context)

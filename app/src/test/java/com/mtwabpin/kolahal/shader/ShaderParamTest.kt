@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:45]
+// LAST_UPDATED: [2026-12-23 Wed 23:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -17,7 +17,10 @@ class ShaderParamTest {
     private fun read(line: String) = ShaderParam.read(line)
 
     @After
-    fun tearDown() = ShaderParams.showFade(null)
+    fun tearDown() {
+        ShaderParams.showFade(null)
+        ShaderParams.restore("zz", emptyMap(), emptyMap(), emptyMap())
+    }
 
     @Test
     fun aNumberInARange() {
@@ -217,23 +220,41 @@ class ShaderParamTest {
         )) assertFalse(other, read(other)!!.isFade)
     }
 
-    /** Every reader gets the setting's value for it: nothing that is set or followed for the shader counts, and no other parameter changes. */
+    /** Where the newest lines are, the fade is the setting: nothing that is set or followed for the shader counts, and no other parameter changes. */
     @Test
-    fun theFadesValueIsTheSettings() {
+    fun theFadeIsTheSettingWhereTheNewestLinesAre() {
         val fade = read("fade 0.0..1.0 = 1.0 Fade toward the newest lines @follow battery")!!
         val other = read("glow 0.0..1.0 = 0.5 Glow")!!
         val phone = ShaderValues.Phone(0.8f, false, LocalTime.NOON)
-        // Not read, as in the live wallpaper's process: the shader's own.
-        assertEquals(1f, ShaderParams.of(mapOf("fade" to "0.2"), fade))
         ShaderParams.showFade(0.3f)
-        assertEquals(0.3f, ShaderParams.of(emptyMap(), fade))
-        assertEquals(0.3f, ShaderParams.of(mapOf("fade" to "0.2"), fade))
-        assertEquals(0.3f, ShaderParams.now("any", fade, phone))
-        assertNull(ShaderParams.follow(emptyMap(), fade))
-        assertNull(ShaderParams.follow(mapOf("fade" to "day"), fade))
-        assertNull(ShaderParams.formula(mapOf("fade" to "battery / 2"), mapOf("fade" to "battery"), fade))
-        assertEquals(0.5f, ShaderParams.of(emptyMap(), other))
-        assertEquals(0.2f, ShaderParams.of(mapOf("glow" to "0.2"), other))
+        ShaderParams.restore("zz", mapOf("fade" to "0.2", "glow" to "0.7"), mapOf("fade" to "battery"), mapOf("fade" to "battery / 200"))
+        for (shader in listOf("zz", "zz-as-it-comes")) {
+            assertEquals(shader, 0.3f, ShaderParams.of(shader, fade, lines = true))
+            assertEquals(shader, 0.3f, ShaderParams.now(shader, fade, phone, lines = true))
+            assertNull(shader, ShaderParams.followed(shader, fade, phone, lines = true))
+        }
+        assertEquals(0.7f, ShaderParams.now("zz", other, phone, lines = true))
+        assertEquals(0.5f, ShaderParams.now("zz-as-it-comes", other, phone, lines = true))
+    }
+
+    /** Everywhere else it is as in 1.15, whatever the setting is: the value it follows, else what was set, else the shader's default. */
+    @Test
+    fun elsewhereTheFadeIsTheShaders() {
+        val fade = read("fade 0.0..1.0 = 1.0 Fade toward the newest lines")!!
+        val suggests = read("fade 0.0..1.0 = 1.0 Fade toward the newest lines @follow battery")!!
+        val phone = ShaderValues.Phone(0.8f, false, LocalTime.NOON)
+        // Null: as in the live wallpaper's process, where the setting is never read.
+        for (setting in listOf(null, 0f, 0.3f)) {
+            ShaderParams.showFade(setting)
+            assertEquals(1f, ShaderParams.now("zz-as-it-comes", fade, phone))
+            assertEquals(0.8f, ShaderParams.now("zz-as-it-comes", suggests, phone), 0.001f)
+            ShaderParams.restore("zz", mapOf("fade" to "0.2"), emptyMap(), emptyMap())
+            assertEquals(0.2f, ShaderParams.of("zz", fade))
+            assertEquals(0.2f, ShaderParams.now("zz", fade, phone))
+            ShaderParams.restore("zz", mapOf("fade" to "0.2"), mapOf("fade" to "battery"), mapOf("fade" to "battery / 200"))
+            assertEquals("battery", ShaderParams.follow("zz", fade))
+            assertEquals(0.4f, ShaderParams.now("zz", fade, phone), 0.001f)
+        }
     }
 
     /** An update from when each shader had its own: the setting becomes what the shader over home had, unless it is set already. */

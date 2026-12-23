@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:16]
+// LAST_UPDATED: [2026-12-23 Wed 23:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -59,7 +59,7 @@ class ShaderMeta private constructor(
     /** The lists of numbers a plugin gives it, in the header's order ([Data]). */
     val data: List<Data> = emptyList(),
 ) {
-    /** The one of [params] that `screen.shader-fade` sets for every shader ([ShaderParam.isFade]); null without one. */
+    /** The one of [params] that `screen.shader-fade` sets for every shader on home and the full-screen screens ([ShaderParam.isFade]); null without one. */
     val fade: ShaderParam? = params.firstOrNull { it.isFade }
 
     /** The [params] people change for this shader alone: all but [fade]. */

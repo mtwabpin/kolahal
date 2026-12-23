@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-23 Wed 23:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -167,7 +167,8 @@ object UsageWatch {
         val wallpaper = if (WallpaperChoice.isWallpaper(context)) WallpaperChoice.drawn() else null
         val shown = listed.value
         return (listOfNotNull(home, wallpaper).distinct()
-            .flatMap { name -> Shaders.params(context, name).mapNotNull { ShaderParams.follow(name, it) } } +
+            // All of them, not [Shaders.params]: the live wallpaper's shader can follow one for its fade, too ([ShaderParam.isFade]).
+            .flatMap { name -> Shaders.source(context, name)?.let(ShaderMeta::parse)?.params.orEmpty().mapNotNull { ShaderParams.follow(name, it) } } +
                 shown.flatMap { (name, params) -> params.mapNotNull { ShaderParams.follow(name, it) } })
             .filterTo(HashSet()) { UsageValues.has(it) || it == ShaderValues.TODOS }
     }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:54]
+// LAST_UPDATED: [2026-12-23 Wed 23:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -20,8 +20,9 @@ import kotlin.math.roundToInt
  *
  * Shaders on screen follow [values], so a slider shows what it does while it is dragged ([tryOut]).
  *
- * One parameter isn't a shader's own: how much its picture gives way to the newest lines ([ShaderParam.isFade]) is the
- * setting `screen.shader-fade` in every shader ([fade]), whatever is kept for it here.
+ * One parameter isn't a shader's own where the newest lines are, on home and the full-screen screens: how much its picture
+ * gives way to them ([ShaderParam.isFade]) is the setting `screen.shader-fade` there, in every shader ([fade]). A surface says
+ * that it has them with `lines` ([of], [followed], [now]). Everywhere else what is kept for it here counts, as for any other.
  */
 object ShaderParams {
     private val _values = MutableStateFlow<Map<String, Map<String, String>>>(emptyMap())
@@ -43,8 +44,7 @@ object ShaderParams {
 
     /**
      * `screen.shader-fade` from 0 to 1, as it is set or shown while its slider is dragged: the value of each shader's [ShaderParam.isFade]
-     * parameter. Null until it is read ([readFade]), and always in the live wallpaper's process: no lines are over a wallpaper, so
-     * a shader has its own default there, and the setting never draws the wallpaper again.
+     * parameter where the newest lines are. Null until it is read ([readFade]), and always in the live wallpaper's process.
      */
     val fade: StateFlow<Float?> = _fade.asStateFlow()
 
@@ -88,8 +88,8 @@ object ShaderParams {
 
     /**
      * Once, after an update from a version where each shader had a value of its own for [fade], or after a backup from one came in:
-     * the setting becomes what the shader over home had ([fadeBefore]), so home looks as it did, and the values kept for the
-     * parameter go. After [load]. Reads the shaders' files, also those that aren't moved in yet ([ShaderBox]). Main process, not on its main thread.
+     * the setting becomes what the shader over home had ([fadeBefore]), so home looks as it did. The values kept for the
+     * parameter stay, for the surfaces without the newest lines. After [load]. Reads the shaders' files, also those that aren't moved in yet ([ShaderBox]). Main process, not on its main thread.
      */
     fun moveFade(context: Context) {
         if (store(context).contains(FADE_MOVED)) return
@@ -101,9 +101,6 @@ object ShaderParams {
         config.stored(Keys.SCREEN_SHADER)?.lowercase()?.let { home ->
             fadeBefore(config.stored(Keys.SHADER_FADE), fadeOf(home), _values.value[home].orEmpty())
                 ?.let { config.set(Keys.SHADER_FADE, it.toString()) }
-        }
-        for (shader in _values.value.keys + _follows.value.keys + _formulas.value.keys) {
-            fadeOf(shader)?.let { reset(context, shader, it) }
         }
         store(context).edit { putBoolean(FADE_MOVED, true) }
     }
@@ -125,16 +122,22 @@ object ShaderParams {
         _formulas.value = mapOf(shader to formulas)
     }
 
-    /** The value of [param] of shader [shader]: what was set, or its default; the setting's for [fade]. */
-    fun of(shader: String, param: ShaderParam): Float = of(_values.value[shader].orEmpty(), param)
+    /** The setting's value for [param] ([fade]), once it is read, on a surface with the newest [lines]. Null for any other parameter, and elsewhere. */
+    private fun setting(param: ShaderParam, lines: Boolean): Float? = if (lines && param.isFade) _fade.value else null
+
+    /**
+     * The value of [param] of shader [shader]: what was set, or its default. With [lines], on a surface that has the newest
+     * lines, the parameter for them has the setting's value ([fade]).
+     */
+    fun of(shader: String, param: ShaderParam, lines: Boolean = false): Float =
+        setting(param, lines) ?: of(_values.value[shader].orEmpty(), param)
 
     /** The value of [param] where a shader's [set] values are these. */
-    fun of(set: Map<String, String>, param: ShaderParam): Float =
-        if (param.isFade) _fade.value ?: param.default else set[param.name]?.let(param::parse) ?: param.default
+    fun of(set: Map<String, String>, param: ShaderParam): Float = set[param.name]?.let(param::parse) ?: param.default
 
-    /** The id of the value that [param] follows where a shader's [followed] ones are these: what was picked, or what the shader suggests. [fade]'s follows none. */
+    /** The id of the value that [param] follows where a shader's [followed] ones are these: what was picked, or what the shader suggests. */
     fun follow(followed: Map<String, String>, param: ShaderParam): String? =
-        if (param.isFade) null else followed[param.name].let { if (it == null) param.follow else it.ifEmpty { null } }
+        followed[param.name].let { if (it == null) param.follow else it.ifEmpty { null } }
 
     /** The id of the value that [param] of [shader] follows, if it follows one. */
     fun follow(shader: String, param: ShaderParam): String? = follow(_follows.value[shader].orEmpty(), param)
@@ -144,18 +147,17 @@ object ShaderParams {
         formula(_formulas.value[shader].orEmpty(), _follows.value[shader].orEmpty(), param)
 
     /** The same where a shader's [worked] formulas and [followed] values are these. */
-    fun formula(worked: Map<String, String>, followed: Map<String, String>, param: ShaderParam): String? {
-        if (param.isFade) return null
-        return worked[param.name]?.let { return it.ifEmpty { null } }
+    fun formula(worked: Map<String, String>, followed: Map<String, String>, param: ShaderParam): String? =
+        worked[param.name]?.let { return it.ifEmpty { null } }
             ?: param.formula.takeIf { follow(followed, param) == param.follow }
-    }
 
-    /** What [param] of [shader] is now: the value it follows, when there is one that it can have, else what was set. */
-    fun now(shader: String, param: ShaderParam, phone: ShaderValues.Phone): Float = followed(shader, param, phone) ?: of(shader, param)
+    /** What [param] of [shader] is now: the value it follows, when there is one that it can have, else what was set. [lines]: as [of]'s. */
+    fun now(shader: String, param: ShaderParam, phone: ShaderValues.Phone, lines: Boolean = false): Float =
+        followed(shader, param, phone, lines) ?: of(shader, param, lines)
 
-    /** What the value that [param] follows makes it, or null when it follows none, or one that it can't have. */
-    fun followed(shader: String, param: ShaderParam, phone: ShaderValues.Phone): Float? =
-        follow(shader, param)?.let { followed(param, it, formula(shader, param), phone) }
+    /** What the value that [param] follows makes it, or null when it follows none, or one that it can't have. With [lines], the setting's follows none ([of]). */
+    fun followed(shader: String, param: ShaderParam, phone: ShaderValues.Phone, lines: Boolean = false): Float? =
+        if (setting(param, lines) != null) null else follow(shader, param)?.let { followed(param, it, formula(shader, param), phone) }
 
     /**
      * What the value [id] makes [param], with [formula] or over its whole range; [ShaderValues.TODOS] is the number itself, in its range.

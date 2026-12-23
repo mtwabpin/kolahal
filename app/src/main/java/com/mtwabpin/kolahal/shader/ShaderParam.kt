@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:45]
+// LAST_UPDATED: [2026-12-23 Wed 23:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -32,8 +32,9 @@ class ShaderParam private constructor(
     val formula: String?,
 ) {
     /**
-     * How much the picture gives way to the newest lines ([FADE_TITLE], a number from 0.0 to 1.0): the user's one setting for all
-     * shaders, `screen.shader-fade`, gives its value ([ShaderParams.fade]). Told by its title: a parameter named `fade` can be a photo's.
+     * How much the picture gives way to the newest lines ([FADE_TITLE], a number from 0.0 to 1.0). On home and the full-screen
+     * screens, where they are, the user's one setting for all shaders gives its value: `screen.shader-fade` ([ShaderParams.fade]). Told by its title: a
+     * parameter named `fade` can be a photo's.
      */
     val isFade: Boolean =
         choices.isEmpty() && !whole && min == 0f && max == 1f && title.equals(FADE_TITLE, ignoreCase = true)

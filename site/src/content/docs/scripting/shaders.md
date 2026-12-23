@@ -28,7 +28,8 @@ Yours, the installed ones and the one-offs are in alphabetical order. **Show all
 What is for every shader is in **Settings → Shaders**; the gear at the top of the **Shaders** tab opens it too.
 
 **Fade toward the newest lines** says how much a shader's picture gives way low on the screen, where the newest lines are.
-At 0 it goes down to the bottom. `config set screen.shader-fade 0` does the same.
+At 0 it goes down to the bottom. It applies on home and the full-screen screens, where the log is.
+`config set screen.shader-fade 0` does the same.
 
 **React to touch** is on at first: ripples start where you tap, and lights gather near your finger.
 Turn it off and no shader changes with a touch, on home, the screens or the
@@ -152,8 +153,9 @@ nothing while the screen is still.
 
 Many of the scenes and textures give way low on the screen, where the newest lines are. How much is one setting for
 all of them, **Fade toward the newest lines** in Settings → Shaders, or `config set screen.shader-fade 50`. At 0 the picture
-fills the screen to the bottom. Effects over the text, such as `crt` and `paper`, don't fade. The live wallpaper has no lines
-over it, so the setting doesn't change it.
+fills the screen to the bottom. Effects over the text, such as `crt` and `paper`, don't fade. The setting applies on home and
+the full-screen screens, where the log is. It doesn't change a shader behind a widgets page, on a card, in a picture or as the
+live wallpaper.
 
 On the **Shaders** tab, a tap on a shader opens its details, with a preview: swipe left or right for the
 others, and hold the eye to see your own home with it, without turning it on.
@@ -569,9 +571,9 @@ uniform float shape;
 - A shader that isn't `@animated` is drawn again when one changes.
 - A parameter with exactly the title `Fade toward the newest lines` and the range `0.0..1.0` is the user's setting for all
   shaders, whatever its name: `// @param fade 0.0..1.0 = 1.0 Fade toward the newest lines`. Kolahal gives it the value of
-  [`screen.shader-fade`](/reference/config/), 1 for 100%, and it has no slider among the shader's own. As the live wallpaper
-  it has its default, and so it does on a plugin's card or in its picture when the plugin gives no value. Kolahal 1.15 and
-  older show it as the shader's own slider.
+  [`screen.shader-fade`](/reference/config/), 1 for 100%, on home and the full-screen screens, where the log is. It has no slider
+  among the shader's own. Behind a widgets page, as a card's scene and as the live wallpaper it has its default, and so it
+  does on a plugin's card or in its picture when the plugin gives no value. Kolahal 1.15 and older show it as the shader's own slider. A value set there still counts away from home; `shader reset <name>` clears it.
 
 #### Values to follow
 

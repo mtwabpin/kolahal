@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:45]
+// LAST_UPDATED: [2026-12-23 Wed 23:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
@@ -94,6 +94,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.update
@@ -288,7 +289,7 @@ private fun shaderLayer(name: String, grid: TtyGrid, cols: Int, left: Int, home:
     if ((!shader.meta.animated || kept) && shader.meta.uses(ShaderDate.NAME)) FollowDate(shader, day, hidden)
     if (shader.meta.tilt && !kept) FollowTilt(shader, touch)
     val battery = rememberShaderBattery(shader)
-    val params = rememberLiveParams(shader, glides = !kept)
+    val params = rememberLiveParams(shader, lines = true, glides = !kept)
     val corner = rememberWindowCorner()
 
     val inputs = remember(shader, grid, cols, left) {
@@ -394,7 +395,7 @@ internal fun rememberShaderLayers(
     seen: Boolean = true, keeps: Boolean = false,
 ): ShaderLayers? {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return null
-    return previewParts(name, code, grid, 0, 0, moves, null, minute, touches = true, mark = mark, seen = seen, keeps = keeps)
+    return previewParts(name, code, grid, 0, 0, moves, null, minute, touches = true, lines = false, mark = mark, seen = seen, keeps = keeps)
 }
 
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
@@ -402,17 +403,18 @@ internal fun rememberShaderLayers(
 private fun previewLayer(
     name: String, code: String, grid: TtyGrid, cols: Int, left: Int, moves: Boolean, over: OverShader?, minute: Long? = null,
     touches: Boolean = false,
-): Modifier? = previewParts(name, code, grid, cols, left, moves, over, minute, touches)?.let { it.look.then(it.touches) }
+): Modifier? = previewParts(name, code, grid, cols, left, moves, over, minute, touches, lines = true)?.let { it.look.then(it.touches) }
 
 /**
  * [previewLayer], its look and the watch on its touches apart ([ShaderLayers]). Without [touches], the watch is none.
- * [mark], [seen] and [keeps]: as [rememberShaderLayers]'s; without a mark, nothing is marked.
+ * [lines]: as [rememberLiveParams]'s, true for a preview of home. [mark], [seen] and [keeps]: as [rememberShaderLayers]'s; without a
+ * mark, nothing is marked.
  */
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 @Composable
 private fun previewParts(
     name: String, code: String, grid: TtyGrid, cols: Int, left: Int, moves: Boolean, over: OverShader?, minute: Long?,
-    touches: Boolean, mark: ShaderSafety.Mark? = null, seen: Boolean = true, keeps: Boolean = false,
+    touches: Boolean, lines: Boolean, mark: ShaderSafety.Mark? = null, seen: Boolean = true, keeps: Boolean = false,
 ): ShaderLayers? {
     if (rememberScreenReader()) return null
     val context = LocalContext.current.applicationContext
@@ -452,7 +454,7 @@ private fun previewParts(
     if (shader.meta.animated && moves && !kept) AnimateShader(shader, clock, touch, touchOn = touchOn)
     if (shader.meta.tilt && moves && !kept) FollowTilt(shader, touch)
     val battery = rememberShaderBattery(shader)
-    val params = rememberLiveParams(shader, glides = !kept)
+    val params = rememberLiveParams(shader, lines, glides = !kept)
     // The sample in a shader's details is smaller than the window: its corner is 0. Settings' preview of home is the whole window.
     val corner = rememberWindowCorner()
     val inputs = remember(shader, grid, cols, left) { ShaderInputs(shader, grid, cols, left, params, shader.meta.once) { } }
@@ -513,7 +515,7 @@ private fun stillLayer(name: String, grid: TtyGrid, minute: Long): Modifier? {
     val touch = remember(shader) { ShaderTouch() }
     val clock = remember(shader) { ShaderTime() }
     val battery = rememberShaderBattery(shader)
-    val params = rememberLiveParams(shader)
+    val params = rememberLiveParams(shader, lines = false)
     val corner = rememberWindowCorner()
     // No photo on a card: one whose photo is optional draws as it does without one, in the theme's colors (a clear
     // child, 0, 0), even when home has one; one that needs a photo is no scene ([StatScenes.isScene]).
@@ -601,7 +603,7 @@ private fun playedLayer(playing: ShaderPlay.Playing, grid: TtyGrid, cols: Int, l
         }
     }
     val battery = rememberShaderBattery(shader)
-    val params = rememberLiveParams(shader)
+    val params = rememberLiveParams(shader, lines = true)
     val corner = rememberWindowCorner()
     // Made again for each play, so an error while it draws ends this play, not one it took the place of.
     val inputs = remember(shader, grid, cols, left, seconds, playing) {
@@ -892,25 +894,29 @@ private class LiveParams(start: List<Float>) {
 /**
  * [shader]'s parameters: what people set ([ShaderParams]), at once, as a slider is dragged; and for one that
  * follows a value ([ShaderValues]), that value, to which it glides in [GLIDE_MS] when it changes. One of
- * several words changes at once, and so does each without [glides]. How much it gives way to the newest lines is
- * the setting for all shaders ([ShaderParams.fade]), which changes at once too.
+ * several words changes at once, and so does each without [glides].
+ *
+ * [lines]: whether the newest lines are on this surface, or it is a preview of one that has them. How much the shader gives way to
+ * them is the setting for all shaders there ([ShaderParams.fade]), which changes at once too. Elsewhere, behind a widgets page or on a
+ * card, the setting changes nothing and draws nothing again.
  */
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 @Composable
-private fun rememberLiveParams(shader: LoadedShader, glides: Boolean = true): LiveParams {
+private fun rememberLiveParams(shader: LoadedShader, lines: Boolean, glides: Boolean = true): LiveParams {
     val context = LocalContext.current.applicationContext
     val params = shader.meta.params
     val status = remember(context) { DeviceStatus.get(context).status }
     val live = remember(shader) {
         val phone = valuesPhone(status.value)
-        LiveParams(params.map { ShaderParams.now(shader.name, it, phone) })
+        LiveParams(params.map { ShaderParams.now(shader.name, it, phone, lines) })
     }
     if (params.isEmpty()) return live
+    val fade = if (lines) ShaderParams.fade else flowOf(null)
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     // Kept still, it takes a new value also while home is stopped, for the first frame on return, as its moment ([KeptStill]).
     if (!glides) LaunchedEffect(shader, live) {
-        combine(ShaderValues.given, status, ShaderParams.fade) { _, now, _ -> valuesPhone(now) }.collect { phone ->
-            params.forEachIndexed { i, param -> live[i] = ShaderParams.now(shader.name, param, phone) }
+        combine(ShaderValues.given, status, fade) { _, now, _ -> valuesPhone(now) }.collect { phone ->
+            params.forEachIndexed { i, param -> live[i] = ShaderParams.now(shader.name, param, phone, lines) }
         }
     }
     LaunchedEffect(shader, live, glides) {
@@ -924,12 +930,12 @@ private fun rememberLiveParams(shader: LoadedShader, glides: Boolean = true): Li
                     delay(ShaderDate.untilNextMinute(System.currentTimeMillis()))
                 }
             }
-            val settings = combine(ShaderParams.values, ShaderParams.follows, ShaderParams.formulas, ShaderParams.fade) { _, _, _, _ -> }
+            val settings = combine(ShaderParams.values, ShaderParams.follows, ShaderParams.formulas, fade) { _, _, _, _ -> }
             combine(settings, ShaderValues.given, status, minutes) { _, _, now, _ -> valuesPhone(now) }
                 .collect { phone ->
                     params.forEachIndexed { i, param ->
-                        val followed = ShaderParams.followed(shader.name, param, phone)
-                        val aim = followed ?: ShaderParams.of(shader.name, param)
+                        val followed = ShaderParams.followed(shader.name, param, phone, lines)
+                        val aim = followed ?: ShaderParams.of(shader.name, param, lines)
                         if (aim == aims[i]) return@forEachIndexed
                         aims[i] = aim
                         running[i]?.cancel()

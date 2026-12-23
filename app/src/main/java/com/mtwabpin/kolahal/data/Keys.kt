@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:45]
+// LAST_UPDATED: [2026-12-23 Wed 23:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -672,12 +672,15 @@ object Keys {
         true,
         "Shaders react to touch, such as a ripple where you tap.\nOff: a touch changes nothing in a shader"
     )
-    /** The value of the parameter of this title in every shader that has it (shader/ShaderParams.kt). Not in the live wallpaper or a picture: no lines are over them. */
+    /**
+     * The value of the parameter of this title in every shader that has it, on the surfaces with the newest lines and in the Shaders tab's
+     * previews (shader/ShaderParams.kt). Not behind a widgets or plugin page, on a card, in the live wallpaper or in a picture.
+     */
     val SHADER_FADE = ConfigKey.Num(
         "screen.shader-fade",
         100,
         0..100,
-        "How much a shader's picture gives way low on the screen, where the newest lines are (%).\nAt 0 the picture goes down to the bottom. Effects over the text, such as crt and paper, don't fade"
+        "How much a shader's picture gives way low on the screen, where the newest lines are (%).\nIt applies on home and the full-screen screens, where the log is. At 0 the picture goes down to the bottom. Effects over the text, such as crt and paper, don't fade"
     )
     /**
      * A moving shader is drawn as one frame, and again only when something it shows changes, or when a

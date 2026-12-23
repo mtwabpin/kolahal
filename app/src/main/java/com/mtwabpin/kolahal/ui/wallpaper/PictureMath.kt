@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:54]
+// LAST_UPDATED: [2026-12-23 Wed 23:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -200,8 +200,8 @@ object PictureMath {
 
     /**
      * Each parameter's value in a picture: what it follows, worked out from [given] and for the [phone], or else what is [set], as
-     * home works them out ([ShaderParams]). [followed] and [formulas] are the picture's own, by parameter. How much it gives way to
-     * the newest lines is the shader's own default ([ShaderParam.isFade]), as in the live wallpaper: a picture has no lines over it.
+     * home works them out ([ShaderParams]). [followed] and [formulas] are the picture's own, by parameter. `screen.shader-fade`
+     * isn't for a picture: no lines are over it.
      */
     fun values(
         params: List<ShaderParam>,
@@ -211,8 +211,7 @@ object PictureMath {
         phone: ShaderValues.Phone,
         given: Map<String, String>,
     ): List<Float> = params.map { p ->
-        if (p.isFade) p.default
-        else ShaderParams.follow(followed, p)
+        ShaderParams.follow(followed, p)
             ?.let { ShaderParams.followed(p, it, ShaderParams.formula(formulas, followed, p), phone, given) }
             ?: ShaderParams.of(set, p)
     }

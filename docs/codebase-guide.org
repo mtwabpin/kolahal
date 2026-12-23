@@ -901,9 +901,11 @@ The facts are in =shader/=, part of the Model and plain Kotlin where it can be:
 - =ShaderMeta=: what a file says about itself in comments (=// @name=, =// @animated=, =// @param=,
   =// @once=, ...), read without compiling it. =ShaderParam= and =ShaderParams= are the parameters
   and what you set them to. One isn't a shader's own: how much its picture gives way to the newest lines
-  (=ShaderParam.isFade=, told by its title) is the setting =screen.shader-fade= in every shader, which =ShaderParams.of= answers for it;
-  the live wallpaper and pictures use the shader's default. =ShaderParams.moveFade= takes over the value of the shader on home, once
-  after an update from 1.15 or from a backup of then. =ShaderValues= are the values a parameter can follow: Kolahal's own
+  (=ShaderParam.isFade=, told by its title) is the setting =screen.shader-fade= in every shader, but only on home, the full-screen screens and the
+  Shaders tab's previews: these say =lines = true= to =rememberLiveParams=, which passes it to =ShaderParams=. Everywhere else (pages, cards,
+  the live wallpaper, pictures) it is a parameter as any other, with the value kept from 1.15 or the shader's default.
+  =ShaderParams.moveFade= takes over the value of the shader on home for the setting, once after an update from 1.15 or from a backup of then,
+  and leaves what is kept. =ShaderValues= are the values a parameter can follow: Kolahal's own
   (the battery, ...) and a script's, given with =shader.give= under its =@gives= line.
 - =UsageValues= (pure) are Kolahal's values from the phone's use: unlocks, screen time and the time
   away. =UsageWatch= works them out in the main process, only while a shader in use follows one, or

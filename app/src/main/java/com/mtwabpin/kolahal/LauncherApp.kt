@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:45]
+// LAST_UPDATED: [2026-12-23 Wed 23:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -351,7 +351,7 @@ class LauncherApp : Application(), Configuration.Provider {
                 }
             }
         }
-        // The shaders on screen are drawn again when `screen.shader-fade` changes, also while its slider is dragged.
+        // The shader over home and the full-screen screens is drawn again when `screen.shader-fade` changes, also while its slider is dragged.
         scope.launch {
             config.version.map { config[Keys.SHADER_FADE] }.distinctUntilChanged()
                 .collect { runCatching { ShaderParams.readFade(this@LauncherApp) } }
