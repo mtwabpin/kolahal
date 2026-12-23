@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:46]
+// LAST_UPDATED: [2026-12-23 Wed 19:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reminders
 
@@ -51,6 +51,7 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -282,7 +283,7 @@ private fun SwipeRow(
 
 /**
  * A reminder's actions, on a long press: its text and when it goes off ([time], "Tomorrow 07:30 ·
- * once") over four big buttons, Snooze 10 min, Snooze 1 h, Edit, and Delete last, in the error
+ * once") over four big buttons, Snooze 10 min, Snooze 1 hour, Edit, and Delete last, in the error
  * color. A button slides the sheet down, then acts.
  */
 @Composable
@@ -297,7 +298,7 @@ internal fun ReminderActionsSheet(
     ActionsSheet(r.text, time, onDismiss) { closer ->
         BigActionRow(
             BigAction(R.drawable.ic_schedule, "Snooze 10 min", "reminder-action-snooze10") { closer.close { onSnooze(10) } },
-            BigAction(R.drawable.ic_schedule, "Snooze 1 h", "reminder-action-snooze60") { closer.close { onSnooze(60) } },
+            BigAction(R.drawable.ic_schedule, "Snooze 1 hour", "reminder-action-snooze60") { closer.close { onSnooze(60) } },
         )
         BigActionRow(
             BigAction(R.drawable.ic_edit, "Edit", "reminder-action-edit") { closer.close(onEdit) },
@@ -399,7 +400,8 @@ private fun RowScope.BigActionButton(action: BigAction, wordsDp: Float) {
     ) {
         Icon(painterResource(action.icon), null, Modifier.size(BIG_ACTION_ICON))
         Spacer(Modifier.width(BIG_ACTION_ICON_GAP))
-        val fit = fitLabel(action.label, LocalTextStyle.current, wordsDp, BIG_ACTION_LINES)
+        // Lines of about one length: "Snooze" over "1 hour", not "Snooze 1" over "hour".
+        val fit = fitLabel(action.label, LocalTextStyle.current.copy(lineBreak = LineBreak.Heading), wordsDp, BIG_ACTION_LINES)
         Text(action.label, style = fit.style, maxLines = fit.lines, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.weight(1f))
     }

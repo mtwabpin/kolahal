@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:54]
+// LAST_UPDATED: [2026-12-23 Wed 19:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reminders
 
@@ -63,7 +63,7 @@ import java.time.ZoneId
  *   among the words is read as `remind` reads it ([ReminderPhrase]), first or last: `in 20 min call
  *   mom`, `call mom in 20 min`.
  * - Each row has the reminder's text, and its time and how it repeats under it ([ReminderRow]). A
- *   tap opens Edit; a swipe snoozes it or deletes it; a long press offers Snooze 10 min, Snooze 1 h,
+ *   tap opens Edit; a swipe snoozes it or deletes it; a long press offers Snooze 10 min, Snooze 1 hour,
  *   Edit and Delete ([ReminderActionsSheet]). Delete shows Undo ([ReminderActions]).
  * - Past, last: the reminders that went off once ([ReminderStore.past]), the last one first, under
  *   "Past · 5", folded until a tap opens it ([FoldHeader]), as the Todo page's Done is; it stays

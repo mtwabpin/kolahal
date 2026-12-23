@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:46]
+// LAST_UPDATED: [2026-12-23 Wed 19:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reminders
 
@@ -509,14 +509,14 @@ class RemindersScreenTest {
         compose.waitForText("$MARK to delete")
     }
 
-    /** The actions sheet's Snooze 1 h moves it an hour later. */
+    /** The actions sheet's Snooze 1 hour moves it an hour later. */
     @Test
     fun snoozeAnHourFromTheSheet() {
         val at = System.currentTimeMillis() + 2 * 3_600_000L
         val r = store.add(at, "$MARK later")
         show()
         compose.waitForText("$MARK later")
-        rowMenu("$MARK later", "Snooze 1 h")
+        rowMenu("$MARK later", "Snooze 1 hour")
         waitUntil("snoozed") { store.byId(r.id)?.at == at + 60 * 60_000L }
         waitUntil("its alarm") { alarmSet(r.id) }
     }
@@ -736,34 +736,34 @@ class RemindersScreenTest {
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, font)) {
                 GuiTheme {
                     Column(Modifier.requiredWidth(widthDp.dp)) {
-                        BigActionRow(BigAction(R.drawable.ic_schedule, "Remind in 10 min", "a") {}, BigAction(R.drawable.ic_schedule, "Snooze 1 h", "b") {})
+                        BigActionRow(BigAction(R.drawable.ic_schedule, "Remind in 10 min", "a") {}, BigAction(R.drawable.ic_schedule, "Snooze 1 hour", "b") {})
                         BigActionRow(BigAction(R.drawable.ic_edit, "Remind again…", "c") {}, BigAction(R.drawable.ic_delete, "Remove", "d", danger = true) {})
                     }
                 }
             }
         }
-        val rows = listOf(listOf("a" to "Remind in 10 min", "b" to "Snooze 1 h"), listOf("c" to "Remind again…", "d" to "Remove"))
+        val rows = listOf(listOf("a" to "Remind in 10 min", "b" to "Snooze 1 hour"), listOf("c" to "Remind again…", "d" to "Remove"))
         for (width in listOf(345, 272)) for (size in listOf(1f, 1.5f, 2f)) {
             widthDp = width
             font = size
             compose.waitForIdle()
             for (row in rows) {
                 val heights = row.map { (tag, words) ->
-                    val at = " at  dp, font "
+                    val at = "$words at $width dp, font $size"
                     val button = compose.onNodeWithTag(tag).getUnclippedBoundsInRoot()
                     if (width == 345 && size == 1f) assertEquals(at, 56f, button.height.value, 1f)
                     val label = compose.onNode(hasText(words) and SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true)
                     val layouts = mutableListOf<TextLayoutResult>()
                     label.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
                     val lines = layouts.single()
-                    assertFalse(" ends in an ellipsis", (0 until lines.lineCount).any { lines.isLineEllipsized(it) })
-                    assertEquals(": the end is missing", words.length, lines.getLineEnd(lines.lineCount - 1, visibleEnd = true))
-                    for (line in 0 until lines.lineCount - 1) assertTrue(": a word is broken", words[lines.getLineEnd(line) - 1] == ' ')
+                    assertFalse("$at ends in an ellipsis", (0 until lines.lineCount).any { lines.isLineEllipsized(it) })
+                    assertEquals("$at: the end is missing", words.length, lines.getLineEnd(lines.lineCount - 1, visibleEnd = true))
+                    for (line in 0 until lines.lineCount - 1) assertTrue("$at: a word is broken", words[lines.getLineEnd(line) - 1] == ' ')
                     val place = label.getUnclippedBoundsInRoot()
-                    assertTrue(":  is out of ", place.top >= button.top && place.bottom <= button.bottom && place.right <= button.right)
+                    assertTrue("$at: $place is out of $button", place.top >= button.top && place.bottom <= button.bottom && place.right <= button.right)
                     button.height
                 }
-                assertEquals("one height in a row at  dp, font ", heights[0].value, heights[1].value, 1f)
+                assertEquals("one height in a row at $width dp, font $size", heights[0].value, heights[1].value, 1f)
             }
         }
     }
