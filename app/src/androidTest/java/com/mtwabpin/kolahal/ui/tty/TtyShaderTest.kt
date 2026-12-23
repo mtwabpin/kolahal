@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 16:35]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
@@ -34,22 +34,24 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.mtwabpin.kolahal.shader.ShaderBox
 import com.mtwabpin.kolahal.CommandRunner
 import com.mtwabpin.kolahal.ConfigReset
+import com.mtwabpin.kolahal.InstalledShaders
 import com.mtwabpin.kolahal.LogLinesSince
 import com.mtwabpin.kolahal.TestViewModels
-import com.mtwabpin.kolahal.keyboardDown
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogEntry
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
+import com.mtwabpin.kolahal.keyboardDown
 import com.mtwabpin.kolahal.shader.ShaderCatalog
 import com.mtwabpin.kolahal.shader.ShaderClock
+import com.mtwabpin.kolahal.shader.ShaderMeta
 import com.mtwabpin.kolahal.shader.ShaderPlay
 import com.mtwabpin.kolahal.shader.ShaderSafety
-import com.mtwabpin.kolahal.shader.ShaderMeta
 import com.mtwabpin.kolahal.shader.ShaderScene
 import com.mtwabpin.kolahal.shader.ShaderStill
 import com.mtwabpin.kolahal.shader.Shaders
@@ -76,6 +78,9 @@ import org.junit.runner.RunWith
  */
 @RunWith(AndroidJUnit4::class)
 class TtyShaderTest {
+    @get:Rule(order = -2)
+    val installedShaders = InstalledShaders()
+
     @get:Rule
     val vms = TestViewModels()
 
@@ -152,14 +157,15 @@ class TtyShaderTest {
 
     private fun drawn() = ActiveShaders.names.value
 
-    /** The shaders that come with Kolahal, and the templates to start one from, compile on this phone's Android. */
+    /** The shaders of kolahal-scripts, and the templates to start one from, compile on this phone's Android. */
     @Test
-    fun theBundledShadersCompile() {
+    fun theSharedShadersCompile() {
         needsAndroid13()
-        for (name in ShaderCatalog.BUNDLED + ShaderCatalog.TEMPLATES) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                assertNull(name, Shaders.compileError(Shaders.bundled(app, name)))
-            }
+        val shared = InstrumentationRegistry.getInstrumentation().context.assets.list("shaders").orEmpty().map { it.removeSuffix(".agsl") }
+        assertTrue("${shared.size}", shared.containsAll(ShaderBox.NAMES))
+        val codes = shared.associateWith(InstalledShaders::shaderCode) + ShaderCatalog.TEMPLATES.associateWith { Shaders.template(app, it) }
+        for ((name, code) in codes) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) assertNull(name, Shaders.compileError(code))
         }
     }
 
@@ -225,7 +231,7 @@ class TtyShaderTest {
         config.set(Keys.SCREEN_SHADER, "off")
         home(style = "tty", sources = ShaderSources(phone = { ShaderClock.Phone(false, false, false, true, 100) }))
         val safety = ShaderSafety.get(app)
-        val id = ShaderSafety.id("hearts", Shaders.bundled(app, "hearts"))
+        val id = ShaderSafety.id("hearts", InstalledShaders.shaderCode("hearts"))
         commands.run("shader play hearts 5")
         compose.waitFor("hearts isn't played") { "hearts" in drawn() }
         // What the next start finds, if Kolahal crashes now.
@@ -302,7 +308,7 @@ class TtyShaderTest {
     fun aTrippedShaderIsNotDrawnUntilItIsTurnedOnAgain() {
         needsAndroid13()
         ttyHome()
-        val id = ShaderSafety.id("lcd", Shaders.bundled(app, "lcd"))
+        val id = ShaderSafety.id("lcd", InstalledShaders.shaderCode("lcd"))
         ShaderSafety.get(app).trip(id)
         config.set(Keys.SCREEN_SHADER, "lcd")
         compose.waitForIdle()
@@ -327,7 +333,7 @@ class TtyShaderTest {
             safety.last = null
             commands.run("shader on")
             assertTrue(errors("No shader was on yet").isNotEmpty())
-            val id = ShaderSafety.id("hearts", Shaders.bundled(app, "hearts"))
+            val id = ShaderSafety.id("hearts", InstalledShaders.shaderCode("hearts"))
             safety.trip(id, "Kolahal stopped while it played over an app")
             assertTrue(safety.isTripped(id))
             commands.run("shader on")
@@ -656,12 +662,12 @@ class TtyShaderTest {
     /**
      * A still shader with its scene in a function of its own is drawn whole at first, then with the scene read from its
      * picture, which looks the same. A parameter shows at once, and the picture is made again with it. The programs of
-     * Kolahal's own shaders that have one compile.
+     * the shared shaders that have one compile.
      */
     @Test
     fun aStillShadersSceneIsReadFromItsPicture() {
         needsAndroid13()
-        val own = (ShaderCatalog.BUNDLED).mapNotNull { name -> ShaderScene.of(Shaders.bundled(app, name))?.let { name to it } }
+        val own = ShaderBox.NAMES.mapNotNull { name -> ShaderScene.of(InstalledShaders.shaderCode(name))?.let { name to it } }
         assertTrue("${own.map { it.first }}", own.map { it.first }.containsAll(listOf("starry", "kintsugi", "windows", "dunes", "seismograph", "plant-shadow", "stained-glass", "hourglass")))
         for ((name, parts) in own) {
             assertNull("$name, the scene", Shaders.compileError(parts.scene))
@@ -909,11 +915,11 @@ class TtyShaderTest {
         assertEquals("pixels of the row drawn over the shader", 0, other)
     }
 
-    /** `shader` lists the bundled ones with their descriptions, and checks one. */
+    /** `shader` lists the installed ones with their descriptions, and checks one. */
     @Test
     fun theCommandListsAndChecks() {
         val listed = commands.run("shader").joinToString("\n")
-        for (name in ShaderCatalog.BUNDLED) assertTrue(listed, name in listed)
+        for (name in ShaderBox.NAMES) assertTrue(listed, name in listed)
         if (supported) {
             assertTrue(commands.run("shader check crt").any { "compiles" in it })
             assertTrue(commands.run("shader check rain").any { "Animated" in it })
@@ -928,7 +934,7 @@ class TtyShaderTest {
     @Test
     fun aFileOfYoursIsAShader() {
         Shaders.save(app, "zz-fine", "// @description Mine\nuniform shader content;\nhalf4 main(float2 p) { return content.eval(p); }")
-        assertTrue("zz-fine" in Shaders.userNames)
+        assertTrue("zz-fine" in Shaders.names)
         assertTrue("zz-fine" in Keys.SCREEN_SHADER.choices)
         // The description is beside the name, in the line's own field, not in its text.
         val listed = commands.lines("shader").single { it.text.startsWith("zz-fine") }
@@ -938,7 +944,7 @@ class TtyShaderTest {
             assertEquals("zz-fine", config[Keys.SCREEN_SHADER])
         }
         commands.run("shader rm zz-fine")
-        assertFalse("zz-fine" in Shaders.userNames)
+        assertFalse("zz-fine" in Shaders.names)
         // The setting falls back to none when its file is gone.
         assertEquals("off", config[Keys.SCREEN_SHADER])
     }

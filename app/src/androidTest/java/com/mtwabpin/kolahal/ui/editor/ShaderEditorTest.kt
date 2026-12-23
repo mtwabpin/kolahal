@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 10:40]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
@@ -36,13 +36,12 @@ class ShaderEditorTest {
     private var closed: Pair<Boolean, Shaders.Check?>? = null
 
     /** [fails]: the save throws with this message, as [Shaders.save] does for a file too large. */
-    private fun show(bundled: Boolean = false, check: Shaders.Check? = null, fails: String? = null) {
+    private fun show(check: Shaders.Check? = null, fails: String? = null) {
         compose.setContent {
             KolahalTheme {
                 ShaderEditor(
                     name = "glow",
                     code = code,
-                    bundled = bundled,
                     onSave = { request ->
                         if (fails != null) throw IllegalArgumentException(fails)
                         saved = request.text
@@ -112,13 +111,6 @@ class ShaderEditorTest {
         compose.onNodeWithTag("message").performClick()
         compose.waitForIdle()
         assertEquals(TextRange(EditorLogic.lineStart(broken, 4)), editor()[SemanticsProperties.TextSelectionRange])
-    }
-
-    /** One that comes with Kolahal says, when it opens, that saving makes the user's copy. */
-    @Test
-    fun aBundledOneSaysSavingMakesYourCopy() {
-        show(bundled = true)
-        compose.waitUntil(5_000) { shown() == BUNDLED_NOTE }
     }
 
     /** Close saves the text that isn't saved first, then closes with what the check found; with nothing to save, it just closes. */

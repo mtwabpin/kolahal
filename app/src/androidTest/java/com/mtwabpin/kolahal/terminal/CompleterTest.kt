@@ -5,6 +5,7 @@ package com.mtwabpin.kolahal.terminal
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.ConfigReset
+import com.mtwabpin.kolahal.InstalledShaders
 import com.mtwabpin.kolahal.apps.AppRepository
 import com.mtwabpin.kolahal.apps.ProfileKind
 import com.mtwabpin.kolahal.commands.CommandCatalog
@@ -26,6 +27,9 @@ import org.junit.runner.RunWith
 /** What the suggestion strip offers for what is typed (with the real app list and settings). */
 @RunWith(AndroidJUnit4::class)
 class CompleterTest {
+    @get:Rule(order = -2)
+    val installedShaders = InstalledShaders()
+
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val config = Config.get(context)
     private val apps = AppRepository.get(context)
@@ -527,6 +531,9 @@ class CompleterTest {
 /** Completions: synonyms, ordering, case, what each argument offers, icons. */
 @RunWith(AndroidJUnit4::class)
 class CompleterReviewTest {
+    @get:Rule(order = -2)
+    val installedShaders = InstalledShaders()
+
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val apps = AppRepository.get(context)
 

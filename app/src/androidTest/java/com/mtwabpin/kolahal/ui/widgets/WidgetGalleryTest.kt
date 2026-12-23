@@ -37,14 +37,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.mtwabpin.kolahal.InstalledShaders
 import com.mtwabpin.kolahal.PictureTool
 import com.mtwabpin.kolahal.comic
-import com.mtwabpin.kolahal.downloadedPicture
 import com.mtwabpin.kolahal.control.NowPlaying
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.data.StyledText.ColorRole
+import com.mtwabpin.kolahal.downloadedPicture
 import com.mtwabpin.kolahal.productivity.AgendaEvent
 import com.mtwabpin.kolahal.productivity.Note
 import com.mtwabpin.kolahal.productivity.Reminder
@@ -75,6 +76,10 @@ import com.mtwabpin.kolahal.widgets.WidgetSizes
 import com.mtwabpin.kolahal.widgets.WidgetSource
 import com.mtwabpin.kolahal.widgets.WidgetSpec
 import com.mtwabpin.kolahal.widgets.WidgetTap
+import java.io.File
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.ZoneOffset
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -83,10 +88,6 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
-import java.time.LocalDate
-import java.time.ZoneId
-import java.time.ZoneOffset
 
 /**
  * A picture of every kind of card and of every ready-made widget, as the real code draws them.
@@ -116,6 +117,9 @@ import java.time.ZoneOffset
  */
 @RunWith(AndroidJUnit4::class)
 class WidgetGalleryTest {
+    @get:Rule(order = -2)
+    val installedShaders = InstalledShaders()
+
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
 

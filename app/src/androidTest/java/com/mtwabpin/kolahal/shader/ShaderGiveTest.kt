@@ -1,9 +1,10 @@
-// LAST_UPDATED: [2026-12-23 Wed 11:04]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.mtwabpin.kolahal.InstalledShaders
 import com.mtwabpin.kolahal.LogLinesSince
 import com.mtwabpin.kolahal.data.KvStore
 import com.mtwabpin.kolahal.data.Script
@@ -14,6 +15,7 @@ import com.mtwabpin.kolahal.script.HostApi
 import com.mtwabpin.kolahal.script.ScriptEngine
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.terminal.ShaderActions
+import java.time.LocalTime
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -24,11 +26,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.time.LocalTime
 
 /** `shader.give`: what a script gives shaders, how long it stays, and a parameter that follows it. */
 @RunWith(AndroidJUnit4::class)
 class ShaderGiveTest {
+    @get:Rule(order = -2)
+    val installedShaders = InstalledShaders()
+
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val scripts = ScriptRepository.get(context)
     private val phone = ShaderValues.Phone(1f, false, LocalTime.NOON)

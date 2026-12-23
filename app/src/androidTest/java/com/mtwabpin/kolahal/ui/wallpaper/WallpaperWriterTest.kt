@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 11:04]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.mtwabpin.kolahal.InstalledShaders
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.MaterialYou
@@ -17,6 +18,7 @@ import com.mtwabpin.kolahal.shader.ShaderStill
 import com.mtwabpin.kolahal.shader.Shaders
 import com.mtwabpin.kolahal.shader.WallpaperChoice
 import com.mtwabpin.kolahal.ui.theme.MaterialYouPalettes
+import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -27,13 +29,16 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
 
 /** Home hands the live wallpaper its shader and what it is set to, when either changes. */
 @RunWith(AndroidJUnit4::class)
 class WallpaperWriterTest {
+    @get:Rule(order = -2)
+    val installedShaders = InstalledShaders()
+
     private val context = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val before = WallpaperChoice.name.value

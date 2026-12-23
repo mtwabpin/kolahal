@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:45]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -27,19 +27,19 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
-import androidx.compose.ui.test.hasScrollToIndexAction
-import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
-import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
@@ -50,12 +50,15 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.mtwabpin.kolahal.InstalledShaders
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.feeds.FeedRepository
 import com.mtwabpin.kolahal.feeds.FeedScheduler
 import com.mtwabpin.kolahal.openSearch
+import com.mtwabpin.kolahal.pressBack
 import com.mtwabpin.kolahal.script.ScriptScheduler
+import com.mtwabpin.kolahal.stays
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.feeds.FeedsScreen
@@ -63,8 +66,6 @@ import com.mtwabpin.kolahal.ui.scripts.ScriptsScreen
 import com.mtwabpin.kolahal.ui.settings.SettingsOverHome
 import com.mtwabpin.kolahal.ui.settings.ShadersOverHome
 import com.mtwabpin.kolahal.ui.theme.KolahalTheme
-import com.mtwabpin.kolahal.pressBack
-import com.mtwabpin.kolahal.stays
 import com.mtwabpin.kolahal.waitFor
 import com.mtwabpin.kolahal.waitForNode
 import kotlin.math.abs
@@ -82,6 +83,9 @@ import org.junit.runner.RunWith
  */
 @RunWith(AndroidJUnit4::class)
 class FeatureTabsTest {
+    @get:Rule(order = -2)
+    val installedShaders = InstalledShaders()
+
     @get:Rule
     val vms = com.mtwabpin.kolahal.TestViewModels()
 
@@ -349,8 +353,8 @@ class FeatureTabsTest {
     fun theLastRowScrollsClearOfTheFloatingButtons() {
         show(Screen.SETTINGS)
         open("Shaders", Screen.SHADERS)
-        // Sort by: there once the shaders are read.
-        compose.waitForNode(hasTestTag("shader-sort"))
+        // The chips: there once the shaders are read.
+        compose.waitForNode(hasTestTag("shader-filter DARK"))
         val list = compose.onNode(hasScrollToIndexAction())
         fun atEnd() = list.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
             .let { it.value() >= it.maxValue() }

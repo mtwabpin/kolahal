@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:54]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -7,6 +7,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.BuildConfig
 import com.mtwabpin.kolahal.CommandRunner
 import com.mtwabpin.kolahal.ConfigReset
+import com.mtwabpin.kolahal.InstalledShaders
 import com.mtwabpin.kolahal.ListedShader
 import com.mtwabpin.kolahal.LogLinesSince
 import com.mtwabpin.kolahal.SharedShaderLists
@@ -31,6 +32,9 @@ import org.junit.runner.RunWith
 /** `shader get` and `shader get --update`, and installing ([ShaderStore]), from a list kept as if just downloaded. Nothing goes online. */
 @RunWith(AndroidJUnit4::class)
 class ShaderGetTest {
+    @get:Rule(order = -2)
+    val installedShaders = InstalledShaders(emptyList())
+
     @get:Rule
     val configReset = ConfigReset()
 
@@ -112,7 +116,7 @@ class ShaderGetTest {
         val newer = glow.copy(version = "2.0", code = "$code\n// brighter")
         lists.serve(newer)
         run("shader get sg-glow", "Updated sg-glow to 2.0")
-        assertEquals(newer.code, Shaders.own(context, "sg-glow"))
+        assertEquals(newer.code, Shaders.source(context, "sg-glow"))
     }
 
     /** Only what was installed from a list is updated: a shader of the user's own isn't. */
@@ -130,7 +134,7 @@ class ShaderGetTest {
     @Test
     fun removingForgetsWhereItIsFrom() {
         lists.installed(glow)
-        assertEquals(code, Shaders.own(context, "sg-glow"))
+        assertEquals(code, Shaders.source(context, "sg-glow"))
         assertEquals(ScriptCatalog.State.INSTALLED, lists.store.state(entry("sg-glow")))
         assertEquals(ScriptCatalog.SOURCE, lists.store.installedFrom("sg-glow"))
         Shaders.remove(context, "sg-glow")
@@ -146,7 +150,7 @@ class ShaderGetTest {
         val none = assertThrows(IllegalStateException::class.java) { lists.store.install(e, "half4 main() {}") }
         assertTrue(none.message, "uniform shader content" in none.message!!)
         assertThrows(IllegalStateException::class.java) { lists.store.install(e, "// @requires 99\n$code") }
-        assertNull(Shaders.own(context, "sg-glow"))
+        assertNull(Shaders.source(context, "sg-glow"))
         assertNull(lists.store.recorded("sg-glow"))
     }
 
@@ -157,9 +161,9 @@ class ShaderGetTest {
         Shaders.save(context, "sg-glow", "$code\n// mine")
         val e = entry("sg-glow")
         assertThrows(IllegalStateException::class.java) { lists.store.install(e, code) }
-        assertEquals("$code\n// mine", Shaders.own(context, "sg-glow"))
+        assertEquals("$code\n// mine", Shaders.source(context, "sg-glow"))
         lists.store.install(e, code, replace = true)
-        assertEquals(code, Shaders.own(context, "sg-glow"))
+        assertEquals(code, Shaders.source(context, "sg-glow"))
         lists.listed(glow, source = lists.other)
         val theirs = lists.store.cached().first { it.source == lists.other.name }
         assertThrows(IllegalStateException::class.java) { lists.store.install(theirs, code, replace = true) }
@@ -177,7 +181,7 @@ class ShaderGetTest {
             lists.catalog.address(e, e.path)
         )
         lists.store.install(e, code)
-        assertEquals(code, Shaders.own(context, "sg-glow"))
+        assertEquals(code, Shaders.source(context, "sg-glow"))
         assertEquals(lists.other.name, lists.store.installedFrom("sg-glow"))
     }
 

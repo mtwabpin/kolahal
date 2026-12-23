@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 20:10]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -9,6 +9,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.CommandRunner
 import com.mtwabpin.kolahal.ConfigReset
 import com.mtwabpin.kolahal.CrashReportsAside
+import com.mtwabpin.kolahal.InstalledShaders
 import com.mtwabpin.kolahal.LogLinesSince
 import com.mtwabpin.kolahal.TableRows
 import com.mtwabpin.kolahal.TerminalUiStub
@@ -26,6 +27,7 @@ import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.eventually
 import com.mtwabpin.kolahal.shell
 import com.mtwabpin.kolahal.waitUntil
+import java.io.File
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -36,11 +38,13 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
 
 /** One test per command family: what each prints and what it changes. */
 @RunWith(AndroidJUnit4::class)
 class CommandFamiliesTest {
+    @get:Rule(order = -2)
+    val installedShaders = InstalledShaders()
+
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val logs = LogRepository.get(context)
     private val config = Config.get(context)

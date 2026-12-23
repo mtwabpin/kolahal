@@ -1,93 +1,94 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:45]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
 import android.app.Application
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
-import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasStateDescription
-import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.test.click
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
-import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.mtwabpin.kolahal.shader.ShaderBox
 import com.mtwabpin.kolahal.BuildConfig
 import com.mtwabpin.kolahal.CommandRunner
 import com.mtwabpin.kolahal.ConfigReset
+import com.mtwabpin.kolahal.InstalledShaders
 import com.mtwabpin.kolahal.ListedShader
-import com.mtwabpin.kolahal.NotificationAccess
 import com.mtwabpin.kolahal.LogLinesSince
+import com.mtwabpin.kolahal.NotificationAccess
 import com.mtwabpin.kolahal.SharedShaderLists
 import com.mtwabpin.kolahal.TestViewModels
 import com.mtwabpin.kolahal.commands.Accesses
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
+import com.mtwabpin.kolahal.openSearch
 import com.mtwabpin.kolahal.script.ScriptCatalog
 import com.mtwabpin.kolahal.shader.ShaderCatalog
+import com.mtwabpin.kolahal.shader.ShaderStore
+import com.mtwabpin.kolahal.shader.ShaderClock
 import com.mtwabpin.kolahal.shader.ShaderMeta
 import com.mtwabpin.kolahal.shader.ShaderParams
 import com.mtwabpin.kolahal.shader.ShaderPlay
 import com.mtwabpin.kolahal.shader.ShaderSafety
 import com.mtwabpin.kolahal.shader.ShaderWords
 import com.mtwabpin.kolahal.shader.Shaders
+import com.mtwabpin.kolahal.shell
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.SHEET_FOOT_TAG
-import com.mtwabpin.kolahal.ui.editor.BUNDLED_NOTE
 import com.mtwabpin.kolahal.ui.editor.ShaderEditor
 import com.mtwabpin.kolahal.ui.theme.KolahalTheme
 import com.mtwabpin.kolahal.ui.tty.ActiveShaders
 import com.mtwabpin.kolahal.ui.tty.LocalShaderSources
 import com.mtwabpin.kolahal.ui.tty.ShaderSources
-import com.mtwabpin.kolahal.shader.ShaderClock
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.onAllNodesWithText
-import com.mtwabpin.kolahal.openSearch
-import com.mtwabpin.kolahal.shell
-import com.mtwabpin.kolahal.withUsageAccess
 import com.mtwabpin.kolahal.waitFor
 import com.mtwabpin.kolahal.waitForNode
 import com.mtwabpin.kolahal.waitForText
+import com.mtwabpin.kolahal.withUsageAccess
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -102,6 +103,9 @@ import org.junit.runner.RunWith
 /** The Shaders tab: the list, a tap that opens a shader's sheet, turning one on and off there, and removing one. */
 @RunWith(AndroidJUnit4::class)
 class ShadersScreenTest {
+    @get:Rule(order = -2)
+    val installedShaders = InstalledShaders()
+
     @get:Rule
     val vms = TestViewModels()
 
@@ -165,8 +169,8 @@ class ShadersScreenTest {
         return vm
     }
 
-    /** Sort by: there once the shaders are read, whatever the search and the chips keep. */
-    private val listUp = hasTestTag("shader-sort")
+    /** The chips: there once the shaders are read, whatever the search and the chips keep. */
+    private val listUp = hasTestTag("shader-filter DARK")
 
     private fun row(name: String) = compose.onNodeWithTag("shader $name")
 
@@ -199,7 +203,7 @@ class ShadersScreenTest {
         compose.onAllNodes(button and hasAnyAncestor(hasTestTag(SHEET_FOOT_TAG))).fetchSemanticsNodes().isNotEmpty()
 
     /**
-     * The ones that come with Kolahal and the user's own, each with what it says of itself. None is in use at first, and
+     * The installed ones and the user's own, each with what it says of itself. None is in use at first, and
      * no row says so. There is no None row: the sheet's Turn off turns shaders off.
      */
     @Test
@@ -209,7 +213,7 @@ class ShadersScreenTest {
         compose.onNodeWithTag("shader off").assertDoesNotExist()
         // The user's own come first, so they are in sight at once.
         row("zz-fine").assertExists()
-        for (name in ShaderCatalog.BUNDLED) {
+        for (name in ShaderBox.NAMES) {
             scrollTo(name)
             compose.onNode(inUse(name)).assertDoesNotExist()
         }
@@ -755,7 +759,7 @@ class ShadersScreenTest {
         needsAndroid13()
         config.set(Keys.SCREEN_SHADER, "lcd")
         ShaderSafety.get(app)
-            .trip(ShaderSafety.id("lcd", Shaders.bundled(app, "lcd")), "the GPU takes 60 ms")
+            .trip(ShaderSafety.id("lcd", InstalledShaders.shaderCode("lcd")), "the GPU takes 60 ms")
         show()
         scrollTo("lcd")
         compose.waitForNode(
@@ -771,7 +775,7 @@ class ShadersScreenTest {
     @Test
     fun aOneOffThatWasTurnedOffTurnsOnAgain() {
         needsAndroid13()
-        val id = ShaderSafety.id("hearts", Shaders.bundled(app, "hearts"))
+        val id = ShaderSafety.id("hearts", InstalledShaders.shaderCode("hearts"))
         ShaderSafety.get(app).trip(id, "Kolahal stopped while it played over an app")
         val vm = show(plays = true)
         vm.openScreen(Screen.SHADERS)
@@ -845,7 +849,7 @@ class ShadersScreenTest {
         assertEquals(before, marks())
     }
 
-    /** One that comes with Kolahal can't be removed; the user's own can, and Undo brings it back, on as it was. */
+    /** The user's own is removed at once, and Undo brings it back, on as it was. */
     @Test
     fun removeHasUndo() {
         needsAndroid13()
@@ -855,11 +859,11 @@ class ShadersScreenTest {
         openSheet("zz-fine")
         tapOnSheet("Remove")
         compose.waitForText("Removed zz-fine")
-        assertFalse("zz-fine" in Shaders.userNames)
+        assertFalse("zz-fine" in Shaders.names)
         assertEquals(ShaderCatalog.OFF, config[Keys.SCREEN_SHADER])
         compose.onNodeWithText("Undo").performClick()
-        compose.waitFor("it isn't back") { "zz-fine" in Shaders.userNames && config[Keys.SCREEN_SHADER] == "zz-fine" }
-        assertEquals(fine, Shaders.own(app, "zz-fine"))
+        compose.waitFor("it isn't back") { "zz-fine" in Shaders.names && config[Keys.SCREEN_SHADER] == "zz-fine" }
+        assertEquals(fine, Shaders.source(app, "zz-fine"))
     }
 
     /** A swipe on the sheet goes to the next shader, and back, in the page's order: by name, where Aura is the first. */
@@ -867,11 +871,11 @@ class ShadersScreenTest {
     fun aSwipeShowsTheNextOne() {
         show()
         openSheet("aura")
-        compose.onNodeWithText("1 of ${ShaderCatalog.BUNDLED.size}").assertExists()
+        compose.onNodeWithText("1 of ${ShaderBox.NAMES.size}").assertExists()
         compose.onNodeWithTag("shader-pager").performTouchInput { swipeLeft() }
-        compose.waitForText("2 of ${ShaderCatalog.BUNDLED.size}")
+        compose.waitForText("2 of ${ShaderBox.NAMES.size}")
         compose.onNodeWithTag("shader-pager").performTouchInput { swipeRight() }
-        compose.waitForText("1 of ${ShaderCatalog.BUNDLED.size}")
+        compose.waitForText("1 of ${ShaderBox.NAMES.size}")
     }
 
     /**
@@ -889,48 +893,101 @@ class ShadersScreenTest {
         }
         compose.waitForNode(listUp)
         openSheet("aura")
-        val first = "1 of ${ShaderCatalog.BUNDLED.size}"
+        val first = "1 of ${ShaderBox.NAMES.size}"
         compose.onNodeWithText(first).assertExists()
         val pager = compose.onNodeWithTag("shader-pager").fetchSemanticsNode().boundsInRoot
         val place = compose.onNodeWithText(first).fetchSemanticsNode().boundsInRoot
         assertTrue("the place starts on the right", place.left > pager.center.x)
         compose.onNodeWithTag("shader-pager").performTouchInput { swipeLeft() }
-        compose.waitForText("2 of ${ShaderCatalog.BUNDLED.size}")
+        compose.waitForText("2 of ${ShaderBox.NAMES.size}")
         compose.onNodeWithTag("shader-pager").performTouchInput { swipeRight() }
         compose.waitForText(first)
     }
 
-    /**
-     * Each group is in alphabetical order at first, and Sort by says so. Its menu checks the order in use and puts
-     * Kolahal's order back, which the sheet's swipes then follow. Show all leaves the order as it is.
-     */
+    /** Each group is in alphabetical order, by title. */
     @Test
-    fun sortByNameOrKolahalsOrder() {
+    fun theyAreInAlphabeticalOrder() {
         show()
         fun top(name: String) = row(name).fetchSemanticsNode().boundsInRoot.top
-        val sort = hasTestTag("shader-sort")
-        compose.onNode(sort and hasText("Sort by: Name")).assertExists()
-        // By name, Aura and Aurora come first.
         assertTrue(top("aura") < top("aurora"))
-        compose.onNode(sort).performClick()
-        compose.onNodeWithTag("shader-sort NAME").assertIsSelected()
-        compose.onNodeWithTag("shader-sort KOLAHAL").assertIsNotSelected().performClick()
-        compose.waitForNode(sort and hasText("Sort by: Kolahal's order"))
-        // In Kolahal's order, CRT and Pocket LCD come first.
-        compose.waitForNode(hasTestTag("shader lcd"))
-        assertTrue(top("crt") < top("lcd"))
-        compose.onNode(sort).performClick()
-        compose.onNodeWithTag("shader-sort KOLAHAL").assertIsSelected()
-        compose.onNodeWithTag("shader-sort NAME").assertIsNotSelected()
-        compose.onNodeWithTag("shader-sort KOLAHAL").performClick()
-        compose.openSearch("Search shaders", "shader-search").performTextInput("zz-nothing")
-        compose.waitForText("No shader matches “zz-nothing”")
-        compose.onNodeWithText("Show all").performClick()
-        // In Kolahal's order, CRT is the first.
-        compose.waitForNode(hasTestTag("shader crt"))
-        compose.onNode(sort and hasText("Sort by: Kolahal's order")).assertExists()
-        openSheet("crt")
-        compose.onNodeWithText("1 of ${ShaderCatalog.BUNDLED.size}").assertExists()
+    }
+
+    /** Uninstall asks nothing: the one in use is turned off and gone, and Undo puts it back in use. */
+    @Test
+    fun uninstallHasUndo() {
+        needsAndroid13()
+        config.set(Keys.SCREEN_SHADER, "lcd")
+        show()
+        openSheet("lcd")
+        tapOnSheet("Uninstall")
+        compose.waitFor("it is still installed") { !Shaders.exists("lcd") }
+        assertEquals(ShaderCatalog.OFF, config[Keys.SCREEN_SHADER])
+        compose.waitForText("Undo")
+        compose.onNodeWithText("Undo").performClick()
+        compose.waitFor("it isn't back") { Shaders.exists("lcd") && config[Keys.SCREEN_SHADER] == "lcd" }
+        assertEquals(InstalledShaders.shaderCode("lcd"), Shaders.source(app, "lcd"))
+        // From the list still, not the user's own.
+        assertTrue(ShaderStore(app).origin("lcd")?.isCode(InstalledShaders.shaderCode("lcd")) == true)
+    }
+
+    /** One the user edited asks first: Cancel leaves it. */
+    @Test
+    fun uninstallingAnEditedOneAsks() {
+        Shaders.save(app, "lcd", "${InstalledShaders.shaderCode("lcd")}\n// mine")
+        show()
+        openSheet("lcd")
+        tapOnSheet("Uninstall")
+        compose.waitForNode(hasText("Uninstall ", substring = true) and hasText("?", substring = true))
+        compose.onNodeWithText("Cancel").performClick()
+        compose.waitForIdle()
+        assertTrue(Shaders.exists("lcd"))
+    }
+
+    /** Uninstall all asks once, with the number, and leaves the one in use, the edited one and the user's own. */
+    @Test
+    fun uninstallAllLeavesWhatIsInUse() {
+        Shaders.save(app, "zz-fine", fine)
+        Shaders.save(app, "crt", "${InstalledShaders.shaderCode("crt")}\n// mine")
+        config.set(Keys.SCREEN_SHADER, "lcd")
+        val going = runBlocking { vms.terminal(app).shaderActions.uninstallable() }
+        assertTrue(going.toString(), "rain" in going && going.none { it in listOf("lcd", "crt", "zz-fine") })
+        show()
+        compose.waitForNode(hasContentDescription("More options") and hasClickAction())
+        compose.onNodeWithContentDescription("More options").performClick()
+        compose.onNodeWithText("Uninstall all").performClick()
+        compose.waitForText("Uninstall ${going.size} shaders?")
+        compose.onNode(hasText("Uninstall") and hasClickAction()).performClick()
+        compose.waitFor("they are still installed") { Shaders.names.none { it in going } }
+        assertTrue(Shaders.names.containsAll(listOf("lcd", "crt", "zz-fine")))
+        assertEquals("lcd", config[Keys.SCREEN_SHADER])
+    }
+
+    /** With none installed the page says so, and its one button opens Get shaders. */
+    @Test
+    fun withNoneInstalledItLeadsToGetShaders() {
+        Shaders.names.toList().forEach { Shaders.remove(app, it) }
+        lists.listed()
+        val vm = vms.terminal(app)
+        compose.setContent { ShadersScreen(vm.shaderActions, vm.notice, vm::openScreen, vm::closeScreen) }
+        compose.waitForText("No shaders installed")
+        compose.onNode(listUp).assertDoesNotExist()
+        compose.onNodeWithTag("get-shaders").performClick()
+        compose.waitUntil(5_000) { vm.screen.value == Screen.GET_SHADERS }
+    }
+
+    /** A shader the live wallpaper or a setting names that isn't installed is named, and leads to Get shaders. */
+    @Test
+    fun aShaderInUseThatIsntInstalledIsNamed() {
+        needsAndroid13()
+        config.keep(Keys.SCREEN_SHADER, "lcd")
+        java.io.File(app.filesDir, "${Shaders.DIR}/lcd.agsl").delete()
+        Shaders.load(app)
+        lists.listed()
+        val vm = show()
+        compose.waitForNode(hasTestTag("shaders-missing"))
+        compose.waitForNode(hasText("lcd", substring = true) and hasText("Your settings, widgets or plugins use it", substring = true))
+        compose.onNodeWithText("Shaders that aren't installed").performClick()
+        compose.waitUntil(5_000) { vm.screen.value == Screen.GET_SHADERS }
     }
 
     /** A slider changes what is set at once and keeps it, also through a new read; Reset puts it back. */
@@ -1251,14 +1308,14 @@ class ShadersScreenTest {
     }
 
     @Test
-    fun aBundledOneHasNoRemove() {
+    fun anInstalledOneHasUninstall() {
         show()
         openSheet("lcd")
-        compose.onNodeWithText("From: Kolahal").assertExists()
+        compose.onNodeWithText("From: ${ScriptCatalog.SOURCE}").assertExists()
         compose.onNodeWithText("Remove").assertDoesNotExist()
         compose.onNode(hasContentDescription("Remove") and hasClickAction()).assertDoesNotExist()
-        // Its three buttons: Check, Share and Save to folder, as words or as icons that say them; Edit is at the foot.
-        for (word in listOf("Check", "Share", "Save to folder")) {
+        // Its four buttons, as words or as icons that say them; Edit is at the foot.
+        for (word in listOf("Check", "Share", "Save to folder", "Uninstall")) {
             compose.onNode((hasText(word) or hasContentDescription(word)) and hasClickAction()).performScrollTo().assertExists()
         }
         assertTrue(inFoot(hasText("Edit") and hasClickAction()))
@@ -1313,7 +1370,6 @@ class ShadersScreenTest {
                 ShaderEditor(
                     name = opened.name,
                     code = opened.code,
-                    bundled = opened.bundled,
                     onSave = window::save,
                     onClose = { saved, check ->
                         window.closed(saved, check)
@@ -1347,7 +1403,7 @@ class ShadersScreenTest {
         val changed = fine.replace("As it was", "Changed in the editor")
         compose.onNodeWithTag("editor").performTextReplacement(changed)
         compose.onNodeWithContentDescription("Save").performClick()
-        compose.waitFor("it isn't saved") { Shaders.own(app, "zz-fine") == changed }
+        compose.waitFor("it isn't saved") { Shaders.source(app, "zz-fine") == changed }
         compose.waitFor("no check") { editorMessage().startsWith("Saved · ") }
         if (Shaders.supported) assertEquals("Saved · compiles", editorMessage())
         compose.onNodeWithContentDescription("Close").performClick()
@@ -1366,7 +1422,7 @@ class ShadersScreenTest {
         compose.waitForNode(hasTestTag("editor"))
         compose.onNodeWithTag("editor").performTextReplacement(broken)
         compose.onNodeWithContentDescription("Save").performClick()
-        compose.waitFor("it isn't saved") { Shaders.own(app, "zz-fine") == broken }
+        compose.waitFor("it isn't saved") { Shaders.source(app, "zz-fine") == broken }
         compose.waitFor("no check") { editorMessage().startsWith("Saved · ") }
         assertTrue(editorMessage(), editorMessage().startsWith("Saved · can't be used: line 2: "))
     }
@@ -1384,37 +1440,27 @@ class ShadersScreenTest {
         assertEquals(fine, editor?.opened?.value?.code)
         compose.onNodeWithContentDescription("Close").performClick()
         compose.waitFor("the editor stays") { editor == null }
-        assertEquals(fine, Shaders.own(app, "zz-fine"))
+        assertEquals(fine, Shaders.source(app, "zz-fine"))
     }
 
-    /**
-     * Edit on one that comes with Kolahal opens its code and says that saving makes your copy. Closing with a change
-     * saves it as your file of the same name, used instead of Kolahal's; Remove brings Kolahal's back.
-     */
+    /** Edit on an installed one opens its code. Closing with a change saves it in place, and its row says Edited. */
     @Test
-    fun editingABundledOneMakesYourCopy() {
-        Shaders.remove(app, "lcd")
-        try {
-            showWithEditor()
-            val bundled = Shaders.bundled(app, "lcd")
-            openSheet("lcd")
-            tapOnSheet("Edit")
-            compose.waitForText(BUNDLED_NOTE)
-            // Nothing is saved until there is a change.
-            assertFalse("lcd" in Shaders.userNames)
-            compose.onNodeWithTag("editor").performTextReplacement("$bundled\n// mine")
-            compose.onNodeWithContentDescription("Close").performClick()
-            compose.waitFor("it isn't saved") { Shaders.own(app, "lcd") == "$bundled\n// mine" }
-            assertTrue("lcd" in Shaders.userNames)
-            assertEquals("$bundled\n// mine", Shaders.source(app, "lcd"))
-            // The window closed: the log says so.
-            compose.waitFor("the log says so") {
-                com.mtwabpin.kolahal.data.LogRepository.get(app).recent(20).any { it.text.startsWith("Saved lcd.agsl") }
-            }
-        } finally {
-            Shaders.remove(app, "lcd")
+    fun editingAnInstalledOneMarksItEdited() {
+        showWithEditor()
+        val installed = InstalledShaders.shaderCode("lcd")
+        openSheet("lcd")
+        tapOnSheet("Edit")
+        compose.waitForNode(hasTestTag("editor"))
+        // Nothing is saved until there is a change.
+        assertEquals(installed, Shaders.source(app, "lcd"))
+        compose.onNodeWithTag("editor").performTextReplacement("$installed\n// mine")
+        compose.onNodeWithContentDescription("Close").performClick()
+        compose.waitFor("it isn't saved") { Shaders.source(app, "lcd") == "$installed\n// mine" }
+        // The window closed: the log says so.
+        compose.waitFor("the log says so") {
+            com.mtwabpin.kolahal.data.LogRepository.get(app).recent(20).any { it.text.startsWith("Saved lcd.agsl") }
         }
-        assertEquals(Shaders.bundled(app, "lcd"), Shaders.source(app, "lcd"))
+        assertTrue(ShaderStore(app).origin("lcd")?.isCode("$installed\n// mine") == false)
     }
 
     /** One from a list says which, and a newer version there can be installed from its sheet. */
@@ -1432,23 +1478,23 @@ class ShadersScreenTest {
         compose.waitForNode(listUp)
         scrollTo("zz-glow")
         compose.waitForNode(
-            hasTestTag("shader zz-glow") and hasText("From ${ScriptCatalog.SOURCE} · Update to 1.1")
+            hasTestTag("shader zz-glow") and hasText("Update to 1.1")
         )
         openSheet("zz-glow")
         tapOnSheet("Update to 1.1")
-        compose.waitFor("it isn't updated") { Shaders.own(app, "zz-glow") == next.code }
+        compose.waitFor("it isn't updated") { Shaders.source(app, "zz-glow") == next.code }
     }
 
     /** Add shader offers the list of shared ones, a file and the folder; the first opens its screen. */
     @Test
-    fun addShaderOpensGetMoreShaders() {
+    fun addShaderOpensGetShaders() {
         val vm = show()
         compose.onNodeWithText("Add shader", useUnmergedTree = true).performClick()
         compose.waitForText("Read the plugin folder again")
         compose.onNodeWithText("Import a file").assertExists()
         // Its list is kept, so opening it reads nothing online.
         lists.listed()
-        compose.onNode(hasText("Get more shaders") and hasClickAction()).performClick()
+        compose.onNode(hasText("Get shaders") and hasClickAction()).performClick()
         compose.waitUntil(5_000) { vm.screen.value == Screen.GET_SHADERS }
     }
 
@@ -1460,7 +1506,7 @@ class ShadersScreenTest {
      */
     @Test
     fun aTemplateBecomesOneOfYours() {
-        val before = Shaders.userNames.toSet()
+        val before = Shaders.names.toSet()
         try {
             show()
             compose.onNodeWithText("Add shader", useUnmergedTree = true).performClick()
@@ -1469,7 +1515,7 @@ class ShadersScreenTest {
             compose.waitForText("Burst", ms = 20_000)
             for (title in listOf("Tint", "Hills", "Sea", "Ripple", "Gauge")) compose.onNodeWithText(title).assertExists()
             for (template in ShaderCatalog.TEMPLATES) {
-                val meta = ShaderMeta.parse(Shaders.bundled(app, template))
+                val meta = ShaderMeta.parse(Shaders.template(app, template))
                 // The row says what it said before the pictures: its name and its description, and nothing more.
                 val title = meta.title ?: template
                 val said = compose.onNode(hasText(title) and hasClickAction()).fetchSemanticsNode().config
@@ -1485,16 +1531,16 @@ class ShadersScreenTest {
                 }
             }
             compose.onNode(hasText("Tint") and hasClickAction()).performClick()
-            compose.waitFor("no shader was made from it") { (Shaders.userNames - before).isNotEmpty() }
-            val made = (Shaders.userNames - before).single()
+            compose.waitFor("no shader was made from it") { (Shaders.names - before).isNotEmpty() }
+            val made = (Shaders.names - before).single()
             assertTrue(made, made == "my-tint" || made.startsWith("my-tint-"))
-            assertEquals(Shaders.bundled(app, "template-tint"), Shaders.own(app, made))
+            assertEquals(Shaders.template(app, "template-tint"), Shaders.source(app, made))
             // The list reads the files again off the main thread: its row comes a moment after the file.
             compose.waitFor("$made isn't listed") { runCatching { scrollTo(made) }.isSuccess }
             row(made).assertExists()
             for (template in ShaderCatalog.TEMPLATES) row(template).assertDoesNotExist()
         } finally {
-            (Shaders.userNames - before).forEach { Shaders.remove(app, it) }
+            (Shaders.names - before).forEach { Shaders.remove(app, it) }
         }
     }
 
@@ -1507,7 +1553,7 @@ class ShadersScreenTest {
         assumeTrue("this phone has shaders", !Shaders.supported)
         show()
         compose.onNodeWithText(Shaders.NEEDS, substring = true).assertExists()
-        for (name in ShaderCatalog.BUNDLED) row(name).assertExists()
+        for (name in ShaderBox.NAMES) row(name).assertExists()
         openSheet("crt")
         compose.onNode(hasText("Use") and hasClickAction()).assertIsNotEnabled()
         compose.waitForIdle()

@@ -7,6 +7,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.dokar.quickjs.QuickJs
 import com.mtwabpin.kolahal.ConfigReset
+import com.mtwabpin.kolahal.InstalledShaders
 import com.mtwabpin.kolahal.LogKept
 import com.mtwabpin.kolahal.SharedPlugins
 import com.mtwabpin.kolahal.apps.AppPrefs
@@ -17,6 +18,7 @@ import com.mtwabpin.kolahal.script.PluginParts
 import com.mtwabpin.kolahal.script.LibraryTakeover
 import com.mtwabpin.kolahal.script.ScriptCatalog
 import com.mtwabpin.kolahal.script.ScriptScheduler
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -29,10 +31,12 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import party.iroiro.luajava.lua54.Lua54
-import java.io.File
 
 @RunWith(AndroidJUnit4::class)
 class BackupAndLibraryTest {
+    @get:Rule(order = -2)
+    val installedShaders = InstalledShaders(emptyList())
+
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val config = Config.get(context)
     private val prefs = AppPrefs.get(context)
@@ -169,7 +173,7 @@ class BackupAndLibraryTest {
             assertNull(store.recorded("bk-glow"))
             val result = Backup(context).import(Uri.fromFile(file))
             assertTrue("${result.shaders}", result.shaders >= 1)
-            assertEquals(code, com.mtwabpin.kolahal.shader.Shaders.own(context, "bk-glow"))
+            assertEquals(code, com.mtwabpin.kolahal.shader.Shaders.source(context, "bk-glow"))
             assertEquals("bk-glow", config[Keys.SCREEN_SHADER])
             assertEquals("bk/shaders", store.installedFrom("bk-glow"))
             assertTrue("${result.review}", "screen.shader = bk-glow" in result.review)
@@ -191,7 +195,7 @@ class BackupAndLibraryTest {
             val result = Backup(context).import(Uri.fromFile(file))
             assertEquals(1, result.shaders)
             assertEquals(listOf("shader ../bk", "shader off", "shader bk-none"), result.skipped)
-            assertEquals("uniform shader content;", com.mtwabpin.kolahal.shader.Shaders.own(context, "bk-fine"))
+            assertEquals("uniform shader content;", com.mtwabpin.kolahal.shader.Shaders.source(context, "bk-fine"))
         } finally {
             com.mtwabpin.kolahal.shader.Shaders.remove(context, "bk-fine")
             file.delete()

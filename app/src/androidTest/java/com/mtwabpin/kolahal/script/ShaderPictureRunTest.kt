@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 16:35]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -9,6 +9,7 @@ import android.graphics.Paint
 import android.os.Build
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.mtwabpin.kolahal.InstalledShaders
 import com.mtwabpin.kolahal.data.KvStore
 import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.ScriptLang
@@ -25,12 +26,16 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
 /** `shader.picture`: the picture's size, its words, what it refuses, and both languages. */
 @RunWith(AndroidJUnit4::class)
 class ShaderPictureRunTest {
+    @get:Rule(order = -2)
+    val installedShaders = InstalledShaders()
+
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val scripts = ScriptRepository.get(context)
     private val shaders get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU

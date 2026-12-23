@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:54]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -15,7 +15,12 @@ import com.mtwabpin.kolahal.data.Db
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.LogMarks
 import com.mtwabpin.kolahal.data.LogRepository
+import com.mtwabpin.kolahal.data.Stores
 import com.mtwabpin.kolahal.notifications.KolahalNotificationListener
+import com.mtwabpin.kolahal.shader.ShaderBox
+import com.mtwabpin.kolahal.shader.ShaderCatalog
+import com.mtwabpin.kolahal.shader.ShaderStore
+import com.mtwabpin.kolahal.shader.Shaders
 import org.junit.rules.ExternalResource
 import java.io.File
 
@@ -82,6 +87,48 @@ private fun SharedPreferences.restore(saved: Map<String, Any?>) = edit(commit = 
             is String -> putString(k, v)
             is Set<*> -> putStringSet(k, v.map { it.toString() }.toSet())
         }
+    }
+}
+
+/**
+ * The shaders [names] installed from kolahal-scripts, as Get shaders installs them, from the copies the tests have
+ * (`app/src/shared/shaders`): none come with Kolahal. No other is there, the user's own included. After the test the phone has
+ * those it had, with where they came from. The move from 1.15 ([ShaderBox]) counts as done from then on.
+ *
+ * Its order puts it before the rules that start a screen.
+ */
+class InstalledShaders(private val names: List<String> = ShaderBox.NAMES) : ExternalResource() {
+    private val dir = File(target.filesDir, Shaders.DIR)
+    private val prefs = Stores.SHADER_CATALOG.open(target)
+    private var files = emptyMap<String, ByteArray>()
+    private var saved = emptyMap<String, Any?>()
+
+    private fun shaderFiles() = dir.listFiles { f -> f.isFile && !f.name.startsWith("box-") }.orEmpty()
+
+    override fun before() {
+        files = shaderFiles().associate { it.name to it.readBytes() }
+        saved = prefs.copy()
+        shaderFiles().forEach { it.delete() }
+        prefs.edit(commit = true) { clear() }
+        val codes = names.associateWith(::shaderCode)
+        ShaderStore(target).recordShared(codes)
+        dir.mkdirs()
+        codes.forEach { (name, code) -> File(dir, "$name.${ShaderCatalog.EXT}").writeText(code) }
+        Shaders.startWithNone(target)
+    }
+
+    override fun after() {
+        shaderFiles().forEach { it.delete() }
+        files.forEach { (name, bytes) -> File(dir, name).writeBytes(bytes) }
+        prefs.restore(saved)
+        Shaders.load(target)
+    }
+
+    companion object {
+        /** The code of shader [name] as kolahal-scripts has it. */
+        fun shaderCode(name: String): String =
+            InstrumentationRegistry.getInstrumentation().context.assets.open("shaders/$name.${ShaderCatalog.EXT}")
+                .use { it.readBytes().toString(Charsets.UTF_8) }
     }
 }
 

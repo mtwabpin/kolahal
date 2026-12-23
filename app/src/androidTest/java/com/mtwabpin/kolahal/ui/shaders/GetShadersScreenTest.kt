@@ -1,8 +1,10 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:56]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
 import android.app.Application
+import androidx.compose.ui.test.hasStateDescription
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
@@ -20,6 +22,7 @@ import androidx.compose.ui.test.swipeRight
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.ConfigReset
+import com.mtwabpin.kolahal.InstalledShaders
 import com.mtwabpin.kolahal.ListedShader
 import com.mtwabpin.kolahal.LogLinesSince
 import com.mtwabpin.kolahal.SharedShaderLists
@@ -27,6 +30,7 @@ import com.mtwabpin.kolahal.TestViewModels
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.script.ScriptCatalog
+import com.mtwabpin.kolahal.searchList
 import com.mtwabpin.kolahal.shader.ShaderCatalog
 import com.mtwabpin.kolahal.shader.Shaders
 import com.mtwabpin.kolahal.terminal.Screen
@@ -36,7 +40,6 @@ import com.mtwabpin.kolahal.ui.scripts.SHARED_CHIPS_TAG
 import com.mtwabpin.kolahal.ui.scripts.SHARED_PAGER_TAG
 import com.mtwabpin.kolahal.ui.scripts.ScriptSourcesScreen
 import com.mtwabpin.kolahal.ui.scripts.sharedPageTag
-import com.mtwabpin.kolahal.searchList
 import com.mtwabpin.kolahal.waitFor
 import com.mtwabpin.kolahal.waitForNode
 import com.mtwabpin.kolahal.waitForText
@@ -48,11 +51,14 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Shaders → Get more shaders, from a list kept from the last download and code handed to the
+ * Shaders → Get shaders, from a list kept from the last download and code handed to the
  * screen as if downloaded ([com.mtwabpin.kolahal.ui.scripts.GetScriptsScreenTest] does the same for scripts). Nothing goes online.
  */
 @RunWith(AndroidJUnit4::class)
 class GetShadersScreenTest {
+    @get:Rule(order = -2)
+    val installedShaders = InstalledShaders(emptyList())
+
     @get:Rule
     val vms = TestViewModels()
 
@@ -115,9 +121,9 @@ class GetShadersScreenTest {
         compose.onNode(hasText(title) and hasClickAction()).performClick()
     }
 
-    /** Taps the button [label] once it can be tapped: a sheet's buttons wait for the code. */
+    /** Taps the sheet's button [label] once it can be tapped: it waits for the code. The rows behind it have buttons of the same words. */
     private fun tapWhenEnabled(label: String) {
-        val button = hasText(label) and hasClickAction() and isEnabled()
+        val button = hasText(label) and hasClickAction() and isEnabled() and hasAnyAncestor(hasTestTag(SHARED_PAGER_TAG))
         compose.waitForNode(button, 15_000)
         compose.onNode(button).performScrollTo().performClick()
     }
@@ -188,9 +194,9 @@ class GetShadersScreenTest {
         compose.onNodeWithText("Tags: soft, light").assertExists()
         compose.onNodeWithText("Show code").performScrollTo().performClick()
         compose.waitForText(code)
-        assertNull(Shaders.own(app, glow.name))
+        assertNull(Shaders.source(app, glow.name))
         tapWhenEnabled("Install")
-        compose.waitFor("it isn't installed") { Shaders.own(app, glow.name) == code }
+        compose.waitFor("it isn't installed") { Shaders.source(app, glow.name) == code }
         assertEquals(ScriptCatalog.SOURCE, lists.store.installedFrom(glow.name))
         assertEquals(ShaderCatalog.OFF, config[Keys.SCREEN_SHADER])
         compose.waitForNode(hasText("Use") and hasClickAction())
@@ -199,7 +205,7 @@ class GetShadersScreenTest {
             compose.waitFor("it isn't on") { config[Keys.SCREEN_SHADER] == glow.name }
             compose.waitForNode(hasText("Turn off") and hasClickAction())
         }
-        compose.waitForNode(row("Soft glow", "A glow around text", "Installed"))
+        compose.waitForNode(row("Soft glow", "A glow around text") and hasStateDescription("Installed"))
     }
 
     /** A newer version of one installed from here shows as an update, and Update brings its code. */
@@ -208,11 +214,47 @@ class GetShadersScreenTest {
         lists.installed(glow)
         lists.listed(glowNext)
         show(glowNext)
-        compose.waitForNode(row("Soft glow", "A glow around text", "Update"))
+        compose.waitForNode(row("Soft glow", "A glow around text") and hasStateDescription("Update to 1.1"))
         open("Soft glow")
         tapWhenEnabled("Update to 1.1")
-        compose.waitFor("it isn't updated") { Shaders.own(app, glow.name) == glowNext.code }
-        compose.waitForNode(row("Soft glow", "A glow around text", "Installed"))
+        compose.waitFor("it isn't updated") { Shaders.source(app, glow.name) == glowNext.code }
+        compose.waitForNode(row("Soft glow", "A glow around text") and hasStateDescription("Installed"))
+    }
+
+    /** A row's own button, by its word, for the shader [title]. */
+    private fun rowButton(name: String, word: String, title: String) = hasTestTag("get $name") and hasContentDescription("$word $title")
+
+    /** One tap on a row's button installs, updates or uninstalls it, with no sheet and no question; Undo puts it back. */
+    @Test
+    fun aRowsButtonTakesOneTap() {
+        lists.listed(glow)
+        show(glow, glowNext)
+        val install = rowButton(glow.name, "Install", "Soft glow")
+        compose.waitForNode(install)
+        compose.onNode(install).performClick()
+        compose.waitFor("it isn't installed") { Shaders.source(app, glow.name) == code }
+        assertEquals(ShaderCatalog.OFF, config[Keys.SCREEN_SHADER])
+        val uninstall = rowButton(glow.name, "Uninstall", "Soft glow")
+        compose.waitForNode(uninstall)
+        compose.onNode(uninstall).performClick()
+        compose.waitFor("it is still installed") { !Shaders.exists(glow.name) }
+        compose.waitForNode(install)
+        compose.onNodeWithText("Undo").performClick()
+        compose.waitFor("it isn't back") { Shaders.source(app, glow.name) == code }
+        assertEquals(ScriptCatalog.SOURCE, lists.store.installedFrom(glow.name))
+        compose.onNode(hasTestTag(SHARED_PAGER_TAG)).assertDoesNotExist()
+    }
+
+    @Test
+    fun aRowsUpdateTakesOneTap() {
+        lists.installed(glow)
+        lists.listed(glowNext)
+        show(glowNext)
+        val update = rowButton(glow.name, "Update", "Soft glow")
+        compose.waitForNode(update)
+        compose.onNode(update).performClick()
+        compose.waitFor("it isn't updated") { Shaders.source(app, glow.name) == glowNext.code }
+        compose.waitForNode(rowButton(glow.name, "Uninstall", "Soft glow"))
     }
 
     private fun chip(label: String) = hasText(label) and hasClickAction() and hasAnyAncestor(hasTestTag(SHARED_CHIPS_TAG))
@@ -230,7 +272,7 @@ class GetShadersScreenTest {
         compose.onNode(row("Mist")).assertExists()
         compose.onNode(chip("Installed · 1")).performScrollTo().performClick()
         compose.waitFor("Mist stays") { compose.onAllNodes(row("Mist")).fetchSemanticsNodes().isEmpty() }
-        compose.onNode(row("Night storm", "Installed")).assertExists()
+        compose.onNode(row("Night storm") and hasStateDescription("Installed")).assertExists()
         compose.onNode(chip("All · 3")).performScrollTo().performClick()
         compose.waitForNode(row("Soft glow"))
         compose.waitForNode(row("Mist"))
@@ -276,10 +318,10 @@ class GetShadersScreenTest {
         tapWhenEnabled("Replace your edited copy")
         compose.waitForText("Replace gz-glow.agsl?")
         compose.onNodeWithText("Cancel").performClick()
-        assertEquals(mine, Shaders.own(app, glow.name))
+        assertEquals(mine, Shaders.source(app, glow.name))
         tapWhenEnabled("Replace your edited copy")
         compose.onNodeWithText("Replace").performClick()
-        compose.waitFor("it isn't replaced") { Shaders.own(app, glow.name) == code }
+        compose.waitFor("it isn't replaced") { Shaders.source(app, glow.name) == code }
     }
 
     /** A source the user added: its shaders name it, and a name installed from another source says so. */
@@ -288,7 +330,7 @@ class GetShadersScreenTest {
         lists.installed(glow)
         lists.listed(glow.copy(title = "Other glow", code = "$code\n// other"), source = lists.other)
         show()
-        compose.waitForNode(row("Soft glow", "A glow around text", "Installed"))
+        compose.waitForNode(row("Soft glow", "A glow around text") and hasStateDescription("Installed"))
         compose.waitForNode(
             row(
                 "Other glow",

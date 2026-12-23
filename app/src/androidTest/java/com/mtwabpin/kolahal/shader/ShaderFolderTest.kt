@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-25 Wed 15:20]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -6,19 +6,24 @@ import android.net.Uri
 import androidx.documentfile.provider.DocumentFile
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.mtwabpin.kolahal.InstalledShaders
 import com.mtwabpin.kolahal.script.ScriptFiles
 import com.mtwabpin.kolahal.script.ScriptFolder
+import java.io.File
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
 
 /** Shaders arrive from the script folder and from picked files, as scripts do ([ScriptFolder], [ScriptFiles]). */
 @RunWith(AndroidJUnit4::class)
 class ShaderFolderTest {
+    @get:Rule(order = -2)
+    val installedShaders = InstalledShaders(emptyList())
+
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val dir = File(context.cacheDir, "shader-folder-test")
     private val mine = listOf("zz-top", "zz-inside", "zz-fold", "zz-picked")
@@ -50,7 +55,7 @@ class ShaderFolderTest {
         assertEquals(listOf("off.agsl"), found.skipped)
         assertEquals(code, Shaders.source(context, "zz-top"))
         assertTrue(Shaders.source(context, "zz-inside")!!.endsWith("// inside"))
-        assertTrue("zz-inside" in Shaders.userNames)
+        assertTrue("zz-inside" in Shaders.names)
     }
 
     /** A folder with scripts and shaders: both come along in one import, and the shaders are named. */
@@ -90,12 +95,12 @@ class ShaderFolderTest {
         File(dir, "notes.txt").writeText("x")
         val there = ScriptFolder(context).shaderNames(DocumentFile.fromFile(dir))
         assertEquals(setOf("my-tint", "my-tint-2"), there)
-        val before = Shaders.userNames.toSet()
+        val before = Shaders.names.toSet()
         val (name, made) = Shaders.fromTemplate(context, "template-tint") { it in there }
         try {
             assertTrue(name, name.startsWith("my-tint-") && name !in there && name !in before)
-            assertEquals(Shaders.bundled(context, "template-tint"), made)
-            assertEquals(made, Shaders.own(context, name))
+            assertEquals(Shaders.template(context, "template-tint"), made)
+            assertEquals(made, Shaders.source(context, name))
             // The folder's files are as they were.
             assertEquals(code, File(File(dir, "shaders"), "my-tint.agsl").readText())
         } finally {

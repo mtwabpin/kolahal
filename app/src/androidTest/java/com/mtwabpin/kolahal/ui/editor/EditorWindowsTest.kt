@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:56]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
@@ -97,7 +97,7 @@ class EditorWindowsTest {
             ScriptScheduler.cancel(app, it.id)
             scripts.delete(it.id)
         }
-        Shaders.userNames.filter { it.startsWith(PREFIX) }.forEach { Shaders.remove(context, it) }
+        Shaders.names.filter { it.startsWith(PREFIX) }.forEach { Shaders.remove(context, it) }
     }
 
     /** What the card of [task] in Recents says. */
@@ -273,9 +273,9 @@ class EditorWindowsTest {
             val shader = resumed(ShaderEditorActivity::class.java)
             editorShown()
             compose.onNodeWithTag("editor").performTextReplacement("$SHADER\n// more")
-            assertEquals("not saved yet", SHADER, Shaders.own(context, name))
+            assertEquals("not saved yet", SHADER, Shaders.source(context, name))
             instrumentation.runOnMainSync { shader.finishAndRemoveTask() }
-            waitUntil("the shader is saved") { Shaders.own(context, name) == "$SHADER\n// more" }
+            waitUntil("the shader is saved") { Shaders.source(context, name) == "$SHADER\n// more" }
         }
     }
 
@@ -352,7 +352,7 @@ class EditorWindowsTest {
             compose.onNodeWithTag("editor").performTextReplacement("$SHADER\n// more")
             instrumentation.runOnMainSync { window.onBackPressedDispatcher.onBackPressed() }
             compose.waitFor("gone from Recents") { tasksOf(ShaderEditorActivity::class.java).isEmpty() }
-            assertEquals("$SHADER\n// more", Shaders.own(context, name))
+            assertEquals("$SHADER\n// more", Shaders.source(context, name))
         }
     }
 
