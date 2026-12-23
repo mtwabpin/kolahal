@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:32]
+// LAST_UPDATED: [2026-12-23 Wed 20:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -28,13 +28,13 @@ class LogMarksTest {
     @get:Rule
     val logLines = LogLinesSince()
 
-    /** Marks as home has them in a release, over a store that throws while [broken]. */
+    /** Marks as home has them, over a store that throws while [broken]. */
     private inner class Broken(stored: Map<String, String>) {
         @Volatile
         var broken = true
         val stored = java.util.concurrent.ConcurrentHashMap(stored)
         val marks = LogMarks(
-            context, inMemory = true, strict = false,
+            context, inMemory = true,
             read = { check(); HashMap(this.stored) },
             write = { changes -> check(); changes.forEach { (k, v) -> if (v == null) this.stored.remove(k) else this.stored[k] = v } },
         )

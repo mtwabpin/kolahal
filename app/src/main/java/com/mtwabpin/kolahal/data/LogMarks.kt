@@ -1,11 +1,10 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:48]
+// LAST_UPDATED: [2026-12-23 Wed 20:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
 import android.content.Context
 import android.database.sqlite.SQLiteException
 import androidx.annotation.VisibleForTesting
-import com.mtwabpin.kolahal.BuildConfig
 
 /**
  * The log's marks: where its view starts and what you've seen, as line ids, and two facts about it.
@@ -26,7 +25,7 @@ import com.mtwabpin.kolahal.BuildConfig
  * Only the main process changes them. The :script process reads the database each time, so it sees a
  * change a moment later.
  *
- * With a database that can't be read or written (a full phone), home goes on, except in a build for developers ([strict]):
+ * With a database that can't be read or written (a full phone: [Quietly.isPhones]), home goes on:
  * - without the stored marks, it shows the log with the changes made since, and reads the stored ones again next time;
  * - a change that wasn't stored goes with the next one.
  *
@@ -37,7 +36,6 @@ import com.mtwabpin.kolahal.BuildConfig
 class LogMarks internal constructor(
     context: Context,
     private val inMemory: Boolean,
-    private val strict: Boolean = BuildConfig.DEV_BUILD,
     private val kv: KvStore = KvStore(context.applicationContext, Stores.LOG_MARKS),
     private val read: () -> Map<String, String> = kv::all,
     private val write: (Map<String, String?>) -> Unit = kv::setAll,
@@ -74,7 +72,7 @@ class LogMarks internal constructor(
         val stored = try {
             read()
         } catch (e: SQLiteException) {
-            if (strict) throw e
+            if (!Quietly.isPhones(e)) throw e
             // Off this thread, as home's main thread may be here.
             if (!told) writes?.execute { Quietly.report(app, "Reading where the log starts", e) }
             told = true
@@ -109,7 +107,7 @@ class LogMarks internal constructor(
             // Queued under the lock, so the database gets the changes in the order memory did.
             writes.execute {
                 unsaved += strings
-                Quietly.storing(app, "Saving where the log starts", strict) {
+                Quietly.storing(app, "Saving where the log starts") {
                     write(unsaved)
                     unsaved.clear()
                 }

@@ -1,13 +1,23 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:32]
+// LAST_UPDATED: [2026-12-23 Wed 20:00]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
+import android.database.sqlite.SQLiteCantOpenDatabaseException
+import android.database.sqlite.SQLiteConstraintException
+import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteDatabaseCorruptException
+import android.database.sqlite.SQLiteDatabaseLockedException
+import android.database.sqlite.SQLiteDiskIOException
+import android.database.sqlite.SQLiteException
 import android.database.sqlite.SQLiteFullException
+import android.database.sqlite.SQLiteOutOfMemoryException
+import android.database.sqlite.SQLiteReadOnlyDatabaseException
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.LogLinesSince
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -40,13 +50,45 @@ class QuietlyTest {
         assertEquals(LogKind.ERROR, lines.single().kind)
     }
 
-    /** A write nobody asked for, on a full phone: a line in the log. A fault in the code still stops Kolahal, in every build. */
+    /** What the phone does to a database is a line in the log. A fault in the code stops Kolahal, one in its SQL too. */
     @Test
     fun aFullPhoneIsLoggedAndAFaultIsNot() {
-        val full = { throw SQLiteFullException("database or disk is full") }
-        Quietly.storing(context, what, strict = false) { full() }
+        Quietly.storing(context, what) { throw SQLiteFullException("database or disk is full") }
         assertEquals(1, logs.recent(50, afterId = logLines.start).count { it.text == "$what failed: database or disk is full" })
-        assertThrows(SQLiteFullException::class.java) { Quietly.storing(context, what, strict = true) { full() } }
-        assertThrows(IllegalStateException::class.java) { Quietly.storing(context, what, strict = false) { error("a fault") } }
+        assertThrows(SQLiteException::class.java) { Quietly.storing(context, what) { throw SQLiteException("no such table: x") } }
+        assertThrows(IllegalStateException::class.java) { Quietly.storing(context, what) { error("a fault") } }
+    }
+
+    @Test
+    fun whichErrorsAreThePhones() {
+        val noRoom = listOf(
+            SQLiteFullException("x"), SQLiteDiskIOException("x"), SQLiteCantOpenDatabaseException("x"), SQLiteReadOnlyDatabaseException("x"),
+        )
+        val others = listOf(SQLiteOutOfMemoryException("x"), SQLiteDatabaseLockedException("x"), SQLiteDatabaseCorruptException("x"))
+        for (e in noRoom + others) {
+            assertTrue("$e", Quietly.isPhones(e))
+            assertEquals("$e", e in noRoom, Quietly.mayLackRoom(e))
+        }
+        for (e in listOf(SQLiteException("no such column: x"), SQLiteConstraintException("x"), IllegalStateException("x")))
+            assertFalse("$e", Quietly.isPhones(e))
+    }
+
+    /** SQLite ends the transaction itself when there is no room. What Android then throws doesn't say so. */
+    @Test
+    fun aFullTransactionIsThePhonesToo() {
+        SQLiteDatabase.create(null).use { db ->
+            db.execSQL("CREATE TABLE t (x)")
+            db.maximumSize = 16 * db.pageSize
+            val e = assertThrows(SQLiteException::class.java) {
+                db.beginTransaction()
+                try {
+                    repeat(1_000) { db.execSQL("INSERT INTO t VALUES (randomblob(4000))") }
+                    db.setTransactionSuccessful()
+                } finally {
+                    db.endTransaction()
+                }
+            }
+            assertTrue("$e", Quietly.mayLackRoom(e))
+        }
     }
 }
