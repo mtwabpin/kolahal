@@ -237,9 +237,11 @@ kolahal/
 │       │   ├── assets/library/       ready-made scripts for `script lib`, each describing itself (@title, @every…)
 │       │   ├── assets/library-history.txt  every version of each library script, so an unedited copy follows the app (tools/library-history.sh)
 │       │   ├── assets/shaders/       the shaders that come with Kolahal (.agsl), each describing itself (@name, @description…)
+│       │   ├── assets/shaders-1.15.zip   the 62 shaders that came with Kolahal until 1.15, for updates from it (tools/copy-shared.mjs)
 │       │   ├── assets/licenses/      the licenses of the bundled fonts and the Material icons
 │       │   ├── java/…/kolahal/       Kotlin sources, by package (table below)
 │       │   └── res/                  icons, fonts, XML config (accessibility service, live wallpaper, backup rules, network security, update files)
+│       ├── shared/             copies of every plugin and shader in kolahal-scripts, for the tests only (tools/copy-shared.mjs)
 │       ├── debug/res/          the debug build's names ("Kolahal debug")
 │       ├── play/AndroidManifest.xml   the Play build: removes the call log, reading contacts and update (the lock's accessibility service stays)
 │       ├── release/generated/baselineProfiles/   baseline and startup profiles for fast start (generated, committed)
@@ -252,6 +254,7 @@ kolahal/
 ├── site/                       the website and user guide (Astro + Starlight, pnpm); see site/README.md
 ├── tools/coverage.pl           test coverage, in total and by package (README.org → Tests quotes the total)
 ├── tools/device-tests.sh       the device tests on one or two emulators, each running half
+├── tools/copy-shared.mjs      copies the plugins and shaders of kolahal-scripts into app/src/shared and the box of shaders
 ├── tools/library-history.sh    lists each library script's versions in assets/library-history.txt
 ├── tools/make-keys.sh          the release and upload keys, and the GitHub secrets for them
 ├── tools/check-play-build.sh   checks the Play build leaves out what Play's policy rules out
@@ -498,6 +501,17 @@ this phone.
   draws it in =ui/home/LogView.kt= and =ui/home/LogLineText.kt=, the grid in =terminal/tty/LineLayout.kt= and
   =terminal/tty/BlockLayout.kt=. A new kind of body or block must be drawn by both: =ParityTest=
   doesn't compile until it names it, and fails until =LogCorpus= has a row of it.
+- Changed or added a plugin or a shader :: they are in
+  [[https://github.com/mtwabpin/kolahal-scripts][kolahal-scripts]], not here. Change it there and commit, then run
+  =node tools/copy-shared.mjs <checkout>= with a checkout of the branch named after the next version, and commit what it
+  writes. Never change a copy here.
+  - =app/src/shared/scripts/= and =app/src/shared/shaders/= have every shared plugin and shader, for the tests only: on the
+    class path of the unit tests, and in the assets of the device tests. So each is checked against this version.
+  - =app/src/shared/source.json= says the branch and commit they came from, and the SHA-256 of each.
+  - =assets/shaders-1.15.zip= has the 62 shaders that came with Kolahal until 1.15, for updates from it. The tool writes it
+    again when one of them changed, and a shader shared later doesn't go in it.
+  - =node tools/copy-shared.mjs --check= says when a copy was changed here, or isn't the file on GitHub any more. The
+    website's workflow runs it before it builds, beside the same check of =site/src/lib/rules.mjs=.
 - Changed a library script :: run =tools/library-history.sh=, so its new version is listed in
   =assets/library-history.txt=. A copy of a version listed there counts as unedited and follows the
   app; =LibraryHistoryTest= fails until it is listed.
