@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:41]
+// LAST_UPDATED: [2026-12-23 Wed 12:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -38,6 +38,28 @@ class PageButtonsTest {
         "Selected date" to "calendar",
         "Upcoming week" to "chevron_right",
     ).map { (label, icon) -> WidgetSpec.Button(label, WidgetTap(args = label, label = label), icon = icon) }
+
+    /** Names too long for their line get smaller: no word is broken, and none is cut. */
+    @Test
+    fun aLongNameIsOnOneLine() {
+        val names = listOf("Praseodymium", "Set as wallpaper", "Rutherfordium")
+        compose.setContent {
+            GuiTheme {
+                Box(Modifier.width(360.dp)) { PageButtons(names.map { WidgetSpec.Button(it, WidgetTap(args = it, label = it), icon = "wallpaper") }) {} }
+            }
+        }
+        val words = SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult)
+        for (name in names.filter { ' ' !in it }) {
+            compose.waitFor("$name shows") {
+                compose.onAllNodes(words and hasText(name), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+            }
+            val layouts = mutableListOf<TextLayoutResult>()
+            compose.onNode(words and hasText(name), useUnmergedTree = true).fetchSemanticsNode()
+                .config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+            assertEquals(name, 1, layouts.single().lineCount)
+            assertFalse("$name ends in …", layouts.single().isLineEllipsized(0))
+        }
+    }
 
     @Test
     fun threeButtonsWithIconsShowTheirWholeLabelsAt360Dp() {

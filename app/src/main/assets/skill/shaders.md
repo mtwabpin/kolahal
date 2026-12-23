@@ -28,6 +28,7 @@ Comments at the top, all optional:
 | `// @name Tint` | Its name for people (or `@title`). |
 | `// @description …` | What it looks like (or `@desc`). |
 | `// @param amount 0.0..2.0 = 1.0 Amount` | Something people change: see "Parameters". |
+| `// @data electrons 8` | Numbers a plugin gives: `uniform float electrons[8];` (1 to 64; 4 lines; 1.15.0). |
 | `// @suits dark good, light fair, wallpaper poor` | How it looks over a dark theme, a light theme and a wallpaper behind the log: `good`, `fair` or `poor`. A one-off adds `apps good` to play over other apps, on a clear `content`. |
 | `// @text` | It works on text, so it can't be a live wallpaper. |
 | `// @animated` | It changes by itself: drawn up to 30 times a second, and `time` moves. Without it, it is drawn only when something changes. |
@@ -40,7 +41,7 @@ Comments at the top, all optional:
 
 ### Uniforms
 
-Declare only those you use; Kolahal sets them. A uniform of another name stays 0. Types must match (`half` for `float` and `half2` for `float2` are fine); no arrays.
+Declare only those you use; Kolahal sets them. A uniform of another name stays 0. Types must match (`half` for `float` and `half2` for `float2` are fine); no arrays but a `@data` list.
 
 | Uniform | Type | What it is |
 | --- | --- | --- |

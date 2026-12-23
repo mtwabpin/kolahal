@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:57]
+// LAST_UPDATED: [2026-12-23 Wed 10:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -21,6 +21,8 @@ import com.mtwabpin.kolahal.data.StyledText
  *   its size in `uniform float2 photoSize;`. Optional: without one it draws in the theme's colors; a last word
  *   `required` (`// @image photo Photo required`) says it means little without one. One for now: a second line is
  *   left out ([warnings]);
+ * - `// @data electrons 8`: a list of numbers that a plugin gives it ([Data]), in `uniform float electrons[8];`. Up to
+ *   [Data.MAX]. Nothing else gives one, so elsewhere each number is 0;
  * - the uniforms it declares. The host sets the ones it knows ([KNOWN]); it skips the rest.
  *
  * Pure: the compiler runs in [Shaders.compile], on Android 13 and newer.
@@ -54,7 +56,35 @@ class ShaderMeta private constructor(
     val still: Float?,
     /** The photo it takes ([Image]); null without an `@image` line that can be read. */
     val image: Image?,
+    /** The lists of numbers a plugin gives it, in the header's order ([Data]). */
+    val data: List<Data> = emptyList(),
 ) {
+    /**
+     * A list of [length] numbers that a plugin gives a shader on its page or in its picture (`// @data electrons 8`),
+     * held by the uniform of its [name] (`uniform float electrons[8];`). A number not given is 0.
+     */
+    data class Data(val name: String, val length: Int) {
+        /** [values] at this list's length: what is over it is left out, and what is missing is 0. */
+        fun fill(values: List<Float>?): FloatArray =
+            FloatArray(length) { i -> values?.getOrNull(i)?.takeIf { it.isFinite() } ?: 0f }
+
+        companion object {
+            /** The header's word for one, how many a shader can have, and how many numbers one can hold. */
+            const val DIRECTIVE = "data"
+            const val MAX = 4
+            const val MAX_LENGTH = 64
+
+            private val LINE = Regex("""^([A-Za-z_]\w{0,39})\s+(\d{1,3})$""")
+
+            /** Reads what follows `@data`. Null when it can't be read, and for a name that Kolahal sets. */
+            fun read(line: String): Data? {
+                val (name, length) = LINE.find(line.trim())?.destructured ?: return null
+                if (name == INPUT || name in KNOWN) return null
+                return length.toInt().takeIf { it in 1..MAX_LENGTH }?.let { Data(name, it) }
+            }
+        }
+    }
+
     /**
      * A photo the user picks for a shader (`// @image photo Photo`): the uniform it is drawn through, [name]
      * (`uniform shader photo;`, sampled in the photo's own pixels), and the [label] its row shows in the
@@ -69,8 +99,8 @@ class ShaderMeta private constructor(
         val size: String get() = name + SIZE
     }
 
-    /** One declared uniform. [color]: declared with `layout(color)`. */
-    data class Uniform(val name: String, val type: String, val color: Boolean, val array: Boolean) {
+    /** One declared uniform. [color]: declared with `layout(color)`. [length]: an array's, when it is written as a number. */
+    data class Uniform(val name: String, val type: String, val color: Boolean, val array: Boolean, val length: Int? = null) {
         /** How many numbers it holds, or 0 for another kind (a shader, an integer, an array). */
         val floats: Int get() = if (array) 0 else FLOATS[type] ?: 0
     }
@@ -96,7 +126,9 @@ class ShaderMeta private constructor(
 
     /** The uniforms it declares that nothing sets: each stays 0. */
     fun unset(): List<String> =
-        uniforms.map { it.name }.filter { name -> name != INPUT && name !in KNOWN && !isImage(name) && params.none { it.name == name } }
+        uniforms.map { it.name }.filter { name ->
+            name != INPUT && name !in KNOWN && !isImage(name) && params.none { it.name == name } && data.none { it.name == name }
+        }
 
     /** The uniforms it declares that Kolahal sets: those it knows ([KNOWN]) and its photo's ([image]). */
     fun sets(): List<String> = uniforms.map { it.name }.filter { it in KNOWN || isImage(it) }
@@ -238,6 +270,7 @@ class ShaderMeta private constructor(
                 settles = tags[SETTLES]?.let(::settles),
                 still = said("still")?.let(::still),
                 image = imageLines(source).firstOrNull()?.let(::image),
+                data = linesOf(source, Data.DIRECTIVE).mapNotNull(Data::read).distinctBy { it.name }.take(Data.MAX),
             )
         }
 
@@ -258,9 +291,12 @@ class ShaderMeta private constructor(
         }
 
         /** What follows each `@image` in the header, in order. */
-        private fun imageLines(source: String): List<String> = source.lineSequence()
+        private fun imageLines(source: String): List<String> = linesOf(source, IMAGE)
+
+        /** What follows each `@`[directive] in the header, in order. */
+        private fun linesOf(source: String, directive: String): List<String> = source.lineSequence()
             .mapNotNull { DIRECTIVE.find(it) }
-            .filter { it.groupValues[1].lowercase() == IMAGE }
+            .filter { it.groupValues[1].lowercase() == directive }
             .map { it.groupValues[2].trim() }
             .toList()
 
@@ -303,11 +339,7 @@ class ShaderMeta private constructor(
         private fun number(x: Float): String = if (x == x.toInt().toFloat()) x.toInt().toString() else x.toString()
 
         /** What follows each `@param` in the header. */
-        private fun paramLines(source: String): List<String> = source.lineSequence()
-            .mapNotNull { DIRECTIVE.find(it) }
-            .filter { it.groupValues[1].lowercase() == ShaderParam.DIRECTIVE }
-            .map { it.groupValues[2].trim() }
-            .toList()
+        private fun paramLines(source: String): List<String> = linesOf(source, ShaderParam.DIRECTIVE)
 
         /** The uniforms [source] declares, in order. One declaration can have several names. */
         fun uniforms(source: String): List<Uniform> =
@@ -320,6 +352,7 @@ class ShaderMeta private constructor(
                         type = type,
                         color = layout.isNotEmpty(),
                         array = '[' in name,
+                        length = name.substringAfter('[', "").substringBefore(']').trim().toIntOrNull(),
                     )
                 }
             }.toList()
@@ -370,6 +403,24 @@ class ShaderMeta private constructor(
                         add("'$name' can't be a parameter: Kolahal sets it")
                     !seen.add(name) -> add("the parameter '$name' is there twice")
                     all.none { it.name == name && it.floats == 1 } -> add("the parameter '$name' needs 'uniform float $name;'")
+                }
+            }
+            val lists = linesOf(source, Data.DIRECTIVE)
+            if (lists.size > Data.MAX) add("it has ${lists.size} @data lines, and can have ${Data.MAX}")
+            for (line in lists) {
+                val data = Data.read(line)
+                if (data == null) {
+                    add("'@data $line' can't be read: write '@data electrons 8', a name that Kolahal doesn't set and 1 to ${Data.MAX_LENGTH} numbers")
+                    continue
+                }
+                val name = data.name
+                when {
+                    image != null && (name == image.name || name == image.size) ->
+                        add("'@data $name' can't be read: write '@data electrons 8', a name that Kolahal doesn't set and 1 to ${Data.MAX_LENGTH} numbers")
+                    // The parameters' names are in it too.
+                    !seen.add(name) -> add("the name '$name' is there twice")
+                    all.none { it.name == name && it.type == "float" && it.length == data.length } ->
+                        add("'@data $name' needs 'uniform float $name[${data.length}];'")
                 }
             }
         }

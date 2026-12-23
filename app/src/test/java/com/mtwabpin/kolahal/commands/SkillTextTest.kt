@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 21:24]
+// LAST_UPDATED: [2026-12-23 Wed 10:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -228,7 +228,7 @@ class SkillTextTest {
         val said = Regex("said\\(([^)]*)\\)").findAll(source)
             .flatMap { call -> quoted.findAll(call.groupValues[1]).map { it.groupValues[1] } }
         val inTags = Regex("\"(\\w+)\" in tags").findAll(source).map { it.groupValues[1] }
-        (said + inTags).toSet() + ShaderMeta.FPS + ShaderMeta.SETTLES + ShaderSuits.DIRECTIVE + ShaderParam.DIRECTIVE + ShaderMeta.IMAGE -
+        (said + inTags).toSet() + ShaderMeta.FPS + ShaderMeta.SETTLES + ShaderSuits.DIRECTIVE + ShaderParam.DIRECTIVE + ShaderMeta.IMAGE + ShaderMeta.Data.DIRECTIVE -
             labOnlyWords
     }
 

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 17:58]
+// LAST_UPDATED: [2026-12-23 Wed 10:58]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -123,14 +123,14 @@ class ScriptCheckTest {
         assertTrue(lua("-- @widget buttons\n-- @widget toggles 2x2\n-- @widget clock 4x1\n-- @widget agenda").isEmpty())
         // `media` is a kind only Kolahal fills, so for a script it is no kind.
         assertEquals(
-            "@widget media isn't a kind: stat, text, list, progress, chart, countdown, buttons, toggles, clock, agenda, image, versus, sky, tiles, columns, table, code, terminal, choice, counter, share, trip, deck",
+            "@widget media isn't a kind: stat, text, list, progress, chart, countdown, buttons, toggles, clock, agenda, image, versus, sky, tiles, columns, table, code, terminal, choice, counter, share, trip, deck, shader",
             lua("-- @widget media").single().text
         )
         assertEquals(
             listOf(
                 ScriptCheck.Issue(
                     1,
-                    "@widget graph isn't a kind: stat, text, list, progress, chart, countdown, buttons, toggles, clock, agenda, image, versus, sky, tiles, columns, table, code, terminal, choice, counter, share, trip, deck"
+                    "@widget graph isn't a kind: stat, text, list, progress, chart, countdown, buttons, toggles, clock, agenda, image, versus, sky, tiles, columns, table, code, terminal, choice, counter, share, trip, deck, shader"
                 )
             ), lua("-- @widget graph")
         )
@@ -144,7 +144,7 @@ class ScriptCheckTest {
         )
         assertEquals(emptyList<ScriptCheck.Issue>(), lua("-- @widget table 4x2"))
         assertEquals(
-            "@widget needs a kind: stat, text, list, progress, chart, countdown, buttons, toggles, clock, agenda, image, versus, sky, tiles, columns, table, code, terminal, choice, counter, share, trip, deck",
+            "@widget needs a kind: stat, text, list, progress, chart, countdown, buttons, toggles, clock, agenda, image, versus, sky, tiles, columns, table, code, terminal, choice, counter, share, trip, deck, shader",
             ScriptCheck.check("// @widget", ScriptLang.JS).single().text
         )
     }
@@ -159,11 +159,11 @@ class ScriptCheckTest {
         assertNull(ScriptMeta.widget(code))
         assertEquals(lua(code).single().text, ScriptCheck.widgetKindIssue(code))
         assertEquals(
-            "@widget stats isn't a kind: stat, text, list, progress, chart, countdown, buttons, toggles, clock, agenda, image, versus, sky, tiles, columns, table, code, terminal, choice, counter, share, trip, deck",
+            "@widget stats isn't a kind: stat, text, list, progress, chart, countdown, buttons, toggles, clock, agenda, image, versus, sky, tiles, columns, table, code, terminal, choice, counter, share, trip, deck, shader",
             ScriptCheck.widgetKindIssue(code)
         )
         assertEquals(
-            "@widget needs a kind: stat, text, list, progress, chart, countdown, buttons, toggles, clock, agenda, image, versus, sky, tiles, columns, table, code, terminal, choice, counter, share, trip, deck",
+            "@widget needs a kind: stat, text, list, progress, chart, countdown, buttons, toggles, clock, agenda, image, versus, sky, tiles, columns, table, code, terminal, choice, counter, share, trip, deck, shader",
             ScriptCheck.widgetKindIssue("// @widget\nwidget.show({ value: 1 });")
         )
         assertNull(ScriptCheck.widgetKindIssue("-- @widget Table"))

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 17:58]
+// LAST_UPDATED: [2026-12-23 Wed 10:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -35,7 +35,7 @@ class WidgetLookTest {
         // Drawn as one thing of their own: a look only colors them.
         listOf(
             WidgetKind.TILES, WidgetKind.COLUMNS, WidgetKind.TABLE, WidgetKind.CODE, WidgetKind.TERMINAL, WidgetKind.CHOICE,
-            WidgetKind.COUNTER, WidgetKind.SHARE, WidgetKind.TRIP, WidgetKind.DECK
+            WidgetKind.COUNTER, WidgetKind.SHARE, WidgetKind.TRIP, WidgetKind.DECK, WidgetKind.SHADER
         )
             .forEach { assertEquals(it.id, listOf(WidgetLook.PLAIN, WidgetLook.TONAL), WidgetLook.offeredFor(it)) }
         assertEquals(

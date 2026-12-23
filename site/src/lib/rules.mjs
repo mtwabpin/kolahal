@@ -1,4 +1,4 @@
-// Copied from mtwabpin/kolahal-scripts (1.15.0, 4064c568a438), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
+// Copied from mtwabpin/kolahal-scripts (1.15.0, bf069bb4d2d1), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
 // The rules a Kolahal script (Lua or JavaScript) or shader (AGSL) is checked by, as plain functions of its
 // text: no file system, no compiler, no dependencies. It runs in Node and in a browser.
 //
@@ -67,14 +67,14 @@ export const ACCESS_LABELS = {
 };
 // As Kolahal's WidgetKind.forScripts, in its order, and WidgetSize.
 export const WIDGET_KINDS = ['stat', 'text', 'list', 'progress', 'chart', 'countdown', 'buttons', 'toggles', 'clock', 'agenda', 'image', 'versus', 'sky',
-  'tiles', 'columns', 'table', 'code', 'terminal', 'choice', 'counter', 'share', 'trip', 'deck'];
+  'tiles', 'columns', 'table', 'code', 'terminal', 'choice', 'counter', 'share', 'trip', 'deck', 'shader'];
 export const WIDGET_SIZES = ['1x1', '2x1', '2x2', '4x1', '4x2', '4x4'];
 // As Kolahal's WidgetKind.size: the size a kind gets when its `@widget` line names none.
 export const WIDGET_SIZE_OF = {
   stat: '2x1', text: '2x2', list: '4x2', progress: '2x1', chart: '2x2', countdown: '2x1', buttons: '4x1',
   toggles: '4x1', clock: '2x1', agenda: '4x2', image: '2x2', versus: '4x1', sky: '2x2',
   tiles: '4x2', columns: '4x2', table: '4x2', code: '2x2', terminal: '4x2', choice: '4x1', counter: '2x2', share: '4x2', trip: '4x2',
-  deck: '4x1',
+  deck: '4x1', shader: '4x4',
 };
 // As Kolahal's WidgetKind.sizes: the sizes each kind is made for. Kolahal takes any of WIDGET_SIZES on the
 // line, so another one is a warning, not an error.
@@ -102,6 +102,7 @@ export const WIDGET_SIZES_OF = {
   share: ['2x2', '4x1', '4x2', '4x4'],
   trip: ['2x2', '4x1', '4x2'],
   deck: ['2x2', '4x1', '4x2'],
+  shader: ['2x2', '4x2', '4x4'],
 };
 // As Kolahal's ShaderValues: a value's name on a `@gives` line, and how many a script may give.
 const GIVES_NAME = /^[a-z][a-z0-9_-]{0,19}$/;
@@ -227,7 +228,7 @@ const WIDGETS_NEW = [
 // The widget kinds of Kolahal 1.12.0. An older one refuses their names. A table was a card of
 // a plugin's page before, and still is one there, so only an `@widget` line that names it needs the newer Kolahal.
 const KINDS_NEW = ['tiles', 'columns', 'table', 'code', 'terminal', 'choice', 'counter', 'share', 'trip', 'deck'];
-const KINDS_OLD = WIDGET_KINDS.filter((k) => !KINDS_NEW.includes(k));
+const KINDS_OLD = WIDGET_KINDS.filter((k) => !KINDS_NEW.includes(k) && k !== 'shader');
 // The same kinds named in the code, on a widget or a page's card. A form's field can be of kind "choice" too
 // (Kolahal 0.5.33), so that one counts only on the `@widget` line, as a table does.
 const KIND_NAMED = new RegExp(`${NOT_DECLARED}kind["']?\\s*[:=]\\s*["'\`]\\s*(${KINDS_NEW.filter((k) => !['table', 'choice'].includes(k)).join('|')})\\s*["'\`]`, 'gi');
@@ -1077,7 +1078,8 @@ function libraryIssues(name, code, lang) {
   const twice = brings.find((n, i) => brings.indexOf(n) !== i);
   if (twice) add(lineOf(code, 'shaders'), `@shaders names ${twice} twice`);
   const shaderCard = firstHit(new RegExp(`${NOT_DECLARED}kind["']?\\s*[:=]\\s*["'\`]\\s*shader\\s*["'\`]`, 'i'));
-  if (shaderCard) needs(shaderCard, 'It has a shader card', SINCE.pack);
+  const shaderLine = /^shader(\s|$)/i.test(every(code, 'widget')[0]?.rest.trim() ?? '') ? lineOf(code, 'widget') : null;
+  if (shaderCard ?? shaderLine) needs(shaderCard ?? shaderLine, 'It has a shader card', SINCE.pack);
   if (has(code, 'share')) needs(lineOf(code, 'share'), 'It has an @share line', SINCE.share);
   const buttons = callArguments(body, /(?<![.:\w])notify\s*\(/g).find(({ text }) => givesField('actions').test(text));
   if (buttons) needs(lineAt(body, buttons.index), 'Its notification has buttons', SINCE.notifyActions);

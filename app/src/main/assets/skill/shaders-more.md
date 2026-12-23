@@ -72,6 +72,9 @@ Before the compiler, `problems` stop a shader. The editor shows **Saved · can't
 - `'time' can't be a parameter: Kolahal sets it`
 - `the parameter 'amount' is there twice`
 - `the parameter 'amount' needs 'uniform float amount;'`
+- `'@data …' can't be read: write '@data electrons 8', a name that Kolahal doesn't set and 1 to 64 numbers`
+- `'@data electrons' needs 'uniform float electrons[8];'`
+- `it has 5 @data lines, and can have 4`
 
 These lines are left out, and the shader still works: `@fps` that isn't a whole number from 1 to 30, `@settles` that isn't 0.5 to 60. A `@once` that isn't a number makes no one-off; one outside 1 to 10 is brought into that range. `@once` makes it animated by itself. Words in `@suits` it can't read are left out. So is an `@image` that names a uniform Kolahal sets, and a second `@image`.
 

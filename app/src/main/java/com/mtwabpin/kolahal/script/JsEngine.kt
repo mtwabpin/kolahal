@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 10:29]
+// LAST_UPDATED: [2026-12-23 Wed 10:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -221,6 +221,12 @@ class JsEngine : ScriptEngine {
             function("give") { args -> host.shaderGive(args.req(), args.getOrNull(1)) }
             function("play") { args -> host.shaderPlay(args.req(), args.getOrNull(1)) }
             function("redraw") { host.shaderRedraw() }
+            // One value, so what Lua gets as its second goes to the log.
+            function("picture") { args ->
+                val (made, why) = host.shaderPicture(args.getOrNull(0) as? Map<*, *>)
+                if (made == null && why != null) host.log(why)
+                made?.let { toJs(it) }
+            }
         }
         js.define("launcher") { function("run") { args -> host.runCommand(args.req()) } }
         // await termux.run(line, { timeout: 30 }): it waits for Termux, as a request waits, and gives { stdout, stderr, code }.

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 17:58]
+// LAST_UPDATED: [2026-12-23 Wed 10:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -12,7 +12,7 @@ import org.junit.Test
 
 /**
  * The parser's rules for tiles, columns, a code, a terminal, a choice, a counter, a share, a trip and
- * a deck, and for a countdown that counts up. A table's are in TableCardTest.
+ * a deck, a shader, and for a countdown that counts up. A table's are in TableCardTest.
  */
 class WidgetKindsParserTest {
     private val clean: (String) -> String = { it.replace("s3cret", "•••") }
@@ -226,6 +226,64 @@ class WidgetKindsParserTest {
         )
         assertEquals("widget: to's at must be after from's at", refused(WidgetKind.TRIP, "from" to lisbon, "to" to porto + ("at" to 1_800_000_000L)))
         assertTrue(refused(WidgetKind.TRIP, "from" to lisbon, "to" to porto, "statusColor" to "pink")!!.startsWith("widget: no color 'pink'"))
+    }
+
+    private val pond = arrayOf<Pair<String, Any?>>("shader" to "pond", "alt" to "A pond")
+
+    @Test
+    fun aShader() {
+        val spec = parse(
+            WidgetKind.SHADER, *pond, "params" to mapOf("birds" to 4, "kind" to "round"), "data" to mapOf("electrons" to listOf(2, 8.5)),
+            "value" to "y = sin(x)", "label" to "sine", "caption" to "a wave", "moves" to false,
+            "sliders" to listOf(mapOf("param" to "amp", "label" to "ω", "min" to 0, "max" to 2, "step" to 5, "value" to 9)),
+        ) as WidgetSpec.Shader
+        assertEquals(mapOf("birds" to "4", "kind" to "round"), spec.params)
+        assertEquals(mapOf("electrons" to listOf(2f, 8.5f)), spec.data)
+        // A formula's letters stay as they are; the caption is a sentence.
+        assertEquals(listOf("y = sin(x)", "sine", "A wave"), listOf(spec.value, spec.label, spec.caption))
+        assertFalse(spec.moves)
+        // A step longer than the slider is none, and it starts on the slider.
+        assertEquals(WidgetSpec.ShaderSlider("amp", "ω", 0f, 2f, value = 2f), spec.sliders.single())
+        assertEquals(spec, WidgetJson.decode(WidgetJson.encode(spec)))
+        assertTrue((parse(WidgetKind.SHADER, *pond, "data" to emptyList<Any>()) as WidgetSpec.Shader).moves)
+    }
+
+    @Test
+    fun aShadersMistakesAreRefused() {
+        fun says(part: String, vararg fields: Pair<String, Any?>) {
+            val said = refused(WidgetKind.SHADER, *pond, *fields)!!
+            assertTrue(said, said.startsWith("widget: ") && part in said)
+        }
+        assertTrue(refused(WidgetKind.SHADER, "alt" to "A pond")!!.contains("shader is needed"))
+        assertTrue(refused(WidgetKind.SHADER, "shader" to "pond")!!.contains("alt is needed"))
+        says("must be a shader's name", "shader" to "../pond")
+        says("give 24 at most", "params" to (1..25).associate { "p$it" to 1 })
+        says("birds must be a number or a word", "params" to mapOf("birds" to listOf(1)))
+        says("give 4 at most", "data" to (1..5).associate { "d$it" to listOf(1) })
+        says("electrons has 65 numbers: give 64 at most", "data" to mapOf("electrons" to List(65) { 1 }))
+        says("one of them is", "data" to mapOf("electrons" to listOf(1, "two")))
+        val slider = mapOf("param" to "amp", "label" to "A", "min" to 0, "max" to 1)
+        says("sliders has 4 sliders: give 3 at most", "sliders" to List(4) { slider })
+        says("sliders has two for amp", "sliders" to listOf(slider, slider))
+        says("min must be under max", "sliders" to listOf(slider + ("max" to 0)))
+        says("max is needed", "sliders" to listOf(slider - "max"))
+    }
+
+    /** `shader.picture` takes a card's fields and a few of its own, and names itself in its errors. */
+    @Test
+    fun aPicture() {
+        val picture = WidgetParser.picture(
+            mapOf("shader" to "pond", "value" to "Fe", "lines" to listOf("26", "s3cret"), "dark" to true, "time" to 9_999, "params" to mapOf("birds" to 2)), clean,
+        )
+        assertEquals(
+            ShaderPicture("pond", mapOf("birds" to "2"), value = "Fe", lines = listOf("26", "•••"), dark = true, time = ShaderPicture.MAX_TIME), picture,
+        )
+        assertEquals(ShaderPicture("pond"), WidgetParser.picture(mapOf("shader" to "pond"), clean))
+        fun wrong(vararg fields: Pair<String, Any?>) =
+            assertThrows(IllegalArgumentException::class.java) { WidgetParser.picture(mapOf(*fields), clean) }.message!!
+        assertTrue(wrong().startsWith("shader.picture: shader is needed"))
+        assertTrue(wrong("shader" to "pond", "size" to "4x4").startsWith("shader.picture: "))
+        assertEquals("shader.picture: lines has 5 lines: give 4 at most", wrong("shader" to "pond", "lines" to List(5) { "a" }))
     }
 
     @Test

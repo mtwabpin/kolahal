@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:54]
+// LAST_UPDATED: [2026-12-23 Wed 10:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -148,12 +148,20 @@ object CustomThemes {
                 )
             )
         }
-        _themes.value = saved.map { moved[it] ?: it }.mapNotNull { name ->
-            val colors =
-                runCatching { File(dir, "$name.json").readText() }.getOrNull()?.let(::decode)
-            if (NAME.matches(name) && colors != null) name to colors else null
-        }.toMap()
+        _themes.value = themesIn(dir, saved.map { moved[it] ?: it })
         return moved
+    }
+
+    /** The themes [names] in [dir]. One whose file can't be read is left out. */
+    private fun themesIn(dir: File, names: List<String>): Map<String, Map<String, Int>> = names.mapNotNull { name ->
+        val colors = runCatching { File(dir, "$name.json").readText() }.getOrNull()?.let(::decode)
+        if (NAME.matches(name) && colors != null) name to colors else null
+    }.toMap()
+
+    /** Reads the saved themes for a run in the :script process, which moves no file and sets no setting ([load]). */
+    fun loadForRun(context: Context) {
+        val names = dir(context).listFiles { f -> f.name.endsWith(".json") }.orEmpty().map { it.name.removeSuffix(".json") }
+        _themes.value = themesIn(dir(context), names - Keys.BUILT_IN_THEMES.toSet())
     }
 
     /**

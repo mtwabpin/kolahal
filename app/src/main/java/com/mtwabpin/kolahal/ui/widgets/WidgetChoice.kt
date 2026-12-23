@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 21:48]
+// LAST_UPDATED: [2026-12-23 Wed 12:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -159,14 +159,17 @@ private fun OptionCell(option: WidgetSpec.Option, on: Boolean, role: Color, onCl
         contentAlignment = Alignment.Center
     ) {
         val high = maxHeight
+        val wide = maxWidth
         if (icon == null || (high >= 48.dp && maxWidth < 120.dp)) {
             Column(Modifier.padding(horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 icon?.let { WidgetIconText(it, type.titleMedium, ink, 22.dp) }
-                if (narrow && high >= twoLines.dp) Text(
-                    label, color = ink, style = type.labelMedium, maxLines = 2,
-                    overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
-                )
-                else OneLine(label, type.labelMedium, ink)
+                if (narrow && high >= twoLines.dp) {
+                    val fit = fitLabel(label, type.labelMedium, wide.value - 8)
+                    Text(
+                        label, color = ink, style = fit.style, maxLines = fit.lines,
+                        overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+                    )
+                } else OneLine(label, type.labelMedium, ink)
                 if (value != null && high >= (if (icon == null) 40.dp else 60.dp)) {
                     OneLine(value, type.labelSmall, ink.copy(alpha = 0.8f))
                 }

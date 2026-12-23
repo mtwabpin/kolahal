@@ -647,7 +647,7 @@ private fun ActiveMark(name: String) {
  * ([ShaderSafety.arm]).
  */
 @Composable
-private fun ArmWhileShown(
+internal fun ArmWhileShown(
     id: String, safety: ShaderSafety, lifecycle: Lifecycle, mark: ShaderSafety.Mark = ShaderSafety.Mark.HOME,
 ) {
     DisposableEffect(id, lifecycle, mark) {
@@ -678,7 +678,7 @@ private fun ArmWhileShown(
  * crash isn't blamed on it. How fast it is is not judged: one that is slow is for the user to turn off.
  */
 @Composable
-private fun ProveWhenShown(
+internal fun ProveWhenShown(
     id: String, safety: ShaderSafety, lifecycle: Lifecycle, mark: ShaderSafety.Mark = ShaderSafety.Mark.HOME,
     seen: Boolean = true,
 ) {
@@ -1397,10 +1397,10 @@ private const val PROVEN_MS = 10_000L
 private const val HOLD_MS = 1_000L
 
 /** How often the phone's state is checked while an animated shader moves. */
-private const val CHECK_MS = 2_000L
+internal const val CHECK_MS = 2_000L
 
 /** How often it is checked while it stands still. */
-private const val IDLE_CHECK_MS = 1_000L
+internal const val IDLE_CHECK_MS = 1_000L
 
 /**
  * Follows touches without taking any: the last position ([onTouch]), whether a finger is down

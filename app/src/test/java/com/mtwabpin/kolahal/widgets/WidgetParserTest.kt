@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 17:58]
+// LAST_UPDATED: [2026-12-23 Wed 10:58]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -879,11 +879,11 @@ class WidgetParserTest {
     @Test
     fun aScriptCantFillAMediaWidget() {
         assertEquals(
-            "widget: no kind 'media'; use stat, text, list, progress, chart, countdown, buttons, toggles, clock, agenda, image, versus, sky, tiles, columns, table, code, terminal, choice, counter, share, trip, deck",
+            "widget: no kind 'media'; use stat, text, list, progress, chart, countdown, buttons, toggles, clock, agenda, image, versus, sky, tiles, columns, table, code, terminal, choice, counter, share, trip, deck, shader",
             refused(mapOf("kind" to "media", "title" to "Song"))
         )
         assertEquals(
-            "widget: no kind 'Media'; use stat, text, list, progress, chart, countdown, buttons, toggles, clock, agenda, image, versus, sky, tiles, columns, table, code, terminal, choice, counter, share, trip, deck",
+            "widget: no kind 'Media'; use stat, text, list, progress, chart, countdown, buttons, toggles, clock, agenda, image, versus, sky, tiles, columns, table, code, terminal, choice, counter, share, trip, deck, shader",
             refused(mapOf("kind" to "Media"))
         )
         assertEquals(
@@ -907,11 +907,11 @@ class WidgetParserTest {
             parse(mapOf("kind" to null, "value" to 1), WidgetKind.STAT)
         )
         assertEquals(
-            "widget: no kind 'graph'; use stat, text, list, progress, chart, countdown, buttons, toggles, clock, agenda, image, versus, sky, tiles, columns, table, code, terminal, choice, counter, share, trip, deck",
+            "widget: no kind 'graph'; use stat, text, list, progress, chart, countdown, buttons, toggles, clock, agenda, image, versus, sky, tiles, columns, table, code, terminal, choice, counter, share, trip, deck, shader",
             refused(mapOf("kind" to "graph"))
         )
         assertEquals(
-            "widget: no kind 3; use stat, text, list, progress, chart, countdown, buttons, toggles, clock, agenda, image, versus, sky, tiles, columns, table, code, terminal, choice, counter, share, trip, deck",
+            "widget: no kind 3; use stat, text, list, progress, chart, countdown, buttons, toggles, clock, agenda, image, versus, sky, tiles, columns, table, code, terminal, choice, counter, share, trip, deck, shader",
             refused(mapOf("kind" to 3))
         )
     }
@@ -2345,6 +2345,8 @@ class WidgetParserTest {
             ),
             refused(mapOf("nope" to 1), WidgetKind.DECK),
             refused(mapOf("items" to listOf(mapOf("nope" to 1))), WidgetKind.DECK),
+            refused(mapOf("nope" to 1), WidgetKind.SHADER),
+            refused(mapOf("shader" to "pond", "alt" to "A pond", "sliders" to listOf(mapOf("nope" to 1))), WidgetKind.SHADER),
             // A menu's action, the card's button, a form, a form's field, a choice.
             refused(mapOf("value" to 1, "menu" to listOf(mapOf("nope" to 1)))),
             refused(mapOf("text" to "a", "button" to mapOf("nope" to 1)), WidgetKind.TEXT),

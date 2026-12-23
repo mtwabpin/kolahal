@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 21:48]
+// LAST_UPDATED: [2026-12-23 Wed 12:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -68,6 +68,7 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -343,6 +344,7 @@ private fun StateWord(state: String, said: Boolean = false) {
 private val LABEL_SIZE =
     TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = 14.sp, stepSize = 1.sp)
 
+/** A button's or a switch's label, smaller where it must be to fit. On two lines no word of it is broken ([fitLabel]). */
 @Composable
 private fun ControlLabel(
     label: String,
@@ -350,11 +352,24 @@ private fun ControlLabel(
     modifier: Modifier = Modifier,
     textAlign: TextAlign = TextAlign.Center
 ) {
+    val style = MaterialTheme.typography.labelLargeEmphasized
+    if (lines == 1) return ControlLabelText(label, 1, style, LABEL_SIZE, modifier, textAlign)
+    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+        val fit = fitLabel(label, style, maxWidth.value, lines)
+        val size = remember(fit.style.fontSize) {
+            TextAutoSize.StepBased(minFontSize = minOf(10f, fit.style.fontSize.value).sp, maxFontSize = fit.style.fontSize, stepSize = 1.sp)
+        }
+        ControlLabelText(label, fit.lines, fit.style, size, textAlign = textAlign)
+    }
+}
+
+@Composable
+private fun ControlLabelText(label: String, lines: Int, style: TextStyle, size: TextAutoSize, modifier: Modifier = Modifier, textAlign: TextAlign) {
     Text(
         label,
         modifier = modifier,
-        style = MaterialTheme.typography.labelLargeEmphasized,
-        autoSize = LABEL_SIZE,
+        style = style,
+        autoSize = size,
         maxLines = lines,
         softWrap = lines > 1,
         overflow = TextOverflow.Ellipsis,
@@ -1215,11 +1230,12 @@ private fun ShapeToggle(
                     .padding(start = 8.dp)
                     .widthIn(max = width - CONTROL_MIN - 12.dp)
             ) {
+                val fit = fitLabel(toggle.label, label.copy(lineHeight = 15.sp), (width - CONTROL_MIN - 12.dp).value)
                 Text(
                     toggle.label,
-                    style = label.copy(lineHeight = 15.sp),
+                    style = fit.style,
                     color = content,
-                    maxLines = 2,
+                    maxLines = fit.lines,
                     overflow = TextOverflow.Ellipsis,
                     modifier = labelSaid
                 )

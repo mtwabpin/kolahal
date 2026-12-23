@@ -170,7 +170,7 @@ local rows = db.query("SELECT day, kg FROM weight WHERE kg > ? ORDER BY day", { 
 | `launcher.run(command)` | → bool. Runs a command as typed. Only in a run started from the prompt, 10 a run; commands that change things (`clear`, `plugin`…) are refused. |
 | `web.open(url)` | → bool. Opens an http(s) link in a user-started run; 3 a run, no secret |
 | `termux.run(line, opts?)` | → `{ stdout, stderr, code }` of the line run in Termux; `opts.timeout` s (30). |
-| `wallpaper.set(file, { where? })` | Sets a picture, an answer's `file` or a name in its folder. `where`: `"lock"` (default), `"home"` or `"both"`. On a timer or event, once in 15 minutes. |
+| `wallpaper.set(file, { where?, home? })` | Sets an answer's `file` or a name in its folder. `where`: `"lock"` (default), `"home"` or `"both"`. `home` (1.15.0): home's own file. On a timer or event, once in 15 minutes. |
 | `backup.text()` | → the backup as JSON, without databases. One backup call a run. |
 | `backup.zip()` | → `{ file, size, left }`: the whole backup, for `http.request`'s `file`. `left`: plugins whose database couldn't be read. |
 | `backup.files()` | → `{ files = [{ name, file, size }], left }`: what the zip has in it. |
@@ -207,6 +207,7 @@ Without usage access, usage calls return nil. Switched off, list calls return em
 | `shader.give(name, value)` | Gives a value named on the `@gives` line: a number (0 to 1 spreads over a shader parameter's range) or a word; nil/null takes it away. Shaders see it as `<plugin>.<name>`. 40 changes a run. |
 | `shader.play(name, seconds?)` | Plays a one-off shader (like `hearts`) over home once, 1 to 10 s. |
 | `shader.redraw()` | With `screen.shader-still` on, draws home's shader and the live wallpaper again at another moment. Once a run; once a minute in runs the user didn't start. `@requires 1.15.0`. |
+| `shader.picture{ shader, params, data, value, label, caption, lines, dark, time }` | A screen-sized picture of a shader with words: → `{ file, size }` for `wallpaper.set`; nil before Android 13. `@requires 1.15.0`. |
 | `widget.show{ kind, title, … }` | Fills its widget (JS: `widget.show({ … })`); → true when placed, false when only checked. See "Widgets". |
 | `widget.clear()` | Empties its widget. |
 | `form.error(message, field?)` | In a form's run: the sheet stays open, the message under that field. Elsewhere: an error line. |

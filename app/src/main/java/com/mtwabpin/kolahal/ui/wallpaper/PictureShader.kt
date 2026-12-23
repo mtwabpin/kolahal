@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 21:24]
+// LAST_UPDATED: [2026-12-23 Wed 10:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -37,7 +37,7 @@ internal class PictureShader private constructor(val meta: ShaderMeta, private v
     fun draw(canvas: Canvas, width: Int, height: Int, look: PictureLook) {
         givePage(runtime, look.colors["bg"] ?: 0xFF000000.toInt())
         val (cellW, cellH) = PictureMath.cell(look.cellW, look.cellH, look.screenW, width)
-        val uniforms = ShaderUniforms(meta, runtime, cellW, cellH, look.colors, look.dark, wallpaper = true)
+        val uniforms = ShaderUniforms(meta, runtime, cellW, cellH, look.colors, look.dark, wallpaper = true, data = look.data)
         uniforms.photo(look.photo)
         uniforms.set(PictureMath.frame(look, width, height, frame)) { look.params.getOrElse(it) { 0f } }
         canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paint)

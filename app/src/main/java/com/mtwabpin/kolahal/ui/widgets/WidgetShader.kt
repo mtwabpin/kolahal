@@ -1,0 +1,519 @@
+// LAST_UPDATED: [2026-12-23 Wed 10:48]
+// REVIEWED: no
+package com.mtwabpin.kolahal.ui.widgets
+
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RuntimeShader
+import android.os.Build
+import android.os.SystemClock
+import androidx.annotation.RequiresApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateMap
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import com.mtwabpin.kolahal.R
+import com.mtwabpin.kolahal.data.StyledText
+import com.mtwabpin.kolahal.script.PluginShaders
+import com.mtwabpin.kolahal.shader.ShaderClock
+import com.mtwabpin.kolahal.shader.ShaderFrame
+import com.mtwabpin.kolahal.shader.ShaderMeta
+import com.mtwabpin.kolahal.shader.ShaderSafety
+import com.mtwabpin.kolahal.shader.ShaderStill
+import com.mtwabpin.kolahal.shader.ShaderUniforms
+import com.mtwabpin.kolahal.shader.Shaders
+import com.mtwabpin.kolahal.ui.Labeled
+import com.mtwabpin.kolahal.ui.home.colorOf
+import com.mtwabpin.kolahal.ui.theme.Term
+import com.mtwabpin.kolahal.ui.tty.ArmWhileShown
+import com.mtwabpin.kolahal.ui.tty.CHECK_MS
+import com.mtwabpin.kolahal.ui.tty.LocalShaderSources
+import com.mtwabpin.kolahal.ui.tty.ProveWhenShown
+import com.mtwabpin.kolahal.ui.tty.rememberTtyGrid
+import com.mtwabpin.kolahal.ui.wallpaper.WallpaperWriter
+import com.mtwabpin.kolahal.ui.wallpaper.givePage
+import com.mtwabpin.kolahal.widgets.ShaderCard
+import com.mtwabpin.kolahal.widgets.WidgetSizes
+import com.mtwabpin.kolahal.widgets.WidgetSpec
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+
+/** The tags of a shader card's scene once it is drawn, its play button and each of its sliders (with the parameter's name after it), for tests. */
+internal const val SCENE_TAG = "shader-scene"
+internal const val SCENE_PLAY_TAG = "shader-play"
+internal const val SCENE_SLIDER_TAG = "shader-slider "
+
+/**
+ * What a person changed on a shader's card on a page: where its [sliders][values] are, by parameter, and whether it
+ * [playing]. The card draws with it, and the sliders under the card set it ([SceneSliders]).
+ */
+internal class SceneControls(val spec: WidgetSpec.Shader, val values: SnapshotStateMap<String, Float>, playing: Boolean) {
+    var playing by mutableStateOf(playing)
+
+    /** The shader's header, once it is read: a slider without a value of its own starts at the parameter's. */
+    var meta by mutableStateOf<ShaderMeta?>(null)
+
+    /** The scene can't be drawn, so its sliders have nothing to change. */
+    var gone by mutableStateOf(!Shaders.supported)
+
+    /** When someone last did something with the scene: a minute later it stands still, as every shader does ([ShaderClock.moves]). */
+    var touchedAt = SystemClock.uptimeMillis()
+}
+
+/** The controls of the shader's card around this, on a plugin's page. Null on the widgets page, where a scene is one still frame. */
+internal val LocalSceneControls = compositionLocalOf<SceneControls?> { null }
+
+/** The controls of [spec]'s card on a page, kept while it is the same card, also when it scrolls away. */
+@Composable
+internal fun rememberSceneControls(spec: WidgetSpec.Shader): SceneControls {
+    val saver = remember(spec) {
+        listSaver<SceneControls, Any>(
+            save = { c -> listOf<Any>(c.playing) + c.values.flatMap { listOf<Any>(it.key, it.value) } },
+            restore = { all ->
+                val values = mutableStateMapOf<String, Float>()
+                all.drop(1).chunked(2).forEach { (name, value) -> values[name as String] = value as Float }
+                SceneControls(spec, values, all[0] as Boolean)
+            },
+        )
+    }
+    return rememberSaveable(spec, saver = saver) { SceneControls(spec, mutableStateMapOf(), spec.moves) }
+}
+
+/**
+ * `shader`: a shader's scene over the whole card, with its value, label and caption over its lower part.
+ * - On a plugin's page it moves while the page is in front, with a button to pause it and play it again. It stands
+ *   still under the rules of every shader ([ShaderClock.moves]): in battery saver, with Remove animations, on a hot
+ *   phone, where the card says so in the button's place; and after a minute without a touch, where the button is Play again.
+ *   `screen.shader-still` is for home's shaders and doesn't hold it.
+ * - On the widgets page it is one still frame, at the shader's `@still` moment.
+ * - Where the scene can't be drawn (Android 12 and older, a shader that isn't there, doesn't compile or was turned off
+ *   after a crash), the card has its texts alone. Kolahal's log says once what is wrong with a shader.
+ * - The scene takes no touch, so a sideways swipe on it turns the page.
+ */
+@Composable
+internal fun ShaderCardBody(
+    title: String?, spec: WidgetSpec.Shader, footer: WidgetWords.Footer?, box: WidgetSizes.Box, script: String?, colors: LookColors,
+) {
+    val controls = LocalSceneControls.current
+    val name = title?.ifBlank { null }
+    val texts = listOfNotNull(spec.value, spec.label, spec.caption, name).isNotEmpty()
+    val large = box == WidgetSizes.Box.LARGE
+    Box(Modifier.fillMaxSize()) {
+        val scene = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) rememberScene(spec, controls) else null
+        val clock = remember(scene) { SceneClock(scene?.let { ShaderStill.moment(it.meta, 0) } ?: 0f) }
+        if (scene != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            SceneSurface(scene, spec, controls, clock, colors.card)
+            // The words read over any scene: its foot fades to the card's own color.
+            if (texts) Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(Brush.verticalGradient(SCRIM_FROM to Color.Transparent, 1f to colors.card.copy(alpha = SCRIM_FOOT)))
+            )
+        }
+        val moves = controls != null && spec.moves && scene?.meta?.animated == true
+        val button = moves && clock.rests == null
+        val side = if (large) 20.dp else 12.dp
+        Column(
+            Modifier
+                .align(Alignment.BottomStart)
+                .padding(start = side, end = if (button) 84.dp else side, bottom = if (large) 18.dp else 10.dp)
+        ) {
+            SceneWords(spec, name, box, colors)
+            if (moves) clock.rests?.let {
+                Text("Paused $it", style = MaterialTheme.typography.bodySmall, color = colors.muted, modifier = Modifier.padding(top = 4.dp))
+            }
+            if (large) {
+                val note = spec.base.note?.let { FootLead(AnnotatedString(it), MaterialTheme.typography.labelMedium, roleColor(spec.base)) }
+                if (script != null) FooterRow(note, script, footer, colors.muted, Modifier.padding(top = 4.dp), end = false)
+                else {
+                    if (note != null) Text(note.text, style = note.style, color = note.color, maxLines = 1, modifier = Modifier.padding(top = 4.dp))
+                    if (footer != null) FooterLine(footer, Modifier.padding(top = 4.dp), colors.muted)
+                }
+            }
+        }
+        spec.base.badge?.takeIf { box != WidgetSizes.Box.SMALL }?.let {
+            CardBadge(it, roleColor(spec.base), Modifier.align(Alignment.TopEnd).padding(side))
+        }
+        if (button && controls != null) PlayButton(controls, Modifier.align(Alignment.BottomEnd).padding(16.dp))
+    }
+}
+
+/** How far down the card the fade under the words starts, and how strong it is at the foot. */
+private const val SCRIM_FROM = 0.45f
+private const val SCRIM_FOOT = 0.7f
+
+/** The words of [spec] without its scene, at the foot of the room: where a card draws no scene ([KindBody]). */
+@Composable
+internal fun ShaderTexts(spec: WidgetSpec.Shader, box: WidgetSizes.Box) =
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomStart) {
+        Column { SceneWords(spec, LocalUntitled.current, box, lookColors(role = roleColor(spec.base))) }
+    }
+
+/**
+ * The large value, the line under it (the card's [title] where [spec] has no label) and the caption. A symbol of a few
+ * letters is much larger than a formula, which gets smaller until it fits on its line. A small card has no caption.
+ */
+@Composable
+private fun SceneWords(spec: WidgetSpec.Shader, title: String?, box: WidgetSizes.Box, colors: LookColors) {
+    val type = MaterialTheme.typography
+    val large = box == WidgetSizes.Box.LARGE
+    spec.value?.let { value ->
+        val symbol = StyledText.plain(value).length <= SYMBOL
+        val most = if (symbol) (if (large) 56.sp else 32.sp) else (if (large) 26.sp else 18.sp)
+        Text(
+            cardText(value),
+            style = type.displayMedium.copy(
+                fontWeight = if (symbol) FontWeight.Light else FontWeight.Normal,
+                lineHeight = 1.1.em,
+                letterSpacing = if (symbol) (-0.03).em else 0.em,
+            ),
+            color = if (symbol) roleColor(spec.base) else colors.content,
+            autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = most, stepSize = 1.sp),
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+    (spec.label ?: title)?.let {
+        Text(
+            cardText(it),
+            style = if (large) type.titleLarge.copy(fontSize = 20.sp, fontWeight = FontWeight.Medium) else type.titleSmall,
+            color = colors.content,
+            maxLines = if (large) 2 else 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = if (large && spec.value != null) 6.dp else 0.dp),
+        )
+    }
+    spec.caption?.takeIf { box != WidgetSizes.Box.SMALL }?.let {
+        Text(cardText(it), style = type.bodyMedium, color = colors.muted, maxLines = if (large) 2 else 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** The most letters of a value drawn as a symbol: Fe, H₂O. */
+private const val SYMBOL = 4
+
+/** Pause while the scene moves, and Play: the primary button, squarer while it plays. */
+@Composable
+private fun PlayButton(controls: SceneControls, modifier: Modifier) {
+    val word = if (controls.playing) "Pause" else "Play"
+    Labeled(word, modifier) {
+        FilledIconButton(
+            onClick = {
+                controls.touchedAt = SystemClock.uptimeMillis()
+                controls.playing = !controls.playing
+            },
+            shapes = if (controls.playing) IconButtonDefaults.shapes(shape = IconButtonDefaults.mediumSquareShape) else IconButtonDefaults.shapes(),
+            modifier = Modifier.size(56.dp).testTag(SCENE_PLAY_TAG),
+        ) {
+            Icon(painterResource(if (controls.playing) R.drawable.ic_pause else R.drawable.ic_play), word, Modifier.size(24.dp))
+        }
+    }
+}
+
+/**
+ * The sliders under a shader's card on a page, in one container: each with its label and its value, and its color. A
+ * drag changes the scene at once, with no run of the plugin. Nothing while the scene can't be drawn.
+ */
+@Composable
+internal fun SceneSliders(controls: SceneControls) {
+    val sliders = controls.spec.sliders
+    if (sliders.isEmpty() || controls.gone) return
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape = RoundedCornerShape(20.dp),
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+    ) {
+        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp)) {
+            for (s in sliders) {
+                val value = controls.values[s.param] ?: ShaderCard.start(s, controls.meta, controls.spec.params)
+                val words = ShaderCard.text(s, value)
+                val color = colorOf(s.color ?: StyledText.ColorRole.ACCENT)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(s.label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                    Text(
+                        words,
+                        style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Slider(
+                    value = value,
+                    onValueChange = {
+                        controls.touchedAt = SystemClock.uptimeMillis()
+                        controls.values[s.param] = ShaderCard.snap(s, it)
+                    },
+                    valueRange = s.min..s.max,
+                    steps = ShaderCard.stops(s),
+                    colors = SliderDefaults.colors(thumbColor = color, activeTrackColor = color),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag(SCENE_SLIDER_TAG + s.param)
+                        .semantics {
+                            contentDescription = s.label
+                            stateDescription = words
+                        },
+                )
+            }
+        }
+    }
+}
+
+/** A scene's own clock: its time from [start] on, and why it rests on this phone now ([ShaderClock.rests]), null where it moves. */
+private class SceneClock(start: Float) {
+    private val elapsed = ShaderClock.Elapsed(start)
+    var seconds by mutableFloatStateOf(start)
+        private set
+    var rests by mutableStateOf<String?>(null)
+
+    fun step(ms: Long) {
+        elapsed.add(ms)
+        seconds = elapsed.seconds
+    }
+}
+
+/**
+ * The scene of [spec] for the card of the plugin around it ([LocalPictureScript]), read and compiled off the main thread.
+ * Null until then, and when it can't be drawn. It is marked in [ShaderSafety] before it compiles and while it is drawn, as
+ * the shaders behind widgets pages are: one that Kolahal crashed with isn't drawn on a card again until its code changes
+ * or a shader is turned on.
+ */
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
+@Composable
+private fun rememberScene(spec: WidgetSpec.Shader, controls: SceneControls?): Scene? {
+    val context = LocalContext.current.applicationContext
+    val plugin = LocalPictureScript.current.orEmpty()
+    val safety = remember(context) { ShaderSafety.get(context) }
+    // Read again when a shader's file changes, or one is turned off or on again.
+    val files by Shaders.version.collectAsStateWithLifecycle()
+    val trips by safety.version.collectAsStateWithLifecycle()
+    val made by produceState<Scene?>(null, plugin, spec, files, trips) {
+        var scene: Scene? = null
+        try {
+            // It finishes even when the card goes meanwhile, so its mark in the store is known.
+            withContext(NonCancellable + Dispatchers.IO) { scene = Scene.load(context, plugin, spec, safety) }
+            value = scene
+            controls?.meta = scene?.meta
+            controls?.gone = scene == null
+            awaitCancellation()
+        } finally {
+            scene?.let { safety.cancel(it.id, ShaderSafety.Mark.PAGE) }
+        }
+    }
+    return made
+}
+
+/** Draws [scene], and moves its [clock] on a page ([controls]). [card] is the color it draws on, the card's own. */
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
+@Composable
+private fun SceneSurface(scene: Scene, spec: WidgetSpec.Shader, controls: SceneControls?, clock: SceneClock, card: Color) {
+    val context = LocalContext.current.applicationContext
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val safety = remember(context) { ShaderSafety.get(context) }
+    val seen = cardSeen()
+    ArmWhileShown(scene.id, safety, lifecycle, ShaderSafety.Mark.PAGE)
+    ProveWhenShown(scene.id, safety, lifecycle, ShaderSafety.Mark.PAGE, seen)
+    if (controls != null && spec.moves && scene.meta.animated) MoveScene(scene, controls, clock, seen)
+    val grid = rememberTtyGrid()
+    val palette = Term.palette
+    val uniforms = remember(scene, spec.data, grid, palette, card) {
+        scene.uniforms(
+            grid.metrics.cellW.toFloat(), grid.metrics.cellH.toFloat(),
+            WallpaperWriter.colors(palette) + ("bg" to card.toArgb()), card.luminance() < 0.5f, spec.data,
+        )
+    }
+    val params by remember(scene, spec, controls) {
+        derivedStateOf {
+            val set = spec.sliders.takeIf { controls != null }.orEmpty().associate { s ->
+                s.param to (controls?.values?.get(s.param) ?: ShaderCard.start(s, scene.meta, spec.params))
+            }
+            ShaderCard.params(scene.meta, spec.params, set)
+        }
+    }
+    val plugin = LocalPictureScript.current
+    Box(
+        Modifier
+            .fillMaxSize()
+            .testTag(SCENE_TAG)
+            .drawBehind {
+                val seconds = clock.seconds
+                val values = params
+                drawIntoCanvas { canvas ->
+                    scene.draw(canvas.nativeCanvas, size.width, size.height, seconds, uniforms, card.toArgb(), values)?.let { why ->
+                        if (plugin != null) Shaders.reportCard(context, plugin, spec.shader, scene.id, why)
+                    }
+                }
+            }
+    )
+}
+
+/**
+ * Moves the [clock] while [controls] say it plays, the page is in front and the phone lets a shader move. The phone is
+ * asked every [CHECK_MS]. After a minute with nothing touched the scene pauses by itself, and Play starts it again.
+ */
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
+@Composable
+private fun MoveScene(scene: Scene, controls: SceneControls, clock: SceneClock, seen: Boolean) {
+    val context = LocalContext.current
+    val sources = LocalShaderSources.current
+    val focused = LocalWindowInfo.current.isWindowFocused
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val playing = controls.playing
+    LaunchedEffect(scene, controls, seen, focused, playing) {
+        if (!seen || !focused) return@LaunchedEffect
+        // The frames of its header alone: no touch reaches it.
+        val frame = 1_000L / (scene.meta.fps ?: ShaderClock.FPS)
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            controls.touchedAt = SystemClock.uptimeMillis()
+            var last = -1L
+            var checkedAt = -1L
+            var frameMs = frame
+            while (true) {
+                val now = withFrameNanos { it } / 1_000_000L
+                if (checkedAt < 0 || now - checkedAt >= CHECK_MS) {
+                    val phone = sources.phone(context)
+                    clock.rests = ShaderClock.rests(phone)
+                    frameMs = ShaderClock.eased(frame, phone.warm)
+                    checkedAt = now
+                    if (playing && clock.rests == null && !ShaderClock.moves(phone, SystemClock.uptimeMillis() - controls.touchedAt)) {
+                        controls.playing = false
+                    }
+                }
+                if (playing && clock.rests == null) {
+                    // A long gap (a pause) counts as one frame, so nothing jumps.
+                    clock.step(if (last < 0) frameMs else ShaderClock.step(now - last, frameMs))
+                    last = now
+                    val spent = (System.nanoTime() / 1_000_000L - now).coerceAtLeast(0L)
+                    // Wakes just before the next frame it wants.
+                    delay((frameMs - spent - 4).coerceIn(0L, frameMs))
+                } else {
+                    // Still: only the phone's state is asked, so the button comes and goes with it.
+                    last = -1L
+                    delay(CHECK_MS)
+                    checkedAt = -1L
+                }
+            }
+        }
+    }
+}
+
+/** A plugin's shader compiled for a card: its header, and its name in [ShaderSafety]. Drawn on the main thread. */
+private class Scene @RequiresApi(Build.VERSION_CODES.TIRAMISU) constructor(val id: String, val meta: ShaderMeta, private val runtime: RuntimeShader) {
+    private val paint = Paint().apply { shader = runtime }
+    private val frame = ShaderFrame()
+    private var failed = false
+
+    /** No text is on the surface it reads, as in the live wallpaper, so it draws there what `shader.picture` draws. */
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    fun uniforms(cellW: Float, cellH: Float, colors: Map<String, Int>, dark: Boolean, data: Map<String, List<Float>>) =
+        ShaderUniforms(meta, runtime, cellW, cellH, colors, dark, wallpaper = true, data = data)
+
+    /** Draws it, [page] being the color under it. Returns why Android refuses it, once: it isn't drawn again then. */
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    fun draw(canvas: Canvas, width: Float, height: Float, seconds: Float, uniforms: ShaderUniforms, page: Int, params: List<Float>): String? {
+        // A shader needs the GPU: a picture taken of the card without it has the words alone.
+        if (failed || width < 1f || height < 1f || !canvas.isHardwareAccelerated) return null
+        return try {
+            frame.width = width
+            frame.height = height
+            frame.seconds = seconds
+            givePage(runtime, page)
+            uniforms.set(frame) { params.getOrElse(it) { 0f } }
+            canvas.drawRect(0f, 0f, width, height, paint)
+            null
+        } catch (e: RuntimeException) {
+            failed = true
+            e.message ?: "Android can't draw it"
+        }
+    }
+
+    companion object {
+        /** The scene of [spec] on a card of [plugin]'s, or null when it can't be drawn. The log says what is wrong with it. Reads a file and compiles. */
+        @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+        fun load(context: Context, plugin: String, spec: WidgetSpec.Shader, safety: ShaderSafety): Scene? {
+            // One drawn when Kolahal last crashed or hung is turned off first.
+            Shaders.recover(context)
+            fun report(id: String, problem: String) {
+                if (plugin.isNotEmpty()) Shaders.reportCard(context, plugin, spec.shader, id, problem)
+            }
+            val name = Shaders.cardName(plugin, spec.shader)
+            val code = PluginShaders.source(context, plugin, spec.shader)
+            if (code == null) {
+                report(name, "there is no shader of that name")
+                return null
+            }
+            val id = ShaderSafety.id(name, code)
+            if (safety.keptFromPages(id)) return null
+            ShaderMeta.problems(code).firstOrNull()?.let {
+                report(id, it)
+                return null
+            }
+            safety.begin(id, ShaderSafety.Mark.PAGE)
+            return try {
+                Scene(id, ShaderMeta.parse(code), RuntimeShader(code))
+            } catch (e: RuntimeException) {
+                safety.cancel(id, ShaderSafety.Mark.PAGE)
+                report(id, ShaderMeta.compileError(e.message.orEmpty()).toString())
+                null
+            }
+        }
+    }
+}

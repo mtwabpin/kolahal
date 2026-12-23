@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 22:25]
+// LAST_UPDATED: [2026-12-23 Wed 10:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -616,6 +616,7 @@ class ScriptMetaTest {
                 "share",
                 "trip",
                 "deck",
+                "shader",
                 "media"
             ), WidgetKind.entries.map { it.id })
         assertEquals(WidgetSize.S4X1, WidgetSize.named(" 4X1 "))
@@ -656,7 +657,8 @@ class ScriptMetaTest {
                 "counter",
                 "share",
                 "trip",
-                "deck"
+                "deck",
+                "shader"
             ), WidgetKind.forScripts.map { it.id })
         assertEquals(listOf(WidgetKind.MEDIA), WidgetKind.entries.filterNot { it.script })
         assertNull(WidgetKind.named("media"))
@@ -667,7 +669,7 @@ class ScriptMetaTest {
         val line = ApiDocs.directives.single { it.name == "widget" }.fields.single { it.name == "<kind>" }.doc
         assertEquals(
             "stat, text, list, progress, chart, countdown, buttons, toggles, clock, agenda, image, versus, sky, " +
-                    "tiles, columns, table, code, terminal, choice, counter, share, trip or deck",
+                    "tiles, columns, table, code, terminal, choice, counter, share, trip, deck or shader",
             line
         )
         val show = ApiDocs.all.first { it.name == "widget.show" }.fields.single { it.name == "kind" }.doc

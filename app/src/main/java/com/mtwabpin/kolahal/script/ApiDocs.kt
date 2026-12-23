@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 10:37]
+// LAST_UPDATED: [2026-12-23 Wed 12:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -8,6 +8,7 @@ import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.termux.Termux
 import com.mtwabpin.kolahal.widgets.PageParser
 import com.mtwabpin.kolahal.widgets.PluginPage
+import com.mtwabpin.kolahal.widgets.ShaderPicture
 import com.mtwabpin.kolahal.widgets.WidgetField
 import com.mtwabpin.kolahal.widgets.WidgetFields
 import com.mtwabpin.kolahal.widgets.WidgetKind
@@ -538,7 +539,7 @@ object ApiDocs {
                 f("field", "The name of the field it shows under. Without it, under the form's title"),
             ),
         ),
-        ApiDoc("shader", "shader", "Values that shaders' parameters can follow, one-off shaders, and a new picture of a shader kept still: give, play, redraw", kind = NS),
+        ApiDoc("shader", "shader", "Values that shaders' parameters can follow, one-off shaders, a new picture of a shader kept still, and a picture of a shader as a file: give, play, redraw, picture", kind = NS),
         ApiDoc(
             "shader.give",
             "shader.give(name, value)",
@@ -559,6 +560,25 @@ object ApiDocs {
             "shader.redraw()",
             "Draw the shader on home and the live wallpaper again, at another moment, while Keep shaders still is on. " +
                 "Once a run, and once a minute in runs you didn't start. Needs Kolahal 1.15.0",
+        ),
+        ApiDoc(
+            "shader.picture",
+            "shader.picture(opts) -> { file, size }",
+            "Draw one frame of a shader as a picture of the screen's size, with a few words over its lower part, for wallpaper.set. " +
+                "The file is for this run. Nil/null before Android 13, in Lua with the reason after it. Needs Kolahal 1.15.0",
+            fields = listOf(
+                f("shader", "Needed. The name of a shader: the plugin's own, or one of the Shaders tab's"),
+                f("params", "Values for the shader's parameters, by name: numbers or words, as its @param lines take them"),
+                f("data", "Lists of numbers for the shader's @data lines, by name, up to ${WidgetParser.MAX_SHADER_DATA} lists of ${WidgetParser.MAX_SHADER_NUMBERS}"),
+                f("value", "The large text, up to ${WidgetParser.MAX_VALUE} characters"),
+                f("label", "The line under it, up to ${WidgetParser.MAX_LABEL} characters"),
+                f("caption", "A small line under that, up to ${WidgetParser.MAX_CAPTION} characters"),
+                f("lines", "Up to ${ShaderPicture.MAX_LINES} more small lines, up to ${WidgetParser.MAX_CAPTION} characters each"),
+                f("dark", "true for the theme's dark colors, false for its light ones. Without it, as the theme is now"),
+                f("time", "The moment of the shader's clock, in seconds. Without it, the shader's own"),
+                f("file", "What it gives: the picture, a PNG of this run only, for wallpaper.set"),
+                f("size", "The picture's size in bytes"),
+            ),
         ),
         ApiDoc("tty", "tty", "A full-screen screen of its own over home, drawn on the character grid: screen", kind = NS),
         ApiDoc(
@@ -1122,11 +1142,12 @@ object ApiDocs {
         ApiDoc("wallpaper", "wallpaper", "The phone's wallpaper: set", kind = NS),
         ApiDoc(
             "wallpaper.set",
-            "wallpaper.set(file, { where }?)",
+            "wallpaper.set(file, { where, home }?)",
             "Set a picture as the wallpaper. Android can't undo it. A run you didn't start can do it once every 15 minutes. It stops the run when the switch is off (needs @uses wallpaper)",
             fields = listOf(
                 ApiDoc.Field("file", "The file of an answer saved with http.request, or a name in the plugin's folder (needs @uses files)"),
                 ApiDoc.Field("where", "\"lock\" (the lock screen, also without it), \"home\" or \"both\""),
+                ApiDoc.Field("home", "Another file, for the home screen: file is then the lock screen's, and the two are one change. Needs Kolahal 1.15.0"),
             )
         ),
 

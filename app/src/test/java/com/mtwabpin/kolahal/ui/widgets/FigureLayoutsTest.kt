@@ -1,8 +1,11 @@
-// LAST_UPDATED: [2026-12-22 Tue 21:48]
+// LAST_UPDATED: [2026-12-23 Wed 12:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.mtwabpin.kolahal.data.StyledText.ColorRole
 import com.mtwabpin.kolahal.widgets.WidgetBase
 import com.mtwabpin.kolahal.widgets.WidgetSpec
@@ -106,6 +109,23 @@ class FigureLayoutsTest {
         assertEquals("the first always stays", 1, stackedCount(listOf(90, 10), 72, 6, first = true))
         assertEquals(0, stackedCount(listOf(90, 10), 72, 6, first = false))
         assertEquals(0, stackedCount(emptyList(), 72, 6, first = true))
+    }
+
+    /** A label whose words fit keeps its lines. One with a word that would be broken has one line, which ends in "…". */
+    @Test
+    fun aButtonsLabelNeverBreaksAWord() {
+        val whole = TextStyle(fontSize = 12.sp)
+        assertEquals(FittedLabel(whole, 2), labelFit(whole, 2))
+        // [fitWords] turns hyphens on where a word is too long at the smallest size.
+        assertEquals(FittedLabel(whole.copy(hyphens = Hyphens.None), 1), labelFit(whole.copy(hyphens = Hyphens.Auto), 2))
+    }
+
+    /** A stat's label on two lines (40 dp) with its number under it (16 dp), in Bold at 4×1: the number is whole or left out. */
+    @Test
+    fun aLowCardLeavesOutTheLineItWouldCut() {
+        assertEquals("88 dp tall", 2, stackedCount(listOf(40, 16), 64, 0, first = true))
+        assertEquals("74 dp tall", 1, stackedCount(listOf(40, 16), 50, 0, first = true))
+        assertEquals("with a badge", 2, stackedCount(listOf(20, 20, 16), 54, 0, first = true))
     }
 
     /** A value under a name on two lines stays, and the name goes. */

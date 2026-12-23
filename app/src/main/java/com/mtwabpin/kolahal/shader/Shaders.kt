@@ -139,6 +139,14 @@ object Shaders {
         }
     }.getOrNull()
 
+    /**
+     * The code of shader [name], as [source], for a plugin's card and picture: the ":script" process never calls [load],
+     * so this looks for the file itself. [name] is one a shader can have. Not on the main thread.
+     */
+    fun sourceAnywhere(context: Context, name: String): String? = runCatching {
+        file(context, name).takeIf { it.isFile }?.readText() ?: name.takeIf { it in ShaderCatalog.BUNDLED }?.let { bundled(context, it) }
+    }.getOrNull()
+
     /** The code of the bundled shader or template [name] ([ShaderCatalog.TEMPLATES]). */
     fun bundled(context: Context, name: String): String =
         context.assets.open("$DIR/$name.${ShaderCatalog.EXT}").use { it.readBytes().toString(Charsets.UTF_8) }
@@ -306,6 +314,16 @@ object Shaders {
     }
 
     /**
+     * Logs what is wrong with shader [name] on a card of [plugin]'s, once per [id] while Kolahal runs. The card shows its
+     * texts alone. A tap on the line opens the plugin's code.
+     */
+    fun reportCard(context: Context, plugin: String, name: String, id: String, problem: String) {
+        if (reported.add("$id: $problem")) log(
+            context, LogKind.ERROR, "The shader $name of $plugin can't be drawn\n${problem.replaceFirstChar { it.uppercase() }}", "plugin edit $plugin",
+        )
+    }
+
+    /**
      * The log's words when shader [name] can't be used for [problem] (what [use] or [problem] returns, or a
      * compiler's error): that it can't be used, then the problem on the line under it.
      */
@@ -352,6 +370,9 @@ object Shaders {
         }
     }
 
+    /** The name of shader [name] on a card of [plugin]'s, as [ShaderSafety] marks it. */
+    fun cardName(plugin: String, name: String): String = "$plugin/$name"
+
     @Volatile
     private var recovered = false
 
@@ -382,7 +403,9 @@ object Shaders {
     internal fun recoverFrom(context: Context, exit: ShaderSafety.Exit) {
         val safety = ShaderSafety.get(context)
         safety.pageRecover(exit).forEach {
-            turnOff(context, it, "Kolahal stopped while it was behind a widgets page", counts = false)
+            // A plugin's card marks its shader with the plugin's name before it ([cardName]).
+            val where = if ('/' in it) "on a plugin's card" else "behind a widgets page"
+            turnOff(context, it, "Kolahal stopped while it was $where", counts = false)
         }
         val id = safety.recover(exit) ?: return
         turnOff(context, id, "Kolahal stopped while it was on")

@@ -765,7 +765,8 @@ Another name stays 0 (`shader check` lists those).
 | `<image>` | `shader` | the photo an `@image <image> <label>` line asks for, in its own pixels; a transparent shader while none is chosen |
 | `<image>Size` | `float2` | that photo's width and height, px; `0, 0` while none is chosen |
 
-A parameter's uniform (§7.6) is a `float` of its own name. `half` and `float` types are both
+A parameter's uniform (§7.6) is a `float` of its own name. A list a plugin gives (`@data electrons 8`, since 1.15.0) is a
+`float` array of its name and length, up to 4 lists of 1 to 64 numbers, all 0 where no plugin gives them. `half` and `float` types are both
 accepted; one of these names declared as an array or with the wrong size, a second `shader` input,
 or a file over 64 KB is refused before compiling (`ShaderMeta.problems`).
 

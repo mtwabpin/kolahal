@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 21:48]
+// LAST_UPDATED: [2026-12-23 Wed 12:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -307,7 +307,11 @@ internal fun StatBody(spec: WidgetSpec.Stat, box: WidgetSizes.Box) {
             Modifier.fillMaxSize(),
             verticalArrangement = if (spark) Arrangement.Top else Arrangement.Center
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            // The bar keeps its height, and the lines beside the value have the rest.
+            Row(
+                if (spec.progress != null && !spark) Modifier.weight(1f, fill = false) else Modifier,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Column(Modifier.weight(1f)) {
                     // Without the end column, the badge is at the end of the value's line.
                     BadgedLine(badge.takeIf { !split.column }, color) { value(Modifier, after) }
@@ -330,11 +334,12 @@ internal fun StatBody(spec: WidgetSpec.Stat, box: WidgetSizes.Box) {
                     )
                 }
                 if (split.column) {
-                    Column(
+                    // On a low card, or at a large font size, what doesn't fit whole is left out.
+                    WholeLines(
                         Modifier
                             .padding(start = StatWide.GAP_DP.dp)
                             .widthIn(max = split.columnDp.dp),
-                        horizontalAlignment = Alignment.End
+                        alignment = Alignment.End
                     ) {
                         // The badge is at the top of the column, over the label.
                         badge?.let { CardBadge(it, color, Modifier.padding(bottom = 2.dp)) }

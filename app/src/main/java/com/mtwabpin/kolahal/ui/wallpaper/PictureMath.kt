@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 21:24]
+// LAST_UPDATED: [2026-12-23 Wed 10:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -43,14 +43,16 @@ data class PictureLook(
     val charging: Boolean = false,
     /** The photo of a scene that takes one ([ShaderMeta.image]); null for none. Compared as the same picture, not by its pixels. */
     val photo: Bitmap? = null,
+    /** The lists of numbers a plugin gives the shader ([ShaderMeta.data]). */
+    val data: Map<String, List<Float>> = emptyMap(),
 ) {
     // A FloatArray compares by its values here, so a look made again with the same choices is equal.
     override fun equals(other: Any?): Boolean = other is PictureLook && colors == other.colors && dark == other.dark &&
         params == other.params && time == other.time && date.contentEquals(other.date) && seed == other.seed &&
         screenW == other.screenW && cellW == other.cellW && cellH == other.cellH && battery == other.battery &&
-        charging == other.charging && photo === other.photo
+        charging == other.charging && photo === other.photo && data == other.data
 
-    override fun hashCode(): Int = listOf(colors, dark, params, time, date?.toList(), seed, screenW, cellW, cellH, battery, charging, photo?.let(System::identityHashCode)).hashCode()
+    override fun hashCode(): Int = listOf(colors, dark, params, time, date?.toList(), seed, screenW, cellW, cellH, battery, charging, photo?.let(System::identityHashCode), data).hashCode()
 }
 
 /** What Lab's pictures work out without Android: the sizes, the file's name, the uniforms of a frame and which controls show. */

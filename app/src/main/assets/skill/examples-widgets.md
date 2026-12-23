@@ -67,7 +67,6 @@ local days = {} -- "2026-12-25 Holidays", one to a line
 for line in (store.get("days") or ""):gmatch("[^\n]+") do days[#days + 1] = line end
 local cmd, n, v = args[1], tonumber(args[2]), event and event.values
 if cmd == "add" and v then
-  if #days >= 12 then return form.error("The list has 12 days already") end
   days[#days + 1] = v.day .. " " .. v.what
 elseif cmd == "rm" and days[n] then
   table.remove(days, n)
@@ -202,15 +201,10 @@ widget.show({
 
 ### Widget: `versus`
 
-Also a command: `tt left` gives the left side a point.
-
 ```lua
 -- @command
 -- @desc Table tennis score: tt left, tt right, tt reset
--- @usage [left|right|reset]
 -- @widget versus 4x1
--- @option left Me Left player
--- @option right Asha Right player
 
 local a = tonumber(store.get("a")) or 0
 local b = tonumber(store.get("b")) or 0
@@ -219,7 +213,7 @@ elseif args[1] == "reset" then a, b = 0, 0 end
 store.set("a", tostring(a))
 store.set("b", tostring(b))
 widget.show{
-  sides = { { name = options.left, value = a }, { name = options.right, value = b } },
+  sides = { { name = "Me", value = a }, { name = "Asha", value = b } },
   score = a .. " – " .. b,
   tap = { args = "reset", label = "new game" },
 }
@@ -421,4 +415,19 @@ for _, t in ipairs(todos.list()) do
 end
 if #items == 0 then items[1] = { title = "Nothing open" } end
 widget.show{ items = items }
+```
+
+### Widget: `shader`
+
+```lua
+-- @title Pond
+-- @widget shader 4x4
+-- @requires 1.15.0
+-- @uses todos
+-- @every 1h
+
+local open = 0
+for _, t in ipairs(todos.list()) do if not t.done then open = open + 1 end end
+local params = { birds = math.min(open, 7) }
+widget.show{ shader = "pond", params = params, alt = "A pond with a bird for each open todo", value = open, label = "Open todos" }
 ```

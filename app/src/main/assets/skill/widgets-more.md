@@ -27,6 +27,7 @@ The `@widget` size is where a card starts; the user picks any of the six sizes a
 | `share` | 2x2, 4x1, 4x2, 4x4 | Plain, Tonal |
 | `trip` | 2x2, 4x1, 4x2 | Plain, Tonal |
 | `deck` | 2x2, 4x1, 4x2 | Plain, Tonal |
+| `shader` | 2x2, 4x2, 4x4 | Plain, Tonal |
 
 Plain is the default. Tonal fills the card with its `color`; Bold makes the main value large; Split draws connected tiles; Shape puts the main value in a shape; Poster crops a huge value at the edge; Now shows an agenda's event now and the free time after. While a card has a `note` or its last run failed, any look but Tonal draws as Plain; a `footer` doesn't.
 
@@ -54,13 +55,11 @@ A card draws for the space it gets: **small** (1x1), **wide** (one row: 2x1, 4x1
 - `share`: a ring with `value` in it at 2x2, else a bar with `label` over it.
 - `trip`: `facts` at 4x2 and up. Without `left` the card writes it: "Leaves in 2h 5m", "3h left", "Arrived". Its `icon` moves on the line.
 - `deck`: one card at a time, its place kept across runs. A card's `button` (its `tap` needs a `label`) acts on the card that shows; the deck's own actions go in `menu`.
-- `code`: with `label` where there is room. A tap opens it full screen and bright; own actions go in `menu`.
+- `shader`: `caption` from 4x2 up. On a page: a pause button and the sliders, which run nothing. Words alone before Android 13.
 
 ### Options of a card
 
 The first card of a plugin reads the plugin's options (`plugin set`, the plugin's sheet). Another card, with its `event.instance`, reads its own values where the user set them on the card's settings page, under **This card**, and the plugin's elsewhere. Saving an option runs the plugin again for each card that reads it; so does switching on an access it uses. The others fill on `"widget"` runs and taps.
-
-The card's settings page also has its color (the plugin's or a role), its shape, its scene, and **What shows**: Name, Icon and **Last updated**.
 
 ### When it runs, and what the card says
 
@@ -68,9 +67,7 @@ Runs for a widget: its own timers and events, and `"widget"` runs. A `"widget"` 
 
 - A `"widget"` run comes only while the widgets page shows the card: when it has no content yet, or content older than `staleAfter` (checked each minute). After a failed run the next try waits `staleAfter` too. `refresh` runs it again every so many seconds while the card shows.
 - A card shows each `widget.show` while the run goes on (before 1.12.0: only the last, at the end). So a button can have any number of states: show "Connecting…", then `sleep` or a request, then show "Connected". If the run fails, the card goes back to what it showed before it, unless `widget.show` came right before the error.
-- A card never runs twice at once; a run asked for meanwhile is dropped.
-- A card with no content yet shows a loading shape, then "Not loaded yet" after 20 s ("Waiting for network" offline).
-- A failed run with no content yet shows the error's first line and line number; an older failure reads "Failed 2 d ago". A timer run's failure doesn't mark the card; its error is logged once, until a run works.
+- A timer run's failure doesn't mark the card; its error is logged once, until a run works.
 - The age ("Updated 3 min ago") shows on a large card once the content is older than `staleAfter`. With **Last updated** on, it always shows, also on a wide card with room for it; never at 1x1, nor in Bold, Split, Shape or Poster. The last line is the `note`, the `footer` (cut first), then the age; the footer shows where the age may.
 
 ### Taps
@@ -78,7 +75,6 @@ Runs for a widget: its own timers and events, and `"widget"` runs. A `"widget"` 
 - A tap with `args` runs the plugin with `event.name` `"action"`, `event.widget` true, `event.label` when the tap has a `label`, and `event.instance` on a further card. It counts as a run the user started.
 - One run each 2 seconds for a card: a second quick tap waits, then runs. A switch shows it is working and ignores taps meanwhile.
 - A long press on a card opens Arrange widgets, never the plugin; on a card, row or event with a `menu`, it shows the menu, with Arrange widgets last.
-- With the plugin off, or without its `@widget` line, a tap opens Plugins.
 
 ### Mistakes it refuses
 
@@ -98,10 +94,9 @@ Where its Page switch is off, `page.show` returns false and opens nothing, so lo
 - `title` (needed, 40); `subtitle` (80: the line under the title starts with the plugin's title, which the page can't set; without a subtitle it is that title alone); `cards`: 1 to 8, top to bottom, each a description as `widget.show` takes it, with its `kind` (needed) and a `size` of `4x1`, `4x2` or `4x4` (else the kind's 4-wide size, or `4x2`); `buttons`: up to 3 `{ label, icon, args, url, page, form, danger }` in one row at the bottom, `label` (24) and `args` or `url` needed, `page` only `"plugin"`; `refresh = { args }`: Refresh in the title row and a drag down; `staleAfter` (60 to 604800 s, an hour without it): older, the page says its age and runs `refresh` once as it comes back; `previous` and `next` (`{ label, args }`): the ends of the button row and a sideways swipe, one left out at an end, and with either `buttons` holds 1; `views`: 2 to 4 `{ label, args, on }` (label 16) under the title, exactly one `on = true`. Too many is an error, never a cut; errors start with `page:`; a page is at most 64 KB.
 - A `table` on a page (0.5.38; `mark`, `strong` and a `tap` from 1.12.0) takes no `size`: it is as tall as its rows, 50 and 8 columns at most.
 - On a page: a list keeps 60 rows and is as tall as they are, a row's title takes two lines, and its `footer` is under the rows; a `text` keeps 2000 characters; a text is as tall as its lines; a stat and agenda show all they hold, `size` their least height; a card's own `title` (and `badge`) names it, one without has no name; a card without `tap` does nothing on a tap.
-- A tap on a button, card, row, menu entry, view, previous or next runs the plugin with its `args`, `event.name` `"page"` and `event.label` its label (`"Refresh"` for Refresh, a tap's own `label` on a card or row); a `page.show` in that run changes the page in place, and without one the page stays and shows the run's first log line. Quick taps count. Keep state in `args` and `store`.
+- A tap on a button, card, row, menu entry, view, previous or next runs the plugin with its `args`, `event.name` `"page"` and `event.label` its label (`"Refresh"` for Refresh, a tap's own `label` on a card or row); a `page.show` in that run changes the page in place, and without one the page stays and shows the run's first log line. Keep state in `args` and `store`.
 - `page = "plugin"` on a widget's tap or menu entry (with `args`) opens the page at once, loading; its run fills it. On a page, a tap with it opens the run's page over this one, and Back returns to the one under it as it was (4 deep at most).
 - A page still loading whose run ends without `page.show` shows what the run logged, or its error, with Try again.
-- A run that ends after the user left Kolahal leaves a line to tap instead of a page.
 - `-- @page <args>`: `gui <name>` runs it with those args to open the page; `gui <name> <args>` with others.
 - `page.log(page)` writes the same page to the log as one line, for where `page.show` returns false: `if not page.show(p) then page.log(p) end`. The title and subtitle are the line; each card follows in the log's form (its title bold, a stat as big numbers, a list or a table as a table, a chart as its `summary`); buttons with `args` are the line's buttons. It never opens a page.
 - A large `chart` on a page writes its names along the bottom, as many as fit, where `labels` has one for each point, and calls out its highest point (a line its lowest too) by its `texts` (or number) where it has names or `texts` and no `marks`. With names or `texts`, a finger on the plot shows the point under it in the card's head (words for `value`, name for `label`) until it lifts; it runs nothing. Large `dots` there write the day of the month under each dot, and a finger on a dot shows its day and `texts`. An `image` with `fit = "fit"` there is as tall as its shape needs, a long comic too (it shows whole, as you scroll), its `size` only until it loads.

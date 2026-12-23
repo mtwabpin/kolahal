@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 10:43]
+// LAST_UPDATED: [2026-12-23 Wed 10:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -283,6 +283,8 @@ class LuaEngine : ScriptEngine {
             "give" to { l: Lua -> host.shaderGive(l.str(1).orEmpty(), l.args().getOrNull(1)); 0 },
             "play" to { l: Lua -> host.shaderPlay(l.checkString(), l.args().getOrNull(1)); 0 },
             "redraw" to { l: Lua -> host.shaderRedraw(); 0 },
+            // { file, size }, or nil and the reason.
+            "picture" to { l: Lua -> host.shaderPicture(l.mapArg(1)).let { (made, why) -> l.pushValue(made); l.pushValue(why) }; 2 },
         )
         // tty.screen's functions stay in Lua: the prelude passes what is data, and calls them when the screen runs.
         lua.table("tty", "screen" to { l: Lua -> host.screenOpen(l.mapArg(1)); 0 })

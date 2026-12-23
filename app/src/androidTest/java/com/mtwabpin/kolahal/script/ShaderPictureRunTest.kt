@@ -1,0 +1,100 @@
+// LAST_UPDATED: [2026-12-23 Wed 13:22]
+// REVIEWED: no
+package com.mtwabpin.kolahal.script
+
+import android.graphics.Paint
+import android.os.Build
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.mtwabpin.kolahal.data.KvStore
+import com.mtwabpin.kolahal.data.Script
+import com.mtwabpin.kolahal.data.ScriptLang
+import com.mtwabpin.kolahal.data.ScriptRepository
+import com.mtwabpin.kolahal.ui.wallpaper.PluginPicture
+import com.mtwabpin.kolahal.widgets.ShaderPicture
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** `shader.picture`: the picture's size, its words, what it refuses, and both languages. */
+@RunWith(AndroidJUnit4::class)
+class ShaderPictureRunTest {
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
+    private val scripts = ScriptRepository.get(context)
+    private val shaders get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+
+    /** The runs here are in the test's process, where no provider sets what draws. */
+    @Before
+    fun setUp() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) PluginPictures.drawer = PluginPictures.Drawer(PluginPicture::draw)
+    }
+
+    @After
+    fun tearDown() {
+        PluginPictures.drawer = null
+        scripts.byName("picturer")?.let { scripts.delete(it.id) }
+    }
+
+    private fun script(code: String, lang: ScriptLang = ScriptLang.LUA) = scripts.create("picturer", lang, code)
+
+    private fun host(s: Script) = HostApi(context, s.name, scriptId = s.id, notifyEnabled = false, grants = scripts.byId(s.id)!!.grants)
+
+    private fun run(s: Script) = runBlocking { ScriptEngine.forLang(s.lang).run(s.code, s.name, host(s), timeoutMs = 20_000, repl = false) }
+
+    /** The value's font is the app's own, and Android's fonts draw the letters it doesn't have. */
+    @Test
+    fun aValueInAnyScriptHasItsLetters() {
+        val paint = Paint().apply { typeface = PluginPicture.valueFont.get(context) }
+        assertEquals("a fixed width", paint.measureText("i"), paint.measureText("W"))
+        for (letter in listOf("Fe", "नमस्ते", "铁", "🙂")) for (at in letter.codePoints().toArray()) {
+            assertTrue(letter, paint.hasGlyph(String(Character.toChars(at))))
+        }
+    }
+
+    @Test
+    fun aPictureIsAsLargeAsTheScreenAndHasItsWords() {
+        assumeTrue("shaders need Android 13", shaders)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        val code = PluginShaders.source(context, "picturer", "pond")!!
+        fun draw(asked: ShaderPicture) =
+            (PluginPicture.draw(context, "picturer", asked, code) { false } as PluginPictures.Result.Drawn).bitmap
+        val plain = draw(ShaderPicture("pond", dark = true))
+        val words = draw(ShaderPicture("pond", dark = true, value = "Fe", label = "Iron", lines = listOf("Number 26")))
+        assertTrue(plain.height > plain.width)
+        assertEquals(plain.width to plain.height, words.width to words.height)
+        // The top half is the scene alone; the words are in the lower one.
+        fun differ(from: Int, to: Int) = (from until to step 7).sumOf { y -> (0 until plain.width step 7).count { x -> plain.getPixel(x, y) != words.getPixel(x, y) } }
+        assertEquals(0, differ(0, plain.height / 2))
+        assertTrue(differ(plain.height / 2, plain.height) > 100)
+    }
+
+    @Test
+    fun whatTheShaderHasntGotIsAnError() {
+        assumeTrue("shaders need Android 13", shaders)
+        val host = host(script("log('hi')"))
+        fun said(opts: Map<String, Any?>) = assertThrows(RuntimeException::class.java) { host.shaderPicture(opts) }.message!!
+        assertEquals("shader.picture: there is no shader not-there", said(mapOf("shader" to "not-there")))
+        assertTrue(said(mapOf("shader" to "pond", "params" to mapOf("fish" to 2))).contains("no parameter 'fish'"))
+        assertTrue(said(mapOf("shader" to "pond", "data" to mapOf("fish" to listOf(2)))).contains("no @data 'fish'"))
+    }
+
+    /** Both languages get a file of the run's own; an older phone gets none, and no error. */
+    @Test
+    fun bothLanguagesGetAFile() {
+        run(script("local p, why = shader.picture{ shader = 'pond', value = 'Fe' }\nstore.set('size', p and tostring(p.size > 1000) or 'none')\nstore.set('why', why or '')"))
+        val lua = scripts.byName("picturer")!!
+        val store = KvStore(context, ScriptRepository.scopeOf(lua.id))
+        assertEquals(if (shaders) "true" else "none", store.get("size"))
+        assertEquals(if (shaders) "" else PluginPictures.NEEDS, store.get("why").orEmpty())
+        scripts.delete(lua.id)
+        val js = script("const p = shader.picture({ shader: 'pond' });\nstore.set('size', p ? String(p.size > 1000) : 'none');", ScriptLang.JS)
+        run(js)
+        assertEquals(if (shaders) "true" else "none", KvStore(context, ScriptRepository.scopeOf(js.id)).get("size"))
+    }
+}

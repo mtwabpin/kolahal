@@ -29,6 +29,7 @@ A plugin describes a card on the widgets page; Kolahal draws it.
 | `share` | parts of a whole | `4x2` |
 | `trip` | the way from A to B | `4x2` |
 | `deck` | cards a tap turns | `4x1` |
+| `shader` | a shader's scene with words | `4x4` |
 
 Fields of every kind, optional (lengths in characters; longer is cut): `kind` (else the `@widget` line's), `title` (40), `icon` (a Material Symbols Rounded name, `name.fill` filled, or up to 4 characters: an emoji), `color` (a role), `shape` (in the Shape look: `cookie4`, `cookie6`, `cookie9`, `cookie12`, `clover4`, `clover8`, `sun`, `burst`, `circle`, `pixel`, `gem`, `slanted`, `arch`, `ghost`, `pill`), `tap` (an action), `button` (`{ icon, tap }`: an icon button in the title row; 0.5.33), `menu` (up to 6 actions with a `label`, on a long-press; 0.5.33), `staleAfter` (60 to 604800 s; else 1 h; toggles 1 min), `refresh` (10 to 3600 s, while shown; both clamped), `note` (16) and `footer` (60, quiet): a large card's last line, in Plain and Tonal; `badge` (8, a pill on top; not buttons, toggles).
 
@@ -60,6 +61,7 @@ These need `@requires 1.12.0`:
 - `share`: `items`, 1 to 6 `{ label, value, text, color }` (`value` a number); `value`, `unit`, `label`: the whole.
 - `trip`: `from`, `to` (`{ name, code, at }`: `name` or `code`; `at` in seconds moves it), `progress` (0 to 1), `left`, `status` (24), `statusColor`, `facts` (up to 4 `{ label, value }`).
 - `deck`: `items`, 1 to 10 `{ title, text, back, icon, color, button }`; `title` (80) needed; `button`: `{ icon, tap }`. No `tap`: a tap turns to `back`, then the next.
+- `shader`: 1.15.0. `shader` (its name) and `alt` (200) needed; `params` (`{ name = number or word }`), `data` (`{ name = numbers }`), `value` (40, large), `label` (60), `caption` (60). It moves only on a page (not with `moves = false`), with up to 3 `sliders` `{ param, label, min, max, step, value, unit, color }`.
 
 A tap has one of: `{ args = "add 1" }` runs the plugin with those words (`event.name` is `"action"`); `{ url = "https://…" }` opens a link. It may add `label` (24, spoken) and, with `args`, `page = "log"` to show the log, `form` (fields a sheet asks for first; the run gets `event.values`) and `danger = true` (red, for removing). Without `tap`, a tap refreshes.
 

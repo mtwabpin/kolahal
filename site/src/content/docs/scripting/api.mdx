@@ -98,6 +98,7 @@ each function. A tap on an example copies it, or puts it in the plugin you are e
 | [`shader.give(name, value)`](#shadergivename-value) | nothing; gives a value that shaders' parameters can follow |
 | [`shader.play(name, seconds?)`](#shaderplayname-seconds) | nothing; plays a one-off shader over home |
 | [`shader.redraw()`](#shaderredraw) | nothing; draws a shader that is kept still again |
+| [`shader.picture(opts)`](#shaderpictureopts) | `{ file, size }`: a picture of a shader with a few words, or nil before Android 13 |
 | [`tty.screen(spec)`](#ttyscreenspec) | nothing; opens a full-screen [screen of its own](#screens) |
 | [`page.show(page)`](#pageshowpage) | `true` if its [page](#pages) opens |
 | [`page.log(page)`](#pagelogpage) | nothing; writes the same page to the log as one line |
@@ -1247,6 +1248,71 @@ shader.redraw();
 </TabItem>
 </Tabs>
 
+### shader.picture(opts)
+
+Draws one frame of a shader as a picture of the size of the phone's screen, with a few words over its lower part:
+under the lock screen's clock, and clear of its padlock and shortcuts at the bottom. Give its `file` to
+[`wallpaper.set`](#wallpapersetfile-opts): a picture uses no battery, as a moving wallpaper does.
+
+| Option | Value | What it is |
+| --- | --- | --- |
+| `shader` | a name | Needed. The plugin's own shader, or one of the [Shaders tab's](/scripting/shaders/). |
+| `params` | `{ name = value }` | Values for the shader's [parameters](/scripting/shaders/#parameters): numbers, or words for a parameter that takes words. The others keep their own. |
+| `data` | `{ name = { … } }` | Lists of numbers for the shader's [`@data` lines](/scripting/shaders/#lists-of-numbers). |
+| `value` | text, up to 40 | The large text, in JetBrains Mono. It gets smaller until it fits on its line. |
+| `label` | text, up to 60 | The line under it. |
+| `caption` | text, up to 60 | A small line under that. |
+| `lines` | up to 4 texts, up to 60 each | More small lines. A fifth is an error. |
+| `dark` | true or false | With the theme's dark or light colors. Without it, as the theme is now. |
+| `time` | seconds, 0 to 3600 | The moment of the shader's clock. Without it, the shader's own. |
+
+- It returns `{ file, size }`, as [`save = true`](#save-an-answer-send-a-file) does: the file is a PNG and is there until the
+  run ends.
+- The words stand between 56% and 77% of the height: with a `value`, a `label`, a `caption` and two `lines` they take all of
+  that, and with fewer they start lower. For a lock screen, draw the scene between 26% and 56%, and leave the rest calm: the
+  clock is over it, and the padlock and the shortcuts are under the words.
+- Android may show a wallpaper enlarged by a tenth, about its center. The words leave room for that: keep what matters in
+  your shader a tenth of the width away from the sides.
+- For the home screen, draw the picture again without words, and give both to `wallpaper.set`:
+  `wallpaper.set(lock.file, { home = home.file })`.
+- It needs Android 13. On an older phone it returns nil (`null` in JavaScript) and draws nothing. In Lua the reason is the
+  second value; in JavaScript it goes to the log.
+- A shader that isn't there or can't be drawn, and a parameter or a list the shader hasn't got, are errors.
+- It needs no permission. `wallpaper.set` has its own.
+- Needs Kolahal 1.15.0. A plugin that uses it has `@requires 1.15.0`.
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- @requires 1.15.0
+-- @command
+-- @uses wallpaper
+local p, why = shader.picture{
+  shader = "pond",
+  value = "42 km",
+  label = "Lisbon to Sintra",
+  lines = { "Saturday, 08:00" },
+}
+if not p then return log(why) end
+wallpaper.set(p.file, { where = "both" })
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// @requires 1.15.0
+// @command
+// @uses wallpaper
+const p = shader.picture({
+  shader: "pond",
+  value: "42 km",
+  label: "Lisbon to Sintra",
+  lines: ["Saturday, 08:00"],
+});
+if (p) wallpaper.set(p.file, { where: "both" });
+```
+</TabItem>
+</Tabs>
+
 ### allowed(what)
 
 Returns whether this plugin may use `what`. `what` is one of:
@@ -1405,6 +1471,7 @@ widget.show({
 | `share` | the parts of a whole, such as a budget | `4x2` |
 | `trip` | something on its way from one place to another. Kolahal moves it, with no run | `4x2` |
 | `deck` | up to 10 small cards in one place. A tap turns to the next | `4x1` |
+| `shader` | a [shader](/scripting/shaders/)'s scene with a few words over it. It moves on a [page](#pages) | `4x4` |
 
 Kolahal has one more kind, `media`, for its own
 [Now playing widget](/guides/widgets/#kolahals-own-widgets). A plugin can't use it: it is an error
@@ -7029,6 +7096,147 @@ widget.show({
 
 <Cards items={[{ src: wDeck, alt: 'A 4×1 deck card: a calendar icon, Lunch with Asha, 13:00 to 14:00, and 1 of 3 at the end', size: '4x1', caption: 'deck' }]} />
 
+**`shader`**: a [shader](/scripting/shaders/)'s scene over the whole card, with a few words over its lower part: an
+element's shells, a wave and its formula. On a plugin's [page](#pages) it moves; as a widget it is one still picture, so
+it uses no battery. Needs Kolahal 1.15.0.
+
+| Field | Value | What it is |
+| --- | --- | --- |
+| `shader` | a name | Needed. The plugin's own shader, or one of the Shaders tab's. |
+| `alt` | text, up to 200 | Needed. What the scene shows, in words. A screen reader says it. |
+| `params` | `{ name = value }` | Values for the shader's [parameters](/scripting/shaders/#parameters), up to 24: numbers, or words for a parameter that takes words. The others keep their own. |
+| `data` | `{ name = { … } }` | Lists of numbers for the shader's [`@data` lines](/scripting/shaders/#lists-of-numbers): up to 4 lists of up to 64. |
+| `value` | text, up to 40 | The large text, such as "Fe" or a formula. A long one is smaller, on one line. |
+| `label` | text, up to 60 | The line under it. Without it, the card's `title`. |
+| `caption` | text, up to 60 | A small line under that. |
+| `moves` | true or false | On a page, false for a still scene. Without it, true. |
+| `sliders` | up to 3 sliders | On a page, under the scene. A fourth is an error. |
+
+Each slider is `{ param, label, min, max, step, value, unit, color }`. `param`, `label`, `min` and `max` are needed.
+
+| Field | Value | What it is |
+| --- | --- | --- |
+| `param` | a name | The shader's parameter it sets, one that takes a number. |
+| `label` | text, up to 24 | What it changes. |
+| `min`, `max` | numbers | Its ends. `min` is under `max`. |
+| `step` | a number over 0 | How far apart its values are. Without it, it takes any value. |
+| `value` | a number | Where it starts. Without it, at the parameter's value. |
+| `unit` | text, up to 12 | After the value: "2 rad/s", "45°". |
+| `color` | a role | The slider's color. Give a part of the formula the same with [`fmt.color`](#styles-in-a-widget), and the two go together. |
+
+- A page's scene has a button to pause it and play it. A drag on a slider changes the scene at once, with no run of the
+  plugin.
+- A scene stands still while the page isn't in front, in battery saver, with a nearly empty battery, with Remove animations on
+  and while the phone is hot; then the card says why. It pauses after a minute without a touch, unless the phone charges.
+- Before Android 13, and when the shader can't be drawn, the card has its words alone. The log says once what is wrong with
+  the shader.
+- A parameter or a list that the shader hasn't got is an error.
+- Made for `2x2`, `4x2` and `4x4`. A small card leaves out the caption.
+
+A scene from the Shaders tab, with a bird for each open todo:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+widget.show{
+  kind = "shader",
+  title = "Todos",
+  shader = "pond",
+  params = { birds = 3 },
+  alt = "A pond under far hills, with 3 birds",
+  value = "3",
+  label = "Open todos",
+  caption = "A bird for each",
+  tap = { args = "list", page = "log" },
+}
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+widget.show({
+  kind: "shader",
+  title: "Todos",
+  shader: "pond",
+  params: { birds: 3 },
+  alt: "A pond under far hills, with 3 birds",
+  value: "3",
+  label: "Open todos",
+  caption: "A bird for each",
+  tap: { args: "list", page: "log" },
+});
+```
+</TabItem>
+</Tabs>
+
+A plugin's own shader, with sliders for a page:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+widget.show{
+  kind = "shader",
+  shader = "wave",
+  params = { amp = 0.8, omega = 2 },
+  data = { marks = { 0, 1.57, 3.14 } },
+  alt = "A sine wave",
+  value = "y = A sin(ωt)",
+  label = "Sine",
+  moves = true,
+  sliders = {
+    {
+      param = "amp",
+      label = "A, height",
+      min = 0.3,
+      max = 1,
+      step = 0.1,
+    },
+    {
+      param = "omega",
+      label = "ω, speed",
+      min = 1,
+      max = 4,
+      value = 2,
+      unit = "rad/s",
+      color = "info",
+    },
+  },
+}
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+widget.show({
+  kind: "shader",
+  shader: "wave",
+  params: { amp: 0.8, omega: 2 },
+  data: { marks: [0, 1.57, 3.14] },
+  alt: "A sine wave",
+  value: "y = A sin(ωt)",
+  label: "Sine",
+  moves: true,
+  sliders: [
+    {
+      param: "amp",
+      label: "A, height",
+      min: 0.3,
+      max: 1,
+      step: 0.1,
+    },
+    {
+      param: "omega",
+      label: "ω, speed",
+      min: 1,
+      max: 4,
+      value: 2,
+      unit: "rad/s",
+      color: "info",
+    },
+  ],
+});
+```
+</TabItem>
+</Tabs>
+
 ### Limits
 
 What a description keeps, and what it refuses.
@@ -7077,6 +7285,9 @@ What a description keeps, and what it refuses.
 | `share`: `items` | 1 to 6 parts | an error, as for none |
 | `trip`: `facts` | 4 facts | the first 4 are kept |
 | `deck`: `items` | 1 to 10 cards | an error, as for none |
+| `shader`: `params` | 24 values | an error |
+| `shader`: `data` | 4 lists of 64 numbers | an error |
+| `shader`: `sliders` | 3 sliders | an error |
 | `staleAfter` | 60 to 604800 seconds | held between them |
 | `refresh` | 10 to 3600 seconds | held between them |
 | A tap's `args` | 200 characters | an error: args are never cut; keep the long part in `store` |
@@ -7089,7 +7300,8 @@ What a description keeps, and what it refuses.
 ### Capitals in a widget
 
 A card's labels start with a capital, as the rest of Kolahal's text does, whatever the plugin
-writes: `label = "unlocks today"` shows "Unlocks today". This goes for the `label` of a card, of a
+writes: `label = "unlocks today"` shows "Unlocks today". A `shader`'s `label` and its sliders' stay as
+written, as they may be part of a formula. This goes for the `label` of a card, of a
 `lead`, of a `progress` bar, of a button and of a switch, the names of `stages` and their
 `details`, each `caption`, `footer`, a row's and a side's `detail`, `empty`, `reached` and a
 chart's `labels`, and for the labels of [`fmt.stats`](#big-numbers) in the log. Every other text stays as written, such as titles, `note`, `badge`, `text`,
@@ -8160,6 +8372,7 @@ a timer's too. It returns nothing. Needs Kolahal 0.5.38.
 | `share` | the value or the label, and a table of the parts |
 | `trip` | the two stops with their times, the status and what is left, a bar, and the facts |
 | `deck` | every card: its title, text and back |
+| `shader` | its value, label and caption, or its `alt` without them |
 | `buttons` | nothing: a line's text has nothing to tap |
 
 <Tabs syncKey="lang">
@@ -9387,6 +9600,9 @@ Sets a picture as your wallpaper. It returns nothing. Android can't bring the ol
   file in the plugin's [folder](#files), which needs `@uses files` too.
 - `opts.where` is `"lock"` for the lock screen, `"home"` for the home screen, or `"both"`. Without it, the lock
   screen. The other screen keeps its wallpaper.
+- `opts.home` is another file, for the home screen: `file` is then the lock screen's, and `where` isn't needed. The two are
+  one change. Both are checked before either is set. If Android then refuses the second, the error says that only the lock
+  screen's was set. It needs `@requires 1.15.0`.
 - Needs `@uses wallpaper`, and its switch, **Change your wallpaper**, on the plugin's sheet. When it is off,
   the call stops the plugin, with a line you can tap to allow it.
 - Needs Kolahal 1.13.0. A plugin that uses it has `@requires 1.13.0`.

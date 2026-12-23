@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 17:58]
+// LAST_UPDATED: [2026-12-23 Wed 10:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -80,6 +80,7 @@ class ShapeChoiceTest {
         WidgetSpec.Share(base, listOf(WidgetSpec.Part("Rent", 800f))),
         WidgetSpec.Trip(base, WidgetSpec.Stop("Lisbon"), WidgetSpec.Stop("Porto")),
         WidgetSpec.Deck(base, listOf(WidgetSpec.DeckCard("Which way?"))),
+        WidgetSpec.Shader(base, "pond", "A pond"),
         WidgetSpec.Media(base, "Song", "Band", "com.a", true, 0L, 0L, 1f, 1000L),
     )
 

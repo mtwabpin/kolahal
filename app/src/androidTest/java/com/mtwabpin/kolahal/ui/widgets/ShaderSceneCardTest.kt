@@ -1,0 +1,137 @@
+// LAST_UPDATED: [2026-12-23 Wed 10:48]
+// REVIEWED: no
+package com.mtwabpin.kolahal.ui.widgets
+
+import android.os.Build
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.unit.dp
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.mtwabpin.kolahal.shader.ShaderClock
+import com.mtwabpin.kolahal.ui.theme.GuiTheme
+import com.mtwabpin.kolahal.ui.theme.KolahalTheme
+import com.mtwabpin.kolahal.ui.tty.LocalShaderSources
+import com.mtwabpin.kolahal.ui.tty.ShaderSources
+import com.mtwabpin.kolahal.waitFor
+import com.mtwabpin.kolahal.widgets.WidgetBase
+import com.mtwabpin.kolahal.widgets.WidgetSpec
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** A `shader` card on a plugin's page and as a widget: its words, its play button, its sliders, and what it does without a scene. */
+@RunWith(AndroidJUnit4::class)
+class ShaderSceneCardTest {
+    @get:Rule
+    val compose = createAndroidComposeRule<ComponentActivity>()
+
+    private val pond = WidgetSpec.Shader(
+        WidgetBase(), "pond", "A pond", value = "Fe", label = "Iron", caption = "Number 26",
+        sliders = listOf(WidgetSpec.ShaderSlider("birds", "Birds", 0f, 7f, step = 1f, value = 2f)),
+    )
+
+    /** A phone where a shader moves; battery saver stops it. */
+    private var phone by mutableStateOf(ShaderClock.Phone(false, false, false, true, 100))
+
+    private var controls: SceneControls? = null
+
+    private fun show(spec: WidgetSpec.Shader, page: Boolean = true) = compose.setContent {
+        KolahalTheme {
+            GuiTheme {
+                val made = if (page) rememberSceneControls(spec) else null
+                controls = made
+                CompositionLocalProvider(
+                    LocalSceneControls provides made,
+                    LocalOnPage provides page,
+                    LocalShaderSources provides ShaderSources(phone = { phone }),
+                ) {
+                    Column(Modifier.width(368.dp)) {
+                        Box { WidgetCard(title = "", height = 368.dp, spec = spec, note = null, description = "card") }
+                        made?.let { SceneSliders(it) }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun drawn() = compose.onAllNodes(hasTestTag(SCENE_TAG), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+    private fun has(label: String) = compose.onAllNodes(hasContentDescription(label), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+
+    private fun needsShaders() = assumeTrue("shaders need Android 13", Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
+
+    @Test
+    fun onAPageItPlaysAndPauses() {
+        needsShaders()
+        show(pond)
+        compose.waitFor("the scene never came", 10_000) { drawn() && has("Pause") }
+        compose.onNode(hasTestTag(SCENE_PLAY_TAG)).performClick()
+        compose.waitFor("it never paused", 5_000) { has("Play") }
+        assertFalse(controls!!.playing)
+        compose.onNode(hasTestTag(SCENE_PLAY_TAG)).performClick()
+        compose.waitFor("it never played again", 5_000) { has("Pause") }
+    }
+
+    /** In battery saver there is no button to press, and the card says why nothing moves. */
+    @Test
+    fun aPausedPhoneIsSaidInTheButtonsPlace() {
+        needsShaders()
+        phone = ShaderClock.Phone(true, false, false, false, 100)
+        show(pond)
+        compose.waitFor("the reason never came", 10_000) {
+            compose.onAllNodes(hasText("Paused in battery saver"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onAllNodes(hasTestTag(SCENE_PLAY_TAG)).assertCountEquals(0)
+    }
+
+    @Test
+    fun aSliderSetsItsParameterAtItsSteps() {
+        needsShaders()
+        show(pond)
+        compose.waitFor("the scene never came", 10_000) { drawn() }
+        compose.onNode(hasTestTag(SCENE_SLIDER_TAG + "birds")).performSemanticsAction(SemanticsActions.SetProgress) { it(5.2f) }
+        compose.runOnIdle { assertEquals(5f, controls!!.values["birds"]) }
+        assertTrue(compose.onAllNodes(hasText("5"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+    }
+
+    @Test
+    fun aWidgetIsOneStillFrame() {
+        needsShaders()
+        show(pond, page = false)
+        compose.waitFor("the scene never came", 10_000) { drawn() }
+        compose.onAllNodes(hasTestTag(SCENE_PLAY_TAG)).assertCountEquals(0)
+        compose.onAllNodes(hasTestTag(SCENE_SLIDER_TAG + "birds")).assertCountEquals(0)
+    }
+
+    /** A shader that isn't there: the words alone, without sliders that would change nothing. */
+    @Test
+    fun withoutASceneTheWordsStay() {
+        show(pond.copy(shader = "not-there"))
+        compose.waitFor("the sliders never went", 10_000) { controls?.gone == true }
+        compose.waitForIdle()
+        assertFalse(drawn())
+        for (word in listOf("Fe", "Iron", "Number 26")) {
+            assertTrue(word, compose.onAllNodes(hasText(word), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+        }
+        compose.onAllNodes(hasTestTag(SCENE_PLAY_TAG)).assertCountEquals(0)
+        compose.onAllNodes(hasTestTag(SCENE_SLIDER_TAG + "birds")).assertCountEquals(0)
+    }
+}

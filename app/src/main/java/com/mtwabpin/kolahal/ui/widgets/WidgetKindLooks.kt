@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 21:48]
+// LAST_UPDATED: [2026-12-23 Wed 12:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -39,6 +39,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -282,6 +283,39 @@ internal fun stackedParts(heights: List<Int>, room: Int, gap: Int, must: Int): L
         kept += i
     }
     return kept.sorted()
+}
+
+/**
+ * Lines of a one-row card one under the other, each whole or left out from the end, so nothing is cut across a line of
+ * text ([stackedCount]). The first always stays. With [keepsLast] the last one stays too (a stat's change), and the texts
+ * before it take the lines it leaves them.
+ */
+@Composable
+internal fun WholeLines(
+    modifier: Modifier = Modifier,
+    alignment: Alignment.Horizontal = Alignment.Start,
+    keepsLast: Boolean = false,
+    content: @Composable () -> Unit
+) {
+    Layout(content, modifier) { parts, constraints ->
+        val free = Constraints(maxWidth = constraints.maxWidth)
+        val room = constraints.maxHeight
+        val last = if (keepsLast && parts.size > 1) parts.last().measure(free) else null
+        val left = if (last == null || room == Constraints.Infinity) room else (room - last.height).coerceAtLeast(0)
+        val before = if (last == null) parts.map { it.measure(free) } else {
+            var over = left
+            parts.dropLast(1).map { part -> part.measure(free.copy(maxHeight = over)).also { if (over != Constraints.Infinity) over -= it.height } }
+        }
+        val drawn = before.take(stackedCount(before.map { it.height }, left, 0, first = true)) + listOfNotNull(last)
+        val width = maxOf(constraints.minWidth, drawn.maxOfOrNull { it.width } ?: 0)
+        layout(width, constraints.constrainHeight(drawn.sumOf { it.height })) {
+            var y = 0
+            drawn.forEach {
+                it.place(alignment.align(it.width, width, layoutDirection), y)
+                y += it.height
+            }
+        }
+    }
 }
 
 /**

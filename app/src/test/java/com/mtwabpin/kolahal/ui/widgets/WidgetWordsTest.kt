@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 21:48]
+// LAST_UPDATED: [2026-12-23 Wed 10:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -2217,6 +2217,7 @@ class WidgetWordsTest {
         assertEquals(WidgetWords.NOTHING, said(WidgetSpec.Share(base, listOf(WidgetSpec.Part("Rent", 0f)))))
         // The backs aren't said: they may be answers.
         assertEquals("2 cards, Which way?, Left, A hint", said(WidgetSpec.Deck(base, listOf(WidgetSpec.DeckCard("Which way?"), WidgetSpec.DeckCard("Left", "A hint", "Back")))))
+        assertEquals("Iron's shells, Fe, Iron, Number 26", said(WidgetSpec.Shader(base, "shells", "Iron's shells", value = "Fe", label = "Iron", caption = "Number 26")))
     }
 
     /** A trip says its stops, its status and what is left of it, as its card does, and is said again each minute. */

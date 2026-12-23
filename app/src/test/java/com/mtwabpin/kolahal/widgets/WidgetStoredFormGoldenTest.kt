@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 17:58]
+// LAST_UPDATED: [2026-12-23 Wed 10:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -419,6 +419,16 @@ class WidgetStoredFormGoldenTest {
                         "button" to mapOf("icon" to "check", "tap" to mapOf("args" to "known 1", "label" to "I knew it")),
                     ),
                     mapOf("title" to "Second"),
+                ),
+            )
+        )
+        p(
+            "shader/full", WidgetKind.SHADER, mapOf(
+                "shader" to "shells", "alt" to "Iron's shells", "params" to mapOf("count" to 4), "data" to mapOf("electrons" to listOf(2, 8.5)),
+                "value" to "Fe", "label" to "Iron", "caption" to "number 26", "moves" to false,
+                "sliders" to listOf(
+                    mapOf("param" to "amp", "label" to "ω", "min" to 0.25, "max" to 1, "step" to 0.25, "value" to 0.5, "unit" to "m", "color" to "info"),
+                    mapOf("param" to "count", "label" to "Shells", "min" to 1, "max" to 7),
                 ),
             )
         )
@@ -865,6 +875,11 @@ class WidgetStoredFormGoldenTest {
         r("deck/no-title", s("deck", "'items':[{'text':'a'}]"))
         r("deck/button-no-tap", s("deck", "'items':[{'title':'a','button':{'icon':'add'}}]"))
         r("deck/link", s("deck", "'items':[{'title':'a','button':{'icon':'add','tap':{'url':'https://e.example','label':'Open'}}}]"))
+        r("shader/least", s("shader", "'shader':'pond','alt':'A pond'"))
+        r("shader/no-alt", s("shader", "'shader':'pond'"))
+        r("shader/name-odd", s("shader", "'shader':'../pond','alt':'A pond'"))
+        r("shader/data-odd", s("shader", "'shader':'pond','alt':'A pond','data':{'a b':[1]}"))
+        r("shader/slider-backwards", s("shader", "'shader':'pond','alt':'A pond','sliders':[{'param':'a','label':'A','min':2,'max':1}]"))
     }
 
     // ---- the fixtures -------------------------------------------------------------------------

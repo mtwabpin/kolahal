@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 01:21]
+// LAST_UPDATED: [2026-12-23 Wed 10:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -23,6 +23,11 @@ object SharedSettings {
         Keys.USAGE_UNLOCK_LIMIT,
         // The time words of `fmt` (`fmt.clock`) write a time as this setting says.
         Keys.CLOCK_24H,
+        // `shader.picture` draws with the theme's colors, and a shader's text cell is the log's.
+        Keys.THEME,
+        Keys.THEME_ALWAYS_DARK,
+        Keys.FONT_SIZE,
+        Keys.LOG_LINE_HEIGHT,
     )
 
     fun <T> get(context: Context, key: ConfigKey<T>): T {

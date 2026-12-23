@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 17:58]
+// LAST_UPDATED: [2026-12-23 Wed 10:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -306,6 +306,8 @@ class PageTextTest {
             listOf("Which way?", "Left · A hint · The back"),
             body(WidgetSpec.Deck(base, listOf(WidgetSpec.DeckCard("Which way?"), WidgetSpec.DeckCard("Left", "A hint", "The back")))),
         )
+        assertEquals(listOf("Fe", "Iron"), body(WidgetSpec.Shader(base, "shells", "Iron's shells", value = "Fe", label = "Iron")))
+        assertEquals(listOf("Iron's shells"), body(WidgetSpec.Shader(base, "shells", "Iron's shells")))
     }
 
     @Test

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 17:58]
+// LAST_UPDATED: [2026-12-23 Wed 10:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -6,6 +6,8 @@ import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.data.takeSeen
 import com.mtwabpin.kolahal.script.Json
 import com.mtwabpin.kolahal.script.ScriptMeta
+import com.mtwabpin.kolahal.shader.ShaderMeta
+import com.mtwabpin.kolahal.shader.ShaderParam
 import java.time.LocalDate
 
 /**
@@ -22,8 +24,8 @@ import java.time.LocalDate
  * - A field with no value (`nil`, `null`, `undefined`) counts as left out.
  * - Plain, with a few exceptions. A text loses its styles (`fmt.bold`, `fmt.color`, …). Only the
  *   fields read with `styled = true` keep them: a text's text and caption, a list row's title,
- *   detail and trailing, a stat's label, an image's and a versus card's caption, a table's cells, and
- *   a terminal's lines. They keep bold, italic, underline, strike and the color roles; a row's three keep its
+ *   detail and trailing, a stat's label, an image's and a versus card's caption, a table's cells,
+ *   a terminal's lines, and a shader's texts. They keep bold, italic, underline, strike and the color roles; a row's three keep its
  *   tags too (`fmt.tag`), drawn as chips. A link, a code chip, a table, a bar and any other tag
  *   are for the log: there too they lose their marks and keep their words.
  *
@@ -190,6 +192,14 @@ object WidgetParser {
     /** A deck has 1 to [MAX_DECK] cards. More is an error: nothing is cut. */
     const val MAX_DECK = 10
 
+    /** A shader card's `data`: up to [MAX_SHADER_DATA] lists of up to [MAX_SHADER_NUMBERS] numbers, as many as a shader's header can name. */
+    const val MAX_SHADER_DATA = ShaderMeta.Data.MAX
+    const val MAX_SHADER_NUMBERS = ShaderMeta.Data.MAX_LENGTH
+
+    /** Its `params`, as many as a shader can have, and its `sliders`. More is an error: nothing is cut. */
+    const val MAX_SHADER_PARAMS = ShaderParam.MAX
+    const val MAX_SLIDERS = 3
+
     /** A clock keeps its first [MAX_ZONES] places, and an agenda its first [MAX_EVENTS] events. */
     const val MAX_ZONES = 4
     const val MAX_EVENTS = 20
@@ -240,6 +250,7 @@ object WidgetParser {
     private val STOP = WidgetFields.namesOf(WidgetFields.STOP)
     private val FACT = WidgetFields.namesOf(WidgetFields.FACT)
     private val DECK_CARD = WidgetFields.namesOf(WidgetFields.DECK_CARD)
+    private val SHADER_SLIDER = WidgetFields.namesOf(WidgetFields.SHADER_SLIDER)
 
     // An action's: a menu's actions, the card's button, a form, its fields and a choice's.
     private val MENU = WidgetFields.namesOf(WidgetFields.MENU)
@@ -425,6 +436,7 @@ object WidgetParser {
             WidgetKind.SHARE -> share(t, base)
             WidgetKind.TRIP -> trip(t, base)
             WidgetKind.DECK -> deck(t, base)
+            WidgetKind.SHADER -> shader(t, base)
             WidgetKind.MEDIA -> notForScripts(kind)
         }
     }
@@ -626,6 +638,81 @@ object WidgetParser {
                 )
             },
         )
+    }
+
+    /** A shader's name: as its file's, without the ending. */
+    private val SHADER_NAME = Regex("[a-z0-9][a-z0-9-]{0,39}")
+
+    /** The name of a shader's parameter or list: a uniform's. */
+    private val UNIFORM_NAME = Regex("[A-Za-z_][A-Za-z0-9_]{0,39}")
+
+    /**
+     * A shader's scene. Its code isn't here to check against: a parameter or a list the shader hasn't got is
+     * left out as it is drawn ([ShaderCard]). `value` and `label` stay as they are written: a formula starts with a
+     * small letter.
+     */
+    private fun shader(t: Table, base: WidgetBase) = WidgetSpec.Shader(
+        base,
+        shader = t.shaderName(),
+        alt = t.need("alt", MAX_ALT, SCENE_IS).ifBlank { t.fail("alt is needed: $SCENE_IS") },
+        params = t.shaderParams(),
+        data = t.shaderData(),
+        value = t.text("value", MAX_VALUE, styled = true),
+        label = t.text("label", MAX_LABEL, styled = true),
+        caption = t.label("caption", MAX_CAPTION, styled = true),
+        moves = t.flagOrNull("moves") ?: true,
+        sliders = sliders(t),
+    )
+
+    /**
+     * What a plugin gives `shader.picture`, read as a shader card's fields are. [text] masks secrets. Every error starts
+     * with "shader.picture: ".
+     */
+    fun picture(raw: Map<*, *>, text: (String) -> String): ShaderPicture {
+        val t = Table(raw, "", "no field", ShaderPicture.FIELDS, text, { it }, prefix = "shader.picture: ")
+        val lines = t.list("lines", "texts").orEmpty()
+        if (lines.size > ShaderPicture.MAX_LINES) t.fail("lines has ${lines.size} lines: give ${ShaderPicture.MAX_LINES} at most")
+        return ShaderPicture(
+            shader = t.shaderName(),
+            params = t.shaderParams(),
+            data = t.shaderData(),
+            value = t.text("value", MAX_VALUE, styled = true),
+            label = t.text("label", MAX_LABEL, styled = true),
+            caption = t.label("caption", MAX_CAPTION, styled = true),
+            lines = t.linesOf("lines", lines, ShaderPicture.MAX_LINES, MAX_CAPTION).filter { StyledText.plain(it).isNotBlank() },
+            dark = t.flagOrNull("dark"),
+            time = t.number("time", "a number of seconds")?.toFloat()?.coerceIn(0f, ShaderPicture.MAX_TIME),
+        )
+    }
+
+    private const val SCENE_IS = "what the scene shows, in words, for a screen reader"
+
+    /** Up to [MAX_SLIDERS] sliders, one for a parameter each. */
+    private fun sliders(t: Table): List<WidgetSpec.ShaderSlider> {
+        val shape = "{ ${SHADER_SLIDER.joinToString()} }"
+        val given = t.list("sliders", shape)?.size ?: 0
+        if (given > MAX_SLIDERS) t.fail("sliders has $given sliders: give $MAX_SLIDERS at most")
+        val sliders = t.items("sliders", MAX_SLIDERS, shape, SHADER_SLIDER).map { s ->
+            fun needed(key: String, what: String) = s.number(key, "a number")?.toFloat() ?: s.fail("$key is needed: $what")
+            val min = needed("min", "the number at the slider's start")
+            val max = needed("max", "the number at the slider's end")
+            if (!min.isFinite() || !max.isFinite() || !(max - min).isFinite() || min >= max) s.fail("min must be under max")
+            WidgetSpec.ShaderSlider(
+                param = s.need("param", MAX_BAR_LABEL, "the name of the shader's parameter").also {
+                    if (!UNIFORM_NAME.matches(it)) s.fail("param must be the name of the shader's parameter, not ${shown(it)}")
+                },
+                // As it is written: a formula's ω is no Ω.
+                label = s.need("label", MAX_SHORT, "what the slider changes"),
+                min = min,
+                max = max,
+                step = s.above0("step")?.toFloat()?.takeIf { it > 0f && it < max - min },
+                value = s.number("value", "a number")?.toFloat()?.coerceIn(min, max),
+                unit = s.text("unit", MAX_UNIT),
+                color = s.color(),
+            )
+        }
+        sliders.groupBy { it.param }.values.firstOrNull { it.size > 1 }?.let { t.fail("sliders has two for ${it.first().param}: give one") }
+        return sliders
     }
 
     /** One end of a trip, the table [key]: a `name`, a `code` or both, and when it is, `at`. */
@@ -1565,6 +1652,46 @@ object WidgetParser {
                 ?: fail("no time zone ${shown(name)}; use a name such as Asia/Tokyo or UTC")
             return name
         }
+
+        /** `shader`: a shader's name. Whether there is one of that name is known only as it is drawn. */
+        fun shaderName(): String {
+            val v = values["shader"] ?: fail("shader is needed: a shader's name, such as pond")
+            return (v as? String)?.trim()?.takeIf(SHADER_NAME::matches)
+                ?: fail("shader must be a shader's name, small letters, digits and -, not ${shown(v)}")
+        }
+
+        /** The table [key], whose names are a shader's own: each a uniform's. Empty when it is left out; more than [max] is an error. */
+        private fun named(key: String, what: String, max: Int): Map<String, Any> {
+            val v = values[key] ?: return emptyMap()
+            // Lua's {} may come as an empty list.
+            val map = v as? Map<*, *> ?: (v as? List<*>)?.takeIf { it.isEmpty() }?.let { emptyMap<Any, Any>() } ?: fail("$key must be $what, not ${shown(v)}")
+            if (map.size > max) fail("$key has ${map.size} names: give $max at most")
+            val out = LinkedHashMap<String, Any>()
+            for ((name, value) in map) {
+                val named = name.toString()
+                if (!UNIFORM_NAME.matches(named)) fail("$key must be $what; ${shown(named)} is no name")
+                if (value != null) out[named] = value
+            }
+            return out
+        }
+
+        /** `params`: numbers and words by a parameter's name, each kept as text, as a shader's `@param` line reads it. */
+        fun shaderParams(): Map<String, String> =
+            named("params", "values by a parameter's name, such as { count = 4 }", MAX_SHADER_PARAMS).mapValues { (name, v) ->
+                if (v is Number && !v.toDouble().isFinite()) fail("params: $name must be a number or a word, not ${shown(v)}")
+                if (v !is String && v !is Number) fail("params: $name must be a number or a word, not ${shown(v)}")
+                textOf(name, v, MAX_SHORT)
+            }
+
+        /** `data`: lists of numbers by a list's name. A longer list is an error: a number that went missing would draw another thing. */
+        fun shaderData(): Map<String, List<Float>> =
+            named("data", "lists of numbers by name, such as { electrons = { 2, 8 } }", MAX_SHADER_DATA).mapValues { (name, v) ->
+                val list = asList(v) ?: fail("data: $name must be a list of numbers, not ${shown(v)}")
+                if (list.size > MAX_SHADER_NUMBERS) fail("data: $name has ${list.size} numbers: give $MAX_SHADER_NUMBERS at most")
+                list.map { n ->
+                    (n as? Number)?.toFloat()?.takeIf { it.isFinite() } ?: fail("data: $name must be a list of numbers; one of them is ${shown(n)}")
+                }
+            }
 
         /** A field that takes one of a few words. A stored one is the word as it is. */
         fun choice(key: String, words: List<String>): String? {

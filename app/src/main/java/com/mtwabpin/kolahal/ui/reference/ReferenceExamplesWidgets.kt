@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 21:53]
+// LAST_UPDATED: [2026-12-23 Wed 10:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reference
 
@@ -1535,6 +1535,45 @@ internal object ReferenceExamplesWidgets {
                         button = WidgetButton("link", WidgetTap(url = "https://example.com/comet", label = "Open"))
                     ),
                 ),
+            )
+        },
+        Widget(
+            "shader", WidgetKind.SHADER, WidgetSize.S4X4, "Todos",
+            lua = """
+            widget.show{
+              kind = "shader",
+              title = "Todos",
+              shader = "pond",
+              params = { birds = 3 },
+              alt = "A pond under far hills, with 3 birds",
+              value = "3",
+              label = "Open todos",
+              caption = "A bird for each",
+              tap = { args = "list", page = "log" },
+            }
+            """,
+            js = """
+            widget.show({
+              kind: "shader",
+              title: "Todos",
+              shader: "pond",
+              params: { birds: 3 },
+              alt: "A pond under far hills, with 3 birds",
+              value: "3",
+              label: "Open todos",
+              caption: "A bird for each",
+              tap: { args: "list", page: "log" },
+            });
+            """,
+        ) { _, _ ->
+            WidgetSpec.Shader(
+                WidgetBase(title = "Todos", tap = WidgetTap(args = "list", toLog = true)),
+                shader = "pond",
+                alt = "A pond under far hills, with 3 birds",
+                params = mapOf("birds" to "3"),
+                value = "3",
+                label = "Open todos",
+                caption = "A bird for each",
             )
         },
         Widget(

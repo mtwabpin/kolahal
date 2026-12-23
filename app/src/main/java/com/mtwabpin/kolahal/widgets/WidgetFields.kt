@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 22:25]
+// LAST_UPDATED: [2026-12-23 Wed 10:58]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -193,7 +193,7 @@ object WidgetFields {
     /** The fields every kind takes. `kind` is first: `widget.show` lists its words with it. */
     val COMMON: List<WidgetField> = of<WidgetBase> {
         listOf(
-            f("kind", "The card to draw. Without it, the kind on the @widget line"),
+            f("kind", "The card to draw. Without it, the @widget line's kind"),
             f("title", "The card's name, up to ${WidgetParser.MAX_TITLE} characters. Without it, the plugin's @title or its name") { it.title },
             f("icon", "An icon's name, such as sun, or an emoji or letters, up to ${WidgetParser.MAX_ICON} characters") { it.icon },
             f("color", "The card's color, by role: accent (without one), link, info, muted, text, good, warn or bad") { it.color },
@@ -678,6 +678,35 @@ object WidgetFields {
         listOf(f("items", "Needed. 1 to ${WidgetParser.MAX_DECK} cards. A tap turns to the next", inner = DECK_CARD, always = true) { it.items })
     }
 
+    /** A slider under a shader. */
+    val SHADER_SLIDER: List<WidgetField> = of<WidgetSpec.ShaderSlider> {
+        listOf(
+            f("param", "Needed. The name of the shader's parameter it sets") { it.param },
+            f("label", "Needed. What it changes, up to ${WidgetParser.MAX_SHORT} characters") { it.label },
+            f("min", "Needed. The number at its start") { it.min },
+            f("max", "Needed. The number at its end, over min") { it.max },
+            f("step", "How far apart its values are. Without it, any value") { it.step },
+            f("value", "Where it starts. Without it, the parameter's value") { it.value },
+            f("unit", "After the value, up to ${WidgetParser.MAX_UNIT} characters") { it.unit },
+            f("color", "Its color role") { it.color },
+        )
+    }
+
+    val SHADER: List<WidgetField> = of<WidgetSpec.Shader> {
+        listOf(
+            f("shader", "Needed. The name of a shader: the plugin's own, or one of the Shaders tab's") { it.shader },
+            f("alt", "Needed. What the scene shows, in words, up to ${WidgetParser.MAX_ALT} characters. A screen reader says it") { it.alt },
+            f("params", "Values for the shader's parameters, by name: numbers or words, as its @param lines take them") { it.params },
+            f("data", "Lists of numbers for the shader's @data lines, by name, up to ${WidgetParser.MAX_SHADER_DATA} lists of ${WidgetParser.MAX_SHADER_NUMBERS}") { it.data },
+            f("value", "The large text over the scene, such as Fe or a formula, up to ${WidgetParser.MAX_VALUE} characters") { it.value },
+            f("label", "The line under it, up to ${WidgetParser.MAX_LABEL} characters") { it.label },
+            f("caption", "A small line under that, up to ${WidgetParser.MAX_CAPTION} characters") { it.caption },
+            // Written only when it is false: true is what it is without it.
+            f("moves", "On a page, false for a still scene. Without it, true. A widget is always still", always = true) { s -> false.takeIf { !s.moves } },
+            f("sliders", "On a page, up to ${WidgetParser.MAX_SLIDERS} sliders under the scene. A drag changes it at once, with no run", inner = SHADER_SLIDER) { it.sliders },
+        )
+    }
+
     /**
      * The fields every [kind] widget takes: [COMMON], but a badge on buttons and switches, whose every
      * cell is a tap, and a tap on a code, which a tap shows full screen, and on a deck, which it turns.
@@ -713,6 +742,7 @@ object WidgetFields {
         WidgetKind.SHARE -> SHARE
         WidgetKind.TRIP -> TRIP
         WidgetKind.DECK -> DECK
+        WidgetKind.SHADER -> SHADER
         WidgetKind.MEDIA -> throw IllegalArgumentException("widget: a plugin can't fill a ${kind.id} widget")
     }
 

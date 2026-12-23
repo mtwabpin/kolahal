@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 21:48]
+// LAST_UPDATED: [2026-12-23 Wed 10:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -542,6 +542,14 @@ internal object WidgetWords {
                 is WidgetSpec.Deck -> {
                     add(if (spec.items.size == 1) "1 card" else "${spec.items.size} cards")
                     spec.items.forEach { add(listOfNotNull(it.title, it.text).joinToString(", ")) }
+                }
+
+                // The words for the scene, then those over it.
+                is WidgetSpec.Shader -> {
+                    add(spec.alt)
+                    add(spec.value)
+                    add(spec.label)
+                    add(spec.caption)
                 }
 
                 is WidgetSpec.Media -> {

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 16:53]
+// LAST_UPDATED: [2026-12-23 Wed 10:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -202,6 +202,34 @@ class ShaderMetaTest {
         )
         // The input is a shader, so a name like it isn't enough.
         assertEquals(1, ShaderMeta.problems("uniform float2 content;").size)
+    }
+
+    /** A list a plugin gives is read with its length, needs its array, and is held at it. */
+    @Test
+    fun aListOfNumbersIsReadAndChecked() {
+        val good = "// @data electrons 8\nuniform shader content; uniform float electrons[8];"
+        val meta = ShaderMeta.parse(good)
+        assertEquals(listOf(ShaderMeta.Data("electrons", 8)), meta.data)
+        assertEquals(emptyList<String>(), ShaderMeta.problems(good))
+        assertEquals("a plugin sets it", emptyList<String>(), meta.unset())
+        val list = meta.data.single()
+        assertEquals(listOf(2f, 0f, 0f, 0f, 0f, 0f, 0f, 0f), list.fill(listOf(2f, Float.NaN)).toList())
+        assertEquals(8, list.fill(List(20) { 1f }).size)
+        assertEquals(FloatArray(8).toList(), list.fill(null).toList())
+
+        fun problem(header: String, uniforms: String = "") = ShaderMeta.problems("$header\nuniform shader content; $uniforms").first()
+        val needs = "'@data electrons' needs 'uniform float electrons[8];'"
+        for (wrong in listOf("", "uniform float electrons;", "uniform float electrons[4];", "uniform half4 electrons[8];")) {
+            assertEquals(wrong, needs, problem("// @data electrons 8", wrong))
+        }
+        fun unread(line: String) = "'@data $line' can't be read: write '@data electrons 8', a name that Kolahal doesn't set and 1 to 64 numbers"
+        for (line in listOf("electrons", "electrons 0", "electrons 65", "time 4", "content 4")) assertEquals(unread(line), problem("// @data $line"))
+        assertEquals(
+            "it has 5 @data lines, and can have 4",
+            problem((1..5).joinToString("\n") { "// @data d$it 2" }, (1..5).joinToString(" ") { "uniform float d$it[2];" }),
+        )
+        // A name is one list's, and no parameter's.
+        assertEquals("the name 'a' is there twice", problem("// @data a 2\n// @data a 2", "uniform float a[2];"))
     }
 
     @Test

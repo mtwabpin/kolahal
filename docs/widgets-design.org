@@ -41,9 +41,9 @@ As designed:
 - *Runs from the page*: one when a widget is placed, one when the page shows old content, and
   =refresh= while the card can be seen. They share one queue per script with the pinned line's
   refresh.
-- *Kinds*: 24. A script can use 23 of them; =media= is Kolahal's own. The design had 14; =table= came
+- *Kinds*: 25. A script can use 24 of them; =media= is Kolahal's own. The design had 14; =table= came
   with plugin pages (0.5.38) and is a widget too since 1.12.0, with =tiles=, =columns=, =code=,
-  =terminal=, =choice=, =counter=, =share=, =trip= and =deck=.
+  =terminal=, =choice=, =counter=, =share=, =trip= and =deck=, and =shader= in 1.15.0.
 - *Taps*: ~{ args }~ runs the script again, ~{ url }~ opens a link, ~page = "log"~ turns home
   to the log, ~page = "plugin"~ (0.5.38, on a tap or a menu entry) opens the plugin's page, and a
   card with no =tap= refreshes. Each item starts at most one run in 2 seconds.
@@ -1063,6 +1063,7 @@ the size it gets when its =@widget= line names none. A card draws for any box it
 | =share=     | the parts of a whole, a bar or a ring          | 2×2, 4×1, 4×2, 4×4      | 4×2     |
 | =trip=      | the way between two stops; Kolahal moves it    | 2×2, 4×1, 4×2           | 4×2     |
 | =deck=      | up to 10 cards in one place; a tap turns it    | 2×2, 4×1, 4×2           | 4×1     |
+| =shader=    | a shader's scene with words; moves on a page   | 2×2, 4×2, 4×4           | 4×4     |
 
 The kinds from =tiles= on have one drawing each, so they offer Plain and Tonal alone. Some keep a tap on
 the card: a =choice= fills the tapped option at once, until the run answers; a =counter= adds up quick

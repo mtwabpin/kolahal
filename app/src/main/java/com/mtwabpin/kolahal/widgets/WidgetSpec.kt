@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 17:58]
+// LAST_UPDATED: [2026-12-23 Wed 10:58]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -91,6 +91,9 @@ enum class WidgetKind(val id: String, val size: WidgetSize, val script: Boolean 
     /** Several cards in one, one at a time: a tap turns to the next. */
     DECK("deck", WidgetSize.S4X1),
 
+    /** A shader's scene with a few words over it: an element's shells, a wave. It moves on a plugin's page, and is one still frame as a widget. */
+    SHADER("shader", WidgetSize.S4X4),
+
     /** What is playing. A script can't see that and may not send media commands, so only Kolahal fills it. */
     MEDIA("media", WidgetSize.S4X1, script = false);
 
@@ -117,6 +120,7 @@ enum class WidgetKind(val id: String, val size: WidgetSize, val script: Boolean 
             TABLE -> listOf(WidgetSize.S4X2, WidgetSize.S2X2, WidgetSize.S4X4)
             TILES, COLUMNS, TERMINAL, SHARE -> listOf(WidgetSize.S2X2, WidgetSize.S4X1, WidgetSize.S4X2, WidgetSize.S4X4)
             CODE, TRIP, DECK -> listOf(WidgetSize.S2X2, WidgetSize.S4X1, WidgetSize.S4X2)
+            SHADER -> listOf(WidgetSize.S2X2, WidgetSize.S4X2, WidgetSize.S4X4)
             CHOICE, COUNTER -> listOf(WidgetSize.S2X1, WidgetSize.S2X2, WidgetSize.S4X1)
             MEDIA -> listOf(WidgetSize.S2X1, WidgetSize.S4X1, WidgetSize.S4X2)
         }
@@ -729,6 +733,41 @@ sealed interface WidgetSpec {
     data class Deck(override val base: WidgetBase, val items: List<DeckCard>) : WidgetSpec
 
     /**
+     * A slider under a [Shader] on a page: a drag sets the shader's parameter [param] at once, with no run. It goes from
+     * [min] to [max], in steps of [step] (any value without one), and starts at [value], or at the parameter's own.
+     */
+    data class ShaderSlider(
+        val param: String,
+        val label: String,
+        val min: Float,
+        val max: Float,
+        val step: Float? = null,
+        val value: Float? = null,
+        val unit: String? = null,
+        val color: StyledText.ColorRole? = null,
+    )
+
+    /**
+     * Kind `shader`: the scene of the shader named [shader] (the plugin's own, or one of the Shaders tab's), with
+     * [value], [label] and [caption] over its lower part. [alt] is what a screen reader says for it.
+     * - [params] are values for its parameters, by name, each as text: a number or a word. [data] are lists of numbers
+     *   for its `@data` lists. Home checks both against the shader's header as it draws ([ShaderCard]).
+     * - [moves] and [sliders] count on a plugin's page. A widget is one still frame, without sliders.
+     */
+    data class Shader(
+        override val base: WidgetBase,
+        val shader: String,
+        val alt: String,
+        val params: Map<String, String> = emptyMap(),
+        val data: Map<String, List<Float>> = emptyMap(),
+        val value: String? = null,
+        val label: String? = null,
+        val caption: String? = null,
+        val moves: Boolean = true,
+        val sliders: List<ShaderSlider> = emptyList(),
+    ) : WidgetSpec
+
+    /**
      * Kind `media`: what is playing, with its controls. Made by Kolahal only; never parsed, never stored.
      * Times are in milliseconds. [position] was right at the moment [positionAt] (on the phone's clock,
      * `System.currentTimeMillis`), and moves at [speed] while [playing]. A [duration] of 0 or less
@@ -864,6 +903,7 @@ object WidgetJson {
         is WidgetSpec.Share -> WidgetKind.SHARE
         is WidgetSpec.Trip -> WidgetKind.TRIP
         is WidgetSpec.Deck -> WidgetKind.DECK
+        is WidgetSpec.Shader -> WidgetKind.SHADER
         is WidgetSpec.Media -> WidgetKind.MEDIA
     }
 
@@ -897,7 +937,10 @@ object WidgetJson {
     private fun write(table: Any, fields: List<WidgetField>): Map<String, Any?> {
         val out = LinkedHashMap<String, Any?>()
         for (field in fields) {
-            val value = json(field.stored?.invoke(table) ?: continue, field.inner) ?: continue
+            val stored = field.stored?.invoke(table) ?: continue
+            // A shader's empty `params` or `data`. A tap that is empty is a table, and stays written.
+            if (stored is Map<*, *> && stored.isEmpty()) continue
+            val value = json(stored, field.inner) ?: continue
             if (!field.always && (value == false || value is List<*> && value.isEmpty())) continue
             out[field.name] = value
         }
@@ -920,6 +963,8 @@ object WidgetJson {
         is WidgetForm -> formMap(value)
         is WidgetButton -> write(value, WidgetFields.CARD_BUTTON)
         is List<*> -> value.map { json(it, inner) }
+        // A shader's values by their names.
+        is Map<*, *> -> value.entries.associate { (k, v) -> k.toString() to json(v, inner) }
         else -> if (inner.isNotEmpty()) write(value, inner) else error("no stored form for ${value::class.simpleName}")
     }
 

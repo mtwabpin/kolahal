@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:01]
+// LAST_UPDATED: [2026-12-23 Wed 10:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -264,18 +264,18 @@ class ShaderSafety(private val store: Store) {
 
         private fun create(context: Context) = ShaderSafety(PrefsStore(Stores.CRASH.open(context)))
 
-        /** How the last process of Kolahal's that is gone ended: the exit that left a mark. */
-        fun lastExit(context: Context): Exit {
+        /** How the last process of Kolahal's that is gone ended: the exit that left a mark. [process]: home's, or another by its name. */
+        fun lastExit(context: Context, process: String = context.packageName): Exit {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return Exit.UNKNOWN
-            return runCatching { exit(context) }.getOrDefault(Exit.UNKNOWN)
+            return runCatching { exit(context, process) }.getOrDefault(Exit.UNKNOWN)
         }
 
         @RequiresApi(Build.VERSION_CODES.R)
-        private fun exit(context: Context): Exit {
+        private fun exit(context: Context, process: String): Exit {
             val manager = context.getSystemService(ActivityManager::class.java) ?: return Exit.UNKNOWN
-            // The main process only: the :script process ends all the time, without home.
+            // The one process only: the :script process ends all the time, without home.
             val info = manager.getHistoricalProcessExitReasons(context.packageName, 0, 8)
-                .filter { it.processName == context.packageName }.maxByOrNull { it.timestamp }
+                .filter { it.processName == process }.maxByOrNull { it.timestamp }
                 ?: return Exit.UNKNOWN
             return when (info.reason) {
                 ApplicationExitInfo.REASON_CRASH, ApplicationExitInfo.REASON_CRASH_NATIVE,

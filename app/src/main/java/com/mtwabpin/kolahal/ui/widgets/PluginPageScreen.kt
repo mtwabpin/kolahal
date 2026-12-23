@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 17:58]
+// LAST_UPDATED: [2026-12-23 Wed 12:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -526,18 +526,25 @@ private fun PageCards(
                             is WidgetSpec.Chart -> pageChartDp(spec, sizeDp)
                             else -> pictures.heightDp(spec, sizeDp)
                         }
-                        WidgetCard(
-                            title = title,
-                            height = heightDp.dp,
-                            spec = spec,
-                            note = null,
-                            description = description,
-                            modifier = Modifier.testTag(pageCardTag(i)),
-                            onClick = tap?.let { t -> { onTap(t) } },
-                            onClickLabel = tap?.label,
-                            onTap = onTap,
-                            menus = menus,
-                        )
+                        // A shader's sliders are under its card, and change its scene with no run ([SceneControls]).
+                        val controls = if (spec is WidgetSpec.Shader) rememberSceneControls(spec) else null
+                        CompositionLocalProvider(LocalSceneControls provides controls) {
+                            Column {
+                                WidgetCard(
+                                    title = title,
+                                    height = heightDp.dp,
+                                    spec = spec,
+                                    note = null,
+                                    description = description,
+                                    modifier = Modifier.testTag(pageCardTag(i)),
+                                    onClick = tap?.let { t -> { onTap(t) } },
+                                    onClickLabel = tap?.label,
+                                    onTap = onTap,
+                                    menus = menus,
+                                )
+                                if (controls != null) SceneSliders(controls)
+                            }
+                        }
                     }
                 }
             }
@@ -701,6 +708,13 @@ internal data class PageSlot(
 
 /** The places of a page's row of buttons ([PageSlot]). Pure. */
 internal object PageButtonRow {
+    /** The room at each side of the row, and between two buttons. */
+    const val SIDE_DP = 16f
+    const val GAP_DP = 8f
+
+    /** How wide each of [count] buttons is in a row [rowDp] wide with its sides. */
+    fun widthDp(rowDp: Float, count: Int): Float = (rowDp - 2 * SIDE_DP - GAP_DP * (count - 1)) / count.coerceAtLeast(1)
+
     /**
      * The page's [buttons] in order. With a [previous] or a [next], previous is first and next last,
      * each in its place also where the page has none, so the page's own button never moves under the
@@ -737,7 +751,8 @@ internal object PageButtonRow {
 /**
  * The page's [buttons] in one row at the bottom, with its [previous] at the start and its [next] at the
  * end when it has either ([PageButtonRow.slots]): one tonal button each, of one width and one height, with
- * its icon when it has one. A label takes two lines when one is too short, and ends in "…" past them.
+ * its icon when it has one. A label takes two lines when one is too short, and ends in "…" past them. A word too long
+ * for its line makes the label smaller and is never broken ([fitLabel]).
  * - One or two: Material's medium buttons, the icon before the label; next's arrow after it.
  * - Three ([STACKED_FROM]): the smaller buttons, each icon over its label, as the long-press sheet's
  *   row of icons puts its words. Beside its icon a label would have 24 dp at the medium size, 44 dp
@@ -767,21 +782,23 @@ internal fun PageButtons(
             val size = if (stacked) ButtonDefaults.MinHeight else ButtonDefaults.MediumContainerHeight
             val style = ButtonDefaults.textStyleFor(size)
             // As wide as the column of cards at most, under it.
-            Box(
+            BoxWithConstraints(
                 Modifier
                     .fillMaxWidth()
                     .navigationBarsPadding(),
                 contentAlignment = Alignment.TopCenter,
             ) {
+                // Each button's width. Its label is fitted from it: the row asks the buttons for their height, which a layout that waits for its width can't say.
+                val each = PageButtonRow.widthDp(minOf(maxWidth, PAGE_WIDTH).value, shown.size)
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(PageButtonRow.GAP_DP.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     // As tall as the tallest button, which each fills: a label on two lines makes them all taller.
                     modifier = Modifier
                         .widthIn(max = PAGE_WIDTH)
                         .fillMaxWidth()
                         .height(IntrinsicSize.Min)
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                        .padding(horizontal = PageButtonRow.SIDE_DP.dp, vertical = 12.dp),
                 ) {
                     shown.forEachIndexed { i, b ->
                         val tap = b.tap
@@ -789,15 +806,19 @@ internal fun PageButtons(
                         val iconAfter = b.turn == PageSlot.Turn.NEXT
                         val hasIcon = b.icon != null || b.link
                         val beside = hasIcon && !stacked
+                        val padding = ButtonDefaults.contentPaddingFor(
+                            size,
+                            hasStartIcon = beside && !iconAfter,
+                            hasEndIcon = beside && iconAfter,
+                        )
+                        val direction = LocalLayoutDirection.current
+                        val taken = padding.calculateLeftPadding(direction) + padding.calculateRightPadding(direction) +
+                            if (beside) ButtonDefaults.iconSizeFor(size) + ButtonDefaults.iconSpacingFor(size) else 0.dp
                         FilledTonalButton(
                             onClick = { if (tap != null) onTap(tap) },
                             enabled = tap != null,
                             shapes = ButtonDefaults.shapesFor(size),
-                            contentPadding = ButtonDefaults.contentPaddingFor(
-                                size,
-                                hasStartIcon = beside && !iconAfter,
-                                hasEndIcon = beside && iconAfter,
-                            ),
+                            contentPadding = padding,
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxHeight()
@@ -806,7 +827,10 @@ internal fun PageButtons(
                         ) {
                             val label = @Composable {
                                 val words = b.label
-                                if (words != null) Text(words, style = style, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                if (words != null) {
+                                    val fit = fitLabel(words, style, each - taken.value)
+                                    Text(words, style = fit.style, textAlign = TextAlign.Center, maxLines = fit.lines, overflow = TextOverflow.Ellipsis)
+                                }
                             }
                             val icon = @Composable {
                                 val name = b.icon

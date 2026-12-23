@@ -40,10 +40,11 @@ object PluginShaders {
 
     /** The code of the shader that [plugin] calls [name]: its own, else one of the Shaders tab's. Null for none. */
     fun source(context: Context, plugin: String, name: String): String? {
-        if (!valid(name)) return null
-        val own = File(dir(context, plugin), "$name.${ShaderCatalog.EXT}")
-        return runCatching { own.takeIf { it.isFile }?.readText() }.getOrNull()
-            ?: name.takeIf(Shaders::exists)?.let { Shaders.source(context, it) }
+        val file = "$name.${ShaderCatalog.EXT}"
+        // The Shaders tab takes a few names more than a plugin's own shader can have.
+        if (ShaderCatalog.nameOf(file) != name) return null
+        val own = if (valid(name)) runCatching { File(dir(context, plugin), file).takeIf { it.isFile }?.readText() }.getOrNull() else null
+        return own ?: Shaders.sourceAnywhere(context, name)
     }
 
     /** The code of each shader [plugin] brought, by name. */

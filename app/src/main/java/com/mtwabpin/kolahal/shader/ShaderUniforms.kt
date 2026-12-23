@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 09:52]
+// LAST_UPDATED: [2026-12-23 Wed 10:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -97,7 +97,11 @@ class ShaderUniforms(
     private val once: Float? = meta.once,
     /** It is the live wallpaper, with no text over it. */
     private val wallpaper: Boolean = false,
+    /** The lists of numbers a plugin gives it, by name ([ShaderMeta.data]). What isn't given is 0. */
+    data: Map<String, List<Float>> = emptyMap(),
 ) {
+    /** Every list the header names, at its own length, so that one compiled shader never keeps another's numbers. */
+    private val lists = meta.data.map { it.name to it.fill(data[it.name]) }
     private val declared = meta.uniforms.associateBy { it.name }
 
     // What a shader doesn't declare isn't read, so what can't change it doesn't draw it again.
@@ -174,6 +178,7 @@ class ShaderUniforms(
             runtime.setFloatUniform(ShaderDate.NAME, now[0], now[1], now[2], now[3])
         }
         meta.params.forEachIndexed { i, p -> float1(p.name, param(i)) }
+        for ((name, values) in lists) runtime.setFloatUniform(name, values)
         for (name in ShaderMeta.COLORS) colors[name]?.let { color(name, it) }
     }
 

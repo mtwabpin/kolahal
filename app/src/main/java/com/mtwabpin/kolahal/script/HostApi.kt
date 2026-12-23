@@ -1,8 +1,9 @@
-// LAST_UPDATED: [2026-12-23 Wed 10:29]
+// LAST_UPDATED: [2026-12-23 Wed 12:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
 import android.content.Context
+import android.os.Build
 import com.mtwabpin.kolahal.apps.AppRepository
 import com.mtwabpin.kolahal.apps.ProfileKind
 import com.mtwabpin.kolahal.data.KvStore
@@ -18,6 +19,7 @@ import com.mtwabpin.kolahal.data.takeWhole
 import com.mtwabpin.kolahal.notify.NotificationActions
 import com.mtwabpin.kolahal.notify.Notifier
 import com.mtwabpin.kolahal.shader.ShaderCatalog
+import com.mtwabpin.kolahal.shader.ShaderMeta
 import com.mtwabpin.kolahal.shader.ShaderPlay
 import com.mtwabpin.kolahal.shader.ShaderStill
 import com.mtwabpin.kolahal.shader.ShaderValues
@@ -27,10 +29,12 @@ import com.mtwabpin.kolahal.widgets.PageParser
 import com.mtwabpin.kolahal.widgets.PageText
 import com.mtwabpin.kolahal.widgets.PlacedIds
 import com.mtwabpin.kolahal.widgets.PluginPage
+import com.mtwabpin.kolahal.widgets.ShaderCard
 import com.mtwabpin.kolahal.widgets.WidgetForm
 import com.mtwabpin.kolahal.widgets.WidgetJson
 import com.mtwabpin.kolahal.widgets.WidgetParser
 import com.mtwabpin.kolahal.widgets.WidgetRef
+import com.mtwabpin.kolahal.widgets.WidgetSpec
 import com.mtwabpin.kolahal.widgets.WidgetStates
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -65,6 +69,7 @@ import kotlin.time.Duration.Companion.milliseconds
  *   shader.play(name, seconds?) -> a one-off shader over home
  *   shader.give(name, value) -> a value that shaders' parameters can follow
  *   shader.redraw()          -> home's shader and the live wallpaper show another moment, while they are kept still
+ *   shader.picture(opts)     -> { file, size }: a picture of a shader with a few words ([shaderPicture])
  *   widget.show(desc) / widget.clear() -> this script's widget on the widgets page
  *   web.open(url)               -> open a web link, in a run you started ([WebOpen])
  *   termux.run(line, opts)      -> { stdout, stderr, code }: a command line run in Termux ([termuxRun])
@@ -1023,26 +1028,30 @@ class HostApi(
 
     /**
      * `wallpaper.set(file, opts?)`: sets a picture as the wallpaper ([PluginWallpaper]). [file] is a saved answer's
-     * `file`, or a name in its folder. With its switch off, the run stops with an error that names it.
+     * `file`, or a name in its folder, and so is `opts.home`. With its switch off, the run stops with an error that names it.
      */
     fun wallpaperSet(file: Any?, opts: Any?) {
         live()
         if (!may(PluginWallpaper.USES, "wallpaper.set")) deny(PluginWallpaper.USES, PluginWallpaper.OFF)
         // The switch as it is now: it may have gone off since the run started.
         if (scriptId != null && ScriptRepository.get(context).accessOf(scriptId)?.get(PluginWallpaper.USES) != true) deny(PluginWallpaper.USES, PluginWallpaper.OFF)
-        val where = PluginWallpaper.where(opts)
+        val asked = PluginWallpaper.asked(opts)
         val name = file as? String
             ?: throw IllegalArgumentException("wallpaper.set expects a file\nA saved answer's file, or a name in the plugin's folder")
         runWidget.goesOn()
         flush() // show what was logged before the wait
-        val kept = RunFiles.isKept(name)
-        val picture = if (kept) keptFile(name).file else fromFolder("wallpaper.set with a name", name)
+        // The files taken from its folder are copies.
+        val copies = ArrayList<File>()
+        fun picture(name: String): File =
+            if (RunFiles.isKept(name)) keptFile(name).file else fromFolder("wallpaper.set with a name", name).also { copies += it }
         try {
+            val picture = picture(name)
+            val home = asked.home?.let(::picture)
             live()
-            PluginWallpaper.set(context, scriptId, picture, where, started = interactive, now = TimeFormats.Now.system(clock24))
+            PluginWallpaper.set(context, scriptId, picture, asked.where, home, started = interactive, now = TimeFormats.Now.system(clock24))
             effects++
         } finally {
-            if (!kept) picture.delete()
+            copies.forEach { it.delete() }
         }
     }
 
@@ -1268,6 +1277,51 @@ class HostApi(
     /** This run asked for the shader to be drawn again. */
     private var redrawn = false
 
+    /**
+     * `shader.picture(opts)`: one frame of a shader at the size of the phone's screen, with a few words over its lower
+     * part ([PluginPictures]), as a PNG for this run only: `{ file, size }`, as a request with `save = true` gives. Null and
+     * the reason on Android 12 and older. A shader that isn't there or can't be drawn stops the run, as a wrong value does.
+     */
+    fun shaderPicture(opts: Map<*, *>?): Pair<Map<String, Any?>?, String?> {
+        live()
+        val asked = WidgetParser.picture(
+            opts ?: throw IllegalArgumentException("shader.picture expects a table or object\nSuch as { shader = \"pond\", value = \"Fe\" }"), ::redact,
+        )
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return null to PluginPictures.NEEDS
+        val code = PluginShaders.source(context, scriptName, asked.shader)
+            ?: throw IllegalArgumentException("shader.picture: there is no shader ${asked.shader}")
+        runWidget.goesOn()
+        flush() // show what was logged before the wait
+        goesOn()
+        val drawer = checkNotNull(PluginPictures.drawer) { "shader.picture can't draw here" }
+        val picture = when (val drawn = drawer.draw(context, scriptName, asked, code) { runCatching(::goesOn).isFailure }) {
+            is PluginPictures.Result.Drawn -> drawn.bitmap
+            is PluginPictures.Result.Refused -> {
+                goesOn()
+                throw IllegalStateException("shader.picture: ${drawn.why}")
+            }
+        }
+        val file = try {
+            runFiles.write(::goesOn) { out -> check(picture.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out)) { "shader.picture: the picture can't be saved" } }
+        } finally {
+            picture.recycle()
+        }
+        runFiles.count(file)
+        return mapOf("file" to runFiles.keep(file, "image/png", "picture.png"), "size" to file.length()) to null
+    }
+
+    /**
+     * Stops a run that gives a shader on a card what its header doesn't take: [specs] are the cards. A shader that isn't
+     * there is no error, as the card then shows its texts, and home says so in the log.
+     */
+    private fun checkShaders(call: String, specs: List<WidgetSpec>) {
+        for (spec in specs.filterIsInstance<WidgetSpec.Shader>()) {
+            val code = PluginShaders.source(context, scriptName, spec.shader) ?: continue
+            ShaderCard.problem(spec.shader, ShaderMeta.parse(code), spec.params, spec.data, spec.sliders)
+                ?.let { throw IllegalArgumentException("$call: $it") }
+        }
+    }
+
     // ---- its widget ----------------------------------------------------------------------
 
     /**
@@ -1294,6 +1348,7 @@ class HostApi(
         val raw = desc
             ?: throw IllegalArgumentException("widget.show expects a description\nA table or object such as { value, label }")
         val spec = WidgetParser.parse(raw, line.kind, text = ::redact, link = ::widgetLink, picture = { it.also(::reachLink) })
+        checkShaders("widget", listOf(spec))
         // The texts have limits of their own. A link has none, so this is what stops a huge one.
         val json = WidgetJson.encode(spec)
         require(json.toByteArray().size <= MAX_WIDGET_BYTES) { "widget: the description is over ${MAX_WIDGET_BYTES / 1024} KB" }
@@ -1528,6 +1583,7 @@ class HostApi(
     private fun readPage(call: String, desc: Map<*, *>?): Pair<PluginPage, String> {
         val raw = desc ?: throw IllegalArgumentException("$call expects a page\nA table or object such as { title, cards }")
         val page = PageParser.parse(raw, text = ::redact, link = ::widgetLink, picture = { it.also(::reachLink) })
+        checkShaders("page", page.cards.map { it.spec })
         val json = PageJson.encode(page)
         require(json.toByteArray().size <= PageParser.MAX_BYTES) { "page: the page is over ${PageParser.MAX_BYTES / 1024} KB" }
         return page to json

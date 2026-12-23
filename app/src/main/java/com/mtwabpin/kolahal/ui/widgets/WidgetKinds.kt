@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 17:58]
+// LAST_UPDATED: [2026-12-23 Wed 10:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -110,6 +110,8 @@ internal fun KindBody(
         is WidgetSpec.Share -> ShareBody(spec, box)
         is WidgetSpec.Trip -> TripBody(spec, box)
         is WidgetSpec.Deck -> DeckBody(spec, box, onTap)
+        // Under a note, or where nothing gives it the whole card ([ShaderCardBody]).
+        is WidgetSpec.Shader -> ShaderTexts(spec, box)
         is WidgetSpec.Media -> MediaBody(spec, box, onTap)
     }
 }

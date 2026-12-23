@@ -507,6 +507,7 @@ Comments at the top say what the shader is. All are optional:
 | `// @name Tint` | its name for people |
 | `// @description …` | what it looks like. `shader` shows it |
 | `// @param amount 0.0..2.0 = 1.0 …` | something people can change. See [Parameters](#parameters) |
+| `// @data electrons 8` | a list of numbers a plugin gives it. See [Lists of numbers](#lists-of-numbers) |
 | `// @suits dark good, light fair, wallpaper poor` | [what it works well over](#what-it-works-well-over): `good`, `fair` or `poor`. A one-off can add `apps good`, to play [over other apps](#over-other-apps) |
 | `// @text` | it works on text, so it can't be a [live wallpaper](#as-a-live-wallpaper) |
 | `// @once 6` | it is a [one-off](#one-off-shaders), and runs for this many seconds |
@@ -596,6 +597,23 @@ Plugins give more, with [`shader.give`](/scripting/api/#shadergivename-value). T
   something else.
 - A shader needs no permission for this. It can't send or save anything: it only draws.
 
+### Lists of numbers
+
+A plugin can give a shader more than parameters: the electrons in each shell of an atom, the points of a curve. A header
+line names a list and its length, and a `float` array of that name and length holds it:
+
+```glsl
+// @data electrons 8
+
+uniform float electrons[8];
+```
+
+- A shader has up to 4 of these lines, each for 1 to 64 numbers.
+- Numbers that aren't given are 0.
+- Only a plugin gives them, for the shader on its [card](/scripting/api/#widgets) or
+  [picture](/scripting/api/#shaderpictureopts). Everywhere else they are all 0.
+- Needs Kolahal 1.15.0. A shared shader with such a line has `@requires 1.15.0`.
+
 ### Uniforms
 
 Kolahal sets the uniforms below when your shader declares them, and skips those it doesn't. A uniform
@@ -625,7 +643,7 @@ of another name stays 0. `shader check` lists both.
 | `photo`, `photoSize` | `shader`, `float2` | a photo the person picks and its width and height in pixels, with an `@image photo` line. See [A photo](#a-photo) |
 
 `half` and `float` are both fine for the numbers; `half2` and `float2` as well. The types have to match:
-a `time` declared as `float2` is an error, and so is an array.
+a `time` declared as `float2` is an error, and so is one declared as an array.
 
 A person can turn touch off with **React to touch** on the **Shaders** tab (`screen.shader-touch`). Then no shader
 gets a touch, on home, the screens or the live wallpaper: `touch` stays `-1, -1`, `touchAge` 1000 and `pressed` 0, as

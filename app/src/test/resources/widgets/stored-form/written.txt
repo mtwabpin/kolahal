@@ -106,6 +106,7 @@ counter/full	{"v":1,"kind":"counter","value":0.3,"step":0.1,"min":0,"max":5,"goa
 share/full	{"v":1,"kind":"share","items":[{"label":"Rent","value":800,"text":"\u20ac 800","color":"info"},{"label":"Food","value":0}],"value":"\u20ac 460","unit":"left","label":"December"}
 trip/full	{"v":1,"kind":"trip","from":{"name":"Lisbon","code":"LIS","at":1800000000},"to":{"code":"HND","at":1800050000},"progress":0.25,"left":"9h 40m","status":"On time","statusColor":"good","facts":[{"label":"Gate","value":"B22"}]}
 deck/full	{"v":1,"kind":"deck","items":[{"title":"Capital of Portugal?","text":"Geography","back":"Lisbon","icon":"star","color":"info","button":{"icon":"check","tap":{"args":"known 1","label":"I knew it"}}},{"title":"Second"}]}
+shader/full	{"v":1,"kind":"shader","shader":"shells","alt":"Iron's shells","params":{"count":"4"},"data":{"electrons":[2,8.5]},"value":"Fe","label":"Iron","caption":"Number 26","moves":false,"sliders":[{"param":"amp","label":"ω","min":0.25,"max":1,"step":0.25,"value":0.5,"unit":"m","color":"info"},{"param":"count","label":"Shells","min":1,"max":7}]}
 media/never	
 chart/zones-and-last	{"v":1,"kind":"chart","points":[0,1,3,5,4],"style":"dots","zones":[{"from":1,"color":"bad"},{"from":3,"color":"muted"},{"from":5,"color":"good"}],"last":"2026-11-30"}
 chart/zones-bars	{"v":1,"kind":"chart","points":[2,9],"style":"bars","zones":[{"from":8,"color":"warn"}]}

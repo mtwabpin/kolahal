@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 21:48]
+// LAST_UPDATED: [2026-12-23 Wed 12:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -294,6 +294,30 @@ internal fun fitWords(
     }
     return style.sized(minOf(full, leastSp)).copy(hyphens = Hyphens.Auto)
 }
+
+/** The smallest a button's label gets for its longest word ([fitLabel]), as drawn at the usual font size, in sp. */
+private const val LABEL_LEAST_SP = 10f
+
+/** A button's label as [fitLabel] has it: its [style], and how many [lines] it may take. */
+internal data class FittedLabel(val style: TextStyle, val lines: Int)
+
+/**
+ * How the label [text] of a button goes on up to [lines] lines [widthDp] wide with no word broken: smaller, down to
+ * [LABEL_LEAST_SP], until its longest word fits on a line ([fitWords]). Where one doesn't even then, the label has one
+ * line, which ends in "…". For the buttons of a plugin's page, and those, the switches and the options of a card.
+ */
+@Composable
+internal fun fitLabel(text: String, style: TextStyle, widthDp: Float, lines: Int = 2): FittedLabel {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    return remember(text, style, widthDp, lines, measurer, density) {
+        labelFit(fitWords(text, style, widthDp, measurer, density, leastSp = LABEL_LEAST_SP / density.fontScale), lines)
+    }
+}
+
+/** [fitted], as [fitWords] made it, for a label of up to [lines] lines: one line where a word would be broken. Pure. */
+internal fun labelFit(fitted: TextStyle, lines: Int): FittedLabel =
+    if (fitted.hyphens == Hyphens.Auto) FittedLabel(fitted.copy(hyphens = Hyphens.None), 1) else FittedLabel(fitted, lines)
 
 /** [this] at [sp], with a line height in sp in proportion. */
 internal fun TextStyle.sized(sp: Float): TextStyle =

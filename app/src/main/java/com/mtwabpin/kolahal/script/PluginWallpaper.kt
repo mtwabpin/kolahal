@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 22:38]
+// LAST_UPDATED: [2026-12-23 Wed 12:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -16,6 +16,7 @@ import java.time.Instant
 /**
  * `wallpaper.set` (`@uses wallpaper`): a picture as the wallpaper of the lock screen, the home screen or both.
  * - Android can't give the old wallpaper back, so only the screen that was asked for is set.
+ * - With `home`, the lock screen and the home screen each get a picture of their own, and it is one change.
  * - A run you didn't start can change it once in [EVERY_MS]. The time of the last such change is in the database
  *   ([Stores.WORKER]), as runs are in the `:script` process and end with it.
  * - `wallpaper theme` leaves it alone afterwards: it follows the theme only while the wallpaper is still the one
@@ -41,37 +42,67 @@ object PluginWallpaper {
     private fun store(context: Context) = KvStore(context, Stores.WORKER)
     private fun key(scriptId: Long) = "wallpaper:$scriptId"
 
-    /** `opts.where` of `wallpaper.set`: the lock screen when it isn't given. Anything else in [opts] is an error. */
-    internal fun where(opts: Any?): PictureWallpaper.Where {
+    /** What `opts` of `wallpaper.set` asks for: [where], and with [home] the home screen's own picture, a file as the first is. */
+    internal data class Asked(val where: PictureWallpaper.Where, val home: String? = null)
+
+    /** [opts] of `wallpaper.set`: the lock screen when it has no `where`, both with `home`. Anything else in it is an error. */
+    internal fun asked(opts: Any?): Asked {
         val given = when (opts) {
             null -> emptyMap<Any?, Any?>()
             is Map<*, *> -> opts
-            else -> throw IllegalArgumentException("wallpaper.set: the second value is { where }\nSuch as { where = \"both\" }")
+            else -> throw IllegalArgumentException("wallpaper.set: the second value is { where, home }\nSuch as { where = \"both\" }")
         }
-        val unknown = given.keys.map { it.toString() }.filter { it != "where" }
-        require(unknown.isEmpty()) { "wallpaper.set: no option ${unknown.joinToString()}\nIts one option is where" }
-        return when (val where = given["where"]) {
-            null, "lock" -> PictureWallpaper.Where.LOCK
+        val unknown = given.keys.map { it.toString() }.filter { it != "where" && it != "home" }
+        require(unknown.isEmpty()) { "wallpaper.set: no option ${unknown.joinToString()}\nIts options are where and home" }
+        val home = given["home"]
+        val where = when (val where = given["where"]) {
+            null -> if (home != null) PictureWallpaper.Where.BOTH else PictureWallpaper.Where.LOCK
+            "lock" -> PictureWallpaper.Where.LOCK
             "home" -> PictureWallpaper.Where.HOME
             "both" -> PictureWallpaper.Where.BOTH
             else -> throw IllegalArgumentException("wallpaper.set: where can't be $where\nIt is \"lock\", \"home\" or \"both\"")
         }
+        if (home == null) return Asked(where)
+        require(home is String) { "wallpaper.set: home expects a file\nA saved answer's file, or a name in the plugin's folder" }
+        require(where == PictureWallpaper.Where.BOTH) { "wallpaper.set: home is the home screen's own picture\nIt goes with where = \"both\", or without where" }
+        return Asked(where, home)
     }
 
     /**
      * Sets the picture in [file] as the wallpaper of [where] for the plugin [scriptId] (null at the prompt), or throws
-     * why not. [started]: you started the run, so it may change the wallpaper as often as it asks.
+     * why not. With [home], [file] is the lock screen's and [home] the home screen's: both are checked before either is set,
+     * and they count as one change. [started]: you started the run, so it may change the wallpaper as often as it asks.
      */
     @Synchronized
-    internal fun set(context: Context, scriptId: Long?, file: File, where: PictureWallpaper.Where, started: Boolean, now: TimeFormats.Now) {
+    internal fun set(context: Context, scriptId: Long?, file: File, where: PictureWallpaper.Where, home: File?, started: Boolean, now: TimeFormats.Now) {
         check(file)
+        home?.let(::check)
         val wallpapers = WallpaperManager.getInstance(context)
         if (!wallpapers.isWallpaperSupported) throw IllegalStateException("This phone has no wallpaper to change")
         if (!wallpapers.isSetWallpaperAllowed) throw IllegalStateException("This phone doesn't allow a change of the wallpaper\nIts admin may have blocked it")
         val limited = scriptId?.takeIf { !started }
         if (limited != null) tooSoon(last(context, limited), now)?.let { throw IllegalStateException(it) }
-        if (!PictureWallpaper.set(context, Uri.fromFile(file), where)) throw IllegalStateException("The wallpaper couldn't be set\nAndroid refused the picture")
-        if (limited != null) store(context).set(key(limited), now.ms.toString())
+        val parts = parts(file, where, home)
+        val done = setAll(parts) { (picture, screen) -> PictureWallpaper.set(context, Uri.fromFile(picture), screen) }
+        if (done > 0 && limited != null) store(context).set(key(limited), now.ms.toString())
+        problem(done, parts.size)?.let { throw IllegalStateException(it) }
+    }
+
+    /**
+     * What is set, in order. The lock screen's comes first: Android then needn't copy the old wallpaper to the lock screen,
+     * as it does when only the home screen's changes.
+     */
+    internal fun parts(file: File, where: PictureWallpaper.Where, home: File?): List<Pair<File, PictureWallpaper.Where>> =
+        if (home == null) listOf(file to where) else listOf(file to PictureWallpaper.Where.LOCK, home to PictureWallpaper.Where.HOME)
+
+    /** Sets [parts] with [set] until one is refused. How many were set. */
+    internal fun <T> setAll(parts: List<T>, set: (T) -> Boolean): Int = parts.takeWhile(set).size
+
+    /** What the run stops with when only [done] of [all] pictures were set, or null. Android can't give the first one's old wallpaper back. */
+    internal fun problem(done: Int, all: Int): String? = when {
+        done == all -> null
+        done == 0 -> "The wallpaper couldn't be set\nAndroid refused the picture"
+        else -> "Only the lock screen's wallpaper was set\nAndroid refused the home screen's picture"
     }
 
     private fun last(context: Context, scriptId: Long): Long? = store(context).get(key(scriptId))?.toLongOrNull()

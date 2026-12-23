@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 22:38]
+// LAST_UPDATED: [2026-12-23 Wed 12:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -9,6 +9,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.util.Locale
@@ -21,15 +22,46 @@ class PluginWallpaperTest {
 
     @Test
     fun theLockScreenUnlessItSaysAnother() {
-        assertEquals(Where.LOCK, PluginWallpaper.where(null))
-        assertEquals(Where.LOCK, PluginWallpaper.where(emptyMap<String, Any>()))
-        assertEquals(Where.LOCK, PluginWallpaper.where(mapOf("where" to "lock")))
-        assertEquals(Where.HOME, PluginWallpaper.where(mapOf("where" to "home")))
-        assertEquals(Where.BOTH, PluginWallpaper.where(mapOf("where" to "both")))
+        assertEquals(Where.LOCK, PluginWallpaper.asked(null).where)
+        assertEquals(Where.LOCK, PluginWallpaper.asked(emptyMap<String, Any>()).where)
+        assertEquals(Where.LOCK, PluginWallpaper.asked(mapOf("where" to "lock")).where)
+        assertEquals(Where.HOME, PluginWallpaper.asked(mapOf("where" to "home")).where)
+        assertEquals(Where.BOTH, PluginWallpaper.asked(mapOf("where" to "both")).where)
         // Never a guess at which screen was meant.
         for (bad in listOf(mapOf("where" to "Home "), mapOf("where" to true), mapOf("screen" to "home"), "home", listOf("home"))) {
-            assertTrue("$bad", runCatching { PluginWallpaper.where(bad) }.exceptionOrNull() is IllegalArgumentException)
+            assertTrue("$bad", runCatching { PluginWallpaper.asked(bad) }.exceptionOrNull() is IllegalArgumentException)
         }
+    }
+
+    /** `home` is the home screen's own picture: both screens are set, the lock screen first, and nothing else goes with it. */
+    @Test
+    fun aPictureForEachScreen() {
+        val both = PluginWallpaper.Asked(Where.BOTH, home = "b.png")
+        assertEquals(both, PluginWallpaper.asked(mapOf("home" to "b.png")))
+        assertEquals(both, PluginWallpaper.asked(mapOf("home" to "b.png", "where" to "both")))
+        for (bad in listOf(mapOf("home" to "b.png", "where" to "lock"), mapOf("home" to "b.png", "where" to "home"), mapOf("home" to 1))) {
+            assertTrue("$bad", runCatching { PluginWallpaper.asked(bad) }.exceptionOrNull() is IllegalArgumentException)
+        }
+        val a = File("a.png")
+        val b = File("b.png")
+        assertEquals(listOf(a to Where.LOCK, b to Where.HOME), PluginWallpaper.parts(a, Where.BOTH, b))
+        assertEquals(listOf(a to Where.BOTH), PluginWallpaper.parts(a, Where.BOTH, null))
+    }
+
+    /** When Android refuses the first, the second isn't tried. When it refuses the second, the error says which one was set. */
+    @Test
+    fun aRefusedPictureIsSaid() {
+        val tried = mutableListOf<String>()
+        fun set(vararg refused: String) = PluginWallpaper.setAll(listOf("lock", "home")) { tried += it; it !in refused }
+        assertEquals(2, set())
+        tried.clear()
+        assertEquals(0, set("lock"))
+        assertEquals(listOf("lock"), tried)
+        assertEquals(1, set("home"))
+        assertNull(PluginWallpaper.problem(2, 2))
+        assertNull(PluginWallpaper.problem(1, 1))
+        assertTrue(PluginWallpaper.problem(0, 2)!!.startsWith("The wallpaper couldn't be set"))
+        assertTrue(PluginWallpaper.problem(1, 2)!!.startsWith("Only the lock screen's wallpaper was set"))
     }
 
     @Test

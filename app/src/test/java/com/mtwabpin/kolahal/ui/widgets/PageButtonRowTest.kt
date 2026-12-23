@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 02:01]
+// LAST_UPDATED: [2026-12-23 Wed 12:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -57,6 +57,14 @@ class PageButtonRowTest {
         val first = PageButtonRow.slots(emptyList(), null, january)
         assertEquals(listOf(PageSlot(null, "chevron_left", null, PageSlot.Turn.PREVIOUS)), first.dropLast(1))
         assertEquals("January", first.last().label)
+    }
+
+    /** Three buttons on a phone 360 dp wide: what their labels are fitted to. */
+    @Test
+    fun theButtonsShareTheRow() {
+        assertEquals(104f, PageButtonRow.widthDp(360f, 3))
+        assertEquals(160f, PageButtonRow.widthDp(360f, 2))
+        assertEquals(328f, PageButtonRow.widthDp(360f, 1))
     }
 
     /**

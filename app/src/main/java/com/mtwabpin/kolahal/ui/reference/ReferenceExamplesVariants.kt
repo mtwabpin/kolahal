@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 21:53]
+// LAST_UPDATED: [2026-12-23 Wed 10:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reference
 
@@ -4274,6 +4274,85 @@ internal object ReferenceExamplesVariants {
                 ),
                 value = "€130",
                 label = "5 payments",
+            )
+        },
+        Widget(
+            "shader-sliders", WidgetKind.SHADER, WidgetSize.S4X4, "Sine",
+            lua = """
+            widget.show{
+              kind = "shader",
+              shader = "wave",
+              params = { amp = 0.8, omega = 2 },
+              data = { marks = { 0, 1.57, 3.14 } },
+              alt = "A sine wave",
+              value = "y = A sin(ωt)",
+              label = "Sine",
+              moves = true,
+              sliders = {
+                {
+                  param = "amp",
+                  label = "A, height",
+                  min = 0.3,
+                  max = 1,
+                  step = 0.1,
+                },
+                {
+                  param = "omega",
+                  label = "ω, speed",
+                  min = 1,
+                  max = 4,
+                  value = 2,
+                  unit = "rad/s",
+                  color = "info",
+                },
+              },
+            }
+            """,
+            js = """
+            widget.show({
+              kind: "shader",
+              shader: "wave",
+              params: { amp: 0.8, omega: 2 },
+              data: { marks: [0, 1.57, 3.14] },
+              alt: "A sine wave",
+              value: "y = A sin(ωt)",
+              label: "Sine",
+              moves: true,
+              sliders: [
+                {
+                  param: "amp",
+                  label: "A, height",
+                  min: 0.3,
+                  max: 1,
+                  step: 0.1,
+                },
+                {
+                  param: "omega",
+                  label: "ω, speed",
+                  min: 1,
+                  max: 4,
+                  value: 2,
+                  unit: "rad/s",
+                  color: "info",
+                },
+              ],
+            });
+            """,
+            of = "shader", variant = "With sliders",
+        ) { _, _ ->
+            // No shader of the Shaders tab's: the card has its words alone.
+            WidgetSpec.Shader(
+                WidgetBase(),
+                shader = "wave",
+                alt = "A sine wave",
+                params = mapOf("amp" to "0.8", "omega" to "2"),
+                data = mapOf("marks" to listOf(0f, 1.57f, 3.14f)),
+                value = "y = A sin(ωt)",
+                label = "Sine",
+                sliders = listOf(
+                    WidgetSpec.ShaderSlider("amp", "A, height", 0.3f, 1f, step = 0.1f),
+                    WidgetSpec.ShaderSlider("omega", "ω, speed", 1f, 4f, value = 2f, unit = "rad/s", color = ColorRole.INFO),
+                ),
             )
         },
         Widget(

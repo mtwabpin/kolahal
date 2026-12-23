@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 10:29]
+// LAST_UPDATED: [2026-12-23 Wed 10:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reference
 
@@ -156,7 +156,7 @@ class ApiExamplesRunTest {
             "files.list", "files.read", "files.write", "files.delete", "files.zip", "db.size", "db.export", "wallpaper.set",
             "widget.clear", "shader.play",
             // Leaves a status line or a shader value for the plugin, which is only this test's.
-            "status", "allowed", "shader.give", "shader.redraw",
+            "status", "allowed", "shader.give", "shader.redraw", "shader.picture",
         )
     }
 }

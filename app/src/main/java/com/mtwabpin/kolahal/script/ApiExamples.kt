@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 10:29]
+// LAST_UPDATED: [2026-12-23 Wed 10:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -372,6 +372,32 @@ object ApiExamples {
             js = """
             // @every 1h
             shader.redraw();
+            """,
+        )
+        add(
+            "shader.picture",
+            lua = """
+            -- @command
+            -- @uses wallpaper
+            local p, why = shader.picture{
+              shader = "pond",
+              value = "42 km",
+              label = "Lisbon to Sintra",
+              lines = { "Saturday, 08:00" },
+            }
+            if not p then return log(why) end
+            wallpaper.set(p.file)
+            """,
+            js = """
+            // @command
+            // @uses wallpaper
+            const p = shader.picture({
+              shader: "pond",
+              value: "42 km",
+              label: "Lisbon to Sintra",
+              lines: ["Saturday, 08:00"],
+            });
+            if (p) wallpaper.set(p.file);
             """,
         )
         add(

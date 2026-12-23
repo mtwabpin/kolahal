@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 17:58]
+// LAST_UPDATED: [2026-12-23 Wed 10:58]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -94,7 +94,7 @@ class PageParserTest {
     @Test
     fun aCardIsAWidgetsDescriptionWithItsKind() {
         assertEquals(
-            "page: card 1: kind is needed: stat, text, list, progress, chart, countdown, buttons, toggles, clock, agenda, image, versus, sky, tiles, columns, table, code, terminal, choice, counter, share, trip, deck",
+            "page: card 1: kind is needed: stat, text, list, progress, chart, countdown, buttons, toggles, clock, agenda, image, versus, sky, tiles, columns, table, code, terminal, choice, counter, share, trip, deck, shader",
             refused(mapOf("title" to "a", "cards" to listOf(mapOf("value" to 1)))),
         )
         assertEquals(

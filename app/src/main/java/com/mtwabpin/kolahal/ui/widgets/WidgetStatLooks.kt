@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 21:48]
+// LAST_UPDATED: [2026-12-23 Wed 12:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -252,11 +252,13 @@ private fun BoldStat(spec: WidgetSpec.Stat, box: WidgetSizes.Box) {
                     ) { BoldValue(spec.value, spec.unit, 64.sp, ink, rolls = true) }
                 }
                 // The label's column takes at most about two fifths of the width: the value is the main thing.
-                Column(
+                // On a low card, or at a large font size, the smaller values go first, and the label gives a line to the change.
+                WholeLines(
                     Modifier
                         .padding(start = 12.dp)
                         .weight(0.7f, fill = false),
-                    horizontalAlignment = Alignment.End
+                    alignment = Alignment.End,
+                    keepsLast = hasChange
                 ) {
                     badge?.let { CardBadge(it, role, Modifier.padding(bottom = 2.dp)) }
                     targetAndLabel(target, spec.label)?.let {
@@ -717,36 +719,41 @@ private fun ShapeBesideStat(spec: WidgetSpec.Stat, box: WidgetSizes.Box) {
             Modifier.padding(horizontal = side / 7)
         )
     }) {
-        // A large card's long line wraps, smaller to fit.
-        DetailAndName(
-            detail,
-            name,
-            type.titleSmallEmphasized,
-            c.content,
-            maxLines = when {
-                large -> LARGE_LABEL_LINES
-                more.isEmpty() -> 2
-                else -> 1
-            },
-            fitted = large
-        )
-        if (more.isNotEmpty()) Text(
-            more,
-            style = type.bodySmall,
-            color = c.muted,
-            maxLines = if (large) 3 else 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 3.dp)
-        )
-        if (spec.trend != null || spec.delta != null) ChangeText(
-            spec.trend,
-            spec.delta,
-            role,
-            type.labelLarge,
-            Modifier.padding(top = 4.dp)
-        )
-        spec.progress?.let { StatBar(spec, it, role, c.content, Modifier.padding(top = 6.dp)) }
-        if (large) TargetShare(spec, c.muted)
+        val lines: @Composable () -> Unit = {
+            // A large card's long line wraps, smaller to fit.
+            DetailAndName(
+                detail,
+                name,
+                type.titleSmallEmphasized,
+                c.content,
+                maxLines = when {
+                    large -> LARGE_LABEL_LINES
+                    more.isEmpty() -> 2
+                    else -> 1
+                },
+                fitted = large
+            )
+            if (more.isNotEmpty()) Text(
+                more,
+                style = type.bodySmall,
+                color = c.muted,
+                maxLines = if (large) 3 else 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 3.dp)
+            )
+            if (spec.trend != null || spec.delta != null) ChangeText(
+                spec.trend,
+                spec.delta,
+                role,
+                type.labelLarge,
+                Modifier.padding(top = 4.dp)
+            )
+            spec.progress?.let { StatBar(spec, it, role, c.content, Modifier.padding(top = 6.dp)) }
+        }
+        if (large) {
+            lines()
+            TargetShare(spec, c.muted)
+        } else WholeLines(content = lines)
     }
 }
 

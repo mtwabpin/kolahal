@@ -452,5 +452,12 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/picture_paths" />
         </provider>
+
+        <!-- Gives the plugins' process what draws shader.picture. It has no data. -->
+        <provider
+            android:name=".ui.wallpaper.PluginPictureProvider"
+            android:authorities="${applicationId}.plugin-picture"
+            android:exported="false"
+            android:process=":script" />
     </application>
 </manifest>
