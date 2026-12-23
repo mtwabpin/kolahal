@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:43]
+// LAST_UPDATED: [2026-12-23 Wed 18:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -267,7 +267,7 @@ class SettingsScreenTest {
     fun aTapOnTheEyeSaysToHold() {
         show("suggestions")
         compose.onNodeWithContentDescription("Hold to see the home screen").performClick()
-        compose.onNodeWithText("Tap and hold the eye to see the home screen").assertIsDisplayed()
+        compose.onNodeWithText("Hold the eye to see the home screen").assertIsDisplayed()
         assertNull(vm.peek.value)
         home.assertDoesNotExist()
     }

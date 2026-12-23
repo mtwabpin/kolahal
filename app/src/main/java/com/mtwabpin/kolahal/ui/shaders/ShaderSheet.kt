@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 10:29]
+// LAST_UPDATED: [2026-12-23 Wed 18:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -93,6 +93,7 @@ import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.openUsageAccess
 import com.mtwabpin.kolahal.ui.rememberMissing
 import com.mtwabpin.kolahal.ui.scripts.Fact
+import com.mtwabpin.kolahal.ui.settings.HOLD_THE_EYE
 import com.mtwabpin.kolahal.ui.settings.PeekButton
 import kotlinx.coroutines.launch
 
@@ -335,7 +336,7 @@ private fun ShaderDetails(
             // A message of the page would be behind the sheet.
             if (drawable) PeekButton(
                 onHold = { holding -> onPeek(row.name.takeIf { holding }) },
-                onTap = { Toast.makeText(context, "Tap and hold the eye to see the home screen", Toast.LENGTH_SHORT).show() },
+                onTap = { Toast.makeText(context, HOLD_THE_EYE, Toast.LENGTH_SHORT).show() },
             )
         }
         if (drawable && fixed) ShaderPreview(

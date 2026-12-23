@@ -39,7 +39,7 @@ off**, or **Play** for a [one-off](#one-off-shaders)) and **Edit** are at the bo
 - Some take a [photo](#a-photo) you pick: its row, over the parameters, has **Choose…**, which opens Android's photo
   picker, and **Remove**. Until you choose one it says **Theme colors**, or **No photo yet** for `photo-frame`.
 - Some shaders have **parameters**, such as the amount of snow: sliders under the preview, which follows them as you
-  drag. To type a number instead, tap and hold the parameter's name or its value. **Reset**, at the end of the **Parameters**
+  drag. To type a number instead, long-press the parameter's name or its value. **Reset**, at the end of the **Parameters**
   heading, sets them all to their defaults; it shows once one differs.
 - A parameter that [follows a value](#values-to-follow) is one line: what it follows, its value and a thin bar for it.
   Its slider comes back when you pick **Nothing** in its **Follow** menu.

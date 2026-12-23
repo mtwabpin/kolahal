@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:45]
+// LAST_UPDATED: [2026-12-23 Wed 18:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -114,6 +114,7 @@ import com.mtwabpin.kolahal.ui.saysSwitch
 import com.mtwabpin.kolahal.ui.settings.NEEDS_ACCESS
 import com.mtwabpin.kolahal.ui.settings.PEEK_FADE_MS
 import com.mtwabpin.kolahal.ui.settings.groupShows
+import com.mtwabpin.kolahal.ui.settings.HOLD_THE_EYE
 import com.mtwabpin.kolahal.ui.settings.PeekButton
 import com.mtwabpin.kolahal.ui.settings.PeekHint
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
@@ -271,7 +272,7 @@ fun ShadersScreen(
                 snackbar.showSnackbar(text)
             }
         }
-        val sayHold: () -> Unit = { say("Tap and hold the eye to see the home screen") }
+        val sayHold: () -> Unit = { say(HOLD_THE_EYE) }
         // Where the phone keeps a one-off from playing (battery saver and the like), Play says why, rather than
         // playing nothing and saying nothing.
         val playOrSay: (String) -> Unit = { name ->

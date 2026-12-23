@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 23:45]
+// LAST_UPDATED: [2026-12-23 Wed 18:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -336,7 +336,7 @@ fun SettingsScreen(vm: TerminalViewModel) {
                                 onTap = {
                                     tapScope.launch {
                                         snackbar.currentSnackbarData?.dismiss()
-                                        snackbar.showSnackbar("Tap and hold the eye to see the home screen")
+                                        snackbar.showSnackbar(HOLD_THE_EYE)
                                     }
                                 },
                                 modifier = Modifier.graphicsLayer { alpha = shown.value },

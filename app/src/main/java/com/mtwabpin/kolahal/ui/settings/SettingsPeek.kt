@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 19:38]
+// LAST_UPDATED: [2026-12-23 Wed 18:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -57,8 +57,11 @@ internal const val PEEK_FADE_MS = 220
 /** A press on the eye shorter than this is a tap. A tap tells the user to hold, instead of flashing home. */
 private const val PEEK_HOLD_MS = 150L
 
+/** What a tap on the eye says ([PeekButton]). */
+internal const val HOLD_THE_EYE = "Hold the eye to see the home screen"
+
 /**
- * The eye button, at the bottom of the page. Home shows while the user holds it. A tap ([onTap]) explains this.
+ * The eye button, at the bottom of the page. Home shows while the user holds it. A tap ([onTap]) says so ([HOLD_THE_EYE]).
  * - A Material icon button in the page's bar, beside its search: it ripples and changes shape while
  *   pressed, and a screen reader hears a button. Its press, read from its interactions, is the hold.
  * - [floating]: a small floating button at the bottom end instead, for a page with no bar (a

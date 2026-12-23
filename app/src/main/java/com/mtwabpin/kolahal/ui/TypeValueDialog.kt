@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 22:33]
+// LAST_UPDATED: [2026-12-23 Wed 18:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -43,7 +43,7 @@ import com.mtwabpin.kolahal.currentHaptics
 internal const val TYPE_VALUE = "Type a value"
 
 /** What a tap on a number row's title or value says, as a tap on the eye says to hold it. */
-internal const val HOLD_TO_TYPE = "Tap and hold to type a value"
+internal const val HOLD_TO_TYPE = "Long-press to type a value"
 
 /**
  * The box to type a number in place of a slider, opened by a hold on a number row's title or value
