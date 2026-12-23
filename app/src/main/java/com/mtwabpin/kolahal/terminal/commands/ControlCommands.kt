@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-24 Tue 13:43]
+// LAST_UPDATED: [2026-12-24 Thu 11:35]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -35,18 +35,20 @@ class ControlCommands(context: Context) : CommandGroup(context) {
 
     fun run(name: String, args: List<String>) {
         val a = args.firstOrNull()?.lowercase()
+        // `screen-timeout 5 min`: a number and its unit are one value.
+        val whole = args.joinToString(" ").lowercase().ifEmpty { null }
         when (name) {
             "media" -> media(args)
             "mp" -> mediaAction(MediaRepository.Action.TOGGLE)
             "next" -> mediaAction(MediaRepository.Action.NEXT)
             "prev" -> mediaAction(MediaRepository.Action.PREV)
             "torch" -> torch(a)
-            "volume", "vol" -> volume(a)
+            "volume", "vol" -> volume(whole)
             "ring" -> ring(a)
             "dnd" -> dnd(a)
-            "brightness" -> brightness(a)
+            "brightness" -> brightness(whole)
             "rotate" -> rotate(a)
-            "screen-timeout" -> screenTimeout(a)
+            "screen-timeout" -> screenTimeout(whole)
             "wifi" -> wifi()
             "bt", "bluetooth" -> open(
                 Intent(Settings.ACTION_BLUETOOTH_SETTINGS),
@@ -220,6 +222,12 @@ class ControlCommands(context: Context) : CommandGroup(context) {
                     flags
                 )
 
+                is ControlArgs.Level.By -> audio.setStreamVolume(
+                    s,
+                    ControlArgs.changed(audio.getStreamVolume(s), level.pct, audio.getStreamMaxVolume(s)),
+                    flags
+                )
+
                 ControlArgs.Level.Up -> audio.adjustStreamVolume(
                     s,
                     AudioManager.ADJUST_RAISE,
@@ -366,6 +374,7 @@ class ControlCommands(context: Context) : CommandGroup(context) {
             val current = Settings.System.getInt(resolver, Settings.System.SCREEN_BRIGHTNESS, 128)
             val target = when (level) {
                 is ControlArgs.Level.Percent -> ControlArgs.toSteps(level.pct, 255)
+                is ControlArgs.Level.By -> ControlArgs.changed(current, level.pct, 255)
                 ControlArgs.Level.Up -> (current + 26).coerceAtMost(255)
                 ControlArgs.Level.Down -> (current - 26).coerceAtLeast(1)
                 else -> null

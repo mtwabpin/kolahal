@@ -108,10 +108,10 @@ See [Media and device controls](/guides/media-and-controls/).
 | `next` | | next track |
 | `prev` | | previous track |
 | `torch [on\|off]` | | flashlight (with no argument, it toggles) |
-| `volume [0-100\|up\|down\|mute\|unmute]` | `vol` | media volume |
+| `volume [0-100\|up\|down\|mute\|unmute]` | `vol` | media volume, in percent; `+10` and `-10` change it by that much |
 | `ring [normal\|vibrate\|silent]` | | ringer mode (`silent` needs Do Not Disturb access) |
 | `dnd [on\|off\|alarms\|none\|status]` | | Do Not Disturb (with no argument, it toggles; needs Do Not Disturb access: `allow dnd`) |
-| `brightness [0-100\|up\|down\|auto]` | | screen brightness (needs Modify system settings: `allow settings`) |
+| `brightness [0-100\|up\|down\|auto]` | | screen brightness, in percent; `+10` and `-10` change it by that much (needs Modify system settings: `allow settings`) |
 | `rotate [on\|off\|status]` | | auto-rotate (with no argument, it toggles; needs Modify system settings) |
 | `screen-timeout [15s\|30s\|1m\|…]` | | screen timeout (needs Modify system settings) |
 | `wifi` | | Wi-Fi panel |

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-21 Sat 14:05]
+// LAST_UPDATED: [2026-12-24 Thu 11:35]
 // REVIEWED: no
 package com.mtwabpin.kolahal.control
 
@@ -8,6 +8,9 @@ object ControlArgs {
     sealed interface Level {
         /** Absolute level in percent, 0..100. */
         data class Percent(val pct: Int) : Level
+
+        /** So many percent up, or down when below zero: `+10`, `-10`. */
+        data class By(val pct: Int) : Level
         data object Up : Level
         data object Down : Level
         data object Mute : Level
@@ -15,27 +18,40 @@ object ControlArgs {
         data object Auto : Level
     }
 
-    /** Parses the `volume` argument: 0-100 (with or without %), up|+, down|-, mute, unmute. */
+    /** Parses the `volume` argument: 0-100 (with or without %), +10, -10, up|+, down|-, mute, unmute. */
     fun volume(arg: String?): Level? = when (val a = arg?.trim()?.lowercase()) {
         null, "" -> null
         "up", "+", "louder" -> Level.Up
         "down", "-", "quieter" -> Level.Down
         "mute", "off" -> Level.Mute
         "unmute", "on" -> Level.Unmute
-        else -> percent(a)?.let(Level::Percent)
+        else -> level(a)
     }
 
-    /** Parses the `brightness` argument: 0-100 (with or without %), auto, up, down. */
+    /** Parses the `brightness` argument: 0-100 (with or without %), +10, -10, auto, up, down. */
     fun brightness(arg: String?): Level? = when (val a = arg?.trim()?.lowercase()) {
         null, "" -> null
         "auto", "adaptive" -> Level.Auto
         "up", "+" -> Level.Up
         "down", "-" -> Level.Down
-        else -> percent(a)?.let(Level::Percent)
+        else -> level(a)
     }
 
-    /** "40" and "40%" give 40. Returns null when it isn't a number in 0..100. */
-    fun percent(s: String): Int? = s.removeSuffix("%").toIntOrNull()?.takeIf { it in 0..100 }
+    /** A level, or with a sign a change of it: `+10` is ten more, not ten. */
+    private fun level(s: String): Level? = when {
+        s[0] == '+' -> percent(s.drop(1))?.let(Level::By)
+        s[0] == '-' -> percent(s.drop(1))?.let { Level.By(-it) }
+        else -> percent(s)?.let(Level::Percent)
+    }
+
+    /** [current], a step on a 0..[max] scale, changed by [pct] percent: at least one step, so a small change does something. */
+    fun changed(current: Int, pct: Int, max: Int): Int {
+        val steps = if (pct == 0) 0 else toSteps(kotlin.math.abs(pct), max).coerceAtLeast(1)
+        return (if (pct < 0) current - steps else current + steps).coerceIn(0, max)
+    }
+
+    /** "40", "40%" and "40 %" give 40. Returns null when it isn't a number in 0..100. */
+    fun percent(s: String): Int? = s.removeSuffix("%").trimEnd().toIntOrNull()?.takeIf { it in 0..100 }
 
     /** Converts a percent to a step on a 0..[max] scale, rounded to the nearest step. */
     fun toSteps(pct: Int, max: Int): Int =
@@ -44,16 +60,16 @@ object ControlArgs {
     fun toPercent(steps: Int, max: Int): Int =
         if (max <= 0) 0 else ((steps * 100 + max / 2) / max).coerceIn(0, 100)
 
-    /** Converts "30s", "1m", "2min", "1h" or "90" (seconds) to milliseconds. Returns null when invalid or 0. */
+    /** Converts "30s", "1m", "2min", "5 minutes", "1h" or "90" (seconds) to milliseconds. Returns null when invalid or 0. */
     fun duration(arg: String?): Long? {
-        val m = Regex("^(\\d+)\\s*(s|sec|secs|m|min|mins|h|hr|hrs)?$").find(
+        val m = Regex("^(\\d+)\\s*(s|secs?|seconds?|m|mins?|minutes?|h|hrs?|hours?)?$").find(
             arg?.trim()?.lowercase() ?: return null
         ) ?: return null
         // Limit the number before multiplying. Without the limit, a huge number overflowed into a few minutes.
         val n = m.groupValues[1].toLongOrNull()?.takeIf { it in 1..MAX_DURATION_S } ?: return null
-        val seconds = when (m.groupValues[2]) {
-            "m", "min", "mins" -> n * 60
-            "h", "hr", "hrs" -> n * 3600
+        val seconds = when (m.groupValues[2].firstOrNull()) {
+            'm' -> n * 60
+            'h' -> n * 3600
             else -> n
         }
         return (seconds * 1000).takeIf { seconds <= MAX_DURATION_S }
