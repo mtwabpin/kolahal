@@ -198,7 +198,8 @@ processes, is [[file:codebase-guide.org::*The big picture][codebase-guide.org â†
 - Scheduling ::
   - Interval jobs are periodic work, with Android's 15-minute minimum.
   - Each daily time is an AlarmManager alarm (=ScriptAlarms=), exact when Alarms & reminders is
-    allowed. Its receiver sets the next day's, then starts =ScriptRunService=, a short foreground
+    allowed. Its receiver takes what is due (=DueTimes=: each due moment once, also after a late alarm
+    or with the phone off), sets the next day's alarm, then starts =ScriptRunService=, a short foreground
     service in =:script= (in front, as Android requires before a launcher may pause the work
     profile); when Android doesn't allow that, the run goes in the queue like the others.
   - The runs a script sets with =schedule.at= (=PlannedRuns=) are rows of =planned_runs=, with one alarm

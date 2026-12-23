@@ -1314,6 +1314,10 @@ what it's about, long after the command that wrote it has finished.
    it: WorkManager periodic work for an interval, an AlarmManager alarm for each daily time
    (=ScriptAlarms=). At start, =LauncherApp= calls =ScriptScheduler.syncAll()=
    (=repairAndScheduleInBackground=), and daily times are set again every few hours on resume.
+   - An alarm for a daily time only says "look now". What is due is worked out from the store
+     =daily_schedule=, which keeps for each time up to when it is done ([[src:script/DueTimes.kt::internal object DueTimes][DueTimes]]; its table has the
+     cases). [[src:script/ScriptScheduler.kt::internal fun claimDaily(][ScriptScheduler.claimDaily()]] marks a time as done before the run starts. So a time that is due
+     stays due when the alarms are set again, and two alarms for it start one run.
    - Runs a script set for itself (=schedule.at=, =@uses schedule=) are rows of the table
      =planned_runs= in =kolahal.db=: the script, the run's id, its time, its arguments, and when it
      started (null while it waits). [[src:script/PlannedRuns.kt::fun set(][PlannedRuns.set()]] checks the limits and stores the run in one

@@ -1,17 +1,21 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:08]
+// LAST_UPDATED: [2026-12-23 Wed 19:32]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
 import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import androidx.core.content.edit
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
+import com.mtwabpin.kolahal.data.Stores
 import com.mtwabpin.kolahal.data.StyledText
+import com.mtwabpin.kolahal.holdsFor
 import com.mtwabpin.kolahal.shell
+import com.mtwabpin.kolahal.waitUntil
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -34,6 +38,13 @@ class ScriptAlarmsTest {
     private fun alarms() = shell("dumpsys alarm").substringBefore("Allow while idle history")
         .substringBefore("Removal history")
         .lines().filter { ScriptAlarms.ACTION in it }
+
+    /** Makes [time] of the script [id] due, as when its moment has passed: an alarm runs only what is due ([DueTimes]). */
+    private fun makeDue(id: Long, time: String) = Stores.DAILY_SCHEDULE.open(context).edit(commit = true) {
+        val now = System.currentTimeMillis()
+        val times = DueTimes.read(Stores.DAILY_SCHEDULE.open(context).getString("script:$id", null), now)
+        putString("script:$id", DueTimes.write(times.map { if (it.time == time) DailyTime(time, now - 25 * 3_600_000L) else it }))
+    }
 
     @After
     fun tearDown() {
@@ -73,6 +84,7 @@ class ScriptAlarmsTest {
             alarms().any { "${script.id}/23:00" in it } && alarms().any { "${script.id}/07:00" in it })
         // As when it fires: the alarm is gone, and only the run can set the next one.
         ScriptAlarms.cancel(context, script.id, "23:00")
+        makeDue(script.id, "23:00")
         assertTrue(alarms().none { "${script.id}/23:00" in it })
 
         context.sendBroadcast(
@@ -127,6 +139,7 @@ class ScriptAlarmsTest {
             scripts.setAtTimes(script.id, listOf("21:15"))
             // As the app does when the times are set: the tear-down then knows the alarm to cancel.
             ScriptScheduler.sync(context, scripts.byId(script.id)!!)
+            makeDue(script.id, "21:15")
             context.sendBroadcast(
                 Intent(context, ScriptAlarmReceiver::class.java)
                     .setAction("${ScriptAlarms.ACTION}/${script.id}/21:15")
@@ -145,6 +158,30 @@ class ScriptAlarmsTest {
         } finally {
             server.close()
         }
+    }
+
+    /**
+     * Home sets every alarm again while a daily time is due and its alarm is late. The run still comes, and only
+     * once: the alarm that was late and the one set again both arrive.
+     */
+    @Test
+    fun aTimeThatIsDueRunsOnceWhenAlarmsAreSetAgain() {
+        val script = scripts.create(name, ScriptLang.LUA, "log('ran at ' .. event.time)")
+        scripts.setAtTimes(script.id, listOf("21:15"))
+        ScriptScheduler.sync(context, scripts.byId(script.id)!!)
+        makeDue(script.id, "21:15")
+        ScriptScheduler.sync(context, scripts.byId(script.id)!!)
+        repeat(2) {
+            context.sendBroadcast(
+                Intent(context, ScriptAlarmReceiver::class.java)
+                    .setAction("${ScriptAlarms.ACTION}/${script.id}/21:15")
+                    .putExtra(ScriptAlarms.EXTRA_ID, script.id)
+                    .putExtra(ScriptAlarms.EXTRA_TIME, "21:15")
+            )
+        }
+        fun ran() = logs.recent(limit = 200).filter { it.source == name }.map { StyledText.plain(it.text) }
+        waitUntil("it didn't run", 30_000) { ran().isNotEmpty() }
+        holdsFor(5_000, every = 250) { assertEquals(listOf("ran at 21:15"), ran()) }
     }
 
     @Test

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:56]
+// LAST_UPDATED: [2026-12-23 Wed 19:32]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Duration
 import java.time.LocalTime
+import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.util.UUID
 import java.util.concurrent.TimeUnit
@@ -71,20 +72,48 @@ object ScriptScheduler {
         )
     }
 
+    /** Held while the daily times are read, changed and stored: an alarm may come while home sets them again. */
+    private val dailyLock = Any()
+
+    private fun dailyKey(scriptId: Long) = "script:$scriptId"
+
     /**
      * Daily times. Each time gets an alarm ([ScriptAlarms]) that runs the script and sets the next
      * day's alarm. The alarm is exact when Kolahal may set exact alarms; otherwise it is at most an
      * hour late. Alarms are set again on every sync, because they don't survive a reboot and the next
-     * one moves with the clock.
+     * one moves with the clock. A time that is due and hasn't run stays due ([DueTimes]).
      */
-    private fun syncDaily(context: Context, script: Script) {
+    private fun syncDaily(context: Context, script: Script) = synchronized(dailyLock) {
         val prefs = Stores.DAILY_SCHEDULE.open(context)
-        val key = "script:${script.id}"
+        val key = dailyKey(script.id)
+        val now = System.currentTimeMillis()
         val wanted = if (script.enabled) dailyTimes(script) else emptyList()
-        val before = prefs.getString(key, null).orEmpty().split(',').filter { it.isNotEmpty() }
-        (before - wanted.toSet()).forEach { ScriptAlarms.cancel(context, script.id, it) }
-        wanted.forEach { ScriptAlarms.set(context, script.id, it) }
-        prefs.edit { putString(key, wanted.joinToString(",")) }
+        val before = DueTimes.read(prefs.getString(key, null), now)
+        val times = DueTimes.follow(before, wanted, now)
+        (before.map { it.time } - wanted.toSet()).forEach { ScriptAlarms.cancel(context, script.id, it) }
+        prefs.edit { putString(key, DueTimes.write(times)) }
+        setDaily(context, script.id, times)
+    }
+
+    /**
+     * An alarm for a daily time of [script] went off: returns the times to run, in the order they were due, and
+     * sets the next alarms. They are stored as done before they start, so that a second alarm, or a run that
+     * brings the process down, doesn't start them again. None for a script that is off, or a time it no longer has.
+     */
+    internal fun claimDaily(context: Context, script: Script): List<String> = synchronized(dailyLock) {
+        val prefs = Stores.DAILY_SCHEDULE.open(context)
+        val key = dailyKey(script.id)
+        val now = System.currentTimeMillis()
+        val wanted = if (script.enabled) dailyTimes(script) else emptyList()
+        val (due, times) = DueTimes.claim(DueTimes.follow(DueTimes.read(prefs.getString(key, null), now), wanted, now), now, ZoneId.systemDefault())
+        prefs.edit(commit = true) { putString(key, DueTimes.write(times)) }
+        setDaily(context, script.id, times)
+        due
+    }
+
+    private fun setDaily(context: Context, scriptId: Long, times: List<DailyTime>) {
+        val zone = ZoneId.systemDefault()
+        times.forEach { ScriptAlarms.set(context, scriptId, it.time, DueTimes.due(it, zone)) }
     }
 
     /** [script]'s daily times as its alarms are set: "HH:mm", each once, from the earliest. */
@@ -185,10 +214,12 @@ object ScriptScheduler {
 
     fun cancel(context: Context, scriptId: Long) {
         WorkManager.getInstance(context).cancelUniqueWork(uniqueName(scriptId))
-        val prefs = Stores.DAILY_SCHEDULE.open(context)
-        prefs.getString("script:$scriptId", null).orEmpty().split(',').filter { it.isNotEmpty() }
-            .forEach { ScriptAlarms.cancel(context, scriptId, it) }
-        prefs.edit { remove("script:$scriptId") }
+        synchronized(dailyLock) {
+            val prefs = Stores.DAILY_SCHEDULE.open(context)
+            DueTimes.read(prefs.getString(dailyKey(scriptId), null), 0)
+                .forEach { ScriptAlarms.cancel(context, scriptId, it.time) }
+            prefs.edit { remove(dailyKey(scriptId)) }
+        }
         PlannedRuns.forget(context, scriptId)
     }
 

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:56]
+// LAST_UPDATED: [2026-12-23 Wed 19:32]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -28,14 +28,13 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.time.ZonedDateTime
 
 /**
  * Sets alarms for a script's daily times (`@at`), and one for the next run it set for itself
  * ([PlannedRuns]).
  * The alarms are exact when Kolahal may set exact alarms (Alarms & reminders, as `allow alarms`
- * asks). Otherwise they can be up to an hour late. Each alarm runs the script
- * ([ScriptAlarmReceiver]) and sets the alarm for the next day.
+ * asks). Otherwise they can be up to an hour late. Each alarm runs what is due of the script
+ * ([ScriptAlarmReceiver], [DueTimes]) and sets the alarm for the next day.
  */
 object ScriptAlarms {
     const val ACTION = "com.mtwabpin.kolahal.SCRIPT_AT"
@@ -58,10 +57,12 @@ object ScriptAlarms {
             PendingIntent.FLAG_IMMUTABLE or flags,
         )
 
-    /** Sets the alarm for [time] ("HH:mm") after [from]. It replaces an alarm already set. */
-    fun set(context: Context, id: Long, time: String, from: ZonedDateTime = ZonedDateTime.now()) {
+    /**
+     * Sets the alarm for [time] ("HH:mm"), whose next run is due [at] (in milliseconds). It replaces an alarm
+     * already set. When [at] has passed, Android sends the alarm at once.
+     */
+    fun set(context: Context, id: Long, time: String, at: Long) {
         val pi = pending(context, id, time, PendingIntent.FLAG_UPDATE_CURRENT) ?: return
-        val at = from.toInstant().toEpochMilli() + ScriptScheduler.millisUntil(time, from)
         // Android refuses an app's 500th alarm. A failure here must not stop the other alarms, but it is logged (once a day).
         Quietly.run(
             context,
@@ -90,7 +91,7 @@ object ScriptAlarms {
 }
 
 /**
- * Handles a script's daily time. It sets tomorrow's alarm, then runs the script. For a run the script
+ * Handles a script's daily time. It marks the time as done and sets tomorrow's alarm, then runs the script. For a run the script
  * set for itself, [PlannedRuns.startDue] does both.
  * The run is in the foreground ([ScriptRunService]) when Android allows it (after an exact alarm).
  * Otherwise it goes in the queue like other runs.
@@ -106,22 +107,28 @@ class ScriptAlarmReceiver : BroadcastReceiver() {
             try {
                 // A failure is logged, and doesn't end Kolahal.
                 if (time == null) Quietly.run(context, "Starting a plugin's next run") { PlannedRuns.startDue(context, id) }
-                else Quietly.run(context, "Starting a plugin's daily run") { startDaily(context, id, time) }
+                else Quietly.run(context, "Starting a plugin's daily run") { startDaily(context, id) }
             } finally {
                 result.finish()
             }
         }.start()
     }
 
-    /** Runs the script [id] at its daily [time], once tomorrow's alarm is set. */
-    private fun startDaily(context: Context, id: Long, time: String) {
+    /**
+     * Runs the script [id] for each of its daily times that is due. That is usually the alarm's own. It may be
+     * none, when another alarm was first, or several, when the phone was off.
+     * - A single one runs in the foreground when Android allows it ([ScriptRunService]).
+     * - Several go in one queue, so they run in the order they were due.
+     */
+    private fun startDaily(context: Context, id: Long) {
         val script = ScriptRepository.get(context).byId(id) ?: return
-        // If the script was switched off or the time was removed, there is no run and no alarm tomorrow.
-        if (!script.enabled || script.atTimes.mapNotNull(ScriptScheduler::normalizeTime).none { it == time }) return
-        // Set tomorrow's alarm first, so nothing below can lose it. Start one minute from now, in case this alarm came early.
-        ScriptAlarms.set(context, id, time, ZonedDateTime.now().plusMinutes(1))
-        val event = ScriptScheduler.atEvent(time, ScriptScheduler.dailyTimes(script))
-        if (!ScriptRunService.start(context, script, event)) ScriptScheduler.runScheduled(context, script, event)
+        val due = ScriptScheduler.claimDaily(context, script)
+        val times = ScriptScheduler.dailyTimes(script)
+        for (time in due) {
+            val event = ScriptScheduler.atEvent(time, times)
+            if (due.size > 1) ScriptScheduler.runScheduled(context, script, event, queue = "script-$id-daily")
+            else if (!ScriptRunService.start(context, script, event)) ScriptScheduler.runScheduled(context, script, event)
+        }
     }
 }
 

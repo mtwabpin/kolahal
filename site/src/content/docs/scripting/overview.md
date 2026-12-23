@@ -276,6 +276,9 @@ Daily times are alarms:
   it), the plugin runs on the exact minute, even while the phone sleeps. It runs in the foreground
   for its few seconds.
 - Without that permission, it runs within the hour.
+- Each time runs the plugin once. If the phone was off at that time, the run starts late, after the
+  phone is on again. If several times passed, they run one after another, the earliest first. After
+  days off, each time still runs only once.
 - The plugin can tell which daily time started it ([`event.time`](/scripting/api/#event)).
 - It waits for a network only if the plugin makes requests and there is no network.
 
