@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:41]
+// LAST_UPDATED: [2026-12-23 Wed 19:17]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -52,6 +52,9 @@ class LogLineActions(
 
         /** Runs [block] on the serial command queue. */
         fun io(block: suspend () -> Unit)
+
+        /** Runs [block], which opens an app for a tap, beside the command queue: a slow command doesn't hold it up. */
+        fun opening(block: suspend () -> Unit) = io(block)
         fun setText(text: String)
         fun submit()
         fun emit(event: UiEvent)
@@ -118,13 +121,13 @@ class LogLineActions(
                         context,
                         ctx.values.getValue(NOTIF)
                     )
-                ) appFor(ctx)?.let { app -> host.io { processor.launch(app) } }
+                ) appFor(ctx)?.let { app -> host.opening { processor.launch(app) } }
             }
 
             ctx.values[LogContext.SHORTCUT] != null && appFor(ctx) != null -> {
                 val app = appFor(ctx)!!
                 val id = ctx.values.getValue(LogContext.SHORTCUT)
-                host.io {
+                host.opening {
                     runCatching { appsRepo.startShortcut(app, id) }.onFailure {
                         logs.add(
                             LogKind.ERROR,
@@ -146,7 +149,7 @@ class LogLineActions(
                 )
             )
 
-            ctx.pkg != null -> appFor(ctx)?.let { app -> host.io { processor.launch(app) } }
+            ctx.pkg != null -> appFor(ctx)?.let { app -> host.opening { processor.launch(app) } }
             ctx.url != null -> openLink(ctx)
         }
     }
@@ -220,7 +223,7 @@ class LogLineActions(
                         context,
                         key
                     )
-                ) appFor(ctx)?.let { app -> host.io { processor.launch(app) } }
+                ) appFor(ctx)?.let { app -> host.opening { processor.launch(app) } }
             }
             ctx.pkg?.let { pkg ->
                 actions += LogAction("Mute this app's notifications", short = "Mute app", icon = icon(R.drawable.ic_notifications_off), place = notification) {
@@ -451,16 +454,12 @@ class LogLineActions(
         fun at(row: ActionPlace.Row) = group ?: row
         val more = group ?: ActionPlace.Group("more", "More")
         add(LogAction("Launch ${app.label} [${app.profile.kind.tag}]", short = "Open", icon = icon(R.drawable.ic_open_in_new), place = at(ActionPlace.OPEN)) {
-            host.io {
-                processor.launch(
-                    app
-                )
-            }
+            host.opening { processor.launch(app) }
         })
         // The app's own shortcuts (e.g. "New message"). They are available when Kolahal is the default launcher.
         appsRepo.shortcuts(app).take(5).forEach { s ->
             add(MenuLayout.shortcut(app.label, app.pkg, app.profile.serial, s.id, "${s.shortLabel}", group) {
-                host.io {
+                host.opening {
                     runCatching {
                         appsRepo.startShortcut(
                             app,
@@ -486,11 +485,7 @@ class LogLineActions(
                     ),
                     place = more,
                 ) {
-                    host.io {
-                        processor.launch(
-                            twin
-                        )
-                    }
+                    host.opening { processor.launch(twin) }
                 })
             }
         add(LogAction("App info", icon = icon(R.drawable.ic_info), place = at(ActionPlace.APP_INFO)) { host.io { appsRepo.openAppInfo(app) } })

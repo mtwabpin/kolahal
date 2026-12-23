@@ -468,13 +468,14 @@ nothing is read: nobody would see it.
 
 *** The serial command queue
 
-[[src:terminal/TerminalViewModel.kt::private fun io(block][io { ... }]] runs work on a single-file lane of =Dispatchers.IO=
+[[src:terminal/TerminalViewModel.kt::internal fun io(block][io { ... }]] runs work on a single-file lane of =Dispatchers.IO=
 (=limitedParallelism(1)=), with an exception handler that writes failures to the log:
 
 - commands run in the order you typed them, never two at once;
 - a command that throws becomes a red =Error:= line instead of crashing your home screen.
 
-Work that must not wait behind a slow command has lanes of its own: deleting and restoring a
+Work that must not wait behind a slow command has lanes of its own: opening an app from a tap, a
+suggestion or instant launch (=opening=; one that a typed line opens keeps its turn), deleting and restoring a
 swiped line, file operations (=fileOp=, as Storage Access Framework providers can be slow), and
 the housekeeping on resume.
 

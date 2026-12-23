@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:54]
+// LAST_UPDATED: [2026-12-23 Wed 19:17]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -22,6 +22,9 @@ class PromptActions(private val host: Host) {
     interface Host {
         /** Runs [block] on the serial command queue. */
         fun io(block: suspend () -> Unit)
+
+        /** Runs [block], which opens an app, beside the command queue: a slow command doesn't hold it up. */
+        fun opening(block: suspend () -> Unit) = io(block)
         fun emit(event: UiEvent)
 
         /** What launch.instant launches or runs for [text] as typed, or null when the line waits ([InstantRun.target]). */
@@ -54,7 +57,7 @@ class PromptActions(private val host: Host) {
         /** Runs [line] as a typed command. It is called on the command queue. */
         suspend fun run(line: String)
 
-        /** Opens [app]. It is called on the command queue. */
+        /** Opens [app]. It is called in [opening]. */
         suspend fun launch(app: AppEntry)
     }
 
@@ -126,7 +129,7 @@ class PromptActions(private val host: Host) {
         setText("")
         host.emit(UiEvent.ScrollToBottom)
         when (target) {
-            is InstantRun.Target.App -> host.io { host.launch(target.app) }
+            is InstantRun.Target.App -> host.opening { host.launch(target.app) }
             is InstantRun.Target.Command -> host.io { host.run(target.line) }
         }
     }
@@ -303,7 +306,7 @@ class PromptActions(private val host: Host) {
         when (s) {
             is Suggestion.App -> {
                 setText("")
-                host.io { host.launch(s.app) }
+                host.opening { host.launch(s.app) }
             }
 
             is Suggestion.Completion -> pickCompletion(s.replacement, tapped = true)

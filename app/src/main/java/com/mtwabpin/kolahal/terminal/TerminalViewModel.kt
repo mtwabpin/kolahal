@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:16]
+// LAST_UPDATED: [2026-12-23 Wed 19:17]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -6,6 +6,7 @@ import android.app.Application
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.annotation.VisibleForTesting
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -1010,6 +1011,7 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
     /** The prompt's line, history, touch keys and suggestions ([PromptActions]). */
     private val prompt = PromptActions(object : PromptActions.Host {
         override fun io(block: suspend () -> Unit) = this@TerminalViewModel.io(block)
+        override fun opening(block: suspend () -> Unit) = this@TerminalViewModel.opening(block)
         override fun emit(event: UiEvent) {
             _events.tryEmit(event)
         }
@@ -1138,6 +1140,7 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
         override val entries get() = pager.entries.value
         override val scripts get() = scriptList.value
         override fun io(block: suspend () -> Unit) = this@TerminalViewModel.io(block)
+        override fun opening(block: suspend () -> Unit) = this@TerminalViewModel.opening(block)
         override fun setText(text: String) = this@TerminalViewModel.setText(text)
         // Run again: the line from the log runs as it ran, not as a guess at a value ([PromptActions.submit]).
         override fun submit() = prompt.submit(asTyped = true)
@@ -1211,7 +1214,7 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
     /** Returns the apps in a grid line. */
     fun appsOf(entry: LogEntry): List<AppEntry> = lineActions.appsOf(entry)
 
-    fun launchApp(app: AppEntry) = io { processor.launch(app) }
+    fun launchApp(app: AppEntry) = opening { processor.launch(app) }
 
     /** Keys of favorite apps. The app selector lists them first, with ★. */
     fun pinnedKeys(): Set<String> = appPrefs.pinned().toSet()
@@ -1222,8 +1225,20 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
         runCatching { logs.add(LogKind.ERROR, "Error: ${e.reason()}") }
     }
 
-    private fun io(block: suspend () -> Unit) {
+    @VisibleForTesting
+    internal fun io(block: suspend () -> Unit) {
         viewModelScope.launch(serialIo + errors) { block() }
+    }
+
+    /**
+     * Opening an app for a tap, a suggestion or instant launch runs here, one at a time, not on the command
+     * queue: a slow command must not hold up the app. An app that a typed line opens stays in the queue, in
+     * the line's order.
+     */
+    private val openIo = Dispatchers.IO.limitedParallelism(1)
+
+    private fun opening(block: suspend () -> Unit) {
+        viewModelScope.launch(openIo + errors) { block() }
     }
 
     private val _undo = MutableStateFlow<UndoOffer?>(null)
@@ -1998,7 +2013,7 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
     fun answerResume(resume: Boolean) {
         val app = _resumeAsk.value ?: return
         _resumeAsk.value = null
-        if (resume) io { processor.resumeAndLaunch(app) }
+        if (resume) opening { processor.resumeAndLaunch(app) }
     }
 
     override fun openEditor(script: Script) = openEditorAt(script, null)

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:16]
+// LAST_UPDATED: [2026-12-23 Wed 19:17]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -47,6 +47,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
 
 /** Home's view model: permission answers, the quick menu and header, gestures, the prompt's keys and suggestions, log line taps and swipes, script runs. */
 @RunWith(AndroidJUnit4::class)
@@ -273,6 +274,28 @@ class TerminalViewModelTest {
         assertEquals(ScriptLang.LUA, vm.reference.value)
         main { vm.onHomePressed() }
         assertNull(vm.reference.value)
+    }
+
+    /**
+     * A tap on an app opens it while a command holds the queue: only what was typed waits for the command. In one
+     * queue, the app would open once the command ends.
+     */
+    @Test
+    fun anAppOpensWhileACommandRuns() {
+        val settings = settingsApp()
+        val vm = home()
+        val done = CountDownLatch(1)
+        try {
+            vm.io { done.await() }
+            main { vm.runCommand("echo $token waits") }
+            main { vm.launchApp(settings) }
+            waitUntil("the app opens") { added().any { it.text == "Launched Settings" } }
+            assertTrue(added().none { "$token waits" in it.text })
+            done.countDown()
+            waitUntil("the command after it") { added().any { it.text == "$token waits" } }
+        } finally {
+            done.countDown()
+        }
     }
 
     /** Header taps: the todo count runs `todo`, the gear opens Settings. */
