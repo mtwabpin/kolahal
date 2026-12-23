@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 10:29]
+// LAST_UPDATED: [2026-12-23 Wed 19:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -80,6 +80,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mtwabpin.kolahal.BuildConfig
+import com.mtwabpin.kolahal.PlainStart
 import com.mtwabpin.kolahal.apps.Profile
 import com.mtwabpin.kolahal.commands.LogFilter
 import com.mtwabpin.kolahal.control.NowPlaying
@@ -195,7 +196,7 @@ internal fun GuiHome(
 
     // screen.shader: a shader over all of home, the background too, as on the tty home. Settings' preview
     // of home has none, and the grid is measured only while one is on.
-    val shaderName = remember(configVersion) { config[Keys.SCREEN_SHADER] }
+    val shaderName = remember(configVersion) { if (PlainStart.on) ShaderCatalog.OFF else config[Keys.SCREEN_SHADER] }
     // The app selector is drawn over the picture of a shader that isn't for text, so its icons look as without one.
     // The grid's (tty.selector tty) has no icons: it stays under the shader with the log's text, as on the tty home.
     val selectorOnGrid = remember(configVersion) { config[Keys.TTY_SELECTOR] == "tty" }
@@ -213,7 +214,7 @@ internal fun GuiHome(
     val scrambledHome = LocalScramble.current != null && !preview
     val scrambleWaves = remember { LogDecode() }.takeIf { scrambledHome }
     if (scrambleWaves != null) ScrambleWaves(scrambleWaves, state.scroll.list, rows.firstOrNull()?.key)
-    val played = rememberPlayedOnHome(on = !preview)
+    val played = rememberPlayedOnHome(on = !preview && !PlainStart.on)
     val shaderMeta = rememberShaderMeta(if (preview) previewShader else shaderName)
     val share = WallpaperChoice.homeShare(
         remember(configVersion) { config[Keys.LOG_WALLPAPER] }, shaderMeta.takeIf { shader != Modifier }

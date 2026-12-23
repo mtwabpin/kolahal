@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:45]
+// LAST_UPDATED: [2026-12-23 Wed 19:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -68,6 +68,7 @@ import com.mtwabpin.kolahal.ui.home.rememberPageMenu
 import com.mtwabpin.kolahal.ui.theme.Term
 import com.mtwabpin.kolahal.ui.theme.cutoutSafePadding
 import com.mtwabpin.kolahal.ui.theme.page
+import com.mtwabpin.kolahal.widgets.DrawnCard
 import com.mtwabpin.kolahal.widgets.KolahalWidgetView
 import com.mtwabpin.kolahal.widgets.PlacedWidget
 import com.mtwabpin.kolahal.widgets.WidgetDrag
@@ -544,7 +545,7 @@ private fun WidgetPanelContent(
                         }
                         // Give the grid exactly one child per widget, whatever HostedWidget shows.
                         Box(Modifier.gridPlace(w).then(if (going) Modifier.leaving { leaving.gone(w) } else Modifier)) {
-                            OnScreenCard {
+                            OnScreenCard(remember(w.provider) { DrawnCard.nameOf(w) }) {
                                 // A script's widget is a card that Kolahal draws. Its taps go to the view model.
                                 if (w.source != null) SourceWidget(
                                     w,

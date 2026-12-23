@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:56]
+// LAST_UPDATED: [2026-12-23 Wed 19:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -41,11 +41,13 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.layout.onVisibilityChanged
 import androidx.compose.ui.platform.LocalContext
@@ -88,6 +90,7 @@ import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.widgets.AgendaDays
 import com.mtwabpin.kolahal.widgets.CardCorners
 import com.mtwabpin.kolahal.widgets.CardScenes
+import com.mtwabpin.kolahal.widgets.DrawnCard
 import com.mtwabpin.kolahal.widgets.MediaArt
 import com.mtwabpin.kolahal.widgets.PlacedWidget
 import com.mtwabpin.kolahal.widgets.WidgetBase
@@ -1699,11 +1702,24 @@ private fun BatteryWidget(height: Dp, actions: WidgetCardActions?, sample: Statu
 /**
  * A card on the widgets page, which says whether some of it is on screen ([LocalCardOnScreen]).
  * The page scrolls: a card below the fold neither moves nor refreshes ([cardSeen]).
+ * [card] is its name in a crash report, should home stop while it is composed, measured or drawn ([DrawnCard]).
  */
 @Composable
-internal fun OnScreenCard(content: @Composable () -> Unit) {
+internal fun OnScreenCard(card: String? = null, content: @Composable () -> Unit) {
     var onScreen by remember { mutableStateOf(false) }
-    Box(Modifier.onVisibilityChanged(minFractionVisible = 0f) { onScreen = it }) {
+    val named = remember(card) {
+        if (card == null) Modifier else Modifier
+            .layout { measurable, constraints ->
+                val placeable = DrawnCard.during(card) { measurable.measure(constraints) }
+                layout(placeable.width, placeable.height) { DrawnCard.during(card) { placeable.place(0, 0) } }
+            }
+            .drawWithContent { DrawnCard.during(card) { drawContent() } }
+    }
+    Box(Modifier.onVisibilityChanged(minFractionVisible = 0f) { onScreen = it }.then(named)) {
+        // Not a try: when the content throws, the name stays for the report.
+        val outer = DrawnCard.now
+        if (card != null) DrawnCard.now = card
         CompositionLocalProvider(LocalCardOnScreen provides onScreen, content = content)
+        if (card != null) DrawnCard.now = outer
     }
 }

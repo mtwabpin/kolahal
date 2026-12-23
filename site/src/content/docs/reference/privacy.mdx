@@ -97,7 +97,7 @@ If Kolahal stops unexpectedly, it keeps a report on the phone. The report has:
 
 - the app version and build
 - the Android version and the phone model
-- which part of Kolahal stopped
+- which part of Kolahal stopped, with the name of the widget it was drawing, if any (never the name of another app's widget)
 - the error with its stack trace (the code that was running)
 
 On Android 11 and newer, the report also notes when Kolahal froze ("not responding") or crashed inside native code, such as the
@@ -110,6 +110,11 @@ is left out: memory contents, registers, other threads, open files and the syste
 
 The next time you open the home screen, a red line says that Kolahal stopped unexpectedly. Tap it to share the
 report with the share sheet (by email, in a chat, or by pasting it into a GitHub issue).
+
+If home stops twice in a row within a minute of coming up, the next start leaves out what may have caused it: the widgets
+and home's other pages, shaders, pinned lines and the log's earlier lines. The prompt and opening apps work as always, so
+you can turn off or remove a plugin. A line in the log says so. Tap it, or run `restart`, to start with everything again.
+Nothing is deleted.
 
 - `crashes` lists the reports, and `crashes clear` deletes them.
 - **Settings → About → Crash reports** also lists them. Tap a report to:

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:43]
+// LAST_UPDATED: [2026-12-23 Wed 19:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -133,6 +133,8 @@ class LauncherApp : Application(), Configuration.Provider {
         if (!Singleton.inMainProcess) return
         // Before any window shows: password managers are never offered anything in Kolahal.
         AutofillOff.install(this)
+        // Before anything reads the log, the widgets or the shaders: after crashes in a row, home starts without them.
+        PlainStart.begin(this)
         prepareFirstFrame()
         PluginBackup.homeReady()
         startWhenIdle()
@@ -172,9 +174,9 @@ class LauncherApp : Application(), Configuration.Provider {
         // first, the file would be read while the main thread waits, up to tens of ms.
         WallpaperMatch.readAhead(this)
         // Load custom themes before the theme is applied, because `theme.name` may name one of them.
-        CustomThemes.load(this)
+        PlainStart.step(this, "Loading themes") { CustomThemes.load(this) }
         // The same for the user's shaders: `screen.shader` may name one of them.
-        Shaders.load(this)
+        PlainStart.step(this, "Loading shaders") { Shaders.load(this) }
         AppRepository.get(this).start()
         DeviceStatus.get(this).start()
     }
@@ -187,13 +189,13 @@ class LauncherApp : Application(), Configuration.Provider {
         // What the first frame doesn't need starts once the main thread is idle, after that frame:
         // each is a few calls to Android. Nothing is missed meanwhile: each catches up as it starts.
         android.os.Looper.getMainLooper().queue.addIdleHandler {
-            UnlockCounter.get(this).start()
+            PlainStart.step(this, "Counting unlocks") { UnlockCounter.get(this).start() }
             // Runtime receivers and a network callback for `@on` scripts. Charger and headset events need
             // these on Android 8+.
-            TriggerDispatcher.get(this).start()
-            ContactsRepository.get(this).refresh()
-            PackageEvents.get(this).start()
-            CallEvents.get(this).start()
+            PlainStart.step(this, "Starting plugins' events") { TriggerDispatcher.get(this).start() }
+            PlainStart.step(this, "Reading contacts") { ContactsRepository.get(this).refresh() }
+            PlainStart.step(this, "Following installed apps") { PackageEvents.get(this).start() }
+            PlainStart.step(this, "Following calls") { CallEvents.get(this).start() }
             false
         }
     }
@@ -211,6 +213,7 @@ class LauncherApp : Application(), Configuration.Provider {
             // The Material Symbols names, so that a widget's check needn't read them.
             runCatching { MaterialSymbols.preload() }
             runCatching { CrashReports.announce(this) }
+            runCatching { PlainStart.say(this) }
             // Files of plugins' runs whose process was killed: each run deletes its own.
             runCatching { RunFiles.clean(this) }
             // Shares whose run never came, and which entries the share menus of other apps have.

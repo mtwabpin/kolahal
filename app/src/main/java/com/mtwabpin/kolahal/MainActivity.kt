@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 13:59]
+// LAST_UPDATED: [2026-12-23 Wed 19:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -194,11 +194,12 @@ class MainActivity : ComponentActivity(), HidesBars {
         // would recompose the whole tree on every settings change.
         lifecycleScope.launch { vm.config.version.collect { applyTheme() } }
         // What the live wallpaper draws with, for its own process.
-        if (WallpaperChoice.supported) lifecycleScope.launch {
+        // Not in a plain start, which draws no shader: the live wallpaper keeps what it has ([PlainStart]).
+        if (WallpaperChoice.supported && !PlainStart.on) lifecycleScope.launch {
             WallpaperWriter.run(applicationContext)
         }
         // Unlocks, screen time and the open to-dos for the shaders that follow them, here and in the live wallpaper.
-        if (Shaders.supported) lifecycleScope.launch {
+        if (Shaders.supported && !PlainStart.on) lifecycleScope.launch {
             UsageWatch.run(applicationContext, lifecycle)
         }
         // The window for a one-off shader over another app, in a build that has it (app/build.gradle.kts).
@@ -469,6 +470,7 @@ class MainActivity : ComponentActivity(), HidesBars {
  * - A key typed on a hardware keyboard on another page brings up the log and shows the key in it.
  * - `home.pages` puts the pages in an order of its own ([HomeOrder]). Every place below comes from
  *   that one list, the default order while the setting is empty.
+ * - After crashes in a row, home is the log alone until it starts again ([PlainStart]).
  * - The Apps page (`apps.page`, GUI style only, [HomeOrder.appsPage]) is one more page of that list, right of
  *   the log unless the order puts it elsewhere.
  */
@@ -483,7 +485,8 @@ private fun HomePager(
     val assistant = androidx.compose.runtime.remember(version) { BuildConfig.ASSISTANT && vm.config[Keys.ASSISTANT_PAGE] }
     // The Apps page: its switch on, in the GUI style. Placed by the page order too.
     val apps = androidx.compose.runtime.remember(version) { HomeOrder.appsPage(vm.config) }
-    if (!widgetsOn && !assistant && !apps) {
+    // A plain start has the log alone: one of the other pages may be what stopped home ([PlainStart]).
+    if (PlainStart.on || (!widgetsOn && !assistant && !apps)) {
         terminal()
         return
     }

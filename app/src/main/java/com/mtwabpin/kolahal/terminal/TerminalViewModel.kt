@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:18]
+// LAST_UPDATED: [2026-12-23 Wed 19:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -17,6 +17,7 @@ import androidx.core.net.toUri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
+import com.mtwabpin.kolahal.PlainStart
 import com.mtwabpin.kolahal.apps.AppEntry
 import com.mtwabpin.kolahal.apps.AppPrefs
 import com.mtwabpin.kolahal.apps.AppRepository
@@ -59,12 +60,14 @@ import com.mtwabpin.kolahal.unlock.UnlockCounter
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
@@ -350,10 +353,10 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
 
     /**
      * The status lines you pinned ([ScriptAccess.HEADER]), of scripts that are on. The pinned header
-     * shows them after what's playing, by name.
+     * shows them after what's playing, by name. A plain start shows none ([PlainStart]).
      */
     val pinned: StateFlow<List<StatusLine>> = combine(_lines, scriptList) { lines, list ->
-        if (lines.isEmpty()) return@combine emptyList()
+        if (lines.isEmpty() || PlainStart.on) return@combine emptyList()
         // A script's permissions are read from its code, so check only scripts that have a line.
         val named = lines.mapTo(HashSet()) { it.name }
         val shown =
@@ -382,6 +385,7 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
         scriptList,
         scriptsRead
     ) { list, read -> if (read) widgetReader.read(list) else null }
+        .keptInPlainStart("Reading the plugins' widgets")
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
@@ -393,8 +397,16 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
     val scriptIcons: StateFlow<Map<String, String>> = scriptList
         .map { list -> list.mapNotNull { s -> ScriptMeta.parse(s.code).icon?.let { s.name to it } }.toMap() }
         .distinctUntilChanged()
+        .keptInPlainStart("Reading the plugins' icons")
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
+
+    /**
+     * This flow, which reads plugins' code at every start. In a plain start, code it can't read is a line in the log and
+     * the flow ends there, so home comes up. Otherwise home crashes, and that is reported ([PlainStart]).
+     */
+    private fun <T> Flow<T>.keptInPlainStart(what: String): Flow<T> =
+        if (!PlainStart.on) this else catch { com.mtwabpin.kolahal.data.Quietly.report(context, what, it) }
 
     /**
      * Kolahal's own data for the built-in widgets: todos, notes, reminders, shortcuts, what plays

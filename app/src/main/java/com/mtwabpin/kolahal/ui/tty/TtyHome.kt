@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 10:29]
+// LAST_UPDATED: [2026-12-23 Wed 19:34]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
@@ -56,6 +56,7 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.mtwabpin.kolahal.BuildConfig
+import com.mtwabpin.kolahal.PlainStart
 import com.mtwabpin.kolahal.apps.Profile
 import com.mtwabpin.kolahal.commands.LogFilter
 import com.mtwabpin.kolahal.control.NowPlaying
@@ -63,6 +64,7 @@ import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.StatusLine
 import com.mtwabpin.kolahal.gesture.Gestures
+import com.mtwabpin.kolahal.shader.ShaderCatalog
 import com.mtwabpin.kolahal.shader.WallpaperChoice
 import com.mtwabpin.kolahal.status.Status
 import com.mtwabpin.kolahal.terminal.LivePreview
@@ -153,7 +155,7 @@ internal fun TtyHome(
         Gestures.isSet(config[Keys.GESTURE_DOUBLE_TAP])
     }
     // screen.shader: a shader over all of it, the background too. Settings' preview of home has none.
-    val shaderName = remember(configVersion) { config[Keys.SCREEN_SHADER] }
+    val shaderName = remember(configVersion) { if (PlainStart.on) ShaderCatalog.OFF else config[Keys.SCREEN_SHADER] }
     // The GUI's app selector (tty.selector gui) is drawn over the picture of a shader that isn't for text, so its
     // icons look as without one. The grid's has no icons: it stays under the shader with the rest of the grid.
     val selectorOnGrid = remember(configVersion) { config[Keys.TTY_SELECTOR] == "tty" }
@@ -162,7 +164,7 @@ internal fun TtyHome(
         shaderName, grid, frame.cols, frame.originX, on = !preview, over = over,
     )
 
-    val played = rememberPlayedOnHome(frame.cols, frame.originX, on = !preview)
+    val played = rememberPlayedOnHome(frame.cols, frame.originX, on = !preview && !PlainStart.on)
     val shaderMeta = rememberShaderMeta(if (preview) previewShader else shaderName)
     val share = WallpaperChoice.homeShare(
         remember(configVersion) { config[Keys.LOG_WALLPAPER] }, shaderMeta.takeIf { shader != Modifier }

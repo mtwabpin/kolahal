@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 23:45]
+// LAST_UPDATED: [2026-12-23 Wed 19:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -436,6 +436,8 @@ class SystemCommands(
         when (args.firstOrNull()) {
             null, "launcher" -> {
                 info("Restarting…")
+                // After a plain start, the next one has everything again.
+                com.mtwabpin.kolahal.PlainStart.leave(context)
                 com.mtwabpin.kolahal.LauncherApp.restart(context, afterMs = 300)
             }
 

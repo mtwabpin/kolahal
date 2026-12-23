@@ -107,7 +107,7 @@ Model. Things to know:
   key gets its icon in =KeyBar=.
 - The character grid has two rules of its own: =terminal/tty/= is plain Kotlin (no Android
   drawing, no Compose UI), and =ui/tty/= uses no Material component. See [[*Home's two styles: GUI and TTY][Home's two styles]].
-- The root files other than =MainActivity= (=LauncherApp=, =CrashReports=, =Links=) sit with the
+- The root files other than =MainActivity= (=LauncherApp=, =CrashReports=, =PlainStart=, =Links=) sit with the
   Model. The screen's caches (log pictures, app icons) add themselves to =LauncherApp=
   (=keepsInMemory=), which lets them go when home is away a while or memory is short.
 - The text editor's window is the screen's, so its activity and its small ViewModel are in =ui/=
@@ -1185,6 +1185,12 @@ stays.
 
 1. =startInEveryProcess=: the crash handler first, so any later failure leaves a report
    (=crashes=), then the notification channels. Outside the main process it stops here.
+   Next, [[src:PlainStart.kt::object PlainStart][PlainStart.begin]] decides whether this start is a plain one: after two crashes of the main
+   process within minutes of each other, each soon after home came up, home is the log and the prompt
+   alone. The lines so far are hidden (as =fresh= does), and the other pages, the shaders and the
+   pinned lines are left out, as any of them may be what stops home each time it is drawn. A log line
+   says so, and =restart= brings everything back. What the start reads from storage goes through
+   =PlainStart.step=, which in a plain start logs a failure instead of crashing.
 2. =prepareFirstFrame=, on the main thread: what the first frame needs. Custom themes and the
    names of the user's shaders load before the theme is applied (=theme.name= and =screen.shader=
    may name them), then the apps and the device status start. What people set for shaders and

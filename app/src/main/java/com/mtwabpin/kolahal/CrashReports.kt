@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 13:37]
+// LAST_UPDATED: [2026-12-23 Wed 19:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -61,7 +61,7 @@ object CrashReports {
         val summary: String get() = CrashText.shortName(CrashText.summary(text()))
         val inScriptProcess: Boolean
             get() = text().lineSequence().take(8)
-                .any { it.startsWith("What:") && it.contains(":script") }
+                .any { it.startsWith("What:") && it.substringBefore(',').contains(":script") }
     }
 
     /** Call this first in [LauncherApp.onCreate], in every process. */
@@ -70,12 +70,15 @@ object CrashReports {
         val app = context.applicationContext
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, e ->
+            // First, as it is the shorter: whether home stopped as it started ([PlainStart]).
+            PlainStart.crashed(app, thread)
             runCatching {
+                val drawn = PlainStart.drawnOn(thread)?.let { ", drawing $it" }.orEmpty()
                 save(
                     app,
                     Kind.CRASH,
                     processName(),
-                    "thread ${thread.name}",
+                    "thread ${thread.name}$drawn",
                     e.stackTraceToString(),
                     System.currentTimeMillis()
                 )
