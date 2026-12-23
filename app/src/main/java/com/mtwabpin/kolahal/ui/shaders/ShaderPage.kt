@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:02]
+// LAST_UPDATED: [2026-12-23 Wed 22:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -32,7 +32,7 @@ internal object ShaderPage {
         if (row.origin?.edited == true) "Edited" else null,
         if (row.meta.animated && row.meta.once == null) "Animated" else null,
         if (row.meta.tilt) USES_TILT else null,
-        if (row.meta.params.isNotEmpty()) "Adjustable" else null,
+        if (row.meta.ownParams.isNotEmpty()) "Adjustable" else null,
         words?.let { "Plays on: $it" },
         wallpaper?.label,
         if (row.origin?.newer == true) update(row) else null,
@@ -59,7 +59,7 @@ internal object ShaderPage {
         STILL("Still", { !it.meta.animated }),
         ANIMATED("Animated", { it.meta.animated }),
         TILT("Tilt", { it.meta.tilt }),
-        ADJUSTABLE("Adjustable", { it.meta.params.isNotEmpty() }),
+        ADJUSTABLE("Adjustable", { it.meta.ownParams.isNotEmpty() }),
         ONCE("One-off", { it.meta.once != null }),
         YOURS("Yours", { it.yours }),
     }

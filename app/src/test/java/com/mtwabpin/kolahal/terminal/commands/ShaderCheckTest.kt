@@ -1,9 +1,10 @@
-// LAST_UPDATED: [2026-12-17 Thu 22:01]
+// LAST_UPDATED: [2026-12-23 Wed 22:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
 import com.mtwabpin.kolahal.shader.ShaderClock
 import com.mtwabpin.kolahal.shader.ShaderMeta
+import com.mtwabpin.kolahal.shader.ShaderParam
 import com.mtwabpin.kolahal.shader.ShaderValues
 import com.mtwabpin.kolahal.shader.Shaders
 import org.junit.Assert.assertEquals
@@ -40,6 +41,32 @@ class ShaderCheckTest {
         val lines = ShaderCommands.checkLines(check)
         assertTrue(lines.toString(), "Kolahal sets: resolution, corner" in lines)
         assertTrue(lines.toString(), "Not set by Kolahal, so 0: mine" in lines)
+    }
+
+    /** `shader set koi fade 0`: the answer names the setting for all shaders, and the command that sets it to the same. */
+    @Test
+    fun theFadeIsOneSettingForAllShaders() {
+        val fade = ShaderParam.read("fade 0.0..1.0 = 1.0 Fade toward the newest lines")!!
+        assertEquals(
+            "fade is one setting for all shaders\n'config set screen.shader-fade 0' sets it" to "config set screen.shader-fade 0",
+            ShaderCommands.fadeLine(fade, "0"),
+        )
+        assertEquals("config set screen.shader-fade 35", ShaderCommands.fadeLine(fade, "0.35").second)
+        val shows = "fade is one setting for all shaders\n'config get screen.shader-fade' shows it" to "config get screen.shader-fade"
+        assertEquals(shows, ShaderCommands.fadeLine(fade, null))
+        assertEquals(shows, ShaderCommands.fadeLine(fade, "much"))
+    }
+
+    /** `shader check` lists the parameters that are the shader's own, and the one that is the setting on a line of its own. */
+    @Test
+    fun itSaysWhichParameterIsTheSetting() {
+        val meta = ShaderMeta.parse(
+            "// @param glow 0.0..1.0 = 0.5 Glow\n// @param fade 0.0..1.0 = 1.0 Fade toward the newest lines\n" +
+                "uniform shader content; uniform float glow; uniform float fade;",
+        )
+        val lines = ShaderCommands.checkLines(Shaders.Check(null, meta.sets(), meta.unset(), meta.animated, meta.params))
+        assertTrue(lines.toString(), "Parameters: glow 0..1" in lines)
+        assertTrue(lines.toString(), "Set by screen.shader-fade: fade" in lines)
     }
 
     /** A shader that can't be used says so on the first line, and the problem on the line under it. */

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:40]
+// LAST_UPDATED: [2026-12-23 Wed 22:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -59,6 +59,12 @@ class ShaderMeta private constructor(
     /** The lists of numbers a plugin gives it, in the header's order ([Data]). */
     val data: List<Data> = emptyList(),
 ) {
+    /** The one of [params] that `screen.shader-fade` sets for every shader ([ShaderParam.isFade]); null without one. */
+    val fade: ShaderParam? = params.firstOrNull { it.isFade }
+
+    /** The [params] people change for this shader alone: all but [fade]. */
+    val ownParams: List<ShaderParam> = params.filterNot { it.isFade }
+
     /**
      * A list of [length] numbers that a plugin gives a shader on its page or in its picture (`// @data electrons 8`),
      * held by the uniform of its [name] (`uniform float electrons[8];`). A number not given is 0.

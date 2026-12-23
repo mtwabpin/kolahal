@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:43]
+// LAST_UPDATED: [2026-12-23 Wed 22:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -1128,7 +1128,8 @@ class ShadersScreenTest {
         }
         compose.onNode(hasTestTag("follow h3") and hasContentDescription("Follows Screen time from 06:00 to 09:00", substring = true))
             .assertExists()
-        // Its fade slider is no part of the series: its row has a button with words, as any other shader's.
+        // How much it gives way to the newest lines is a setting for all shaders, and has no row here.
+        compose.onNodeWithTag("follow fade", useUnmergedTree = true).assertDoesNotExist()
         val series = Shaders.params(app, "seismograph").filter { it.name.matches(Regex("h[1-8]")) }
         assertEquals(8, series.size)
         for (param in series) {

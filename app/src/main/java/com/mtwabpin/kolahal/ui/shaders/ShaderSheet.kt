@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:57]
+// LAST_UPDATED: [2026-12-23 Wed 22:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -360,9 +360,9 @@ private fun ShaderDetails(
             Spacer(Modifier.height(16.dp))
             ShaderPhotoRow(row.name, image, actions)
         }
-        if (row.meta.params.isNotEmpty()) {
+        if (row.meta.ownParams.isNotEmpty()) {
             Spacer(Modifier.height(16.dp))
-            ShaderParamRows(row.name, row.meta.params, actions, opened = opened)
+            ShaderParamRows(row.name, row.meta.ownParams, actions, opened = opened)
         }
         // What its parameters follow of the phone's use needs usage access. Without it, they keep their own values.
         val follows by ShaderParams.follows.collectAsStateWithLifecycle()

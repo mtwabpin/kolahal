@@ -1,18 +1,23 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-23 Wed 22:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
 import com.mtwabpin.kolahal.shaderFile
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalTime
 
 /** A shader's parameters ([ShaderParam]): what a header can say, and which values they take. */
 class ShaderParamTest {
     private fun read(line: String) = ShaderParam.read(line)
+
+    @After
+    fun tearDown() = ShaderParams.showFade(null)
 
     @Test
     fun aNumberInARange() {
@@ -185,10 +190,49 @@ class ShaderParamTest {
         for ((name, params) in fades) {
             val fade = params.single()
             assertEquals(name, listOf("Fade toward the newest lines", "0..1"), listOf(fade.title, fade.range))
+            assertTrue(name, fade.isFade)
         }
         // With a photo, `fade` is the photo's: this one is `lines` there.
         val withPhoto = setOf("rain", "rain-window", "snowfall", "flurries", "leaf-fall", "cherry-fall", "photo-frame")
         assertEquals(withPhoto, fades.filterValues { it.single().name == "lines" }.keys)
         assertEquals(setOf("fade", "lines"), fades.values.map { it.single().name }.toSet())
+        // No other parameter of theirs is taken for it, and it isn't among a shader's own.
+        for (name in ShaderBox.NAMES) {
+            val meta = ShaderMeta.parse(shaderFile(name).readText())
+            assertEquals(name, fades[name].orEmpty().map { it.name }, meta.params.filter { it.isFade }.map { it.name })
+            assertEquals(name, fades[name]?.single()?.name, meta.fade?.name)
+            assertEquals(name, meta.params.map { it.name } - setOfNotNull(meta.fade?.name), meta.ownParams.map { it.name })
+        }
+    }
+
+    /** The parameter that `screen.shader-fade` sets is told by its title and range, whatever its name. */
+    @Test
+    fun theFadeIsToldByItsTitleAndRange() {
+        assertTrue(read("fade 0.0..1.0 = 1.0 Fade toward the newest lines")!!.isFade)
+        assertTrue(read("give_way 0.0..1.0 = 0.0 fade toward the Newest Lines")!!.isFade)
+        assertTrue(read("fade 0.0..1.0 = 1.0 Fade toward the newest lines @follow battery")!!.isFade)
+        for (other in listOf(
+            "fade 0.0..1.0 = 0.4 Photo fade", "fade 0.0..1.0 = 1.0", "fade 0.0..2.0 = 1.0 Fade toward the newest lines",
+            "fade 0..1 = 1 Fade toward the newest lines", "fade no|yes = yes Fade toward the newest lines",
+        )) assertFalse(other, read(other)!!.isFade)
+    }
+
+    /** Every reader gets the setting's value for it: nothing that is set or followed for the shader counts, and no other parameter changes. */
+    @Test
+    fun theFadesValueIsTheSettings() {
+        val fade = read("fade 0.0..1.0 = 1.0 Fade toward the newest lines @follow battery")!!
+        val other = read("glow 0.0..1.0 = 0.5 Glow")!!
+        val phone = ShaderValues.Phone(0.8f, false, LocalTime.NOON)
+        // Not read, as in the live wallpaper's process: the shader's own.
+        assertEquals(1f, ShaderParams.of(mapOf("fade" to "0.2"), fade))
+        ShaderParams.showFade(0.3f)
+        assertEquals(0.3f, ShaderParams.of(emptyMap(), fade))
+        assertEquals(0.3f, ShaderParams.of(mapOf("fade" to "0.2"), fade))
+        assertEquals(0.3f, ShaderParams.now("any", fade, phone))
+        assertNull(ShaderParams.follow(emptyMap(), fade))
+        assertNull(ShaderParams.follow(mapOf("fade" to "day"), fade))
+        assertNull(ShaderParams.formula(mapOf("fade" to "battery / 2"), mapOf("fade" to "battery"), fade))
+        assertEquals(0.5f, ShaderParams.of(emptyMap(), other))
+        assertEquals(0.2f, ShaderParams.of(mapOf("glow" to "0.2"), other))
     }
 }

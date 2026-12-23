@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-23 Wed 22:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -43,6 +43,7 @@ import com.mtwabpin.kolahal.script.RunFiles
 import com.mtwabpin.kolahal.script.ScriptScheduler
 import com.mtwabpin.kolahal.script.ShareTargets
 import com.mtwabpin.kolahal.script.TriggerDispatcher
+import com.mtwabpin.kolahal.shader.ShaderParams
 import com.mtwabpin.kolahal.shader.ShaderStill
 import com.mtwabpin.kolahal.shader.ShaderUpdates
 import com.mtwabpin.kolahal.shader.ShaderValues
@@ -349,6 +350,11 @@ class LauncherApp : Application(), Configuration.Provider {
                     )
                 }
             }
+        }
+        // The shaders on screen are drawn again when `screen.shader-fade` changes, also while its slider is dragged.
+        scope.launch {
+            config.version.map { config[Keys.SHADER_FADE] }.distinctUntilChanged()
+                .collect { runCatching { ShaderParams.readFade(this@LauncherApp) } }
         }
         // The log is trimmed now, and whenever `log.keep-lines` changes.
         scope.launch {

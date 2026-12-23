@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-23 Wed 22:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -91,6 +91,24 @@ class WallpaperWriterTest {
             waitFor("touch isn't on") { it.touch }
         } finally {
             config.reset(Keys.SHADER_TOUCH)
+        }
+    }
+
+    /** No lines are over a wallpaper: `screen.shader-fade` leaves its state as it is, so it isn't drawn again. */
+    @Test
+    fun theFadeSettingLeavesItAlone() {
+        val config = Config.get(context)
+        scope.launch { WallpaperWriter.run(context) }
+        WallpaperChoice.set(context, "dunes")
+        try {
+            waitFor("not dunes") { it.name == "dunes" }
+            Thread.sleep(500)
+            val before = WallpaperState.read(context)
+            config.set(Keys.SHADER_FADE, "30")
+            Thread.sleep(1_000)
+            assertEquals(before, WallpaperState.read(context))
+        } finally {
+            config.reset(Keys.SHADER_FADE)
         }
     }
 

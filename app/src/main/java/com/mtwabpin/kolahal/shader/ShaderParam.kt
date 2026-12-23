@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 10:27]
+// LAST_UPDATED: [2026-12-23 Wed 22:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -31,6 +31,13 @@ class ShaderParam private constructor(
     /** The formula for that value, if it has one. */
     val formula: String?,
 ) {
+    /**
+     * How much the picture gives way to the newest lines ([FADE_TITLE], a number from 0.0 to 1.0): the user's one setting for all
+     * shaders, `screen.shader-fade`, gives its value ([ShaderParams.fade]). Told by its title: a parameter named `fade` can be a photo's.
+     */
+    val isFade: Boolean =
+        choices.isEmpty() && !whole && min == 0f && max == 1f && title.equals(FADE_TITLE, ignoreCase = true)
+
     /** The value that [text] says: a number, taken into the range, or one of the words. Null when it says none. */
     fun parse(text: String): Float? {
         if (choices.isNotEmpty()) {
@@ -64,6 +71,9 @@ class ShaderParam private constructor(
     companion object {
         /** The header's word for it. */
         const val DIRECTIVE = "param"
+
+        /** The title of the parameter that `screen.shader-fade` sets ([isFade]). */
+        const val FADE_TITLE = "Fade toward the newest lines"
 
         /** The most a shader can have: 24 since 1.3.0, 8 before (an older Kolahal refuses a shader with more). */
         const val MAX = 24

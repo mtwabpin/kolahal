@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:02]
+// LAST_UPDATED: [2026-12-23 Wed 22:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -107,7 +107,7 @@ internal fun SharedShaderPage(
         Fact("Moves", if (e.animated) "yes" else "no")
         if (ShaderPage.usesTilt(e, code?.getOrNull())) Fact(ShaderPage.USES_TILT, "yes")
         ShaderPage.worksWellOver(suits)?.let { Fact("Works well over", it) }
-        meta?.params?.takeIf { it.isNotEmpty() }?.let { params -> Fact("Adjustable", params.joinToString(", ") { it.title }) }
+        meta?.ownParams?.takeIf { it.isNotEmpty() }?.let { params -> Fact("Adjustable", params.joinToString(", ") { it.title }) }
         if (e.license.isNotBlank()) Fact("License", e.license)
         if (e.tags.isNotEmpty()) Fact("Tags", e.tags.joinToString(", "))
         addedSource(e)?.let { Fact("From", "$it, a source you added") }

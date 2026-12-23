@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-23 Wed 22:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -31,6 +31,7 @@ import com.mtwabpin.kolahal.terminal.ShaderActions
 import com.mtwabpin.kolahal.terminal.TerminalUi
 import com.mtwabpin.kolahal.widgets.ShaderUses
 import java.io.IOException
+import kotlin.math.roundToInt
 
 /**
  * The `shader` command: the shader over home and the full-screen screens (`screen.shader`).
@@ -38,7 +39,8 @@ import java.io.IOException
  *   stays when it doesn't.
  * - `shader off` always works: the prompt takes the keys even when nothing can be read. `shader on`
  *   turns the last one on again, also after it was turned off for being slow.
- * - `set` changes a shader's parameters and `reset` puts them back ([ShaderParam]).
+ * - `set` changes a shader's parameters and `reset` puts them back ([ShaderParam]). How much its picture gives way to the
+ *   newest lines isn't one of them: it is the setting `screen.shader-fade` ([saysFade]).
  * - `follow` makes a parameter follow a value, and `values` lists the values ([ShaderValues]).
  * - `play` plays a one-off shader ([ShaderPlay]), and `words` sets the words that play it ([ShaderWords]).
  * - `get` lists the shared shaders and installs or updates those named; `get --update` updates every one installed.
@@ -195,6 +197,7 @@ class ShaderCommands(
      */
     private fun set(args: List<String>) {
         val name = args.firstOrNull()?.lowercase() ?: return usage("shader")
+        if (args.size >= 2 && saysFade(name, args[1], args.getOrNull(2))) return
         val image = if (Shaders.exists(name)) Shaders.source(context, name)?.let(ShaderMeta::parse)?.image else null
         if (image != null && args.size >= 2 && args[1].equals(image.name, ignoreCase = true)) return photo(name, image, args.getOrNull(2))
         if (image != null && args.size == 1) {
@@ -240,9 +243,21 @@ class ShaderCommands(
         ) + LogContext.ITEM,
     )
 
+    /**
+     * Whether [param] is the parameter of shader [name] that `screen.shader-fade` sets for all of them ([ShaderMeta.fade]): then it
+     * says so, with what sets it to [value].
+     */
+    private fun saysFade(name: String, param: String, value: String? = null): Boolean {
+        val fade = Shaders.fade(context, name)?.takeIf { it.name.equals(param, ignoreCase = true) } ?: return false
+        val (text, command) = fadeLine(fade, value)
+        error(text, copy(command))
+        return true
+    }
+
     /** `shader reset <name> [<parameter>]`. */
     private fun reset(args: List<String>) {
         val name = args.firstOrNull()?.lowercase() ?: return usage("shader")
+        if (args.size >= 2 && saysFade(name, args[1])) return
         val params = paramsOf(name) ?: return
         val param = args.getOrNull(1)?.let {
             params.find(it) ?: return error("$name has no parameter '$it'\nIt has ${params.joinToString { p -> p.name }}")
@@ -254,6 +269,7 @@ class ShaderCommands(
     /** `shader follow <name> <parameter> <value or formula>|off`; without a value it says what it follows, without a parameter it lists them. */
     private fun follow(args: List<String>) {
         val name = args.firstOrNull()?.lowercase() ?: return usage("shader")
+        if (args.size >= 2 && saysFade(name, args[1])) return
         val params = paramsOf(name) ?: return
         if (args.size == 1) return params.forEach { line(name, it) }
         val param = params.find(args[1]) ?: return error("$name has no parameter '${args[1]}'\nIt has ${params.joinToString { it.name }}")
@@ -560,6 +576,17 @@ class ShaderCommands(
         const val THEME_COLORS = "Theme colors"
         const val THEME_COLORS_AGAIN = "Back to the theme colors"
 
+        /**
+         * What `shader set <name> fade <value>` says, and the command it names: [fade] is one setting for all shaders, in percent.
+         * Without a [value] that it can have, the command that shows the setting.
+         */
+        internal fun fadeLine(fade: ShaderParam, value: String?): Pair<String, String> {
+            val key = Keys.SHADER_FADE.key
+            val percent = value?.let(fade::parse)?.let { (it * 100).roundToInt() }
+            val command = if (percent != null) "config set $key $percent" else "config get $key"
+            return "${fade.name} is one setting for all shaders\n'$command' ${if (percent != null) "sets" else "shows"} it" to command
+        }
+
         /** What a shader's photo is, for `shader set <name>`: optional, drawn in the theme colors without one, or required. */
         internal fun photoKind(image: ShaderMeta.Image): String =
             if (image.required) "a photo, required" else "a photo, optional: ${THEME_COLORS.lowercase()} without one"
@@ -634,8 +661,9 @@ class ShaderCommands(
             check.sets.takeIf { it.isNotEmpty() }?.let { "Kolahal sets: ${it.joinToString()}" },
             check.unset.takeIf { it.isNotEmpty() }?.let { "Not set by Kolahal, so 0: ${it.joinToString()}" },
             check.image?.let(::photoRead),
-            check.params.takeIf { it.isNotEmpty() }
+            check.params.filterNot { it.isFade }.takeIf { it.isNotEmpty() }
                 ?.let { all -> "Parameters: ${all.joinToString { "${it.name} ${it.range}" }}" },
+            check.params.firstOrNull { it.isFade }?.let { "Set by ${Keys.SHADER_FADE.key}: ${it.name}" },
             if (check.animated) "Animated: ${redrawn(check.pace)}" else null,
         )
 

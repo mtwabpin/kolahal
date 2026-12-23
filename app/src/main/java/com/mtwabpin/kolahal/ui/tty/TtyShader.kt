@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:41]
+// LAST_UPDATED: [2026-12-23 Wed 22:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
@@ -892,7 +892,8 @@ private class LiveParams(start: List<Float>) {
 /**
  * [shader]'s parameters: what people set ([ShaderParams]), at once, as a slider is dragged; and for one that
  * follows a value ([ShaderValues]), that value, to which it glides in [GLIDE_MS] when it changes. One of
- * several words changes at once, and so does each without [glides].
+ * several words changes at once, and so does each without [glides]. How much it gives way to the newest lines is
+ * the setting for all shaders ([ShaderParams.fade]), which changes at once too.
  */
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 @Composable
@@ -908,7 +909,7 @@ private fun rememberLiveParams(shader: LoadedShader, glides: Boolean = true): Li
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     // Kept still, it takes a new value also while home is stopped, for the first frame on return, as its moment ([KeptStill]).
     if (!glides) LaunchedEffect(shader, live) {
-        combine(ShaderValues.given, status) { _, now -> valuesPhone(now) }.collect { phone ->
+        combine(ShaderValues.given, status, ShaderParams.fade) { _, now, _ -> valuesPhone(now) }.collect { phone ->
             params.forEachIndexed { i, param -> live[i] = ShaderParams.now(shader.name, param, phone) }
         }
     }
@@ -923,7 +924,7 @@ private fun rememberLiveParams(shader: LoadedShader, glides: Boolean = true): Li
                     delay(ShaderDate.untilNextMinute(System.currentTimeMillis()))
                 }
             }
-            val settings = combine(ShaderParams.values, ShaderParams.follows, ShaderParams.formulas) { a, b, c -> Triple(a, b, c) }
+            val settings = combine(ShaderParams.values, ShaderParams.follows, ShaderParams.formulas, ShaderParams.fade) { _, _, _, _ -> }
             combine(settings, ShaderValues.given, status, minutes) { _, _, now, _ -> valuesPhone(now) }
                 .collect { phone ->
                     params.forEachIndexed { i, param ->

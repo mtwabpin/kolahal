@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:43]
+// LAST_UPDATED: [2026-12-23 Wed 22:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -672,6 +672,7 @@ object Keys {
         true,
         "Shaders react to touch, such as a ripple where you tap.\nOff: a touch changes nothing in a shader"
     )
+    /** The value of the parameter of this title in every shader that has it (shader/ShaderParams.kt). Not in the live wallpaper or a picture: no lines are over them. */
     val SHADER_FADE = ConfigKey.Num(
         "screen.shader-fade",
         100,

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-23 Wed 22:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
@@ -732,6 +732,45 @@ class TtyShaderTest {
             config.set(Keys.SHADER_STILL, "off")
             compose.waitFor("it doesn't move again") { "zz-still" in ActiveShaders.moving.value }
         } finally {
+            config.reset(Keys.SHADER_STILL)
+        }
+    }
+
+    /**
+     * `screen.shader-fade` is the value of the parameter of its title in each shader: a change shows at once, also while its
+     * slider is dragged ([Config.preview]), in a still shader and in one that is kept still. `shader set` names the setting.
+     */
+    @Test
+    fun theFadeSettingDrawsAStillShaderAgain() {
+        needsAndroid13()
+        val body = "// @param lines 0.0..1.0 = 1.0 Fade toward the newest lines\nuniform shader content;\nuniform float time;\nuniform float lines;\n" +
+            "half4 main(float2 xy) { return half4(lines, 0.0, 1.0 - lines, 1.0) + content.eval(xy) * 0.0 * time; }"
+        Shaders.save(app, "zz-scene", body)
+        Shaders.save(app, "zz-still", "// @animated\n$body")
+        config.set(Keys.SHADER_STILL, "on")
+        try {
+            config.set(Keys.SHADER_FADE, "0")
+            ttyHome(sources)
+            for (name in listOf("zz-scene", "zz-still")) {
+                config.set(Keys.SCREEN_SHADER, name)
+                compose.waitFor("$name isn't drawn with the setting") { name in drawn() && isBlue(homeColor()) }
+                config.set(Keys.SHADER_FADE, "100")
+                compose.waitFor("$name isn't drawn again") { isRed(homeColor()) }
+                config.preview(Keys.SHADER_FADE, "0")
+                compose.waitFor("$name doesn't show the slider's value") { isBlue(homeColor()) }
+                config.preview(Keys.SHADER_FADE, null)
+                compose.waitFor("$name keeps the slider's value") { isRed(homeColor()) }
+                config.set(Keys.SHADER_FADE, "0")
+                compose.waitFor("$name isn't drawn again") { isBlue(homeColor()) }
+                assertTrue("$name moves", name !in ActiveShaders.moving.value)
+            }
+            commands.run("shader set zz-still lines 1")
+            compose.waitFor("nothing names the setting") { errors("'config set screen.shader-fade 100' sets it").isNotEmpty() }
+            compose.waitForIdle()
+            assertTrue("a value of its own counts", isBlue(homeColor()))
+        } finally {
+            config.preview(Keys.SHADER_FADE, null)
+            config.reset(Keys.SHADER_FADE)
             config.reset(Keys.SHADER_STILL)
         }
     }

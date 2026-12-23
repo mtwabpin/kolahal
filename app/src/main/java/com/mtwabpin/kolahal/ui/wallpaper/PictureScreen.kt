@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:43]
+// LAST_UPDATED: [2026-12-23 Wed 22:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -397,8 +397,8 @@ private fun PictureComposer(name: String, config: Config, onBack: () -> Unit, on
     ) {
         shown?.let { p -> problemItem(p, onEdit.takeIf { p is PictureProblem.Compile }) }
         val m = meta ?: return@GuiListPage
-        if (m.params.isNotEmpty()) {
-            item(key = "params") { ShaderParamRows(name, m.params, params) }
+        if (m.ownParams.isNotEmpty()) {
+            item(key = "params") { ShaderParamRows(name, m.ownParams, params) }
         }
         if (PictureMath.hasFrame(m)) {
             item(key = "h:frame") { GroupHeader("Frame") }

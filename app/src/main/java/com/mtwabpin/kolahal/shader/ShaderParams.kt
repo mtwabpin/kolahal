@@ -1,9 +1,11 @@
-// LAST_UPDATED: [2026-12-22 Tue 14:39]
+// LAST_UPDATED: [2026-12-23 Wed 22:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
 import android.content.Context
 import androidx.core.content.edit
+import com.mtwabpin.kolahal.data.Config
+import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.Stores
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -16,6 +18,9 @@ import kotlinx.coroutines.flow.update
  * new version doesn't have or allow isn't used.
  *
  * Shaders on screen follow [values], so a slider shows what it does while it is dragged ([tryOut]).
+ *
+ * One parameter isn't a shader's own: how much its picture gives way to the newest lines ([ShaderParam.isFade]) is the
+ * setting `screen.shader-fade` in every shader ([fade]), whatever is kept for it here.
  */
 object ShaderParams {
     private val _values = MutableStateFlow<Map<String, Map<String, String>>>(emptyMap())
@@ -32,6 +37,15 @@ object ShaderParams {
 
     /** The formulas for what is followed: a shader's name, then a parameter's, then the formula, or "" for none. */
     val formulas: StateFlow<Map<String, Map<String, String>>> = _formulas.asStateFlow()
+
+    private val _fade = MutableStateFlow<Float?>(null)
+
+    /**
+     * `screen.shader-fade` from 0 to 1, as it is set or shown while its slider is dragged: the value of each shader's [ShaderParam.isFade]
+     * parameter. Null until it is read ([readFade]), and always in the live wallpaper's process: no lines are over a wallpaper, so
+     * a shader has its own default there, and the setting never draws the wallpaper again.
+     */
+    val fade: StateFlow<Float?> = _fade.asStateFlow()
 
     private const val FOLLOW = ":follow"
     private const val FORMULA = ":formula"
@@ -59,6 +73,15 @@ object ShaderParams {
         _formulas.value = worked
     }
 
+    /** Reads `screen.shader-fade`: at start, and whenever a setting changes. One at a time, so the last to finish read last. Main process. */
+    @Synchronized
+    fun readFade(context: Context) = showFade(Config.get(context)[Keys.SHADER_FADE] / 100f)
+
+    /** [fade] is [value]. */
+    internal fun showFade(value: Float?) {
+        _fade.value = value
+    }
+
     /** What home handed over for [shader], in the live wallpaper's process: nothing is kept there. */
     fun restore(shader: String, set: Map<String, String>, follows: Map<String, String>, formulas: Map<String, String>) {
         _values.value = mapOf(shader to set)
@@ -66,15 +89,16 @@ object ShaderParams {
         _formulas.value = mapOf(shader to formulas)
     }
 
-    /** The value of [param] of shader [shader]: what was set, or its default. */
+    /** The value of [param] of shader [shader]: what was set, or its default; the setting's for [fade]. */
     fun of(shader: String, param: ShaderParam): Float = of(_values.value[shader].orEmpty(), param)
 
     /** The value of [param] where a shader's [set] values are these. */
-    fun of(set: Map<String, String>, param: ShaderParam): Float = set[param.name]?.let(param::parse) ?: param.default
+    fun of(set: Map<String, String>, param: ShaderParam): Float =
+        if (param.isFade) _fade.value ?: param.default else set[param.name]?.let(param::parse) ?: param.default
 
-    /** The id of the value that [param] follows where a shader's [followed] ones are these: what was picked, or what the shader suggests. */
+    /** The id of the value that [param] follows where a shader's [followed] ones are these: what was picked, or what the shader suggests. [fade]'s follows none. */
     fun follow(followed: Map<String, String>, param: ShaderParam): String? =
-        followed[param.name].let { if (it == null) param.follow else it.ifEmpty { null } }
+        if (param.isFade) null else followed[param.name].let { if (it == null) param.follow else it.ifEmpty { null } }
 
     /** The id of the value that [param] of [shader] follows, if it follows one. */
     fun follow(shader: String, param: ShaderParam): String? = follow(_follows.value[shader].orEmpty(), param)
@@ -84,9 +108,11 @@ object ShaderParams {
         formula(_formulas.value[shader].orEmpty(), _follows.value[shader].orEmpty(), param)
 
     /** The same where a shader's [worked] formulas and [followed] values are these. */
-    fun formula(worked: Map<String, String>, followed: Map<String, String>, param: ShaderParam): String? =
-        worked[param.name]?.let { return it.ifEmpty { null } }
+    fun formula(worked: Map<String, String>, followed: Map<String, String>, param: ShaderParam): String? {
+        if (param.isFade) return null
+        return worked[param.name]?.let { return it.ifEmpty { null } }
             ?: param.formula.takeIf { follow(followed, param) == param.follow }
+    }
 
     /** What [param] of [shader] is now: the value it follows, when there is one that it can have, else what was set. */
     fun now(shader: String, param: ShaderParam, phone: ShaderValues.Phone): Float = followed(shader, param, phone) ?: of(shader, param)

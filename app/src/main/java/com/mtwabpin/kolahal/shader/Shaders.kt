@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:43]
+// LAST_UPDATED: [2026-12-23 Wed 22:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -131,6 +131,7 @@ object Shaders {
                 // A read that fails leaves that part empty, as before anything was set; home goes on.
                 runCatching { ShaderWords.load(app) }
                 runCatching { ShaderParams.load(app) }
+                runCatching { ShaderParams.readFade(app) }
                 if (!supported) runCatching { WallpaperChoice.load(app) }
                 runCatching { ShaderValues.load(app) }
                 runCatching { ShaderStill.load(app) }
@@ -294,9 +295,12 @@ object Shaders {
         return null
     }
 
-    /** The parameters of shader [name]; none when it can't be read. Reads a file: not on the main thread. */
+    /** The parameters of shader [name] that are its own ([ShaderMeta.ownParams]); none when it can't be read. Reads a file: not on the main thread. */
     fun params(context: Context, name: String): List<ShaderParam> =
-        source(context, name)?.let { ShaderMeta.parse(it).params }.orEmpty()
+        source(context, name)?.let { ShaderMeta.parse(it).ownParams }.orEmpty()
+
+    /** The parameter of shader [name] that `screen.shader-fade` sets ([ShaderMeta.fade]), if it has one. Reads a file: not on the main thread. */
+    fun fade(context: Context, name: String): ShaderParam? = source(context, name)?.let { ShaderMeta.parse(it).fade }
 
     /** Whether [name] is a one-off shader ([ShaderPlay]). Reads a file: not on the main thread. */
     fun once(context: Context, name: String): Boolean =
