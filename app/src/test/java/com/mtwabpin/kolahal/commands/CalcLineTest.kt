@@ -22,6 +22,40 @@ class CalcLineTest {
     }
 
     @Test
+    fun timesOfDay() {
+        assertEquals(CalcLine.Answer("8h 30m", "18:00 - 9:30"), CalcLine.read("18:00 - 9:30"))
+        assertEquals("a conversion comes first", "1 h 45 min = 105 min", line("1 h 45 min in min"))
+    }
+
+    @Test
+    fun percentsInWords() {
+        assertEquals("64", value("20% off 80"))
+        assertEquals("92", value("15% on 80"))
+        assertEquals("72", value("10 percent off 50+30"))
+        assertEquals("25", value("20 is what % of 80"))
+        assertEquals("25", value("20 as a percentage of 80"))
+        assertEquals("12", value("15 percent of 80"))
+        assertEquals("12", value("15% of 80"))
+        assertNull(value("20% off milk"))
+    }
+
+    @Test
+    fun otherBases() {
+        assertEquals(CalcLine.Answer("0xFF", "255", line = "255 = 0xFF"), CalcLine.read("255 in hex"))
+        assertEquals("0b1010", value("10 to binary"))
+        assertEquals("0o17", value("5*3 in octal"))
+        assertEquals("255", value("0xff"))
+        assertEquals("5", value("0b101"))
+        assertEquals("0b11111111", value("0xFF in binary"))
+        assertEquals("16", value("0x10 in decimal"))
+        assertEquals("-0xA", value("-10 in hex"))
+        assertNull("no whole number", value("2.5 in hex"))
+        assertNull("Lua's", value("0xff + 1"))
+        assertNull(value("0xfg"))
+        assertNull(value("0x"))
+    }
+
+    @Test
     fun anAmountInTwoUnits() {
         assertEquals("5 ft 10 in = 177.8 cm", line("5 ft 10 in in cm"))
         assertEquals("5 ft 10 in = 177.8 cm", line("5'10\" to cm"))

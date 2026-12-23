@@ -45,6 +45,12 @@ Type a calculation after `=`. Kolahal calculates it on the phone right away, and
 = 80 + 15%        # 92: a percent adds a share of what comes before it
 = sqrt(2)         # 1.41421356237
 = 10 mod 3        # 1 (10 % 3 too)
+= 20% off 80      # 64
+= 20 as % of 80   # 25
+= 18:00 - 9:30    # 8h 30m (or 9:30 to 18:00)
+= 9:30 + 1h45m    # 11:15
+= now + 90 min    # the time in an hour and a half
+= 255 in hex      # 0xFF (also binary, octal, and 0xff in decimal)
 ```
 
 The calculator supports:
@@ -54,6 +60,11 @@ The calculator supports:
 - functions: `sqrt`, `cbrt`, `abs`, `round`, `floor`, `ceil`, `ln`, `log` (base 10), `log2`, `exp`, `min` and `max`
 - `sin`, `cos`, `tan` and their inverses (`a…`). These use radians. `sin 30°` uses degrees.
 - multiplication without a sign: `2pi` and `3(4+5)`
+
+**Times:**
+
+- A time is written `9:30`, `21:30`, `9:30 am`, `6pm` or `now`, a span `1h45m`, `90 min` or `2 hours`.
+- From a later time to an earlier one goes over midnight: `22:15 to 6:40` is 8h 25m.
 
 **The `%` sign:**
 

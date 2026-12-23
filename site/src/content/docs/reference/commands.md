@@ -162,7 +162,7 @@ See [Productivity](/guides/productivity/), and [Text editor](/guides/text-editor
 | `lua <code>` | run Lua 5.4 code |
 | `js <code>` | run JavaScript code (QuickJS) |
 | `api [lua\|js]` | open the [plugin reference](/scripting/editor/#reference) the editor shows, for Lua or, with `js`, JavaScript; a tap copies an entry |
-| `= <expr>` | [calculator](/guides/web-and-calculator/#calculator): `= 5 km in mi`, `= 72 f to c`, `= 5 ft 10 in in cm`, `= 100 usd in eur` |
+| `= <expr>` | [calculator](/guides/web-and-calculator/#calculator): `= 5 km in mi`, `= 72 f to c`, `= 5 ft 10 in in cm`, `= 100 usd in eur`, `= 20% off 80`, `= 9:30 + 1h45m`, `= 255 in hex` |
 | `status [clear <name\|all>]` | show plugins' status lines, with the pinned ones marked; `clear` removes them |
 | `skill.md [shaders\|widgets]` | copy a [guide for an AI assistant](/scripting/overview/#writing-one-with-an-assistant) on writing plugins and shaders; with `shaders` or `widgets`, a shorter guide for just that. It isn't suggested or listed: type it in full |
 
