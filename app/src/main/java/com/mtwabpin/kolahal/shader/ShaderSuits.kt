@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-25 Wed 13:21]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -31,7 +31,7 @@ object ShaderSuits {
     /** The header's word for it. */
     const val DIRECTIVE = "suits"
 
-    /** The surfaces of home, which every shader that comes with Kolahal is rated for. [ShaderSurface.APPS] is for a one-off alone. */
+    /** The surfaces of home, which every shader in kolahal-scripts is rated for. [ShaderSurface.APPS] is for a one-off alone. */
     val HOME = listOf(ShaderSurface.DARK, ShaderSurface.LIGHT, ShaderSurface.WALLPAPER)
 
     /** How much of the wallpaper (`log.wallpaper`, percent) may show before a shader that is poor over one is worth a warning. */

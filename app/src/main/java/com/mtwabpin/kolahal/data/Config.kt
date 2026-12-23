@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:44]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -54,6 +54,18 @@ class Config private constructor(private val prefs: SharedPreferences) {
         prefs.getString(key, null)
     } catch (_: ClassCastException) {
         null
+    }
+
+    /** The text saved for [key], also when it isn't one of its values now ([keep]); null when it isn't set. */
+    fun stored(key: ConfigKey<*>): String? = saved(key.key)
+
+    /**
+     * Saves [raw] for [key] though it isn't one of its values now, such as a shader that isn't installed yet. [get] gives
+     * the default until it is one.
+     */
+    fun keep(key: ConfigKey<*>, raw: String) {
+        prefs.edit { putString(key.key, raw) }
+        _version.update { it + 1 }
     }
 
     /** Shows [raw] for [key] everywhere without saving it. Null goes back to the saved value. */

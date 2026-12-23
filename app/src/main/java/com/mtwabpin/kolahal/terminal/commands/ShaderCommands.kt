@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 21:29]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -27,9 +27,10 @@ import com.mtwabpin.kolahal.shader.ShaderWords
 import com.mtwabpin.kolahal.shader.Shaders
 import com.mtwabpin.kolahal.shader.SharedShader
 import com.mtwabpin.kolahal.shader.UsageValues
-import com.mtwabpin.kolahal.shader.WallpaperChoice
 import com.mtwabpin.kolahal.terminal.ShaderActions
 import com.mtwabpin.kolahal.terminal.TerminalUi
+import com.mtwabpin.kolahal.widgets.ShaderUses
+import java.io.IOException
 
 /**
  * The `shader` command: the shader over home and the full-screen screens (`screen.shader`).
@@ -40,10 +41,10 @@ import com.mtwabpin.kolahal.terminal.TerminalUi
  * - `set` changes a shader's parameters and `reset` puts them back ([ShaderParam]).
  * - `follow` makes a parameter follow a value, and `values` lists the values ([ShaderValues]).
  * - `play` plays a one-off shader ([ShaderPlay]), and `words` sets the words that play it ([ShaderWords]).
- * - `get` lists the shared shaders and installs or updates one; `get --update` updates every one installed.
- * - `edit` opens a shader in the editor ([TerminalUi.openShaderEditor]). One that comes with Kolahal
- *   becomes the user's own when it is saved ([ShaderCatalog.Edit.COPY]).
- * - `check`, `reload`, `save` and `rm` work with the user's own files. `save` of a template's
+ * - `get` lists the shared shaders and installs or updates those named; `get --update` updates every one installed.
+ *   No shader comes with Kolahal: one that isn't installed is offered to get where it is named ([noShader]).
+ * - `edit` opens a shader in the editor ([TerminalUi.openShaderEditor]).
+ * - `check`, `reload` and `save` work with the shaders' files, and `rm` uninstalls them. `save` of a template's
  *   name ([ShaderCatalog.TEMPLATES]) makes a shader of the user's from it.
  *
  * The live wallpaper's shader is set by `wallpaper shader <name>` ([SystemCommands.wallpaper]).
@@ -81,7 +82,7 @@ class ShaderCommands(
             "reload" -> reload()
             "edit" -> edit(name ?: return usage("shader"))
             "save" -> save(name ?: return usage("shader"))
-            "rm", "delete" -> remove(name ?: return usage("shader"))
+            "rm", "delete" -> remove(args.drop(1).map { it.lowercase() }.distinct().ifEmpty { return usage("shader") })
             else -> use(sub)
         }
     }
@@ -90,37 +91,41 @@ class ShaderCommands(
         if (!Shaders.supported) needs()
         val current = conf[Keys.SCREEN_SHADER]
         val tripped = ShaderSafety.get(context).tripped()
-        Shaders.entries().forEach { e ->
-            val source = Shaders.source(context, e.name)
+        val names = Shaders.names
+        names.forEach { name ->
+            val source = Shaders.source(context, name)
             val meta = source?.let(ShaderMeta::parse)
-            val description = meta?.description
+            val yours = store.installedFrom(name) == null
             val tags = buildList {
-                if (e.name == current) add(StyledText.tag(StyledText.ColorRole.ACCENT, "on"))
-                if (source != null && tripped == ShaderSafety.id(e.name, source)) {
+                if (name == current) add(StyledText.tag(StyledText.ColorRole.ACCENT, "on"))
+                if (source != null && tripped == ShaderSafety.id(name, source)) {
                     add(StyledText.tag(StyledText.ColorRole.WARN, "turned off"))
                 }
                 if (meta?.once != null) add(StyledText.tag(StyledText.ColorRole.INFO, "one-off"))
-                if (e.yours) add(StyledText.tag(StyledText.ColorRole.MUTED, "yours"))
+                if (yours) add(StyledText.tag(StyledText.ColorRole.MUTED, "yours"))
                 if (!Shaders.supported) add(StyledText.tag(StyledText.ColorRole.MUTED, "needs Android 13"))
             }
             out(
-                (listOf(e.name) + tags).joinToString(" "),
+                (listOf(name) + tags).joinToString(" "),
                 LogContext.of(
-                    LogContext.RUN to if (meta?.once != null) "shader play ${e.name}" else "shader use ${e.name}",
-                    LogContext.DESC to (description ?: if (e.yours) "Your shader" else ""),
+                    LogContext.RUN to if (meta?.once != null) "shader play $name" else "shader use $name",
+                    LogContext.DESC to (meta?.description ?: if (yours) "Your shader" else ""),
                 ) + LogContext.ITEM,
             )
         }
+        ShaderUses.missing(context).takeIf { it.isNotEmpty() }
+            ?.let { info(Shaders.missingLine(it), LogContext.of(LogContext.RUN to Shaders.getCommand(it))) }
+        if (names.isEmpty()) return info("No shaders installed\nTap to see those you can get", LogContext.of(LogContext.RUN to "shader get"))
         ShaderClock.note(ShaderPhone.of(context))?.let { info(it) }
         info(
-            "Tap a shader to use it\n'shader off' turns it off\n'shader get' lists shared ones\n" +
+            "Tap a shader to use it\n'shader off' turns it off\n'shader get' lists more\n" +
                 "Your own: put .agsl files in the plugin folder's ${Shaders.DIR} folder, then run 'shader reload'"
         )
     }
 
     private fun use(name: String) {
         if (name == ShaderCatalog.OFF) return off()
-        if (!Shaders.exists(name)) return noShader(name)
+        if (!Shaders.exists(name)) return noShader(name, " and use it", getAndUse(name))
         if (!Shaders.supported) return needs()
         if (Shaders.once(context, name)) {
             return error("$name is a one-off shader\n'shader play $name' plays it", copy("shader play $name"))
@@ -311,7 +316,7 @@ class ShaderCommands(
 
     /** `shader edit <name>`: the shader in the editor. */
     private fun edit(name: String) {
-        if (ShaderCatalog.edit(name, Shaders.userNames) == null) return noShader(name)
+        if (!Shaders.exists(name)) return noShader(name)
         ui.openShaderEditor(name)
     }
 
@@ -325,29 +330,52 @@ class ShaderCommands(
     // ---- shared shaders --------------------------------------------------------------------
 
     /**
-     * `shader get [<name>|<source>/<name>] [--refresh] [--replace] [--update]`, as `script get`:
+     * `shader get [<name>|<source>/<name>]… [--refresh] [--replace] [--update] [--use]`, as `script get`:
      * - without a name, lists the shaders of every source, with the source of those not from
      *   kolahal-scripts. A source that can't be read says why; the others still list.
-     * - with a name, installs or updates that shader. It isn't turned on: a tap on the line does that.
+     * - with names, installs or updates those shaders. They aren't turned on: a tap on the line does that. With `--use` the
+     *   one named is, or it plays when it is a one-off: what a tap runs where a shader that isn't installed was named.
      *   The lists are read again first, so "up to date" is said of the version it would get; a list
      *   that can't be read gives its kept copy, and then nothing is called up to date.
      * - with `--update` and no name, updates every shader installed from a list ([update]).
      */
     private fun getShared(args: List<String>) {
         // `name`, `name.agsl` or `source/name`: the shader's name in lowercase, without its extension.
-        val ref = args.firstOrNull { !it.startsWith("--") }?.let { word ->
+        val refs = args.filter { !it.startsWith("--") }.map { word ->
             val name = word.substringAfterLast('/').lowercase().substringBefore('.')
             if ('/' in word) "${word.substringBeforeLast('/')}/$name" else name
-        } ?: return if ("--update" in args) update() else listShared("--refresh" in args)
+        }.distinct()
+        if (refs.isEmpty()) return if ("--update" in args) update() else listShared("--refresh" in args)
         val sources = catalog.sources()
-        if ('/' in ref && ScriptSources.find(sources, ref.substringBeforeLast('/')) == null) {
-            return error("No source '${ref.substringBeforeLast('/')}'\n'plugin sources' lists them", copy("plugin sources"))
+        refs.firstOrNull { '/' in it && ScriptSources.find(sources, it.substringBeforeLast('/')) == null }?.let {
+            return error("No source '${it.substringBeforeLast('/')}'\n'plugin sources' lists them", copy("plugin sources"))
         }
         // As `plugin get`: a copy kept from up to an hour ago may call an older shader up to date, or name
         // a file its source has replaced since.
         val listings = catalog.listings(refresh = true)
-        val entry = ScriptSources.pick(listings.flatMap { it.shaders }, ref, sources)
-            ?: return error("No shared shader '$ref'\n'shader get' lists them", copy("shader get"))
+        for (ref in refs) {
+            // One of several that fails doesn't keep the others from being installed.
+            if (refs.size == 1) getOne(ref, args, listings, sources)
+            else try {
+                getOne(ref, args, listings, sources)
+            } catch (e: IOException) {
+                error("$ref isn't installed\n${e.reason()}")
+            } catch (e: IllegalStateException) {
+                error("$ref isn't installed\n${e.reason()}")
+            }
+        }
+        val name = refs.first().substringAfterLast('/')
+        if ("--use" in args && Shaders.exists(name)) if (Shaders.once(context, name)) play(name, null) else use(name)
+    }
+
+    /** `shader get` with one name, [ref]: installs or updates it from [listings]. Throws when its file can't be fetched or used. */
+    private fun getOne(ref: String, args: List<String>, listings: List<ScriptCatalog.Listing>, sources: List<ScriptSources.Source>) {
+        val entry = ScriptSources.pick(listings.flatMap { it.shaders }, ref, sources) ?: run {
+            // Offline, before any list came: that is why it isn't known.
+            val unread = listings.firstOrNull { it.error != null }
+            return if (unread != null) error("Can't get $ref\n${sentence(unread.error.orEmpty())}")
+            else error("No shared shader '$ref'\n'shader get' lists them", copy("shader get"))
+        }
         // Why the source's list was read only from the copy kept. Null when it was read now.
         val unread = listings.firstOrNull { it.source.name == entry.source }?.error
         when (store.state(entry)) {
@@ -361,14 +389,14 @@ class ShaderCommands(
                 if ("--replace" in args) install(entry, replace = true)
                 else edited(entry.name, ref)
 
-            ScriptCatalog.State.NOT_INSTALLED, ScriptCatalog.State.UPDATE_AVAILABLE -> install(entry)
+            ScriptCatalog.State.NOT_INSTALLED, ScriptCatalog.State.UPDATE_AVAILABLE -> install(entry, use = "--use" in args)
         }
     }
 
     private fun listShared(refresh: Boolean) {
         val listings = catalog.listings(refresh)
         val entries = listings.flatMap { it.shaders }
-        info("Shared shaders from ${listings.joinToString(", ") { it.source.name }}\n'shader get <name>' installs one")
+        info("Shared shaders from ${listings.joinToString(", ") { it.source.name }}\n'shader get <name> …' installs them")
         listings.forEach { l -> l.error?.let { error("Can't read ${l.source.name}\n$it") } }
         if (entries.isEmpty() && listings.none { it.error != null }) info("None yet")
         entries.forEach { e ->
@@ -408,7 +436,7 @@ class ShaderCommands(
      * newer version. One the user edited stays: `shader get <name> --replace` replaces it.
      */
     private fun update() {
-        val installed = Shaders.userNames.filter { store.installedFrom(it) != null }
+        val installed = Shaders.names.filter { store.installedFrom(it) != null }
         if (installed.isEmpty()) return info("No shader was installed with 'shader get'")
         val listings = catalog.listings(refresh = true)
         listings.forEach { l -> l.error?.let { error("Can't read ${l.source.name}\n$it") } }
@@ -417,7 +445,7 @@ class ShaderCommands(
         var newer = 0
         for (n in installed) {
             val e = store.entry(n, latest) ?: continue
-            val copy = Shaders.own(context, n)?.let { store.copy(n, it, latest) } ?: continue
+            val copy = Shaders.source(context, n)?.let { store.copy(n, it, latest) } ?: continue
             if (!copy.newer) continue
             newer++
             if (copy.edited) {
@@ -431,11 +459,12 @@ class ShaderCommands(
         if (newer == 0 && listings.none { it.error != null }) info("The installed shaders are up to date")
     }
 
-    /** Downloads and installs [e]. It stays off, unless the one that is on is updated. */
-    private fun install(e: SharedShader, replace: Boolean = false) {
-        val update = e.name in Shaders.userNames
+    /** Downloads and installs [e]. It stays off, unless the one that is on is updated. With [use] it is turned on next, which has a line of its own. */
+    private fun install(e: SharedShader, replace: Boolean = false, use: Boolean = false) {
+        val update = Shaders.exists(e.name)
         store.install(e, store.download(e), replace)
         if (update) info("Updated ${e.name}" + e.version.ifBlank { null }?.let { " to $it" }.orEmpty())
+        else if (use) info("Installed ${e.name} from ${e.source}")
         else info(
             "Installed ${e.name} from ${e.source}\nTap to use it, or run 'shader ${e.name}'",
             LogContext.of(LogContext.RUN to "shader use ${e.name}", LogContext.COPY to "shader ${e.name}"),
@@ -470,16 +499,36 @@ class ShaderCommands(
         )
     }
 
-    private fun remove(name: String) {
-        if (name !in Shaders.userNames) {
-            return error(
-                if (name in ShaderCatalog.BUNDLED) "$name comes with Kolahal\nThere is nothing of yours to remove"
-                else "No shader '$name' of yours\n'shader' lists them",
-                if (name in ShaderCatalog.BUNDLED) LogContext.EMPTY else copy("shader"),
+    /**
+     * `shader rm <name>…`: one installed from a list and never edited is uninstalled, and keeps its settings and photos for
+     * when it is installed again. One of the user's own, or edited, is removed with its photos.
+     */
+    private fun remove(names: List<String>) {
+        names.firstOrNull { !Shaders.exists(it) }?.let {
+            return error("No shader '$it' is installed\n'shader' lists them", copy("shader"))
+        }
+        val gone = names.partition { name ->
+            val code = Shaders.source(context, name)
+            code != null && store.origin(name)?.isCode(code) == true
+        }
+        val on = conf[Keys.SCREEN_SHADER].takeIf { it in names }
+        // Where those that go are in use.
+        val uses = ShaderUses.now(context)
+        val failed = names.filterNot { Shaders.remove(context, it, keepPhotos = it in gone.first) }
+        val uninstalled = gone.first - failed.toSet()
+        val removed = gone.second - failed.toSet()
+        if (uninstalled.isNotEmpty()) {
+            val again = Shaders.getCommand(uninstalled)
+            info(
+                uninstalled(uninstalled, on?.takeIf { it in uninstalled }, uses) +
+                    "\n'$again' installs ${if (uninstalled.size == 1) "it" else "them"} again",
+                copy(again),
             )
         }
-        if (!Shaders.remove(context, name)) return error("Shader $name can't be removed")
-        info("Removed your $name" + if (name in ShaderCatalog.BUNDLED) "\nThe one that comes with Kolahal is used again" else "")
+        if (removed.isNotEmpty()) info(
+            "Removed your ${removed.joinToString()}" + on?.takeIf { it in removed }?.let { "\n$it was in use, so the shader is off" }.orEmpty(),
+        )
+        failed.forEach { error("Shader $it can't be removed") }
     }
 
     /** What to do on a phone too old for shaders. */
@@ -527,9 +576,10 @@ class ShaderCommands(
 
         /**
          * What completes the last word of `shader …`: the subcommands and shaders, then the shaders of
-         * the subcommand, then a shader's parameters and what they can be. [shared]: the shared shaders, as
-         * far as they are known ([ScriptSources.ref]). [values]: the values to follow. [params]: a shader's parameters.
+         * the subcommand, then a shader's parameters and what they can be. [shared]: the shared shaders that `get` would
+         * install or update, as far as they are known ([ScriptSources.ref]). [values]: the values to follow. [params]: a shader's parameters.
          * [once]: the one-off shaders, all `play` offers, as `play` refuses the rest ([notOnce]); asked only after `play`.
+         * `get` and `rm` take several shaders: each place offers those that aren't typed yet. [installed]: the shaders there are.
          */
         fun completions(
             parts: List<String>,
@@ -537,6 +587,7 @@ class ShaderCommands(
             values: () -> List<String> = { emptyList() },
             params: (String) -> List<ShaderParam> = { emptyList() },
             once: () -> List<String> = { emptyList() },
+            installed: List<String> = Shaders.names,
         ): List<String> = when {
             parts.size == 4 && parts[1] in setOf("set", "reset", "follow") -> params(parts[2]).map { it.name }
             parts.size == 5 && parts[1] == "follow" ->
@@ -546,14 +597,14 @@ class ShaderCommands(
                 params(parts[2]).firstOrNull { it.name.equals(parts[3], ignoreCase = true) }
                     ?.let { it.choices.ifEmpty { listOf(it.text(it.min), it.text(it.default), it.text(it.max)).distinct() } }.orEmpty()
 
-            parts.size == 2 -> SUBCOMMANDS + Shaders.names
+            parts.size == 2 -> SUBCOMMANDS + installed
+            parts.size >= 3 && parts[1] == "get" -> shared - parts.subList(2, parts.size - 1).toSet()
+            parts.size >= 3 && parts[1] in setOf("rm", "delete") -> installed - parts.subList(2, parts.size - 1).toSet()
             parts.size != 3 -> emptyList()
-            parts[1] == "get" -> shared
-            parts[1] in setOf("rm", "delete") -> Shaders.userNames
             // A template's name makes a shader of the user's from it.
-            parts[1] == "save" -> Shaders.names + ShaderCatalog.TEMPLATES.filter { it !in Shaders.names }
+            parts[1] == "save" -> installed + ShaderCatalog.TEMPLATES.filter { it !in installed }
             parts[1] == "play" -> once()
-            parts[1] in TAKE_NAME -> Shaders.names
+            parts[1] in TAKE_NAME -> installed
             else -> emptyList()
         }
 
@@ -599,12 +650,27 @@ class ShaderCommands(
             }
         }
 
+        /** The command that installs shader [name] and turns it on, or plays it when it is a one-off. */
+        internal fun getAndUse(name: String): String = "shader get $name --use"
+
         /**
-         * The shader the live wallpaper draws while [chosen] is chosen: it, or [WallpaperChoice.DEFAULT] when none is
-         * chosen or it [exists] no more, as the wallpaper's writer picks it.
+         * What is said of uninstalling [names]: that one was in use over home and is off ([off], null when none was), and
+         * what else used them ([uses], as [ShaderUses.now] gave it before).
          */
-        internal fun wallpaperDrawn(chosen: String?, exists: (String) -> Boolean = Shaders::exists): String =
-            chosen?.takeIf(exists) ?: WallpaperChoice.DEFAULT
+        internal fun uninstalled(names: List<String>, off: String?, uses: Map<String, Set<ShaderUses.Use>>): String {
+            fun used(vararg by: ShaderUses.Use) =
+                names.filter { name -> uses[name].orEmpty().any { it in by } }.takeIf { it.isNotEmpty() }?.joinToString()
+            return listOfNotNull(
+                "Uninstalled ${if (names.size <= NAMES_SAID) names.joinToString() else "${names.size} shaders"}",
+                off?.let { "$it was in use, so the shader is off" },
+                used(ShaderUses.Use.WALLPAPER)?.let { "The live wallpaper no longer shows $it" },
+                used(ShaderUses.Use.PAGE, ShaderUses.Use.CARD)?.let { "Your widgets no longer show $it" },
+                used(ShaderUses.Use.WORDS)?.let { "Notifications no longer play $it" },
+            ).joinToString("\n")
+        }
+
+        /** How many shaders [uninstalled] names; more are counted. */
+        private const val NAMES_SAID = 6
 
         /**
          * After a save of the user's shader [name] with [code]: when the script [folder] has a file of it, the file

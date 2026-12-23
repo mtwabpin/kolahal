@@ -53,6 +53,7 @@ import com.mtwabpin.kolahal.script.PluginTaps
 import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.script.ScriptScheduler
+import com.mtwabpin.kolahal.shader.Shaders
 import com.mtwabpin.kolahal.status.DeviceStatus
 import com.mtwabpin.kolahal.status.Status
 import com.mtwabpin.kolahal.terminal.commands.CommandProcessor
@@ -2390,11 +2391,20 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
         viewModelScope.launch(Dispatchers.IO) {
             // Use a persistent flag, so `clear all` doesn't look like a first run.
             val prefs = Stores.LAUNCHER.open(context)
-            if (prefs.getBoolean("intro_shown", false)) return@launch
+            if (prefs.getBoolean(Stores.INTRO_SHOWN, false)) return@launch
             var firstRun: Boolean? = null
             Quietly.storing(context, "Reading the log") { firstRun = logs.recent(1).isEmpty() }
             if (firstRun == null) return@launch
-            prefs.edit { putBoolean("intro_shown", true) }
+            // Before it counts as an installation there was already: that one gets the shaders of 1.15.
+            if (firstRun == true) {
+                var kept = false
+                Quietly.run(context, "Setting up shaders") {
+                    Shaders.startWithNone(context)
+                    kept = true
+                }
+                if (!kept) return@launch
+            }
+            prefs.edit { putBoolean(Stores.INTRO_SHOWN, true) }
             if (firstRun == true) {
                 Quietly.storing(context, "Writing the welcome") {
                     logs.add(
@@ -2408,6 +2418,9 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
                     )
                 }
                 openScreen(Screen.ONBOARDING) // first run: the tour, which sets up the first few things
+            } else {
+                // A log without the flag: the shaders that came with Kolahal then are there too ([com.mtwabpin.kolahal.shader.ShaderBox]).
+                Shaders.load(context)
             }
         }
     }

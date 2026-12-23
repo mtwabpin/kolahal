@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-25 Wed 15:20]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -30,10 +30,10 @@ object WallpaperStatus {
 
     /**
      * The lines `wallpaper` prints: the home screen's, then the lock screen's when it is of another kind.
-     * [shader]: the one the live wallpaper draws. [theme]: the theme in use, named when it takes its colors from
-     * the wallpaper ([themeFromWallpaper]).
+     * [shader]: the one the live wallpaper draws, null with none installed for it. [theme]: the theme in use, named when
+     * it takes its colors from the wallpaper ([themeFromWallpaper]).
      */
-    fun lines(home: Kind, lock: Kind?, shader: String, theme: String, themeFromWallpaper: Boolean): List<String> =
+    fun lines(home: Kind, lock: Kind?, shader: String?, theme: String, themeFromWallpaper: Boolean): List<String> =
         listOfNotNull(
             when (home) {
                 Kind.YOURS -> "Home screen wallpaper: your own\nKolahal doesn't change it"
@@ -43,16 +43,20 @@ object WallpaperStatus {
                         "It follows again when you pick another theme"
                     else "Home screen wallpaper: the theme's color\nIt follows the theme"
 
-                Kind.SHADER -> "Home screen wallpaper: shader $shader\nIt is Kolahal's live wallpaper"
+                Kind.SHADER -> "Home screen wallpaper: ${live(shader)}"
             },
             lock?.takeIf { it != home }?.let {
                 when (it) {
                     Kind.YOURS -> "Lock screen wallpaper: your own"
                     Kind.THEME -> "Lock screen wallpaper: the theme's color"
-                    Kind.SHADER -> "Lock screen wallpaper: shader $shader\nIt is Kolahal's live wallpaper"
+                    Kind.SHADER -> "Lock screen wallpaper: ${live(shader)}"
                 }
             },
         )
+
+    private fun live(shader: String?) =
+        if (shader != null) "shader $shader\nIt is Kolahal's live wallpaper"
+        else "Kolahal's live wallpaper\nIts shader isn't installed, so it shows the theme's color"
 
     /**
      * One thing `wallpaper` alone offers after it has said what the wallpaper is: the [word] to type after
@@ -78,11 +82,18 @@ object WallpaperStatus {
 
     /**
      * Settings' three rows, in the order `wallpaper` lists its choices. The one the home screen has now
-     * ([home]) says "In use", the shader by its name ([shader]).
+     * ([home]) says "In use", the shader by its name ([shader]; null with none installed for it).
      */
-    fun rows(home: Kind, shader: String): List<Row> = listOf(
+    fun rows(home: Kind, shader: String?): List<Row> = listOf(
         Row(THEME, "Theme's color", if (home == Kind.THEME) "In use · it follows the theme" else WHY.replaceFirstChar(Char::uppercase)),
-        Row(SHADER, "Shader", if (home == Kind.SHADER) "In use: $shader · tap to pick another" else "A shader as your live wallpaper: pick one in Shaders"),
+        Row(
+            SHADER, "Shader",
+            when {
+                home != Kind.SHADER -> "A shader as your live wallpaper: pick one in Shaders"
+                shader == null -> "In use, but its shader isn't installed · tap to pick one"
+                else -> "In use: $shader · tap to pick another"
+            },
+        ),
         Row(LIVE, "Android's live wallpapers", "Android's own list, for a phone whose wallpaper settings don't link to it"),
     )
 

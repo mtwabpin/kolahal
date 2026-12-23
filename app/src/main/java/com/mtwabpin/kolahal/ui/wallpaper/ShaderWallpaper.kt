@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 16:35]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -70,6 +70,7 @@ import kotlin.math.exp
  *   [ShaderStill] picks, and nothing more until something it shows changes. Android keeps the frame on the screen. It
  *   shows another moment when a plugin asks ([WallpaperState.redraw]), not each time it is seen. No touch and no
  *   lean reaches the shader then.
+ * - With no shader installed for it ([WallpaperState.code]) the page shows alone.
  * - A shader that crashed it [WallpaperGuard.MAX_TRIES] times in a row isn't tried again until its code
  *   changes: then the page shows alone.
  */
@@ -268,7 +269,7 @@ class ShaderWallpaper : WallpaperService() {
             pace = ShaderClock.Pace.DEFAULT
             elapsed = ShaderClock.Elapsed()
             frame.seconds = 0f
-            if (!guard.mayTry(next.code) || ShaderMeta.problems(next.code).isNotEmpty()) return
+            if (next.code.isEmpty() || !guard.mayTry(next.code) || ShaderMeta.problems(next.code).isNotEmpty()) return
             guard.trying(next.code)
             runtime = try {
                 RuntimeShader(next.code)

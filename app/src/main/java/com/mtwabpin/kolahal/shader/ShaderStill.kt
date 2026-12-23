@@ -1,10 +1,11 @@
-// LAST_UPDATED: [2026-12-23 Wed 16:54]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
 import android.content.Context
 import com.mtwabpin.kolahal.data.KvStore
 import com.mtwabpin.kolahal.data.LogRepository
+import com.mtwabpin.kolahal.data.Quietly
 import com.mtwabpin.kolahal.data.Stores
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -16,6 +17,7 @@ import kotlinx.coroutines.flow.asStateFlow
  * - The frame is drawn again when something it shows changes, at the same moment of its clock.
  * - It shows another moment only when a plugin asks with `shader.redraw` ([count]), so it is the same picture each time
  *   the phone is looked at, after a restart too.
+ * - A new version of the shader waits for that too ([ShaderUpdates]).
  * - No touch and no lean reaches a shader that is kept still.
  */
 object ShaderStill {
@@ -82,6 +84,9 @@ object ShaderStill {
      */
     @Synchronized
     fun load(context: Context) {
-        _count.value = asked(context).count
+        val now = asked(context).count
+        // A new version of a shader that was kept back for this ([ShaderStore.update]).
+        if (now != _count.value) Quietly.run(context, "Updating shaders") { ShaderStore(context).takeHeld(now) }
+        _count.value = now
     }
 }

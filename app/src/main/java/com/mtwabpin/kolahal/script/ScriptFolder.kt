@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:36]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -12,6 +12,7 @@ import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.data.Stores
 import com.mtwabpin.kolahal.shader.ShaderCatalog
+import com.mtwabpin.kolahal.shader.ShaderStore
 import com.mtwabpin.kolahal.shader.Shaders
 
 /**
@@ -106,14 +107,17 @@ class ScriptFolder(private val context: Context) {
         return all.size
     }
 
-    /** The user's own shaders, which this writes into `shaders/<name>.agsl` in the folder. Returns how many. */
+    /**
+     * Writes the user's own shaders into `shaders/<name>.agsl` in the folder: those they wrote, and those they edited. An
+     * installed one is fetched again instead, and read back from here an old file of it would keep it from updates. Returns how many.
+     */
     fun exportShaders(): Int = exportShaders(folder())
 
     internal fun exportShaders(dir: DocumentFile): Int {
-        val mine = Shaders.userNames
-        mine.forEach { name ->
-            Shaders.source(context, name)?.let { exportShader(dir, name, it) }
-        }
+        val store = ShaderStore(context)
+        val mine = Shaders.names.mapNotNull { name -> Shaders.source(context, name)?.let { name to it } }
+            .filter { (name, code) -> store.origin(name)?.isCode(code) != true }
+        mine.forEach { (name, code) -> exportShader(dir, name, code) }
         return mine.size
     }
 

@@ -1,8 +1,8 @@
-// LAST_UPDATED: [2026-11-25 Wed 14:07]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
-import com.mtwabpin.kolahal.sourceFile
+import com.mtwabpin.kolahal.shaderFile
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -14,7 +14,7 @@ import org.junit.Test
 class HeartStylesTest {
     private val hearts = listOf("hearts", "hearts-fountain", "hearts-falling", "hearts-stream", "hearts-poppers", "hearts-bounce")
 
-    private fun source(name: String) = sourceFile("src/main/assets/shaders/$name.agsl").readText()
+    private fun source(name: String) = shaderFile(name).readText()
 
     /** The shared part: from its first comment to the end of heartLook. */
     private fun shared(name: String): String {

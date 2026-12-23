@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:47]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -475,7 +475,9 @@ fun SettingsScreen(vm: TerminalViewModel) {
                                     WallpaperGroup(
                                         inUse.takeIf(com.mtwabpin.kolahal.data.MaterialYou::isOne) ?: com.mtwabpin.kolahal.data.MaterialYou.NAME,
                                         say,
-                                    ) { vm.openScreen(Screen.SHADERS) }
+                                        onShaders = { vm.openScreen(Screen.SHADERS) },
+                                        onGet = { vm.openScreen(Screen.GET_SHADERS) },
+                                    )
                                 }
                             }
                             item(key = "h:own-themes") { PeekFade(peek) { GroupHeader("Your themes") } }

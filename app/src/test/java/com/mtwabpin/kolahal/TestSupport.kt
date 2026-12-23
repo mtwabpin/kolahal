@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:54]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -6,6 +6,8 @@ import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogEntry
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository.Pending
+import com.mtwabpin.kolahal.shader.ShaderBox
+import com.mtwabpin.kolahal.shader.ShaderCatalog
 import org.junit.Assert.assertTrue
 import java.io.File
 import java.util.Locale
@@ -19,6 +21,13 @@ import kotlin.reflect.KMutableProperty0
 fun sourceFile(path: String): File =
     listOf(File(path), File("app", path)).firstOrNull { it.exists() }
         ?: error("$path isn't here or under app/")
+
+/** The file of shader [name]: a template of the app's, or one of kolahal-scripts, in the copies the tests have (`src/shared`). */
+fun shaderFile(name: String): File =
+    sourceFile(if (name.startsWith("template-")) "src/main/assets/shaders/$name.agsl" else "src/shared/shaders/$name.agsl")
+
+/** The files of the shaders that came with the app up to 1.15 and of its templates: what the tests of the app's own rules read. */
+fun shaderFiles(): List<File> = (ShaderBox.NAMES + ShaderCatalog.TEMPLATES).map(::shaderFile)
 
 /**
  * The attributes of the manifest's `<activity>` element named [name] (".MainActivity"): up to the

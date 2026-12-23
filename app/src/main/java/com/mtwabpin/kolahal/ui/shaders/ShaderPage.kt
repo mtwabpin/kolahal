@@ -1,7 +1,8 @@
-// LAST_UPDATED: [2026-12-23 Wed 16:54]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
+import com.mtwabpin.kolahal.script.ScriptCatalog
 import com.mtwabpin.kolahal.shader.ShaderCatalog
 import com.mtwabpin.kolahal.shader.ShaderClock
 import com.mtwabpin.kolahal.shader.ShaderFit
@@ -26,7 +27,7 @@ internal object ShaderPage {
             row.name == inUse -> "In use"
             else -> null
         },
-        from(row),
+        from(row).takeIf { row.origin?.source != ScriptCatalog.SOURCE },
         if (row.origin?.edited == true) "Edited" else null,
         if (row.meta.animated && row.meta.once == null) "Animated" else null,
         if (row.meta.tilt) USES_TILT else null,
@@ -71,26 +72,23 @@ internal object ShaderPage {
     }
 
     /**
-     * How the page orders the shaders in each of its groups, chosen with Sort by at the start of the chips. [NAME] is the
-     * default. [KOLAHAL] is the order [com.mtwabpin.kolahal.terminal.ShaderActions.rows] gives: the ones that come with
-     * Kolahal as [com.mtwabpin.kolahal.shader.ShaderCatalog.BUNDLED] lists them, then the user's own by file name.
+     * [rows] in the page's order, in each of its groups: by the title shown ([ShaderRow.title]), ignoring case, with the
+     * same order in every language of the phone; two of one title go by file name.
      */
-    enum class Sort(val label: String) {
-        NAME("Name"),
-        KOLAHAL("Kolahal's order"),
-    }
+    fun sorted(rows: List<ShaderRow>): List<ShaderRow> = rows.sortedWith(BY_TITLE)
 
-    /** What Sort by says, and what a screen reader reads of it: "Sort by: Name". */
-    fun sortBy(sort: Sort): String = "Sort by: ${sort.label}"
+    /** Under "Shaders that aren't installed" on the page: which, and what for. */
+    fun missing(names: List<String>): String =
+        "${names.joinToString()}\nYour settings, widgets or plugins use ${if (names.size == 1) "it" else "them"}"
 
-    /**
-     * [rows] in the order [sort] says. By name: by the title shown ([ShaderRow.title]), ignoring case, with the same
-     * order in every language of the phone; two of one title go by file name.
-     */
-    fun sorted(rows: List<ShaderRow>, sort: Sort): List<ShaderRow> = when (sort) {
-        Sort.NAME -> rows.sortedWith(BY_TITLE)
-        Sort.KOLAHAL -> rows
-    }
+    /** The question before Uninstall all takes [count] shaders away, and what is under it: [kept] more were installed from a list. */
+    fun uninstallAll(count: Int, kept: Int): Pair<String, String> =
+        "Uninstall ${if (count == 1) "1 shader" else "$count shaders"}?" to
+            "You can install them again from Get shaders. Their settings are kept." + when (kept) {
+                0 -> ""
+                1 -> " 1 shader that is in use or edited stays."
+                else -> " $kept shaders that are in use or edited stay."
+            }
 
     // String.CASE_INSENSITIVE_ORDER compares letter by letter, without the phone's locale.
     private val BY_TITLE: Comparator<ShaderRow> =
@@ -157,13 +155,8 @@ internal object ShaderPage {
     /** That the safe mode turned it off, with the reason when it is known. */
     fun turnedOff(row: ShaderRow): String = row.why?.let { "Turned off: $it" } ?: "Turned off"
 
-    /** Where one of the user's own is from. Null for one that comes with Kolahal. */
-    fun from(row: ShaderRow): String? = when {
-        row.origin != null -> "From ${row.origin.source}"
-        row.yours && row.bundled -> "Yours, used instead of the one that comes with Kolahal"
-        row.yours -> "Yours"
-        else -> null
-    }
+    /** Where it is from: the source it was installed from, or the user. */
+    fun from(row: ShaderRow): String = row.origin?.let { "From ${it.source}" } ?: "Yours"
 
     /** "Update to 1.1", or without a version "Update available". */
     fun update(row: ShaderRow): String =

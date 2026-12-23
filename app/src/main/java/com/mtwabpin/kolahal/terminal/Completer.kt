@@ -32,8 +32,10 @@ import com.mtwabpin.kolahal.notifications.NotifPrefs
 import com.mtwabpin.kolahal.script.PluginTemplates
 import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptMeta
+import com.mtwabpin.kolahal.shader.ShaderBox
 import com.mtwabpin.kolahal.shader.ShaderCatalog
 import com.mtwabpin.kolahal.shader.ShaderParam
+import com.mtwabpin.kolahal.shader.ShaderStore
 import com.mtwabpin.kolahal.shader.Shaders
 import com.mtwabpin.kolahal.terminal.commands.ANSWER_MAX
 import com.mtwabpin.kolahal.terminal.commands.ActivityCommands
@@ -569,6 +571,7 @@ class Completer(private val context: Context, private val data: Data) {
                 // `true`, `yes`, … are on and off too.
                 is ConfigKey.Bool -> FixedList(listOf("on", "off", "true", "false", "yes", "no"), offered = listOf("on", "off"))
                 Keys.SCREEN_SAVER -> FixedList(Keys.SCREEN_SAVER.choices, offered = ScreenSaver.choices(tty))
+                Keys.SCREEN_SHADER -> FixedList(Keys.SCREEN_SHADER.choices, isWhole = ::knownShader)
                 is ConfigKey.Choice -> FixedList(key.choices)
                 // A number, text, or a gesture's action: a word or any command.
                 else -> null
@@ -625,14 +628,21 @@ class Completer(private val context: Context, private val data: Data) {
      * shader's tuned parameters go) and `save` (it can write over a file in the script folder).
      */
     private fun shaderChoice(parts: List<String>): FixedList? = when {
-        parts.size == 2 -> choice(ShaderCommands.SUBCOMMANDS + Shaders.names, also = listOf("delete"), except = setOf("reset"))
+        parts.size == 2 -> FixedList(
+            ShaderCommands.SUBCOMMANDS + Shaders.names + "delete",
+            offered = ShaderCommands.SUBCOMMANDS + Shaders.names - "reset",
+            isWhole = ::knownShader,
+        )
         parts.size != 3 -> null
         parts[1] in setOf("get", "play", "rm", "delete", "reset", "save") -> null
         // `shader use off` turns it off.
-        parts[1] == "use" -> FixedList(Shaders.names + ShaderCatalog.OFF)
-        parts[1] in ShaderCommands.TAKE_NAME -> FixedList(Shaders.names)
+        parts[1] == "use" -> FixedList(Shaders.names + ShaderCatalog.OFF, isWhole = ::knownShader)
+        parts[1] in ShaderCommands.TAKE_NAME -> FixedList(Shaders.names, isWhole = ::knownShader)
         else -> null
     }
+
+    /** Whether [name] is a shader that can be had, installed or not: `shader rain` offers to get it, and isn't taken for `rain-window`. */
+    private fun knownShader(name: String): Boolean = name in ShaderBox.NAMES || name in data.sharedShaders
 
     /**
      * For `= 2^10`: shows the answer while you type (also for a conversion). A tap puts the answer
@@ -835,6 +845,26 @@ class Completer(private val context: Context, private val data: Data) {
             })
         }
         return emptyList()
+    }
+
+    /** The installed shaders that have a newer version in the lists at hand, read off the main thread once for each version of the shader files. */
+    private val newerRead = ReadAtVersion<List<String>>()
+
+    /** What `shader get` offers: the shared shaders that aren't installed, and once they are read those with a newer version. */
+    private fun shadersToGet(): List<String> {
+        val all = data.sharedShaders
+        val version = Shaders.version.value
+        val newer = newerRead.get(version, "newer") ?: run {
+            if (all.isNotEmpty()) loadSoon("newer-shaders") {
+                val store = ShaderStore(context)
+                val list = store.cached()
+                newerRead.put(version, "newer", Shaders.names.filter { name ->
+                    runCatching { Shaders.source(context, name)?.let { store.copy(name, it, list) }?.newer }.getOrNull() == true
+                })
+            }
+            emptyList()
+        }
+        return all.filter { ref -> ref.substringAfterLast('/').let { !Shaders.exists(it) || it in newer } }
     }
 
     /** The one-off shaders, read off the main thread once for each version of the shader files. */
@@ -1186,7 +1216,7 @@ class Completer(private val context: Context, private val data: Data) {
 
             // `shader c`: its subcommands and the shaders; `shader use c`: the shaders.
             "shader" -> ShaderCommands.completions(
-                parts.map { it.lowercase() }, data.sharedShaders, { valueIds(scriptList) }, { shaderParams(it) }, ::onceShaders,
+                parts.map { it.lowercase() }, shadersToGet(), { valueIds(scriptList) }, { shaderParams(it) }, ::onceShaders,
             )
                 .filter { it.starts(last) }
                 .map {

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 18:18]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -6,10 +6,11 @@ import com.mtwabpin.kolahal.shader.ShaderCatalog
 
 /**
  * Scene: a choice on the settings page of any of Kolahal's own cards and any script's card, to draw a
- * still of one of Kolahal's scene shaders behind it ([PlacedWidget.scene]), as a stat's `scene` does
+ * still of an installed scene shader behind it ([PlacedWidget.scene]), as a stat's `scene` does
  * ([StatScenes]). Off by default.
  * - What is stored: null (the card's own: none, or the stat's `scene` when its script sets one),
- *   [NONE] (no scene, also over the script's), or a scene's name ([names]).
+ *   [NONE] (no scene, also over the script's), or a shader's name. While that one isn't installed, the card
+ *   draws without it.
  * - It shows in the looks whose card has a fill for it to replace ([drawnIn]); Split's tiles, Shape's
  *   shape and Poster's type keep their own ([why]).
  * - The Now playing card's cover wins while there is one ([overArt]).
@@ -35,9 +36,6 @@ object CardScenes {
 
     /** The line under the choice on Now playing, where the cover and the scene are one choice. */
     const val ART = "With album art as Background, the cover shows while there is one"
-
-    /** The scenes offered, in the order Kolahal's shaders are listed: the set a stat's `scene` accepts ([StatScenes.drawn]). */
-    val names: List<String> = ShaderCatalog.BUNDLED.filter(StatScenes::drawn)
 
     /** A scene's name as the list says it: "day-ring" is "Day ring". */
     fun label(name: String): String = name.replace('-', ' ').replaceFirstChar(Char::titlecase)
@@ -80,9 +78,12 @@ object CardScenes {
 
     /**
      * The choices the page offers, in order: the card's own first (null: none, or "As the script
-     * sets" when its script names a scene, [script]), then [NONE] after the script's own, then each scene.
+     * sets" when its script names a scene, [script]), then [NONE] after the script's own, then each of the [scenes]
+     * there are ([com.mtwabpin.kolahal.shader.ShaderStore.scenes]), and the [chosen] one when it isn't installed.
      */
-    fun choices(script: String?): List<String?> = (if (script != null) listOf(null, NONE) else listOf(null)) + names
+    fun choices(script: String?, scenes: List<String>, chosen: String? = null): List<String?> =
+        (if (script != null) listOf(null, NONE) else listOf(null)) + scenes +
+            listOfNotNull(chosen?.takeIf { it != NONE && it !in scenes })
 
     /**
      * Which of [choices] is checked for the stored [chosen]: [NONE] is the card's own (null) once its
@@ -101,7 +102,7 @@ object CardScenes {
     fun summary(chosen: String?, script: String?): String =
         if (chosen == null && script != null) "$SCRIPT_LABEL: ${label(script)}" else choiceLabel(chosen, script)
 
-    /** A stored choice ([PlacedWidget.scene]): [NONE] or a scene's name; anything else, a scene this version doesn't have too, is the card's own. */
+    /** A stored choice ([PlacedWidget.scene]): [NONE] or a name a shader can have, installed or not; anything else is the card's own. */
     fun read(raw: Any?): String? =
-        (raw as? String)?.trim()?.lowercase()?.takeIf { it == NONE || it in names }
+        (raw as? String)?.trim()?.lowercase()?.takeIf { it == NONE || ShaderCatalog.valid(it) }
 }

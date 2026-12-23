@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:04]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -9,7 +9,7 @@ import org.junit.Test
 
 /**
  * A shader saved in the editor goes into the script folder's file of it too ([ShaderCommands.saveInFolder]), and the
- * wallpaper named is the one drawn ([ShaderCommands.wallpaperDrawn]).
+ * wallpaper named is the one drawn ([WallpaperChoice.drawn]).
  */
 class ShaderEditFolderTest {
     private val written = mutableListOf<Pair<String, String>>()
@@ -45,8 +45,11 @@ class ShaderEditFolderTest {
     @Test
     fun theWallpaperIsTheOneDrawn() {
         val there = setOf("dunes")
-        assertEquals("dunes", ShaderCommands.wallpaperDrawn("dunes") { it in there })
-        assertEquals(WallpaperChoice.DEFAULT, ShaderCommands.wallpaperDrawn("removed") { it in there })
-        assertEquals(WallpaperChoice.DEFAULT, ShaderCommands.wallpaperDrawn(null) { it in there })
+        assertEquals("dunes", WallpaperChoice.drawn("dunes") { it in there })
+        assertEquals(WallpaperChoice.DEFAULT, WallpaperChoice.drawn("removed") { it in there })
+        assertEquals(WallpaperChoice.DEFAULT, WallpaperChoice.drawn(null) { it in there })
+        // With neither installed there is none, and the theme's color shows.
+        assertEquals(null, WallpaperChoice.drawn("removed") { it == "dunes" })
+        assertEquals("dunes", WallpaperChoice.drawn("dunes") { it == "dunes" })
     }
 }

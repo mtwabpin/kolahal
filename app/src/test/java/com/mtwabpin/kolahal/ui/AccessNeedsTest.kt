@@ -1,11 +1,11 @@
-// LAST_UPDATED: [2026-12-22 Tue 14:39]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
 import com.mtwabpin.kolahal.commands.Accesses
 import com.mtwabpin.kolahal.shader.ShaderMeta
 import com.mtwabpin.kolahal.shader.ShaderParam
-import com.mtwabpin.kolahal.sourceFile
+import com.mtwabpin.kolahal.shaderFile
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -51,14 +51,14 @@ class AccessNeedsTest {
         assertEquals(emptySet<String>(), AccessNeeds.ofParams(emptyList(), emptyMap()))
     }
 
-    /** The scenes of the phone's use that come with Kolahal say that they need usage access. */
+    /** The shared scenes of the phone's use say that they need usage access. */
     @Test
     fun theScenesOfThePhonesUseNeedIt() {
         for (name in listOf("candle", "lanterns", "seismograph", "hourglass", "day-ring", "kintsugi", "record", "windows")) {
-            val meta = ShaderMeta.parse(sourceFile("src/main/assets/shaders/$name.agsl").readText())
+            val meta = ShaderMeta.parse(shaderFile(name).readText())
             assertEquals(name, setOf(Accesses.USAGE), AccessNeeds.ofParams(meta.params, emptyMap()))
         }
-        val rain = ShaderMeta.parse(sourceFile("src/main/assets/shaders/rain.agsl").readText())
+        val rain = ShaderMeta.parse(shaderFile("rain").readText())
         assertEquals(emptySet<String>(), AccessNeeds.ofParams(rain.params, emptyMap()))
     }
 

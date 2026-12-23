@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:42]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -86,6 +86,8 @@ import com.mtwabpin.kolahal.productivity.TodoStore
 import com.mtwabpin.kolahal.productivity.TodoTags
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
+import com.mtwabpin.kolahal.shader.ShaderStore
+import com.mtwabpin.kolahal.shader.Shaders
 import com.mtwabpin.kolahal.ui.BackButton
 import com.mtwabpin.kolahal.ui.ConnectedChoices
 import com.mtwabpin.kolahal.ui.DialogBars
@@ -214,11 +216,13 @@ internal object WidgetSettingsWords {
 
     /**
      * The line under Scene: what the card has ([CardScenes.summary]), why it doesn't show in [look]
-     * ([CardScenes.why]), and on Now playing ([art]) that the cover wins while there is one.
+     * ([CardScenes.why]), and on Now playing ([art]) that the cover wins while there is one. With the shader not
+     * [installed], that it isn't.
      */
-    fun sceneLine(chosen: String?, script: String?, look: WidgetLook, art: Boolean): String =
+    fun sceneLine(chosen: String?, script: String?, look: WidgetLook, art: Boolean, installed: Boolean = true): String =
         listOfNotNull(
             CardScenes.summary(chosen, script),
+            "This shader isn't installed".takeIf { !installed && CardScenes.shown(chosen, script) != null },
             CardScenes.why(look),
             CardScenes.ART.takeIf { art && CardScenes.shown(chosen, script) != null },
         ).joinToString("\n")
@@ -272,7 +276,7 @@ internal object PreviewFit {
  *   script's card has Last updated, off until turned on; at a size or in a look with no room for
  *   it, a line under it says so ([UpdatedLine.why]).
  *   The Now playing card has one more: Album art, where the track's cover shows ([MediaArt]).
- *   Last, Scene: a still of one of Kolahal's scenes behind the card ([CardScenes], [SceneDialog]).
+ *   Last, Scene: a still of an installed scene shader behind the card ([CardScenes], [SceneDialog]).
  * - Reset to default: color, shape and what shows, on the Agenda card its days and on the Todos
  *   card its tag. A script's options and the card's size keep their values.
  *   The snackbar offers Undo, as Settings does after a reset.
@@ -796,16 +800,18 @@ private fun PartsGroup(
         ) { Text(MediaArt.LABEL) }
     }
     val shown = CardScenes.shown(w.scene, scene.script)
+    val files by Shaders.version.collectAsStateWithLifecycle()
+    val installed = remember(shown, files) { shown == null || Shaders.exists(shown) }
     Box(Modifier.padding(bottom = ListItemDefaults.SegmentedGap)) {
         SegmentedListItem(
             onClick = { choosing = true },
             colors = segColors(),
             shapes = segShapes(rows - 1, rows),
             supportingContent = {
-                Text(WidgetSettingsWords.sceneLine(w.scene, scene.script, scene.look, art = art && w.art == AlbumArt.BACKGROUND))
+                Text(WidgetSettingsWords.sceneLine(w.scene, scene.script, scene.look, art = art && w.art == AlbumArt.BACKGROUND, installed = installed))
             },
             trailingContent = {
-                if (shown != null) SceneStill(
+                if (shown != null && installed) SceneStill(
                     shown,
                     Modifier
                         .size(width = 48.dp, height = 32.dp)
@@ -835,7 +841,11 @@ internal const val SCENE_ROW_TAG = "scene"
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun SceneDialog(chosen: String?, script: String?, onDismiss: () -> Unit, onPick: (String?) -> Unit) {
-    val choices = remember(script) { CardScenes.choices(script) }
+    val context = LocalContext.current.applicationContext
+    val files by Shaders.version.collectAsStateWithLifecycle()
+    // Their files are read off the main thread.
+    val scenes by produceIo<List<String>?>(null, files, what = "Reading the shaders") { ShaderStore(context).scenes() }
+    val choices = remember(script, scenes) { scenes?.let { CardScenes.choices(script, it, chosen) } ?: CardScenes.choices(script, emptyList()) }
     val checked = CardScenes.checked(chosen, script)
     AlertDialog(
         onDismissRequest = onDismiss,

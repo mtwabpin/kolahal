@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 09:04]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -21,8 +21,12 @@ import kotlinx.coroutines.flow.asStateFlow
  * Kolahal's is the wallpaper already, it changes at once.
  */
 object WallpaperChoice {
-    /** The one drawn while none was chosen: someone picked Kolahal in Android's own list. */
+    /** The one drawn while none was chosen, or the chosen one isn't installed: someone picked Kolahal in Android's own list. */
     const val DEFAULT = "pond"
+
+    /** The shader the live wallpaper draws while [chosen] is chosen: it, or [DEFAULT]; null when neither is installed, and the theme's color shows. */
+    fun drawn(chosen: String? = name.value, exists: (String) -> Boolean = Shaders::exists): String? =
+        chosen?.takeIf(exists) ?: DEFAULT.takeIf(exists)
 
     private const val KEY = "shader"
 

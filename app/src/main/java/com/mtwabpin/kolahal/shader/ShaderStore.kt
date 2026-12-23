@@ -1,19 +1,23 @@
-// LAST_UPDATED: [2026-11-25 Wed 15:20]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
+import android.annotation.SuppressLint
 import android.content.Context
+import android.os.Build
 import androidx.core.content.edit
 import com.mtwabpin.kolahal.BuildConfig
 import com.mtwabpin.kolahal.data.Stores
 import com.mtwabpin.kolahal.script.ScriptCatalog
 import com.mtwabpin.kolahal.script.ScriptMeta
+import com.mtwabpin.kolahal.widgets.StatScenes
+import java.io.IOException
 
 /**
- * Installs the shaders shared in the sources of Get more scripts ([ScriptCatalog] reads their lists),
+ * Installs the shaders shared in the sources of Get plugins ([ScriptCatalog] reads their lists),
  * and remembers where each came from. Used by the Shaders tab, and by `shader get`.
  * - A shader is installed only when the downloaded file matches its list and can be used
- *   ([ShaderMeta.problems]). It is then one of the user's own files ([Shaders]).
+ *   ([ShaderMeta.problems]). It is then a file on the phone, as the user's own are ([Shaders]).
  * - Installing doesn't turn it on.
  * - One the user edited is never replaced without asking.
  */
@@ -33,7 +37,7 @@ class ShaderStore(
     /** Where [e] stands on this phone. Reads a file: not on the main thread. */
     fun state(e: SharedShader): ScriptCatalog.State = SharedShaders.state(
         e,
-        Shaders.own(context, e.name),
+        Shaders.sourceAnywhere(context, e.name),
         origin(e.name),
         BuildConfig.VERSION_NAME
     )
@@ -43,22 +47,16 @@ class ShaderStore(
         val from = installedFrom(e.name)
         return when {
             from != null && from != e.source -> "You installed ${e.name} from $from"
-            e.name !in Shaders.userNames -> "${e.name} comes with Kolahal"
             else -> "You have your own shader named ${e.name}"
         }
     }
 
     /**
-     * Installs [e] with [code] from [download]: a new file of the user's, or a new version of the one
-     * installed from the same source. [replace] lets it overwrite a copy the user edited.
+     * Installs [e] with [code] from [download]: a new file, or a new version of the one installed from the
+     * same source. [replace] lets it overwrite a copy the user edited.
      */
     fun install(e: SharedShader, code: String, replace: Boolean = false) {
-        val requires = ShaderMeta.parse(code).requires
-        if (requires != null && ScriptMeta.isNewer(requires, BuildConfig.VERSION_NAME)) {
-            throw IllegalStateException("${e.name} needs Kolahal $requires")
-        }
-        ShaderMeta.problems(code).firstOrNull()
-            ?.let { throw IllegalStateException("${e.name} can't be used: $it") }
+        check(e, code)
         when (state(e)) {
             ScriptCatalog.State.NEEDS_NEWER -> throw IllegalStateException("${e.name} needs Kolahal ${e.requires}")
             ScriptCatalog.State.NAME_TAKEN -> throw IllegalStateException(taken(e))
@@ -67,15 +65,105 @@ class ShaderStore(
 
             else -> Unit
         }
+        put(e.name, code, SharedShaders.Origin.of(e, code).text())
+    }
+
+    /** Throws when [code], the file of [e], can't be used here: it needs a newer Kolahal, or something is wrong with it. */
+    private fun check(e: SharedShader, code: String) {
+        val requires = ShaderMeta.parse(code).requires
+        if (requires != null && ScriptMeta.isNewer(requires, BuildConfig.VERSION_NAME)) {
+            throw IllegalStateException("${e.name} needs Kolahal $requires")
+        }
+        ShaderMeta.problems(code).firstOrNull()
+            ?.let { throw IllegalStateException("${e.name} can't be used: $it") }
+    }
+
+    /** Saves [code] as shader [name], installed as [origin] says. A version that waited ([hold]) is no longer wanted. */
+    private fun put(name: String, code: String, origin: String) {
         // Recorded first: saving the file makes the screens read it again, with where it is from.
-        val before = recorded(e.name)
-        record(e.name, SharedShaders.Origin.of(e, code).text())
+        val before = recorded(name)
+        record(name, origin)
         try {
-            Shaders.save(context, e.name, code)
+            Shaders.save(context, name, code)
         } catch (failed: Exception) {
-            record(e.name, before)
+            record(name, before)
             throw failed
         }
+        drop(name)
+    }
+
+    /**
+     * Updates to [e] with [code], by itself ([ShaderUpdates]). As [install], and only over a copy that nobody edited; and
+     * the phone must be able to draw the new version, or the one at hand stays. With [redraw] it isn't used yet: it waits
+     * until the still picture that shows the old one is drawn again ([takeHeld]), which has been so [redraw] times.
+     * False when it wasn't taken.
+     */
+    fun update(e: SharedShader, code: String, redraw: Int? = null): Boolean {
+        check(e, code)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && Shaders.compileError(code) != null) return false
+        // Asked last: it may have been edited or uninstalled while its file came.
+        if (state(e) != ScriptCatalog.State.UPDATE_AVAILABLE) return false
+        val origin = SharedShaders.Origin.of(e, code)
+        if (redraw == null) put(e.name, code, origin.text())
+        else {
+            Shaders.write(held(e.name), code)
+            record(NEXT + e.name, origin.text(redraw))
+        }
+        return true
+    }
+
+    /** The SHA-256 of the version of [name] that waits ([update]); null when none does. */
+    fun waiting(name: String): String? = SharedShaders.Origin.read(recorded(NEXT + name))?.sha256
+
+    /**
+     * Uses the versions that waited ([update]) and whose time has come: the picture was drawn again since, as [redraw] says,
+     * or [still] says it isn't kept still any more. One whose shader was edited, updated or uninstalled meanwhile is
+     * dropped. Reads and writes files, and not what people set: [ShaderStill.load] calls it while that is read.
+     */
+    fun takeHeld(redraw: Int, still: (String) -> Boolean = { true }) {
+        for (name in prefs.all.keys.filter { it.startsWith(PREFIX + NEXT) }.map { it.removePrefix(PREFIX + NEXT) }) {
+            val raw = recorded(NEXT + name)
+            val next = SharedShaders.Origin.read(raw)
+            val code = runCatching { held(name).takeIf { it.isFile }?.readText() }.getOrNull()
+            val now = origin(name)
+            val mine = Shaders.sourceAnywhere(context, name)
+            if (next == null || code == null || !next.isCode(code) || now == null || mine == null || !now.isCode(mine) ||
+                now.source != next.source
+            ) drop(name)
+            else if (SharedShaders.Origin.redrawOf(raw) != redraw || !still(name)) put(name, code, next.text())
+        }
+    }
+
+    /** Forgets the version of [name] that waits. */
+    private fun drop(name: String) {
+        if (recorded(NEXT + name) != null) record(NEXT + name, null)
+        held(name).delete()
+    }
+
+    private fun held(name: String) = Shaders.heldFile(context, name)
+
+    /**
+     * The code of [name] when a card may draw it as its scene: installed from kolahal-scripts, and as it came. A card's
+     * shader is drawn beside home's and has no mark of its own in [ShaderSafety], so it can't be turned off after a crash: those
+     * are tested before they are shared, and one of the user's own isn't. Reads files: not on the main thread.
+     */
+    fun cardCode(name: String): String? {
+        val origin = origin(name)?.takeIf { it.source == ScriptCatalog.SOURCE } ?: return null
+        return Shaders.sourceAnywhere(context, name)?.takeIf(origin::isCode)
+    }
+
+    /** The shaders a card can have as its scene ([cardCode], [StatScenes.isScene]), by name. Reads files: not on the main thread. */
+    fun scenes(): List<String> =
+        Shaders.names.filter { name -> cardCode(name)?.let(ShaderMeta::parse)?.let(StatScenes::isScene) == true }
+
+    // ---- shaders a backup had ------------------------------------------------------------------
+
+    /** The shaders of kolahal-scripts that a restored backup named without their code: [ShaderUpdates] installs them. */
+    fun wanted(): List<String> = prefs.getString(WANTED, null).orEmpty().split(' ').filter { ShaderCatalog.valid(it) && !Shaders.exists(it) }
+
+    /** Sets what [wanted] gives. */
+    fun want(names: Collection<String>) = prefs.edit {
+        if (names.isEmpty()) remove(WANTED) else putString(WANTED, names.distinct().joinToString(" "))
     }
 
     /**
@@ -104,12 +192,39 @@ class ShaderStore(
         if (raw == null) remove(key(name)) else putString(key(name), raw)
     }
 
-    /** Forgets that [name] was installed from a list: its file is gone. */
-    fun forget(name: String) = record(name, null)
+    /**
+     * Records that shaders that came with Kolahal up to 1.15 are installed from kolahal-scripts, each with its code, all at
+     * once. Throws when it can't be written: a file without its record would count as the user's own.
+     */
+    @SuppressLint("ApplySharedPref", "UseKtx") // Whether it was written matters here.
+    fun recordShared(codes: Map<String, String>) {
+        val edit = prefs.edit()
+        codes.forEach { (name, code) -> edit.putString(key(name), SharedShaders.Origin.shared(code).text()) }
+        if (!edit.commit()) throw IOException("where the shaders came from can't be saved")
+    }
 
-    /** What was installed under [name], as long as the user has a file of that name. */
-    private fun origin(name: String): SharedShaders.Origin? =
-        SharedShaders.Origin.read(recorded(name))?.takeIf { name in Shaders.userNames }
+    /** Forgets that [name] was installed from a list, and the version of it that waits: its file is gone. */
+    fun forget(name: String) {
+        record(name, null)
+        drop(name)
+    }
 
-    private fun key(name: String) = "installed:$name"
+    /**
+     * What was installed under [name], as long as there is a shader of that name. One of 1.15 that has no file yet
+     * ([ShaderBox]) counts as installed already. May read a file: not on the main thread.
+     */
+    fun origin(name: String): SharedShaders.Origin? =
+        if (!Shaders.exists(name)) null
+        else SharedShaders.Origin.read(recorded(name))
+            ?: Shaders.sourceAnywhere(context, name)?.takeIf { Shaders.inBox(context, name) }?.let(SharedShaders.Origin::shared)
+
+    private fun key(name: String) = PREFIX + name
+
+    private companion object {
+        const val PREFIX = "installed:"
+
+        /** Before a name: the record of the version that waits. No shader's name has a colon. */
+        const val NEXT = "next:"
+        const val WANTED = "wanted"
+    }
 }

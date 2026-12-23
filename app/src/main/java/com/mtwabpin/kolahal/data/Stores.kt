@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:13]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -81,6 +81,9 @@ object Stores {
 
     /** Home's own state: the first run's tour, one-time moves, the pinned status lines. */
     val LAUNCHER = Prefs("launcher", inBackup = true)
+
+    /** In [LAUNCHER]: the first start is over, or there was one before an update or a restore. */
+    const val INTRO_SHOWN = "intro_shown"
 
     /** The Play build's picked contacts: names and numbers stay on the phone. */
     val PICKED_CONTACTS = Prefs("picked_contacts", inBackup = false, toCloud = false)

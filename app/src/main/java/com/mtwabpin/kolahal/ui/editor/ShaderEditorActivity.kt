@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-02 Wed 14:58]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
@@ -85,7 +85,6 @@ private fun ShaderEditorWindow(vm: ShaderEditorViewModel, onClose: () -> Unit) {
         ShaderEditor(
             name = shader.name,
             code = shader.code,
-            bundled = shader.bundled,
             onSave = vm::save,
             onClose = { saved, check ->
                 vm.closed(saved, check)

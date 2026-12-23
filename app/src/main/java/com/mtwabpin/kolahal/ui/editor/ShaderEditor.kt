@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:44]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
@@ -33,8 +33,6 @@ import kotlin.coroutines.cancellation.CancellationException
  * - Save (the floating button at the bottom end of the code) writes the user's file through [onSave], then shows what `shader check` finds
  *   ([shaderSavedMessage]): the compiler's error at its line (a tap goes there), or what keeps the
  *   shader from being used. A shader that doesn't pass is saved all the same, as an imported file is.
- * - For one that comes with Kolahal ([bundled]), a note says that saving makes the user's own copy,
- *   which is used instead of it.
  * - Close, Back and Esc save unsaved changes through [onSave] first, then call [onClose] with `saved` true
  *   and what the check found. When the save fails, the editor stays open with the text and says why, as
  *   Save does. Leaving the app saves it without a message.
@@ -55,7 +53,6 @@ import kotlin.coroutines.cancellation.CancellationException
 fun ShaderEditor(
     name: String,
     code: String,
-    bundled: Boolean,
     onSave: suspend (SaveRequest) -> CodeSave,
     onClose: (saved: Boolean, check: Shaders.Check?) -> Unit,
     stored: String? = code,
@@ -74,9 +71,6 @@ fun ShaderEditor(
     // Saving would make a removed shader again: what Save does.
     var removed by remember { mutableStateOf<(() -> Unit)?>(null) }
 
-    LaunchedEffect(name) {
-        if (bundled && state.message == null) state.message = EditorMessage(BUNDLED_NOTE, EditorMessage.Kind.NOTE)
-    }
     // The stored code changed or was removed elsewhere.
     LaunchedEffect(stored) {
         if (stored == null) state.message = EditorMessage("$file was removed. Saving asks whether to make it again", EditorMessage.Kind.NOTE)
@@ -171,9 +165,6 @@ fun ShaderEditor(
         )
     }
 }
-
-/** What the editor says when it opens a shader that comes with Kolahal. */
-internal const val BUNDLED_NOTE = "This shader comes with Kolahal: when you save, your copy is used instead"
 
 /**
  * What the message line says after a save, from what [check] found (null: the file can't be read):

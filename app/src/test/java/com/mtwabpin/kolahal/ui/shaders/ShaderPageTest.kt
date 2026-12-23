@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 09:04]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -21,9 +21,10 @@ import org.junit.Test
 class ShaderPageTest {
     private val code =
         "// @name Glow\n// @author ann\n// @version 1.0\nuniform shader content;\nhalf4 main(float2 p) { return content.eval(p); }"
-    private val mine = ShaderRow("glow", bundled = false, yours = true, code = code)
-    private val bundled = ShaderRow("crt", bundled = true, yours = false, code = "// @animated\n$code")
+    private val mine = ShaderRow("glow", yours = true, code = code)
+    private val installed = ShaderRow("crt", yours = false, code = "// @animated\n$code", origin = ScriptCatalog.Copy(edited = false, newer = false))
     private val shared = mine.copy(
+        yours = false,
         origin = ScriptCatalog.Copy(edited = false, newer = false),
         latest = SharedShader(
             "glow", "shaders/glow/glow.agsl", "Glow", "", "ann", "1.1", "MIT", emptyList(),
@@ -37,7 +38,7 @@ class ShaderPageTest {
     fun theOneInUseSaysSo() {
         assertEquals(listOf("In use", "Yours"), notes(mine, "glow"))
         assertEquals(listOf("Yours"), notes(mine, "crt"))
-        assertEquals(listOf("Animated"), notes(bundled))
+        assertEquals(listOf("Animated"), notes(installed))
     }
 
     /** A shader that follows the phone's lean says so, after whether it moves. */
@@ -45,10 +46,10 @@ class ShaderPageTest {
     fun oneThatUsesTiltSaysSo() {
         val leaning = code.replace("uniform shader content;", "uniform shader content;\nuniform float2 tilt;")
         assertEquals(listOf("Yours", "Uses tilt"), notes(mine.copy(code = leaning)))
-        assertEquals(listOf("Animated", "Uses tilt"), notes(bundled.copy(code = "// @animated\n$leaning")))
+        assertEquals(listOf("Animated", "Uses tilt"), notes(installed.copy(code = "// @animated\n$leaning")))
     }
 
-    /** In Get more shaders the list says it, and once the code is here the code does, whatever the list left out. */
+    /** In Get shaders the list says it, and once the code is here the code does, whatever the list left out. */
     @Test
     fun aSharedOneThatUsesTiltSaysSo() {
         val e = shared.latest!!
@@ -66,7 +67,7 @@ class ShaderPageTest {
     @Test
     fun searchAndChips() {
         val night = ShaderRow(
-            "stars", bundled = true, yours = false,
+            "stars", yours = false,
             code = "// @name Night sky\n// @description A meteor now and then\n// @tags space, calm\n// @suits dark good, light poor, wallpaper fair\n// @param amount 0.0..1.0 = 0.5\n// @animated\nuniform shader content;\nuniform float amount;",
         )
         fun has(query: String, vararg f: ShaderPage.Filter) = ShaderPage.matches(night, query, f.toSet())
@@ -115,30 +116,27 @@ class ShaderPageTest {
         assertNull(where(home = false, lockOwn = false, lock = false))
         assertEquals("Your wallpaper", ShaderPage.wallpaperButton(both))
         for (other in listOf(home, lock, null)) assertEquals("Set as wallpaper", ShaderPage.wallpaperButton(other))
-        assertEquals(listOf("Animated", "Your home screen wallpaper"), ShaderPage.notes(bundled, "off", wallpaper = home))
-        assertEquals(listOf("Animated", "Your lock screen wallpaper"), ShaderPage.notes(bundled, "off", wallpaper = lock))
-        val wallpaper = ShaderPage.Wallpaper(bundled.name, both!!)
-        assertEquals(both, wallpaper.of(bundled.name))
+        assertEquals(listOf("Animated", "Your home screen wallpaper"), ShaderPage.notes(installed, "off", wallpaper = home))
+        assertEquals(listOf("Animated", "Your lock screen wallpaper"), ShaderPage.notes(installed, "off", wallpaper = lock))
+        val wallpaper = ShaderPage.Wallpaper(installed.name, both!!)
+        assertEquals(both, wallpaper.of(installed.name))
         assertNull(wallpaper.of(mine.name))
     }
 
     /** One that was turned off isn't in use, even while it is the one set; the reason shows when it is known. */
     @Test
     fun oneThatWasTurnedOffSaysWhy() {
-        val off = bundled.copy(turnedOff = true, why = "Kolahal stopped while it was on")
+        val off = installed.copy(turnedOff = true, why = "Kolahal stopped while it was on")
         assertEquals(listOf("Turned off: Kolahal stopped while it was on", "Animated"), notes(off, "crt"))
         assertEquals("Turned off", ShaderPage.turnedOff(off.copy(why = null)))
     }
 
     @Test
     fun itSaysWhereItIsFrom() {
-        assertNull(ShaderPage.from(bundled))
         assertEquals("Yours", ShaderPage.from(mine))
-        assertEquals(
-            "Yours, used instead of the one that comes with Kolahal",
-            ShaderPage.from(bundled.copy(yours = true))
-        )
         assertEquals("From ${ScriptCatalog.SOURCE}", ShaderPage.from(shared))
+        // The page leaves that out, as nearly all are from there.
+        assertTrue(notes(shared).isEmpty())
         val other = shared.copy(origin = ScriptCatalog.Copy(edited = true, newer = false, source = "owner/shaders"))
         assertEquals(listOf("From owner/shaders", "Edited"), notes(other))
     }
@@ -162,9 +160,9 @@ class ShaderPageTest {
     /** Play is on a one-off alone, and can be pressed where it can play; with a screen reader on there is none. */
     @Test
     fun playIsOnOneOffsThatCanPlay() {
-        val once = bundled.copy(name = "hearts", code = "// @once 6\n$code")
+        val once = installed.copy(name = "hearts", code = "// @once 6\n$code")
         assertNull(ShaderPage.play(mine, null, supported = true, screenReader = false))
-        assertNull(ShaderPage.play(bundled, null, supported = true, screenReader = false))
+        assertNull(ShaderPage.play(installed, null, supported = true, screenReader = false))
         assertEquals(true, ShaderPage.play(once, null, supported = true, screenReader = false))
         assertEquals(false, ShaderPage.play(once, null, supported = false, screenReader = false))
         assertEquals(false, ShaderPage.play(once, "it doesn't compile", supported = true, screenReader = false))
@@ -175,20 +173,20 @@ class ShaderPageTest {
     /** With a screen reader on, a one-off's sheet says why it has no Play, where Play would be; nothing else does. */
     @Test
     fun aOneOffWithoutPlaySaysWhy() {
-        val once = bundled.copy(name = "hearts", code = "// @once 6\n$code")
+        val once = installed.copy(name = "hearts", code = "// @once 6\n$code")
         fun line(row: ShaderRow, screenReader: Boolean) =
             ShaderPage.noPlayLine(row, ShaderPage.play(row, null, supported = true, screenReader = screenReader))
         assertEquals("One-off shaders don't play while a screen reader is on", line(once, screenReader = true))
         assertNull(line(once, screenReader = false))
         assertNull(line(once.copy(turnedOff = true), screenReader = false))
-        assertNull(line(bundled, screenReader = true))
+        assertNull(line(installed, screenReader = true))
         assertNull(line(mine, screenReader = true))
     }
 
     /** Play in a one-off's sheet can be pressed where Play can, and for a turned-off one too, which is on again. */
     @Test
     fun theSheetsPlayPlaysATurnedOffOneToo() {
-        val once = bundled.copy(name = "hearts", code = "// @once 6\n$code")
+        val once = installed.copy(name = "hearts", code = "// @once 6\n$code")
         fun tap(row: ShaderRow, problem: String? = null, supported: Boolean = true, screenReader: Boolean = false) =
             ShaderPage.sheetPlays(row, ShaderPage.play(row, problem, supported, screenReader), problem, supported)
         assertTrue(tap(once))
@@ -231,26 +229,25 @@ class ShaderPageTest {
     }
 
     private fun titled(name: String, title: String? = null) = ShaderRow(
-        name, bundled = true, yours = false,
+        name, yours = false,
         code = (title?.let { "// @name $it\n" } ?: "") + "uniform shader content;",
     )
 
-    /** By name, the page lists them by the title shown, whatever its case; Kolahal's order is the order they come in. */
+    /** The page lists them by the title shown, whatever its case. */
     @Test
-    fun byNameOrInKolahalsOrder() {
+    fun byTitle() {
         val rows = listOf(
             titled("crt", "CRT"), titled("lamp", "Reading lamp"), titled("aurora", "Aurora"),
             titled("contour", "contours"), titled("pond"), titled("aura", "Aura"),
         )
         assertEquals(
             listOf("aura", "aurora", "contour", "crt", "pond", "lamp"),
-            ShaderPage.sorted(rows, ShaderPage.Sort.NAME).map { it.name },
+            ShaderPage.sorted(rows).map { it.name },
         )
-        assertEquals(rows, ShaderPage.sorted(rows, ShaderPage.Sort.KOLAHAL))
         // Two of one title go by file name, so the order never depends on how they came.
         val twins = listOf(titled("glow-2", "Glow"), titled("glow", "glow"))
-        assertEquals(listOf("glow", "glow-2"), ShaderPage.sorted(twins, ShaderPage.Sort.NAME).map { it.name })
-        assertEquals(listOf("glow", "glow-2"), ShaderPage.sorted(twins.reversed(), ShaderPage.Sort.NAME).map { it.name })
+        assertEquals(listOf("glow", "glow-2"), ShaderPage.sorted(twins).map { it.name })
+        assertEquals(listOf("glow", "glow-2"), ShaderPage.sorted(twins.reversed()).map { it.name })
     }
 
     /** The order by name is the same in every language of the phone: in Turkish, "Ice" still comes before "igloo". */
@@ -261,18 +258,28 @@ class ShaderPageTest {
         try {
             for (tag in listOf("en", "tr", "de")) {
                 Locale.setDefault(Locale.forLanguageTag(tag))
-                assertEquals(tag, listOf("ice", "igloo"), ShaderPage.sorted(rows, ShaderPage.Sort.NAME).map { it.name })
+                assertEquals(tag, listOf("ice", "igloo"), ShaderPage.sorted(rows).map { it.name })
             }
         } finally {
             Locale.setDefault(before)
         }
     }
 
-    /** Sort by says the order in use, in its label and to a screen reader. Name is the first order, the default. */
+    /** One the user wrote or edited is their own, so it is removed and not uninstalled. */
     @Test
-    fun sortBySaysTheOrder() {
-        assertEquals("Sort by: Name", ShaderPage.sortBy(ShaderPage.Sort.NAME))
-        assertEquals("Sort by: Kolahal's order", ShaderPage.sortBy(ShaderPage.Sort.KOLAHAL))
-        assertEquals(ShaderPage.Sort.NAME, ShaderPage.Sort.entries.first())
+    fun whatIsTheUsersOwn() {
+        assertTrue(mine.own)
+        assertFalse(shared.own)
+        assertTrue(shared.copy(origin = ScriptCatalog.Copy(edited = true, newer = false)).own)
+    }
+
+    /** The question before Uninstall all has the number, and says what stays. */
+    @Test
+    fun uninstallAllSaysHowMany() {
+        val (question, text) = ShaderPage.uninstallAll(60, 2)
+        assertEquals("Uninstall 60 shaders?", question)
+        assertEquals("You can install them again from Get shaders. Their settings are kept. 2 shaders that are in use or edited stay.", text)
+        assertEquals("Uninstall 1 shader?", ShaderPage.uninstallAll(1, 0).first)
+        assertFalse("stay" in ShaderPage.uninstallAll(1, 0).second)
     }
 }

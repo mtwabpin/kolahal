@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:36]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -183,7 +183,7 @@ class SystemCommands(
                 WallpaperStatus.lines(
                     home = home,
                     lock = WallpaperStatus.lock(own = shown.lockOwn, live = shown.lock),
-                    shader = ShaderCommands.wallpaperDrawn(com.mtwabpin.kolahal.shader.WallpaperChoice.name.value),
+                    shader = com.mtwabpin.kolahal.shader.WallpaperChoice.drawn(),
                     theme = theme,
                     themeFromWallpaper = match.themeFromWallpaper,
                 ).forEach { info(it) }

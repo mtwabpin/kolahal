@@ -1,15 +1,19 @@
-// LAST_UPDATED: [2026-12-23 Wed 09:21]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -20,7 +24,17 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mtwabpin.kolahal.R
@@ -55,7 +69,6 @@ import com.mtwabpin.kolahal.ui.scripts.SharedChips
 import com.mtwabpin.kolahal.ui.scripts.SharedFailures
 import com.mtwabpin.kolahal.ui.scripts.SharedFilter
 import com.mtwabpin.kolahal.ui.scripts.SharedPageFrame
-import com.mtwabpin.kolahal.ui.scripts.SharedRow
 import com.mtwabpin.kolahal.ui.scripts.SharedSheet
 import com.mtwabpin.kolahal.ui.scripts.SharedState
 import com.mtwabpin.kolahal.ui.scripts.addedSource
@@ -66,17 +79,23 @@ import com.mtwabpin.kolahal.ui.scripts.sharedCounts
 import com.mtwabpin.kolahal.ui.scripts.sharedFilter
 import com.mtwabpin.kolahal.ui.scripts.sharedIn
 import com.mtwabpin.kolahal.ui.scripts.sharedNoMatch
+import com.mtwabpin.kolahal.ui.scripts.shortStateLabel
+import com.mtwabpin.kolahal.ui.scripts.stateLabel
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
+import com.mtwabpin.kolahal.ui.theme.segColors
+import com.mtwabpin.kolahal.ui.theme.segShapes
 import kotlinx.coroutines.flow.StateFlow
 
 /** Where a shared shader stands, and the sentence for why its name is taken, if it is. */
 private data class ShaderState(val shared: SharedState, val taken: String?)
 
 /**
- * Shaders → Get more shaders: the shaders shared in kolahal-scripts and in the sources the
- * user added, as Get more plugins does for plugins ([com.mtwabpin.kolahal.ui.scripts.GetScriptsScreen]): the same lists, the same
- * search, Refresh and Sources, the same rows, with where each stands at the end, and the same sheet, which a sideways
- * swipe takes to the next shader of the list or the one before.
+ * Shaders → Get shaders: the shaders shared in kolahal-scripts and in the sources the
+ * user added, as Get plugins does for plugins ([com.mtwabpin.kolahal.ui.scripts.GetScriptsScreen]): the same lists, the same
+ * search, Refresh and Sources, and the same sheet, which a sideways
+ * swipe takes to the next shader of the list or the one before. It is the one place shaders come from: none come with Kolahal.
+ * - Each row has one button, Install, Update or Uninstall ([RowButton]), which acts at once with no question: nothing is lost, and
+ *   a message offers Undo after Uninstall. A row where none applies says why ([shortStateLabel]).
  * - Chips under the search: All, Installed, Updates and Not installed ([SharedFilter]), then what the shaders are and their tags
  *   ([SharedShaderChips]). All of the chosen ones must match. All clears them.
  * - Each shader's sheet shows its code before Install; installing doesn't turn it on, and the sheet then offers Use.
@@ -150,7 +169,7 @@ fun GetShadersScreen(
         val snackbar = rememberNoticeSnackbar(notice)
 
         GuiListPage(
-            title = { Text("Get more shaders") },
+            title = { Text("Get shaders") },
             subtitle = { Text(sharedIn(added)) },
             onBack = onBack,
             snackbar = snackbar,
@@ -187,7 +206,11 @@ fun GetShadersScreen(
                 }
             }
             animatedItemsIndexed(shown, key = { _, e -> e.key }) { i, e ->
-                SharedRow(e, ShaderPage.fileLine(e), e.title, e.desc, states[e.key]?.shared, e.version, e.requires, i, shown.size) {
+                ShaderRowToGet(
+                    e, states[e.key]?.shared, i, shown.size,
+                    onGet = { actions.install(e) },
+                    onUninstall = { actions.uninstall(listOf(e.name)) },
+                ) {
                     kept = shown.map { it.key }
                     details = e.key
                 }
@@ -217,6 +240,96 @@ fun GetShadersScreen(
         }
     }
 }
+
+/**
+ * One shared shader's row: its file and what it does, its title, what it is, the source it is from when the user added
+ * that, and its button ([RowButton]) at the end; with large text under the words, which need the width.
+ */
+@Composable
+private fun ShaderRowToGet(
+    e: SharedShader,
+    shared: SharedState?,
+    index: Int,
+    count: Int,
+    onGet: () -> Unit,
+    onUninstall: () -> Unit,
+    onClick: () -> Unit,
+) {
+    val under = LocalDensity.current.fontScale > BESIDE_UP_TO
+    val button: @Composable () -> Unit = { RowButton(e, shared, onGet, onUninstall) }
+    SegmentedListItem(
+        onClick = onClick,
+        shapes = segShapes(index, count),
+        colors = segColors(),
+        overlineContent = {
+            Text(
+                ShaderPage.fileLine(e),
+                style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+        supportingContent = {
+            Column {
+                Text(
+                    listOfNotNull(e.desc.ifBlank { null }, addedSource(e)?.let { "From $it" }).joinToString(" · "),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (under) button()
+            }
+        },
+        trailingContent = if (under) null else button,
+        // A screen reader says where it stands in full: "Update to 1.3", "Installed from gsowner/gsscripts".
+        modifier = stateLabel(shared, e.version, e.requires)?.let { full -> Modifier.semantics { stateDescription = full } } ?: Modifier,
+    ) { Text(e.title) }
+}
+
+/** The largest text with which a row's button is beside the words. */
+private const val BESIDE_UP_TO = 1.3f
+
+/**
+ * A row's one button: Install, Update, or Uninstall for one that is installed and up to date. All are as wide as the longest of the
+ * words, so the buttons of the rows line up, and one stays in place as it changes. A screen reader hears the shader's
+ * title with the word. Where none applies, why: it was edited, its name is taken, it needs a newer Kolahal. Nothing until its files are read.
+ */
+@Composable
+private fun RowButton(e: SharedShader, shared: SharedState?, onGet: () -> Unit, onUninstall: () -> Unit) {
+    val word = when (shared?.state) {
+        null -> return
+        ScriptCatalog.State.NOT_INSTALLED -> INSTALL
+        ScriptCatalog.State.UPDATE_AVAILABLE -> UPDATE
+        ScriptCatalog.State.INSTALLED -> UNINSTALL
+        else -> return Text(
+            shortStateLabel(shared, e.requires).orEmpty(),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    val modifier = Modifier
+        .testTag("get ${e.name}")
+        .semantics { contentDescription = "$word ${e.title}" }
+    val label: @Composable () -> Unit = {
+        Box(contentAlignment = Alignment.Center) {
+            for (each in listOf(INSTALL, UPDATE, UNINSTALL)) if (each != word) Text(
+                each,
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier
+                    .alpha(0f)
+                    .clearAndSetSemantics {},
+            )
+            Text(word, maxLines = 1, softWrap = false)
+        }
+    }
+    if (word == UNINSTALL) OutlinedButton(onClick = onUninstall, shapes = ButtonDefaults.shapes(), modifier = modifier) { label() }
+    else FilledTonalButton(onClick = onGet, shapes = ButtonDefaults.shapes(), modifier = modifier) { label() }
+}
+
+private const val INSTALL = "Install"
+private const val UPDATE = "Update"
+private const val UNINSTALL = "Uninstall"
 
 /**
  * One shared shader's page of the sheet: what it is, its code, and Install or Update. Once it is installed, it

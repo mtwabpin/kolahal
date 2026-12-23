@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:18]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -14,7 +14,6 @@ import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptFolder
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.script.ScriptScheduler
-import com.mtwabpin.kolahal.shader.ShaderCatalog
 import com.mtwabpin.kolahal.shader.Shaders
 import com.mtwabpin.kolahal.terminal.commands.ShaderCommands
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -167,10 +166,9 @@ class ScriptEdits(context: Context) {
 }
 
 /**
- * A shader open in the editor: its [name] and its [code] as it was read. [bundled]: it comes with
- * Kolahal and the user has no file of it yet ([ShaderCatalog.Edit.COPY]); the first save makes one.
+ * A shader open in the editor: its [name] and its [code] as it was read.
  */
-data class ShaderEdit(val name: String, val code: String, val bundled: Boolean)
+data class ShaderEdit(val name: String, val code: String)
 
 /**
  * What the shader editor does with a shader: read it and save it. Its window
@@ -181,16 +179,11 @@ class ShaderEdits(context: Context) {
     private val folder by lazy { ScriptFolder(app) }
 
     /**
-     * Shader [name] to edit: the user's file, or the code of the one that comes with Kolahal
-     * ([ShaderCatalog.edit]). Null when there is no such shader, or it can't be read.
+     * Shader [name] to edit. Null when there is no such shader, or it can't be read.
      */
-    fun open(name: String): ShaderEdit? {
-        val how = ShaderCatalog.edit(name, Shaders.userNames) ?: return null
-        val code = Shaders.source(app, name) ?: return null
-        return ShaderEdit(name, code, bundled = how == ShaderCatalog.Edit.COPY)
-    }
+    fun open(name: String): ShaderEdit? = Shaders.source(app, name)?.let { ShaderEdit(name, it) }
 
-    /** Shader [name]'s code as it is now: the user's file, or Kolahal's. Null when there is none. */
+    /** Shader [name]'s code as it is now. Null when there is none. */
     fun stored(name: String): String? = Shaders.source(app, name)
 
     /**

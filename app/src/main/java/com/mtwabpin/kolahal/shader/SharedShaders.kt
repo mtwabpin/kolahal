@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 09:04]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -9,7 +9,7 @@ import com.mtwabpin.kolahal.script.ScriptCatalog
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.script.ScriptSources
 
-/** One shader in a source's list (Shaders → Get more shaders, and `shader get`). */
+/** One shader in a source's list (Shaders → Get shaders, and `shader get`). */
 data class SharedShader(
     override val name: String,
     val path: String,
@@ -99,13 +99,16 @@ object SharedShaders {
         /** Whether [text] is still what was installed. */
         fun isCode(text: String): Boolean = hashOf(text) == code
 
-        /** The record as it is stored. [read] gives it back. */
-        fun text(): String =
-            Json.stringify(mapOf("sha256" to sha256, "code" to code, "source" to source))
+        /** The record as it is stored. [read] gives it back. [redraw]: for a version that waits, how often the still picture was drawn again by then. */
+        fun text(redraw: Int? = null): String =
+            Json.stringify(mapOf("sha256" to sha256, "code" to code, "source" to source) + if (redraw != null) mapOf("redraw" to redraw) else emptyMap())
 
         companion object {
             /** The record of [e], installed with the code [text]. */
             fun of(e: SharedShader, text: String) = Origin(e.sha256, hashOf(text), e.source)
+
+            /** The record of a shader that came with Kolahal up to 1.15 ([ShaderBox]): its file is kolahal-scripts', byte for byte. */
+            fun shared(text: String) = hashOf(text).let { Origin(it, it, ScriptCatalog.SOURCE) }
 
             /** A stored record; null when [raw] isn't one. */
             fun read(raw: String?): Origin? {
@@ -118,6 +121,10 @@ object SharedShaders {
                 )
             }
 
+            /** The `redraw` a stored record was given ([text]); null without one. */
+            fun redrawOf(raw: String?): Int? =
+                raw?.let { runCatching { ((Json.parse(it) as? Map<*, *>)?.get("redraw") as? Number)?.toInt() }.getOrNull() }
+
             private fun hashOf(text: String) = sha256Hex(text.toByteArray())
         }
     }
@@ -126,8 +133,6 @@ object SharedShaders {
      * Where [e] stands, for the version [kolahal]:
      * - [mine]: the code of the user's file of its name, null when there is none;
      * - [origin]: what was recorded when a shader of its name was installed from a list.
-     *
-     * The name of a shader that comes with Kolahal is taken: a file of it would take its place.
      */
     fun state(
         e: SharedShader,
@@ -136,7 +141,6 @@ object SharedShaders {
         kolahal: String
     ): ScriptCatalog.State = when {
         needsNewer(e, kolahal) -> ScriptCatalog.State.NEEDS_NEWER
-        mine == null && e.name in ShaderCatalog.BUNDLED -> ScriptCatalog.State.NAME_TAKEN
         mine == null -> ScriptCatalog.State.NOT_INSTALLED
         origin == null || origin.source != e.source -> ScriptCatalog.State.NAME_TAKEN
         !origin.isCode(mine) -> ScriptCatalog.State.MODIFIED

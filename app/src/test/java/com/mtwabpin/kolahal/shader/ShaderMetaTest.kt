@@ -1,7 +1,9 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:56]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
+import com.mtwabpin.kolahal.shaderFile
+import com.mtwabpin.kolahal.shaderFiles
 import com.mtwabpin.kolahal.sourceFile
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -251,13 +253,13 @@ class ShaderMetaTest {
     }
 
     /**
-     * The shaders that come with Kolahal, as far as a test without Android can check them: their
+     * The shaders that came with Kolahal up to 1.15, as far as a test without Android can check them: their
      * header, the uniforms they declare, and that nothing is refused. TtyShaderTest compiles them.
      */
     @Test
-    fun theShadersThatComeWithKolahalAreInOrder() {
-        for (name in ShaderCatalog.BUNDLED) {
-            val source = sourceFile("src/main/assets/shaders/$name.agsl").readText()
+    fun theShadersThatCameWithKolahalAreInOrder() {
+        for (name in ShaderBox.NAMES) {
+            val source = shaderFile(name).readText()
             assertEquals(name, emptyList<String>(), ShaderMeta.problems(source))
             val meta = ShaderMeta.parse(source)
             assertNotNull(name, meta.title)
@@ -274,15 +276,15 @@ class ShaderMetaTest {
         assertEquals(
             listOf("mountains", "pond", "blossom", "rain", "snowfall", "flurries", "leaf-fall", "cherry-fall", "aurora", "night", "fireflies", "meadow", "woods", "trails", "paper-boats", "lighthouse", "clockwork", "koi", "rain-window", "rain-valley", "rain-eaves", "mandala", "contour", "ink", "aura", "lanterns", "record", "candle", "hearts",
                 "hearts-fountain", "hearts-falling", "hearts-stream", "hearts-poppers", "hearts-fireworks", "hearts-bounce", "pulse", "comet", "breath", "scan-line", "spill", "trace", "northern-lights"),
-            ShaderCatalog.BUNDLED.filter { ShaderMeta.parse(sourceFile("src/main/assets/shaders/$it.agsl").readText()).animated },
+            ShaderBox.NAMES.filter { ShaderMeta.parse(shaderFile(it).readText()).animated },
         )
     }
 
-    /** The motion sensor is read for these and no others, and only frost and rain ask whether a finger is down. No shader that comes with Kolahal reads the battery. */
+    /** The motion sensor is read for these and no others, and only frost and rain ask whether a finger is down. No shared shader reads the battery. */
     @Test
-    fun theBundledShadersThatFollowThePhone() {
-        val metas = ShaderCatalog.BUNDLED.associateWith {
-            ShaderMeta.parse(sourceFile("src/main/assets/shaders/$it.agsl").readText())
+    fun theSharedShadersThatFollowThePhone() {
+        val metas = ShaderBox.NAMES.associateWith {
+            ShaderMeta.parse(shaderFile(it).readText())
         }
         assertEquals(listOf("foil", "mountains", "snowfall", "night"), metas.filterValues { it.tilt }.keys.toList())
         assertEquals(setOf("frost", "rain"), metas.filterValues { it.uses(ShaderMeta.PRESSED) }.keys)
@@ -294,7 +296,7 @@ class ShaderMetaTest {
 
     /**
      * The app selector on home is under a shader that works on the text itself, as the rest of home; over
-     * any other, a scene that would wash out its icons. Of those that come with Kolahal, these five.
+     * any other, a scene that would wash out its icons. Of those in kolahal-scripts, these five.
      */
     @Test
     fun theShadersForTextCoverTheSelector() {
@@ -302,7 +304,7 @@ class ShaderMetaTest {
         assertFalse(ShaderMeta.parse("uniform shader content;").coversSelector)
         assertEquals(
             setOf("crt", "lcd", "eink", "foil", "riso"),
-            ShaderCatalog.BUNDLED.filter { ShaderMeta.parse(sourceFile("src/main/assets/shaders/$it.agsl").readText()).coversSelector }.toSet(),
+            ShaderBox.NAMES.filter { ShaderMeta.parse(shaderFile(it).readText()).coversSelector }.toSet(),
         )
     }
 
@@ -320,7 +322,7 @@ class ShaderMetaTest {
         assertTrue("must be a float" in ShaderMeta.problems("uniform shader content; uniform float2 progress;").single())
         assertEquals(
             listOf("hearts", "hearts-fountain", "hearts-falling", "hearts-stream", "hearts-poppers", "hearts-fireworks", "hearts-bounce", "pulse", "comet", "breath", "scan-line", "spill", "trace", "northern-lights"),
-            ShaderCatalog.BUNDLED.filter { ShaderMeta.parse(sourceFile("src/main/assets/shaders/$it.agsl").readText()).once != null },
+            ShaderBox.NAMES.filter { ShaderMeta.parse(shaderFile(it).readText()).once != null },
         )
     }
 
@@ -364,7 +366,7 @@ class ShaderMetaTest {
     }
 
     /**
-     * What it works well over. What can't be read isn't rated; every bundled shader is, for the three surfaces
+     * What it works well over. What can't be read isn't rated; every shared shader is, for the three surfaces
      * of home. Other apps are a one-off's alone to be rated for.
      */
     @Test
@@ -376,8 +378,8 @@ class ShaderMetaTest {
         assertEquals(emptyMap<ShaderSurface, ShaderFit>(), ShaderMeta.parse("uniform shader content;").suits)
         assertEquals(listOf(ShaderSurface.DARK, ShaderSurface.LIGHT, ShaderSurface.WALLPAPER), ShaderSuits.HOME)
         assertEquals(ShaderSurface.entries.toSet(), ShaderSuits.HOME.toSet() + ShaderSurface.APPS)
-        for (name in ShaderCatalog.BUNDLED) {
-            val meta = ShaderMeta.parse(sourceFile("src/main/assets/shaders/$name.agsl").readText())
+        for (name in ShaderBox.NAMES) {
+            val meta = ShaderMeta.parse(shaderFile(name).readText())
             val suits = meta.suits
             assertEquals(name, ShaderSuits.HOME.toSet(), suits.keys - ShaderSurface.APPS)
             assertTrue("$name is rated for other apps, and is no one-off", ShaderSurface.APPS !in suits || meta.once != null)
@@ -402,22 +404,33 @@ class ShaderMetaTest {
         assertEquals(emptyMap<ShaderSurface, ShaderFit>(), ShaderSuits.read("apps great, app good, other apps good"))
     }
 
-    /** Every bundled shader and template has a file, and every file is a bundled shader or a template. */
+    /** The app has only templates: every shader is installed from a list, or the user's own. */
     @Test
-    fun theBundledShadersAreTheFilesInAssets() {
+    fun onlyTemplatesComeWithTheApp() {
         val files = sourceFile("src/main/assets/shaders").listFiles()!!.map { it.name }.sorted()
-        assertEquals((ShaderCatalog.BUNDLED + ShaderCatalog.TEMPLATES).map { "$it.${ShaderCatalog.EXT}" }.sorted(), files)
+        assertEquals(ShaderCatalog.TEMPLATES.map { "$it.${ShaderCatalog.EXT}" }.sorted(), files)
+    }
+
+    /** Two versions of a shader that differ in what their headers say of them draw the same; any other difference counts. */
+    @Test
+    fun whatAHeaderSaysChangesNothingInThePicture() {
+        val code = "// @title Rain\n// @animated\nuniform shader content;\nhalf4 main(float2 xy) { return content.eval(xy); }\n"
+        assertTrue(ShaderMeta.sameDrawing(code, code))
+        assertTrue(ShaderMeta.sameDrawing(code, "// @author Kolahal\n// @version 1.0\n// @license MIT\n// @requires 1.16.0\n// @tags sky\n$code"))
+        assertFalse(ShaderMeta.sameDrawing(code, "// @fps 12\n$code"))
+        assertFalse(ShaderMeta.sameDrawing(code, code.replace("eval(xy)", "eval(xy + 1)")))
+        assertFalse(ShaderMeta.sameDrawing(code, code.replace("// @animated\n", "")))
     }
 
     /**
      * The templates can be used as they come, are short, and each shows its one idea: the header lines and
-     * the uniforms it is about. None is a bundled shader.
+     * the uniforms it is about. None is a shared shader.
      */
     @Test
     fun theTemplatesAreInOrder() {
         val metas = ShaderCatalog.TEMPLATES.associateWith { name ->
-            val source = sourceFile("src/main/assets/shaders/$name.agsl").readText()
-            assertTrue(name, name.startsWith("template-") && name !in ShaderCatalog.BUNDLED && ShaderCatalog.valid(name))
+            val source = shaderFile(name).readText()
+            assertTrue(name, name.startsWith("template-") && name !in ShaderBox.NAMES && ShaderCatalog.valid(name))
             assertEquals(name, emptyList<String>(), ShaderMeta.problems(source))
             assertEquals(name, emptyList<String>(), ShaderMeta.warnings(source))
             assertTrue(name, source.trimEnd().lines().size in 15..50)
@@ -462,7 +475,7 @@ class ShaderMetaTest {
     }
 
     /**
-     * Every shader that comes with Kolahal and tells the page from text (not one for text, which works on all of
+     * Every shared shader that tells the page from text (not one for text, which works on all of
      * it) takes a pixel at full alpha as covered: text and pictures are opaque and the page under them is a step
      * under ([ShaderMeta.PAGE_ALPHA]), so an icon, a photo or an emoji keeps its colors under a scene. One that gives
      * faint text more contrast gives it to text only, not to a picture. And it tests the pixel as it read it: nothing
@@ -474,7 +487,7 @@ class ShaderMetaTest {
     fun theScenesKeepPicturesAsTheyAre() {
         assertTrue(ShaderMeta.PAGE_ALPHA < 0.999f)
         assertEquals(254, Math.round(ShaderMeta.PAGE_ALPHA * 255f))
-        val files = sourceFile("src/main/assets/shaders").listFiles().orEmpty().filter { it.extension == "agsl" }
+        val files = shaderFiles()
         val tested = files.filter { file ->
             val code = file.readText().replace(Regex("//[^\n]*"), "")
             val pageTest = "length(here.rgb - " in code || "ink2(here)" in code
@@ -489,14 +502,14 @@ class ShaderMetaTest {
     }
 
     /**
-     * A one-off that comes with Kolahal, and the template for one, draws over everything on the screen: text,
+     * A shared one-off, and the template for one, draws over everything on the screen: text,
      * pictures and a scene included. It reads what is under it only to hand it on: `here` is read once, and is
      * then only returned, as it is (before and after its run, or where it draws nothing) or under its own color.
      * Nothing it decides depends on `here`, and it has no color of the page (`bg`, `surface`) to compare with.
      */
     @Test
     fun aOneOffDrawsOverEverything() {
-        val files = sourceFile("src/main/assets/shaders").listFiles().orEmpty().filter { it.extension == "agsl" }
+        val files = shaderFiles()
         val once = files.filter { ShaderMeta.parse(it.readText()).once != null }
         assertTrue(once.map { it.nameWithoutExtension }.containsAll(listOf("hearts", "pulse", "template-once")))
         val here = Regex("""\bhere\b""")

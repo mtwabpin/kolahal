@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 11:04]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -13,6 +13,7 @@ import java.io.File
  */
 data class WallpaperState(
     val name: String,
+    /** The shader's code; empty when none is installed that it could draw: the page of the theme's color shows alone. */
     val code: String,
     /** What its parameters are set to, what they follow and the formulas, and the values that scripts gave and the phone's use ([com.mtwabpin.kolahal.shader.UsageValues]). */
     val set: Map<String, String>,

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:48]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -24,6 +24,7 @@ import com.mtwabpin.kolahal.shader.ShaderMeta
 import com.mtwabpin.kolahal.shader.ShaderPlay
 import com.mtwabpin.kolahal.shader.ShaderStill
 import com.mtwabpin.kolahal.shader.ShaderValues
+import com.mtwabpin.kolahal.shader.Shaders
 import com.mtwabpin.kolahal.widgets.FormField
 import com.mtwabpin.kolahal.widgets.PageJson
 import com.mtwabpin.kolahal.widgets.PageParser
@@ -31,6 +32,7 @@ import com.mtwabpin.kolahal.widgets.PageText
 import com.mtwabpin.kolahal.widgets.PlacedIds
 import com.mtwabpin.kolahal.widgets.PluginPage
 import com.mtwabpin.kolahal.widgets.ShaderCard
+import com.mtwabpin.kolahal.widgets.StatScenes
 import com.mtwabpin.kolahal.widgets.WidgetForm
 import com.mtwabpin.kolahal.widgets.WidgetJson
 import com.mtwabpin.kolahal.widgets.WidgetParser
@@ -1380,10 +1382,15 @@ class HostApi(
     }
 
     /**
-     * Stops a run that gives a shader on a card what its header doesn't take: [specs] are the cards. A shader that isn't
+     * Stops a run that gives a shader on a card what its header doesn't take, or a stat a scene that is none
+     * ([StatScenes.problem]): [specs] are the cards. A shader that isn't
      * there is no error, as the card then shows its texts, and home says so in the log.
      */
     private fun checkShaders(call: String, specs: List<WidgetSpec>) {
+        for (scene in specs.mapNotNull { (it as? WidgetSpec.Stat)?.scene }) {
+            val code = Shaders.sourceAnywhere(context, scene) ?: continue
+            StatScenes.problem(scene, ShaderMeta.parse(code))?.let { throw IllegalArgumentException("$call: scene $it") }
+        }
         for (spec in specs.filterIsInstance<WidgetSpec.Shader>()) {
             val code = PluginPack.shader(context, scriptName, spec.shader) ?: continue
             ShaderCard.problem(spec.shader, ShaderMeta.parse(code), spec.params, spec.data, spec.sliders)

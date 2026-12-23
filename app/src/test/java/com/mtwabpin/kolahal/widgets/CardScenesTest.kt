@@ -1,9 +1,9 @@
-// LAST_UPDATED: [2026-12-17 Thu 18:18]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
 import com.mtwabpin.kolahal.script.Json
-import com.mtwabpin.kolahal.shader.ShaderCatalog
+import com.mtwabpin.kolahal.shader.ShaderBox
 import com.mtwabpin.kolahal.ui.widgets.WidgetSettingsWords
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -12,29 +12,33 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * A card's scene ([CardScenes]): the names offered, which looks draw it, the user's choice against
+ * A card's scene ([CardScenes]): the choices offered, which looks draw it, the user's choice against
  * the script's, album art against it, and how it is kept per placed card in the saved list and in backups.
  */
 class CardScenesTest {
     private fun card(source: String, column: Int = 0, scene: String? = null) =
         PlacedWidget(null, source, 0L, 88, 0, span = 6, column = column, topDp = 0, scene = scene)
 
-    /** The names offered are the scenes a stat may name, in the order Kolahal lists its shaders. */
+    /** A stored choice is a name a shader can have, installed or not: every scene a card of 1.15 could have is kept. */
     @Test
-    fun theNamesAreTheStatsScenes() {
-        assertEquals(ShaderCatalog.BUNDLED.filter(StatScenes::drawn), CardScenes.names)
-        StatScenes.WEATHER.forEach { assertTrue(it, it in CardScenes.names) }
-        StatScenes.NOT_SCENES.forEach { assertFalse(it, it in CardScenes.names) }
+    fun aStoredChoiceIsKeptWithoutItsShader() {
+        for (name in ShaderBox.NAMES + "glow" + CardScenes.NONE) assertEquals(name, CardScenes.read(name))
+        assertEquals("rain", CardScenes.read(" Rain "))
+        for (none in listOf(null, 7, "", "Not a name")) assertNull(CardScenes.read(none))
         // None is stored as a word no shader may have.
-        assertFalse(CardScenes.NONE in ShaderCatalog.BUNDLED)
+        assertFalse(CardScenes.NONE in ShaderBox.NAMES)
         assertEquals("Day ring", CardScenes.label("day-ring"))
     }
 
-    /** The card's own first: None, or the script's own and then None. */
+    /** The card's own first: None, or the script's own and then None. Then the scenes there are, and the chosen one that isn't. */
     @Test
     fun theChoicesStartWithTheCardsOwn() {
-        assertEquals(listOf(null) + CardScenes.names, CardScenes.choices(null))
-        assertEquals(listOf(null, CardScenes.NONE) + CardScenes.names, CardScenes.choices("rain"))
+        val scenes = listOf("dunes", "pond")
+        assertEquals(listOf(null) + scenes, CardScenes.choices(null, scenes))
+        assertEquals(listOf(null, CardScenes.NONE) + scenes, CardScenes.choices("rain", scenes))
+        assertEquals(listOf(null) + scenes, CardScenes.choices(null, scenes, chosen = "pond"))
+        assertEquals(listOf(null) + scenes + "rain", CardScenes.choices(null, scenes, chosen = "rain"))
+        assertEquals(listOf(null, CardScenes.NONE), CardScenes.choices("rain", emptyList(), chosen = CardScenes.NONE))
         assertEquals("None", CardScenes.choiceLabel(null, null))
         assertEquals("As the plugin sets", CardScenes.choiceLabel(null, "rain"))
         assertEquals("None", CardScenes.choiceLabel(CardScenes.NONE, "rain"))
@@ -47,7 +51,7 @@ class CardScenesTest {
     @Test
     fun noneIsCheckedOnceTheScriptNamesNoScene() {
         assertNull(CardScenes.checked(CardScenes.NONE, null))
-        assertTrue(CardScenes.checked(CardScenes.NONE, null) in CardScenes.choices(null))
+        assertTrue(CardScenes.checked(CardScenes.NONE, null) in CardScenes.choices(null, emptyList()))
         assertEquals(CardScenes.NONE, CardScenes.checked(CardScenes.NONE, "rain"))
         assertEquals("pond", CardScenes.checked("pond", null))
         assertNull(CardScenes.checked(null, "rain"))
@@ -85,6 +89,8 @@ class CardScenesTest {
         val line = WidgetSettingsWords.sceneLine("pond", null, WidgetLook.PLAIN, art = true)
         assertEquals("Pond\n${CardScenes.ART}", line)
         assertEquals("None", WidgetSettingsWords.sceneLine(null, null, WidgetLook.PLAIN, art = true))
+        assertEquals("Pond\nThis shader isn't installed", WidgetSettingsWords.sceneLine("pond", null, WidgetLook.PLAIN, art = false, installed = false))
+        assertEquals("None", WidgetSettingsWords.sceneLine(null, null, WidgetLook.PLAIN, art = false, installed = false))
         assertEquals("Pond\nNot in Split: its tiles keep their color", WidgetSettingsWords.sceneLine("pond", null, WidgetLook.SPLIT, art = false))
     }
 
@@ -114,8 +120,8 @@ class CardScenesTest {
         )
         assertEquals(all, WidgetCodec.decode(text))
         assertFalse(WidgetCodec.start(text).changed)
-        // A word that is no scene, and an app's widget, have the card's own.
-        assertNull(WidgetCodec.decode("-|builtin:todos|0|88|0|panel|6|plain|0|0|||||crt").single().scene)
+        // A word that is no shader's name, and an app's widget, have the card's own.
+        assertNull(WidgetCodec.decode("-|builtin:todos|0|88|0|panel|6|plain|0|0|||||a b").single().scene)
         assertNull(WidgetCodec.decode("5|com.a/.W|0|88|0|panel|6|plain|0|0|||||pond").single().scene)
     }
 
@@ -134,7 +140,7 @@ class CardScenesTest {
             listOf(null, null),
             WidgetCodec.fromExport(
                 listOf(
-                    mapOf("provider" to "builtin:todos", CardScenes.BACKUP to "hearts"),
+                    mapOf("provider" to "builtin:todos", CardScenes.BACKUP to "Not a name"),
                     mapOf("provider" to "com.a/.W", CardScenes.BACKUP to "pond"),
                 )
             ).map { it.scene }

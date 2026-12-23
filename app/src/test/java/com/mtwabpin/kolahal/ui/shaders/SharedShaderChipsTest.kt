@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 09:04]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -9,7 +9,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** The chips of Get more shaders for what the shaders are ([SharedShaderChips]). */
+/** The chips of Get shaders for what the shaders are ([SharedShaderChips]). */
 class SharedShaderChipsTest {
     private fun shader(name: String, vararg tags: String, animated: Boolean = true, once: Boolean = false, suits: Map<ShaderSurface, ShaderFit> = emptyMap()) =
         SharedShader(

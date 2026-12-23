@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:56]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -54,10 +54,17 @@ object WallpaperWriter {
             }
     }
 
-    /** Also when none was chosen: the wallpaper can be picked in Android's own list. */
+    /**
+     * Also when none was chosen: the wallpaper can be picked in Android's own list. With none installed that it could draw,
+     * the state has no code, and the wallpaper is the theme's color ([WallpaperState.code]).
+     */
     private fun write(context: Context, config: Config, chosen: String?) {
-        val name = chosen?.takeIf(Shaders::exists) ?: WallpaperChoice.DEFAULT
-        val code = Shaders.source(context, name) ?: return
+        val drawn = WallpaperChoice.drawn(chosen)
+        val name = drawn.orEmpty()
+        val now = if (drawn == null) "" else Shaders.source(context, name) ?: return
+        // What the wallpaper has is kept while only what its header says is another: a new state draws it again.
+        val before = last ?: WallpaperState.read(context)
+        val code = before?.code?.takeIf { before.name == name && ShaderMeta.sameDrawing(it, now) } ?: now
         val theme = config[Keys.THEME]
         val follows = ShaderParams.follows.value[name].orEmpty()
         val metrics = context.resources.displayMetrics
@@ -86,7 +93,7 @@ object WallpaperWriter {
         )
         if (state == last) return
         // In a new process: the file may hold it already, and then it isn't written and synced again.
-        if (last == null && WallpaperState.read(context) == state) {
+        if (last == null && before == state) {
             last = state
             return
         }

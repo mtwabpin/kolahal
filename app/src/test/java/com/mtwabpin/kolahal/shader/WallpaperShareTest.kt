@@ -1,14 +1,14 @@
-// LAST_UPDATED: [2026-11-25 Wed 02:07]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
-import com.mtwabpin.kolahal.sourceFile
+import com.mtwabpin.kolahal.shaderFile
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /** How much of the phone's wallpaper shows behind home with a shader on ([WallpaperChoice.homeShare]). */
 class WallpaperShareTest {
-    private fun meta(name: String) = ShaderMeta.parse(sourceFile("src/main/assets/shaders/$name.agsl").readText())
+    private fun meta(name: String) = ShaderMeta.parse(shaderFile(name).readText())
 
     @Test
     fun noShaderKeepsTheSetting() {

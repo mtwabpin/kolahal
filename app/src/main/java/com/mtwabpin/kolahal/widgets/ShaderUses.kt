@@ -1,0 +1,70 @@
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// REVIEWED: no
+package com.mtwabpin.kolahal.widgets
+
+import android.content.Context
+import com.mtwabpin.kolahal.data.Config
+import com.mtwabpin.kolahal.data.Keys
+import com.mtwabpin.kolahal.script.PluginPack
+import com.mtwabpin.kolahal.shader.ShaderCatalog
+import com.mtwabpin.kolahal.shader.ShaderWords
+import com.mtwabpin.kolahal.shader.Shaders
+import com.mtwabpin.kolahal.shader.WallpaperChoice
+
+/**
+ * Where shaders are in use, by name: Uninstall all leaves those, an update of one that is kept still waits for it
+ * ([com.mtwabpin.kolahal.shader.ShaderUpdates]), and one that isn't installed is named where people find out why
+ * nothing is drawn ([missing]).
+ */
+object ShaderUses {
+    /** One place a shader is in use. [CARD]: behind a card, or on a plugin's. [WORDS]: words in a notification play it ([ShaderWords]). */
+    enum class Use { HOME, WALLPAPER, PAGE, CARD, WORDS }
+
+    /**
+     * The shaders in use, each with where: [home]'s (`screen.shader`), the live [wallpaper]'s, those behind the widgets
+     * [pages], those of the [cards], and the one-offs with [words].
+     */
+    internal fun of(
+        home: String?, wallpaper: String?, pages: List<String?>, cards: List<String?>, words: Collection<String>,
+    ): Map<String, Set<Use>> {
+        val all = listOf(home to Use.HOME, wallpaper to Use.WALLPAPER) + pages.map { it to Use.PAGE } +
+            cards.map { it to Use.CARD } + words.map { it to Use.WORDS }
+        return all.mapNotNull { (name, use) -> name?.takeIf(ShaderCatalog::valid)?.let { it to use } }
+            .groupBy({ it.first }, { it.second }).mapValues { it.value.toSet() }
+    }
+
+    /** What is in use now, installed or not: the live wallpaper's counts only while it is the phone's. Asks Android: not on the main thread. */
+    fun now(context: Context): Map<String, Set<Use>> = of(
+        context,
+        if (!WallpaperChoice.isWallpaper(context)) null else WallpaperChoice.drawn() ?: WallpaperChoice.name.value,
+    )
+
+    /**
+     * The shaders that something names and that aren't installed, by name: what the settings, the pages and the cards name
+     * now, and what a plugin asked for since Kolahal started ([Shaders.missed]). Not on the main thread.
+     */
+    fun missing(context: Context): List<String> =
+        (of(context, WallpaperChoice.name.value).keys + Shaders.missed.value).filterNot(Shaders::exists).distinct().sorted()
+
+    private fun of(context: Context, wallpaper: String?): Map<String, Set<Use>> {
+        Shaders.settingsRead()
+        val host = WidgetHost.get(context)
+        return of(
+            Config.get(context).stored(Keys.SCREEN_SHADER),
+            wallpaper,
+            host.pages.value.map { it.shader },
+            host.widgets.value.flatMap { cards(context, it) },
+            ShaderWords.words.value.keys,
+        )
+    }
+
+    /** The shaders on the card [w]: the scene chosen for it, else what its plugin shows, unless the plugin brings that itself. */
+    private fun cards(context: Context, w: PlacedWidget): List<String?> {
+        val ref = WidgetSource.scriptRef(w.source)
+        val spec = ref?.let { WidgetStates.read(context, it.key).spec }
+        return listOf(
+            CardScenes.shown(w.scene, (spec as? WidgetSpec.Stat)?.scene),
+            (spec as? WidgetSpec.Shader)?.shader?.takeIf { it !in PluginPack.all(context, ref.script) },
+        )
+    }
+}

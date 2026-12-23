@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:13]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -44,6 +44,7 @@ import com.mtwabpin.kolahal.script.ScriptScheduler
 import com.mtwabpin.kolahal.script.ShareTargets
 import com.mtwabpin.kolahal.script.TriggerDispatcher
 import com.mtwabpin.kolahal.shader.ShaderStill
+import com.mtwabpin.kolahal.shader.ShaderUpdates
 import com.mtwabpin.kolahal.shader.ShaderValues
 import com.mtwabpin.kolahal.shader.Shaders
 import com.mtwabpin.kolahal.status.DeviceStatus
@@ -116,11 +117,12 @@ class LauncherApp : Application(), Configuration.Provider {
     /**
      * Call when home shows (MainActivity's onStart): at a start, and each time it comes back. The kept
      * pictures and icons stay. Shared plugins check for updates, at most once a day, on a thread of
-     * their own that waits until home is drawn ([PluginUpdates]).
+     * their own that waits until home is drawn ([PluginUpdates]). So is what is left to do for shaders ([ShaderUpdates]).
      */
     fun homeShown() {
         main.removeCallbacks(awayTrim)
         PluginUpdates.homeShown(this)
+        ShaderUpdates.homeShown(this)
     }
 
     /**
@@ -237,6 +239,8 @@ class LauncherApp : Application(), Configuration.Provider {
             val quietly = Quietly
             // After an update from 1.15 or older: the plugins from the library it came with are from kolahal-scripts now.
             LibraryTakeover.once(this)
+            // After an update from 1.15 or older, the shaders that came with it become installed ones.
+            if (!ShaderUpdates.instrumented()) quietly.run(this, "Moving the shaders") { Shaders.moveIn(this) }
             // Reminders and the scripts' timers. At boot and after an update, ReminderBootReceiver
             // asks for them too, in this process: they are set once, and it waits for that.
             StartScheduling.once(this)

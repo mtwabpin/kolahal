@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 11:23]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -228,7 +228,7 @@ object WidgetFields {
             f("progress", "A bar under the value, 0 to 1. With target, up to 2") { it.progress },
             f("moving", "true: the bar is a moving wave, for something in progress") { it.moving },
             f("points", "Numbers, the oldest first: a line behind the value. The last ${WidgetParser.MAX_POINTS} are kept") { it.points },
-            f("scene", "A still of one of Kolahal's shaders as the card's ground, such as pond") { it.scene },
+            f("scene", "A still of an installed shader from kolahal-scripts as the card's ground, such as pond") { it.scene },
             f("target", "What the value is measured against, such as 8,000, shown as \"of 8,000\". Up to ${WidgetParser.MAX_TARGET} characters") { it.target },
         )
     }

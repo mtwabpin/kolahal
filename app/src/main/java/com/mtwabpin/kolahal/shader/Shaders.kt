@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 11:04]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -11,6 +11,7 @@ import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
+import com.mtwabpin.kolahal.data.Stores
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -20,13 +21,15 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * The shader files on the phone: the bundled ones in assets, and the user's own in
- * `files/shaders/<name>.agsl`, which arrive as scripts do (from the script folder, `script import`,
- * or a picked file). The user's file of a bundled name is the one used.
+ * The shader files on the phone, `files/shaders/<name>.agsl`: installed from a source ([ShaderStore] has where from), or the
+ * user's own, which arrive as scripts do (from the script folder, `script import`, or a picked file).
+ * - Those that came with Kolahal up to 1.15 become such files after the update ([ShaderBox], [moveIn]). Until then every
+ *   read here answers from the box.
  * - Names load at start ([load]), so `screen.shader` accepts and completes them at once. What people set
  *   for shaders loads then too, off the main thread.
  * - What goes wrong with a shader is a line in the log. Shaders need Android 13 ([supported]).
@@ -49,13 +52,10 @@ object Shaders {
     val version: StateFlow<Int> = _version.asStateFlow()
 
     @Volatile
-    private var mine: List<String> = emptyList()
+    private var installed: List<String> = emptyList()
 
-    /** The names of the user's own shaders. Empty until [load] runs. */
-    val userNames: List<String> get() = mine
-
-    /** Every shader's name, for completion. */
-    val names: List<String> get() = ShaderCatalog.list(mine).map { it.name }
+    /** Every shader's name, in order: the installed ones and the user's own. Empty until [load] runs. */
+    val names: List<String> get() = installed
 
     /** What people set is read with the first names; later, it is what is in memory. */
     @Volatile
@@ -76,8 +76,48 @@ object Shaders {
     private fun dir(context: Context) = File(context.filesDir, DIR)
     private fun file(context: Context, name: String) = File(dir(context), "$name.${ShaderCatalog.EXT}")
 
+    /** A version of shader [name] that isn't used yet ([ShaderStore.update]). Its name is no shader's ([ShaderCatalog.nameOf]). */
+    internal fun heldFile(context: Context, name: String) = File(dir(context), "$name.${ShaderCatalog.EXT}.next")
+
+    @Volatile
+    private var theBox: ShaderBox? = null
+
+    /** The shaders of 1.15, for a phone that had it ([ShaderBox]). `intro_shown` is set by the first start (`TerminalViewModel`). */
+    private fun box(context: Context): ShaderBox = theBox ?: synchronized(this) {
+        theBox ?: (context.applicationContext ?: context).let { app ->
+            ShaderBox(
+                dir(app),
+                existing = { Stores.LAUNCHER.open(app).getBoolean(Stores.INTRO_SHOWN, false) },
+                open = { app.assets.open(ShaderBox.ASSET) },
+                write = ::write,
+                lock = this,
+            )
+        }.also { theBox = it }
+    }
+
+    /** Whether shader [name] is one of 1.15 that has no file yet ([ShaderBox]). It is installed all the same. */
+    internal fun inBox(context: Context, name: String): Boolean = name in box(context).waiting()
+
     /**
-     * Reads the user's shader names. Called at start, before home is drawn. The first time, it also
+     * After an update from 1.15 or older, makes the shaders that came with it installed ones ([ShaderBox.move]), from
+     * kolahal-scripts. Nothing on the screen changes, so [version] doesn't grow. Does nothing once that is done, and on a new
+     * installation. Throws when something can't be written: the next start goes on. Main process, not on its main thread.
+     */
+    fun moveIn(context: Context) {
+        val box = box(context)
+        if (box.finished()) return
+        box.move { ShaderStore(context).recordShared(it) }
+        readNames(context)
+    }
+
+    /** A new installation starts with no shaders: called at the first start, before that counts as one. Throws when it can't be kept. */
+    fun startWithNone(context: Context) {
+        box(context).finish()
+        load(context)
+    }
+
+    /**
+     * Reads the shaders' names. Called at start, before home is drawn. The first time, it also
      * reads what people set and scripts gave, off the main thread ([settings]), except the live
      * wallpaper's shader where there are shaders: the wallpaper's writer starts with home.
      */
@@ -95,8 +135,15 @@ object Shaders {
                 runCatching { ShaderStill.load(app) }
             }) { read -> scope.launch { read() } }
         }
-        mine = dir(context).list().orEmpty().mapNotNull(ShaderCatalog::nameOf).distinct().sorted()
+        readNames(context)
         _version.update { it + 1 }
+    }
+
+    /** One at a time, so a list read before a file came never replaces the one read after. */
+    @Synchronized
+    private fun readNames(context: Context) {
+        val files = dir(context).list().orEmpty().mapNotNull(ShaderCatalog::nameOf)
+        installed = (files + box(context).waiting()).distinct().sorted()
     }
 
     /**
@@ -115,44 +162,35 @@ object Shaders {
         start { once.value }
     }
 
-    /** The shaders there are, the bundled ones first. */
-    fun entries(): List<ShaderCatalog.Entry> = ShaderCatalog.list(mine)
-
     /** Whether there is a shader [name]. */
-    fun exists(name: String): Boolean = name in ShaderCatalog.BUNDLED || name in mine
-
-    /** The code of the user's own shader [name]; null when there is none. Reads a file: not on the main thread. */
-    fun own(context: Context, name: String): String? =
-        runCatching { file(context, name).takeIf { name in mine && it.isFile }?.readText() }.getOrNull()
+    fun exists(name: String): Boolean = name in installed
 
     /**
-     * The code of shader [name], the user's file first; null when there is none. Reads a file: not on
-     * the main thread. Everything that draws a shader reads its code here, so this waits for [settingsRead].
+     * The code of shader [name]; null when there is none. Reads a file: not on the main thread. Everything that draws a
+     * shader reads its code here, so this waits for [settingsRead].
      */
-    fun source(context: Context, name: String): String? = runCatching {
-        settingsRead()
-        val own = file(context, name)
-        when {
-            name in mine && own.isFile -> own.readText()
-            name in ShaderCatalog.BUNDLED -> bundled(context, name)
-            else -> null
-        }
-    }.getOrNull()
+    fun source(context: Context, name: String): String? {
+        runCatching { settingsRead() }
+        return if (exists(name)) sourceAnywhere(context, name) else null
+    }
 
     /**
      * The code of shader [name], as [source], for a plugin's card and picture: the ":script" process never calls [load],
      * so this looks for the file itself. [name] is one a shader can have. Not on the main thread.
      */
     fun sourceAnywhere(context: Context, name: String): String? = runCatching {
-        file(context, name).takeIf { it.isFile }?.readText() ?: name.takeIf { it in ShaderCatalog.BUNDLED }?.let { bundled(context, it) }
+        val file = file(context, name)
+        fun read() = file.takeIf { it.isFile }?.readText()
+        // Its file may come from the box between the two, in the main process.
+        read() ?: box(context).code(name) ?: read()
     }.getOrNull()
 
-    /** The code of the bundled shader or template [name] ([ShaderCatalog.TEMPLATES]). */
-    fun bundled(context: Context, name: String): String =
+    /** The code of the template [name] ([ShaderCatalog.TEMPLATES]). */
+    fun template(context: Context, name: String): String =
         context.assets.open("$DIR/$name.${ShaderCatalog.EXT}").use { it.readBytes().toString(Charsets.UTF_8) }
 
     /** Whether [name] is a template ([ShaderCatalog.TEMPLATES]) and no shader of the user's has its name. */
-    fun isTemplate(name: String): Boolean = name in ShaderCatalog.TEMPLATES && name !in mine
+    fun isTemplate(name: String): Boolean = name in ShaderCatalog.TEMPLATES && name !in installed
 
     /**
      * Saves a copy of the template [template] as a shader of the user's, under a free name
@@ -160,18 +198,25 @@ object Shaders {
      * Returns its name and its code. Reads a file: not on the main thread.
      */
     fun fromTemplate(context: Context, template: String, taken: (String) -> Boolean = { false }): Pair<String, String> {
-        val code = bundled(context, template)
-        val name = ShaderCatalog.yourName(template) { it in mine || taken(it) }
+        val code = template(context, template)
+        val name = ShaderCatalog.yourName(template) { exists(it) || taken(it) }
         save(context, name, code)
         return name to code
     }
 
-    /** Saves the user's shader [name] with code [code]. When it can't be written, the file there was stays as it is. */
+    /**
+     * Saves shader [name] with code [code]. When it can't be written, the file there was stays as it is. When
+     * `screen.shader` names it already, such as from a restored backup, it is on from now.
+     */
     fun save(context: Context, name: String, code: String) {
         require(ShaderCatalog.valid(name)) { "'$name' can't be a shader's name" }
         require(code.toByteArray().size <= ShaderMeta.MAX_BYTES) { "larger than ${ShaderMeta.MAX_BYTES / 1024} KB" }
+        val came = !exists(name)
         write(file(context, name), code)
         load(context)
+        val conf = Config.get(context)
+        // The setting's value counts from now, and home reads settings again only when one was set.
+        if (came && conf.stored(Keys.SCREEN_SHADER) == name) conf.keep(Keys.SCREEN_SHADER, name)
     }
 
     /** Writes [code] under another name first, so [target] is always whole: the old code, or the new. */
@@ -181,7 +226,11 @@ object Shaders {
         // Not a shader's name ([ShaderCatalog.nameOf]), so a list read meanwhile doesn't show it.
         val part = File(target.parentFile, target.name + ".part")
         try {
-            part.writeText(code)
+            // On the storage before it takes the place of the one there, so a phone that goes off now has one or the other.
+            FileOutputStream(part).use {
+                it.write(code.toByteArray())
+                it.fd.sync()
+            }
             if (!part.renameTo(target)) throw IOException("the shader can't be saved")
         } finally {
             part.delete()
@@ -189,19 +238,26 @@ object Shaders {
     }
 
     /**
-     * Deletes the user's shader [name], and where it came from ([ShaderStore]). False when there is none.
-     * One that was on is off then, unless Kolahal has one of its name: a file of the same name that
-     * comes later doesn't turn itself on. Its photos ([ShaderImages]) go too, unless Kolahal has one of its name,
-     * which takes them.
+     * Deletes shader [name], and where it came from ([ShaderStore]). False when there is none. One that was on is off
+     * then: a file of the same name that comes later doesn't turn itself on. Its photos ([ShaderImages]) go too, unless
+     * [keepPhotos]: one that is only uninstalled finds them again when it is installed. Its parameters stay in any case.
      */
-    fun remove(context: Context, name: String): Boolean {
+    fun remove(context: Context, name: String, keepPhotos: Boolean = false): Boolean {
         val conf = Config.get(context)
-        val on = name !in ShaderCatalog.BUNDLED && conf[Keys.SCREEN_SHADER] == name
-        val gone = file(context, name).delete()
+        val on = conf[Keys.SCREEN_SHADER] == name
+        val gone = synchronized(this) {
+            val box = box(context)
+            val boxed = name in box.waiting()
+            val kept = runCatching { box.removed(name) }
+            val deleted = file(context, name).delete()
+            // On a full phone the file it had made room.
+            if (kept.isFailure) box.removed(name)
+            deleted || boxed
+        }
         if (gone) {
             if (on) conf.reset(Keys.SCREEN_SHADER)
             ShaderStore(context).forget(name)
-            if (name !in ShaderCatalog.BUNDLED) ShaderImages.removeAll(context, name)
+            if (!keepPhotos) ShaderImages.removeAll(context, name)
         }
         load(context)
         return gone
@@ -311,6 +367,32 @@ object Shaders {
      */
     fun report(context: Context, name: String, id: String, problem: String) {
         if (reported.add("$id: $problem")) log(context, LogKind.ERROR, problemLine(name, problem), "shader check $name")
+    }
+
+    private val _missed = MutableStateFlow<Set<String>>(emptySet())
+
+    /** The shaders that a card or a page asked for since Kolahal started and that aren't installed. The Shaders tab names them. */
+    val missed: StateFlow<Set<String>> = _missed.asStateFlow()
+
+    /** Something wants to draw shader [name], and it isn't installed. */
+    fun miss(name: String) {
+        if (ShaderCatalog.valid(name)) _missed.update { it + name }
+    }
+
+    /** What is said of shaders [names] that something uses and that aren't installed. A tap gets them ([getCommand]). */
+    fun missingLine(names: List<String>): String =
+        (if (names.size == 1) "The shader ${names.single()} isn't installed" else "Shaders that aren't installed: ${names.joinToString()}") +
+            "\nTap to get ${if (names.size == 1) "it" else "them"}"
+
+    /** The command that installs shaders [names]. */
+    fun getCommand(names: List<String>): String = "shader get ${names.joinToString(" ")}"
+
+    /** Logs that [plugin] shows the shader [name], which isn't installed: once while Kolahal runs. A tap gets it. */
+    fun reportMissing(context: Context, plugin: String, name: String) {
+        miss(name)
+        if (reported.add("$plugin/$name: missing")) log(
+            context, LogKind.INFO, "$plugin shows the shader $name, which isn't installed\nTap to get it", getCommand(listOf(name)),
+        )
     }
 
     /**

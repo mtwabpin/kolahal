@@ -1,16 +1,16 @@
-// LAST_UPDATED: [2026-11-27 Fri 23:39]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
 import com.mtwabpin.kolahal.shader.ShaderMeta
-import com.mtwabpin.kolahal.sourceFile
+import com.mtwabpin.kolahal.shaderFile
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Make a picture in a shader's sheet ([ShaderPage.makesPicture]): for a scene, only with Lab's pictures on. */
 class ShaderPictureRowTest {
-    private fun meta(name: String) = ShaderMeta.parse(sourceFile("src/main/assets/shaders/$name.agsl").readText())
+    private fun meta(name: String) = ShaderMeta.parse(shaderFile(name).readText())
 
     @Test
     fun aSceneHasItWithLabOn() {

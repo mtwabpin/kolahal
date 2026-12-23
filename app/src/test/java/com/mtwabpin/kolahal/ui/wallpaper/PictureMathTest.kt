@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 18:18]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -6,20 +6,20 @@ import com.mtwabpin.kolahal.shader.ShaderFrame
 import com.mtwabpin.kolahal.shader.ShaderMeta
 import com.mtwabpin.kolahal.shader.ShaderParam
 import com.mtwabpin.kolahal.shader.ShaderValues
-import com.mtwabpin.kolahal.sourceFile
+import com.mtwabpin.kolahal.shaderFile
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.time.LocalDate
-import java.time.LocalDateTime
-import java.time.LocalTime
 
 /** What Lab's pictures work out without Android ([PictureMath]). */
 class PictureMathTest {
-    private fun meta(name: String) = ShaderMeta.parse(sourceFile("src/main/assets/shaders/$name.agsl").readText())
+    private fun meta(name: String) = ShaderMeta.parse(shaderFile(name).readText())
 
     private fun look(time: Float = 41.5f, date: FloatArray? = floatArrayOf(2026f, 11f, 27f, 67200f), seed: Float = 17f) = PictureLook(
         colors = mapOf("bg" to 0xFF101010.toInt()), dark = true, params = listOf(5f), time = time, date = date, seed = seed,

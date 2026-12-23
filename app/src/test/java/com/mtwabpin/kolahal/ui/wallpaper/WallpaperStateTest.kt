@@ -1,12 +1,12 @@
-// LAST_UPDATED: [2026-12-23 Wed 16:54]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
-import com.mtwabpin.kolahal.shader.ShaderCatalog
+import com.mtwabpin.kolahal.shader.ShaderBox
 import com.mtwabpin.kolahal.shader.ShaderMeta
 import com.mtwabpin.kolahal.shader.Shaders
 import com.mtwabpin.kolahal.shader.WallpaperChoice
-import com.mtwabpin.kolahal.sourceFile
+import com.mtwabpin.kolahal.shaderFile
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -114,7 +114,7 @@ class WallpaperStateTest {
     /** One that works on text is none, and neither is a one-off. (Shaders aren't supported on this JVM: that is asked first.) */
     @Test
     fun shadersThatWorkOnText() {
-        val metas = ShaderCatalog.BUNDLED.associateWith { ShaderMeta.parse(sourceFile("src/main/assets/shaders/$it.agsl").readText()) }
+        val metas = ShaderBox.NAMES.associateWith { ShaderMeta.parse(shaderFile(it).readText()) }
         assertEquals(setOf("crt", "lcd", "eink", "foil", "riso"), metas.filterValues { it.text }.keys)
         assertTrue(metas.getValue(WallpaperChoice.DEFAULT).let { !it.text && it.once == null })
         assertNotNull(WallpaperChoice.problem("crt", metas.getValue("crt")))

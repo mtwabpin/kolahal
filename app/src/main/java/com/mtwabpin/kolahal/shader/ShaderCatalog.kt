@@ -1,10 +1,10 @@
-// LAST_UPDATED: [2026-12-22 Tue 16:53]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
 /**
- * The shaders `screen.shader` can name: the ones that come with Kolahal and the user's own `.agsl`
- * files ([Shaders] reads both from the phone). Their names and which file wins, as plain Kotlin.
+ * The names shaders have: installed ones and the user's own are `.agsl` files ([Shaders] reads them from the phone).
+ * As plain Kotlin. No shader comes with Kolahal, only templates.
  */
 object ShaderCatalog {
     /** `screen.shader`'s value for no shader. */
@@ -13,19 +13,10 @@ object ShaderCatalog {
     /** A shader file's extension. */
     const val EXT = "agsl"
 
-    /** The shaders that come with Kolahal, as assets (`shaders/<name>.agsl`). */
-    val BUNDLED = listOf(
-        "crt", "lcd", "eink", "paper", "riso", "graph", "foil", "lamp", "dusk", "frost",
-        "mountains", "pond", "dunes", "blossom", "rain", "snowfall", "flurries", "leaf-fall", "cherry-fall", "aurora", "night", "fireflies", "meadow", "woods", "trails", "starry", "plant-shadow", "stained-glass", "paper-boats", "lighthouse", "clockwork", "koi", "rain-window", "rain-valley", "rain-eaves", "mandala",
-        "contour", "ink", "aura", "day-ring", "lanterns", "kintsugi", "record", "candle", "hourglass", "windows",
-        "seismograph", "hearts", "hearts-fountain", "hearts-falling", "hearts-stream", "hearts-poppers", "hearts-fireworks",
-        "hearts-bounce", "pulse", "comet", "breath", "scan-line", "spill", "trace", "northern-lights", "photo-frame",
-    )
-
     /**
-     * Shaders to start your own from, as assets beside the bundled ones (`shaders/template-<idea>.agsl`),
-     * in the order Add shader → Start from a template lists them. They aren't in [BUNDLED]: they are
-     * never listed or used, only copied as a shader of the user's ([yourName]).
+     * Shaders to start your own from, as assets (`shaders/template-<idea>.agsl`), in the order
+     * Add shader → Start from a template lists them. They are never listed or used, only copied as a shader of the
+     * user's ([yourName]).
      */
     val TEMPLATES = listOf(
         "template-empty", "template-tint", "template-scene", "template-moving", "template-touch", "template-value", "template-once",
@@ -54,41 +45,11 @@ object ShaderCatalog {
 
     /**
      * The name of a copy of the template [template]: `template-tint` gives `my-tint`, then `my-tint-2`,
-     * `my-tint-3` and on while [taken] says a name is taken. Never a bundled shader's name.
+     * `my-tint-3` and on while [taken] says a name is taken.
      */
     fun yourName(template: String, taken: (String) -> Boolean): String {
         val base = "my-" + template.removePrefix("template-")
         return generateSequence(1) { it + 1 }.map { if (it == 1) base else "$base-$it" }
-            .first { valid(it) && it !in BUNDLED && !taken(it) }
-    }
-
-    /**
-     * What Edit opens for shader [name], when the user's own are [yours]: their file ([Edit.YOURS]), or the code of
-     * the one that comes with Kolahal ([Edit.COPY]). Null when there is no shader [name]: a template isn't one.
-     */
-    fun edit(name: String, yours: Collection<String>): Edit? = when {
-        name in yours -> Edit.YOURS
-        name in BUNDLED -> Edit.COPY
-        else -> null
-    }
-
-    /**
-     * What the editor has open. [YOURS]: the user's file, saved in place. [COPY]: one that comes with Kolahal; the
-     * first save makes the user's file of the same name, which is used instead of it, as after `shader save` and
-     * `shader reload`. Removing that file brings Kolahal's back.
-     */
-    enum class Edit { YOURS, COPY }
-
-    /**
-     * One shader. [bundled]: Kolahal has one of this name; [yours]: the user has a file of it, which
-     * is then the one used.
-     */
-    data class Entry(val name: String, val bundled: Boolean, val yours: Boolean)
-
-    /** Every shader, the bundled ones first, then the user's own by name. */
-    fun list(yours: Collection<String>): List<Entry> {
-        val mine = yours.toSet()
-        return BUNDLED.map { Entry(it, bundled = true, yours = it in mine) } +
-                (mine - BUNDLED.toSet()).sorted().map { Entry(it, bundled = false, yours = true) }
+            .first { valid(it) && !taken(it) }
     }
 }

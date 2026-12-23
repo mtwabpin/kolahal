@@ -1,8 +1,8 @@
-// LAST_UPDATED: [2026-12-23 Wed 10:29]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
-import com.mtwabpin.kolahal.sourceFile
+import com.mtwabpin.kolahal.shaderFile
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -77,7 +77,7 @@ class ShaderSceneTest {
     @Test
     fun theseOfKolahalsHaveOne() {
         for (name in listOf("starry", "kintsugi", "windows", "dunes", "seismograph", "plant-shadow", "stained-glass", "hourglass")) {
-            val source = sourceFile("src/main/assets/shaders/$name.agsl").readText()
+            val source = shaderFile(name).readText()
             val made = checkNotNull(of(source)) { name }
             assertFalse(name, Regex("""content\s*\.\s*eval""").containsMatchIn(made.scene))
             assertTrue(name, "content.eval(xy)" in made.over && "${ShaderScene.PICTURE}.eval(xy)" in made.over)

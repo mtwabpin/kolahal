@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 10:29]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -35,6 +35,7 @@ import com.mtwabpin.kolahal.shader.UsageWatch
 import com.mtwabpin.kolahal.shader.WallpaperChoice
 import com.mtwabpin.kolahal.status.DeviceStatus
 import com.mtwabpin.kolahal.terminal.commands.ShaderCommands
+import com.mtwabpin.kolahal.widgets.ShaderUses
 import java.time.LocalTime
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -45,15 +46,14 @@ import kotlinx.coroutines.withContext
 
 /**
  * One shader as the Shaders screen shows it.
- * - [bundled]: it comes with Kolahal. [yours]: the user has a file of it, which is then the one used.
+ * - [yours]: the user wrote or imported it; no source has it as [origin].
  * - [turnedOff]: the watchdog or the safe mode turned it off ([ShaderSafety]), for the reason [why] when
  *   that is known.
- * - [origin]: for one from Get more shaders, whether it was edited and whether the list has a newer
+ * - [origin]: for one from Get shaders, whether it was edited and whether the list has a newer
  *   version, which is then [latest].
  */
 data class ShaderRow(
     val name: String,
-    val bundled: Boolean,
     val yours: Boolean,
     val code: String,
     val turnedOff: Boolean = false,
@@ -64,13 +64,16 @@ data class ShaderRow(
     /** What its header says. Read once, as the rows are made. */
     val meta: ShaderMeta = ShaderMeta.parse(code)
     val title: String get() = meta.title ?: name
+
+    /** Whether its code is nowhere else: the user wrote it, or edited it. Then it is removed, which asks first, and not uninstalled. */
+    val own: Boolean get() = origin == null || origin.edited
 }
 
 /**
- * What the Shaders screen and Get more shaders do: turn a shader on or off, import, check, edit, copy and
+ * What the Shaders screen and Get shaders do: turn a shader on or off, import, check, edit, copy and
  * remove the user's own, and install shared ones.
  *
- * The shared lists are those of Get more scripts ([ScriptActions.sharedScripts]): one download has
+ * The shared lists are those of Get plugins ([ScriptActions.sharedScripts]): one download has
  * both. The view model holds one as `shaderActions`.
  */
 class ShaderActions(
@@ -94,26 +97,28 @@ class ShaderActions(
     /** The shader that is set, or [ShaderCatalog.OFF]. */
     fun inUse(): String = config[Keys.SCREEN_SHADER]
 
-    /** Every shader, the bundled ones first. Reads files: not on the main thread. */
+    /** The installed shaders and the user's own, by name. Reads files: not on the main thread. */
     fun rows(): List<ShaderRow> {
         val latest = store.cached()
         val tripped = safety.tripped()
-        return Shaders.entries().mapNotNull { e ->
-            val code = Shaders.source(context, e.name) ?: return@mapNotNull null
-            val off = tripped == ShaderSafety.id(e.name, code)
-            val origin = if (e.yours) store.copy(e.name, code, latest) else null
+        return Shaders.names.mapNotNull { name ->
+            val code = Shaders.source(context, name) ?: return@mapNotNull null
+            val off = tripped == ShaderSafety.id(name, code)
+            val origin = store.copy(name, code, latest)
             ShaderRow(
-                name = e.name,
-                bundled = e.bundled,
-                yours = e.yours,
+                name = name,
+                yours = origin == null,
                 code = code,
                 turnedOff = off,
                 why = if (off) safety.why() else null,
                 origin = origin,
-                latest = if (origin != null) store.entry(e.name, latest) else null,
+                latest = if (origin != null) store.entry(name, latest) else null,
             )
         }
     }
+
+    /** The shaders that something names and that aren't installed ([ShaderUses.missing]). */
+    suspend fun missing(): List<String> = withContext(Dispatchers.IO) { ShaderUses.missing(context) }
 
     private val _problems = MutableStateFlow<Map<String, String>>(emptyMap())
 
@@ -232,7 +237,7 @@ class ShaderActions(
 
     /** Which shaders' parameters follow the values of [script], by the value's name: "rain (amount)". */
     suspend fun followers(script: String): Map<String, List<String>> = withContext(Dispatchers.IO) {
-        Shaders.entries().flatMap { e -> Shaders.params(context, e.name).map { e.name to it } }
+        Shaders.names.flatMap { name -> Shaders.params(context, name).map { name to it } }
             .mapNotNull { (shader, param) ->
                 val id = ShaderParams.follow(shader, param)?.takeIf { it.startsWith("$script.") } ?: return@mapNotNull null
                 id.substringAfter('.') to "$shader (${param.name})"
@@ -256,14 +261,12 @@ class ShaderActions(
     // ---- the editor ------------------------------------------------------------------------
 
     /**
-     * Opens shader [name] in the editor, a window of its own ([UiEvent.OpenShaderEditor]): the user's
-     * file, or the code of the one that comes with Kolahal ([ShaderCatalog.edit]). A name that isn't a
+     * Opens shader [name] in the editor, a window of its own ([UiEvent.OpenShaderEditor]). A name that isn't a
      * shader's, or one that can't be read, is said here instead, and no window opens. Reads a file, on
      * the view model's thread.
      */
     fun edit(name: String) = host.io {
-        ShaderCatalog.edit(name, Shaders.userNames)
-            ?: return@io host.notice("No shader '$name'", error = true)
+        if (!Shaders.exists(name)) return@io host.notice("No shader '$name'", error = true)
         Shaders.source(context, name)
             ?: return@io host.notice("Shader $name can't be read", error = true)
         host.emit(UiEvent.OpenShaderEditor(name))
@@ -312,7 +315,7 @@ class ShaderActions(
 
     /** The templates to start a shader from ([ShaderCatalog.TEMPLATES]), each with what its header says. Reads files: not on the main thread. */
     fun templates(): List<Pair<String, ShaderMeta>> =
-        ShaderCatalog.TEMPLATES.map { it to ShaderMeta.parse(Shaders.bundled(context, it)) }
+        ShaderCatalog.TEMPLATES.map { it to ShaderMeta.parse(Shaders.template(context, it)) }
 
     /**
      * Add shader → Start from a template: a shader of the user's from [template], to edit as a file
@@ -359,14 +362,14 @@ class ShaderActions(
     /** Removes the user's shader [name]. Undo puts it back, with where it came from, its photos, and on if it was. */
     fun remove(name: String) {
         host.fileOp("remove") {
-            val code = Shaders.own(context, name) ?: return@fileOp
+            val code = Shaders.source(context, name) ?: return@fileOp
             val from = store.recorded(name)
             val photos = ShaderImages.bytes(context, name)
             val was = inUse() == name
             if (!Shaders.remove(context, name)) throw IllegalStateException("$name can't be removed")
             forgetProblems(listOf(name))
             host.notice(
-                "Removed $name" + if (name in ShaderCatalog.BUNDLED) "\nThe one that comes with Kolahal is used again" else "",
+                "Removed $name",
                 undo = {
                     putBack(name, code, from, photos)
                     if (was) host.io { config.set(Keys.SCREEN_SHADER, name) }
@@ -375,15 +378,62 @@ class ShaderActions(
         }
     }
 
+    /** What Uninstall all takes away: every shader from a list that nobody edited, but those in use ([ShaderUses.now]). */
+    suspend fun uninstallable(): List<String> = withContext(Dispatchers.IO) {
+        val used = ShaderUses.now(context).keys
+        Shaders.names.filter { it !in used && unedited(it) }
+    }
+
+    private fun unedited(name: String): Boolean {
+        val origin = store.origin(name) ?: return false
+        return Shaders.source(context, name)?.let(origin::isCode) == true
+    }
+
+    /**
+     * Uninstalls [names] at once: shaders from a list that nobody edited, so nothing is lost; one that was edited meanwhile
+     * stays. The one over home is turned off first, and the message says so. What they are set to stays, with their photos,
+     * for when they are installed again. Undo puts them back as they were, and that one in use unless another is by then.
+     */
+    fun uninstall(names: List<String>) {
+        host.fileOp("uninstall") {
+            val uses = ShaderUses.now(context)
+            val on = inUse()
+            // Each with its code and where it came from, for Undo.
+            val gone = LinkedHashMap<String, Pair<String, String?>>()
+            for (name in names) {
+                val origin = store.origin(name) ?: continue
+                val code = Shaders.source(context, name)?.takeIf(origin::isCode) ?: continue
+                val from = store.recorded(name) ?: origin.text()
+                if (Shaders.remove(context, name, keepPhotos = true)) gone[name] = code to from
+            }
+            if (gone.isEmpty()) throw IllegalStateException("nothing can be removed")
+            forgetProblems(gone.keys)
+            val off = on.takeIf { it in gone }
+            host.notice(
+                ShaderCommands.uninstalled(gone.keys.toList(), off, uses),
+                undo = {
+                    host.io {
+                        gone.forEach { (name, was) -> if (!Shaders.exists(name)) restore(name, was.first, was.second) }
+                        if (off != null && inUse() == ShaderCatalog.OFF) config.set(Keys.SCREEN_SHADER, off)
+                    }
+                },
+            )
+        }
+    }
+
     /** Undo: the user's shader [name] gets the code [code], the record [from] and its [photos] again. */
     private fun putBack(name: String, code: String, from: String?, photos: Map<String, ByteArray> = emptyMap()) = host.io {
-        store.record(name, from)
         photos.forEach { (image, bytes) -> ShaderImages.restore(context, name, image, bytes) }
+        restore(name, code, from)
+    }
+
+    private fun restore(name: String, code: String, from: String?) {
+        store.record(name, from)
         Shaders.save(context, name, code)
         forgetProblems(listOf(name))
     }
 
-    // ---- Get more shaders --------------------------------------------------------------------
+    // ---- Get shaders --------------------------------------------------------------------
 
     /** The shared lists, with the scripts' ([ScriptActions.SharedScripts.shaders] are the shaders). */
     val shared: StateFlow<ScriptActions.SharedScripts> get() = scripts.sharedScripts
@@ -412,7 +462,7 @@ class ShaderActions(
     fun install(e: SharedShader, replace: Boolean = false) {
         host.fileOp("install") {
             val code = sharedCode(e)
-            val before = Shaders.own(context, e.name)
+            val before = Shaders.source(context, e.name)
             val from = store.recorded(e.name)
             store.install(e, code, replace)
             forgetProblems(listOf(e.name))

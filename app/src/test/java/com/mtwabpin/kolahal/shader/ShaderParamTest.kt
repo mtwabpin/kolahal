@@ -1,8 +1,8 @@
-// LAST_UPDATED: [2026-12-22 Tue 17:12]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
-import com.mtwabpin.kolahal.sourceFile
+import com.mtwabpin.kolahal.shaderFile
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -121,11 +121,11 @@ class ShaderParamTest {
         assertEquals(1f, ShaderParams.of(mapOf("amount" to "1.8"), n))
     }
 
-    /** The bundled shaders' parameters have nothing wrong, and each is used. */
+    /** The shared shaders' parameters have nothing wrong, and each is used. */
     @Test
-    fun theBundledOnesAreFine() {
-        val with = ShaderCatalog.BUNDLED.filter { name ->
-            val source = sourceFile("src/main/assets/shaders/$name.agsl").readText()
+    fun theSharedOnesAreFine() {
+        val with = ShaderBox.NAMES.filter { name ->
+            val source = shaderFile(name).readText()
             assertEquals(name, emptyList<String>(), ShaderMeta.problems(source))
             val params = ShaderMeta.parse(source).params
             for (p in params) {
@@ -140,12 +140,12 @@ class ShaderParamTest {
     }
 
     /**
-     * The bundled shaders that may take a photo: the falling ones fall over it and have one more parameter, last, for
+     * The shared shaders that may take a photo: the falling ones fall over it and have one more parameter, last, for
      * how much it fades; mandala takes its colors from it and keeps its parameters as they were.
      */
     @Test
-    fun theBundledOnesWithAPhoto() {
-        val metas = ShaderCatalog.BUNDLED.associateWith { ShaderMeta.parse(sourceFile("src/main/assets/shaders/$it.agsl").readText()) }
+    fun theSharedOnesWithAPhoto() {
+        val metas = ShaderBox.NAMES.associateWith { ShaderMeta.parse(shaderFile(it).readText()) }
         assertEquals(
             setOf("rain", "rain-window", "snowfall", "flurries", "leaf-fall", "cherry-fall", "mandala", "photo-frame"),
             metas.filterValues { it.image != null }.keys,
@@ -178,8 +178,8 @@ class ShaderParamTest {
     /** Every scene and texture that can give way to the newest lines says how much in the same words, from 0 to 1. */
     @Test
     fun theFadeTowardTheNewestLines() {
-        val fades = ShaderCatalog.BUNDLED.associateWith { name ->
-            ShaderMeta.parse(sourceFile("src/main/assets/shaders/$name.agsl").readText()).params.filter { "newest lines" in it.title }
+        val fades = ShaderBox.NAMES.associateWith { name ->
+            ShaderMeta.parse(shaderFile(name).readText()).params.filter { "newest lines" in it.title }
         }.filterValues { it.isNotEmpty() }
         assertEquals(35, fades.size)
         for ((name, params) in fades) {

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-24 Tue 13:43]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -44,6 +44,15 @@ class WallpaperStatusTest {
         assertTrue(fromWallpaper.startsWith("Home screen wallpaper: Kolahal's\n"))
         assertTrue(fromWallpaper.contains("doesn't follow the material-you theme"))
         assertEquals(listOf("Home screen wallpaper: shader dunes\nIt is Kolahal's live wallpaper"), lines(Kind.SHADER))
+    }
+
+    /** With no shader installed for it, the live wallpaper is the theme's color: the line and the row in Settings say why. */
+    @Test
+    fun theLiveWallpaperWithoutAShader() {
+        val line = WallpaperStatus.lines(Kind.SHADER, null, shader = null, theme = "material-you", themeFromWallpaper = false).single()
+        assertEquals("Home screen wallpaper: Kolahal's live wallpaper\nIts shader isn't installed, so it shows the theme's color", line)
+        assertEquals("In use, but its shader isn't installed · tap to pick one", WallpaperStatus.rows(Kind.SHADER, null)[1].note)
+        assertEquals(WallpaperStatus.rows(Kind.YOURS, "pond").map { it.note }, WallpaperStatus.rows(Kind.YOURS, null).map { it.note })
     }
 
     /** A second line for the lock screen, only when it shows something of another kind. */

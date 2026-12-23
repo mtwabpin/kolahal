@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 14:39]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -164,7 +164,7 @@ object UsageWatch {
      */
     private fun followed(context: Context): Set<String> {
         val home = Config.get(context)[Keys.SCREEN_SHADER].takeIf { it != ShaderCatalog.OFF && Shaders.exists(it) }
-        val wallpaper = if (WallpaperChoice.isWallpaper(context)) WallpaperChoice.name.value?.takeIf(Shaders::exists) ?: WallpaperChoice.DEFAULT else null
+        val wallpaper = if (WallpaperChoice.isWallpaper(context)) WallpaperChoice.drawn() else null
         val shown = listed.value
         return (listOfNotNull(home, wallpaper).distinct()
             .flatMap { name -> Shaders.params(context, name).mapNotNull { ShaderParams.follow(name, it) } } +

@@ -1,12 +1,11 @@
-// LAST_UPDATED: [2026-12-17 Thu 22:09]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
-import com.mtwabpin.kolahal.shader.ShaderCatalog
+import com.mtwabpin.kolahal.shader.ShaderBox
 import com.mtwabpin.kolahal.shader.ShaderMeta
-import com.mtwabpin.kolahal.sourceFile
+import com.mtwabpin.kolahal.shaderFile
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
@@ -44,13 +43,10 @@ class StatFieldsTest {
         // A user's own shader is checked on the phone, when the card draws it.
         assertEquals("my-sky", parse(mapOf("scene" to "my-sky")).scene)
         assertNull(parse(emptyMap()).scene)
-        assertEquals(
-            "widget: scene crt is no scene: it works on the text, plays once or needs a photo; use a scene such as pond, rain, snowfall, dunes or mountains",
-            refused(mapOf("scene" to "crt"))
-        )
-        assertEquals(
-            "widget: scene hearts is no scene: it works on the text, plays once or needs a photo; use a scene such as pond, rain, snowfall, dunes or mountains",
-            refused(mapOf("scene" to "hearts"))
+        // Whether it is a scene is read from its header, where it is installed ([StatScenes.problem]).
+        for (name in listOf("crt", "hearts")) assertEquals(
+            "$name is no scene: it works on the text, plays once or needs a photo; use a scene such as pond, rain, snowfall, dunes or mountains",
+            StatScenes.problem(name, ShaderMeta.parse(shaderFile(name).readText())),
         )
         assertEquals(
             "widget: scene must be a shader's name, such as pond, not 'clear night'",
@@ -63,7 +59,7 @@ class StatFieldsTest {
     fun pointsAndSceneAreStored() {
         val spec = parse(mapOf("points" to listOf(1.0824, 1.0791, 1.0866), "scene" to "dunes"))
         assertEquals(spec, WidgetJson.decode(WidgetJson.encode(spec)))
-        assertNull(WidgetJson.decode("""{"v":1,"kind":"stat","value":"7","scene":"crt"}"""))
+        assertNull(WidgetJson.decode("""{"v":1,"kind":"stat","value":"7","scene":"Not a name"}"""))
         assertNull(WidgetJson.decode("""{"v":1,"kind":"stat","value":"7","points":[1,"x"]}"""))
         // A stat without them is stored as before: neither key is written.
         val plain = WidgetJson.encode(WidgetSpec.Stat(WidgetBase(), value = "7"))
@@ -71,27 +67,30 @@ class StatFieldsTest {
     }
 
     /**
-     * The bundled shaders `widget.show` refuses as a scene are those that can't be a wallpaper (they work on the
+     * The shaders `widget.show` refuses as a scene are those that can't be a wallpaper (they work on the
      * text, or they play once) and those that need a photo (`@image … required`): a card has none. Read from their
-     * headers. One whose photo is optional is a scene, drawn without it.
+     * headers. One whose photo is optional is a scene, drawn without it. One that isn't installed isn't refused.
      */
     @Test
     fun theShadersThatAreNoSceneAreTheOnesOnTextPlayedOnceOrNeedingAPhoto() {
-        val notScenes = ShaderCatalog.BUNDLED.filter { name ->
-            val meta = ShaderMeta.parse(sourceFile("src/main/assets/shaders/$name.agsl").readText())
+        val notScenes = ShaderBox.NAMES.filter { name ->
+            val meta = ShaderMeta.parse(shaderFile(name).readText())
             assertEquals(name, meta.text || meta.once != null || meta.image?.required == true, !StatScenes.isScene(meta))
             !StatScenes.isScene(meta)
         }
-        assertEquals(notScenes.sorted(), StatScenes.NOT_SCENES.sorted())
-        assertTrue("photo-frame needs its photo", "photo-frame" in StatScenes.NOT_SCENES)
-        StatScenes.WEATHER.forEach { assertTrue(it, it in ShaderCatalog.BUNDLED && StatScenes.problem(it) == null) }
+        assertTrue("photo-frame needs its photo", "photo-frame" in notScenes)
+        fun problem(name: String) = StatScenes.problem(name, ShaderMeta.parse(shaderFile(name).readText()))
+        for (name in notScenes) assertTrue(name, problem(name)!!.startsWith("$name is no scene"))
+        for (name in ShaderBox.NAMES - notScenes.toSet()) assertNull(name, problem(name))
+        assertTrue(ShaderBox.NAMES.containsAll(StatScenes.WEATHER))
+        assertNull(StatScenes.problem("crt"))
+        assertNotNull(StatScenes.problem("Not a name"))
         // Those that may take a photo are scenes, all but the frame.
         for (name in listOf("rain", "snowfall", "flurries", "leaf-fall", "cherry-fall", "mandala")) {
-            val meta = ShaderMeta.parse(sourceFile("src/main/assets/shaders/$name.agsl").readText())
+            val meta = ShaderMeta.parse(shaderFile(name).readText())
             assertNotNull(name, meta.image)
-            assertTrue(name, StatScenes.drawn(name))
+            assertTrue(name, StatScenes.isScene(meta))
         }
-        assertFalse(StatScenes.drawn("photo-frame"))
     }
 
     /** Only a required photo keeps a shader off the cards: an optional one draws in the theme's colors there. */

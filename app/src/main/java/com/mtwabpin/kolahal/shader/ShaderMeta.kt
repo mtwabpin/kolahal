@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 10:48]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -137,6 +137,16 @@ class ShaderMeta private constructor(
     private fun isImage(name: String): Boolean = image != null && (name == image.name || name == image.size)
 
     companion object {
+        /** The header's lines that say something about a shader and change nothing in what it draws. */
+        private val SAYS = Regex("""^\s*//\s*@(name|title|description|desc|author|version|license|requires|tags|suits)\b.*$""")
+
+        /** Whether [a] and [b] draw the same: they differ in nothing but what their headers say. */
+        fun sameDrawing(a: String, b: String): Boolean {
+            if (a == b) return true
+            fun drawing(code: String) = code.lineSequence().filterNot(SAYS::matches).map(String::trimEnd).toList()
+            return drawing(a) == drawing(b)
+        }
+
         /** The shader's input: the surface it is drawn over. */
         const val INPUT = "content"
 

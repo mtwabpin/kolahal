@@ -1,11 +1,13 @@
-// LAST_UPDATED: [2026-12-02 Wed 13:02]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
 import com.mtwabpin.kolahal.commands.CommandCatalog
 import com.mtwabpin.kolahal.commands.UsageLine
+import com.mtwabpin.kolahal.shader.ShaderBox
 import com.mtwabpin.kolahal.shader.ShaderCatalog
 import com.mtwabpin.kolahal.shader.ShaderParam
+import com.mtwabpin.kolahal.widgets.ShaderUses
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -14,12 +16,12 @@ import org.junit.Test
 /** What completes `shader …` ([ShaderCommands.completions]). */
 class ShaderCompletionTest {
     private fun of(vararg parts: String, shared: List<String> = emptyList()) =
-        ShaderCommands.completions(listOf("shader") + parts, shared)
+        ShaderCommands.completions(listOf("shader") + parts, shared, installed = ShaderBox.NAMES)
 
     @Test
     fun theFirstWordIsASubcommandOrAShader() {
         val words = of("")
-        assertTrue(words.toString(), words.containsAll(listOf("ls", "use", "off", "get", "save", "rm") + ShaderCatalog.BUNDLED))
+        assertTrue(words.toString(), words.containsAll(listOf("ls", "use", "off", "get", "save", "rm") + ShaderBox.NAMES))
     }
 
     /** `get` completes what the sources have, `use` what is on the phone. */
@@ -27,15 +29,42 @@ class ShaderCompletionTest {
     fun theSecondWordIsTheSubcommandsShader() {
         assertEquals(listOf("glow", "owner/shaders/glow"), of("get", "", shared = listOf("glow", "owner/shaders/glow")))
         assertTrue(of("get", "").isEmpty())
-        assertTrue(of("use", "").containsAll(ShaderCatalog.BUNDLED))
-        // None of the user's own on this JVM: nothing to remove.
-        assertTrue(of("rm", "").isEmpty())
-        assertTrue(of("delete", "").isEmpty())
+        assertTrue(of("use", "").containsAll(ShaderBox.NAMES))
         assertTrue(of("off", "").isEmpty())
-        assertTrue(of("get", "glow", "", shared = listOf("glow")).isEmpty())
         // save offers the templates too, which make a shader of the user's; the others don't.
-        assertTrue(of("save", "").containsAll(ShaderCatalog.BUNDLED + ShaderCatalog.TEMPLATES))
+        assertTrue(of("save", "").containsAll(ShaderBox.NAMES + ShaderCatalog.TEMPLATES))
         assertTrue(of("use", "").none { it in ShaderCatalog.TEMPLATES })
+    }
+
+    /** `get` and `rm` take several: each word completes to one that isn't typed yet. */
+    @Test
+    fun severalToGetOrRemove() {
+        assertEquals(listOf("snow"), of("get", "glow", "", shared = listOf("glow", "snow")))
+        assertTrue(of("get", "glow", "", shared = listOf("glow")).isEmpty())
+        for (word in listOf("rm", "delete")) {
+            assertEquals(ShaderBox.NAMES, of(word, ""))
+            assertEquals(ShaderBox.NAMES - setOf("rain", "pond"), of(word, "rain", "pond", ""))
+        }
+        // The others take one name.
+        assertTrue(of("use", "rain", "").isEmpty())
+    }
+
+    /** What uninstalling says: which, that the one over home is off, and what else no longer shows one. */
+    @Test
+    fun whatUninstallingSays() {
+        assertEquals("Uninstalled rain", ShaderCommands.uninstalled(listOf("rain"), null, emptyMap()))
+        assertEquals(
+            "Uninstalled rain, pond\nrain was in use, so the shader is off\nThe live wallpaper no longer shows pond\nYour widgets no longer show rain",
+            ShaderCommands.uninstalled(
+                listOf("rain", "pond"), "rain",
+                mapOf(
+                    "rain" to setOf(ShaderUses.Use.HOME, ShaderUses.Use.PAGE), "pond" to setOf(ShaderUses.Use.WALLPAPER),
+                    "hearts" to setOf(ShaderUses.Use.WORDS),
+                ),
+            ),
+        )
+        // Many are counted.
+        assertEquals("Uninstalled 62 shaders", ShaderCommands.uninstalled(ShaderBox.NAMES, null, emptyMap()))
     }
 
     /** `set` completes a shader's parameters, then what one can be. */
@@ -43,8 +72,8 @@ class ShaderCompletionTest {
     fun setCompletesParametersAndValues() {
         val params = listOf("amount 0.0..2.0 = 1.0", "shape round|star = star").mapNotNull(ShaderParam::read)
         fun of(vararg words: String) =
-            ShaderCommands.completions(listOf("shader") + words, params = { if (it == "snow") params else emptyList() })
-        assertTrue(of("set", "").containsAll(ShaderCatalog.BUNDLED))
+            ShaderCommands.completions(listOf("shader") + words, params = { if (it == "snow") params else emptyList() }, installed = ShaderBox.NAMES)
+        assertTrue(of("set", "").containsAll(ShaderBox.NAMES))
         assertEquals(listOf("amount", "shape"), of("set", "snow", ""))
         assertEquals(listOf("amount", "shape"), of("reset", "snow", ""))
         assertEquals(listOf("0", "1", "2"), of("set", "snow", "amount", ""))
@@ -59,10 +88,10 @@ class ShaderCompletionTest {
     /** `play` offers only the one-off shaders it is given, as it plays no other; `use` still offers every shader. */
     @Test
     fun playOffersOnlyTheOneOffs() {
-        fun of(vararg words: String) = ShaderCommands.completions(listOf("shader") + words, once = { listOf("hearts", "comet") })
+        fun of(vararg words: String) = ShaderCommands.completions(listOf("shader") + words, once = { listOf("hearts", "comet") }, installed = ShaderBox.NAMES)
         assertEquals(listOf("hearts", "comet"), of("play", ""))
         assertTrue(ShaderCommands.completions(listOf("shader", "play", "")).isEmpty())
-        assertTrue(of("use", "").containsAll(ShaderCatalog.BUNDLED))
+        assertTrue(of("use", "").containsAll(ShaderBox.NAMES))
         assertTrue("play" in of(""))
     }
 
@@ -71,7 +100,7 @@ class ShaderCompletionTest {
     fun editCompletesTheShaders() {
         assertTrue("edit" in of(""))
         assertTrue("edit" in ShaderCommands.TAKE_NAME)
-        assertTrue(of("edit", "").containsAll(ShaderCatalog.BUNDLED))
+        assertTrue(of("edit", "").containsAll(ShaderBox.NAMES))
         assertTrue(of("edit", "").none { it in ShaderCatalog.TEMPLATES })
         assertTrue(of("edit", "crt", "").isEmpty())
         // No shader can be called edit: `shader edit` is always the subcommand.

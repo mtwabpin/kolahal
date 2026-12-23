@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:13]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -24,9 +24,12 @@ import com.mtwabpin.kolahal.script.ScriptSources
 import com.mtwabpin.kolahal.shader.ShaderCatalog
 import com.mtwabpin.kolahal.shader.ShaderImages
 import com.mtwabpin.kolahal.shader.ShaderParams
+import com.mtwabpin.kolahal.shader.ShaderStore
+import com.mtwabpin.kolahal.shader.ShaderUpdates
 import com.mtwabpin.kolahal.shader.ShaderWords
 import com.mtwabpin.kolahal.shader.Shaders
 import com.mtwabpin.kolahal.shader.WallpaperChoice
+import com.mtwabpin.kolahal.widgets.ShaderUses
 import com.mtwabpin.kolahal.widgets.Shortcuts
 
 /**
@@ -55,7 +58,8 @@ import com.mtwabpin.kolahal.widgets.Shortcuts
  *   "widgetIds": { "habit": 3 },                                       // the highest further widget id each script had
  *   "themes":  { "mine": { "background": "#0B0D0B", ... } },    // made in the theme builder
  *   "scriptSources": [ "https://owner.github.io/name/index.json" ],    // added to Get plugins
- *   "shaders": [ { "name": "glow", "code": "..." } ],                 // the user's own .agsl files
+ *   "shaders": [ { "name": "glow", "code": "..." },                   // the user's own .agsl files, and those in use
+ *                { "name": "pond", "source": "kolahal-scripts" } ],     // one that can be fetched again ([savedShaders])
  *   "shaderImages": [ { "shader": "photo-frame", "image": "photo", "base64": "..." } ],    // photos picked for shaders
  *   "damaged": true }                                       // only when made while a damaged database is set aside ([DAMAGED])
  * ```
@@ -155,10 +159,8 @@ class Backup(private val context: Context) {
             },
             // The sources added to Get plugins, by address. Their lists aren't kept: they are read again.
             "scriptSources" to ScriptCatalog(context).added(),
-            // The user's own shaders. Where the installed ones came from is in "data", as for scripts.
-            "shaders" to Shaders.userNames.mapNotNull { name ->
-                Shaders.own(context, name)?.let { mapOf("name" to name, "code" to it) }
-            },
+            // Where the installed ones came from is in "data", as for scripts.
+            "shaders" to savedShaders(),
             "shaderImages" to photos,
             // Asked last: whatever was read above from an empty database, this knows.
         ) + (if (DamagedDb.held(context)) mapOf<String, Any?>(DAMAGED to true) else emptyMap<String, Any?>())
@@ -170,6 +172,22 @@ class Backup(private val context: Context) {
                     tooBigHint(size, photos.sumOf { it.getValue("base64").length.toLong() })
         )
         return text
+    }
+
+    /**
+     * The shaders, for "shaders": each with its code when that is nowhere else (the user's own, an edited one), when it is from
+     * a source the user added, or when it is in use, so it is there at once after a restore. The others can be fetched from
+     * kolahal-scripts again: they would be over 1 MB with all installed, so only their names are kept.
+     */
+    private fun savedShaders(): List<Map<String, Any?>> {
+        val store = ShaderStore(context)
+        val used = ShaderUses.now(context).keys
+        return Shaders.names.mapNotNull { name ->
+            val code = Shaders.source(context, name) ?: return@mapNotNull null
+            val origin = store.origin(name)?.takeIf { it.source == ScriptCatalog.SOURCE && it.isCode(code) }
+            if (origin != null && name !in used) mapOf("name" to name, "source" to origin.source)
+            else mapOf("name" to name, "code" to code)
+        }
     }
 
     /** A backup bigger than an import accepts. A smaller log or fewer shader photos fix it; another folder doesn't. */
@@ -257,9 +275,16 @@ class Backup(private val context: Context) {
         // The Shortcuts widget's list as it is before the file's data replaces it. What the file brings is listed for a look below.
         val shortcutsBefore = runCatching { Shortcuts.read(context) }.getOrDefault(emptyList())
 
+        // Where the shaders on this phone came from: the file's data has the records of those it brings, which come below.
+        val store = ShaderStore(context)
+        val origins = Shaders.names.associateWith { store.recorded(it) ?: store.origin(it)?.text() }
+
         // Raw data first, so the readable sections below (which people edit by hand) win.
         val data = root["data"] as? Map<*, *>
         val restored = data?.let { FullBackup.importRaw(context, it, skipped) } ?: 0
+        // A shader here that the file doesn't bring keeps its own record: without one it would count as the user's.
+        val brought = if (data == null) emptyMap() else origins.mapValues { (name, _) -> store.recorded(name) }
+        if (data != null) origins.forEach { (name, raw) -> store.record(name, raw) }
 
         // Themes before settings, because `theme.name` may name one of them.
         (root["themes"] as? Map<*, *>)?.forEach { (name, roles) ->
@@ -281,12 +306,25 @@ class Backup(private val context: Context) {
         WallpaperChoice.load(context)
         // Shaders before settings too: `screen.shader` may name one of them.
         var shaders = 0
+        // Those that came with their code, and those that are fetched from kolahal-scripts ([ShaderStore.wanted]).
+        val withCode = HashSet<String>()
+        val wanted = LinkedHashSet<String>()
         (root["shaders"] as? List<*>)?.filterIsInstance<Map<*, *>>()?.forEach { m ->
             val name = m["name"]?.toString().orEmpty()
             val code = m["code"] as? String
-            if (code != null && runCatching { Shaders.save(context, name, code) }.isSuccess) shaders++
-            else skipped += "shader $name"
+            when {
+                code == null && m["source"] == ScriptCatalog.SOURCE && ShaderCatalog.valid(name) -> if (!Shaders.exists(name)) wanted += name
+                code != null && runCatching { Shaders.save(context, name, code) }.isSuccess -> {
+                    if (name in brought) store.record(name, brought[name])
+                    withCode += name
+                    shaders++
+                }
+
+                else -> skipped += "shader $name"
+            }
         }
+        store.want(store.wanted() + wanted)
+        if (wanted.isNotEmpty()) ShaderUpdates.again()
         // Their photos, after them. One that isn't a picture, or whose names can't be a photo's, is skipped.
         (root["shaderImages"] as? List<*>)?.filterIsInstance<Map<*, *>>()?.forEach { m ->
             val shader = m["shader"]?.toString().orEmpty()
@@ -305,7 +343,16 @@ class Backup(private val context: Context) {
         val restoredConfig = savedConfig?.minus(com.mtwabpin.kolahal.widgets.AgendaDays.OLD_KEY)?.let(Keys::migrate)
         restoredConfig?.forEach { (k, v) ->
             val key = Keys.byName(k)
-            if (key != null && config.set(key, v)) settings++ else skipped += "config $k"
+            when {
+                key != null && config.set(key, v) -> settings++
+                // One that isn't installed yet: it is on once it is.
+                key == Keys.SCREEN_SHADER && ShaderCatalog.valid(v.lowercase()) -> {
+                    config.keep(key, v.lowercase())
+                    settings++
+                }
+
+                else -> skipped += "config $k"
+            }
         }
 
         var aliases = 0
@@ -454,9 +501,15 @@ class Backup(private val context: Context) {
             .filterNot(config::isDefault)
             .map { "${it.key} = ${config.display(it)}" } +
                 // A shader from the file draws over home at once.
-                listOfNotNull(config[Keys.SCREEN_SHADER].takeIf { it != ShaderCatalog.OFF && it in Shaders.userNames }
+                listOfNotNull(config[Keys.SCREEN_SHADER].takeIf { it in withCode && store.installedFrom(it) != ScriptCatalog.SOURCE }
                     ?.let { "${Keys.SCREEN_SHADER.key} = $it" }) +
                 sensitiveAliases + shortcuts + newSources
+        // What came is drawn without a shader that isn't here, and this says which: a tap gets them.
+        Quietly.run(context, "Looking for shaders in use") {
+            (ShaderUses.missing(context) - store.wanted().toSet()).takeIf { it.isNotEmpty() }?.let {
+                LogRepository.get(context).add(LogKind.INFO, Shaders.missingLine(it), ctx = LogContext.of(LogContext.RUN to Shaders.getCommand(it)))
+            }
+        }
         return Result(
             settings,
             aliases,

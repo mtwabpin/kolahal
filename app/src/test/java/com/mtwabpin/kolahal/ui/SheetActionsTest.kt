@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:57]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -23,12 +23,11 @@ class SheetActionsTest {
     }
 
     /**
-     * Edit is at the sheet's foot, beside Use: a shader that comes with Kolahal has three buttons here (Check, Share,
-     * Save), which keep their words on a phone, and one of the user's four (with Remove), which are icons there. A
-     * wide screen has room for five short words.
+     * Edit is at a shader's sheet's foot, beside Use: four buttons are here (Check, Share, Save, and Uninstall or Remove),
+     * which are icons on a phone, where three would keep their words. A wide screen has room for five short words.
      */
     @Test
-    fun threeOfABundledOneKeepTheirWords() {
+    fun threeKeepTheirWords() {
         assertTrue(fit(3, 80f))
         assertFalse(fit(4, 92f))
         // Five in 600 dp have 110 dp each, 94 beside a pressed one.

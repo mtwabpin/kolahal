@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:45]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -9,7 +9,7 @@ import com.mtwabpin.kolahal.shader.SharedShader
 import com.mtwabpin.kolahal.ui.noMatchText
 
 /**
- * The chips of Get more shaders after those of where each stands: what the shaders are, in the words of the Shaders
+ * The chips of Get shaders after those of where each stands: what the shaders are, in the words of the Shaders
  * tab's own chips ([ShaderPage.Filter]), then the tags most of them share. Several can be chosen, and a shader must
  * pass them all. Plain functions (SharedShaderChipsTest).
  */

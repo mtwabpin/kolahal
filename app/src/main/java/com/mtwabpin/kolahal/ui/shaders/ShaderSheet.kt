@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:47]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -111,7 +111,8 @@ import kotlinx.coroutines.launch
  * - Its parameters, under the preview, which follows them ([ShaderParamRows]).
  * - Set as wallpaper, for one that can be ([WallpaperChoice]). Under it, with Lab's pictures on ([onPicture] not null),
  *   Make a picture: a still picture of it, to save or set as the wallpaper.
- * - Update, for one from Get more shaders with a newer version. An edited one asks first.
+ * - Update, for one from Get shaders with a newer version. An edited one asks first.
+ * - Uninstall, for one from a list: at once, as Undo puts it back and Get shaders has it. One the user edited asks first.
  * - Remove, for the user's own. Undo puts it back.
  *
  * One that was turned off has no preview: it may have crashed Kolahal.
@@ -185,8 +186,7 @@ internal fun ShaderSheet(
  * one-off (the sheet closes and it plays over the page; with a screen reader on, nothing plays: no Play, and a line
  * says so in its place). Play can be
  * pressed for a one-off that was turned off too, which plays and is on again ([ShaderPage.sheetPlays]). Then Edit
- * (its code in the editor; the sheet closes, as a script's sheet does). One that comes with Kolahal becomes yours
- * when it is saved.
+ * (its code in the editor; the sheet closes, as a script's sheet does)..
  */
 @Composable
 private fun ShaderFoot(
@@ -299,6 +299,7 @@ private fun ShaderDetails(
     onFullScreen: () -> Unit,
 ) {
     var confirmReplace by remember(row.name) { mutableStateOf(false) }
+    var confirmUninstall by remember(row.name) { mutableStateOf(false) }
     // Checked again only when asked: a changed file has no result yet.
     var check by remember(row.name, row.code) { mutableStateOf<Shaders.Check?>(null) }
     val scope = rememberCoroutineScope()
@@ -444,6 +445,9 @@ private fun ShaderDetails(
                 // Its message is on the page, behind the sheet.
                 add(SheetAction("Save", R.drawable.ic_save, "Save to folder") { close { actions.copyToFolder(row.name) } })
                 if (row.yours) add(SheetAction("Remove", R.drawable.ic_delete, error = true) { close { actions.remove(row.name) } })
+                else add(SheetAction("Uninstall", R.drawable.ic_delete, error = true) {
+                    if (row.own) confirmUninstall = true else close { actions.uninstall(listOf(row.name)) }
+                })
             }
         )
         // An edited copy with nothing newer goes back to the shared version.
@@ -469,6 +473,12 @@ private fun ShaderDetails(
       }
     }
 
+    if (confirmUninstall) ConfirmDialog(
+        "Uninstall ${row.title}?",
+        "You edited it, and your changes are lost.",
+        "Uninstall",
+        onDismiss = { confirmUninstall = false },
+    ) { confirmUninstall = false; close { actions.remove(row.name) } }
     val latest = row.latest
     if (confirmReplace && latest != null) {
         ConfirmDialog(
@@ -486,12 +496,7 @@ private fun ShaderDetails(
  */
 private val PINNED_ROOM = 440.dp
 
-private fun from(row: ShaderRow): String = when {
-    row.origin != null -> row.origin.source
-    row.yours && row.bundled -> "you, used instead of the one that comes with Kolahal"
-    row.yours -> "you"
-    else -> "Kolahal"
-}
+private fun from(row: ShaderRow): String = row.origin?.source ?: "you"
 
 @Composable
 private fun SheetError(text: String) = Text(

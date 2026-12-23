@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 09:04]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -95,7 +95,7 @@ class SharedShadersTest {
         for (other in listOf("false", "null", "1", "\"true\"", "[]")) assertFalse(other, tilt(other))
     }
 
-    /** What the filters of Get more shaders go by. An older list has none of it, and what can't be read is left out. */
+    /** What the filters of Get shaders go by. An older list has none of it, and what can't be read is left out. */
     @Test
     fun suitsParamsAndOnceAreReadWhenTheListHasThem() {
         fun e(more: String) = parsed(entry("glow").dropLast(1) + ",$more}").single()
@@ -191,12 +191,13 @@ class SharedShadersTest {
         assertEquals(State.MODIFIED, state(glow.copy(sha256 = "b".repeat(64)), "$code\n// mine", installed))
     }
 
-    /** The user's own file, one from another source, and the name of a shader that comes with Kolahal. */
+    /** The user's own file, one from another source, and a name that no file has. */
     @Test
     fun aNameInUseIsTaken() {
         assertEquals(State.NAME_TAKEN, state(glow, code, null))
         assertEquals(State.NAME_TAKEN, state(glow.copy(source = "owner/shaders"), code, installed))
-        assertEquals(State.NAME_TAKEN, state(glow.copy(name = "crt"), null, null))
+        // One that came with Kolahal up to 1.15 is a shared shader as any other.
+        assertEquals(State.NOT_INSTALLED, state(glow.copy(name = "crt"), null, null))
     }
 
     @Test

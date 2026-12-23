@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 16:35]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
@@ -69,6 +69,7 @@ import com.mtwabpin.kolahal.shader.ShaderPlay
 import com.mtwabpin.kolahal.shader.ShaderSafety
 import com.mtwabpin.kolahal.shader.ShaderScene
 import com.mtwabpin.kolahal.shader.ShaderStill
+import com.mtwabpin.kolahal.shader.ShaderStore
 import com.mtwabpin.kolahal.shader.ShaderUniforms
 import com.mtwabpin.kolahal.shader.ShaderValues
 import com.mtwabpin.kolahal.shader.Shaders
@@ -258,7 +259,7 @@ private fun shaderLayer(name: String, grid: TtyGrid, cols: Int, left: Int, home:
             withContext(NonCancellable + Dispatchers.IO) {
                 // One loaded before is marked as a load marks it, without being read and compiled again.
                 ready = (known ?: loadedShaders.get(name, at.first, at.second))?.also { safety.begin(it.id) }
-                    ?: LoadedShader.load(context, name)?.also { loadedShaders.put(name, at.first, at.second, it) }
+                    ?: LoadedShader.load(context, name, drawn = value)?.also { loadedShaders.put(name, at.first, at.second, it) }
             }
             value = ready
             awaitCancellation()
@@ -472,18 +473,18 @@ private fun previewParts(
     })
 }
 
-/** Kolahal's own shaders compiled for cards ([rememberShaderStill]), kept apart so a card never pushes home's out of [loadedShaders]. */
+/** The shaders compiled for cards ([rememberShaderStill]), kept apart so a card never pushes home's out of [loadedShaders]. */
 private val stillShaders = ShaderCache<LoadedShader>(max = 4)
 
 /**
- * A still of Kolahal's own shader [name], as a card's ground on home's widgets pages
+ * A still of the installed shader [name], as a card's ground on home's widgets pages
  * ([com.mtwabpin.kolahal.ui.widgets.CardScene]): drawn as [rememberTtyShader] draws it, with its clock at 0.
- * Null until it is compiled, and when it can't be drawn: it isn't one of Kolahal's own ([ShaderCatalog.BUNDLED]),
- * it is no scene ([StatScenes.isScene]), it was turned off ([ShaderSafety.isTripped]), a screen reader is
+ * Null until it is compiled, and when it can't be drawn: it isn't installed ([Shaders.miss]), or not as kolahal-scripts
+ * shares it, it is no scene ([StatScenes.isScene]), it was turned off ([ShaderSafety.isTripped]), a screen reader is
  * on, or Android is older than 13.
  *
- * Only Kolahal's own, as they come with it (a shader of the user's with the same name isn't read): those are
- * tested with each release. A card's shader is drawn beside home's and the pages', and has no mark of its own in
+ * Only those installed from kolahal-scripts that nobody edited ([ShaderStore.cardCode]): they are tested before they are
+ * shared. A card's shader is drawn beside home's and the pages', and has no mark of its own in
  * [ShaderSafety], so a user's own shader on a card could be neither marked nor turned off after a crash.
  * - It is compiled once for every card: home's own is used when it is the same code, else one kept for cards
  *   ([stillShaders]). Nothing is marked or logged.
@@ -1118,8 +1119,11 @@ private class LoadedShader(
     }
 
     companion object {
-        /** The shader [name], or null when it can't be drawn. Why goes in the log, once. Not on the main thread. */
-        fun load(context: Context, name: String): LoadedShader? {
+        /**
+         * The shader [name], or null when it can't be drawn. Why goes in the log, once. [drawn]: the one the surface has
+         * now, which goes on, clock and all, when its code is the same: another shader's file changed. Not on the main thread.
+         */
+        fun load(context: Context, name: String, drawn: LoadedShader? = null): LoadedShader? {
             Shaders.recover(context)
             val source = Shaders.source(context, name) ?: return null
             val id = ShaderSafety.id(name, source)
@@ -1131,6 +1135,7 @@ private class LoadedShader(
             }
             // Marked before it compiles: a crash in the compiler turns it off at the next start, too.
             safety.begin(id)
+            if (drawn?.id == id) return drawn
             val runtime = try {
                 RuntimeShader(source)
             } catch (e: RuntimeException) {
@@ -1191,14 +1196,14 @@ private class LoadedShader(
         }
 
         /**
-         * Kolahal's own shader [name] for a card ([rememberShaderStill]), as it comes with Kolahal, at the
+         * The shader [name] for a card ([rememberShaderStill]), at the
          * versions [files] and [trips]: home's when it is loaded with the same code, else one compiled once and
-         * kept ([stillShaders]). Nothing is marked or logged. Null when it isn't one of Kolahal's own, is no
+         * kept ([stillShaders]). Nothing is marked or logged. Null when it isn't installed as kolahal-scripts shares it, is no
          * scene, can't be drawn or was turned off. Not on the main thread.
          */
         fun still(context: Context, name: String, files: Int, trips: Int): LoadedShader? {
-            if (!StatScenes.drawn(name)) return null
-            val code = runCatching { Shaders.bundled(context, name) }.getOrNull() ?: return null
+            if (!Shaders.exists(name)) Shaders.miss(name)
+            val code = ShaderStore(context).cardCode(name) ?: return null
             val id = ShaderSafety.id(name, code)
             if (ShaderSafety.get(context).isTripped(id)) return null
             val kept = loadedShaders.get(name, files, trips)?.takeIf { it.id == id }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 01:27]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -8,6 +8,7 @@ import com.mtwabpin.kolahal.commands.Accesses
 import com.mtwabpin.kolahal.commands.BuildFeature
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.SettingTitles
+import com.mtwabpin.kolahal.shaderFile
 import com.mtwabpin.kolahal.sourceFile
 import java.io.File
 import org.junit.Assert.assertEquals
@@ -26,7 +27,7 @@ class ShaderOverAppsTest {
         screenOn = true, locked = false, heldBack = false, statusBar = true, screenReader = false, phone = phone,
     )
 
-    private fun asset(name: String) = sourceFile("src/main/assets/shaders/$name.agsl").readText()
+    private fun asset(name: String) = shaderFile(name).readText()
 
     private val overlay = sourceFile("src/main/java/com/mtwabpin/kolahal/ui/shaders/ShaderOverlay.kt").readText()
     private val model = sourceFile("src/main/java/com/mtwabpin/kolahal/shader/ShaderOverApps.kt").readText()
@@ -75,13 +76,13 @@ class ShaderOverAppsTest {
         assertNull(ShaderOverApps.fit(unrated))
         assertTrue(ShaderOverApps.plays(yes.copy(fit = ShaderOverApps.fit(hearts))))
         assertFalse(ShaderOverApps.plays(yes.copy(fit = ShaderOverApps.fit(unrated))))
-        // Of the shaders that come with Kolahal, every one-off.
-        val rated = ShaderCatalog.BUNDLED.filter { ShaderOverApps.fit(ShaderMeta.parse(asset(it))) != null }
+        // Of the shaders of kolahal-scripts, every one-off.
+        val rated = ShaderBox.NAMES.filter { ShaderOverApps.fit(ShaderMeta.parse(asset(it))) != null }
         assertEquals(
             listOf("hearts", "hearts-fountain", "hearts-falling", "hearts-stream", "hearts-poppers", "hearts-fireworks", "hearts-bounce", "pulse", "comet", "breath", "scan-line", "spill", "trace", "northern-lights"),
             rated,
         )
-        assertEquals(ShaderCatalog.BUNDLED.filter { ShaderMeta.parse(asset(it)).once != null }, rated)
+        assertEquals(ShaderBox.NAMES.filter { ShaderMeta.parse(asset(it)).once != null }, rated)
         // A rating is a one-off's: a shader that stays on has none, whatever its header says.
         assertNull(ShaderOverApps.fit(ShaderMeta.parse("// @suits apps good\nuniform shader content;")))
         assertEquals(ShaderFit.FAIR, ShaderOverApps.fit(ShaderMeta.parse("// @suits apps fair\n// @once 2\nuniform shader content;")))

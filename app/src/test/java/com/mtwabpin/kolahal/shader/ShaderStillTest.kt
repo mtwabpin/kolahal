@@ -1,8 +1,8 @@
-// LAST_UPDATED: [2026-12-23 Wed 16:54]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
-import com.mtwabpin.kolahal.sourceFile
+import com.mtwabpin.kolahal.shaderFile
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -57,7 +57,7 @@ class ShaderStillTest {
 
     @Test
     fun inkSaysThatItNeedsATouch() {
-        fun of(name: String) = ShaderMeta.parse(sourceFile("src/main/assets/shaders/$name.agsl").readText())
+        fun of(name: String) = ShaderMeta.parse(shaderFile(name).readText())
         assertTrue(ShaderStill.needsTouch(of("ink")))
         for (name in listOf("rain", "koi", "pond", "dunes")) assertFalse(name, ShaderStill.needsTouch(of(name)))
     }

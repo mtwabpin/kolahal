@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:56]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -75,6 +75,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.script.PluginPack
+import com.mtwabpin.kolahal.shader.ShaderCatalog
 import com.mtwabpin.kolahal.shader.ShaderClock
 import com.mtwabpin.kolahal.shader.ShaderDate
 import com.mtwabpin.kolahal.shader.ShaderFrame
@@ -637,7 +638,8 @@ private class Scene @RequiresApi(Build.VERSION_CODES.TIRAMISU) constructor(priva
             val name = Shaders.cardName(plugin, spec.shader)
             val code = PluginPack.shader(context, plugin, spec.shader)
             if (code == null) {
-                report(name, "there is no shader of that name")
+                if (!ShaderCatalog.valid(spec.shader)) report(name, "there is no shader of that name")
+                else if (plugin.isNotEmpty()) Shaders.reportMissing(context, plugin, spec.shader)
                 return null
             }
             val id = ShaderSafety.id(name, code)

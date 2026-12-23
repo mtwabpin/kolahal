@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:44]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -163,6 +163,8 @@ class ConfigCommands(context: Context, private val ui: TerminalUi) : CommandGrou
                 ShaderSafety.get(context).turnedOn()
                 if (!Shaders.supported) info("${Shaders.NEEDS}\nNothing is drawn on this phone")
             }
+        } else if (key == Keys.SCREEN_SHADER && ShaderCatalog.valid(value.trim().lowercase())) {
+            value.trim().lowercase().let { noShader(it, " and use it", ShaderCommands.getAndUse(it)) }
         } else error("Invalid value for ${key.key}: ${hint(key)}")
     }
 

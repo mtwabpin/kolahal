@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:47]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -12,18 +12,17 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenuGroup
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -32,9 +31,7 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SegmentedListItem
-import androidx.compose.material3.SelectableDropdownMenuItem
 import androidx.compose.material3.SmallExtendedFloatingActionButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -84,9 +81,7 @@ import com.mtwabpin.kolahal.terminal.ShaderRow
 import com.mtwabpin.kolahal.terminal.ShaderSheetRequest
 import com.mtwabpin.kolahal.terminal.Notice
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
-import com.mtwabpin.kolahal.terminal.commands.ShaderCommands
 import com.mtwabpin.kolahal.ui.MenuPopup
-import com.mtwabpin.kolahal.ui.inViewAtOpen
 import com.mtwabpin.kolahal.ui.launchPicker
 import com.mtwabpin.kolahal.ui.rememberReveal
 import com.mtwabpin.kolahal.ui.AccessNeeded
@@ -95,7 +90,9 @@ import com.mtwabpin.kolahal.ui.Action
 import com.mtwabpin.kolahal.ui.ActionGroup
 import com.mtwabpin.kolahal.ui.animatedItem
 import com.mtwabpin.kolahal.ui.animatedItemsIndexed
+import com.mtwabpin.kolahal.ui.ConfirmDialog
 import com.mtwabpin.kolahal.ui.DialogBars
+import com.mtwabpin.kolahal.ui.EmptyNote
 import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.GuiListPage
 import com.mtwabpin.kolahal.ui.LabeledIconButton
@@ -132,18 +129,23 @@ private const val PHONE_CHECK_MS = 5_000L
 
 /**
  * The Shaders tab: the shader over home and the full-screen screens (`screen.shader`).
- * - The user's own, the shaders that come with Kolahal and the one-off shaders, as groups with headings. A tap on a
+ * - The user's own, the installed ones and the one-off shaders, as groups with headings. A tap on a
  *   row opens its sheet ([ShaderSheet]), and turns nothing on: Use at the sheet's foot does, if it compiles (otherwise
  *   the one that is on stays, and the row says why), and Turn off there, on the sheet of the one in use, turns shaders
  *   off. The row of the one in use says "In use", in the accent color.
- * - Over the list, Sort by ([SortBy]) and the filter chips ([ShaderPage.Filter]); the search is behind its button.
- *   Each group is in alphabetical order by title, or in Kolahal's order ([ShaderPage.Sort]). The order, the chips and
- *   the search last while the page does; Show all clears the chips and the search, not the order.
+ * - Over the list, the filter chips ([ShaderPage.Filter]); the search is behind its button.
+ *   Each group is in alphabetical order by title ([ShaderPage.sorted]). The chips and
+ *   the search last while the page does; Show all clears both.
+ * - With none installed the page says so, with a button to Get shaders.
+ * - Shaders that something uses and that aren't installed are named in a row that leads to Get shaders ([ShaderActions.missing]):
+ *   what uses one is drawn without it, and this is where to see why.
+ * - The menu has Uninstall all, while it would do something: one question, with the number. It leaves the shaders in use, those
+ *   the user edited and the user's own ([ShaderActions.uninstallable]).
  * - Under the chips, over the groups, React to touch and Battery optimization mode ([ShaderSwitch]): they are about every shader. Not
  *   while the search or a chip narrows the list, nor where no shader is drawn (Android 12 and older).
  * - A shader's sheet swipes to the others in the page's order. Its Edit opens the shader's code in the editor
  *   ([onEdit]).
- * - Add shader: Get more shaders, Import a file, Read the script folder again, Start from a template
+ * - Add shader: Get shaders, Import a file, Read the script folder again, Start from a template
  *   ([TemplateSheet]).
  * - A one-off plays over this screen, which stays ([ShaderActions.playHere]): the Play at its row's end and the Play in
  *   its sheet do the same. It plays at once: one that was playing ends, with nothing said. One that was turned off plays
@@ -207,19 +209,24 @@ fun ShadersScreen(
         }
     }
     // The one the wallpaper draws: Kolahal's when the chosen one is gone, or none was chosen.
-    val wallpaper = where?.let { ShaderPage.Wallpaper(ShaderCommands.wallpaperDrawn(chosen), it) }
+    val wallpaper = remember(where, chosen, files) {
+        where?.let { screens -> WallpaperChoice.drawn(chosen)?.let { ShaderPage.Wallpaper(it, screens) } }
+    }
+    val missed by Shaders.missed.collectAsStateWithLifecycle()
+    val missing by produceIo(emptyList<String>(), files, settings, chosen, missed, what = "Looking for shaders in use") { actions.missing() }
+    // What Uninstall all takes away: again when one comes, or is in use.
+    val removable by produceIo(emptyList<String>(), files, settings, chosen, where, what = "Reading the shaders in use") { actions.uninstallable() }
+    var askAll by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     var chips by rememberSaveable { mutableStateOf(emptyList<String>()) }
-    // Kept as the search and the chips are, while the page is: not a setting.
-    var sort by rememberSaveable { mutableStateOf(ShaderPage.Sort.NAME) }
     val filters = remember(chips) { ShaderPage.Filter.entries.filterTo(LinkedHashSet()) { it.name in chips } }
     val looking = query.isNotBlank() || filters.isNotEmpty()
-    val found = remember(all, query, filters, sort) {
-        ShaderPage.sorted(all.orEmpty().filter { ShaderPage.matches(it, query.trim(), filters) }, sort)
+    val found = remember(all, query, filters) {
+        ShaderPage.sorted(all.orEmpty().filter { ShaderPage.matches(it, query.trim(), filters) })
     }
     // The one-off shaders are a group of their own: they aren't turned on, but played.
-    val bundled = remember(found) { found.filter { it.bundled && it.meta.once == null } }
-    val mine = remember(found) { found.filter { !it.bundled && it.meta.once == null } }
+    val installed = remember(found) { found.filter { !it.yours && it.meta.once == null } }
+    val mine = remember(found) { found.filter { it.yours && it.meta.once == null } }
     val once = remember(found) { found.filter { it.meta.once != null } }
     val screenReader = rememberScreenReader()
     var adding by rememberSaveable { mutableStateOf(false) }
@@ -290,6 +297,7 @@ fun ShadersScreen(
                     onHold = { holding -> onPeek(if (holding) TerminalViewModel.Peek(null, false, inUse.takeIf { it != ShaderCatalog.OFF }) else null) },
                     onTap = sayHold,
                 )
+                if (removable.isNotEmpty()) ShadersMenu(onUninstallAll = { askAll = true })
             },
             fade = { shown.value },
             // The rows also fade in once read, the first time the page opens.
@@ -329,7 +337,29 @@ fun ShadersScreen(
                 }
             }
             if (all == null) return@GuiListPage
-            // Sort by and the filter chips stay over the list; the search is behind its button.
+            if (missing.isNotEmpty() && !looking) animatedItem(key = "missing") {
+                Column(Modifier.padding(bottom = 8.dp).testTag("shaders-missing")) {
+                    ActionGroup(
+                        listOf(
+                            Action(R.drawable.ic_download, "Shaders that aren't installed", ShaderPage.missing(missing), chevron = true) {
+                                open(Screen.GET_SHADERS)
+                            }
+                        )
+                    )
+                }
+            }
+            if (all.isEmpty()) {
+                animatedItem(key = "empty") {
+                    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                        EmptyNote("No shaders installed", bottom = 16.dp)
+                        Button(onClick = { open(Screen.GET_SHADERS) }, shapes = ButtonDefaults.shapes(), modifier = Modifier.testTag("get-shaders")) {
+                            Text("Get shaders")
+                        }
+                    }
+                }
+                return@GuiListPage
+            }
+            // The filter chips stay over the list; the search is behind its button.
             item(key = "filters") {
                 Column(Modifier.padding(bottom = 8.dp)) {
                     Row(
@@ -337,7 +367,6 @@ fun ShadersScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        SortBy(sort) { sort = it }
                         for (f in ShaderPage.Filter.entries) FilterChip(
                             selected = f in filters,
                             onClick = { chips = if (f.name in chips) chips - f.name else chips + f.name },
@@ -357,10 +386,9 @@ fun ShadersScreen(
                 }
             }
             if (looking && found.isEmpty()) animatedItem(key = "none-found") {
-                // The order stays as it is.
                 NoMatchNote(noMatchText("shader", query, filters.isNotEmpty())) { query = ""; chips = emptyList() }
             }
-            // The user's own come first: the ones that come with Kolahal fill several screens.
+            // The user's own come first: the installed ones may fill several screens.
             if (mine.isNotEmpty()) animatedItem(key = "mine") { GroupHeader("Your shaders") }
             animatedItemsIndexed(mine, key = { _, r -> "shader:" + r.name }) { i, r ->
                 ShaderChoice(
@@ -369,10 +397,10 @@ fun ShadersScreen(
                     onDetails = { details = r.name },
                 )
             }
-            if (mine.isNotEmpty() && bundled.isNotEmpty()) animatedItem(key = "bundled") { GroupHeader("Come with Kolahal") }
-            animatedItemsIndexed(bundled, key = { _, r -> "shader:" + r.name }) { i, r ->
+            if (mine.isNotEmpty() && installed.isNotEmpty()) animatedItem(key = "installed") { GroupHeader("Installed") }
+            animatedItemsIndexed(installed, key = { _, r -> "shader:" + r.name }) { i, r ->
                 ShaderChoice(
-                    r, inUse, problems[r.name], i, bundled.size,
+                    r, inUse, problems[r.name], i, installed.size,
                     wallpaper = wallpaper?.of(r.name),
                     onDetails = { details = r.name },
                 )
@@ -398,7 +426,7 @@ fun ShadersScreen(
         }
 
         // A swipe on the sheet goes to the next or the one before in the page's order.
-        val order = mine + bundled + once
+        val order = mine + installed + once
         details?.takeIf { name -> order.any { it.name == name } }?.let { name ->
             ShaderSheet(
                 order, name, inUse, wallpaper, problems, actions,
@@ -425,6 +453,13 @@ fun ShadersScreen(
             onReadFolder = { adding = false; actions.readFolder() },
             onTemplate = { adding = false; templates = true },
         )
+        if (askAll && removable.isNotEmpty()) {
+            val (question, text) = ShaderPage.uninstallAll(removable.size, all.orEmpty().count { !it.yours } - removable.size)
+            ConfirmDialog(question, text, "Uninstall", onDismiss = { askAll = false }) {
+                askAll = false
+                actions.uninstall(removable)
+            }
+        }
         if (templates) TemplateSheet(
             actions,
             onDismiss = { templates = false },
@@ -505,45 +540,23 @@ private fun ShaderChoice(
     ) { Text(row.title) }
 }
 
-/**
- * Sort by, at the start of the chips' row: an extra small outlined button that says the order in use ("Sort by: Name",
- * also to a screen reader) and opens a menu of the orders, the one in use checked ([onSort] gets the one picked). A
- * button, not a chip: it is never on or off. Its touch area is 48 dp, as every Material button's.
- */
+/** Uninstall all, behind More options, at the end of the page's bar. There only while it would do something. */
 @Composable
-private fun SortBy(sort: ShaderPage.Sort, onSort: (ShaderPage.Sort) -> Unit) {
+private fun ShadersMenu(onUninstallAll: () -> Unit) {
     var open by remember { mutableStateOf(false) }
-    val size = ButtonDefaults.ExtraSmallContainerHeight
     Box {
-        OutlinedButton(
-            onClick = { open = true },
-            shapes = ButtonDefaults.shapesFor(size),
-            contentPadding = ButtonDefaults.contentPaddingFor(size, hasEndIcon = true),
-            modifier = Modifier
-                .heightIn(min = size)
-                .testTag("shader-sort"),
-        ) {
-            Text(ShaderPage.sortBy(sort), style = ButtonDefaults.textStyleFor(size), maxLines = 1)
-            Spacer(Modifier.width(ButtonDefaults.iconSpacingFor(size)))
-            Icon(painterResource(R.drawable.ic_expand_more), null, Modifier.size(ButtonDefaults.iconSizeFor(size)))
-        }
+        LabeledIconButton(R.drawable.ic_more_vert, "More options", onClick = { open = true })
         MenuPopup(expanded = open, onDismissRequest = { open = false }) {
             DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
-                // The theme's accent, as in IntervalSelector.
-                val colors = MenuDefaults.selectableItemColors(
-                    selectedContainerColor = MaterialTheme.colorScheme.primary,
-                    selectedTextColor = MaterialTheme.colorScheme.onPrimary,
+                DropdownMenuItem(
+                    text = { Text("Uninstall all") },
+                    leadingIcon = { Icon(painterResource(R.drawable.ic_delete), null) },
+                    shape = MenuDefaults.itemShape(0, 1).shape,
+                    onClick = {
+                        open = false
+                        onUninstallAll()
+                    },
                 )
-                ShaderPage.Sort.entries.forEachIndexed { i, s ->
-                    SelectableDropdownMenuItem(
-                        selected = s == sort,
-                        onClick = { open = false; onSort(s) },
-                        text = { Text(s.label) },
-                        shapes = MenuDefaults.itemShape(i, ShaderPage.Sort.entries.size),
-                        colors = colors,
-                        modifier = Modifier.inViewAtOpen(s == sort).testTag("shader-sort ${s.name}"),
-                    )
-                }
             }
         }
     }
@@ -669,7 +682,7 @@ private fun AddShaderSheet(
                 listOf(
                     Action(
                         R.drawable.ic_download,
-                        "Get more shaders",
+                        "Get shaders",
                         "Shared by people who use Kolahal, on GitHub",
                         chevron = true,
                         onClick = { closer.close(onGetMore) }
@@ -718,7 +731,7 @@ private fun TemplateSheet(
     val context = LocalContext.current.applicationContext
     // Their files are read off the main thread: what each header says, and its code for the picture.
     val templates by produceIo<List<Triple<String, ShaderMeta, String>>?>(null, what = "Reading the templates") {
-        actions.templates().map { (name, meta) -> Triple(name, meta, Shaders.bundled(context, name)) }
+        actions.templates().map { (name, meta) -> Triple(name, meta, Shaders.template(context, name)) }
     }
     val pictures = Shaders.supported && !rememberScreenReader()
     val closer = rememberSheetCloser(onDismiss)

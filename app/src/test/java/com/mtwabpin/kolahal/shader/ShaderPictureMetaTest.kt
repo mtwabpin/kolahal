@@ -1,8 +1,9 @@
-// LAST_UPDATED: [2026-11-27 Fri 23:39]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
-import com.mtwabpin.kolahal.sourceFile
+import com.mtwabpin.kolahal.shaderFile
+import com.mtwabpin.kolahal.shaderFiles
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -12,7 +13,7 @@ import org.junit.Test
 class ShaderPictureMetaTest {
     private val body = "uniform shader content;\nhalf4 main(float2 xy) { return content.eval(xy); }\n"
 
-    private fun source(name: String) = sourceFile("src/main/assets/shaders/$name.agsl").readText()
+    private fun source(name: String) = shaderFile(name).readText()
 
     @Test
     fun seedIsAUniformKolahalSets() {
@@ -67,8 +68,7 @@ class ShaderPictureMetaTest {
     /** Every other shipped shader is as it was: none declares seed or @still. */
     @Test
     fun noOtherShippedShaderHasThem() {
-        val others = sourceFile("src/main/assets/shaders").listFiles().orEmpty()
-            .filter { it.extension == "agsl" && it.nameWithoutExtension !in setOf("pond", "dunes") }
+        val others = shaderFiles().filter { it.nameWithoutExtension !in setOf("pond", "dunes") }
         assertTrue(others.size > 40)
         for (f in others) {
             val meta = ShaderMeta.parse(f.readText())

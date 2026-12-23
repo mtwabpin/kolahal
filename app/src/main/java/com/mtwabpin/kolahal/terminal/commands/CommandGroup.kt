@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:54]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -8,6 +8,9 @@ import com.mtwabpin.kolahal.commands.CommandCatalog
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
+import com.mtwabpin.kolahal.shader.ShaderBox
+import com.mtwabpin.kolahal.shader.ShaderStore
+import com.mtwabpin.kolahal.shader.Shaders
 
 /** What went wrong, for a line the user reads: the error's message, or the error's class name when it has none. */
 internal fun Throwable.reason(): String = message ?: javaClass.simpleName
@@ -39,9 +42,15 @@ abstract class CommandGroup(protected val context: Context) {
     /** [reason] as a line of its own, with a capital letter: "HTTP 404 from …". */
     protected fun sentence(reason: String) = reason.replaceFirstChar { it.uppercaseChar() }
 
-    /** There is no shader [name]: the line says what lists them, and Copy gives that command. */
-    protected fun noShader(name: String) =
-        error("No shader '$name'\n'shader' lists them", LogContext.of(LogContext.COPY to "shader"))
+    /**
+     * Shader [name] isn't installed. For one that is shared, as far as the lists are known, a tap gets it ([then] says what
+     * else the tap does, and [run] is what it runs). Otherwise the line says what lists them, and Copy gives that command.
+     * May read a file: not on the main thread.
+     */
+    protected fun noShader(name: String, then: String = "", run: String = Shaders.getCommand(listOf(name))) =
+        if (name in ShaderBox.NAMES || ShaderStore(context).cached().any { it.name == name }) {
+            fix("The shader $name isn't installed\nTap to get it$then", run)
+        } else error("No shader '$name'\n'shader' lists them", LogContext.of(LogContext.COPY to "shader"))
 
     /** The plugin [name] is off: a tap turns it on. */
     protected fun pluginOff(name: String) = fix("$name is off\nTap to turn it on", "plugin on $name")
