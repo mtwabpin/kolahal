@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:02]
+// LAST_UPDATED: [2026-12-23 Wed 23:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -21,6 +21,7 @@ import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptCatalog
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.script.ScriptOptions
+import com.mtwabpin.kolahal.script.ScriptRun
 import com.mtwabpin.kolahal.script.ScriptScheduler
 import com.mtwabpin.kolahal.script.SecretStore
 import com.mtwabpin.kolahal.script.ServiceNotice
@@ -712,6 +713,12 @@ class ScriptRepository private constructor(private val context: Context) {
         PluginFolders.clear(context, id)
         PluginWallpaper.forget(context, id)
         PluginDb.delete(context, id, except = keep)
+        // The last error of its quiet runs, and of each further widget's.
+        val error = ScriptRun.errorKey(id, "")
+        KvStore(context, Stores.WORKER).run {
+            set(error, null)
+            deleteStartingWith("$error#")
+        }
         name?.let { PluginPack.delete(context, it) }
         changed()
     }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 23:45]
+// LAST_UPDATED: [2026-12-23 Wed 23:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -213,6 +213,13 @@ class WidgetInstancesTest {
         host.settle()
         assertEquals(nothing, t.stored(second))
         assertNull(worker.get("refresh-error:${s.id}#2"))
+
+        // Nor does the plugin, deleted.
+        worker.set("refresh-error:${s.id}", "an error")
+        worker.set("refresh-error:${s.id}#3", "an error")
+        scripts.delete(s.id)
+        assertNull(worker.get("refresh-error:${s.id}"))
+        assertNull(worker.get("refresh-error:${s.id}#3"))
     }
 
     /** Removing one widget leaves the other as it is. A further widget takes the options set for it with it. */
