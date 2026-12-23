@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:27]
+// LAST_UPDATED: [2026-12-23 Wed 20:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -43,6 +43,7 @@ class StoppedRunTest {
     private val name = "stopped${System.nanoTime() % 1_000_000}"
 
     private fun lines() = logs.recent(200).filter { it.id > before && it.source == name }.map { StyledText.plain(it.text) }
+    private fun isGoing(id: Long) = KvStore(context, ScriptRepository.scopeOf(id)).get("going") != null
     private fun added() = todos.all().filter { name in it.text }
 
     @After
@@ -56,13 +57,14 @@ class StoppedRunTest {
     }
 
     /**
-     * A plugin that says "going", does [wait], and then tries to add, save and log, each apart, as a
+     * A plugin that keeps "going", does [wait], and then tries to add, save and log, each apart, as a
      * plugin that catches its errors does. Run with "after", it only says so.
+     * What it keeps is there at once. A run's first lines wait for more, so one could come when the run is over.
      */
     private fun lua(wait: String) = """
         -- @uses add, internet
         if argline == "after" then log("after") return end
-        log("going")
+        store.set("going", "1")
         $wait
         pcall(todos.add, "$name")
         pcall(store.set, "wrote", "1")
@@ -72,7 +74,7 @@ class StoppedRunTest {
     private fun js(wait: String) = """
         // @uses add, internet
         if (argline === "after") { log("after"); return }
-        log("going");
+        store.set("going", "1");
         try { $wait } catch (e) {}
         try { todos.add("$name") } catch (e) {}
         try { store.set("wrote", "1") } catch (e) {}
@@ -83,7 +85,7 @@ class StoppedRunTest {
     private fun stopWhileItWaits(lang: ScriptLang, code: String) {
         val s = scripts.create(name, lang, code)
         val work = ScriptScheduler.runNow(context, s)
-        waitUntil("it didn't start", 30_000) { "going" in lines() }
+        waitUntil("it didn't start", 30_000) { isGoing(s.id) }
         // It is in its wait by then.
         Thread.sleep(500)
         WorkManager.getInstance(context).cancelWorkById(work)
@@ -92,7 +94,7 @@ class StoppedRunTest {
         waitUntil("the next run didn't come", 30_000) { "after" in lines() }
         assertEquals(emptyList<String>(), added().map { it.text })
         assertNull(KvStore(context, ScriptRepository.scopeOf(s.id)).get("wrote"))
-        assertEquals(listOf("going", "after"), lines().sortedBy { it == "after" })
+        assertEquals(listOf("after"), lines())
     }
 
     @Test
@@ -142,11 +144,11 @@ class StoppedRunTest {
             val s = scripts.create(name, lang, code)
             runBlocking(Dispatchers.IO) {
                 val run = launch { ScriptRun.run(context, workDataOf(ScriptWorker.KEY_SCRIPT_ID to s.id)) }
-                waitUntil("it didn't start") { "going" in lines() }
+                waitUntil("it didn't start") { isGoing(s.id) }
                 run.cancelAndJoin()
                 assertTrue(run.isCancelled)
             }
-            assertEquals("$lang", listOf("going"), lines())
+            assertEquals("$lang", emptyList<String>(), lines())
             assertEquals("$lang", null, scripts.byId(s.id)!!.lastStatus)
             assertFalse("$lang", added().isNotEmpty())
             scripts.delete(s.id)

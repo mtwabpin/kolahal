@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:08]
+// LAST_UPDATED: [2026-12-23 Wed 20:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -161,7 +161,7 @@ class ScriptPermissionsTest {
                 "http.request{ url = '${server.url}', method = 'POST', body = 'x', $json }",
                 "http.request{ url = '${server.url}', method = 'POST', body = 'x', contentType = 'text/csv', $json }",
             )
-            for (call in cases) assertNull(call, luaError(call, script()))
+            for (call in cases) assertNull(call, luaError(call, script("internet")))
             assertEquals(
                 listOf(
                     "application/json",
@@ -172,13 +172,13 @@ class ScriptPermissionsTest {
         }
     }
 
-    /** Every address is a request like any other, with nothing to declare, and an old `@uses lan` changes nothing. */
+    /** An address in your own network is a request like any other: the internet's line is enough, and an old `@uses lan` changes nothing. */
     @Test
     fun aRequestGoesWhereItIsSent() {
         TinyServer().use { server ->
             for (host in listOf(
-                script(),
-                script("lan"),
+                script("internet"),
+                script("internet", "lan"),
                 prompt()
             )) assertNull(luaError("http.get('${server.url}')", host))
             assertEquals(3, server.accepted.get())
