@@ -265,9 +265,8 @@ class ShaderParamTest {
         assertEquals(35, ShaderParams.fadeBefore(null, full, mapOf("fade" to "0.35")))
         assertEquals(0, ShaderParams.fadeBefore(null, none, emptyMap()))
         assertEquals(60, ShaderParams.fadeBefore(null, none, mapOf("lines" to "0.6", "fade" to "0.2")))
-        // It is as the setting is by itself.
-        assertNull(ShaderParams.fadeBefore(null, full, emptyMap()))
-        assertNull(ShaderParams.fadeBefore(null, none, mapOf("lines" to "1")))
+        assertEquals(100, ShaderParams.fadeBefore(null, full, emptyMap()))
+        assertEquals(100, ShaderParams.fadeBefore(null, none, mapOf("lines" to "1")))
         // Set already, or a shader without it, or none.
         assertNull(ShaderParams.fadeBefore("80", none, emptyMap()))
         assertNull(ShaderParams.fadeBefore(null, null, mapOf("fade" to "0.2")))

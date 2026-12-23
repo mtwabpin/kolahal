@@ -3,6 +3,7 @@
 package com.mtwabpin.kolahal.data
 
 import android.net.Uri
+import androidx.core.content.edit
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.dokar.quickjs.QuickJs
@@ -185,20 +186,24 @@ class BackupAndLibraryTest {
 
     /**
      * A backup from when each shader had its own fade toward the newest lines: `screen.shader-fade` becomes what the shader over home
-     * had, and the shader's value stays, for a page or a card. Done once: a later start leaves the setting alone.
+     * had, whatever it was on this phone, unless the backup names the setting. The shader's own value stays, for a page or a card. Done
+     * once: a later start leaves the setting alone.
      */
     @Test
     fun anOlderBackupKeepsHomesFade() {
         val stored = com.mtwabpin.kolahal.data.Stores.SHADER_PARAMS.open(context)
         val file = File(context.cacheDir, "kolahal-backup-fade.json")
-        try {
-            config.reset(Keys.SHADER_FADE)
+        fun restore(settings: String, params: String) {
             file.writeText(
-                """{"kolahal":3,"config":{"screen.shader":"bk-fade"},"shaders":[{"name":"bk-fade","code":""" +
+                """{"kolahal":3,"config":{$settings},"shaders":[{"name":"bk-fade","code":""" +
                     """"// @param fade 0.0..1.0 = 1.0 Fade toward the newest lines\nuniform shader content;\nuniform float fade;"}],""" +
-                    """"data":{"prefs":{"shader_params":{"bk-fade:fade":{"s":"0.3"},"bk-fade:glow":{"s":"0.4"}}}}}"""
+                    """"data":{"prefs":{"shader_params":{$params}}}}"""
             )
             Backup(context).import(Uri.fromFile(file))
+        }
+        try {
+            config.set(Keys.SHADER_FADE, "0")
+            restore(""""screen.shader":"bk-fade"""", """"bk-fade:fade":{"s":"0.3"},"bk-fade:glow":{"s":"0.4"}""")
             assertEquals("bk-fade", config[Keys.SCREEN_SHADER])
             assertEquals(30, config[Keys.SHADER_FADE])
             assertEquals("0.3", stored.getString("bk-fade:fade", null))
@@ -206,10 +211,47 @@ class BackupAndLibraryTest {
             config.reset(Keys.SHADER_FADE)
             com.mtwabpin.kolahal.shader.ShaderParams.moveFade(context)
             assertEquals(100, config[Keys.SHADER_FADE])
+            // The slider was never moved there: the shader's default, whatever an update set here.
+            config.set(Keys.SHADER_FADE, "0")
+            restore(""""screen.shader":"bk-fade"""", "")
+            assertEquals(100, config[Keys.SHADER_FADE])
+            // The backup's own setting stays.
+            restore(""""screen.shader":"bk-fade","screen.shader-fade":"60"""", """"bk-fade:fade":{"s":"0.3"}""")
+            assertEquals(60, config[Keys.SHADER_FADE])
         } finally {
             com.mtwabpin.kolahal.shader.Shaders.remove(context, "bk-fade")
             com.mtwabpin.kolahal.shader.ShaderParams.reset(context, "bk-fade")
             file.delete()
+        }
+    }
+
+    /** An update from 1.15 with home's shader off: `screen.shader-fade` becomes what the shader that `shader on` turns on again had. */
+    @Test
+    fun anUpdateWithHomesShaderOffKeepsItsFade() {
+        val stored = com.mtwabpin.kolahal.data.Stores.SHADER_PARAMS.open(context)
+        val safety = com.mtwabpin.kolahal.shader.ShaderSafety.get(context)
+        val last = safety.last
+        try {
+            com.mtwabpin.kolahal.shader.Shaders.save(
+                context, "bk-fade",
+                "// @param fade 0.0..1.0 = 1.0 Fade toward the newest lines\nuniform shader content;\nuniform float fade;",
+            )
+            config.reset(Keys.SCREEN_SHADER)
+            config.reset(Keys.SHADER_FADE)
+            safety.last = "bk-fade"
+            // As 1.15 left it: a value of the shader's own, and no sign that it was taken over.
+            stored.edit(commit = true) {
+                remove("fade-moved")
+                putString("bk-fade:fade", "0.3")
+            }
+            com.mtwabpin.kolahal.shader.ShaderParams.load(context)
+            com.mtwabpin.kolahal.shader.ShaderParams.moveFade(context)
+            assertEquals(30, config[Keys.SHADER_FADE])
+            assertEquals("0.3", stored.getString("bk-fade:fade", null))
+        } finally {
+            safety.last = last
+            com.mtwabpin.kolahal.shader.Shaders.remove(context, "bk-fade")
+            com.mtwabpin.kolahal.shader.ShaderParams.reset(context, "bk-fade")
         }
     }
 

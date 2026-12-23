@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:44]
+// LAST_UPDATED: [2026-12-23 Wed 23:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -509,8 +509,8 @@ class Backup(private val context: Context) {
             val used = ShaderUses.missing(context) + ShaderUses.named(context, ShaderBox.NAMES)
             store.installFromBox(unnamed(root, used).filterNot(Shaders::exists))
         }
-        // A backup from before `screen.shader-fade` was one setting for all shaders: as after an update from then, with its shaders here.
-        if (data != null) Quietly.run(context, "Reading the shaders' fade") { ShaderParams.moveFade(context) }
+        // A backup from before `screen.shader-fade` was one setting for all shaders: as after an update from then, with its shaders here. Its settings decide, not this phone's.
+        if (data != null) Quietly.run(context, "Reading the shaders' fade") { ShaderParams.moveFade(context, restoredConfig.orEmpty()) }
         // What came is drawn without a shader that isn't here, and this says which: a tap gets them.
         Quietly.run(context, "Looking for shaders in use") {
             (ShaderUses.missing(context) - store.wanted().toSet()).takeIf { it.isNotEmpty() }?.let {
