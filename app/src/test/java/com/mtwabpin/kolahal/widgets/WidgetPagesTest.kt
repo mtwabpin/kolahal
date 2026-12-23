@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:43]
+// LAST_UPDATED: [2026-12-23 Wed 18:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -50,11 +50,10 @@ class WidgetPagesTest {
         assertTrue(WidgetPages.isPage(three))
         assertFalse(WidgetPages.isPage("panel:1"))
         assertFalse(WidgetPages.isPage("panel:x"))
-        assertFalse(WidgetPages.isPage(WidgetLocation.OLD_HOME))
+        assertFalse(WidgetPages.isPage("home"))
         assertEquals(three, WidgetLocation.of("PANEL:3"))
         assertEquals(WidgetLocation.PANEL, WidgetLocation.of("panel:1"))
         assertEquals(WidgetLocation.PANEL, WidgetLocation.of("dock"))
-        assertEquals(WidgetLocation.OLD_HOME, WidgetLocation.of("home"))
     }
 
     /** A widget's page is in its stored line and in a backup, and comes back; a line of today is page 1. */
@@ -66,11 +65,8 @@ class WidgetPagesTest {
         assertEquals(all, WidgetCodec.decode(text))
         assertEquals(all, WidgetCodec.fromExport(WidgetCodec.export(all)))
         assertEquals(WidgetLocation.PANEL, WidgetCodec.decode("-|script:c|0|88|0|panel|6|plain|0|0").single().location)
-        // Start leaves a later page's widgets where they are: only the pre-0.3.1 home moves to page 1.
+        // Start leaves a later page's widgets where they are.
         assertEquals(all, WidgetCodec.start(text).widgets)
-        val old = WidgetOrder.onePage(all + script("c", WidgetLocation.OLD_HOME))
-        assertEquals(two, named(old, "b").location)
-        assertEquals(WidgetLocation.PANEL, named(old, "c").location)
     }
 
     /** The pages are stored one line each, with their names; page 1 always comes first, and a line that names no page is skipped. */

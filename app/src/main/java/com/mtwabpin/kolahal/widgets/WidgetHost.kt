@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 10:44]
+// LAST_UPDATED: [2026-12-23 Wed 18:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -249,18 +249,13 @@ class WidgetHost private constructor(context: Context) {
                 placed,
                 runCatching { settings.getString(AgendaDays.OLD_KEY, null) }.getOrNull(),
             )
-            // The changes for older versions are saved at once, so they happen once ([WidgetCodec.start]).
+            // What changed is saved at once, so it happens once.
             if (start.changed || moved || widgets != placed) prefs.edit { putString(KEY, WidgetCodec.encode(widgets)) }
             if (hadDays) settings.edit { remove(AgendaDays.OLD_KEY) }
             if (writer != mine) prefs.edit { putString(KEY_INSTALL, mine) }
             // The log is written on [checks]' thread: this may be the main thread.
             val again = if (moved) widgets.count { it.pending } else 0
-            if (start.note != null || again > 0) checks.execute {
-                runCatching {
-                    start.note?.let { LogRepository.get(app).add(LogKind.INFO, it) }
-                    if (again > 0) logAddAgain(again)
-                }
-            }
+            if (again > 0) checks.execute { runCatching { logAddAgain(again) } }
             widgets
         },
     )

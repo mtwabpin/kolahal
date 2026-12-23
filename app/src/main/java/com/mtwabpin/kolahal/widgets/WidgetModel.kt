@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 10:44]
+// LAST_UPDATED: [2026-12-23 Wed 18:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -12,20 +12,13 @@ object WidgetLocation {
     /** The first widgets page, page 1. A later page has a location of its own ([WidgetPages.locationOf]). */
     const val PANEL = "panel"
 
-    /** Under the terminal header, used before 0.3.1. These entries move onto page 1 ([WidgetOrder.onePage]). */
-    const val OLD_HOME = "home"
-
     /**
-     * The location [raw] stands for: a page's ([WidgetPages.isPage]) or [OLD_HOME] as it is, anything
-     * else page 1. An older Kolahal reads a later page's location as page 1.
+     * The location [raw] stands for: a page's ([WidgetPages.isPage]) as it is, anything else page 1.
+     * An older Kolahal reads a later page's location as page 1.
      */
     fun of(raw: Any?): String {
         val s = raw?.toString()?.lowercase()
-        return when {
-            s == OLD_HOME -> OLD_HOME
-            s != null && WidgetPages.isPage(s) -> s
-            else -> PANEL
-        }
+        return if (s != null && WidgetPages.isPage(s)) s else PANEL
     }
 }
 
@@ -42,14 +35,6 @@ object WidgetSource {
 
     /** `builtin:<id>`: a built-in widget, such as `builtin:battery`. */
     const val BUILTIN = "builtin:"
-
-    /**
-     * `status:<name>`: a Status card, a script's status line as a card, up to 0.5.8.
-     * - Status cards are gone. The status line still shows at the top of home.
-     * - So this is no source. A stored entry or a backup's entry with it is dropped
-     *   ([WidgetCodec.start], [WidgetCodec.fromExport]).
-     */
-    const val OLD_STATUS = "status:"
 
     private val PREFIXES = listOf(SCRIPT, BUILTIN)
 
@@ -406,24 +391,6 @@ object WidgetOrder {
         sorted(all.filter { !it.pending && it.location == location })
 
     fun nextOrder(all: List<PlacedWidget>): Int = (all.maxOfOrNull { it.order } ?: -1) + 1
-
-    /**
-     * Moves the widgets placed on home before 0.3.1 onto page 1, after its widgets, in their own
-     * order. Then page 1 is renumbered 0..n-1. The other pages' widgets stay where they are.
-     */
-    fun onePage(all: List<PlacedWidget>): List<PlacedWidget> {
-        if (all.none { it.location == WidgetLocation.OLD_HOME }) return all
-        val placed =
-            inLocation(all, WidgetLocation.PANEL) + inLocation(all, WidgetLocation.OLD_HOME)
-        val order = placed.mapIndexed { i, w -> w.key to i }.toMap()
-        return all.map { w ->
-            if (w.location != WidgetLocation.PANEL && w.location != WidgetLocation.OLD_HOME) w
-            else w.copy(
-                location = WidgetLocation.PANEL,
-                order = order[w.key] ?: w.order
-            )
-        }
-    }
 }
 
 /**
@@ -547,37 +514,18 @@ object WidgetCodec {
         }.toList()
 
     /**
-     * The placed list as [WidgetHost] reads it at start, from the stored [text] ([decode]). It makes
-     * the one-time changes for older versions:
-     * - Widgets placed on home before 0.3.1 move onto the page ([WidgetOrder.onePage]).
-     * - Status cards ([WidgetSource.OLD_STATUS], up to 0.5.8) are dropped: [decode] can't read them.
-     * - Widgets saved without a place (up to 0.5.14) get the one they had: the order and the rows
-     *   of the old page ([WidgetPlacement.placeMissing]). So the page looks the same after the update.
-     *
-     * When [Start.changed], the list is saved again at once. So each change happens once, and so
-     * does its [Start.note].
+     * The placed list as [WidgetHost] reads it at start, from the stored [text] ([decode]). A widget
+     * without a whole place (a list written by hand) gets one ([WidgetPlacement.placeMissing]). When
+     * [Start.changed], the list is saved again at once, so that happens once.
      */
     fun start(text: String?): Start {
         val saved = decode(text)
-        val widgets = WidgetPlacement.placeMissing(WidgetOrder.onePage(saved))
-        val statusCards = text.orEmpty().lineSequence()
-            .count { it.split('|').getOrNull(1)?.startsWith(WidgetSource.OLD_STATUS) == true }
-        return Start(
-            widgets,
-            changed = widgets != saved || statusCards > 0,
-            statusCards = statusCards
-        )
+        val widgets = WidgetPlacement.placeMissing(saved)
+        return Start(widgets, changed = widgets != saved)
     }
 
-    /**
-     * What [start] read: the [widgets], and whether they must be saved again ([changed]).
-     * [statusCards] is how many Status cards it dropped.
-     */
-    data class Start(val widgets: List<PlacedWidget>, val changed: Boolean, val statusCards: Int) {
-        /** What the log says once about the Status cards that were dropped. Null when there were none. */
-        val note: String?
-            get() = if (statusCards > 0) "Status cards are gone: $statusCards removed from the widgets page. Status lines still show at the top of home." else null
-    }
+    /** What [start] read: the [widgets], and whether they must be saved again ([changed]). */
+    data class Start(val widgets: List<PlacedWidget>, val changed: Boolean)
 
     /** The backup form. Ids are device-specific, so they are left out. A shape, a color, hidden parts, album art other than None, a scene, shown parts, days or a tag are there only once set. */
     fun export(all: List<PlacedWidget>): List<Map<String, Any?>> = WidgetOrder.sorted(all).map {
@@ -606,7 +554,7 @@ object WidgetCodec {
     /**
      * Parses backup maps. An app's widget becomes a pending entry. A widget with a source
      * (`"provider": "script:weather"`) needs no id, so it is placed as it comes. Numbers may come as
-     * Int, Long, Double or String. A Status card from an older backup is dropped ([WidgetSource.OLD_STATUS]).
+     * Int, Long, Double or String.
      */
     fun fromExport(list: List<Map<String, Any?>>): List<PlacedWidget> = list.mapNotNull { m ->
         val provider = m["provider"]?.toString()

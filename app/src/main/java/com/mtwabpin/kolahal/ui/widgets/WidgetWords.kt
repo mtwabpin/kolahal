@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 11:23]
+// LAST_UPDATED: [2026-12-23 Wed 18:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -1241,28 +1241,19 @@ internal object WidgetWords {
     /** The last line of a failed run's log line: a tap on that line opens the editor at the line. */
     private val EDIT_LINE = Regex("""Tap to edit line (\d+)""")
 
-    /** The end of a failed run's log line in an older version, which a card may still keep. */
-    private val EDIT_TAIL = Regex("""\s*\(tap to edit line (\d+)\)$""")
-
-    /** The end of the log line of a run that a switch stopped, in an older version. */
-    private const val ALLOW_TAIL = "— tap to allow"
-
     /**
      * A failed run's error as a card shows it: its first line ([firstLine]) without what only the
      * log line can do. The stored error is the log line's text, such as "weather: attempt to index
      * a nil value", then "Tap to edit line 7" on the last line. A tap on that line edits the script
      * or allows an item. A tap on the card runs the script again, or opens the Scripts screen after
      * a switch stopped the run, so the card promises no more.
-     * - "Tap to edit line 7" on the last line adds "(line 7)" to the first.
-     * - An error that an older version stored ends its first line in "(tap to edit line 7)",
-     *   which becomes "(line 7)", or in "— tap to allow", which is left out.
+     * "Tap to edit line 7" on the last line adds "(line 7)" to the first.
      */
     fun cardError(error: String?): String? {
         val line = firstLine(error) ?: return null
         val edit = error.orEmpty().lines().drop(1).lastOrNull()?.trim()
             ?.let { EDIT_LINE.matchEntire(it) }?.let { " (line ${it.groupValues[1]})" }.orEmpty()
-        return (line.replace(EDIT_TAIL) { " (line ${it.groupValues[1]})" }.removeSuffix(ALLOW_TAIL) + edit)
-            .trim().ifEmpty { null }
+        return line + edit
     }
 
     /**

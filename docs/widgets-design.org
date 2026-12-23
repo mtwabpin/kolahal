@@ -149,8 +149,7 @@ Built, and not in the design:
 - *A Widget chip* in the library screen of Scripts
   ([[src:script/LibraryTags.kt::enum class LibraryTag][LibraryTag]]).
 - *Status cards are gone* (0.5.9). A Status card showed a script's status line as a one-line card.
-  It looked plain, and the line shows at the top of home anyway. A placed one is removed once, at
-  start ([[src:widgets/WidgetModel.kt::fun start][WidgetCodec.start]]), and the log says so.
+  It looked plain, and the line shows at the top of home anyway.
 
 Where each ready-made widget is in the code:
 

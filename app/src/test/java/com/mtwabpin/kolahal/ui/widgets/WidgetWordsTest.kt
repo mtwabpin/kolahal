@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 11:23]
+// LAST_UPDATED: [2026-12-23 Wed 18:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -2056,16 +2056,6 @@ class WidgetWordsTest {
             "weather: internet is off for this plugin",
             WidgetWords.cardError("weather: internet is off for this plugin\nTap to allow it")
         )
-        // What an older version stored.
-        assertEquals(
-            "weather: attempt to index a nil value (line 7)",
-            WidgetWords.cardError("weather: attempt to index a nil value (tap to edit line 7)")
-        )
-        // A switch that is off stopped the run: the log line allows it.
-        assertEquals(
-            "weather: internet is off for this plugin",
-            WidgetWords.cardError("weather: internet is off for this plugin — tap to allow")
-        )
         // Any other error stays as it is.
         assertEquals(
             "weather: timed out after 30s",
@@ -2075,14 +2065,10 @@ class WidgetWordsTest {
             "weather: no network",
             WidgetWords.cardError("\n  weather: no network  \nstack traceback: …")
         )
-        // Only at the end of the first line: a script's own words stay.
+        // Only as the last line: a script's own words stay.
         assertEquals(
             "quiz: (tap to edit line 3) is no answer",
             WidgetWords.cardError("quiz: (tap to edit line 3) is no answer")
-        )
-        assertEquals(
-            "quiz: say — tap to allow — aloud (line 12)",
-            WidgetWords.cardError("quiz: say — tap to allow — aloud (tap to edit line 12)")
         )
         assertNull(WidgetWords.cardError("  \n "))
         assertNull(WidgetWords.cardError(null))

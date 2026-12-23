@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 12:35]
+// LAST_UPDATED: [2026-12-23 Wed 18:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -205,8 +205,7 @@ object WidgetPages {
         backup: List<PlacedWidget>,
     ): Triple<List<WidgetPage>, List<PlacedWidget>, Map<String, String>> {
         val (merged, into) = merge(pages, backupPages)
-        val incoming = WidgetOrder.onePage(backup)
-            .map { it.copy(location = into[it.location] ?: WidgetLocation.PANEL) }
+        val incoming = backup.map { it.copy(location = into[it.location] ?: WidgetLocation.PANEL) }
         return Triple(merged, WidgetPlacement.placeImported(widgets, WidgetCodec.mergePending(widgets, incoming)), into)
     }
 

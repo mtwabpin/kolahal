@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 16:58]
+// LAST_UPDATED: [2026-12-23 Wed 18:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -26,10 +26,10 @@ class WidgetModelTest {
             w(
                 7,
                 1,
-                WidgetLocation.OLD_HOME,
+                "panel:2",
                 "com.example.clock/com.example.clock.ClockWidget\$Big"
             ),
-            w(null, 2, WidgetLocation.OLD_HOME),
+            w(null, 2, "panel:2"),
         ).map { it.copy(profileSerial = 10L) }
         assertEquals(all, WidgetCodec.decode(WidgetCodec.encode(all)))
     }
@@ -50,7 +50,7 @@ class WidgetModelTest {
     @Test
     fun exportDropsIdsAndImportMakesPending() {
         val exported =
-            WidgetCodec.export(listOf(w(9, 1, WidgetLocation.OLD_HOME, height = 200), w(3, 0)))
+            WidgetCodec.export(listOf(w(9, 1, "panel:2", height = 200), w(3, 0)))
         assertEquals(listOf("com.a/.W0", "com.a/.W1"), exported.map { it["provider"] })
         assertTrue(exported.none { it.containsKey("id") })
         // JSON round trips may turn numbers into Double / String.
@@ -60,7 +60,7 @@ class WidgetModelTest {
                     "provider" to "com.a/.W1",
                     "profile" to 0.0,
                     "height" to "200",
-                    "location" to "home",
+                    "location" to "panel:2",
                     "order" to 1
                 ),
                 mapOf("provider" to "not a component"),
@@ -71,7 +71,7 @@ class WidgetModelTest {
         assertNull(p.id)
         assertTrue(p.pending)
         assertEquals(200, p.heightDp)
-        assertEquals(WidgetLocation.OLD_HOME, p.location)
+        assertEquals("panel:2", p.location)
     }
 
     /** A list another install wrote (a restore to a new phone): every app widget waits for Add again, in its place. */
@@ -118,29 +118,6 @@ class WidgetModelTest {
             merged.map { it.key })
         // Imported again, nothing more comes.
         assertEquals(merged, WidgetCodec.mergePending(merged, WidgetCodec.fromExport(list)))
-    }
-
-    /** Widgets placed on home before 0.3.1 join the widgets page after its own, keeping their order. */
-    @Test
-    fun homeWidgetsMoveOntoThePage() {
-        val all = listOf(
-            w(1, 1),
-            w(2, 0),
-            w(4, 1, WidgetLocation.OLD_HOME),
-            w(5, 0, WidgetLocation.OLD_HOME),
-            w(null, 3, WidgetLocation.OLD_HOME)
-        )
-        val page = WidgetOrder.onePage(all)
-        assertTrue(page.all { it.location == WidgetLocation.PANEL })
-        assertEquals(
-            listOf(2, 1, 5, 4),
-            WidgetOrder.inLocation(page, WidgetLocation.PANEL).map { it.id })
-        assertEquals(
-            listOf(0, 1, 2, 3),
-            WidgetOrder.inLocation(page, WidgetLocation.PANEL).map { it.order })
-        assertEquals(3, page.single { it.pending }.order)
-        val onlyPage = listOf(w(1, 0), w(2, 1))
-        assertEquals(onlyPage, WidgetOrder.onePage(onlyPage))
     }
 
     @Test
@@ -352,75 +329,44 @@ class WidgetModelTest {
         assertNull(WidgetSource.scriptRef(null)?.script)
     }
 
-    /**
-     * Status cards are gone since 0.5.9. At start, the stored list drops them and is saved again, so
-     * this happens once. The other widgets stay as they were, and the log says how many went.
-     */
+    /** At start, a list without places gets them, and is saved again once. A line whose source this version doesn't know is left out. */
     @Test
-    fun placedStatusCardsAreRemovedOnce() {
+    fun aListWithoutPlacesGetsThemOnce() {
         val stored = listOf(
             "5|com.a/.W5|0|120|0|panel|12",
-            "-|status:cricket|0|72|1|panel|6",
+            "-|other:cricket|0|72|1|panel|6",
             "-|script:weather|0|96|2|panel|6",
-            "-|status:weather|0|72|3|panel|12",
             "-|builtin:battery|0|88|4|panel|6",
         ).joinToString("\n")
         val start = WidgetCodec.start(stored)
         assertEquals(
             listOf("com.a/.W5", "script:weather", "builtin:battery"),
             start.widgets.map { it.provider })
-        // The others keep their id, size, width and order.
+        // They keep their id, size and width.
         assertEquals(listOf(5, null, null), start.widgets.map { it.id })
         assertEquals(
             listOf(listOf(120, 12), listOf(96, 6), listOf(88, 6)),
             start.widgets.map { listOf(it.heightDp, it.span) })
-        // Each gets the place the old page gave it, and the order follows the page from the top.
+        // The places are in their order, side by side while they fit, and the order follows the page from the top.
         assertEquals(
             listOf(listOf(0, 0, 0), listOf(0, 128, 1), listOf(6, 128, 2)),
             start.widgets.map { listOf(it.column, it.topDp, it.order) })
-        assertEquals(2, start.statusCards)
         assertTrue(start.changed)
-        assertEquals(
-            "Status cards are gone: 2 removed from the widgets page. Status lines still show at the top of home.",
-            start.note
-        )
 
-        // Saved again, the list has none left: the next start changes nothing and says nothing.
-        val next = WidgetCodec.start(WidgetCodec.encode(start.widgets))
-        assertEquals(start.widgets, next.widgets)
-        assertEquals(0, next.statusCards)
-        assertFalse(next.changed)
-        assertNull(next.note)
+        // Saved again, the next start changes nothing.
+        assertEquals(WidgetCodec.Start(start.widgets, changed = false), WidgetCodec.start(WidgetCodec.encode(start.widgets)))
 
-        // No list yet, or one with no Status card: nothing to do.
-        assertEquals(
-            WidgetCodec.Start(emptyList(), changed = false, statusCards = 0),
-            WidgetCodec.start(null)
-        )
+        // No list yet: nothing to do.
+        assertEquals(WidgetCodec.Start(emptyList(), changed = false), WidgetCodec.start(null))
         assertFalse(WidgetCodec.start("-|script:weather|0|96|0|panel|6|plain|0|0").changed)
     }
 
-    /** Widgets placed on home before 0.3.1 still move onto the page at start, beside the Status cards' removal. */
+    /** A widget in a backup whose source this version doesn't know is left out. The others are restored. */
     @Test
-    fun theStartAlsoMovesOldHomeWidgets() {
-        val start =
-            WidgetCodec.start("-|script:weather|0|96|0|home|6\n-|status:sky|0|72|0|panel|6\n7|com.a/.W7|0|120|0|panel|12")
-        assertEquals(
-            listOf("script:weather" to 1, "com.a/.W7" to 0),
-            start.widgets.map { it.provider to it.order })
-        assertTrue(start.widgets.all { it.location == WidgetLocation.PANEL })
-        assertEquals(1, start.statusCards)
-        assertTrue(
-            WidgetCodec.start("-|script:weather|0|96|0|home|6")
-                .let { it.changed && it.note == null })
-    }
-
-    /** A Status card in a backup from before 0.5.9 is dropped. The other widgets are restored. */
-    @Test
-    fun aBackupsStatusCardIsDropped() {
+    fun aBackupsUnknownSourceIsLeftOut() {
         val imported = WidgetCodec.fromExport(
             listOf(
-                mapOf("provider" to "status:cricket", "height" to 72, "order" to 0, "span" to 6),
+                mapOf("provider" to "other:cricket", "height" to 72, "order" to 0, "span" to 6),
                 mapOf("provider" to "script:weather", "height" to 96, "order" to 1, "span" to 6),
                 mapOf("provider" to "com.a/.W0", "order" to 2),
             ),
@@ -662,9 +608,9 @@ class WidgetModelTest {
         assertEquals(listOf(true, false, false), imported.map { it.pending })
         assertEquals(battery, imported[1])
         // Onto an empty page, and onto a page that has it already.
-        val restored = WidgetCodec.mergePending(emptyList(), WidgetOrder.onePage(imported))
+        val restored = WidgetCodec.mergePending(emptyList(), imported)
         assertEquals(listOf("builtin:battery", "builtin:notes"), restored.mapNotNull { it.source })
-        assertEquals(restored, WidgetCodec.mergePending(restored, WidgetOrder.onePage(imported)))
+        assertEquals(restored, WidgetCodec.mergePending(restored, imported))
         val kept = battery.copy(order = 0, span = 3)
         assertEquals(
             kept,
@@ -706,9 +652,9 @@ class WidgetModelTest {
         assertFalse(imported[1].pending)
         assertEquals("s:builtin:todos", imported[1].key)
         // Onto an empty page it is placed as it comes. Onto a page that has it, the one there stays.
-        val restored = WidgetCodec.mergePending(emptyList(), WidgetOrder.onePage(imported))
+        val restored = WidgetCodec.mergePending(emptyList(), imported)
         assertEquals(all, restored)
-        assertEquals(restored, WidgetCodec.mergePending(restored, WidgetOrder.onePage(imported)))
+        assertEquals(restored, WidgetCodec.mergePending(restored, imported))
         val mine = todos.copy(heightDp = 368, order = 0)
         assertEquals(
             mine,
