@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:31]
+// LAST_UPDATED: [2026-12-23 Wed 22:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -1939,6 +1939,9 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
 
     /** Opens Settings on its category [id] ([Navigation.openSettingsCategory]). */
     fun openSettingsCategory(id: String) = navigation.openSettingsCategory(id)
+
+    /** Whether Back on Settings' open category returns to the page that opened it ([Navigation.categoryClosesToPage]). */
+    fun categoryClosesToPage(): Boolean = navigation.categoryClosesToPage()
 
     /** The pages' stack, for the window to keep ([Navigation.savedPages]). */
     fun savedPages(): ArrayList<String> = navigation.savedPages()

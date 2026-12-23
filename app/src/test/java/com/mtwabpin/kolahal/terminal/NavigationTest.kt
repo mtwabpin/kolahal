@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-23 Wed 22:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -304,6 +304,58 @@ class NavigationTest {
         navigation.settingsCategory.value = "look"
         navigation.swipeTab(Screen.SETTINGS, next = true)
         assertNull(navigation.settingsCategory.value)
+    }
+
+    /** The gear on a tab opens Settings on its category, and Back there returns to the tab, not to Settings' main page. */
+    @Test
+    fun aCategoryOpenedFromATabGoesBackToIt() {
+        navigation.openScreen(Screen.SETTINGS)
+        navigation.switchTab(Screen.SHADERS)
+        navigation.openSettingsCategory("shaders")
+        assertEquals(Screen.SETTINGS, navigation.screen.value)
+        assertEquals("shaders", navigation.settingsCategory.value)
+        assertTrue(navigation.categoryClosesToPage())
+        navigation.closeScreen()
+        assertEquals(Screen.SHADERS, navigation.screen.value)
+        assertEquals(ScreenMove.BACK, navigation.move)
+        assertNull(navigation.settingsCategory.value)
+        assertFalse(navigation.categoryClosesToPage())
+    }
+
+    /**
+     * A tab opened from a Settings page (Look & feel → Wallpaper) keeps that page under it, with its category:
+     * the gear's category gives way to it again. So it does when the window is built again in a new process.
+     */
+    @Test
+    fun theCategoryUnderATabComesBackAfterTheGears() {
+        navigation.openScreen(Screen.SETTINGS)
+        navigation.settingsCategory.value = "look"
+        navigation.openScreen(Screen.SHADERS)
+        navigation.openSettingsCategory("shaders")
+        val saved = navigation.savedPages()
+        assertEquals(listOf("SETTINGS", "SHADERS", "SETTINGS"), saved.map { Navigation.savedPageName(it) })
+        val again = Navigation(host)
+        assertTrue(again.restorePages(saved))
+        again.settingsCategory.value = "shaders"
+        again.pagesInFront()
+        for (n in listOf(navigation, again)) {
+            assertTrue(n.categoryClosesToPage())
+            n.closeScreen()
+            assertEquals(Screen.SHADERS, n.screen.value)
+            n.closeScreen()
+            assertEquals(Screen.SETTINGS, n.screen.value)
+            assertEquals("look", n.settingsCategory.value)
+            assertFalse(n.categoryClosesToPage())
+        }
+    }
+
+    /** From home (the Assistant's gear), Settings is the first page: Back on the category goes to its main page. */
+    @Test
+    fun aCategoryOpenedFromHomeGoesBackToSettings() {
+        navigation.openSettingsCategory("assistant")
+        assertEquals("assistant", navigation.settingsCategory.value)
+        assertFalse(navigation.categoryClosesToPage())
+        assertEquals(listOf("SETTINGS"), navigation.savedPages())
     }
 
     @Test

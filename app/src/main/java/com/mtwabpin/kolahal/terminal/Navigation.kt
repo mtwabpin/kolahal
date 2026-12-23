@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:02]
+// LAST_UPDATED: [2026-12-23 Wed 22:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -66,8 +66,13 @@ class Navigation(private val host: Host) {
      */
     data class Shown(val screen: Screen, val stack: Int)
 
-    /** A page on the pages' stack. [fromHome]: Back from it returns to home, which opened it. */
-    private class Entry(val screen: Screen, val fromHome: Boolean)
+    /**
+     * A page on the pages' stack. [fromHome]: Back from it returns to home, which opened it.
+     * [direct]: Settings, opened on one of its categories by the page under it ([openSettingsCategory]):
+     * Back on the category returns to that page. [before] is the category that was open until then, for a
+     * Settings page further down the stack.
+     */
+    private class Entry(val screen: Screen, val fromHome: Boolean, val direct: Boolean = false, val before: String? = null)
 
     /** Guards the fields below, which change together. */
     private val lock = Any()
@@ -295,6 +300,7 @@ class Navigation(private val host: Host) {
             move = ScreenMove.BACK
             ask(WindowAsk.SHOW_HOME)
         } else move = ScreenMove.BACK
+        if (closed.direct && pages.isNotEmpty()) settingsCategory.value = closed.before
     }
 
     /**
@@ -376,10 +382,13 @@ class Navigation(private val host: Host) {
 
     /**
      * The pages' stack as words, for the window to keep when Android may stop the process: each
-     * page's name, with [FROM_HOME] after it when home opened it.
+     * page's name, with [FROM_HOME] after it when home opened it, then [DIRECT] and the category before
+     * for Settings opened on a category ([Entry]).
      */
     fun savedPages(): ArrayList<String> = synchronized(lock) {
-        pages.mapTo(ArrayList()) { it.screen.name + if (it.fromHome) FROM_HOME else "" }
+        pages.mapTo(ArrayList()) {
+            it.screen.name + (if (it.fromHome) FROM_HOME else "") + if (it.direct) DIRECT + it.before.orEmpty() else ""
+        }
     }
 
     /**
@@ -391,11 +400,11 @@ class Navigation(private val host: Host) {
      */
     fun restorePages(saved: List<String>, pluginPage: PluginPageState? = null): Boolean {
         val entries = saved.mapNotNull { word ->
-            val fromHome = word.endsWith(FROM_HOME)
-            runCatching { Screen.valueOf(word.removeSuffix(FROM_HOME)) }.getOrNull()
+            val fromHome = word.substringBefore(DIRECT).endsWith(FROM_HOME)
+            runCatching { Screen.valueOf(savedPageName(word)) }.getOrNull()
                 ?.takeIf { it != Screen.TERMINAL && it != Screen.WIDGETS }
                 ?.takeIf { it != Screen.PLUGIN_PAGE || pluginPage != null }
-                ?.let { Entry(it, fromHome) }
+                ?.let { Entry(it, fromHome, direct = DIRECT in word, before = word.substringAfter(DIRECT, "").ifEmpty { null }) }
         }
         if (entries.isEmpty()) return false
         synchronized(lock) {
@@ -412,11 +421,27 @@ class Navigation(private val host: Host) {
     /** The open Settings category page. It is kept while a manager screen opened from it is on top. */
     val settingsCategory = mutableStateOf<String?>(null)
 
-    /** Opens Settings on category [id] (the Assistant's settings). */
+    /**
+     * Opens Settings on category [id]. From a page (the gear on the Plugins and Shaders tabs), Back on the
+     * category returns to that page ([categoryClosesToPage]). From home (the Assistant's settings), it goes
+     * to Settings' main page.
+     */
     fun openSettingsCategory(id: String) {
+        val before = settingsCategory.value
+        val under = synchronized(lock) { pages.size }
         openScreen(Screen.SETTINGS)
+        synchronized(lock) {
+            // One more page than before: Settings is over the page that asked. From home the stack starts again.
+            if (under > 0 && pages.size == under + 1) {
+                val top = pages.removeAt(under)
+                pages.add(Entry(top.screen, top.fromHome, direct = true, before = before))
+            }
+        }
         settingsCategory.value = id
     }
+
+    /** Whether Back on Settings' open category returns to the page that opened it ([openSettingsCategory]), not to Settings' main page. */
+    fun categoryClosesToPage(): Boolean = synchronized(lock) { pages.lastOrNull()?.direct == true }
 
     /** The custom theme that the theme builder edits. Null while it creates a new one. */
     val themeBuilderName = mutableStateOf<String?>(null)
@@ -475,9 +500,15 @@ class Navigation(private val host: Host) {
         openScreen(Screen.PLUGIN_DATA)
     }
 
-    private companion object {
+    companion object {
         /** Marks a saved page that home opened ([savedPages]). */
-        const val FROM_HOME = "!"
+        private const val FROM_HOME = "!"
+
+        /** Marks a saved Settings page opened on a category by the page under it. The category open before follows it. */
+        private const val DIRECT = ">"
+
+        /** The screen's name in a word of [savedPages]. */
+        fun savedPageName(word: String): String = word.substringBefore(DIRECT).removeSuffix(FROM_HOME)
     }
 }
 

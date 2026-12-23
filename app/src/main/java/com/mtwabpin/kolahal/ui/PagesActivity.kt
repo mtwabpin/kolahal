@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 02:29]
+// LAST_UPDATED: [2026-12-23 Wed 22:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -175,7 +175,7 @@ class PagesActivity : WindowActivity() {
         // loses it once it is off the stack.
         val saved = rememberSaveableStateHolder()
         LaunchedEffect(shown) {
-            val stack = vm.savedPages().map { it.trimEnd('!') }.toSet()
+            val stack = vm.savedPages().map { Navigation.savedPageName(it) }.toSet()
             Screen.entries.filter { it.name !in stack }.forEach { saved.removeState(it.name) }
         }
         if (page != null) key(page.stack) {
