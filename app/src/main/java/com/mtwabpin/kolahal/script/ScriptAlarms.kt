@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 18:30]
+// LAST_UPDATED: [2026-12-23 Wed 18:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -16,6 +16,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import androidx.work.workDataOf
 import com.mtwabpin.kolahal.R
+import com.mtwabpin.kolahal.data.Quietly
 import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.notify.Notifier
@@ -62,7 +63,7 @@ object ScriptAlarms {
         val pi = pending(context, id, time, PendingIntent.FLAG_UPDATE_CURRENT) ?: return
         val at = from.toInstant().toEpochMilli() + ScriptScheduler.millisUntil(time, from)
         // Android refuses an app's 500th alarm. A failure here must not stop the other alarms, but it is logged (once a day).
-        com.mtwabpin.kolahal.data.Quietly.run(
+        Quietly.run(
             context,
             "Setting a plugin's daily time"
         ) { ReminderScheduler.setAlarm(context, at, pi) }
@@ -71,7 +72,7 @@ object ScriptAlarms {
     /** Sets the alarm for the script's next run of its own, [at] in milliseconds. It replaces the one already set. */
     internal fun setPlanned(context: Context, id: Long, at: Long) {
         val pi = pending(context, id, null, PendingIntent.FLAG_UPDATE_CURRENT) ?: return
-        com.mtwabpin.kolahal.data.Quietly.run(
+        Quietly.run(
             context,
             "Setting a plugin's next run"
         ) { ReminderScheduler.setAlarm(context, at, pi) }
@@ -103,30 +104,24 @@ class ScriptAlarmReceiver : BroadcastReceiver() {
         val result = goAsync()
         Thread {
             try {
-                if (time == null) {
-                    com.mtwabpin.kolahal.data.Quietly.run(
-                        context,
-                        "Starting a plugin's next run"
-                    ) { PlannedRuns.startDue(context, id) }
-                    return@Thread
-                }
-                val script = ScriptRepository.get(context).byId(id) ?: return@Thread
-                // If the script was switched off or the time was removed, there is no run and no alarm tomorrow.
-                if (!script.enabled || script.atTimes.mapNotNull(ScriptScheduler::normalizeTime)
-                        .none { it == time }
-                ) return@Thread
-                // Set tomorrow's alarm first, so nothing below can lose it. Start one minute from now, in case this alarm came early.
-                ScriptAlarms.set(context, id, time, ZonedDateTime.now().plusMinutes(1))
-                val event = ScriptScheduler.atEvent(time, ScriptScheduler.dailyTimes(script))
-                if (!ScriptRunService.start(context, script, event)) ScriptScheduler.runScheduled(
-                    context,
-                    script,
-                    event
-                )
+                // A failure is logged, and doesn't end Kolahal.
+                if (time == null) Quietly.run(context, "Starting a plugin's next run") { PlannedRuns.startDue(context, id) }
+                else Quietly.run(context, "Starting a plugin's daily run") { startDaily(context, id, time) }
             } finally {
                 result.finish()
             }
         }.start()
+    }
+
+    /** Runs the script [id] at its daily [time], once tomorrow's alarm is set. */
+    private fun startDaily(context: Context, id: Long, time: String) {
+        val script = ScriptRepository.get(context).byId(id) ?: return
+        // If the script was switched off or the time was removed, there is no run and no alarm tomorrow.
+        if (!script.enabled || script.atTimes.mapNotNull(ScriptScheduler::normalizeTime).none { it == time }) return
+        // Set tomorrow's alarm first, so nothing below can lose it. Start one minute from now, in case this alarm came early.
+        ScriptAlarms.set(context, id, time, ZonedDateTime.now().plusMinutes(1))
+        val event = ScriptScheduler.atEvent(time, ScriptScheduler.dailyTimes(script))
+        if (!ScriptRunService.start(context, script, event)) ScriptScheduler.runScheduled(context, script, event)
     }
 }
 
