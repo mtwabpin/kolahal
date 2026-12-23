@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-23 Wed 22:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -179,6 +179,36 @@ class BackupAndLibraryTest {
             assertTrue("${result.review}", "screen.shader = bk-glow" in result.review)
         } finally {
             com.mtwabpin.kolahal.shader.Shaders.remove(context, "bk-glow")
+            file.delete()
+        }
+    }
+
+    /**
+     * A backup from when each shader had its own fade toward the newest lines: `screen.shader-fade` becomes what the shader over home
+     * had, and the shader's value goes. Done once: a later start leaves the setting alone.
+     */
+    @Test
+    fun anOlderBackupKeepsHomesFade() {
+        val stored = com.mtwabpin.kolahal.data.Stores.SHADER_PARAMS.open(context)
+        val file = File(context.cacheDir, "kolahal-backup-fade.json")
+        try {
+            config.reset(Keys.SHADER_FADE)
+            file.writeText(
+                """{"kolahal":3,"config":{"screen.shader":"bk-fade"},"shaders":[{"name":"bk-fade","code":""" +
+                    """"// @param fade 0.0..1.0 = 1.0 Fade toward the newest lines\nuniform shader content;\nuniform float fade;"}],""" +
+                    """"data":{"prefs":{"shader_params":{"bk-fade:fade":{"s":"0.3"},"bk-fade:glow":{"s":"0.4"}}}}}"""
+            )
+            Backup(context).import(Uri.fromFile(file))
+            assertEquals("bk-fade", config[Keys.SCREEN_SHADER])
+            assertEquals(30, config[Keys.SHADER_FADE])
+            assertNull(stored.getString("bk-fade:fade", null))
+            assertEquals("0.4", stored.getString("bk-fade:glow", null))
+            config.reset(Keys.SHADER_FADE)
+            com.mtwabpin.kolahal.shader.ShaderParams.moveFade(context)
+            assertEquals(100, config[Keys.SHADER_FADE])
+        } finally {
+            com.mtwabpin.kolahal.shader.Shaders.remove(context, "bk-fade")
+            com.mtwabpin.kolahal.shader.ShaderParams.reset(context, "bk-fade")
             file.delete()
         }
     }

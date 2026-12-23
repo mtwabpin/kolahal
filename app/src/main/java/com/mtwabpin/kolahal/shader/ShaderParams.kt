@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlin.math.roundToInt
 
 /**
  * What people set a shader's parameters to ([ShaderParam]), by shader and name, and which values they
@@ -53,6 +54,9 @@ object ShaderParams {
     /** The longest formula. */
     const val MAX_FORMULA = 80
 
+    /** Kept once [moveFade] is done. A switch and not text, so [load] passes it over; it travels in a backup with the values it is about. */
+    private const val FADE_MOVED = "fade-moved"
+
     private fun key(shader: String, param: String) = "$shader:$param"
 
     private fun store(context: Context) = Stores.SHADER_PARAMS.open(context)
@@ -80,6 +84,38 @@ object ShaderParams {
     /** [fade] is [value]. */
     internal fun showFade(value: Float?) {
         _fade.value = value
+    }
+
+    /**
+     * Once, after an update from a version where each shader had a value of its own for [fade], or after a backup from one came in:
+     * the setting becomes what the shader over home had ([fadeBefore]), so home looks as it did, and the values kept for the
+     * parameter go. After [load]. Reads the shaders' files, also those that aren't moved in yet ([ShaderBox]). Main process, not on its main thread.
+     */
+    fun moveFade(context: Context) {
+        if (store(context).contains(FADE_MOVED)) return
+        val config = Config.get(context)
+        // Not Shaders.source: that waits for the read that this is a part of ([Shaders.settingsRead]).
+        fun fadeOf(shader: String): ShaderParam? =
+            if (ShaderCatalog.valid(shader)) Shaders.sourceAnywhere(context, shader)?.let { ShaderMeta.parse(it).fade } else null
+        // As it is stored: the shaders' names, which make it a value, may not be read yet.
+        config.stored(Keys.SCREEN_SHADER)?.lowercase()?.let { home ->
+            fadeBefore(config.stored(Keys.SHADER_FADE), fadeOf(home), _values.value[home].orEmpty())
+                ?.let { config.set(Keys.SHADER_FADE, it.toString()) }
+        }
+        for (shader in _values.value.keys + _follows.value.keys + _formulas.value.keys) {
+            fadeOf(shader)?.let { reset(context, shader, it) }
+        }
+        store(context).edit { putBoolean(FADE_MOVED, true) }
+    }
+
+    /**
+     * What `screen.shader-fade` becomes in [moveFade], in percent: the value that [param] of the shader over home had, of its [set] ones or its
+     * default. Null when the setting stays: it is set already ([setting]), the shader has no such parameter, or it is what the setting is by itself.
+     */
+    internal fun fadeBefore(setting: String?, param: ShaderParam?, set: Map<String, String>): Int? {
+        if (setting != null || param == null) return null
+        val value = set[param.name]?.let(param::parse) ?: param.default
+        return (value * 100).roundToInt().takeIf { it != Keys.SHADER_FADE.default }
     }
 
     /** What home handed over for [shader], in the live wallpaper's process: nothing is kept there. */

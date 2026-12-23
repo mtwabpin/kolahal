@@ -130,7 +130,11 @@ object Shaders {
             readSoon({
                 // A read that fails leaves that part empty, as before anything was set; home goes on.
                 runCatching { ShaderWords.load(app) }
-                runCatching { ShaderParams.load(app) }
+                // Together: values that couldn't be read aren't taken over, and the next start does it.
+                runCatching {
+                    ShaderParams.load(app)
+                    ShaderParams.moveFade(app)
+                }
                 runCatching { ShaderParams.readFade(app) }
                 if (!supported) runCatching { WallpaperChoice.load(app) }
                 runCatching { ShaderValues.load(app) }
