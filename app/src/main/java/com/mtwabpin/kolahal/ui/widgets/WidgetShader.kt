@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 16:35]
+// LAST_UPDATED: [2026-12-23 Wed 18:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -50,8 +50,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
@@ -86,6 +88,7 @@ import com.mtwabpin.kolahal.shader.ShaderUniforms
 import com.mtwabpin.kolahal.shader.Shaders
 import com.mtwabpin.kolahal.ui.Labeled
 import com.mtwabpin.kolahal.ui.rememberInkEdge
+import com.mtwabpin.kolahal.ui.home.HomeClock
 import com.mtwabpin.kolahal.ui.home.colorOf
 import com.mtwabpin.kolahal.ui.theme.Term
 import com.mtwabpin.kolahal.ui.tty.ArmWhileShown
@@ -105,6 +108,7 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.time.LocalDateTime
+import java.time.ZoneId
 
 /** The tags of a shader card's scene once it is drawn, its play button and each of its sliders (with the parameter's name after it), for tests. */
 internal const val SCENE_TAG = "shader-scene"
@@ -164,7 +168,7 @@ internal fun rememberSceneControls(spec: WidgetSpec.Shader): SceneControls {
  *   still under the rules of every shader ([ShaderClock.moves]): in battery saver, with Remove animations, on a hot
  *   phone, where the card says so in the button's place; and after a minute without a touch, where the button is Play again.
  *   `screen.shader-still` is for home's shaders and doesn't hold it.
- * - On the widgets page it is one still frame, at the shader's `@still` moment.
+ * - On the widgets page it is one still frame, at the shader's `@still` moment. One that shows the date follows the minute.
  * - Where the scene can't be drawn (Android 12 and older, a shader that isn't there, doesn't compile or was turned off
  *   after a crash), the card has its texts alone. Kolahal's log says once what is wrong with a shader.
  * - The scene takes no touch, so a sideways swipe on it turns the page. On a page a tap opens it over the whole screen
@@ -188,7 +192,9 @@ internal fun ShaderCardBody(
             val move = @Composable {
                 if (drawn.controls != null && drawn.spec.moves && drawn.scene.meta.animated) MoveScene(drawn.scene, drawn.controls, clock, cardSeen())
             }
-            SceneSurface(drawn.scene, full, draw)
+            SceneSurface(drawn.scene, full, draw) {
+                full?.open == true || drawn.controls?.playing != true || !drawn.spec.moves || !drawn.scene.meta.animated || clock.rests != null
+            }
             if (full?.open != true) move()
             else FullSceneView(full, spec, name, box, colors, controls, drawn.scene.meta.animated, clock.rests, draw, move)
             // The words read over any scene: its foot fades to the card's own color.
@@ -459,11 +465,15 @@ private fun sceneDrawing(drawn: DrawnScene, clock: SceneClock, card: Color): Dra
         }
     }
     val plugin = LocalPictureScript.current
+    // The widgets page's still frame shows the minute, and is drawn again as it changes.
+    val dated = controls == null && uniforms.usesDate
+    if (dated) HomeClock.Hold()
     return {
         val seconds = clock.seconds
+        val minute = if (dated) LocalDateTime.ofInstant(HomeClock.now.toInstant(), ZoneId.systemDefault()) else null
         val values = params
         drawIntoCanvas { canvas ->
-            scene.draw(canvas.nativeCanvas, size.width, size.height, seconds, uniforms, card.toArgb(), values, kept = controls == null)?.let { why ->
+            scene.draw(canvas.nativeCanvas, size.width, size.height, seconds, uniforms, card.toArgb(), values, minute)?.let { why ->
                 if (plugin != null) Shaders.reportCard(context, plugin, spec.shader, scene.id, why)
             }
         }
@@ -473,10 +483,13 @@ private fun sceneDrawing(drawn: DrawnScene, clock: SceneClock, card: Color): Dra
 /**
  * [scene] on its card, drawn by [draw]. Its marks in [ShaderSafety] stay while it is open over the whole screen
  * ([full]), and count for it there. The card then keeps one frame, drawn again as the scene comes back to it.
+ *
+ * While the scene stands [still], its layer keeps its pixels, so a scroll, a swipe or a moving background behind the
+ * card doesn't run the shader again. A moving scene has a new picture in each frame, and keeping it would only cost a copy.
  */
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 @Composable
-private fun SceneSurface(scene: Scene, full: FullScene?, draw: DrawScope.() -> Unit) {
+private fun SceneSurface(scene: Scene, full: FullScene?, draw: DrawScope.() -> Unit, still: () -> Boolean) {
     val context = LocalContext.current.applicationContext
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val safety = remember(context) { ShaderSafety.get(context) }
@@ -486,6 +499,7 @@ private fun SceneSurface(scene: Scene, full: FullScene?, draw: DrawScope.() -> U
         Modifier
             .fillMaxSize()
             .testTag(SCENE_TAG)
+            .graphicsLayer { compositingStrategy = if (still()) CompositingStrategy.Offscreen else CompositingStrategy.Auto }
             .drawBehind {
                 if (full?.open == true && !full.closing) Snapshot.withoutReadObservation { draw() }
                 else draw()
@@ -559,16 +573,19 @@ private class Scene @RequiresApi(Build.VERSION_CODES.TIRAMISU) constructor(val i
         return ShaderUniforms(meta, runtime, cellW, cellH, colors, dark, wallpaper = true, data = data)
     }
 
-    /** Draws it, [page] being the color under it. One that is [kept] is one still frame: its date is the minute's. Returns why Android refuses it, once: it isn't drawn again then, until it gets other [uniforms]. */
+    /**
+     * Draws it, [page] being the color under it. Its date is the start of [minute], or this moment with none. Returns why
+     * Android refuses it, once: it isn't drawn again then, until it gets other [uniforms].
+     */
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-    fun draw(canvas: Canvas, width: Float, height: Float, seconds: Float, uniforms: ShaderUniforms, page: Int, params: List<Float>, kept: Boolean): String? {
+    fun draw(canvas: Canvas, width: Float, height: Float, seconds: Float, uniforms: ShaderUniforms, page: Int, params: List<Float>, minute: LocalDateTime?): String? {
         // A shader needs the GPU: a picture taken of the card without it has the words alone.
         if (failed || width < 1f || height < 1f || !canvas.isHardwareAccelerated) return null
         return try {
             frame.width = width
             frame.height = height
             frame.seconds = seconds
-            frame.date = if (kept && uniforms.usesDate) ShaderDate.minuteOf(LocalDateTime.now()) else null
+            frame.date = minute?.let(ShaderDate::minuteOf)
             givePage(runtime, page)
             uniforms.set(frame) { params.getOrElse(it) { 0f } }
             canvas.drawRect(0f, 0f, width, height, paint)

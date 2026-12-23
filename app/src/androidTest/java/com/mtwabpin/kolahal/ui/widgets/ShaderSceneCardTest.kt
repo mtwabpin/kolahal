@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 16:35]
+// LAST_UPDATED: [2026-12-23 Wed 18:45]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -191,6 +191,34 @@ class ShaderSceneCardTest {
         compose.waitFor("the scene never came", 10_000) { drawn() }
         compose.onAllNodes(hasTestTag(SCENE_PLAY_TAG)).assertCountEquals(0)
         compose.onAllNodes(hasTestTag(SCENE_SLIDER_TAG + "birds")).assertCountEquals(0)
+    }
+
+    /** A still frame keeps its pixels, and is drawn again when its plugin gives it another value. */
+    @Test
+    fun aStillFrameFollowsItsValues() {
+        needsShaders()
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        var spec by mutableStateOf(WidgetSpec.Shader(WidgetBase(), "tone", "Tone", params = mapOf("tone" to "1")))
+        fun middle() = compose.onRoot().captureToImage().toPixelMap().let { it[it.width / 2, it.height / 4] }
+        try {
+            val code = "// @param tone 0.0..1.0 = 0.0 Tone\nuniform shader content; uniform float tone; " +
+                    "half4 main(float2 p) { return half4(tone, 0.0, 1.0 - tone, 1.0) + content.eval(p) * 0.0; }"
+            PluginPack.put(context, "zz-tone", mapOf("tone" to code)) {}
+            compose.setContent {
+                KolahalTheme {
+                    GuiTheme {
+                        CompositionLocalProvider(LocalPictureScript provides "zz-tone", LocalWidgetsShown provides false) {
+                            Box(Modifier.width(368.dp)) { WidgetCard(title = "", height = 368.dp, spec = spec, note = null, description = "card") }
+                        }
+                    }
+                }
+            }
+            compose.waitFor("not red", 10_000) { middle().let { it.red > 0.8f && it.blue < 0.2f } }
+            compose.runOnIdle { spec = spec.copy(params = mapOf("tone" to "0")) }
+            compose.waitFor("the card has the value before", 10_000) { middle().let { it.blue > 0.8f && it.red < 0.2f } }
+        } finally {
+            PluginPack.delete(context, "zz-tone")
+        }
     }
 
     /** The symbol in the terminal font, the name and the caption: each line's leftmost ink is on one edge, on the card's flat color. */
