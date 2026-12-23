@@ -1,4 +1,4 @@
-// Copied from mtwabpin/kolahal-scripts (1.14.0, c53c3342c70e), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
+// Copied from mtwabpin/kolahal-scripts (1.14.0, 4064c568a438), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
 // The rules a Kolahal script (Lua or JavaScript) or shader (AGSL) is checked by, as plain functions of its
 // text: no file system, no compiler, no dependencies. It runs in Node and in a browser.
 //
@@ -1372,6 +1372,16 @@ function readImage(text) {
 /** The photo [code]'s first `@image` line says, or null. */
 const imageOf = (code) => { const first = imageLines(code)[0]; return first ? readImage(first.text) : null; };
 
+/** As ShaderSuits.read: how well it works over each surface, as `@suits` says ({ dark: 'good' }). What can't be read is left out. */
+function readSuits(text) {
+  const out = {};
+  for (const part of (text ?? '').split(',')) {
+    const [surface, fit, ...rest] = part.trim().toLowerCase().split(/\s+/);
+    if (['dark', 'light', 'wallpaper', 'apps'].includes(surface) && ['good', 'fair', 'poor'].includes(fit) && !rest.length) out[surface] = fit;
+  }
+  return out;
+}
+
 /** As ShaderMeta: what a shader's header says, and what Kolahal makes of it (ShaderCommands.checkLines). */
 export function shaderHeader(code) {
   const tags = shaderTags(code);
@@ -1418,6 +1428,7 @@ export function shaderHeader(code) {
     sets: uniforms.map((u) => u.name).filter((n) => n in UNIFORMS || isImage(n)),
     unset: uniforms.map((u) => u.name).filter((n) => n !== 'content' && !(n in UNIFORMS) && !isImage(n) && !params.some((p) => p.name === n)),
     tilt: uses('tilt'),
+    suits: readSuits(said('suits')),
     redrawn: !animated ? null
       : pace.onlyAfterTouch ? `redrawn ${FPS_MAX} times a second for ${seconds} s after a touch`
         : pace.readsTouch && pace.fps < FPS_MAX ? `redrawn ${pace.fps} times a second, ${FPS_MAX} for ${seconds} s after a touch`

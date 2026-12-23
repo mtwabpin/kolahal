@@ -1,0 +1,9 @@
+What's new:
+• Get more shaders has filters, shows which shaders you have, and you can swipe to the next one.
+• Get more plugins and Get more shaders have a Not installed filter.
+• Plugins can take text, links and pictures you share from other apps.
+• Plugins can add todos, notes and reminders, if you allow it.
+• Notifications from plugins can have buttons.
+
+Fixed:
+• A shader can be set as your wallpaper again after another picture replaced it on one screen.
