@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:02]
+// LAST_UPDATED: [2026-12-23 Wed 23:28]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.rememberScrollState
@@ -48,18 +49,18 @@ import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.DpSize
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.script.PluginPack
@@ -184,6 +185,7 @@ internal fun GetMoreScreen(vm: TerminalViewModel, kind: SharedKind) {
 
     GuiTheme {
         val snackbar = rememberNoticeSnackbar(vm)
+        val wordsRoom = rememberWordsRoom()
 
         GuiListPage(
             title = { Text("Get more") },
@@ -230,7 +232,7 @@ internal fun GetMoreScreen(vm: TerminalViewModel, kind: SharedKind) {
                 val here = e.name in (if (e is SharedShader) names.second else names.first)
                 val busy = e.key in getting || state?.state == ScriptCatalog.State.NOT_INSTALLED && here
                 SharedRow(
-                    e, state, busy, named = filters.kind == null, i, shown.size,
+                    e, state, busy, named = filters.kind == null, wordsRoom, i, shown.size,
                     onGet = { get(e) },
                     onUninstall = { uninstall(e) },
                 ) { open = e.key }
@@ -474,7 +476,7 @@ internal fun <T> SharedCode(result: Result<T>?, what: String = "code", show: @Co
 /**
  * The row of a shared plugin or shader, both alike: its file and what it does, its title, what it is, the source it is from
  * when you added that, and its button ([RowButton]) at the end; with large text under the words, which need the width.
- * [named]: both kinds show, so the small line on top begins with Plugin or Shader.
+ * [named]: both kinds show, so the small line on top begins with Plugin or Shader. [wordsRoom] is [rememberWordsRoom]'s.
  */
 @Composable
 private fun SharedRow(
@@ -482,6 +484,7 @@ private fun SharedRow(
     shared: SharedState?,
     busy: Boolean,
     named: Boolean,
+    wordsRoom: DpSize,
     index: Int,
     count: Int,
     onGet: () -> Unit,
@@ -489,7 +492,7 @@ private fun SharedRow(
     onClick: () -> Unit
 ) {
     val under = LocalDensity.current.fontScale > BUTTON_BESIDE_UP_TO
-    val button: @Composable () -> Unit = { RowButton(e, shared, busy, onGet, onUninstall) }
+    val button: @Composable () -> Unit = { RowButton(e, shared, busy, wordsRoom, onGet, onUninstall) }
     SegmentedListItem(
         onClick = onClick,
         shapes = segShapes(index, count),
@@ -534,26 +537,31 @@ private const val UNINSTALL = "Uninstall"
 /** The words of a row's button. All rows' buttons are as wide as the longest of them. */
 private val ROW_WORDS = listOf(INSTALL, UPDATE, UNINSTALL)
 
+/** The room that any of [ROW_WORDS] fits in, measured once for the whole list: a row then lays out its own word alone. */
+@Composable
+private fun rememberWordsRoom(): DpSize {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val style = MaterialTheme.typography.labelLarge
+    return remember(measurer, density, style) {
+        val sizes = ROW_WORDS.map { measurer.measure(it, style, maxLines = 1, softWrap = false).size }
+        with(density) { DpSize(sizes.maxOf { it.width }.toDp(), sizes.maxOf { it.height }.toDp()) }
+    }
+}
+
 /**
  * The button of a row: Install or Update ([onGet]), or Uninstall for one that is installed and up to date. While it is [busy]
  * it shows that it is working, and a tap does nothing. Where there is nothing to do, why, in the same place ([shortStateLabel]).
- * A screen reader hears the title with the word. Until its state is read, only its room is there.
+ * A screen reader hears the title with the word. Until its state is read, only its room is there ([wordsRoom]).
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun RowButton(e: ScriptSources.Listed, shared: SharedState?, busy: Boolean, onGet: () -> Unit, onUninstall: () -> Unit) {
+private fun RowButton(
+    e: ScriptSources.Listed, shared: SharedState?, busy: Boolean, wordsRoom: DpSize, onGet: () -> Unit, onUninstall: () -> Unit,
+) {
     val padding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
     val label: @Composable (String) -> Unit = { word ->
-        Box(contentAlignment = Alignment.Center) {
-            for (each in ROW_WORDS) Text(
-                each,
-                style = MaterialTheme.typography.labelLarge,
-                maxLines = 1,
-                softWrap = false,
-                modifier = Modifier
-                    .alpha(0f)
-                    .clearAndSetSemantics {},
-            )
+        Box(Modifier.sizeIn(minWidth = wordsRoom.width, minHeight = wordsRoom.height), contentAlignment = Alignment.Center) {
             if (busy) LoadingIndicator(Modifier.size(24.dp), color = LocalContentColor.current)
             else Text(word, style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
         }
