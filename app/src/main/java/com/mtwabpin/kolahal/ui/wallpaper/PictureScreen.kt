@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:55]
+// LAST_UPDATED: [2026-12-23 Wed 23:15]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -38,6 +38,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarDefaults
 import androidx.compose.material3.SnackbarDuration
@@ -61,6 +62,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalConfiguration
@@ -591,6 +593,8 @@ private fun ValueSlider(
             onValueChange = onChange,
             valueRange = range,
             steps = steps,
+            // The marks of the 286 steps of a day would run together into a line through the bar.
+            colors = SliderDefaults.colors(activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent),
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag(tag)
