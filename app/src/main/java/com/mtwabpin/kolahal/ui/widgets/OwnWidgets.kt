@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:18]
+// LAST_UPDATED: [2026-12-23 Wed 23:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -14,6 +14,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -40,6 +41,7 @@ import com.mtwabpin.kolahal.terminal.OwnFeed
 import com.mtwabpin.kolahal.terminal.OwnTap
 import com.mtwabpin.kolahal.terminal.OwnTaps
 import com.mtwabpin.kolahal.terminal.WidgetCardActions
+import com.mtwabpin.kolahal.timeToAct
 import com.mtwabpin.kolahal.ui.home.rememberNow
 import com.mtwabpin.kolahal.ui.home.rememberZoneChanges
 import com.mtwabpin.kolahal.ui.home.rememberToday
@@ -767,6 +769,7 @@ private fun TodosWidget(height: Dp, actions: WidgetCardActions?, own: OwnFeed?, 
     val leaving = remember { HashMap<Long, Job>() }
     val undoWait = remember { arrayOfNulls<Job>(1) }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     val inView = LocalWidgetsShown.current
     LaunchedEffect(inView) {
         if (!inView) {
@@ -810,7 +813,7 @@ private fun TodosWidget(height: Dp, actions: WidgetCardActions?, own: OwnFeed?, 
                     undoing = id
                     undoWait[0]?.cancel()
                     undoWait[0] = scope.launch {
-                        delay(DoneDots.UNDO_MS)
+                        delay(timeToAct(context, DoneDots.UNDO_MS))
                         if (undoing == id) undoing = null
                     }
                 } else {

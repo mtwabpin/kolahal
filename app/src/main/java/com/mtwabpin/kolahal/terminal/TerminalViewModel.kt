@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:24]
+// LAST_UPDATED: [2026-12-23 Wed 23:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -58,6 +58,7 @@ import com.mtwabpin.kolahal.status.DeviceStatus
 import com.mtwabpin.kolahal.status.Status
 import com.mtwabpin.kolahal.terminal.commands.CommandProcessor
 import com.mtwabpin.kolahal.terminal.commands.reason
+import com.mtwabpin.kolahal.timeToAct
 import com.mtwabpin.kolahal.unlock.UnlockCounter
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.Dispatchers
@@ -1300,7 +1301,7 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
         _undo.value = offer
         undoJob?.cancel()
         undoJob = viewModelScope.launch {
-            kotlinx.coroutines.delay(8_000.milliseconds)
+            kotlinx.coroutines.delay(timeToAct(context, 8_000))
             _undo.value = null
             offer.expire()
         }

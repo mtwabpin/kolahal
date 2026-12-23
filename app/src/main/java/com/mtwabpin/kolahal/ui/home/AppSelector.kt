@@ -99,6 +99,7 @@ import com.mtwabpin.kolahal.apps.AppEntry
 import com.mtwabpin.kolahal.apps.ProfileKind
 import com.mtwabpin.kolahal.currentHaptics
 import com.mtwabpin.kolahal.terminal.tty.SelectorCells
+import com.mtwabpin.kolahal.timeToAct
 import com.mtwabpin.kolahal.ui.theme.Term
 import com.mtwabpin.kolahal.ui.tty.TtyGrid
 import com.mtwabpin.kolahal.ui.tty.TtyRailHandle
@@ -118,7 +119,6 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
-import kotlin.time.Duration.Companion.milliseconds
 
 private enum class Mode { CLOSED, SCRUB, SELECT, OPEN }
 
@@ -444,7 +444,7 @@ fun AppSelector(
         if (state.mode != Mode.OPEN || showList || screenReader) return@LaunchedEffect
         snapshotFlow { listState.isScrollInProgress }.collectLatest { scrolling ->
             if (!scrolling) {
-                delay(IDLE_MS.milliseconds)
+                delay(timeToAct(appContext, IDLE_MS))
                 state.close()
             }
         }
