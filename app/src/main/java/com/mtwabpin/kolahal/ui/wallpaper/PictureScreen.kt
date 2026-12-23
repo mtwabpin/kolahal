@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:45]
+// LAST_UPDATED: [2026-12-23 Wed 22:52]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -182,8 +182,7 @@ private fun PictureComposer(name: String, config: Config, onBack: () -> Unit, on
     val systemDark = isSystemInDarkTheme()
 
     var dark by remember(name) { mutableStateOf(config[Keys.THEME_ALWAYS_DARK] || systemDark) }
-    var time by remember(name) { mutableFloatStateOf(-1f) }
-    LaunchedEffect(meta) { if (meta != null && time < 0f) time = PictureMath.startTime(meta) }
+    var time by remember(name, meta) { mutableFloatStateOf(meta?.let(PictureMath::startTime) ?: 0f) }
     var minute by remember(name) { mutableIntStateOf(LocalTime.now().let { it.hour * 60 + it.minute }) }
     var seed by remember(name) { mutableIntStateOf(0) }
     var sizeId by remember(name) { mutableStateOf<String?>(null) }
@@ -202,7 +201,7 @@ private fun PictureComposer(name: String, config: Config, onBack: () -> Unit, on
     val look = remember(meta, set, follows, formulas, time, minute, dark, seed, colors, cell, photo) {
         meta?.let { m ->
             PictureLook(
-                colors, dark, params.now(m.params), time.coerceAtLeast(0f), PictureMath.date(LocalDate.now(), minute),
+                colors, dark, params.now(m.params), time, PictureMath.date(LocalDate.now(), minute),
                 seed.toFloat(), screen.width(), cell.first, cell.second, phone.battery, phone.charging, photo,
             )
         }
@@ -404,7 +403,7 @@ private fun PictureComposer(name: String, config: Config, onBack: () -> Unit, on
             item(key = "h:frame") { GroupHeader("Frame") }
             item(key = "frame") {
                 ValueSlider(
-                    "Frame", "%.1f s".format(time.coerceAtLeast(0f)), time.coerceAtLeast(0f), 0f..PictureMath.MAX_TIME,
+                    "Frame", "%.1f s".format(time), time, 0f..PictureMath.MAX_TIME,
                     steps = 0, tag = "picture-frame",
                 ) { time = it }
             }

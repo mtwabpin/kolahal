@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:45]
+// LAST_UPDATED: [2026-12-23 Wed 22:52]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -8,6 +8,7 @@ import com.mtwabpin.kolahal.shader.ShaderFrame
 import com.mtwabpin.kolahal.shader.ShaderMeta
 import com.mtwabpin.kolahal.shader.ShaderParam
 import com.mtwabpin.kolahal.shader.ShaderParams
+import com.mtwabpin.kolahal.shader.ShaderStill
 import com.mtwabpin.kolahal.shader.ShaderValues
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -152,8 +153,11 @@ object PictureMath {
         seed = look.seed
     }
 
-    /** Where the Frame control starts: the header's `@still`, or 0. */
-    fun startTime(meta: ShaderMeta): Float = meta.still ?: 0f
+    /**
+     * Where the Frame control starts: the moment Battery optimization mode shows first, the header's `@still` or
+     * [ShaderStill.FIRST]. At 0 the rain, snow and leaves haven't filled the screen yet.
+     */
+    fun startTime(meta: ShaderMeta): Float = ShaderStill.moment(meta, 0)
 
     /** Whether the picture has a moment to pick (Frame): the shader moves by itself and reads `time`. */
     fun hasFrame(meta: ShaderMeta): Boolean = meta.animated && meta.once == null && meta.uniforms.any { it.name == "time" && it.floats == 1 }

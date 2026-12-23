@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:45]
+// LAST_UPDATED: [2026-12-23 Wed 22:52]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -6,6 +6,7 @@ import com.mtwabpin.kolahal.shader.ShaderFrame
 import com.mtwabpin.kolahal.shader.ShaderMeta
 import com.mtwabpin.kolahal.shader.ShaderParam
 import com.mtwabpin.kolahal.shader.ShaderParams
+import com.mtwabpin.kolahal.shader.ShaderStill
 import com.mtwabpin.kolahal.shader.ShaderValues
 import com.mtwabpin.kolahal.shaderFile
 import java.time.LocalDate
@@ -164,9 +165,12 @@ class PictureMathTest {
         assertFalse(PictureMath.hasFrame(dunes))
         assertTrue(PictureMath.hasHour(dunes, listOf(null)))
         assertTrue(PictureMath.hasSeed(dunes))
-        assertEquals(0f, PictureMath.startTime(dunes))
-        // Snowfall follows no hour and has no seed.
+        // Snowfall follows no hour and has no seed. Without @still it starts where its snow has filled the screen.
         val snow = meta("snowfall")
+        assertTrue(PictureMath.hasFrame(snow))
+        assertNull(snow.still)
+        assertEquals(ShaderStill.FIRST, PictureMath.startTime(snow))
+        assertTrue(PictureMath.startTime(snow) in 0f..PictureMath.MAX_TIME)
         assertFalse(PictureMath.hasHour(snow, snow.params.map { null }))
         assertFalse(PictureMath.hasSeed(snow))
         // A parameter that follows the time of day is enough for Time of day.
