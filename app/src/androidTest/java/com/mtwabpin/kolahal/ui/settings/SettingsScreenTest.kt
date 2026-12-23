@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:20]
+// LAST_UPDATED: [2026-12-23 Wed 22:26]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -1006,12 +1006,18 @@ class SettingsScreenTest {
         compose.runOnIdle { config.set(Keys.WIDGETS_SHOW, "on") }
         compose.waitForText("Arrange widgets")
         compose.waitForText("Page order")
+        // In view, above the switch that was at the top.
+        compose.waitForIdle()
+        compose.onNodeWithText("Arrange widgets").assertIsDisplayed()
+        assertTrue("the list left its top", topOf("Arrange widgets") >= topOf("Add, resize and arrange widgets"))
 
         compose.runOnIdle { vm.settingsCategory.value = "header" }
         compose.waitForText("Header")
         compose.onNodeWithText("Arrange the header").assertDoesNotExist()
         compose.runOnIdle { config.set(Keys.HEADER_SHOW, "on") }
         compose.waitForText("Arrange the header")
+        compose.waitForIdle()
+        compose.onNodeWithText("Arrange the header").assertIsDisplayed()
     }
 
     private fun topOf(text: String) = compose.onAllNodesWithText(text)[0].fetchSemanticsNode().boundsInRoot.top
