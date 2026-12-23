@@ -78,6 +78,7 @@ import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.pageSides
 import com.mtwabpin.kolahal.ui.produceIo
 import com.mtwabpin.kolahal.ui.rememberKeyboardDown
+import com.mtwabpin.kolahal.ui.saysChoice
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.widgets.rememberClock24
 import java.util.Locale
@@ -511,7 +512,7 @@ private fun DayChip(word: String, on: Boolean, tag: String, onClick: () -> Unit)
     FilterChip(
         selected = on,
         onClick = onClick,
-        modifier = Modifier.testTag("${TodoPageTags.DAYS}-$tag"),
+        modifier = Modifier.saysChoice().testTag("${TodoPageTags.DAYS}-$tag"),
         label = { Text(word) },
         shapes = FilterChipDefaults.shapes(),
         colors = FilterChipDefaults.filterChipColors(),

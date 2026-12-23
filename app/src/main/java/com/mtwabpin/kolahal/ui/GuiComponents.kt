@@ -233,6 +233,7 @@ fun ConnectedChoices(
                 contentPadding = contentPadding,
                 modifier = Modifier
                     .weight(1f)
+                    .saysChoice()
                     .testTag(tagPrefix + choice)
                     .then(if (description != null) Modifier.semantics { contentDescription = description(choice) } else Modifier),
             ) {
@@ -930,6 +931,12 @@ private fun relativeSpan(time: Long, short: Boolean = false): String =
  * as in Android's settings. Without it Material's list item is heard as a checkbox.
  */
 internal fun Modifier.saysSwitch(): Modifier = semantics { role = Role.Switch }
+
+/**
+ * On a toggle button or a chip that is one choice of a few: a screen reader hears "radio button". Without it Material's
+ * are heard as checkboxes, as if several could be on.
+ */
+internal fun Modifier.saysChoice(): Modifier = semantics { role = Role.RadioButton }
 
 /** On a slider: a screen reader hears its [name] and its [value] as the row shows it, not the raw number. */
 internal fun Modifier.saysValue(name: String, value: String): Modifier = semantics {

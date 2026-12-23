@@ -71,6 +71,7 @@ import com.mtwabpin.kolahal.ui.noMatchText
 import com.mtwabpin.kolahal.ui.SearchField
 import com.mtwabpin.kolahal.ui.editor.EditorLogic
 import com.mtwabpin.kolahal.ui.home.markMatches
+import com.mtwabpin.kolahal.ui.saysChoice
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.theme.Term
 import com.mtwabpin.kolahal.ui.widgets.WidgetIconText
@@ -403,7 +404,7 @@ private fun FunctionsTab(
                     label = { Text("All") },
                     shapes = FilterChipDefaults.shapes(),
                     colors = FilterChipDefaults.filterChipColors(),
-                    modifier = Modifier.testTag("namespace All"),
+                    modifier = Modifier.saysChoice().testTag("namespace All"),
                 )
             }
             items(groups, key = { it.name }) { g ->
@@ -418,7 +419,7 @@ private fun FunctionsTab(
                     },
                     shapes = FilterChipDefaults.shapes(),
                     colors = FilterChipDefaults.filterChipColors(),
-                    modifier = Modifier.testTag("namespace ${g.name}"),
+                    modifier = Modifier.saysChoice().testTag("namespace ${g.name}"),
                 )
             }
         }

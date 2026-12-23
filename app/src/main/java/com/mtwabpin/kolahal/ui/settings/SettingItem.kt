@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:43]
+// LAST_UPDATED: [2026-12-23 Wed 23:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -80,6 +80,7 @@ import com.mtwabpin.kolahal.ui.TypeValueDialog
 import com.mtwabpin.kolahal.ui.TypedNumber
 import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.ui.home.rememberWidgetPages
+import com.mtwabpin.kolahal.ui.saysChoice
 import com.mtwabpin.kolahal.widgets.WidgetPages
 import com.mtwabpin.kolahal.ui.rememberHoldToType
 import com.mtwabpin.kolahal.ui.saysSwitch
@@ -429,6 +430,7 @@ fun ChipChoices(
                 label = { Text(label(c)) },
                 shapes = FilterChipDefaults.shapes(),
                 colors = FilterChipDefaults.filterChipColors(),
+                modifier = Modifier.saysChoice(),
             )
         }
     }

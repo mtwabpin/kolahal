@@ -1,0 +1,42 @@
+// LAST_UPDATED: [2026-12-23 Wed 23:40]
+// REVIEWED: no
+package com.mtwabpin.kolahal.ui
+
+import com.mtwabpin.kolahal.sourceFile
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** What a screen reader hears of the app's controls, read from the sources: each rule names what to use instead. */
+class ScreenReaderTest {
+    private val root = sourceFile("src/main/java/com/mtwabpin/kolahal")
+
+    /** A call in the sources: the file and line it is on, and what is between its brackets. */
+    private class Call(val at: String, val arguments: String)
+
+    /** Every call of [name] that isn't its own definition. */
+    private fun calls(name: String): List<Call> = root.walkTopDown().filter { it.extension == "kt" }.flatMap { file ->
+        val text = file.readText()
+        Regex("""(?<![A-Za-z.])(?:androidx\.compose\.material3\.)?$name\(""").findAll(text)
+            .filterNot { text.substring(0, it.range.first).endsWith("fun ") }
+            .map { Call("${file.name}:${text.substring(0, it.range.first).count { c -> c == '\n' } + 1}", inBrackets(text, it.range.last + 1)) }
+    }.toList()
+
+    private fun inBrackets(text: String, start: Int): String {
+        var depth = 1
+        var i = start
+        while (i < text.length && depth > 0) {
+            if (text[i] == '(') depth++ else if (text[i] == ')') depth--
+            i++
+        }
+        return text.substring(start, i)
+    }
+
+    /** Connected buttons are one choice of a few: radio buttons, not Material's checkboxes. */
+    @Test
+    fun connectedButtonsAreHeardAsOneChoice() {
+        val connected = calls("ToggleButton").filter { "ButtonGroupDefaults.connected" in it.arguments }
+        assertTrue("no connected buttons found", connected.size >= 4)
+        assertEquals("add saysChoice()", emptyList<String>(), connected.filter { "saysChoice()" !in it.arguments }.map { it.at })
+    }
+}

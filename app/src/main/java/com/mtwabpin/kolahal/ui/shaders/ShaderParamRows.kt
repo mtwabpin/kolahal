@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:54]
+// LAST_UPDATED: [2026-12-23 Wed 23:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -101,6 +101,7 @@ import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.openIn
 import com.mtwabpin.kolahal.ui.rememberHoldToType
 import com.mtwabpin.kolahal.ui.rememberMissing
+import com.mtwabpin.kolahal.ui.saysChoice
 import com.mtwabpin.kolahal.ui.saysValue
 import com.mtwabpin.kolahal.ui.turned
 import com.mtwabpin.kolahal.ui.theme.segColors
@@ -391,6 +392,7 @@ private fun ChoiceRows(choices: List<String>, selected: String, tagPrefix: Strin
                             contentPadding = PaddingValues(horizontal = CHOICE_PAD_DP.dp),
                             modifier = Modifier
                                 .weight(1f)
+                                .saysChoice()
                                 .testTag(tagPrefix + choices[i]),
                         ) {
                             Text(

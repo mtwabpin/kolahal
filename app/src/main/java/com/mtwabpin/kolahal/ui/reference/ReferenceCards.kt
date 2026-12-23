@@ -93,6 +93,7 @@ import com.mtwabpin.kolahal.ui.BackButton
 import com.mtwabpin.kolahal.ui.MenuPopup
 import com.mtwabpin.kolahal.ui.copyText
 import com.mtwabpin.kolahal.ui.inViewAtOpen
+import com.mtwabpin.kolahal.ui.saysChoice
 import com.mtwabpin.kolahal.ui.turned
 import com.mtwabpin.kolahal.ui.home.LogLine
 import com.mtwabpin.kolahal.ui.home.markMatches
@@ -550,7 +551,7 @@ private fun ExampleChoices(
                 modifier = Modifier
                     .weight(choice.length + 4f)
                     .heightIn(min = 48.dp)
-                    .semantics { role = Role.RadioButton }
+                    .saysChoice()
                     .testTag(tagPrefix + choice),
             ) {
                 Text(choice, maxLines = 1, overflow = TextOverflow.Ellipsis)

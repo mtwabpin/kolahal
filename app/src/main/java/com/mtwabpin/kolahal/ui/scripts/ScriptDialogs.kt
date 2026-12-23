@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:02]
+// LAST_UPDATED: [2026-12-23 Wed 23:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -73,6 +73,7 @@ import com.mtwabpin.kolahal.ui.SwitchRow
 import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.produceIo
+import com.mtwabpin.kolahal.ui.saysChoice
 import com.mtwabpin.kolahal.ui.widgets.IconPicks
 import com.mtwabpin.kolahal.widgets.WidgetIcons
 
@@ -449,6 +450,7 @@ internal fun OptionDialog(
                                 label = { Text(c) },
                                 shapes = FilterChipDefaults.shapes(),
                                 colors = FilterChipDefaults.filterChipColors(),
+                                modifier = Modifier.saysChoice(),
                             )
                         }
                     }
@@ -641,6 +643,7 @@ internal fun NewScriptDialog(
                             label = { Text(label) },
                             shapes = FilterChipDefaults.shapes(),
                             colors = FilterChipDefaults.filterChipColors(),
+                            modifier = Modifier.saysChoice(),
                         )
                     }
                 }
