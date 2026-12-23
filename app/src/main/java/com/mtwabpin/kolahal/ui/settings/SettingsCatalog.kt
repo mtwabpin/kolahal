@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 10:29]
+// LAST_UPDATED: [2026-12-23 Wed 10:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -371,6 +371,10 @@ private val CATEGORIES = listOf(
                 Keys.GESTURE_SWIPE_UP
             )
         ),
+    ),
+    Category(
+        "tts", "Text to speech", "Voice and speed of the tts command", R.drawable.ic_volume,
+        listOf(null to listOf(Keys.TTS_VOICE, Keys.TTS_SPEED)),
     ),
 )
 

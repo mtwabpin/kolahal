@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 23:12]
+// LAST_UPDATED: [2026-12-23 Wed 10:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -683,6 +683,23 @@ object CommandCatalog {
             sensitive = true
         ),
         CommandSpec(
+            "tts",
+            "tts [<text>|stop|voices|voice <name>|speed <0.5-2>|settings]",
+            "Text to speech: speak a text aloud with the phone's own voice, offline. With no text, stop speaking",
+            short = "Speak a text aloud",
+            args = "<text> · stop · voices · voice <name> · speed <0.5-2> · settings",
+            uses = listOf(
+                "tts <text>" to "speak it; a new text stops the one before",
+                "tts \"stop\"" to "in quotes, a text is always spoken",
+                "tts stop" to "stop speaking, as tts alone does",
+                "tts voices" to "the voices that work offline; tap one to use it",
+                "tts voice <name>" to "use a voice, or a language such as en-GB",
+                "tts voice default" to "the phone's own voice again",
+                "tts speed <0.5-2>" to "how fast it speaks; 1 is normal",
+                "tts settings" to "Android's text to speech settings, to add voices",
+            ),
+        ),
+        CommandSpec(
             "cal",
             "cal [<month>] [<year>]",
             "The month as a calendar, today in bold · cal dec · cal dec 2027 · cal 2027-12",
@@ -1144,6 +1161,7 @@ object CommandCatalog {
             "config",
             "backup",
             "echo",
+            "tts",
             "date",
             "cal",
             "t",

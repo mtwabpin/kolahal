@@ -221,6 +221,12 @@ The old forms `script` and `gui scripts` still work when typed in full.
 | `unalias <name>` | | remove an alias |
 | `config [ls\|set\|get\|reset] <key> <v>` | `set` | settings (with no arguments, opens the settings screen) |
 | `echo <text>` | | print text |
+| `tts <text>` | | speak a text aloud with the phone's text to speech engine. A new text stops the one before. Music gets quieter while it speaks. In quotes, a text is always spoken: `tts "stop"` |
+| `tts stop` | | stop speaking (`tts` alone does the same) |
+| `tts voices` | | list the voices that work offline (tap one to use it) |
+| `tts voice <name>` | | use a voice, or the best one for a language, such as `en-GB`. `tts voice default` goes back to the phone's own |
+| `tts speed <0.5-2>` | | how fast it speaks: `0.5` `0.75` `1` `1.25` `1.5` `1.75` `2` |
+| `tts settings` | | open Android's text to speech settings, where you choose the engine and add voices |
 | `date [<place>...]` | `time` | current date and time. With places, shows the time in each place and how far ahead or behind it is. A place can be a city (`tokyo`, `new york`), a zone (`Asia/Tokyo`), `utc`, or an offset like `+5:30` |
 | `cal [<month>] [<year>]` | | show the month as a calendar, with today in bold: `cal`, `cal dec`, `cal dec 2027`, `cal 2027-12` |
 | `t <command>` | | run a command line in [Termux](/guides/termux/) in the background: what it prints comes back to the log, stderr in the error color, and a non-zero exit code on a line under it. The whole line is Termux's, its `\|` and `&&` too. Off until you [turn it on](#turning-commands-off). Never runs without Enter, and plugins can't send it |

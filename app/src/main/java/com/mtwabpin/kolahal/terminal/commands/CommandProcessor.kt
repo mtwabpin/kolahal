@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:54]
+// LAST_UPDATED: [2026-12-23 Wed 10:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -66,6 +66,7 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
     private val systemCommands = SystemCommands(context, ui, ::background)
     private val allowCommands = AllowCommands(context, ui)
     private val termuxCommands = TermuxCommands(context, ui, ::background)
+    private val ttsCommands by lazy { TtsCommands(context, ::background) }
 
     /**
      * Runs [block] outside the command's thread. What it prints still counts as the command's output,
@@ -323,6 +324,7 @@ class CommandProcessor(context: Context, private val ui: TerminalUi) : CommandGr
                 "shade" -> com.mtwabpin.kolahal.gesture.Gestures.expandShade(context)
                 "date", "time" -> if (args.isEmpty()) systemCommands.now() else systemCommands.date(args)
                 "echo" -> out(rest)
+                "tts" -> ttsCommands.run(rest)
                 // Off until turned on (CommandsOff.UNTIL_ON): the whole line goes to Termux, its `&&` and `|` too (Chains, Pipes).
                 "t" -> termuxCommands.run(rest)
                 "cal" -> systemCommands.cal(rest)

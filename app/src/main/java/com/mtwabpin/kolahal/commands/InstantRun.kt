@@ -1,8 +1,9 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:43]
+// LAST_UPDATED: [2026-12-23 Wed 10:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
 import com.mtwabpin.kolahal.commands.InstantRun.WHOLE_LINE_OK
+import com.mtwabpin.kolahal.control.Tts
 
 
 /**
@@ -55,11 +56,13 @@ object InstantRun {
 
     /**
      * Whether the arguments of a command that isn't sensitive by itself make it so: `open` with a
-     * shortcut (`phone:mom`) or `--resume`, and `contacts --forget`.
+     * shortcut (`phone:mom`) or `--resume`, `contacts --forget`, and `tts` when it sets the voice or the
+     * speed or opens Android's settings.
      */
     fun sensitiveArguments(words: CommandParsing.Words): Boolean = when (canonical(words.name)) {
         "open" -> words.args.any { ':' in it } || "--resume" in words.args
         "contacts" -> "--forget" in words.args
+        "tts" -> Tts.isSensitive(Tts.parse(words.rest))
         else -> false
     }
 

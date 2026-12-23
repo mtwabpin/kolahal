@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 10:29]
+// LAST_UPDATED: [2026-12-23 Wed 10:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -141,6 +141,8 @@ object SettingTitles {
         "launch.single" to "Enter opens the only match",
         "search.engine" to "Search engine",
         "search.url" to "Custom search URL",
+        "tts.voice" to "Voice",
+        "tts.speed" to "Speaking speed",
         "gesture.double-tap" to "Double-tap empty space",
         "gesture.prompt-double-tap" to "Double-tap the prompt",
         "gesture.swipe-down" to "Swipe down on the header, the prompt or an empty log",

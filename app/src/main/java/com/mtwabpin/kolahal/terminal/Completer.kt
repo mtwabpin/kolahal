@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:54]
+// LAST_UPDATED: [2026-12-23 Wed 10:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -1249,6 +1249,7 @@ class Completer(private val context: Context, private val data: Data) {
             }
                 .map { Suggestion.Completion(it.word, "$head ${it.word}", help = "${it.title}: ${it.short}") } else emptyList()
             "edit" -> editSuggestions(head, arg)
+            "tts" -> if (parts.size == 3 && parts[1] == "speed") words(Keys.TTS_SPEED.choices) else emptyList()
             in CommandCatalog.PRODUCTIVITY -> productivitySuggestions(cmd, head, parts)
             // `log only …`: offer the kinds, then the sources of the log's lines.
             "log" -> if (parts.size == 3 && parts[1] == "only") {
@@ -1738,6 +1739,7 @@ class Completer(private val context: Context, private val data: Data) {
             "sl" to "screen train locomotive",
             "allow" to "permission access grant usage notifications accessibility battery exact",
             "toggles" to "quick",
+            "tts" to "say read voice",
         )
 
         /** Profile flags typed after an app name (`-w`, `-p`). They are removed before searching. */

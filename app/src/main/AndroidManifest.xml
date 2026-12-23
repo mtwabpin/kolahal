@@ -64,6 +64,10 @@
             <action android:name="android.service.wallpaper.CROP_AND_SET_WALLPAPER" />
             <data android:mimeType="image/*" />
         </intent>
+        <!-- Text to speech engines, for `tts`. -->
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
         <!-- Termux, for `t` and termux.run: whether it is installed, and its RunCommandService. -->
         <package android:name="com.termux" />
     </queries>

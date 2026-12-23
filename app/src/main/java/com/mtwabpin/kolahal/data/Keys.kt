@@ -941,6 +941,18 @@ object Keys {
         "Custom search URL (%s = query), used when search.engine = custom"
     )
 
+    val TTS_VOICE = ConfigKey.Text(
+        "tts.voice",
+        "",
+        "The voice the tts command speaks with: a voice's name, or a language such as en-GB. The tts voices command lists them.\nEmpty: the voice Android's text to speech settings chose, or one for the phone's language.\nOnly voices that work offline are used"
+    )
+    val TTS_SPEED = ConfigKey.Choice(
+        "tts.speed",
+        "1",
+        listOf("0.5", "0.75", "1", "1.25", "1.5", "1.75", "2"),
+        "How fast the tts command speaks. 1 is the normal speed"
+    )
+
     // Settings → Commands sets it with a switch per command.
     val COMMANDS_OFF = ConfigKey.Text(
         "commands.off", "",
@@ -1204,6 +1216,8 @@ object Keys {
         // The header modules' own options, after them for the same reason: each is for one module.
         *HEADER_MODULE_KEYS.values.flatten().toTypedArray(),
         *HEADER_TAPS.values.toTypedArray(),
+        TTS_VOICE,
+        TTS_SPEED,
     )
 
     /**

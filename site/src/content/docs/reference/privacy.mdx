@@ -233,6 +233,9 @@ picker ([Files](/scripting/api/#files)). Kolahal has no permission to your other
 another one, switch it off for the plugin or delete the plugin. What a plugin downloads for one run only is in Kolahal's
 own cache, and is deleted when the run ends.
 
+`tts` needs no permission. It gives the text to the text to speech engine you chose in Android's settings, and uses only
+voices that the engine says work without a network.
+
 `torch` needs no camera permission. It only switches the flash on or off.
 
 The motion sensor (gravity) needs no permission. Kolahal reads it only while a
@@ -245,12 +248,13 @@ values the shader follows, such as your screen time, your unlocks or how many to
 text). The file stays on this phone and is left
 out of backups.
 
-Kolahal also asks Android for four lists (`<queries>` entries):
+Kolahal also asks Android for five lists (`<queries>` entries):
 
 - the apps you can open. Kolahal needs it to show your apps at all.
 - the apps with widgets, for the widget picker.
 - the other home apps, so that `usage` can count and name the time spent in them.
 - the apps that can crop a picture and set it as the wallpaper, for a picture you make from a shader.
+- the text to speech engines, for `tts`.
 
 And it asks whether one app is installed: [Termux](/guides/termux/), for `t` and plugins' `termux.run`.
 

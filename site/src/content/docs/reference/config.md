@@ -264,6 +264,13 @@ Settings → Assistant or on the page, and `config` neither shows nor changes th
 | `keyboard.on-home` | bool | `off` | open the on-screen keyboard every time the home screen appears |
 | `keyboard.suggestions` | bool | `off` | keyboard suggestions in the prompt. When off, the prompt is a password-type field: there is no autocorrect, but some keyboards then type only Latin letters |
 
+## Text to speech
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `tts.voice` | text | empty | the voice [`tts`](/reference/commands/#terminal) speaks with: a voice's name from `tts voices`, or a language such as `en-GB`. Empty: the voice chosen in Android's text to speech settings, or one for the phone's language. Only voices that work offline are used |
+| `tts.speed` | choice: `0.5` `0.75` `1` `1.25` `1.5` `1.75` `2` | `1` | how fast `tts` speaks. `1` is the normal speed |
+
 ## Plugins
 
 See [Automatic updates](/scripting/overview/#automatic-updates).
