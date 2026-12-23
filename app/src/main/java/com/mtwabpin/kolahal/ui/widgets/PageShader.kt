@@ -96,7 +96,7 @@ internal fun rememberPageShader(
         value = name to withContext(Dispatchers.IO) {
             // One drawn when Kolahal last crashed or hung is turned off first, also when home draws no shader.
             Shaders.recover(context)
-            Shaders.source(context, name)?.takeUnless { safety.keptFromPages(ShaderSafety.id(name, it)) }
+            Shaders.source(context, name)?.takeUnless { safety.keptFromPages(name, it) }
         }
     }
     val code = read?.takeIf { it.first == name }?.second ?: return null

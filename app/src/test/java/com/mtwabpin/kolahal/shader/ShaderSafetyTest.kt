@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:39]
+// LAST_UPDATED: [2026-12-23 Wed 23:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -42,6 +42,32 @@ class ShaderSafetyTest {
         assertEquals(id, ShaderSafety.id("crt", "half4 main() {}"))
         assertNotEquals(id, other)
         assertNotEquals(id, ShaderSafety.id("lcd", "half4 main() {}"))
+    }
+
+    /** A list of shaders asks by name and code, and gets what the id says. */
+    @Test
+    fun aListAsksByNameAndCode() {
+        val off = "half4 main() {}"
+        val changed = "half4 main() { return half4(1); }"
+        val names = listOf("crt", "lcd")
+        fun same(on: ShaderSafety) {
+            for (name in names) for (code in listOf(off, changed)) {
+                assertEquals("$name $code", on.isTripped(ShaderSafety.id(name, code)), on.isTripped(name, code))
+                assertEquals("$name $code", on.keptFromPages(ShaderSafety.id(name, code)), on.keptFromPages(name, code))
+            }
+        }
+        same(safety)
+        safety.trip(id)
+        assertTrue(safety.isTripped("crt", off) && safety.keptFromPages("crt", off))
+        assertFalse("its code changed", safety.isTripped("crt", changed))
+        same(safety)
+        safety.arm(other, Mark.PAGE)
+        safety.arm(third, Mark.PAGE)
+        val next = ShaderSafety(store)
+        next.pageRecover(Exit.CRASH)
+        assertTrue(next.keptFromPages("crt", changed) && next.keptFromPages("crt", off) && next.keptFromPages("lcd", off))
+        assertFalse(next.isTripped("lcd", off))
+        same(next)
     }
 
     /** An update that only says something else of a shader, or breaks its lines elsewhere, doesn't let one that crashed try again. */

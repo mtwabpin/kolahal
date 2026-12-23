@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-23 Wed 23:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -223,7 +223,7 @@ private fun BackgroundStrip(chosen: String?, onPick: (String?) -> Unit) {
     val choices by produceState(emptyList<PageBackgrounds.Choice>(), files, trips) {
         value = withContext(Dispatchers.IO) {
             val sources = Shaders.names.mapNotNull { name -> Shaders.source(context, name)?.let { name to it } }
-            PageBackgrounds.choices(sources) { name, code -> safety.keptFromPages(ShaderSafety.id(name, code)) }
+            PageBackgrounds.choices(sources) { name, code -> safety.keptFromPages(name, code) }
         }
     }
     LazyRow(

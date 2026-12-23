@@ -100,10 +100,9 @@ class ShaderActions(
     /** The installed shaders and the user's own, by name. Reads files: not on the main thread. */
     fun rows(): List<ShaderRow> {
         val latest = store.cached()
-        val tripped = safety.tripped()
         return Shaders.names.mapNotNull { name ->
             val code = Shaders.source(context, name) ?: return@mapNotNull null
-            val off = tripped == ShaderSafety.id(name, code)
+            val off = safety.isTripped(name, code)
             val origin = store.copy(name, code, latest)
             ShaderRow(
                 name = name,

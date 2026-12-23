@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:39]
+// LAST_UPDATED: [2026-12-23 Wed 23:25]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -64,6 +64,12 @@ class ShaderSafety(private val store: Store, private val alsoOn: () -> Unit = {}
     fun tripped(): String? = store.get(TRIPPED)
 
     fun isTripped(id: String): Boolean = tripped() == id
+
+    /**
+     * [isTripped] for the shader [name] whose code is [source]. Its [id] is worked out from the whole code, so only when one of
+     * its name is tripped: for a list of shaders, where that is one at most.
+     */
+    fun isTripped(name: String, source: String): Boolean = tripped()?.takeIf { nameOf(it) == name }?.let { it == id(name, source) } == true
 
     /** Why the [tripped] shader was turned off, when that is known. */
     fun why(): String? = store.get(WHY)
@@ -208,6 +214,12 @@ class ShaderSafety(private val store: Store, private val alsoOn: () -> Unit = {}
 
     /** Whether [id] isn't drawn behind a widgets page: it was turned off ([isTripped]) or kept from the pages ([pageBarred]). */
     fun keptFromPages(id: String): Boolean = isTripped(id) || pageBarred(id)
+
+    /** [keptFromPages] for the shader [name] whose code is [source], as [isTripped] of the same: mostly none of its name is kept. */
+    fun keptFromPages(name: String, source: String): Boolean {
+        val kept = (list(PAGE_BARRED) + listOfNotNull(tripped())).filter { nameOf(it) == name }
+        return kept.isNotEmpty() && id(name, source) in kept
+    }
 
     /**
      * [id] is about to be compiled, to play over another app: it is marked, on disk, apart from home's mark

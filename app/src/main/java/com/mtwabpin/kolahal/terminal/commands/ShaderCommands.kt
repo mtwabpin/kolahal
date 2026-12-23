@@ -92,7 +92,7 @@ class ShaderCommands(
     private fun list() {
         if (!Shaders.supported) needs()
         val current = conf[Keys.SCREEN_SHADER]
-        val tripped = ShaderSafety.get(context).tripped()
+        val safety = ShaderSafety.get(context)
         val names = Shaders.names
         names.forEach { name ->
             val source = Shaders.source(context, name)
@@ -100,7 +100,7 @@ class ShaderCommands(
             val yours = store.installedFrom(name) == null
             val tags = buildList {
                 if (name == current) add(StyledText.tag(StyledText.ColorRole.ACCENT, "on"))
-                if (source != null && tripped == ShaderSafety.id(name, source)) {
+                if (source != null && safety.isTripped(name, source)) {
                     add(StyledText.tag(StyledText.ColorRole.WARN, "turned off"))
                 }
                 if (meta?.once != null) add(StyledText.tag(StyledText.ColorRole.INFO, "one-off"))
