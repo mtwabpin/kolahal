@@ -436,7 +436,7 @@
             android:process=":script" />
 
         <!-- The web cards of plugins' pages (HTML, CSS and JavaScript), in a process without internet. Home binds it
-             while such a card shows. Only this app can bind it. -->
+             while such a card shows, and a few seconds more. Only this app can bind it. -->
         <service
             android:name=".web.WebCardService"
             android:exported="false"

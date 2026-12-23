@@ -1135,7 +1135,8 @@ Kolahal runs in up to four Linux processes:
 
 How they cooperate:
 
-- =:web= is a bound service ([[src:web/WebCardService.kt::class WebCardService][WebCardService]]), there only while a plugin's page with a web card is open. Its pages
+- =:web= is a bound service ([[src:web/WebCardService.kt::class WebCardService][WebCardService]]), there only while a plugin's page with a web card is open and
+  for three seconds after, so that the next one opens sooner (=WebLinger=; not after a page that stopped). Its pages
   are a stranger's code, so the manifest denies the process the internet (=<processes>=). It draws into a surface that home places in the
   card ([[src:ui/widgets/WidgetWeb.kt::class WebArea][WebArea]]), and home sends it the touches.
   The process has no clipboard ([[src:LauncherApp.kt::class LauncherApp][LauncherApp.getSystemService]]) and ends without a crash report, as a page can end it at will. Every process Kolahal has must be in that =<processes>= list:

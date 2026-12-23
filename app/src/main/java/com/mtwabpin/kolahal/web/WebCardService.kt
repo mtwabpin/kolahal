@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 13:37]
+// LAST_UPDATED: [2026-12-23 Wed 18:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.web
 
@@ -63,8 +63,9 @@ import java.io.ByteArrayInputStream
  * - Home draws the page's surface in its card, and hands the touches in it over ([WebProtocol]). A crash here takes a card
  *   along, not home. A page can bring one about at will: a text of hundreds of MB in its console is one before any code
  *   here sees it. So the process ends without a word ([com.mtwabpin.kolahal.CrashReports.install]).
- * The process starts with the first web card that shows and ends with the last ([onDestroy]): WebView never leaves the
- * memory of a process it was in.
+ * The process starts with the first web card that shows and ends with the last ([onDestroy]), or a few seconds after it, as
+ * home lets go of it: WebView never leaves the memory of a process it was in. A page's own process, the renderer, never
+ * outlives the last page ([Page.close]).
  */
 class WebCardService : Service() {
     private val main = Handler(Looper.getMainLooper())
@@ -259,7 +260,10 @@ class WebCardService : Service() {
             port?.close()
             host?.release()
             (web.parent as? ViewGroup)?.removeView(web)
+            val renderer = web.webViewRenderProcess
             web.destroy()
+            // This process can stay for the next page. Code of this one's that is still busy, in a loop say, ends here.
+            main.postDelayed({ if (service.pages.isEmpty()) renderer?.terminate() }, LEFT_MS)
         }
 
         fun stopped() {
@@ -481,6 +485,9 @@ class WebCardService : Service() {
     companion object {
         /** A page that doesn't answer for this long is stopped, while it shows and as it goes off the screen. */
         private const val HANG_MS = 5_000L
+
+        /** How long after the last page closed its renderer is ended, when it didn't end with the page. */
+        private const val LEFT_MS = 100L
 
         /** A page that changes its height says so to home at most this often. */
         private const val HEIGHT_MS = 60L

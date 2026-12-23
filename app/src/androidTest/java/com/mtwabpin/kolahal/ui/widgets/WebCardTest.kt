@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 17:51]
+// LAST_UPDATED: [2026-12-23 Wed 18:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -569,9 +569,63 @@ class WebCardTest {
         assertTrue("its process goes on", eventually(2_000) { !running() })
     }
 
-    /** Whether the `:web` process is there. */
-    private fun running() = compose.activity.getSystemService(ActivityManager::class.java).runningAppProcesses.orEmpty()
-        .any { it.processName.endsWith(":web") }
+    /** The `:web` process, or null when it isn't there. */
+    private fun process(): Int? = compose.activity.getSystemService(ActivityManager::class.java).runningAppProcesses.orEmpty()
+        .firstOrNull { it.processName.endsWith(":web") }?.pid
+
+    private fun running() = process() != null
+
+    /** A card that comes soon after another finds its process, with none of the page before in it. With no card it ends soon. */
+    @Test
+    fun theNextPageFindsTheProcess() {
+        fun page(height: Int) = WidgetSpec.Web(WidgetBase(), "words", html = "<style>body{padding:0}</style><body><script>document.body.style.height='${height}px'</script>")
+        var there by mutableStateOf(true)
+        spec = page(300)
+        compose.setContent {
+            KolahalTheme {
+                GuiTheme {
+                    if (there) {
+                        area = rememberWebArea(spec, plugin) { taps += it }
+                        CompositionLocalProvider(LocalOnPage provides true, LocalWebArea provides area) {
+                            Box(Modifier.width(360.dp)) {
+                                WidgetCard(title = "", height = area.heightDp.dp, spec = spec, note = null, description = "words")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        waitForHeight(300)
+        val first = process()
+        compose.runOnUiThread { there = false }
+        compose.waitForIdle()
+        // Longer than the page's renderer has to end.
+        Thread.sleep(500)
+        assertEquals("its process ended with it", first, process())
+        compose.runOnUiThread {
+            spec = page(400)
+            there = true
+        }
+        waitForHeight(400)
+        assertEquals("another process has the next page", first, process())
+        // The time after the first page is over, and the second has its process still.
+        Thread.sleep(3_500)
+        assertEquals(WebArea.State.SHOWN, state())
+        assertEquals(first, process())
+        compose.runOnUiThread { there = false }
+        compose.waitForIdle()
+        assertTrue("its process goes on", eventually(5_000) { !running() })
+    }
+
+    /** One that is stopped takes its process along at once, also right after a page that was well. */
+    @Test
+    fun aStoppedPageLeavesNoProcess() {
+        show("<script>document.body.style.height='300px'</script>")
+        waitForHeight(300)
+        compose.runOnUiThread { spec = WidgetSpec.Web(WidgetBase(), "words", html = "<script>setInterval(()=>{for(let i=0;i<50;i++)kolahal.run('a')},10)</script>") }
+        waitForStop(20_000)
+        assertTrue("its process goes on", eventually(1_500) { !running() })
+    }
 
     /** Its sound too, which a page that only rests plays on: the process is gone, and starts again as the card comes back. */
     @Test

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 16:35]
+// LAST_UPDATED: [2026-12-23 Wed 18:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -95,6 +95,7 @@ internal const val WEB_AGAIN_TAG = "web-again"
  *   loads again as the card comes back.
  * - Scrolled off the screen it rests, and goes on as it was when it comes back ([seen]).
  * - One that crashed never loads again by itself: it could do the same each time. The card waits for Load again.
+ * - The page ends as its card goes. Its process stays a few seconds for the next page, but only after one that was well ([WebLinger]).
  */
 internal class WebArea(
     private val context: Context,
@@ -278,19 +279,23 @@ internal class WebArea(
         close()
     }
 
-    /** The page ends, and with the last one its process. */
+    /** The page ends at once. With the last one its process ends too, a little later when the page was well ([WebLinger]). */
     private fun close() {
         main.removeCallbacks(away)
-        send(WebProtocol.CLOSE)
-        unbind()
+        val sent = send(WebProtocol.CLOSE)
+        unbind(well = sent && state == State.SHOWN)
         if (state == State.SHOWN) state = State.LOADING
     }
 
-    private fun unbind() {
+    /** Lets go of the process, which ends at once with the last card unless this one's page was [well]. */
+    private fun unbind(well: Boolean = false) {
         main.removeCallbacks(late)
         service = null
-        if (bound) runCatching { context.unbindService(link) }
+        if (!bound) return
         bound = false
+        // Before this card lets go, or the process would end in between.
+        if (well) WebLinger.hold(context) else WebLinger.drop()
+        runCatching { context.unbindService(link) }
     }
 
     /** The page ended by itself, or its process did ([crashed]). One that was only closed as nobody looked at it loads again as it comes back. */
@@ -370,6 +375,43 @@ internal class WebArea(
         /** This phone can't show web cards: Android 10 and older, or an old WebView. The cards have their `alt`. */
         private var absent = Build.VERSION.SDK_INT < 30
     }
+}
+
+/**
+ * Keeps the `:web` process for [LINGER_MS] after a page that was well ended ([WebArea]), with no page in it. The next
+ * page, or the same one as home comes back, then needn't start a process and load WebView again. It lets go at once when
+ * a page stopped or never showed, so nothing goes on in a process that isn't well. Main thread.
+ */
+private object WebLinger : ServiceConnection {
+    /** Longer than the way from one page to the next. */
+    private const val LINGER_MS = 3_000L
+    private val main = Handler(Looper.getMainLooper())
+    private val end = Runnable { drop() }
+
+    /** Lets go of the process. Null while it isn't held. */
+    private var release: (() -> Unit)? = null
+
+    fun hold(context: Context) {
+        main.removeCallbacks(end)
+        if (release == null) {
+            val bound = runCatching { context.bindService(Intent(context, WebCardService::class.java), this, Context.BIND_AUTO_CREATE) }
+            if (bound.getOrDefault(false) != true) return
+            release = { runCatching { context.unbindService(this) } }
+        }
+        main.postDelayed(end, LINGER_MS)
+    }
+
+    fun drop() {
+        main.removeCallbacks(end)
+        release?.invoke()
+        release = null
+    }
+
+    override fun onServiceConnected(name: ComponentName?, binder: IBinder?) = Unit
+
+    // Or Android would start the process again for this.
+    override fun onServiceDisconnected(name: ComponentName?) = drop()
+    override fun onBindingDied(name: ComponentName?) = drop()
 }
 
 /** The page of the web card this is in ([WidgetCard]), on a plugin's page. */
