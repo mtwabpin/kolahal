@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:31]
+// LAST_UPDATED: [2026-12-23 Wed 21:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -19,6 +19,7 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicInteger
 
 /** The runs of one plugin go in the order they were asked for ([RunOrder]), in whatever order they come to the process. */
 class RunOrderTest {
@@ -28,8 +29,15 @@ class RunOrderTest {
     @Volatile
     private var now = 0L
 
+    /** How often a run has looked for one that isn't here. */
+    private val looks = AtomicInteger()
+
     private val order = RunOrder(object : RunOrder.Ahead {
-        override suspend fun coming(id: String) = coming.containsKey(id)
+        override suspend fun coming(id: String): Boolean {
+            looks.incrementAndGet()
+            return coming.containsKey(id)
+        }
+
         override suspend fun earlier(scriptId: Long, ticket: Long) = coming.filterValues { it < ticket }.keys.toList()
     }) { now }
 
@@ -93,6 +101,8 @@ class RunOrderTest {
     fun oneThatNeverComesIsWaitedForNoLongerThanTheLimit() {
         coming["a"] = 0
         val b = comes("b", before = "a")
+        // Its wait began at 0.
+        while (looks.get() == 0) Thread.sleep(1)
         now = RunOrder.LATE_MS - 1
         Thread.sleep(150)
         assertEquals(emptyList<String>(), ran.toList())
