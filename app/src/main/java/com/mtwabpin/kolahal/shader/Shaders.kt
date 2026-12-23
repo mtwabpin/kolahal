@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:45]
+// LAST_UPDATED: [2026-12-23 Wed 23:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -123,6 +123,8 @@ object Shaders {
      * wallpaper's shader where there are shaders: the wallpaper's writer starts with home.
      */
     fun load(context: Context) {
+        // First: what is read beside this asks which shaders there are ([ShaderStill.load], [ShaderParams.moveFade]).
+        readNames(context)
         if (!paramsRead) {
             paramsRead = true
             val app = context.applicationContext
@@ -141,7 +143,6 @@ object Shaders {
                 runCatching { ShaderStill.load(app) }
             }) { read -> scope.launch { read() } }
         }
-        readNames(context)
         _version.update { it + 1 }
     }
 
