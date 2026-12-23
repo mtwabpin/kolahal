@@ -19,8 +19,8 @@ document and the code disagree, the code wins.
 * What is built
 
 - The user's guide is =site/src/content/docs/guides/widgets.mdx=, and the reference for scripts is
-  the Widgets section of =site/src/content/docs/scripting/api.mdx=. The library scripts are in
-  =app/src/main/assets/library/=.
+  the Widgets section of =site/src/content/docs/scripting/api.mdx=. The plugins with a widget are in
+  kolahal-scripts, with copies for the tests in =app/src/shared/scripts/=.
 
 ** Built
 
@@ -131,11 +131,11 @@ Built, and not in the design:
   player that played last, with Play, when nothing plays.
 - *Agenda* shows 1, 3, 7 or 14 days (14 by default), chosen under Days on its settings page and
   kept with the card (=PlacedWidget.days=, =widgets/AgendaDays.kt=).
-- *More library widgets*: Daily counter (=counter.lua=, =counter=), Screen time (=screen-time.lua=,
+- *More widgets of Kolahal's plugins*: Daily counter (=counter.lua=, =counter=), Screen time (=screen-time.lua=,
   =chart=), Screen time by month (=screen-time-months.lua=, =chart=), Data use
   (=data-month.lua=, =progress=), Unused apps (=unused-apps.lua=, =list=), Sun (=sun.js=, =sky=),
   and templates (=template-widget=, =template-widget-list=, =template-widget-form=, =template-page=,
-  each also in JavaScript). With the ones in the table below, 24 library scripts and 8 templates
+  each also in JavaScript). With the ones in the table below, 24 plugins and 8 templates
   have a widget.
 - *Plugin pages* (0.5.38). A plugin's page (=page.show=) draws widget cards at a page's width in
   the pages' window, with a frame of Kolahal's: a title and the plugin's name under it, Refresh,
@@ -146,8 +146,6 @@ Built, and not in the design:
   [[file:codebase-guide.org::*Plugin pages][the codebase guide]], and the plugin's side in the guide's Pages section.
 - *Example cards in the script editor.* The editor's API reference draws a card of every kind from
   its example code ([[src:ui/reference/ReferenceExamplesWidgets.kt::internal object ReferenceExamplesWidgets][ReferenceExamplesWidgets]]).
-- *A Widget chip* in the library screen of Scripts
-  ([[src:script/LibraryTags.kt::enum class LibraryTag][LibraryTag]]).
 - *Status cards are gone* (0.5.9). A Status card showed a script's status line as a one-line card.
   It looked plain, and the line shows at the top of home anyway.
 
@@ -456,13 +454,13 @@ The script runs once. Kolahal counts the days, hours and seconds itself.
 
 *** The same file on an older Kolahal
 
-A library script that gains a widget keeps working on a version without widgets:
+A shared plugin that gains a widget keeps working on a version without widgets:
 
 - An older Kolahal ignores the unknown =@widget= line.
 - The script guards the call: ~if widget then widget.show{…} end~ in Lua,
-  ~if (typeof widget !== "undefined") …~ in JavaScript. The library scripts already do this for
+  ~if (typeof widget !== "undefined") …~ in JavaScript. The shared plugins already do this for
   =fmt.bar= and =fmt.stats=.
-- So no =@requires= line has to change for the widget. (The changed library scripts have raised
+- So no =@requires= line has to change for the widget. (The changed plugins have raised
   theirs since, most to 0.5.9 or later, for other parts of the API they use.)
 
 ** 3. Data flow and refresh
@@ -587,10 +585,10 @@ A card has no menu: a long-press opens Arrange widgets, and a tap on a card with
   A script that goes online waits for a network.
 - A ="widget"= run is quiet, like a pinned line's refresh. What it returns isn't logged. A failure
   is logged once, until a run works again.
-- The script's own =log()= lines /are/ still logged in these runs. A library script skips them
+- The script's own =log()= lines /are/ still logged in these runs. A shared plugin skips them
   when =event.name= is ="widget"=. This is the rule pinned lines have, so there is one rule.
 - Default =staleAfter=: one hour, and 60 seconds for =toggles=
-  ([[src:terminal/WidgetActions.kt::internal object WidgetAge][WidgetAge]]). A library script with a longer timer
+  ([[src:terminal/WidgetActions.kt::internal object WidgetAge][WidgetAge]]). A shared plugin with a longer timer
   sets its own: =weather= and =hn= say two hours, =exchange= 12 hours.
 
 A script with no timer at all is a good widget: it runs only when you look at it, so it uses no
@@ -807,8 +805,8 @@ The widget picker has a first section, *Kolahal*, above the apps
 
 1. Built-in widgets.
 2. Your scripts that have a =@widget= line.
-3. Not built: library scripts with a widget that you haven't added, each saying what the script
-   uses, and placing the widget as =script install= adds the script.
+3. Not built: shared plugins with a widget that you haven't installed, each saying what the plugin
+   uses, and placing the widget as =plugin get= installs it.
 
 Picking an entry places the widget at once, at the end of the page, and opens Arrange widgets with
 it chosen. Each entry is a plain row: its name, its kind ("Built-in" for Kolahal's own) and the
@@ -999,7 +997,7 @@ Robolectric stays out (decided 13 November). What is there:
 - =ShortcutsTest= and =ShortcutsWriteTest=: the Shortcuts list, and that only the editor writes it.
 - =SetUpAgainTest= and =WidgetSettingsOfferTest=: which app widgets can be set up again, and when
   Arrange widgets offers Widget settings.
-- =LibraryWidgetsTest=: what a library script hands to =widget.show= passes the real parser, for
+- =LibraryWidgetsTest=: what a shared plugin hands to =widget.show= passes the real parser, for
   the scripts the device tests don't run that far (=LibraryScriptsTest= runs the others).
 - =ScriptMetaTest=: the =@widget= line. =ScriptAccessTest=: =widget= is off until placed, and it is
   not caught by the "anything else is on" branch of =Grants.allows=.
@@ -1029,7 +1027,7 @@ Robolectric stays out (decided 13 November). What is there:
   model.
 - =WidgetGalleryTest=: a picture of every kind and every ready-made widget, to compare with the
   mockup. It checks only that each picture was made.
-- =LibraryScriptsTest=: the library scripts, run.
+- =LibraryScriptsTest=: the shared plugins, run.
 
 * The catalog
 
@@ -1074,8 +1072,8 @@ with no run. So =code= and =deck= take no =tap= of their own, and point to =menu
 
 Each kind's fields, their limits and what a small card leaves out are in the reference for
 scripts, the Widgets section of =site/src/content/docs/scripting/api.mdx=; the limits are also in
-[[src:widgets/WidgetParser.kt::object WidgetParser][WidgetParser]]. The ready-made widgets are the
-library scripts, described in =scripting/library.mdx=, and Kolahal's own widgets are in the
+[[src:widgets/WidgetParser.kt::object WidgetParser][WidgetParser]]. The ready-made widgets are those of
+Kolahal's plugins in Get plugins, described in =scripting/library.mdx=, and Kolahal's own widgets are in the
 guide's =guides/widgets.mdx=. How each kind is drawn in each look is in its file in =ui/widgets/=.
 
 * Backups

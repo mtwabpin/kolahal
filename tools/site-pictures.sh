@@ -2,7 +2,7 @@
 # Draws the website's pictures of widgets and log lines again, on an emulator, and puts each at its
 # path under site/src/assets/ (the same file names, so the pages find them):
 #   widgets/example-<name>.png  the scripting guide's widget examples (WidgetGalleryTest, docs-*)
-#   widgets/<name>.png          the ready-made cards: the library's and Kolahal's own (real-*)
+#   widgets/<name>.png          the ready-made cards: the shared plugins' and Kolahal's own (real-*)
 #   widgets/<look>-<name>.png   a card of WidgetGalleryTest's own in one look (gallery-looks), for
 #                               the kinds and styles that have no example in the guide's code: the
 #                               file's name says the look (bold, split, shape, poster, now) and the

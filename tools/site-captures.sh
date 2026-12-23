@@ -112,11 +112,11 @@ tap_ui() {
   tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 ))
 }
 
-# agree "<command>": after `plugin install`, I understand on About this service, which a plugin
+# agree "<command>": after `plugin on`, I understand on About this service, which a plugin
 # that uses a web service (weather: wttr.in) shows before it turns the plugin on. The keyboard goes
 # down with the sheet: kbup brings it back, or the next command is typed into nothing.
 agree() {
-  case $1 in "plugin install "*) sleep 1; tap_ui "I understand" 2> /dev/null && { sleep 2; kbup; } || true ;; esac
+  case $1 in "plugin on "*) sleep 1; tap_ui "I understand" 2> /dev/null && { sleep 2; kbup; } || true ;; esac
 }
 
 # w_search <name>: on Arrange widgets, + and a search for name (the picker keeps the last search:
@@ -176,15 +176,15 @@ setup() {
     "config set selector.rail on" "config set suggestions.idle on" "config set log.tips off" \
     "config set log.fresh 0" \
     "todo Buy coffee beans" "todo Book the dentist" "todo Renew the passport" "todo Water the plants" \
-    "plugin install weather" "plugin install world-clocks" "plugin install habit" \
-    "plugin install forecast" "plugin install unlock-chart"; do t "$c" 1.5; agree "$c"; done
+    "plugin get weather" "plugin on weather" "plugin get world-clocks" "plugin on world-clocks" "plugin get habit" "plugin on habit" \
+    "plugin get forecast" "plugin on forecast" "plugin get unlock-chart" "plugin on unlock-chart"; do t "$c" 1.5; agree "$c"; done
   # The cities before the scripts' first runs, then the lines they wrote are cleared.
   for c in "plugin set weather city Tokyo" "plugin set forecast city Lisbon" \
     "plugin set world-clocks zones Asia/Tokyo Africa/Nairobi Europe/Lisbon" "status clear all" \
     "clear"; do t "$c" 1; done
   for c in "habit done" "feed add https://www.nasa.gov/feeds/iotd-feed/" \
     "feed add https://feeds.bbci.co.uk/news/science_and_environment/rss.xml" \
-    "rename kolahal debug = Kolahal" "plugin install countdown" "plugin install charge-reminder" \
+    "rename kolahal debug = Kolahal" "plugin get countdown" "plugin on countdown" "plugin get charge-reminder" "plugin on charge-reminder" \
     "pin maps" "pin clock" "pin camera" "todo toggle #1"; do t "$c" 2; agree "$c"; done
   sh_ "cmd notification post -S bigtext -t Maya maya 'Are we still on for Saturday? I can bring the tent.'"
   t "alarm 7:00" 4   # the Clock app sets it; `restore` deletes it
@@ -344,7 +344,7 @@ pinning() {
 
 # shots/schedule/times.png: night-dnd's sheet at its end: Runs every, Daily at 07:00, 23:00.
 schedule_times() {
-  home; kbup; t "plugin install night-dnd" 3; agree "plugin install night-dnd"; t plugins 3
+  home; kbup; t "plugin get night-dnd" 3; t "plugin on night-dnd" 3; agree "plugin on night-dnd"; t plugins 3
   tap_ui "Night Do Not Disturb"; sleep 2.5   # its card, the sixth by name
   sh_ input swipe 540 2000 540 400 300; sleep 1; sh_ input swipe 540 2000 540 400 300; sleep 1.5
   cap schedule-times; site_shot schedule-times shots/schedule/times.png
@@ -612,11 +612,11 @@ parts_scripts() {
   key KEYCODE_BACK; sleep 1; home
 }
 
-# shots/access/library.png: the library, from the Scripts tab's Add script: the search, the chips
-# with their counts, and the scripts from Air quality on (setup's are Installed).
+# shots/access/library.png: Get plugins, from the Plugins tab's Add plugin: the search, the chips
+# with their counts, and the first plugins (setup's are Installed). It reads the list from GitHub.
 library() {
   home; kbup; t plugins 3
-  tap 854 2052; sleep 2; tap_ui "From the library"; sleep 3   # Add script (uiautomator misses it)
+  tap 854 2052; sleep 2; tap_ui "Get plugins"; sleep 5   # Add plugin (uiautomator misses it)
   cap library; site_shot library shots/access/library.png
   key KEYCODE_BACK; sleep 1; key KEYCODE_BACK; sleep 1; home
 }

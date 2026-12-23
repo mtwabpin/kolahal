@@ -152,29 +152,22 @@ ships (the release notes then say what changed).
   phones, and 30 gives steps of about 1.2 pixels.
 - Remark:
 
-** TODO [#B] Every process start reads the library and sets every timer again  :perf:
+** TODO [#B] Every process start sets every timer again  :perf:
 - Done on 23 November 2026: reminders and script times are set once in a process. At boot and
   after an update the boot receiver waits for the run that has started and doesn't repeat it
   (=productivity/Reminders.kt=, =StartScheduling=; =data/RunOnce.kt=).
-- Left, in =LauncherApp.kt= (=repairAndScheduleInBackground=): each start still reads the 48
-  library files (=ScriptLibrary.updateUnedited=), syncs the feeds (=FeedScheduler.sync=) and sets
+- Left, in =LauncherApp.kt= (=repairAndScheduleInBackground=): each start still syncs the feeds (=FeedScheduler.sync=) and sets
   every alarm again. Android kills a launcher for memory often; a kill loses neither alarms nor
   WorkManager jobs.
 - What you'd see: nothing; it is off the main thread and competes with the first frame for the
   processor and the database.
-- The library step was written and taken out again, because a user could see it. With the update
-  run once for each install (keyed on the package's =lastUpdateTime=), an Update or a Reset that you
-  undo stays undone until the next install, where today the next start applies it again; and a copy
-  that gets an older library text by a rename or a paste waits for the next install. Imports would
-  update what they bring themselves (=data/Backup.kt=, =script/ScriptFiles.kt=, =script/ScriptFolder.kt=).
-- To decide: should an undone library update come back at the next start, as today?
 - Then: sync feeds only when feeds or =feeds.wifi= change; check that one alarm is still there
   (=FLAG_NO_CREATE=) before setting them all again. A force-stop cancels alarms and sends nothing,
   so the start must still set them then.
 - Remark:
 
 ** TODO [#B] A script with =@on unlock= runs at every unlock, also when it does nothing  :perf:scripts:
-- =unlock/UnlockCounter.kt=, =script/TriggerDispatcher.kt= (=fire=), =assets/library/unlock-chart.lua=.
+- =unlock/UnlockCounter.kt=, =script/TriggerDispatcher.kt= (=fire=), =unlock-chart.lua= (kolahal-scripts).
 - The chart returns at once when its widget isn't placed, but each unlock (at most one in 30 s)
   still starts a run: a WorkManager job, the =:script= process, a Lua state, =recordRun= and a
   message back. About 0.1 to 0.3 s of processor time for each unlock, by the code.
@@ -213,7 +206,7 @@ ships (the release notes then say what changed).
 - LayersTest only checks that the model never reaches =terminal= or =ui=, so nothing stops a new
   cycle.
 - Example: =data/ScriptRepository.kt= (storage) calls =WidgetHost.get= (=widgetsPage=),
-  =ScriptScheduler.cancel= (=delete=) and =ScriptLibrary(context).forget= (=forgetOrigin=), and
+  =ScriptScheduler.cancel= (=delete=) and =ScriptCatalog(context).forget= (=forgetOrigin=), and
   WidgetHost calls back into ScriptRepository (=WidgetHost.follow= and =syncAccess=, through
   =writeCopies=). =script.Json= is a general helper that 18 files outside =script/= import, and one
   more names in full.
@@ -457,14 +450,6 @@ ships (the release notes then say what changed).
   cards.
 - Remark:
 
-** TODO [#C] "Library" is said of shared copies too  :screens:
-- =ui/scripts/ScriptFilters.kt= (=FilterGroup.VERSION=, =ScriptPage.differing=): the filter counts
-  copies from Get more scripts too.
-- What you'd see: the Scripts tab's filter group is named "Library version", and its chips also
-  pick copies that came from Get more scripts.
-- Fix: a "Version" filter group, not "Library version".
-- Remark:
-
 ** TODO [#C] Removing a shortcut acts at once  :screens:
 - =ui/widgets/ShortcutsEditor.kt= (=ShortcutsEditor='s =onRemove=, =ShortcutRow=): one tap removes a
   shortcut, with no question and no Undo. The bin sits beside the move arrows on each shortcut row.
@@ -609,9 +594,6 @@ was seen to go wrong on a device.
 - A script that draws a screen says "TTY style only" on its card in the default style and has
   no Run there, but its sheet still has Run, and it works (=ui/scripts/ScriptSheet.kt=). To
   decide: hide it there too, or keep it as the way to try a screen without changing the style.
-- The library marks =template-screen= and its JavaScript twin "TTY style only" in the default
-  style too (=ui/scripts/ScriptLibraryScreen.kt=, =overline=). They are for writing a screen, which
-  the editor's reference covers in both styles. To decide: mark only the seven =tty-= scripts.
 - =dunes= stands still and its caravan climbs once an hour (=assets/shaders/dunes.agsl=, =way=).
   As a wallpaper on a phone, the first camel comes onto the screen about five minutes after the
   hour, so the dune is empty until then. Fix, if wanted: start the climb at the screen's left edge

@@ -21,7 +21,7 @@ The list is =paths= in =build.yml=: a test that reads another file left out ther
 
 The site's files, for =site.yml=, are =site/=, the workflow, the app's shaders
 (=app/src/main/assets/shaders/=), which the site's shader preview and shader check read, and the
-library's plugins (=app/src/main/assets/library/=), which the home page counts.
+shared plugins and shaders (=app/src/shared/=), which the home page counts.
 
 Builds use Temurin JDK 25 (the same version as Android Studio's JDK here) and the Gradle wrapper,
 and install the NDK version =app/build.gradle.kts= pins (=ndkVersion=): it strips the native

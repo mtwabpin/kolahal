@@ -509,6 +509,10 @@ p_05-scripts() {
   stop
 }
 
+# To change before it is recorded again: since 1.16 there is no library, night-dnd is in Get plugins (Add plugin → Get
+# plugins), so the places tapped from "from the library" on are others, and `plugin get` leaves a plugin that asks for
+# access off until `plugin on`.
+#
 # 06-permissions: the script manager, Add script → From the library, a search for night, Night Do
 # Not Disturb's page (it runs daily, uses Do Not Disturb, no internet), Install, back to the
 # manager, its sheet and its Do Not Disturb switch off and on: its Access group has that one switch

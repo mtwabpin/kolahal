@@ -922,7 +922,7 @@ The facts are in =shader/=, part of the Model and plain Kotlin where it can be:
 - [[src:shader/ShaderSafety.kt::class ShaderSafety][ShaderSafety]]: a shader is armed in a store before its first frame; if Kolahal dies with it on
   screen, it is off at the next start. =ShaderClock= says when an animated shader's time may move
   (not in battery saver, when hot, or long untouched).
-- =ShaderStore= and =SharedShaders= install shaders from the sources of Get more scripts.
+- =ShaderStore= and =SharedShaders= install shaders from the sources of Get plugins.
 
 Where it is drawn: [[src:ui/tty/TtyShader.kt::internal fun rememberTtyShader][rememberTtyShader]] in =ui/tty/TtyShader.kt= puts the shader on a surface's
 layer as a =RenderEffect=, so neither the GUI nor the grid knows about it. It hands the shader only
@@ -1210,8 +1210,9 @@ stays.
 3. =startWhenIdle=: an idle handler, so after the first frame: the unlock counter, the =@on=
    triggers, contacts, and package and call events. Each catches up as it starts. The =Reserve= is made
    again on a thread of its own, if it was given up.
-4. =repairAndScheduleInBackground=, on a thread of its own: unedited library scripts are updated,
-   reminders, script times and feeds are scheduled again, the old log is trimmed, and rows from old
+4. =repairAndScheduleInBackground=, on a thread of its own: plugins from the library of 1.15 and
+   older are recorded as from kolahal-scripts, once (=LibraryTakeover=), reminders, script times and feeds
+   are scheduled again, the old log is trimmed, and rows from old
    versions are repaired once per version. Most steps go through =Quietly=: a failure doesn't
    stop the next one, and is logged once a day. Reminders and script times are set once in a
    process (=StartScheduling=, =data/RunOnce.kt=): at boot and after an update
@@ -1515,9 +1516,9 @@ Some JVM tests read the source and fail on a rule, not on behavior. You will mee
   a zip cut short. =BackupZipRestoreTest= does the round trip with real databases on a device.
 - =ApiDocsTest=: the editor's reference (=ApiDocs=) lists every function the Lua and JavaScript
   engines bind and every directive the editor accepts.
-- The script library: =LibraryFilesTest= reads every bundled script as the editor does,
-  =LibraryTagsTest= checks their tags, =LibraryWidgetsTest= passes what some hand to =widget.show=
-  through the real parser (the ones the device tests don't run that far), =LibraryHistoryTest= checks =assets/library-history.txt=; on a device,
+- The shared plugins, read from the copies in =app/src/shared/scripts=: =LibraryFilesTest= reads every one as the
+  editor does, =LibraryWidgetsTest= passes what some hand to =widget.show=
+  through the real parser (the ones the device tests don't run that far); on a device,
   =LibraryScriptsTest= runs the ones that need no network, and =LibraryScreensTest= runs the screen
   scripts (=template-screen=, =template-screen-js= and =tty-*=) on a made-up home at two sizes.
 - The catalogs: =DispatchNamesTest= (every name =execute= dispatches is in =CommandCatalog=),
