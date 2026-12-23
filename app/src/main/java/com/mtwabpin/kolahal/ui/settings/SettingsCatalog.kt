@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 16:54]
+// LAST_UPDATED: [2026-12-23 Wed 21:15]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -488,7 +488,7 @@ private val LAB = Category(
     LAB_CATEGORY,
     "Lab",
     "Unfinished features that may change or go",
-    R.drawable.wi_bolt,
+    R.drawable.ic_experiment,
     listOf(null to listOf(Keys.LAB_ON, Keys.LAB_QUICK_MENU)),
 )
 
