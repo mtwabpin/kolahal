@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-23 Wed 23:17]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -400,6 +400,7 @@ class CompleterTest {
         assertTrue(labels("flash").toString(), "torch" in labels("flash"))
         assertTrue(labels("silent").toString(), "ring" in labels("silent"))
         assertTrue(labels("music").toString(), "media" in labels("music"))
+        for (word in listOf("colors", "colours")) assertTrue(labels(word).toString(), "theme" in labels(word))
         assertTrue(lines("24").toString(), "config set clock.24h" in lines("24"))
         // A command's own name doesn't bring in others that mention it.
         assertTrue(labels("clear").none { it == "crashes" || it == "notifs" })

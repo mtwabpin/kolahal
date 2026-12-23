@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-23 Wed 23:17]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -1760,7 +1760,7 @@ class Completer(private val context: Context, private val data: Data) {
             "bt" to "bluetooth headphones",
             "=" to "math sum",
             "date" to "clock",
-            "theme" to "colors colors dark light",
+            "theme" to "colors colours dark light",
             "tty" to "screen matrix clock pipes decode sl top boot screensaver memory",
             "gui" to "screen page notes reader",
             "shader" to "effect agsl glsl crt rain paper glow",
