@@ -109,7 +109,9 @@ version bump + notes/X.Y.Z.md ── commit, tag vX.Y.Z ── push branch, mast
    Scripts' =@requires= compares the numbers only, so =0.4.6-dev= counts as 0.4.6.
 2. Write =notes/X.Y.Z.md= (see [[file:notes/README.md][notes/README.md]]), for Play =notes/X.Y.Z-play.txt= (plain text),
    and for Discord =notes/X.Y.Z-discord.md= (the same short notes, with commands and settings in backticks).
-3. Test on the computer, as much as the release needs. Never on a phone you use: the on-device
+3. Renew the copies of the plugins and shaders that the tests read, and commit them:
+   =node tools/copy-shared.mjs <checkout>=, with a checkout of =kolahal-scripts= on its =X.Y.Z= branch.
+   Then test on the computer, as much as the release needs. Never on a phone you use: the on-device
    tests install a debug build and change its settings.
    - *A small release* (a few features or fixes that keep away from startup, the log and the
      shaders): the unit tests (=./gradlew :app:testDebugUnitTest=, the whole suite: it has the tests

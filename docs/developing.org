@@ -502,7 +502,9 @@ this phone.
   =terminal/tty/BlockLayout.kt=. A new kind of body or block must be drawn by both: =ParityTest=
   doesn't compile until it names it, and fails until =LogCorpus= has a row of it.
 - Changed or added a plugin or a shader :: they are in
-  [[https://github.com/mtwabpin/kolahal-scripts][kolahal-scripts]], not here. Change it there and commit, then run
+  [[https://github.com/mtwabpin/kolahal-scripts][kolahal-scripts]], not here, and reach people from there without a release of
+  the app. Nothing here has to follow, and a push there never fails a build here. The copies here are the app's test
+  data, renewed when a release is prepared, or when a change to the app needs a newer one: run
   =node tools/copy-shared.mjs <checkout>= with a checkout of the branch named after the next version, and commit what it
   writes. Never change a copy here.
   - =app/src/shared/scripts/= and =app/src/shared/shaders/= have every shared plugin and shader, for the tests only: on the
@@ -510,8 +512,8 @@ this phone.
   - =app/src/shared/source.json= says the branch and commit they came from, and the SHA-256 of each.
   - =assets/shaders-1.15.zip= has the 62 shaders that came with Kolahal until 1.15, for updates from it. The tool writes it
     again when one of them changed, and a shader shared later doesn't go in it.
-  - =node tools/copy-shared.mjs --check= says when a copy was changed here, or isn't the file on GitHub any more. The
-    website's workflow runs it before it builds, beside the same check of =site/src/lib/rules.mjs=.
+  - =node tools/copy-shared.mjs --check= says, when you want to know, whether a copy was changed here or isn't the file on
+    GitHub any more. No workflow runs it.
 - Changed a library script :: run =tools/library-history.sh=, so its new version is listed in
   =assets/library-history.txt=. A copy of a version listed there counts as unedited and follows the
   app; =LibraryHistoryTest= fails until it is listed.

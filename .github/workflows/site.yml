@@ -9,9 +9,6 @@ on:
       - 'site/**'
       - 'app/src/main/assets/shaders/**'
       - 'app/src/main/assets/library/**'
-      - 'app/src/main/assets/shaders-1.15.zip'
-      - 'app/src/shared/**'
-      - 'tools/copy-shared.mjs'
       - '.github/workflows/site.yml'
   workflow_dispatch:
 
@@ -62,9 +59,6 @@ jobs:
       # The Script check page's copy of kolahal-scripts' rules is the file on its branch now (see
       # site/scripts/copy-rules.mjs): a change there fails here until it is copied again.
       - run: node scripts/copy-rules.mjs --check
-
-      # The same for the app's copies of the plugins and shaders there (see tools/copy-shared.mjs).
-      - run: node ../tools/copy-shared.mjs --check
 
       # Builds the site and checks every internal link (see site/scripts/check-links.mjs).
       - run: pnpm build

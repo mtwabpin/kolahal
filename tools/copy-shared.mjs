@@ -14,7 +14,8 @@
 // The same files give the same bytes: the box has its files in the order of their names, with one fixed time. Another
 // Node.js may pack them differently, so a box that already holds the right files is left as it is.
 //
-// The website's workflow (.github/workflows/site.yml) runs --check before it builds. When GitHub can't be reached, it
+// The copies are renewed when a release is prepared (docs/release/README.org). Plugins and shaders change without the
+// app, so no workflow runs --check: a push to kolahal-scripts never fails a build here. When GitHub can't be reached, it
 // says so and goes on. KOLAHAL_SHARED_OFFLINE=1 checks only for changes made here. Needs git and Node.js 22.2 or newer.
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
