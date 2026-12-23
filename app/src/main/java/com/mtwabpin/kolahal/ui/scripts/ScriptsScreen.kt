@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:43]
+// LAST_UPDATED: [2026-12-23 Wed 23:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -59,6 +60,7 @@ import com.mtwabpin.kolahal.ui.NoMatchNote
 import com.mtwabpin.kolahal.ui.PageBack
 import com.mtwabpin.kolahal.ui.PageHint
 import com.mtwabpin.kolahal.ui.PageSearch
+import com.mtwabpin.kolahal.ui.StayAtTop
 import com.mtwabpin.kolahal.ui.TabTitle
 import com.mtwabpin.kolahal.ui.noMatchText
 import com.mtwabpin.kolahal.ui.produceIo
@@ -110,8 +112,11 @@ internal class KeptRead<K, V : Any> {
 internal fun <K, V : Any> rememberRead(key: K, kept: KeptRead<K, V>, read: () -> V): State<V?> =
     produceState(kept.of(key), key) {
         val v = withContext(Dispatchers.IO) { read() }
-        kept.keep(key, v)
-        value = v
+        // On the main thread, as [produceIo] sets its value and for the same reason.
+        withContext(Dispatchers.Main.immediate) {
+            kept.keep(key, v)
+            value = v
+        }
     }
 
 /** The copies from Get plugins, as the Plugins tab last read them. */
@@ -404,6 +409,10 @@ fun ScriptsScreen(vm: TerminalViewModel) {
     GuiTheme {
         val snackbar = rememberNoticeSnackbar(vm)
         val reveal = rememberReveal(loaded)
+        val list = rememberLazyListState()
+        val chips = chosen.isNotEmpty() || (scripts.isNotEmpty() && sort != ScriptSort.NAME)
+        // The chips and the banner come in over the cards: in view, when the list is at its top.
+        StayAtTop(list, chips to showBanner)
 
         GuiListPage(
             title = { TabTitle("Plugins") },
@@ -438,13 +447,14 @@ fun ScriptsScreen(vm: TerminalViewModel) {
             tabs = { FeatureTabs(vm, Screen.SCRIPTS) },
             onTabSwipe = { next -> vm.swipeTab(Screen.SCRIPTS, next) },
             top = 0.dp,
+            state = list,
             verticalArrangement = Arrangement.spacedBy(8.dp),
             // The cards fade in once read, the first time the page opens.
             listModifier = Modifier.graphicsLayer { alpha = reveal.value },
         ) {
             if (!loaded) return@GuiListPage
             // The chips that are on, and the sort when it isn't Name: a list in another order says so, and × puts it back.
-            if (chosen.isNotEmpty() || (scripts.isNotEmpty() && sort != ScriptSort.NAME)) {
+            if (chips) {
                 animatedItem(key = "chosen") {
                     ChosenFilters(
                         chosen,

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:43]
+// LAST_UPDATED: [2026-12-23 Wed 23:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -34,6 +34,7 @@ import com.mtwabpin.kolahal.keyboardDown
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.script.ScriptScheduler
+import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.openSearch
 import com.mtwabpin.kolahal.waitFor
 import com.mtwabpin.kolahal.waitForNode
@@ -41,6 +42,7 @@ import com.mtwabpin.kolahal.waitForText
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
@@ -70,6 +72,9 @@ class ScriptsTopTest {
     /** The test's own scripts; the search "sft-" finds only them. */
     private val names = listOf("sft-a", "sft-b", "sft-c")
 
+    /** Enough plugins of the test's own to fill the screen. */
+    private val many = (10..29).map { "sft-many-$it" }
+
     /** Shared plugins the tests add. A phone that has them already skips the tests. */
     private val sharedNames = listOf("countdown", "charge-reminder")
 
@@ -81,7 +86,7 @@ class ScriptsTopTest {
     fun setUp() {
         assumeTrue(
             "a script by a test's name exists already",
-            (names + sharedNames).none { scripts.byName(it) != null })
+            (names + many + sharedNames).none { scripts.byName(it) != null })
         pagePrefs.edit().remove("banner_hidden").commit()
         started = true
     }
@@ -89,7 +94,7 @@ class ScriptsTopTest {
     @After
     fun tearDown() {
         if (!started) return
-        (names + sharedNames).forEach { n ->
+        (names + many + sharedNames).forEach { n ->
             scripts.byName(n)?.let { ScriptScheduler.cancel(app, it.id); scripts.delete(it.id) }
         }
         pagePrefs.edit().apply {
@@ -117,7 +122,7 @@ class ScriptsTopTest {
             }
 
     /** The Scripts tab, its search set to [query] when given. With [restoration], it can be torn down and restored as after a rotation. */
-    private fun show(query: String? = null, restoration: StateRestorationTester? = null) {
+    private fun show(query: String? = null, restoration: StateRestorationTester? = null): TerminalViewModel {
         val vm = vms.terminal(app)
         val page: @androidx.compose.runtime.Composable () -> Unit = {
             view = androidx.compose.ui.platform.LocalView.current
@@ -131,6 +136,7 @@ class ScriptsTopTest {
             // for two cards, and the list draws no more: [cards] would miss the third.
             compose.keyboardDown(view)
         }
+        return vm
     }
 
     /** The page's view, to put the keyboard away ([keyboardDown]). */
@@ -285,6 +291,38 @@ class ScriptsTopTest {
         compose.onNodeWithText("Sorted by name").assertExists()
     }
 
+    /** The part of the page [matcher] finds is under the top bar's lower edge, not behind the bar. */
+    private fun assertInView(matcher: SemanticsMatcher) {
+        val bar = compose.onNodeWithContentDescription("Back").fetchSemanticsNode().boundsInRoot
+        val part = compose.onNode(matcher).fetchSemanticsNode()
+        assertTrue("it starts at ${part.positionInRoot.y}, the top bar's Back ends at ${bar.bottom}", part.positionInRoot.y >= bar.bottom)
+    }
+
+    /**
+     * The banner and the chips that come in over a list longer than the screen, at its top, are in view, not behind
+     * the top bar: the list keeps its first row in place otherwise.
+     */
+    @Test
+    fun whatComesInOverALongListIsInView() {
+        library.listed("countdown")
+        val copy = library.install(library.named("countdown"))
+        many.forEach { scripts.create(it, ScriptLang.LUA, "return 1") }
+        val vm = show()
+        compose.waitForNode(hasText("Sorted by name"))
+        val banner = hasTestTag("copies-banner")
+        // No banner yet, unless the phone has other copies that differ.
+        assumeTrue("a copy on this phone differs already", !shown(banner))
+        scripts.saveCode(copy.id, copy.code + "\n-- mine", byUser = true)
+        vm.scriptActions.refreshScripts()
+        compose.waitForNode(banner)
+        assertInView(banner)
+
+        compose.onNodeWithContentDescription("Sort").performClick()
+        compose.onNodeWithText("Last run").performClick()
+        compose.waitForNode(hasTestTag("chosen-filters"))
+        assertInView(hasTestTag("chosen-filters"))
+    }
+
     /**
      * When copies differ from their source, a banner says so. Review turns on New version and Edited.
      * Update all ticks the new versions, not an edited copy with nothing newer; Update N updates the
@@ -309,9 +347,10 @@ class ScriptsTopTest {
             )
         )
 
+        // A tap on a banner behind the top bar would be the bar's, and no chip would ever come.
+        assertInView(banner)
         compose.onNode(hasText("Review") and hasAnyAncestor(banner)).performClick()
-        // The copies are compared on another thread, which takes longer than 5 s on a busy emulator.
-        compose.waitForNode(hasText("New version") and chosen, ms = 15_000)
+        compose.waitForNode(hasText("New version") and chosen)
         compose.onNode(hasText("Edited") and chosen).assertExists()
         compose.onNode(hasScrollToNodeAction()).performScrollToNode(card("countdown.lua"))
         compose.onNode(hasScrollToNodeAction()).performScrollToNode(card("charge-reminder.lua"))

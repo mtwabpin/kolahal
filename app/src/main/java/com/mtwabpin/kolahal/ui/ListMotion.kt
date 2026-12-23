@@ -1,11 +1,14 @@
-// LAST_UPDATED: [2026-12-11 Fri 16:49]
+// LAST_UPDATED: [2026-12-23 Wed 23:19]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 
 /*
@@ -43,4 +46,18 @@ internal inline fun <T> LazyListScope.animatedItemsIndexed(
 ) = items(items.size, key = { key(it, items[it]) }) {
     val scope = this
     Column(Modifier.animateItem()) { scope.content(it, items[it]) }
+}
+
+/**
+ * A list at its top stays there when the rows over its others change ([rows]: which there are, compared by value).
+ * A lazy list keeps its first row in place, so one that comes above it would be out of view, behind the top bar.
+ * A list scrolled down stays where it is.
+ */
+@Composable
+internal fun StayAtTop(list: LazyListState, rows: Any) {
+    val before = remember(list) { arrayOf(rows) }
+    SideEffect {
+        if (before[0] != rows && !list.canScrollBackward) list.requestScrollToItem(0)
+        before[0] = rows
+    }
 }
