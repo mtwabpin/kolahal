@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:41]
+// LAST_UPDATED: [2026-12-23 Wed 21:17]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -18,6 +18,9 @@ object PluginPages {
 
     /** The extra of [ended]'s message from a run that showed no page: what it wrote to the log ([said]). */
     const val EXTRA_SAID = "said"
+
+    /** The extra of [ended]'s message: what the page that started the run knows it by ([ScriptWorker.KEY_PAGE_RUN]). None for a run started elsewhere. */
+    const val EXTRA_RUN = "run"
 
     /** How many of a run's lines a page that it left without one shows ([said]). */
     const val SAID_LINES = 5
@@ -52,16 +55,25 @@ object PluginPages {
     /**
      * Tells the main process that [script]'s run with [args] ended, with the page it showed ([json])
      * or none, and then with what it wrote to the log ([said]). [widget] is the id of the widget the
-     * run was for: its page's taps are for that widget too. Sent within the app only. It never
+     * run was for: its page's taps are for that widget too. [run]: what its page knows it by. Sent within the app only. It never
      * throws: the run's own end is on its way out.
      */
-    fun ended(context: Context, script: String, args: List<String>, json: String?, widget: String = "", said: List<String> = emptyList()) {
+    fun ended(
+        context: Context,
+        script: String,
+        args: List<String>,
+        json: String?,
+        widget: String = "",
+        said: List<String> = emptyList(),
+        run: String? = null,
+    ) {
         runCatching {
             context.sendBroadcast(
                 Intent(HostApi.ACTION_PAGE).setPackage(context.packageName)
                     .putExtra(HostApi.EXTRA_SCRIPT, script)
                     .putExtra(HostApi.EXTRA_ARGS, args.joinToString(" "))
                     .putExtra(EXTRA_INSTANCE, widget)
+                    .putExtra(EXTRA_RUN, run)
                     .apply { if (json != null) putExtra(HostApi.EXTRA_PAGE, json) }
                     .apply { if (json == null && said.isNotEmpty()) putStringArrayListExtra(EXTRA_SAID, ArrayList(said)) }
             )

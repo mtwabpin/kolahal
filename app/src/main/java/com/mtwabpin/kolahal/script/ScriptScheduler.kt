@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:32]
+// LAST_UPDATED: [2026-12-23 Wed 21:17]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -227,8 +227,8 @@ object ScriptScheduler {
      * Runs [script] now, as a run you started. With [page], it may open the plugin's page
      * ([HostApi.pageShow]): the caller says where the run comes from
      * (a widget's tap or menu, the page itself, or `gui <plugin>`). A typed command and a line's
-     * button in the log run without it, so the plugin writes to the log. Returns the work's id
-     * ([waitForEnd]).
+     * button in the log run without it, so the plugin writes to the log. [pageRun]: what the page that
+     * starts it knows the run by ([PluginPages.EXTRA_RUN]). Returns the work's id ([waitForEnd]).
      */
     fun runNow(
         context: Context,
@@ -236,8 +236,9 @@ object ScriptScheduler {
         args: List<String> = emptyList(),
         event: Map<String, Any?>? = null,
         page: Boolean = false,
+        pageRun: String? = null,
     ): UUID {
-        val request = nowRequest(context, script, args, event, page = page)
+        val request = nowRequest(context, script, args, event, page = page, pageRun = pageRun)
         enqueueWatched(context, request)
         return request.id
     }
@@ -288,6 +289,7 @@ object ScriptScheduler {
         page: Boolean = false,
         ifOn: Boolean = false,
         share: String? = null,
+        pageRun: String? = null,
     ): OneTimeWorkRequest =
         OneTimeWorkRequestBuilder<ScriptWorker>()
             .setInputData(remoteData(context) {
@@ -301,6 +303,7 @@ object ScriptScheduler {
                 if (event != null) putString(ScriptWorker.KEY_EVENT, Json.stringify(event))
                 if (form) putBoolean(ScriptWorker.KEY_FORM, true)
                 if (page) putBoolean(ScriptWorker.KEY_PAGE, true)
+                pageRun?.let { putString(ScriptWorker.KEY_PAGE_RUN, it) }
                 if (ifOn) putBoolean(ScriptWorker.KEY_IF_ON, true)
                 share?.let { putString(ScriptWorker.KEY_SHARE, it) }
                 fromCommand(context)

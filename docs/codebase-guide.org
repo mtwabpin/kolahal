@@ -986,7 +986,9 @@ in the pages' window. The plugin runs in =:script= and never draws; its page tra
    A later call takes an earlier one's place.
 3. *The run ends.* However it ends, =ScriptWorker= sends what it kept, a page or none, to the main
    process ([[src:script/PluginPages.kt::fun ended][PluginPages.ended]], a broadcast within the app), with the first lines the run
-   wrote when it kept none (=PluginPages.said=).
+   wrote when it kept none (=PluginPages.said=). A run that the page itself started carries an id
+   (=ScriptWorker.KEY_PAGE_RUN=) and its end brings it back, so each end settles its own run in
+   =PageWaits=, in whatever order the ends come.
 4. *Main process.* The view model's receiver hands it to [[src:terminal/PluginPageRuns.kt::fun ended(][PluginPageRuns.ended]], and
    [[src:terminal/PluginPageRuns.kt::internal object PageEnds][PageEnds]] decides: the plugin's page that shows changes in place, a new one opens over home, or a
    line in the log says the page is ready and opens it with a tap (=gui <plugin>=, which shows the

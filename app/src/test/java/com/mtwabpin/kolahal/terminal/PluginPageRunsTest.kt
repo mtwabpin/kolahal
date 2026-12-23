@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 16:37]
+// LAST_UPDATED: [2026-12-23 Wed 21:17]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -381,6 +381,77 @@ class PluginPageRunsTest {
         assertFalse("a run nobody counted", waits.ended("days").gone(1))
         assertEquals(PageEnds.Action.NOTHING, decide(own = true, pagesInFront = true, gone = true))
         assertEquals(PageEnds.Action.SAY, decide(page = false, own = true, pagesInFront = true, said = true, gone = true))
+    }
+
+    /**
+     * + and then next, with the ends in either order: each end is its own run's. The counter's may change the page it
+     * started on while that one shows, and the page still waits for next, which turns it.
+     */
+    @Test
+    fun theEndOfACountersRunNeverStandsForTheNextPages() {
+        for (counterFirst in listOf(true, false)) {
+            waits.started("days", turn = 0, to = "2", id = "next")
+            waits.started("days", turn = 0, id = "plus")
+            if (counterFirst) {
+                val plus = waits.ended("days", "plus")
+                assertFalse(plus.turns)
+                assertFalse("its page still shows", plus.gone(0))
+                assertEquals("next is still waited for", 1, waits.count("days"))
+                assertTrue(waits.turning("days", "2"))
+                assertTrue(waits.ended("days", "next").turns)
+            } else {
+                assertTrue(waits.ended("days", "next").turns)
+                assertTrue("its page was turned", waits.ended("days", "plus").gone(1))
+            }
+            assertEquals(0, waits.count("days"))
+        }
+    }
+
+    /** A run that never answers keeps its own place until its time is over, and no other run's end stands for it. */
+    @Test
+    fun aRunThatNeverAnswersTakesNoOthersPlace() {
+        waits.started("days", id = "dead")
+        now = 500
+        waits.started("days", turn = 0, to = "2", id = "next")
+        assertTrue(waits.ended("days", "next").turns)
+        assertEquals(1, waits.count("days"))
+        now = 1_000
+        assertEquals(0, waits.count("days"))
+        // Next itself never answers: the counter's end doesn't turn the page.
+        waits.started("days", turn = 1, to = "3", id = "dead next")
+        waits.started("days", turn = 1, id = "plus")
+        assertFalse(waits.ended("days", "plus").turns)
+        assertEquals(1, waits.count("days"))
+    }
+
+    /** Runs started elsewhere (a card's tap, a form) have no id: they end among themselves, and never for one that has. */
+    @Test
+    fun aRunWithoutAnIdEndsAmongThose() {
+        waits.started("days", turn = 0, to = "2", id = "next")
+        assertFalse("a widget's tap nobody counted", waits.ended("days").turns)
+        waits.started("days", left = true)
+        waits.started("days")
+        assertTrue(waits.ended("days").left)
+        assertFalse(waits.ended("days").left)
+        assertEquals(1, waits.count("days"))
+        assertFalse("an end from before a restart", waits.ended("days", "old").turns)
+        assertTrue(waits.ended("days", "next").turns)
+    }
+
+    /** Next tapped again after ten seconds without an answer: whichever of the two runs ends first turns the page, once. */
+    @Test
+    fun theFirstOfTwoRunsToAPageTurnsIt() {
+        for ((first, second) in listOf("a" to "b", "b" to "a")) {
+            waits.started("days", turn = 0, to = "2", id = "a")
+            waits.started("days", turn = 0, to = "2", id = "b")
+            assertTrue(waits.ended("days", first).turns)
+            val other = waits.ended("days", second)
+            assertFalse(other.turns)
+            assertTrue(other.gone(1))
+        }
+        // On to 3 in between: back to 2 is a way of its own.
+        for ((id, to) in listOf("a" to "2", "b" to "3", "c" to "2")) waits.started("days", turn = 0, to = to, id = id)
+        for (id in listOf("a", "b", "c")) assertTrue(id, waits.ended("days", id).turns)
     }
 
     /** A second tap on next does nothing while the first one's run is on; another way, the page shown and ten seconds without an answer end that. */

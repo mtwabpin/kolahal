@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:35]
+// LAST_UPDATED: [2026-12-23 Wed 21:17]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -96,6 +96,9 @@ class ScriptWorker(context: Context, params: WorkerParameters) :
 
         /** Set for a run that may open the plugin's page ([HostApi.pageShow]): the main process decides it ([ScriptScheduler.runNow]). */
         const val KEY_PAGE = "page"
+
+        /** What the plugin's page that started this run knows it by: the run's end says it ([PluginPages.ended]). */
+        const val KEY_PAGE_RUN = "page_run"
 
         /** Set for a run you started that needs the plugin to be on ([ScriptScheduler.runIfOn]). */
         const val KEY_IF_ON = "if_on"
@@ -385,7 +388,7 @@ internal object ScriptRun {
             if (pageRun) {
                 val json = host.pageJson
                 val said = if (json == null) PluginPages.said(host.said(), failed) else emptyList()
-                PluginPages.ended(ctx, name, args, json, widgetId, said)
+                PluginPages.ended(ctx, name, args, json, widgetId, said, inputData.getString(ScriptWorker.KEY_PAGE_RUN))
             }
         }
         // The sheet's answer: an error that ended the run, else what form.error said last.

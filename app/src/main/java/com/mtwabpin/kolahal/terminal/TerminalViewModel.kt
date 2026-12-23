@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 20:02]
+// LAST_UPDATED: [2026-12-23 Wed 21:17]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -604,6 +604,7 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
                     intent.getStringExtra(HostApi.EXTRA_PAGE),
                     intent.getStringExtra(PluginPages.EXTRA_INSTANCE).orEmpty(),
                     intent.getStringArrayListExtra(PluginPages.EXTRA_SAID).orEmpty(),
+                    intent.getStringExtra(PluginPages.EXTRA_RUN),
                 )
                 return
             }
