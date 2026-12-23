@@ -373,25 +373,25 @@ An installed shader that you changed says **Edited**. It no longer updates by it
 
 ## Getting shaders
 
-**Shaders → Add shader → Get shaders** lists the shaders in
-[kolahal-scripts](https://github.com/mtwabpin/kolahal-scripts) on GitHub, beside its plugins. Each is
-reviewed before it is added.
+**Shaders → Add shader → Get shaders** opens **Get more**, the list of what people share in
+[kolahal-scripts](https://github.com/mtwabpin/kolahal-scripts) on GitHub, with its **Shaders** filter on. Its
+[plugins](/scripting/overview/#getting-plugins-from-others) are in the same list. Each shader is reviewed before it is added.
 
-Each row has one button, which acts at once: **Install**, **Update**, or **Uninstall** for one that is installed and up to date.
+Each shader's row has one button, which acts at once: **Install**, **Update**, or **Uninstall** for one that is installed and up to date.
 **Undo** in the message puts an uninstalled one back. A row without a button says why: **Edited** for a copy you changed,
 **Name taken**, or **Needs** and the Kolahal version it needs. The chips under the search field narrow the list, each with
 how many shaders it leaves:
 
-- **All** shows every shader and turns the other chips off. **Installed**, **Updates** and **Not installed** go by where
-  each stands.
+- **Plugins** or **Shaders** shows only that kind. Tap the one that is on to turn it off, and both show.
+- **Installed**, **Updates** and **Not installed** go by where each stands.
 - **Light theme**, **Still**, **Tilt**, **One-off** and the like go by what a shader is, and the rest are the tags that
-  several shaders share. Choose more than one to see the shaders that match them all.
-- A chip that would make no difference isn't there.
+  several shaders share. Turn on more than one to see the shaders that match them all.
+- A chip that would leave nothing isn't there.
 
 A sideways swipe on a shader's sheet goes through the list the chips and the search show.
 
 Tap a row for the shader's details: what it is, what you can change in it, its license and its code. They have **Install** too,
-and then **Use**: installing doesn't turn it on. The file must match the checksum in its list.
+and then **Use** and **Uninstall**: installing doesn't turn it on. The file must match the checksum in its list.
 
 Shaders from kolahal-scripts that you never edited update by themselves, in the
 [same daily check as plugins](/scripting/overview/#automatic-updates). One line in the log names them. A version that needs a

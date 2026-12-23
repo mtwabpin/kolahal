@@ -696,7 +696,7 @@ class ScriptActions(
     }
 
     /**
-     * Adds [source] to Get plugins and reads its list. Says how many scripts it has, or why
+     * Adds [source] and reads its list. Says how many plugins and shaders it has, or why
      * it can't be read (it stays added). One that is a source already is only said.
      */
     fun addSource(source: ScriptSources.Source) {
@@ -707,9 +707,11 @@ class ScriptActions(
             fileOp("add source") {
                 val read = scriptCatalog.listing(source)
                 showShared(listOf(read), loading = false)
+                val has = listOf(ScriptSources.scriptCount(read.offered.size)) +
+                        listOfNotNull(read.shaders.size.takeIf { it > 0 }?.let(ScriptSources::shaderCount))
                 notice(
                     if (read.error != null) "Added ${source.name}\nCan't read it: ${read.error}"
-                    else "Added ${source.name}\n${ScriptSources.scriptCount(read.offered.size).replaceFirstChar { it.uppercase() }}",
+                    else "Added ${source.name}\n${has.joinToString(" and ")}",
                     error = read.error != null,
                 )
             }
@@ -742,14 +744,13 @@ class ScriptActions(
         e.files.associate { f -> f.name to sharedCode.getOrPut(f.sha256) { scriptCatalog.download(e, f) } }
     }
 
-    /** The shared plugins being downloaded and installed or updated, as `source/name`: their rows in Get plugins say so. */
+    /** What is being downloaded and installed or updated, by [ScriptSources.Listed.key]: its row in Get more says so. */
     private val _getting = MutableStateFlow(emptySet<String>())
     val getting: StateFlow<Set<String>> = _getting.asStateFlow()
 
     /** Runs [block] as an install of [e] that its row shows ([getting]). Offline, one message says so. */
-    private fun installing(e: ScriptCatalog.Entry, block: suspend () -> Unit) {
-        val key = "${e.source}/${e.name}"
-        _getting.update { it + key }
+    internal fun installing(e: ScriptSources.Listed, block: suspend () -> Unit) {
+        _getting.update { it + e.key }
         fileOp("install") {
             try {
                 block()
@@ -757,20 +758,20 @@ class ScriptActions(
                 if (!ScriptCatalog.unreachable(x)) throw x
                 notice(ScriptCatalog.OFFLINE, error = true)
             } finally {
-                _getting.update { it - key }
+                _getting.update { it - e.key }
             }
         }
     }
 
     /**
-     * Install or Update on the row of [e] in Get plugins.
+     * Install or Update on the row of [e] in Get more.
      * - One that needs nobody's word is installed at once, on, with the timers it suggests. Otherwise one sheet asks first
      *   ([InstallConsent]), and agreeing installs it, on and allowed.
      * - An update shows About this service first when that changed, as on the plugin's page ([ServiceAsks.before]).
      * - Another tap while it is being installed does nothing.
      */
     fun getShared(e: ScriptCatalog.Entry) {
-        if ("${e.source}/${e.name}" in _getting.value) return
+        if (e.key in _getting.value) return
         installing(e) {
             val code = sharedScriptCode(e)
             // Downloaded before the question, so that agreeing to it installs.

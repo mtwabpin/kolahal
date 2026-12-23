@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:43]
+// LAST_UPDATED: [2026-12-23 Wed 22:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -295,7 +295,7 @@ class SharedShadersTest {
             tags = listOf("weather"),
         )
         val all = listOf(glow, rain)
-        fun found(q: String) = SharedShaders.found(all, q).map { it.name }
+        fun found(q: String) = ScriptSources.found(all, q).map { it.name }
         assertEquals(listOf("glow", "storm"), found("  "))
         assertEquals(listOf("storm"), found("weather NIGHT"))
         assertEquals(listOf("storm"), found("drops bo"))

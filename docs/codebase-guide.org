@@ -509,7 +509,7 @@ which the ViewModel fills with an =object= when it builds the helper:
 | [[src:terminal/Navigation.kt::class Navigation][Navigation]]           | which page is open, and the way back                                             | =Navigation.Host=: clear the notice and the peek, check the setup, read the scripts |
 | [[src:terminal/RequestActions.kt::class RequestActions][RequestActions]]       | permissions, pickers, notification access, the text editor's files               | =RequestActions.Host=: the queue, file operations, notices, events                  |
 | [[src:terminal/ScriptActions.kt::class ScriptActions][ScriptActions]]        | what the script screens do to scripts                                            | =ScriptActions.Host=: the queue, notices, opening the editor                        |
-| [[src:terminal/ShaderActions.kt::class ShaderActions][ShaderActions]]        | the Shaders screen and Get shaders                                               | the same =Host=, and =ScriptActions= for the shared lists                           |
+| [[src:terminal/ShaderActions.kt::class ShaderActions][ShaderActions]]        | the Shaders screen and Get more's shaders                                        | the same =Host=, and =ScriptActions= for the shared lists                           |
 | [[src:terminal/BackupActions.kt::class BackupActions][BackupActions]]        | backup files (zips) and the folder automatic ones go to                          | the same =Host=, and =ScriptActions= for after an import                            |
 | [[src:terminal/ScriptScreenRequests.kt::internal class ScriptScreenRequests][ScriptScreenRequests]] | hears a script that opens a screen of its own                                    | one function: show a screen by name                                                 |
 | [[src:terminal/Completer.kt::class Completer][Completer]]            | suggestions for what's typed                                                     | =Completer.Data=: history, scripts, command names, todos, feeds, ...                |
@@ -583,7 +583,7 @@ adding one back), the pages' window's for the widget picker.
 | widgets page              | [[src:ui/widgets/HostedWidgets.kt::fun WidgetPanel][ui/widgets/HostedWidgets.kt]]                                                                                    | beside the log (=HomePager=); see [[*Widgets][Widgets]]                                |
 | Settings                  | [[src:ui/settings/SettingsScreen.kt::fun SettingsScreen][ui/settings/SettingsScreen.kt]]                                                                                   | pages come from [[src:ui/settings/SettingsCatalog.kt::private val CATEGORIES][ui/settings/SettingsCatalog.kt]]                                    |
 | Script manager and editor | [[src:ui/scripts/ScriptsScreen.kt::fun ScriptsScreen][ui/scripts/ScriptsScreen.kt]], [[src:ui/editor/ScriptEditor.kt::fun ScriptEditor][ui/editor/ScriptEditor.kt]]                                                                | editor logic in =EditorLogic.kt= (unit-tested)                           |
-| Shaders                   | [[src:ui/shaders/ShadersScreen.kt::fun ShadersScreen(][ui/shaders/ShadersScreen.kt]], =GetShadersScreen.kt=                                                             | home drawn under it while its eye is held, so a shader can be seen on it |
+| Shaders                   | [[src:ui/shaders/ShadersScreen.kt::fun ShadersScreen(][ui/shaders/ShadersScreen.kt]], =ui/scripts/GetMoreScreen.kt=                                                       | home drawn under it while its eye is held, so a shader can be seen on it |
 | Text editor               | [[src:ui/TextEditorActivity.kt::class TextEditorActivity][ui/TextEditorActivity.kt]], [[src:ui/editor/TextEditorScreen.kt::fun TextEditorScreen][ui/editor/TextEditorScreen.kt]]                                                       | a window of its own; shares =CodeEditor= with the script editor          |
 | Notes, Todo, Reminders, Usage, Feeds, Agenda | [[src:ui/notes/NotesScreen.kt::internal fun NotesScreen][ui/notes/NotesScreen.kt]], =ui/todo/TodoScreen.kt=, =ui/reminders/RemindersScreen.kt=, =ui/usage/UsageScreen.kt=, =ui/feeds/FeedReaderScreen.kt=, =ui/agenda/AgendaScreen.kt= | a window of its own each (=gui notes=, =gui todo=, =gui reminders=, =gui usage=, =gui feeds=, =gui agenda=); see below |
 | 2FA codes                 | =ui/totp/TotpActivity.kt=, =ui/totp/TotpScreen.kt= | a secure window of its own (=gui totp=, =gui 2fa=); the accounts come from =totp/TotpStore= after the unlock; see below |
@@ -929,7 +929,7 @@ The facts are in =shader/=, part of the Model and plain Kotlin where it can be:
   screen, it is off at the next start. Its mark is a hash of what is drawn (=ShaderMeta.drawing=), so an update that only says
   something else in the header leaves it off. The marks of 1.15 are renamed once (=renew=). =ShaderClock= says when an animated shader's time may move
   (not in battery saver, when hot, or long untouched).
-- =ShaderStore= and =SharedShaders= install shaders from the sources of Get plugins, and record which file came from where.
+- =ShaderStore= and =SharedShaders= install shaders from the sources of Get more, and record which file came from where.
   The record is on the storage before the file, and has the version before too until the file is written, so it fits either.
   =ShaderUpdates= is the part for shaders of the daily check of =PluginUpdates=. A new version of a shader whose picture is kept
   still waits in a file beside it until that picture is drawn again. It also installs what a restored backup named without its
@@ -945,7 +945,7 @@ top when the surface fills the window. Two fingers held still for a second turn 
 
 The screens: the Shaders tab (=ShadersScreen=, =ShaderPage=, =ShaderSheet=, whose Use and Edit
 are pinned at its foot with =GuiSheet='s =foot=, as Run, Edit and Export are on a script's
-=ScriptSheet=), which draws home under itself while its eye is held, so the shader is seen as you change it, and Get shaders; =ShaderActions= is their helper and
+=ScriptSheet=), which draws home under itself while its eye is held, so the shader is seen as you change it, and Get more, which it shares with the plugins; =ShaderActions= is their helper and
 =ShaderCommands= the =shader= command. The live wallpaper is [[src:ui/wallpaper/ShaderWallpaper.kt::class ShaderWallpaper][ShaderWallpaper]], in a process of its
 own (see [[*Four processes][Four processes]]); =WallpaperChoice= is the shader it draws.
 

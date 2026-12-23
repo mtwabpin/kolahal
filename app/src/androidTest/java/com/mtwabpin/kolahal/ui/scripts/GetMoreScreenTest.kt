@@ -1,10 +1,10 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:31]
+// LAST_UPDATED: [2026-12-23 Wed 22:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
 import android.app.Application
-import android.content.Context
 import android.graphics.Bitmap
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
@@ -30,6 +30,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.isSelected
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -45,60 +46,83 @@ import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.core.content.edit
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.BuildConfig
+import com.mtwabpin.kolahal.ConfigReset
+import com.mtwabpin.kolahal.InstalledShaders
+import com.mtwabpin.kolahal.ListedShader
+import com.mtwabpin.kolahal.LogLinesSince
+import com.mtwabpin.kolahal.SharedShaderLists
+import com.mtwabpin.kolahal.TestViewModels
+import com.mtwabpin.kolahal.data.Config
+import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptCatalog
 import com.mtwabpin.kolahal.script.ScriptSources
 import com.mtwabpin.kolahal.script.ServiceNotice
+import com.mtwabpin.kolahal.searchList
+import com.mtwabpin.kolahal.shader.ShaderCatalog
+import com.mtwabpin.kolahal.shader.Shaders
 import com.mtwabpin.kolahal.terminal.InstallAsks
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.ScriptActions
 import com.mtwabpin.kolahal.terminal.ServiceAsks
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
-import com.mtwabpin.kolahal.searchList
 import com.mtwabpin.kolahal.ui.home.WindowQuestions
 import com.mtwabpin.kolahal.waitFor
 import com.mtwabpin.kolahal.waitForNode
 import com.mtwabpin.kolahal.waitForText
+import java.io.File
+import java.security.MessageDigest
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
-import java.security.MessageDigest
 
 /**
- * Plugins → Get plugins, from the list kept from the last download and code handed to the
- * screen as if downloaded: the list, its search, a script's sheet, and installing, updating and
- * replacing one. Nothing goes online.
+ * Get more, from the list kept from the last download and code handed to the screen as if downloaded: plugins and shaders
+ * in one list, its filters and its search, their sheets, and installing, updating, replacing and uninstalling one.
+ * Nothing goes online.
  */
 @RunWith(AndroidJUnit4::class)
-class GetScriptsScreenTest {
+class GetMoreScreenTest {
+    @get:Rule(order = -2)
+    val installedShaders = InstalledShaders(emptyList())
+
     @get:Rule
-    val vms = com.mtwabpin.kolahal.TestViewModels()
+    val vms = TestViewModels()
+
     @get:Rule
     val compose = createComposeRule()
+
+    @get:Rule
+    val configReset = ConfigReset()
+
+    @get:Rule
+    val lines = LogLinesSince()
+
+    /** Keeps the list that was there, and answers for the network. */
+    @get:Rule
+    val lists = SharedShaderLists()
 
     private val app =
         InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as Application
     private val scripts = ScriptRepository.get(app)
     private val catalog = ScriptCatalog(app)
 
-    // Where ScriptCatalog keeps the list it downloaded, and when it did.
+    private val config = Config.get(app)
+
+    /** Where ScriptCatalog keeps the list it downloaded. */
     private val cacheFile = File(app.filesDir, "script-catalog.json")
-    private val prefs = app.getSharedPreferences("script_catalog", Context.MODE_PRIVATE)
-    private val hadCache = cacheFile.takeIf { it.exists() }?.readBytes()
-    private val hadFetched = prefs.getLong("fetched", -1).takeIf { it >= 0 }
 
     private val tide = Shared(
         "gstide",
@@ -201,9 +225,19 @@ class GetScriptsScreenTest {
             scripts.byName(s.name)?.let { scripts.delete(it.id) }
             catalog.forget(s.name)
         }
-        if (hadCache != null) cacheFile.writeBytes(hadCache) else cacheFile.delete()
-        prefs.edit { if (hadFetched != null) putLong("fetched", hadFetched) else remove("fetched") }
+        Shaders.remove(app, ownShader.name)
     }
+
+    private val shaderCode = "uniform shader content;\nhalf4 main(float2 p) { return content.eval(p); }"
+    private val glow = ListedShader(
+        "gz-glow", "Soft glow", "A glow around text", "ann", "1.0", shaderCode, listOf("soft", "light")
+    )
+    private val glowNext = glow.copy(version = "1.1", code = "$shaderCode\n// brighter")
+    private val storm = ListedShader(
+        "gz-storm", "Night storm", "Drops and thunder", "bo", "2.0", "$shaderCode\n// storm",
+        listOf("weather"), animated = true
+    )
+    private val ownShader = ListedShader("gz-own", "Own", "A name of yours", "ed", "1.0", "$shaderCode\n// theirs")
 
     /** A script in the shared list, with the code the list's checksum is for. */
     private data class Shared(
@@ -267,8 +301,17 @@ class GetScriptsScreenTest {
         assertEquals(shared.map { it.name }, catalog.cached()?.map { it.name })
     }
 
-    private fun json(vararg shared: Shared) =
-        JSONObject().put("format", 1).put("scripts", JSONArray(shared.map { it.json() })).toString()
+    private fun json(vararg shared: Shared, shaders: List<ListedShader> = emptyList()) =
+        JSONObject().put("format", 1).put("scripts", JSONArray(shared.map { it.json() }))
+            .put("shaders", JSONArray(shaders.map { it.json() })).toString()
+
+    /** [plugins] and [shaders] in one list, as [listed]. */
+    private fun listedBoth(plugins: List<Shared>, shaders: List<ListedShader>) {
+        // The shaders' files, and their names to clean up after.
+        lists.serve(*shaders.toTypedArray())
+        catalog.keep(ScriptSources.DEFAULT, json(*plugins.toTypedArray(), shaders = shaders))
+        assertEquals(shaders.map { it.name }, catalog.cachedShaders().map { it.name })
+    }
 
     /** [source]'s list as read a moment ago, and [source] added. */
     private fun listedIn(source: ScriptSources.Source, vararg shared: Shared) {
@@ -285,22 +328,29 @@ class GetScriptsScreenTest {
         }
     }
 
-    /** The screen, opened as Scripts opens it; [downloaded] code is there as if fetched for the sheet. */
-    private fun show(vararg downloaded: Shared, direction: LayoutDirection? = null): TerminalViewModel {
+    /** The page as Get plugins opens it, or as Get shaders does ([kind]); [downloaded] code is there as if fetched for the sheet. */
+    private fun show(
+        vararg downloaded: Shared,
+        kind: SharedKind = SharedKind.PLUGIN,
+        shaders: List<ListedShader> = emptyList(),
+        direction: LayoutDirection = LayoutDirection.Ltr,
+        restoring: StateRestorationTester? = null,
+    ): TerminalViewModel {
         lateinit var vm: TerminalViewModel
         compose.runOnUiThread {
             vm = vms.terminal(app)
             val code = vm.scriptActions.sharedCode
             downloaded.forEach { code[it.sha] = it.code }
-            vm.openScreen(Screen.GET_SCRIPTS)
+            shaders.forEach { code[it.sha] = it.code }
+            vm.openScreen(if (kind == SharedKind.PLUGIN) Screen.GET_SCRIPTS else Screen.GET_SHADERS)
         }
-        compose.setContent {
-            if (direction == null) GetScriptsScreen(vm)
-            else CompositionLocalProvider(LocalLayoutDirection provides direction) { GetScriptsScreen(vm) }
+        val page: @Composable () -> Unit = {
+            CompositionLocalProvider(LocalLayoutDirection provides direction) { GetMoreScreen(vm, kind) }
             // The questions before an install, as the window in front has them.
             WindowQuestions(vm, overHome = false)
         }
-        compose.waitUntil(5_000) { vm.scriptActions.sharedScripts.value.let { !it.loading && it.entries.isNotEmpty() } }
+        if (restoring == null) compose.setContent(page) else restoring.setContent(page)
+        compose.waitUntil(5_000) { vm.scriptActions.sharedScripts.value.let { !it.loading && it.sources.isNotEmpty() } }
         return vm
     }
 
@@ -353,7 +403,7 @@ class GetScriptsScreenTest {
                 "Needs 99.0"
             )
         )
-        compose.onNodeWithText("Shared in ${ScriptCatalog.SOURCE} on GitHub").assertExists()
+        compose.onNodeWithText("Plugins and shaders, shared in ${ScriptCatalog.SOURCE} on GitHub").assertExists()
     }
 
     /** Kolahal's own plugins are shared as any other. Its templates are left out, as New plugin has them. */
@@ -401,7 +451,7 @@ class GetScriptsScreenTest {
         assertEquals(emptyList<ScriptCatalog.Entry>(), catalog.cached())
         lateinit var vm: TerminalViewModel
         compose.runOnUiThread { vm = vms.terminal(app); vm.openScreen(Screen.GET_SCRIPTS) }
-        compose.setContent { GetScriptsScreen(vm) }
+        compose.setContent { GetMoreScreen(vm, SharedKind.PLUGIN) }
         compose.waitForText("No plugins shared yet")
     }
 
@@ -432,18 +482,19 @@ class GetScriptsScreenTest {
     fun offlineWithNoListSaysSoAndTriesAgain() {
         cacheFile.delete()
         var offline = true
+        val before = ScriptCatalog.reader
         ScriptCatalog.reader = { if (offline) throw java.net.UnknownHostException("no network") else json(tide).toByteArray() }
         try {
             lateinit var vm: TerminalViewModel
             compose.runOnUiThread { vm = vms.terminal(app); vm.openScreen(Screen.GET_SCRIPTS) }
-            compose.setContent { GetScriptsScreen(vm) }
+            compose.setContent { GetMoreScreen(vm, SharedKind.PLUGIN) }
             compose.waitForText("Can't reach GitHub. Check your internet connection.")
             compose.onNodeWithText("No plugins shared yet").assertDoesNotExist()
             offline = false
             compose.onNodeWithText("Try again").performClick()
             compose.waitForText("Tide times")
         } finally {
-            ScriptCatalog.reader = null
+            ScriptCatalog.reader = before
         }
     }
 
@@ -493,14 +544,14 @@ class GetScriptsScreenTest {
         compose.waitForNode(inSheet("2 of 3"))
         compose.onNode(inSheet("Joke of the day")).assertIsDisplayed()
         compose.onNode(inSheet("gsjoke.js · v2.1 · by bo")).assertIsDisplayed()
-        // Installed from the second page: the sheet stays on it, and only it says Installed.
+        // Installed from the second page: the sheet stays on it, and only it offers Uninstall.
         // The pager keeps the pages beside the one shown: look inside one page.
-        fun page(s: Shared) = hasAnyAncestor(hasTestTag(sharedPageTag(ScriptCatalog.SOURCE, s.name)))
+        fun page(s: Shared) = hasAnyAncestor(hasTestTag(sharedPageTag("${ScriptCatalog.SOURCE}/${s.name}")))
         fun install(s: Shared) = hasText("Install") and hasClickAction() and isEnabled() and page(s)
         compose.waitForNode(install(joke), 15_000)
         compose.onNode(install(joke)).performScrollTo().performClick()
         compose.waitFor("the joke installed") { scripts.byName(joke.name) != null }
-        compose.waitForNode(hasText("Installed") and hasClickAction() and page(joke))
+        compose.waitForNode(hasText("Uninstall") and hasClickAction() and page(joke))
         compose.onNode(inSheet("2 of 3")).assertIsDisplayed()
         compose.onNode(inSheet("Joke of the day")).assertIsDisplayed()
         swipeSheet(left = false)
@@ -549,8 +600,8 @@ class GetScriptsScreenTest {
 
     // ---- the button on each row --------------------------------------------------------
 
-    /** The Install or Update button on the row of [s] from [source]. */
-    private fun rowButton(s: Shared, source: String = ScriptCatalog.SOURCE) = hasTestTag(rowButtonTag(source, s.name))
+    /** The button on the row of [s] from [source]: Install, Update or Uninstall. */
+    private fun rowButton(s: Shared, source: String = ScriptCatalog.SOURCE) = hasTestTag(rowButtonTag("$source/${s.name}"))
 
     private fun tapRow(s: Shared, source: String = ScriptCatalog.SOURCE) {
         compose.waitForNode(rowButton(s, source))
@@ -582,8 +633,8 @@ class GetScriptsScreenTest {
         assertTrue(s.enabled)
         assertEquals(360, s.intervalMin)
         assertEquals(listOf("08:00"), s.atTimes)
-        compose.waitForNode(row("Joke of the day", "Installed"))
-        compose.onNode(rowButton(joke)).assertDoesNotExist()
+        compose.waitForNode(row("Joke of the day") and fullState("Installed"))
+        compose.waitForNode(rowButton(joke) and hasText("Uninstall"))
         compose.onNodeWithText("Undo").performClick()
         compose.waitFor("Undo takes it off") { scripts.byName(joke.name) == null }
         compose.waitForNode(rowButton(joke) and hasText("Install"))
@@ -594,13 +645,18 @@ class GetScriptsScreenTest {
     @Test
     fun theRowsButtonsLineUp() {
         catalog.install(joke.entry(), joke.code)
-        listed(tide, jokeNext)
+        catalog.install(moon.entry(), moon.code)
+        listed(tide, jokeNext, moon)
         show()
         compose.waitForNode(rowButton(joke) and hasText("Update"))
+        compose.waitForNode(rowButton(moon) and hasText("Uninstall"))
         val install = compose.onNode(rowButton(tide)).assertTouchHeightIsEqualTo(48.dp).fetchSemanticsNode().boundsInRoot
         val update = compose.onNode(rowButton(joke)).fetchSemanticsNode().boundsInRoot
-        assertEquals(install.left, update.left, 1f)
-        assertEquals(install.right, update.right, 1f)
+        val uninstall = compose.onNode(rowButton(moon)).assertTouchHeightIsEqualTo(48.dp).fetchSemanticsNode().boundsInRoot
+        for (other in listOf(update, uninstall)) {
+            assertEquals(install.left, other.left, 1f)
+            assertEquals(install.right, other.right, 1f)
+        }
     }
 
     /** With the largest text the button is under the words, and still installs. */
@@ -615,7 +671,7 @@ class GetScriptsScreenTest {
         }
         compose.setContent {
             val density = LocalDensity.current.density
-            CompositionLocalProvider(LocalDensity provides Density(density, 2f)) { GetScriptsScreen(vm) }
+            CompositionLocalProvider(LocalDensity provides Density(density, 2f)) { GetMoreScreen(vm, SharedKind.PLUGIN) }
         }
         compose.waitForNode(rowButton(tide))
         val desc = compose.onNode(hasText("The next high and low tide"), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
@@ -695,13 +751,55 @@ class GetScriptsScreenTest {
         compose.onNode(rowButton(tide)).performClick()
         compose.waitForText("Updated gstide.lua to 1.1")
         assertEquals(tideNext.code, scripts.byName(tide.name)!!.code)
-        compose.waitForNode(row("Tide times", "Installed"))
+        compose.waitForNode(row("Tide times") and fullState("Installed"))
+    }
+
+    /** Uninstall on a plugin's row asks as Delete on its sheet does. Undo on the message brings it back as it was. */
+    @Test
+    fun uninstallOnAPluginsRowAsksFirst() {
+        val s = catalog.install(tide.entry(), tide.code)
+        scripts.setInterval(s.id, 60)
+        listed(tide)
+        show()
+        compose.waitForNode(rowButton(tide) and hasContentDescription("Uninstall Tide times"))
+        tapRow(tide)
+        compose.waitForText("Uninstall gstide.lua?")
+        compose.onNodeWithText("Cancel").performClick()
+        compose.onNodeWithText("Uninstall gstide.lua?").assertDoesNotExist()
+        assertTrue("Cancel keeps it", scripts.byName(tide.name) != null)
+        tapRow(tide)
+        compose.waitForText("Uninstall gstide.lua?")
+        compose.onNode(hasText("Uninstall") and hasClickAction() and hasAnyAncestor(isDialog())).performClick()
+        compose.waitForText("Uninstalled gstide")
+        assertTrue(scripts.byName(tide.name) == null)
+        compose.waitForNode(rowButton(tide) and hasText("Install"))
+        compose.onNodeWithText("Undo").performClick()
+        compose.waitForNode(rowButton(tide) and hasText("Uninstall"))
+        val back = scripts.byName(tide.name)!!
+        assertEquals(s.id to 60, back.id to back.intervalMin)
+        assertEquals("it still gets its updates", ScriptCatalog.SOURCE, catalog.installedFrom(tide.name))
+    }
+
+    /** Uninstall on a plugin's sheet closes the sheet and asks the same. */
+    @Test
+    fun uninstallOnAPluginsSheetAsksToo() {
+        catalog.install(tide.entry(), tide.code)
+        listed(tide)
+        show(tide)
+        compose.waitForNode(row("Tide times") and fullState("Installed"))
+        compose.onNode(row("Tide times")).performClick()
+        tapWhenEnabled("Uninstall")
+        compose.waitForText("Uninstall gstide.lua?")
+        compose.onNode(hasTestTag(SHARED_PAGER_TAG)).assertDoesNotExist()
+        compose.onNode(hasText("Uninstall") and hasClickAction() and hasAnyAncestor(isDialog())).performClick()
+        compose.waitFor("it is gone") { scripts.byName(tide.name) == null }
     }
 
     /** Offline, Install says so in one message, and the row can be tapped again. */
     @Test
     fun installOfflineSaysSo() {
         listed(tide)
+        val before = ScriptCatalog.reader
         ScriptCatalog.reader = { throw java.net.UnknownHostException("no network") }
         try {
             show()
@@ -710,13 +808,13 @@ class GetScriptsScreenTest {
             compose.waitForNode(rowButton(tide) and hasContentDescription("Install Tide times"))
             assertTrue(scripts.byName(tide.name) == null)
         } finally {
-            ScriptCatalog.reader = null
+            ScriptCatalog.reader = before
         }
     }
 
     // ---- from a script's sheet ---------------------------------------------------------
 
-    /** One that uses nothing private installs at the tap, says how to run it, and shows as Installed. */
+    /** One that uses nothing private installs at the tap, says how to run it, and then offers Uninstall. */
     @Test
     fun installingOneThatUsesNothingPrivateTakesOneTap() {
         listed(tide)
@@ -729,11 +827,8 @@ class GetScriptsScreenTest {
         val s = scripts.byName(tide.name)!!
         assertEquals(tide.code, s.code)
         assertTrue(s.enabled)
-        // The sheet's Installed, not the row's label behind it.
-        val button = hasText("Installed") and hasClickAction() and hasAnyAncestor(hasTestTag(SHARED_PAGER_TAG))
-        compose.waitForNode(button)
-        compose.onNode(button).assertIsNotEnabled()
-        compose.waitForNode(row("Tide times", "The next high and low tide", "Installed"))
+        compose.waitForNode(inSheet("Uninstall") and hasClickAction())
+        compose.waitForNode(row("Tide times", "The next high and low tide") and fullState("Installed"))
     }
 
     /** Installs [clip] from its sheet, switching clipboard off in the dialog when [switchOff]. */
@@ -811,7 +906,7 @@ class GetScriptsScreenTest {
         tapWhenEnabled("Update to 1.1")
         compose.waitUntil(5_000) { scripts.byName(tide.name)?.code == tideNext.code }
         compose.waitForText("Updated gstide.lua to 1.1")
-        compose.waitForNode(row("Tide times", "The next high and low tide", "Installed"))
+        compose.waitForNode(row("Tide times", "The next high and low tide") and fullState("Installed"))
     }
 
     /** [joke] with other timers: every six hours in place of once a day, and at 08:00. */
@@ -865,7 +960,7 @@ class GetScriptsScreenTest {
         compose.onNodeWithText("Replace your edited copy").performClick()
         compose.onNodeWithText("Replace").performClick()
         compose.waitUntil(5_000) { scripts.byName(tide.name)?.code == tide.code }
-        compose.waitForNode(row("Tide times", "The next high and low tide", "Installed"))
+        compose.waitForNode(row("Tide times", "The next high and low tide") and fullState("Installed"))
     }
 
     // ---- labels and chips --------------------------------------------------------------
@@ -895,22 +990,22 @@ class GetScriptsScreenTest {
 
     /**
      * Where each script stands is a short label at the end of its row, never part of its
-     * description: Installed, Edited, Needs 99.0, Name taken; one to install or update has its button there.
+     * description: Edited, Needs 99.0, Name taken; one to install, update or uninstall has its button there.
      * A screen reader hears the full sentence.
      */
     @Test
     fun eachStateShowsItsLabelAtTheEndOfItsRow() {
         eachState()
         show()
-        seeRow(row("Tide times", "The next high and low tide", "Installed") and fullState("Installed"))
-        // The label is in its own column, after the description.
-        val label = compose.onNode(hasText("Installed"), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-        val desc = compose.onNode(hasText("The next high and low tide"), useUnmergedTree = true)
-            .fetchSemanticsNode().boundsInRoot
-        assertTrue("the label is after the description", label.left >= desc.right - 1f)
+        seeRow(row("Tide times", "The next high and low tide") and fullState("Installed"))
+        compose.onNode(rowButton(tide) and hasText("Uninstall")).assertExists()
         seeRow(row("Joke of the day", "A joke each morning") and fullState("Update to 2.2"))
         compose.onNode(rowButton(joke) and hasText("Update")).assertExists()
         seeRow(row("Clipboard cleaner", "Trims what you copy", "Edited") and fullState("Installed, edited"))
+        // The label is in its own column, after the description.
+        val label = compose.onNode(hasText("Edited"), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val desc = compose.onNode(hasText("Trims what you copy"), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertTrue("the label is after the description", label.left >= desc.right - 1f)
         seeRow(row("From the future", "Needs a newer Kolahal", "Needs 99.0") and fullState("Needs Kolahal 99.0"))
         seeRow(row("Help me", "Its name is a command's", "Name taken") and fullState("Name taken"))
         seeRow(
@@ -924,21 +1019,22 @@ class GetScriptsScreenTest {
     }
 
     /**
-     * The chips count what they keep: All everything, Installed every script with a copy (edited or
-     * with an update too), Updates those with an update. All is chosen at start; Installed and
-     * Updates each keep only theirs, and All shows everything again.
+     * The chips count what they keep: Installed every plugin with a copy (edited or with an update too), Updates those
+     * with an update. Plugins is on at start, as Get plugins opens it. Installed and Updates each keep only theirs, and a
+     * tap on the one that is on shows the others again.
      */
     @Test
     fun theChipsCountAndFilterTheList() {
         eachState()
         show()
         compose.waitForNode(chip("Installed · 3"))
-        compose.onNode(chip("All · 6")).assertIsSelected()
+        compose.onNode(chip("Plugins · 6")).assertIsSelected()
+        compose.onNode(chip("Shaders · 0")).assertIsNotSelected()
         compose.onNode(chip("Updates · 1")).assertExists()
 
         compose.onNode(chip("Installed · 3")).performClick()
         compose.waitForNode(chip("Installed · 3") and isSelected())
-        compose.onNode(chip("All · 6")).assertIsNotSelected()
+        compose.onNode(chip("Plugins · 3")).assertIsSelected()
         listOf("Tide times", "Joke of the day", "Clipboard cleaner").forEach { seeRow(row(it)) }
         listOf("From the future", "Help me", "Moon phase").forEach { compose.onNode(row(it)).assertDoesNotExist() }
 
@@ -947,30 +1043,31 @@ class GetScriptsScreenTest {
         seeRow(row("Joke of the day") and fullState("Update to 2.2"))
         listOf("Tide times", "Clipboard cleaner", "Moon phase").forEach { compose.onNode(row(it)).assertDoesNotExist() }
 
-        compose.onNode(chip("All · 6")).performClick()
-        compose.waitForNode(chip("All · 6") and isSelected())
+        compose.onNode(chip("Updates · 1")).performClick()
+        compose.waitForNode(chip("Plugins · 6") and isSelected())
         seeRow(row("Moon phase"))
         seeRow(row("Tide times"))
     }
 
-    /** Installed and Updates show only when they keep a script; All always shows. */
+    /** Installed and Updates show only when they keep one. */
     @Test
     fun aChipThatKeepsNothingIsntShown() {
         catalog.install(tide.entry(), tide.code)
         listed(tide, moon)
         show()
         compose.waitForNode(chip("Installed · 1"))
-        compose.onNode(chip("All · 2")).assertIsSelected()
+        compose.onNode(chip("Not installed · 1")).assertExists()
         noChip("Updates")
     }
 
-    /** With nothing installed, All is the only chip. */
+    /** With nothing installed there is nothing to choose but the kind. */
     @Test
-    fun withNothingInstalledAllIsTheOnlyChip() {
+    fun withNothingInstalledOnlyTheKindsShow() {
         listed(tide, moon)
         show()
         compose.waitForNode(row("Moon phase"))
-        compose.waitForNode(chip("All · 2"))
+        compose.waitForNode(chip("Plugins · 2"))
+        noChip("Not installed")
         noChip("Installed")
         noChip("Updates")
     }
@@ -992,7 +1089,7 @@ class GetScriptsScreenTest {
 
         compose.searchList("sea")
         compose.waitForNode(chip("Installed · 1") and isSelected())
-        compose.onNode(chip("All · 1")).assertExists()
+        compose.onNode(chip("Plugins · 1")).assertExists()
         compose.onNode(row("Tide times")).assertExists()
         compose.onNode(row("Joke of the day")).assertDoesNotExist()
 
@@ -1001,14 +1098,14 @@ class GetScriptsScreenTest {
         compose.waitForText("No installed plugin matches “sky”")
         compose.onNode(chip("Installed · 0") and isSelected()).assertExists()
         compose.onNode(row("Moon phase")).assertDoesNotExist()
-        compose.onNode(chip("All · 1")).performClick()
+        compose.onNode(chip("Installed · 0")).performClick()
         compose.waitForNode(row("Moon phase"))
         // Not chosen and keeping nothing, Installed is gone.
         noChip("Installed")
 
         compose.searchList("")
         compose.waitForNode(chip("Installed · 2"))
-        compose.onNode(chip("All · 3")).assertIsSelected()
+        compose.onNode(chip("Plugins · 3")).assertIsSelected()
     }
 
     /** Under a chip, a swipe on the sheet goes only through the scripts the chip keeps. */
@@ -1037,10 +1134,10 @@ class GetScriptsScreenTest {
 
     /**
      * Updating one from its sheet under Updates leaves it on the sheet and in the list while the
-     * sheet is open. Closed, Updates keeps nothing: it goes, and All is chosen.
+     * sheet is open. Closed, Updates keeps nothing: it goes, and the whole list shows.
      */
     @Test
-    fun updatingTheLastUpdateGoesBackToAll() {
+    fun updatingTheLastUpdateTurnsTheFilterOff() {
         catalog.install(tide.entry(), tide.code)
         catalog.install(joke.entry(), joke.code)
         listed(tide, jokeNext, moon)
@@ -1052,17 +1149,279 @@ class GetScriptsScreenTest {
         compose.waitForNode(inSheet("1 of 1"))
         tapWhenEnabled("Update to 2.2")
         compose.waitUntil(5_000) { scripts.byName(joke.name)?.code == jokeNext.code }
-        compose.waitForNode(row("Joke of the day", "Installed"))
+        compose.waitForNode(row("Joke of the day") and fullState("Installed"))
         compose.onNode(inSheet("Joke of the day")).assertIsDisplayed()
         compose.onNode(inSheet("1 of 1")).assertIsDisplayed()
         androidx.test.uiautomator.UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()).pressBack()
         compose.waitFor("the sheet closed") {
             compose.onAllNodes(hasTestTag(SHARED_PAGER_TAG)).fetchSemanticsNodes().isEmpty()
         }
-        compose.waitForNode(chip("All · 3") and isSelected())
+        compose.waitForNode(chip("Plugins · 3") and isSelected())
         noChip("Updates")
         compose.onNode(chip("Installed · 2")).assertExists()
         seeRow(row("Moon phase"))
+    }
+
+    // ---- plugins and shaders together ---------------------------------------------------
+
+    /** Get shaders opens the page with Shaders on, Get plugins with Plugins on. One at most is on; with neither, both show and say which they are. */
+    @Test
+    fun theKindIsAFilter() {
+        listedBoth(listOf(tide), listOf(glow, storm))
+        show(kind = SharedKind.SHADER)
+        compose.waitForNode(chip("Shaders · 2") and isSelected())
+        compose.waitForNode(row("Soft glow", "gz-glow.agsl"))
+        compose.onNode(row("Tide times")).assertDoesNotExist()
+
+        compose.onNode(chip("Plugins · 1")).performClick()
+        compose.waitForNode(row("Tide times", "gstide.lua · command"))
+        compose.onNode(chip("Shaders · 2")).assertIsNotSelected()
+        compose.onNode(row("Soft glow")).assertDoesNotExist()
+
+        compose.onNode(chip("Plugins · 1") and isSelected()).performClick()
+        compose.waitForNode(row("Tide times", "Plugin · gstide.lua · command"))
+        compose.waitForNode(row("Soft glow", "Shader · gz-glow.agsl"))
+        compose.onNode(chip("Plugins · 1")).assertIsNotSelected()
+    }
+
+    /** A search that finds more of the other kind says so under the rows, and a tap shows them. */
+    @Test
+    fun theSearchPointsToTheOtherKind() {
+        listedBoth(listOf(tide, joke), listOf(glow, storm))
+        show()
+        compose.waitForText("Tide times")
+        compose.searchList("weather")
+        compose.waitForNode(row("Tide times"))
+        compose.waitForText("1 shader matches")
+        compose.onNodeWithText("1 shader matches").performClick()
+        compose.waitForNode(row("Night storm"))
+        compose.waitForNode(chip("Shaders · 1") and isSelected())
+        compose.onNode(row("Tide times")).assertDoesNotExist()
+        compose.waitForText("1 plugin matches")
+        // With none of the kind that shows, the line is still there.
+        compose.searchList("fun")
+        compose.waitForText("No shader matches “fun”")
+        compose.onNodeWithText("1 plugin matches").assertExists()
+    }
+
+    /** A rotation keeps the filters, the search and the place in the list. */
+    @Test
+    fun aRotationKeepsTheFiltersTheSearchAndThePlace() {
+        val many = (10..40).map { moon.copy(name = "gsmoon$it", title = "Moon $it") }
+        listed(*many.toTypedArray(), tide)
+        val restoring = StateRestorationTester(compose)
+        show(restoring = restoring)
+        compose.waitForNode(chip("Plugins · 32") and isSelected())
+        compose.searchList("sky")
+        compose.waitForNode(chip("Plugins · 31") and isSelected())
+        compose.onNode(chip("Plugins · 31")).performClick()
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(row("Moon 35"))
+        val before = compose.onNode(row("Moon 35")).fetchSemanticsNode().boundsInRoot.top
+        restoring.emulateSavedInstanceStateRestore()
+        compose.waitForNode(row("Moon 35", "Plugin · gsmoon35.lua"))
+        assertEquals(before, compose.onNode(row("Moon 35")).fetchSemanticsNode().boundsInRoot.top, 1f)
+        compose.searchList("")
+        compose.waitForNode(chip("Plugins · 32"))
+        compose.onNode(chip("Plugins · 32")).assertIsNotSelected()
+    }
+
+    /** One refresh, one Sources page and one offline line, with both kinds listed. */
+    @Test
+    fun offlineIsSaidOnceForBoth() {
+        listedBoth(listOf(tide), listOf(glow))
+        val vm = show()
+        compose.runOnUiThread {
+            val shared = vm.scriptActions._shared
+            shared.value = ScriptActions.SharedScripts(shared.value.sources.map { it.copy(error = ScriptCatalog.UNREACHABLE) })
+        }
+        compose.waitForText("Can't reach GitHub. This is the list from before.")
+        compose.onNodeWithText("Try again").assertExists()
+        compose.onNode(chip("Shaders · 1")).performClick()
+        compose.waitForNode(row("Soft glow"))
+        compose.onNodeWithText("Can't reach GitHub. This is the list from before.").assertExists()
+    }
+
+    // ---- shaders -----------------------------------------------------------------------
+
+    private fun showShaders(vararg downloaded: ListedShader) = show(kind = SharedKind.SHADER, shaders = downloaded.toList())
+
+    private fun open(title: String) {
+        compose.waitForNode(row(title))
+        compose.onNode(row(title)).performClick()
+    }
+
+    /** The button on the row of [s], by its word. */
+    private fun rowButton(s: ListedShader, word: String) =
+        hasTestTag(rowButtonTag("shader ${ScriptCatalog.SOURCE}/${s.name}")) and hasContentDescription("$word ${s.title}")
+
+    /** Each shared shader by its title, with its file, what it looks like and whether it can be installed. */
+    @Test
+    fun theListShowsEachShader() {
+        Shaders.save(app, ownShader.name, "$shaderCode\n// mine")
+        lists.listed(glow, storm, glow.copy(name = "gz-newer", title = "From the future", requires = "99.0"), ownShader)
+        showShaders()
+        compose.waitForNode(row("Soft glow", "gz-glow.agsl", "A glow around text"))
+        compose.waitForNode(row("Night storm", "gz-storm.agsl · animated", "Drops and thunder"))
+        compose.waitForNode(row("From the future", "Needs 99.0"))
+        compose.waitForNode(row("Own", "A name of yours", "Name taken"))
+    }
+
+    /** One that follows the phone's lean says so in its row and on its sheet. */
+    @Test
+    fun oneThatUsesTiltSaysSo() {
+        val leaning = glow.copy(code = "uniform float2 tilt;\n$shaderCode", tilt = true)
+        lists.listed(leaning)
+        showShaders(leaning)
+        compose.waitForNode(row("Soft glow", "gz-glow.agsl · uses tilt"))
+        open("Soft glow")
+        compose.waitForText("Uses tilt: yes")
+    }
+
+    /** A list that doesn't say so: the sheet does, once the code is here. */
+    @Test
+    fun theCodeSaysItUsesTiltToo() {
+        val leaning = glow.copy(code = "uniform float2 tilt;\n$shaderCode")
+        lists.listed(leaning)
+        showShaders(leaning)
+        compose.waitForNode(row("Soft glow", "gz-glow.agsl"))
+        open("Soft glow")
+        compose.waitForText("Uses tilt: yes")
+    }
+
+    /** A list without shaders says so: every list was one before. */
+    @Test
+    fun aListWithoutShadersSaysSo() {
+        listed(tide)
+        showShaders()
+        compose.waitForText("No shaders shared yet")
+    }
+
+    /** The sheet shows the code before Install; installing doesn't turn it on, and then offers Use and Uninstall. */
+    @Test
+    fun installingAShaderThenUsingIt() {
+        lists.listed(glow)
+        showShaders(glow)
+        open("Soft glow")
+        compose.waitForText("gz-glow.agsl · v1.0 · by ann")
+        compose.onNodeWithText("License: MIT").assertExists()
+        compose.onNodeWithText("Tags: soft, light").assertExists()
+        compose.onNodeWithText("Show code").performScrollTo().performClick()
+        compose.waitForText(shaderCode)
+        assertNull(Shaders.source(app, glow.name))
+        tapWhenEnabled("Install")
+        compose.waitFor("it isn't installed") { Shaders.source(app, glow.name) == shaderCode }
+        assertEquals(ScriptCatalog.SOURCE, lists.store.installedFrom(glow.name))
+        assertEquals(ShaderCatalog.OFF, config[Keys.SCREEN_SHADER])
+        compose.waitForNode(inSheet("Use") and hasClickAction())
+        if (Shaders.supported) {
+            tapWhenEnabled("Use")
+            compose.waitFor("it isn't on") { config[Keys.SCREEN_SHADER] == glow.name }
+            compose.waitForNode(inSheet("Turn off") and hasClickAction())
+        }
+        compose.waitForNode(row("Soft glow", "A glow around text") and fullState("Installed"))
+        tapWhenEnabled("Uninstall")
+        compose.waitFor("it is still installed") { !Shaders.exists(glow.name) }
+        compose.waitForText("Undo")
+    }
+
+    /** One tap on a row's button installs or uninstalls it, with no sheet and no question; Undo puts it back. */
+    @Test
+    fun aShadersRowTakesOneTap() {
+        lists.listed(glow)
+        showShaders(glow)
+        val install = rowButton(glow, "Install")
+        compose.waitForNode(install)
+        compose.onNode(install).performClick()
+        compose.waitFor("it isn't installed") { Shaders.source(app, glow.name) == shaderCode }
+        assertEquals(ShaderCatalog.OFF, config[Keys.SCREEN_SHADER])
+        val uninstall = rowButton(glow, "Uninstall")
+        compose.waitForNode(uninstall)
+        compose.onNode(uninstall).performClick()
+        compose.waitFor("it is still installed") { !Shaders.exists(glow.name) }
+        compose.waitForNode(install)
+        compose.onNodeWithText("Undo").performClick()
+        compose.waitFor("it isn't back") { Shaders.source(app, glow.name) == shaderCode }
+        assertEquals(ScriptCatalog.SOURCE, lists.store.installedFrom(glow.name))
+        compose.onNode(hasTestTag(SHARED_PAGER_TAG)).assertDoesNotExist()
+    }
+
+    @Test
+    fun aShadersUpdateTakesOneTap() {
+        lists.installed(glow)
+        lists.listed(glowNext)
+        showShaders(glowNext)
+        compose.waitForNode(row("Soft glow", "A glow around text") and fullState("Update to 1.1"))
+        compose.onNode(rowButton(glow, "Update")).performClick()
+        compose.waitFor("it isn't updated") { Shaders.source(app, glow.name) == glowNext.code }
+        compose.waitForNode(rowButton(glow, "Uninstall"))
+    }
+
+    /** The tags narrow the list, together with where each stands; a tap on one that is on turns it off. */
+    @Test
+    fun theTagsNarrowTheList() {
+        val mist = storm.copy(name = "gz-mist", title = "Mist", tags = listOf("weather", "soft"))
+        lists.installed(storm)
+        lists.listed(glow, storm, mist)
+        showShaders()
+        fun gone(title: String) = compose.waitFor("$title stays") { compose.onAllNodes(row(title)).fetchSemanticsNodes().isEmpty() }
+        compose.waitForNode(chip("Installed · 1"))
+        compose.onNode(chip("Not installed · 2")).assertExists()
+        compose.onNode(chip("Weather · 2")).performScrollTo().performClick()
+        gone("Soft glow")
+        compose.onNode(row("Mist")).assertExists()
+        compose.onNode(chip("Installed · 1")).performScrollTo().performClick()
+        gone("Mist")
+        compose.onNode(row("Night storm") and fullState("Installed")).assertExists()
+        compose.onNode(chip("Installed · 1")).performScrollTo().performClick()
+        compose.waitForNode(row("Mist"))
+        compose.onNode(chip("Weather · 2")).performScrollTo().performClick()
+        compose.waitForNode(row("Soft glow"))
+    }
+
+    /** With both kinds in the list, a swipe on the sheet goes from a shader to a plugin, each with its own page. */
+    @Test
+    fun theSheetGoesThroughBothKinds() {
+        listedBoth(listOf(tide), listOf(glow))
+        show(tide, shaders = listOf(glow))
+        compose.onNode(chip("Plugins · 1") and isSelected()).performClick()
+        compose.waitForNode(row("Soft glow"))
+        open("Tide times")
+        compose.waitForNode(inSheet("1 of 2"))
+        compose.waitForNode(inSheet("Uses: nothing private"))
+        swipeSheet(left = true)
+        compose.waitForNode(inSheet("2 of 2"))
+        compose.waitForNode(inSheet("License: MIT"))
+    }
+
+    /** A shader you edited is replaced only after asking. */
+    @Test
+    fun anEditedShaderIsReplacedOnlyAfterAsking() {
+        lists.installed(glow)
+        val mine = "$shaderCode\n// mine"
+        Shaders.save(app, glow.name, mine)
+        showShaders(glow)
+        compose.waitForNode(row("Soft glow", "A glow around text", "Edited"))
+        open("Soft glow")
+        tapWhenEnabled("Replace your edited copy")
+        compose.waitForText("Replace gz-glow.agsl?")
+        compose.onNodeWithText("Cancel").performClick()
+        assertEquals(mine, Shaders.source(app, glow.name))
+        tapWhenEnabled("Replace your edited copy")
+        compose.onNodeWithText("Replace").performClick()
+        compose.waitFor("it isn't replaced") { Shaders.source(app, glow.name) == shaderCode }
+    }
+
+    /** A source the user added: its shaders name it, and a name installed from another source says so. */
+    @Test
+    fun aShaderFromASourceYouAddedNamesIt() {
+        lists.installed(glow)
+        lists.listed(glow.copy(title = "Other glow", code = "$shaderCode\n// other"), source = lists.other)
+        showShaders()
+        compose.waitForNode(row("Soft glow", "A glow around text") and fullState("Installed"))
+        compose.waitForNode(row("Other glow", "A glow around text · From ${lists.other.name}", "Name taken"))
+        open("Other glow")
+        compose.waitForText("You installed gz-glow from ${ScriptCatalog.SOURCE}.")
+        compose.onNodeWithText("From: ${lists.other.name}, a source you added").assertExists()
     }
 
     // ---- sources of one's own ----------------------------------------------------------
@@ -1081,7 +1440,7 @@ class GetScriptsScreenTest {
             )
         )
         compose.waitForNode(row("Moon phase", "Tonight's moon · From gsowner/gsscripts"))
-        compose.onNodeWithText("Shared in ${ScriptCatalog.SOURCE} and 1 source you added")
+        compose.onNodeWithText("Plugins and shaders, shared in ${ScriptCatalog.SOURCE} and 1 source you added")
             .assertExists()
         compose.onNodeWithText(
             "Every plugin in ${ScriptCatalog.SOURCE} is reviewed",
@@ -1097,7 +1456,7 @@ class GetScriptsScreenTest {
         listed(tide)
         listedIn(other, tideOther)
         show()
-        compose.waitForNode(row("Tide times", "The next high and low tide", "Installed"))
+        compose.waitForNode(row("Tide times", "The next high and low tide") and fullState("Installed"))
         compose.waitForNode(
             row(
                 "Tide tables",
@@ -1124,7 +1483,7 @@ class GetScriptsScreenTest {
         tapWhenEnabled("Install")
         compose.waitForText("Installed gsmoon.lua")
         assertEquals(other.name, catalog.installedFrom(moon.name))
-        compose.waitForNode(row("Moon phase", "Tonight's moon · From gsowner/gsscripts", "Installed"))
+        compose.waitForNode(row("Moon phase", "Tonight's moon · From gsowner/gsscripts") and fullState("Installed"))
     }
 
     /**
@@ -1150,7 +1509,7 @@ class GetScriptsScreenTest {
         tapWhenEnabled("Install")
         compose.waitForText("Installed gsmoon.lua")
         assertEquals(other.name, catalog.installedFrom(moon.name))
-        compose.waitForNode(row("Moon phase", "Tonight's moon · From gsowner/gsscripts", "Installed"))
+        compose.waitForNode(row("Moon phase", "Tonight's moon · From gsowner/gsscripts") and fullState("Installed"))
     }
 
     /** A source that can't be read says why, and the other sources' scripts still show. */
@@ -1226,6 +1585,13 @@ class GetScriptsScreenTest {
         assertEquals(emptyList<String>(), catalog.added())
     }
 
+    @Test
+    fun theSourcesPageCountsTheShaders() {
+        lists.listed(glow, storm)
+        showSources()
+        compose.waitForNode(hasText(ScriptCatalog.SOURCE) and hasText("Reviewed · 0 plugins · 2 shaders · Read just now"))
+    }
+
     /** Add source shows the address it will read and the warning, then adds the source and reads it. */
     @Test
     fun addingASourceShowsWhatItReadsAndWarns() {
@@ -1236,7 +1602,7 @@ class GetScriptsScreenTest {
         compose.onNodeWithText("Add source", useUnmergedTree = true).performClick()
         compose.onNode(hasSetTextAction()).performTextInput("gsowner/gsscripts")
         compose.waitForText("Reads https://gsowner.github.io/gsscripts/index.json")
-        compose.onNodeWithText("Kolahal doesn't check plugins from it. Only add repositories you trust.")
+        compose.onNodeWithText("Kolahal doesn't check what is in it. Only add repositories you trust.")
             .assertExists()
         shot(compose.onNode(isDialog()), "add-source.png")
         compose.onNode(hasText("Add") and hasClickAction()).performClick()

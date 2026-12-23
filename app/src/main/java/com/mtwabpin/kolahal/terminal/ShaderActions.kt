@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:41]
+// LAST_UPDATED: [2026-12-23 Wed 22:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -436,13 +436,10 @@ class ShaderActions(
         forgetProblems(listOf(name))
     }
 
-    // ---- Get shaders --------------------------------------------------------------------
+    // ---- Get more -----------------------------------------------------------------------
 
     /** The shared lists, with the scripts' ([ScriptActions.SharedScripts.shaders] are the shaders). */
     val shared: StateFlow<ScriptActions.SharedScripts> get() = scripts.sharedScripts
-
-    /** Reads the shared lists again. */
-    fun refreshShared() = scripts.loadSharedScripts(refresh = true)
 
     /** Where [e] stands, and why its name is taken when it is. Reads a file: not on the main thread. */
     fun state(e: SharedShader): Pair<ScriptCatalog.State, String?> {
@@ -463,7 +460,7 @@ class ShaderActions(
      * undone. [replace]: overwrite the user's edits.
      */
     fun install(e: SharedShader, replace: Boolean = false) {
-        host.fileOp("install") {
+        scripts.installing(e) {
             val code = sharedCode(e)
             val before = Shaders.source(context, e.name)
             val from = store.recorded(e.name)

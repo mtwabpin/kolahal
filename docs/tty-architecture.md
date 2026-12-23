@@ -671,7 +671,7 @@ Screens, is the reference).
   shader that fails is saved all the same. One that comes with Kolahal (`ShaderCatalog.Edit.COPY`) is saved as
   the user's file of its name, used instead of it.
 - *Shaders tab*: `ui/shaders/ShadersScreen.kt` (a shader's sheet in `ui/shaders/ShaderSheet.kt`,
-  what a row says in `ui/shaders/ShaderPage.kt`, Get more shaders in `ui/shaders/GetShadersScreen.kt`), by the maintainer's
+  what a row says in `ui/shaders/ShaderPage.kt`, a shared one's sheet in `ui/shaders/SharedShaderPage.kt`), by the maintainer's
   request of 22 November. The key itself is in `Keys.CONFIG_ONLY`, on no settings page.
 - *Tilt*: `ShaderTilt` (pure, JVM-tested) turns gravity into the lean: compared with a level that follows
   the phone (6 s), smoothed (0.12 s), on the screen's own sides, 1 at 30 degrees, and changed only by more

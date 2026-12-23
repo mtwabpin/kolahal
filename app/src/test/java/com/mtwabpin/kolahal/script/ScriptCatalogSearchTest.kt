@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-23 Wed 22:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -7,7 +7,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Test
 
-/** What the search field of Get plugins finds ([ScriptCatalog.found]). */
+/** What the search field of Get more finds ([ScriptSources.found]). */
 class ScriptCatalogSearchTest {
     private fun shared(
         name: String,
@@ -38,12 +38,12 @@ class ScriptCatalogSearchTest {
     private val joke = shared("gsjoke", "Joke of the day", "A joke each morning", "bo", "fun")
     private val list = listOf(tide, joke)
 
-    private fun found(query: String) = ScriptCatalog.found(list, query).map { it.name }
+    private fun found(query: String) = ScriptSources.found(list, query).map { it.name }
 
     @Test
     fun aBlankSearchFindsEveryScript() {
-        assertEquals(list, ScriptCatalog.found(list, ""))
-        assertEquals(list, ScriptCatalog.found(list, "  "))
+        assertEquals(list, ScriptSources.found(list, ""))
+        assertEquals(list, ScriptSources.found(list, "  "))
     }
 
     @Test
@@ -68,7 +68,7 @@ class ScriptCatalogSearchTest {
     /** The scripts found are the list's own entries, in its order. */
     @Test
     fun theListKeepsItsEntriesAndItsOrder() {
-        assertSame(joke, ScriptCatalog.found(list, "fun").single())
+        assertSame(joke, ScriptSources.found(list, "fun").single())
         assertEquals(listOf("gstide", "gsjoke"), found("o"))
     }
 }

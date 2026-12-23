@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-23 Wed 22:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -37,7 +37,7 @@ class Navigation(private val host: Host) {
         /** Reads the scripts again, for the pages that list them. */
         fun refreshScripts()
 
-        /** Reads the lists of Get plugins and Get shaders. */
+        /** Reads the lists of Get more. */
         fun loadSharedScripts()
 
         /** Whether those lists have any source yet. */
@@ -177,8 +177,8 @@ class Navigation(private val host: Host) {
             }
             publish()
         }
-        if (screen == Screen.SCRIPTS || screen == Screen.GET_SCRIPTS) host.refreshScripts()
-        // Get shaders reads the same lists.
+        if (screen == Screen.SCRIPTS || screen == Screen.GET_SCRIPTS || screen == Screen.GET_SHADERS) host.refreshScripts()
+        // Get plugins and Get shaders: one page, Get more, with one filter or the other.
         if (screen == Screen.GET_SCRIPTS || screen == Screen.GET_SHADERS) host.loadSharedScripts()
         if (screen == Screen.SCRIPT_SOURCES && !host.hasSharedSources()) host.loadSharedScripts()
         if (screen == Screen.SETUP || screen == Screen.ONBOARDING) host.refreshSetup()

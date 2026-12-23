@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:57]
+// LAST_UPDATED: [2026-12-23 Wed 22:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -95,6 +95,7 @@ import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.EmptyNote
 import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.GuiListPage
+import com.mtwabpin.kolahal.ui.IconLabel
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.NoMatchNote
 import com.mtwabpin.kolahal.ui.PageBack
@@ -353,7 +354,7 @@ fun ShadersScreen(
                     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                         EmptyNote("No shaders installed", bottom = 16.dp)
                         Button(onClick = { open(Screen.GET_SHADERS) }, shapes = ButtonDefaults.shapes(), modifier = Modifier.testTag("get-shaders")) {
-                            Text("Get shaders")
+                            IconLabel(R.drawable.ic_download, "Get shaders")
                         }
                     }
                 }

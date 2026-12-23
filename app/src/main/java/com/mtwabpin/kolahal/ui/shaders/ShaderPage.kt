@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-23 Wed 22:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -8,6 +8,7 @@ import com.mtwabpin.kolahal.shader.ShaderClock
 import com.mtwabpin.kolahal.shader.ShaderFit
 import com.mtwabpin.kolahal.shader.ShaderMeta
 import com.mtwabpin.kolahal.shader.ShaderStill
+import com.mtwabpin.kolahal.shader.ShaderSuits
 import com.mtwabpin.kolahal.shader.ShaderSurface
 import com.mtwabpin.kolahal.shader.SharedShader
 import com.mtwabpin.kolahal.shader.WallpaperChoice
@@ -103,6 +104,11 @@ internal object ShaderPage {
         if (e.animated) "animated" else null,
         if (e.tilt) USES_TILT.lowercase() else null,
     ).joinToString(" · ")
+
+    /** What a shader works well over, on its sheet: "a dark theme, a light theme". Null when nothing is said. */
+    fun worksWellOver(suits: Map<ShaderSurface, ShaderFit>): String? =
+        ShaderSuits.HOME.filter { suits[it] == ShaderFit.GOOD }.takeIf { it.isNotEmpty() }
+            ?.joinToString(", ") { "a ${it.label.lowercase()}" }
 
     /** Whether a shared shader follows how the phone leans: its list says so, or its [code], once that is here. */
     fun usesTilt(e: SharedShader, code: String?): Boolean =

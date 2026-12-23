@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-23 Wed 22:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -13,10 +13,11 @@ import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.feeds.FeedsScreen
 import com.mtwabpin.kolahal.ui.onboarding.OnboardingScreen
-import com.mtwabpin.kolahal.ui.scripts.GetScriptsScreen
+import com.mtwabpin.kolahal.ui.scripts.GetMoreScreen
 import com.mtwabpin.kolahal.ui.scripts.PluginDataScreen
 import com.mtwabpin.kolahal.ui.scripts.ScriptSourcesScreen
 import com.mtwabpin.kolahal.ui.scripts.ScriptsScreen
+import com.mtwabpin.kolahal.ui.scripts.SharedKind
 import com.mtwabpin.kolahal.ui.settings.AliasesScreen
 import com.mtwabpin.kolahal.ui.settings.ConfigOverHome
 import com.mtwabpin.kolahal.ui.settings.HeaderModuleScreen
@@ -26,7 +27,6 @@ import com.mtwabpin.kolahal.ui.settings.SettingsOverHome
 import com.mtwabpin.kolahal.ui.settings.SetupScreen
 import com.mtwabpin.kolahal.ui.settings.ShadersOverHome
 import com.mtwabpin.kolahal.ui.settings.ThemeBuilderScreen
-import com.mtwabpin.kolahal.ui.shaders.GetShadersScreen
 import com.mtwabpin.kolahal.ui.theme.Term
 import com.mtwabpin.kolahal.ui.wallpaper.PictureScreen
 import com.mtwabpin.kolahal.ui.widgets.PluginPageScreen
@@ -73,16 +73,11 @@ internal fun PageContent(vm: TerminalViewModel, screen: Screen, onPickWidget: (P
         when (screen) {
             Screen.SETTINGS -> SettingsOverHome(vm)
             Screen.SCRIPTS -> ScriptsScreen(vm)
-            Screen.GET_SCRIPTS -> GetScriptsScreen(vm)
+            // One page, opened with a filter on.
+            Screen.GET_SCRIPTS -> GetMoreScreen(vm, SharedKind.PLUGIN)
+            Screen.GET_SHADERS -> GetMoreScreen(vm, SharedKind.SHADER)
             Screen.SCRIPT_SOURCES -> ScriptSourcesScreen(vm)
             Screen.SHADERS -> ShadersOverHome(vm)
-            Screen.GET_SHADERS -> GetShadersScreen(
-                vm.shaderActions,
-                vm.notice,
-                open = vm::openScreen,
-                onBack = vm::closeScreen
-            )
-
             Screen.FEEDS -> FeedsScreen(vm)
             Screen.SETUP -> SetupScreen(vm)
             Screen.ONBOARDING -> OnboardingScreen(vm)

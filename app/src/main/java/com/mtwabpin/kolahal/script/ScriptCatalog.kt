@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:31]
+// LAST_UPDATED: [2026-12-23 Wed 22:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -8,7 +8,6 @@ import com.mtwabpin.kolahal.BuildConfig
 import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
-import com.mtwabpin.kolahal.data.SearchWords
 import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.data.Stores
 import com.mtwabpin.kolahal.data.sha256Hex
@@ -41,18 +40,18 @@ class ScriptCatalog(private val context: Context) {
         override val name: String,
         val lang: ScriptLang,
         val path: String,
-        val title: String,
-        val desc: String,
-        val author: String,
-        val version: String,
-        val tags: List<String>,
+        override val title: String,
+        override val desc: String,
+        override val author: String,
+        override val version: String,
+        override val tags: List<String>,
         /** What it declares with `@uses`, in [ScriptMeta.USES] order. */
         val uses: List<String>,
         val on: List<String>,
         val command: Boolean,
         val every: Int?,
         val at: List<String>,
-        val requires: String?,
+        override val requires: String?,
         val sha256: String,
         /** The name of the source that lists it ([ScriptSources.Source.name]). */
         override val source: String = SOURCE,
@@ -615,19 +614,5 @@ class ScriptCatalog(private val context: Context) {
          */
         internal fun listText(value: Any?): String? =
             value?.toString()?.let(StyledText::strip)?.takeIf { it.isNotBlank() }
-
-        /**
-         * The scripts of [entries] that the search finds: each word of [query] is in the name, the
-         * title, the description, the author or a tag ([SearchWords]). A blank [query] finds them all.
-         */
-        fun found(entries: List<Entry>, query: String): List<Entry> {
-            val words = SearchWords.of(query)
-            return entries.filter { e ->
-                SearchWords.allIn(
-                    words,
-                    listOf(e.name, e.title, e.desc, e.author) + e.tags
-                )
-            }
-        }
     }
 }

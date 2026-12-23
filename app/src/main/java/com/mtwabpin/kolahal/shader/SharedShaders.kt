@@ -1,28 +1,26 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:43]
+// LAST_UPDATED: [2026-12-23 Wed 22:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
-import com.mtwabpin.kolahal.data.SearchWords
 import com.mtwabpin.kolahal.data.sha256Hex
 import com.mtwabpin.kolahal.script.Json
 import com.mtwabpin.kolahal.script.ScriptCatalog
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.script.ScriptSources
 
-/** One shader in a source's list (Shaders → Get shaders, and `shader get`). */
+/** One shader in a source's list (Get more, and `shader get`). */
 data class SharedShader(
     override val name: String,
     val path: String,
-    val title: String,
-    val desc: String,
-    val author: String,
-    val version: String,
+    override val title: String,
+    override val desc: String,
+    override val author: String,
+    override val version: String,
     val license: String,
-    val tags: List<String>,
+    override val tags: List<String>,
     /** It moves by itself (`@animated`). */
     val animated: Boolean,
-    /** The oldest Kolahal it works with. */
-    val requires: String?,
+    override val requires: String?,
     val sha256: String,
     override val source: String = ScriptCatalog.SOURCE,
     /** It follows how the phone leans (it declares `tilt`). An older list doesn't say. */
@@ -34,7 +32,9 @@ data class SharedShader(
     val adjustable: Boolean = false,
     /** It is a one-off (`@once`). */
     val once: Boolean = false,
-) : ScriptSources.Listed
+) : ScriptSources.Listed {
+    override val key: String get() = "shader $source/$name"
+}
 
 /**
  * The shaders in the sources' lists: the optional `shaders` of an index.json, beside its `scripts`.
@@ -199,15 +199,4 @@ object SharedShaders {
 
     private fun needsNewer(e: SharedShader, kolahal: String) =
         e.requires != null && ScriptMeta.isNewer(e.requires, kolahal)
-
-    /**
-     * The shaders of [entries] that the search finds: each word of [query] is in the name, the title,
-     * the description, the author or a tag ([SearchWords]). A blank [query] finds them all.
-     */
-    fun found(entries: List<SharedShader>, query: String): List<SharedShader> {
-        val words = SearchWords.of(query)
-        return entries.filter { e ->
-            SearchWords.allIn(words, listOf(e.name, e.title, e.desc, e.author) + e.tags)
-        }
-    }
 }

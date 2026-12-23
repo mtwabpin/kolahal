@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:31]
+// LAST_UPDATED: [2026-12-23 Wed 22:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -64,6 +64,7 @@ import com.mtwabpin.kolahal.script.ScriptNames
 import com.mtwabpin.kolahal.script.SecretStore
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.ConnectedChoices
+import com.mtwabpin.kolahal.ui.ConfirmDialog
 import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.ErrorTextButton
 import com.mtwabpin.kolahal.ui.IconLabel
@@ -549,6 +550,24 @@ internal fun RenameDialog(
                 onClick = onDismiss
             ) { Text("Cancel") }
         },
+    )
+}
+
+/**
+ * The question before [s] goes: Delete on its sheet, or Uninstall in Get more for one [installed] from there, which has it
+ * again. The message after it offers Undo ([com.mtwabpin.kolahal.terminal.ScriptActions.deleteScript]).
+ */
+@Composable
+internal fun DeleteDialog(s: Script, installed: Boolean = false, onDismiss: () -> Unit, onDelete: () -> Unit) {
+    val word = if (installed) "Uninstall" else "Delete"
+    ConfirmDialog(
+        "$word ${s.name}.${s.lang.ext}?",
+        "Its timers, stored data and status line are removed too. " +
+                if (installed) "You can install it again from Get plugins." else "Export it first to keep a copy.",
+        word,
+        icon = R.drawable.ic_delete,
+        onDismiss = onDismiss,
+        onConfirm = onDelete,
     )
 }
 

@@ -1,11 +1,13 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:43]
+// LAST_UPDATED: [2026-12-23 Wed 22:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
 import com.mtwabpin.kolahal.script.ScriptCatalog
 import com.mtwabpin.kolahal.shader.ShaderClock
+import com.mtwabpin.kolahal.shader.ShaderFit
 import com.mtwabpin.kolahal.shader.ShaderMeta
 import com.mtwabpin.kolahal.shader.ShaderSuits
+import com.mtwabpin.kolahal.shader.ShaderSurface
 import com.mtwabpin.kolahal.shader.SharedShader
 import com.mtwabpin.kolahal.shader.WallpaperChoice
 import com.mtwabpin.kolahal.terminal.ShaderActions
@@ -264,6 +266,16 @@ class ShaderPageTest {
         } finally {
             Locale.setDefault(before)
         }
+    }
+
+    @Test
+    fun itSaysWhatAShaderWorksWellOver() {
+        val good = ShaderFit.GOOD
+        assertEquals(
+            "a dark theme, a light theme",
+            ShaderPage.worksWellOver(mapOf(ShaderSurface.LIGHT to good, ShaderSurface.DARK to good, ShaderSurface.WALLPAPER to ShaderFit.POOR)),
+        )
+        assertNull(ShaderPage.worksWellOver(mapOf(ShaderSurface.APPS to good, ShaderSurface.DARK to ShaderFit.FAIR)))
     }
 
     /** One the user wrote or edited is their own, so it is removed and not uninstalled. */

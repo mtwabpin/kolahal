@@ -612,8 +612,8 @@ parts_scripts() {
   key KEYCODE_BACK; sleep 1; home
 }
 
-# shots/access/library.png: Get plugins, from the Plugins tab's Add plugin: the search, the chips
-# with their counts, and the first plugins (setup's are Installed). It reads the list from GitHub.
+# shots/access/library.png: Get more, as Get plugins in the Plugins tab's Add plugin opens it: the search, the chips
+# with their counts (Plugins is on), and the first plugins (setup's have Uninstall). It reads the list from GitHub.
 library() {
   home; kbup; t plugins 3
   tap 854 2052; sleep 2; tap_ui "Get plugins"; sleep 5   # Add plugin (uiautomator misses it)

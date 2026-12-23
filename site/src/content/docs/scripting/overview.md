@@ -1113,20 +1113,27 @@ Stored data goes into the [backup file](/guides/backup/) and is deleted with the
 
 ## Getting plugins from others
 
-**Plugins → Add plugin → Get plugins** lists the plugins that people share in
-[kolahal-scripts](https://github.com/mtwabpin/kolahal-scripts) on GitHub, [Kolahal's own](/scripting/library/) among
-them. It is the one place Kolahal gets plugins from: none come with the app. Each plugin is reviewed
-before it is added. Kolahal asks for the list of its own version first, and for the general list when
-there is none.
+**Plugins → Add plugin → Get plugins** opens **Get more**, the list of what people share in
+[kolahal-scripts](https://github.com/mtwabpin/kolahal-scripts) on GitHub, [Kolahal's own plugins](/scripting/library/)
+among them. [Shaders](/scripting/shaders/#getting-shaders) are in the same list. It is the one place Kolahal gets
+plugins from: none come with the app. Each plugin is reviewed before it is added. Kolahal asks for the list of its own
+version first, and for the general list when there is none.
 
-At the end of each row is its button: **Install**, or **Update** when a newer version is shared. Where
-there is nothing to do, it says where the plugin stands: **Installed**, **Edited** for a copy you changed,
+At the end of each row is its button: **Install**, **Update** when a newer version is shared, or **Uninstall**
+for one that is installed and up to date. A row without a button says why: **Edited** for a copy you changed,
 **Name taken**, or **Needs** and the Kolahal version it needs.
 
-The chips under the search field show **All**, **Installed** (every plugin you
-have a copy of), **Updates** or **Not installed**, each with how many plugins the search finds. A chip
-shows only when it has plugins. A sideways swipe on a plugin's sheet goes through the list the
-chip and the search show.
+The chips under the search field are filters, each with how many it leaves:
+
+- **Plugins** or **Shaders** shows only that kind. **Get plugins** opens the page with **Plugins** on. Tap a chip that
+  is on to turn it off: with neither on, both show, and each row begins with **Plugin** or **Shader**.
+- **Installed** (every one you have a copy of), **Updates** and **Not installed** go by where each stands.
+- The rest are the tags that several share, and for shaders what they are, such as **Dark theme** or **Still**. Turn on
+  more than one to see those that match them all.
+- A chip that would leave nothing isn't there.
+
+The search looks through what the filters show. When it finds more of the other kind, a line under the list says so,
+such as "3 shaders match": tap it to see them. A sideways swipe on a sheet goes through the list as it shows.
 
 The list is kept on the phone. When GitHub can't be reached, the one from before shows, and a line says so.
 
@@ -1142,6 +1149,10 @@ To install one, tap **Install** on its row:
 
 To read its code first, or to choose what it can use, tap the row instead. The plugin's page has **Install** too:
 it asks with a switch for each thing it uses, and everything but its files starts on.
+
+**Uninstall** asks first, because a plugin's timers, stored data and status line go with it. **Undo** in the message
+brings the plugin back with all of them. If it keeps files, pick its folder again. **Delete** on a plugin's sheet in the
+Plugins tab works the same way.
 
 Updates:
 
@@ -1201,10 +1212,10 @@ same check, and the same switch turns that off.
 
 ### Your own plugins repository
 
-Get plugins can also list plugins from other repositories, yours or someone else's. Tap
-**Sources** at the bottom of Get plugins to see them:
+Get more can also list plugins and shaders from other repositories, yours or someone else's. Tap
+**Sources** at the bottom of the page to see them:
 
-- Each source shows its name, the address Kolahal reads, how many plugins it has, when it was last
+- Each source shows its name, the address Kolahal reads, how many plugins and shaders it has, when it was last
   read, and why it couldn't be read, if it couldn't.
 - kolahal-scripts is always first, and stays.
 - **Add source** takes a GitHub repository as `owner/name`, or an `https://` link to an

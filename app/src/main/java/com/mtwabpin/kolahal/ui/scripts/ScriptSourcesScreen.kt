@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-23 Wed 22:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -53,12 +53,12 @@ import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
 
 /**
- * Get plugins → Sources: the repositories that Get plugins reads, in order.
- * - Each shows its name, its address, how many scripts it has, when it was read, and the error of
+ * Get more → Sources: the repositories that Get more reads, in order.
+ * - Each shows its name, its address, how many plugins and shaders it has, when it was read, and the error of
  *   its last read.
  * - kolahal-scripts is always first and can't be removed. Remove takes off one you added, with Undo.
  * - Add source asks for `owner/name` or a link to an index.json, shows the address it will read,
- *   and says that Kolahal doesn't check the scripts there.
+ *   and says that Kolahal doesn't check what is there.
  */
 @Composable
 fun ScriptSourcesScreen(vm: TerminalViewModel) {
@@ -72,7 +72,7 @@ fun ScriptSourcesScreen(vm: TerminalViewModel) {
 
         GuiListPage(
             title = { Text("Sources") },
-            subtitle = { Text("Where Get plugins and Get shaders look") },
+            subtitle = { Text("Where plugins and shaders come from") },
             onBack = vm::closeScreen,
             snackbar = snackbar,
             floatingActionButton = {
@@ -95,9 +95,9 @@ fun ScriptSourcesScreen(vm: TerminalViewModel) {
             }
             animatedItem(key = "about") {
                 PageHint(
-                    "Get plugins lists the plugins of each source, in this order. When two have a plugin " +
-                            "with the same name, 'plugin get <name>' installs the first one's. Updates come from the source " +
-                            "a plugin was installed from. Terminal: plugin sources · plugin source add <owner/name> · " +
+                    "Get more lists the plugins and shaders of each source, in this order. When two have one with the same " +
+                            "name, 'plugin get <name>' and 'shader get <name>' install the first one's. Updates come from " +
+                            "the source it was installed from. Terminal: plugin sources · plugin source add <owner/name> · " +
                             "plugin source rm <name>",
                 )
             }
@@ -148,7 +148,7 @@ private fun SourceRow(l: ScriptCatalog.Listing, index: Int, count: Int, onRemove
 
 /**
  * Add source: `owner/name` or a link to an index.json. It shows the address it will read, or why
- * the text isn't a source, and that Kolahal doesn't check the scripts of a source you add.
+ * the text isn't a source, and that Kolahal doesn't check what is in a source you add.
  */
 @Composable
 private fun AddSourceDialog(onDismiss: () -> Unit, onAdd: (ScriptSources.Source) -> Unit) {
@@ -196,7 +196,7 @@ private fun AddSourceDialog(onDismiss: () -> Unit, onAdd: (ScriptSources.Source)
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "Kolahal doesn't check plugins from it. Only add repositories you trust.",
+                    "Kolahal doesn't check what is in it. Only add repositories you trust.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.error,
                 )

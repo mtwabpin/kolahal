@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-23 Wed 22:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -67,7 +67,6 @@ import com.mtwabpin.kolahal.script.PluginPack
 import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
-import com.mtwabpin.kolahal.ui.ConfirmDialog
 import com.mtwabpin.kolahal.ui.ErrorTextButton
 import com.mtwabpin.kolahal.ui.GuiSheet
 import com.mtwabpin.kolahal.ui.SheetCloser
@@ -664,13 +663,11 @@ private fun ScriptSheetPage(
     CopyDialogs(vm, s, copy, copyDialog, onShow = { copyDialog = it }, onExport = onExport)
 
     if (confirmDelete) {
-        ConfirmDialog(
-            "Delete ${s.name}.${s.lang.ext}?",
-            "Its timers, stored data and status line are removed too. Export it first to keep a copy.",
-            "Delete",
-            icon = R.drawable.ic_delete,
-            onDismiss = { confirmDelete = false },
-        ) { confirmDelete = false; deleted = true; closer.close { vm.scriptActions.deleteScript(s) } }
+        DeleteDialog(s, onDismiss = { confirmDelete = false }) {
+            confirmDelete = false
+            deleted = true
+            closer.close { vm.scriptActions.deleteScript(s) }
+        }
     }
 }
 

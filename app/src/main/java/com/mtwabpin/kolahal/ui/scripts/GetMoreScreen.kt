@@ -1,25 +1,25 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:31]
+// LAST_UPDATED: [2026-12-23 Wed 22:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -28,28 +28,28 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SegmentedListItem
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -67,6 +67,8 @@ import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptCatalog
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.script.ScriptSources
+import com.mtwabpin.kolahal.shader.Shaders
+import com.mtwabpin.kolahal.shader.SharedShader
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.ServiceAsks
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
@@ -79,86 +81,112 @@ import com.mtwabpin.kolahal.ui.GuiSheet
 import com.mtwabpin.kolahal.ui.IconLabel
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.NoMatchNote
+import com.mtwabpin.kolahal.ui.OnSettled
 import com.mtwabpin.kolahal.ui.PageBack
 import com.mtwabpin.kolahal.ui.PageHint
-import com.mtwabpin.kolahal.ui.SearchField
+import com.mtwabpin.kolahal.ui.placeOf
+import com.mtwabpin.kolahal.ui.produceIo
 import com.mtwabpin.kolahal.ui.rememberNoticeSnackbar
-import com.mtwabpin.kolahal.ui.OnSettled
+import com.mtwabpin.kolahal.ui.SearchField
+import com.mtwabpin.kolahal.ui.shaders.ShaderPage
+import com.mtwabpin.kolahal.ui.shaders.SharedShaderPage
+import com.mtwabpin.kolahal.ui.SheetCloser
 import com.mtwabpin.kolahal.ui.SheetPager
 import com.mtwabpin.kolahal.ui.SheetPlace
-import com.mtwabpin.kolahal.ui.placeOf
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
-/** A shared script's or shader's key in the list: the same name can be in two sources. */
-internal val ScriptSources.Listed.key get() = "$source/$name"
-
-/** Where a shared script or shader stands, and the other source its name was installed from, if that is why it is taken. */
-internal data class SharedState(val state: ScriptCatalog.State, val takenBy: String? = null)
+/** Keeps the filters over a rotation, and while another page is over this one. */
+private val FILTERS = listSaver<SharedFilters, String>(
+    save = { listOf(it.kind?.name.orEmpty(), it.standing?.name.orEmpty()) + it.tags },
+    restore = { saved ->
+        SharedFilters(
+            SharedKind.entries.firstOrNull { it.name == saved[0] },
+            SharedFilter.entries.firstOrNull { it.name == saved[1] },
+            saved.drop(2),
+        )
+    },
+)
 
 /**
- * Plugins → Get plugins: the plugins shared in kolahal-scripts and in the sources you added. It is the one place Kolahal
- * gets plugins from; none come with it. Its templates are under New plugin instead ([ScriptCatalog.Listing.offered]).
- * - The list is searchable. A script from a source you added says which one. At the end of a row is its
- *   button, Install or Update, which does it at one tap; one that needs your word asks once, on one sheet
- *   ([InstallSheet]). Where there is nothing to tap it says so: Installed, Edited and so on ([RowButton]).
- * - Chips under the search show all scripts, those installed, with an update or not installed, each with
- *   how many the search finds ([SharedFilter]). A swipe on the sheet goes through the list they keep.
- * - A tap on the row opens the script's sheet, which shows what it does, what it uses and its code, and where
- *   you choose what it may use as you install it.
- *   A swipe sideways on it shows the next script of the list or the one before.
+ * Get more: the plugins and the shaders shared in kolahal-scripts and in the sources you added, in one list. It is the one
+ * place Kolahal gets them from; none come with it. Kolahal's templates are under New plugin instead
+ * ([ScriptCatalog.Listing.offered]). Get plugins and Get shaders both open it, with the filter of their [kind] on.
+ * - Chips under the search narrow the list ([GetMoreList]): Plugins or Shaders, where each stands, what they are. With none
+ *   on, everything shows. When the search finds more of the other kind, a line under the rows says so and shows them.
+ * - Each row has one button, Install, Update or Uninstall ([RowButton]), which acts at one tap. A plugin that needs your word
+ *   asks once, on one sheet ([InstallSheet]), and one you uninstall asks first, as Delete on its own sheet does
+ *   ([DeleteDialog]). The message after an uninstall offers Undo.
+ * - A tap on the row opens its sheet: what it does, what a plugin uses, and its code. There you choose what a plugin may use
+ *   as you install it. A swipe sideways on it shows the next one of the list or the one before.
  * - The lists are read only when this screen opens (each kept for an hour) or on refresh. A source
  *   that can't be read says why, and the others still show. Offline, the lists read before show ([SharedFailures]).
  * - Sources, in the bar at the bottom beside Refresh, adds and removes sources.
  */
 @Composable
-fun GetScriptsScreen(vm: TerminalViewModel) {
+internal fun GetMoreScreen(vm: TerminalViewModel, kind: SharedKind) {
     val shared by vm.scriptActions.sharedScripts.collectAsStateWithLifecycle()
     val scripts by vm.scriptList.collectAsStateWithLifecycle()
+    val shaderFiles by Shaders.version.collectAsStateWithLifecycle()
     val getting by vm.scriptActions.getting.collectAsStateWithLifecycle()
     var query by rememberSaveable { mutableStateOf("") }
+    var filters by rememberSaveable(stateSaver = FILTERS) { mutableStateOf(SharedFilters(kind)) }
     var open by rememberSaveable { mutableStateOf<String?>(null) }
+    // The plugin that Uninstall asks about, by its name.
+    var removing by rememberSaveable { mutableStateOf<String?>(null) }
     PageBack(own = query.isNotEmpty()) { if (query.isNotEmpty()) query = "" else vm.closeScreen() }
 
-    // The state of each script: installed, edited, has an update, and so on. The name checks read
-    // the app list, so this runs off the main thread.
-    val states by produceState(emptyMap<String, SharedState>(), shared.entries, scripts) {
-        value = withContext(Dispatchers.IO) {
-            val catalog = vm.scriptActions.scriptCatalog
-            shared.entries.associate { e ->
-                val state = catalog.state(e, scripts)
-                e.key to SharedState(
-                    state,
-                    if (state == ScriptCatalog.State.NAME_TAKEN) catalog.installedFrom(e.name)
-                        ?.takeIf { it != e.source } else null)
-            }
+    // The state of each: installed, edited, has an update, and so on. The name checks read the app list and the
+    // shaders' states read their files, so this runs off the main thread.
+    val pluginStates by produceIo(emptyMap<String, SharedState>(), shared.entries, scripts, what = "Reading the shared plugins") {
+        val catalog = vm.scriptActions.scriptCatalog
+        shared.entries.associate { e ->
+            val state = catalog.state(e, scripts)
+            e.key to SharedState(state, takenBy(state, e, catalog.installedFrom(e.name)))
         }
     }
-    val matched = remember(shared.entries, query) { ScriptCatalog.found(shared.entries, query) }
-    // The chip chosen, and the scripts the list showed when the sheet opened: they stay in the list
-    // and on the sheet while it is open, so updating one under Updates doesn't take it away.
-    var chosen by rememberSaveable { mutableStateOf(SharedFilter.ALL) }
-    var kept by rememberSaveable { mutableStateOf(emptyList<String>()) }
-    // The states are read off the main thread: until then no chip counts anything.
-    val ready = states.isNotEmpty() || shared.entries.isEmpty()
-    val counts = remember(matched, states) { sharedCounts(matched.map { states[it.key] }) }
-    val on = sharedFilter(chosen, counts, hold = !ready || query.isNotBlank() || open != null)
-    // A chip that keeps nothing any more (the last update installed) gives way to All.
-    LaunchedEffect(on) { if (on != chosen) chosen = on }
-    val shown = remember(matched, states, on, kept) {
-        matched.filter { on.keeps(states[it.key]) || it.key in kept }
+    val shaderStates by produceIo(emptyMap<String, SharedState>(), shared.shaders, shaderFiles, what = "Reading the shared shaders") {
+        shared.shaders.associate { e ->
+            val (state, taken) = vm.shaderActions.state(e)
+            e.key to SharedState(state, takenBy(state, e, vm.shaderActions.installedFrom(e.name)), taken)
+        }
     }
+    val states = remember(pluginStates, shaderStates) { pluginStates + shaderStates }
+    val ready = (pluginStates.isNotEmpty() || shared.entries.isEmpty()) && (shaderStates.isNotEmpty() || shared.shaders.isEmpty())
+    val all = remember(shared.sources) { sharedList(shared.sources) }
+    val list = remember(all, states, ready, query) { GetMoreList(all, states, ready, query) }
+    // The rows of a filter that goes by where each stands, as last shown. They stay while a sheet is open, so updating one
+    // under Updates doesn't take it away, and while the states are read again after a rotation, so the list keeps its place.
+    var rows by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    val held = !ready || open != null
+    val shown = remember(list, filters, held, rows) { list.shown(filters, also = if (held) rows else emptyList()) }
+    LaunchedEffect(list, filters, held) {
+        if (held) return@LaunchedEffect
+        filters = list.settled(filters)
+        rows = if (filters.standing == null) emptyList() else list.shown(filters).map { it.key }
+    }
+    val chips = remember(list, filters) { list.chips(filters) }
+    val elsewhere = remember(list, filters) { list.elsewhere(filters) }
     val added = shared.sources.count { !it.source.builtIn }
-    val names = remember(scripts) { scripts.mapTo(HashSet()) { it.name } }
+    val names = remember(scripts, shaderFiles) { scripts.mapTo(HashSet()) { it.name } to Shaders.names.toSet() }
+
+    fun get(e: ScriptSources.Listed) = when (e) {
+        is ScriptCatalog.Entry -> vm.scriptActions.getShared(e)
+        is SharedShader -> vm.shaderActions.install(e)
+        else -> Unit
+    }
+
+    // A shader goes at once, as nothing of it is lost.
+    fun uninstall(e: ScriptSources.Listed) {
+        if (e is SharedShader) vm.shaderActions.uninstall(listOf(e.name)) else removing = e.name
+    }
 
     GuiTheme {
         val snackbar = rememberNoticeSnackbar(vm)
 
         GuiListPage(
-            title = { Text("Get plugins") },
+            title = { Text("Get more") },
             subtitle = { Text(sharedIn(added)) },
             onBack = vm::closeScreen,
             snackbar = snackbar,
@@ -185,9 +213,7 @@ fun GetScriptsScreen(vm: TerminalViewModel) {
                     clear = "Clear the search"
                 )
             }
-            if (shared.entries.isNotEmpty()) animatedItem(key = "chips") {
-                SharedChips(sharedChips(counts, on).map { f -> SharedChip(f.name, chipLabel(f, counts[f] ?: 0), f == on) { chosen = f } })
-            }
+            if (all.isNotEmpty()) animatedItem(key = "chips") { SharedChips(chips) { rows = emptyList(); filters = it } }
             if (shared.loading) animatedItem(key = "loading") {
                 ListLoading()
             }
@@ -201,44 +227,80 @@ fun GetScriptsScreen(vm: TerminalViewModel) {
             animatedItemsIndexed(shown, key = { _, e -> e.key }) { i, e ->
                 val state = states[e.key]
                 // Just installed, its state is read a moment later: until then the row still shows it working.
-                val busy = e.key in getting || state?.state == ScriptCatalog.State.NOT_INSTALLED && e.name in names
+                val here = e.name in (if (e is SharedShader) names.second else names.first)
+                val busy = e.key in getting || state?.state == ScriptCatalog.State.NOT_INSTALLED && here
                 SharedRow(
-                    e, sharedFile(e), e.title, e.desc, state, e.version, e.requires, i, shown.size,
-                    button = { RowButton(e, state, busy) { vm.scriptActions.getShared(e) } },
-                ) {
-                    kept = shown.map { it.key }
-                    open = e.key
-                }
+                    e, state, busy, named = filters.kind == null, i, shown.size,
+                    onGet = { get(e) },
+                    onUninstall = { uninstall(e) },
+                ) { open = e.key }
             }
             if (!shared.loading && ready && shown.isEmpty() && shared.failed.isEmpty()) {
+                val narrowed = query.isNotBlank() || filters.standing != null || filters.tags.isNotEmpty()
                 animatedItem(key = "none") {
-                    NoMatchNote(sharedNoMatch(query, on))
+                    NoMatchNote(list.nothing(filters), if (!narrowed) null else ({ query = ""; filters = SharedFilters(filters.kind) }))
                 }
             }
-            animatedItem(key = "about") {
-                PageHint(
-                    (if (added == 0) "Every plugin here is reviewed before it is added. "
-                    else "Every plugin in ${ScriptCatalog.SOURCE} is reviewed before it is added. Kolahal doesn't check plugins from sources you added. ") +
-                            "When you install one, you allow what it asks to " +
-                            "use; its Access switches change that later. Share your own at github.com/mtwabpin/${ScriptCatalog.SOURCE}.",
-                )
+            elsewhere?.let { (text, there) ->
+                animatedItem(key = "elsewhere") {
+                    TextButton(shapes = ButtonDefaults.shapes(), onClick = { filters = there }) { Text(text) }
+                }
+            }
+            animatedItem(key = "about") { PageHint(aboutShared(filters.kind, added)) }
+        }
+
+        // The sheet goes through the list as it shows; a swipe makes the one it rests on
+        // the one open, so the sheet stays on it when the list changes.
+        open?.takeIf { key -> shown.any { it.key == key } }?.let { key ->
+            SharedSheet(shown, key, onShow = { open = it.key }, onDismiss = { open = null }) { e, place, closer ->
+                // The sheet goes first: the question, and the message with Undo, are the page's.
+                val onUninstall = { closer.close { uninstall(e) } }
+                when (e) {
+                    is ScriptCatalog.Entry -> SharedPage(vm, e, states[e.key], place, onUninstall)
+                    is SharedShader -> SharedShaderPage(vm.shaderActions, e, states[e.key], place, onUninstall)
+                }
             }
         }
 
-        // The sheet goes through the scripts as the list shows them; a swipe makes the one it rests on
-        // the one open, so the sheet stays on it when the list changes.
-        open?.takeIf { key -> shown.any { it.key == key } }?.let { key ->
-            SharedSheet(shown, key, onShow = { open = it.key }, onDismiss = {
-                open = null
-                kept = emptyList()
-            }) { e, place -> SharedPage(vm, e, states[e.key], place) }
+        removing?.let { name ->
+            val s = scripts.firstOrNull { it.name == name }
+            if (s == null) LaunchedEffect(name) { removing = null }
+            else DeleteDialog(s, installed = true, onDismiss = { removing = null }) {
+                removing = null
+                vm.scriptActions.deleteScript(s, said = "Uninstalled")
+            }
         }
     }
 }
 
-/** A shared script's file and how it runs, in the list: `weather.lua · command · every 1h`. */
-private fun sharedFile(e: ScriptCatalog.Entry): String =
-    listOf("${e.name}.${e.lang.ext}", runs(e)).filter { it.isNotEmpty() }.joinToString(" · ")
+/** The other source that the name of [e] was installed [from], when that is why it is taken. */
+private fun takenBy(state: ScriptCatalog.State, e: ScriptSources.Listed, from: String?): String? =
+    from?.takeIf { state == ScriptCatalog.State.NAME_TAKEN && it != e.source }
+
+/** The words under the list, for what the filter [kind] shows. [added]: how many sources the user added. */
+private fun aboutShared(kind: SharedKind?, added: Int): String {
+    val each = when (kind) {
+        SharedKind.PLUGIN -> "Every plugin"
+        SharedKind.SHADER -> "Every shader"
+        null -> "Everything"
+    }
+    val several = kind?.label?.lowercase() ?: "plugins and shaders"
+    return listOfNotNull(
+        if (added == 0) "$each here is reviewed before it is added."
+        else "$each in ${ScriptCatalog.SOURCE} is reviewed before it is added. Kolahal doesn't check $several from sources you added.",
+        "When you install a plugin, you allow what it asks to use; its Access switches change that later."
+            .takeIf { kind != SharedKind.SHADER },
+        "A shader can only change how the screen looks: it has no files and no network.".takeIf { kind != SharedKind.PLUGIN },
+        "Share your own at github.com/mtwabpin/${ScriptCatalog.SOURCE}.",
+    ).joinToString(" ")
+}
+
+/** A plugin's or a shader's file and what it does, in the list: `weather.lua · command · every 1h`, `rain.agsl · animated`. */
+private fun sharedFile(e: ScriptSources.Listed): String = when (e) {
+    is ScriptCatalog.Entry -> listOf("${e.name}.${e.lang.ext}", runs(e)).filter { it.isNotEmpty() }.joinToString(" · ")
+    is SharedShader -> ShaderPage.fileLine(e)
+    else -> e.name
+}
 
 /** A shared script's file, version and author, on its sheets: `weather.lua · v1.13 · by Kolahal`. */
 internal fun sharedFacts(e: ScriptCatalog.Entry): String =
@@ -265,16 +327,15 @@ internal fun stateLabel(state: SharedState?, version: String, requires: String?)
 internal fun addedSource(e: ScriptSources.Listed): String? =
     e.source.takeIf { it != ScriptCatalog.SOURCE }
 
-/** Under the title of a page of shared things: where they are shared, with how many sources the user [added]. */
+/** Under the title of Get more: where it all is shared, with how many sources the user [added]. */
 internal fun sharedIn(added: Int): String =
-    if (added == 0) "Shared in ${ScriptCatalog.SOURCE} on GitHub"
-    else "Shared in ${ScriptCatalog.SOURCE} and ${ScriptSources.sourceCount(added)} you added"
+    if (added == 0) "Plugins and shaders, shared in ${ScriptCatalog.SOURCE} on GitHub"
+    else "Plugins and shaders, shared in ${ScriptCatalog.SOURCE} and ${ScriptSources.sourceCount(added)} you added"
 
 /**
- * What a page of shared things says when sources couldn't be read ([failed]).
- * - GitHub can't be reached, as offline: one line. With lists read before it says so, and they show as usual. The bar has Refresh.
- *   Without one there is nothing to show, so it has Try again.
- * - A source that gave no list: why, for each, and Try again.
+ * What Get more says when sources couldn't be read ([failed]), and Try again.
+ * - GitHub can't be reached, as offline: one line. With lists read before it says so, and they show as usual.
+ * - A source that gave no list: why, for each.
  */
 @Composable
 internal fun SharedFailures(failed: List<ScriptCatalog.Listing>, onRetry: () -> Unit) {
@@ -293,7 +354,7 @@ internal fun SharedFailures(failed: List<ScriptCatalog.Listing>, onRetry: () -> 
                 style = MaterialTheme.typography.bodyMedium
             )
         }
-        if (nothing || wrong.isNotEmpty()) TextButton(shapes = ButtonDefaults.shapes(), onClick = onRetry) { Text("Try again") }
+        TextButton(shapes = ButtonDefaults.shapes(), onClick = onRetry) { Text("Try again") }
     }
 }
 
@@ -311,7 +372,7 @@ internal fun downloadFailed(e: Throwable): String =
  * What the sheet of a shared script or shader offers, by where it stands ([state]).
  * - [version] and [requires] are its entry's; [taken] says why its name can't be used.
  * - [ready]: its code is downloaded and matches the list. Until then nothing can be tapped.
- * - [installed]: what to show of one that is installed and up to date.
+ * - [installed]: what one that is installed and up to date has before Uninstall.
  */
 @Composable
 internal fun SharedButtons(
@@ -323,13 +384,8 @@ internal fun SharedButtons(
     onInstall: () -> Unit,
     onUpdate: () -> Unit,
     onReplace: () -> Unit,
-    installed: @Composable () -> Unit = {
-        FilledTonalButton(
-            shapes = ButtonDefaults.shapes(),
-            onClick = {},
-            enabled = false
-        ) { Text("Installed") }
-    },
+    onUninstall: () -> Unit,
+    installed: @Composable () -> Unit = {},
 ) {
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -341,7 +397,7 @@ internal fun SharedButtons(
                 onClick = onInstall,
                 enabled = ready,
             ) {
-                IconLabel(R.drawable.ic_download, "Install")
+                IconLabel(R.drawable.ic_download, INSTALL)
             }
 
             ScriptCatalog.State.UPDATE_AVAILABLE -> Button(
@@ -349,7 +405,7 @@ internal fun SharedButtons(
                 onClick = onUpdate,
                 enabled = ready
             ) {
-                Text("Update to $version")
+                Text("$UPDATE to $version")
             }
 
             ScriptCatalog.State.MODIFIED -> ErrorTextButton(
@@ -359,7 +415,10 @@ internal fun SharedButtons(
                 Text("Replace your edited copy")
             }
 
-            ScriptCatalog.State.INSTALLED -> installed()
+            ScriptCatalog.State.INSTALLED -> {
+                installed()
+                OutlinedButton(shapes = ButtonDefaults.shapes(), onClick = onUninstall) { Text(UNINSTALL) }
+            }
 
             ScriptCatalog.State.NAME_TAKEN -> Text(
                 taken,
@@ -413,34 +472,31 @@ internal fun <T> SharedCode(result: Result<T>?, what: String = "code", show: @Co
 }
 
 /**
- * A shared script's or shader's row: its [file] and what it does, its [title], what it is ([about]), the source it is
- * from when you added that, and where it stands at the end ([shortStateLabel]). [version] and [requires] are [e]'s.
- * With a [button], that is at the end in its place; with large text it is under the words, which need the width.
+ * The row of a shared plugin or shader, both alike: its file and what it does, its title, what it is, the source it is from
+ * when you added that, and its button ([RowButton]) at the end; with large text under the words, which need the width.
+ * [named]: both kinds show, so the small line on top begins with Plugin or Shader.
  */
 @Composable
-internal fun SharedRow(
+private fun SharedRow(
     e: ScriptSources.Listed,
-    file: String,
-    title: String,
-    about: String,
     shared: SharedState?,
-    version: String,
-    requires: String?,
+    busy: Boolean,
+    named: Boolean,
     index: Int,
     count: Int,
-    button: (@Composable () -> Unit)? = null,
+    onGet: () -> Unit,
+    onUninstall: () -> Unit,
     onClick: () -> Unit
 ) {
-    val state = shared?.state
-    val mark = shortStateLabel(shared, requires)
-    val under = button != null && LocalDensity.current.fontScale > BUTTON_BESIDE_UP_TO
+    val under = LocalDensity.current.fontScale > BUTTON_BESIDE_UP_TO
+    val button: @Composable () -> Unit = { RowButton(e, shared, busy, onGet, onUninstall) }
     SegmentedListItem(
         onClick = onClick,
         shapes = segShapes(index, count),
         colors = segColors(),
         overlineContent = {
             Text(
-                file,
+                listOfNotNull(e.kind.one.takeIf { named }, sharedFile(e)).joinToString(" · "),
                 style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -450,44 +506,42 @@ internal fun SharedRow(
             Column {
                 Text(
                     listOfNotNull(
-                        about.ifBlank { null },
+                        e.desc.ifBlank { null },
                         addedSource(e)?.let { "From $it" },
                     ).joinToString(" · "),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                if (under) button?.invoke()
+                if (under) button()
             }
         },
-        trailingContent = when {
-            under -> null
-            button != null -> button
-            mark == null -> null
-            else -> ({ StateMark(mark, update = state == ScriptCatalog.State.UPDATE_AVAILABLE) })
-        },
+        trailingContent = if (under) null else button,
         // A screen reader says where it stands in full: "Update to 1.3", "Installed from gsowner/gsscripts".
-        modifier = stateLabel(shared, version, requires)?.let { full ->
+        modifier = stateLabel(shared, e.version, e.requires)?.let { full ->
             Modifier.semantics { stateDescription = full }
         } ?: Modifier,
-    ) { Text(title) }
+    ) { Text(e.title) }
 }
 
 /** The largest text with which a row's button is beside the words. */
 private const val BUTTON_BESIDE_UP_TO = 1.3f
 
+private const val INSTALL = "Install"
+private const val UPDATE = "Update"
+private const val UNINSTALL = "Uninstall"
+
 /** The words of a row's button. All rows' buttons are as wide as the longest of them. */
-private val ROW_WORDS = listOf("Install", "Update", "Installed")
+private val ROW_WORDS = listOf(INSTALL, UPDATE, UNINSTALL)
 
 /**
- * The button of a shared plugin's row: Install or Update ([onGet]). While it is [busy] it shows that it is working, and a tap does
- * nothing. Where there is nothing to do, the word alone, in the same place: Installed, or why it can't be got ([shortStateLabel]).
- * A screen reader hears the plugin's title with the word. Until its state is read, only its room is there.
+ * The button of a row: Install or Update ([onGet]), or Uninstall for one that is installed and up to date. While it is [busy]
+ * it shows that it is working, and a tap does nothing. Where there is nothing to do, why, in the same place ([shortStateLabel]).
+ * A screen reader hears the title with the word. Until its state is read, only its room is there.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun RowButton(e: ScriptCatalog.Entry, shared: SharedState?, busy: Boolean, onGet: () -> Unit) {
-    val state = shared?.state
+private fun RowButton(e: ScriptSources.Listed, shared: SharedState?, busy: Boolean, onGet: () -> Unit, onUninstall: () -> Unit) {
     val padding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
     val label: @Composable (String) -> Unit = { word ->
         Box(contentAlignment = Alignment.Center) {
@@ -504,62 +558,44 @@ private fun RowButton(e: ScriptCatalog.Entry, shared: SharedState?, busy: Boolea
             else Text(word, style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
         }
     }
-    val get = state == ScriptCatalog.State.NOT_INSTALLED || state == ScriptCatalog.State.UPDATE_AVAILABLE
-    if (!get) return Box(Modifier.padding(padding)) {
-        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant) {
-            label(shortStateLabel(shared, e.requires).orEmpty())
+    val word = when (shared?.state) {
+        ScriptCatalog.State.NOT_INSTALLED -> INSTALL
+        ScriptCatalog.State.UPDATE_AVAILABLE -> UPDATE
+        ScriptCatalog.State.INSTALLED -> UNINSTALL
+        else -> return Box(Modifier.padding(padding)) {
+            CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant) {
+                label(shortStateLabel(shared, e.requires).orEmpty())
+            }
         }
     }
-    val update = state == ScriptCatalog.State.UPDATE_AVAILABLE
     val says = when {
-        busy -> if (update) "Updating ${e.title}" else "Installing ${e.title}"
-        else -> if (update) "Update ${e.title}" else "Install ${e.title}"
+        !busy -> word
+        word == INSTALL -> "Installing"
+        else -> "Updating"
     }
-    FilledTonalButton(
+    val modifier = Modifier
+        .testTag(rowButtonTag(e.key))
+        .semantics { contentDescription = "$says ${e.title}" }
+    if (word == UNINSTALL && !busy) OutlinedButton(
+        shapes = ButtonDefaults.shapes(),
+        onClick = onUninstall,
+        contentPadding = padding,
+        modifier = modifier,
+    ) { label(word) }
+    else FilledTonalButton(
         shapes = ButtonDefaults.shapes(),
         onClick = { if (!busy) onGet() },
         contentPadding = padding,
-        modifier = Modifier
-            .testTag(rowButtonTag(e.source, e.name))
-            .semantics { contentDescription = says },
-    ) { label(if (update) "Update" else "Install") }
+        modifier = modifier,
+    ) { label(word) }
 }
 
-/** The Install or Update button on the row of [name] from [source]. */
-internal fun rowButtonTag(source: String, name: String) = "get-$source/$name"
+/** The button on the row of the one with [key] ([ScriptSources.Listed.key]). */
+internal fun rowButtonTag(key: String) = "get-$key"
 
-/**
- * Where a shared script stands, at the end of its row: a small tonal pill in the accent for an
- * update ([update]), quiet text for the rest. Only a label: a tap on the row opens the sheet.
- */
+/** The row of [chips] under the search, which scrolls sideways where they don't fit. A tap on one gives the filters it leaves. */
 @Composable
-private fun StateMark(label: String, update: Boolean) {
-    val colors = MaterialTheme.colorScheme
-    if (update) Surface(
-        shape = CircleShape,
-        color = colors.primaryContainer,
-        contentColor = colors.onPrimaryContainer,
-    ) {
-        Text(
-            label,
-            style = MaterialTheme.typography.labelLarge,
-            maxLines = 1,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-        )
-    } else Text(
-        label,
-        style = MaterialTheme.typography.labelLarge,
-        color = colors.onSurfaceVariant,
-        maxLines = 1,
-    )
-}
-
-/** One chip under the search: its words, whether it is [on], and what a tap does. [id] tells it from the others while they come and go. */
-internal class SharedChip(val id: String, val label: String, val on: Boolean, val onTap: () -> Unit)
-
-/** The row of [chips] under the search, which scrolls sideways where they don't fit. */
-@Composable
-internal fun SharedChips(chips: List<SharedChip>) {
+private fun SharedChips(chips: List<SharedChip>, onFilters: (SharedFilters) -> Unit) {
     Row(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier
@@ -570,7 +606,7 @@ internal fun SharedChips(chips: List<SharedChip>) {
         for (c in chips) key(c.id) {
             FilterChip(
                 selected = c.on,
-                onClick = c.onTap,
+                onClick = { onFilters(c.tap) },
                 label = { Text(c.label) },
                 shapes = FilterChipDefaults.shapes(),
                 colors = FilterChipDefaults.filterChipColors(),
@@ -585,33 +621,33 @@ internal const val SHARED_CHIPS_TAG = "shared-script-chips"
 /** The sheet's pager: a swipe on it shows the next script of the list or the one before. */
 internal const val SHARED_PAGER_TAG = "shared-script-pager"
 
-/** One page of the sheet: [name] from [source]. The pager keeps the pages beside the one shown, so tests look inside one. */
-internal fun sharedPageTag(source: String, name: String) = "shared-page-$source/$name"
+/** The page of the sheet of the one with [key] ([ScriptSources.Listed.key]). The pager keeps the pages beside the one shown, so tests look inside one. */
+internal fun sharedPageTag(key: String) = "shared-page-$key"
 
 /**
- * The sheet of the shared scripts or shaders [entries] (the list as it shows them, after the search and
+ * The sheet of the shared plugins and shaders [entries] (the list as it shows them, after the search and
  * the chips), open on the one keyed [shown].
  * - A swipe left shows the next one, a swipe right the one before, also in a right-to-left
  *   layout, as on a shader's sheet ([SheetPager]). [onShow] gets the one each swipe comes to
  *   rest on. The one shown stays by its key when [entries] change.
  * - Each [page] is the whole sheet of one, with its own download, buttons and dialogs: installing on
- *   one page leaves the others as they were. It gets where it is in the list ("3 of 40").
+ *   one page leaves the others as they were. It gets where it is in the list ("3 of 40"), and what closes the sheet.
  * - The sheet is always as tall as it can be, so its height doesn't change under the finger.
  */
 @Composable
-internal fun <T : ScriptSources.Listed> SharedSheet(
-    entries: List<T>,
+private fun SharedSheet(
+    entries: List<ScriptSources.Listed>,
     shown: String,
-    onShow: (T) -> Unit,
+    onShow: (ScriptSources.Listed) -> Unit,
     onDismiss: () -> Unit,
-    page: @Composable (T, place: String) -> Unit,
+    page: @Composable (ScriptSources.Listed, place: String, closer: SheetCloser) -> Unit,
 ) {
     // The pager's count, its keys and its pages all read this one state, so they never disagree
     // for a frame while the list changes.
     val current by rememberUpdatedState(entries)
     // Not saved: [shown] (kept by the screen by key) says where to open.
     val pager = remember { PagerState(currentPage = entries.indexOfFirst { it.key == shown }.coerceAtLeast(0)) { current.size } }
-    GuiSheet(onDismiss, sides = 0.dp) {
+    GuiSheet(onDismiss, sides = 0.dp) { closer ->
         OnSettled(pager) { page -> current.getOrNull(page)?.let(onShow) }
         SheetPager(
             pager,
@@ -620,7 +656,7 @@ internal fun <T : ScriptSources.Listed> SharedSheet(
                 .fillMaxHeight()
                 .testTag(SHARED_PAGER_TAG),
         ) { index ->
-            current.getOrNull(index)?.let { e -> page(e, placeOf(index, current.size)) }
+            current.getOrNull(index)?.let { e -> page(e, placeOf(index, current.size), closer) }
         }
     }
 }
@@ -642,7 +678,7 @@ internal fun SharedPageFrame(
 ) {
     Column(
         Modifier
-            .testTag(sharedPageTag(e.source, e.name))
+            .testTag(sharedPageTag(e.key))
             .fillMaxHeight()
     ) {
         Column(
@@ -684,7 +720,7 @@ internal fun SharedPageFrame(
     }
 }
 
-/** What Get plugins downloads of one plugin: its code, and the text of each file it brings, by name. */
+/** What Get more downloads of one plugin: its code, and the text of each file it brings, by name. */
 private class SharedFiles(val code: String, val brings: Map<String, String>)
 
 /** What a plugin's sheets say of the files it brings ([names]), after "Brings". Null for none. */
@@ -699,7 +735,7 @@ internal fun bringsWords(names: Collection<String>): String? {
 
 /**
  * One shared script's page of the sheet: what it is, how it runs, what it uses, its code, and
- * Install or Update. [place] is where it is in the list ("3 of 40"). It scrolls on its own.
+ * Install, Update or Uninstall ([onUninstall]). [place] is where it is in the list ("3 of 40"). It scrolls on its own.
  */
 @Composable
 private fun SharedPage(
@@ -707,6 +743,7 @@ private fun SharedPage(
     e: ScriptCatalog.Entry,
     shared: SharedState?,
     place: String,
+    onUninstall: () -> Unit,
 ) {
     val state = shared?.state
     var asking by remember(e.key) { mutableStateOf(false) }
@@ -753,6 +790,7 @@ private fun SharedPage(
                 },
                 onUpdate = { afterNotice { seen -> vm.scriptActions.installSharedScript(e, serviceSeen = seen) } },
                 onReplace = { confirmReplace = true },
+                onUninstall = onUninstall,
             )
         },
     ) {
@@ -806,8 +844,7 @@ private fun SharedPage(
 
 /**
  * The sign that a list is being read, over its rows: Material's loading shape, in the middle. A
- * screen reader hears that something is in progress. Get plugins, Get shaders, Sources
- * and Usage use it.
+ * screen reader hears that something is in progress. Get more, Sources and Usage use it.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable

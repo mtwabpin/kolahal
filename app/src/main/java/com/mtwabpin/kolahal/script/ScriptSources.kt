@@ -1,7 +1,8 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-23 Wed 22:02]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
+import com.mtwabpin.kolahal.data.SearchWords
 import java.io.IOException
 import java.net.URI
 
@@ -207,12 +208,32 @@ object ScriptSources {
 
         /** The name of the source that lists it ([Source.name]). */
         val source: String
+        val title: String
+        val desc: String
+        val author: String
+        val version: String
+        val tags: List<String>
+
+        /** The oldest Kolahal it works with. */
+        val requires: String?
+
+        /** Tells it from every other one: a name can be in two sources, and a plugin and a shader can have the same one. */
+        val key: String get() = "$source/$name"
 
         /**
          * The version folder of the list it is in (`0.5.17`), so its file is read from there
          * ([Source.folderBase]). Null for the general list.
          */
         val folder: String?
+    }
+
+    /**
+     * Those of [entries] that the search finds, in their order: each word of [query] is in the name, the title, the
+     * description, the author or a tag ([SearchWords]). A blank [query] finds them all.
+     */
+    fun <E : Listed> found(entries: List<E>, query: String): List<E> {
+        val words = SearchWords.of(query)
+        return entries.filter { e -> SearchWords.allIn(words, listOf(e.name, e.title, e.desc, e.author) + e.tags) }
     }
 
     /**
