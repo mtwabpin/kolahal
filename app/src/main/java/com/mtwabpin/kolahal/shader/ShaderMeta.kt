@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:25]
+// LAST_UPDATED: [2026-12-23 Wed 23:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -153,7 +153,7 @@ class ShaderMeta private constructor(
          * that change something in that. Two shaders with the same are one to look at.
          */
         fun drawing(code: String): String {
-            val header = code.lineSequence().filter { DIRECTIVE.containsMatchIn(it) && !SAYS.matches(it) }.map(String::trim)
+            val header = code.lineSequence().filter { MARK in it && DIRECTIVE.containsMatchIn(it) && !SAYS.matches(it) }.map(String::trim)
             return (header + squeezed(COMMENTS.replace(code, " "))).joinToString("\n")
         }
 
@@ -278,12 +278,16 @@ class ShaderMeta private constructor(
         private val UNIFORM =
             Regex("""(layout\s*\(\s*color\s*\)\s*)?\buniform\s+([A-Za-z_]\w*)\s+([^;]+);""")
         private val DIRECTIVE = Regex("""^\s*//\s*@([A-Za-z]+)\b[ \t]*(.*)$""")
+
+        /** In each line of the header. A shader has hundreds of lines without it, and the check is far cheaper than [DIRECTIVE]. */
+        private const val MARK = '@'
         private val ERROR = Regex("""error:\s*(\d+):\s*([^\n]*)""")
         private val IMAGE_LINE = Regex("""^([A-Za-z_]\w*)(?:\s+(.*))?$""")
         private val REQUIRED_WORD = Regex("""(?:^|\s)$REQUIRED$""", RegexOption.IGNORE_CASE)
 
         fun parse(source: String): ShaderMeta {
-            val tags = directives(source)
+            val header = header(source)
+            val tags = directives(header)
             // Its words reach Kolahal's own lines, so a shared shader can't put a link or a tag in them.
             fun said(vararg names: String) =
                 names.firstNotNullOfOrNull { tags[it] }?.let { StyledText.strip(it).trim() }?.takeIf { it.isNotEmpty() }
@@ -299,7 +303,7 @@ class ShaderMeta private constructor(
                 version = said("version"),
                 license = said("license"),
                 requires = said("requires"),
-                params = paramLines(source).mapNotNull(ShaderParam::read).distinctBy { it.name }.take(ShaderParam.MAX),
+                params = linesOf(header, ShaderParam.DIRECTIVE).mapNotNull(ShaderParam::read).distinctBy { it.name }.take(ShaderParam.MAX),
                 once = once,
                 suits = said(ShaderSuits.DIRECTIVE)?.let(ShaderSuits::read).orEmpty(),
                 text = "text" in tags,
@@ -307,8 +311,8 @@ class ShaderMeta private constructor(
                 fps = tags[FPS]?.let(::fps),
                 settles = tags[SETTLES]?.let(::settles),
                 still = said("still")?.let(::still),
-                image = imageOf(source),
-                data = linesOf(source, Data.DIRECTIVE).mapNotNull(Data::read).distinctBy { it.name }.take(Data.MAX),
+                image = linesOf(header, IMAGE).firstOrNull()?.let(::image),
+                data = linesOf(header, Data.DIRECTIVE).mapNotNull(Data::read).distinctBy { it.name }.take(Data.MAX),
             )
         }
 
@@ -329,25 +333,22 @@ class ShaderMeta private constructor(
         }
 
         /** The photo [source] asks for: its first `@image` line's. Null when it has none, or that one can't be read. */
-        internal fun imageOf(source: String): Image? = imageLines(source).firstOrNull()?.let(::image)
+        internal fun imageOf(source: String): Image? = linesOf(header(source), IMAGE).firstOrNull()?.let(::image)
 
-        /** What follows each `@image` in the header, in order. */
-        private fun imageLines(source: String): List<String> = linesOf(source, IMAGE)
-
-        /** What follows each `@`[directive] in the header, in order. */
-        private fun linesOf(source: String, directive: String): List<String> = source.lineSequence()
-            .mapNotNull { DIRECTIVE.find(it) }
-            .filter { it.groupValues[1].lowercase() == directive }
-            .map { it.groupValues[2].trim() }
+        /** Each directive in [source], by its name in lower case, and what follows it, in order. */
+        private fun header(source: String): List<Pair<String, String>> = source.lineSequence()
+            .mapNotNull { if (MARK in it) DIRECTIVE.find(it) else null }
+            .map { it.groupValues[1].lowercase() to it.groupValues[2].trim() }
             .toList()
 
-        /** Each directive in [source] and what follows it, by its name in lower case: the first of two wins. */
-        private fun directives(source: String): Map<String, String> {
+        /** What follows each `@`[directive] in the [header], in order. */
+        private fun linesOf(header: List<Pair<String, String>>, directive: String): List<String> =
+            header.mapNotNull { (name, said) -> said.takeIf { name == directive } }
+
+        /** Each directive in the [header] and what follows it: the first of two wins. */
+        private fun directives(header: List<Pair<String, String>>): Map<String, String> {
             val tags = LinkedHashMap<String, String>()
-            for (line in source.lineSequence()) {
-                val m = DIRECTIVE.find(line) ?: continue
-                tags.putIfAbsent(m.groupValues[1].lowercase(), m.groupValues[2].trim())
-            }
+            for ((name, said) in header) tags.putIfAbsent(name, said)
             return tags
         }
 
@@ -362,7 +363,9 @@ class ShaderMeta private constructor(
          * shader works without them: unlike [problems], they keep nothing from being used.
          */
         fun warnings(source: String): List<String> {
-            val tags = directives(source)
+            val header = header(source)
+            val tags = directives(header)
+            val images = linesOf(header, IMAGE)
             fun quoted(name: String, said: String) = if (said.isEmpty()) "'@$name'" else "'@$name $said'"
             return listOfNotNull(
                 tags[FPS]?.takeIf { fps(it) == null }
@@ -371,16 +374,13 @@ class ShaderMeta private constructor(
                     ?.let { "${quoted(SETTLES, it)}: write the seconds, from ${number(MIN_SETTLES)} to ${number(MAX_SETTLES)}" },
                 tags[STILL]?.takeIf { still(it) == null }
                     ?.let { "${quoted(STILL, it)}: write the seconds, from 0 to ${number(MAX_STILL)}" },
-                imageLines(source).firstOrNull()?.takeIf { image(it) == null }
+                images.firstOrNull()?.takeIf { image(it) == null }
                     ?.let { "${quoted(IMAGE, it)}: write '@$IMAGE photo Photo', a name that Kolahal doesn't set, then a label" },
-            ) + imageLines(source).drop(1).map { "${quoted(IMAGE, it)}: a shader takes one photo, so this line is left out" }
+            ) + images.drop(1).map { "${quoted(IMAGE, it)}: a shader takes one photo, so this line is left out" }
         }
 
         /** [x] as people write it: 60, not 60.0. */
         private fun number(x: Float): String = if (x == x.toInt().toFloat()) x.toInt().toString() else x.toString()
-
-        /** What follows each `@param` in the header. */
-        private fun paramLines(source: String): List<String> = linesOf(source, ShaderParam.DIRECTIVE)
 
         /** The uniforms [source] declares, in order. One declaration can have several names. */
         fun uniforms(source: String): List<Uniform> =
@@ -408,7 +408,8 @@ class ShaderMeta private constructor(
             if (all.none { it.name == INPUT && it.type == "shader" && !it.array }) {
                 add("it needs 'uniform shader $INPUT;', the surface it draws over")
             }
-            val image = imageLines(source).firstOrNull()?.let(::image)
+            val header = header(source)
+            val image = linesOf(header, IMAGE).firstOrNull()?.let(::image)
             for (u in all) {
                 if (u.name == INPUT) continue
                 val counts = KNOWN[u.name]
@@ -429,7 +430,7 @@ class ShaderMeta private constructor(
                 if (all.none { it.name == image.name }) add("'@$IMAGE ${image.name}' needs 'uniform shader ${image.name};', the photo")
                 if (all.none { it.name == image.size }) add("'@$IMAGE ${image.name}' needs 'uniform float2 ${image.size};', its size")
             }
-            val lines = paramLines(source)
+            val lines = linesOf(header, ShaderParam.DIRECTIVE)
             if (lines.size > ShaderParam.MAX) add("it has ${lines.size} parameters, and can have ${ShaderParam.MAX}")
             val seen = HashSet<String>()
             for (line in lines) {
@@ -446,7 +447,7 @@ class ShaderMeta private constructor(
                     all.none { it.name == name && it.floats == 1 } -> add("the parameter '$name' needs 'uniform float $name;'")
                 }
             }
-            val lists = linesOf(source, Data.DIRECTIVE)
+            val lists = linesOf(header, Data.DIRECTIVE)
             if (lists.size > Data.MAX) add("it has ${lists.size} @data lines, and can have ${Data.MAX}")
             for (line in lists) {
                 val data = Data.read(line)
