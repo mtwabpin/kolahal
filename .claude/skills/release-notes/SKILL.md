@@ -41,6 +41,9 @@ They must make sense to someone who has never opened Kolahal, with no other cont
 - **Groups:** What's new, Changed (only what an existing user would notice, such as a renamed
   setting they must set again), Fixed (what went wrong, as the person saw it). Leave out a group
   with nothing in it.
+- **Plugins and shaders of the shared repository** (Get more plugins, Get more shaders) aren't part of the app's
+  notes. Leave them out of Play. On Discord and in `X.Y.Z.md` they may have a section of their own, after
+  Fixed: "Plugins, in Get more plugins", one line each.
 - **Plugin authors** get one plain line at the end at most ("shared shaders can ask for a photo
   too; the shaders guide on the website explains how"), never the API itself.
 - **Leave out** internal work (tests, CI, docs, the release steps), and anything the maintainer
