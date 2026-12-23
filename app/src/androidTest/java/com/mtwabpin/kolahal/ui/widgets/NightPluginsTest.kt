@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:35]
+// LAST_UPDATED: [2026-12-23 Wed 23:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -78,6 +78,7 @@ import com.mtwabpin.kolahal.TableRows
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Db
 import com.mtwabpin.kolahal.data.Keys
+import com.mtwabpin.kolahal.data.KvStore
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.data.Script
@@ -88,12 +89,14 @@ import com.mtwabpin.kolahal.data.sha256Hex
 import com.mtwabpin.kolahal.data.shownText
 import com.mtwabpin.kolahal.eventually
 import com.mtwabpin.kolahal.notFirstStart
+import com.mtwabpin.kolahal.script.FormAnswer
 import com.mtwabpin.kolahal.script.FormRuns
 import com.mtwabpin.kolahal.script.HostApi
 import com.mtwabpin.kolahal.script.Json
 import com.mtwabpin.kolahal.script.PluginFolders
 import com.mtwabpin.kolahal.script.PluginPack
 import com.mtwabpin.kolahal.script.PluginPages
+import com.mtwabpin.kolahal.script.RunDb
 import com.mtwabpin.kolahal.script.ScriptCatalog
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.script.ScriptOptions
@@ -147,9 +150,15 @@ import kotlin.math.min
  * `/data/local/tmp/kolahal-night`), laid out as the scripts folder of kolahal-scripts: `<name>/<name>.lua` or `.js`,
  * with its `shaders` and `web` folders. A `<name>/night.json` beside it says how to try it, every part optional:
  *
- *     {"options": {"goal": "8"}, "commands": ["add Floss"], "taps": 2, "pages": ["", "stats"], "skip": "why"}
+ *     {"options": {"goal": "8"}, "commands": ["add Floss"], "taps": 2, "pages": ["", "stats"], "skip": "why",
+ *      "store": {"key": "text"}, "db": ["INSERT …"], "forms": [{"args": "new", "form": {"name": "Goa"}}]}
  *
  * - `options` are set first. `commands` are typed after its events and times, each the words after its name.
+ * - `store`, `db` and `forms`, in this order, give it what only forms or weeks of use would. They come after its first
+ *   typed run, which makes its tables, and before all its other runs. `store` has the values of `store.set`, `db` the
+ *   statements of `db.exec`. Each of `forms` is a run as a saved form starts it: the words in `args`, the values of
+ *   `form` in `event.values`, by field name.
+ * - A key that isn't one of these, or doesn't hold what it should, is named in a `read` line and left out.
  * - `pages`: the words each page is opened with; `""` is a tap on its card, or its `@page` line. `taps`: how many
  *   further views or pages to follow from the first one ([TAPS] without it).
  *
@@ -207,15 +216,50 @@ class NightPluginsTest {
         }
     }
 
+    /** A form of night.json: the words of the tap that opened it, and what was filled in. */
+    private class Filled(val args: String, val values: Map<String, Any?>)
+
     /** A plugin of the input folder. [files]: what it brings, text by name as [PluginPack] has them. */
-    private class Plugin(val name: String, val lang: ScriptLang, val code: String, val files: Map<String, String>, night: Map<*, *>) {
-        val options = (night["options"] as? Map<*, *>).orEmpty().entries.associate { it.key.toString() to word(it.value) }
-        val commands = Json.listOrNull(night["commands"]).orEmpty().map(::word)
-        val pages = Json.listOrNull(night["pages"])?.map(::word)
-        val taps = (night["taps"] as? Number)?.toInt() ?: TAPS
+    private class Plugin(val name: String, val lang: ScriptLang, val code: String, val files: Map<String, String>, private val night: Map<*, *>) {
+        /** What is wrong in its night.json. */
+        val wrong = (night.keys - KEYS).map { "night.json has no key '$it'; use ${KEYS.joinToString()}" }.toMutableList()
+        val options = words("options")
+        val commands = list("commands").orEmpty().map(::word)
+        val pages = list("pages")?.map(::word)
+        val taps = (night["taps"] as? Number)?.toInt() ?: TAPS.also { if (night["taps"] != null) wrong += "night.json: taps is a number" }
         val skip = night["skip"]?.let(::word)
+        val stored = words("store")
+        val statements = list("db").orEmpty().map(::word)
+        val forms = list("forms").orEmpty().mapIndexedNotNull { i, form -> filled(i + 1, form) }
+
+        private fun words(key: String): Map<String, String> = map(key).entries.associate { it.key.toString() to word(it.value) }
+
+        private fun map(key: String): Map<*, *> {
+            val value = night[key] ?: return emptyMap<Any, Any>()
+            return value as? Map<*, *> ?: emptyMap<Any, Any>().also { wrong += "night.json: $key is an object, {\"name\": …}" }
+        }
+
+        private fun list(key: String): List<Any?>? {
+            val value = night[key] ?: return null
+            // An empty object counts as an empty list too.
+            return Json.listOrNull(value) ?: null.also { wrong += "night.json: $key is a list, […]" }
+        }
+
+        private fun filled(number: Int, raw: Any?): Filled? {
+            val form = raw as? Map<*, *>
+            val unknown = form?.keys.orEmpty() - FORM_KEYS
+            val values = form?.get("form") as? Map<*, *>
+            val args = form?.get("args")
+            if (unknown.isEmpty() && args is String && values != null) return Filled(args, values.entries.associate { it.key.toString() to it.value })
+            wrong += "night.json: form $number is {\"args\": \"words\", \"form\": {\"field\": value}}" +
+                    if (unknown.isEmpty()) "" else ", without ${unknown.joinToString { "'$it'" }}"
+            return null
+        }
 
         private companion object {
+            val KEYS = setOf("options", "store", "db", "forms", "commands", "taps", "pages", "skip")
+            val FORM_KEYS = setOf("args", "form")
+
             fun word(v: Any?): String = v as? String ?: Json.stringify(v)
         }
     }
@@ -285,6 +329,7 @@ class NightPluginsTest {
                     row(name, "read", "$e")
                     continue
                 }
+                if (plugin.wrong.isNotEmpty()) row(name, "read", plugin.wrong.joinToString(" | "))
                 if (plugin.skip != null) row(name, "all", "skipped: ${plugin.skip}")
                 else runCatching { Try(plugin).all() }.onFailure { row(name, "all", "the test stopped: $it") }
             }
@@ -360,6 +405,9 @@ class NightPluginsTest {
         private lateinit var script: Script
         private var folder: TestFolder? = null
         private var stopped = 0
+
+        /** What the last run answered its form ([FormAnswer]): empty for any other run. */
+        private var answer = Data.EMPTY
         private val names = HashSet<String>()
         private val store = ViewModelStore()
 
@@ -443,6 +491,7 @@ class NightPluginsTest {
             }
             if ("notifications" in ScriptMeta.uses(p.code)) notifications.set(true)
             start("typed")
+            seed()
             if (widget != null) widgetRun("widget")
             for (event in ScriptMeta.events(p.code)) {
                 start("on $event", event = ScriptMeta.sampleEvent(event, apps = ScriptMeta.notificationApps(p.code)), scheduled = true)
@@ -455,6 +504,36 @@ class NightPluginsTest {
             if (widget != null) widgetRun("widget again")
         }
 
+        /** Gives it what night.json has for its store, its database and its forms. */
+        private fun seed() {
+            if (p.stored.isNotEmpty()) step("seed store") {
+                val kept = KvStore(context, ScriptRepository.scopeOf(script.id))
+                p.stored.entries.mapNotNull { (key, value) -> runCatching { kept.set(key, value) }.exceptionOrNull()?.let { "store '$key': ${it.message}" } }
+            }
+            if (p.statements.isNotEmpty()) step("seed db") {
+                val own = RunDb(context, script.id, exists = { true }, remaining = { LIMIT_MS })
+                try {
+                    p.statements.mapIndexedNotNull { i, sql ->
+                        runCatching { own.exec(sql, emptyList(), pad = false) }.exceptionOrNull()?.let { "statement ${i + 1} (${sql.take(60)}): ${it.message}" }
+                    }
+                } finally {
+                    own.close()
+                }
+            }
+            p.forms.forEachIndexed { i, form ->
+                // As the plugin's page starts it, or its card for a plugin without one.
+                val event = if (ScriptMeta.hasPage(p.code)) PluginPages.event(null) else WidgetActions.event(null)
+                val id = "night-form-${SystemClock.elapsedRealtimeNanos()}"
+                start("seed form ${i + 1} ${form.args}".trim(), form.args, event + (FormRuns.VALUES to form.values), page = id, form = true) {
+                    ended.remove(id)
+                    // form.error writes nothing to the log: only the sheet would say it.
+                    val refused = answer.getString(FormRuns.OUT_REFUSED) ?: return@start emptyList()
+                    val field = answer.getString(FormRuns.OUT_FIELD)
+                    listOf("form.error: $refused" + if (field == null) "" else " (field $field)")
+                }
+            }
+        }
+
         private fun widgetRun(what: String) =
             start(what, event = ScriptScheduler.refreshEvent(ScriptScheduler.WIDGET), scheduled = true, quiet = true) { card() }
 
@@ -465,11 +544,11 @@ class NightPluginsTest {
 
         /**
          * One run, and what [after] finds wrong once it ended. [scheduled]: Kolahal starts it, not you. [quiet]: its end isn't always
-         * recorded. [page]: it may open the plugin's page, and [ended] has it under this id.
+         * recorded. [page]: it may open the plugin's page, and [ended] has it under this id. [form]: a form's run, with its [answer].
          */
         private fun start(
             what: String, words: String = "", event: Map<String, Any?>? = null, scheduled: Boolean = false, quiet: Boolean = false,
-            page: String? = null, after: () -> List<String> = { emptyList() },
+            page: String? = null, form: Boolean = false, after: () -> List<String> = { emptyList() },
         ) {
             if (stopped >= MOST_STOPPED) return row(p.name, what, "skipped: $stopped runs didn't end")
             step(what) {
@@ -485,6 +564,7 @@ class NightPluginsTest {
                         event?.let { ScriptWorker.KEY_EVENT to Json.stringify(it) },
                         page?.let { ScriptWorker.KEY_PAGE to true },
                         page?.let { ScriptWorker.KEY_PAGE_RUN to it },
+                        if (form) ScriptWorker.KEY_FORM to true else null,
                     ).toTypedArray()
                 )
                 if (!ends(data)) {
@@ -502,18 +582,23 @@ class NightPluginsTest {
             }
         }
 
-        /** Runs [data] to its end, [LIMIT_MS] at most. False when it had to be stopped. */
+        /** Runs [data] to its end, [LIMIT_MS] at most, and keeps its [answer]. False when it had to be stopped. */
         private fun ends(data: Data): Boolean {
             // The folder's provider is this process's own.
             folder?.let { f ->
-                return runBlocking {
-                    withTimeoutOrNull(LIMIT_MS) { withContext(Dispatchers.Default) { ScriptRun.run(f.context, data) }; true } ?: false
+                val said = FormAnswer()
+                val done = runBlocking {
+                    withTimeoutOrNull(LIMIT_MS) { withContext(Dispatchers.Default) { ScriptRun.run(f.context, data, answer = said) }; true } ?: false
                 }
+                answer = said.data()
+                return done
             }
             val request = OneTimeWorkRequestBuilder<ScriptWorker>().setInputData(data).addTag("script").build()
             work.enqueue(request).result.get()
             runBlocking { ScriptScheduler.waitForEnd(context, request.id, LIMIT_MS) }
-            if (work.getWorkInfoById(request.id).get()?.state?.isFinished != false) return true
+            val info = work.getWorkInfoById(request.id).get()
+            answer = info?.outputData ?: Data.EMPTY
+            if (info?.state?.isFinished != false) return true
             work.cancelWorkById(request.id).result.get()
             return false
         }
