@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:02]
+// LAST_UPDATED: [2026-12-23 Wed 22:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -228,12 +228,15 @@ object ScriptSources {
     }
 
     /**
-     * Those of [entries] that the search finds, in their order: each word of [query] is in the name, the title, the
-     * description, the author or a tag ([SearchWords]). A blank [query] finds them all.
+     * Those of [entries] that the search finds: each word of [query] is in the name, the title, the description, the author
+     * or a tag ([SearchWords]). Those whose name or title has it come first, and those with it only inside a longer word last
+     * ([SearchWords.rank]); else they are in their order. A blank [query] finds them all.
      */
     fun <E : Listed> found(entries: List<E>, query: String): List<E> {
         val words = SearchWords.of(query)
+        if (words.isEmpty()) return entries
         return entries.filter { e -> SearchWords.allIn(words, listOf(e.name, e.title, e.desc, e.author) + e.tags) }
+            .sortedBy { e -> SearchWords.rank(words, listOf(e.name, e.title), listOf(e.desc, e.author) + e.tags) }
     }
 
     /**

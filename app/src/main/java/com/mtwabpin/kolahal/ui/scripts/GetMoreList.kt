@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:02]
+// LAST_UPDATED: [2026-12-23 Wed 22:08]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -89,7 +89,7 @@ internal class GetMoreList(
 ) {
     private val found = ScriptSources.found(all, query)
 
-    /** The rows, in the list's order. Those with their key in [also] stay, whatever the filters say. */
+    /** The rows, in the list's order, or in the search's. Those with their key in [also] stay, whatever the filters say. */
     fun shown(filters: SharedFilters, also: Collection<String> = emptyList()): List<ScriptSources.Listed> =
         if (also.isEmpty()) found.filter { passes(it, filters) }
         else also.toSet().let { stay -> found.filter { it.key in stay || passes(it, filters) } }
