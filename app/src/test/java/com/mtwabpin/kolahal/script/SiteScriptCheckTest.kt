@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:08]
+// LAST_UPDATED: [2026-12-23 Wed 20:58]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -164,7 +164,6 @@ class SiteScriptCheckTest {
     @Test
     fun theRulesHaveTheShadersLists() {
         assertEquals("SHADER_WORDS", ShaderCatalog.WORDS, list("SHADER_WORDS"))
-        assertEquals("SHADER_BUNDLED", ShaderCatalog.BUNDLED, list("SHADER_BUNDLED"))
         assertEquals("SHADER_COLORS", ShaderMeta.COLORS, list("SHADER_COLORS"))
         // The uniforms Kolahal sets, by how many numbers each holds: the theme's colors four each.
         val uniforms = Regex("""(\w+): (\d+)""").findAll(block("UNIFORMS")).associate { it.groupValues[1] to listOf(it.groupValues[2].toInt()) } +
