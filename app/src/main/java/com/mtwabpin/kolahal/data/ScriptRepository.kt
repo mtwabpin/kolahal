@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-23 Wed 21:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -361,9 +361,9 @@ class ScriptRepository private constructor(private val context: Context) {
     }
 
     /**
-     * Puts back the code, access, switch and change time that [before] had. Undo after an update or
+     * Puts back the code, access, switch, timers and change time that [before] had. Undo after an update or
      * a reset uses it, so the copy is exactly as it was: on again when the update switched it off
-     * ([saveCode]). Its timers and options were never changed. Its place on the widgets page stays
+     * ([saveCode]), with the timers it had ([followSuggested]). Its options were never changed. Its place on the widgets page stays
      * as it is now: the placed list decides it, and the widget may have been placed or removed since
      * [before] was read. Its files stay allowed only if it still has its folder ([PluginFolders]).
      */
@@ -373,6 +373,8 @@ class ScriptRepository private constructor(private val context: Context) {
         change(before.id) { now ->
             put("code", before.code)
             put("enabled", if (before.enabled) 1 else 0)
+            put("interval_min", before.intervalMin)
+            if (before.atTimes.isEmpty()) putNull("at_times") else put("at_times", before.atTimes.joinToString(","))
             put(
                 "access",
                 ScriptAccess.encode(ScriptAccess.keepingWidget(access, now.access))
@@ -429,6 +431,16 @@ class ScriptRepository private constructor(private val context: Context) {
             ?.let { setInterval(id, it.coerceAtLeast(ScriptScheduler.MIN_INTERVAL_MIN)) }
         ScriptMeta.at(code).takeIf { it.isNotEmpty() }?.let { setAtTimes(id, it) }
         if (notifications && ScriptMeta.notifies(code)) setNotify(id, true)
+    }
+
+    /**
+     * After an update of the shared copy [id] from the version [from] to [to]: the timers that nobody changed follow what the new
+     * version suggests, and the others stay ([ScriptMeta.intervalUpdated]).
+     */
+    fun followSuggested(id: Long, from: String, to: String) {
+        val s = byId(id) ?: return
+        ScriptMeta.intervalUpdated(from, to, s.intervalMin).let { if (it != s.intervalMin) setInterval(id, it) }
+        ScriptMeta.timesUpdated(from, to, s.atTimes).let { if (it != s.atTimes) setAtTimes(id, it) }
     }
 
     /**

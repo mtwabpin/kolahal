@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:23]
+// LAST_UPDATED: [2026-12-23 Wed 21:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -29,6 +29,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  *   the file against the list's SHA-256, its `@uses` against the list's. What the new version newly
  *   declares starts off, with a line to allow it, and a changed About this service switches it off to
  *   ask again ([ScriptRepository.saveCode]).
+ * - A timer nobody changed follows the new version's suggestion. One set or switched off by hand stays.
  * - One log line names what was updated ([line]). There is no Undo: only copies you never edited update.
  * - `plugins.auto-update` off: nothing is read or updated ([on]).
  */

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-23 Wed 21:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -128,8 +128,8 @@ internal fun CopyDialogs(
 }
 
 /**
- * Asks before an edited copy gets its source's version, because the edits are lost. Only the code
- * changes: Reset (nothing newer) or Update (a new version).
+ * Asks before an edited copy gets its source's version, because the edits are lost: Reset (nothing
+ * newer) or Update (a new version). What stays is said under it.
  * - Compare first and Export your copy first open over it; the dialog stays.
  * - Cancel, Back and a tap outside keep the copy.
  */
@@ -155,7 +155,7 @@ private fun RestoreDialog(
                     else "Your edits will be lost. It gets the shared version back.",
                 )
                 Text(
-                    "Only the code changes. Its timers, options, access and pinning are kept.",
+                    "Its options, access and pinning are kept, and so are timers you changed.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -190,7 +190,7 @@ private fun RestoreDialog(
  * Update all, from the banner: one row to tick per copy that differs. A new version starts ticked;
  * an edited copy with nothing newer doesn't, so its edits stay unless the user ticks it. A ticked
  * edited copy says its edits will be lost. Update N brings the ticked ones the shared
- * version, code only.
+ * version.
  */
 @Composable
 internal fun UpdateAllDialog(
@@ -210,7 +210,7 @@ internal fun UpdateAllDialog(
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(
-                    "Ticked plugins get the shared version. Only the code changes.",
+                    "Ticked plugins get the shared version. Options, access and timers you changed are kept.",
                     style = MaterialTheme.typography.bodyMedium
                 )
                 Spacer(Modifier.height(8.dp))

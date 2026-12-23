@@ -378,7 +378,8 @@ edited ones. **Review** shows only those. **Update all…** lists them: those wi
 ticked, edited ones with nothing newer are not. **Update N** updates the ticked ones. × hides the
 banner until another plugin differs.
 
-Update and Reset change only the code. The timers, options, access and pinning stay. A copy you
+Update and Reset change the code. Options, access and pinning stay, and so do timers you changed or
+switched off. A timer you never changed follows the one the new version suggests. A copy you
 edited asks first, and offers **Compare first** and **Export your copy first**. After an update or
 a reset, **Undo** (for 10 seconds) puts your copy back.
 
@@ -1149,8 +1150,9 @@ Updates:
   off: turn it on again to let it reach any website.
 - A copy you edited is replaced only when you ask: Update asks first. A copy you edited with nothing
   newer shows **Edited · Reset**, which brings the shared version back. **Compare** shows what you changed.
-- Updates and resets change only the code, and **Undo** puts your copy back, switched on again if
-  the update switched it off.
+- Your options, access and pinning stay, and so do timers you changed or switched off. A timer you
+  never changed follows the one the new version suggests.
+- **Undo** puts your copy back, with its timers, and switched on again if the update switched it off.
 
 In the terminal:
 
@@ -1181,6 +1183,7 @@ Plugins you installed from kolahal-scripts, and never edited, update by themselv
 - Each update works as **Update** does: the file must match the list, anything new it asks for
   starts switched off with a line to allow it, and a change to its `@connects`, `@service`, `@terms`
   or `@content` lines switches it off until you read [About this service](#about-this-service) again.
+- A timer you never changed follows the one the new version suggests. One you changed or switched off stays.
 - One line in the log names what was updated, for example "Plugins updated: Daily mood 2.6, Live
   chess 3.0". It has no **Undo**.
 

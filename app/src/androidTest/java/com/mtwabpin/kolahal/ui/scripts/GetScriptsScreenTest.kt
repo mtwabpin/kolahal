@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-23 Wed 21:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -630,6 +630,38 @@ class GetScriptsScreenTest {
         compose.waitUntil(5_000) { scripts.byName(tide.name)?.code == tideNext.code }
         compose.waitForText("Updated gstide.lua to 1.1")
         compose.waitForNode(row("Tide times", "The next high and low tide", "Installed"))
+    }
+
+    /** [joke] with other timers: every six hours in place of once a day, and at 08:00. */
+    private val jokeOften = joke.copy(version = "2.2", code = "// @every 6h\n// @at 08:00\nlog('knock knock')\n")
+
+    /** An update brings the timers it suggests to a copy whose timers nobody changed. */
+    @Test
+    fun anUpdateBringsItsTimersWhereNobodyChangedThem() {
+        assertEquals(1440, catalog.install(joke.entry(), joke.code).intervalMin)
+        listed(jokeOften)
+        show(jokeOften)
+        compose.waitForText("Joke of the day")
+        compose.onNodeWithText("Joke of the day").performClick()
+        tapWhenEnabled("Update to 2.2")
+        compose.waitForText("Updated gsjoke.js to 2.2")
+        val s = scripts.byName(joke.name)!!
+        assertEquals(360, s.intervalMin)
+        assertEquals(listOf("08:00"), s.atTimes)
+    }
+
+    /** A timer switched off or changed by hand stays through an update. The other one, untouched, follows it. */
+    @Test
+    fun anUpdateLeavesTheTimersYouChanged() {
+        val s = catalog.install(joke.entry(), joke.code)
+        scripts.setInterval(s.id, 0)
+        catalog.install(jokeOften.entry(), jokeOften.code)
+        assertEquals(0, scripts.byId(s.id)!!.intervalMin)
+        assertEquals(listOf("08:00"), scripts.byId(s.id)!!.atTimes)
+        scripts.setAtTimes(s.id, listOf("21:00"))
+        catalog.install(joke.copy(version = "2.3", code = joke.code + "// @at 09:00\n").entry(), joke.code + "// @at 09:00\n")
+        assertEquals(0, scripts.byId(s.id)!!.intervalMin)
+        assertEquals(listOf("21:00"), scripts.byId(s.id)!!.atTimes)
     }
 
     /** A copy you edited is replaced only after asking: Cancel keeps your edits, Replace brings the shared code. */

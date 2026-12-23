@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:13]
+// LAST_UPDATED: [2026-12-23 Wed 21:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -393,7 +393,8 @@ class ScriptCatalog(private val context: Context) {
      *   the answers for what it declares, and anything not in [allow] is allowed, as `script on`
      *   does. Without it, the script stays off and nothing it declares is decided yet.
      * - Over the copy installed from the same source, it updates the code. Anything newly declared
-     *   starts off, with a line to allow it.
+     *   starts off, with a line to allow it. A timer you never changed follows the new version's
+     *   suggestion; one you set or switched off stays ([ScriptRepository.followSuggested]).
      * [replace] lets it overwrite a copy you edited.
      *
      * [files]: the text of each file it brings, by name, all from [download]. They change together with
@@ -444,7 +445,10 @@ class ScriptCatalog(private val context: Context) {
             if (existing.code != origin.code && !replace) throw IllegalStateException("you edited ${e.name}; replace it to install this version")
             // Read before the code changes, so the update doesn't switch it off to ask again.
             serviceSeen?.let { repo.setServiceSeen(existing.id, it) }
-            PluginPack.put(context, e.name, files) { repo.saveCode(existing.id, code) }
+            PluginPack.put(context, e.name, files) {
+                repo.saveCode(existing.id, code)
+                repo.followSuggested(existing.id, origin.code, code)
+            }
             existing
         }
         record(e.name, Origin(e.stamp, code, e.source).text())

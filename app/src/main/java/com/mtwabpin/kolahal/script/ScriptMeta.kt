@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-23 Wed 21:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -647,6 +647,20 @@ object ScriptMeta {
             else -> current
         }
     }
+
+    /**
+     * A shared copy's interval after an update or a reset, from the version [old] it was installed as to [new]. [current] is the
+     * interval now. An update isn't an edit of yours ([intervalAfter]), so a timer you changed or switched off stays. One that
+     * still is what [old] suggested was never changed: it takes [new]'s `@every`, or goes with the line.
+     */
+    fun intervalUpdated(old: String, new: String, current: Int): Int {
+        fun suggested(code: String) = every(code)?.coerceAtLeast(ScriptScheduler.MIN_INTERVAL_MIN) ?: 0
+        return if (current == suggested(old)) suggested(new) else current
+    }
+
+    /** A shared copy's daily times after an update or a reset. Same rule as [intervalUpdated], for `@at` lines. */
+    fun timesUpdated(old: String, new: String, current: List<String>): List<String> =
+        if (current.sorted() == at(old)) at(new) else current
 
     /** `@notify`: the script suggests that it may post notifications. */
     fun notifies(code: String): Boolean = notifyLine.containsMatchIn(code)

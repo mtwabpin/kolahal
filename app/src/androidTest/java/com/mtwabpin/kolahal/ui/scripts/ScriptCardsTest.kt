@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-23 Wed 21:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -318,7 +318,7 @@ class ScriptCardsTest {
             .performScrollToNode(hasTestTag("script-card") and hasText("countdown.lua"))
         compose.onNode(pill).performClick()
         compose.onNodeWithText("Reset countdown.lua?").assertExists()
-        compose.onNodeWithText("Only the code changes. Its timers, options, access and pinning are kept.")
+        compose.onNodeWithText("Its options, access and pinning are kept, and so are timers you changed.")
             .assertExists()
         // Compare opens over the question, and closing it comes back to it.
         inDialog("Compare first").performClick()

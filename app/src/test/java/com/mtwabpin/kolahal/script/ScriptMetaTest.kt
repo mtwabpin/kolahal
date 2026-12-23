@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:08]
+// LAST_UPDATED: [2026-12-23 Wed 21:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -368,6 +368,32 @@ class ScriptMetaTest {
             ScriptMeta.intervalAfter(hourly, "-- @every off\nreturn 1", 60)
         )
         assertEquals("no line either way", 120, ScriptMeta.intervalAfter(none, "return 2", 120))
+    }
+
+    /** An update of a shared copy: a timer nobody changed takes what the new version suggests, one changed or switched off stays. */
+    @Test
+    fun anUpdateMovesOnlyTheTimersNobodyChanged() {
+        val hourly = "-- @every 1h\nreturn 1"
+        val half = "-- @every 30m\nreturn 1"
+        val none = "return 1"
+        assertEquals("untouched", 30, ScriptMeta.intervalUpdated(hourly, half, 60))
+        assertEquals("changed", 120, ScriptMeta.intervalUpdated(hourly, half, 120))
+        assertEquals("switched off", 0, ScriptMeta.intervalUpdated(hourly, half, 0))
+        assertEquals("untouched, the line taken out", 0, ScriptMeta.intervalUpdated(hourly, none, 60))
+        assertEquals("changed, the line taken out", 120, ScriptMeta.intervalUpdated(hourly, none, 120))
+        assertEquals("none before, and none set", 60, ScriptMeta.intervalUpdated(none, hourly, 0))
+        assertEquals("none before, one set", 120, ScriptMeta.intervalUpdated(none, hourly, 120))
+        // The shortest interval stands for a shorter one, on both sides.
+        assertEquals(15, ScriptMeta.intervalUpdated(hourly, "-- @every 5m", 60))
+        assertEquals(60, ScriptMeta.intervalUpdated("-- @every 5m", hourly, 15))
+
+        val morning = "-- @at 07:00, 18:30"
+        val later = "-- @at 08:00"
+        assertEquals(listOf("08:00"), ScriptMeta.timesUpdated(morning, later, listOf("07:00", "18:30")))
+        assertEquals(listOf("07:00"), ScriptMeta.timesUpdated(morning, later, listOf("07:00")))
+        assertEquals(emptyList<String>(), ScriptMeta.timesUpdated(morning, later, emptyList()))
+        assertEquals(emptyList<String>(), ScriptMeta.timesUpdated(morning, none, listOf("07:00", "18:30")))
+        assertEquals(listOf("08:00"), ScriptMeta.timesUpdated(none, later, emptyList()))
     }
 
     /** Android's minimum: a line under it says the minimum, wherever that line is. */

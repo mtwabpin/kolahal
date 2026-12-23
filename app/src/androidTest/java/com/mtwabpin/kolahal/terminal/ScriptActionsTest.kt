@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:26]
+// LAST_UPDATED: [2026-12-23 Wed 21:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -764,7 +764,10 @@ class ScriptActionsTest {
         actions.restore(listOf(ScriptActions.Restore(now(s), entry("countdown"))))
         assertEquals(RecordingHost.Notice("countdown.lua is updated", false), host.lastNotice())
         assertEquals(shared.code(countdown), now(s).code)
+        // Nobody set a timer on it, so it has the one the new version suggests, until Undo.
+        assertEquals(listOf("00:05"), now(s).atTimes)
         host.undo!!.second()
+        assertEquals(emptyList<String>(), now(s).atTimes)
         assertEquals(old, now(s).code)
         assertEquals(old, shared.recorded("countdown"))
         assertEquals(ScriptCatalog.State.UPDATE_AVAILABLE, shared.state(countdown))

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-23 Wed 21:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -350,8 +350,8 @@ class ScriptActions(
     class Restore(val script: Script, val shared: ScriptCatalog.Entry)
 
     /**
-     * Brings each copy in [list] to the shared version. Only the code changes: its
-     * timers, options, access and pinning stay. The notice offers Undo, which puts every copy back as
+     * Brings each copy in [list] to the shared version. Its options, access and pinning stay, and so do the timers you
+     * changed: the others follow the version ([ScriptCatalog.install]). The notice offers Undo, which puts every copy back as
      * it was, with the text it was installed from, so it shows as edited or older again.
      */
     fun restore(list: List<Restore>) {
@@ -403,7 +403,7 @@ class ScriptActions(
         notice(text, error = failed.isNotEmpty(), undo = { io { putBack(done) } })
     }
 
-    /** Undo of [restore]: each copy gets its code, files, access and recorded original back. */
+    /** Undo of [restore]: each copy gets its code, files, timers, access and recorded original back. */
     private suspend fun putBack(done: List<Before>) {
         for (b in done) {
             scripts.byId(b.script.id) ?: continue
