@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:41]
+// LAST_UPDATED: [2026-12-23 Wed 21:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -6,8 +6,8 @@ import android.content.Context
 import com.mtwabpin.kolahal.apps.AppPrefs
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
+import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.script.PluginPack
-import com.mtwabpin.kolahal.script.ScriptRepository
 import com.mtwabpin.kolahal.shader.ShaderCatalog
 import com.mtwabpin.kolahal.shader.ShaderWords
 import com.mtwabpin.kolahal.shader.Shaders
