@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:42]
+// LAST_UPDATED: [2026-12-23 Wed 18:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -871,6 +871,12 @@ private fun relativeSpan(time: Long, short: Boolean = false): String =
  * as in Android's settings. Without it Material's list item is heard as a checkbox.
  */
 internal fun Modifier.saysSwitch(): Modifier = semantics { role = Role.Switch }
+
+/** On a slider: a screen reader hears its [name] and its [value] as the row shows it, not the raw number. */
+internal fun Modifier.saysValue(name: String, value: String): Modifier = semantics {
+    contentDescription = name
+    stateDescription = value
+}
 
 /**
  * A full-width row (56 dp or more). A tap anywhere on it toggles the switch, and a screen reader

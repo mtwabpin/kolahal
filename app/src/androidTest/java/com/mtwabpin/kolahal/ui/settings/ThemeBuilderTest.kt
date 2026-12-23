@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 19:04]
+// LAST_UPDATED: [2026-12-23 Wed 18:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -20,6 +20,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasScrollToKeyAction
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -157,6 +158,19 @@ class ThemeBuilderTest {
 
         save.performClick()
         assertEquals(0xFF123456.toInt(), CustomThemes.colors("tb-test")!!.getValue("background"))
+    }
+
+    /** The picker's sliders say which part of the color they set, and its value, to a screen reader. */
+    @Test
+    fun theSlidersSayTheirNameAndValue() {
+        open(null)
+        compose.onNode(hasScrollToKeyAction()).performScrollToKey("background")
+        compose.onNodeWithTag("role background").performClick()
+        compose.onNode(hasSetTextAction() and hasText("#", substring = true))
+            .performTextReplacement("#123456")
+        for ((name, value) in listOf("Hue" to "210°", "Saturation" to "65%", "Lightness" to "20%")) {
+            compose.onNodeWithContentDescription(name).assert(hasStateDescription(value))
+        }
     }
 
     /** A swatch in the picker is named by its hex for a screen reader, takes touches on 48 dp, and a tap picks it. */

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:45]
+// LAST_UPDATED: [2026-12-23 Wed 18:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -24,8 +24,10 @@ import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToKeyAction
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
@@ -454,18 +456,21 @@ class SettingsScreenTest {
         compose.runOnIdle { assertEquals(60, config[Keys.USAGE_UNLOCK_LIMIT]) }
     }
 
-    /** The daily limits are on the Header page, with the header off too: a hold on one's title types it. */
+    /** The daily limits are on the Header page, with the header off too: a hold on one's title types it. Its slider says its name and Off for 0. */
     @Test
     fun aDailyLimitIsTypedOnTheHeaderPage() = withUsageAccess("allow") {
         val key = Keys.USAGE_UNLOCK_LIMIT
         show("header")
         scrollTo(key)
+        val slider = compose.onNodeWithTag("slider ${key.key}")
+        slider.assert(hasContentDescription(SettingTitles[key.key] ?: key.key)).assert(hasStateDescription("Off"))
         compose.onNodeWithText(SettingTitles[key.key] ?: key.key, useUnmergedTree = true)
             .performTouchInput { longClick() }
         val box = compose.onNodeWithTag("type-value")
         box.performTextReplacement("60")
         box.performImeAction()
         compose.waitUntil(5_000) { config[key] == 60 }
+        slider.assert(hasStateDescription("60"))
         scrollTo(Keys.USAGE_SCREEN_TIME_LIMIT)
         compose.onNodeWithText(Keys.USAGE_SCREEN_TIME_LIMIT.key, useUnmergedTree = true).assertExists()
     }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:57]
+// LAST_UPDATED: [2026-12-23 Wed 18:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -101,6 +101,7 @@ import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.openIn
 import com.mtwabpin.kolahal.ui.rememberHoldToType
 import com.mtwabpin.kolahal.ui.rememberMissing
+import com.mtwabpin.kolahal.ui.saysValue
 import com.mtwabpin.kolahal.ui.turned
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
@@ -546,7 +547,7 @@ private fun ParamSlider(shader: String, param: ShaderParam, value: Float, action
         onValueChangeFinished = { keep() },
         modifier = Modifier
             .testTag("param ${param.name}")
-            .semantics { contentDescription = param.title },
+            .saysValue(param.title, param.text(value)),
     )
 }
 

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 16:54]
+// LAST_UPDATED: [2026-12-23 Wed 18:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -12,6 +12,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
@@ -21,6 +22,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -942,6 +944,8 @@ class ShadersScreenTest {
             compose.onNodeWithTag("param amount", useUnmergedTree = true).performScrollTo()
                 .performSemanticsAction(SemanticsActions.SetProgress) { it(2f) }
             compose.waitFor("not set") { ShaderParams.of("snowfall", param) == 2f }
+            // Its value for a screen reader, as the row shows it.
+            compose.onNodeWithTag("param amount", useUnmergedTree = true).assert(hasStateDescription("2"))
             compose.runOnIdle { ShaderParams.load(app) }
             assertEquals(2f, ShaderParams.of("snowfall", param))
             tapOnSheet("Reset")

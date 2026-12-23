@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:54]
+// LAST_UPDATED: [2026-12-23 Wed 18:43]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -87,12 +87,14 @@ import com.mtwabpin.kolahal.ui.launchPicker
 import com.mtwabpin.kolahal.ui.home.BatteryGlyph
 import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.rememberNoticeSnackbar
+import com.mtwabpin.kolahal.ui.saysValue
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.theme.Palette
 import com.mtwabpin.kolahal.ui.theme.Palettes
 import com.mtwabpin.kolahal.ui.theme.Term
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
+import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
 /** What Save and apply says when the theme can't be saved. */
@@ -570,18 +572,21 @@ private fun ColorSheet(
         GradientSlider(
             "Hue",
             h,
+            "${h.roundToInt()}°",
             0f..360f,
             Brush.horizontalGradient((0..6).map { Color.hsl(it * 60f, 1f, 0.5f) })
         ) { h = it; fromSliders() }
         GradientSlider(
             "Saturation",
             s,
+            "${(s * 100).roundToInt()}%",
             0f..1f,
             Brush.horizontalGradient(listOf(Color.hsl(h, 0f, l), Color.hsl(h, 1f, l)))
         ) { s = it; fromSliders() }
         GradientSlider(
             "Lightness",
             l,
+            "${(l * 100).roundToInt()}%",
             0f..1f,
             Brush.horizontalGradient(listOf(Color.Black, Color.hsl(h, s, 0.5f), Color.White))
         ) { l = it; fromSliders() }
@@ -631,11 +636,12 @@ private fun ColorSheet(
     }
 }
 
-/** A labeled slider drawn over [brush], so the track shows the effect of moving it. */
+/** A labeled slider drawn over [brush], so the track shows the effect of moving it. A screen reader hears [words] as its value. */
 @Composable
 private fun GradientSlider(
     label: String,
     value: Float,
+    words: String,
     range: ClosedFloatingPointRange<Float>,
     brush: Brush,
     onChange: (Float) -> Unit
@@ -650,6 +656,7 @@ private fun GradientSlider(
     Slider(
         state = state,
         onValueChange = onChange,
+        modifier = Modifier.saysValue(label, words),
         track = {
             Box(
                 Modifier
