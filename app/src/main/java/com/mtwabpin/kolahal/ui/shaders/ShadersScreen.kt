@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:02]
+// LAST_UPDATED: [2026-12-23 Wed 22:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -19,8 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.BottomSheetDefaults
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -32,7 +30,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SegmentedListItem
-import androidx.compose.material3.SmallExtendedFloatingActionButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -81,6 +78,7 @@ import com.mtwabpin.kolahal.terminal.ShaderRow
 import com.mtwabpin.kolahal.terminal.ShaderSheetRequest
 import com.mtwabpin.kolahal.terminal.Notice
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
+import com.mtwabpin.kolahal.ui.AddButtons
 import com.mtwabpin.kolahal.ui.MenuPopup
 import com.mtwabpin.kolahal.ui.launchPicker
 import com.mtwabpin.kolahal.ui.rememberReveal
@@ -95,7 +93,6 @@ import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.EmptyNote
 import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.GuiListPage
-import com.mtwabpin.kolahal.ui.IconLabel
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.NoMatchNote
 import com.mtwabpin.kolahal.ui.PageBack
@@ -304,14 +301,16 @@ fun ShadersScreen(
             // The rows also fade in once read, the first time the page opens.
             listModifier = Modifier.graphicsLayer { alpha = shown.value * reveal.value },
             floatingActionButton = {
-                SmallExtendedFloatingActionButton(
+                AddButtons(
+                    "Add shader",
+                    onAdd = { adding = true },
+                    get = "Get shaders".takeIf { all?.isEmpty() == true },
+                    onGet = { open(Screen.GET_SHADERS) },
                     modifier = Modifier.graphicsLayer { alpha = shown.value },
-                    onClick = { adding = true },
-                    icon = { Icon(painterResource(R.drawable.ic_add), "Add shader") },
-                    text = { Text("Add shader") },
                 )
             },
-            search = PageSearch(query, { query = it }, "Search shaders", "shader-search"),
+            // With no shader there is nothing to search.
+            search = if (all?.isEmpty() == true) null else PageSearch(query, { query = it }, "Search shaders", "shader-search"),
             tabs = tabs,
             onTabSwipe = onTabSwipe,
             top = 0.dp,
@@ -350,14 +349,8 @@ fun ShadersScreen(
                 }
             }
             if (all.isEmpty()) {
-                animatedItem(key = "empty") {
-                    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                        EmptyNote("No shaders installed", bottom = 16.dp)
-                        Button(onClick = { open(Screen.GET_SHADERS) }, shapes = ButtonDefaults.shapes(), modifier = Modifier.testTag("get-shaders")) {
-                            IconLabel(R.drawable.ic_download, "Get shaders")
-                        }
-                    }
-                }
+                // Get shaders is at the bottom, over Add shader.
+                animatedItem(key = "empty") { EmptyNote("No shaders installed") }
                 return@GuiListPage
             }
             // The filter chips stay over the list; the search is behind its button.

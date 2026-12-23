@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:51]
+// LAST_UPDATED: [2026-12-23 Wed 22:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
@@ -565,11 +565,11 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
                     feeds == null -> Unit // the first read; the list appears within a frame or two
                     // Saved still lists what was saved from feeds since turned off or removed.
                     listShow != Show.SAVED && feeds.isEmpty() -> animatedItem(key = "no-feeds") {
-                        NoFeeds("No feeds yet", "Add a feed", onSettings)
+                        NoFeeds("No feeds yet", "Add a feed", onSettings, Modifier.fillParentMaxHeight())
                     }
 
                     listShow != Show.SAVED && on.isNullOrEmpty() -> animatedItem(key = "all-off") {
-                        NoFeeds("Your feeds are all turned off", "Manage feeds", onSettings)
+                        NoFeeds("Your feeds are all turned off", "Manage feeds", onSettings, Modifier.fillParentMaxHeight())
                     }
 
                     items == null -> Unit
@@ -625,10 +625,14 @@ internal fun FeedReaderScreen(asked: FeedPick?, onClose: () -> Unit, onSettings:
     }
 }
 
-/** What the page says with no feed to show ([text]), and a button ([action]) to the Feeds tab. */
+/** What the page says with no feed to show ([text]), and at its bottom, in reach of the thumb, a button ([action]) to the Feeds tab. */
 @Composable
-private fun NoFeeds(text: String, action: String, onSettings: () -> Unit) {
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+private fun NoFeeds(text: String, action: String, onSettings: () -> Unit, modifier: Modifier) {
+    Column(
+        modifier.fillMaxWidth().padding(bottom = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.SpaceBetween,
+    ) {
         EmptyNote(text, bottom = 16.dp)
         FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = onSettings) { Text(action) }
     }

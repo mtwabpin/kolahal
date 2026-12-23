@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-23 Wed 22:29]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -9,13 +9,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.BottomSheetDefaults
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.SmallExtendedFloatingActionButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -29,7 +26,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
@@ -55,6 +51,7 @@ import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.ScriptActions
 import com.mtwabpin.kolahal.terminal.ServiceAsks
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
+import com.mtwabpin.kolahal.ui.AddButtons
 import com.mtwabpin.kolahal.ui.rememberReveal
 import com.mtwabpin.kolahal.ui.Action
 import com.mtwabpin.kolahal.ui.ActionGroup
@@ -64,7 +61,6 @@ import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.EmptyNote
 import com.mtwabpin.kolahal.ui.FeatureTabs
 import com.mtwabpin.kolahal.ui.GuiListPage
-import com.mtwabpin.kolahal.ui.IconLabel
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.NoMatchNote
 import com.mtwabpin.kolahal.ui.PageBack
@@ -447,10 +443,11 @@ fun ScriptsScreen(vm: TerminalViewModel) {
                 )
             },
             floatingActionButton = {
-                SmallExtendedFloatingActionButton(
-                    onClick = { adding = true },
-                    icon = { Icon(painterResource(R.drawable.ic_add), "Add plugin") },
-                    text = { Text("Add plugin") },
+                AddButtons(
+                    "Add plugin",
+                    onAdd = { adding = true },
+                    get = "Get plugins".takeIf { loaded && scripts.isEmpty() },
+                    onGet = { vm.openScreen(Screen.GET_SCRIPTS) },
                 )
             },
             search = if (scripts.isNotEmpty()) PageSearch(query, { query = it }, "Search plugins", "script-search") else null,
@@ -492,18 +489,8 @@ fun ScriptsScreen(vm: TerminalViewModel) {
                 )
             }
             when {
-                scripts.isEmpty() -> animatedItem(key = "empty") {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        EmptyNote(NO_PLUGINS, top = 24.dp, bottom = 0.dp)
-                        Button(shapes = ButtonDefaults.shapes(), onClick = { vm.openScreen(Screen.GET_SCRIPTS) }) {
-                            IconLabel(R.drawable.ic_download, "Get plugins")
-                        }
-                    }
-                }
+                // Get plugins is at the bottom, over Add plugin.
+                scripts.isEmpty() -> animatedItem(key = "empty") { EmptyNote(NO_PLUGINS) }
 
                 shown.isEmpty() -> animatedItem(key = "nomatch") {
                     NoMatchNote(noMatchText("plugin", query, chosen.isNotEmpty())) { filters = emptyList(); query = "" }

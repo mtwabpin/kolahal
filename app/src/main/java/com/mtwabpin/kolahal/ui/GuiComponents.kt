@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:23]
+// LAST_UPDATED: [2026-12-23 Wed 22:32]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -62,6 +63,7 @@ import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.SelectableDropdownMenuItem
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.SheetValue
+import androidx.compose.material3.SmallExtendedFloatingActionButton
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -798,6 +800,30 @@ internal fun ErrorTextButton(
         colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
         content = content,
     )
+}
+
+/**
+ * The buttons at the bottom of a page: [add], and over it, while the page has nothing yet, [get] (null: not there), which is
+ * what most start with. Both are in reach of the thumb and equally wide.
+ */
+@Composable
+internal fun AddButtons(add: String, onAdd: () -> Unit, get: String?, onGet: () -> Unit, modifier: Modifier = Modifier) {
+    Column(modifier.width(IntrinsicSize.Max), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (get != null) SmallExtendedFloatingActionButton(
+            onClick = onGet,
+            icon = { Icon(painterResource(R.drawable.ic_download), get) },
+            text = { Text(get) },
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
+            modifier = Modifier.fillMaxWidth().testTag("get-more"),
+        )
+        SmallExtendedFloatingActionButton(
+            onClick = onAdd,
+            icon = { Icon(painterResource(R.drawable.ic_add), add) },
+            text = { Text(add) },
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
 }
 
 /** The text a page shows when it has nothing to list. It is centered, with [top] and [bottom] space from the rows around it. */
