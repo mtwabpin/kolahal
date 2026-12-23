@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:59]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -125,7 +125,7 @@ class PagesWindowTest {
         home { _, vm, _ ->
             vm.runCommand("plugins")
             val pages = resumed(PagesActivity::class.java)
-            instrumentation.runOnMainSync { vm.openScreen(Screen.SCRIPT_LIBRARY) }
+            instrumentation.runOnMainSync { vm.openScreen(Screen.SCRIPT_SOURCES) }
             compose.waitForIdle()
             instrumentation.runOnMainSync { pages.onBackPressedDispatcher.onBackPressed() }
             waitUntil("back on Plugins") { vm.screen.value == Screen.SCRIPTS }
@@ -156,7 +156,7 @@ class PagesWindowTest {
             assertEquals(Screen.SCRIPTS, vm.page.value?.screen)
             assertEquals(Navigation.Window.PAGES, vm.front.value)
             assertEquals(Screen.SCRIPTS, vm.screen.value)
-            instrumentation.runOnMainSync { vm.openScreen(Screen.SCRIPT_LIBRARY) }
+            instrumentation.runOnMainSync { vm.openScreen(Screen.SCRIPT_SOURCES) }
             compose.waitForIdle()
             instrumentation.runOnMainSync { plugins.onBackPressedDispatcher.onBackPressed() }
             waitUntil("back on Plugins") { vm.screen.value == Screen.SCRIPTS }
@@ -170,16 +170,16 @@ class PagesWindowTest {
         home { scenario, vm, _ ->
             vm.runCommand("plugins")
             val pages = resumed(PagesActivity::class.java)
-            instrumentation.runOnMainSync { vm.openScreen(Screen.SCRIPT_LIBRARY) }
+            instrumentation.runOnMainSync { vm.openScreen(Screen.SCRIPT_SOURCES) }
             backHome(scenario)
             assertFalse("hidden, not closed", pages.isFinishing || pages.isDestroyed)
             assertEquals(1, tasksOf(PagesActivity::class.java).size)
             assertEquals(Screen.TERMINAL, vm.screen.value)
-            assertEquals(Screen.SCRIPT_LIBRARY, vm.page.value?.screen)
+            assertEquals(Screen.SCRIPT_SOURCES, vm.page.value?.screen)
             // Its card in Recents.
             tasksOf(PagesActivity::class.java).single().moveToFront()
             assertSame(pages, resumed(PagesActivity::class.java))
-            waitUntil("on the same page") { vm.screen.value == Screen.SCRIPT_LIBRARY }
+            waitUntil("on the same page") { vm.screen.value == Screen.SCRIPT_SOURCES }
             // `gui config` from home: the same window, on Config alone.
             backHome(scenario)
             vm.runCommand("gui config")
@@ -282,12 +282,12 @@ class PagesWindowTest {
         home { _, vm, _ ->
             vm.runCommand("plugins")
             val pages = resumed(PagesActivity::class.java)
-            instrumentation.runOnMainSync { vm.openScreen(Screen.SCRIPT_LIBRARY) }
+            instrumentation.runOnMainSync { vm.openScreen(Screen.SCRIPT_SOURCES) }
             instrumentation.runOnMainSync { pages.recreate() }
             val again = waitForValue("a window built again") {
                 resumedNow(PagesActivity::class.java)?.takeIf { it !== pages }
             }
-            assertEquals(Screen.SCRIPT_LIBRARY, vm.screen.value)
+            assertEquals(Screen.SCRIPT_SOURCES, vm.screen.value)
             assertSame("the same view model", vm, SharedTerminal.of(again))
             instrumentation.runOnMainSync { again.onBackPressedDispatcher.onBackPressed() }
             waitUntil("back on Plugins") { vm.screen.value == Screen.SCRIPTS }
@@ -308,7 +308,7 @@ class PagesWindowTest {
             val pages = resumed(PagesActivity::class.java)
             instrumentation.runOnMainSync {
                 vm.settingsCategory.value = "look"
-                vm.openScreen(Screen.SCRIPT_LIBRARY)
+                vm.openScreen(Screen.SCRIPT_SOURCES)
                 vm.themeBuilderName.value = "Llkept"
                 vm.widgetSettingsKey.value = "llkept"
                 vm.headerModule.value = "llkept"
@@ -341,8 +341,8 @@ class PagesWindowTest {
                 app.unregisterActivityLifecycleCallbacks(forget)
             }
             assertSame("the same view model", vm, SharedTerminal.of(again))
-            assertEquals(listOf("SETTINGS", "SCRIPT_LIBRARY"), vm.savedPages())
-            assertEquals(Screen.SCRIPT_LIBRARY, vm.screen.value)
+            assertEquals(listOf("SETTINGS", "SCRIPT_SOURCES"), vm.savedPages())
+            assertEquals(Screen.SCRIPT_SOURCES, vm.screen.value)
             assertEquals("look", vm.settingsCategory.value)
             assertEquals("Llkept", vm.themeBuilderName.value)
             assertEquals("llkept", vm.widgetSettingsKey.value)

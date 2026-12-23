@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:08]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -14,7 +14,6 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.filterToOne
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
@@ -54,7 +53,6 @@ import com.mtwabpin.kolahal.script.PlannedRuns
 import com.mtwabpin.kolahal.script.PluginFolders
 import com.mtwabpin.kolahal.script.PluginParts
 import com.mtwabpin.kolahal.script.ScriptAccess
-import com.mtwabpin.kolahal.script.ScriptLibrary
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.script.ScriptOptions
 import com.mtwabpin.kolahal.script.ScriptScheduler
@@ -95,10 +93,11 @@ class ScriptSheetTest {
     val vms = com.mtwabpin.kolahal.TestViewModels()
     @get:Rule
     val compose = createComposeRule()
+    @get:Rule
+    val library = com.mtwabpin.kolahal.SharedPlugins()
     private val app =
         InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as Application
     private val scripts = ScriptRepository.get(app)
-    private val library = ScriptLibrary(app)
     private val logs = LogRepository.get(app)
     private var logStart = 0L
     private var started = false
@@ -121,7 +120,6 @@ class ScriptSheetTest {
         NAMES.forEach { n ->
             scripts.byName(n)?.let { PluginFolders.clear(app, it.id); PlannedRuns.cancel(app, it.id); ScriptScheduler.cancel(app, it.id); scripts.delete(it.id) }
         }
-        library.forget("countdown")
         logs.recent(200)
             .filter { it.id > logStart && (it.source in NAMES || NAMES.any { n -> n in it.text }) }
             .forEach { logs.delete(it.id) }
@@ -836,23 +834,24 @@ class ScriptSheetTest {
         compose.waitFor("the emoji") { value() == "☕" }
     }
 
-    /** An edited library copy offers the library version back, and asks first, as your edits go. */
+    /** An edited shared copy offers the shared version back, and asks first, as your edits go. */
     @Test
-    fun anEditedLibraryCopyResetsAfterAsking() {
-        val entry = library.entries.single { it.name == "countdown" }
+    fun anEditedSharedCopyResetsAfterAsking() {
+        val entry = library.named("countdown")
+        library.listed("countdown")
         val s = library.install(entry)
         scripts.saveCode(s.id, library.code(entry) + "\n-- mine", byUser = true)
         openSheet("countdown")
-        // Whether it differs from the library is worked out after the sheet opens.
+        // Whether it differs from the shared version is worked out after the sheet opens.
         compose.waitForText("Compare")
         compose.onNodeWithText("Compare").performScrollTo().assertExists()
-        compose.onNodeWithText("Reset to library version").performScrollTo().performClick()
+        compose.onNodeWithText("Reset to shared version").performScrollTo().performClick()
         compose.onNodeWithText("Reset countdown.lua?").assertExists()
         stays("your edits kept while it asks") { script("countdown").code.endsWith("-- mine") }
         inDialog("Reset").performClick()
-        compose.waitFor("the library version") { script("countdown").code == library.code(entry) }
+        compose.waitFor("the shared version") { script("countdown").code == library.code(entry) }
         compose.waitUntil(5_000) {
-            compose.onAllNodesWithText("Reset to library version").fetchSemanticsNodes().isEmpty()
+            compose.onAllNodesWithText("Reset to shared version").fetchSemanticsNodes().isEmpty()
         }
     }
 
@@ -978,7 +977,7 @@ class ScriptSheetTest {
         assertNull("the one opened on didn't run", script(SWIPE[1]).lastRun)
     }
 
-    /** New script checks the name as it is typed, and creates the script in the language and kind chosen. */
+    /** New script checks the name as it is typed, and creates the script in the language chosen, from the template chosen. */
     @Test
     fun newScriptChecksTheNameThenCreates() {
         create("local y = 2", name = "sstother")
@@ -1000,9 +999,10 @@ class ScriptSheetTest {
         inDialog("Create").assertIsNotEnabled()
         box.performTextReplacement("sstnew")
         compose.onNodeWithTag("choice JavaScript").performClick()
-        compose.onAllNodes(isToggleable() and hasAnyAncestor(isDialog()))
-            .filterToOne(!hasTestTag("choice Lua") and !hasTestTag("choice JavaScript"))
-            .performClick()
+        // The line under the templates says what the one chosen is.
+        inDialog("Shows the latest items of a feed in the log").assertExists()
+        inDialog("Command").performScrollTo().performClick()
+        compose.waitForNode(hasText("A starting point for a command you type", substring = true) and hasAnyAncestor(isDialog()))
         inDialog("Create").assertIsEnabled().performClick()
         compose.waitFor("created") { scripts.byName("sstnew") != null }
         val made = script("sstnew")

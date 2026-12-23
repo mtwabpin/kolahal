@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 14:17]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -16,7 +16,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * What some of the library's scripts hand to `widget.show` passes the real parser ([WidgetParser]).
+ * What some of the shared plugins ([LibraryFilesTest]) hand to `widget.show` passes the real parser ([WidgetParser]).
  *
  * `widget.show` checks a description even when the widget isn't placed. So one field the parser
  * refuses would end that script's runs in an error, for everyone who has the script.
@@ -32,7 +32,7 @@ import org.junit.Test
  */
 class LibraryWidgetsTest {
     private fun kind(file: String): WidgetKind =
-        ScriptMeta.widget(sourceFile("src/main/assets/library/$file").readText())!!.kind
+        ScriptMeta.widget(sourceFile("src/shared/scripts/$file").readText())!!.kind
 
     /** A link, as the host lets it pass: a web link only. */
     private fun link(url: String): String =
@@ -56,7 +56,7 @@ class LibraryWidgetsTest {
     /** quick-toggles asks for Do Not Disturb and the work profile, and for nothing else. */
     @Test
     fun quickTogglesAsksOnlyForWhatItSwitches() {
-        val code = sourceFile("src/main/assets/library/quick-toggles.lua").readText()
+        val code = sourceFile("src/shared/scripts/quick-toggles.lua").readText()
         assertEquals(listOf("dnd", "work"), ScriptAccess.asksFor(code))
         assertEquals(listOf(ScriptAccess.WIDGET, "dnd", "work"), ScriptAccess.items(code))
         assertEquals(false, ScriptMeta.postsNotifications(code))
@@ -65,7 +65,7 @@ class LibraryWidgetsTest {
     /** world-clocks asks for nothing: Kolahal knows the time zones. */
     @Test
     fun worldClocksAsksForNoAccess() {
-        val code = sourceFile("src/main/assets/library/world-clocks.lua").readText()
+        val code = sourceFile("src/shared/scripts/world-clocks.lua").readText()
         assertEquals(emptyList<String>(), ScriptAccess.asksFor(code))
         assertEquals(listOf(ScriptAccess.WIDGET), ScriptAccess.items(code))
         assertEquals(false, ScriptMeta.postsNotifications(code))
@@ -77,7 +77,7 @@ class LibraryWidgetsTest {
      */
     @Test
     fun habitAsksForNoAccess() {
-        val code = sourceFile("src/main/assets/library/habit.lua").readText()
+        val code = sourceFile("src/shared/scripts/habit.lua").readText()
         assertEquals(emptyList<String>(), ScriptAccess.asksFor(code))
         assertEquals(listOf(ScriptAccess.WIDGET), ScriptAccess.items(code))
         assertEquals(false, ScriptMeta.postsNotifications(code))
@@ -86,7 +86,7 @@ class LibraryWidgetsTest {
     /** counter asks for nothing: its counts are in its own store. Its options start as a water counter with a target of 8. */
     @Test
     fun counterAsksForNoAccess() {
-        val code = sourceFile("src/main/assets/library/counter.lua").readText()
+        val code = sourceFile("src/shared/scripts/counter.lua").readText()
         assertEquals(emptyList<String>(), ScriptAccess.asksFor(code))
         assertEquals(listOf(ScriptAccess.WIDGET), ScriptAccess.items(code))
         assertEquals(false, ScriptMeta.postsNotifications(code))
@@ -146,7 +146,7 @@ class LibraryWidgetsTest {
             ),
         ) as WidgetSpec.Chart
         assertEquals(StyledText.ColorRole.WARN, over.base.color)
-        assertTrue(sourceFile("src/main/assets/library/screen-time.lua").readText().contains("color = today.color,"))
+        assertTrue(sourceFile("src/shared/scripts/screen-time.lua").readText().contains("color = today.color,"))
     }
 
     /** Screen time, as the script describes it with today's total, the daily limit and the top app. */
@@ -176,7 +176,7 @@ class LibraryWidgetsTest {
      */
     @Test
     fun screenTimeAgainstTheLimit() {
-        val code = sourceFile("src/main/assets/library/screen-time.lua").readText()
+        val code = sourceFile("src/shared/scripts/screen-time.lua").readText()
         assertTrue(code.contains("label = label,"))
         assertTrue(code.contains("duration(left) .. \" left\""))
         assertTrue(code.contains("duration(-left) .. \" over\""))
@@ -216,7 +216,7 @@ class LibraryWidgetsTest {
      */
     @Test
     fun screenTimeTopApp() {
-        val code = sourceFile("src/main/assets/library/screen-time.lua").readText()
+        val code = sourceFile("src/shared/scripts/screen-time.lua").readText()
         assertTrue(code.contains("note = note,"))
         assertTrue(code.contains("local room = 16 - #time - 1"))
 
@@ -271,7 +271,7 @@ class LibraryWidgetsTest {
     @Test
     fun screenTimeLimitIsTheGoal() {
         for (file in listOf("screen-time.lua", "screen-time-months.lua")) {
-            val code = sourceFile("src/main/assets/library/$file").readText()
+            val code = sourceFile("src/shared/scripts/$file").readText()
             assertEquals(file, "0.5.38", ScriptMeta.requires(code))
             assertTrue(file, code.contains("goal = ") && code.contains("{ value = ") && code.contains("label = \"Limit\" } or nil,"))
         }
@@ -308,7 +308,7 @@ class LibraryWidgetsTest {
      */
     @Test
     fun unlockLimitIsTheGoal() {
-        val code = sourceFile("src/main/assets/library/unlock-chart.lua").readText()
+        val code = sourceFile("src/shared/scripts/unlock-chart.lua").readText()
         assertEquals("0.5.38", ScriptMeta.requires(code))
         assertTrue(code.contains("local limit = device.unlockLimit()"))
         assertTrue(code.contains("if limit and limit > most then most = limit end"))
@@ -410,7 +410,7 @@ class LibraryWidgetsTest {
             ), spec.items
         )
         assertEquals(WidgetTap(args = "list", label = "Show the list", toPage = true), spec.base.tap)
-        assertTrue(sourceFile("src/main/assets/library/unused-apps.lua").readText().contains("app = a.pkg,"))
+        assertTrue(sourceFile("src/shared/scripts/unused-apps.lua").readText().contains("app = a.pkg,"))
         assertEquals(
             empty,
             (fromLua(
@@ -619,7 +619,7 @@ class LibraryWidgetsTest {
      */
     @Test
     fun headlinesPictures() {
-        val code = sourceFile("src/main/assets/library/headlines.js").readText()
+        val code = sourceFile("src/shared/scripts/headlines.js").readText()
         assertEquals("0.5.38", ScriptMeta.requires(code))
         assertTrue(code.contains("if (it.image && it.image.length <= 2000) r.image = it.image;"))
         // It reads no XML of its own.
@@ -648,7 +648,7 @@ class LibraryWidgetsTest {
      */
     @Test
     fun releasesPictures() {
-        val code = sourceFile("src/main/assets/library/releases.lua").readText()
+        val code = sourceFile("src/shared/scripts/releases.lua").readText()
         assertEquals("0.5.38", ScriptMeta.requires(code))
         assertTrue(code.contains("return owner and (\"https://github.com/\" .. owner .. \".png?size=96\") or nil"))
         assertTrue(code.contains("items = rows, avatars = true,"))
@@ -801,7 +801,7 @@ class LibraryWidgetsTest {
         assertEquals(200, long.alt.length)
         assertEquals(60, long.caption!!.length)
         // Its @widget line: a picture, 4 cells wide and 2 rows tall.
-        val code = sourceFile("src/main/assets/library/xkcd.js").readText()
+        val code = sourceFile("src/shared/scripts/xkcd.js").readText()
         assertEquals(
             ScriptMeta.Widget(
                 WidgetKind.IMAGE,
@@ -817,7 +817,7 @@ class LibraryWidgetsTest {
     @Test
     fun theScoresHaveAWideVersusWidget() {
         for (file in listOf("cricket.js", "football.js")) {
-            val code = sourceFile("src/main/assets/library/$file").readText()
+            val code = sourceFile("src/shared/scripts/$file").readText()
             assertEquals(
                 file,
                 ScriptMeta.Widget(WidgetKind.VERSUS, com.mtwabpin.kolahal.widgets.WidgetSize.S4X1),
@@ -866,7 +866,7 @@ class LibraryWidgetsTest {
     /** Every symbol forecast.js has for the sky fits an icon whole: none is cut with "…". */
     @Test
     fun forecastsSymbolsFitAnIcon() {
-        val code = sourceFile("src/main/assets/library/forecast.js").readText()
+        val code = sourceFile("src/shared/scripts/forecast.js").readText()
         val symbols = Regex("""return "([^"\w ]+)";""").findAll(
             code.substringAfter("function icon(code)").substringBefore("\n}")
         ).map { it.groupValues[1] }.toList()
@@ -881,14 +881,14 @@ class LibraryWidgetsTest {
     }
 
     /**
-     * A library script that never calls `status(…)` doesn't say the word at all. Any mention in the code
+     * A shared plugin that never calls `status(…)` doesn't say the word at all. Any mention in the code
      * counts as setting a status line ([ScriptMeta.setsStatus]), so a variable of that name
      * would let you pin Hacker News to the top of home, for a line it never sets.
      */
     @Test
     fun aScriptWithoutAStatusLineNeverNamesIt() {
         val call = Regex("""(?<![.:\w])status\s*\(""")
-        val library = sourceFile("src/main/assets/library").listFiles()!!
+        val library = sourceFile("src/shared/scripts").listFiles()!!
             .filter { it.extension == "lua" || it.extension == "js" }
         for (f in library) {
             val code = f.readText()
@@ -900,7 +900,7 @@ class LibraryWidgetsTest {
         }
         assertEquals(
             false,
-            ScriptMeta.setsStatus(sourceFile("src/main/assets/library/hn.lua").readText())
+            ScriptMeta.setsStatus(sourceFile("src/shared/scripts/hn.lua").readText())
         )
     }
 }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:46]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -14,7 +14,7 @@ import org.junit.Test
 import java.io.IOException
 
 /**
- * The sources of Get more scripts ([ScriptSources]): their addresses, their order, a backup's list,
+ * The sources of Get plugins ([ScriptSources]): their addresses, their order, a backup's list,
  * and the list of a Kolahal version.
  */
 class ScriptSourcesTest {

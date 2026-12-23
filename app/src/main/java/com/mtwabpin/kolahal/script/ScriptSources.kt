@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:46]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -6,7 +6,7 @@ import java.io.IOException
 import java.net.URI
 
 /**
- * The repositories that Get more scripts reads ("sources"). kolahal-scripts is always the first.
+ * The repositories that Get plugins reads ("sources"). kolahal-scripts is always the first.
  * The user can add others that publish the same index.json on GitHub Pages or any https address.
  * Plain Kotlin with no Android types, so the JVM tests check it (ScriptSourcesTest).
  */

@@ -1,13 +1,16 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:09]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -26,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
@@ -43,7 +47,6 @@ import com.mtwabpin.kolahal.script.PlannedRuns
 import com.mtwabpin.kolahal.script.PluginFolders
 import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptCatalog
-import com.mtwabpin.kolahal.script.ScriptLibrary
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.script.ScriptScheduler
 import com.mtwabpin.kolahal.script.SecretStore
@@ -61,6 +64,7 @@ import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.EmptyNote
 import com.mtwabpin.kolahal.ui.FeatureTabs
 import com.mtwabpin.kolahal.ui.GuiListPage
+import com.mtwabpin.kolahal.ui.IconLabel
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.NoMatchNote
 import com.mtwabpin.kolahal.ui.PageBack
@@ -94,39 +98,6 @@ internal val INTERVALS = listOf(
 )
 
 /**
- * A library script, and its state compared with the installed copy. [newer]: the
- * library has a newer version than the one the copy came from ([ScriptLibrary.hasNewer]).
- */
-internal data class LibRow(
-    val entry: ScriptLibrary.Entry,
-    val state: ScriptLibrary.State,
-    val newer: Boolean = false
-)
-
-/**
- * The library's scripts, each compared with [scripts]. Their files and directives come from assets
- * and are read off the main thread. The value is null until they are read, unless the last read
- * was for the same scripts ([keptLibraryRows]).
- * - They are compared again only when a script's name, language or code changed ([codesOf]), not
- *   at each run of a script.
- */
-@Composable
-internal fun rememberLibraryRows(
-    vm: TerminalViewModel,
-    scripts: List<Script>
-): State<List<LibRow>?> {
-    val library = vm.scriptActions.library
-    return rememberRead(library to codesOf(scripts), keptLibraryRows) {
-        runCatching {
-            library.entries.map { e ->
-                val state = library.state(e, scripts)
-                LibRow(e, state, library.hasNewer(e, state))
-            }
-        }.getOrDefault(emptyList())
-    }
-}
-
-/**
  * What a read off the main thread gave, and the key it was read for. It is kept while the page is
  * closed, so the page opens with it when the key is the same and draws its cards at once. Use it on
  * the main thread only.
@@ -156,10 +127,7 @@ internal fun <K, V : Any> rememberRead(key: K, kept: KeptRead<K, V>, read: () ->
         value = v
     }
 
-private val keptLibraryRows =
-    KeptRead<Pair<ScriptLibrary, List<Triple<String, ScriptLang, String>>>, List<LibRow>>()
-
-/** The copies from Get more scripts, as the Plugins tab last read them. */
+/** The copies from Get plugins, as the Plugins tab last read them. */
 private val keptShared = KeptRead<List<Triple<String, ScriptLang, String>>, Map<String, SharedCopy>>()
 
 /**
@@ -184,51 +152,36 @@ internal fun codesOf(scripts: List<Script>): List<Triple<String, ScriptLang, Str
     remember(scripts) { scripts.map { Triple(it.name, it.lang, it.code) } }
 
 /**
- * A library or shared copy, compared with where it came from.
+ * A copy from Get plugins, compared with where it came from.
  * - [edited]: you changed its code since it was installed, so Update or Reset asks first.
- * - [lib]: the library script, for a library copy.
- * - [shared]: the shared script in the list kept from Get more scripts, for a shared copy. Null when
- *   the list isn't kept or no longer has it.
- * - [from]: the source of a shared copy ([ScriptCatalog.Copy.source]).
+ * - [shared]: the shared plugin in the list kept from Get plugins. Null when the list isn't kept or no longer has it.
+ * - [from]: the source it was installed from ([ScriptCatalog.Copy.source]).
  */
 internal data class ScriptCopy(
-    val source: ScriptSource,
     val state: CopyState,
     val edited: Boolean,
-    val lib: LibRow? = null,
     val shared: ScriptCatalog.Entry? = null,
-    val from: String? = null,
+    val from: String = ScriptCatalog.SOURCE,
 ) {
     /** The source to name on its card and sheet: one the user added. Null for kolahal-scripts, which is "shared". */
-    val addedSource: String? get() = from?.takeIf { source == ScriptSource.SHARED && it != ScriptCatalog.SOURCE }
+    val addedSource: String? get() = from.takeIf { it != ScriptCatalog.SOURCE }
 
-    /** Whether Update or Reset can bring the source's version: the copy differs, and the source is known. */
-    val canRestore get() = state != CopyState.UP_TO_DATE && (lib != null || shared != null)
+    /** Whether it differs from the shared version, so that Compare has something to show. */
+    val differs get() = state != CopyState.UP_TO_DATE
 
-    /** What [ScriptActions.restore] needs to bring [s] to the source's version. */
-    fun restore(s: Script) = ScriptActions.Restore(s, library = lib?.entry, shared = shared)
+    /** Whether Update or Reset can bring the shared version: the copy differs, and the list has it. */
+    val canRestore get() = differs && shared != null
+
+    /** What [ScriptActions.restore] needs to bring [s] to the shared version. Null when the list doesn't have it. */
+    fun restore(s: Script): ScriptActions.Restore? = shared?.let { ScriptActions.Restore(s, it) }
 
     companion object {
-        /** A library copy of [lib]'s script. */
-        fun of(lib: LibRow): ScriptCopy {
-            val edited = lib.state == ScriptLibrary.State.MODIFIED
-            return ScriptCopy(
-                ScriptSource.LIBRARY,
-                CopyState.of(newer = lib.newer, edited = edited),
-                edited,
-                lib = lib
-            )
-        }
-
-        /** A copy from Get more scripts. */
-        fun of(shared: SharedCopy) =
-            ScriptCopy(
-                ScriptSource.SHARED,
-                CopyState.of(newer = shared.copy.newer, edited = shared.copy.edited),
-                shared.copy.edited,
-                shared = shared.entry,
-                from = shared.copy.source
-            )
+        fun of(shared: SharedCopy) = ScriptCopy(
+            CopyState.of(newer = shared.copy.newer, edited = shared.copy.edited),
+            shared.copy.edited,
+            shared = shared.entry,
+            from = shared.copy.source,
+        )
     }
 }
 
@@ -305,13 +258,12 @@ internal class SecretNames(val missing: List<String>, val set: List<String>)
  * - In the title row: Filters (a sheet of chips, with a count of those on), Sort and Show details.
  *   The search is behind its button over Add script. The chips that are on show above the cards,
  *   each with ×, and so does a sort other than Name.
- * - A note when Kolahal updated library scripts by itself, and a banner when copies differ from
- *   the library or the shared version, with Review and Update all.
+ * - A banner when copies differ from the shared version, with Review and Update all.
  * - A compact card shows the title, how it runs and its last run on one line, and a pill for what
  *   needs doing: Update, Reset or Add key.
  * - An expanded card also shows the status line and description, a line for each problem (with
  *   its fix), and lines with an icon: when it runs, its usage and its access.
- * - Add script offers new, library, shared and imported scripts.
+ * - Add plugin offers Get plugins, a plugin of your own and a file to import. With no plugins yet, the page has one button, Get plugins.
  * - Tapping a card opens the script's sheet, where left and right swipe to the others in the list's order.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -327,7 +279,7 @@ fun ScriptsScreen(vm: TerminalViewModel) {
     // The service lines read in About this service before the access dialog, to remember once it is answered.
     var consentSeen by remember { mutableStateOf<String?>(null) }
     // The script whose copy shows a dialog, and which one: the question before Update or Reset
-    // (its edits would be lost), or Compare (next to its library version).
+    // (its edits would be lost), or Compare (next to the shared version).
     var copyDialog by remember { mutableStateOf<Pair<Long, CopyDialog>?>(null) }
     var updatingAll by remember { mutableStateOf(false) }
     // The script and the secret that Add key sets.
@@ -386,9 +338,7 @@ fun ScriptsScreen(vm: TerminalViewModel) {
     fun restore(s: Script, copy: ScriptCopy) =
         restoreCopy(vm, s, copy) { copyDialog = s.id to CopyDialog.CONFIRM }
 
-    val library by rememberLibraryRows(vm, scripts)
-    val libByName = remember(library) { library.orEmpty().associateBy { it.entry.name } }
-    // Copies from Get more scripts. The newest versions come from its kept list, so nothing is downloaded here.
+    // Copies from Get plugins. The newest versions come from its kept list, so nothing is downloaded here.
     val sharedRead by rememberRead(codesOf(scripts), keptShared) {
         val catalog = vm.scriptActions.scriptCatalog
         ScriptPage.sharedCopies(
@@ -407,11 +357,11 @@ fun ScriptsScreen(vm: TerminalViewModel) {
     val infos = remember(scripts) {
         ScriptPage.infos(scripts, keptCodes, lastInfos[0]).also { lastInfos[0] = it }
     }
-    // Library copies (the same name and language as a library script), then copies from Get more scripts. The rest are yours.
+    // How each compares with the shared version. Those that aren't copies from Get plugins are yours.
     // A copy that compares as before keeps its object, so its card is not drawn again.
     val lastCopies = remember { arrayOf(emptyMap<Long, ScriptCopy?>()) }
-    val copies = remember(infos, libByName, shared) {
-        ScriptPage.keepingEqual(ScriptPage.copies(infos, libByName, shared), lastCopies[0])
+    val copies = remember(infos, shared) {
+        ScriptPage.keepingEqual(ScriptPage.copies(infos, shared), lastCopies[0])
             .also { lastCopies[0] = it }
     }
     // Declared secrets with and without a value, by script id. The lists stay the same when the
@@ -446,26 +396,10 @@ fun ScriptsScreen(vm: TerminalViewModel) {
         readFolders(pageContext, infos.filter { PluginFolders.USES in it.uses }.map { it.script.id })
     }
     // The list waits for what its cards and the notes above them show, so nothing moves once it is
-    // drawn: the library, the shared copies, the notes and the secrets (a card that needs a key says
+    // drawn: the shared copies, the notes and the secrets (a card that needs a key says
     // so). A script added later waits for its secrets in the same way.
-    val loaded = library != null && sharedRead != null && notes != null && secretsRead != null
-    // The library copies Kolahal updated by itself, while the note about them shows. Only those that are still here count.
-    val selfUpdate = notes?.selfUpdate
-    val selfUpdated = remember(selfUpdate, scripts) {
-        ScriptPage.selfUpdated(
-            selfUpdate?.names.orEmpty(),
-            scripts
-        )
-    }
-    val facts = remember(infos, copies, secretNames, shared, selfUpdated) {
-        ScriptPage.facts(
-            infos,
-            copies,
-            secretNames,
-            shared,
-            selfUpdated
-        )
-    }
+    val loaded = sharedRead != null && notes != null && secretsRead != null
+    val facts = remember(infos, copies, secretNames, shared) { ScriptPage.facts(infos, copies, secretNames, shared) }
     val infoByName = remember(infos) { infos.associateBy { it.script.name } }
     // Only chips this version has: a saved id of an older one is left out.
     val chosen = remember(filters) { ScriptFilters.known(filters) }
@@ -533,23 +467,9 @@ fun ScriptsScreen(vm: TerminalViewModel) {
                 animatedItem(key = "chosen") {
                     ChosenFilters(
                         chosen,
-                        selfUpdate?.version,
                         sort,
                         onDefaultSort = { sortName = ScriptSort.NAME.name },
                         onRemove = { id -> filters = filters - id }) { filters = emptyList() }
-                }
-            }
-            if (selfUpdate != null && selfUpdated.isNotEmpty()) {
-                animatedItem(key = "self-updated") {
-                    SelfUpdateNote(
-                        selfUpdate.version,
-                        selfUpdated.size,
-                        onShow = { filters = listOf(ScriptFilters.SELF_UPDATED) },
-                        onClose = {
-                            filters = filters - ScriptFilters.SELF_UPDATED
-                            vm.scriptActions.dismissSelfUpdate()
-                        },
-                    )
                 }
             }
             if (showBanner) {
@@ -573,19 +493,15 @@ fun ScriptsScreen(vm: TerminalViewModel) {
             }
             when {
                 scripts.isEmpty() -> animatedItem(key = "empty") {
-                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        EmptyNote(
-                            "No plugins yet. Write one, add one from the library, get a shared one, or import a file.",
-                            top = 24.dp,
-                            bottom = 0.dp
-                        )
-                        ActionGroup(
-                            addActions(
-                                vm,
-                                onNew = { creating = true },
-                                onImportFiles = vm::requestScriptImport
-                            )
-                        )
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        EmptyNote(NO_PLUGINS, top = 24.dp, bottom = 0.dp)
+                        Button(shapes = ButtonDefaults.shapes(), onClick = { vm.openScreen(Screen.GET_SCRIPTS) }) {
+                            IconLabel(R.drawable.ic_download, "Get plugins")
+                        }
                     }
                 }
 
@@ -606,7 +522,6 @@ fun ScriptsScreen(vm: TerminalViewModel) {
                         folders = folders,
                         expanded = expandAll != (s.id in flipped),
                         copy = copy,
-                        selfUpdatedIn = selfUpdate?.version?.takeIf { s.name in selfUpdated },
                         ttyOnly = info.isScreen && !HomeStyles.ttyNow(vm.config),
                         onExpand = {
                             flipped = if (s.id in flipped) flipped - s.id else flipped + s.id
@@ -719,7 +634,7 @@ fun ScriptsScreen(vm: TerminalViewModel) {
                 differing.filter { it.second.canRestore },
                 onDismiss = { updatingAll = false }) { picked ->
                 updatingAll = false
-                vm.scriptActions.restore(picked.map { (s, c) -> c.restore(s) })
+                vm.scriptActions.restore(picked.mapNotNull { (s, c) -> c.restore(s) })
             }
         }
 
@@ -756,40 +671,32 @@ fun ScriptsScreen(vm: TerminalViewModel) {
 
         if (creating) NewScriptDialog(
             scripts.map { it.name }.toSet(),
-            onDismiss = { creating = false }) { name, lang, command ->
+            onDismiss = { creating = false }) { name, lang, template ->
             creating = false
-            vm.scriptActions.newScript(name, lang, command)
+            vm.scriptActions.newScript(name, lang, template)
         }
     }
 }
 
-/**
- * The ways to add a script. Used in the Add script sheet, and in the Scripts tab while it is empty.
- * [close] closes the sheet, then runs the choice it is given; without a sheet, the choice runs at once.
- */
+/** What the Plugins tab says while there are none: what plugins are. */
+private const val NO_PLUGINS = "No plugins yet. Plugins add commands, widgets and updates, such as weather or news."
+
+/** The ways to add a plugin, in the Add plugin sheet. [close] closes the sheet, then runs the choice it is given. */
 private fun addActions(
     vm: TerminalViewModel,
     onNew: () -> Unit,
     onImportFiles: () -> Unit,
-    close: (then: () -> Unit) -> Unit = { it() }
+    close: (then: () -> Unit) -> Unit
 ) = listOf(
-    Action(R.drawable.ic_add, "New plugin", "Lua or JavaScript, from a template") { close(onNew) },
-    Action(
-        R.drawable.ic_extension,
-        "From the library",
-        "Ready-made plugins that come with Kolahal",
-        chevron = true
-    ) {
-        close { vm.openScreen(Screen.SCRIPT_LIBRARY) }
-    },
     Action(
         R.drawable.ic_download,
-        "Get more plugins",
-        "Shared by people who use Kolahal, on GitHub",
+        "Get plugins",
+        "Ready-made plugins, shared on GitHub",
         chevron = true
     ) {
         close { vm.openScreen(Screen.GET_SCRIPTS) }
     },
+    Action(R.drawable.ic_add, "New plugin", "Lua or JavaScript, from a template") { close(onNew) },
     Action(
         R.drawable.ic_upload,
         "Import a file",

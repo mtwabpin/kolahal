@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:08]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -32,7 +32,7 @@ import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
-import com.mtwabpin.kolahal.script.ScriptLibrary
+import com.mtwabpin.kolahal.script.ScriptCatalog
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.terminal.UiEvent
 import com.mtwabpin.kolahal.ui.SentEvents
@@ -49,7 +49,7 @@ import org.junit.runner.RunWith
 
 /**
  * The script manager's cards: their access pills switch what a script may do; a pill offers Update, Reset or
- * Add key, Reset asks first and offers Undo; the filter sheet finds the library copies you edited, and Compare
+ * Add key, Reset asks first and offers Undo; the filter sheet finds the shared copies you edited, and Compare
  * shows how. A script with the internet together with private data is marked, and found by its filter.
  */
 @RunWith(AndroidJUnit4::class)
@@ -62,17 +62,17 @@ class ScriptCardsTest {
     val logLines = com.mtwabpin.kolahal.LogLinesSince()
     @get:Rule
     val configReset = com.mtwabpin.kolahal.ConfigReset()
+    @get:Rule
+    val library = com.mtwabpin.kolahal.SharedPlugins()
     private val app =
         InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as Application
     private val scripts = ScriptRepository.get(app)
-    private val library = ScriptLibrary(app)
 
     @After
     fun tearDown() {
         listOf("scpills", "scplain", "countdown", "a0needskey").forEach { n ->
             scripts.byName(n)?.let { scripts.delete(it.id) }
         }
-        library.forget("countdown")
     }
 
     /** [text] in a dialog: the card's pill may have the same text. */
@@ -241,10 +241,11 @@ class ScriptCardsTest {
         }
     }
 
-    /** The filter sheet's Edited keeps a library copy you edited, not a script of your own. */
+    /** The filter sheet's Edited keeps a shared copy you edited, not a script of your own. */
     @Test
-    fun theSheetFindsTheLibraryCopiesYouEdited() {
-        val entry = library.entries.single { it.name == "countdown" }
+    fun theSheetFindsTheSharedCopiesYouEdited() {
+        val entry = library.named("countdown")
+        library.listed("countdown")
         val s = library.install(entry)
         scripts.saveCode(s.id, library.code(entry) + "\n-- mine", byUser = true)
         scripts.create("scpills", ScriptLang.LUA, "log(\"hi\")")
@@ -258,26 +259,28 @@ class ScriptCardsTest {
     }
 
     @Test
-    fun resetBringsTheLibrarysCopyBackAfterAsking() {
-        val entry = library.entries.single { it.name == "countdown" }
+    fun resetBringsTheSharedVersionBackAfterAsking() {
+        val entry = library.named("countdown")
+        library.listed("countdown")
         val s = library.install(entry)
         scripts.saveCode(s.id, library.code(entry) + "\n-- mine", byUser = true)
         show()
-        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Reset to library version"))
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Reset to shared version"))
         compose.onNodeWithText("Edited by you").assertExists()
-        compose.onNodeWithText("Reset to library version").performClick()
+        compose.onNodeWithText("Reset to shared version").performClick()
         // Edits would be lost: it asks first.
         compose.onNodeWithText("Reset countdown.lua?").assertExists()
         assertFalse(scripts.byId(s.id)!!.code == library.code(entry))
         inDialog("Reset").performClick()
-        compose.waitFor("the library version") { scripts.byId(s.id)!!.code == library.code(entry) }
-        assertEquals(ScriptLibrary.State.INSTALLED, library.state(entry, scripts.all()))
+        compose.waitFor("the shared version") { scripts.byId(s.id)!!.code == library.code(entry) }
+        assertEquals(ScriptCatalog.State.INSTALLED, library.state(entry))
     }
 
     /** Compare shows the line only in your copy, counted, and resets from there after asking. */
     @Test
     fun compareShowsYourLinesAndResetsFromThere() {
-        val entry = library.entries.single { it.name == "countdown" }
+        val entry = library.named("countdown")
+        library.listed("countdown")
         val s = library.install(entry)
         scripts.saveCode(s.id, library.code(entry) + "-- mine\n", byUser = true)
         show()
@@ -288,13 +291,13 @@ class ScriptCardsTest {
             compose.onAllNodesWithText("+ 1 line only in yours").fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithText("-- mine").assertExists()
-        compose.onNodeWithText("- 0 lines only in the library version").assertExists()
-        compose.onNode(hasText("Reset to library version") and hasAnyAncestor(hasTestTag("compare")))
+        compose.onNodeWithText("- 0 lines only in the shared version").assertExists()
+        compose.onNode(hasText("Reset to shared version") and hasAnyAncestor(hasTestTag("compare")))
             .performClick()
         compose.onNodeWithText("Reset countdown.lua?").assertExists()
         compose.onNodeWithText("-- mine").assertDoesNotExist()
         inDialog("Reset").performClick()
-        compose.waitFor("the library version") { scripts.byId(s.id)!!.code == library.code(entry) }
+        compose.waitFor("the shared version") { scripts.byId(s.id)!!.code == library.code(entry) }
     }
 
     /**
@@ -303,7 +306,8 @@ class ScriptCardsTest {
      */
     @Test
     fun thePillResetsAfterAskingAndUndoPutsTheEditsBack() {
-        val entry = library.entries.single { it.name == "countdown" }
+        val entry = library.named("countdown")
+        library.listed("countdown")
         val s = library.install(entry)
         val mine = library.code(entry) + "\n-- mine"
         scripts.saveCode(s.id, mine, byUser = true)
@@ -332,23 +336,24 @@ class ScriptCardsTest {
         assertEquals(mine, scripts.byId(s.id)!!.code)
 
         inDialog("Reset").performClick()
-        compose.waitFor("the library version") { scripts.byId(s.id)!!.code == library.code(entry) }
-        compose.waitForText("countdown.lua is back to the library version")
+        compose.waitFor("the shared version") { scripts.byId(s.id)!!.code == library.code(entry) }
+        compose.waitForText("countdown.lua is back to the shared version")
         compose.waitFor("the pill gone") {
             compose.onAllNodes(pill).fetchSemanticsNodes().isEmpty()
         }
         compose.onNodeWithText("Undo").performClick()
         compose.waitFor("your edits back") { scripts.byId(s.id)!!.code == mine }
-        assertEquals(ScriptLibrary.State.MODIFIED, library.state(entry, scripts.all()))
+        assertEquals(ScriptCatalog.State.MODIFIED, library.state(entry))
         compose.waitForNode(pill and hasText("Reset"))
     }
 
     /** An older copy you never edited says "New version · Update", and updates at once: Undo is enough, there is nothing of yours to lose. */
     @Test
     fun aNewVersionUpdatesAtOnce() {
-        val entry = library.entries.single { it.name == "countdown" }
+        val entry = library.named("countdown")
         val old = "-- @command\n-- @title Countdowns\nprint('older countdown')\n"
         val s = scripts.create("countdown", entry.lang, old)
+        library.listed("countdown")
         library.record("countdown", old)
         show(details = false)
         val pill = pill("countdown.lua")
@@ -356,7 +361,7 @@ class ScriptCardsTest {
         compose.onNode(hasScrollToNodeAction())
             .performScrollToNode(hasTestTag("script-card") and hasText("countdown.lua"))
         compose.onNode(pill).performClick()
-        compose.waitFor("the library version") { scripts.byId(s.id)!!.code == library.code(entry) }
+        compose.waitFor("the shared version") { scripts.byId(s.id)!!.code == library.code(entry) }
         assertTrue(
             "no question asked",
             compose.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty()
@@ -366,7 +371,7 @@ class ScriptCardsTest {
         // Undo puts the code back, then the original it was installed from: its notice comes after both.
         compose.waitForText("countdown.lua is as it was")
         assertEquals(old, scripts.byId(s.id)!!.code)
-        assertEquals(ScriptLibrary.State.UPDATE_AVAILABLE, library.state(entry, scripts.all()))
+        assertEquals(ScriptCatalog.State.UPDATE_AVAILABLE, library.state(entry))
     }
 
     /** A script that needs a key says "Add key"; it opens the key's box, and once set the pill goes. Its file line says it is yours. */
@@ -573,12 +578,13 @@ class ScriptCardsTest {
         compose.onNode(plain and hasText("[a|", substring = true)).assertDoesNotExist()
     }
 
-    /** An older copy you never edited: its open card says "Newer version in the library" with Update only, and Update works at once. */
+    /** An older copy you never edited: its open card says "Newer shared version" with Update only, and Update works at once. */
     @Test
     fun anOpenCardUpdatesANewVersion() {
-        val entry = library.entries.single { it.name == "countdown" }
+        val entry = library.named("countdown")
         val old = "-- @command\n-- @title Countdowns\nprint('older countdown')\n"
         val s = scripts.create("countdown", entry.lang, old)
+        library.listed("countdown")
         library.record("countdown", old)
         show(details = false)
         val card = hasTestTag("script-card") and hasText("countdown.lua")
@@ -587,12 +593,12 @@ class ScriptCardsTest {
         compose.onNode(hasContentDescription("Show details") and hasAnyAncestor(card))
             .performClick()
         compose.onNode(hasScrollToNodeAction())
-            .performScrollToNode(hasText("Newer version in the library"))
+            .performScrollToNode(hasText("Newer shared version"))
         compose.onNode(hasText("Updating replaces your edits")).assertDoesNotExist()
         compose.onNode(hasText("Compare") and hasAnyAncestor(card)).assertDoesNotExist()
         compose.onNode(hasText("Update") and hasClickAction() and hasAnyAncestor(card))
             .performClick()
-        compose.waitFor("the library version") { scripts.byId(s.id)!!.code == library.code(entry) }
+        compose.waitFor("the shared version") { scripts.byId(s.id)!!.code == library.code(entry) }
         compose.waitForText("countdown.lua is updated")
     }
 }

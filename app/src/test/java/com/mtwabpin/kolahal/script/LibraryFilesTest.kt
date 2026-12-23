@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:08]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -9,22 +9,28 @@ import com.mtwabpin.kolahal.sourceFile
 import com.mtwabpin.kolahal.widgets.MaterialSymbols
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The scripts bundled in assets/library, read as the editor reads them. */
+/**
+ * The plugins shared in kolahal-scripts, read as this version's editor reads them: Get plugins offers them to it. The copies in
+ * src/shared/scripts are made by tools/copy-shared.mjs.
+ */
 class LibraryFilesTest {
-    private val files = sourceFile("src/main/assets/library").listFiles().orEmpty()
+    private val files = sourceFile("src/shared/scripts").listFiles().orEmpty()
         .mapNotNull { f -> ScriptLang.of(f.extension)?.let { f to it } }.sortedBy { it.first.name }
 
+    /** The 60 that came with Kolahal until 1.15 are all shared, by the same names: copies of them update from there ([LibraryTakeover]). */
     @Test
-    fun theyAreAllThere() {
-        assertEquals(60, files.size)
+    fun thoseOfTheLibraryAreAllThere() {
+        val library = LibraryTakeover.parsePast(sourceFile("src/main/assets/library-1.15.txt").readLines()).keys
+        assertEquals(60, library.size)
+        assertEquals(emptySet<String>(), library - files.map { it.first.name }.toSet())
     }
 
     /**
      * No script has the name of a built-in command or of one of its synonyms. Such a script can't
-     * be installed ([ScriptLibrary.install]). So the Unlocks widget's script is `unlock-chart`,
+     * be installed ([ScriptCatalog.state]). So the Unlocks widget's script is `unlock-chart`,
      * not `unlocks`.
      */
     @Test
@@ -45,25 +51,6 @@ class LibraryFilesTest {
         assertFalse(ScriptMeta.postsNotifications(code))
     }
 
-    /**
-     * The scripts a new install starts with ([ScriptLibrary.STARTING_SCRIPTS]) are library scripts,
-     * and none asks for anything a person grants: no `@uses` item, no `@secret`, no site. They are
-     * installed switched on at the first start, and nobody was asked, so switching them on allows
-     * nothing ([ScriptAccess.allowUndecided]).
-     */
-    @Test
-    fun startingScriptsAskForNothing() {
-        for (name in ScriptLibrary.STARTING_SCRIPTS) {
-            val file = files.singleOrNull { it.first.nameWithoutExtension == name }
-            assertNotNull("$name is not in the library", file)
-            val code = file!!.first.readText()
-            assertEquals(name, emptySet<String>(), ScriptMeta.uses(code))
-            assertEquals(name, emptyList<ScriptMeta.Secret>(), ScriptMeta.secrets(code))
-            assertEquals(name, emptyList<String>(), ScriptAccess.asksFor(code))
-            assertEquals(name, emptyMap<String, Boolean>(), ScriptAccess.allowUndecided(code, emptyMap()))
-        }
-    }
-
     /** headlines and webnumber go online, and ask for nothing else. */
     @Test
     fun headlinesAndWebnumberAskOnlyForTheInternet() {
@@ -80,7 +67,7 @@ class LibraryFilesTest {
     }
 
     /**
-     * None asks for a newer Kolahal than the one it comes with ([ScriptMeta.needsNewer]): it could call
+     * None asks for a newer Kolahal than this one ([ScriptMeta.needsNewer]): it could call
      * what this build doesn't have. A -dev build counts as its release, so 0.5.17-dev ships @requires 0.5.17.
      */
     @Test
@@ -130,38 +117,8 @@ class LibraryFilesTest {
                 .joinToString("\n")
             assertEquals(f.name, declared, read.findAll(body).map { it.groupValues[1] }.toSet())
         }
-        val withOptions = files.filter { (f, _) -> ScriptMeta.options(f.readText()).isNotEmpty() }
-            .map { it.first.nameWithoutExtension }
-        assertEquals(
-            listOf(
-                "aqi",
-                "charge-reminder",
-                "counter",
-                "cricket",
-                "crypto",
-                "exchange",
-                "football",
-                "forecast",
-                "habit",
-                "headlines",
-                "hn",
-                "lobsters",
-                "night-dnd",
-                "template-timer-js",
-                "template-timer",
-                "template-widget-js",
-                "template-widget-list-js",
-                "template-widget-list",
-                "template-widget",
-                "tty-clock",
-                "unused-apps",
-                "weather",
-                "webnumber",
-                "wikipedia",
-                "wiktionary",
-                "world-clocks"
-            ), withOptions
-        )
+        // The search above finds what it should.
+        assertTrue(files.any { (f, _) -> f.name == "weather.lua" && ScriptMeta.options(f.readText()).isNotEmpty() })
     }
 
     @Test

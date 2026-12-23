@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 15:50]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -54,10 +54,10 @@ class CodeTextTest {
         assertEquals("a = 017.b; // web", names(ScriptLang.JS, "a = 017.b; // web"))
     }
 
-    /** The scan reads every plugin of the library to its end, so none has a comment that counts as code. */
+    /** The scan reads every shared plugin to its end, so none has a comment that counts as code. */
     @Test
-    fun theLibraryIsReadToItsEnd() {
-        val files = sourceFile("src/main/assets/library").walk().filter { it.extension in setOf("lua", "js") }.toList()
+    fun theSharedPluginsAreReadToTheirEnd() {
+        val files = sourceFile("src/shared/scripts").walk().filter { it.extension in setOf("lua", "js") }.toList()
         assertTrue(files.size > 40)
         for (file in files) {
             val code = file.readText()

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:44]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -22,7 +22,7 @@ import javax.net.ssl.SSLSocketFactory
 import javax.net.ssl.TrustManagerFactory
 import javax.net.ssl.X509TrustManager
 
-/** One HTTP client for the whole app: scripts, feeds, pictures in the log, Get more scripts, `update` and currency rates. */
+/** One HTTP client for the whole app: scripts, feeds, pictures in the log, Get plugins, `update` and currency rates. */
 object Net {
     const val USER_AGENT = "Kolahal-Launcher/0.1 (+https://github.com/mtwabpin)"
 

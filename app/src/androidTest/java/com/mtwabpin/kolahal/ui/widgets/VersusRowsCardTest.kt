@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 16:45]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -273,7 +273,7 @@ class VersusRowsCardTest {
         return results.single()
     }
 
-    /** A 2×2 match whose first name is too long for its line, as the library's cricket script has it. */
+    /** A 2×2 match whose first name is too long for its line, as the cricket plugin has it. */
     private val longName = WidgetSpec.Versus(
         WidgetBase(title = "Cup final"),
         listOf(

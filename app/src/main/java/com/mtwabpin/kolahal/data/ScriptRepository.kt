@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:08]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -15,7 +15,6 @@ import com.mtwabpin.kolahal.script.PluginPack
 import com.mtwabpin.kolahal.script.PluginWallpaper
 import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptCatalog
-import com.mtwabpin.kolahal.script.ScriptLibrary
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.script.ScriptOptions
 import com.mtwabpin.kolahal.script.ScriptScheduler
@@ -103,7 +102,7 @@ class ScriptRepository private constructor(private val context: Context) {
 
     /**
      * Creates a new script.
-     * - A script created switched on (one of yours, a library install) may use what it declares.
+     * - A script created switched on (one of yours) may use what it declares.
      * - Code from a file, a folder or a backup comes with [enabled] false, and asks when switched on.
      * - [serviceSeen]: the fingerprint of the service lines you just read About this service for, if you did.
      * - [keepsInternet]: it comes from a backup and had the internet before the line was needed ([KeptInternet.fromBackup]).
@@ -182,7 +181,7 @@ class ScriptRepository private constructor(private val context: Context) {
      * - [byUser] (typed in the editor): for a switched-on script, what the code newly declares with
      *   `@uses` is allowed, because you wrote it, but for its files, which need a folder first
      *   ([ScriptAccess.needsFolder]). What an update left for you to decide stays undecided.
-     * - Code from elsewhere (a library or shared-script update): what it newly declares stays off,
+     * - Code from elsewhere (a shared plugin's update): what it newly declares stays off,
      *   `@on` events included, and a line offers to allow it. Its widgets' content is marked
      *   outdated ([WidgetStates.markOutdated]), so the page runs the new code when it next shows them.
      * - What was allowed and the code no longer declares is forgotten. If a later version declares it
@@ -546,7 +545,7 @@ class ScriptRepository private constructor(private val context: Context) {
      * - Its secrets and its status line (with its bar and refresh), stored by name, move with it.
      * - So does everything its widgets keep: what each one shows, and each further widget's own options.
      * - So do the files it brought ([PluginPack]).
-     * - A copy from the library or from Get more scripts becomes yours. It no longer gets their updates.
+     * - A copy from Get plugins becomes yours. It no longer gets updates.
      * - Lines already in the log keep the old name.
      */
     fun rename(id: Long, to: String) {
@@ -660,11 +659,8 @@ class ScriptRepository private constructor(private val context: Context) {
         )
     }
 
-    /** Stops treating the script as the library's or Get more scripts' copy, so it gets no updates. */
-    private fun forgetOrigin(name: String) {
-        ScriptLibrary(context).forget(name)
-        ScriptCatalog(context).forget(name)
-    }
+    /** Stops treating the script as a copy from Get plugins, so it gets no updates. */
+    private fun forgetOrigin(name: String) = ScriptCatalog(context).forget(name)
 
     fun delete(id: Long) {
         // Its timers, secrets, options, status line and widget content are deleted with it.

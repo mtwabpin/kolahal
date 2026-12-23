@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:08]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -1366,10 +1366,10 @@ object ApiDocs {
             ),
         ),
         Directive("gives", "<name>, …", "The values it gives with shader.give, for shaders' parameters to follow", example = "@gives battery, steps"),
-        Directive("shaders", "<name>, …", "The shaders it brings, for its own page and pictures. Only a plugin from Get more plugins can bring some", example = "@shaders rings, waves"),
+        Directive("shaders", "<name>, …", "The shaders it brings, for its own page and pictures. Only a plugin from Get plugins can bring some", example = "@shaders rings, waves"),
         Directive(
             "web", "<file>, …",
-            "The web files it brings for the web cards of its page: HTML, CSS, JavaScript and SVG. Only a plugin from Get more plugins can bring some. Needs Kolahal 1.15.0",
+            "The web files it brings for the web cards of its page: HTML, CSS, JavaScript and SVG. Only a plugin from Get plugins can bring some. Needs Kolahal 1.15.0",
             example = "@web lesson.html, lesson.css, quiz.js",
         ),
         Directive("every", "<15m|1h|1d>", "The timer it suggests, set when it is added: 15m at the shortest, a week at most, or off", example = "@every 30m"),

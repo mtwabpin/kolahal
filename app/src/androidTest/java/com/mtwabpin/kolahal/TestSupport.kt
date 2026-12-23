@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:45]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -45,6 +45,7 @@ import com.mtwabpin.kolahal.apps.ProfileKind
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogEntry
 import com.mtwabpin.kolahal.data.LogKind
+import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.terminal.Screen
@@ -365,6 +366,15 @@ class CommandRunner(context: Context, ui: TerminalUi = TerminalUiStub()) {
 
     /** The lines [line] printed, as text. */
     fun run(line: String): List<String> = lines(line).map { it.text }
+
+    /** The lines [line] printed, without their styles, once [done] says they are all there: for a command that goes on in the background. */
+    fun later(line: String, done: (List<String>) -> Boolean): List<String> {
+        val from = logs.maxId()
+        processor.run(line)
+        fun printed() = logs.recent(400, afterId = from).filter { it.kind != LogKind.COMMAND }.map { StyledText.plain(it.text) }
+        waitUntil("the lines of '$line'") { done(printed()) }
+        return printed()
+    }
 
     /** Only the lines of [line]'s own run (its command line's id in [LogContext.FROM]): not one another run printed meanwhile. */
     fun ownLines(line: String): List<LogEntry> {

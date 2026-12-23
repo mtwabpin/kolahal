@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:08]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -69,7 +69,7 @@ import java.io.File
 import java.security.MessageDigest
 
 /**
- * Scripts → Get more scripts, from the list kept from the last download and code handed to the
+ * Plugins → Get plugins, from the list kept from the last download and code handed to the
  * screen as if downloaded: the list, its search, a script's sheet, and installing, updating and
  * replacing one. Nothing goes online.
  */
@@ -344,28 +344,17 @@ class GetScriptsScreenTest {
         compose.onNodeWithText("Shared in ${ScriptCatalog.SOURCE} on GitHub").assertExists()
     }
 
-    /**
-     * The repository has Kolahal's own library too. Those scripts are left out here: they are under
-     * Add script → From the library, where a copy of one is installed and updated. Here, each would
-     * say "Name taken".
-     */
+    /** Kolahal's own plugins are shared as any other. Its templates are left out, as New plugin has them. */
     @Test
-    fun theAppsOwnScriptsAreLeftOut() {
-        val own = Shared(
-            "weather",
-            ScriptLang.LUA,
-            "Weather",
-            "Kolahal's own",
-            "Kolahal",
-            "1.0",
-            emptyList(),
-            "log('weather')"
-        )
-        catalog.keep(ScriptSources.DEFAULT, json(tide, own))
-        assertEquals(listOf(tide.name), catalog.cached()?.map { it.name })
+    fun templatesAreLeftOut() {
+        fun own(name: String, title: String) =
+            Shared(name, ScriptLang.LUA, title, "By Kolahal", "Kolahal", "1.0", emptyList(), "log('$name')")
+        catalog.keep(ScriptSources.DEFAULT, json(tide, own("gsown", "The weather here"), own("template-page", "Page template")))
         show()
         compose.waitForNode(row("Tide times", "gstide.lua · command", "The next high and low tide"))
-        compose.onNodeWithText("Kolahal's own").assertDoesNotExist()
+        compose.onNodeWithText("The weather here").performScrollTo().assertExists()
+        compose.onNodeWithText("Page template").assertDoesNotExist()
+        assertEquals(listOf("gstide", "gsown"), catalog.listings().single().offered.map { it.name })
     }
 
     /**
@@ -405,23 +394,45 @@ class GetScriptsScreenTest {
     }
 
     /**
-     * A list that couldn't be read again says why, still shows the scripts it had, and offers to try
-     * again. The failed read's state (the entries from before, and the error) is set here, as nothing
-     * goes online: that a failed read keeps them isn't tried.
+     * A list that couldn't be read again says so in one sentence, still shows the plugins it had, and offers to try
+     * again. A site's own answer, as "HTTP 503", isn't about the connection, so it is said as it is.
      */
     @Test
     fun aListThatCantBeReadSaysWhyAndShowsTheLastOne() {
         listed(tide)
         val vm = show()
         compose.waitForText("Tide times")
-        compose.runOnUiThread {
+        fun failed(error: String) = compose.runOnUiThread {
             val shared = vm.scriptActions._shared
-            shared.value =
-                ScriptActions.SharedScripts(shared.value.sources.map { it.copy(error = "HTTP 503 from mtwabpin.github.io") })
+            shared.value = ScriptActions.SharedScripts(shared.value.sources.map { it.copy(error = error) })
         }
-        compose.waitForText("Can't read ${ScriptCatalog.SOURCE}: HTTP 503 from mtwabpin.github.io")
+        failed(ScriptCatalog.UNREACHABLE)
+        compose.waitForText("Can't reach GitHub. This is the list from before.")
         compose.onNodeWithText("Try again").assertExists()
         compose.onNodeWithText("Tide times").assertExists()
+        failed("HTTP 503 from mtwabpin.github.io")
+        compose.waitForText("Can't read ${ScriptCatalog.SOURCE}: HTTP 503 from mtwabpin.github.io")
+        compose.onNodeWithText("Tide times").assertExists()
+    }
+
+    /** Offline with no list kept: one sentence and Try again, which shows the list once GitHub answers. */
+    @Test
+    fun offlineWithNoListSaysSoAndTriesAgain() {
+        cacheFile.delete()
+        var offline = true
+        ScriptCatalog.reader = { if (offline) throw java.net.UnknownHostException("no network") else json(tide).toByteArray() }
+        try {
+            lateinit var vm: TerminalViewModel
+            compose.runOnUiThread { vm = vms.terminal(app); vm.openScreen(Screen.GET_SCRIPTS) }
+            compose.setContent { GetScriptsScreen(vm) }
+            compose.waitForText("Can't reach GitHub. Check your internet connection.")
+            compose.onNodeWithText("No plugins shared yet").assertDoesNotExist()
+            offline = false
+            compose.onNodeWithText("Try again").performClick()
+            compose.waitForText("Tide times")
+        } finally {
+            ScriptCatalog.reader = null
+        }
     }
 
     /** A script's sheet says what it is, how it runs, what it uses and shows its code before Install. */
@@ -958,7 +969,7 @@ class GetScriptsScreenTest {
         compose.waitUntil(5_000) { vm.screen.value == Screen.SCRIPT_SOURCES }
     }
 
-    /** The Sources page, opened as Get more scripts opens it. */
+    /** The Sources page, opened as Get plugins opens it. */
     private fun showSources(): TerminalViewModel {
         lateinit var vm: TerminalViewModel
         compose.runOnUiThread {

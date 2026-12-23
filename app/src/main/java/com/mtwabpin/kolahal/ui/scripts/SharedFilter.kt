@@ -1,11 +1,11 @@
-// LAST_UPDATED: [2026-12-23 Wed 09:21]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
 import com.mtwabpin.kolahal.script.ScriptCatalog
 
 /**
- * The chips under the search of Get more plugins and Get more shaders, by where each stands: which of them the list
+ * The chips under the search of Get plugins and Get shaders, by where each stands: which of them the list
  * shows. One is chosen at a time; [ALL] at start. Shaders have more after them ([com.mtwabpin.kolahal.ui.shaders.SharedShaderChips]).
  */
 internal enum class SharedFilter(val label: String) {

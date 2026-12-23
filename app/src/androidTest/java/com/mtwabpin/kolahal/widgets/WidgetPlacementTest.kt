@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 17:02]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -204,7 +204,7 @@ class WidgetPlacementTest {
         t.run(plain)
         assertEquals(seven, t.stored(plain.name).spec)
 
-        // The same for code from outside: a library update, then a file or a backup.
+        // The same for code from outside: a shared plugin's update, then a file or a backup.
         val third = waiting("-l")
         val updated = t.create("-l", "return 1")
         scripts.saveCode(updated.id, code)

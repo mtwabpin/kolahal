@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 20:58]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -141,7 +141,7 @@ class SiteScriptCheckTest {
     /**
      * The names no shared plugin may take: the built-in commands and their other names, the screens' too, but
      * `t`, a command only once it is turned on (a plugin may have the name until then). And the size of a
-     * plugin's file that Get more plugins downloads.
+     * plugin's file that Get plugins downloads.
      */
     @Test
     fun theRulesHaveTheReservedNamesAndTheLargestFile() {

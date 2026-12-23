@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:45]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -28,13 +28,11 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.mtwabpin.kolahal.BuildConfig
 import com.mtwabpin.kolahal.LogLinesSince
 import com.mtwabpin.kolahal.TestViewModels
 import com.mtwabpin.kolahal.keyboardDown
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
-import com.mtwabpin.kolahal.script.ScriptLibrary
 import com.mtwabpin.kolahal.script.ScriptScheduler
 import com.mtwabpin.kolahal.openSearch
 import com.mtwabpin.kolahal.waitFor
@@ -43,8 +41,6 @@ import com.mtwabpin.kolahal.waitForText
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
@@ -53,8 +49,8 @@ import org.junit.runner.RunWith
 
 /**
  * The controls above the Scripts tab's cards: the filter sheet with its counts and Show N, the chips
- * that are on and the badge, Sort and its chip, and that both survive a rotation; the banner about copies that
- * differ, with Review and Update all; and the note about the scripts Kolahal updated by itself.
+ * that are on and the badge, Sort and its chip, and that both survive a rotation; and the banner about copies that
+ * differ, with Review and Update all.
  */
 @RunWith(AndroidJUnit4::class)
 class ScriptsTopTest {
@@ -64,22 +60,20 @@ class ScriptsTopTest {
     val compose = createComposeRule()
     @get:Rule
     val logLines = LogLinesSince()
+    @get:Rule
+    val library = com.mtwabpin.kolahal.SharedPlugins()
     private val app =
         InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as Application
     private val scripts = ScriptRepository.get(app)
-    private val library = ScriptLibrary(app)
-    private val notePrefs = app.getSharedPreferences("library_updates", Context.MODE_PRIVATE)
     private val pagePrefs = app.getSharedPreferences("scripts_page", Context.MODE_PRIVATE)
 
     /** The test's own scripts; the search "sft-" finds only them. */
     private val names = listOf("sft-a", "sft-b", "sft-c")
 
-    /** Library scripts the tests add. A phone that has them already skips the tests. */
-    private val libraryNames = listOf("countdown", "charge-reminder")
+    /** Shared plugins the tests add. A phone that has them already skips the tests. */
+    private val sharedNames = listOf("countdown", "charge-reminder")
 
-    // The phone's note about scripts Kolahal updated, and its hidden banner: they come back after each test.
-    private val noteWas =
-        listOf("self_updated", "self_updated_in").associateWith { notePrefs.getString(it, null) }
+    // The phone's hidden banner comes back after each test.
     private val bannerWas = pagePrefs.getString("banner_hidden", null)
     private var started = false
 
@@ -87,7 +81,7 @@ class ScriptsTopTest {
     fun setUp() {
         assumeTrue(
             "a script by a test's name exists already",
-            (names + libraryNames).none { scripts.byName(it) != null })
+            (names + sharedNames).none { scripts.byName(it) != null })
         pagePrefs.edit().remove("banner_hidden").commit()
         started = true
     }
@@ -95,13 +89,9 @@ class ScriptsTopTest {
     @After
     fun tearDown() {
         if (!started) return
-        (names + libraryNames).forEach { n ->
+        (names + sharedNames).forEach { n ->
             scripts.byName(n)?.let { ScriptScheduler.cancel(app, it.id); scripts.delete(it.id) }
         }
-        libraryNames.forEach(library::forget)
-        notePrefs.edit()
-            .apply { noteWas.forEach { (k, v) -> if (v == null) remove(k) else putString(k, v) } }
-            .commit()
         pagePrefs.edit().apply {
             if (bannerWas == null) remove("banner_hidden") else putString(
                 "banner_hidden",
@@ -291,7 +281,8 @@ class ScriptsTopTest {
      */
     @Test
     fun theBannerReviewsAndUpdatesTheCopiesThatDiffer() {
-        val (countdown, charge) = libraryNames.map { n -> library.entries.single { it.name == n } }
+        library.listed(*sharedNames.toTypedArray())
+        val (countdown, charge) = sharedNames.map(library::named)
         // countdown: edited by you, nothing newer. charge-reminder: an older copy, never edited.
         val edited = library.install(countdown)
         val mine = library.code(countdown) + "\n-- mine"
@@ -322,7 +313,7 @@ class ScriptsTopTest {
         // Only the test's copies: any other copy on this phone is left as it is.
         val others = SemanticsMatcher("another copy's row") { n ->
             n.config.getOrNull(SemanticsProperties.TestTag)
-                ?.let { it.startsWith("update:") && it.removePrefix("update:") !in libraryNames } == true
+                ?.let { it.startsWith("update:") && it.removePrefix("update:") !in sharedNames } == true
         } and isOn()
         compose.onAllNodes(others).fetchSemanticsNodes()
             .mapNotNull { it.config.getOrNull(SemanticsProperties.TestTag) }
@@ -347,45 +338,5 @@ class ScriptsTopTest {
         compose.onNodeWithContentDescription("Hide the banner").performClick()
         compose.waitFor("the banner hidden") { !shown(banner) }
         assertNotNull(pagePrefs.getString("banner_hidden", null))
-    }
-
-    /**
-     * After Kolahal updated library copies by itself, one line says so; their cards say "Updated in"
-     * the version. Show filters the list to them, and × closes the note for good.
-     */
-    @Test
-    fun theNoteSaysWhatKolahalUpdatedAndShowsThem() {
-        val countdown = library.entries.single { it.name == "countdown" }
-        val old = "-- @command\n-- @title Countdowns\nprint('older countdown')\n"
-        scripts.create("countdown", countdown.lang, old)
-        library.record("countdown", old)
-        scripts.create("sft-a", ScriptLang.LUA, "return 1")
-        library.dismissSelfUpdate()
-        assertTrue("countdown" in library.updateUnedited())
-        val version = BuildConfig.VERSION_NAME
-        show()
-        val note = hasTestTag("self-update-note")
-        compose.waitForNode(
-            hasText(
-                "Kolahal $version updated",
-                substring = true
-            ) and hasAnyAncestor(note)
-        )
-        compose.onNode(hasScrollToNodeAction()).performScrollToNode(card("countdown.lua"))
-        compose.onNode(card("countdown.lua") and hasText("Updated in $version", substring = true))
-            .assertExists()
-
-        compose.onNode(hasScrollToNodeAction()).performScrollToNode(note)
-        compose.onNode(hasText("Show") and hasAnyAncestor(note)).performClick()
-        compose.waitForNode(hasText("Updated in $version") and chosen)
-        compose.waitFor("only what it updated") { "countdown.lua" in cards() && "sft-a.lua" !in cards() }
-
-        compose.onNodeWithContentDescription("Close the note").performClick()
-        compose.waitFor("the note closed") { !shown(note) }
-        assertNull(library.selfUpdate())
-        compose.onNodeWithTag("chosen-filters").assertDoesNotExist()
-        compose.onNode(hasScrollToNodeAction()).performScrollToNode(card("countdown.lua"))
-        compose.onNode(card("countdown.lua") and hasText("Updated in", substring = true))
-            .assertDoesNotExist()
     }
 }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 00:30]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -9,7 +9,7 @@ import org.junit.Test
 
 /**
  * The Scripts tab's filters, search and sort ([ScriptFilters]), on the 11 scripts of the design
- * draft. Its frame A2 has Command, Library and Shared on, shows 4 scripts and gives every chip's count.
+ * draft. Its frame A2 has Command and Shared on, shows 4 scripts and gives every chip's count.
  */
 class ScriptFiltersTest {
     private fun script(
@@ -22,7 +22,7 @@ class ScriptFiltersTest {
         timer: Boolean = false,
         event: Boolean = false,
         pinned: Boolean = false,
-        source: ScriptSource = ScriptSource.LIBRARY,
+        source: ScriptSource = ScriptSource.SHARED,
         copy: CopyState? = CopyState.UP_TO_DATE,
         uses: Set<String> = emptySet(),
         text: String = name,
@@ -84,7 +84,6 @@ class ScriptFiltersTest {
             "define",
             lang = "js",
             command = true,
-            source = ScriptSource.SHARED,
             copy = CopyState.NEW_VERSION,
             uses = setOf("clipboard")
         ),
@@ -92,7 +91,6 @@ class ScriptFiltersTest {
             "units",
             on = false,
             command = true,
-            source = ScriptSource.SHARED,
             uses = setOf("clipboard")
         ),
     )
@@ -124,7 +122,7 @@ class ScriptFiltersTest {
         assertEquals(CopyState.NEW_VERSION, CopyState.of(newer = true, edited = true))
     }
 
-    private val a2 = setOf("command", "library", "shared")
+    private val a2 = setOf("command", "shared")
 
     private fun names(list: List<ScriptFacts>) = list.map { it.name }
 
@@ -134,8 +132,8 @@ class ScriptFiltersTest {
             listOf("countdown", "define", "quote", "units"),
             names(shown(sample, a2, "", ScriptSort.NAME))
         )
-        // Library alone, then Library or Shared: a second chip in a group adds.
-        assertEquals(2, shown(sample, setOf("command", "library"), "", ScriptSort.NAME).size)
+        // Shared alone was 4. Shared or Yours: a second chip in a group adds.
+        assertEquals(5, shown(sample, a2 + "yours", "", ScriptSort.NAME).size)
         // No chip on: all of them.
         assertEquals(11, shown(sample, emptySet(), "", ScriptSort.NAME).size)
         // Two groups that nothing has together.
@@ -152,7 +150,7 @@ class ScriptFiltersTest {
         val expected = mapOf(
             "on" to 3, "off" to 1, "failed" to 1, "needs-key" to 0,
             "command" to 4, "timer" to 7, "event" to 1, "pinned" to 1,
-            "library" to 2, "shared" to 2, "yours" to 1,
+            "shared" to 4, "yours" to 1,
             "up-to-date" to 3, "new-version" to 1, "edited" to 0,
             "uses:notifications" to 1, "uses:clipboard" to 2, "uses:apps" to 0,
             "lua" to 2, "js" to 2,
@@ -206,18 +204,11 @@ class ScriptFiltersTest {
         assertEquals(
             listOf("uses:notifications", "uses:clipboard", "uses:apps", "uses:work"),
             withWork.getValue(FilterGroup.USES).map { it.id })
-        // Only your own scripts: no Library version group at all.
+        // Only your own scripts: no Version group at all.
         val yours =
             ScriptFilters.sheetGroups(sample.filter { it.source == ScriptSource.YOURS }, emptySet())
                 .toMap()
         assertFalse(FilterGroup.VERSION in yours)
-        // The note's Show is never in the sheet.
-        assertFalse(
-            ScriptFilters.sheetGroups(
-                sample.map { it.copy(selfUpdated = true) },
-                emptySet()
-            ).toMap().containsKey(FilterGroup.SELF_UPDATED)
-        )
     }
 
     /** Every `@uses` item has a chip with its short name, and an icon for its pill on a script's card. */
@@ -325,7 +316,7 @@ class ScriptFiltersTest {
         )
     }
 
-    /** Review sets Library version to New version and Edited, and keeps the other groups. */
+    /** Review sets Version to New version and Edited, and keeps the other groups. */
     @Test
     fun reviewShowsTheCopiesThatDiffer() {
         val picked = ScriptFilters.review(setOf("up-to-date", "command", "lua"))
@@ -336,21 +327,6 @@ class ScriptFiltersTest {
         assertEquals(
             listOf("define", "hn", "lobsters"),
             names(shown(sample, ScriptFilters.review(emptySet()), "", ScriptSort.NAME))
-        )
-    }
-
-    /** Show in the note about scripts Kolahal updated: only those, and joined with the rest as a group of its own. */
-    @Test
-    fun theNotesShowKeepsTheUpdatedScripts() {
-        val updated = setOf("weather", "countdown", "cricket")
-        val list = sample.map { it.copy(selfUpdated = it.name in updated) }
-        assertEquals(
-            listOf("countdown", "cricket", "weather"),
-            names(shown(list, setOf(ScriptFilters.SELF_UPDATED), "", ScriptSort.NAME))
-        )
-        assertEquals(
-            listOf("countdown"),
-            names(shown(list, setOf(ScriptFilters.SELF_UPDATED, "command"), "", ScriptSort.NAME))
         )
     }
 
@@ -380,6 +356,6 @@ class ScriptFiltersTest {
     /** An id no chip has (one saved by an older version) is ignored. */
     @Test
     fun anUnknownIdIsIgnored() {
-        assertEquals(11, shown(sample, setOf("differs"), "", ScriptSort.NAME).size)
+        assertEquals(11, shown(sample, setOf("library"), "", ScriptSort.NAME).size)
     }
 }

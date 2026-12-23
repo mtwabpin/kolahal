@@ -1,9 +1,10 @@
-// LAST_UPDATED: [2026-12-11 Fri 23:47]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.mtwabpin.kolahal.SharedPlugins
 import com.mtwabpin.kolahal.data.KvStore
 import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.data.ScriptRepository
@@ -20,7 +21,7 @@ import org.junit.runner.RunWith
 import java.time.LocalDate
 
 /**
- * Every library plugin with an `@page` line, run as `gui <plugin>` runs it (its `@page` words, a run
+ * Every plugin with an `@page` line of those that came with Kolahal until 1.15, run as `gui <plugin>` runs it (its `@page` words, a run
  * you started, pages on), shows a page that passes the real parser ([com.mtwabpin.kolahal.widgets.PageParser],
  * in `page.show`). A field the parser refuses ends that page for everyone who opens it.
  *
@@ -31,7 +32,10 @@ import java.time.LocalDate
 class LibraryPagesTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val logs = LogRepository.get(context)
-    private val library = ScriptLibrary(context)
+    private val library = SharedPlugins()
+
+    /** The files of the old library. A plugin shared only on kolahal-scripts would need a stand-in for its service here first ([setups]). */
+    private val tested = context.assets.open("library-1.15.txt").bufferedReader().use { LibraryTakeover.parsePast(it.readLines()) }.keys
     private val status = KvStore(context, Stores.STATUS)
 
     /** What a plugin's run needs besides its `@page` words: [more] words after them, its [options], and code to run first ([before]). */
@@ -199,7 +203,7 @@ class LibraryPagesTest {
      * Runs [entry] as `gui` runs it, with [setup]: what went wrong, or null when it showed a page
      * that passed the parser. Its log lines, store and status line go after it.
      */
-    private fun problem(entry: ScriptLibrary.Entry, setup: Setup): String? {
+    private fun problem(entry: SharedPlugins.Plugin, setup: Setup): String? {
         val code = library.code(entry)
         val name = "libpage${System.nanoTime()}"
         // A script id of its own, so the plugin's store starts empty.
@@ -242,7 +246,7 @@ class LibraryPagesTest {
 
     @Test
     fun everyPagePassesTheParser() {
-        val paged = library.entries.filter { ScriptMeta.page(library.code(it)) != null }
+        val paged = library.entries.filter { it.file in tested && ScriptMeta.page(library.code(it)) != null }
         assertTrue("${paged.size} plugins with a page", paged.size >= 20)
         assertEquals("setups for no plugin with a page", emptySet<String>(), setups.keys - paged.map { it.file }.toSet())
         val problems = sortedMapOf<String, String>()

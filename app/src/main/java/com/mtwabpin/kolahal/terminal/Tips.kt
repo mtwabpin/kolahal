@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:04]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -74,8 +74,8 @@ object Tips {
         ),
         Tip(
             "script",
-            "plugin lib lists ready-made plugins\nWeather, news, a battery log",
-            "plugin lib",
+            "plugin get lists ready-made plugins\nWeather, news, a battery log",
+            "plugin get",
             setOf("plugin", "plugins")
         ),
         Tip(

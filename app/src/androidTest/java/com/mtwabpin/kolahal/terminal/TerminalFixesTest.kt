@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:41]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -38,6 +38,9 @@ class TerminalFixesTest {
 
     @get:Rule
     val configReset = ConfigReset()
+
+    @get:Rule
+    val shared = com.mtwabpin.kolahal.SharedPlugins()
 
     @get:Rule
     val access = NotificationAccess()
@@ -222,16 +225,14 @@ class TerminalFixesTest {
         instrumentation.runOnMainSync {
             vm.scriptActions.newScript(
                 "Not A Name",
-                ScriptLang.LUA,
-                asCommand = false
+                ScriptLang.LUA
             )
         }
         val first = vm.notice.value!!
         instrumentation.runOnMainSync {
             vm.scriptActions.newScript(
                 "Not A Name",
-                ScriptLang.LUA,
-                asCommand = false
+                ScriptLang.LUA
             )
         }
         val second = vm.notice.value!!
@@ -343,37 +344,38 @@ class TerminalFixesTest {
     }
 
     /**
-     * `script diff`: a library copy you edited against the library version, the line only in yours
-     * marked +, and how to go back; an unedited copy is the library version; your own script has
+     * `script diff`: a shared copy you edited against the shared version, the line only in yours
+     * marked +, and how to go back; an unedited copy is the shared version; your own script has
      * nothing to compare with.
      */
     @Test
     fun scriptDiffShowsWhatYouChanged() {
-        val library = com.mtwabpin.kolahal.script.ScriptLibrary(app)
-        val entry = library.entries.single { it.name == "countdown" }
-        val s = library.install(entry)
-        fun plain(line: String) =
-            run(line).map { com.mtwabpin.kolahal.data.StyledText.plain(it.text) }
+        shared.listed("countdown")
+        val entry = shared.named("countdown")
+        val s = shared.install(entry)
+        // It ends with what to do next, or is one line.
+        fun plain(line: String) = commands.later(line) { said ->
+            said.any { "'plugin get countdown --replace'" in it || it.endsWith("matches the shared version") || "isn't from Get plugins" in it }
+        }
         try {
-            scripts.saveCode(s.id, library.code(entry) + "-- mine\n", byUser = true)
+            scripts.saveCode(s.id, shared.code(entry) + "-- mine\n", byUser = true)
             val lines = plain("script diff countdown")
             assertTrue(
                 lines.first(),
-                lines.first().startsWith("countdown.lua against the library version")
+                lines.first().startsWith("countdown.lua against the shared version")
             )
             assertTrue(lines.first(), "+ 1 line only in yours" in lines.first())
             assertTrue(lines.toString(), "+ -- mine" in lines)
-            assertTrue(lines.last(), "plugin install countdown --replace" in lines.last())
-            library.install(entry)
+            assertTrue(lines.last(), "plugin get countdown --replace" in lines.last())
+            scripts.saveCode(s.id, shared.code(entry), byUser = true)
             assertEquals(
-                listOf("countdown.lua matches the library version"),
+                listOf("countdown.lua matches the shared version"),
                 plain("script diff countdown")
             )
             scripts.create("tfcat", ScriptLang.LUA, "return 1")
-            assertTrue(plain("script diff tfcat").single().contains("isn't from the library"))
+            assertTrue(plain("script diff tfcat").single().contains("isn't from Get plugins"))
         } finally {
             scripts.byName("countdown")?.let { scripts.delete(it.id) }
-            library.forget("countdown")
         }
     }
 

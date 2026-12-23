@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 22:38]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -9,8 +9,8 @@ import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.script.PlannedRuns
 import com.mtwabpin.kolahal.script.PluginFolders
+import com.mtwabpin.kolahal.script.PluginTemplates
 import com.mtwabpin.kolahal.script.ScriptAccess
-import com.mtwabpin.kolahal.script.ScriptLibrary
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.script.ScriptNames
 import com.mtwabpin.kolahal.script.ScriptScheduler
@@ -89,23 +89,22 @@ internal class ScriptChanges(private val context: Context) {
         return null
     }
 
-    /**
-     * Creates a new script [name] from its language's template. With [asCommand], it uses the
-     * command template. The caller must check the name first.
-     */
-    fun create(name: String, lang: ScriptLang, asCommand: Boolean): Script =
-        scripts.create(
-            name,
-            lang,
-            if (asCommand) ScriptTemplates.command(lang, name) else ScriptTemplates.forLang(
-                lang,
-                name
-            )
-        )
+    /** The code of a new plugin [name] in [lang]: that of the [template], a word of [PluginTemplates.KINDS], or without one [ScriptTemplates]'. */
+    fun starterCode(name: String, lang: ScriptLang, template: String?): String =
+        if (template == null) ScriptTemplates.forLang(lang, name) else PluginTemplates(context).code(template, lang, name)
 
-    /** Installs [entry] from [library], or updates your copy. For each of its keys that is not set, a line asks for it. */
-    fun install(library: ScriptLibrary, entry: ScriptLibrary.Entry, serviceSeen: String? = null): Script =
-        library.install(entry, serviceSeen = serviceSeen).also { ScriptAccess.askForSecrets(context, it) }
+    /**
+     * Creates a new plugin [name] of your own, on, with [code] from [starterCode]. It gets the timers the code suggests. For
+     * each of its keys, a line asks for the value. The caller must check the name first.
+     * [serviceSeen]: the fingerprint of the service lines read in About this service, if they were.
+     */
+    fun create(name: String, lang: ScriptLang, code: String, serviceSeen: String? = null): Script {
+        val s = scripts.create(name, lang, code, serviceSeen = serviceSeen)
+        scripts.applySuggested(s.id, code)
+        noFilesWithoutFolder(s.id)
+        sync(s)
+        return (scripts.byId(s.id) ?: s).also { ScriptAccess.askForSecrets(context, it) }
+    }
 
     /**
      * Switches [s] on for a timer. A script whose About this service is due ([ServiceNotice.due])

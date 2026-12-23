@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 00:20]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -53,7 +53,7 @@ import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
 
 /**
- * Get more scripts → Sources: the repositories that Get more scripts reads, in order.
+ * Get plugins → Sources: the repositories that Get plugins reads, in order.
  * - Each shows its name, its address, how many scripts it has, when it was read, and the error of
  *   its last read.
  * - kolahal-scripts is always first and can't be removed. Remove takes off one you added, with Undo.
@@ -72,7 +72,7 @@ fun ScriptSourcesScreen(vm: TerminalViewModel) {
 
         GuiListPage(
             title = { Text("Sources") },
-            subtitle = { Text("Where Get more plugins and Get more shaders look") },
+            subtitle = { Text("Where Get plugins and Get shaders look") },
             onBack = vm::closeScreen,
             snackbar = snackbar,
             floatingActionButton = {
@@ -95,7 +95,7 @@ fun ScriptSourcesScreen(vm: TerminalViewModel) {
             }
             animatedItem(key = "about") {
                 PageHint(
-                    "Get more plugins lists the plugins of each source, in this order. When two have a plugin " +
+                    "Get plugins lists the plugins of each source, in this order. When two have a plugin " +
                             "with the same name, 'plugin get <name>' installs the first one's. Updates come from the source " +
                             "a plugin was installed from. Terminal: plugin sources · plugin source add <owner/name> · " +
                             "plugin source rm <name>",
@@ -119,7 +119,7 @@ fun ScriptSourcesScreen(vm: TerminalViewModel) {
 private fun SourceRow(l: ScriptCatalog.Listing, index: Int, count: Int, onRemove: () -> Unit) {
     val facts = listOfNotNull(
         if (l.source.builtIn) "Reviewed" else null,
-        l.readAt?.let { ScriptSources.scriptCount(l.entries.size) },
+        l.readAt?.let { ScriptSources.scriptCount(l.offered.size) },
         if (l.readAt != null && l.shaders.isNotEmpty()) ScriptSources.shaderCount(l.shaders.size) else null,
         l.readAt?.let { "Read ${relative(it)}" } ?: "Not read yet",
     ).joinToString(" · ")

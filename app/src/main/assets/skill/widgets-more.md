@@ -104,7 +104,7 @@ Where its Page switch is off, `page.show` returns false and opens nothing, so lo
 
 #### How a page is laid out
 
-The library's `template-page` follows these.
+Kolahal's `template-page` follows these.
 
 - Title and subtitle: the title is the thing in one or two words, the same on every view; the subtitle says which part shows (a period, a place, an object) with at most one figure: `"December 2026, 21 of 31 days"`. No card repeats the subtitle, and none is titled as the page.
 - Cards: the first answers what the widget raised, history next, detail last. With more than one card, every list has its own `title`, and its count as `badge` where that helps; a group is a list of its own. An empty page is one card whose `empty` names the button that fills it: "No countdowns yet. Tap Add to save one".

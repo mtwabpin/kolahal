@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:08]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -63,7 +63,6 @@ import com.mtwabpin.kolahal.data.TimeFormats
 import com.mtwabpin.kolahal.data.shortTime
 import com.mtwabpin.kolahal.script.PluginFolders
 import com.mtwabpin.kolahal.script.ScriptAccess
-import com.mtwabpin.kolahal.script.ScriptLibrary
 import com.mtwabpin.kolahal.script.ScriptWorker
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.editor.EditorLogic
@@ -109,10 +108,8 @@ internal fun ScriptCard(
     /** The plugins' folders for their files, by id ([readFolders]). Null until they are read. */
     folders: Map<Long, PluginFolder>?,
     expanded: Boolean,
-    /** How a library or shared copy compares with its source. Null for a script the user wrote. */
+    /** How a copy from Get plugins compares with its source. Null for a script the user wrote. */
     copy: ScriptCopy?,
-    /** The Kolahal version that updated it by itself, while the note about that shows. */
-    selfUpdatedIn: String?,
     ttyOnly: Boolean,
     onExpand: () -> Unit,
     onClick: () -> Unit,
@@ -155,7 +152,6 @@ internal fun ScriptCard(
             "Needs " + missingKeys.joinToString(", "),
             colors.error
         )
-        if (selfUpdatedIn != null) part("Updated in $selfUpdatedIn", colors.primary)
     }
     // What needs doing, one tap away. A key comes first: without it, the script can't work.
     // Open, the lines below have the buttons, so there is no pill.
@@ -213,7 +209,7 @@ internal fun ScriptCard(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    // The file, and where it came from when that isn't the library. A long name is
+                    // The file, and where it came from. A long name is
                     // cut, so where it came from and the mark stay in view.
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
@@ -224,12 +220,8 @@ internal fun ScriptCard(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false),
                         )
-                        val from = when (copy?.source) {
-                            ScriptSource.LIBRARY -> null
-                            ScriptSource.SHARED -> copy.addedSource ?: "Shared"
-                            else -> "Yours"
-                        }
-                        if (from != null) Text(
+                        val from = if (copy == null) "Yours" else copy.addedSource ?: "Shared"
+                        Text(
                             " · $from",
                             style = MaterialTheme.typography.labelSmall,
                             color = colors.outline,
@@ -313,7 +305,7 @@ private fun CardSurface(onClick: () -> Unit, color: State<Color>, modifier: Modi
     Surface(onClick = onClick, shape = MaterialTheme.shapes.large, color = color.value, modifier = modifier, content = content)
 }
 
-/** What a card and a library row say of a script with a screen of its own while home is in the gui style. */
+/** What a card says of a script with a screen of its own while home is in the gui style. */
 internal const val TTY_ONLY = "TTY style only"
 
 /** What a screen reader says of the mark on a card whose script has the internet together with private data. */
@@ -362,7 +354,7 @@ private fun CardPill(pill: Pill) {
  * The details of an open card, from top to bottom:
  * - the status line and the description;
  * - a line for each problem, with its button: the last run failed, a key is not set, the folder of
- *   its files can't be opened, the copy was edited, or the library has a newer version;
+ *   its files can't be opened, the copy was edited, or its source has a newer version;
  * - lines with an icon in the gutter: when it runs (clock, with the event pills), its usage
  *   (terminal, commands only) and what it may use (shield, as pills). A tap on a pill switches it.
  * - the line about the internet together with private data, when it has both ([ScriptAccess.warning]).
@@ -448,21 +440,20 @@ private fun ScriptDetails(
                 TextAction(PICK_FOLDER, onPickFolder)
             }
         }
-        if (copy != null && copy.canRestore) {
-            val library = copy.lib != null
+        if (copy != null && copy.differs) {
             if (copy.state == CopyState.NEW_VERSION) {
                 ProblemLine(
                     R.drawable.ic_arrow_up, warn,
-                    AnnotatedString(if (library) "Newer version in the library" else "Newer shared version"),
+                    AnnotatedString("Newer shared version"),
                     hint = "Updating replaces your edits".takeIf { copy.edited },
                 ) {
-                    if (copy.edited && library) TextAction("Compare", onCompare)
+                    if (copy.edited) TextAction("Compare", onCompare)
                     TextAction("Update", onRestore)
                 }
             } else {
                 ProblemLine(R.drawable.ic_edit, warn, AnnotatedString("Edited by you")) {
-                    if (library) TextAction("Compare", onCompare)
-                    TextAction(if (library) "Reset to library version" else "Reset to shared version", onRestore)
+                    TextAction("Compare", onCompare)
+                    if (copy.canRestore) TextAction("Reset to shared version", onRestore)
                 }
             }
         }
@@ -676,16 +667,15 @@ private fun Pills(content: @Composable FlowRowScope.() -> Unit) {
 }
 
 /**
- * A button that brings the source's version of a library or shared [copy].
- * - Edited, nothing newer: Reset to library version (or shared version).
- * - A newer version: Update from library, or Update to its version for a shared copy.
+ * A button that brings the shared version of a [copy].
+ * - Edited, nothing newer: Reset to shared version.
+ * - A newer version: Update to its version.
  * The icon uses the error color when the copy is edited, because the edits are lost. Then it asks first.
  */
 @Composable
 internal fun CopyButton(copy: ScriptCopy, onClick: () -> Unit) {
     val label = when {
-        copy.state == CopyState.EDITED -> if (copy.lib != null) "Reset to library version" else "Reset to shared version"
-        copy.lib != null -> "Update from library"
+        copy.state == CopyState.EDITED -> "Reset to shared version"
         else -> copy.shared?.version?.takeIf { it.isNotBlank() }?.let { "Update to $it" }
             ?: "Update"
     }
@@ -697,11 +687,7 @@ internal fun CopyButton(copy: ScriptCopy, onClick: () -> Unit) {
     )
 }
 
-/** Whether a library copy is not this version's: it was edited, or it comes from an older Kolahal. */
-internal fun ScriptLibrary.State.differs() =
-    this == ScriptLibrary.State.MODIFIED || this == ScriptLibrary.State.UPDATE_AVAILABLE
-
-/** The Compare button. It shows a library copy next to the library version. */
+/** The Compare button. It shows a copy next to the shared version. */
 @Composable
 internal fun CompareButton(onClick: () -> Unit) =
     OutlinedAction("Compare", R.drawable.ic_visibility, onClick = onClick)

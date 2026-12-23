@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:08]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -31,13 +31,13 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
  *   -- @terms <https URL>  — its terms or privacy page
  *   -- @content ai|people|data — what its answers are: written by an AI, by people on the web, or facts (the default)
  *
- * Directives that describe the script, so a script file is complete on its own (the library reads these too):
+ * Directives that describe the script, so a script file is complete on its own (Get plugins reads these too):
  *
  *   -- @title <text>       — its name for people: Hacker News
  *   -- @icon <name>        — an icon name, as a widget's ([WidgetIcons]): its log lines end with it in place of its name ([icon])
  *   -- @author <name>, @version <x.y>, @tags <word>[, ...]
  *   -- @every <15m|1h|1d>, @at <HH:mm>[, ...], @notify — the timers and notifications it suggests,
- *                            set when it is added from a file or the library
+ *                            set when it is added from a file or Get plugins
  *   -- @requires <x.y.z>   — the oldest Kolahal it works with; older versions don't import it
  *   -- @gives <name>[, ...] — the values it gives shaders ([gives])
  *   -- @shaders <name>[, ...] — the shaders it brings ([shaders], [PluginPack])

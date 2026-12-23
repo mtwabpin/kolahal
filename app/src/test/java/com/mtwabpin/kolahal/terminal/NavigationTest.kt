@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 02:00]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -91,15 +91,15 @@ class NavigationTest {
     fun homeKeepsThePagesAndAPageFromHomeStartsAgain() {
         navigation.openScreen(Screen.SETTINGS)
         navigation.settingsCategory.value = "look"
-        navigation.openScreen(Screen.SCRIPT_LIBRARY)
+        navigation.openScreen(Screen.SCRIPT_SOURCES)
         // The Home button.
         navigation.homeToLog()
         assertEquals(Screen.TERMINAL, navigation.screen.value)
-        assertEquals(Screen.SCRIPT_LIBRARY, navigation.page.value?.screen)
+        assertEquals(Screen.SCRIPT_SOURCES, navigation.page.value?.screen)
         assertEquals("look", navigation.settingsCategory.value)
         // Back to the window from Recents: the same page.
         navigation.pagesInFront()
-        assertEquals(Screen.SCRIPT_LIBRARY, navigation.screen.value)
+        assertEquals(Screen.SCRIPT_SOURCES, navigation.screen.value)
         navigation.homeInFront()
         assertEquals(Screen.TERMINAL, navigation.screen.value)
         // `gui config` from home: the window comes up on Config alone, and Back closes it.
@@ -234,9 +234,9 @@ class NavigationTest {
         navigation.openScreen(Screen.TERMINAL)
         assertEquals(Navigation.WindowAsk.CLOSE_PAGES, navigation.windowAsk.value)
         navigation.openScreen(Screen.SCRIPTS)
-        navigation.openScreen(Screen.SCRIPT_LIBRARY)
+        navigation.openScreen(Screen.SCRIPT_SOURCES)
         navigation.pagesClosed(tour)
-        assertEquals(Screen.SCRIPT_LIBRARY, navigation.page.value?.screen)
+        assertEquals(Screen.SCRIPT_SOURCES, navigation.page.value?.screen)
         assertEquals(Navigation.Window.PAGES, navigation.front.value)
         assertEquals("the next window's ask stays", Navigation.WindowAsk.SHOW_PAGES, navigation.windowAsk.value)
         navigation.closeScreen()

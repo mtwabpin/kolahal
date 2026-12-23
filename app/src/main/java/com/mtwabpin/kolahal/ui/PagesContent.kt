@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 10:19]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -15,7 +15,6 @@ import com.mtwabpin.kolahal.ui.feeds.FeedsScreen
 import com.mtwabpin.kolahal.ui.onboarding.OnboardingScreen
 import com.mtwabpin.kolahal.ui.scripts.GetScriptsScreen
 import com.mtwabpin.kolahal.ui.scripts.PluginDataScreen
-import com.mtwabpin.kolahal.ui.scripts.ScriptLibraryScreen
 import com.mtwabpin.kolahal.ui.scripts.ScriptSourcesScreen
 import com.mtwabpin.kolahal.ui.scripts.ScriptsScreen
 import com.mtwabpin.kolahal.ui.settings.AliasesScreen
@@ -84,7 +83,6 @@ internal fun PageContent(vm: TerminalViewModel, screen: Screen, onPickWidget: (P
                 onBack = vm::closeScreen
             )
 
-            Screen.SCRIPT_LIBRARY -> ScriptLibraryScreen(vm)
             Screen.FEEDS -> FeedsScreen(vm)
             Screen.SETUP -> SetupScreen(vm)
             Screen.ONBOARDING -> OnboardingScreen(vm)

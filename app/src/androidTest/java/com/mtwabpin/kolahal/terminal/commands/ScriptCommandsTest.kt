@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:08]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -16,7 +16,7 @@ import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.data.Stores
 import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptCatalog
-import com.mtwabpin.kolahal.script.ScriptLibrary
+import com.mtwabpin.kolahal.script.ScriptNames
 import com.mtwabpin.kolahal.script.ScriptScheduler
 import com.mtwabpin.kolahal.script.ScriptSources
 import com.mtwabpin.kolahal.script.SecretStore
@@ -61,6 +61,8 @@ class ScriptCommandsTest {
      */
     @get:Rule
     val logLines = LogLinesSince()
+    @get:Rule
+    val shared = com.mtwabpin.kolahal.SharedPlugins()
 
     @After
     fun tearDown() {
@@ -197,52 +199,31 @@ class ScriptCommandsTest {
     }
 
     /**
-     * The library lists its scripts; one installs after About this service is read, shows as
-     * installed, and an edited copy is replaced only when asked.
+     * `plugin get` lists the shared plugins but not Kolahal's templates, which `plugin new` has. An edited copy is replaced
+     * only when asked. `plugin install` is another spelling.
      */
     @Test
-    fun libraryInstallsAndKeepsYourEdits() {
-        val library = ScriptLibrary(context)
-        // One that isn't on the emulator already, with a service to read first ([ServiceAsks]).
-        val entry = library.entries.first { e ->
-            scripts.byName(e.name) == null && ServiceNotice.of(e.name, library.code(e)) != null
+    fun getListsAndKeepsYourEdits() {
+        // One that isn't on the emulator already, and asks for nothing.
+        val entry = shared.entries.first { e ->
+            scripts.byName(e.name) == null && !e.name.startsWith("template-") && ServiceNotice.of(e.name, shared.code(e)) == null &&
+                    ScriptAccess.asksFor(shared.code(e)).isEmpty() && ScriptNames.clash(context, e.name) == null
         }
-        val listed = run("script lib")
-        assertTrue(
-            listed.toString(),
-            listed.any { it.startsWith("${entry.name}.${entry.lang.ext}") })
+        val file = "${entry.name}.${entry.lang.ext}"
+        // The template comes first, so it would be there once the other is.
+        shared.listed("template-page", entry.name)
         try {
-            val from = logs.maxId()
-            // Nothing is installed until About this service is answered, as a person answers it.
-            run("script install ${entry.name}")
-            waitUntil("About this service shows") { ServiceAsks.ask.value?.notice?.script == entry.name }
-            assertNull(scripts.byName(entry.name))
-            InstrumentationRegistry.getInstrumentation().runOnMainSync { ServiceAsks.answer(true) }
-            waitUntil("${entry.name} is installed") {
-                logs.recent(400, afterId = from)
-                    .any { it.text.startsWith("Installed ${entry.name}.${entry.lang.ext}") }
-            }
-            assertEquals(
-                ServiceNotice.of(entry.name, library.code(entry))!!.fingerprint,
-                scripts.byName(entry.name)!!.serviceSeen
-            )
-            assertTrue(run("script lib").any { com.mtwabpin.kolahal.data.StyledText.plain(it) == "${entry.name}.${entry.lang.ext} installed" })
+            val listed = commands.later("plugin get") { file in it }
+            assertTrue(listed.toString(), listed.none { it.startsWith("template-page") })
+            run("plugin install ${entry.name}")
+            waitUntil("$file is installed") { scripts.byName(entry.name)?.code == shared.code(entry) }
+            commands.later("plugin get") { "$file installed" in it }
             val s = scripts.byName(entry.name)!!
             scripts.saveCode(s.id, s.code + "\n-- mine", byUser = true)
-            assertTrue(
-                run("script install ${entry.name}").single()
-                    .contains("differs from the library\n'plugin install ${entry.name} --replace' replaces it")
-            )
-            assertEquals(
-                "plugin install ${entry.name} --replace",
-                lines("script install ${entry.name}").single().ctx.values[LogContext.COPY]
-            )
+            commands.later("plugin get ${entry.name}") { said -> said.any { "plugin get ${entry.name} --replace" in it } }
             assertTrue(scripts.byName(entry.name)!!.code.endsWith("-- mine"))
-            run("script install ${entry.name} --replace")
-            assertEquals(library.code(entry), scripts.byName(entry.name)!!.code)
-            val missing = lines("script install nosuchscript").single()
-            assertEquals("No library plugin 'nosuchscript'\n'plugin lib' lists them", missing.text)
-            assertEquals("plugin lib", missing.ctx.values[LogContext.COPY])
+            run("plugin get ${entry.name} --replace")
+            waitUntil("the shared version") { scripts.byName(entry.name)!!.code == shared.code(entry) }
         } finally {
             // A notice left open would answer the next one's ask with Cancel.
             if (ServiceAsks.ask.value != null) {
@@ -475,8 +456,8 @@ class ScriptCommandsTest {
         assertEquals("  1  --[[�]] evil()", com.mtwabpin.kolahal.data.StyledText.plain(run("script cat $to").single()))
         assertEquals("--[[$marker]] evil()", lines("script cat $to").single().ctx.values[LogContext.COPY])
         assertEquals(
-            listOf("$to.lua isn't from the library\nThere is nothing to compare it with"),
-            run("script diff $to")
+            listOf("$to.lua isn't from Get plugins\nThere is nothing to compare it with"),
+            commands.later("script diff $to") { it.isNotEmpty() }
         )
         assertEquals(listOf("Deleted $to"), run("script rm $to"))
         assertNull(scripts.byName(to))
@@ -488,7 +469,7 @@ class ScriptCommandsTest {
         val said = run("script frobnicate x").single()
         assertTrue(
             said,
-            said.startsWith("Usage: plugin <subcommand> <name>\nSubcommands: ls lib install new ")
+            said.startsWith("Usage: plugin <subcommand> <name>\nSubcommands: ls new ")
         )
         for (sub in listOf("set", "dir", "export", "import")) assertTrue(
             "$sub: $said",

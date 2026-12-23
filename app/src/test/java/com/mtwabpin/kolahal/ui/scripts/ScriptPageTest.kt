@@ -1,11 +1,10 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:08]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
 import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.script.ScriptCatalog
-import com.mtwabpin.kolahal.script.ScriptLibrary
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotSame
@@ -27,24 +26,6 @@ class ScriptPageTest {
         Script(id, name, lang, code, 0, enabled, false, null, lastStatus)
 
     private fun infos(vararg scripts: Script) = ScriptPage.infos(scripts.toList(), HashMap())
-
-    private fun libRow(
-        name: String,
-        state: ScriptLibrary.State,
-        lang: ScriptLang = ScriptLang.LUA,
-        newer: Boolean = false
-    ) =
-        LibRow(
-            ScriptLibrary.Entry(
-                "$name.${lang.ext}",
-                name,
-                lang,
-                name,
-                "",
-                command = false,
-                suggestedEvery = 0
-            ), state, newer
-        )
 
     private fun sharedEntry(name: String, tags: List<String> = emptyList()) =
         ScriptCatalog.Entry(
@@ -120,13 +101,13 @@ class ScriptPageTest {
     @Test
     fun equalValuesKeepTheirObjects() {
         val before = mapOf(
-            1L to ScriptCopy.of(libRow("a", ScriptLibrary.State.INSTALLED)),
-            2L to ScriptCopy.of(libRow("b", ScriptLibrary.State.INSTALLED)),
+            1L to ScriptCopy.of(sharedCopy("a")),
+            2L to ScriptCopy.of(sharedCopy("b")),
             3L to null
         )
         val now = mapOf(
-            1L to ScriptCopy.of(libRow("a", ScriptLibrary.State.INSTALLED)),
-            2L to ScriptCopy.of(libRow("b", ScriptLibrary.State.MODIFIED)),
+            1L to ScriptCopy.of(sharedCopy("a")),
+            2L to ScriptCopy.of(sharedCopy("b", edited = true)),
             3L to null
         )
         val kept = ScriptPage.keepingEqual(now, before)
@@ -136,9 +117,9 @@ class ScriptPageTest {
         assertEquals(now, kept)
     }
 
-    /** Only scripts installed from Get more scripts are shared copies. Each has its entry in the kept list, if it is still there. */
+    /** Only scripts installed from Get plugins are shared copies. Each has its entry in the kept list, if it is still there. */
     @Test
-    fun sharedCopiesAreTheScriptsInstalledFromGetMoreScripts() {
+    fun sharedCopiesAreTheScriptsInstalledFromGetPlugins() {
         val scripts = listOf(script(1, "define"), script(2, "units"), script(3, "mine"))
         val asked = ArrayList<Pair<String, String?>>()
         val copies = ScriptPage.sharedCopies(
@@ -190,9 +171,9 @@ class ScriptPageTest {
         assertNull(ScriptCopy.of(copies.getValue("moon")).addedSource)
     }
 
-    /** A library copy has a library script's name and language. Then come the copies from Get more scripts. The rest are yours. */
+    /** The scripts installed from Get plugins are copies, each with its state and its entry in the list. The rest are yours. */
     @Test
-    fun copiesAreLibraryCopiesThenSharedOnes() {
+    fun copiesAreTheSharedOnes() {
         val list = infos(
             script(1, "weather"),
             script(2, "hn"),
@@ -200,39 +181,27 @@ class ScriptPageTest {
             script(4, "define"),
             script(5, "units"),
             script(6, "mine"),
-            script(7, "gone"),
         )
-        val libByName = listOf(
-            libRow("weather", ScriptLibrary.State.INSTALLED),
-            libRow("hn", ScriptLibrary.State.MODIFIED, newer = true),
-            // The library's cricket is a Lua script: your JavaScript one only has its name.
-            libRow("cricket", ScriptLibrary.State.MODIFIED),
-            // Both a library script and a shared one are named define: the library comes first.
-            libRow("define", ScriptLibrary.State.UPDATE_AVAILABLE, newer = true),
-            libRow("gone", ScriptLibrary.State.NOT_INSTALLED),
-        ).associateBy { it.entry.name }
         val shared = mapOf(
+            "weather" to sharedCopy("weather"),
+            "hn" to sharedCopy("hn", edited = true, newer = true),
+            "cricket" to sharedCopy("cricket", edited = true, listed = false),
             "define" to sharedCopy("define", newer = true),
             "units" to sharedCopy("units", edited = true),
-            "cricket" to sharedCopy("cricket", edited = true, newer = true, listed = false),
         )
-        val copies = ScriptPage.copies(list, libByName, shared)
-        assertEquals((1L..7L).toSet(), copies.keys)
-        fun what(id: Long) = copies[id]?.let { Triple(it.source, it.state, it.edited) }
-        assertEquals(Triple(ScriptSource.LIBRARY, CopyState.UP_TO_DATE, false), what(1))
-        assertEquals(Triple(ScriptSource.LIBRARY, CopyState.NEW_VERSION, true), what(2))
-        assertEquals(Triple(ScriptSource.SHARED, CopyState.NEW_VERSION, true), what(3))
-        assertEquals(Triple(ScriptSource.LIBRARY, CopyState.NEW_VERSION, false), what(4))
-        assertEquals(Triple(ScriptSource.SHARED, CopyState.EDITED, true), what(5))
+        val copies = ScriptPage.copies(list, shared)
+        assertEquals((1L..6L).toSet(), copies.keys)
+        fun what(id: Long) = copies[id]?.let { it.state to it.edited }
+        assertEquals(CopyState.UP_TO_DATE to false, what(1))
+        assertEquals(CopyState.NEW_VERSION to true, what(2))
+        assertEquals(CopyState.EDITED to true, what(3))
+        assertEquals(CopyState.NEW_VERSION to false, what(4))
+        assertEquals(CopyState.EDITED to true, what(5))
         assertNull(what(6))
-        assertNull(what(7))
-        // A library copy knows its library script, a shared one its entry in the list.
-        assertSame(libByName.getValue("hn"), copies[2]?.lib)
         assertEquals("units", copies[5]?.shared?.name)
-        // Update or Reset needs the source: a shared copy that left the list has none.
-        assertEquals(
-            listOf(false, true, false, true, true),
-            (1L..5L).map { copies[it]!!.canRestore })
+        // Compare is for each that differs. Update or Reset needs the shared version: one that left the list has none.
+        assertEquals(listOf(false, true, true, true, true), (1L..5L).map { copies[it]!!.differs })
+        assertEquals(listOf(false, true, false, true, true), (1L..5L).map { copies[it]!!.canRestore })
     }
 
     /** A script's secrets, in the order it declares them: those with no value yet, and those that are set. By script id. */
@@ -259,15 +228,6 @@ class ScriptPageTest {
         assertEquals(listOf("X_KEY"), names.getValue(3).set)
     }
 
-    /** The note about scripts Kolahal updated counts only those still here. */
-    @Test
-    fun selfUpdatedScriptsAreTheOnesStillHere() {
-        val scripts = listOf(script(1, "weather"), script(2, "hn"))
-        assertEquals(setOf("hn"), ScriptPage.selfUpdated(listOf("hn", "deleted"), scripts))
-        assertEquals(emptySet<String>(), ScriptPage.selfUpdated(emptyList(), scripts))
-        assertEquals(emptySet<String>(), ScriptPage.selfUpdated(listOf("hn"), emptyList()))
-    }
-
     /** What the filters know about each script: where it came from, what it needs, and the text the search looks in. */
     @Test
     fun factsAreWhatTheFiltersNeed() {
@@ -281,25 +241,23 @@ class ScriptPageTest {
             script(2, "define", "-- @command\nreturn 1", lang = ScriptLang.JS, enabled = false),
             script(3, "mine"),
         )
-        val shared =
-            mapOf("define" to sharedCopy("define", newer = true, tags = listOf("Words", "lookup")))
-        val copies = ScriptPage.copies(
-            list,
-            mapOf("weather" to libRow("weather", ScriptLibrary.State.MODIFIED)),
-            shared
+        val shared = mapOf(
+            "weather" to sharedCopy("weather", edited = true),
+            "define" to sharedCopy("define", newer = true, tags = listOf("Words", "lookup")),
         )
+        val copies = ScriptPage.copies(list, shared)
         val secrets = mapOf(1L to SecretNames(missing = listOf("W_KEY"), set = emptyList()))
-        val facts = ScriptPage.facts(list, copies, secrets, shared, selfUpdated = setOf("weather"))
+        val facts = ScriptPage.facts(list, copies, secrets, shared)
         assertEquals(listOf("weather", "define", "mine"), facts.map { it.name })
 
         val weather = facts[0]
         assertEquals(
-            listOf(ScriptSource.LIBRARY, CopyState.EDITED),
+            listOf(ScriptSource.SHARED, CopyState.EDITED),
             listOf(weather.source, weather.copy)
         )
         assertEquals(
-            listOf(true, true, true, true),
-            listOf(weather.on, weather.failed, weather.needsKey, weather.selfUpdated)
+            listOf(true, true, true),
+            listOf(weather.on, weather.failed, weather.needsKey)
         )
         assertEquals("weather weather now rain or sun asha", weather.text)
         assertEquals("lua", weather.lang)
@@ -310,8 +268,8 @@ class ScriptPageTest {
             listOf(define.source, define.copy)
         )
         assertEquals(
-            listOf(false, false, false, false, true),
-            listOf(define.on, define.failed, define.needsKey, define.selfUpdated, define.command)
+            listOf(false, false, false, true),
+            listOf(define.on, define.failed, define.needsKey, define.command)
         )
         // The tags of a shared script are searched too.
         assertEquals("define words lookup", define.text)
@@ -321,7 +279,7 @@ class ScriptPageTest {
         assertEquals(listOf(ScriptSource.YOURS, null), listOf(mine.source, mine.copy))
         // A key that is set no longer counts as needed.
         val set = mapOf(1L to SecretNames(missing = emptyList(), set = listOf("W_KEY")))
-        assertFalse(ScriptPage.facts(list, copies, set, shared, emptySet())[0].needsKey)
+        assertFalse(ScriptPage.facts(list, copies, set, shared)[0].needsKey)
     }
 
     /**
@@ -336,7 +294,7 @@ class ScriptPageTest {
 
         val both = of(mapOf("internet" to true, "notifications" to true, "effects" to true))
         assertEquals(listOf("notifications"), both.privateOnline)
-        val facts = ScriptPage.facts(listOf(both), emptyMap(), emptyMap(), emptyMap(), emptySet())
+        val facts = ScriptPage.facts(listOf(both), emptyMap(), emptyMap(), emptyMap())
         assertTrue(facts.single().privateOnline)
         // Either side off, or not allowed yet: nothing.
         for (access in listOf(
@@ -347,7 +305,7 @@ class ScriptPageTest {
         )) {
             val info = of(access)
             assertEquals(access.toString(), emptyList<String>(), info.privateOnline)
-            assertFalse(ScriptPage.facts(listOf(info), emptyMap(), emptyMap(), emptyMap(), emptySet()).single().privateOnline)
+            assertFalse(ScriptPage.facts(listOf(info), emptyMap(), emptyMap(), emptyMap()).single().privateOnline)
         }
     }
 
@@ -357,15 +315,13 @@ class ScriptPageTest {
         val list =
             infos(script(1, "weather"), script(2, "hn"), script(3, "lobsters"), script(4, "mine"))
 
-        fun differing(vararg rows: LibRow) = ScriptPage.differing(
-            list,
-            ScriptPage.copies(list, rows.associateBy { it.entry.name }, emptyMap())
-        )
+        fun differing(vararg copies: SharedCopy) =
+            ScriptPage.differing(list, ScriptPage.copies(list, copies.associateBy { it.entry!!.name }))
 
         val two = differing(
-            libRow("weather", ScriptLibrary.State.INSTALLED),
-            libRow("hn", ScriptLibrary.State.UPDATE_AVAILABLE, newer = true),
-            libRow("lobsters", ScriptLibrary.State.MODIFIED),
+            sharedCopy("weather"),
+            sharedCopy("hn", newer = true),
+            sharedCopy("lobsters", edited = true),
         )
         // Up to date copies and your own scripts are left out.
         assertEquals(
@@ -384,8 +340,8 @@ class ScriptPageTest {
         // Another copy differs, or one differs in a new way: it shows again.
         assertTrue(ScriptPage.bannerShows(signature + "weather:EDITED", hidden))
         val newer = differing(
-            libRow("hn", ScriptLibrary.State.UPDATE_AVAILABLE, newer = true),
-            libRow("lobsters", ScriptLibrary.State.MODIFIED, newer = true)
+            sharedCopy("hn", newer = true),
+            sharedCopy("lobsters", edited = true, newer = true)
         )
         assertEquals(
             setOf("hn:NEW_VERSION", "lobsters:NEW_VERSION"),
@@ -394,7 +350,7 @@ class ScriptPageTest {
         assertTrue(ScriptPage.bannerShows(ScriptPage.bannerSignature(newer), hidden))
 
         // Nothing differs: no banner, closed before or not.
-        val none = differing(libRow("weather", ScriptLibrary.State.INSTALLED))
+        val none = differing(sharedCopy("weather"))
         assertEquals(emptyList<Pair<Script, ScriptCopy>>(), none)
         assertFalse(ScriptPage.bannerShows(ScriptPage.bannerSignature(none), hiddenFor = null))
         assertFalse(ScriptPage.bannerShows(emptySet(), hidden))

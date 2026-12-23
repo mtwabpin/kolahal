@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:08]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -7,7 +7,6 @@ import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.SearchWords
 import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptCatalog
-import com.mtwabpin.kolahal.script.ScriptLibrary
 import com.mtwabpin.kolahal.script.ScriptMeta
 
 /*
@@ -42,11 +41,11 @@ internal val USES_SHORT = mapOf(
 )
 
 /** Where a script came from. */
-enum class ScriptSource { LIBRARY, SHARED, YOURS }
+enum class ScriptSource { SHARED, YOURS }
 
-/** How a library or shared copy compares with where it came from. */
+/** How a copy from Get plugins compares with where it came from. */
 enum class CopyState {
-    /** The same code as the library or the shared version. */
+    /** The same code as the shared version. */
     UP_TO_DATE,
 
     /** A newer version exists. The copy may be edited too. */
@@ -56,7 +55,7 @@ enum class CopyState {
     EDITED;
 
     companion object {
-        /** The state of a library or shared copy. A newer version comes first: the copy may be [edited] too. */
+        /** The state of a shared copy. A newer version comes first: the copy may be [edited] too. */
         fun of(newer: Boolean, edited: Boolean) = when {
             newer -> NEW_VERSION
             edited -> EDITED
@@ -90,8 +89,6 @@ data class ScriptFacts(
     val text: String,
     val lastRun: Long?,
     val changedAt: Long?,
-    /** Kolahal updated it by itself, and the note about it is still shown. */
-    val selfUpdated: Boolean = false,
     /** Its `@title`. A card shows it in place of the name. */
     val title: String? = null,
     /** It may use the internet together with private data ([ScriptAccess.privateWithInternet]). */
@@ -103,15 +100,12 @@ enum class FilterGroup(val title: String) {
     STATUS("Status"),
     RUNS("How it runs"),
     SOURCE("Source"),
-    VERSION("Library version"),
+    VERSION("Version"),
 
     /** The internet together with private data. A group of its own, so it narrows whatever else is chosen. */
     ACCESS("Access"),
     USES("Uses"),
     LANGUAGE("Language"),
-
-    /** Only the "Show" of the note about scripts Kolahal updated. It is not in the sheet. */
-    SELF_UPDATED(""),
 }
 
 /** One filter chip: its group, its name and a test for which scripts it keeps. */
@@ -136,8 +130,7 @@ enum class ScriptSort(val label: String) {
 
 /** The chips, and what they, the search and the sort do to a list of [ScriptFacts]. */
 object ScriptFilters {
-    /** The ids that the note and the banner turn on. */
-    const val SELF_UPDATED = "updated"
+    /** The ids that the banner turns on. */
     const val NEW_VERSION = "new-version"
     const val EDITED = "edited"
 
@@ -154,11 +147,6 @@ object ScriptFilters {
         ScriptFilter("timer", FilterGroup.RUNS, "Timer") { it.timer },
         ScriptFilter("event", FilterGroup.RUNS, "Event") { it.event },
         ScriptFilter("pinned", FilterGroup.RUNS, "Pinned") { it.pinned },
-        ScriptFilter(
-            "library",
-            FilterGroup.SOURCE,
-            "Library"
-        ) { it.source == ScriptSource.LIBRARY },
         ScriptFilter("shared", FilterGroup.SOURCE, "Shared") { it.source == ScriptSource.SHARED },
         ScriptFilter("yours", FilterGroup.SOURCE, "Yours") { it.source == ScriptSource.YOURS },
         ScriptFilter(
@@ -181,11 +169,6 @@ object ScriptFilters {
     } + listOf(
         ScriptFilter("lua", FilterGroup.LANGUAGE, "Lua") { it.lang == "lua" },
         ScriptFilter("js", FilterGroup.LANGUAGE, "JavaScript") { it.lang == "js" },
-        ScriptFilter(
-            SELF_UPDATED,
-            FilterGroup.SELF_UPDATED,
-            "Updated by Kolahal"
-        ) { it.selfUpdated },
     )
 
     private val byId = ALL.associateBy { it.id }
@@ -223,7 +206,7 @@ object ScriptFilters {
         all: List<ScriptFacts>,
         selected: Set<String>
     ): List<Pair<FilterGroup, List<ScriptFilter>>> =
-        ALL.filter { it.group != FilterGroup.SELF_UPDATED && (it.id in selected || all.any(it.keeps)) }
+        ALL.filter { it.id in selected || all.any(it.keeps) }
             .groupBy { it.group }.toList()
 
     /**
@@ -241,7 +224,7 @@ object ScriptFilters {
         ScriptSort.CHANGED -> list.sortedWith(compareBy<ScriptFacts, Long?>(nullsLast(reverseOrder())) { it.changedAt }.then(byName))
     }
 
-    /** Sets the Library version group to New version and Edited, and keeps the other groups. Review in the banner does this. */
+    /** Sets the Version group to New version and Edited, and keeps the other groups. Review in the banner does this. */
     fun review(selected: Set<String>): Set<String> =
         selected.filterTo(LinkedHashSet()) { byId[it]?.group != FilterGroup.VERSION } + NEW_VERSION + EDITED
 }
@@ -252,8 +235,8 @@ internal fun Script.failed() =
 
 /**
  * What the Scripts tab works out about its scripts before it filters and draws them.
- * - The page keeps each result (`remember`, `produceState`), and it reads the library, the shared
- *   list and the secrets itself.
+ * - The page keeps each result (`remember`, `produceState`), and it reads the shared list and the
+ *   secrets itself.
  * - These are only the calculations, so the JVM tests check them (ScriptPageTest).
  */
 internal object ScriptPage {
@@ -282,8 +265,8 @@ internal object ScriptPage {
         now.mapValues { (k, v) -> before[k]?.takeIf { it == v } ?: v }
 
     /**
-     * The copies from Get more scripts among [scripts], by name.
-     * - [latest]: the lists kept from Get more scripts, of every source. Empty when none is kept.
+     * The copies from Get plugins among [scripts], by name.
+     * - [latest]: the lists kept from Get plugins, of every source. Empty when none is kept.
      * - [sourceOf]: the source a script was installed from ([ScriptCatalog.installedFrom]). Its
      *   entry is looked for in that source's list only.
      * - [copyOf]: how a script compares with what was installed and with its entry in the list
@@ -302,22 +285,9 @@ internal object ScriptPage {
         }.toMap()
     }
 
-    /**
-     * How each script compares with where it came from, by script id. Null for a script of your own.
-     * - A library copy has the name and the language of a library script, and that one is installed.
-     * - Otherwise, a copy from Get more scripts if it is one of [shared].
-     */
-    fun copies(
-        infos: List<ScriptInfo>,
-        libByName: Map<String, LibRow>,
-        shared: Map<String, SharedCopy>
-    ): Map<Long, ScriptCopy?> =
-        infos.associate { i ->
-            val s = i.script
-            val lib =
-                libByName[s.name]?.takeIf { it.state != ScriptLibrary.State.NOT_INSTALLED && it.entry.lang == s.lang }
-            s.id to (lib?.let { ScriptCopy.of(it) } ?: shared[s.name]?.let { ScriptCopy.of(it) })
-        }
+    /** How each script compares with where it came from, by script id. Null for a script of your own: it isn't one of [shared]. */
+    fun copies(infos: List<ScriptInfo>, shared: Map<String, SharedCopy>): Map<Long, ScriptCopy?> =
+        infos.associate { i -> i.script.id to shared[i.script.name]?.let { ScriptCopy.of(it) } }
 
     /**
      * The declared secrets of each script that has any, by script id: those with no value yet, and
@@ -335,17 +305,12 @@ internal object ScriptPage {
                 set = declared.filter { it in set })
         }
 
-    /** The names in [updated] (the library copies Kolahal updated by itself) that are still among [scripts]. */
-    fun selfUpdated(updated: List<String>, scripts: List<Script>): Set<String> =
-        updated.filterTo(HashSet()) { n -> scripts.any { it.name == n } }
-
     /** What the filters, the search and the sort know about each script, in the order of [infos]. */
     fun facts(
         infos: List<ScriptInfo>,
         copies: Map<Long, ScriptCopy?>,
         secretNames: Map<Long, SecretNames>,
         shared: Map<String, SharedCopy>,
-        selfUpdated: Set<String>,
     ): List<ScriptFacts> = infos.map { i ->
         val name = i.script.name
         factsOf(
@@ -353,7 +318,6 @@ internal object ScriptPage {
             copies[i.script.id],
             secretNames[i.script.id]?.missing.orEmpty().isNotEmpty(),
             shared[name]?.entry?.tags.orEmpty(),
-            name in selfUpdated
         )
     }
 
@@ -362,8 +326,7 @@ internal object ScriptPage {
         info: ScriptInfo,
         copy: ScriptCopy?,
         needsKey: Boolean,
-        tags: List<String>,
-        selfUpdated: Boolean
+        tags: List<String>
     ): ScriptFacts {
         val s = info.script
         return ScriptFacts(
@@ -376,7 +339,7 @@ internal object ScriptPage {
             timer = info.timed,
             event = info.events.isNotEmpty(),
             pinned = info.grants.allows(ScriptAccess.HEADER),
-            source = copy?.source ?: ScriptSource.YOURS,
+            source = if (copy != null) ScriptSource.SHARED else ScriptSource.YOURS,
             copy = copy?.state,
             uses = info.uses.toSet(),
             text = (listOfNotNull(
@@ -387,7 +350,6 @@ internal object ScriptPage {
             ) + tags).joinToString(" ").lowercase(),
             lastRun = s.lastRun,
             changedAt = s.changedAt,
-            selfUpdated = selfUpdated,
             title = info.title,
             privateOnline = info.privateOnline.isNotEmpty(),
         )
@@ -399,7 +361,7 @@ internal object ScriptPage {
         copies: Map<Long, ScriptCopy?>
     ): List<Pair<Script, ScriptCopy>> =
         infos.mapNotNull { i ->
-            copies[i.script.id]?.takeIf { it.state != CopyState.UP_TO_DATE }?.let { i.script to it }
+            copies[i.script.id]?.takeIf { it.differs }?.let { i.script to it }
         }
 
     /** What the banner is about: each copy that differs, and how. */

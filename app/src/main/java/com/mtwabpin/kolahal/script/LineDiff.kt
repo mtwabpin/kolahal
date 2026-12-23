@@ -1,9 +1,9 @@
-// LAST_UPDATED: [2026-11-21 Sat 14:05]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
 /**
- * A line diff of two texts. Compare uses it to show a library script next to your copy.
+ * A line diff of two texts. Compare uses it to show a shared plugin next to your copy.
  * - Lines that both texts share at the start and at the end stay as they are.
  * - Between them, it finds the longest common run of lines.
  * - Where a line changed, the removed line comes before the added one.

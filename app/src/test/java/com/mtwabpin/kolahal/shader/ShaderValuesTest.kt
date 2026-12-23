@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 14:39]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -293,7 +293,7 @@ class ShaderValuesTest {
         assertEquals(ShaderValues.MAX, ScriptMeta.gives("-- @gives " + ('a'..'z').joinToString()).size)
         assertTrue(ScriptCheck.check("-- @gives 9lives", com.mtwabpin.kolahal.data.ScriptLang.LUA).any { "9lives" in it.text })
         assertTrue(ScriptCheck.check("-- @gives rain", com.mtwabpin.kolahal.data.ScriptLang.LUA).isEmpty())
-        // The library's weather gives what it says.
-        assertEquals(listOf("rain", "snow"), ScriptMeta.gives(sourceFile("src/main/assets/library/weather.lua").readText()))
+        // The weather plugin gives what it says.
+        assertEquals(listOf("rain", "snow"), ScriptMeta.gives(sourceFile("src/shared/scripts/weather.lua").readText()))
     }
 }

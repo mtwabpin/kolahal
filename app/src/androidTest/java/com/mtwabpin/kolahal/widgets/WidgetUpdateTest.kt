@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 16:44]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -18,7 +18,7 @@ import org.junit.runner.RunWith
  * A plugin's widgets after the plugin is installed over an older copy: what they show came from the
  * old code, so they are marked outdated, and the page runs the new code the next time it shows them.
  * The update here is the step every install path takes ([com.mtwabpin.kolahal.data.ScriptRepository.saveCode]
- * with code from elsewhere): `plugin get`, Update in Get more plugins, the library's own updates.
+ * with code from elsewhere): `plugin get`, Update in Get plugins, the daily check.
  *
  * The plugin shows its version as the value, so what a widget shows says which code filled it.
  */

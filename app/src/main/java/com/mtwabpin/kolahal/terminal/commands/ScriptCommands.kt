@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 20:02]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -23,10 +23,10 @@ import com.mtwabpin.kolahal.script.PlannedRuns
 import com.mtwabpin.kolahal.script.PluginData
 import com.mtwabpin.kolahal.script.PluginFolders
 import com.mtwabpin.kolahal.script.PluginParts
+import com.mtwabpin.kolahal.script.PluginTemplates
 import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptCatalog
 import com.mtwabpin.kolahal.script.ScriptFolder
-import com.mtwabpin.kolahal.script.ScriptLibrary
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.script.ScriptNames
 import com.mtwabpin.kolahal.script.ScriptOptions
@@ -132,71 +132,6 @@ class ScriptCommands(
                 ui.pickScriptFolder()
             }
 
-            "lib", "library" -> {
-                val lib = ScriptLibrary(context)
-                val installed = scripts.all()
-                info("Plugin library\n'plugin install <name>' installs one\nOr browse it in 'plugins'")
-                lib.entries.forEach { e ->
-                    val state = when (lib.state(e, installed)) {
-                        ScriptLibrary.State.NOT_INSTALLED -> ""
-                        ScriptLibrary.State.INSTALLED -> " " + StyledText.tag(
-                            StyledText.ColorRole.GOOD,
-                            "installed"
-                        )
-
-                        ScriptLibrary.State.MODIFIED -> " " + StyledText.tag(
-                            StyledText.ColorRole.MUTED,
-                            "edited"
-                        )
-
-                        ScriptLibrary.State.UPDATE_AVAILABLE -> " " + StyledText.tag(
-                            StyledText.ColorRole.WARN,
-                            "update"
-                        )
-                    }
-                    // An item each: the description beside it wraps.
-                    out(
-                        "${e.name}.${e.lang.ext}$state",
-                        LogContext.of(
-                            LogContext.COMMAND to "plugin install ${e.name}",
-                            LogContext.DESC to e.description
-                        ) + LogContext.ITEM
-                    )
-                }
-            }
-
-            "install" -> {
-                val lib = ScriptLibrary(context)
-                val entry =
-                    lib.entries.firstOrNull { it.name == target?.lowercase()?.substringBefore('.') }
-                        ?: return error(
-                            "No library plugin '${target.orEmpty()}'\n'plugin lib' lists them",
-                            copy("plugin lib"),
-                        )
-                // Updating an unedited copy is safe. A copy with your changes (or your own script with
-                // that name) is replaced only when you ask for it.
-                if ("--replace" !in args && lib.state(
-                        entry,
-                        scripts.all()
-                    ) == ScriptLibrary.State.MODIFIED
-                ) {
-                    return error(
-                        "Your ${entry.name}.${entry.lang.ext} differs from the library\n" +
-                                "'plugin install ${entry.name} --replace' replaces it\n" +
-                                "Export it first to keep a copy",
-                        copy("plugin install ${entry.name} --replace"),
-                    )
-                }
-                // A new copy is switched on, so About this service shows first when it has one.
-                val notice = ServiceNotice.of(entry.name, lib.code(entry))
-                if (scripts.byName(entry.name) == null && notice != null) {
-                    ServiceAsks.show(notice) {
-                        background("plugin install") { installFromLibrary(lib, entry, notice.fingerprint) }
-                    }
-                    return
-                }
-                installFromLibrary(lib, entry, null)
-            }
             // Folder sync can be slow on SAF providers, so run it outside the serial command queue.
             "export" -> background("export") {
                 val shaders = folder.exportShaders()
@@ -213,20 +148,27 @@ class ScriptCommands(
 
             "new" -> {
                 val (name, lang) = parseName(
-                    target ?: return error("Usage: plugin new <name>[.lua|.js] [--cmd]\nOr give the language after the name: lua or js")
+                    target ?: return error("Usage: plugin new <name>[.lua|.js] [<template>]\nTemplates: ${PluginTemplates.KINDS.keys.joinToString(" ")}\nOr give the language after the name: lua or js")
                 )
                 // The name's form and the built-in names; a plugin of that name is said with how to open it.
                 ScriptNames.invalid(name, ScriptNames.builtIn(context)) { false }?.let { return error(it) }
-                val asCommand = "--cmd" in args || "cmd" in args
-                val chosen =
-                    args.drop(2).firstNotNullOfOrNull(ScriptLang::of) ?: lang ?: ScriptLang.LUA
+                val words = args.drop(2).map { it.lowercase() }
+                val chosen = words.firstNotNullOfOrNull(ScriptLang::of) ?: lang ?: ScriptLang.LUA
+                val template = words.firstOrNull { it in PluginTemplates.KINDS }
+                    ?: PluginTemplates.COMMAND.takeIf { "--cmd" in words || "cmd" in words }
                 if (scripts.byName(name) != null) return error(
                     "${ScriptNames.alreadyExists(name)}\n'plugin edit $name' opens it",
                     copy("plugin edit $name"),
                 )
-                val script = changes.create(name, chosen, asCommand)
-                info("Created ${script.name}.${script.lang.ext}", scriptCtx(script))
-                ui.openEditor(script)
+                val code = changes.starterCode(name, chosen, template)
+                fun create(serviceSeen: String?) {
+                    val script = changes.create(name, chosen, code, serviceSeen)
+                    info("Created ${script.name}.${script.lang.ext}", scriptCtx(script))
+                    ui.openEditor(script)
+                }
+                // As New plugin does: a template that goes online shows About this service first, but for the command one.
+                if (template == null || template == PluginTemplates.COMMAND) create(null)
+                else ServiceAsks.before(name, code, null) { seen -> background("plugin new") { create(seen) } }
             }
 
             "edit" -> withScript(target) { ui.openEditor(it) }
@@ -320,7 +262,7 @@ class ScriptCommands(
                 switch(s, enabled)
             }
             // This uses the network, so run it outside the serial command queue.
-            "get" -> background("plugin get") { getShared(args.drop(1)) }
+            "get", "install" -> background("plugin get") { getShared(args.drop(1)) }
             "sources" -> listSources()
             "source" -> source(args.drop(1))
             "secret", "secrets" -> withScript(target) { s -> secret(s, args.drop(2)) }
@@ -392,7 +334,8 @@ class ScriptCommands(
                 })
             }
 
-            "diff" -> withScript(target) { s -> diff(s) }
+            // It may download the shared version, so it runs outside the serial command queue.
+            "diff" -> withScript(target) { s -> background("plugin diff") { diff(s) } }
             else -> unknownSubcommand()
         }
     }
@@ -429,7 +372,7 @@ class ScriptCommands(
         val sources = catalog.sources()
         if (ref == null) {
             val listings = catalog.listings(refresh)
-            val entries = listings.flatMap { it.entries }
+            val entries = listings.flatMap { it.offered }
             val installed = scripts.all()
             info("Shared plugins from ${sources.joinToString(", ") { it.name }}\n'plugin get <name>' installs one")
             listings.forEach { l -> l.error?.let { error("Can't read ${l.source.name}\n${sentence(it)}") } }
@@ -491,7 +434,9 @@ class ScriptCommands(
         // to date, or name a file its source has replaced since. A list that can't be read gives its kept copy.
         val listings = catalog.listings(refresh = true)
         val entry = ScriptSources.pick(listings.flatMap { it.entries }, ref, sources)
-            ?: return error("No shared plugin '$ref'\n'plugin get' lists them", copy("plugin get"))
+            ?: return if (listings.any { it.error == ScriptCatalog.UNREACHABLE && it.readAt == null }) {
+                error("Can't reach GitHub\nCheck your internet connection")
+            } else error("No shared plugin '$ref'\n'plugin get' lists them", copy("plugin get"))
         // The source whose list was read only from the copy kept, and why. Null when it was read now.
         val unread = listings.firstOrNull { it.source.name == entry.source }?.error
         when (catalog.state(entry, scripts.all())) {
@@ -561,16 +506,16 @@ class ScriptCommands(
     }
 
     /**
-     * `script sources`: the sources of Get more scripts in order, each with its address, how many
+     * `script sources`: the sources of Get plugins in order, each with its address, how many
      * scripts it had when it was last read, and the error of its last read. Nothing is downloaded.
      */
     private fun listSources() {
-        info("Sources of Get more plugins, in order\n'plugin source add <owner/name>' adds one")
+        info("Sources of Get plugins, in order\n'plugin source add <owner/name>' adds one")
         ScriptCatalog(context).kept().forEach { l ->
             val facts = listOfNotNull(
                 l.source.index,
                 if (l.source.builtIn) "reviewed" else "not checked by Kolahal",
-                l.readAt?.let { ScriptSources.scriptCount(l.entries.size) },
+                l.readAt?.let { ScriptSources.scriptCount(l.offered.size) },
                 l.readAt?.let {
                     "read " + DateUtils.getRelativeTimeSpanString(
                         it,
@@ -617,7 +562,7 @@ class ScriptCommands(
                     val read = catalog.listing(source)
                     if (read.error != null) error("Can't read ${source.name}\n${sentence(read.error)}")
                     else info(
-                        "${source.name} has ${ScriptSources.scriptCount(read.entries.size)}\n'plugin get' lists them",
+                        "${source.name} has ${ScriptSources.scriptCount(read.offered.size)}\n'plugin get' lists them",
                         copy("plugin get"),
                     )
                 }
@@ -1010,22 +955,6 @@ class ScriptCommands(
         info("Events: ${ScriptMeta.EVENTS.joinToString(" ")}")
     }
 
-    /** `script install <name>`, once About this service is read: installs [entry] and says so. */
-    private fun installFromLibrary(lib: ScriptLibrary, entry: ScriptLibrary.Entry, serviceSeen: String?) {
-        val installed = changes.install(lib, entry, serviceSeen)
-        changes.noFilesWithoutFolder(installed.id)
-        // Its access as it is now: the line under Installed warns of what is on.
-        val s = scripts.byId(installed.id) ?: installed
-        val app = ScriptNames.appNamed(context, s.name).takeIf { entry.command }
-        info(
-            "Installed ${s.name}.${s.lang.ext}" +
-                    (if (!entry.command) "" else if (app != null) "\n" + ScriptNames.sharedWithApp(s.name, app) else "\nRun it as '${s.name}'") +
-                    (if (s.intervalMin > 0) "\nRuns every ${CommandParsing.formatInterval(s.intervalMin)}" else "") +
-                    ScriptAccess.warningHint(ScriptAccess.privateWithInternet(s.grants)),
-            scriptCtx(s) + copy((if (app != null) "plugin run ${s.name}" else s.name).takeIf { entry.command }).values,
-        )
-    }
-
     /** `script on|off <name>`, once About this service is read: switches [s] and says what it may use. */
     private fun switch(s: Script, enabled: Boolean) {
         // You typed this, so it also allows what the script declares. The next line says what that is.
@@ -1061,24 +990,31 @@ class ScriptCommands(
     private fun copy(command: String?) = LogContext.of(LogContext.COPY to command)
 
     /**
-     * `script diff <name>`: compares a library script with the library version, like Compare in the
-     * script manager.
+     * `plugin diff <name>`: compares your copy of a shared plugin with its source's version, like Compare on the Plugins tab.
      * - It shows the changed lines, with three unchanged lines around each.
-     * - Lines only in the library version are red (-). Lines only in yours use the accent color (+).
+     * - Lines only in the shared version are red (-). Lines only in yours use the accent color (+).
      * - Other unchanged lines are only counted.
      * - "Copy text" on the first line copies it as a plain diff.
-     * - The last line says how to get the library version.
+     * - The last line says how to get the shared version.
+     *
+     * The shared version is the newest in the list kept. When that isn't the one you installed, it is downloaded.
      */
     private fun diff(s: Script) {
-        val library = ScriptLibrary(context)
+        val catalog = ScriptCatalog(context)
         val file = "${s.name}.${s.lang.ext}"
-        val entry = library.entries.firstOrNull { it.name == s.name && it.lang == s.lang }
-            ?: return info(
-                "$file isn't from the library\nThere is nothing to compare it with",
+        val source = catalog.installedFrom(s.name)
+        val entry = catalog.cached().orEmpty().firstOrNull { it.name == s.name && it.source == source }
+        val shared = try {
+            catalog.sourceCode(s.name, entry)
+        } catch (e: java.io.IOException) {
+            if (!ScriptCatalog.unreachable(e)) throw e
+            return error("Can't reach GitHub\nCheck your internet connection")
+        } ?: return info(
+                "$file isn't from Get plugins\nThere is nothing to compare it with",
                 scriptCtx(s)
             )
-        val hunks = LineDiff.hunks(LineDiff.lines(library.code(entry), s.code))
-        if (hunks.isEmpty()) return info("$file matches the library version", scriptCtx(s))
+        val hunks = LineDiff.hunks(LineDiff.lines(shared, s.code))
+        if (hunks.isEmpty()) return info("$file matches the shared version", scriptCtx(s))
         val changed = hunks.flatMap { it.lines }
         fun lines(n: Int) = if (n == 1) "1 line" else "$n lines"
         val removed = lines(changed.count { it.kind == LineDiff.Kind.REMOVED })
@@ -1089,7 +1025,7 @@ class ScriptCommands(
             LineDiff.Kind.SAME to " "
         )
         val plain = buildString {
-            append("--- library/$file\n+++ $file\n")
+            append("--- shared/$file\n+++ $file\n")
             hunks.forEach { h ->
                 h.lines.forEach {
                     append(sign.getValue(it.kind)).append(' ').append(it.text).append('\n')
@@ -1102,9 +1038,9 @@ class ScriptCommands(
             out += LogRepository.Pending(LogKind.OUTPUT, text, null, ctx, at)
         }
         add(
-            "$file against the library version\n" + StyledText.color(
+            "$file against the shared version\n" + StyledText.color(
                 StyledText.ColorRole.BAD,
-                "- $removed only in the library"
+                "- $removed only in the shared version"
             ) +
                     "\n" + StyledText.color(StyledText.ColorRole.ACCENT, "+ $added only in yours"),
             LogContext.of(LogContext.COPY to plain) + scriptCtx(s).values,
@@ -1128,16 +1064,19 @@ class ScriptCommands(
             }
         }
         logs.addAll(out)
-        // How to go back to the library version. An edited copy is replaced only when asked, like Reset in the script manager.
-        if (library.state(entry, scripts.all()) == ScriptLibrary.State.MODIFIED) {
+        // Without its entry in the list there is nothing to get.
+        if (entry == null) return
+        // How to go back to the shared version. An edited copy is replaced only when asked, like Reset on the Plugins tab.
+        val get = "plugin get ${ScriptSources.ref(catalog.cached().orEmpty(), entry)}"
+        if (catalog.copy(s, entry)?.edited == true) {
             info(
-                "Restore the library version with\n'plugin install ${s.name} --replace'\nExport yours first to keep it",
-                scriptCtx(s) + copy("plugin install ${s.name} --replace").values,
+                "Restore the shared version with\n'$get --replace'\nExport yours first to keep it",
+                scriptCtx(s) + copy("$get --replace").values,
             )
         } else {
             info(
-                "Update to the library version with\n'plugin install ${s.name}'",
-                scriptCtx(s) + copy("plugin install ${s.name}").values,
+                "Update to the shared version with\n'$get'",
+                scriptCtx(s) + copy(get).values,
             )
         }
     }
@@ -1163,8 +1102,6 @@ class ScriptCommands(
         /** The subcommands that can follow `script`, for completion. */
         val SUBCOMMANDS = listOf(
             "ls",
-            "lib",
-            "install",
             "new",
             "edit",
             "run",

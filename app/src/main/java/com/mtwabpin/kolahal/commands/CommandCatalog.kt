@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:13]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -158,22 +158,20 @@ object CommandCatalog {
         CommandSpec(
             "plugin",
             "plugin <sub> <name>",
-            "Subcommands: ls lib install get sources source new edit run every at notify widget page on off access allow deny pin unpin secret set data triggers mv rm cat diff dir export import",
+            "Subcommands: ls get sources source new edit run every at notify widget page on off access allow deny pin unpin secret set data triggers mv rm cat diff dir export import",
             short = "Manage plugins",
-            args = "ls · lib · install · get · sources · source · new · edit · run · every · at · notify · widget · page · on · off · access · allow · deny · pin · unpin · secret · set · data · triggers · mv · rm · cat · diff · dir · export · import",
+            args = "ls · get · sources · source · new · edit · run · every · at · notify · widget · page · on · off · access · allow · deny · pin · unpin · secret · set · data · triggers · mv · rm · cat · diff · dir · export · import",
             uses = listOf(
                 "plugin ls" to "your plugins, with timers and last results",
-                "plugin lib" to "the bundled library",
-                "plugin install <name>" to "install or update a library plugin",
-                "plugin get [<name>]" to "shared plugins, or install one",
-                "plugin sources" to "where Get more plugins reads from",
+                "plugin get [<name>]" to "shared plugins, or install or update one",
+                "plugin sources" to "where Get plugins reads from",
                 "plugin source add <owner/name>" to "add a plugins repository",
                 "plugin source rm <name>" to "remove a source",
-                "plugin new <name>" to "a new plugin from a template",
+                "plugin new <name> [<template>]" to "a new plugin, from a template",
                 "plugin edit <name>" to "open the editor",
                 "plugin run <name> [<words>]" to "run it now",
                 "plugin cat <name>" to "print its code",
-                "plugin diff <name>" to "compare it with the library's copy",
+                "plugin diff <name>" to "compare it with the shared version",
                 "plugin every <name> <15m|off>" to "run it on a timer",
                 "plugin at <name> <HH:mm|off>" to "run it at times each day",
                 "plugin notify <name> on|off" to "let it notify you, or not",

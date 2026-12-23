@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-24 Tue 19:38]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -39,35 +39,40 @@ import com.mtwabpin.kolahal.ui.DialogBars
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.IOException
 
 /**
- * Compare: the user's copy of a library script against the library version.
+ * Compare: the user's copy of a shared plugin against the shared version.
+ * - The shared version is the one in the list kept from Get plugins. It is downloaded when it isn't the one installed
+ *   ([com.mtwabpin.kolahal.script.ScriptCatalog.sourceCode]). Offline, it says that it can't be.
  * - It shows the changed lines, each with three unchanged lines around it.
- * - Lines only in the library version are red.
+ * - Lines only in the shared version are red.
  * - Lines only in the user's copy use the theme's color.
  * - Other unchanged lines are only counted.
- * - Reset (or Update) is available from here.
+ * - Reset (or Update) is available from here, when the list has the plugin.
  */
 @Composable
 internal fun CompareDialog(
     vm: TerminalViewModel,
     s: Script,
-    lib: LibRow,
+    copy: ScriptCopy,
     onDismiss: () -> Unit,
     onReset: () -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
     // Read the diff here, outside the dialog's composition, and pass it in. Then the counts and the
     // lines change together. If read inside, the lines could show while the counts still said 0.
-    val hunks = produceState<List<LineDiff.Hunk>?>(null, s.code, lib.entry) {
+    val read = produceState<Result<List<LineDiff.Hunk>>?>(null, s.code, copy.shared) {
         value = withContext(Dispatchers.IO) {
-            LineDiff.hunks(
-                LineDiff.lines(
-                    vm.scriptActions.library.code(lib.entry), s.code
-                )
-            )
+            try {
+                val shared = vm.scriptActions.sourceCode(s.name, copy.shared) ?: throw IOException("it isn't from Get plugins")
+                Result.success(LineDiff.hunks(LineDiff.lines(shared, s.code)))
+            } catch (e: IOException) {
+                Result.failure(e)
+            }
         }
     }.value
+    val hunks = read?.getOrNull()
     val removed = hunks.orEmpty().sumOf { h -> h.lines.count { it.kind == LineDiff.Kind.REMOVED } }
     val added = hunks.orEmpty().sumOf { h -> h.lines.count { it.kind == LineDiff.Kind.ADDED } }
     fun lines(n: Int) = if (n == 1) "1 line" else "$n lines"
@@ -103,13 +108,13 @@ internal fun CompareDialog(
                     scrollBehavior = scroll,
                 )
                 // A legend: what each color means and how many lines have it.
-                FlowRow(
+                if (hunks != null) FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                 ) {
                     DiffKey(
-                        "- ${lines(removed)} only in the library version",
+                        "- ${lines(removed)} only in the shared version",
                         colors.errorContainer
                     )
                     DiffKey("+ ${lines(added)} only in yours", colors.primaryContainer)
@@ -120,6 +125,16 @@ internal fun CompareDialog(
                         .fillMaxWidth(),
                     contentPadding = PaddingValues(vertical = 8.dp)
                 ) {
+                    if (read == null) item { ListLoading() }
+                    read?.exceptionOrNull()?.let { e ->
+                        item {
+                            Text(
+                                downloadFailed(e),
+                                color = colors.error,
+                                modifier = Modifier.padding(16.dp)
+                            )
+                        }
+                    }
                     if (hunks != null && hunks.isEmpty()) item {
                         Text(
                             "No differences",
@@ -139,7 +154,7 @@ internal fun CompareDialog(
                         items(hunk.lines) { DiffLine(it) }
                     }
                 }
-                Row(Modifier.padding(16.dp)) { CopyButton(ScriptCopy.of(lib), onReset) }
+                if (copy.canRestore) Row(Modifier.padding(16.dp)) { CopyButton(copy, onReset) }
             }
         }
     }
@@ -159,7 +174,7 @@ private fun DiffKey(label: String, color: Color) {
 
 /**
  * One line in Compare.
- * - `-` in red: only in the library version.
+ * - `-` in red: only in the shared version.
  * - `+` in the theme's color: only in the user's copy.
  * - A long line wraps and stays aligned under its text.
  */

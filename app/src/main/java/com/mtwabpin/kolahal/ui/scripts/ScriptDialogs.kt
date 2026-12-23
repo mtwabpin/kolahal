@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:08]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -52,9 +52,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.SecureFlagPolicy
 import com.mtwabpin.kolahal.R
+import com.mtwabpin.kolahal.data.Config
+import com.mtwabpin.kolahal.data.HomeStyles
 import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.script.PluginFolders
+import com.mtwabpin.kolahal.script.PluginTemplates
 import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.script.ScriptNames
@@ -68,10 +71,11 @@ import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.SwitchRow
 import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.ui.noAutofill
+import com.mtwabpin.kolahal.ui.produceIo
 import com.mtwabpin.kolahal.ui.widgets.IconPicks
 import com.mtwabpin.kolahal.widgets.WidgetIcons
 
-/** A dialog about a library or shared copy: the question before Update or Reset, or Compare. */
+/** A dialog about a copy from Get plugins: the question before Update or Reset, or Compare. */
 internal enum class CopyDialog { CONFIRM, COMPARE }
 
 /**
@@ -81,17 +85,17 @@ internal enum class CopyDialog { CONFIRM, COMPARE }
  * - An unedited copy has nothing to lose. It changes at once, and the notice offers Undo.
  */
 internal fun restoreCopy(vm: TerminalViewModel, s: Script, copy: ScriptCopy, ask: () -> Unit) {
-    if (copy.edited) ask() else vm.scriptActions.restore(listOf(copy.restore(s)))
+    if (copy.edited) ask() else vm.scriptActions.restore(listOfNotNull(copy.restore(s)))
 }
 
 /**
  * The dialogs of [s]'s [copy], for every page that offers Update, Reset or Compare: a script's
- * card, its sheet and the library page.
+ * card and its sheet.
  * - The page keeps which one shows ([showing]) and for which script. [onShow] changes it; null closes.
  * - [CopyDialog.CONFIRM] asks before the edits are lost ([RestoreDialog]). Its Update or Reset does it.
- * - [CopyDialog.COMPARE] shows a library copy next to the library version ([CompareDialog]). Its
+ * - [CopyDialog.COMPARE] shows the copy next to the shared version ([CompareDialog]). Its
  *   Update or Reset closes it, then asks first if the copy is edited ([restoreCopy]).
- * - Nothing shows for a copy that can't be restored: it is up to date, or its source isn't known.
+ * - Nothing shows for a copy that is up to date. One that isn't in the list kept can only be compared, with what was installed.
  */
 @Composable
 internal fun CopyDialogs(
@@ -102,23 +106,21 @@ internal fun CopyDialogs(
     onShow: (CopyDialog?) -> Unit,
     onExport: () -> Unit,
 ) {
-    if (copy == null || !copy.canRestore) return
+    if (copy == null || !copy.differs) return
     when (showing) {
-        CopyDialog.CONFIRM -> RestoreDialog(
+        CopyDialog.CONFIRM -> if (copy.canRestore) RestoreDialog(
             vm,
             s,
             copy,
             onExport = onExport,
             onDismiss = { onShow(null) }) {
             onShow(null)
-            vm.scriptActions.restore(listOf(copy.restore(s)))
+            vm.scriptActions.restore(listOfNotNull(copy.restore(s)))
         }
 
-        CopyDialog.COMPARE -> if (copy.lib != null) {
-            CompareDialog(vm, s, copy.lib, onDismiss = { onShow(null) }) {
-                onShow(null)
-                restoreCopy(vm, s, copy) { onShow(CopyDialog.CONFIRM) }
-            }
+        CopyDialog.COMPARE -> CompareDialog(vm, s, copy, onDismiss = { onShow(null) }) {
+            onShow(null)
+            restoreCopy(vm, s, copy) { onShow(CopyDialog.CONFIRM) }
         }
 
         null -> Unit
@@ -128,7 +130,7 @@ internal fun CopyDialogs(
 /**
  * Asks before an edited copy gets its source's version, because the edits are lost. Only the code
  * changes: Reset (nothing newer) or Update (a new version).
- * - Compare first (library copies) and Export your copy first open over it; the dialog stays.
+ * - Compare first and Export your copy first open over it; the dialog stays.
  * - Cancel, Back and a tap outside keep the copy.
  */
 @Composable
@@ -141,7 +143,6 @@ private fun RestoreDialog(
     onConfirm: () -> Unit
 ) {
     val update = copy.state == CopyState.NEW_VERSION
-    val source = if (copy.lib != null) "library" else "shared"
     var comparing by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -150,8 +151,8 @@ private fun RestoreDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    if (update) "Your edits will be lost. It gets the new $source version."
-                    else "Your edits will be lost. It gets the $source version back.",
+                    if (update) "Your edits will be lost. It gets the new shared version."
+                    else "Your edits will be lost. It gets the shared version back.",
                 )
                 Text(
                     "Only the code changes. Its timers, options, access and pinning are kept.",
@@ -159,16 +160,10 @@ private fun RestoreDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(4.dp))
-                if (copy.lib != null) {
-                    TextButton(
-                        shapes = ButtonDefaults.shapes(),
-                        onClick = { comparing = true }) {
-                        IconLabel(
-                            R.drawable.ic_visibility,
-                            "Compare first"
-                        )
-                    }
-                }
+                TextButton(
+                    shapes = ButtonDefaults.shapes(),
+                    onClick = { comparing = true }
+                ) { IconLabel(R.drawable.ic_visibility, "Compare first") }
                 TextButton(
                     shapes = ButtonDefaults.shapes(),
                     onClick = onExport
@@ -184,17 +179,17 @@ private fun RestoreDialog(
         },
     )
     // Compare's own Update or Reset answers this dialog too.
-    if (comparing && copy.lib != null) CompareDialog(
+    if (comparing) CompareDialog(
         vm,
         s,
-        copy.lib,
+        copy,
         onDismiss = { comparing = false }) { comparing = false; onConfirm() }
 }
 
 /**
  * Update all, from the banner: one row to tick per copy that differs. A new version starts ticked;
  * an edited copy with nothing newer doesn't, so its edits stay unless the user ticks it. A ticked
- * edited copy says its edits will be lost. Update N brings the ticked ones the library or GitHub
+ * edited copy says its edits will be lost. Update N brings the ticked ones the shared
  * version, code only.
  */
 @Composable
@@ -215,7 +210,7 @@ internal fun UpdateAllDialog(
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(
-                    "Ticked plugins get the library or GitHub version. Only the code changes.",
+                    "Ticked plugins get the shared version. Only the code changes.",
                     style = MaterialTheme.typography.bodyMedium
                 )
                 Spacer(Modifier.height(8.dp))
@@ -229,11 +224,7 @@ internal fun UpdateAllDialog(
                             Text(
                                 buildAnnotatedString {
                                     append(
-                                        when {
-                                            c.state == CopyState.EDITED -> "Edited, nothing newer"
-                                            c.lib != null -> "New version"
-                                            else -> "New version on GitHub"
-                                        },
+                                        if (c.state == CopyState.EDITED) "Edited, nothing newer" else "New version",
                                     )
                                     if (on && c.edited) withStyle(SpanStyle(color = colors.error)) {
                                         append(
@@ -538,7 +529,7 @@ internal fun RenameDialog(
                 supportingText = {
                     Text(
                         problem
-                            ?: "Its keys, timers and status line are kept. A copy from the library or Get more plugins becomes yours and no longer gets updates."
+                            ?: "Its keys, timers and status line are kept. A copy from Get plugins becomes yours and no longer gets updates."
                     )
                 },
                 keyboardOptions = KeyboardOptions(
@@ -565,18 +556,29 @@ internal fun RenameDialog(
     )
 }
 
+/**
+ * New plugin: its name, its language, and the template it starts from, with a line about the one picked ([PluginTemplates]).
+ * [onCreate] gets the template's word, or null for the basic one.
+ */
 @Composable
 internal fun NewScriptDialog(
     existing: Set<String>,
     onDismiss: () -> Unit,
-    onCreate: (String, ScriptLang, Boolean) -> Unit
+    onCreate: (String, ScriptLang, String?) -> Unit
 ) {
     var name by remember { mutableStateOf("") }
     var lang by remember { mutableStateOf(ScriptLang.LUA) }
-    var command by remember { mutableStateOf(false) }
+    var template by remember { mutableStateOf<String?>(null) }
     // The same names as `plugin new`: those of the screens are built-in only in the tty style.
     val context = androidx.compose.ui.platform.LocalContext.current
     val builtIns = remember { ScriptNames.builtIn(context) }
+    // Only the TTY style has the full screen that one of them draws.
+    val templates = remember {
+        PluginTemplates.KINDS.filterKeys { it != PluginTemplates.SCREEN || HomeStyles.ttyNow(Config.get(context)) }
+    }
+    val about by produceIo(emptyMap<String, String>(), what = "Reading the templates") {
+        PluginTemplates(context).kinds().associate { it.id to it.description }
+    }
     val clean = name.trim().lowercase()
     // The same checks and words as `plugin new`, shown while the user types.
     val problem = if (clean.isEmpty()) null else ScriptNames.invalid(clean, builtIns) { it in existing }
@@ -586,7 +588,7 @@ internal fun NewScriptDialog(
         icon = { Icon(painterResource(R.drawable.ic_extension), null) },
         title = { DialogBars(); Text("New plugin") },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 TextField(
                     shape = TextFieldDefaults.roundedShape,
                     colors = fieldColors(),
@@ -610,32 +612,36 @@ internal fun NewScriptDialog(
                 ) {
                     lang = if (it == "Lua") ScriptLang.LUA else ScriptLang.JS
                 }
-                // The whole row ticks the box.
-                ListItem(
-                    checked = command,
-                    onCheckedChange = { command = it },
-                    leadingContent = { Checkbox(checked = command, onCheckedChange = null) },
-                    supportingContent = {
-                        Text(
-                            "Runs from the prompt by name, with arguments",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                Text(
+                    "Template",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 16.dp),
+                )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    (listOf<Pair<String?, String>>(null to "Basic") + templates.toList()).forEach { (id, label) ->
+                        FilterChip(
+                            selected = template == id,
+                            onClick = { template = id },
+                            label = { Text(label) },
+                            shapes = FilterChipDefaults.shapes(),
+                            colors = FilterChipDefaults.filterChipColors(),
                         )
-                    },
-                    colors = dialogRowColors(),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 8.dp),
-                ) {
-                    Text("Command template", style = MaterialTheme.typography.bodyLarge)
+                    }
                 }
+                Text(
+                    template.let { if (it == null) BASIC_TEMPLATE else about[it].orEmpty() },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
             }
         },
         confirmButton = {
             TextButton(
                 shapes = ButtonDefaults.shapes(),
                 enabled = valid,
-                onClick = { onCreate(name, lang, command) }) { Text("Create") }
+                onClick = { onCreate(name, lang, template) }) { Text("Create") }
         },
         dismissButton = {
             TextButton(
@@ -645,6 +651,9 @@ internal fun NewScriptDialog(
         },
     )
 }
+
+/** What a new plugin has without a template ([com.mtwabpin.kolahal.script.ScriptTemplates]). */
+private const val BASIC_TEMPLATE = "Shows the latest items of a feed in the log"
 
 /**
  * The colors of a row to tick in a dialog: on the dialog's own color, ticked or not, as the box

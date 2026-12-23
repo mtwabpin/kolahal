@@ -33,7 +33,7 @@ Header lines are comments at the top: `-- @name value` in Lua, `// @name value` 
 | `@connects <host> …` | Hosts it may request: `a.com`, `*.a.com`, `*`. |
 | `@service <name>`, `@terms <url>`, `@content ai\|people\|data` | For About this service. |
 | `@gives <name>, …` | Values it gives shaders with `shader.give` (up to 8): small letters, digits, `-` and `_`, at most 20. |
-| `@shaders <name>, …` | The shaders it brings, in Get more plugins only. In a plugin written here, leave it out: name one from the Shaders tab. 1.15.0. |
+| `@shaders <name>, …` | The shaders it brings, in Get plugins only. In a plugin written here, leave it out: name one from the Shaders tab. 1.15.0. |
 | `@notify` | Suggests turning its notifications on. |
 | `@title <text>` | Its name in Plugins. |
 | `@icon <name>` | A widget icon name: the GUI log ends its lines with it, not its name. |

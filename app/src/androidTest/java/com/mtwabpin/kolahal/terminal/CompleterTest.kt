@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:54]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -532,7 +532,6 @@ class CompleterReviewTest {
 
     private var history = emptyList<String>()
     private var todos = emptyList<Todo>()
-    private var library = listOf("hn", "xkcd")
     private var shared = listOf("moon")
     private val completer = Completer(context, object : Completer.Data {
         override val history get() = this@CompleterReviewTest.history
@@ -616,7 +615,7 @@ class CompleterReviewTest {
         override val todos get() = this@CompleterReviewTest.todos
         override val notes = emptyList<com.mtwabpin.kolahal.productivity.Note>()
         override val reminders = emptyList<com.mtwabpin.kolahal.productivity.Reminder>()
-        override val libraryNames get() = library
+        override fun isCopy(plugin: String) = plugin == "pinc"
         override val sharedNames get() = shared
         override val scriptSources = listOf("alice/scripts")
     })
@@ -780,8 +779,11 @@ class CompleterReviewTest {
 
     @Test
     fun scriptSubcommandsOfferWhatTheyTake() {
-        assertEquals(listOf("script install xkcd"), lines("script install x"))
         assertEquals(listOf("script get moon"), lines("script get m"))
+        assertEquals(listOf("script install moon"), lines("script install m"))
+        assertEquals(listOf("script diff pinc"), lines("script diff "))
+        assertEquals(listOf("script new x js"), lines("script new x j"))
+        assertTrue("script new x widget-list" in lines("script new x w"))
         assertEquals(listOf("script sources", "script source"), lines("script sour"))
         assertEquals(listOf("script source add", "script source rm"), lines("script source "))
         assertEquals(listOf("script source rm alice/scripts"), lines("script source rm "))
@@ -994,13 +996,14 @@ class CompleterReviewTest {
         // offb, offs and offp.
         entersAs("script on of", null)
         entersAs("script edit pi", "script edit pinc")
-        entersAs("script install h", "script install hn")
+        entersAs("script diff pi", "script diff pinc")
         entersAs("script set offb un", "script set offb units")
         entersAs("script set offb units me", "script set offb units metric")
         entersAs("script ne", "script new")
         // Left out: a script deleted on a guess, a shared name (the list can be stale), a new name, an icon.
         entersAs("script rm pi", null)
         entersAs("script get m", null)
+        entersAs("script install m", null)
         entersAs("script new o", null)
         entersAs("script set offb icon dr", null)
     }
@@ -1058,11 +1061,11 @@ class CompleterReviewTest {
 
     /**
      * Every spelling a command takes counts when only one value may fit, though only the offered ones are
-     * picked: `feed re` is `read`, `refresh` or `remove`; `script li` is `list` or `lib`.
+     * picked: `feed re` is `read`, `refresh` or `remove`; `script ins` is `install`, which is `get`.
      */
     @Test
     fun otherSpellingsCountButAreNotPicked() {
-        for (line in listOf("feed re", "script li", "script de", "script ev", "ring s", "media n", "config set header.show t")) {
+        for (line in listOf("feed re", "script ins", "script de", "script ev", "ring s", "media n", "config set header.show t")) {
             entersAs(line, null)
         }
         entersAs("feed rea", "feed read")

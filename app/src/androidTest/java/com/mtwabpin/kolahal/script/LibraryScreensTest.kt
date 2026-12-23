@@ -1,9 +1,10 @@
-// LAST_UPDATED: [2026-12-02 Wed 09:46]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.mtwabpin.kolahal.SharedPlugins
 import com.mtwabpin.kolahal.LogLinesSince
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.terminal.tty.CellBuffer
@@ -19,7 +20,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * The library's screens (`template-screen`, its JavaScript twin and the `tty-*` scripts), each run as
+ * The shared screens (`template-screen`, its JavaScript twin and the `tty-*` scripts), each run as
  * Kolahal runs a script's screen, on a home that is made up: it opens the screen at a size, sends
  * ticks 33 ms apart, then closes it, and keeps what the script drew. At a phone's 60 × 40 cells and a
  * tablet's 200 × 60, each one draws something, draws only on the grid, and keeps up: 30 slow frames
@@ -32,7 +33,7 @@ class LibraryScreensTest {
     val logLines = LogLinesSince()
 
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
-    private val library = ScriptLibrary(context)
+    private val library = SharedPlugins()
 
     private val frames = CopyOnWriteArrayList<ScreenFrame>()
     private val ended = AtomicInteger()
@@ -157,7 +158,7 @@ class LibraryScreensTest {
         }
     """.trimIndent() + "\n"
 
-    /** Runs the library's [file] on a [cols] × [rows] grid for [ticks] frames; the run's error, or null. */
+    /** Runs the shared [file] on a [cols] × [rows] grid for [ticks] frames; the run's error, or null. */
     private fun run(file: String, cols: Int, rows: Int, ticks: Int, sideways: Boolean = false): Throwable? {
         frames.clear()
         ended.set(0)
@@ -221,7 +222,7 @@ class LibraryScreensTest {
     @Test
     fun boot() = drawsOnTheGrid("tty-boot.lua")
 
-    /** Every screen in the library is tested here: each script with `@uses tty`. */
+    /** Every shared screen is tested here: each script with `@uses tty`. */
     @Test
     fun theyAreAllHere() {
         assertEquals(

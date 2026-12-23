@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-25 Wed 11:38]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -9,7 +9,7 @@ import com.mtwabpin.kolahal.widgets.WidgetRef
 
 /**
  * The values you gave a script's `@option`s ([ScriptMeta.options]), stored by script name, apart
- * from its code. A library update keeps them, and backups include them. An option reads as its
+ * from its code. An update keeps them, and backups include them. An option reads as its
  * default if you never set it, or if you set it to a choice its code no longer offers.
  *
  * A script can have several widgets on the page, and each further one can have values of its own.

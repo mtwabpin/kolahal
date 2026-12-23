@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-21 Sat 14:05]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -7,7 +7,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Test
 
-/** What the search field of Get more scripts finds ([ScriptCatalog.found]). */
+/** What the search field of Get plugins finds ([ScriptCatalog.found]). */
 class ScriptCatalogSearchTest {
     private fun shared(
         name: String,

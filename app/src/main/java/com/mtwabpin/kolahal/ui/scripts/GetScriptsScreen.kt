@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:09]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -92,7 +92,8 @@ internal val ScriptSources.Listed.key get() = "$source/$name"
 internal data class SharedState(val state: ScriptCatalog.State, val takenBy: String? = null)
 
 /**
- * Scripts → Get more scripts: the scripts shared in kolahal-scripts and in the sources you added.
+ * Plugins → Get plugins: the plugins shared in kolahal-scripts and in the sources you added. It is the one place Kolahal
+ * gets plugins from; none come with it. Its templates are under New plugin instead ([ScriptCatalog.Listing.offered]).
  * - The list is searchable. A script from a source you added says which one. At the end of a row
  *   is where it stands: Update, Installed, Edited and so on ([shortStateLabel]).
  * - Chips under the search show all scripts, those installed, with an update or not installed, each with
@@ -100,7 +101,7 @@ internal data class SharedState(val state: ScriptCatalog.State, val takenBy: Str
  * - Each script has a sheet that shows what it does, what it uses and its code, before install.
  *   A swipe sideways on it shows the next script of the list or the one before.
  * - The lists are read only when this screen opens (each kept for an hour) or on refresh. A source
- *   that can't be read says why, and the others still show.
+ *   that can't be read says why, and the others still show. Offline, the lists read before show ([SharedFailures]).
  * - Sources, in the bar at the bottom beside Refresh, adds and removes sources.
  */
 @Composable
@@ -125,8 +126,7 @@ fun GetScriptsScreen(vm: TerminalViewModel) {
             }
         }
     }
-    // The templates come last, as in the library.
-    val matched = remember(shared.entries, query) { templatesLast(ScriptCatalog.found(shared.entries, query)) { it.name } }
+    val matched = remember(shared.entries, query) { ScriptCatalog.found(shared.entries, query) }
     // The chip chosen, and the scripts the list showed when the sheet opened: they stay in the list
     // and on the sheet while it is open, so updating one under Updates doesn't take it away.
     var chosen by rememberSaveable { mutableStateOf(SharedFilter.ALL) }
@@ -146,7 +146,7 @@ fun GetScriptsScreen(vm: TerminalViewModel) {
         val snackbar = rememberNoticeSnackbar(vm)
 
         GuiListPage(
-            title = { Text("Get more plugins") },
+            title = { Text("Get plugins") },
             subtitle = { Text(sharedIn(added)) },
             onBack = vm::closeScreen,
             snackbar = snackbar,
@@ -202,8 +202,7 @@ fun GetScriptsScreen(vm: TerminalViewModel) {
                     (if (added == 0) "Every plugin here is reviewed before it is added. "
                     else "Every plugin in ${ScriptCatalog.SOURCE} is reviewed before it is added. Kolahal doesn't check plugins from sources you added. ") +
                             "When you install one, you choose what it can " +
-                            "use; its Access switches change that later. Kolahal's own plugins are under Add plugin → From " +
-                            "the library. Share your own at github.com/mtwabpin/${ScriptCatalog.SOURCE}.",
+                            "use; its Access switches change that later. Share your own at github.com/mtwabpin/${ScriptCatalog.SOURCE}.",
                 )
             }
         }
@@ -248,20 +247,42 @@ internal fun sharedIn(added: Int): String =
     if (added == 0) "Shared in ${ScriptCatalog.SOURCE} on GitHub"
     else "Shared in ${ScriptCatalog.SOURCE} and ${ScriptSources.sourceCount(added)} you added"
 
-/** The sources that couldn't be read, each with why, and Try again. */
+/**
+ * What a page of shared things says when sources couldn't be read ([failed]).
+ * - GitHub can't be reached, as offline: one line. With lists read before it says so, and they show as usual. The bar has Refresh.
+ *   Without one there is nothing to show, so it has Try again.
+ * - A source that gave no list: why, for each, and Try again.
+ */
 @Composable
 internal fun SharedFailures(failed: List<ScriptCatalog.Listing>, onRetry: () -> Unit) {
+    val (unreached, wrong) = failed.partition { it.error == ScriptCatalog.UNREACHABLE }
+    val nothing = unreached.any { it.readAt == null }
     Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-        failed.forEach { l ->
+        if (unreached.isNotEmpty()) Text(
+            if (nothing) UNREACHED else UNREACHED_KEPT,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyMedium
+        )
+        wrong.forEach { l ->
             Text(
                 "Can't read ${l.source.name}: ${l.error}",
                 color = MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.bodyMedium
             )
         }
-        TextButton(shapes = ButtonDefaults.shapes(), onClick = onRetry) { Text("Try again") }
+        if (nothing || wrong.isNotEmpty()) TextButton(shapes = ButtonDefaults.shapes(), onClick = onRetry) { Text("Try again") }
     }
 }
+
+/** Under the search when GitHub can't be reached, and no list was read before. */
+internal const val UNREACHED = "Can't reach GitHub. Check your internet connection."
+
+/** The same, over the list read before. */
+internal const val UNREACHED_KEPT = "Can't reach GitHub. This is the list from before."
+
+/** Why the code of a shared plugin or shader isn't shown. */
+internal fun downloadFailed(e: Throwable): String =
+    if (ScriptCatalog.unreachable(e)) UNREACHED else "Can't download it: ${e.message}"
 
 /**
  * What the sheet of a shared script or shader offers, by where it stands ([state]).
@@ -361,7 +382,7 @@ internal fun <T> SharedCode(result: Result<T>?, what: String = "code", show: @Co
 
         result.isSuccess -> show(result.getOrThrow())
         else -> Text(
-            "Can't download it: ${result.exceptionOrNull()?.message}",
+            downloadFailed(result.exceptionOrNull()!!),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.error
         )
@@ -576,7 +597,7 @@ internal fun SharedPageFrame(
     }
 }
 
-/** What Get more scripts downloads of one script: its code, and the text of each file it brings, by name. */
+/** What Get plugins downloads of one plugin: its code, and the text of each file it brings, by name. */
 private class SharedFiles(val code: String, val brings: Map<String, String>)
 
 /** What a plugin's sheets say of the files it brings ([names]), after "Brings". Null for none. */
@@ -703,7 +724,7 @@ private fun SharedPage(
 
 /**
  * The sign that a list is being read, over its rows: Material's loading shape, in the middle. A
- * screen reader hears that something is in progress. Get more scripts, Get more shaders, Sources
+ * screen reader hears that something is in progress. Get plugins, Get shaders, Sources
  * and Usage use it.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)

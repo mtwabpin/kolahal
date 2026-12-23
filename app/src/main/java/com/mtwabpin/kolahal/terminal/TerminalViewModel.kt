@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:17]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -51,7 +51,6 @@ import com.mtwabpin.kolahal.script.HostApi
 import com.mtwabpin.kolahal.script.PluginPages
 import com.mtwabpin.kolahal.script.PluginTaps
 import com.mtwabpin.kolahal.script.ScriptAccess
-import com.mtwabpin.kolahal.script.ScriptLibrary
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.script.ScriptScheduler
 import com.mtwabpin.kolahal.status.DeviceStatus
@@ -183,16 +182,9 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
         override val scriptUsages get() = this@TerminalViewModel.scriptUsages
         override val scriptDescriptions get() = this@TerminalViewModel.scriptDescriptions
         override val statusNames get() = _lines.value.mapTo(HashSet()) { it.name }
-        override val libraryNames get() = this@TerminalViewModel.libraryNames
+        override fun isCopy(plugin: String) = scriptActions.scriptCatalog.isCopy(plugin)
         override val sharedNames
-            get() = scriptActions.sharedScripts.value.entries.let { all ->
-                all.map {
-                    com.mtwabpin.kolahal.script.ScriptSources.ref(
-                        all,
-                        it
-                    )
-                }
-            }
+            get() = scriptActions.sharedNames()
         override val sharedShaders
             get() = scriptActions.sharedScripts.value.shaders.let { all ->
                 all.map { com.mtwabpin.kolahal.script.ScriptSources.ref(all, it) }
@@ -240,7 +232,7 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
     /** The actions that the script screens perform on scripts: switches, timers, keys, options, files and installs. */
     val scriptActions = ScriptActions(app, state, viewModelScope, scriptList, actionsHost)
 
-    /** The actions of the Shaders screen and of Get more shaders. */
+    /** The actions of the Shaders screen and of Get shaders. */
     val shaderActions = ShaderActions(app, scriptActions, actionsHost)
 
     /** Backup files, and the folder for automatic backups. */
@@ -274,9 +266,6 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
      * TTY things, which the gui style doesn't offer ([TtyCommands.offeredScripts]). Set together with [commandNames].
      */
     val screenScripts: StateFlow<Set<String>> = _screenScripts.asStateFlow()
-
-    /** The script names in the bundled library, read once, off the main thread when home starts. `script install` completes them. */
-    private val libraryNames: List<String> by lazy { ScriptLibrary(context).names }
 
     /**
      * [commandUsages] as the home style offers them ([guiUsages] in the gui style), without the
@@ -2379,8 +2368,6 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
         searcher.start()
         // Lines hidden by a clear are deleted once their Undo is gone. When the launcher closed, its Undo went too.
         viewModelScope.launch(deleteIo) { runCatching { logs.purgeCleared() } }
-        // The library is read before `script install ` completes it: not on the main thread at the first key.
-        viewModelScope.launch(Dispatchers.IO) { runCatching { libraryNames } }
         // Saves in the script and shader editors, which are windows of their own: the scripts are read
         // again (at once while home or the pages' window shows, otherwise when one comes back), and a shader's old problem goes.
         viewModelScope.launch {
@@ -2395,9 +2382,8 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
     }
 
     /**
-     * On the first start: a welcome, the tour, which sets up the first few things, and the library
-     * scripts a new install starts with ([ScriptLibrary.installStartingScripts]). A phone restored
-     * from a backup has the flag and its log, so it is not a first start: its scripts came with it.
+     * On the first start: a welcome, and the tour, which sets up the first few things. There are no plugins
+     * yet. A phone restored from a backup has the flag and its log, so it is not a first start.
      * When the log can't be read (a full phone), that isn't known, and a later start looks again.
      */
     private fun checkFirstRun() {
@@ -2422,14 +2408,6 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
                     )
                 }
                 openScreen(Screen.ONBOARDING) // first run: the tour, which sets up the first few things
-                // After the welcome and the tour, so a failure here stops neither. It is logged once a day.
-                com.mtwabpin.kolahal.data.Quietly.run(context, "Installing the starting plugins") {
-                    ScriptLibrary(context).installStartingScripts()
-                }
-                // The scripts list, the header and the commands read the scripts again. The charger
-                // events find the script by themselves (TriggerDispatcher reads the scripts again
-                // when ScriptRepository.version moves).
-                requestReload()
             }
         }
     }

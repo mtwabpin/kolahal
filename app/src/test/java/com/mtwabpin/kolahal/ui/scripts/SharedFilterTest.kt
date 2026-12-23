@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 09:21]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -8,7 +8,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The row labels and the chips of Get more scripts ([shortStateLabel], [SharedFilter] and the functions beside it). */
+/** The row labels and the chips of Get plugins ([shortStateLabel], [SharedFilter] and the functions beside it). */
 class SharedFilterTest {
     private val notInstalled = SharedState(State.NOT_INSTALLED)
     private val installed = SharedState(State.INSTALLED)

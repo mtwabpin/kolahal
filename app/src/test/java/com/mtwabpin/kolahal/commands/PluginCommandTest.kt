@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 10:19]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -17,7 +17,7 @@ class PluginCommandTest {
     private fun spec(name: String) = CommandCatalog.COMMANDS.single { it.name == name }
 
     private val subcommands = listOf(
-        "ls", "lib", "install", "get", "sources", "source", "new", "edit", "run", "every", "at", "notify", "widget", "page", "on", "off",
+        "ls", "get", "sources", "source", "new", "edit", "run", "every", "at", "notify", "widget", "page", "on", "off",
         "access", "allow", "deny", "pin", "unpin", "secret", "set", "data", "triggers", "mv", "rm", "cat", "diff", "dir", "export", "import",
     )
 
@@ -48,7 +48,7 @@ class PluginCommandTest {
         assertTrue(InstantRun.isSensitive("scripts"))
     }
 
-    /** No plugin, alias or library entry can be named after the commands or their other names. */
+    /** No plugin or alias can be named after the commands or their other names. */
     @Test
     fun theFourNamesAreReserved() {
         for (name in listOf("plugin", "plugins", "script", "scripts")) {

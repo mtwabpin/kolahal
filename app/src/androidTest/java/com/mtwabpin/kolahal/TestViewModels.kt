@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-14 Mon 12:41]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -78,9 +78,7 @@ class TestViewModels : ExternalResource() {
 
 /**
  * Marks the tour as shown, so home's next start is not a first start. A first start logs the
- * welcome, opens the tour over home and installs the starting scripts
- * ([com.mtwabpin.kolahal.script.ScriptLibrary.installStartingScripts]): a script that every later
- * test would find, running on every charger event. Each test that starts home calls this first,
+ * welcome and opens the tour over home. Each test that starts home calls this first,
  * through [TestViewModels.terminal] or before it starts [MainActivity].
  */
 fun notFirstStart(context: Context) {

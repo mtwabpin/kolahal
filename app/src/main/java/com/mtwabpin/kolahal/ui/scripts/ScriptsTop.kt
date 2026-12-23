@@ -1,8 +1,7 @@
-// LAST_UPDATED: [2026-12-17 Thu 13:44]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,7 +46,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
@@ -62,8 +60,7 @@ import com.mtwabpin.kolahal.ui.rememberSheetCloser
 
 /*
  * The controls of the Scripts tab: Filters and Sort (in the title row; the search is behind its
- * button), and above the script cards the chips that are on (and the sort, when it isn't Name), the
- * note about scripts Kolahal updated, the banner about copies that differ, and the count.
+ * button), and above the script cards the chips that are on (and the sort, when it isn't Name), the banner about copies that differ, and the count.
  */
 
 /**
@@ -117,10 +114,9 @@ internal fun FilterAndSort(
     }
 }
 
-/** A chip's name under the search field. [version] names the Kolahal that updated scripts by itself. */
-private fun chosenLabel(chip: ScriptFilter, version: String?): String = when (chip.group) {
+/** A chip's name under the search field. */
+private fun chosenLabel(chip: ScriptFilter): String = when (chip.group) {
     FilterGroup.USES -> chip.id.removePrefix("uses:").let { "Uses " + (USES_SHORT[it] ?: it) }
-    FilterGroup.SELF_UPDATED -> if (version != null) "Updated in $version" else chip.label
     else -> chip.label
 }
 
@@ -132,7 +128,6 @@ private fun chosenLabel(chip: ScriptFilter, version: String?): String = when (ch
 @Composable
 internal fun ChosenFilters(
     ids: Set<String>,
-    version: String?,
     sort: ScriptSort,
     onDefaultSort: () -> Unit,
     onRemove: (String) -> Unit,
@@ -152,7 +147,7 @@ internal fun ChosenFilters(
             )
         }
         for (chip in ScriptFilters.ALL.filter { it.id in ids }) {
-            ChosenChip(chosenLabel(chip, version), { onRemove(chip.id) })
+            ChosenChip(chosenLabel(chip), { onRemove(chip.id) })
         }
         if (ids.isNotEmpty()) {
             TextButton(shapes = ButtonDefaults.shapes(), onClick = onClear) { Text("Clear") }
@@ -185,44 +180,7 @@ private fun ChosenChip(label: String, onRemove: () -> Unit, modifier: Modifier =
 }
 
 /**
- * One line after an app update: "Kolahal 0.5.1 updated 3 scripts". These were library copies
- * nobody edited. Show filters the list to them; × closes the note.
- */
-@Composable
-internal fun SelfUpdateNote(version: String, count: Int, onShow: () -> Unit, onClose: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    Surface(
-        shape = MaterialTheme.shapes.medium,
-        color = Color.Transparent,
-        border = BorderStroke(1.dp, colors.outlineVariant),
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("self-update-note"),
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(start = 12.dp)
-        ) {
-            Icon(
-                painterResource(R.drawable.ic_info),
-                null,
-                Modifier.size(18.dp),
-                tint = colors.onSurfaceVariant
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(
-                "Kolahal $version updated $count ${if (count == 1) "plugin" else "plugins"}",
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.weight(1f),
-            )
-            TextButton(shapes = ButtonDefaults.shapes(), onClick = onShow) { Text("Show") }
-            LabeledIconButton(R.drawable.ic_close, "Close the note", onClick = onClose)
-        }
-    }
-}
-
-/**
- * The banner when library or shared copies differ from where they came from: how many, with new
+ * The banner when shared copies differ from where they came from: how many, with new
  * versions and edited ones counted. Review filters the list to them. Update all opens a list to tick.
  * × hides it until another copy differs.
  */

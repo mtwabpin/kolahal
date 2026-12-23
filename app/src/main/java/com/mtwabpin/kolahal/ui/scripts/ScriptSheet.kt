@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:56]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -177,7 +177,7 @@ internal fun ScriptSheet(
     shown: Long,
     /** Each plugin's declared secrets, with and without a value, as the page read them, by id. */
     secrets: Map<Long, SecretNames>,
-    /** How a library or shared copy compares with its source, by id. None for a plugin the user wrote. */
+    /** How a copy from Get plugins compares with its source, by id. None for a plugin the user wrote. */
     copies: Map<Long, ScriptCopy?>,
     /** The plugins' folders for their files, by id ([readFolders]). Null until they are read. */
     folders: Map<Long, PluginFolder>?,
@@ -248,7 +248,7 @@ internal fun ScriptSheet(
 /**
  * One plugin's page of its sheet ([ScriptSheet]): its name, its place in the list ([place], "3 of 12") and
  * its facts at the top, then on/off, its widget and page, access, notifications, stored data, timers,
- * library and delete. It scrolls on its own.
+ * the shared version and delete. It scrolls on its own.
  * It reads nothing from the script's code but its options, its events and the apps its
  * `@on notification` names: the page already read the rest ([info]).
  */
@@ -259,7 +259,7 @@ private fun ScriptSheetPage(
     info: ScriptInfo,
     /** Its declared secrets that have a value, as the page read them. */
     secretsSet: List<String>,
-    /** How a library or shared copy compares with its source. Null for a script the user wrote. */
+    /** How a copy from Get plugins compares with its source. Null for a script the user wrote. */
     copy: ScriptCopy?,
     folders: Map<Long, PluginFolder>?,
     place: String,
@@ -619,10 +619,10 @@ private fun ScriptSheetPage(
 
         Spacer(Modifier.height(8.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (copy != null && copy.canRestore) {
-                if (copy.lib != null) CompareButton { copyDialog = CopyDialog.COMPARE }
-                // Update or Reset to the source's version. An edited copy asks first; an unedited one changes at once.
-                CopyButton(copy) { restoreCopy(vm, s, copy) { copyDialog = CopyDialog.CONFIRM } }
+            if (copy != null && copy.differs) {
+                CompareButton { copyDialog = CopyDialog.COMPARE }
+                // Update or Reset to the shared version. An edited copy asks first; an unedited one changes at once.
+                if (copy.canRestore) CopyButton(copy) { restoreCopy(vm, s, copy) { copyDialog = CopyDialog.CONFIRM } }
             }
             ErrorTextButton(onClick = { confirmDelete = true }) {
                 IconLabel(R.drawable.ic_delete, "Delete")

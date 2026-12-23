@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:08]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -8,12 +8,15 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.dokar.quickjs.QuickJs
 import com.mtwabpin.kolahal.ConfigReset
 import com.mtwabpin.kolahal.LogKept
+import com.mtwabpin.kolahal.SharedPlugins
 import com.mtwabpin.kolahal.apps.AppPrefs
 import com.mtwabpin.kolahal.calls.CallEvents
 import com.mtwabpin.kolahal.eventually
 import com.mtwabpin.kolahal.script.Json
 import com.mtwabpin.kolahal.script.PluginParts
-import com.mtwabpin.kolahal.script.ScriptLibrary
+import com.mtwabpin.kolahal.script.LibraryTakeover
+import com.mtwabpin.kolahal.script.ScriptCatalog
+import com.mtwabpin.kolahal.script.ScriptScheduler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -219,7 +222,7 @@ class BackupAndLibraryTest {
     }
 
     /**
-     * The sources added to Get more scripts travel in a backup, by address. An import adds those that
+     * The sources added to Get plugins travel in a backup, by address. An import adds those that
      * aren't here, after the ones here, and lists them to look at.
      */
     @Test
@@ -1419,125 +1422,61 @@ class BackupAndLibraryTest {
         }
     }
 
-    /** A library copy nobody edited follows the app's library; an edited one stays as it is. */
-    @Test
-    fun uneditedLibraryCopiesFollowTheApp() {
-        val lib = ScriptLibrary(context)
-        val prefs =
-            context.getSharedPreferences("script_library", android.content.Context.MODE_PRIVATE)
-        val (kept, edited) = listOf(
-            "countdown",
-            "charge-reminder"
-        ).map { name -> lib.entries.single { it.name == name } }
-        // The note about copies Kolahal updated by itself is the phone's: it comes back after the test.
-        val notePrefs =
-            context.getSharedPreferences("library_updates", android.content.Context.MODE_PRIVATE)
-        val noteWas = listOf("self_updated", "self_updated_in").associateWith {
-            notePrefs.getString(
-                it,
-                null
-            )
-        }
-        try {
-            lib.dismissSelfUpdate()
-            for (e in listOf(kept, edited)) lib.install(e)
-            // As an older Kolahal installed them: an older copy, recorded as installed.
-            val older = "-- an older copy\nreturn 1"
-            for (e in listOf(kept, edited)) {
-                scripts.saveCode(scripts.byName(e.name)!!.id, older)
-                prefs.edit().putString("installed:${e.name}", older).commit()
-            }
-            scripts.setInterval(scripts.byName(kept.name)!!.id, 45)
-            // Then edited, by you.
-            scripts.saveCode(scripts.byName(edited.name)!!.id, older + "\n-- mine", byUser = true)
-            prefs.edit().remove("library").commit()
-
-            assertEquals(listOf(kept.name), lib.updateUnedited())
-            assertEquals(lib.code(kept), scripts.byName(kept.name)!!.code)
-            assertEquals("its timers stay", 45, scripts.byName(kept.name)!!.intervalMin)
-            assertEquals(ScriptLibrary.State.MODIFIED, lib.state(edited, scripts.all()))
-            assertEquals(older + "\n-- mine", scripts.byName(edited.name)!!.code)
-            assertTrue(
-                LogRepository.get(context).recent(20)
-                    .any { it.text == "Library plugins updated with Kolahal: ${kept.name}" })
-            // The Scripts tab notes it, with this version.
-            val note = lib.selfUpdate()!!
-            assertEquals(com.mtwabpin.kolahal.BuildConfig.VERSION_NAME, note.version)
-            assertTrue(note.names.toString(), kept.name in note.names && edited.name !in note.names)
-            // The edited copy came from an older version, so the library has a newer one for it.
-            assertTrue(lib.hasNewer(edited, ScriptLibrary.State.MODIFIED))
-            // Once per library: the next start does nothing.
-            assertEquals(emptyList<String>(), lib.updateUnedited())
-            // The note stays until it is closed.
-            assertTrue(kept.name in lib.selfUpdate()!!.names)
-            lib.dismissSelfUpdate()
-            assertNull(lib.selfUpdate())
-        } finally {
-            for (e in listOf(kept, edited)) {
-                scripts.byName(e.name)?.let { scripts.delete(it.id) }
-                lib.forget(e.name)
-            }
-            notePrefs.edit().apply {
-                noteWas.forEach { (k, v) ->
-                    if (v == null) remove(k) else putString(
-                        k,
-                        v
-                    )
-                }
-            }.commit()
-            LogRepository.get(context).recent(20)
-                .filter { it.text.startsWith("Library plugins updated") }
-                .forEach { LogRepository.get(context).delete(it.id) }
-        }
-    }
-
     /**
-     * A copy whose installed text wasn't recorded (an older install, a restored backup) is still known
-     * as unedited when it is a version the library had, and it follows the library. Its timer follows
-     * too, as it was still the old version's. A copy that is the library's version gets its original recorded.
+     * The takeover on the phone's own stores: each plugin's record says kolahal-scripts, with the text it was installed as, and
+     * nothing else about the plugin changes. [LibraryTakeoverTest][com.mtwabpin.kolahal.script.LibraryTakeoverTest] has every case.
      */
     @Test
-    fun copiesWithoutARecordFollowTheLibraryToo() {
-        val lib = ScriptLibrary(context)
-        val prefs =
-            context.getSharedPreferences("script_library", android.content.Context.MODE_PRIVATE)
-        val (ip, countdown) = listOf(
-            "ip",
-            "countdown"
-        ).map { name -> lib.entries.single { it.name == name } }
-        // ip.lua as the library first had it: no timer.
-        val first =
-            androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().context.assets.open(
-                "library-past/ip.lua"
-            ).use { it.readBytes().toString(Charsets.UTF_8) }
+    fun libraryCopiesAreTakenOver() {
+        val shared = SharedPlugins()
+        val library = Stores.SCRIPT_LIBRARY.open(context)
+        val catalog = ScriptCatalog(context)
+        val names = listOf("countdown", "charge-reminder", "ip", "hn")
+        org.junit.Assume.assumeTrue("a plugin by a test's name exists already", names.none { scripts.byName(it) != null })
+        val countdown = shared.code(shared.named("countdown"))
+        val charge = shared.code(shared.named("charge-reminder"))
+        // ip.lua as the library first had it.
+        val first = InstrumentationRegistry.getInstrumentation().context.assets.open("library-past/ip.lua")
+            .use { it.readBytes().toString(Charsets.UTF_8) }
         try {
-            for (e in listOf(ip, countdown)) lib.install(e)
-            scripts.saveCode(scripts.byName(ip.name)!!.id, first)
-            scripts.setInterval(scripts.byName(ip.name)!!.id, 0)
-            for (e in listOf(ip, countdown)) prefs.edit().remove("installed:${e.name}").commit()
+            // Nobody edited it, it is off, and has a timer of the person's.
+            val plain = scripts.create("countdown", ScriptLang.LUA, countdown, enabled = false)
+            scripts.setInterval(plain.id, 45)
+            val edited = scripts.create("charge-reminder", ScriptLang.LUA, charge)
+            scripts.saveCode(edited.id, charge + "\n-- mine", byUser = true)
+            // An old one, with no record of what was installed.
+            scripts.create("ip", ScriptLang.LUA, first)
+            // One's own, which only has the name of a library plugin.
+            scripts.create("hn", ScriptLang.LUA, "log('my own')")
+            library.edit().putString("installed:countdown", countdown).putString("installed:charge-reminder", charge).commit()
+            val before = names.map { scripts.byName(it) }
 
-            assertTrue(lib.shipped(ip, first))
-            assertEquals(ScriptLibrary.State.UPDATE_AVAILABLE, lib.state(ip, scripts.all()))
-            assertEquals(listOf(ip.name), lib.updateUnedited())
-            val updated = scripts.byName(ip.name)!!
-            assertEquals(lib.code(ip), updated.code)
-            assertEquals("its timer follows the new version's", 30, updated.intervalMin)
-            assertEquals(lib.code(countdown), prefs.getString("installed:${countdown.name}", null))
-            assertEquals(ScriptLibrary.State.INSTALLED, lib.state(countdown, scripts.all()))
-        } finally {
-            for (e in listOf(ip, countdown)) {
-                scripts.byName(e.name)?.let { scripts.delete(it.id) }
-                lib.forget(e.name)
+            // The second run, as after a backup is restored, changes nothing more.
+            repeat(2) {
+                LibraryTakeover.run(context)
+                assertEquals(countdown, catalog.origin("countdown")?.code)
+                assertEquals(charge, catalog.origin("charge-reminder")?.code)
+                assertEquals(first, catalog.origin("ip")?.code)
+                for (name in names - "hn") {
+                    assertEquals(name, ScriptCatalog.SOURCE, catalog.origin(name)?.source)
+                    assertEquals(name, sha256Hex(catalog.origin(name)!!.code!!.toByteArray()), catalog.origin(name)?.sha256)
+                }
+                assertNull(catalog.origin("hn"))
+                assertEquals(before, names.map { scripts.byName(it) })
+                assertTrue(library.all.isEmpty())
             }
-            LogRepository.get(context).recent(20)
-                .filter { it.text.startsWith("Library plugins updated") }
-                .forEach { LogRepository.get(context).delete(it.id) }
+        } finally {
+            names.forEach { n ->
+                scripts.byName(n)?.let { ScriptScheduler.cancel(context, it.id); scripts.delete(it.id) }
+                catalog.forget(n)
+            }
+            library.edit().clear().commit()
         }
     }
 
     @Test
-    fun libraryLuaScriptsCompile() {
-        val lib = ScriptLibrary(context)
+    fun sharedLuaPluginsCompile() {
+        val lib = SharedPlugins()
         val lua = lib.entries.filter { it.lang == ScriptLang.LUA }
         assertTrue(lua.isNotEmpty())
         for (e in lua) {
@@ -1553,8 +1492,8 @@ class BackupAndLibraryTest {
     }
 
     @Test
-    fun libraryJsScriptsCompile() = runBlocking {
-        val lib = ScriptLibrary(context)
+    fun sharedJsPluginsCompile() = runBlocking {
+        val lib = SharedPlugins()
         val js = lib.entries.filter { it.lang == ScriptLang.JS }
         assertTrue(js.isNotEmpty())
         val engine = QuickJs.create(Dispatchers.Default)

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:08]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -72,7 +72,7 @@ internal class ScriptImport(private val context: Context) {
      *   script may use is only allowed on this phone, so nothing is ever switched on from there.
      * - [keepsInternet]: it had the internet before the `@uses` line for it was needed ([KeptInternet.fromBackup]).
      * - [otherFiles]: the files that come with it ([PluginPack]) aren't those the plugin has here. They are reviewed as other
-     *   code is, and it no longer counts as the copy installed from Get more plugins.
+     *   code is, and it no longer counts as the copy installed from Get plugins.
      * - [resync]: set its timers again even when the import changed nothing. A picked file passes
      *   false: it brings no settings, so only replaced code can move a timer.
      */

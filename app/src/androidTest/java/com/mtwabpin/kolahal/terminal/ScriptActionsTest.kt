@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:08]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -23,7 +23,7 @@ import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.script.PluginFolders
 import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptCatalog
-import com.mtwabpin.kolahal.script.ScriptLibrary
+import com.mtwabpin.kolahal.script.PluginTemplates
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.script.ScriptScheduler
 import com.mtwabpin.kolahal.script.ScriptSources
@@ -52,6 +52,8 @@ class ScriptActionsTest {
     private val status = KvStore(context, Stores.STATUS)
     @get:Rule
     val logLines = LogLinesSince()
+    @get:Rule
+    val shared = com.mtwabpin.kolahal.SharedPlugins()
     private val host = RecordingHost()
     private val state = SavedStateHandle()
     private val scope = CoroutineScope(SupervisorJob())
@@ -71,8 +73,8 @@ class ScriptActionsTest {
         "sa-asks"
     )
 
-    /** Library scripts a test installs; one that was there before the test is left alone. */
-    private val library = listOf("countdown", "charge-reminder").filter { repo.byName(it) == null }
+    /** Shared plugins a test installs; one that was there before the test is left alone. */
+    private val copies = listOf("countdown", "charge-reminder").filter { repo.byName(it) == null }
 
     private val catalogFile = File(context.filesDir, "script-catalog.json")
     private val catalogPrefs = context.getSharedPreferences("script_catalog", Context.MODE_PRIVATE)
@@ -82,7 +84,7 @@ class ScriptActionsTest {
     @After
     fun tearDown() {
         scope.cancel()
-        for (name in names + library) {
+        for (name in names + copies) {
             repo.byName(name)?.let { ScriptScheduler.cancel(context, it.id); repo.delete(it.id) }
             status.set(name, null)
         }
@@ -359,11 +361,11 @@ class ScriptActionsTest {
     /** A new script, its name tidied, opens in the editor with the template for its kind. */
     @Test
     fun aNewScriptOpensInTheEditor() {
-        actions.newScript("  Sa-New ", ScriptLang.LUA, asCommand = false)
+        actions.newScript("  Sa-New ", ScriptLang.LUA)
         val plain = repo.byName("sa-new")!!
         assertEquals(ScriptTemplates.forLang(ScriptLang.LUA, "sa-new"), plain.code)
 
-        actions.newScript("sa-cmd", ScriptLang.JS, asCommand = true)
+        actions.newScript("sa-cmd", ScriptLang.JS, PluginTemplates.COMMAND)
         val command = repo.byName("sa-cmd")!!
         assertEquals(ScriptLang.JS, command.lang)
         assertTrue(command.code, ScriptMeta.isCommand(command.code))
@@ -375,15 +377,15 @@ class ScriptActionsTest {
     @Test
     fun aNewScriptNeedsAFreeName() {
         create("sa-one")
-        actions.newScript("no way", ScriptLang.LUA, asCommand = false)
-        actions.newScript("help", ScriptLang.LUA, asCommand = false)
+        actions.newScript("no way", ScriptLang.LUA)
+        actions.newScript("help", ScriptLang.LUA)
         assertEquals(
             listOf(
                 "Invalid plugin name\nUse lowercase letters, digits, - and _, up to 40",
                 "'help' is a built-in command\nPick another name"
             ), host.shown.toList()
         )
-        actions.newScript("sa-one", ScriptLang.LUA, asCommand = false)
+        actions.newScript("sa-one", ScriptLang.LUA)
         assertEquals(
             RecordingHost.Notice("Plugin 'sa-one' already exists", true),
             host.lastNotice()
@@ -537,28 +539,25 @@ class ScriptActionsTest {
         assertFalse(out.exists())
     }
 
-    /** Installed from the library, a script is on, and a command one says how to run it. */
+    /**
+     * A template that goes online shows About this service before the plugin is there, as an install does; one that doesn't
+     * opens at once, with the timers it suggests.
+     */
     @Test
-    fun aLibraryInstallSaysHowToRunIt() {
-        val entries = actions.library.entries.filter { it.name in library }
-        org.junit.Assume.assumeTrue(
-            "both library scripts are installed here already",
-            entries.size == 2
-        )
-        actions.installFromLibrary(entries.single { it.name == "countdown" })
-        assertEquals(
-            RecordingHost.Notice("Installed countdown.lua\nRun it as 'countdown'", false),
-            host.lastNotice()
-        )
-        actions.installFromLibrary(entries.single { it.name == "charge-reminder" })
-        assertEquals(
-            RecordingHost.Notice("Installed charge-reminder.lua", false),
-            host.lastNotice()
-        )
-        assertTrue(repo.byName("countdown")!!.enabled)
-        assertTrue(repo.byName("charge-reminder")!!.enabled)
-        assertTrue(host.commandList!!.map { it.name }
-            .containsAll(listOf("countdown", "charge-reminder")))
+    fun aTemplateMakesAPluginOfYourOwn() {
+        actions.newScript("sa-new", ScriptLang.LUA, "page")
+        val page = repo.byName("sa-new")!!
+        assertEquals("Sa new", ScriptMeta.title(page.code))
+        assertTrue(page.enabled)
+        assertNull(ScriptCatalog(context).installedFrom("sa-new"))
+        assertEquals(listOf("sa-new"), host.opened.map { it.name })
+
+        actions.newScript("sa-cmd", ScriptLang.LUA, "timer")
+        waitUntil("About this service shows") { ServiceAsks.ask.value?.notice?.script == "sa-cmd" }
+        assertNull(repo.byName("sa-cmd"))
+        InstrumentationRegistry.getInstrumentation().runOnMainSync { ServiceAsks.answer(true) }
+        waitUntil("made") { host.opened.any { it.name == "sa-cmd" } }
+        assertEquals(360, repo.byName("sa-cmd")!!.intervalMin)
     }
 
     /** A key set or cleared shows as set or not, and the log says which, never the value; Close takes the terminal's prompt for it away. */
@@ -611,7 +610,7 @@ class ScriptActionsTest {
         assertTrue(actions.optionsVersion.value > version)
     }
 
-    /** Get more scripts lists the copy of the list kept for the hour, without going online. */
+    /** Get plugins lists the copy of the list kept for the hour, without going online. */
     @Test
     fun getMoreScriptsListsTheCopyKept() {
         ScriptCatalog(context).keep(ScriptSources.DEFAULT, catalog("sa-shared", sha = "a".repeat(64)))
@@ -720,77 +719,100 @@ class ScriptActionsTest {
     }
 
     /**
-     * Reset brings the library's code back and says so, not "Installed"; its timers stay. Undo puts
+     * Reset brings the shared code back and says so, not "Installed"; its timers stay. Undo puts
      * the edited copy back with the text it was installed from, so it is edited again.
      */
     @Test
     fun aResetSaysSoAndUndoPutsTheEditsBack() {
-        org.junit.Assume.assumeTrue("countdown is installed here already", "countdown" in library)
-        val lib = actions.library
-        val entry = lib.entries.single { it.name == "countdown" }
-        val s = lib.install(entry)
-        repo.saveCode(s.id, lib.code(entry) + "\n-- mine", byUser = true)
+        org.junit.Assume.assumeTrue("countdown is installed here already", "countdown" in copies)
+        shared.listed("countdown")
+        val countdown = shared.named("countdown")
+        val s = shared.install(countdown)
+        repo.saveCode(s.id, shared.code(countdown) + "\n-- mine", byUser = true)
         repo.setInterval(s.id, 60)
         val edited = now(s)
-        actions.restore(listOf(ScriptActions.Restore(edited, library = entry)))
+        actions.restore(listOf(ScriptActions.Restore(edited, entry("countdown"))))
         assertEquals(
-            RecordingHost.Notice("countdown.lua is back to the library version", false),
+            RecordingHost.Notice("countdown.lua is back to the shared version", false),
             host.lastNotice()
         )
-        assertEquals(lib.code(entry), now(s).code)
+        assertEquals(shared.code(countdown), now(s).code)
         assertEquals(60, now(s).intervalMin)
-        assertEquals(ScriptLibrary.State.INSTALLED, lib.state(entry, repo.all()))
+        assertEquals(ScriptCatalog.State.INSTALLED, shared.state(countdown))
 
         val (offered, undo) = host.undo!!
-        assertEquals("countdown.lua is back to the library version", offered.text)
+        assertEquals("countdown.lua is back to the shared version", offered.text)
         undo()
         assertEquals(RecordingHost.Notice("countdown.lua is as it was", false), host.lastNotice())
         assertEquals(edited.code, now(s).code)
         assertEquals(edited.changedAt, now(s).changedAt)
-        assertEquals(ScriptLibrary.State.MODIFIED, lib.state(entry, repo.all()))
-        assertEquals(lib.code(entry), lib.recorded("countdown"))
+        assertEquals(ScriptCatalog.State.MODIFIED, shared.state(countdown))
+        assertEquals(shared.code(countdown), shared.recorded("countdown"))
     }
 
     /** An older unedited copy is updated, and Undo makes it the older copy again, so it still offers the update. */
     @Test
     fun anUpdateSaysSoAndUndoMakesItOlderAgain() {
-        org.junit.Assume.assumeTrue("countdown is installed here already", "countdown" in library)
-        val lib = actions.library
-        val entry = lib.entries.single { it.name == "countdown" }
+        org.junit.Assume.assumeTrue("countdown is installed here already", "countdown" in copies)
+        shared.listed("countdown")
+        val countdown = shared.named("countdown")
         val old = "-- @command\n-- @title Countdowns\nprint('older countdown')\n"
         val s = repo.create("countdown", ScriptLang.LUA, old)
-        lib.record("countdown", old)
-        assertEquals(ScriptLibrary.State.UPDATE_AVAILABLE, lib.state(entry, repo.all()))
-        // Installing over a copy updates it: it isn't "Installed" again.
-        actions.installFromLibrary(entry)
+        shared.record("countdown", old)
+        assertEquals(ScriptCatalog.State.UPDATE_AVAILABLE, shared.state(countdown))
+        actions.restore(listOf(ScriptActions.Restore(now(s), entry("countdown"))))
         assertEquals(RecordingHost.Notice("countdown.lua is updated", false), host.lastNotice())
-        assertEquals(lib.code(entry), now(s).code)
+        assertEquals(shared.code(countdown), now(s).code)
         host.undo!!.second()
         assertEquals(old, now(s).code)
-        assertEquals(old, lib.recorded("countdown"))
-        assertEquals(ScriptLibrary.State.UPDATE_AVAILABLE, lib.state(entry, repo.all()))
+        assertEquals(old, shared.recorded("countdown"))
+        assertEquals(ScriptCatalog.State.UPDATE_AVAILABLE, shared.state(countdown))
     }
 
     /** Several at once say how many; one Undo puts all of them back. */
     @Test
     fun updatingSeveralCountsThemAndUndoesAll() {
-        org.junit.Assume.assumeTrue(
-            "both library scripts are installed here already",
-            library.size == 2
-        )
-        val lib = actions.library
-        val copies = library.map { name ->
-            val entry = lib.entries.single { it.name == name }
-            val s = lib.install(entry)
-            repo.saveCode(s.id, lib.code(entry) + "\n-- mine", byUser = true)
-            ScriptActions.Restore(now(s), library = entry)
+        org.junit.Assume.assumeTrue("both plugins are installed here already", copies.size == 2)
+        shared.listed(*copies.toTypedArray())
+        val edited = copies.map { name ->
+            val p = shared.named(name)
+            val s = shared.install(p)
+            repo.saveCode(s.id, shared.code(p) + "\n-- mine", byUser = true)
+            ScriptActions.Restore(now(s), entry(name))
         }
-        actions.restore(copies)
+        actions.restore(edited)
         assertEquals(RecordingHost.Notice("2 plugins updated", false), host.lastNotice())
-        copies.forEach { assertEquals(lib.code(it.library!!), now(it.script).code) }
+        edited.forEach { assertEquals(shared.code(shared.named(it.script.name)), now(it.script).code) }
         host.undo!!.second()
         assertEquals(RecordingHost.Notice("2 plugins are as they were", false), host.lastNotice())
-        copies.forEach { assertTrue(now(it.script).code.endsWith("-- mine")) }
+        edited.forEach { assertTrue(now(it.script).code.endsWith("-- mine")) }
+    }
+
+    /** kolahal-scripts' entry of [name] in the list kept. */
+    private fun entry(name: String) = ScriptCatalog(context).cached()!!.single { it.name == name }
+
+    /**
+     * What Compare shows your copy against: what was installed, while the list has nothing newer or isn't kept, so it works
+     * offline. A newer version is downloaded.
+     */
+    @Test
+    fun aCopyIsComparedWithTheSharedVersion() {
+        org.junit.Assume.assumeTrue("countdown is installed here already", "countdown" in copies)
+        shared.listed("countdown")
+        val countdown = shared.named("countdown")
+        shared.install(countdown)
+        shared.offline = true
+        runBlocking {
+            assertEquals(shared.code(countdown), actions.sourceCode("countdown", entry("countdown")))
+            assertEquals(shared.code(countdown), actions.sourceCode("countdown", null))
+            assertNull(actions.sourceCode("sa-one", null))
+            // Installed as an older version: the newer one has to be downloaded.
+            shared.record("countdown", "-- older")
+            assertEquals("-- older", actions.sourceCode("countdown", null))
+            assertTrue(runCatching { actions.sourceCode("countdown", entry("countdown")) }.isFailure)
+            shared.offline = false
+            assertEquals(shared.code(countdown), actions.sourceCode("countdown", entry("countdown")))
+        }
     }
 
     /** A shared copy you edited gets the newer version from the list, and Undo brings your edits and its old origin back. */

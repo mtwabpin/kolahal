@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-21 Sat 14:05]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -8,7 +8,7 @@ import org.junit.Test
 import java.security.MessageDigest
 import java.util.Locale
 
-/** A checksum as text: what a shared script, a library file's history and an APK's signer are compared by. */
+/** A checksum as text: what a shared script, a version of the old library's files and an APK's signer are compared by. */
 class Sha256Test {
     private val abc = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
 
@@ -30,7 +30,7 @@ class Sha256Test {
         }
     }
 
-    /** The library's history keeps the first 8 bytes of a file's checksum: the first 16 digits of this. */
+    /** The list of the old library's versions keeps the first 8 bytes of a file's checksum: the first 16 digits of this. */
     @Test
     fun theFirstBytesAreTheFirstDigits() {
         val bytes = "-- @title Battery\nreturn 1".toByteArray()

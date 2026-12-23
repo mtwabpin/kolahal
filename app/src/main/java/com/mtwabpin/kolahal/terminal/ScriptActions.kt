@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:18]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -21,17 +21,16 @@ import com.mtwabpin.kolahal.script.PluginDb
 import com.mtwabpin.kolahal.script.PluginFolders
 import com.mtwabpin.kolahal.script.PluginParts
 import com.mtwabpin.kolahal.script.PluginPack
+import com.mtwabpin.kolahal.script.PluginTemplates
 import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptCatalog
 import com.mtwabpin.kolahal.script.ScriptFiles
-import com.mtwabpin.kolahal.script.ScriptLibrary
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.script.ScriptNames
 import com.mtwabpin.kolahal.script.ScriptOptions
 import com.mtwabpin.kolahal.script.ScriptScheduler
 import com.mtwabpin.kolahal.script.ScriptSources
 import com.mtwabpin.kolahal.script.SecretStore
-import com.mtwabpin.kolahal.script.ServiceNotice
 import com.mtwabpin.kolahal.shader.SharedShader
 import com.mtwabpin.kolahal.terminal.commands.reason
 import com.mtwabpin.kolahal.widgets.WidgetHost
@@ -53,7 +52,7 @@ private const val KEY_BANNER_HIDDEN = "banner_hidden"
  * The actions that the script screens perform on scripts:
  * - switches, timers, keys and options;
  * - script files;
- * - installing from the library or from Get more scripts.
+ * - installing from Get plugins.
  *
  * The view model holds one as `scriptActions`.
  */
@@ -271,7 +270,12 @@ class ScriptActions(
         notice("Deleted ${s.name}")
     }
 
-    fun newScript(name: String, lang: ScriptLang, asCommand: Boolean) {
+    /**
+     * New plugin's Create: a plugin of your own from [template], a word of [PluginTemplates.KINDS], or null for the basic one.
+     * It opens in the editor. A template that goes online shows About this service first. The one for a command
+     * doesn't: `plugin new <name> --cmd` never did.
+     */
+    fun newScript(name: String, lang: ScriptLang, template: String? = null) {
         val clean = name.trim().lowercase()
         // The name's form and the built-in names at once; whether a plugin has the name, from the store.
         ScriptNames.invalid(clean, ScriptNames.builtIn(context)) { false }?.let {
@@ -283,9 +287,14 @@ class ScriptActions(
                 ScriptNames.alreadyExists(clean),
                 error = true
             )
-            val s = changes.create(clean, lang, asCommand)
-            listReads.read()
-            openEditor(s)
+            val code = changes.starterCode(clean, lang, template)
+            fun create(serviceSeen: String?) = io {
+                val s = changes.create(clean, lang, code, serviceSeen)
+                listReads.read()
+                openEditor(s)
+            }
+            if (template == null || template == PluginTemplates.COMMAND) create(null)
+            else ServiceAsks.before(clean, code, null, then = ::create)
         }
     }
 
@@ -335,41 +344,13 @@ class ScriptActions(
         }
     }
 
-    val library by lazy { ScriptLibrary(context) }
+    // ---- updates and resets of shared copies ----------------------------------------------
 
-    /** Installs [entry] from the library. If you have a copy already, it updates it as [restore] does. */
-    fun installFromLibrary(entry: ScriptLibrary.Entry, serviceSeen: String? = null) {
-        fileOp("install") {
-            scripts.byName(entry.name)
-                ?.let { return@fileOp restoreNow(listOf(Restore(it, library = entry))) }
-            // A new copy is switched on, so About this service shows first when it has one. I understand installs it.
-            if (serviceSeen == null) ServiceNotice.of(entry.name, library.code(entry))?.let { notice ->
-                ServiceAsks.show(notice) { installFromLibrary(entry, notice.fingerprint) }
-                return@fileOp
-            }
-            val id = changes.install(library, entry, serviceSeen).id
-            changes.noFilesWithoutFolder(id)
-            val s = scripts.byId(id) ?: return@fileOp
-            refreshScriptCaches()
-            // It may use what it declares: the internet together with private data is said under the line.
-            notice(
-                "Installed ${s.name}.${s.lang.ext}" + (if (entry.command) "\nRun it as '${s.name}'" else "") +
-                        ScriptAccess.warningHint(ScriptAccess.privateWithInternet(s.grants))
-            )
-        }
-    }
-
-    // ---- updates and resets of library and shared copies ----------------------------------
-
-    /** A copy to bring to its source's version: [library]'s, or [shared]'s from Get more scripts. */
-    class Restore(
-        val script: Script,
-        val library: ScriptLibrary.Entry? = null,
-        val shared: ScriptCatalog.Entry? = null
-    )
+    /** A copy to bring to the version of its source, [shared]. */
+    class Restore(val script: Script, val shared: ScriptCatalog.Entry)
 
     /**
-     * Brings each copy in [list] to the library's or the shared version. Only the code changes: its
+     * Brings each copy in [list] to the shared version. Only the code changes: its
      * timers, options, access and pinning stay. The notice offers Undo, which puts every copy back as
      * it was, with the text it was installed from, so it shows as edited or older again.
      */
@@ -380,7 +361,6 @@ class ScriptActions(
     /** A copy as it was before [restore], for Undo. */
     private class Before(
         val script: Script,
-        val libraryOriginal: String?,
         val sharedOrigin: String?,
         val secrets: Map<String, String>,
         val files: Map<String, String>,
@@ -390,36 +370,19 @@ class ScriptActions(
         val done = ArrayList<Before>()
         val failed = ArrayList<String>()
         // The words for one copy: an edited copy with nothing newer is reset, anything else is updated.
-        var reset: String? = null
+        var reset = false
         for (r in list) {
             val now = scripts.byId(r.script.id) ?: continue
             val before = Before(
                 now,
-                library.recorded(now.name),
                 scriptCatalog.recorded(now.name),
                 secretStore.kept(now.name),
                 PluginPack.all(context, now.name),
             )
             runCatching {
-                when {
-                    r.library != null -> {
-                        val state = library.state(r.library, listOf(now))
-                        if (state == ScriptLibrary.State.MODIFIED && !library.hasNewer(
-                                r.library,
-                                state
-                            )
-                        ) reset = "library"
-                        changes.install(library, r.library)
-                    }
-
-                    r.shared != null -> {
-                        val copy = scriptCatalog.copy(now, r.shared)
-                        if (copy != null && copy.edited && !copy.newer) reset = "shared"
-                        scriptCatalog.install(r.shared, sharedScriptCode(r.shared), replace = true, files = sharedScriptFiles(r.shared))
-                    }
-
-                    else -> throw IllegalStateException("it has nothing to update from")
-                }
+                val copy = scriptCatalog.copy(now, r.shared)
+                if (copy != null && copy.edited && !copy.newer) reset = true
+                scriptCatalog.install(r.shared, sharedScriptCode(r.shared), replace = true, files = sharedScriptFiles(r.shared))
             }.onSuccess { done += before }.onFailure { failed += "${now.name} (${it.reason()})" }
         }
         refreshScriptCaches()
@@ -428,7 +391,7 @@ class ScriptActions(
         val text = listOfNotNull(
             when {
                 done.isEmpty() -> null
-                file != null && list.size == 1 && reset != null -> "$file is back to the $reset version"
+                file != null && list.size == 1 && reset -> "$file is back to the shared version"
                 file != null && list.size == 1 -> "$file is updated"
                 else -> "${done.size} ${if (done.size == 1) "plugin" else "plugins"} updated"
             },
@@ -445,7 +408,6 @@ class ScriptActions(
         for (b in done) {
             scripts.byId(b.script.id) ?: continue
             PluginPack.put(context, b.script.name, b.files) { scripts.putBack(b.script) }
-            library.record(b.script.name, b.libraryOriginal)
             scriptCatalog.record(b.script.name, b.sharedOrigin)
             secretStore.putBack(b.script.name, b.secrets)
             scripts.byId(b.script.id)?.let { ScriptScheduler.sync(context, it) }
@@ -459,12 +421,10 @@ class ScriptActions(
     // ---- notes on the Scripts tab ----------------------------------------------------------
 
     /**
-     * What the Scripts tab notes above its list:
-     * - [selfUpdate]: the library copies Kolahal updated by itself, until the user closes the note;
-     * - [bannerHiddenFor]: the copies that the banner was about when the user closed it. It shows
-     *   again when they change.
+     * What the Plugins tab notes above its list. [bannerHiddenFor]: the copies that the banner was about when the user closed
+     * it. It shows again when they change.
      */
-    data class PageNotes(val selfUpdate: ScriptLibrary.SelfUpdate?, val bannerHiddenFor: String?)
+    data class PageNotes(val bannerHiddenFor: String?)
 
     private val pagePrefs by lazy { Stores.SCRIPTS_PAGE.open(context) }
 
@@ -474,14 +434,7 @@ class ScriptActions(
     val pageNotes: StateFlow<PageNotes?> = _pageNotes.asStateFlow()
 
     fun loadPageNotes() = io {
-        _pageNotes.value =
-            PageNotes(library.selfUpdate(), pagePrefs.getString(KEY_BANNER_HIDDEN, null))
-    }
-
-    /** The user closed the note about the copies Kolahal updated by itself. */
-    fun dismissSelfUpdate() {
-        _pageNotes.update { it?.copy(selfUpdate = null) }
-        io { library.dismissSelfUpdate() }
+        _pageNotes.value = PageNotes(pagePrefs.getString(KEY_BANNER_HIDDEN, null))
     }
 
     /** The user closed the banner about copies that differ. [signature] names them and their states. */
@@ -646,12 +599,12 @@ class ScriptActions(
         _secretPrompt.value = null
     }
 
-    // ---- Get more scripts (kolahal-scripts) ------------------------------------------------
+    // ---- Get plugins (kolahal-scripts) ------------------------------------------------
 
     val scriptCatalog by lazy { ScriptCatalog(context) }
 
     /**
-     * The shared scripts of every source, in source order, and whether they are loading.
+     * The shared plugins of every source, in source order, without Kolahal's templates, and whether they are loading.
      * [sources] has each source's own list, when it was read and its error if it couldn't be read.
      */
     data class SharedScripts(
@@ -660,7 +613,7 @@ class ScriptActions(
         val sources: List<ScriptCatalog.Listing> = emptyList(),
     ) {
         constructor(sources: List<ScriptCatalog.Listing>) : this(
-            sources.flatMap { it.entries },
+            sources.flatMap { it.offered },
             sources = sources
         )
 
@@ -676,6 +629,26 @@ class ScriptActions(
     val sharedScripts: StateFlow<SharedScripts> = _shared.asStateFlow()
 
     private val sharedLock = Any()
+
+    /** The names in the lists kept, once [sharedNames] asked for them. */
+    @Volatile
+    private var keptNames: List<String> = emptyList()
+    private val keptAsked = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /**
+     * The names `plugin get` completes, `source/name` for one that another source has first. Until Get plugins or `plugin get`
+     * read the lists, those of the lists kept: they are read off the main thread at the first key, so that one has none yet.
+     */
+    fun sharedNames(): List<String> {
+        val shown = _shared.value.entries
+        if (shown.isNotEmpty()) return names(shown)
+        if (keptAsked.compareAndSet(false, true)) scope.launch(Dispatchers.IO) {
+            runCatching { keptNames = names(scriptCatalog.kept().flatMap { it.offered }) }
+        }
+        return keptNames
+    }
+
+    private fun names(all: List<ScriptCatalog.Entry>): List<String> = all.map { ScriptSources.ref(all, it) }
 
     /**
      * Shows the sources there are now, in order: with the list just [read] where there is one, else with
@@ -699,7 +672,7 @@ class ScriptActions(
     }
 
     /**
-     * Adds [source] to Get more scripts and reads its list. Says how many scripts it has, or why
+     * Adds [source] to Get plugins and reads its list. Says how many scripts it has, or why
      * it can't be read (it stays added). One that is a source already is only said.
      */
     fun addSource(source: ScriptSources.Source) {
@@ -712,7 +685,7 @@ class ScriptActions(
                 showShared(listOf(read), loading = false)
                 notice(
                     if (read.error != null) "Added ${source.name}\nCan't read it: ${read.error}"
-                    else "Added ${source.name}\n${ScriptSources.scriptCount(read.entries.size).replaceFirstChar { it.uppercase() }}",
+                    else "Added ${source.name}\n${ScriptSources.scriptCount(read.offered.size).replaceFirstChar { it.uppercase() }}",
                     error = read.error != null,
                 )
             }
@@ -734,6 +707,11 @@ class ScriptActions(
 
     suspend fun sharedScriptCode(e: ScriptCatalog.Entry): String =
         withContext(Dispatchers.IO) { sharedCode.getOrPut(e.sha256) { scriptCatalog.download(e) } }
+
+    /** What your copy [name] is compared with ([ScriptCatalog.sourceCode]). A newer version, [latest], is downloaded once. */
+    suspend fun sourceCode(name: String, latest: ScriptCatalog.Entry?): String? = withContext(Dispatchers.IO) {
+        scriptCatalog.sourceCode(name, latest) { e -> sharedCode.getOrPut(e.sha256) { scriptCatalog.download(e) } }
+    }
 
     /** The text of each file that [e] brings, by its name: downloaded once too. */
     suspend fun sharedScriptFiles(e: ScriptCatalog.Entry): Map<String, String> = withContext(Dispatchers.IO) {

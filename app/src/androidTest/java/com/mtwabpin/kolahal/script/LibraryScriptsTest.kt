@@ -1,10 +1,11 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:56]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.work.workDataOf
+import com.mtwabpin.kolahal.SharedPlugins
 import com.mtwabpin.kolahal.data.KvStore
 import com.mtwabpin.kolahal.data.LogEntry
 import com.mtwabpin.kolahal.data.LogRepository
@@ -29,22 +30,18 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.time.LocalDate
 
-/** The bundled scripts that need no network, run as Kolahal runs them: what each one logs. */
+/** The shared plugins that need no network, run as Kolahal runs them: what each one logs. */
 @RunWith(AndroidJUnit4::class)
 class LibraryScriptsTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val logs = LogRepository.get(context)
-    private val library = ScriptLibrary(context)
+    private val library = SharedPlugins()
     private val name = "lib${System.nanoTime()}"
 
     // A script id of its own, so the script's store starts empty.
     private val id = 900_000_000L + System.nanoTime() % 1_000_000
     private val store = KvStore(context, ScriptRepository.scopeOf(id))
     private val status = KvStore(context, Stores.STATUS)
-
-    /** The names, which are read without the files, are those of the entries. */
-    @Test
-    fun theNamesAreTheEntries() = assertEquals(library.entries.map { it.name }, library.names)
 
     /** [options]: the ones you set; the rest are the script's defaults. [before]: code to run first, such as a stand-in for the network. */
     private fun run(

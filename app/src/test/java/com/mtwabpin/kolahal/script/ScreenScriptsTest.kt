@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 02:31]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -32,8 +32,6 @@ class ScreenScriptsTest {
         assertNull(ScriptMeta.widget(screen))
         assertEquals(listOf("tty"), ScriptAccess.items(screen))
         assertTrue(EditorLogic.offersRunWith(screen))
-        assertEquals(setOf(LibraryTag.COMMAND, LibraryTag.OFFLINE), LibraryTags.of("life", screen))
-        assertEquals(setOf(LibraryTag.COMMAND, LibraryTag.OFFLINE), LibraryTags.of("life", "// @uses clipboard, tty\n"))
     }
 
     /** The same lines without `@uses tty` mean what they always did. */

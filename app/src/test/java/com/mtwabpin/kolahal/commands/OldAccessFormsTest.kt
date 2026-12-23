@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-25 Wed 20:35]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -11,7 +11,7 @@ import java.io.File
 /**
  * `allow <word>` took the place of the commands and sub-forms that asked for an access
  * (`usage-access`, `notifs enable`, `calls --allow`, …). No text may tell a person to type one of
- * them again: not the app's code, library scripts and skill.md, nor the guide and the docs.
+ * them again: not the app's code, templates and skill.md, nor the guide and the docs.
  * The release notes and the site's blog posts keep them, as the history they are.
  */
 class OldAccessFormsTest {

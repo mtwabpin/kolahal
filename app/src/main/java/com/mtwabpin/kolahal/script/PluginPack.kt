@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 16:35]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -16,7 +16,7 @@ import java.io.IOException
 /**
  * The files a plugin brings with it: shaders (`@shaders`), for its own page and pictures, and the web files (`@web`) of
  * its page's web cards. They are the plugin's: they come and go with it, and the Shaders tab doesn't list its shaders.
- * - They come from Get more plugins ([ScriptCatalog.install]) or a backup ([restore]).
+ * - They come from Get plugins ([ScriptCatalog.install]) or a backup ([restore]).
  * - A folder for each plugin, by its name: a rename moves it, and a delete deletes it.
  * - Everywhere they are one map, text by name: a shader's name has no dot (`rings`), a web file's has its ending
  *   (`lesson.html`), so the two never meet.

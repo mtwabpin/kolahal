@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-12 Sat 16:45]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.onboarding
 
@@ -590,7 +590,7 @@ private fun Access(vm: TerminalViewModel) = Page("Permissions") {
 private fun Done(vm: TerminalViewModel) = Page("You're all set") {
     BodyCode("`help` lists every command, `tour` reopens this, and Settings has everything you set here and more.")
     Text("Plugins", style = MaterialTheme.typography.titleMedium)
-    BodyCode("Plugins add commands, widgets and timers, written in Lua or JavaScript. `plugins` shows yours, and Get more plugins has ready-made ones to read and install.")
+    BodyCode("Plugins add commands, widgets and timers, written in Lua or JavaScript. `plugins` shows yours, and Get plugins there has ready-made ones to read and install.")
     Text("Try one on the home screen:", style = MaterialTheme.typography.titleMedium)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf("fetch", "cal", "date tokyo", "help", "plugins").forEach { cmd ->

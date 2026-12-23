@@ -1,10 +1,10 @@
-// LAST_UPDATED: [2026-11-17 Tue 19:08]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
 /**
  * How a page's search field finds its rows: a row is found when it has every word typed.
- * The Commands page, the Scripts tab, the script library and Get more scripts all search this way.
+ * The Commands page, the Plugins tab and Get plugins all search this way.
  * - Spaces, tabs and other blank characters split what is typed into words.
  * - A word can be a part of a longer word: `wea` finds `weather`.
  * - Upper and lower case are the same.

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:56]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -288,7 +288,7 @@ class WidgetGalleryTest {
                     prefix = "docs"
                 )
             }
-            // The ready-made cards too, for the library and widgets pages.
+            // The ready-made cards too, for the website's pages on plugins and widgets.
             draw((shots + readyMade()).map { it.copy(look = siteLookOf(it)) }, "gallery-docs")
         } finally {
             downloadedPicture(DocsExamples.PICTURE).delete()
@@ -1109,7 +1109,7 @@ class WidgetGalleryTest {
         ),
     )
 
-    /** The ready-made widgets of the mockup: the library scripts' cards, and Kolahal's own. */
+    /** The ready-made widgets of the mockup: the shared plugins' cards, and Kolahal's own. */
     private fun readyMade(): List<Shot> {
         val weather = WidgetSpec.Stat(
             base("Tokyo", "sun"), value = "27°", label = "Sunny",

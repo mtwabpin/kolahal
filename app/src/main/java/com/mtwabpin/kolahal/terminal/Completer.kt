@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:08]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -26,8 +26,10 @@ import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.Lab
 import com.mtwabpin.kolahal.commands.LabCommands
 import com.mtwabpin.kolahal.data.Script
+import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.SettingTitles
 import com.mtwabpin.kolahal.notifications.NotifPrefs
+import com.mtwabpin.kolahal.script.PluginTemplates
 import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.shader.ShaderCatalog
@@ -92,8 +94,8 @@ class Completer(private val context: Context, private val data: Data) {
         /** The sources of the log's lines, newest first ([LogFilter]). */
         val logSources: List<String> get() = emptyList()
 
-        /** The script names in the bundled library (`script install`). */
-        val libraryNames: List<String> get() = emptyList()
+        /** Whether [plugin] was installed from Get plugins, so that there is a shared version to compare it with (`plugin diff`). */
+        fun isCopy(plugin: String): Boolean = false
 
         /** The names of the shared scripts, as far as they are known (`script get`). `source/name` for one that another source has first. */
         val sharedNames: List<String> get() = emptyList()
@@ -101,7 +103,7 @@ class Completer(private val context: Context, private val data: Data) {
         /** The names of the shared shaders, as far as they are known (`shader get`), as [sharedNames]. */
         val sharedShaders: List<String> get() = emptyList()
 
-        /** The names of the sources added to Get more scripts (`script source rm`). */
+        /** The names of the sources added to Get plugins (`script source rm`). */
         val scriptSources: List<String> get() = emptyList()
     }
 
@@ -439,7 +441,7 @@ class Completer(private val context: Context, private val data: Data) {
      * - `config` 1 (`ls|set|get|reset` and the keys), `config set|get` 2 (the keys), and the value of a key that is
      *   on/off or one of a few choices;
      * - `script` 1 (the subcommands but `allow`, `export`, `import`); 2, the script names, for every
-     *   subcommand that takes one but `allow`, `install` the library's; `script source` 2 (`add|rm`);
+     *   subcommand that takes one but `allow`; `script source` 2 (`add|rm`);
      *   `script every <name>` 3, `script notify|widget|page <name>` 3, `script set <name>` 3 (its options) and 4 (an
      *   option's choices), `script secret <name>` 3, `script deny <name>` 3…;
      * - `shader` 1 (the subcommands but `reset`, and the shaders), 2 after `use`, `set`, `follow`, `words`,
@@ -580,7 +582,7 @@ class Completer(private val context: Context, private val data: Data) {
     private fun scriptChoice(parts: List<String>, scripts: List<Script>): FixedList? {
         val sub = parts[1]
         val names = scripts.map { it.name }
-        // `script install hn.lua`: a file's name is taken as it is.
+        // `script edit hn.lua`: a file's name is taken as it is.
         val named = { w: String -> '.' in w }
         fun of(script: String) = scripts.firstOrNull { it.name == script }
         return when {
@@ -589,9 +591,8 @@ class Completer(private val context: Context, private val data: Data) {
             sub == "source" -> if (parts.size == 3) FixedList(listOf("add", "rm")) else null
             parts.size == 3 -> when (sub) {
                 // A new name, a list that can be stale, a script to delete, or access to grant.
-                "new", "get", "rm", "delete", "allow", in SCRIPT_NO_NAME -> null
-                "install" -> FixedList(data.libraryNames, isWhole = named)
-                "diff" -> FixedList(names, offered = names.filter { it in data.libraryNames }, isWhole = named)
+                "new", "get", "install", "rm", "delete", "allow", in SCRIPT_NO_NAME -> null
+                "diff" -> FixedList(names, offered = names.filter(data::isCopy), isWhole = named)
                 "on" -> FixedList(names, offered = scripts.filter { !it.enabled }.map { it.name }, isWhole = named)
                 "off" -> FixedList(names, offered = scripts.filter { it.enabled }.map { it.name }, isWhole = named)
                 "pin" -> FixedList(names, offered = pins(scripts).pinnable, isWhole = named)
@@ -1050,14 +1051,13 @@ class Completer(private val context: Context, private val data: Data) {
                         }
                     } else if (parts.size == 3) {
                         // The script names that the subcommand takes:
-                        // - a library or shared script to install;
+                        // - a shared script to install;
                         // - a script to switch on or off, or to pin or unpin;
                         // - otherwise any script. Some subcommands take no name at all.
                         val names = when (sub) {
-                            "install" -> data.libraryNames
-                            // Only a library script has a library version to compare with.
-                            "diff" -> scriptList.map { it.name }.filter { it in data.libraryNames }
-                            "get" -> data.sharedNames
+                            "get", "install" -> data.sharedNames
+                            // Only a copy from Get plugins has a shared version to compare with.
+                            "diff" -> scriptList.map { it.name }.filter(data::isCopy)
                             "on" -> scriptList.filter { !it.enabled }.map { it.name }
                             "off" -> scriptList.filter { it.enabled }.map { it.name }
                             // Only what the command can act on: a script that is on, with a status line
@@ -1076,6 +1076,9 @@ class Completer(private val context: Context, private val data: Data) {
                                 icon = R.drawable.ic_extension
                             )
                         }
+                    } else if (parts.size == 4 && sub == "new") {
+                        // Its language and its template. The one that draws a full screen, in the TTY style only.
+                        words(ScriptLang.entries.map { it.ext } + PluginTemplates.KINDS.keys.filter { it != PluginTemplates.SCREEN || tty() })
                     } else if (parts.size == 4 && sub == "every") {
                         words(INTERVALS)
                     } else if (parts.size == 4 && (sub == "notify" || sub == "widget" || sub == "page")) {
@@ -1771,7 +1774,7 @@ class Completer(private val context: Context, private val data: Data) {
 
         /** `script <sub>`: the subcommands that take no script name. */
         private val SCRIPT_NO_NAME =
-            setOf("ls", "lib", "sources", "triggers", "dir", "export", "import", "new")
+            setOf("ls", "sources", "triggers", "dir", "export", "import", "new")
 
         /**
          * Commands whose first argument is only one of the words of their usage line: Enter takes the one that
@@ -1800,7 +1803,7 @@ class Completer(private val context: Context, private val data: Data) {
 
         /** Other spellings `script` takes for its subcommands ([ScriptCommands.SUBCOMMANDS]): they count, but aren't picked. */
         private val SCRIPT_SPELLINGS = listOf(
-            "list", "events", "folder", "library", "enable", "disable", "delete", "rename", "show", "option", "options", "secrets",
+            "list", "events", "folder", "install", "enable", "disable", "delete", "rename", "show", "option", "options", "secrets",
         )
 
         /** Timer intervals offered for `script every`. `feed every` gets the same, without "off". */
