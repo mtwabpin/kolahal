@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 14:41]
+// LAST_UPDATED: [2026-12-23 Wed 17:51]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -507,7 +507,8 @@ class WebCardTest {
             val at = compose.runOnUiThread { area.cardTop }
             return Color.red(shot.getPixel(shot.width / 2, at.toInt() + 200)) > 200
         }
-        assertTrue("the page isn't red", eventually(5_000) { red() })
+        // Compose's own wait: the loading cover fades out only as its clock goes on.
+        compose.waitFor("the page never was red", 10_000) { red() }
         compose.runOnUiThread { list.requestScrollToItem(30) }
         compose.waitForIdle()
         Thread.sleep(2_000)
