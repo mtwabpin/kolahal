@@ -18,6 +18,9 @@ You write plugins in **Lua 5.4** or **JavaScript** (QuickJS). Both languages get
 
 ## Your first plugin
 
+[Your first plugin](/scripting/first-plugin/) builds a small widget from an empty file, in ten short steps. To
+start from a working one instead:
+
 ```sh
 plugin new hn              # hn.lua from an RSS template, opens the editor
 plugin new news.js         # JavaScript instead (or: plugin new news js)

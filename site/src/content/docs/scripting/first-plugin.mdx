@@ -1,0 +1,1535 @@
+---
+title: Your first plugin
+description: Write a plugin from nothing in ten short steps, a widget that says which of your plants need water, in Lua or JavaScript.
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+This page takes you from an empty file to a small widget you can keep: a list of your plants that says which
+ones need water today. A tap marks one as watered, and a notification reminds you in the morning. It needs no
+internet until step 9, which asks a weather site for today's rain.
+
+You need no experience with plugins. It helps to have seen a little code before, in any language. Each step
+has the whole code so far, with the changed lines marked, so you can paste it in and carry on from any step.
+Pick Lua or JavaScript once; the page keeps your choice.
+
+## 1. Say something
+
+Type this at the prompt:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```sh
+plugin new plants
+```
+</TabItem>
+<TabItem label="JavaScript">
+```sh
+plugin new plants.js
+```
+</TabItem>
+</Tabs>
+
+The [editor](/scripting/editor/) opens with an example in it. Delete all of it, and put this one line there:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+log("Fern", "Water it today")
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+log("Fern", "Water it today");
+```
+</TabItem>
+</Tabs>
+
+Tap **Run**, the button at the bottom right. It saves the plugin and runs it.
+
+**What you see:** a line under the code, **Fern**, with "Water it today" under it. The same line is in the
+log on home. [`log`](/scripting/api/#logtitle-body-ctx) takes a title and a text for under it.
+
+## 2. Draw a card
+
+Replace the code with this, and tap **Run** again:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- @title Plants
+-- @widget list 4x2
+
+local plants = {
+  { name = "Fern", every = 3 },
+  { name = "Basil", every = 2 },
+}
+
+local rows = {}
+for i, plant in ipairs(plants) do
+  rows[i] = {
+    title = plant.name,
+    detail = "Every " .. plant.every .. " days",
+    icon = "leaf",
+  }
+end
+
+widget.show{ title = "Plants", items = rows }
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// @title Plants
+// @widget list 4x2
+
+const plants = [
+  { name: "Fern", every: 3 },
+  { name: "Basil", every: 2 },
+];
+
+const rows = plants.map((plant) => ({
+  title: plant.name,
+  detail: `Every ${plant.every} days`,
+  icon: "leaf",
+}));
+
+widget.show({ title: "Plants", items: rows });
+```
+</TabItem>
+</Tabs>
+
+- The first two lines are the [header](/scripting/overview/#describing-a-plugin): comments that start with `@`,
+  which Kolahal reads. `@title` is the plugin's name for people. `@widget` says that it fills a card on the widgets page:
+  a `list`, 4 columns wide and 2 rows tall.
+- `plants` is a list of two plants. `rows` is made from it: one row of the card for each plant.
+- [`widget.show`](/scripting/api/#widgetshowdesc) hands the card to Kolahal, which draws it in your theme's colors.
+
+A plugin can't put its card on your page, so you do that once. Go home, type `widget add`, and pick
+**Plants** in the **Kolahal** group.
+
+**What you see:** a card on the widgets page with two rows, Fern and Basil, each with a leaf in front.
+
+## 3. Remember a tap
+
+A plugin starts fresh each time it runs. What should last goes in its
+[`store`](/scripting/api/#storegetkey--storesetkey-value), which keeps texts by name. A list is no text, so it
+goes in as JSON.
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua {4-6, 11-17, 23, 25}
+-- @title Plants
+-- @widget list 4x2
+
+-- What was saved, or two plants to begin with.
+local saved = store.get("plants")
+local plants = saved and json.decode(saved) or {
+  { name = "Fern", every = 3 },
+  { name = "Basil", every = 2 },
+}
+
+-- A tap on a row runs the plugin with "water 1", "water 2" and so on.
+local n = tonumber(args[2])
+if args[1] == "water" and plants[n] then
+  plants[n].last = os.time()
+  store.set("plants", json.encode(plants))
+end
+
+local rows = {}
+for i, plant in ipairs(plants) do
+  rows[i] = {
+    title = plant.name,
+    detail = "Every " .. plant.every .. " days",
+    trailing = plant.last and fmt.day(plant.last) or "Never",
+    icon = "leaf",
+    tap = { args = "water " .. i, label = "watered" },
+  }
+end
+
+widget.show{ title = "Plants", items = rows }
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js {4-6, 11-18, 21, 23}
+// @title Plants
+// @widget list 4x2
+
+// What was saved, or two plants to begin with.
+const saved = store.get("plants");
+const plants = saved ? JSON.parse(saved) : [
+  { name: "Fern", every: 3 },
+  { name: "Basil", every: 2 },
+];
+
+// A tap on a row runs the plugin with "water 0", "water 1" and so on.
+const n = Number(args[1]);
+if (args[0] === "water" && plants[n]) {
+  plants[n].last = Date.now() / 1000;
+  store.set("plants", JSON.stringify(plants));
+}
+
+const rows = plants.map((plant, i) => ({
+  title: plant.name,
+  detail: `Every ${plant.every} days`,
+  trailing: plant.last ? fmt.day(plant.last) : "Never",
+  icon: "leaf",
+  tap: { args: `water ${i}`, label: "watered" },
+}));
+
+widget.show({ title: "Plants", items: rows });
+```
+</TabItem>
+</Tabs>
+
+- `tap` says what a tap on the row does: run this plugin again, with these words. They arrive in `args`.
+- So a tap on Fern is a new run of the same code, which finds the plant, notes the time and shows the card again.
+- [`fmt.day`](/scripting/api/#times) writes a time as a day: "Today", "Yesterday", or a date.
+
+Tap **Run**, then go to the widgets page and tap a plant.
+
+**What you see:** "Never" at the end of a row turns into "Today". It is still there tomorrow, as "Yesterday".
+
+## 4. Say when to water
+
+The day of the last watering is less useful than the day of the next one. This step works it out:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua {11-14, 18, 22-33, 36, 40-42}
+-- @title Plants
+-- @widget list 4x2
+
+-- What was saved, or two plants to begin with.
+local saved = store.get("plants")
+local plants = saved and json.decode(saved) or {
+  { name = "Fern", every = 3 },
+  { name = "Basil", every = 2 },
+}
+
+-- Noon today. Counting from noon to noon gives whole days, whatever the hour.
+local now = os.date("*t")
+local today = os.time{ year = now.year, month = now.month, day = now.day, hour = 12 }
+
+-- A tap on a row runs the plugin with "water 1", "water 2" and so on.
+local n = tonumber(args[2])
+if args[1] == "water" and plants[n] then
+  plants[n].last = today
+  store.set("plants", json.encode(plants))
+end
+
+-- How many days until a plant needs water. 0 or less: today.
+local function daysLeft(plant)
+  if not plant.last then return 0 end
+  return plant.every - math.floor((today - plant.last) / 86400 + 0.5)
+end
+
+local function when(left)
+  if left <= 0 then return "Today" end
+  if left == 1 then return "Tomorrow" end
+  return "In " .. left .. " days"
+end
+
+local rows = {}
+for i, plant in ipairs(plants) do
+  local left = daysLeft(plant)
+  rows[i] = {
+    title = plant.name,
+    detail = "Every " .. plant.every .. " days",
+    trailing = when(left),
+    icon = left <= 0 and "drop" or "check",
+    color = left <= 0 and "warn" or "good",
+    tap = { args = "water " .. i, label = "watered" },
+  }
+end
+
+widget.show{ title = "Plants", items = rows }
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js {11-13, 17, 21-39}
+// @title Plants
+// @widget list 4x2
+
+// What was saved, or two plants to begin with.
+const saved = store.get("plants");
+const plants = saved ? JSON.parse(saved) : [
+  { name: "Fern", every: 3 },
+  { name: "Basil", every: 2 },
+];
+
+// Noon today. Counting from noon to noon gives whole days, whatever the hour.
+const today = new Date().setHours(12, 0, 0, 0) / 1000;
+
+// A tap on a row runs the plugin with "water 0", "water 1" and so on.
+const n = Number(args[1]);
+if (args[0] === "water" && plants[n]) {
+  plants[n].last = today;
+  store.set("plants", JSON.stringify(plants));
+}
+
+// How many days until a plant needs water. 0 or less: today.
+const daysLeft = (plant) =>
+  plant.last ? plant.every - Math.round((today - plant.last) / 86400) : 0;
+
+const when = (left) =>
+  left <= 0 ? "Today" : left === 1 ? "Tomorrow" : `In ${left} days`;
+
+const rows = plants.map((plant, i) => {
+  const left = daysLeft(plant);
+  return {
+    title: plant.name,
+    detail: `Every ${plant.every} days`,
+    trailing: when(left),
+    icon: left <= 0 ? "drop" : "check",
+    color: left <= 0 ? "warn" : "good",
+    tap: { args: `water ${i}`, label: "watered" },
+  };
+});
+
+widget.show({ title: "Plants", items: rows });
+```
+</TabItem>
+</Tabs>
+
+- `daysLeft` counts the days since the last watering and takes them from `every`.
+- `icon` and `color` change with the answer: a drop for a plant that needs water, a check for one that doesn't.
+  Colors have names such as `warn` and `good`, never a value, so they fit every theme.
+
+**What you see:** both rows say "Today" with a drop, or the days left if you tapped them in step 3. Tap one: it
+turns to a check and "In 3 days".
+
+## 5. Add your own plants
+
+The two plants in the code go now. A **+** on the card asks for a name and the number of days, with a
+[form](/scripting/forms/):
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua {3-6, 12, 14-18, 35, 38, 49-66}
+-- @title Plants
+-- @widget list 4x2
+-- @requires 0.5.33
+
+-- Your plants, as they were saved. None at first.
+local plants = json.decode(store.get("plants") or "[]")
+
+-- Noon today. Counting from noon to noon gives whole days, whatever the hour.
+local now = os.date("*t")
+local today = os.time{ year = now.year, month = now.month, day = now.day, hour = 12 }
+
+-- What a tap or the form asks for.
+local n = tonumber(args[2])
+local values = event and event.values
+if args[1] == "add" and values then
+  plants[#plants + 1] = { name = values.name, every = values.every }
+  store.set("plants", json.encode(plants))
+elseif args[1] == "water" and plants[n] then
+  plants[n].last = today
+  store.set("plants", json.encode(plants))
+end
+
+-- How many days until a plant needs water. 0 or less: today.
+local function daysLeft(plant)
+  if not plant.last then return 0 end
+  return plant.every - math.floor((today - plant.last) / 86400 + 0.5)
+end
+
+local function when(left)
+  if left <= 0 then return "Today" end
+  if left == 1 then return "Tomorrow" end
+  return "In " .. left .. " days"
+end
+
+local names, rows = {}, {}
+for i, plant in ipairs(plants) do
+  local left = daysLeft(plant)
+  names[i] = plant.name
+  rows[i] = {
+    title = plant.name,
+    detail = "Every " .. plant.every .. " days",
+    trailing = when(left),
+    icon = left <= 0 and "drop" or "check",
+    color = left <= 0 and "warn" or "good",
+    tap = { args = "water " .. i, label = "watered" },
+  }
+end
+
+local add = {
+  args = "add",
+  label = "Add a plant",
+  form = {
+    button = "Add",
+    fields = {
+      { name = "name", kind = "text", label = "Name", max = 40, notIn = names },
+      { name = "every", kind = "number", label = "Water every", value = 3, min = 1, max = 60, unit = "days" },
+    },
+  },
+}
+
+widget.show{
+  title = "Plants",
+  items = rows,
+  empty = "No plants yet. Tap + to add one",
+  button = { icon = "add", tap = add },
+}
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js {3-6, 11, 13-17, 41-58}
+// @title Plants
+// @widget list 4x2
+// @requires 0.5.33
+
+// Your plants, as they were saved. None at first.
+const plants = JSON.parse(store.get("plants") ?? "[]");
+
+// Noon today. Counting from noon to noon gives whole days, whatever the hour.
+const today = new Date().setHours(12, 0, 0, 0) / 1000;
+
+// What a tap or the form asks for.
+const n = Number(args[1]);
+const values = event?.values;
+if (args[0] === "add" && values) {
+  plants.push({ name: values.name, every: values.every });
+  store.set("plants", JSON.stringify(plants));
+} else if (args[0] === "water" && plants[n]) {
+  plants[n].last = today;
+  store.set("plants", JSON.stringify(plants));
+}
+
+// How many days until a plant needs water. 0 or less: today.
+const daysLeft = (plant) =>
+  plant.last ? plant.every - Math.round((today - plant.last) / 86400) : 0;
+
+const when = (left) =>
+  left <= 0 ? "Today" : left === 1 ? "Tomorrow" : `In ${left} days`;
+
+const rows = plants.map((plant, i) => {
+  const left = daysLeft(plant);
+  return {
+    title: plant.name,
+    detail: `Every ${plant.every} days`,
+    trailing: when(left),
+    icon: left <= 0 ? "drop" : "check",
+    color: left <= 0 ? "warn" : "good",
+    tap: { args: `water ${i}`, label: "watered" },
+  };
+});
+
+const add = {
+  args: "add",
+  label: "Add a plant",
+  form: {
+    button: "Add",
+    fields: [
+      { name: "name", kind: "text", label: "Name", max: 40, notIn: plants.map((p) => p.name) },
+      { name: "every", kind: "number", label: "Water every", value: 3, min: 1, max: 60, unit: "days" },
+    ],
+  },
+};
+
+widget.show({
+  title: "Plants",
+  items: rows,
+  empty: "No plants yet. Tap + to add one",
+  button: { icon: "add", tap: add },
+});
+```
+</TabItem>
+</Tabs>
+
+- `button` is an icon at the end of the card's title row. Its `tap` has a `form`: Kolahal draws the sheet and
+  checks what you type. Then the plugin runs with `add`, and the values are in `event.values` under the fields' names.
+- `notIn` refuses a name that is already in the list.
+- `empty` is what the card says while it has no rows.
+- `@requires` is the oldest Kolahal that can run the plugin. Forms came with 0.5.33.
+
+**What you see:** Fern and Basil stay if you tapped one of them in step 3 or 4, because they are saved. Otherwise the
+card says "No plants yet. Tap + to add one". Tap **+**, fill in the sheet and tap **Add**: the plant is on the card.
+
+## 6. Remove one, with a question first
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua {21-23, 49-56}
+-- @title Plants
+-- @widget list 4x2
+-- @requires 0.5.33
+
+-- Your plants, as they were saved. None at first.
+local plants = json.decode(store.get("plants") or "[]")
+
+-- Noon today. Counting from noon to noon gives whole days, whatever the hour.
+local now = os.date("*t")
+local today = os.time{ year = now.year, month = now.month, day = now.day, hour = 12 }
+
+-- What a tap or the form asks for.
+local n = tonumber(args[2])
+local values = event and event.values
+if args[1] == "add" and values then
+  plants[#plants + 1] = { name = values.name, every = values.every }
+  store.set("plants", json.encode(plants))
+elseif args[1] == "water" and plants[n] then
+  plants[n].last = today
+  store.set("plants", json.encode(plants))
+elseif args[1] == "remove" and plants[n] then
+  table.remove(plants, n)
+  store.set("plants", json.encode(plants))
+end
+
+-- How many days until a plant needs water. 0 or less: today.
+local function daysLeft(plant)
+  if not plant.last then return 0 end
+  return plant.every - math.floor((today - plant.last) / 86400 + 0.5)
+end
+
+local function when(left)
+  if left <= 0 then return "Today" end
+  if left == 1 then return "Tomorrow" end
+  return "In " .. left .. " days"
+end
+
+local names, rows = {}, {}
+for i, plant in ipairs(plants) do
+  local left = daysLeft(plant)
+  names[i] = plant.name
+  rows[i] = {
+    title = plant.name,
+    detail = "Every " .. plant.every .. " days",
+    trailing = when(left),
+    icon = left <= 0 and "drop" or "check",
+    color = left <= 0 and "warn" or "good",
+    tap = { args = "water " .. i, label = "watered" },
+    menu = {
+      {
+        label = "Remove",
+        args = "remove " .. i,
+        danger = true,
+        form = { title = "Remove this plant?", button = "Remove" },
+      },
+    },
+  }
+end
+
+local add = {
+  args = "add",
+  label = "Add a plant",
+  form = {
+    button = "Add",
+    fields = {
+      { name = "name", kind = "text", label = "Name", max = 40, notIn = names },
+      { name = "every", kind = "number", label = "Water every", value = 3, min = 1, max = 60, unit = "days" },
+    },
+  },
+}
+
+widget.show{
+  title = "Plants",
+  items = rows,
+  empty = "No plants yet. Tap + to add one",
+  button = { icon = "add", tap = add },
+}
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js {20-22, 41-48}
+// @title Plants
+// @widget list 4x2
+// @requires 0.5.33
+
+// Your plants, as they were saved. None at first.
+const plants = JSON.parse(store.get("plants") ?? "[]");
+
+// Noon today. Counting from noon to noon gives whole days, whatever the hour.
+const today = new Date().setHours(12, 0, 0, 0) / 1000;
+
+// What a tap or the form asks for.
+const n = Number(args[1]);
+const values = event?.values;
+if (args[0] === "add" && values) {
+  plants.push({ name: values.name, every: values.every });
+  store.set("plants", JSON.stringify(plants));
+} else if (args[0] === "water" && plants[n]) {
+  plants[n].last = today;
+  store.set("plants", JSON.stringify(plants));
+} else if (args[0] === "remove" && plants[n]) {
+  plants.splice(n, 1);
+  store.set("plants", JSON.stringify(plants));
+}
+
+// How many days until a plant needs water. 0 or less: today.
+const daysLeft = (plant) =>
+  plant.last ? plant.every - Math.round((today - plant.last) / 86400) : 0;
+
+const when = (left) =>
+  left <= 0 ? "Today" : left === 1 ? "Tomorrow" : `In ${left} days`;
+
+const rows = plants.map((plant, i) => {
+  const left = daysLeft(plant);
+  return {
+    title: plant.name,
+    detail: `Every ${plant.every} days`,
+    trailing: when(left),
+    icon: left <= 0 ? "drop" : "check",
+    color: left <= 0 ? "warn" : "good",
+    tap: { args: `water ${i}`, label: "watered" },
+    menu: [
+      {
+        label: "Remove",
+        args: `remove ${i}`,
+        danger: true,
+        form: { title: "Remove this plant?", button: "Remove" },
+      },
+    ],
+  };
+});
+
+const add = {
+  args: "add",
+  label: "Add a plant",
+  form: {
+    button: "Add",
+    fields: [
+      { name: "name", kind: "text", label: "Name", max: 40, notIn: plants.map((p) => p.name) },
+      { name: "every", kind: "number", label: "Water every", value: 3, min: 1, max: 60, unit: "days" },
+    ],
+  },
+};
+
+widget.show({
+  title: "Plants",
+  items: rows,
+  empty: "No plants yet. Tap + to add one",
+  button: { icon: "add", tap: add },
+});
+```
+</TabItem>
+</Tabs>
+
+`menu` is what a long-press on the row shows. A form without fields is a question: a title and a button.
+`danger` makes the button red.
+
+**What you see:** hold a row, and tap **Remove**. A sheet asks "Remove this plant?". **Remove** takes it off the
+list, and Back leaves everything as it was.
+
+## 7. A reminder each morning
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua {3-4, 40, 44, 82-85}
+-- @title Plants
+-- @widget list 4x2
+-- @at 08:00
+-- @notify
+-- @requires 0.5.33
+
+-- Your plants, as they were saved. None at first.
+local plants = json.decode(store.get("plants") or "[]")
+
+-- Noon today. Counting from noon to noon gives whole days, whatever the hour.
+local now = os.date("*t")
+local today = os.time{ year = now.year, month = now.month, day = now.day, hour = 12 }
+
+-- What a tap or the form asks for.
+local n = tonumber(args[2])
+local values = event and event.values
+if args[1] == "add" and values then
+  plants[#plants + 1] = { name = values.name, every = values.every }
+  store.set("plants", json.encode(plants))
+elseif args[1] == "water" and plants[n] then
+  plants[n].last = today
+  store.set("plants", json.encode(plants))
+elseif args[1] == "remove" and plants[n] then
+  table.remove(plants, n)
+  store.set("plants", json.encode(plants))
+end
+
+-- How many days until a plant needs water. 0 or less: today.
+local function daysLeft(plant)
+  if not plant.last then return 0 end
+  return plant.every - math.floor((today - plant.last) / 86400 + 0.5)
+end
+
+local function when(left)
+  if left <= 0 then return "Today" end
+  if left == 1 then return "Tomorrow" end
+  return "In " .. left .. " days"
+end
+
+local names, rows, due = {}, {}, {}
+for i, plant in ipairs(plants) do
+  local left = daysLeft(plant)
+  names[i] = plant.name
+  if left <= 0 then due[#due + 1] = plant.name end
+  rows[i] = {
+    title = plant.name,
+    detail = "Every " .. plant.every .. " days",
+    trailing = when(left),
+    icon = left <= 0 and "drop" or "check",
+    color = left <= 0 and "warn" or "good",
+    tap = { args = "water " .. i, label = "watered" },
+    menu = {
+      {
+        label = "Remove",
+        args = "remove " .. i,
+        danger = true,
+        form = { title = "Remove this plant?", button = "Remove" },
+      },
+    },
+  }
+end
+
+local add = {
+  args = "add",
+  label = "Add a plant",
+  form = {
+    button = "Add",
+    fields = {
+      { name = "name", kind = "text", label = "Name", max = 40, notIn = names },
+      { name = "every", kind = "number", label = "Water every", value = 3, min = 1, max = 60, unit = "days" },
+    },
+  },
+}
+
+widget.show{
+  title = "Plants",
+  items = rows,
+  empty = "No plants yet. Tap + to add one",
+  button = { icon = "add", tap = add },
+}
+
+-- The run at 08:00: one notification, on the days something needs water.
+if event and event.name == "at" and #due > 0 then
+  notify("Water the plants", table.concat(due, ", "))
+end
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js {3-4, 73-77}
+// @title Plants
+// @widget list 4x2
+// @at 08:00
+// @notify
+// @requires 0.5.33
+
+// Your plants, as they were saved. None at first.
+const plants = JSON.parse(store.get("plants") ?? "[]");
+
+// Noon today. Counting from noon to noon gives whole days, whatever the hour.
+const today = new Date().setHours(12, 0, 0, 0) / 1000;
+
+// What a tap or the form asks for.
+const n = Number(args[1]);
+const values = event?.values;
+if (args[0] === "add" && values) {
+  plants.push({ name: values.name, every: values.every });
+  store.set("plants", JSON.stringify(plants));
+} else if (args[0] === "water" && plants[n]) {
+  plants[n].last = today;
+  store.set("plants", JSON.stringify(plants));
+} else if (args[0] === "remove" && plants[n]) {
+  plants.splice(n, 1);
+  store.set("plants", JSON.stringify(plants));
+}
+
+// How many days until a plant needs water. 0 or less: today.
+const daysLeft = (plant) =>
+  plant.last ? plant.every - Math.round((today - plant.last) / 86400) : 0;
+
+const when = (left) =>
+  left <= 0 ? "Today" : left === 1 ? "Tomorrow" : `In ${left} days`;
+
+const rows = plants.map((plant, i) => {
+  const left = daysLeft(plant);
+  return {
+    title: plant.name,
+    detail: `Every ${plant.every} days`,
+    trailing: when(left),
+    icon: left <= 0 ? "drop" : "check",
+    color: left <= 0 ? "warn" : "good",
+    tap: { args: `water ${i}`, label: "watered" },
+    menu: [
+      {
+        label: "Remove",
+        args: `remove ${i}`,
+        danger: true,
+        form: { title: "Remove this plant?", button: "Remove" },
+      },
+    ],
+  };
+});
+
+const add = {
+  args: "add",
+  label: "Add a plant",
+  form: {
+    button: "Add",
+    fields: [
+      { name: "name", kind: "text", label: "Name", max: 40, notIn: plants.map((p) => p.name) },
+      { name: "every", kind: "number", label: "Water every", value: 3, min: 1, max: 60, unit: "days" },
+    ],
+  },
+};
+
+widget.show({
+  title: "Plants",
+  items: rows,
+  empty: "No plants yet. Tap + to add one",
+  button: { icon: "add", tap: add },
+});
+
+// The run at 08:00: one notification, on the days something needs water.
+const due = plants.filter((plant) => daysLeft(plant) <= 0).map((plant) => plant.name);
+if (event?.name === "at" && due.length > 0) {
+  notify("Water the plants", due.join(", "));
+}
+```
+</TabItem>
+</Tabs>
+
+- `@at` runs the plugin each day at that time. Saving sets it: the editor says "Saved · daily at 08:00".
+- `event` says what started a run. For the run at 08:00 its name is `at`, so a tap on the card never notifies.
+- `@notify` suggests notifications to people who install the plugin. For your own, switch them on once:
+
+```sh
+plugin notify plants on
+```
+
+You needn't wait for the morning. Open the plugin (`plugin edit plants`), hold **Run**, and pick the 08:00 run
+under **Simulate event**.
+
+**What you see:** a notification, "Water the plants", with the names of those that need it. If all of
+them are watered, nothing comes, which is right.
+
+Without **Alarms & reminders** the run can be up to an hour late. `allow alarms` asks Android for it.
+
+## 8. Type its name
+
+One more way in: a plugin can be a command.
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua {2-3, 89-95}
+-- @title Plants
+-- @desc Says which plants need water. A tap marks one as watered
+-- @command
+-- @widget list 4x2
+-- @at 08:00
+-- @notify
+-- @requires 0.5.33
+
+-- Your plants, as they were saved. None at first.
+local plants = json.decode(store.get("plants") or "[]")
+
+-- Noon today. Counting from noon to noon gives whole days, whatever the hour.
+local now = os.date("*t")
+local today = os.time{ year = now.year, month = now.month, day = now.day, hour = 12 }
+
+-- What a tap or the form asks for.
+local n = tonumber(args[2])
+local values = event and event.values
+if args[1] == "add" and values then
+  plants[#plants + 1] = { name = values.name, every = values.every }
+  store.set("plants", json.encode(plants))
+elseif args[1] == "water" and plants[n] then
+  plants[n].last = today
+  store.set("plants", json.encode(plants))
+elseif args[1] == "remove" and plants[n] then
+  table.remove(plants, n)
+  store.set("plants", json.encode(plants))
+end
+
+-- How many days until a plant needs water. 0 or less: today.
+local function daysLeft(plant)
+  if not plant.last then return 0 end
+  return plant.every - math.floor((today - plant.last) / 86400 + 0.5)
+end
+
+local function when(left)
+  if left <= 0 then return "Today" end
+  if left == 1 then return "Tomorrow" end
+  return "In " .. left .. " days"
+end
+
+local names, rows, due = {}, {}, {}
+for i, plant in ipairs(plants) do
+  local left = daysLeft(plant)
+  names[i] = plant.name
+  if left <= 0 then due[#due + 1] = plant.name end
+  rows[i] = {
+    title = plant.name,
+    detail = "Every " .. plant.every .. " days",
+    trailing = when(left),
+    icon = left <= 0 and "drop" or "check",
+    color = left <= 0 and "warn" or "good",
+    tap = { args = "water " .. i, label = "watered" },
+    menu = {
+      {
+        label = "Remove",
+        args = "remove " .. i,
+        danger = true,
+        form = { title = "Remove this plant?", button = "Remove" },
+      },
+    },
+  }
+end
+
+local add = {
+  args = "add",
+  label = "Add a plant",
+  form = {
+    button = "Add",
+    fields = {
+      { name = "name", kind = "text", label = "Name", max = 40, notIn = names },
+      { name = "every", kind = "number", label = "Water every", value = 3, min = 1, max = 60, unit = "days" },
+    },
+  },
+}
+
+widget.show{
+  title = "Plants",
+  items = rows,
+  empty = "No plants yet. Tap + to add one",
+  button = { icon = "add", tap = add },
+}
+
+-- The run at 08:00: one notification, on the days something needs water.
+if event and event.name == "at" and #due > 0 then
+  notify("Water the plants", table.concat(due, ", "))
+end
+
+-- Typed, or started with Run: the list in the log.
+if not event then
+  if #plants == 0 then return "No plants yet. Add one on the card" end
+  local lines = {}
+  for i, plant in ipairs(plants) do lines[i] = { plant.name, when(daysLeft(plant)) } end
+  log("Plants", fmt.table(lines))
+end
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js {2-3, 81-85}
+// @title Plants
+// @desc Says which plants need water. A tap marks one as watered
+// @command
+// @widget list 4x2
+// @at 08:00
+// @notify
+// @requires 0.5.33
+
+// Your plants, as they were saved. None at first.
+const plants = JSON.parse(store.get("plants") ?? "[]");
+
+// Noon today. Counting from noon to noon gives whole days, whatever the hour.
+const today = new Date().setHours(12, 0, 0, 0) / 1000;
+
+// What a tap or the form asks for.
+const n = Number(args[1]);
+const values = event?.values;
+if (args[0] === "add" && values) {
+  plants.push({ name: values.name, every: values.every });
+  store.set("plants", JSON.stringify(plants));
+} else if (args[0] === "water" && plants[n]) {
+  plants[n].last = today;
+  store.set("plants", JSON.stringify(plants));
+} else if (args[0] === "remove" && plants[n]) {
+  plants.splice(n, 1);
+  store.set("plants", JSON.stringify(plants));
+}
+
+// How many days until a plant needs water. 0 or less: today.
+const daysLeft = (plant) =>
+  plant.last ? plant.every - Math.round((today - plant.last) / 86400) : 0;
+
+const when = (left) =>
+  left <= 0 ? "Today" : left === 1 ? "Tomorrow" : `In ${left} days`;
+
+const rows = plants.map((plant, i) => {
+  const left = daysLeft(plant);
+  return {
+    title: plant.name,
+    detail: `Every ${plant.every} days`,
+    trailing: when(left),
+    icon: left <= 0 ? "drop" : "check",
+    color: left <= 0 ? "warn" : "good",
+    tap: { args: `water ${i}`, label: "watered" },
+    menu: [
+      {
+        label: "Remove",
+        args: `remove ${i}`,
+        danger: true,
+        form: { title: "Remove this plant?", button: "Remove" },
+      },
+    ],
+  };
+});
+
+const add = {
+  args: "add",
+  label: "Add a plant",
+  form: {
+    button: "Add",
+    fields: [
+      { name: "name", kind: "text", label: "Name", max: 40, notIn: plants.map((p) => p.name) },
+      { name: "every", kind: "number", label: "Water every", value: 3, min: 1, max: 60, unit: "days" },
+    ],
+  },
+};
+
+widget.show({
+  title: "Plants",
+  items: rows,
+  empty: "No plants yet. Tap + to add one",
+  button: { icon: "add", tap: add },
+});
+
+// The run at 08:00: one notification, on the days something needs water.
+const due = plants.filter((plant) => daysLeft(plant) <= 0).map((plant) => plant.name);
+if (event?.name === "at" && due.length > 0) {
+  notify("Water the plants", due.join(", "));
+}
+
+// Typed, or started with Run: the list in the log.
+if (!event) {
+  if (plants.length === 0) return "No plants yet. Add one on the card";
+  log("Plants", fmt.table(plants.map((plant) => [plant.name, when(daysLeft(plant))])));
+}
+```
+</TabItem>
+</Tabs>
+
+- `@command` makes the plugin's name a command, and `@desc` is what `help` says about it.
+- A run you typed has no `event`, so that is how the plugin knows to answer in the log.
+- [`fmt.table`](/scripting/api/#tables) lines up the names and the days.
+
+**What you see:** type `plants` on home, and the log lists your plants and when each needs water.
+
+## 9. Ask the web for rain
+
+Pots on a balcony may not need you if it rains. This step asks [Open-Meteo](https://open-meteo.com/), a free
+weather site that needs no key, for today's rain:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua {7-10, 69-82, 100, 105-107}
+-- @title Plants
+-- @desc Says which plants need water. A tap marks one as watered
+-- @command
+-- @widget list 4x2
+-- @at 08:00
+-- @notify
+-- @uses internet
+-- @connects api.open-meteo.com
+-- @option latitude 51.5 Where your plants are, from -90 to 90
+-- @option longitude -0.13 Where your plants are, from -180 to 180
+-- @requires 0.5.33
+
+-- Your plants, as they were saved. None at first.
+local plants = json.decode(store.get("plants") or "[]")
+
+-- Noon today. Counting from noon to noon gives whole days, whatever the hour.
+local now = os.date("*t")
+local today = os.time{ year = now.year, month = now.month, day = now.day, hour = 12 }
+
+-- What a tap or the form asks for.
+local n = tonumber(args[2])
+local values = event and event.values
+if args[1] == "add" and values then
+  plants[#plants + 1] = { name = values.name, every = values.every }
+  store.set("plants", json.encode(plants))
+elseif args[1] == "water" and plants[n] then
+  plants[n].last = today
+  store.set("plants", json.encode(plants))
+elseif args[1] == "remove" and plants[n] then
+  table.remove(plants, n)
+  store.set("plants", json.encode(plants))
+end
+
+-- How many days until a plant needs water. 0 or less: today.
+local function daysLeft(plant)
+  if not plant.last then return 0 end
+  return plant.every - math.floor((today - plant.last) / 86400 + 0.5)
+end
+
+local function when(left)
+  if left <= 0 then return "Today" end
+  if left == 1 then return "Tomorrow" end
+  return "In " .. left .. " days"
+end
+
+local names, rows, due = {}, {}, {}
+for i, plant in ipairs(plants) do
+  local left = daysLeft(plant)
+  names[i] = plant.name
+  if left <= 0 then due[#due + 1] = plant.name end
+  rows[i] = {
+    title = plant.name,
+    detail = "Every " .. plant.every .. " days",
+    trailing = when(left),
+    icon = left <= 0 and "drop" or "check",
+    color = left <= 0 and "warn" or "good",
+    tap = { args = "water " .. i, label = "watered" },
+    menu = {
+      {
+        label = "Remove",
+        args = "remove " .. i,
+        danger = true,
+        form = { title = "Remove this plant?", button = "Remove" },
+      },
+    },
+  }
+end
+
+-- Today's rain in mm, or nil when the site can't be reached. Asked every 3 hours at most.
+local function rainToday()
+  local url = "https://api.open-meteo.com/v1/forecast?daily=precipitation_sum"
+    .. "&forecast_days=1&timezone=auto"
+    .. "&latitude=" .. options.latitude .. "&longitude=" .. options.longitude
+  local ok, answer = pcall(http.cached, url, 3 * 3600)
+  if not ok or not answer.ok then return nil end
+  return json.decode(answer.body).daily.precipitation_sum[1]
+end
+
+local rain = rainToday()
+local forecast = nil
+if rain and rain >= 1 then forecast = "Rain today: " .. rain .. " mm" end
+
+local add = {
+  args = "add",
+  label = "Add a plant",
+  form = {
+    button = "Add",
+    fields = {
+      { name = "name", kind = "text", label = "Name", max = 40, notIn = names },
+      { name = "every", kind = "number", label = "Water every", value = 3, min = 1, max = 60, unit = "days" },
+    },
+  },
+}
+
+widget.show{
+  title = "Plants",
+  items = rows,
+  empty = "No plants yet. Tap + to add one",
+  button = { icon = "add", tap = add },
+  footer = forecast,
+}
+
+-- The run at 08:00: one notification, on the days something needs water.
+if event and event.name == "at" and #due > 0 then
+  local text = table.concat(due, ", ")
+  if forecast then text = text .. "\n" .. forecast .. ". Pots outside can wait" end
+  notify("Water the plants", text)
+end
+
+-- Typed, or started with Run: the list in the log.
+if not event then
+  if #plants == 0 then return "No plants yet. Add one on the card" end
+  local lines = {}
+  for i, plant in ipairs(plants) do lines[i] = { plant.name, when(daysLeft(plant)) } end
+  log("Plants", fmt.table(lines))
+end
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js {7-10, 60-75, 93, 99-100}
+// @title Plants
+// @desc Says which plants need water. A tap marks one as watered
+// @command
+// @widget list 4x2
+// @at 08:00
+// @notify
+// @uses internet
+// @connects api.open-meteo.com
+// @option latitude 51.5 Where your plants are, from -90 to 90
+// @option longitude -0.13 Where your plants are, from -180 to 180
+// @requires 0.5.33
+
+// Your plants, as they were saved. None at first.
+const plants = JSON.parse(store.get("plants") ?? "[]");
+
+// Noon today. Counting from noon to noon gives whole days, whatever the hour.
+const today = new Date().setHours(12, 0, 0, 0) / 1000;
+
+// What a tap or the form asks for.
+const n = Number(args[1]);
+const values = event?.values;
+if (args[0] === "add" && values) {
+  plants.push({ name: values.name, every: values.every });
+  store.set("plants", JSON.stringify(plants));
+} else if (args[0] === "water" && plants[n]) {
+  plants[n].last = today;
+  store.set("plants", JSON.stringify(plants));
+} else if (args[0] === "remove" && plants[n]) {
+  plants.splice(n, 1);
+  store.set("plants", JSON.stringify(plants));
+}
+
+// How many days until a plant needs water. 0 or less: today.
+const daysLeft = (plant) =>
+  plant.last ? plant.every - Math.round((today - plant.last) / 86400) : 0;
+
+const when = (left) =>
+  left <= 0 ? "Today" : left === 1 ? "Tomorrow" : `In ${left} days`;
+
+const rows = plants.map((plant, i) => {
+  const left = daysLeft(plant);
+  return {
+    title: plant.name,
+    detail: `Every ${plant.every} days`,
+    trailing: when(left),
+    icon: left <= 0 ? "drop" : "check",
+    color: left <= 0 ? "warn" : "good",
+    tap: { args: `water ${i}`, label: "watered" },
+    menu: [
+      {
+        label: "Remove",
+        args: `remove ${i}`,
+        danger: true,
+        form: { title: "Remove this plant?", button: "Remove" },
+      },
+    ],
+  };
+});
+
+// Today's rain in mm, or null when the site can't be reached. Asked every 3 hours at most.
+async function rainToday() {
+  const url = "https://api.open-meteo.com/v1/forecast?daily=precipitation_sum"
+    + "&forecast_days=1&timezone=auto"
+    + `&latitude=${options.latitude}&longitude=${options.longitude}`;
+  try {
+    const answer = await http.cached(url, 3 * 3600);
+    return answer.ok ? JSON.parse(answer.body).daily.precipitation_sum[0] : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+const rain = await rainToday();
+const forecast = rain >= 1 ? `Rain today: ${rain} mm` : null;
+
+const add = {
+  args: "add",
+  label: "Add a plant",
+  form: {
+    button: "Add",
+    fields: [
+      { name: "name", kind: "text", label: "Name", max: 40, notIn: plants.map((p) => p.name) },
+      { name: "every", kind: "number", label: "Water every", value: 3, min: 1, max: 60, unit: "days" },
+    ],
+  },
+};
+
+widget.show({
+  title: "Plants",
+  items: rows,
+  empty: "No plants yet. Tap + to add one",
+  button: { icon: "add", tap: add },
+  footer: forecast,
+});
+
+// The run at 08:00: one notification, on the days something needs water.
+const due = plants.filter((plant) => daysLeft(plant) <= 0).map((plant) => plant.name);
+if (event?.name === "at" && due.length > 0) {
+  const text = due.join(", ");
+  notify("Water the plants", forecast ? `${text}\n${forecast}. Pots outside can wait` : text);
+}
+
+// Typed, or started with Run: the list in the log.
+if (!event) {
+  if (plants.length === 0) return "No plants yet. Add one on the card";
+  log("Plants", fmt.table(plants.map((plant) => [plant.name, when(daysLeft(plant))])));
+}
+```
+</TabItem>
+</Tabs>
+
+- `@uses internet` is needed before a plugin can go online, and `@connects` names the only site this one can reach.
+  Saving allows it for your own plugin. Someone who installs it is asked first.
+- `@option` makes a setting. The default is London, so set your own place, for example:
+
+```sh
+plugin set plants latitude 35.7
+plugin set plants longitude 139.7
+```
+
+- [`http.cached`](/scripting/api/#httpcachedurl-seconds) keeps the answer for three hours, so ten taps make one request.
+- The request can fail, and the card should still work. JavaScript catches the failure with `try`, Lua with
+  `pcall`. Then there is no word about rain, and all else is as before.
+- `footer` is a quiet line at the bottom of the card.
+
+**What you see:** on a day with rain, "Rain today: 4.2 mm" at the bottom of the card, and in the morning's
+notification too. On a dry day the card looks as it did.
+
+A plugin that goes online waits for a network before a run it wasn't asked for, such as the one at 08:00. A tap
+runs at once, with or without one.
+
+## 10. Finish it
+
+The plugin works. To give it to someone else, say what it is and what it talks to. Only the header changes:
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua {4-7, 13-15}
+-- @title Plants
+-- @desc Says which plants need water. A tap marks one as watered
+-- @command
+-- @author Your name
+-- @version 1.0
+-- @tags plants, garden, water
+-- @icon leaf
+-- @widget list 4x2
+-- @at 08:00
+-- @notify
+-- @uses internet
+-- @connects api.open-meteo.com
+-- @service Open-Meteo
+-- @terms https://open-meteo.com/en/terms
+-- @content data
+-- @option latitude 51.5 Where your plants are, from -90 to 90
+-- @option longitude -0.13 Where your plants are, from -180 to 180
+-- @requires 0.5.33
+
+-- Your plants, as they were saved. None at first.
+local plants = json.decode(store.get("plants") or "[]")
+
+-- Noon today. Counting from noon to noon gives whole days, whatever the hour.
+local now = os.date("*t")
+local today = os.time{ year = now.year, month = now.month, day = now.day, hour = 12 }
+
+-- What a tap or the form asks for.
+local n = tonumber(args[2])
+local values = event and event.values
+if args[1] == "add" and values then
+  plants[#plants + 1] = { name = values.name, every = values.every }
+  store.set("plants", json.encode(plants))
+elseif args[1] == "water" and plants[n] then
+  plants[n].last = today
+  store.set("plants", json.encode(plants))
+elseif args[1] == "remove" and plants[n] then
+  table.remove(plants, n)
+  store.set("plants", json.encode(plants))
+end
+
+-- How many days until a plant needs water. 0 or less: today.
+local function daysLeft(plant)
+  if not plant.last then return 0 end
+  return plant.every - math.floor((today - plant.last) / 86400 + 0.5)
+end
+
+local function when(left)
+  if left <= 0 then return "Today" end
+  if left == 1 then return "Tomorrow" end
+  return "In " .. left .. " days"
+end
+
+local names, rows, due = {}, {}, {}
+for i, plant in ipairs(plants) do
+  local left = daysLeft(plant)
+  names[i] = plant.name
+  if left <= 0 then due[#due + 1] = plant.name end
+  rows[i] = {
+    title = plant.name,
+    detail = "Every " .. plant.every .. " days",
+    trailing = when(left),
+    icon = left <= 0 and "drop" or "check",
+    color = left <= 0 and "warn" or "good",
+    tap = { args = "water " .. i, label = "watered" },
+    menu = {
+      {
+        label = "Remove",
+        args = "remove " .. i,
+        danger = true,
+        form = { title = "Remove this plant?", button = "Remove" },
+      },
+    },
+  }
+end
+
+-- Today's rain in mm, or nil when the site can't be reached. Asked every 3 hours at most.
+local function rainToday()
+  local url = "https://api.open-meteo.com/v1/forecast?daily=precipitation_sum"
+    .. "&forecast_days=1&timezone=auto"
+    .. "&latitude=" .. options.latitude .. "&longitude=" .. options.longitude
+  local ok, answer = pcall(http.cached, url, 3 * 3600)
+  if not ok or not answer.ok then return nil end
+  return json.decode(answer.body).daily.precipitation_sum[1]
+end
+
+local rain = rainToday()
+local forecast = nil
+if rain and rain >= 1 then forecast = "Rain today: " .. rain .. " mm" end
+
+local add = {
+  args = "add",
+  label = "Add a plant",
+  form = {
+    button = "Add",
+    fields = {
+      { name = "name", kind = "text", label = "Name", max = 40, notIn = names },
+      { name = "every", kind = "number", label = "Water every", value = 3, min = 1, max = 60, unit = "days" },
+    },
+  },
+}
+
+widget.show{
+  title = "Plants",
+  items = rows,
+  empty = "No plants yet. Tap + to add one",
+  button = { icon = "add", tap = add },
+  footer = forecast,
+}
+
+-- The run at 08:00: one notification, on the days something needs water.
+if event and event.name == "at" and #due > 0 then
+  local text = table.concat(due, ", ")
+  if forecast then text = text .. "\n" .. forecast .. ". Pots outside can wait" end
+  notify("Water the plants", text)
+end
+
+-- Typed, or started with Run: the list in the log.
+if not event then
+  if #plants == 0 then return "No plants yet. Add one on the card" end
+  local lines = {}
+  for i, plant in ipairs(plants) do lines[i] = { plant.name, when(daysLeft(plant)) } end
+  log("Plants", fmt.table(lines))
+end
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js {4-7, 13-15}
+// @title Plants
+// @desc Says which plants need water. A tap marks one as watered
+// @command
+// @author Your name
+// @version 1.0
+// @tags plants, garden, water
+// @icon leaf
+// @widget list 4x2
+// @at 08:00
+// @notify
+// @uses internet
+// @connects api.open-meteo.com
+// @service Open-Meteo
+// @terms https://open-meteo.com/en/terms
+// @content data
+// @option latitude 51.5 Where your plants are, from -90 to 90
+// @option longitude -0.13 Where your plants are, from -180 to 180
+// @requires 0.5.33
+
+// Your plants, as they were saved. None at first.
+const plants = JSON.parse(store.get("plants") ?? "[]");
+
+// Noon today. Counting from noon to noon gives whole days, whatever the hour.
+const today = new Date().setHours(12, 0, 0, 0) / 1000;
+
+// What a tap or the form asks for.
+const n = Number(args[1]);
+const values = event?.values;
+if (args[0] === "add" && values) {
+  plants.push({ name: values.name, every: values.every });
+  store.set("plants", JSON.stringify(plants));
+} else if (args[0] === "water" && plants[n]) {
+  plants[n].last = today;
+  store.set("plants", JSON.stringify(plants));
+} else if (args[0] === "remove" && plants[n]) {
+  plants.splice(n, 1);
+  store.set("plants", JSON.stringify(plants));
+}
+
+// How many days until a plant needs water. 0 or less: today.
+const daysLeft = (plant) =>
+  plant.last ? plant.every - Math.round((today - plant.last) / 86400) : 0;
+
+const when = (left) =>
+  left <= 0 ? "Today" : left === 1 ? "Tomorrow" : `In ${left} days`;
+
+const rows = plants.map((plant, i) => {
+  const left = daysLeft(plant);
+  return {
+    title: plant.name,
+    detail: `Every ${plant.every} days`,
+    trailing: when(left),
+    icon: left <= 0 ? "drop" : "check",
+    color: left <= 0 ? "warn" : "good",
+    tap: { args: `water ${i}`, label: "watered" },
+    menu: [
+      {
+        label: "Remove",
+        args: `remove ${i}`,
+        danger: true,
+        form: { title: "Remove this plant?", button: "Remove" },
+      },
+    ],
+  };
+});
+
+// Today's rain in mm, or null when the site can't be reached. Asked every 3 hours at most.
+async function rainToday() {
+  const url = "https://api.open-meteo.com/v1/forecast?daily=precipitation_sum"
+    + "&forecast_days=1&timezone=auto"
+    + `&latitude=${options.latitude}&longitude=${options.longitude}`;
+  try {
+    const answer = await http.cached(url, 3 * 3600);
+    return answer.ok ? JSON.parse(answer.body).daily.precipitation_sum[0] : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+const rain = await rainToday();
+const forecast = rain >= 1 ? `Rain today: ${rain} mm` : null;
+
+const add = {
+  args: "add",
+  label: "Add a plant",
+  form: {
+    button: "Add",
+    fields: [
+      { name: "name", kind: "text", label: "Name", max: 40, notIn: plants.map((p) => p.name) },
+      { name: "every", kind: "number", label: "Water every", value: 3, min: 1, max: 60, unit: "days" },
+    ],
+  },
+};
+
+widget.show({
+  title: "Plants",
+  items: rows,
+  empty: "No plants yet. Tap + to add one",
+  button: { icon: "add", tap: add },
+  footer: forecast,
+});
+
+// The run at 08:00: one notification, on the days something needs water.
+const due = plants.filter((plant) => daysLeft(plant) <= 0).map((plant) => plant.name);
+if (event?.name === "at" && due.length > 0) {
+  const text = due.join(", ");
+  notify("Water the plants", forecast ? `${text}\n${forecast}. Pots outside can wait` : text);
+}
+
+// Typed, or started with Run: the list in the log.
+if (!event) {
+  if (plants.length === 0) return "No plants yet. Add one on the card";
+  log("Plants", fmt.table(plants.map((plant) => [plant.name, when(daysLeft(plant))])));
+}
+```
+</TabItem>
+</Tabs>
+
+- `@service`, `@terms` and `@content` fill the page **About this service**, which people see before the plugin gets its
+  access.
+- Paste the code into the [Plugin check](/tools/script-check/). It finds what a person would trip over, such as a name the
+  API doesn't have or a missing `@uses`, before the plugin leaves your phone.
+- **Export** on the plugin's sheet (**Plugins**, then tap it) saves it as a file. To share it with everyone, read the
+  [contributing guide](https://github.com/mtwabpin/kolahal-scripts/blob/main/CONTRIBUTING.md) of kolahal-scripts.
+
+## When something goes wrong
+
+- **A red line under the code** has the line number. Tap it to go there.
+- **The card says "Failed 10:42".** The log has the error, and a tap on it opens the editor at the line.
+- **The card doesn't change.** Tap **Run** after an edit: saving alone doesn't draw it again.
+- **You want to start over.** `plugin data plants` lists what the plugin saved, and `plugin data plants clear` empties it.
+
+## Where to go next
+
+- [API reference](/scripting/api/): every function, with an example of each.
+- [Templates](/scripting/library/#templates): working plugins to change, such as a page or an API key.

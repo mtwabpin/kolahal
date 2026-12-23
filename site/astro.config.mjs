@@ -184,6 +184,7 @@ export default defineConfig({
 					label: 'Plugins',
 					items: [
 						{ slug: 'scripting/overview' },
+						{ slug: 'scripting/first-plugin' },
 						{ slug: 'scripting/api' },
 						{ slug: 'scripting/forms' },
 						{ slug: 'scripting/library' },
