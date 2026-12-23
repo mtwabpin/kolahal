@@ -1154,8 +1154,12 @@ Checked and found sound, or left as it is on purpose. Don't raise these again.
   functions with JVM tests, as calc, cal, pipes and =commands.off= already were; aliases, typo hints
   and help's catalog checks followed in 0.5.8. No =LogSink= fake and no Robolectric: the device tests
   keep checking the wiring, on the shared =kolahal.db=, one at a time.
-- Data migrations (=Keys.migrate=, =Db.upgrade=, the =OLD_*= stores, the "before 0.4.2" log paths)
-  and =ScriptScheduler='s old =dailyTag= cancel: old installs may still need them.
+- Data migrations (decided 23 December 2026): the moves for installs from before 0.5.32, the first
+  public version, are gone. What stays: the database steps (=Db.upgrade= and FeedDb's), since an
+  older install without them could fail at every start; the newer moves (=widgets.start= in
+  =Keys.migrate=, the =lab.plugin-pages= entry in =Keys.REMOVED=, =AgendaDays.OLD_KEY=); and the
+  Assistant's conversations stored whole (0.5.19 to 0.5.22, =ConversationStore=), which are moved
+  only when the Assistant is used, so an install may still have them.
 - The three "needs usage access" messages are the same call; the duration formats differ on
   purpose; the Lua and JS functions are already checked against each other by =ApiDocsTest=.
 - =WidgetWords.agenda= handles a script's own agenda, so it isn't a copy of =Agenda.group=.
