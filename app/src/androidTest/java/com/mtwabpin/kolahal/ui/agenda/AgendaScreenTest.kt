@@ -1,12 +1,16 @@
-// LAST_UPDATED: [2026-12-20 Sun 11:03]
+// LAST_UPDATED: [2026-12-24 Thu 11:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.agenda
 
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.ConfigReset
@@ -14,6 +18,8 @@ import com.mtwabpin.kolahal.commands.Accesses
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.productivity.AgendaEvent
+import com.mtwabpin.kolahal.productivity.ReminderStore
+import com.mtwabpin.kolahal.productivity.TodoStore
 import com.mtwabpin.kolahal.shell
 import com.mtwabpin.kolahal.terminal.commands.AllowCommands
 import com.mtwabpin.kolahal.ui.theme.KolahalTheme
@@ -36,7 +42,9 @@ import java.util.concurrent.CopyOnWriteArrayList
 /**
  * The Agenda window (`gui agenda`, [AgendaScreen]) on the phone's calendar: the events of a test
  * calendar under Today and Tomorrow, one on now that a screen reader hears as "Now, 10:00 to 11:00,
- * title, place", a tap that opens the event, and an event added while the window shows. The calendar
+ * title, place", a tap that opens the event, and an event added while the window shows. Reminders and
+ * todos with a due day are among them: a todo's box ticks it with Undo, a tap on its words opens it, a
+ * reminder opens, and the menu hides them. The calendar
  * is a local one the test adds and deletes as its sync adapter, as `agenda`'s test does
  * (ProductivityCommandsTest).
  */
@@ -52,6 +60,8 @@ class AgendaScreenTest {
     private val zone = ZoneId.systemDefault()
     private val clock = DateTimeFormatter.ofPattern("HH:mm")
     private val opened = CopyOnWriteArrayList<AgendaEvent>()
+    private val todos = TodoStore.get(context)
+    private val reminders = ReminderStore.get(context)
     private var calendar: String? = null
 
     @Before
@@ -71,6 +81,8 @@ class AgendaScreenTest {
 
     @After
     fun tearDown() {
+        todos.all().filter { ACCOUNT in it.text }.forEach { todos.remove(it.id) }
+        reminders.all().filter { ACCOUNT in it.text }.forEach { reminders.remove(it.id) }
         // Its events go with it.
         shell("content delete --uri $CALENDARS --where account_name='$ACCOUNT'")
     }
@@ -119,6 +131,58 @@ class AgendaScreenTest {
         val day = LocalDate.now(zone).plusDays(2).atTime(9, 0).atZone(zone).toInstant().toEpochMilli()
         insert("$ACCOUNT-offsite", day, day + 3_600_000)
         compose.waitForNode(hasContentDescription("09:00 to 10:00, $ACCOUNT-offsite"), ms = 10_000)
+    }
+
+    /** Overdue first, then the day in its order; each opens its own, and the menu leaves the calendar alone. */
+    @Test
+    fun remindersAndTodosAreAmongTheEvents() {
+        val tomorrow = LocalDate.now(zone).plusDays(1)
+        fun moment(h: Int) = tomorrow.atTime(h, 0).atZone(zone).toInstant().toEpochMilli()
+        insert("$ACCOUNT-dentist", moment(10), moment(11))
+        // Only stored, with no alarm: it is for tomorrow and goes after the test.
+        val bins = reminders.add(moment(8), "$ACCOUNT bins")
+        val rent = todos.add("$ACCOUNT rent", dueDay = tomorrow)
+        val late = todos.add("$ACCOUNT letter", dueDay = LocalDate.now(zone).minusDays(1))
+        val openedReminders = CopyOnWriteArrayList<Long>()
+        val openedTodos = CopyOnWriteArrayList<Long>()
+        compose.setContent {
+            KolahalTheme {
+                AgendaScreen(
+                    onClose = {},
+                    onAllow = {},
+                    onOpen = { _, e -> opened += e },
+                    onReminder = { _, id -> openedReminders += id },
+                    onTodo = { _, id -> openedTodos += id },
+                )
+            }
+        }
+        compose.waitForNode(hasContentDescription("Overdue, $ACCOUNT letter, Todo, due yesterday"))
+        val list = compose.onNodeWithTag("agenda-list")
+        list.performScrollToNode(hasTestTag("agenda-reminder-${bins.id}"))
+        compose.waitForNode(hasContentDescription("08:00, $ACCOUNT bins, Reminder"))
+        compose.onNodeWithTag("agenda-reminder-${bins.id}").performClick()
+        list.performScrollToNode(hasTestTag("agenda-todo-$rent"))
+        compose.waitForNode(hasContentDescription("Any time, $ACCOUNT rent, Todo, due tomorrow"))
+        compose.onNodeWithTag("agenda-todo-$rent").performClick()
+        compose.runOnIdle {
+            assertEquals(listOf(bins.id), openedReminders.toList())
+            assertEquals(listOf(rent), openedTodos.toList())
+        }
+
+        // The box ticks it: it leaves, and Undo brings it back.
+        compose.onNodeWithTag("agenda-check-$rent", useUnmergedTree = true).performClick()
+        compose.waitFor("the todo is ticked") { todos.byId(rent)?.done == true }
+        compose.waitForText("Marked done")
+        compose.waitFor("the todo left") { compose.onAllNodes(hasTestTag("agenda-todo-$rent")).fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithText("Undo").performClick()
+        compose.waitFor("the todo is open again") { todos.byId(rent)?.done == false }
+
+        compose.onNodeWithTag("agenda-menu").performClick()
+        compose.waitForNode(hasTestTag("agenda-plans"))
+        compose.onNodeWithTag("agenda-plans").performClick()
+        compose.waitFor("the setting is off") { !Config.get(context)[Keys.AGENDA_PLANS] }
+        compose.waitFor("the overdue todo left") { compose.onAllNodes(hasTestTag("agenda-todo-$late")).fetchSemanticsNodes().isEmpty() }
+        compose.waitForNode(hasContentDescription("10:00 to 11:00, $ACCOUNT-dentist"))
     }
 
     private companion object {

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 23:45]
+// LAST_UPDATED: [2026-12-24 Thu 11:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -180,7 +180,7 @@ class WindowAsks(
             is UiEvent.NewTextFile -> launchPicker(activity) { newTextFile.launch(event.name) }
             is UiEvent.OpenTextFile -> TextEditorActivity.open(activity, event.uri.toUri())
             // Notes, Todo and Usage: each a window of its own (terminal/GuiScreens.kt).
-            is UiEvent.OpenWindow -> GuiWindows.open(activity, event.window, event.note, newNote = event.newNote, todo = event.todo, compose = event.compose)
+            is UiEvent.OpenWindow -> GuiWindows.open(activity, event.window, event.note, newNote = event.newNote, todo = event.todo, compose = event.compose, reminder = event.reminder)
             // The script and shader editors: a window of their own for each script and shader.
             is UiEvent.OpenScriptEditor -> ScriptEditorActivity.open(activity, event.id, event.line)
             is UiEvent.OpenShaderEditor -> ShaderEditorActivity.open(activity, event.name)

@@ -1,11 +1,13 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:46]
+// LAST_UPDATED: [2026-12-24 Thu 11:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.agenda
 
 import android.Manifest
 import android.os.Bundle
+import androidx.activity.viewModels
 import androidx.activity.result.contract.ActivityResultContracts
 import com.mtwabpin.kolahal.commands.Accesses
+import com.mtwabpin.kolahal.terminal.AgendaViewModel
 import com.mtwabpin.kolahal.terminal.commands.AllowCommands
 import com.mtwabpin.kolahal.ui.WindowActivity
 
@@ -18,6 +20,8 @@ import com.mtwabpin.kolahal.ui.WindowActivity
  * Android's settings once Android said no, as Android stops asking after a second no.
  */
 class AgendaActivity : WindowActivity() {
+    private val vm: AgendaViewModel by viewModels()
+
     private val calendarPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) {
             AllowCommands.answered(Accesses.CALENDAR, it)
@@ -25,7 +29,7 @@ class AgendaActivity : WindowActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setWindowContent { AgendaScreen(onClose = ::close, onAllow = ::allowCalendar) }
+        setWindowContent { AgendaScreen(onClose = ::close, onAllow = ::allowCalendar, vm = vm) }
     }
 
     private fun allowCalendar() {

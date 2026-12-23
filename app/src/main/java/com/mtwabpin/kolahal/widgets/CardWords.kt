@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 17:58]
+// LAST_UPDATED: [2026-12-24 Thu 11:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -71,7 +71,8 @@ object CardWords {
      * - An event that has ended is left out. One with no `ends` is over when its day is.
      * - An event that began on an earlier day and still goes on is under today.
      * - In a day, all-day events come first, then the others by their start. Events at the same
-     *   moment stay in the plugin's order.
+     *   moment stay in the plugin's order. On Kolahal's Agenda card, overdue todos come before them
+     *   all, and todos for any time after ([WidgetSpec.Plan]).
      */
     fun agendaDays(spec: WidgetSpec.Agenda, now: Long, zone: ZoneId): List<AgendaEvents> {
         fun day(seconds: Long) = Instant.ofEpochSecond(seconds).atZone(zone).toLocalDate()
@@ -87,14 +88,25 @@ object CardWords {
             if (!on.isAfter(last)) byDay.getOrPut(on) { ArrayList() } += event
         }
         // A stable sort: events at the same moment stay in the plugin's order.
-        return byDay.map { (date, events) -> AgendaEvents(date, events.sortedWith(compareBy({ !it.allDay }, { it.starts }))) }
+        return byDay.map { (date, events) -> AgendaEvents(date, events.sortedWith(compareBy({ placeOf(it) }, { it.starts }))) }
+    }
+
+    /** Where [event] is in its day: overdue todos, all-day events, what has a time, then todos for any time. */
+    private fun placeOf(event: WidgetSpec.Event): Int = when (event.plan?.place) {
+        WidgetSpec.Plan.Place.OVERDUE -> 0
+        WidgetSpec.Plan.Place.ANY_TIME -> 3
+        else -> if (event.allDay) 1 else 2
     }
 
     /**
      * When [event] is, beside its title, at [now] (seconds) in the time zone [zone]: "all day", "now"
-     * for one with an end that has begun, else its start as [clock] writes it.
+     * for one with an end that has begun, else its start as [clock] writes it. A todo without a time
+     * says "any time", or "overdue"; the ask for the calendar has no time.
      */
     fun agendaTime(event: WidgetSpec.Event, now: Long, zone: ZoneId, clock: DateTimeFormatter): String = when {
+        event.plan?.kind == WidgetSpec.Plan.Kind.ASK -> ""
+        event.plan?.place == WidgetSpec.Plan.Place.OVERDUE -> "overdue"
+        event.plan?.place == WidgetSpec.Plan.Place.ANY_TIME -> "any time"
         event.allDay -> "all day"
         event.ends != null && event.starts <= now -> "now"
         else -> Instant.ofEpochSecond(event.starts).atZone(zone).format(clock)

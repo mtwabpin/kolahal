@@ -1659,6 +1659,10 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
                 _events.tryEmit(UiEvent.OpenWindow(window, compose = true))
             }
 
+            override fun openReminder(id: Long) {
+                _events.tryEmit(UiEvent.OpenWindow(GuiWindow.REMINDERS, reminder = id))
+            }
+
             override fun requestCalendar() = requestCalendarPermission()
             override fun requestNotificationAccess() = askNotificationAccess()
             override fun openForm(request: FormRequest) = this@TerminalViewModel.openForm(request)

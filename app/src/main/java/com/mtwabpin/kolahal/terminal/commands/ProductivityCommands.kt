@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:54]
+// LAST_UPDATED: [2026-12-24 Thu 11:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -12,6 +12,9 @@ import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.TimeFormats
 import com.mtwabpin.kolahal.notify.Notifier
 import com.mtwabpin.kolahal.productivity.Agenda
+import com.mtwabpin.kolahal.productivity.AgendaEvent
+import com.mtwabpin.kolahal.productivity.AgendaList
+import com.mtwabpin.kolahal.productivity.DayPlan
 import com.mtwabpin.kolahal.productivity.NoteStore
 import com.mtwabpin.kolahal.productivity.RemindPast
 import com.mtwabpin.kolahal.productivity.Reminder
@@ -248,14 +251,16 @@ class ProductivityCommands(context: Context, private val ui: TerminalUi) : Comma
             pos.toString().padStart(2)
         }. " else "") + (if (t.done) "[x] " else "[ ] ") + t.text +
                 (if (t.tags.isEmpty()) "" else " " + TodoTags.words(t.tags)) + due?.let { " · $it" }.orEmpty()
-        val ctx = LogContext.of(
-            LogContext.RUN to "todo toggle #${t.id}",
-            LogContext.TODO to t.id.toString(),
-            LogContext.TODO_DONE to if (t.done) "1" else "0",
-            LogContext.COPY to t.text,
-        ) + LogContext.ALIGNED
+        val ctx = todoCtx(t) + LogContext.ALIGNED
         if (info) info(text, ctx) else out(text, ctx)
     }
+
+    private fun todoCtx(t: Todo) = LogContext.of(
+        LogContext.RUN to "todo toggle #${t.id}",
+        LogContext.TODO to t.id.toString(),
+        LogContext.TODO_DONE to if (t.done) "1" else "0",
+        LogContext.COPY to t.text,
+    )
 
     // ---- notes ---------------------------------------------------------------------------------
 
@@ -548,56 +553,90 @@ class ProductivityCommands(context: Context, private val ui: TerminalUi) : Comma
 
     // ---- agenda --------------------------------------------------------------------------------
 
+    /**
+     * The events, reminders and todos of the next days, in the order [DayPlan.group] gives them. Without
+     * calendar access the reminders and todos show, and a line after them asks for it. With none of
+     * those either, or with them turned off (`agenda.todos`), the ask is all there is.
+     */
     private fun agenda(rest: String) {
         val arg = words(rest).firstOrNull()
-        if (!Agenda.hasPermission(context)) {
-            return fix("Agenda needs calendar access\nTap to allow it", "allow calendar")
-        }
+        val allowed = Agenda.hasPermission(context)
+        val plans = conf[Keys.AGENDA_PLANS]
         val days = arg?.toIntOrNull()?.coerceIn(1, 31) ?: DEFAULT_AGENDA_DAYS
         val zone = ZoneId.systemDefault()
         val today = LocalDate.now(zone)
-        val grouped = Agenda.group(
-            Agenda.query(context, today, days, zone),
+        val grouped = DayPlan.group(
+            if (allowed) Agenda.query(context, today, days, zone) else emptyList(),
+            if (plans) reminders.all() else emptyList(),
+            if (plans) todos.open() else emptyList(),
             zone,
-            today,
+            System.currentTimeMillis(),
             days,
-            System.currentTimeMillis()
         )
+        if (!allowed && grouped.isEmpty()) {
+            return fix("Agenda needs calendar access\nTap to allow it", "allow calendar")
+        }
         if (grouped.isEmpty()) {
             return info(if (days == 1) "Nothing left on your calendar today" else "Nothing on your calendar in the next $days days")
         }
         val is24h = conf[Keys.CLOCK_24H]
         val timeFmt = TimeFormats.clockFormat(is24h)
         val dayFmt = TimeFormats.dayFormat()
-        fun span(e: com.mtwabpin.kolahal.productivity.AgendaEvent): String {
+        fun span(e: AgendaEvent): String {
             val b = timeFmt.format(Instant.ofEpochMilli(e.begin).atZone(zone))
             val en = timeFmt.format(Instant.ofEpochMilli(e.end).atZone(zone))
             return if (e.end <= e.begin) b else "$b–$en"
         }
 
-        val width =
-            grouped.flatMap { it.second }.filter { !it.allDay }.maxOfOrNull { span(it).length } ?: 0
-        grouped.forEach { (day, events) ->
+        fun time(item: DayPlan.Item): String = when (item) {
+            is DayPlan.Event -> if (item.event.allDay) AgendaList.ALL_DAY else span(item.event)
+            is DayPlan.Remind -> timeFmt.format(Instant.ofEpochMilli(item.at).atZone(zone))
+            is DayPlan.Task -> AgendaList.todoTime(item, is24h)
+        }
+
+        // At least as wide as "All day", so the titles line up from one day to the next.
+        val width = maxOf(7, grouped.flatMap { it.second }.maxOf { time(it).length })
+        grouped.forEach { (day, items) ->
             val label = when (day) {
                 today -> "Today · "
                 today.plusDays(1) -> "Tomorrow · "
                 else -> ""
             } + dayFmt.format(day)
-            // A gap above each day; its events are one line each, close together.
+            // A gap above each day; what is in it is one line each, close together.
             info(label, LogContext(LogContext.ITEM))
-            events.forEach { e ->
-                val time = if (e.allDay) "All day" else span(e)
-                out(
-                    time.padEnd(maxOf(width, 7)) + "  " + e.title,
-                    LogContext.of(
-                        LogContext.EVENT to e.id.toString(),
-                        LogContext.BEGIN to e.begin.toString(),
-                        LogContext.END to e.end.toString(),
-                        LogContext.COPY to e.title,
-                    ) + LogContext.ALIGNED,
-                )
+            items.forEach { item ->
+                val start = time(item).padEnd(width) + "  "
+                when (item) {
+                    is DayPlan.Event -> item.event.let { e ->
+                        out(
+                            start + e.title,
+                            LogContext.of(
+                                LogContext.EVENT to e.id.toString(),
+                                LogContext.BEGIN to e.begin.toString(),
+                                LogContext.END to e.end.toString(),
+                                LogContext.COPY to e.title,
+                            ) + LogContext.ALIGNED,
+                        )
+                    }
+                    is DayPlan.Remind -> out(start + "Reminder: " + item.reminder.text, reminderCtx(item.reminder) + LogContext.ALIGNED)
+                    is DayPlan.Task -> agendaTodo(start, item, today, is24h)
+                }
             }
         }
+        if (!allowed) info(
+            "Calendar events need calendar access\nTap to allow it",
+            LogContext.of(LogContext.RUN to "allow calendar") + LogContext.ITEM
+        )
+    }
+
+    /** A todo's line in the agenda after its time ([start]): as `todo` writes it, and a tap ticks it the same. The day is said only once it is overdue. */
+    private fun agendaTodo(start: String, task: DayPlan.Task, today: LocalDate, clock24: Boolean) {
+        val t = task.todo
+        val due = if (task.overdue) TodoDue.words(t, today, clock24) else null
+        out(
+            start + "[ ] " + t.text + (if (t.tags.isEmpty()) "" else " " + TodoTags.words(t.tags)) + due?.let { " · $it" }.orEmpty(),
+            todoCtx(t) + LogContext.ALIGNED
+        )
     }
 
     companion object {

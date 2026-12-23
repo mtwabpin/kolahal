@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 08:44]
+// LAST_UPDATED: [2026-12-24 Thu 11:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -55,7 +55,8 @@ sealed interface UiEvent {
      * [note], the Notes window opens that note in its editor: a tap on a `note` line. With [newNote], it opens its
      * editor on a new note: the Notes card's +. With [todo], the Todo window opens that todo's page:
      * `gui todo <id>`, a todo's words on the Todos card. With [compose], the Todo or Reminders window
-     * opens with its composer ready to type: an empty card's Add todo or Add reminder.
+     * opens with its composer ready to type: an empty card's Add todo or Add reminder. With [reminder],
+     * the Reminders window opens that reminder's Edit: a reminder on the Agenda card.
      */
     data class OpenWindow(
         val window: GuiWindow,
@@ -63,6 +64,7 @@ sealed interface UiEvent {
         val newNote: Boolean = false,
         val todo: Long? = null,
         val compose: Boolean = false,
+        val reminder: Long? = null,
     ) : UiEvent
 
     /**

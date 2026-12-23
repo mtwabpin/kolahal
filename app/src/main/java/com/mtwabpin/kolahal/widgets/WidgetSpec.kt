@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 15:21]
+// LAST_UPDATED: [2026-12-24 Thu 11:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -487,7 +487,21 @@ sealed interface WidgetSpec {
         val tap: WidgetTap? = null,
         /** The event's menu ([WidgetBase.menu]): a long-press on the event shows it. */
         val menu: List<WidgetTap> = emptyList(),
+        /** What it is on Kolahal's Agenda card when it is no event ([Plan]). A plugin's description has no such field. */
+        val plan: Plan? = null,
     )
+
+    /**
+     * What an entry of Kolahal's own Agenda card is when it is no calendar event, and where it is in its day.
+     * - A [Kind.TODO] has a box, and [markTap] is what a tap on it does: it ticks the todo. A
+     *   [Kind.REMINDER] has a bell. [Kind.ASK] asks for calendar access, under the others.
+     * - [Place.OVERDUE] is before everything else of today, and [Place.ANY_TIME] after everything else of
+     *   its day. Both are [Event.allDay], so no free time is counted to or from them.
+     */
+    data class Plan(val kind: Kind, val place: Place = Place.TIMED, val markTap: WidgetTap? = null) {
+        enum class Kind { REMINDER, TODO, ASK }
+        enum class Place { OVERDUE, TIMED, ANY_TIME }
+    }
 
     /** Kind `agenda`: up to 20 events by day, for [days] days from today (1 to 14). [empty] is what to say with no events. */
     data class Agenda(

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:20]
+// LAST_UPDATED: [2026-12-24 Thu 11:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -1239,6 +1239,19 @@ class WidgetGalleryTest {
             Reminder(2, at(1, 7, 0) * 1000, "Water plants"),
             Reminder(3, at(3, 9, 0) * 1000, "Pay rent")
         )
+        // With reminders and todos among the events, as a new Agenda card has them.
+        val agendaPlans = OwnCards.plans(
+            calendar,
+            listOf(Reminder(1, at(0, 23, 30) * 1000, "Call the bank"), Reminder(2, at(1, 7, 0) * 1000, "Water plants")),
+            listOf(
+                Todo(1, "Post the letter", done = false, dueDay = today.minusDays(1), rank = 1),
+                Todo(2, "Pay the rent", done = false, dueDay = today, rank = 2),
+                Todo(3, "Pick up the parcel", done = false, dueDay = today.plusDays(1), rank = 3),
+            ),
+            zone,
+            today.atStartOfDay(zone).toInstant().toEpochMilli(),
+            ProductivityCommands.DEFAULT_AGENDA_DAYS
+        ).let { a -> a.copy(events = a.events.map { it.copy(ends = null) }) }
         // The Next look: 3 of 7 ticked, the next one first.
         val nextList = listOf("Pay electricity bill", "Book train tickets", "Post the letter")
             .mapIndexed { i, text -> Todo(i + 1L, text, done = true) } +
@@ -1413,6 +1426,11 @@ class WidgetGalleryTest {
             Shot("todos-next", WidgetSize.S4X1, "Todos", OwnCards.todos(nextList), body = nextTodosBody(nextTodos)),
             Shot("todos-next", WidgetSize.S4X2, "Todos", OwnCards.todos(nextList), body = nextTodosBody(nextTodos)),
             Shot("agenda", WidgetSize.S4X2, "Agenda", agenda),
+            Shot("agenda-plans", WidgetSize.S4X2, "Agenda", agendaPlans),
+            Shot("agenda-plans", WidgetSize.S4X4, "Agenda", agendaPlans),
+            Shot("agenda-plans-bold", WidgetSize.S4X4, "Agenda", agendaPlans, look = WidgetLook.BOLD),
+            Shot("agenda-plans-split", WidgetSize.S4X4, "Agenda", agendaPlans, look = WidgetLook.SPLIT),
+            Shot("agenda-plans-now", WidgetSize.S4X4, "Agenda", agendaPlans, look = WidgetLook.NOW),
             Shot(
                 "reminders",
                 WidgetSize.S2X2,

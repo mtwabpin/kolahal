@@ -148,8 +148,8 @@ See [Productivity](/guides/productivity/), and [Text editor](/guides/text-editor
 | `timer <5m\|1h30m\|25> [<label>]` | | start a timer in the clock app (with no arguments, show timers) |
 | `alarm <HH:MM\|7am> [<label>]` | | set an alarm in the clock app (with no arguments, show alarms) |
 | `alarms` / `stopwatch` | | open the clock app |
-| `agenda [<days>]` | | upcoming calendar events (3 days by default, up to 31); tap one to open it. `allow calendar` asks for calendar access |
-| `gui agenda` | | open the [Agenda screen](/guides/productivity/#agenda-screen): your calendar's next 14 days, by day; tap an event to open it |
+| `agenda [<days>]` | | upcoming calendar events, reminders and todos with a due day (3 days by default, up to 31); tap an event to open it, a todo to mark it done. `allow calendar` asks for calendar access |
+| `gui agenda` | | open the [Agenda screen](/guides/productivity/#agenda-screen): your events, reminders and todos of the next 14 days, by day; tap one to open it |
 
 ## Plugins
 

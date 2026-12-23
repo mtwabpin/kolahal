@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:53]
+// LAST_UPDATED: [2026-12-24 Thu 11:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -9,14 +9,16 @@ import java.time.ZoneId
 import java.util.Locale
 
 /**
- * The Agenda window's list (`gui agenda`): the events of the next [DAYS] days under their days, and
- * each event's words. Pure (AgendaListTest).
- * - The days and the events in them are [Agenda.group]'s: a day with nothing is left out, all-day
- *   events come first, and an event that has ended is gone.
+ * The Agenda window's list (`gui agenda`): the events, reminders and todos of the next [DAYS] days
+ * under their days, and each one's words. Pure (AgendaListTest).
+ * - The days and their order are [DayPlan.group]'s: a day with nothing is left out, an event that has
+ *   ended is gone, and overdue todos are first under today.
  * - A day is "Today", "Tomorrow", then its date ("Mon 22 Dec"), as the Reminders window and the
  *   Agenda card say them.
  * - An event's time is its range in the clock's words ("10:00–11:00", "10:00 AM–11:00 AM"), as
  *   `agenda` writes it, or "All day". One that is on now says so first ("Now · 10:00–11:00").
+ * - A reminder has its time, and a todo its time, "Any time" or "Overdue". Under its text each says
+ *   what it is: "Reminder, every day", "Todo #home, due today".
  */
 object AgendaList {
     /** How many days the window shows, today first. */
@@ -25,11 +27,19 @@ object AgendaList {
     /** What the window says with no event in those days. */
     const val EMPTY = "Nothing on your calendar in the next $DAYS days"
 
+    /** The same without calendar access, where only reminders and todos are looked at. */
+    const val EMPTY_PLANS = "No reminders or todos in the next $DAYS days"
+
     const val ALL_DAY = "All day"
     const val NOW = "Now"
+    const val ANY_TIME = "Any time"
+    const val OVERDUE = "Overdue"
 
-    /** One event's row: its [time] ("10:00–11:00", "All day"), and whether it is on [now]. */
-    data class Row(val event: AgendaEvent, val time: String, val now: Boolean) {
+    /**
+     * One row: its [time] ("10:00–11:00", "All day", "Any time"), its [title], what is under it
+     * ([detail]: an event's place, else what it is), and whether it is on [now], as only an event can be.
+     */
+    data class Row(val item: DayPlan.Item, val time: String, val title: String, val detail: String?, val now: Boolean) {
         /** The line over the title: the time, after "Now · " while it is on. */
         val shownTime: String get() = if (now) "$NOW · $time" else time
 
@@ -38,26 +48,74 @@ object AgendaList {
             get() = listOfNotNull(
                 NOW.takeIf { now },
                 time.replace("–", " to "),
-                event.title,
-                event.where,
+                title,
+                detail,
             ).joinToString(", ")
     }
 
     /** One day of the list: its [label] ("Today", "Tomorrow", "Mon 22 Dec") and its rows, at least one. */
     data class Day(val date: LocalDate, val label: String, val rows: List<Row>)
 
-    /** The list at [now] (milliseconds) of [events], as [Agenda.query] read them from today for [DAYS] days. */
+    /**
+     * The list at [now] (milliseconds) of [events], as [Agenda.query] read them from today for [DAYS]
+     * days, with [reminders] and [todos] as their stores have them.
+     */
     fun days(
         events: List<AgendaEvent>,
         zone: ZoneId,
         now: Long,
         clock24: Boolean,
         locale: Locale = Locale.getDefault(),
+        reminders: List<Reminder> = emptyList(),
+        todos: List<Todo> = emptyList(),
     ): List<Day> {
         val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
-        return Agenda.group(events, zone, today, DAYS, now).map { (day, list) ->
-            Day(day, label(day, today, locale), list.map { row(it, zone, now, clock24, locale) })
+        return DayPlan.group(events, reminders, todos, zone, now, DAYS).map { (day, list) ->
+            Day(day, label(day, today, locale), list.map { item ->
+                when (item) {
+                    is DayPlan.Event -> row(item.event, zone, now, clock24, locale)
+                    is DayPlan.Remind -> Row(
+                        item,
+                        TimeFormats.clockFormat(clock24, locale).format(Instant.ofEpochMilli(item.at).atZone(zone)),
+                        item.reminder.text,
+                        reminderWords(item.reminder),
+                        now = false,
+                    )
+                    is DayPlan.Task -> Row(
+                        item,
+                        todoTime(item, clock24, locale),
+                        item.todo.text,
+                        todoWords(item, today, clock24, locale),
+                        now = false,
+                    )
+                }
+            })
         }
+    }
+
+    /** What a reminder says it is: "Reminder", or "Reminder, every day" for one that repeats. */
+    fun reminderWords(r: Reminder): String =
+        "Reminder" + r.repeat?.let { rule -> runCatching { Repeat.label(rule) }.getOrNull() }?.let { ", $it" }.orEmpty()
+
+    /** [task]'s time: "17:30", "Any time", or "Overdue". */
+    fun todoTime(task: DayPlan.Task, clock24: Boolean, locale: Locale = Locale.getDefault()): String = when {
+        task.overdue -> OVERDUE
+        else -> task.todo.dueTime?.let { TimeFormats.clockFormat(clock24, locale).format(it) } ?: ANY_TIME
+    }
+
+    /**
+     * What a todo says it is, with its tags: "Todo #errands" at a time, "Todo, due today" on a day
+     * alone, and when it was due once it is overdue: "Todo, due yesterday", "Todo, due Fri 18 Dec 09:00".
+     */
+    fun todoWords(task: DayPlan.Task, today: LocalDate, clock24: Boolean, locale: Locale = Locale.getDefault()): String {
+        val t = task.todo
+        val what = if (t.tags.isEmpty()) "Todo" else "Todo " + TodoTags.words(t.tags)
+        val day = t.dueDay ?: return what
+        if (!task.overdue && t.dueTime != null) return what
+        val due = TodoDue.words(day, t.dueTime, today, clock24, locale)
+        // "Yesterday", "Today" and "Tomorrow" are inside a sentence here; a weekday's name keeps its capital.
+        val near = !day.isBefore(today.minusDays(1)) && !day.isAfter(today.plusDays(1))
+        return "$what, due " + if (near) due.replaceFirstChar { it.lowercase() } else due
     }
 
     /** "Today", "Tomorrow", or the day: "Mon 22 Dec", as the Agenda card heads it ([TimeFormats.dayName]). */
@@ -66,10 +124,11 @@ object AgendaList {
 
     /** [e]'s row at [now]. An event with no length has its start alone. An all-day event is never on now. */
     fun row(e: AgendaEvent, zone: ZoneId, now: Long, clock24: Boolean, locale: Locale = Locale.getDefault()): Row {
-        if (e.allDay) return Row(e, ALL_DAY, now = false)
+        val item = DayPlan.Event(e)
+        if (e.allDay) return Row(item, ALL_DAY, e.title, e.where, now = false)
         val clock = TimeFormats.clockFormat(clock24, locale)
         fun at(ms: Long) = clock.format(Instant.ofEpochMilli(ms).atZone(zone))
         val time = if (e.end <= e.begin) at(e.begin) else "${at(e.begin)}–${at(e.end)}"
-        return Row(e, time, now = e.begin <= now && now < e.end)
+        return Row(item, time, e.title, e.where, now = e.begin <= now && now < e.end)
     }
 }

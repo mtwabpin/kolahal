@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 20:02]
+// LAST_UPDATED: [2026-12-24 Thu 11:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -39,5 +39,20 @@ class RemindersViewModel(app: Application) : AndroidViewModel(app) {
     /** The composer has the focus: the ask is done. */
     fun composed() {
         _composing.value = false
+    }
+
+    private val _asked = MutableStateFlow<Long?>(null)
+
+    /** The reminder whose Edit is asked for, by its id: a tap on it in the agenda. Null once it is open. */
+    val asked: StateFlow<Long?> = _asked.asStateFlow()
+
+    /** Asks for reminder [id]'s Edit, as a tap on its row opens it. */
+    fun edit(id: Long) {
+        _asked.value = id
+    }
+
+    /** Its Edit is open, or there is no such reminder: the ask is done. */
+    fun askedDone() {
+        _asked.value = null
     }
 }

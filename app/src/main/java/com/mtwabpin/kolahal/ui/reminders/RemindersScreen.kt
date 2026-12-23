@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:40]
+// LAST_UPDATED: [2026-12-24 Thu 11:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reminders
 
@@ -16,6 +16,7 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -105,6 +106,15 @@ internal fun RemindersScreen(vm: RemindersViewModel, onClose: () -> Unit) {
     val addFocus = remember { FocusRequester() }
     val composing by vm.composing.collectAsStateWithLifecycle()
     FocusWhenAsked(composing, addFocus, vm::composed)
+    // A tap on a reminder in the agenda ([RemindersViewModel.edit]): its Edit opens once the list is read.
+    // One that is gone by then shows the list alone.
+    val asked by vm.asked.collectAsStateWithLifecycle()
+    LaunchedEffect(asked, reminders) {
+        val id = asked ?: return@LaunchedEffect
+        val list = reminders ?: return@LaunchedEffect
+        list.firstOrNull { it.id == id }?.let { editing = it }
+        vm.askedDone()
+    }
 
     CommandScreen(
         title = { Text("Reminders") },

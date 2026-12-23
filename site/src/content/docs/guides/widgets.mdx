@@ -207,7 +207,7 @@ reminders, what is playing. Kolahal draws them as cards, in the theme's colors.
 | **Shortcuts** | up to 8 buttons, for commands you pick | on a button: runs its command |
 | **Now playing** | the track, the artist and the app, with previous, play or pause, and next | on a button: does that. On the bar: moves in the track. On the card: opens the player |
 | **Todos** | your open todos, each with a small dot | on a dot: marks the todo done. On a todo's words: opens [its page](/guides/productivity/#a-todos-page). Elsewhere: opens the [Todo screen](/guides/productivity/#todo-screen) |
-| **Agenda** | your calendar's events for today and the next days | on an event: opens it in your calendar app. On the card: opens the [Agenda screen](/guides/productivity/#agenda-screen) |
+| **Agenda** | your calendar's events, reminders and todos for today and the next days | on an event: opens it in your calendar app. On a reminder: opens it to edit. On a todo's box: marks the todo done. On a todo's words: opens [its page](/guides/productivity/#a-todos-page). On the card: opens the [Agenda screen](/guides/productivity/#agenda-screen) |
 | **Reminders** | the time to the next reminder, with its text, and the reminders after it | opens the [Reminders screen](/guides/productivity/#reminders-screen) |
 | **Notes** | your newest note, or the newest three in a taller card, pinned ones first | opens the [Notes screen](/guides/productivity/#notes-screen). In the **Stack** look, on +: starts a new note |
 
@@ -337,26 +337,35 @@ A track without a cover shows the card as with None.
 
 ### Agenda
 
-The card shows the events of your phone's calendar from today, under "Today", "Tomorrow" and the
-date, with the year for a day in the next year. By default it looks up to 14 days ahead and shows
-as many events as the card fits.
+The card shows the events of your phone's calendar from today, with your reminders and the todos
+that have a due day among them, under "Today", "Tomorrow" and the date, with the year for a day in
+the next year. By default it looks up to 14 days ahead and shows as many as the card fits.
 To show fewer days, choose 1, 3, 7 or 14 under **Days** on the card's
 [settings page](#a-widgets-settings-page). The [`agenda`](/guides/productivity/#agenda)
-command reads the same calendar.
+command lists the same.
 
+- **Reminders and todos**, under **What shows** on the card's settings page, turns them on or off. A
+  new card has them on. A card placed before version 1.16.0 shows events only until you turn it on.
+- A todo without a time says "any time" and comes last in its day. An overdue one says "overdue" and
+  comes first today.
+- A tap on a todo's box marks it done, with **Undo** in the card's corner for a few seconds. A tap on
+  its words opens [its page](/guides/productivity/#a-todos-page), and a tap on a reminder opens it to
+  edit. A card one cell wide has no boxes: a tap on a todo opens it.
 - Each event has its time in front. An all-day event says "all day" and comes first in its day.
   One that goes on says "now".
 - A tap on an event opens it in your calendar app. A tap elsewhere opens the
-  [Agenda screen](/guides/productivity/#agenda-screen), your calendar's next 14 days.
-- An event that has ended leaves the card by itself.
+  [Agenda screen](/guides/productivity/#agenda-screen), with the next 14 days.
+- An event that has ended leaves the card by itself, and so does a reminder at its time.
 - In the **Now** [look](#looks), the card answers what you are in, how long you have, and what is
   next: the event on now with a bar that fills as it goes, "free 1h 30m" until the next event, and
   that event with its time and place. With nothing on now, it shows the free time until the next
   one. All-day events are never "now". A 2×2 or larger card shows the day, each event with its
   length and the free time between them.
-- With no event in these days, the card says so: "No events in the next 14 days".
-- It needs the calendar permission. Without it, the card says "Allow calendar access", and a tap
-  asks for it.
+- With nothing in these days, the card says so: "Nothing in the next 14 days", or "No events in the
+  next 14 days" when it shows events only.
+- Events need the calendar permission. Without it, the card shows your reminders and todos, and in
+  the **Plain** and **Tonal** looks a row that says "Allow calendar access". With nothing else to
+  show, the card says it. A tap asks for the permission.
 - Kolahal reads the calendar when the widgets page comes into view, and every 15 minutes while you
   stay there.
 
@@ -524,6 +533,7 @@ away with it, to leave room for the rest. Back returns to Arrange widgets, with 
 - **Shape**: in the Shape look, for a widget that is one shape, its shapes ([below](#looks)).
 - **What shows**: switches for the widget's **Name**, wherever its look writes it, and its **Icon**,
   where its look draws one. Each shows only for a widget that has that part.
+  The Agenda card also has **Reminders and todos** ([above](#agenda)).
   A plugin's widget also has **Last updated**, off at first: the card then says when its content
   was last refreshed, always, under it: "Updated just now", "Updated 3 min ago", "Updated 2 h ago",
   then "Updated yesterday" or the day. It changes on its own as the minutes pass and never runs the
@@ -548,7 +558,7 @@ away with it, to leave room for the rest. Back returns to Arrange widgets, with 
   [photo](/scripting/shaders/#a-photo), such as snowfall, is drawn on a card without it, in the
   theme's colors; Photo frame, which needs one, is no scene.
 - **Reset to default**: its own color, shape, name and icon again, Last updated off, album
-  art None, its own scene, on the Agenda card 14 days, and on the Todos card **All**. A
+  art None, its own scene, on the Agenda card 14 days with reminders and todos, and on the Todos card **All**. A
   plugin's options keep their values; its look and size stay. **Undo** in the message that follows
   puts them back.
 

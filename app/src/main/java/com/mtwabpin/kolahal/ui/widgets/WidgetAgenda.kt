@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:20]
+// LAST_UPDATED: [2026-12-24 Thu 11:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -21,21 +21,31 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -46,11 +56,14 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.terminal.CardMenu
 import com.mtwabpin.kolahal.ui.home.colorOf
 import com.mtwabpin.kolahal.ui.home.rememberNow
+import com.mtwabpin.kolahal.ui.rememberStartPress
+import com.mtwabpin.kolahal.ui.startPress
 import com.mtwabpin.kolahal.widgets.WidgetLook
 import com.mtwabpin.kolahal.widgets.WidgetSizes
 import com.mtwabpin.kolahal.widgets.WidgetSpec
@@ -127,20 +140,40 @@ internal fun AgendaBody(spec: WidgetSpec.Agenda, onTap: ((WidgetTap) -> Unit)?, 
             clock24
         )
     }
-    if (days.isEmpty()) {
-        // On the widgets page, the card's icon and its words ([EmptyCard]); on a plugin's page, its words.
-        if (LocalOnPage.current) QuietLine(spec.empty ?: WidgetWords.NO_EVENTS, small = box == WidgetSizes.Box.SMALL)
-        else EmptyCard(spec.empty ?: WidgetWords.NO_EVENTS, null, spec.base.icon, box, roleColor(spec.base), shownBadge(spec, box))
-        return
+    // Undo for a todo ticked on Kolahal's Agenda card, which has no name line to hold it. The last one
+    // ticked leaves the card empty, and its Undo is there too.
+    UndoCornerIf(LocalAgendaPlans.current, roleColor(spec.base)) {
+        when {
+            days.isNotEmpty() -> DrawnAgenda(spec, days, minute.time, zone, clock24, onTap, box)
+            // On the widgets page, the card's icon and its words ([EmptyCard]); on a plugin's page, its words.
+            LocalOnPage.current -> QuietLine(spec.empty ?: WidgetWords.NO_EVENTS, small = box == WidgetSizes.Box.SMALL)
+            else -> EmptyCard(spec.empty ?: WidgetWords.NO_EVENTS, null, spec.base.icon, box, roleColor(spec.base), shownBadge(spec, box))
+        }
     }
+}
+
+/** Whether the agenda is Kolahal's Agenda card with reminders and todos among its events, so a tick needs its Undo ([LocalListUndo]). */
+internal val LocalAgendaPlans = compositionLocalOf { false }
+
+/** The [days] of an agenda with something to show ([AgendaBody]), at [nowMs], in the card's look. */
+@Composable
+private fun DrawnAgenda(
+    spec: WidgetSpec.Agenda,
+    days: List<WidgetWords.AgendaDay>,
+    nowMs: Long,
+    zone: ZoneId,
+    clock24: Boolean,
+    onTap: ((WidgetTap) -> Unit)?,
+    box: WidgetSizes.Box,
+) {
     val look = LocalWidgetLook.current
     if (look == WidgetLook.NOW) {
-        NowAgenda(spec, minute.time / 1000, zone, clock24, box, onTap)
+        NowAgenda(spec, nowMs / 1000, zone, clock24, box, onTap)
         return
     }
     val badge = spec.cardBadge.takeUnless { box == WidgetSizes.Box.SMALL || LocalCardShaped.current }
     if (look == WidgetLook.BOLD || look == WidgetLook.SPLIT || look == WidgetLook.SHAPE) {
-        DatedAgenda(look, days, minute.time, zone, clock24, roleColor(spec.base), onTap, badge)
+        DatedAgenda(look, days, nowMs, zone, clock24, roleColor(spec.base), onTap, badge)
         return
     }
     val color = roleColor(spec.base)
@@ -183,7 +216,7 @@ internal fun AgendaBody(spec: WidgetSpec.Agenda, onTap: ((WidgetTap) -> Unit)?, 
             headingFits = headingDp <= maxWidth
         )
         // The time column is as wide as the longest time in this form, so the titles line up.
-        val timeWidth = if (clock24) 48.dp else 68.dp
+        val timeWidth = if (clock24 && !saysPlace(days)) 48.dp else 68.dp
         Column(Modifier.fillMaxSize()) {
             var left = shown
             var usedDp = 0
@@ -348,10 +381,39 @@ private fun DayHeading(label: String, color: Color, heightDp: Int) {
 private fun dayHeadingStyle(): TextStyle =
     MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.08.em)
 
+/** Whether a todo of [days] says "any time" or "overdue" where the others have their time: wider than a 24-hour time. */
+internal fun saysPlace(days: List<WidgetWords.AgendaDay>): Boolean = days.any { day -> day.lines.any { saysPlace(it.event) } }
+
+internal fun saysPlace(event: WidgetSpec.Event): Boolean = event.plan?.kind == WidgetSpec.Plan.Kind.TODO && event.allDay
+
+/** How wide a [PlanMark] is, and the room between it and the title. */
+internal val PLAN_MARK = 18.dp
+internal val PLAN_GAP = 8.dp
+
+/**
+ * What an entry of Kolahal's Agenda card has before its title when it is no event ([WidgetSpec.Plan]): a todo's
+ * box ([RowCheck]), a reminder's bell, or the calendar the card asks for. A screen reader hears it in a word
+ * ([WidgetWords.description]).
+ */
+@Composable
+internal fun PlanMark(plan: WidgetSpec.Plan, modifier: Modifier = Modifier) {
+    val muted = lookColors().muted
+    when (plan.kind) {
+        // Always open: a ticked todo leaves the card.
+        WidgetSpec.Plan.Kind.TODO -> RowCheck(false, muted, modifier.testTag(PLAN_BOX_TAG))
+        WidgetSpec.Plan.Kind.REMINDER -> Icon(painterResource(R.drawable.wi_bell), null, modifier.size(PLAN_MARK), tint = muted)
+        WidgetSpec.Plan.Kind.ASK -> Icon(painterResource(R.drawable.wi_calendar), null, modifier.size(PLAN_MARK), tint = muted)
+    }
+}
+
+/** The test tag of a todo's box on the Agenda card ([PlanMark]). */
+internal const val PLAN_BOX_TAG = "agenda-box"
+
 /**
  * One event: its time, a dot in its color (none without one), its title, and its place at its end
  * when [places], or [under] its title, which has up to [titleLines]. A day's first event has the day's [heading] at its top, inside its row.
- * A [narrow] row has the time under the title and no dot. An event with a tap takes the press
+ * A reminder and a todo have their mark in the dot's place ([PlanMark]), and a tap up to a todo's title is its box's.
+ * A [narrow] row has the time under the title and no dot or mark. An event with a tap takes the press
  * before the card does, so it hands a long-press on to the card, as a list's row does.
  * In Plain and Tonal alike the events are in the one card, with no line between them.
  */
@@ -371,7 +433,7 @@ private fun AgendaRow(
     val scheme = MaterialTheme.colorScheme
     val event = line.event
     val color = event.color?.let { colorOf(it) }
-    val press = Modifier.eventPress(event, onTap)
+    val press = Modifier.eventPress(event, onTap, boxReach = if (narrow) 0.dp else timeWidth + PLAN_MARK + PLAN_GAP)
     // Small corners: a larger one would cut the first letter of a heading at the row's top. A day's
     // first row has a little room over its heading.
     val back = Modifier
@@ -425,6 +487,7 @@ private fun AgendaRow(
                         .clip(CircleShape)
                         .background(color)
                 )
+                event.plan?.let { PlanMark(it, Modifier.padding(end = PLAN_GAP)) }
                 val title: @Composable (Modifier) -> Unit = { modifier ->
                     Text(
                         event.title,
@@ -462,11 +525,27 @@ private fun AgendaRow(
  * The press of an [event] with an action or a menu of its own ([partPress]): it takes the press
  * before the card does. A long-press opens its menu, under its title and place; without one it
  * hands the long-press on to the card, as a list's row does. Nothing without either, or without an [onTap].
+ *
+ * A todo on Kolahal's Agenda card has two taps, as a row of the Todos card has ([rowPress]): one within
+ * [boxReach] of the start, up to its title, is its box's and ticks it; one anywhere else opens it. With
+ * no box drawn there (0) every tap opens it. A screen reader has the tick as an action either way.
  */
 @Composable
-internal fun Modifier.eventPress(event: WidgetSpec.Event?, onTap: ((WidgetTap) -> Unit)?): Modifier {
+internal fun Modifier.eventPress(event: WidgetSpec.Event?, onTap: ((WidgetTap) -> Unit)?, boxReach: Dp = 0.dp): Modifier {
     val menu = event?.takeIf { it.menu.isNotEmpty() }?.let { CardMenu(it.title, it.where, it.menu) }
-    return partPress(event?.tap, menu, onTap)
+    val tap = event?.tap
+    val markTap = event?.plan?.markTap
+    if (markTap == null || tap == null || onTap == null) return partPress(tap, menu, onTap)
+    val press = rememberStartPress()
+    return this
+        .startPress(press, boxReach)
+        .partPress(tap, menu, { t -> onTap(if (press.take() && t == tap) markTap else t) })
+        .semantics {
+            customActions = listOf(CustomAccessibilityAction(markTap.label ?: "") {
+                onTap(markTap)
+                true
+            })
+        }
 }
 
 /** One event of a dated agenda ([DatedAgenda]), with its day: [today] or the day's [label] ("Tomorrow"). */
@@ -523,7 +602,7 @@ private fun DatedAgenda(
     val month = remember(today) { today.format(DateTimeFormatter.ofPattern("MMM", locale)) }
     val dayNumber = today.dayOfMonth.toString()
     val looks = lookColors(look, role)
-    val timeWidth = if (clock24) 44.dp else 64.dp
+    val timeWidth = if (saysPlace(days)) 72.dp else if (clock24) 44.dp else 64.dp
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val boxWidth = maxWidth
         val boxHeight = maxHeight
@@ -817,7 +896,7 @@ private fun DatedRows(
                         .fillMaxWidth()
                         .height(rowDp.dp)
                         .clip(RoundedCornerShape(8.dp))
-                        .eventPress(d.line.event, onTap),
+                        .eventPress(d.line.event, onTap, boxReach = timeWidth + PLAN_MARK + PLAN_GAP),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
@@ -830,6 +909,7 @@ private fun DatedRows(
                             .widthIn(min = timeWidth)
                             .padding(end = 10.dp)
                     )
+                    d.line.event.plan?.let { PlanMark(it, Modifier.padding(end = PLAN_GAP)) }
                     TitleAndDay(
                         d.line.event.title,
                         if (d.today) null else dayWord(d),
@@ -906,9 +986,11 @@ private fun TopEndBadge(badge: String, role: Color, modifier: Modifier, content:
 private fun datedRow(d: DatedLine): WidgetSpec.Row = WidgetSpec.Row(
     title = if (d.today) d.line.event.title else "${d.line.event.title} · ${dayWord(d)}",
     detail = d.line.event.where,
-    trailing = d.line.time,
+    trailing = d.line.time.ifEmpty { null },
     color = d.line.event.color,
     tap = d.line.event.tap,
+    // No box is drawn there, so a tap opens a todo; a screen reader can tick it.
+    markTap = d.line.event.plan?.markTap,
     menu = d.line.event.menu,
 )
 
@@ -1068,12 +1150,15 @@ private fun SplitEvent(
     dayUnder: Boolean = false
 ) {
     val type = MaterialTheme.typography
+    // A todo's box is after the chip, which is as wide as its words: a tap up to the title is the box's.
+    var chipPx by remember { mutableIntStateOf(0) }
+    val chipDp = with(LocalDensity.current) { chipPx.toDp() }
     Row(
         modifier
             .fillMaxWidth()
             .clip(shape)
             .background(looks.tile)
-            .eventPress(d?.line?.event, onTap)
+            .eventPress(d?.line?.event, onTap, boxReach = 20.dp + chipDp + PLAN_MARK + PLAN_GAP)
             .padding(start = 10.dp, end = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -1087,11 +1172,13 @@ private fun SplitEvent(
             maxLines = 1,
             softWrap = false,
             modifier = Modifier
+                .onSizeChanged { chipPx = it.width }
                 .clip(RoundedCornerShape(14.dp))
                 .background(chip)
                 .padding(horizontal = 10.dp, vertical = 5.dp),
         )
         Spacer(Modifier.width(10.dp))
+        d.line.event.plan?.let { PlanMark(it, Modifier.padding(end = PLAN_GAP)) }
         Column(Modifier.weight(1f)) {
             Text(
                 d.line.event.title,

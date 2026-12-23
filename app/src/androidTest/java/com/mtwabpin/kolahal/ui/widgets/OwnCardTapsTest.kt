@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:42]
+// LAST_UPDATED: [2026-12-24 Thu 11:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.mtwabpin.kolahal.hasClickLabel
+import com.mtwabpin.kolahal.productivity.Reminder
 import com.mtwabpin.kolahal.productivity.Todo
 import com.mtwabpin.kolahal.terminal.AgendaRead
 import com.mtwabpin.kolahal.terminal.OwnFeed
@@ -40,6 +41,7 @@ import com.mtwabpin.kolahal.ui.theme.KolahalTheme
 import com.mtwabpin.kolahal.waitForNode
 import com.mtwabpin.kolahal.widgets.Shortcut
 import com.mtwabpin.kolahal.widgets.WidgetLook
+import com.mtwabpin.kolahal.widgets.WidgetParts
 import com.mtwabpin.kolahal.widgets.WidgetSource
 import com.mtwabpin.kolahal.widgets.WidgetTap
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -48,12 +50,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.time.LocalDate
 import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * Taps on the Todos and Shortcuts cards: a tap on the Todos card beside its rows opens the todo
  * list, a tap on a todo's dot ticks it and one on its words opens its page, in every look with dots,
  * up to 48 dp from the row's start, right to left too, and the space between shortcut buttons does nothing.
+ * On the Agenda card a tap up to a todo's title ticks it, with Undo, and one on its title opens it.
  */
 @RunWith(AndroidJUnit4::class)
 class OwnCardTapsTest {
@@ -78,14 +82,16 @@ class OwnCardTapsTest {
 
     private val todos = MutableStateFlow<List<Todo>?>(null)
     private val shortcuts = MutableStateFlow<List<Shortcut>?>(null)
+    private val reminders = MutableStateFlow<List<Reminder>?>(null)
+    private val agenda = MutableStateFlow(AgendaRead.NOT_READ)
 
     private val feed = OwnFeed(
         todos = todos,
         notes = MutableStateFlow(null),
-        reminders = MutableStateFlow(null),
+        reminders = reminders,
         shortcuts = shortcuts,
         playing = MutableStateFlow(null),
-        agenda = MutableStateFlow(AgendaRead.NOT_READ),
+        agenda = agenda,
     )
 
     private fun show(id: String, asked: Asked) = compose.setContent {
@@ -246,6 +252,104 @@ class OwnCardTapsTest {
         asked.all.clear()
         compose.onNode(inCard(WidgetSource.TODOS) and hasTestTag("todo-check")).performClick()
         compose.runOnIdle { assertEquals(listOf("${WidgetSource.TODOS} ${OwnTaps.done(1)}"), asked.all.toList()) }
+    }
+
+    /** The Agenda card in [look], with its reminders and todos ([plans]) or as a card placed before them. */
+    private fun showAgenda(asked: Asked, plans: () -> Boolean = { true }, look: () -> WidgetLook = { WidgetLook.PLAIN }) = compose.setContent {
+        KolahalTheme {
+            GuiTheme {
+                CompositionLocalProvider(
+                    LocalWidgetsShown provides true,
+                    LocalWidgetLook provides look(),
+                    LocalShownParts provides if (plans()) setOf(WidgetParts.PLANS) else emptySet(),
+                ) {
+                    Box(Modifier.width(395.dp)) { OwnWidget(WidgetSource.AGENDA, 260.dp, asked, feed) }
+                }
+            }
+        }
+    }
+
+    private fun agendaRow(text: String) = compose.onNode(inCard(WidgetSource.AGENDA) and hasText(text) and hasClickAction())
+
+    /**
+     * In each look with boxes, a tap at the start of a todo on the Agenda card ticks it and one on its
+     * title opens it; a reminder opens its Edit from anywhere on its row. A ticked todo leaves, with Undo.
+     */
+    @Test
+    fun theAgendasBoxTicksAndItsWordsOpen() {
+        val asked = Asked()
+        val rent = Todo(1, "Pay the rent", done = false, dueDay = LocalDate.now())
+        todos.value = listOf(rent)
+        reminders.value = listOf(Reminder(5, System.currentTimeMillis() + 26 * 3_600_000L, "Bins"))
+        agenda.value = AgendaRead(allowed = true, events = emptyList(), at = System.currentTimeMillis())
+        var shown by mutableStateOf(WidgetLook.PLAIN)
+        showAgenda(asked, look = { shown })
+        for (look in listOf(WidgetLook.PLAIN, WidgetLook.TONAL, WidgetLook.BOLD, WidgetLook.SPLIT, WidgetLook.SHAPE, WidgetLook.NOW)) {
+            compose.runOnIdle {
+                shown = look
+                asked.all.clear()
+            }
+            compose.waitForNode(inCard(WidgetSource.AGENDA) and hasText("Pay the rent"))
+            compose.onNode(hasTestTag(PLAN_BOX_TAG), useUnmergedTree = true).assertExists()
+            val row = agendaRow("Pay the rent")
+            row.performTouchInput { click(Offset(with(compose.density) { 14.dp.toPx() }, centerY)) }
+            row.performTouchInput { click(Offset(width * 0.75f, centerY)) }
+            compose.runOnIdle {
+                assertEquals("$look", listOf("${WidgetSource.AGENDA} ${OwnTaps.done(1)}", "${WidgetSource.AGENDA} ${OwnTaps.open(1)}"), asked.all.toList())
+            }
+            val node = row.fetchSemanticsNode()
+            assertTrue("$look", node.config.getOrElseNullable(SemanticsActions.CustomActions) { null }.orEmpty().any { it.label == "mark as done" })
+        }
+        compose.runOnIdle {
+            shown = WidgetLook.PLAIN
+            asked.all.clear()
+        }
+        compose.waitForNode(inCard(WidgetSource.AGENDA) and hasText("Bins", substring = true))
+        compose.onNode(inCard(WidgetSource.AGENDA) and hasText("Bins", substring = true) and hasClickAction()).performClick()
+        compose.runOnIdle { assertEquals(listOf("${WidgetSource.AGENDA} ${OwnTaps.reminder(5)}"), asked.all.toList()) }
+
+        // The store has the tick: the todo leaves, and Undo brings it back.
+        agendaRow("Pay the rent").performTouchInput { click(Offset(with(compose.density) { 14.dp.toPx() }, centerY)) }
+        compose.runOnIdle {
+            asked.all.clear()
+            todos.value = listOf(rent.copy(done = true))
+        }
+        compose.waitForNode(hasTestTag(UNDO_TAG))
+        compose.onAllNodes(inCard(WidgetSource.AGENDA) and hasText("Pay the rent")).assertCountEquals(0)
+        compose.onNode(hasTestTag(UNDO_TAG)).performClick()
+        compose.runOnIdle { assertEquals(listOf("${WidgetSource.AGENDA} ${OwnTaps.undo(1)}"), asked.all.toList()) }
+    }
+
+    /**
+     * A card placed before reminders and todos could join shows events alone. Without calendar access,
+     * a card with them has them over one row that asks; with none it is the ask, as before.
+     */
+    @Test
+    fun theAgendaIsAsItWasUntilPlansAreOnAndAsksInOneRow() {
+        val asked = Asked()
+        todos.value = listOf(Todo(1, "Pay the rent", done = false, dueDay = LocalDate.now()))
+        reminders.value = emptyList()
+        agenda.value = AgendaRead(allowed = true, events = emptyList(), at = System.currentTimeMillis())
+        var plans by mutableStateOf(false)
+        showAgenda(asked, plans = { plans })
+        compose.waitForNode(inCard(WidgetSource.AGENDA) and hasText("No events in the next", substring = true))
+        compose.onAllNodes(inCard(WidgetSource.AGENDA) and hasText("Pay the rent")).assertCountEquals(0)
+
+        compose.runOnIdle {
+            plans = true
+            agenda.value = AgendaRead(allowed = false, events = emptyList(), at = System.currentTimeMillis())
+        }
+        compose.waitForNode(inCard(WidgetSource.AGENDA) and hasText("Pay the rent"))
+        agendaRow(OwnCards.ALLOW_CALENDAR).performClick()
+        compose.runOnIdle { assertEquals(listOf("${WidgetSource.AGENDA} ${OwnTaps.ALLOW}"), asked.all.toList()) }
+        compose.onNode(inCard(WidgetSource.AGENDA) and hasClickLabel("open the agenda")).assertExists()
+
+        compose.runOnIdle { todos.value = emptyList() }
+        // The card's own tap asks now, with no agenda to open.
+        compose.waitUntil(5_000) {
+            compose.onAllNodes(inCard(WidgetSource.AGENDA) and hasClickLabel("open the agenda")).fetchSemanticsNodes().isEmpty()
+        }
+        compose.onNode(inCard(WidgetSource.AGENDA) and hasClickLabel("allow calendar access")).assertExists()
     }
 
     /** With buttons, the Shortcuts card takes no tap of its own; empty, a tap on it opens the editor. */

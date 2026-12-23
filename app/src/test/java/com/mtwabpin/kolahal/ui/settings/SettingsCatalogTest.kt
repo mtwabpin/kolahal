@@ -105,6 +105,15 @@ class SettingsCatalogTest {
         assertEquals("Page name in the strip", SettingTitles[Keys.WIDGETS_PAGE_NAME.key])
     }
 
+    /** Reminders and todos in the agenda: on by default, and set on the Agenda screen's menu, so no page of Settings has it. */
+    @Test
+    fun theAgendasTodosAreConfigOnlyAndOnByDefault() {
+        assertTrue(Keys.AGENDA_PLANS in Keys.ALL)
+        assertTrue(Keys.AGENDA_PLANS in Keys.CONFIG_ONLY)
+        assertTrue(Keys.AGENDA_PLANS.default)
+        assertEquals("Reminders and todos in the agenda", SettingTitles[Keys.AGENDA_PLANS.key])
+    }
+
     /**
      * The Apps page is config-only: `config` and the Config page (`gui config`) turn it on and choose its look. No page
      * of Settings has it, so its search, which looks only at the pages' settings, doesn't find it.

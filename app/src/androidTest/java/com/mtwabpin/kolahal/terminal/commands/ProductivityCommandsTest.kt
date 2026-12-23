@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 11:37]
+// LAST_UPDATED: [2026-12-24 Thu 11:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -368,6 +368,28 @@ class ProductivityCommandsTest {
 
         assertEquals(listOf("Nothing left on your calendar today"), run("agenda 1"))
         assertEquals(listed.take(2), run("agenda 2"))
+
+        // Reminders and todos with a due day join the events, in the order of the day.
+        val bins = reminders.add(today.plusDays(1).atTime(8, 0).atZone(zone).toInstant().toEpochMilli(), "pctest bins")
+        val rent = todos.add("pctest rent", dueDay = today.plusDays(1), tags = listOf("home"))
+        val letter = todos.add("pctest letter", dueDay = today.minusDays(1))
+        assertEquals(
+            listOf(
+                "Today · ${day.format(today)}",
+                "Overdue      [ ] pctest letter · Yesterday",
+                listed[0],
+                "08:00        Reminder: pctest bins",
+                listed[1],
+                "Any time     [ ] pctest rent #home",
+            ),
+            run("agenda 2"),
+        )
+        val lines = logs.recent(10)
+        assertEquals(bins.id.toString(), lines.single { it.text.endsWith("pctest bins") }.ctx.values[LogContext.REMINDER])
+        assertEquals("todo toggle #$rent", lines.single { "pctest rent" in it.text }.ctx.values[LogContext.RUN])
+        assertEquals(letter.toString(), lines.single { "pctest letter" in it.text }.ctx.values[LogContext.TODO])
+        config.set(Keys.AGENDA_PLANS, "off")
+        assertEquals(listed, run("agenda"))
     }
 
     companion object {

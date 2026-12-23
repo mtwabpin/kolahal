@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 20:18]
+// LAST_UPDATED: [2026-12-24 Thu 11:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -131,6 +131,19 @@ class OwnTapsTest {
         assertNull(OwnTaps.parse("agenda", "event"))
         assertNull(OwnTaps.parse("agenda", "event x"))
         assertNull(OwnTaps.parse("agenda", "event 41 soon"))
+    }
+
+    /** The Agenda card's reminders and todos: a reminder opens its Edit, and a todo ticks and opens as on the Todos card. */
+    @Test
+    fun theAgendasRemindersAndTodosNameThemselves() {
+        assertEquals(OwnTap.OpenReminder(5), OwnTaps.parse("agenda", OwnTaps.reminder(5)))
+        assertEquals(OwnTap.SetTodo(12, done = true), OwnTaps.parse("agenda", OwnTaps.done(12)))
+        assertEquals(OwnTap.SetTodo(12, done = false), OwnTaps.parse("agenda", OwnTaps.undo(12)))
+        assertEquals(OwnTap.OpenTodo(12), OwnTaps.parse("agenda", OwnTaps.open(12)))
+        assertNull(OwnTaps.parse("agenda", "reminder"))
+        assertNull(OwnTaps.parse("agenda", "reminder 5"))
+        assertNull(OwnTaps.parse("agenda", "done #1 #2"))
+        assertNull(OwnTaps.parse("reminders", "reminder #5"))
     }
 
     /** A widget's words work for that widget only, and an unknown widget has none. */

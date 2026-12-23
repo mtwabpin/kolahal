@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 11:23]
+// LAST_UPDATED: [2026-12-24 Thu 11:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -909,6 +909,8 @@ class WidgetStoredFormGoldenTest {
      */
     private fun read(text: String): String = escaped(
         (WidgetJson.decode(text, page = "\"kind\":\"web\"" in text)?.toString() ?: "null")
+            // What an entry of Kolahal's Agenda card is (never stored either) comes after an event's menu.
+            .replace(", plan=null)", ")")
             // A row's mark tap (Kolahal's own cards only, never stored) comes after its app, and its app after
             // its menu: the menu is left out next.
             .replace(", markTap=null)", ")")

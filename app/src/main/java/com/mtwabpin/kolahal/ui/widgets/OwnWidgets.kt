@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:41]
+// LAST_UPDATED: [2026-12-24 Thu 11:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -29,9 +29,11 @@ import com.mtwabpin.kolahal.data.TimeFormats
 import com.mtwabpin.kolahal.data.takeWhole
 import com.mtwabpin.kolahal.productivity.Agenda
 import com.mtwabpin.kolahal.productivity.AgendaEvent
+import com.mtwabpin.kolahal.productivity.DayPlan
 import com.mtwabpin.kolahal.productivity.Note
 import com.mtwabpin.kolahal.productivity.Reminder
 import com.mtwabpin.kolahal.productivity.Repeat
+import com.mtwabpin.kolahal.productivity.ShownEvent
 import com.mtwabpin.kolahal.productivity.Todo
 import com.mtwabpin.kolahal.productivity.TodoDue
 import com.mtwabpin.kolahal.productivity.TodoTags
@@ -53,6 +55,7 @@ import com.mtwabpin.kolahal.widgets.WidgetBase
 import com.mtwabpin.kolahal.widgets.WidgetJson
 import com.mtwabpin.kolahal.widgets.WidgetKind
 import com.mtwabpin.kolahal.widgets.WidgetLook
+import com.mtwabpin.kolahal.widgets.WidgetParts
 import com.mtwabpin.kolahal.widgets.WidgetSource
 import com.mtwabpin.kolahal.widgets.WidgetSpec
 import com.mtwabpin.kolahal.widgets.WidgetTap
@@ -284,21 +287,93 @@ internal object OwnCards {
         WidgetSpec.Agenda(
             // Its icon shows when it is empty ([EmptyCard]).
             base = WidgetBase(title = WidgetSource.builtinTitle(WidgetSource.AGENDA), icon = AGENDA_ICON),
-            events = Agenda.shown(events, zone, now, days).take(WidgetJson.MAX_EVENTS).map { e ->
-                WidgetSpec.Event(
-                    title = cut(e.title.trim(), MAX_EVENT_TITLE),
-                    starts = e.starts,
-                    ends = e.ends,
-                    allDay = e.allDay,
-                    where = e.where?.let { cut(it.trim(), MAX_EVENT_WHERE) }
-                        ?.takeIf { it.isNotEmpty() },
-                    color = calendarColor(e.calendar),
-                    tap = WidgetTap(args = OwnTaps.event(e.id, e.begin), label = "open event"),
-                )
-            },
+            events = Agenda.shown(events, zone, now, days).take(WidgetJson.MAX_EVENTS).map(::event),
             days = days,
             empty = if (days == 1) "Nothing left today" else "No events in the next $days days",
         )
+
+    /** The calendar event [e] on the Agenda card. */
+    private fun event(e: ShownEvent) = WidgetSpec.Event(
+        title = cut(e.title.trim(), MAX_EVENT_TITLE),
+        starts = e.starts,
+        ends = e.ends,
+        allDay = e.allDay,
+        where = e.where?.let { cut(it.trim(), MAX_EVENT_WHERE) }
+            ?.takeIf { it.isNotEmpty() },
+        color = calendarColor(e.calendar),
+        tap = WidgetTap(args = OwnTaps.event(e.id, e.begin), label = "open event"),
+    )
+
+    /**
+     * The Agenda card with [reminders] and [todos] among the [events] ([WidgetParts.PLANS]), in the
+     * order of [DayPlan.group], at most [WidgetJson.MAX_EVENTS] in all.
+     * - The events are the ones [agenda] shows, one of several days once.
+     * - A reminder goes at its time. A tap opens its Edit in the Reminders window.
+     * - A todo at a time stays until its day is over. One for any time, or overdue, is an all-day entry
+     *   that says so ([WidgetSpec.Plan]). A tap on its box ticks it, and one on its words opens it.
+     * - With [ask], the last entry asks for calendar access: there are no events without it.
+     */
+    fun plans(
+        events: List<AgendaEvent>,
+        reminders: List<Reminder>,
+        todos: List<Todo>,
+        zone: ZoneId,
+        now: Long,
+        days: Int,
+        ask: Boolean = false,
+    ): WidgetSpec.Agenda {
+        val shown = Agenda.shown(events, zone, now, days).associateByTo(HashMap()) { it.id to it.begin }
+        val entries = DayPlan.group(events, reminders, todos, zone, now, days).flatMap { (day, items) ->
+            val midnight = day.atStartOfDay(zone).toEpochSecond()
+            items.mapNotNull { item ->
+                when (item) {
+                    // Taken out as it is used: an event of several days is one entry, on its first.
+                    is DayPlan.Event -> shown.remove(item.event.id to item.event.begin)?.let(::event)
+                    is DayPlan.Remind -> WidgetSpec.Event(
+                        title = cut(item.reminder.text.trim(), MAX_EVENT_TITLE),
+                        starts = item.at / 1000,
+                        // No length, so it goes when its time comes.
+                        ends = item.at / 1000,
+                        tap = WidgetTap(args = OwnTaps.reminder(item.reminder.id), label = "open reminder"),
+                        plan = WidgetSpec.Plan(WidgetSpec.Plan.Kind.REMINDER),
+                    )
+                    is DayPlan.Task -> {
+                        val time = item.todo.dueTime?.takeIf { !item.overdue }
+                        WidgetSpec.Event(
+                            title = cut(item.todo.text.trim(), MAX_EVENT_TITLE),
+                            starts = time?.let { TodoDue.at(day, it, zone) / 1000 } ?: midnight,
+                            allDay = time == null,
+                            tap = OwnDesigns.openTap(item.todo),
+                            plan = WidgetSpec.Plan(
+                                WidgetSpec.Plan.Kind.TODO,
+                                when {
+                                    item.overdue -> WidgetSpec.Plan.Place.OVERDUE
+                                    time == null -> WidgetSpec.Plan.Place.ANY_TIME
+                                    else -> WidgetSpec.Plan.Place.TIMED
+                                },
+                                markTap = OwnDesigns.doneTap(item.todo),
+                            ),
+                        )
+                    }
+                }
+            }
+        }
+        val asks = if (!ask) emptyList() else listOf(
+            WidgetSpec.Event(
+                title = ALLOW_CALENDAR,
+                starts = Instant.ofEpochMilli(now).atZone(zone).toLocalDate().atStartOfDay(zone).toEpochSecond(),
+                allDay = true,
+                tap = WidgetTap(args = OwnTaps.ALLOW, label = "allow calendar access"),
+                plan = WidgetSpec.Plan(WidgetSpec.Plan.Kind.ASK, WidgetSpec.Plan.Place.ANY_TIME),
+            )
+        )
+        return WidgetSpec.Agenda(
+            base = WidgetBase(title = WidgetSource.builtinTitle(WidgetSource.AGENDA), icon = AGENDA_ICON),
+            events = entries.take(WidgetJson.MAX_EVENTS - asks.size) + asks,
+            days = days,
+            empty = if (days == 1) "Nothing left today" else "Nothing in the next $days days",
+        )
+    }
 
     // ---- todos ------------------------------------------------------------------------------
 
@@ -699,6 +774,9 @@ private const val AGENDA_AGAIN_MS = 15 * 60_000L
  * - A tap on an event opens it in the calendar app. A tap on the card opens the Agenda window
  *   ([com.mtwabpin.kolahal.terminal.GuiWindow.AGENDA]), as `gui agenda` does, in every look.
  * - Without the calendar permission the card says "Allow calendar access", and a tap asks for it.
+ * - With Reminders and todos on ([WidgetParts.PLANS]) those show among the events ([OwnCards.plans]), and
+ *   they are there without the calendar permission too: the ask is then one row under them, in Plain
+ *   and Tonal. A ticked todo leaves at once, and Undo is in the card's corner for a while.
  */
 @Composable
 private fun AgendaWidget(height: Dp, actions: WidgetCardActions?, own: OwnFeed?, agendaDays: Int) {
@@ -711,9 +789,34 @@ private fun AgendaWidget(height: Dp, actions: WidgetCardActions?, own: OwnFeed?,
     val clock24 = rememberClock24()
     // The days it shows: the card's own ([AgendaDays]); the card fills with as many of its events as fit.
     val days = OwnData.agendaDays(agendaDays)
-    val spec: WidgetSpec? = remember(read, zone, days) {
+    val plans = WidgetParts.PLANS in LocalShownParts.current
+    val reminders by (own?.reminders ?: NOT_READ).collectAsStateWithLifecycle()
+    val todos by (own?.todos ?: NOT_READ).collectAsStateWithLifecycle()
+    // On a new day the todos due yesterday are overdue, and a repeating reminder's days move on.
+    val today = rememberToday()
+    // The ask has a row in the looks whose rows can be without a time.
+    val rowAsks = LocalWidgetLook.current.let { it == WidgetLook.PLAIN || it == WidgetLook.TONAL }
+    val (undo, ticked) = rememberTickUndo(WidgetSource.AGENDA, todos, actions)
+    val planned: WidgetSpec.Agenda? = remember(read, zone, days, plans, reminders, todos, today, rowAsks, undo != null) {
+        val r = reminders
+        val t = todos
+        if (!plans || !known || r == null || t == null) return@remember null
+        val now = System.currentTimeMillis()
+        val all = OwnCards.plans(read.events, r, t, zone, now, days)
         when {
-            !known -> null
+            read.allowed -> all
+            // With nothing to show, the ask is the card, as without them, once a last tick's Undo is gone.
+            all.events.isEmpty() && undo == null -> null
+            rowAsks -> OwnCards.plans(read.events, r, t, zone, now, days, ask = true)
+            else -> all
+        }
+    }
+    // The lists of the plans are not read yet: the card waits for them too.
+    val waits = plans && (reminders == null || todos == null)
+    val spec: WidgetSpec? = remember(read, zone, days, planned, waits) {
+        when {
+            !known || waits -> null
+            planned != null -> planned
             !read.allowed -> OwnCards.quiet(WidgetSource.AGENDA, OwnCards.ALLOW_CALENDAR, OwnCards.AGENDA_ICON)
             else -> OwnCards.agenda(read.events, zone, read.at, days)
         }
@@ -724,17 +827,67 @@ private fun AgendaWidget(height: Dp, actions: WidgetCardActions?, own: OwnFeed?,
     val description = remember(spec, now, zone, clock24) {
         spec?.let { OwnCards.said(it, now, zone, clock24) } ?: "Agenda"
     }
-    val ask = known && !read.allowed
-    OwnCard(
-        id = WidgetSource.AGENDA,
-        height = height,
-        spec = spec,
-        description = description,
-        actions = actions,
-        cardTap = if (ask) OwnTaps.ALLOW else OwnTaps.OPEN,
-        cardTapLabel = if (ask) "allow calendar access" else "open the agenda",
-        againMs = AGENDA_AGAIN_MS,
-    )
+    val ask = known && !read.allowed && planned == null
+    CompositionLocalProvider(LocalListUndo provides undo, LocalAgendaPlans provides (planned != null)) {
+        OwnCard(
+            id = WidgetSource.AGENDA,
+            height = height,
+            spec = spec,
+            description = description,
+            actions = actions,
+            cardTap = if (ask) OwnTaps.ALLOW else OwnTaps.OPEN,
+            cardTapLabel = if (ask) "allow calendar access" else "open the agenda",
+            onRowTap = ticked,
+            againMs = AGENDA_AGAIN_MS,
+        )
+    }
+}
+
+/**
+ * Undo for a todo ticked on the built-in card [id], for [DoneDots.UNDO_MS] after its tick and while it is
+ * done in [list]. The second value takes the words of each tap on the card: a tick starts the wait.
+ * Leaving the page takes the Undo away.
+ */
+@Composable
+private fun rememberTickUndo(id: String, list: List<Todo>?, actions: WidgetCardActions?): Pair<ListUndo?, (String) -> Unit> {
+    var undoing by remember { mutableStateOf<Long?>(null) }
+    val wait = remember { arrayOfNulls<Job>(1) }
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val inView = LocalWidgetsShown.current
+    LaunchedEffect(inView) {
+        if (!inView) {
+            wait[0]?.cancel()
+            undoing = null
+        }
+    }
+    val onTap: (String) -> Unit = remember(id) {
+        { words ->
+            (OwnTaps.parse(id, words) as? OwnTap.SetTodo)?.let { tap ->
+                wait[0]?.cancel()
+                undoing = tap.id.takeIf { tap.done }
+                if (tap.done) wait[0] = scope.launch {
+                    delay(timeToAct(context, DoneDots.UNDO_MS))
+                    undoing = null
+                }
+            }
+        }
+    }
+    val todo = remember(list, undoing) { undoing?.let { u -> list?.firstOrNull { it.id == u && it.done } } }
+    val undo = remember(todo, actions, id) {
+        todo?.let { t ->
+            ListUndo(t.text, OwnDesigns.undoTap(t), actions?.let { a ->
+                { tap: WidgetTap ->
+                    tap.args?.let { words ->
+                        onTap(words)
+                        a.own(id, words)
+                    }
+                    Unit
+                }
+            })
+        }
+    }
+    return undo to onTap
 }
 
 /**

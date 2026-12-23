@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:47]
+// LAST_UPDATED: [2026-12-24 Thu 11:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -473,7 +473,13 @@ internal object WidgetWords {
                         day.lines.forEach {
                             add(
                                 listOfNotNull(
-                                    words(it.time, it.event.title),
+                                    words(it.time.ifEmpty { null }, it.event.title),
+                                    // Its bell or its box, in a word.
+                                    when (it.event.plan?.kind) {
+                                        WidgetSpec.Plan.Kind.REMINDER -> "reminder"
+                                        WidgetSpec.Plan.Kind.TODO -> "todo"
+                                        else -> null
+                                    },
                                     it.event.where
                                 ).joinToString(", ")
                             )
@@ -959,7 +965,7 @@ internal object WidgetWords {
     /** What an agenda says with no event to show, when its description has no `empty` text. */
     const val NO_EVENTS = CardWords.NO_EVENTS
 
-    /** One event of an agenda as its card writes it: [time] is "09:30", "all day" or "now". */
+    /** One event of an agenda as its card writes it: [time] is "09:30", "all day" or "now", and for a todo "any time" or "overdue" ([CardWords.agendaTime]). */
     data class AgendaLine(val time: String, val event: WidgetSpec.Event)
 
     /**

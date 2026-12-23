@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 14:06]
+// LAST_UPDATED: [2026-12-24 Thu 11:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -17,6 +17,7 @@ import com.mtwabpin.kolahal.terminal.OwnTap
 import com.mtwabpin.kolahal.terminal.OwnTaps
 import com.mtwabpin.kolahal.widgets.Shortcut
 import com.mtwabpin.kolahal.widgets.Shortcuts
+import com.mtwabpin.kolahal.widgets.WidgetJson
 import com.mtwabpin.kolahal.widgets.WidgetParser
 import com.mtwabpin.kolahal.widgets.WidgetSource
 import com.mtwabpin.kolahal.widgets.WidgetSpec
@@ -433,6 +434,65 @@ class OwnCardsTest {
             OwnTaps.parse(WidgetSource.AGENDA, standup.tap!!.args!!)
         )
         assertTrue(spec.events.all { it.tap?.url == null && it.tap?.label == "open event" })
+    }
+
+    /**
+     * With reminders and todos ([OwnCards.plans]): each in its place, with its mark, its tap and a todo's
+     * box; the time they say; and what a screen reader hears. An event is as it is without them.
+     */
+    @Test
+    fun theAgendaHasRemindersAndTodosAmongItsEvents() {
+        val now = at(14, 9)
+        fun todo(id: Long, text: String, day: Int, time: java.time.LocalTime? = null) =
+            Todo(id, text, done = false, dueDay = LocalDate.of(2026, 11, day), dueTime = time, rank = id.toInt())
+
+        val events = listOf(timed(1, "Standup", at(14, 10), at(14, 11)), allDay(2, "Trip", 14, 15))
+        val reminders = listOf(Reminder(5, at(14, 12), "Call the bank"), Reminder(6, at(15, 8), "Water the plants", repeat = "day", time = "08:00"))
+        val todos = listOf(todo(7, "Pay the rent", 14), todo(8, "Pick up the parcel", 14, java.time.LocalTime.of(17, 30)), todo(9, "Post the letter", 13))
+        val spec = OwnCards.plans(events, reminders, todos, zone, now, days = 2)
+        val days = WidgetWords.agenda(spec, now / 1000, zone, clock24 = true, locale = Locale.UK)
+        assertEquals(
+            listOf(
+                listOf("overdue Post the letter", "all day Trip", "10:00 Standup", "12:00 Call the bank", "17:30 Pick up the parcel", "any time Pay the rent"),
+                // The trip is there once, and the reminder that repeats on the days shown.
+                listOf("08:00 Water the plants"),
+            ),
+            days.map { d -> d.lines.map { "${it.time} ${it.event.title}" } },
+        )
+        assertEquals(OwnCards.agenda(events, zone, now, days = 2).events.toSet(), spec.events.filter { it.plan == null }.toSet())
+
+        fun entry(title: String) = spec.events.first { it.title == title }
+        assertEquals("reminder #5", entry("Call the bank").tap?.args)
+        assertEquals(WidgetSpec.Plan.Kind.REMINDER, entry("Call the bank").plan?.kind)
+        assertEquals(listOf("open #7", "open #8", "open #9"), todos.map { entry(it.text).tap?.args })
+        assertEquals(listOf("done #7", "done #8", "done #9"), todos.map { entry(it.text).plan?.markTap?.args })
+        assertTrue(spec.events.mapNotNull { it.tap?.args }.all { OwnTaps.parse(WidgetSource.AGENDA, it) != null })
+
+        val said = OwnCards.said(spec, now, zone, clock24 = true, locale = Locale.UK)
+        assertTrue(said, "12:00 Call the bank, reminder" in said)
+        assertTrue(said, "any time Pay the rent, todo" in said)
+
+        // The reminder goes at its time, and a todo stays until its day is over.
+        val noon = WidgetWords.agenda(spec, at(14, 18) / 1000, zone, clock24 = true, locale = Locale.UK).first().lines.map { it.event.title }
+        assertEquals(listOf("Post the letter", "Trip", "Pick up the parcel", "Pay the rent"), noon)
+        assertEquals("Nothing in the next 2 days", spec.empty)
+    }
+
+    /** Without calendar access the ask is one entry, last of today, with a tap that asks and no time. */
+    @Test
+    fun theAgendaAsksForTheCalendarUnderThePlans() {
+        val now = at(14, 9)
+        val spec = OwnCards.plans(emptyList(), listOf(Reminder(5, at(15, 8), "Bins")), emptyList(), zone, now, days = 14, ask = true)
+        val days = WidgetWords.agenda(spec, now / 1000, zone, clock24 = true, locale = Locale.UK)
+        assertEquals(listOf("Today", "Tomorrow"), days.map { it.label })
+        assertEquals(WidgetWords.AgendaLine("", days[0].lines.single().event), days[0].lines.single())
+        assertEquals(OwnCards.ALLOW_CALENDAR, days[0].lines.single().event.title)
+        assertEquals(OwnTap.AllowCalendar, OwnTaps.parse(WidgetSource.AGENDA, days[0].lines.single().event.tap!!.args!!))
+        // Never more than a card holds, the ask among them.
+        val many = (1L..40L).map { Reminder(it, at(15, 8) + it * 60_000, "R$it") }
+        val full = OwnCards.plans(emptyList(), many, emptyList(), zone, now, days = 14, ask = true)
+        assertEquals(WidgetJson.MAX_EVENTS, full.events.size)
+        assertEquals(OwnCards.ALLOW_CALENDAR, full.events.last().title)
     }
 
     /** The Agenda card shows the days it has ([com.mtwabpin.kolahal.widgets.AgendaDays]). 14 is as far ahead as Kolahal reads the calendar. */

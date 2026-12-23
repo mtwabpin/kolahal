@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:23]
+// LAST_UPDATED: [2026-12-24 Thu 11:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reminders
 
@@ -421,6 +421,22 @@ class RemindersScreenTest {
                 assertTrue("${text.config} runs past its row", inner.bottom <= box.bottom + 0.5f && inner.top >= box.top - 0.5f)
             }
         }
+    }
+
+    /** Asked for from the agenda, a reminder's Edit opens over the list, once; one that is gone leaves the list alone. */
+    @Test
+    fun aReminderAskedForOpensItsEdit() {
+        val r = store.add(clockMs(LocalDate.now().plusDays(1), 9), "$MARK asked")
+        show()
+        compose.waitForText("$MARK asked")
+        compose.runOnIdle { vm.edit(r.id) }
+        compose.waitForText("Edit reminder")
+        assertEquals("$MARK asked", fieldText("reminder-edit-text"))
+        compose.onNodeWithTag("reminder-edit-save").performClick()
+        compose.waitFor("the sheet closes") { compose.gone("Edit reminder") }
+        compose.runOnIdle { vm.edit(-1) }
+        compose.waitFor("the ask is done") { vm.asked.value == null }
+        assertTrue(compose.gone("Edit reminder"))
     }
 
     /** The edit sheet opens on the reminder's own chips: Tomorrow 9:00, every week on its day. */

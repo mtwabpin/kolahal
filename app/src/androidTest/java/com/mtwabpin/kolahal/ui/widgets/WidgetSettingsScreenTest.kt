@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:06]
+// LAST_UPDATED: [2026-12-24 Thu 11:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -602,6 +602,28 @@ class WidgetSettingsScreenTest {
         compose.onNodeWithTag("days 14").performScrollTo().assertIsSelected()
         compose.onNodeWithText("Undo").performClick()
         compose.waitFor("Undo didn't put the days back") { days() == 7 }
+    }
+
+    /**
+     * A new Agenda card shows reminders and todos, and its page has the switch. Turned off, Reset turns it
+     * on again; a new card with nothing changed has nothing to reset.
+     */
+    @Test
+    fun theAgendaHasRemindersAndTodosOnItsPage() {
+        placeFresh(WidgetSource.AGENDA, WidgetSize.S4X2)
+        val agenda = WidgetSource.builtin(WidgetSource.AGENDA)
+        fun shown() = t.host.widgets.value.firstOrNull { it.source == agenda }?.shown
+        assertEquals(setOf(WidgetParts.PLANS), shown())
+        val vm = show()
+        open(vm, WidgetSource.builtinTitle(WidgetSource.AGENDA)!!)
+        val part = "part ${WidgetParts.PLANS}"
+        compose.waitForNode(hasTestTag(part))
+        compose.onNodeWithTag("reset-own").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithTag(part).performScrollTo().assertIsOn().performClick()
+        compose.waitFor("Reminders and todos aren't off") { shown() == emptySet<String>() }
+        compose.onNodeWithTag(part).assertIsOff()
+        compose.onNodeWithTag("reset-own").performScrollTo().assertIsEnabled().performClick()
+        compose.waitFor("Reset didn't turn them on again") { shown() == setOf(WidgetParts.PLANS) }
     }
 
     /**

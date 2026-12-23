@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:36]
+// LAST_UPDATED: [2026-12-24 Thu 11:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -67,6 +67,7 @@ object SettingTitles {
         "header.pinned-bar-above" to "Space above the bar",
         "header.pinned-bar-below" to "Space below the bar",
         "clock.24h" to "24-hour clock",
+        "agenda.todos" to "Reminders and todos in the agenda",
         "user.name" to "Your name",
         "widgets.show" to "Show the widgets pages",
         "home.pages" to "Page order",

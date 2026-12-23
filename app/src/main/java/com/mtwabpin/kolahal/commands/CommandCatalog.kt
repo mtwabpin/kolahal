@@ -628,7 +628,7 @@ object CommandCatalog {
                 "gui totp" to "2FA codes, behind the phone's unlock (gui 2fa too)",
                 "gui config" to "every setting, with its controls",
                 "gui alias" to "your aliases, to add and edit",
-                "gui agenda" to "your calendar's next 14 days, a tap opens an event",
+                "gui agenda" to "events, reminders and todos of the next 14 days",
                 "gui plugins" to "the Plugin manager, the same as plugins",
             ),
             sensitive = true,
@@ -1018,7 +1018,7 @@ object CommandCatalog {
         CommandSpec(
             "agenda",
             "agenda [<days>]",
-            "Upcoming calendar events (tap to open one)",
+            "Upcoming calendar events, reminders and todos (tap to open one)",
             short = "Upcoming events",
             args = "<days>",
             sensitive = false

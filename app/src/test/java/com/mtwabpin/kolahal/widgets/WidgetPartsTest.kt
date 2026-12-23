@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 17:58]
+// LAST_UPDATED: [2026-12-24 Thu 11:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -153,6 +153,10 @@ class WidgetPartsTest {
         }
         assertEquals(listOf(WidgetParts.NAME, WidgetParts.UPDATED), WidgetParts.offered(WidgetKind.VERSUS, null, WidgetLook.PLAIN, script = true))
         assertEquals("Last updated", WidgetParts.label(WidgetParts.UPDATED))
+        // Reminders and todos: on Kolahal's Agenda card alone, in every look, first.
+        assertEquals(listOf(WidgetParts.PLANS, WidgetParts.NAME), WidgetParts.offered(WidgetKind.AGENDA, null, WidgetLook.PLAIN, agenda = true))
+        assertEquals(listOf(WidgetParts.PLANS), WidgetParts.offered(WidgetKind.AGENDA, null, WidgetLook.NOW, agenda = true))
+        assertFalse(WidgetParts.PLANS in WidgetParts.offered(WidgetKind.AGENDA, null, WidgetLook.PLAIN, script = true))
         assertEquals("When the card's content was last refreshed", WidgetParts.detail(WidgetParts.UPDATED))
     }
 
@@ -160,6 +164,14 @@ class WidgetPartsTest {
     @Test
     fun hidingTheIconTakesItOutOfTheDescription() {
         val stat = WidgetSpec.Stat(WidgetBase(title = "Air", icon = "sun", color = ColorRole.WARN), value = "118")
+        // A new Agenda card has its reminders and todos; one placed before them has nothing stored, and shows none.
+        val agenda = WidgetSource.builtin(WidgetSource.AGENDA)
+        assertEquals(setOf(WidgetParts.PLANS), WidgetParts.byDefault(agenda))
+        assertEquals(emptySet<String>(), WidgetParts.byDefault(WidgetSource.builtin(WidgetSource.TODOS)))
+        assertEquals(emptySet<String>(), WidgetParts.byDefault(null))
+        val old = PlacedWidget(null, agenda, 0L, 176, 0)
+        assertFalse(WidgetParts.shows(old, WidgetParts.PLANS))
+        assertTrue(WidgetParts.shows(old.copy(shown = WidgetParts.byDefault(agenda)), WidgetParts.PLANS))
         val hidden = WidgetParts.applied(stat, setOf(WidgetParts.ICON)) as WidgetSpec.Stat
         assertNull(hidden.base.icon)
         assertEquals(stat.copy(base = stat.base.copy(icon = null)), hidden)

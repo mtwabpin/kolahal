@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:40]
+// LAST_UPDATED: [2026-12-24 Thu 11:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.todo
 
@@ -637,7 +637,7 @@ internal val OneLine = InputTransformation {
  * the row's padding (16 dp), the box (24 dp) and the space after it (12 dp), as Material's list item
  * lays them out. Material counts that padding as the box's reach; the row's own tap would take it.
  */
-private val CHECK_REACH = 52.dp
+internal val CHECK_REACH = 52.dp
 
 /**
  * One todo: a checkbox, its text, wrapped, with its due chip at its end ([DueChip]) and its tags after it

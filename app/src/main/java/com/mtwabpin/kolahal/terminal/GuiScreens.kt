@@ -73,7 +73,7 @@ object GuiScreens {
         Entry("config", "Every setting, with its controls", R.drawable.ic_tune, screen = Screen.CONFIG),
         Entry("alias", "Your aliases, to add and edit", R.drawable.ic_shortcut, screen = Screen.ALIASES),
         // After config and alias: the quick menu's Screens shows the first eight.
-        Entry("agenda", "Your calendar's next 14 days", R.drawable.ic_calendar, GuiWindow.AGENDA),
+        Entry("agenda", "Events, reminders and todos of the next 14 days", R.drawable.ic_calendar, GuiWindow.AGENDA),
         Entry("settings", "Kolahal settings", R.drawable.ic_settings),
         Entry("plugins", "Plugin manager: import files, timers", R.drawable.ic_extension),
         Entry("shaders", "Shaders: use one, add your own, get more", R.drawable.ic_shader),

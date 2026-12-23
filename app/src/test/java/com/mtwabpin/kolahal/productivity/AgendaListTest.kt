@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:53]
+// LAST_UPDATED: [2026-12-24 Thu 11:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -8,6 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.util.Locale
@@ -37,7 +38,7 @@ class AgendaListTest {
         )
         val days = AgendaList.days(events, zone, now, clock24 = true, locale = locale)
         assertEquals(listOf("Today", "Tomorrow", "Tue 22 Dec"), days.map { it.label })
-        assertEquals(listOf(listOf("Standup"), listOf("Dinner with Sam"), listOf("Dentist")), days.map { d -> d.rows.map { it.event.title } })
+        assertEquals(listOf(listOf("Standup"), listOf("Dinner with Sam"), listOf("Dentist")), days.map { d -> d.rows.map { it.title } })
         assertTrue(AgendaList.days(emptyList(), zone, now, clock24 = true, locale = locale).isEmpty())
         assertEquals("Nothing on your calendar in the next 14 days", AgendaList.EMPTY)
         // A day in the next year has its year, as the Agenda card heads it.
@@ -75,11 +76,50 @@ class AgendaListTest {
         val call = AgendaEvent(2, "Call", local(19, 11), local(19, 12), false)
         val days = AgendaList.days(listOf(call, trip), zone, now, clock24 = true, locale = locale)
         assertEquals(listOf("Today", "Tomorrow"), days.map { it.label })
-        assertEquals(listOf("Trip", "Call"), days[0].rows.map { it.event.title })
-        assertEquals(listOf("Trip"), days[1].rows.map { it.event.title })
+        assertEquals(listOf("Trip", "Call"), days[0].rows.map { it.title })
+        assertEquals(listOf("Trip"), days[1].rows.map { it.title })
         val row = days[0].rows[0]
         assertFalse(row.now)
         assertEquals("All day", row.shownTime)
         assertEquals("All day, Trip", row.spoken)
+    }
+
+    private fun todo(id: Long, text: String, day: Int, time: LocalTime? = null, tags: List<String> = emptyList()) =
+        Todo(id, text, done = false, dueDay = LocalDate.of(2026, 12, day), dueTime = time, tags = tags, rank = id.toInt())
+
+    /** Each reminder and todo says its time, and under its words what it is. */
+    @Test
+    fun remindersAndTodosSayWhatTheyAre() {
+        val days = AgendaList.days(
+            emptyList(), zone, now, clock24 = true, locale = locale,
+            reminders = listOf(
+                Reminder(1, local(19, 11), "Call the bank"),
+                Reminder(2, local(20, 8), "Water the plants", repeat = "month:20", time = "08:00"),
+            ),
+            todos = listOf(
+                todo(1, "Pay the rent", 19),
+                todo(2, "Pick up the parcel", 19, LocalTime.of(17, 30), tags = listOf("errands")),
+                todo(3, "Wrap the presents", 20, tags = listOf("home")),
+                todo(4, "Post the letter", 18),
+                todo(5, "Renew the pass", 11, LocalTime.of(9, 0)),
+                todo(6, "Send the card", 24),
+            ),
+        )
+        assertEquals(listOf("Today", "Tomorrow", "Thu 24 Dec"), days.map { it.label })
+        assertEquals(
+            listOf(
+                Triple("Overdue", "Renew the pass", "Todo, due Fri 11 Dec 09:00"),
+                Triple("Overdue", "Post the letter", "Todo, due yesterday"),
+                Triple("11:00", "Call the bank", "Reminder"),
+                Triple("17:30", "Pick up the parcel", "Todo #errands"),
+                Triple("Any time", "Pay the rent", "Todo, due today"),
+                Triple("08:00", "Water the plants", "Reminder, on the 20th of every month"),
+                Triple("Any time", "Wrap the presents", "Todo #home, due tomorrow"),
+                Triple("Any time", "Send the card", "Todo, due Thu 24 Dec"),
+            ),
+            days.flatMap { it.rows }.map { Triple(it.shownTime, it.title, it.detail) },
+        )
+        assertTrue(days.flatMap { it.rows }.none { it.now })
+        assertEquals("11:00, Call the bank, Reminder", days[0].rows[2].spoken)
     }
 }

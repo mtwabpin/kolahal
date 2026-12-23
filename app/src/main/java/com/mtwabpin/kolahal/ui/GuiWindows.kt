@@ -31,6 +31,9 @@ object GuiWindows {
     /** The todo the Todo window opens on its page, by its id. */
     const val EXTRA_TODO = "com.mtwabpin.kolahal.extra.TODO"
 
+    /** The reminder the Reminders window opens for editing, by its id. */
+    const val EXTRA_REMINDER = "com.mtwabpin.kolahal.extra.REMINDER"
+
     /** The feed the Feeds window shows alone, by its id: its chip is picked. */
     const val EXTRA_FEED = "com.mtwabpin.kolahal.extra.FEED"
 
@@ -54,7 +57,7 @@ object GuiWindows {
     /**
      * Opens [window], or brings it to the front as it was left. With [note], the Notes window opens
      * that note in its editor, with [newNote] on a new note; with [todo], the Todo window opens that
-     * todo's page; with [feed], the Feeds window shows that feed's items alone; with [compose], the Todo
+     * todo's page; with [reminder], the Reminders window opens that reminder for editing; with [feed], the Feeds window shows that feed's items alone; with [compose], the Todo
      * or Reminders window has its composer ready to type ([EXTRA_COMPOSE]). From any context: it
      * starts a task of its own either way.
      */
@@ -66,11 +69,13 @@ object GuiWindows {
         newNote: Boolean = false,
         todo: Long? = null,
         compose: Boolean = false,
+        reminder: Long? = null,
     ) {
         val intent = Intent(context, activity(window)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         if (compose) intent.putExtra(EXTRA_COMPOSE, true)
         if (note != null) intent.putExtra(EXTRA_NOTE, note)
         if (todo != null) intent.putExtra(EXTRA_TODO, todo)
+        if (reminder != null) intent.putExtra(EXTRA_REMINDER, reminder)
         if (newNote) intent.putExtra(EXTRA_NEW_NOTE, true)
         if (feed != null) intent.putExtra(EXTRA_FEED, feed)
         context.startActivity(intent)

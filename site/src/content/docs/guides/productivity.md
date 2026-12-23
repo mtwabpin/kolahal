@@ -374,31 +374,50 @@ agenda 7                  # a week (up to 31 days)
 
 ```
 Today · Sat 17 Oct
+Overdue      [ ] Post the letter · Yesterday
 All day      Diwali
 09:30–10:00  Standup
+11:00        Reminder: Call the bank
+Any time     [ ] Pay the rent #home
 Tomorrow · Sun 18 Oct
+08:00        Reminder: Water the plants
 19:00–21:00  Dinner with Sam
 ```
 
-- All-day events come first. Events that already ended today are not shown.
-- Tap an event to open it in your calendar app.
-- The first time, `agenda` prints a line. Tap it to grant the **Calendar** permission. You can
-  also grant it in the [setup checklist](/getting-started/setup/) (**Calendar (agenda)**).
+The agenda has your calendar's events, your [reminders](#reminders) and your [todos](#todos) with a
+due day, in the order of the day.
+
+- Overdue todos come first, under today only. Then come all-day events, what has a time, and last
+  the todos with a day but no time, as "Any time".
+- A repeating reminder is on each day it falls on, once a day. A snoozed one is at its new time.
+- Events that ended, reminders that went off and done todos are not shown.
+- Tap an event to open it in your calendar app. A tap on a todo marks it done, as in `todo`, and one
+  on a reminder types the command that cancels it, as in `reminders`.
+- To list only the calendar's events, use `config agenda.todos off`, or the menu of the
+  [Agenda screen](#agenda-screen).
+- Events need the **Calendar** permission. Without it, `agenda` lists your reminders and todos, and a
+  line that asks for it: tap the line to grant it. You can also grant it in the
+  [setup checklist](/getting-started/setup/) (**Calendar (agenda)**).
 - Declined events and hidden calendars are skipped.
 
 ### Agenda screen
 
-`gui agenda` opens your calendar for the next 14 days in a window of its own, with its own card in
-Recents. A tap on the **Agenda** widget opens it too. Typed alone, `agenda` still lists the events
-in the log.
+`gui agenda` opens your events, reminders and todos of the next 14 days in a window of its own, with
+its own card in Recents. A tap on the **Agenda** widget opens it too. Typed alone, `agenda` still
+lists them in the log.
 
-- Events are listed under **Today**, **Tomorrow** and the date, such as "Mon 22 Dec", with the year
+- They are listed under **Today**, **Tomorrow** and the date, such as "Mon 22 Dec", with the year
   for a day in the next year. Days with nothing on them are left out.
 - Each event shows its time, such as "10:00–11:00" or "All day", its title, and under it its place.
   An event that is on now says "Now" before its time.
-- Tap an event to open it in your calendar app.
+- A reminder has a bell and its time. A todo has a checkbox and its time, "Any time" or "Overdue".
+- Tap an event to open it in your calendar app, a reminder to edit it, and a todo to open
+  [its page](#a-todos-page). Tap a todo's checkbox to mark it done; **Undo** in the message that
+  follows brings it back.
+- **More options** → **Hide reminders and todos** shows the calendar's events only. **Show reminders
+  and todos** brings them back. It applies to the `agenda` command too.
 - With nothing in the next 14 days, it says so.
-- Without the **Calendar** permission, it says so, with **Allow calendar**.
+- Without the **Calendar** permission, your reminders and todos show under a row that asks for it.
 
-The list follows changes to your calendar, and an event leaves it when it ends. Back closes the
+The list follows changes to your calendar, reminders and todos, and an event leaves it when it ends. Back closes the
 window.

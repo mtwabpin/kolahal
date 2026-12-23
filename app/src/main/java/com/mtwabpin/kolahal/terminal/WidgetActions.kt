@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 02:31]
+// LAST_UPDATED: [2026-12-24 Thu 11:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -223,6 +223,9 @@ class WidgetActions internal constructor(
         /** Opens the Todo window on todo [id]'s page, as `gui todo #<id>` does: a tap on a todo's words on the Todos card. */
         fun openTodo(id: Long)
 
+        /** Opens the Reminders window on reminder [id]'s Edit, as a tap on its row there does: a tap on a reminder on the Agenda card. */
+        fun openReminder(id: Long)
+
         /** Turns home to the log page. */
         fun showLog()
 
@@ -368,6 +371,7 @@ class WidgetActions internal constructor(
             // A command prints in the log, so quick taps on one item run it once, as for a header item.
             is OwnTap.OpenWindow -> if (taps.allow("own:$id:$what")) host.openWindow(tap.window)
             is OwnTap.OpenTodo -> if (taps.allow("own:$id:$what")) host.openTodo(tap.id)
+            is OwnTap.OpenReminder -> if (taps.allow("own:$id:$what")) host.openReminder(tap.id)
             OwnTap.NewNote -> if (taps.allow("own:$id:$what")) host.openNewNote()
             is OwnTap.Compose -> if (taps.allow("own:$id:$what")) host.openComposer(tap.window)
             is OwnTap.RunShortcut -> {

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 11:23]
+// LAST_UPDATED: [2026-12-24 Thu 11:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -10,6 +10,8 @@ package com.mtwabpin.kolahal.widgets
  * - [ICON]: the card's icon ([WidgetBase.icon]), where its look draws one.
  * - [UPDATED]: off by default ([OFF]). When the card's content was last set, always, where the card
  *   writes the age of old content: "Updated 3 min ago" ([com.mtwabpin.kolahal.ui.widgets.UpdatedLine]).
+ * - [PLANS]: the Agenda card's reminders and todos among its events. Off for a card placed before
+ *   1.16.0, so an update changes nobody's page, and on for a new one ([byDefault]).
  * A part is an id, a short lowercase word, so parts can join later (one a script names) without
  * changing how they are kept: an id this version doesn't know is kept, and hides nothing.
  */
@@ -17,12 +19,17 @@ object WidgetParts {
     const val NAME = "name"
     const val ICON = "icon"
     const val UPDATED = "updated"
+    const val PLANS = "plans"
 
     /** The parts this version knows, in the page's order. */
-    val KNOWN: List<String> = listOf(NAME, ICON, UPDATED)
+    val KNOWN: List<String> = listOf(NAME, ICON, UPDATED, PLANS)
 
     /** The parts that are off until turned on: a card keeps them in [PlacedWidget.shown], not [PlacedWidget.hidden]. */
-    val OFF: Set<String> = setOf(UPDATED)
+    val OFF: Set<String> = setOf(UPDATED, PLANS)
+
+    /** The [OFF] parts that a new card of the widget [source] shows, and a card after Reset ([PlacedWidget.shown]). */
+    fun byDefault(source: String?): Set<String> =
+        if (WidgetSource.builtinId(source) == WidgetSource.AGENDA) setOf(PLANS) else emptySet()
 
     /** Whether the card [w] shows [part]: one that is [OFF] once it is turned on, any other until it is hidden. */
     fun shows(w: PlacedWidget, part: String): Boolean =
@@ -36,6 +43,7 @@ object WidgetParts {
         NAME -> "Name"
         ICON -> "Icon"
         UPDATED -> "Last updated"
+        PLANS -> "Reminders and todos"
         else -> id
     }
 
@@ -44,6 +52,7 @@ object WidgetParts {
         NAME -> "The card's name, where its look writes it"
         ICON -> "The card's icon"
         UPDATED -> "When the card's content was last refreshed"
+        PLANS -> "Reminders, and todos with a due day, among the events"
         else -> ""
     }
 
@@ -69,12 +78,13 @@ object WidgetParts {
      *   Shape, a countdown in Split, a text's and a picture's mark in Shape.
      * - [UPDATED]: only on a [script]'s card, whose content comes from a run and so has a time.
      *   Kolahal's own cards read what they show live.
+     * - [PLANS]: only on Kolahal's own Agenda card ([agenda]), in every look.
      */
-    fun offered(kind: WidgetKind?, spec: WidgetSpec?, look: WidgetLook, script: Boolean = false): List<String> {
+    fun offered(kind: WidgetKind?, spec: WidgetSpec?, look: WidgetLook, script: Boolean = false, agenda: Boolean = false): List<String> {
         val k = spec?.let(WidgetJson::kindOf) ?: kind
         val name = look !in WidgetLook.ownOnly && look != WidgetLook.NOW
         val icon = spec?.base?.icon != null && look in ICON_LOOKS[k].orEmpty()
-        return listOfNotNull(NAME.takeIf { name }, ICON.takeIf { icon }, UPDATED.takeIf { script })
+        return listOfNotNull(PLANS.takeIf { agenda }, NAME.takeIf { name }, ICON.takeIf { icon }, UPDATED.takeIf { script })
     }
 
     /** [spec] without the parts [hidden] that its description holds: the icon. Every other field stays. */

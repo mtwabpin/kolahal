@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 21:48]
+// LAST_UPDATED: [2026-12-24 Thu 11:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -309,7 +309,7 @@ private fun NowDay(
     val shown = fit(eventDp)
     val left = lines.count { it is AgendaFree.Line.Event } - lines.take(shown).count { it is AgendaFree.Line.Event }
     // The time chips are as wide as the longest time in this form, so the titles line up.
-    val chipWidth = if (clock24) 52.dp else 72.dp
+    val chipWidth = if (spec.events.any(::saysPlace)) 76.dp else if (clock24) 52.dp else 72.dp
     Column(Modifier.fillMaxSize()) {
         lines.take(shown).forEachIndexed { i, line ->
             key(i) {
@@ -426,7 +426,7 @@ private fun NarrowDayEvent(line: AgendaFree.Line.Event, height: Dp, c: LookColor
 
 /**
  * One event of the day: a dot in its color (none without one), its time in a chip (in the card's
- * container while it is on now), its title in [style] on up to
+ * container while it is on now), the mark of a reminder or a todo ([PlanMark]), its title in [style] on up to
  * [titleLines], and its length at the end. It keeps its tap.
  */
 @Composable
@@ -448,7 +448,7 @@ private fun DayEvent(
             .fillMaxWidth()
             .height(height)
             .clip(RoundedCornerShape(8.dp))
-            .eventPress(event, onTap),
+            .eventPress(event, onTap, boxReach = DOT_COLUMN + chipWidth + 10.dp + PLAN_MARK + PLAN_GAP),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(Modifier.width(DOT_COLUMN)) {
@@ -472,6 +472,7 @@ private fun DayEvent(
                 .background(if (on) roleContainer(c.accent) else c.tile)
                 .padding(horizontal = 8.dp, vertical = 3.dp)
         )
+        event.plan?.let { PlanMark(it, Modifier.padding(start = 10.dp)) }
         Text(
             event.title,
             style = style.copy(fontWeight = FontWeight.Medium),
@@ -479,7 +480,7 @@ private fun DayEvent(
             maxLines = titleLines,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier
-                .padding(start = 10.dp)
+                .padding(start = if (event.plan == null) 10.dp else PLAN_GAP)
                 .weight(1f)
         )
         line.length?.let {

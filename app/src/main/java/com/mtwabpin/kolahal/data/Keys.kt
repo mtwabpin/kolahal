@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:26]
+// LAST_UPDATED: [2026-12-24 Thu 11:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -264,6 +264,11 @@ object Keys {
         raw.trim().takeIf { n -> n.length in 1..32 && n.none { it.isWhitespace() || it == '@' } }
     }
     val CLOCK_24H = ConfigKey.Bool("clock.24h", false, "Use 24-hour time in the header and log")
+    val AGENDA_PLANS = ConfigKey.Bool(
+        "agenda.todos",
+        true,
+        "Show reminders and todos with a due day in the agenda command and on the Agenda screen, among the calendar's events.\nAn Agenda widget has this choice in its own settings"
+    )
     val KEYBAR = ConfigKey.Text(
         "keybar.row1", DEFAULT_KEYBAR,
         "Touch keys, comma separated: ESC TAB UP DOWN LEFT RIGHT HOME END BKSP ENTER SPACE KBD or literal text",
@@ -1054,6 +1059,7 @@ object Keys {
         HEADER_PINNED_BAR_BELOW,
         USER_NAME,
         CLOCK_24H,
+        AGENDA_PLANS,
         KEYBAR_SHOW,
         KEYBAR_AUTO,
         KEYBAR_HEIGHT,
@@ -1196,6 +1202,8 @@ object Keys {
         APPS_PAGE,
         APPS_LAYOUT,
         WIDGETS_PAGE_NAME,
+        // On the Agenda screen (`gui agenda`), in its menu.
+        AGENDA_PLANS,
         // Each header module's own options are on its page: Arrange the header, a tap on the module.
         *HEADER_MODULE_KEYS.values.flatten().toTypedArray(),
         *HEADER_TAPS.values.toTypedArray(),

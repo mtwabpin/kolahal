@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:40]
+// LAST_UPDATED: [2026-12-24 Thu 11:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -405,7 +405,7 @@ fun WidgetSettingsScreen(vm: TerminalViewModel) {
                             PartsGroup(
                                 widgets,
                                 w,
-                                WidgetParts.offered(kind, spec, look, script = ref != null),
+                                WidgetParts.offered(kind, spec, look, script = ref != null, agenda = builtin == WidgetSource.AGENDA),
                                 updatedWhy = UpdatedLine.why(
                                     spec,
                                     kind,
@@ -1045,7 +1045,7 @@ private fun ResetOwn(widgets: WidgetHost, w: PlacedWidget, hasOptions: Boolean, 
             undo(WidgetSettingsWords.resetDone(title)) { widgets.restoreOwn(before) }
         },
         enabled = w.color != null || w.shape != null || w.hidden.isNotEmpty() || w.art != AlbumArt.NONE || w.scene != null ||
-                w.shown.isNotEmpty() || w.days != null || w.tag != null,
+                w.shown != WidgetParts.byDefault(w.source) || w.days != null || w.tag != null,
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)

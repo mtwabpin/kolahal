@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 15:18]
+// LAST_UPDATED: [2026-12-24 Thu 11:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -90,6 +90,9 @@ internal sealed interface OwnTap {
     /** Opens the Todo window on the page of the todo with this [id], as `gui todo #<id>` does. Home stays on the widgets page. */
     data class OpenTodo(val id: Long) : OwnTap
 
+    /** Opens the Reminders window on the Edit of the reminder with this [id], as a tap on its row there does. Home stays on the widgets page. */
+    data class OpenReminder(val id: Long) : OwnTap
+
     /** Opens [window] beside home, as `gui todo`, `gui reminders`, `gui notes` and `gui agenda` do. Home stays on the widgets page. */
     data class OpenWindow(val window: GuiWindow) : OwnTap
 
@@ -139,7 +142,8 @@ internal sealed interface OwnTap {
  * | reminders        | `open`, `new`                                                       |
  * | notes            | `open`, `new`                                                       |
  * | media            | `prev`, `toggle`, `next`, `seek <ms>`, `resume`, `open`, `allow`    |
- * | agenda           | `event <id> [<begin>]`, `open`, `allow`                             |
+ * | agenda           | `event <id> [<begin>]`, `reminder #<id>`, `open`, `allow`, and a    |
+ * |                  | todo's `done #<id>`, `undo #<id>` and `open #<id>`                  |
  */
 internal object OwnTaps {
     const val OPEN = "open"
@@ -168,6 +172,9 @@ internal object OwnTaps {
 
     /** The words that open the calendar event [id] at the time [begin], in milliseconds. */
     fun event(id: Long, begin: Long): String = "event $id $begin"
+
+    /** The words that open the reminder [id]'s Edit in the Reminders window. */
+    fun reminder(id: Long): String = "reminder #$id"
 
     private val SPACES = Regex("\\s+")
 
@@ -238,7 +245,12 @@ internal object OwnTaps {
                         ?.let { OwnTap.OpenEvent(event, it) }
                 }
 
-                OPEN -> alone(OwnTap.OpenWindow(GuiWindow.AGENDA))
+                // Its reminders and todos ([com.mtwabpin.kolahal.productivity.DayPlan]) do what they do on their own cards.
+                "reminder" -> ref(arg)?.let(OwnTap::OpenReminder)
+                "done" -> ref(arg)?.let { OwnTap.SetTodo(it, done = true) }
+                "undo" -> ref(arg)?.let { OwnTap.SetTodo(it, done = false) }
+                // With a todo, its page; alone, the agenda.
+                OPEN -> if (arg == null) OwnTap.OpenWindow(GuiWindow.AGENDA) else ref(arg)?.let(OwnTap::OpenTodo)
                 ALLOW -> alone(OwnTap.AllowCalendar)
                 else -> null
             }
