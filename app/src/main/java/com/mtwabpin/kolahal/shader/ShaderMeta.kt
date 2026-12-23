@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:39]
+// LAST_UPDATED: [2026-12-23 Wed 21:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -153,6 +153,18 @@ class ShaderMeta private constructor(
 
         /** Whether [a] and [b] draw the same ([drawing]): they differ in nothing but comments and what their headers say. */
         fun sameDrawing(a: String, b: String): Boolean = a == b || drawing(a) == drawing(b)
+
+        /** The header's lines that the shaders of 1.15 got with 1.16. */
+        private val ADDED = Regex("""^\s*//\s*@(author|version|license|requires|tags)\b.*$""")
+
+        /**
+         * Whether [text] is [box], a shader of 1.15, as Kolahal 1.15 had it: without lines the header got since, and perhaps
+         * with its lines broken elsewhere. Nobody edited it, not even a comment.
+         */
+        fun asIn115(text: String, box: String): Boolean {
+            val lines = text.lines().toSet()
+            return squeezed(text) == squeezed(box.lineSequence().filterNot { ADDED.matches(it) && it !in lines }.joinToString("\n"))
+        }
 
         /** [text] with one space for all that is between two words. */
         private fun squeezed(text: String) = text.replace(SPACES, " ").trim()

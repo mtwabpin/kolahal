@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-23 Wed 21:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -127,6 +127,17 @@ object SharedShaders {
 
             private fun hashOf(text: String) = sha256Hex(text.toByteArray())
         }
+    }
+
+    /**
+     * The code a card may draw as its scene, of a shader whose file has [mine] (null: there is none): the file's when it came
+     * from kolahal-scripts, as [origin] says, and nobody edited it. Otherwise [box]'s, the one of that name that came with
+     * 1.15 ([ShaderBox.original]), as 1.15 drew it whatever file there was; null for a name it doesn't have.
+     */
+    fun cardCode(mine: String?, origin: Origin?, box: () -> String?): String? = when {
+        mine == null -> null
+        origin?.source == ScriptCatalog.SOURCE && origin.isCode(mine) -> mine
+        else -> box()
     }
 
     /**

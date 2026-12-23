@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-23 Wed 21:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -18,7 +18,8 @@ import com.mtwabpin.kolahal.shader.WallpaperChoice
  *   draws without it.
  * - Only shaders installed from kolahal-scripts that nobody edited are drawn on a card
  *   ([com.mtwabpin.kolahal.shader.ShaderStore.cardCode]). For a user's own shader the
- *   card draws the plain stat: a card's shader can't be turned off after a crash as home's can.
+ *   card draws the plain stat: a card's shader can't be turned off after a crash as home's can. One with the name of a shader
+ *   that came with 1.15 leaves the card that one.
  * Pure: the parser and the stored form ask here.
  */
 object StatScenes {

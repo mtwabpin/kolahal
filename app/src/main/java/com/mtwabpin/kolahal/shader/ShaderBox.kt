@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:39]
+// LAST_UPDATED: [2026-12-23 Wed 21:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -14,7 +14,8 @@ import java.util.zip.ZipInputStream
  * installation gets none of them.
  * - Until each has its file, [code] answers for it, in every process. So it is there from the first frame on, also when the
  *   phone has no room for the files, or Kolahal stops half way: the next start goes on.
- * - A shader the user has a file of stays the user's. One they removed doesn't come back ([removed]).
+ * - A shader the user has a file of stays the user's, unless it is the one of 1.15, saved as it was: that is an installed one
+ *   too. One they removed doesn't come back ([removed]).
  * - What is done is kept in [dir] beside the shaders, so Android's backup of the app brings it back with them.
  *
  * A later version drops this class and the box: whoever updates from 1.15 straight to that one gets them from Get shaders.
@@ -74,14 +75,21 @@ class ShaderBox(
 
     /**
      * Writes each waiting shader's file, and then that it is done. [record] is given their codes first, and keeps where
-     * they came from: a file is never there without it. Throws when something can't be written, such as on a full phone;
+     * they came from: a file is never there without it. With them are the files that are there and have what 1.15 had
+     * ([ShaderMeta.asIn115]): they stay as they are, and update from then on. Throws when something can't be written, such as on a full phone;
      * what was written stays, and the next call goes on. Not on the main thread.
      */
     fun move(record: (Map<String, String>) -> Unit) {
         if (finished()) return
         val codes = read()
         val waiting = synchronized(lock) {
-            waiting().also { all -> if (all.isNotEmpty()) record(all.associateWith(codes::getValue)) }
+            waiting().also { all ->
+                val same = (names - all).mapNotNull { name ->
+                    file(name).takeIf { it.isFile }?.readText()?.takeIf { ShaderMeta.asIn115(it, codes.getValue(name)) }?.let { name to it }
+                }
+                val from = all.associateWith(codes::getValue) + same
+                if (from.isNotEmpty()) record(from)
+            }
         }
         for (name in waiting) synchronized(lock) {
             // Another file may have come meanwhile, or the user removed this one.

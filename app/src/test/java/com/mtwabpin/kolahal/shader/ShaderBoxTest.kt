@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-23 Wed 21:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -158,6 +158,42 @@ class ShaderBoxTest {
         box.moveAll()
         assertEquals("// mine", file("rain").readText())
         assertFalse("rain" in recorded)
+    }
+
+    /** Saved from the editor in 1.15 without a change: it is recorded as installed, with the text it has, and updates later. */
+    @Test
+    fun aCopyOfThatOf115IsInstalled() {
+        val boxed = "// @name Rain\n// @author Kolahal\n// @version 1.0\n// @tags sky\nhalf4 main(float2 p) {\n    return half4(0); }\n"
+        val was = "// @name Rain\nhalf4 main(float2 p) { return half4(0); }\n"
+        val one = ByteArrayOutputStream().also { out ->
+            ZipOutputStream(out).use {
+                it.putNextEntry(ZipEntry("rain.agsl"))
+                it.write(boxed.toByteArray())
+            }
+        }.toByteArray()
+        fun moved(text: String): Map<String, String> {
+            dir.deleteRecursively()
+            dir.mkdirs()
+            file("rain").writeText(text)
+            recorded.clear()
+            ShaderBox(dir, { true }, { one.inputStream() }, Shaders::write, this, listOf("rain")).moveAll()
+            assertEquals("its file stays", text, file("rain").readText())
+            return LinkedHashMap(recorded)
+        }
+        assertEquals(mapOf("rain" to was), moved(was))
+        for (edited in listOf(was.replace("half4(0)", "half4(1)"), "// mine\n$was", was.replace("Rain", "My rain"))) {
+            assertTrue(edited, moved(edited).isEmpty())
+        }
+    }
+
+    /** The box still answers for a card's scene once all is done ([SharedShaders.cardCode]). */
+    @Test
+    fun whatItHadStaysReadable() {
+        val box = box()
+        box.moveAll()
+        assertEquals(code("pond"), box.original("pond"))
+        assertEquals(code("pond"), box().original("pond"))
+        assertNull(box.original("my-pond"))
     }
 
     /** One edited, or installed again, while the others are written. */

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-23 Wed 21:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -143,14 +143,13 @@ class ShaderStore(
     private fun held(name: String) = Shaders.heldFile(context, name)
 
     /**
-     * The code of [name] when a card may draw it as its scene: installed from kolahal-scripts, and as it came. A card's
+     * The code a card may draw as its scene for [name]: installed from kolahal-scripts, and as it came. A card's
      * shader is drawn beside home's and has no mark of its own in [ShaderSafety], so it can't be turned off after a crash: those
-     * are tested before they are shared, and one of the user's own isn't. Reads files: not on the main thread.
+     * are tested before they are shared, and one of the user's own isn't. Where the user has one of their own, or edited it, a
+     * card has the one that came with 1.15, if there was one ([SharedShaders.cardCode]). Reads files: not on the main thread.
      */
-    fun cardCode(name: String): String? {
-        val origin = origin(name)?.takeIf { it.source == ScriptCatalog.SOURCE } ?: return null
-        return Shaders.sourceAnywhere(context, name)?.takeIf(origin::isCode)
-    }
+    fun cardCode(name: String): String? =
+        SharedShaders.cardCode(Shaders.sourceAnywhere(context, name), origin(name)) { Shaders.original(context, name) }
 
     /** The shaders a card can have as its scene ([cardCode], [StatScenes.isScene]), by name. Reads files: not on the main thread. */
     fun scenes(): List<String> =

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-23 Wed 21:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -241,6 +241,18 @@ class SharedShadersTest {
         for (raw in listOf(null, "", "x", "[]", "{}", """{"sha256":"a","code":"b"}""")) {
             assertNull(raw, Origin.read(raw))
         }
+    }
+
+    /** A card draws what came from kolahal-scripts. Over the user's own file it draws the shader of 1.15 with that name, as 1.15 did. */
+    @Test
+    fun aCardDrawsWhatWasTested() {
+        val shared = Origin.shared(code)
+        assertEquals(code, SharedShaders.cardCode(code, shared) { error("not asked") })
+        assertEquals("the user's own", "box", SharedShaders.cardCode("mine", null) { "box" })
+        assertEquals("edited", "box", SharedShaders.cardCode("$code ", shared) { "box" })
+        assertEquals("from another source", "box", SharedShaders.cardCode(code, shared.copy(source = "owner/shaders")) { "box" })
+        assertNull("no shader of 1.15", SharedShaders.cardCode("mine", null) { null })
+        assertNull("uninstalled", SharedShaders.cardCode(null, null) { "box" })
     }
 
     // ---- names and the search ----------------------------------------------------------------

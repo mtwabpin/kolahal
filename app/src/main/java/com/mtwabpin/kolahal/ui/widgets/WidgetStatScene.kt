@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-23 Wed 21:40]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -46,7 +46,7 @@ val LocalChosenScene = staticCompositionLocalOf<String?> { null }
  * - In the looks whose card has a fill for it to replace ([CardScenes.drawnIn]): Plain, Tonal, Bold,
  *   and Next, Stack and Now, drawn on a plain card. Split's tiles, Shape's shape and Poster's type keep their own.
  * - Nothing (the plain card) under Android 13, with a screen reader on, and for a shader that isn't
- *   installed from kolahal-scripts and as it came (a user's own shader isn't drawn on a card), doesn't compile, was turned off
+ *   installed from kolahal-scripts and as it came (a user's own shader isn't drawn on a card; over one that came with 1.15, the card has that), doesn't compile, was turned off
  *   after Kolahal stopped with it, or is no scene: one that works on the text, plays once or needs a photo ([com.mtwabpin.kolahal.widgets.StatScenes.isScene]).
  * - A stat ([kind]) has the stat's scrim ([sceneScrim]): its figures stand at the start. Every other
  *   kind has words and marks all over the card: a scrim of [SCRIM_FULL] all over ([CardScenes.full]).
