@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:56]
+// LAST_UPDATED: [2026-12-23 Wed 19:16]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -2266,11 +2266,12 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
     }
 
     /**
-     * Pressing Home while already home closes home's questions and resets the prompt. The pages'
-     * window keeps its pages: its card in Recents returns to them.
+     * Pressing Home while already home closes home's questions and the reference (`api`), and resets the
+     * prompt. The pages' window keeps its pages: its card in Recents returns to them.
      */
     fun onHomePressed() {
         closeQuestions()
+        closeReference()
         homePageShown = null
         // Home is laid out again only when it comes from another screen; then its widgets page starts at the top.
         if (homeScreen.value != Screen.TERMINAL) widgetsScroll.clear()

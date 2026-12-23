@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:54]
+// LAST_UPDATED: [2026-12-23 Wed 19:16]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -263,6 +263,16 @@ class TerminalViewModelTest {
         } finally {
             inPlace.cancel()
         }
+    }
+
+    /** `api` opens the reference over home, and a Home press closes it, as it closes home's sheets and questions. */
+    @Test
+    fun homeClosesTheReference() {
+        val vm = home()
+        main { vm.openReference(ScriptLang.LUA) }
+        assertEquals(ScriptLang.LUA, vm.reference.value)
+        main { vm.onHomePressed() }
+        assertNull(vm.reference.value)
     }
 
     /** Header taps: the todo count runs `todo`, the gear opens Settings. */
