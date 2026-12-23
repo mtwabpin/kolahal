@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-24 Tue 13:43]
+// LAST_UPDATED: [2026-12-23 Wed 19:13]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -82,5 +82,19 @@ class DispatchNamesTest {
     fun everySensitiveNameIsACommand() {
         val unknown = CommandCatalog.SENSITIVE - CommandCatalog.RESERVED_NAMES - "="
         assertTrue("sensitive but not a command: $unknown", unknown.isEmpty())
+    }
+
+    /** The compiler asks each new command whether it is sensitive only while the spec has no answer of its own. */
+    @Test
+    fun aCommandHasToSayWhetherItIsSensitive() {
+        val spec = com.mtwabpin.kolahal.sourceFile("src/main/java/com/mtwabpin/kolahal/commands/CommandSpec.kt").readText()
+        assertTrue("CommandSpec.sensitive has a default", Regex("val sensitive: Boolean,").containsMatchIn(spec))
+    }
+
+    /** What runs as a whole line without Enter is let through as an exception, so its spec still says sensitive: a script can't send it. */
+    @Test
+    fun theDeviceControlsThatRunAsAWholeLineAreSensitive() {
+        val harmless = ControlSpecs.WHOLE_LINE_OK - CommandCatalog.SENSITIVE
+        assertTrue("not sensitive in their specs: $harmless", harmless.isEmpty())
     }
 }

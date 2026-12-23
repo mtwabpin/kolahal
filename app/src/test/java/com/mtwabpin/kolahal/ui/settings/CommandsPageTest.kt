@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-22 Sun 23:10]
+// LAST_UPDATED: [2026-12-23 Wed 19:13]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -13,7 +13,7 @@ import org.junit.Test
 class CommandsPageTest {
     /** A command as its row shows it: [name], [short] and its other names. [help] is not on the row. */
     private fun spec(name: String, short: String, vararg aka: String, help: String = short) =
-        CommandSpec(name, usage = name, help = help, short = short, aka = aka.toList())
+        CommandSpec(name, usage = name, help = help, short = short, aka = aka.toList(), sensitive = false)
 
     private val sections = listOf(
         "Apps" to listOf(

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 10:43]
+// LAST_UPDATED: [2026-12-23 Wed 19:13]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -21,7 +21,8 @@ object CommandCatalog {
             "Show this list, or just one command",
             short = "This list",
             args = "<command>",
-            aka = listOf("?")
+            aka = listOf("?"),
+            sensitive = false
         ),
         // Offered to nobody ([HIDDEN]): it runs only when typed in full. `help skill.md` typed in full shows this.
         CommandSpec(
@@ -50,6 +51,7 @@ object CommandCatalog {
                 "apps -a" to "hidden apps too",
             ),
             aka = listOf("ls"),
+            sensitive = false,
         ),
         CommandSpec(
             "open",
@@ -57,14 +59,16 @@ object CommandCatalog {
             "Launch an app or one of its shortcuts",
             short = "Open an app or shortcut",
             args = "<app>[:shortcut] · -w · -p · -s",
-            aka = listOf("launch")
+            aka = listOf("launch"),
+            sensitive = false
         ),
         CommandSpec(
             "shortcuts",
             "shortcuts <app>",
             "An app's launcher shortcuts",
             short = "An app's shortcuts",
-            args = "<app>"
+            args = "<app>",
+            sensitive = false
         ),
         CommandSpec(
             "activity",
@@ -119,14 +123,16 @@ object CommandCatalog {
             "unlocks [<days> | week | month]",
             "Unlock counts; week and month as a chart",
             short = "Unlock counts",
-            args = "<days> · week · month"
+            args = "<days> · week · month",
+            sensitive = false
         ),
         CommandSpec(
             "fetch",
             "fetch",
             "This phone and Kolahal at a glance, fastfetch style",
             short = "This phone at a glance",
-            aka = listOf("neofetch", "fastfetch")
+            aka = listOf("neofetch", "fastfetch"),
+            sensitive = false
         ),
         CommandSpec(
             "source",
@@ -224,6 +230,7 @@ object CommandCatalog {
                 "api" to "the reference for Lua",
                 "api js" to "the reference for JavaScript",
             ),
+            sensitive = false,
         ),
         CommandSpec(
             "rss",
@@ -267,6 +274,7 @@ object CommandCatalog {
             "widgets",
             "Settings → Widgets → Arrange widgets: add, resize and arrange them",
             short = "Arrange widgets",
+            sensitive = false,
         ),
         CommandSpec(
             "widget",
@@ -306,7 +314,8 @@ object CommandCatalog {
             "Web search (engine: config search.engine)",
             short = "Search the web",
             args = "<query>",
-            aka = listOf("g")
+            aka = listOf("g"),
+            sensitive = false
         ),
         CommandSpec(
             "yt",
@@ -314,14 +323,16 @@ object CommandCatalog {
             "Search YouTube",
             short = "Search YouTube",
             args = "<query>",
-            aka = listOf("youtube")
+            aka = listOf("youtube"),
+            sensitive = false
         ),
         CommandSpec(
             "wiki",
             "wiki <query>",
             "Search Wikipedia",
             short = "Search Wikipedia",
-            args = "<query>"
+            args = "<query>",
+            sensitive = false
         ),
         CommandSpec(
             "maps",
@@ -329,7 +340,8 @@ object CommandCatalog {
             "Find a place in your maps app",
             short = "Find a place",
             args = "<place>",
-            aka = listOf("map")
+            aka = listOf("map"),
+            sensitive = false
         ),
         CommandSpec(
             "play",
@@ -337,13 +349,15 @@ object CommandCatalog {
             "Search the Play Store",
             short = "Search the Play Store",
             args = "<query>",
-            aka = listOf("store")
+            aka = listOf("store"),
+            sensitive = false
         ),
         CommandSpec(
             "storage",
             "storage",
             "Free space, the largest apps, and apps not opened for 30 days",
-            short = "Storage and unused apps"
+            short = "Storage and unused apps",
+            sensitive = false
         ),
         CommandSpec(
             "usage",
@@ -362,7 +376,8 @@ object CommandCatalog {
                 "usage month <app>" to "one app: a row a month, its share of screen time, when last used",
                 "usage full" to "the summary and every level",
             ),
-            aka = listOf("screentime")
+            aka = listOf("screentime"),
+            sensitive = false
         ),
         CommandSpec(
             "installs",
@@ -370,7 +385,8 @@ object CommandCatalog {
             "Recent app installs, updates and uninstalls",
             short = "Recent installs",
             args = "<n>",
-            aka = listOf("updates")
+            aka = listOf("updates"),
+            sensitive = false
         ),
         // The Play build has no READ_CONTACTS. There, a command without a name opens Android's contact picker.
         if (com.mtwabpin.kolahal.BuildConfig.CONTACTS) CommandSpec(
@@ -415,7 +431,8 @@ object CommandCatalog {
             "Find contacts (favorites when empty)",
             short = "Find a contact",
             args = "<query>",
-            aka = listOf("contact")
+            aka = listOf("contact"),
+            sensitive = false
         )
         else CommandSpec(
             "contacts",
@@ -423,14 +440,16 @@ object CommandCatalog {
             "Pick a contact, or find one picked before",
             short = "Pick a contact",
             args = "<query> · --forget <name>",
-            aka = listOf("contact")
+            aka = listOf("contact"),
+            sensitive = false
         ),
         CommandSpec(
             "calls",
             "calls [<n>]",
             "Recent calls: incoming, outgoing and missed",
             short = "Recent calls",
-            args = "<n>"
+            args = "<n>",
+            sensitive = false
         ),
         CommandSpec(
             "url",
@@ -445,7 +464,8 @@ object CommandCatalog {
             "history",
             "history",
             "Recent commands (tap to reuse)",
-            short = "Recent commands"
+            short = "Recent commands",
+            sensitive = false
         ),
         CommandSpec(
             "clear", "clear [history|all]", "Clear the screen, the ↑ history, or both",
@@ -483,12 +503,14 @@ object CommandCatalog {
                 "log only <kind>" to "only commands, plugins, feeds, notifications, apps, calls, reminders or starred lines",
                 "log all" to "every line again",
             ),
+            sensitive = false,
         ),
         CommandSpec(
             "fresh",
             "fresh",
             "Start a clean screen now, like log.fresh; earlier lines are one tap away (not logged)",
-            short = "A clean screen"
+            short = "A clean screen",
+            sensitive = false
         ),
         CommandSpec(
             "scramble",
@@ -527,13 +549,15 @@ object CommandCatalog {
             "setup [text]",
             "Setup checklist page (text: print it in the log)",
             short = "Setup checklist",
-            args = "text"
+            args = "text",
+            sensitive = false
         ),
         CommandSpec(
             "tour",
             "tour",
             "How Kolahal works, a page at a time, with a few initial settings",
-            short = "How Kolahal works"
+            short = "How Kolahal works",
+            sensitive = false
         ),
         // The words after it come from Accesses; the Play build leaves some out.
         CommandSpec(
@@ -585,7 +609,8 @@ object CommandCatalog {
             "settings",
             "Kolahal settings screen (+ backup import/export)",
             short = "Kolahal settings",
-            aka = listOf("prefs")
+            aka = listOf("prefs"),
+            sensitive = false
         ),
         // The screens it opens (terminal/GuiScreens.kt), in both home styles: notes, todo, reminders, usage, feeds, totp, config, alias and agenda only this
         // way, the others as their plain word does. GuiScreensTest checks the names here.
@@ -672,7 +697,8 @@ object CommandCatalog {
             "Current date and time, or the time in a city, a zone, utc or an offset",
             short = "Date and time",
             args = "<place>…",
-            aka = listOf("time")
+            aka = listOf("time"),
+            sensitive = false
         ),
         CommandSpec(
             "echo",
@@ -698,13 +724,15 @@ object CommandCatalog {
                 "tts speed <0.5-2>" to "how fast it speaks; 1 is normal",
                 "tts settings" to "Android's text to speech settings, to add voices",
             ),
+            sensitive = false,
         ),
         CommandSpec(
             "cal",
             "cal [<month>] [<year>]",
             "The month as a calendar, today in bold · cal dec · cal dec 2027 · cal 2027-12",
             short = "A month's calendar",
-            args = "<month> [<year>]"
+            args = "<month> [<year>]",
+            sensitive = false
         ),
         // Off until turned on (CommandsOff.UNTIL_ON). It runs any shell code, so it never runs without Enter.
         CommandSpec(
@@ -865,7 +893,8 @@ object CommandCatalog {
             "pins",
             "Grid of pinned apps",
             short = "Your pinned apps",
-            aka = listOf("favs")
+            aka = listOf("favs"),
+            sensitive = false
         ),
         CommandSpec(
             "hide",
@@ -957,7 +986,7 @@ object CommandCatalog {
             args = "<when> <text> · rm <n> · past · past clear · past rm <n>",
             sensitive = true
         ),
-        CommandSpec("reminders", "reminders", "Pending reminders", short = "Pending reminders"),
+        CommandSpec("reminders", "reminders", "Pending reminders", short = "Pending reminders", sensitive = false),
         CommandSpec(
             "timer",
             "timer <5m|1h30m> [<label>]",
@@ -993,7 +1022,8 @@ object CommandCatalog {
             "agenda [<days>]",
             "Upcoming calendar events (tap to open one)",
             short = "Upcoming events",
-            args = "<days>"
+            args = "<days>",
+            sensitive = false
         ),
     )
 
@@ -1004,9 +1034,8 @@ object CommandCatalog {
     val SYNONYMS: Map<String, String> =
         COMMANDS.flatMap { spec -> spec.aka.map { it to spec.name } }.toMap()
 
-    /** The commands that never run without Enter, and that scripts can't send ([CommandSpec.sensitive]), and the device controls. */
-    val SENSITIVE: Set<String> = COMMANDS.filter { it.sensitive }
-        .mapTo(HashSet()) { it.name } + ControlSpecs.SENSITIVE
+    /** The commands that never run without Enter, and that scripts can't send ([CommandSpec.sensitive]). */
+    val SENSITIVE: Set<String> = COMMANDS.filter { it.sensitive }.mapTo(HashSet()) { it.name }
 
     /** Names that a script or an alias can't use: the command names and their synonyms. */
     val RESERVED_NAMES: Set<String> = COMMAND_NAMES + SYNONYMS.keys

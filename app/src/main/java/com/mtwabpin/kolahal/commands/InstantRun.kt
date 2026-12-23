@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 10:43]
+// LAST_UPDATED: [2026-12-23 Wed 19:13]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -173,7 +173,7 @@ object InstantRun {
      * from a prefix or from a script. But a line with nothing left to choose (`torch on`) does run,
      * whether it is typed, picked, or tapped in the log.
      */
-    private val WHOLE_LINE_OK = ControlSpecs.SENSITIVE
+    private val WHOLE_LINE_OK = ControlSpecs.WHOLE_LINE_OK
 
     /**
      * Commands that are sensitive when typed or sent by a script, but run when tapped in the log.

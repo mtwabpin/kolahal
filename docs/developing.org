@@ -365,9 +365,10 @@ this phone.
 ** Common changes
 
 - New command :: add a =CommandSpec= to =CommandCatalog.COMMANDS= (=commands/CommandCatalog.kt=;
-  help and completion read it), with its other names in =aka= and =sensitive = true= if it changes
-  state, costs money, runs code or leaves the launcher, so it never runs without Enter or from a
-  script. Add a branch to the =when= in =CommandProcessor.execute= (or the name to its group's
+  help and completion read it), with its other names in =aka=. It has to say =sensitive=: true if it
+  changes state, costs money, runs code or leaves the launcher, so it never runs without Enter or from
+  a script. When only some arguments do that, it says false and they go in
+  =InstantRun.sensitiveArguments=. Add a branch to the =when= in =CommandProcessor.execute= (or the name to its group's
   =NAMES=, as =AppCommands= has), and the name to a =HELP_SECTIONS= group; a command offered to
   nobody (as =skill.md=) goes in =CommandCatalog.HIDDEN= instead: it isn't suggested, listed or run
   by instant launch, and runs when typed in full. If a build leaves it out,

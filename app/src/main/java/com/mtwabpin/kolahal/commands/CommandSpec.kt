@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-13 Fri 23:23]
+// LAST_UPDATED: [2026-12-23 Wed 19:13]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -21,6 +21,9 @@ package com.mtwabpin.kolahal.commands
  *   - change how the launcher looks or what it shows first (`theme`, `pin`);
  *   - replace what can't be put back (`wallpaper`), or open another app's screen (`activity`).
  *
+ *   It has no default, so every command says which it is. A command that is harmless by itself but not with
+ *   some arguments says false, and has its arguments in [InstantRun.sensitiveArguments].
+ *
  * A name only in `CommandProcessor.execute` would pass these checks unseen: `DispatchNamesTest` checks
  * that every name it dispatches is a command here or one of its [aka].
  */
@@ -32,5 +35,5 @@ data class CommandSpec(
     val args: String = "",
     val uses: List<Pair<String, String>> = emptyList(),
     val aka: List<String> = emptyList(),
-    val sensitive: Boolean = false,
+    val sensitive: Boolean,
 )

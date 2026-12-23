@@ -1527,7 +1527,7 @@ see the rows being built.
 ** Exercise 1: add a command
 
 Add =hello [name]=, which prints =Hello, name!=, by the steps in [[file:developing.org::*Common changes][developing.org → Common changes]]
-(New command). Its spec is =CommandSpec("hello", "hello [name]", "Say hello", short = "Say hello")=
+(New command). Its spec is =CommandSpec("hello", "hello [name]", "Say hello", short = "Say hello", sensitive = false)=
 in the [[src:commands/CommandCatalog.kt::val COMMANDS = listOf(][COMMANDS]] list, and its branch in =execute()= can be one line:
 ="hello" -> out("Hello, ${args.firstOrNull() ?: "world"}!")=. The spec alone puts it in =help=, in
 suggestions (=Completer= reads =OFFERED_NAMES= and =COMMAND_USAGES=), and keeps the name from

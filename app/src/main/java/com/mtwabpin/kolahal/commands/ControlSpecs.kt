@@ -1,10 +1,10 @@
-// LAST_UPDATED: [2026-11-24 Tue 13:43]
+// LAST_UPDATED: [2026-12-23 Wed 19:13]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
 /**
- * The device and media commands (`torch`, `dnd`, `media`, …): their specs, names, which are
- * sensitive, and their argument completions. [com.mtwabpin.kolahal.terminal.commands.ControlCommands] runs them.
+ * The device and media commands (`torch`, `dnd`, `media`, …): their specs, names, which
+ * change its state, and their argument completions. [com.mtwabpin.kolahal.terminal.commands.ControlCommands] runs them.
  */
 object ControlSpecs {
     val SPECS = listOf(
@@ -23,16 +23,18 @@ object ControlSpecs {
                 "media prev" to "the previous track",
                 "media stop" to "stop",
             ),
+            sensitive = true,
         ),
-        CommandSpec("mp", "mp", "Play / pause media", short = "Play or pause"),
-        CommandSpec("next", "next", "Next track", short = "Next track"),
-        CommandSpec("prev", "prev", "Previous track", short = "Previous track"),
+        CommandSpec("mp", "mp", "Play / pause media", short = "Play or pause", sensitive = true),
+        CommandSpec("next", "next", "Next track", short = "Next track", sensitive = true),
+        CommandSpec("prev", "prev", "Previous track", short = "Previous track", sensitive = true),
         CommandSpec(
             "torch",
             "torch [on|off]",
             "Flashlight (no args toggles)",
             short = "Flashlight",
-            args = "on · off"
+            args = "on · off",
+            sensitive = true
         ),
         CommandSpec(
             "volume", "volume [0-100|up|down|mute|unmute]", "Media volume",
@@ -46,13 +48,15 @@ object ControlSpecs {
                 "volume unmute" to "unmute it",
             ),
             aka = listOf("vol"),
+            sensitive = true,
         ),
         CommandSpec(
             "ring",
             "ring [normal|vibrate|silent]",
             "Ringer mode (silent needs DND access)",
             short = "Ringer mode",
-            args = "normal · vibrate · silent"
+            args = "normal · vibrate · silent",
+            sensitive = true
         ),
         CommandSpec(
             "dnd", "dnd [on|off|alarms|none|status]", "Do Not Disturb (no args toggles; needs allow dnd)",
@@ -65,6 +69,7 @@ object ControlSpecs {
                 "dnd off" to "turn it off",
                 "dnd status" to "whether it is on",
             ),
+            sensitive = true,
         ),
         CommandSpec(
             "brightness",
@@ -79,20 +84,23 @@ object ControlSpecs {
                 "brightness down" to "about 10% darker",
                 "brightness auto" to "adaptive brightness",
             ),
+            sensitive = true,
         ),
         CommandSpec(
             "rotate",
             "rotate [on|off|status]",
             "Auto-rotate (no args toggles)",
             short = "Auto-rotate",
-            args = "on · off · status"
+            args = "on · off · status",
+            sensitive = true
         ),
         CommandSpec(
             "screen-timeout",
             "screen-timeout [15s|30s|1m|2m|5m|10m|30m]",
             "Screen timeout",
             short = "Screen timeout",
-            args = "15s · 30s · 1m · 2m · 5m · 10m · 30m"
+            args = "15s · 30s · 1m · 2m · 5m · 10m · 30m",
+            sensitive = true
         ),
         CommandSpec("wifi", "wifi", "Wi-Fi panel", short = "Wi-Fi panel", sensitive = true),
         CommandSpec(
@@ -116,7 +124,8 @@ object ControlSpecs {
             "toggles",
             "toggles",
             "Status of every toggle (tap one to change it)",
-            short = "Every toggle at a glance"
+            short = "Every toggle at a glance",
+            sensitive = false
         ),
     )
 
@@ -124,10 +133,11 @@ object ControlSpecs {
     val NAMES = SPECS.map { it.name }.toSet() + setOf("vol", "bluetooth")
 
     /**
-     * Commands that change device or media state. A prefix never runs them. They run only as a
-     * whole line, such as `torch on` (InstantRun).
+     * Commands that change device or media state. Each is sensitive in its spec, so a prefix never
+     * runs it. Unlike other sensitive commands, a whole line, such as `torch on`, runs without
+     * Enter (InstantRun).
      */
-    val SENSITIVE = setOf(
+    val WHOLE_LINE_OK = setOf(
         "media",
         "mp",
         "next",
