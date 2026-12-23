@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 20:56]
+// LAST_UPDATED: [2026-12-23 Wed 23:24]
 // REVIEWED: no
 import java.util.Properties
 
@@ -173,6 +173,24 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+    }
+
+    // Files that the libraries bring and nothing in the app reads.
+    packaging {
+        resources {
+            excludes += setOf(
+                // What kotlin-reflect reads: the app doesn't have it.
+                "kotlin/**.kotlin_builtins",
+                // The coroutines debugger's.
+                "DebugProbesKt.bin",
+                // The same Apache License five times more: the copy of androidx.collection stays.
+                "META-INF/androidx/annotation/annotation/LICENSE.txt",
+                "META-INF/androidx/collection/collection-ktx/LICENSE.txt",
+                "META-INF/androidx/lifecycle/lifecycle-common/LICENSE.txt",
+                "META-INF/androidx/lifecycle/lifecycle-common-java8/LICENSE.txt",
+                "META-INF/androidx/room/room-common/LICENSE.txt",
+            )
+        }
     }
 
     // Device tests run without window animations (am instrument --no-window-animation): each UI test
