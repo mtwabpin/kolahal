@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:43]
+// LAST_UPDATED: [2026-12-23 Wed 21:13]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -54,10 +54,17 @@ object Stores {
     /** Which apps you open and when: not for the cloud. */
     val APP_USAGE = Prefs("app_usage", inBackup = true, toCloud = false)
     val NOTIF_PREFS = Prefs("notif_prefs", inBackup = true)
+
+    /**
+     * What the plugins from the library that came with Kolahal until 1.15 were installed as. Empty since: they are in
+     * [SCRIPT_CATALOG] ([com.mtwabpin.kolahal.script.LibraryTakeover]). An older backup still has them.
+     */
     val SCRIPT_LIBRARY = Prefs("script_library", inBackup = true)
+
+    /** What each plugin from Get plugins was installed as, and when each source's list was read ([com.mtwabpin.kolahal.script.ScriptCatalog]). */
     val SCRIPT_CATALOG = Prefs("script_catalog", inBackup = true)
 
-    /** Where the shaders from Get more shaders came from ([com.mtwabpin.kolahal.shader.ShaderStore]). */
+    /** Where the shaders from Get shaders came from ([com.mtwabpin.kolahal.shader.ShaderStore]). */
     val SHADER_CATALOG = Prefs("shader_catalog", inBackup = true)
 
     /** What shaders' parameters are set to ([com.mtwabpin.kolahal.shader.ShaderParams]). */
@@ -69,7 +76,7 @@ object Stores {
     /** The live wallpaper's shader ([com.mtwabpin.kolahal.shader.WallpaperChoice]). */
     val WALLPAPER_SHADER = Prefs("wallpaper_shader", inBackup = true)
 
-    /** The sources added to Get more scripts: a backup has them in a section of their own, added to what is here. */
+    /** The sources added to Get plugins: a backup has them in a section of their own, added to what is here. */
     val SCRIPT_SOURCES = Prefs("script_sources", inBackup = false)
 
     /** Home's own state: the first run's tour, one-time moves, the pinned status lines. */
@@ -91,6 +98,8 @@ object Stores {
 
     /** The picked script folder: a storage permission, which doesn't move. */
     val SCRIPT_FOLDER = Prefs("script_folder", inBackup = false)
+
+    /** Whether this phone's plugins from that library were recorded anew ([com.mtwabpin.kolahal.script.LibraryTakeover]). A new phone does it for what comes from the old one. */
     val LIBRARY_UPDATES = Prefs("library_updates", inBackup = false)
 
     /** The widgets placed: a backup has them in a section of their own. */

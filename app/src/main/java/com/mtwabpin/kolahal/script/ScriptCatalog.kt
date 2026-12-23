@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:08]
+// LAST_UPDATED: [2026-12-23 Wed 21:13]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -21,8 +21,8 @@ import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Scripts shared in kolahal-scripts and in the sources the user added ([ScriptSources]). Used by
- * Scripts → Get more scripts, and by `script get`.
+ * Plugins shared in kolahal-scripts and in the sources the user added ([ScriptSources]): the one place Kolahal gets plugins
+ * from. Used by Plugins → Get plugins, and by `plugin get`.
  * - Each repository's GitHub Action checks its scripts. It publishes index.json, with each file's
  *   SHA-256, on GitHub Pages. Only kolahal-scripts is reviewed before a script is added.
  * - This class reads each list only when asked and keeps it for an hour. A source that can't be
@@ -65,6 +65,9 @@ class ScriptCatalog(private val context: Context) {
         /** Every file it brings. */
         val files: List<PackFile> get() = shaders + web
 
+        /** One of Kolahal's templates. The app has its own copies to start from ([PluginTemplates]), so Get plugins leaves these out. */
+        val isTemplate: Boolean get() = source == SOURCE && name.startsWith(PluginTemplates.PREFIX)
+
         /**
          * Tells this version from another: the file's SHA-256, or with files it brings, one hash of the file's and of
          * each of theirs. What was installed is recorded with it, so a changed shader alone is an update.
@@ -99,6 +102,14 @@ class ScriptCatalog(private val context: Context) {
     }
 
     private val prefs by lazy { Stores.SCRIPT_CATALOG.open(context) }
+
+    /** [prefs], for the records of what was installed. Those from the library that came with Kolahal until 1.15 are among them ([LibraryTakeover]). */
+    private val records: android.content.SharedPreferences
+        get() {
+            LibraryTakeover.once(context)
+            return prefs
+        }
+
     private val sourcePrefs by lazy { Stores.SCRIPT_SOURCES.open(context) }
 
     // ---- sources ---------------------------------------------------------------------------
@@ -157,7 +168,10 @@ class ScriptCatalog(private val context: Context) {
         val readAt: Long?,
         val error: String?,
         val shaders: List<SharedShader> = emptyList(),
-    )
+    ) {
+        /** What Get plugins lists of it: all but Kolahal's templates ([Entry.isTemplate]). */
+        val offered: List<Entry> = entries.filterNot { it.isTemplate }
+    }
 
     /** What one index.json lists. [by]: the version of Kolahal that read it, for a list kept ([readKept]). */
     private class Index(
@@ -218,21 +232,6 @@ class ScriptCatalog(private val context: Context) {
         val byIndex = ConcurrentHashMap<String, String>()
     }
 
-    /** The names of the scripts that come with the app ([ScriptLibrary]). */
-    private val libraryNames: Set<String> by lazy {
-        runCatching {
-            ScriptLibrary(context).names.toSet()
-        }.getOrDefault(emptySet())
-    }
-
-    /**
-     * The list without the scripts that come with the app. The repository has Kolahal's own
-     * library too, but in the app those are under Add script → From the library, where a copy of
-     * one is installed, compared and updated. Listed here as well, each would say "Name taken".
-     */
-    private fun shared(entries: List<Entry>): List<Entry> =
-        entries.filter { it.name !in libraryNames }
-
     /** Each source's list as kept, without going online: for `script sources`. */
     fun kept(): List<Listing> =
         sources().map { listing(it, index(it), Errors.byIndex[it.index]) }
@@ -263,7 +262,7 @@ class ScriptCatalog(private val context: Context) {
             Errors.byIndex.remove(source.index)
             listing(source, index, null)
         } catch (e: Exception) {
-            val why = e.message ?: e.javaClass.simpleName
+            val why = if (unreachable(e)) UNREACHABLE else e.message ?: e.javaClass.simpleName
             Errors.byIndex[source.index] = why
             listing(source, index(source), why)
         }
@@ -296,7 +295,7 @@ class ScriptCatalog(private val context: Context) {
         fun Map<*, *>.str(key: String) = listText(this[key])
         fun Map<*, *>.list(key: String) = (this[key] as? List<*>).orEmpty().map { it.toString() }
         // Keep one entry per name, because the screen uses the name as the list key.
-        val scripts = shared(
+        val scripts =
             (root["scripts"] as? List<*>).orEmpty().filterIsInstance<Map<*, *>>().mapNotNull { m ->
                 val name =
                     m.str("name")?.takeIf(ScriptNames.NAME::matches) ?: return@mapNotNull null
@@ -330,7 +329,7 @@ class ScriptCatalog(private val context: Context) {
                     shaders = shaders,
                     web = web,
                 )
-            }.distinctBy { it.name })
+            }.distinctBy { it.name }
         return Index(scripts, SharedShaders.parse(root["shaders"], source.name, folder), by)
     }
 
@@ -448,12 +447,7 @@ class ScriptCatalog(private val context: Context) {
             PluginPack.put(context, e.name, files) { repo.saveCode(existing.id, code) }
             existing
         }
-        prefs.edit {
-            putString(
-                "installed:${e.name}",
-                Json.stringify(mapOf("sha256" to e.stamp, "code" to code, "source" to e.source))
-            )
-        }
+        record(e.name, Origin(e.stamp, code, e.source).text())
         return repo.byId(script.id)!!.also {
             ScriptScheduler.sync(context, it)
             // A script left off asks for its secrets when it is switched on.
@@ -484,10 +478,10 @@ class ScriptCatalog(private val context: Context) {
     }
 
     /** What was recorded when [name] was installed from here, as stored. Undo after an update puts it back with [record]. */
-    fun recorded(name: String): String? = prefs.getString("installed:$name", null)
+    fun recorded(name: String): String? = records.getString("installed:$name", null)
 
     /** Sets what [recorded] returned. Null forgets it. */
-    fun record(name: String, raw: String?) = prefs.edit {
+    fun record(name: String, raw: String?) = records.edit {
         if (raw == null) remove("installed:$name") else putString(
             "installed:$name",
             raw
@@ -495,26 +489,34 @@ class ScriptCatalog(private val context: Context) {
     }
 
     /** Forgets that [name] was installed from here, because it was renamed or deleted. */
-    fun forget(name: String) = prefs.edit { remove("installed:$name") }
+    fun forget(name: String) = records.edit { remove("installed:$name") }
 
-    /** The source that [name] was installed from. Null when it wasn't installed from Get more scripts. */
+    /** The source that [name] was installed from. Null when it wasn't installed from Get plugins. */
     fun installedFrom(name: String): String? = origin(name)?.source
+
+    /** Whether [name] was installed from here, by its record alone: quick, for completion on the main thread. */
+    fun isCopy(name: String): Boolean = prefs.contains("installed:$name")
 
     /**
      * A copy installed from here: its entry's [Entry.stamp] then ([sha256]) and the [code] installed, and the [source] it came
      * from. A record from before sources has no source: it came from kolahal-scripts.
      */
-    internal class Origin(val sha256: String, val code: String, val source: String)
+    internal data class Origin(val sha256: String, val code: String, val source: String) {
+        /** As it is stored ([originIn]). */
+        fun text(): String = Json.stringify(mapOf("sha256" to sha256, "code" to code, "source" to source))
+    }
 
     /** What was installed from here under [name], if anything. [PluginUpdates] reads it too. */
-    internal fun origin(name: String): Origin? {
-        val m = prefs.getString("installed:$name", null)
-            ?.let { runCatching { Json.parse(it) as? Map<*, *> }.getOrNull() } ?: return null
-        return Origin(
-            m["sha256"]?.toString() ?: return null,
-            m["code"]?.toString() ?: return null,
-            m["source"]?.toString() ?: SOURCE
-        )
+    internal fun origin(name: String): Origin? = originIn(recorded(name))
+
+    /**
+     * The text that your copy of [name] is compared with: its source's version. That is what was installed, unless [latest], its
+     * entry in the list, is another version: then that one is downloaded. Null when it wasn't installed from here.
+     */
+    fun sourceCode(name: String, latest: Entry?, fetch: (Entry) -> String = { download(it) }): String? {
+        val origin = origin(name) ?: return null
+        if (latest == null || latest.source != origin.source || latest.stamp == origin.sha256) return origin.code
+        return fetch(latest)
     }
 
     /** Downloads [url], at most [max] bytes. An address that doesn't exist throws [ScriptSources.Missing]. */
@@ -542,6 +544,25 @@ class ScriptCatalog(private val context: Context) {
         @androidx.annotation.VisibleForTesting
         @Volatile
         internal var reader: ((String) -> ByteArray)? = null
+
+        /** Why a list couldn't be read, when nothing answered: the phone is offline, or the site can't be reached ([unreachable]). */
+        const val UNREACHABLE = "it can't be reached"
+
+        /** Whether [e] says that nothing answered, as when the phone is offline. An answer that is no list is another matter. */
+        internal fun unreachable(e: Throwable): Boolean = when (e) {
+            is java.net.UnknownHostException, is java.net.SocketException, is java.io.InterruptedIOException -> true
+            else -> false
+        }
+
+        /** The record [raw] of a copy ([Origin.text]), or null when there is none or it can't be read. */
+        internal fun originIn(raw: String?): Origin? {
+            val m = raw?.let { runCatching { Json.parse(it) as? Map<*, *> }.getOrNull() } ?: return null
+            return Origin(
+                m["sha256"]?.toString() ?: return null,
+                m["code"]?.toString() ?: return null,
+                m["source"]?.toString() ?: SOURCE
+            )
+        }
 
         /** The key of the added sources' addresses in [Stores.SCRIPT_SOURCES]. */
         private const val ADDED = "added"

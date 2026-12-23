@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:48]
+// LAST_UPDATED: [2026-12-23 Wed 21:13]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -14,6 +14,7 @@ import com.mtwabpin.kolahal.data.Backup.Companion.REVIEW
 import com.mtwabpin.kolahal.script.Files
 import com.mtwabpin.kolahal.script.Json
 import com.mtwabpin.kolahal.script.KeptInternet
+import com.mtwabpin.kolahal.script.LibraryTakeover
 import com.mtwabpin.kolahal.script.PluginDb
 import com.mtwabpin.kolahal.script.PluginPack
 import com.mtwabpin.kolahal.script.ScriptCatalog
@@ -53,7 +54,7 @@ import com.mtwabpin.kolahal.widgets.Shortcuts
  *   "widgetPages": [ { "page": "panel:2", "name": "Work" } ],          // the widgets pages, in order
  *   "widgetIds": { "habit": 3 },                                       // the highest further widget id each script had
  *   "themes":  { "mine": { "background": "#0B0D0B", ... } },    // made in the theme builder
- *   "scriptSources": [ "https://owner.github.io/name/index.json" ],    // added to Get more scripts
+ *   "scriptSources": [ "https://owner.github.io/name/index.json" ],    // added to Get plugins
  *   "shaders": [ { "name": "glow", "code": "..." } ],                 // the user's own .agsl files
  *   "shaderImages": [ { "shader": "photo-frame", "image": "photo", "base64": "..." } ],    // photos picked for shaders
  *   "damaged": true }                                       // only when made while a damaged database is set aside ([DAMAGED])
@@ -152,7 +153,7 @@ class Backup(private val context: Context) {
                     )
                 }
             },
-            // The sources added to Get more scripts, by address. Their lists aren't kept: they are read again.
+            // The sources added to Get plugins, by address. Their lists aren't kept: they are read again.
             "scriptSources" to ScriptCatalog(context).added(),
             // The user's own shaders. Where the installed ones came from is in "data", as for scripts.
             "shaders" to Shaders.userNames.mapNotNull { name ->
@@ -191,7 +192,7 @@ class Backup(private val context: Context) {
         val full: Boolean = false,
         /**
          * What from the file is worth a look: where searches go, what gestures and taps on the header run
-         * ([REVIEW_SETTINGS]), aliases that run code or change settings, the commands behind the Shortcuts widget's buttons, and new sources of Get more scripts.
+         * ([REVIEW_SETTINGS]), aliases that run code or change settings, the commands behind the Shortcuts widget's buttons, and new sources of Get plugins.
          */
         val review: List<String> = emptyList(),
         /** The file is from a newer Kolahal ([VERSION] is lower than its format). What this version doesn't know was skipped. */
@@ -387,7 +388,7 @@ class Backup(private val context: Context) {
                 runCatching { FontFiles.restore(FontFiles.dir(context), name, data) }.onFailure { skipped += "font" }
             } else skipped += "font"
         }
-        // Sources of Get more scripts that aren't here yet are added after the ones here, and listed for a look.
+        // Sources of Get plugins that aren't here yet are added after the ones here, and listed for a look.
         val catalog = ScriptCatalog(context)
         val sourcesBefore = catalog.added().toSet()
         (root["scriptSources"] as? List<*>)?.let { catalog.restore(it, skipped) }
@@ -413,6 +414,8 @@ class Backup(private val context: Context) {
                 .onFailure { skipped += "widgets" }
         }
         if (data != null) FullBackup.importScriptStores(context, data)
+        // A backup from 1.15 or older has plugins from the library that came with Kolahal then.
+        Quietly.run(context, "Updating library plugins") { LibraryTakeover.run(context) }
         // The last thing replaced, and before the timers are set again below: a plugin's next run finds all of its data.
         val databases = putDatabases(file.databases, taken, skipped)
         skipped += file.leftOut

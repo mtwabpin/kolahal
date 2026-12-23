@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 20:21]
+// LAST_UPDATED: [2026-12-23 Wed 21:13]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -35,11 +35,11 @@ import com.mtwabpin.kolahal.productivity.ReminderScheduler
 import com.mtwabpin.kolahal.productivity.ReminderStore
 import com.mtwabpin.kolahal.productivity.StartScheduling
 import com.mtwabpin.kolahal.productivity.TodoStore
+import com.mtwabpin.kolahal.script.LibraryTakeover
 import com.mtwabpin.kolahal.script.PluginDb
 import com.mtwabpin.kolahal.script.PluginShare
 import com.mtwabpin.kolahal.script.PluginUpdates
 import com.mtwabpin.kolahal.script.RunFiles
-import com.mtwabpin.kolahal.script.ScriptLibrary
 import com.mtwabpin.kolahal.script.ScriptScheduler
 import com.mtwabpin.kolahal.script.ShareTargets
 import com.mtwabpin.kolahal.script.TriggerDispatcher
@@ -235,11 +235,8 @@ class LauncherApp : Application(), Configuration.Provider {
             runCatching { PluginDb.sweep(this) }
             // These must not stop each other, but a failure is logged (once a day): a reminder not set again stays unseen otherwise.
             val quietly = Quietly
-            // Library scripts that nobody edited are updated to the app's library.
-            quietly.run(
-                this,
-                "Updating library plugins"
-            ) { ScriptLibrary(this).updateUnedited() }
+            // After an update from 1.15 or older: the plugins from the library it came with are from kolahal-scripts now.
+            LibraryTakeover.once(this)
             // Reminders and the scripts' timers. At boot and after an update, ReminderBootReceiver
             // asks for them too, in this process: they are set once, and it waits for that.
             StartScheduling.once(this)
