@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 13:59]
+// LAST_UPDATED: [2026-12-23 Wed 14:55]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -159,6 +159,7 @@ internal val LocalCardLongPress = compositionLocalOf<(() -> Unit)?> { null }
  * - a chart names its points along the bottom, calls out its highest (a line its lowest too), and a
  *   finger on it picks a point ([ChartBody]); dots write each day under its dot where there is room,
  *   and a finger picks one ([DotsBody]);
+ * - each switch is a row over the whole card ([PageTogglesCard]);
  * - a card's name is its own title, and a card without one has no name ([WidgetCard]).
  * A picture that shows whole is as tall as its shape through [LocalPagePictures], and a table
  * is as tall as its rows ([pageTableDp]).
@@ -166,12 +167,13 @@ internal val LocalCardLongPress = compositionLocalOf<(() -> Unit)?> { null }
 internal val LocalOnPage = compositionLocalOf { false }
 
 /**
- * Whether a card of [spec] on a plugin's page is as tall as its content: a list, a table, a text or an agenda.
+ * Whether a card of [spec] on a plugin's page is as tall as its content: a list, a table, a text, an agenda or switches.
  * [WidgetCard] lays such a card out as a large one at any height, the layout its height was counted
  * for. A stat is not one: it keeps its wide layout while every value fits in it ([pageStatDp]).
  */
 internal fun growsOnPage(spec: WidgetSpec?): Boolean =
-    spec is WidgetSpec.Rows || spec is WidgetSpec.Table || spec is WidgetSpec.Text || spec is WidgetSpec.Agenda
+    spec is WidgetSpec.Rows || spec is WidgetSpec.Table || spec is WidgetSpec.Text || spec is WidgetSpec.Agenda ||
+        spec is WidgetSpec.Toggles
 
 /** The least height [WidgetSizes.box] lays out as large, in dp: a card that [growsOnPage] is laid out at this height or more. */
 internal const val LARGE_LAYOUT_DP = 150
@@ -389,6 +391,8 @@ internal fun WidgetCard(
             } else onLongClick
         }
         val heldLabel = if (cardMenu != null) WidgetMenus.OPEN_LABEL else WidgetMenus.ARRANGE_LABEL
+        // Switches on a page say themselves: with nothing more to say, their card is no item ([pageTogglesWords]).
+        val quiet = onPage && spec is WidgetSpec.Toggles && description.isEmpty()
         // The tap and the description are on one node, so a screen reader finds one item.
         val press = if (onClick != null) {
             Modifier.combinedClickable(
@@ -412,6 +416,8 @@ internal fun WidgetCard(
                         longPress()
                     })
                 }
+        } else if (quiet) {
+            Modifier
         } else {
             Modifier.semantics(mergeDescendants = true) {}
         }
@@ -493,7 +499,7 @@ internal fun WidgetCard(
                         // On a plugin's page a list's rows are items of their own ([rowPress]), and the
                         // card, named by its own title, is their heading.
                         .semantics {
-                            contentDescription = description
+                            if (!quiet) contentDescription = description
                             if (onPage && spec is WidgetSpec.Rows && spec.base.title != null) heading()
                         }) {
                     // A scene is the card's ground, under its body ([CardScene]).
@@ -679,6 +685,10 @@ private fun CardLayout(
         WebCardBody(colors)
         return
     }
+    if (spec is WidgetSpec.Toggles && note == null && LocalOnPage.current) {
+        PageTogglesCard(title, spec, box, onTap, stamp, colors, script)
+        return
+    }
     if (look.untitled()) {
         UntitledLayout(title, spec, note, failure, box, onTap, stamp, look)
         return
@@ -765,6 +775,34 @@ private fun CardLayout(
                 onTap,
                 stamp
             )
+        }
+    }
+}
+
+/**
+ * Switches on a plugin's page: their rows reach the card's edges ([PageToggles]), so a tap anywhere on one
+ * switches it. The name line is over them and the foot line under them, where the card has them.
+ * [pageTogglesDp] counts its height.
+ */
+@Composable
+private fun PageTogglesCard(
+    title: String?,
+    spec: WidgetSpec.Toggles,
+    box: WidgetSizes.Box,
+    onTap: ((WidgetTap) -> Unit)?,
+    stamp: Long,
+    colors: LookColors,
+    script: String?,
+) {
+    CompositionLocalProvider(LocalUntitled provides title) {
+        Column(Modifier.fillMaxSize()) {
+            if (nameShown() || spec.base.badge != null) {
+                NameLine(spec.base.badge, roleColor(spec.base), Modifier.padding(start = CARD_SIDE_DP.dp, end = CARD_SIDE_DP.dp, top = CARD_EDGE_DP.dp))
+            }
+            KindBody(spec, box, onTap, stamp)
+            if (spec.base.note != null || script != null) Box(Modifier.padding(start = CARD_SIDE_DP.dp, end = CARD_SIDE_DP.dp, bottom = CARD_EDGE_DP.dp)) {
+                FootLine(spec.base, null, colors.muted, script)
+            }
         }
     }
 }

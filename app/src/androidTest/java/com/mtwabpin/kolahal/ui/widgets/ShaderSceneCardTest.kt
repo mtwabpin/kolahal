@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 13:47]
+// LAST_UPDATED: [2026-12-23 Wed 15:12]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -90,6 +90,9 @@ class ShaderSceneCardTest {
         needsShaders()
         show(pond)
         compose.waitFor("the scene never came", 10_000) { drawn() && has("Pause") }
+        val card = compose.onNode(hasTestTag(SCENE_TAG), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val button = compose.onNode(hasTestTag(SCENE_PLAY_TAG)).fetchSemanticsNode().boundsInRoot
+        assertTrue("the button at $button isn't in the lower right corner of $card", button.left > card.center.x && button.top > card.center.y)
         compose.onNode(hasTestTag(SCENE_PLAY_TAG)).performClick()
         compose.waitFor("it never paused", 5_000) { has("Play") }
         assertFalse(controls!!.playing)
@@ -117,6 +120,34 @@ class ShaderSceneCardTest {
         compose.onNode(hasTestTag(SCENE_SLIDER_TAG + "birds")).performSemanticsAction(SemanticsActions.SetProgress) { it(5.2f) }
         compose.runOnIdle { assertEquals(5f, controls!!.values["birds"]) }
         assertTrue(compose.onAllNodes(hasText("5"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+    }
+
+    /** The next page's card has the same shader: its sliders start at its own values, and the scene never goes. */
+    @Test
+    fun anotherCardOfTheSameShaderStartsWithItsOwnSliders() {
+        needsShaders()
+        var spec by mutableStateOf(pond)
+        compose.setContent {
+            KolahalTheme {
+                GuiTheme {
+                    val made = rememberSceneControls(spec)
+                    controls = made
+                    CompositionLocalProvider(LocalSceneControls provides made, LocalOnPage provides true, LocalWidgetsShown provides false) {
+                        Column(Modifier.width(368.dp)) {
+                            Box { WidgetCard(title = "", height = 368.dp, spec = spec, note = null, description = "card") }
+                            SceneSliders(made)
+                        }
+                    }
+                }
+            }
+        }
+        compose.waitFor("the scene never came", 10_000) { drawn() }
+        compose.onNode(hasTestTag(SCENE_SLIDER_TAG + "birds")).performSemanticsAction(SemanticsActions.SetProgress) { it(5f) }
+        compose.runOnIdle { spec = pond.copy(label = "Cobalt", sliders = listOf(pond.sliders[0].copy(value = 3f))) }
+        compose.waitForIdle()
+        assertTrue("the scene went", drawn())
+        assertTrue(compose.runOnIdle { controls!!.values.isEmpty() && controls!!.meta != null })
+        assertTrue(compose.onAllNodes(hasText("3"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
     }
 
     @Test

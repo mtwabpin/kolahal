@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 11:30]
+// LAST_UPDATED: [2026-12-23 Wed 14:55]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -74,7 +74,7 @@ class PageParserTest {
         )
         assertEquals("page: cards is empty: give 1 to 8 cards", refused(mapOf("title" to "Mood", "cards" to emptyList<Any>())))
         assertEquals(
-            "page: no field 'cardz'; use title, subtitle, cards, buttons, refresh, staleAfter, previous, next, views",
+            "page: no field 'cardz'; use title, subtitle, cards, buttons, refresh, staleAfter, previous, next, pager, views",
             refused(mapOf("title" to "Mood", "cardz" to listOf(stat))),
         )
     }
@@ -290,6 +290,20 @@ class PageParserTest {
             "page: buttons has 2 buttons: with previous or next, give 1 at most",
             page("next" to mapOf("label" to "January", "args" to "month 2027-01"), "buttons" to listOf(button, button)),
         )
+    }
+
+    /** `pager` is arrows or names, arrows without it, and the stored form keeps it. */
+    @Test
+    fun aPageTakesItsPager() {
+        val bare = mapOf("title" to "Argon", "cards" to listOf(stat))
+        assertEquals(PluginPage.Pager.ARROWS, parse(bare).pager)
+        assertEquals(PluginPage.Pager.ARROWS, parse(bare + ("pager" to "arrows")).pager)
+        val names = parse(bare + ("pager" to " Names "))
+        assertEquals(PluginPage.Pager.NAMES, names.pager)
+        assertEquals(names, PageJson.decode(PageJson.encode(names)))
+        assertNull(PageJson.decode(PageJson.encode(names).replace("\"names\"", "\"dots\"")))
+        assertEquals("page: pager must be arrows or names, not 'dots'", refused(bare + ("pager" to "dots")))
+        assertEquals("page: pager must be arrows or names, not true", refused(bare + ("pager" to true)))
     }
 
     /** `views` are 2 to 4 `{ label, args, on }`, exactly one on; without them a page has none. */

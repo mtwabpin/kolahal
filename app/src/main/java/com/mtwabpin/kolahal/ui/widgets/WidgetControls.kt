@@ -1,9 +1,10 @@
-// LAST_UPDATED: [2026-12-23 Wed 12:40]
+// LAST_UPDATED: [2026-12-23 Wed 14:55]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
 import android.os.SystemClock
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
@@ -25,6 +26,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Button
@@ -34,6 +36,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
@@ -61,6 +64,7 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -68,6 +72,7 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -86,6 +91,7 @@ import com.mtwabpin.kolahal.widgets.WidgetSpec
 import com.mtwabpin.kolahal.widgets.WidgetTap
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import java.time.ZoneOffset
 import kotlin.math.roundToInt
 
 // ---- shared by buttons and toggles ----------------------------------------------------------
@@ -907,11 +913,11 @@ private fun ShapeButton(
 
 // ---- toggles --------------------------------------------------------------------------------
 
-/** The switch that waits for its script: which one, and the card's stamp when it was tapped. */
-private data class Waiting(val index: Int, val stamp: Long)
+/** The switch that waits for its script: which one, the card's stamp when it was tapped, and the state it goes [to]. */
+private data class Waiting(val index: Int, val stamp: Long, val to: Boolean)
 
 /**
- * `toggles`: switches, each with a label, an icon and a state. Kolahal never guesses the new
+ * `toggles`: switches, each with a label, an icon and a state. As a widget, Kolahal never guesses the new
  * state: the script changes the thing and reports it.
  * 1. A tap hands the switch's action to [onTap], and the switch shows "working". Its state stays
  *    as the script last reported it.
@@ -927,6 +933,11 @@ private data class Waiting(val index: Int, val stamp: Long)
  *   once for a quick double tap, not twice.
  * - Up to six in a row, and as many rows as the card holds, each at least 48 dp: a small card shows
  *   the first ones only.
+ * - On a plugin's page ([LocalOnPage]) each is a row over the whole card ([PageToggles]), and moves with the tap,
+ *   as a switch in Android's settings does: you look at the page while the run goes on, and the page itself says when
+ *   a run takes long. A widget may be looked at long after a run that failed, so it shows only what is so. When no run
+ *   of the page is on any more, the switch shows what the script reports, so after a run that failed it goes back. A
+ *   tap that starts no run for this page (a link, a form, a page over this one) moves nothing ([PageButtonRow.pressed]).
  */
 @Composable
 internal fun TogglesBody(spec: WidgetSpec.Toggles, box: WidgetSizes.Box, onTap: ((WidgetTap) -> Unit)?, stamp: Long) {
@@ -941,7 +952,9 @@ internal fun TogglesBody(spec: WidgetSpec.Toggles, box: WidgetSizes.Box, onTap: 
             waiting = null
         }
     }
-    val working = waiting?.takeIf { it.stamp == stamp }?.index
+    val going = waiting?.takeIf { it.stamp == stamp }
+    val working = going?.index
+    val onPage = LocalOnPage.current
     fun clickOf(index: Int): (() -> Unit)? = onTap?.let { tap ->
         {
             val toggle = spec.items[index]
@@ -949,12 +962,16 @@ internal fun TogglesBody(spec: WidgetSpec.Toggles, box: WidgetSizes.Box, onTap: 
             val at = SystemClock.elapsedRealtime()
             if (working != index && !WidgetWords.tooSoon(lastTaps[args], at)) {
                 lastTaps[args] = at
-                waiting = Waiting(index, stamp)
+                if (!onPage || PageButtonRow.pressed(toggle.tap) != null) waiting = Waiting(index, stamp, to = !toggle.on)
                 tap(toggle.tap)
             }
         }
     }
 
+    if (onPage) {
+        PageToggles(spec.items.mapIndexed { i, t -> if (i == working) t.copy(on = going.to) else t }, ::clickOf)
+        return
+    }
     val role = roleColor(spec.base)
     when (LocalWidgetLook.current) {
         WidgetLook.SPLIT -> SplitGrid(
@@ -982,6 +999,101 @@ internal fun TogglesBody(spec: WidgetSpec.Toggles, box: WidgetSizes.Box, onTap: 
         }
     }
 }
+
+/**
+ * The switches of a card on a plugin's page: a row each, as wide as the card, with the icon, the label
+ * and a Material switch at the end. The whole row takes the tap.
+ * - A value ([WidgetSpec.Toggle.value]) is under the label. The switch says on or off, so a value that
+ *   says only that is left out ([toggleDetail]).
+ * - One whose run is on is drawn as any other, in the state it goes to ([TogglesBody]).
+ */
+@Composable
+private fun PageToggles(items: List<WidgetSpec.Toggle>, clickOf: (Int) -> (() -> Unit)?) {
+    val type = MaterialTheme.typography
+    val icons = items.any { it.icon != null }
+    BoxWithConstraints {
+        val widthDp = maxWidth.value.toInt()
+        Column {
+            items.forEachIndexed { index, toggle ->
+                val source = remember { MutableInteractionSource() }
+                val press = cardPress(source)
+                val onClick = clickOf(index)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(pageToggleDp(toggle, icons, widthDp).dp)
+                        .tapLabel(toggle.tap.label)
+                        .toggleable(
+                            value = toggle.on,
+                            interactionSource = source,
+                            indication = LocalIndication.current,
+                            enabled = onClick != null,
+                            role = Role.Switch,
+                        ) { press.click { onClick?.invoke() } }
+                        .padding(horizontal = CARD_SIDE_DP.dp)
+                        .testTag(PAGE_TOGGLE_TAG + index),
+                ) {
+                    if (icons) Box(Modifier.width((TOGGLE_ICON_DP + TOGGLE_GAP_DP).dp)) {
+                        toggle.icon?.let { WidgetIconText(it, type.titleMedium, size = TOGGLE_ICON_DP.dp) }
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text(toggle.label, style = type.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        toggleDetail(toggle)?.let {
+                            Text(it, style = type.bodyMedium, color = lookColors().muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    Spacer(Modifier.width(TOGGLE_GAP_DP.dp))
+                    Switch(checked = toggle.on, onCheckedChange = null, enabled = onClick != null)
+                }
+            }
+        }
+    }
+}
+
+/** The start of the test tag of each switch on a plugin's page ([PageToggles]): then its place, from 0. */
+internal const val PAGE_TOGGLE_TAG = "plugin-page-toggle-"
+
+/** The second line of [toggle]'s row on a plugin's page: its value, unless that only says on or off. Pure. */
+internal fun toggleDetail(toggle: WidgetSpec.Toggle): String? =
+    toggle.value?.takeUnless { it.trim().lowercase() in setOf("on", "off") }
+
+/** The least height of a switch's row on a plugin's page, in dp. */
+internal const val PAGE_TOGGLE_DP = 72
+
+/** A switch's row on a plugin's page: its icon's size, the room beside the label, and a Material switch's width, in dp. */
+private const val TOGGLE_ICON_DP = 24
+private const val TOGGLE_GAP_DP = 16
+private const val SWITCH_DP = 52
+
+/** The height of [toggle]'s row on a plugin's page in a card [widthDp] wide, in dp: taller where its words need it. [icons]: a row of the card has an icon. */
+@Composable
+private fun pageToggleDp(toggle: WidgetSpec.Toggle, icons: Boolean, widthDp: Int): Int {
+    val type = MaterialTheme.typography
+    val room = widthDp - PAGE_SIDES_DP - SWITCH_DP - TOGGLE_GAP_DP - if (icons) TOGGLE_ICON_DP + TOGGLE_GAP_DP else 0
+    val label = textDp(AnnotatedString(toggle.label), type.bodyLarge, room, maxLines = 2)
+    val detail = if (toggleDetail(toggle) != null) linesDp(type.bodyMedium) else 0
+    return maxOf(PAGE_TOGGLE_DP, label + detail + 2 * CARD_WIDE_EDGE_DP)
+}
+
+/**
+ * The height of toggles card [spec] on a plugin's page, [widthDp] wide, in dp: its rows, with no room around
+ * them, under the name line and over the foot line where it has them ([PageTogglesCard]).
+ */
+@Composable
+internal fun pageTogglesDp(spec: WidgetSpec.Toggles, widthDp: Int): Int {
+    val icons = spec.items.any { it.icon != null }
+    val name = pageNameDp(spec.base).let { if (it > 0) CARD_EDGE_DP + it else 0 }
+    val foot = pageFootDp(spec.base).let { if (it > 0) it + CARD_EDGE_DP + PAGE_SPARE_DP else 0 }
+    return name + spec.items.sumOf { pageToggleDp(it, icons, widthDp) } + foot
+}
+
+/**
+ * What a screen reader says for toggles card [spec] on a plugin's page, whose rows say themselves: its [title],
+ * badge, note and footer. Empty without any: the card is then no item of its own. Pure.
+ */
+internal fun pageTogglesWords(title: String?, spec: WidgetSpec.Toggles): String =
+    WidgetWords.description(title, spec.copy(items = emptyList()), 0L, ZoneOffset.UTC).removeSuffix(": ")
 
 /**
  * One switch: a Material toggle button, filled while on. Off, it is a light tint of the text color.

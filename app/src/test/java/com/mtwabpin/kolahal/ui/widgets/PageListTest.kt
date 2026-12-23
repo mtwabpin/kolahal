@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 21:48]
+// LAST_UPDATED: [2026-12-23 Wed 14:55]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -39,7 +39,7 @@ class PageListTest {
     }
 
     @Test
-    fun aListATableATextAndAnAgendaOnAPageAreLaidOutLargeAtAnyHeight() {
+    fun aListATableATextAnAgendaAndSwitchesOnAPageAreLaidOutLargeAtAnyHeight() {
         // WidgetCard lays them out at this height or more on a page: the large layout, at a page's widths.
         assertEquals(WidgetSizes.Box.LARGE, WidgetSizes.box(296, LARGE_LAYOUT_DP))
         assertEquals(WidgetSizes.Box.WIDE, WidgetSizes.box(296, LARGE_LAYOUT_DP - 1))
@@ -47,6 +47,7 @@ class PageListTest {
         assertTrue(growsOnPage(WidgetSpec.Table(WidgetBase(), rows = emptyList())))
         assertTrue(growsOnPage(WidgetSpec.Text(WidgetBase(), text = "Title text")))
         assertTrue(growsOnPage(WidgetSpec.Agenda(WidgetBase(), events = emptyList())))
+        assertTrue(growsOnPage(WidgetSpec.Toggles(WidgetBase(), items = emptyList())))
         // A stat keeps its wide layout while every value fits in it.
         assertFalse(growsOnPage(WidgetSpec.Stat(WidgetBase(), value = "1")))
         assertFalse(growsOnPage(null))

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 13:47]
+// LAST_UPDATED: [2026-12-23 Wed 14:55]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -11,10 +11,11 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.requiredHeight
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -81,8 +82,8 @@ import kotlin.math.min
  * Its input is a folder on the device that the shell can read (the `pages` instrumentation argument,
  * else `/data/local/tmp/kolahal-pages`), with an `index.tsv`: a line for each picture, `name`, the
  * JSON file's name, the plugin's title (the top bar names it, as it names the plugin) and how to draw
- * it: `dark` (Kolahal's default theme), `light` (its light version) or `large` (dark, at the largest
- * font size, 200%). A JSON's text may hold fmt's styles as tokens, U+E000, `["name", args…]`, U+E001,
+ * it: `dark` (Kolahal's default theme) or `light` (its light version), or `large` (dark, at the largest
+ * font size, 200%). After a dash come `font13` (font size 1.3) and `narrow` (320 dp wide), such as `light-narrow`. A JSON's text may hold fmt's styles as tokens, U+E000, `["name", args…]`, U+E001,
  * which become the real styled text here ([Tokens]). An `image` or a side's `mark` with an https link
  * gets a stand-in picture, as if it had been downloaded.
  *
@@ -146,7 +147,7 @@ class PluginPagesGalleryTest {
             val shot = shown
             if (shot != null) key(shot) {
                 val base = LocalDensity.current
-                val density = if (shot.variant == "large") largeFont() else base
+                val density = if ("large" in shot.variant) fontOf(LARGE_FONT) else if ("font13" in shot.variant) fontOf(1.3f) else base
                 navigationPx = WindowInsets.navigationBars.getBottom(base)
                 graphics = LocalGraphicsContext.current
                 val drawn = rememberGraphicsLayer()
@@ -155,10 +156,10 @@ class PluginPagesGalleryTest {
                     KolahalTheme {
                         Box(
                             Modifier
-                                .fillMaxWidth()
+                                .then(if ("narrow" in shot.variant) Modifier.width(320.dp) else Modifier.fillMaxWidth())
                                 .then(
                                     shot.heightDp?.let { Modifier.wrapContentHeight(Alignment.Top, unbounded = true).requiredHeight(it.dp) }
-                                        ?: Modifier.fillMaxSize()
+                                        ?: Modifier.fillMaxHeight()
                                 )
                                 .drawWithContent {
                                     drawn.record { this@drawWithContent.drawContent() }
@@ -177,7 +178,7 @@ class PluginPagesGalleryTest {
                 errors.append("$name\t${e.message}\n")
                 continue
             }
-            Term.palette = Palettes.named(Keys.THEME.default, dark = variant != "light")
+            Term.palette = Palettes.named(Keys.THEME.default, dark = "light" !in variant)
             standInPictures(page)
             instrumentation { vm.pluginPage.value = PluginPageState(plugin, "", page, shownAt = System.currentTimeMillis()) }
             // The whole page: drawn tall first, to find where its cards end, then as tall as they need.
@@ -195,9 +196,9 @@ class PluginPagesGalleryTest {
 
     private fun instrumentation(block: () -> Unit) = InstrumentationRegistry.getInstrumentation().runOnMainSync(block)
 
-    /** A density at the largest font size, with Android's own scaling of large text. */
-    private fun largeFont(): Density {
-        val c = Configuration(context.resources.configuration).apply { fontScale = LARGE_FONT }
+    /** A density at font size [scale], with Android's own scaling of large text. */
+    private fun fontOf(scale: Float): Density {
+        val c = Configuration(context.resources.configuration).apply { fontScale = scale }
         return Density(context.createConfigurationContext(c))
     }
 
@@ -219,7 +220,9 @@ class PluginPagesGalleryTest {
         val last = compose.onNodeWithTagNow(pageCardTag(page.cards.size - 1)).getUnclippedBoundsInRoot()
         val hasRow = page.buttons.isNotEmpty() || page.previous != null || page.next != null
         val barTop = if (hasRow) {
-            compose.onNodeWithTagNow(pageButtonTag(0)).getUnclippedBoundsInRoot().top.value - ROW_PADDING_DP
+            // A name left out has no button: the first of the row that is there.
+            val i = (0..2).first { compose.onAllNodes(androidx.compose.ui.test.hasTestTag(pageButtonTag(it)), true).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithTagNow(pageButtonTag(i)).getUnclippedBoundsInRoot().top.value - ROW_PADDING_DP
         } else tallDp - navigationPx / density
         return min(tallDp, last.bottom.value + BELOW_CARDS_DP + (tallDp - barTop))
     }

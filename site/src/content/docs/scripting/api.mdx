@@ -3810,6 +3810,8 @@ How a switch works:
   "Failed 10:42" under it, and the error is in the log. So when a change can't be made, call
   `widget.show` with the state as it is, and raise an error after it.
 - With no answer in 10 seconds, the switch stops waiting and shows the state it had.
+- On a [page](#pageshowpage) a switch moves as soon as you tap it. When the run ends it shows the state that the plugin
+  reported, so it goes back if the run failed.
 - A second tap on the same switch within 2 seconds does nothing. No run starts for it.
 - The thing can change outside Kolahal. So without `staleAfter`, the content of a `toggles`
   widget counts as old after one minute, not one hour. The widgets page then runs the plugin when
@@ -8038,8 +8040,9 @@ Then write to the log instead. A plugin has a page only when its code has an `@p
 | `buttons` | a list of up to 3 `{ label, icon, args, url, page, form, danger }` | The page's own acts, in one row at the bottom. `label` is needed, up to 24 characters, and one of `args`, which runs the plugin again, and `url`, a link it opens. `page` can only be `"plugin"`, with `args`. With `previous` or `next`, one button at most. |
 | `refresh` | `{ args }` | The run that shows the page again: **Refresh** in the title row, and a drag down at the top. `args` is needed, and may be empty. A number is an error: a page has no timer. |
 | `staleAfter` | seconds, 60 to 604800 | How long the page counts as current, as a card's `staleAfter`: held between them, and an hour without it. |
-| `previous` | `{ label, args }` | The page before this one, such as last month: the first place of the row at the bottom. Both fields are needed; `label`, up to 24 characters, says where it goes. |
-| `next` | `{ label, args }` | The page after this one: the last place of the row, as `previous` has the first. |
+| `previous` | `{ label, args }` | The page before this one, such as last month, at the start of the row at the bottom. Both fields are needed; `label`, up to 24 characters, says where it goes. |
+| `next` | `{ label, args }` | The page after this one, at the end of the row. |
+| `pager` | `"arrows"` or `"names"` | How `previous` and `next` show on a page with a button of its own ([the page's frame](#the-pages-frame)). `"arrows"`, also without it: an arrow at each end of the button's line. `"names"`: their labels in a line over the button. Needs Kolahal 1.15.0. |
 | `views` | a list of 2 to 4 `{ label, args, on }` | Other ways to show the same thing, such as **Today** and **Weeks**, under the title. `label` (up to 16 characters) and `args` are needed, and exactly one view has `on = true`: the one that shows. |
 
 - Every part is checked as `widget.show` checks a card. An unknown field, a wrong type, a number of
@@ -8162,6 +8165,9 @@ with these differences:
 - At a larger font a `chart` is taller by as much as its lines of words grow, so its plot keeps its
   room. A `list`'s rows keep their icons and pictures: where the rows have no room for both, the
   `range` bars give way, not the icons as on the widgets page.
+- The switches of a `toggles` card are rows, one under the other: the icon, the label and a switch at the
+  end. The whole row takes the tap. A `value` is under the label, and "On" and "Off" are left out, as
+  the switch says them. The card is as tall as its rows, whatever its `size`.
 - A tap on a card, a row, or a button or a switch inside a card runs the plugin
   ([taps on a page](#taps-on-a-page)). A card without a `tap` does nothing when tapped, where on
   the widgets page it refreshes: the page's `refresh` does that.
@@ -8354,21 +8360,26 @@ What is around the cards is Kolahal's, the same on every page.
   "Updated 2 h ago". As an old page comes back to the front (you return to a page you left with
   Home, or Back takes away a page over it), one with a `refresh` runs it once by itself, as an old
   widget does when the widgets page shows it. It shows as it was until the run ends.
-- **Previous and next** take the first and the last place of the row at the bottom, previous with
-  its arrow before its label, next with its arrow after it. A page with either has both places, and
-  its own button (one at most) between them. At an end, leave one out: its place stays, dimmed, so
-  the button between doesn't move under the thumb. A sideways swipe over the page does the same: to
+- **Previous and next** are at the two ends of the row at the bottom. On a page without a button of its
+  own each is a button with its label: previous with its arrow before it, next with its arrow after
+  it. With a button of the page's own (one at most), `pager` says how they show. `"arrows"`, also
+  without `pager`: one line, an arrow at each end and the page's button, filled, between them. A
+  long-press on an arrow shows its label, and a screen reader says it: "Next, January". `"names"`: two
+  lines, the labels with their arrows over the page's button, for names worth reading before the tap.
+  At an end, leave one out: an arrow stays, dimmed, and a name's place stays empty, so
+  the page's button doesn't move under the thumb. A sideways swipe over the page does the same: to
   the left for next and to the right for previous, the other way round in a right-to-left language.
   A card that reads a value under the finger (a chart's or a calendar's points) keeps the drag.
 - **Views** are one row of choices under the title, which stays as the bar folds, with the one that
   shows checked. A tap on another runs the plugin with its `args`, and its page starts at its top; a
   tap on the one that shows does nothing. A label takes two lines where one is too short.
-- **Buttons** are one row at the bottom, each the same tonal button, of one width. One or two places
-  take the medium size, the icon before the label; three (previous and next count) take the smaller
+- **Buttons** are one row at the bottom, each the same tonal button, of one width. One or two
+  take the medium size, the icon before the label; three take the smaller
   one, each icon over its label. A label takes two lines where one is too short (with three, about 9
   letters a line on a phone 360 dp wide), and ends in "…" past them. A button with `url` opens that
   link, as a [tap](#taps)'s `url` does (a web link, with the plugin's internet access on), and shows
-  Kolahal's mark for a link out in its icon's place.
+  Kolahal's mark for a link out in its icon's place. The one button of a page with previous or next is filled, and its label gets smaller
+  before it takes a second line.
 - **In a wide window** (a tablet, a phone on its side) the cards, the views and the buttons keep to a
   column 600 dp wide in the middle.
 

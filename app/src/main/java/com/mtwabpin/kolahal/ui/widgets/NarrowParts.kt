@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 12:40]
+// LAST_UPDATED: [2026-12-23 Wed 14:55]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -296,7 +296,7 @@ internal fun fitWords(
 }
 
 /** The smallest a button's label gets for its longest word ([fitLabel]), as drawn at the usual font size, in sp. */
-private const val LABEL_LEAST_SP = 10f
+internal const val LABEL_LEAST_SP = 10f
 
 /** A button's label as [fitLabel] has it: its [style], and how many [lines] it may take. */
 internal data class FittedLabel(val style: TextStyle, val lines: Int)

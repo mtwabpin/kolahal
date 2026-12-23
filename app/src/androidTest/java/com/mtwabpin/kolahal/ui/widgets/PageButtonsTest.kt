@@ -1,25 +1,43 @@
-// LAST_UPDATED: [2026-12-23 Wed 12:40]
+// LAST_UPDATED: [2026-12-23 Wed 14:55]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.width
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.waitFor
+import com.mtwabpin.kolahal.widgets.PageTurn
+import com.mtwabpin.kolahal.widgets.PluginPage
 import com.mtwabpin.kolahal.widgets.WidgetSpec
 import com.mtwabpin.kolahal.widgets.WidgetTap
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -84,5 +102,102 @@ class PageButtonsTest {
         }
         val heights = buttons.indices.map { compose.onNodeWithTag(pageButtonTag(it)).fetchSemanticsNode().size.height }
         assertEquals("the buttons are one height: $heights", 1, heights.toSet().size)
+    }
+
+    private val chlorine = PageTurn("Chlorine", "17")
+    private val potassium = PageTurn("Potassium", "19")
+    private fun action(label: String = "Set as wallpaper") = WidgetSpec.Button(label, WidgetTap(args = "wallpaper", label = label), icon = "wallpaper")
+
+    private var previous by mutableStateOf<PageTurn?>(chlorine)
+    private var label by mutableStateOf("Set as wallpaper")
+    private var widthDp by mutableStateOf(360)
+    private var fontScale by mutableStateOf(1f)
+
+    private fun element(pager: PluginPage.Pager, onTap: (WidgetTap) -> Unit = {}) = compose.setContent {
+        CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
+            GuiTheme {
+                Box(Modifier.requiredWidth(widthDp.dp)) { PageButtons(listOf(action(label)), previous, potassium, pager, onTap = onTap) }
+            }
+        }
+    }
+
+    private fun bounds(i: Int) = compose.onNodeWithTag(pageButtonTag(i)).getUnclippedBoundsInRoot()
+
+    /** One line of 56 dp, the arrows at its ends: at the first page nothing moves, and previous is off. */
+    @Test
+    fun theArrowsKeepTheirPlaces() {
+        element(PluginPage.Pager.ARROWS)
+        compose.waitForIdle()
+        val before = (0..2).map { bounds(it) }
+        for (b in before) assertEquals(56f, b.height.value, 1f)
+        assertEquals(56f, before[0].width.value, 1f)
+        assertEquals(200f, before[1].width.value, 1f)
+        compose.onNodeWithTag(pageButtonTag(0)).assertContentDescriptionEquals("Previous, Chlorine").assertIsEnabled()
+        compose.onNodeWithTag(pageButtonTag(2)).assertContentDescriptionEquals("Next, Potassium")
+
+        previous = null
+        compose.waitForIdle()
+        compose.onNodeWithTag(pageButtonTag(0)).assertContentDescriptionEquals("Previous").assertIsNotEnabled()
+        assertEquals(before, (0..2).map { bounds(it) })
+    }
+
+    /** The names are 48 dp tall over the button, which has the whole width; at the first page nothing moves. */
+    @Test
+    fun theNamesAreOverTheButton() {
+        val taps = mutableListOf<String?>()
+        element(PluginPage.Pager.NAMES) { taps += it.args }
+        compose.waitForIdle()
+        val name = bounds(2)
+        val own = bounds(1)
+        assertEquals(48f, name.height.value, 1f)
+        assertEquals(56f, own.height.value, 1f)
+        assertEquals(328f, own.width.value, 1f)
+        assertTrue("the names are over the button", name.bottom <= own.top + 1.dp)
+        compose.onNodeWithTag(pageButtonTag(0)).assert(hasText("Chlorine")).performClick()
+        compose.onNodeWithTag(pageButtonTag(2)).assert(hasText("Potassium")).performClick()
+        compose.runOnIdle { assertEquals(listOf<String?>("17", "19"), taps) }
+
+        previous = null
+        compose.waitForIdle()
+        compose.onNodeWithTag(pageButtonTag(0)).assertDoesNotExist()
+        assertEquals(own, bounds(1))
+        assertEquals(name, bounds(2))
+    }
+
+    /** A long label shows whole in 56 dp, on two lines at most, also on a narrow phone and at a large font. */
+    @Test
+    fun aLongLabelFitsTheButton() {
+        element(PluginPage.Pager.ARROWS)
+        val words = SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult)
+        for (text in listOf("Set as wallpaper", "Als Hintergrundbild fest")) for (width in listOf(360, 320)) for (font in listOf(1f, 1.3f, 2f)) {
+            label = text
+            widthDp = width
+            fontScale = font
+            compose.waitForIdle()
+            val at = "$text at $width dp, font $font"
+            assertEquals(at, 56f, bounds(1).height.value, 1f)
+            for (i in listOf(0, 2)) assertTrue(at, bounds(i).width >= 47.dp)
+            val layouts = mutableListOf<TextLayoutResult>()
+            compose.onNode(words and hasText(text), useUnmergedTree = true).fetchSemanticsNode()
+                .config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+            val layout = layouts.single()
+            assertTrue(at, layout.lineCount <= 2)
+            // Not hasVisualOverflow: the layout a test gets has the button's whole room as its width, so it says true for any shorter label.
+            val lines = 0 until layout.lineCount
+            val seen = "$at: ${layout.lineCount} lines of ${layout.layoutInput.style.fontSize} in ${layout.size}"
+            assertEquals("$seen: the end is missing", text.length, layout.getLineEnd(lines.last, visibleEnd = true))
+            assertFalse("$seen: it ends in an ellipsis", lines.any { layout.isLineEllipsized(it) })
+            assertTrue("$seen: a line is wider", lines.all { layout.getLineRight(it) - layout.getLineLeft(it) <= layout.size.width + 1 })
+            assertTrue("$seen: the lines are taller", layout.getLineBottom(lines.last) <= layout.size.height + 1)
+            val place = compose.onNode(words and hasText(text), useUnmergedTree = true).getUnclippedBoundsInRoot()
+            val button = bounds(1)
+            assertTrue(
+                "$seen: at $place, out of $button",
+                place.left >= button.left + 15.dp && place.right <= button.right - 15.dp && place.top >= button.top && place.bottom <= button.bottom,
+            )
+            for (line in 0 until layout.lineCount - 1) {
+                assertTrue("$at: a word is broken", text[layout.getLineEnd(line) - 1] == ' ')
+            }
+        }
     }
 }

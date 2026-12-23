@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 21:48]
+// LAST_UPDATED: [2026-12-23 Wed 14:55]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -54,7 +54,7 @@ internal const val DECK_NEXT = "Next"
  * `deck`: several cards in one place.
  * - A tap turns the card in place, with no run: to its `back` where it has one, else to the next one,
  *   and after the last to the first. A turn flips, and a next card fades in.
- * - The place is kept while home stays. A run that brings fewer cards leaves it at the last one.
+ * - The place is kept while home stays; on a plugin's page, while the cards are the same. A run that brings fewer cards leaves it at the last one.
  * - The card's `button` stands at its end and acts on the card that shows. It doesn't turn the card.
  * - A large card has the name and "2 of 6" at the top and a dot for each card at the bottom, a long row
  *   has "2 of 6" at its end, and a small card has the title alone.
@@ -66,8 +66,9 @@ internal const val DECK_NEXT = "Next"
 internal fun DeckBody(spec: WidgetSpec.Deck, box: WidgetSizes.Box, onTap: ((WidgetTap) -> Unit)?) {
     val items = spec.items
     // Two places for each card: its front, then its back. [drawn] follows [place] once the old card is gone.
-    var place by rememberSaveable { mutableIntStateOf(0) }
-    var drawn by remember { mutableIntStateOf(place) }
+    val deck = spec.takeIf { LocalOnPage.current }
+    var place by rememberSaveable(deck) { mutableIntStateOf(0) }
+    var drawn by remember(deck) { mutableIntStateOf(place) }
     val seen = remember { Animatable(1f) }
     val motion = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
     LaunchedEffect(place) {

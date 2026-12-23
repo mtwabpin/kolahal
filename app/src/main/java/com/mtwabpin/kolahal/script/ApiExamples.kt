@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 13:59]
+// LAST_UPDATED: [2026-12-23 Wed 14:55]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -282,6 +282,12 @@ object ApiExamples {
                 { title = "10 Dec", trailing = "78.6 kg" },
                 { title = "8 Dec", trailing = "78.9 kg" },
               } } },
+              buttons = { { label = "Add", args = "add" } },
+              previous = {
+                label = "November",
+                args = "month 11",
+              },
+              pager = "names",
             }
             -- A typed command opens no page.
             if not page.show(p) then page.log(p) end
@@ -296,6 +302,12 @@ object ApiExamples {
                 { title: "10 Dec", trailing: "78.6 kg" },
                 { title: "8 Dec", trailing: "78.9 kg" },
               ] }],
+              buttons: [{ label: "Add", args: "add" }],
+              previous: {
+                label: "November",
+                args: "month 11",
+              },
+              pager: "names",
             };
             // A typed command opens no page.
             if (!page.show(p)) page.log(p);

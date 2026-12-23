@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 21:48]
+// LAST_UPDATED: [2026-12-23 Wed 14:55]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -174,7 +174,7 @@ internal fun ImageBody(spec: WidgetSpec.Image, box: WidgetSizes.Box, bleed: Bool
             if (source != null && pictures != null) {
                 val placeDp = maxHeight.value.toInt()
                 val wantDp = PagePictures.wantDp(maxWidth.value.toInt(), source.width, source.height)
-                if (wantDp != null) LaunchedEffect(placeDp, wantDp) { pictures.tell(spec, placeDp, wantDp) }
+                if (wantDp != null) LaunchedEffect(spec, placeDp, wantDp) { pictures.tell(spec, placeDp, wantDp) }
             }
             if (picture != null && source != null) {
                 // A see-through picture whose lines barely show on the card: on a backdrop (pictureBackdrop).

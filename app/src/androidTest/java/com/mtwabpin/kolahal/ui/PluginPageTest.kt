@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 13:37]
+// LAST_UPDATED: [2026-12-23 Wed 14:55]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -10,6 +10,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -70,6 +71,7 @@ import com.mtwabpin.kolahal.ui.widgets.PAGE_FAILURE_TAG
 import com.mtwabpin.kolahal.ui.widgets.PAGE_LINK_MARK_TAG
 import com.mtwabpin.kolahal.ui.widgets.PAGE_LOADING_TAG
 import com.mtwabpin.kolahal.ui.widgets.PAGE_SAID_TAG
+import com.mtwabpin.kolahal.ui.widgets.PAGE_TOGGLE_TAG
 import com.mtwabpin.kolahal.ui.widgets.PageSaid
 import com.mtwabpin.kolahal.ui.widgets.PAGE_VIEW_TAG
 import com.mtwabpin.kolahal.ui.widgets.WEB_TAG
@@ -506,9 +508,9 @@ class PluginPageTest {
             vm.runCommand("gui ppturn")
             resumed(PagesActivity::class.java)
             waitUntil("the run fills the page", 30_000) { subtitle(vm) == "Page 2" }
-            compose.onNodeWithTag(pageButtonTag(0)).assert(hasText("Page 1"))
+            compose.onNodeWithTag(pageButtonTag(0)).assertContentDescriptionEquals("Previous, Page 1")
             compose.onNodeWithTag(pageButtonTag(1)).assert(hasText("Same"))
-            compose.onNodeWithTag(pageButtonTag(2)).assert(hasText("Page 3")).performClick()
+            compose.onNodeWithTag(pageButtonTag(2)).assertContentDescriptionEquals("Next, Page 3").performClick()
             waitUntil("next turns the page", 30_000) { subtitle(vm) == "Page 3" }
 
             waitUntil("at the end next stays, disabled") {
@@ -552,6 +554,43 @@ class PluginPageTest {
             waitUntil("the other view runs, with its label", 30_000) { subtitle(vm) == "weeks Weeks" }
             waitUntil("it is the one on") { runCatching { compose.onNodeWithTag(PAGE_VIEW_TAG + 1).assertIsOn() }.isSuccess }
             compose.onNodeWithTag(PAGE_VIEW_TAG + 0).assertIsOff()
+        }
+    }
+
+    /** A page's switch moves with the tap: it stays when the run says so, and goes back after a run that fails. */
+    @Test
+    fun aPagesSwitchMovesWithTheTap() {
+        script(
+            "ppswitch",
+            """
+            -- @command
+            -- @page
+            local t = os.time()
+            if args[1] then while os.time() < t + 2 do end end
+            if args[1] == "off" then error("no") end
+            page.show{ title = "Switch", subtitle = args[1] or "opened", cards = { { kind = "toggles", items = {
+              { label = "Daily", on = args[1] == "on", tap = { args = args[1] == "on" and "off" or "on" } },
+            } } } }
+            """.trimIndent(),
+        )
+        home { vm ->
+            vm.runCommand("gui ppswitch")
+            resumed(PagesActivity::class.java)
+            waitUntil("the run fills the page", 30_000) { subtitle(vm) == "opened" }
+            val switch = compose.onNodeWithTag(PAGE_TOGGLE_TAG + 0)
+            fun busy() = vm.pluginPage.value?.busy == true
+            waitUntil("the switch shows") { runCatching { switch.assertIsOff() }.isSuccess }
+            switch.performClick()
+            waitUntil("the switch moves with the tap") { runCatching { switch.assertIsOn() }.isSuccess }
+            assertTrue("the run is still on", busy())
+            waitUntil("the run says so", 30_000) { subtitle(vm) == "on" }
+            switch.assertIsOn()
+
+            switch.performClick()
+            waitUntil("it moves back with the tap") { runCatching { switch.assertIsOff() }.isSuccess }
+            assertTrue("the run is still on", busy())
+            waitUntil("the run fails", 30_000) { !busy() }
+            waitUntil("the switch goes back") { runCatching { switch.assertIsOn() }.isSuccess }
         }
     }
 

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 11:23]
+// LAST_UPDATED: [2026-12-23 Wed 14:55]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -14,6 +14,7 @@ import com.mtwabpin.kolahal.script.Json
  *   age under its title.
  * - [previous] and [next]: the pages before and after this one (last month, next round), at the
  *   ends of the row of buttons and on a sideways swipe; null at an end.
+ * - [pager]: how the row shows them beside a button of the page's own ([Pager]).
  * - [views]: the page's other ways to show the same thing (Today and Weeks), under its title, one
  *   of them on; empty for a page without.
  */
@@ -27,7 +28,15 @@ data class PluginPage(
     val previous: PageTurn? = null,
     val next: PageTurn? = null,
     val views: List<PageView> = emptyList(),
+    val pager: Pager = Pager.ARROWS,
 ) {
+    /**
+     * How a page with a button of its own shows [previous] and [next]:
+     * - [ARROWS]: an arrow at each end of the button's line.
+     * - [NAMES]: their labels in a line over the button.
+     */
+    enum class Pager(val id: String) { ARROWS("arrows"), NAMES("names") }
+
     /** What Refresh runs: [refresh], with the label "Refresh" (`event.label`). Null without one. */
     val refreshTap: WidgetTap? get() = refresh?.let { WidgetTap(args = it, label = REFRESH) }
 
@@ -74,6 +83,7 @@ data class PageCard(val spec: WidgetSpec, val size: WidgetSize)
  * - `previous` and `next`: `{ label, args }` each, read as a button's ([TURN_FIELDS]). With either,
  *   `buttons` holds [MAX_BUTTONS_WITH_TURNS] at most: the row has previous, the page's own button and
  *   next.
+ * - `pager`: the [PluginPage.Pager] by its id, arrows without one.
  * - `views`: [MIN_VIEWS] to [MAX_VIEWS] `{ label, args, on }` ([VIEW_FIELDS]), each read as a
  *   button's, its label cut to [MAX_VIEW_LABEL]; exactly one has `on = true`, the one that shows.
  * More cards or buttons is an error, not a cut: a part that went missing is one the plugin meant.
@@ -103,7 +113,7 @@ object PageParser {
     /** The longest a view's label may be: four share a row, on two lines at a large font. */
     const val MAX_VIEW_LABEL = 16
 
-    val FIELDS: List<String> = listOf("title", "subtitle", "cards", "buttons", "refresh", "staleAfter", "previous", "next", "views")
+    val FIELDS: List<String> = listOf("title", "subtitle", "cards", "buttons", "refresh", "staleAfter", "previous", "next", "pager", "views")
     val BUTTON_FIELDS: List<String> = listOf("label", "icon", "args", "url", "page", "form", "danger")
     val TURN_FIELDS: List<String> = listOf("label", "args")
     val VIEW_FIELDS: List<String> = listOf("label", "args", "on")
@@ -162,7 +172,15 @@ object PageParser {
             previous = previous,
             next = next,
             views = views(raw, text),
+            pager = pager(raw["pager"]),
         )
+    }
+
+    /** `pager` ([v]): one of a few words, as a card's `size` is. */
+    private fun pager(v: Any?): PluginPage.Pager {
+        if (v == null) return PluginPage.Pager.ARROWS
+        return PluginPage.Pager.entries.firstOrNull { it.id == (v as? String)?.trim()?.lowercase() }
+            ?: fail("pager must be ${PluginPage.Pager.entries.joinToString(" or ") { it.id }}, not ${shown(v)}")
     }
 
     /** `views`: [MIN_VIEWS] to [MAX_VIEWS] `{ label, args, on }`, exactly one of them on. None when left out. */
@@ -250,7 +268,7 @@ object PageParser {
 
 /**
  * A [PluginPage] as text, for the run to hand it to the main process: `{ title, subtitle, cards,
- * buttons, refresh, staleAfter, previous, next, views }`, each card `{ size, spec }` with its spec as
+ * buttons, refresh, staleAfter, previous, next, views, pager }`, each card `{ size, spec }` with its spec as
  * [WidgetJson] stores it, the buttons as a buttons widget's stored form, previous and next each
  * `{ label, args }`, and each view `{ label, args, on }`. [decode] reads it back, and never throws.
  */
@@ -266,6 +284,7 @@ object PageJson {
             "previous" to page.previous?.let { turnMap(it) },
             "next" to page.next?.let { turnMap(it) },
             "views" to page.views.takeIf { it.isNotEmpty() }?.map { linkedMapOf<String, Any?>("label" to it.label, "args" to it.args, "on" to it.on) },
+            "pager" to page.pager.id.takeIf { page.pager != PluginPage.Pager.ARROWS },
         ).filterValues { it != null }
     )
 
@@ -303,9 +322,11 @@ object PageJson {
             val previous = map["previous"]?.let { turnOf(it) ?: return null }
             val next = map["next"]?.let { turnOf(it) ?: return null }
             val views = map["views"]?.let { v -> (v as? List<*>)?.map { viewOf(it) ?: return null } ?: return null }
+            val pager = map["pager"]?.let { v -> PluginPage.Pager.entries.firstOrNull { it.id == v } ?: return null }
             PluginPage(
                 map["title"] as? String ?: return null, map["subtitle"] as? String, cards, buttons.orEmpty(),
                 refresh = refresh, staleAfter = staleAfter, previous = previous, next = next, views = views.orEmpty(),
+                pager = pager ?: PluginPage.Pager.ARROWS,
             )
         } catch (_: Throwable) {
             null

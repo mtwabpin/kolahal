@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 21:48]
+// LAST_UPDATED: [2026-12-23 Wed 14:55]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -106,7 +107,12 @@ private class Tapped(val number: BigDecimal, val sent: Boolean = false)
  * - A tall, narrow card has the words under the number, and + over −, each as wide as the card.
  */
 @Composable
-internal fun CounterBody(spec: WidgetSpec.Counter, box: WidgetSizes.Box, onTap: ((WidgetTap) -> Unit)?, stamp: Long) {
+internal fun CounterBody(spec: WidgetSpec.Counter, box: WidgetSizes.Box, onTap: ((WidgetTap) -> Unit)?, stamp: Long) =
+    // Another day's counter in the same card is another one: this one's number goes with its own words first.
+    key(spec.base.tap?.args) { CounterOf(spec, box, onTap, stamp) }
+
+@Composable
+private fun CounterOf(spec: WidgetSpec.Counter, box: WidgetSizes.Box, onTap: ((WidgetTap) -> Unit)?, stamp: Long) {
     val given = CounterNumbers.exact(spec.value) ?: BigDecimal.ZERO
     val step = CounterNumbers.exact(spec.step)?.takeIf { it.signum() > 0 } ?: BigDecimal.ONE
     val min = CounterNumbers.exact(spec.min)

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 13:37]
+// LAST_UPDATED: [2026-12-23 Wed 14:55]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -7,7 +7,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -30,12 +29,16 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.LocalContentColor
@@ -47,6 +50,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.pullToRefresh
@@ -55,6 +59,7 @@ import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -64,6 +69,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -75,8 +81,12 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -92,8 +102,9 @@ import com.mtwabpin.kolahal.terminal.WidgetScript
 import com.mtwabpin.kolahal.ui.ActionMenu
 import com.mtwabpin.kolahal.ui.ActionSheet
 import com.mtwabpin.kolahal.ui.BackButton
+import com.mtwabpin.kolahal.ui.ChangesInPlace
 import com.mtwabpin.kolahal.ui.ConnectedChoices
-import com.mtwabpin.kolahal.ui.FadeText
+import com.mtwabpin.kolahal.ui.Labeled
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.PageBack
 import com.mtwabpin.kolahal.ui.PageStack
@@ -106,6 +117,7 @@ import com.mtwabpin.kolahal.ui.forms.FormHost
 import com.mtwabpin.kolahal.ui.home.rememberZoneChanges
 import com.mtwabpin.kolahal.ui.lastShown
 import com.mtwabpin.kolahal.ui.openIn
+import com.mtwabpin.kolahal.ui.rememberLasting
 import com.mtwabpin.kolahal.ui.rememberNoticeSnackbar
 import com.mtwabpin.kolahal.ui.tabSwipes
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
@@ -181,21 +193,21 @@ internal object PageSaid {
  * - A long-press on a card, a row or an event with a menu opens it in the long-press sheet, as on the
  *   widgets page but without Arrange widgets ([CardMenus]); a screen reader has its entries as
  *   actions. An entry runs as a tap on the page does.
- * - The buttons in one row at the bottom, within reach of a thumb: the same tonal button each, of
- *   one width; three take the smaller size, each icon over its label ([PageButtons]). One with a
- *   form opens its sheet over the page ([FormHost]); one with a link opens it, with the mark for a
- *   link out. A page's previous and next are at the row's ends, disabled at an end ([PageButtonRow]), and
- *   a sideways swipe over the page does the same ([tabSwipes]).
+ * - The buttons at the bottom, within reach of a thumb ([PageButtons]). One with a form opens its
+ *   sheet over the page ([FormHost]); one with a link opens it, with the mark for a link out. A
+ *   page's previous and next are beside or over its button ([PluginPage.Pager]), and a sideways swipe
+ *   over the page does the same ([tabSwipes]).
  * - While the first run loads, a loading indicator in the middle. While a run the page started is
  *   on, the button that started it shows it in its icon's place, where the thumb is ([PageButtonRow.answering]);
- *   a run any other tap started shows as a wavy line under the top bar. Quick taps count, as on a
+ *   a run any other tap started shows as a wavy line under the top bar, once it has lasted a moment. Quick taps count, as on a
  *   card: a second waits and runs ([TerminalViewModel.pluginPageTap]).
  * - A run that ends without a page: on a page still loading, what it wrote to the log takes the
  *   loading indicator's place, and Try again the buttons' ([TerminalViewModel.pluginPageAgain]); on a
  *   page with its cards, a snackbar says its first line (the pages' window's notices).
  * - The loading indicator cross-fades into the cards, or into what the run wrote. A run that
- *   changes the page in place cross-fades each card, the title and the buttons that changed; a card
- *   that comes or goes fades, and the others slide to their places. What didn't change stays still.
+ *   changes the page leaves its bars, cards and buttons where they are and changes what is in them
+ *   ([ChangesInPlace]); a card of another kind fades in over the one before. A card that comes or
+ *   goes fades, and the others slide to their places.
  * - A tap with `page = "plugin"` opens the run's page over this one, loading at once, and it comes in
  *   from the side as Settings' pages do ([PageStack]). Back returns to the page under it as it was,
  *   scrolled where it was ([TerminalViewModel.leavePluginPage]). Each page of the plugin's is drawn on
@@ -283,6 +295,8 @@ private fun PluginPageBody(vm: TerminalViewModel, state: PluginPageState?, snack
     // The menu a long-press opened, shown in the sheet the widgets page uses. Its entries are taps on the page.
     var menu by remember { mutableStateOf<CardMenu?>(null) }
     val menus = remember(onTap) { CardMenus(open = { menu = it }, arrange = null, run = onTap) }
+    // A short run changes the page and nothing else: no line comes and goes, and Refresh isn't dimmed for a moment.
+    val lasting = rememberLasting(busy, RUN_SHOWS_MS)
     val answering = page?.takeIf { busy }?.let { p -> PageButtonRow.answering(PageButtonRow.slots(p.buttons, p.previous, p.next), pressed) }
     // What a run that ended without a page wrote, kept while it fades out after Try again.
     val failure = state?.failure
@@ -344,7 +358,7 @@ private fun PluginPageBody(vm: TerminalViewModel, state: PluginPageState?, snack
                 MediumFlexibleTopAppBar(
                     // The page's title is its heading, for a screen reader: no card repeats it.
                     title = {
-                        Box(Modifier.semantics(mergeDescendants = true) { heading() }) { FadeText(page?.title ?: plugin) }
+                        Box(Modifier.semantics(mergeDescendants = true) { heading() }) { PageTitle(page?.title, plugin) }
                     },
                     subtitle = if (state != null && page != null && (owned != null || aged)) {
                         { PageSubtitleLine(state, page, plugin) }
@@ -355,8 +369,8 @@ private fun PluginPageBody(vm: TerminalViewModel, state: PluginPageState?, snack
                             LabeledIconButton(
                                 R.drawable.ic_refresh,
                                 PluginPage.REFRESH,
-                                onClick = { shownRefresh?.let(onTap) },
-                                enabled = state?.busy != true,
+                                onClick = { if (!busy) shownRefresh?.let(onTap) },
+                                enabled = !lasting,
                             )
                         }
                     },
@@ -373,7 +387,7 @@ private fun PluginPageBody(vm: TerminalViewModel, state: PluginPageState?, snack
         bottomBar = {
             when {
                 page != null -> if (page.buttons.isNotEmpty() || page.previous != null || page.next != null) {
-                    PageButtons(page.buttons, page.previous, page.next, running = pressed.takeIf { answering != null }, onTap = onButton)
+                    PageButtons(page.buttons, page.previous, page.next, page.pager, running = pressed.takeIf { answering != null }, onTap = onButton)
                 }
                 // Try again sits where the page's buttons go, within reach of a thumb.
                 failure != null && state != null -> PageButtons(listOf(TRY_AGAIN)) {
@@ -399,23 +413,14 @@ private fun PluginPageBody(vm: TerminalViewModel, state: PluginPageState?, snack
 
                         PageStage.FAILED -> shownFailure?.let { PageFailure(it, padding) }
                         PageStage.SHOWN -> if (state != null && page != null) PageColumn {
-                            // Another view starts at its top: the cards fade through to its own, in
-                            // a list of their own. A run that keeps the view changes the cards in place.
-                            AnimatedContent(
-                                state,
-                                contentKey = { s -> s.page?.views?.firstOrNull { it.on }?.label },
-                                transitionSpec = crossFade(resize = false),
-                                label = "view",
-                            ) { s ->
-                                s.page?.let { p -> PageCards(s, p.cards, padding, onTap, onWebTap, menus) }
-                            }
+                            PageCards(state, page.cards, padding, onTap, onWebTap, menus)
                         }
                     }
                 }
             }
-            // The wavy line shows a run that no button answers for.
+            // The wavy line shows a run that no button answers for, once it has lasted a moment.
             AnimatedVisibility(
-                page != null && busy && answering == null,
+                page != null && lasting && answering == null,
                 enter = fadeIn(fade),
                 exit = fadeOut(fade),
             ) {
@@ -462,6 +467,9 @@ private fun PluginPageBody(vm: TerminalViewModel, state: PluginPageState?, snack
  * and nothing a screen reader says, repeats the page's title. For a screen reader a list's card says
  * its heading and how many rows it has ([pageListWords]), and each row is an item of its own. A long-press on one with a menu, or on a
  * row or an event with one, opens it ([menus]).
+ *
+ * A run that changes the page changes the card in each place, which stays where it is ([ChangesInPlace]); the
+ * list stays where it was scrolled to. Another view of the page starts at the top.
  */
 @Composable
 private fun PageCards(
@@ -472,11 +480,18 @@ private fun PageCards(
     onWebTap: (WidgetTap) -> Unit,
     menus: CardMenus,
 ) {
-    val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     val clock24 = rememberClock24()
     val zone = remember(rememberZoneChanges()) { ZoneId.systemDefault() }
     // A picture that shows whole makes its card as tall as its shape ([PagePictures]).
     val pictures = remember { PagePictures() }
+    val stamp = remember { RunStamp() }.at(state.busy, state.shownAt)
+    val list = rememberLazyListState()
+    val view = state.script to state.page?.views?.firstOrNull { it.on }?.label
+    val lastView = remember { arrayOf(view) }
+    SideEffect {
+        if (lastView[0] != view) list.requestScrollToItem(0)
+        lastView[0] = view
+    }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val pageDp = (maxWidth - SIDE * 2).value.toInt()
         // Pictures are fetched as on the widgets page, from the hosts the plugin may reach. The cards
@@ -490,6 +505,7 @@ private fun PageCards(
         ) {
             LazyColumn(
                 Modifier.fillMaxSize(),
+                state = list,
                 contentPadding = PaddingValues(
                     start = SIDE,
                     end = SIDE,
@@ -498,15 +514,15 @@ private fun PageCards(
                 ),
                 verticalArrangement = Arrangement.spacedBy(GAP),
             ) {
-                // A card's place is its key: a run that changes the page cross-fades the card in each place
-                // whose content changed, and takes its new height over the same time.
+                // A card's place is its key.
                 animatedItemsIndexed(cards, key = { i, _ -> i }) { i, shownCard ->
-                    AnimatedContent(
+                    ChangesInPlace(
                         state.script to shownCard,
-                        // A web card with the same page of the same plugin keeps it: new data goes to it, and nothing loads again.
-                        contentKey = { (plugin, c) -> (c.spec as? WidgetSpec.Web)?.let { plugin to (it.file ?: it.html) } ?: c },
-                        transitionSpec = { fadeIn(fade) togetherWith fadeOut(fade) },
+                        // A web card is the same one while its page is: new data goes to it, and nothing loads again.
+                        kind = Triple(state.script, shownCard.spec::class, (shownCard.spec as? WidgetSpec.Web)?.let { it.file ?: it.html }),
                         label = "card",
+                        // A web card is as tall as its page says at each moment.
+                        resizes = shownCard.spec !is WidgetSpec.Web,
                     ) { (plugin, card) ->
                         // One that fades out as another plugin's page comes asks for nothing any more.
                         val web = (card.spec as? WidgetSpec.Web)?.let { rememberWebArea(it, plugin) { t -> if (plugin == state.script) onWebTap(t) } }
@@ -523,8 +539,11 @@ private fun PageCards(
                         // A list's rows are items of their own here: the card says its heading and how many.
                         val lastIsToday = rememberLastIsToday(spec, LocalContentSetAt.current)
                         val description = remember(spec, own, zone, clock24, lastIsToday) {
+                            // Switches do too, and a card with nothing more to say is no item, unless it takes a press.
                             if (spec is WidgetSpec.Rows) pageListWords(own, spec)
-                            else WidgetWords.description(own, spec, now, zone, clock24, lastIsToday = lastIsToday)
+                            else (spec as? WidgetSpec.Toggles)?.let { pageTogglesWords(own, it) }?.ifEmpty { null }
+                                ?: if (spec is WidgetSpec.Toggles && spec.base.menu.isEmpty() && spec.base.button == null && spec.cardTap == null) ""
+                                else WidgetWords.description(own, spec, now, zone, clock24, lastIsToday = lastIsToday)
                         }
                         val tap = spec.cardTap
                         // A list and a table are as tall as their rows, and a text as its lines, whatever their size. A
@@ -539,6 +558,7 @@ private fun PageCards(
                             is WidgetSpec.Stat -> pageStatDp(spec, pageDp, sizeDp)
                             is WidgetSpec.Agenda -> pageAgendaDp(spec, pageDp, sizeDp)
                             is WidgetSpec.Chart -> pageChartDp(spec, sizeDp)
+                            is WidgetSpec.Toggles -> pageTogglesDp(spec, pageDp)
                             is WidgetSpec.Web -> web?.heightDp ?: sizeDp
                             else -> pictures.heightDp(spec, sizeDp)
                         }
@@ -557,6 +577,7 @@ private fun PageCards(
                                     onClickLabel = tap?.label,
                                     onTap = onTap,
                                     menus = menus,
+                                    stamp = stamp,
                                 )
                                 if (controls != null) SceneSliders(controls)
                             }
@@ -567,6 +588,30 @@ private fun PageCards(
         }
     }
 }
+
+/**
+ * What a page's cards watch to know that the runs they wait for are over ([WidgetCard]'s stamp). It moves once no run
+ * is on, in the frame that has what the last one showed, and also after one that showed nothing. Until then a page
+ * that another run brings moves nothing.
+ */
+internal class RunStamp {
+    private var stamp = 0L
+    private var ran = false
+    private var shown = 0L
+
+    /** The stamp of a page shown at [shownAt], [busy] while a run it waits for is on. */
+    fun at(busy: Boolean, shownAt: Long): Long {
+        if (!busy && (ran || shownAt != shown)) {
+            stamp++
+            shown = shownAt
+        }
+        ran = busy
+        return stamp
+    }
+}
+
+/** How long a run goes on before the page shows it apart from the button that started it, in milliseconds. */
+private const val RUN_SHOWS_MS = 400L
 
 /** What a plugin page shows in its middle: its first run loading, what a run wrote when it showed no page, or the cards. */
 private enum class PageStage { LOADING, FAILED, SHOWN }
@@ -641,18 +686,23 @@ private fun rememberOld(state: PluginPageState): Boolean {
     return old
 }
 
+/** The page's [title], which a run changes in place, or the [plugin]'s until the first run has shown the page. */
+@Composable
+private fun PageTitle(title: String?, plugin: String) {
+    AnimatedContent(title, contentKey = { it != null }, transitionSpec = crossFade(resize = true), label = "title") {
+        Text(it ?: plugin, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
 /**
- * The line under a page's title ([text]), which cross-fades when a run changes it, as [FadeText]
- * does. The top bar draws its subtitle twice: in the folded bar, in the small style, where it keeps
+ * The line under a page's title ([text]), which a run changes in place. The top bar draws its subtitle twice: in the folded bar, in the small style, where it keeps
  * to one line; and in the open bar, where it may take two, so a month and a count both show at a
  * large font. The open bar grows to fit them.
  */
 @Composable
 private fun PageSubtitle(text: String) {
     val folded = LocalTextStyle.current.fontSize == MaterialTheme.typography.labelMedium.fontSize
-    AnimatedContent(text, transitionSpec = crossFade(resize = true), label = "subtitle") {
-        Text(it, maxLines = if (folded) 1 else 2, overflow = TextOverflow.Ellipsis)
-    }
+    Text(text, maxLines = if (folded) 1 else 2, overflow = TextOverflow.Ellipsis)
 }
 
 /** The button that runs again what a page's run that showed no page ran ([TerminalViewModel.pluginPageAgain]). */
@@ -728,6 +778,29 @@ internal object PageButtonRow {
     const val SIDE_DP = 16f
     const val GAP_DP = 8f
 
+    /** How the row draws its places ([PageButtons]). */
+    enum class Layout { EVEN, ARROWS, NAMES }
+
+    /** The layout of [slots]: the page's [pager] where it has previous or next and a button of its own, else even buttons. */
+    fun layout(slots: List<PageSlot>, pager: PluginPage.Pager): Layout = when {
+        slots.none { it.turn != null } || slots.none { it.turn == null } -> Layout.EVEN
+        pager == PluginPage.Pager.NAMES -> Layout.NAMES
+        else -> Layout.ARROWS
+    }
+
+    /**
+     * How wide an arrow is in a row [rowDp] wide with its sides: Material's medium icon button, or its
+     * narrow one on a narrow phone or with a large font. It is not measured from the button's label, so
+     * the arrows keep their places as the pages turn.
+     */
+    fun arrowDp(rowDp: Float, fontScale: Float): Float = if (rowDp < 360f || fontScale > 1.3f) 48f else 56f
+
+    /** How wide the page's own button is between two arrows. */
+    fun betweenDp(rowDp: Float, fontScale: Float): Float = rowDp - 2 * (SIDE_DP + arrowDp(rowDp, fontScale) + GAP_DP)
+
+    /** What a screen reader says for an arrow with no words beside it: "Previous, Chlorine", "Previous" at an end. */
+    fun said(turn: PageSlot.Turn, label: String?): String = listOfNotNull(turn.words, label).joinToString(", ")
+
     /** How wide each of [count] buttons is in a row [rowDp] wide with its sides. */
     fun widthDp(rowDp: Float, count: Int): Float = (rowDp - 2 * SIDE_DP - GAP_DP * (count - 1)) / count.coerceAtLeast(1)
 
@@ -744,6 +817,9 @@ internal object PageButtonRow {
         if (previous == null && next == null) return own
         return listOf(turn(previous, PageSlot.Turn.PREVIOUS)) + own + turn(next, PageSlot.Turn.NEXT)
     }
+
+    /** What makes a row another one: its [layout], its places and their icons. New labels change in the row as it is. */
+    fun shape(slots: List<PageSlot>, layout: Layout): Any = layout to slots.map { Triple(it.turn, it.icon, it.link) }
 
     private fun turn(turn: PageTurn?, which: PageSlot.Turn) = PageSlot(turn?.label, which.icon, turn?.tap, which)
 
@@ -765,130 +841,47 @@ internal object PageButtonRow {
 }
 
 /**
- * The page's [buttons] in one row at the bottom, with its [previous] at the start and its [next] at the
- * end when it has either ([PageButtonRow.slots]): one tonal button each, of one width and one height, with
- * its icon when it has one. A label takes two lines when one is too short, and ends in "…" past them. A word too long
- * for its line makes the label smaller and is never broken ([fitLabel]).
- * - One or two: Material's medium buttons, the icon before the label; next's arrow after it.
- * - Three ([STACKED_FROM]): the smaller buttons, each icon over its label, as the long-press sheet's
- *   row of icons puts its words. Beside its icon a label would have 24 dp at the medium size, 44 dp
- *   at the small one: two or three letters. Over it, it has 72 dp a line, about nine letters.
- * - Previous or next at an end is disabled, dimmed in its place. A screen reader says "Previous" or
- *   "Next" for the arrow, before the label.
- * - A button with a link has the app's mark for a link out in its icon's place ([PageSlot.link]).
- * - The button whose tap is [running], a run that is on, shows a loading indicator in its icon's
- *   place until the run ends ([PageButtonRow.answering]); it can still be tapped again.
+ * The page's [buttons] at the bottom, with its [previous] and its [next] when it has either
+ * ([PageButtonRow.slots]), in one of three layouts ([PageButtonRow.layout]):
+ * - The page's own buttons alone, or previous and next alone: even buttons ([EvenButtons]).
+ * - Both, with [pager] arrows: one line of 56 dp ([ArrowsRow]).
+ * - Both, with [pager] names: previous and next over the page's button ([NamesRow]).
+ *
+ * A button with a link has the app's mark for a link out in its icon's place ([PageSlot.link]). The
+ * button whose tap is [running], a run that is on, shows a loading indicator in its icon's place until
+ * the run ends ([PageButtonRow.answering]); it can still be tapped again. As wide as the column of
+ * cards at most, under it.
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun PageButtons(
     buttons: List<WidgetSpec.Button>,
     previous: PageTurn? = null,
     next: PageTurn? = null,
+    pager: PluginPage.Pager = PluginPage.Pager.ARROWS,
     running: WidgetTap? = null,
     onTap: (WidgetTap) -> Unit,
 ) {
-    val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     val slots = PageButtonRow.slots(buttons, previous, next)
-    Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
-        // New buttons from a run cross-fade with the ones before.
-        AnimatedContent(slots, transitionSpec = { fadeIn(fade) togetherWith fadeOut(fade) }, label = "buttons") { shown ->
-            val stacked = shown.size >= STACKED_FROM
+    val layout = PageButtonRow.layout(slots, pager)
+    ChangesInPlace(slots, kind = PageButtonRow.shape(slots, layout), label = "buttons") { shown ->
+        Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
             val answer = PageButtonRow.answering(shown, running)
-            val size = if (stacked) ButtonDefaults.MinHeight else ButtonDefaults.MediumContainerHeight
-            val style = ButtonDefaults.textStyleFor(size)
-            // As wide as the column of cards at most, under it.
             BoxWithConstraints(
                 Modifier
                     .fillMaxWidth()
                     .navigationBarsPadding(),
                 contentAlignment = Alignment.TopCenter,
             ) {
-                // Each button's width. Its label is fitted from it: the row asks the buttons for their height, which a layout that waits for its width can't say.
-                val each = PageButtonRow.widthDp(minOf(maxWidth, PAGE_WIDTH).value, shown.size)
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(PageButtonRow.GAP_DP.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    // As tall as the tallest button, which each fills: a label on two lines makes them all taller.
-                    modifier = Modifier
+                val rowDp = minOf(maxWidth, PAGE_WIDTH).value
+                Box(
+                    Modifier
                         .widthIn(max = PAGE_WIDTH)
                         .fillMaxWidth()
-                        .height(IntrinsicSize.Min)
-                        .padding(horizontal = PageButtonRow.SIDE_DP.dp, vertical = 12.dp),
                 ) {
-                    shown.forEachIndexed { i, b ->
-                        val tap = b.tap
-                        // Next's arrow follows its label, as a way onward does.
-                        val iconAfter = b.turn == PageSlot.Turn.NEXT
-                        val hasIcon = b.icon != null || b.link
-                        val beside = hasIcon && !stacked
-                        val padding = ButtonDefaults.contentPaddingFor(
-                            size,
-                            hasStartIcon = beside && !iconAfter,
-                            hasEndIcon = beside && iconAfter,
-                        )
-                        val direction = LocalLayoutDirection.current
-                        val taken = padding.calculateLeftPadding(direction) + padding.calculateRightPadding(direction) +
-                            if (beside) ButtonDefaults.iconSizeFor(size) + ButtonDefaults.iconSpacingFor(size) else 0.dp
-                        FilledTonalButton(
-                            onClick = { if (tap != null) onTap(tap) },
-                            enabled = tap != null,
-                            shapes = ButtonDefaults.shapesFor(size),
-                            contentPadding = padding,
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
-                                .heightIn(min = size)
-                                .testTag(pageButtonTag(i)),
-                        ) {
-                            val label = @Composable {
-                                val words = b.label
-                                if (words != null) {
-                                    val fit = fitLabel(words, style, each - taken.value)
-                                    Text(words, style = fit.style, textAlign = TextAlign.Center, maxLines = fit.lines, overflow = TextOverflow.Ellipsis)
-                                }
-                            }
-                            val icon = @Composable {
-                                val name = b.icon
-                                val turn = b.turn
-                                val words = if (turn != null) Modifier.semantics { contentDescription = turn.words } else Modifier
-                                // The run this button started shows in its icon's place, the same size.
-                                AnimatedContent(i == answer, transitionSpec = fadeSwap(), label = "run") { runs ->
-                                    if (runs) LoadingIndicator(
-                                        modifier = Modifier
-                                            .size(ButtonDefaults.iconSizeFor(size))
-                                            .testTag(PAGE_BUTTON_RUN_TAG)
-                                            .then(words),
-                                        color = LocalContentColor.current,
-                                    ) else if (b.link) Icon(
-                                        painterResource(R.drawable.ic_open_in_new),
-                                        contentDescription = null,
-                                        modifier = Modifier
-                                            .size(ButtonDefaults.iconSizeFor(size))
-                                            .testTag(PAGE_LINK_MARK_TAG),
-                                    ) else if (name != null) WidgetIconText(
-                                        name,
-                                        style,
-                                        size = ButtonDefaults.iconSizeFor(size),
-                                        modifier = words,
-                                    )
-                                }
-                            }
-                            val both = hasIcon && b.label != null
-                            if (stacked) Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                icon()
-                                if (both) Spacer(Modifier.height(4.dp))
-                                label()
-                            } else if (iconAfter) {
-                                label()
-                                if (both) Spacer(Modifier.width(ButtonDefaults.iconSpacingFor(size)))
-                                icon()
-                            } else {
-                                icon()
-                                if (both) Spacer(Modifier.width(ButtonDefaults.iconSpacingFor(size)))
-                                label()
-                            }
-                        }
+                    when (layout) {
+                        PageButtonRow.Layout.EVEN -> EvenButtons(shown, answer, rowDp, onTap)
+                        PageButtonRow.Layout.ARROWS -> ArrowsRow(shown, answer, rowDp, onTap)
+                        PageButtonRow.Layout.NAMES -> NamesRow(shown, answer, rowDp, onTap)
                     }
                 }
             }
@@ -896,7 +889,318 @@ internal fun PageButtons(
     }
 }
 
-/** From how many buttons the row takes the smaller size, each icon over its label ([PageButtons]). */
+/**
+ * The [slots] as tonal buttons of one width and one height in a row [rowDp] wide with its sides. A label
+ * takes two lines when one is too short, and ends in "…" past them. A word too long for its line makes
+ * the label smaller and is never broken ([fitLabel]).
+ * - One or two: Material's medium buttons, the icon before the label; next's arrow after it.
+ * - Three ([STACKED_FROM]): the smaller buttons, each icon over its label, as the long-press sheet's
+ *   row of icons puts its words. Beside its icon a label would have 24 dp at the medium size, 44 dp
+ *   at the small one: two or three letters. Over it, it has 72 dp a line, about nine letters.
+ * - Previous or next at an end is disabled, dimmed in its place. A screen reader says "Previous" or
+ *   "Next" for the arrow, before the label.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun EvenButtons(slots: List<PageSlot>, answer: Int?, rowDp: Float, onTap: (WidgetTap) -> Unit) {
+    val stacked = slots.size >= STACKED_FROM
+    val size = if (stacked) ButtonDefaults.MinHeight else ButtonDefaults.MediumContainerHeight
+    val style = ButtonDefaults.textStyleFor(size)
+    // Each button's width. Its label is fitted from it: the row asks the buttons for their height, which a layout that waits for its width can't say.
+    val each = PageButtonRow.widthDp(rowDp, slots.size)
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(PageButtonRow.GAP_DP.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        // As tall as the tallest button, which each fills: a label on two lines makes them all taller.
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(IntrinsicSize.Min)
+            .padding(horizontal = PageButtonRow.SIDE_DP.dp, vertical = 12.dp),
+    ) {
+        slots.forEachIndexed { i, b ->
+            val tap = b.tap
+            // Next's arrow follows its label, as a way onward does.
+            val iconAfter = b.turn == PageSlot.Turn.NEXT
+            val hasIcon = b.icon != null || b.link
+            val beside = hasIcon && !stacked
+            val padding = ButtonDefaults.contentPaddingFor(
+                size,
+                hasStartIcon = beside && !iconAfter,
+                hasEndIcon = beside && iconAfter,
+            )
+            val direction = LocalLayoutDirection.current
+            val taken = padding.calculateLeftPadding(direction) + padding.calculateRightPadding(direction) +
+                if (beside) ButtonDefaults.iconSizeFor(size) + ButtonDefaults.iconSpacingFor(size) else 0.dp
+            FilledTonalButton(
+                onClick = { if (tap != null) onTap(tap) },
+                enabled = tap != null,
+                shapes = ButtonDefaults.shapesFor(size),
+                contentPadding = padding,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .heightIn(min = size)
+                    .testTag(pageButtonTag(i)),
+            ) {
+                val label = @Composable {
+                    val words = b.label
+                    if (words != null) {
+                        val fit = fitLabel(words, style, each - taken.value)
+                        Text(words, style = fit.style, textAlign = TextAlign.Center, maxLines = fit.lines, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                val icon = @Composable {
+                    SlotIcon(b, i == answer, ButtonDefaults.iconSizeFor(size), style, says = b.turn?.words)
+                }
+                val both = hasIcon && b.label != null
+                if (stacked) Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    icon()
+                    if (both) Spacer(Modifier.height(4.dp))
+                    label()
+                } else if (iconAfter) {
+                    label()
+                    if (both) Spacer(Modifier.width(ButtonDefaults.iconSpacingFor(size)))
+                    icon()
+                } else {
+                    icon()
+                    if (both) Spacer(Modifier.width(ButtonDefaults.iconSpacingFor(size)))
+                    label()
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The [slots] on one line of 56 dp: previous and next as Material's medium icon buttons at the ends
+ * ([PageButtonRow.arrowDp]), the page's own button filled between them ([ActionButton]). At an end the
+ * arrow is disabled, dimmed in its place, so nothing moves under the thumb as the pages turn. A
+ * long-press on an arrow shows its words, and a screen reader says them ([PageButtonRow.said]).
+ */
+@Composable
+private fun ArrowsRow(slots: List<PageSlot>, answer: Int?, rowDp: Float, onTap: (WidgetTap) -> Unit) {
+    val fontScale = LocalDensity.current.fontScale
+    val arrow = PageButtonRow.arrowDp(rowDp, fontScale).dp
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(PageButtonRow.GAP_DP.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = PageButtonRow.SIDE_DP.dp, vertical = 12.dp),
+    ) {
+        slots.forEachIndexed { i, b ->
+            val turn = b.turn
+            if (turn == null) {
+                ActionButton(b, i == answer, PageButtonRow.betweenDp(rowDp, fontScale), Modifier.weight(1f).testTag(pageButtonTag(i)), onTap)
+            } else {
+                val said = PageButtonRow.said(turn, b.label)
+                Labeled(said) {
+                    FilledTonalIconButton(
+                        onClick = { b.tap?.let(onTap) },
+                        enabled = b.tap != null,
+                        shapes = IconButtonDefaults.shapes(IconButtonDefaults.mediumRoundShape, IconButtonDefaults.mediumPressedShape),
+                        modifier = Modifier
+                            .size(arrow, ACTION_HEIGHT)
+                            .testTag(pageButtonTag(i)),
+                    ) {
+                        SlotIcon(b, i == answer, IconButtonDefaults.mediumIconSize, LocalTextStyle.current, says = said)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The [slots] on two lines: previous and next as text buttons of 48 dp, each with its arrow and its
+ * label, and the page's own button under them ([ActionButton]). At an end the place stays empty. A
+ * label has up to half of the line; it gets smaller before it ends in "…".
+ */
+@Composable
+private fun NamesRow(slots: List<PageSlot>, answer: Int?, rowDp: Float, onTap: (WidgetTap) -> Unit) {
+    val style = ButtonDefaults.textStyleFor(ButtonDefaults.MinHeight)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(start = PageButtonRow.SIDE_DP.dp, end = PageButtonRow.SIDE_DP.dp, top = 4.dp, bottom = 12.dp)
+    ) {
+        Row(Modifier.fillMaxWidth()) {
+            slots.forEachIndexed { i, b ->
+                val turn = b.turn ?: return@forEachIndexed
+                val onward = turn == PageSlot.Turn.NEXT
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .height(NAMES_HEIGHT),
+                    contentAlignment = if (onward) Alignment.CenterEnd else Alignment.CenterStart,
+                ) {
+                    val tap = b.tap
+                    val words = b.label
+                    if (tap != null && words != null) TextButton(
+                        onClick = { onTap(tap) },
+                        shapes = ButtonDefaults.shapes(),
+                        contentPadding = PaddingValues(start = if (onward) 12.dp else 8.dp, end = if (onward) 8.dp else 12.dp),
+                        modifier = Modifier
+                            .height(NAMES_HEIGHT)
+                            .testTag(pageButtonTag(i)),
+                    ) {
+                        // Half of the line, less the button's sides, the arrow and the gap after it.
+                        val room = rowDp / 2 - PageButtonRow.SIDE_DP - 20 - NAME_ICON.value - 4
+                        val icon = @Composable { SlotIcon(b, i == answer, NAME_ICON, style, says = turn.words) }
+                        val label = @Composable {
+                            Text(words, style = oneLineStyle(words, style, room) ?: style, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                        }
+                        if (onward) label() else icon()
+                        Spacer(Modifier.width(4.dp))
+                        if (onward) icon() else label()
+                    }
+                }
+            }
+        }
+        slots.forEachIndexed { i, b ->
+            if (b.turn == null) ActionButton(b, i == answer, rowDp - 2 * PageButtonRow.SIDE_DP, Modifier.fillMaxWidth().testTag(pageButtonTag(i)), onTap)
+        }
+    }
+}
+
+/** The height of a page's own button beside or under its previous and next: Material's medium button. */
+private val ACTION_HEIGHT = 56.dp
+
+/** The height of the line of previous and next over a page's own button. */
+private val NAMES_HEIGHT = 48.dp
+
+/** The arrow's size in that line. */
+private val NAME_ICON = 20.dp
+
+/**
+ * The page's own button [slot] beside or under its previous and next: filled, [widthDp] wide and always
+ * 56 dp tall, the icon before the label, which is fitted to the room ([ActionFit]).
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun ActionButton(slot: PageSlot, runs: Boolean, widthDp: Float, modifier: Modifier, onTap: (WidgetTap) -> Unit) {
+    val size = ButtonDefaults.MediumContainerHeight
+    val icon = slot.icon != null || slot.link
+    val iconDp = if (icon) (ButtonDefaults.iconSizeFor(size) + ButtonDefaults.iconSpacingFor(size)).value else 0f
+    val words = slot.label.orEmpty()
+    val fit = actionFit(words, ButtonDefaults.textStyleFor(size), ButtonDefaults.textStyleFor(ButtonDefaults.MinHeight), widthDp - iconDp)
+    Button(
+        onClick = { slot.tap?.let(onTap) },
+        shapes = ButtonDefaults.shapesFor(size),
+        contentPadding = PaddingValues(horizontal = fit.sideDp.dp),
+        modifier = modifier.height(ACTION_HEIGHT),
+    ) {
+        if (icon) {
+            SlotIcon(slot, runs, ButtonDefaults.iconSizeFor(size), fit.style)
+            Spacer(Modifier.width(ButtonDefaults.iconSpacingFor(size)))
+        }
+        Text(
+            words,
+            style = fit.style,
+            textAlign = TextAlign.Center,
+            maxLines = fit.lines,
+            overflow = TextOverflow.Ellipsis,
+            // As wide as its longer line, so the icon stays beside the words.
+            modifier = fit.widthDp?.let { Modifier.width(it.dp) } ?: Modifier,
+        )
+    }
+}
+
+/** How a label goes on a page's own button of a set height ([ActionButton]). */
+internal object ActionFit {
+    /** The room at each side of the label, and the least it gets. */
+    const val SIDE_DP = 24f
+    const val NARROW_SIDE_DP = 16f
+
+    /** One way to draw the label: its room at each side, its size in sp and how many lines it takes. */
+    data class Step(val sideDp: Float, val sp: Float, val lines: Int)
+
+    /**
+     * The ways to draw a label, best first: at [fullSp] on one line, with narrower sides, at [smallSp], then
+     * on two lines, smaller and smaller down to [leastSp].
+     */
+    fun steps(fullSp: Float, smallSp: Float, leastSp: Float): List<Step> = buildList {
+        add(Step(SIDE_DP, fullSp, 1))
+        add(Step(NARROW_SIDE_DP, fullSp, 1))
+        add(Step(NARROW_SIDE_DP, smallSp, 1))
+        var sp = smallSp
+        while (sp >= leastSp) {
+            add(Step(NARROW_SIDE_DP, sp, 2))
+            sp -= 1f
+        }
+    }
+
+    /** The first of [steps] that [fits]. Null where none does: the label is then cut with "…" on one line. */
+    fun choose(steps: List<Step>, fits: (Step) -> Boolean): Step? = steps.firstOrNull(fits)
+}
+
+/** A label as [actionFit] has it. [widthDp]: the width of the longer of two lines, null for one line. */
+private data class FittedAction(val style: TextStyle, val sideDp: Float, val lines: Int, val widthDp: Float?)
+
+/** The label [text] in a button of 56 dp with [roomDp] for it and its sides: [full] or [small], by [ActionFit]. No word is broken. */
+@Composable
+private fun actionFit(text: String, full: TextStyle, small: TextStyle, roomDp: Float): FittedAction {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    return remember(text, full, small, roomDp, measurer, density) {
+        val words = wordRanges(text).map { text.substring(it.first, it.last + 1) }
+        fun styleOf(step: ActionFit.Step) = (if (step.sp == full.fontSize.value) full else small).let {
+            if (it.fontSize.value == step.sp) it else it.sized(step.sp)
+        }
+        fun roomPx(step: ActionFit.Step) = with(density) { (roomDp - 2 * step.sideDp).coerceAtLeast(0f).dp.toPx() }
+        fun laidOut(step: ActionFit.Step) = measurer.measure(text, styleOf(step), constraints = Constraints(maxWidth = roomPx(step).toInt()))
+        val least = LABEL_LEAST_SP / density.fontScale
+        val steps = ActionFit.steps(full.fontSize.value, small.fontSize.value, least)
+        val step = ActionFit.choose(steps) { step ->
+            val style = styleOf(step)
+            if (step.lines == 1) measurer.measure(text, style, softWrap = false, maxLines = 1).size.width <= roomPx(step)
+            else words.all { measurer.measure(it, style, softWrap = false, maxLines = 1).size.width <= roomPx(step) } &&
+                laidOut(step).let { it.lineCount <= step.lines && it.size.height <= with(density) { ACTION_HEIGHT.toPx() } }
+        }
+        when {
+            step == null -> FittedAction(small.sized(least), ActionFit.NARROW_SIDE_DP, 1, null)
+            step.lines == 1 -> FittedAction(styleOf(step), step.sideDp, 1, null)
+            else -> {
+                val drawn = laidOut(step)
+                val px = (0 until drawn.lineCount).maxOf { drawn.getLineRight(it) - drawn.getLineLeft(it) }
+                FittedAction(styleOf(step), step.sideDp, step.lines, with(density) { (px + 1f).toDp().value })
+            }
+        }
+    }
+}
+
+/**
+ * What [slot] has in its icon's place, [size] across: its icon, the mark for a link out, or the
+ * loading indicator while its run is on ([runs]). [says] is what a screen reader says for it. An arrow
+ * points the other way in a right-to-left language.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun SlotIcon(slot: PageSlot, runs: Boolean, size: Dp, style: TextStyle, says: String? = null) {
+    val words = if (says != null) Modifier.semantics { contentDescription = says } else Modifier
+    // The run this button started shows in its icon's place, the same size.
+    AnimatedContent(runs, transitionSpec = fadeSwap(), label = "run") { loading ->
+        val name = slot.icon
+        if (loading) LoadingIndicator(
+            modifier = Modifier
+                .size(size)
+                .testTag(PAGE_BUTTON_RUN_TAG)
+                .then(words),
+            color = LocalContentColor.current,
+        ) else if (slot.link) Icon(
+            painterResource(R.drawable.ic_open_in_new),
+            contentDescription = null,
+            modifier = Modifier
+                .size(size)
+                .testTag(PAGE_LINK_MARK_TAG),
+        ) else if (name != null) {
+            val mirrored = slot.turn != null && LocalLayoutDirection.current == LayoutDirection.Rtl
+            WidgetIconText(name, style, size = size, modifier = if (mirrored) words.scale(-1f, 1f) else words)
+        }
+    }
+}
+
+/** From how many buttons the row takes the smaller size, each icon over its label ([EvenButtons]). */
 private const val STACKED_FROM = 3
 
 /**

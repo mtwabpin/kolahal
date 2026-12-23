@@ -1,4 +1,4 @@
-// Copied from mtwabpin/kolahal-scripts (1.15.0, d4bd99b95df6), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
+// Copied from mtwabpin/kolahal-scripts (1.15.0, 2577ca047509), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
 // The rules a Kolahal script (Lua or JavaScript) or shader (AGSL) is checked by, as plain functions of its
 // text: no file system, no compiler, no dependencies. It runs in Node and in a browser.
 //
@@ -230,6 +230,7 @@ const SINCE = {
   pack: '1.15.0', // @shaders, @web, shader.redraw, shader.picture, and a card of kind shader or web
   mono: '1.15.0', // fmt.mono
   vpn: '1.15.0', // device.vpn
+  pager: '1.15.0', // a page's pager
   requestAuth: '1.12.0', // http.request's auth: an older Kolahal sends the request without it
   widgetKinds: '1.12.0', // the widget kinds of KINDS_NEW, and a countdown's since
 };
@@ -317,6 +318,10 @@ const LIST_FIELDS_NEW = [
 // Kolahal has no `page`, so the run stops with an error, and it refuses the tap: "page must be 'log'".
 const PAGE_SHOW = /(?<![.\w])page\s*\.\s*show\b/;
 const TAP_PAGE = new RegExp(`${NOT_DECLARED}page["']?\\s*[:=]\\s*["'\`]\\s*plugin\\s*["'\`]`);
+// A page's pager, Kolahal 1.15.0: how its previous and next show. An older Kolahal refuses the page: "no field
+// 'pager'". Kolahal takes the word in any case, with spaces around it. `p.pager = …` counts too.
+const PAGE_PAGER = /(?<!\b(?:local|const|let|var)\s{1,60})(?<![\w$])["']?pager["']?\s*[:=](?!=)(?:\s*["'`]([^"'`\n]*)["'`])?/g;
+const PAGERS = ['arrows', 'names'];
 // Kolahal 0.5.38 too: page.log, and the time words fmt.clock, fmt.day, fmt.ago and fmt.duration. An older Kolahal
 // has none of them, so the run stops with an error, in a plugin without a page too.
 const PAGE_LOG = /(?<![.\w])page\s*\.\s*log\b/;
@@ -1418,6 +1423,13 @@ function libraryIssues(name, code, lang) {
   if (tapPage) needs(tapPage, 'A tap opens its page', SINCE.pages);
   const pageLog = firstHit(PAGE_LOG);
   if (pageLog) needs(pageLog, 'It calls page.log', SINCE.pages);
+  // Only beside a page: `pager` may be a name of the code's own elsewhere.
+  const pagers = pageShow || pageLog ? [...body.matchAll(PAGE_PAGER)] : [];
+  if (pagers.length) needs(lineAt(body, pagers[0].index), 'It uses a page\'s pager', SINCE.pager);
+  for (const m of pagers) {
+    const word = m[1] === undefined ? null : textIn(m);
+    if (word !== null && !PAGERS.includes(word.trim().toLowerCase())) add(lineAt(body, m.index), `pager must be ${PAGERS.join(' or ')}, not '${word}'`);
+  }
   const timeWord = TIME_WORDS.exec(body);
   if (timeWord) needs(lineAt(body, timeWord.index), `It calls fmt.${timeWord[1]}`, SINCE.pages);
 

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 12:40]
+// LAST_UPDATED: [2026-12-23 Wed 14:55]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -69,9 +69,8 @@ private val NAMED_FROM = 150.dp
 internal fun ChoiceBody(spec: WidgetSpec.Choice, box: WidgetSizes.Box, onTap: ((WidgetTap) -> Unit)?, stamp: Long) {
     val items = spec.items
     // The option tapped, until the run ends.
-    var waiting by remember { mutableStateOf<Int?>(null) }
+    var waiting by remember(stamp) { mutableStateOf<Int?>(null) }
     val lastTaps = remember { HashMap<String, Long>() }
-    LaunchedEffect(stamp) { waiting = null }
     LaunchedEffect(waiting) {
         if (waiting != null) {
             delay(WidgetWords.WORKING_MS)

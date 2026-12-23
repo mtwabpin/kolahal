@@ -1,12 +1,14 @@
-// LAST_UPDATED: [2026-12-23 Wed 12:40]
+// LAST_UPDATED: [2026-12-23 Wed 14:55]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
 import com.mtwabpin.kolahal.widgets.PageTurn
+import com.mtwabpin.kolahal.widgets.PluginPage
 import com.mtwabpin.kolahal.widgets.WidgetForm
 import com.mtwabpin.kolahal.widgets.WidgetSpec
 import com.mtwabpin.kolahal.widgets.WidgetTap
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -92,5 +94,66 @@ class PageButtonRowTest {
         assertNull(PageButtonRow.answering(slots, null))
         val bare = WidgetSpec.Button("Add one", WidgetTap(args = "add", label = "Add one"))
         assertNull(PageButtonRow.answering(PageButtonRow.slots(listOf(bare), null, null), bare.tap))
+    }
+
+    /** Beside a button of the page's own, previous and next show as the page's pager says; else the buttons are even. */
+    @Test
+    fun thePagerCountsBesideAButtonOfThePagesOwn() {
+        fun layout(buttons: List<WidgetSpec.Button>, previous: PageTurn?, next: PageTurn?, pager: PluginPage.Pager) =
+            PageButtonRow.layout(PageButtonRow.slots(buttons, previous, next), pager)
+        for (pager in PluginPage.Pager.entries) {
+            assertEquals(PageButtonRow.Layout.EVEN, layout(listOf(set), null, null, pager))
+            assertEquals(PageButtonRow.Layout.EVEN, layout(listOf(set, set, set), null, null, pager))
+            assertEquals(PageButtonRow.Layout.EVEN, layout(emptyList(), november, january, pager))
+        }
+        assertEquals(PageButtonRow.Layout.ARROWS, layout(listOf(set), november, january, PluginPage.Pager.ARROWS))
+        assertEquals(PageButtonRow.Layout.ARROWS, layout(listOf(set), november, null, PluginPage.Pager.ARROWS))
+        assertEquals(PageButtonRow.Layout.NAMES, layout(listOf(set), null, january, PluginPage.Pager.NAMES))
+    }
+
+    /** The arrows are 56 dp wide, and 48 dp on a narrow phone or with a large font; the button has the rest. */
+    @Test
+    fun theArrowsAreNarrowerWhereTheButtonNeedsTheRoom() {
+        assertEquals(56f, PageButtonRow.arrowDp(360f, 1.3f))
+        assertEquals(48f, PageButtonRow.arrowDp(320f, 1f))
+        assertEquals(48f, PageButtonRow.arrowDp(360f, 1.5f))
+        assertEquals(200f, PageButtonRow.betweenDp(360f, 1f))
+        assertEquals(176f, PageButtonRow.betweenDp(320f, 1f))
+    }
+
+    @Test
+    fun anArrowSaysWhereItGoes() {
+        assertEquals("Previous, November", PageButtonRow.said(PageSlot.Turn.PREVIOUS, "November"))
+        assertEquals("Next", PageButtonRow.said(PageSlot.Turn.NEXT, null))
+    }
+
+    /** A label gets narrower sides, then smaller text, then two lines, then smaller still. */
+    @Test
+    fun aLabelIsFittedStepByStep() {
+        val steps = ActionFit.steps(16f, 14f, 10f)
+        assertEquals(
+            listOf(
+                ActionFit.Step(24f, 16f, 1), ActionFit.Step(16f, 16f, 1), ActionFit.Step(16f, 14f, 1),
+                ActionFit.Step(16f, 14f, 2), ActionFit.Step(16f, 13f, 2), ActionFit.Step(16f, 12f, 2),
+                ActionFit.Step(16f, 11f, 2), ActionFit.Step(16f, 10f, 2),
+            ),
+            steps,
+        )
+        assertEquals(steps[0], ActionFit.choose(steps) { true })
+        assertEquals(steps[3], ActionFit.choose(steps) { it.lines == 2 })
+        assertNull(ActionFit.choose(steps) { false })
+    }
+
+    /** A page that turns keeps its row: other labels, or an end, are no other row. Another icon or layout is. */
+    @Test
+    fun aTurnKeepsTheRow() {
+        fun shape(label: String, icon: String?, previous: PageTurn?, pager: PluginPage.Pager = PluginPage.Pager.ARROWS): Any {
+            val slots = PageButtonRow.slots(listOf(WidgetSpec.Button(label, WidgetTap(args = label), icon)), previous, PageTurn("Argon", "18"))
+            return PageButtonRow.shape(slots, PageButtonRow.layout(slots, pager))
+        }
+        val row = shape("Set", "wallpaper", PageTurn("Neon", "10"))
+        assertEquals(row, shape("Set as wallpaper", "wallpaper", null))
+        assertNotEquals(row, shape("Set", "add", PageTurn("Neon", "10")))
+        assertNotEquals(row, shape("Set", "wallpaper", PageTurn("Neon", "10"), PluginPage.Pager.NAMES))
     }
 }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 13:47]
+// LAST_UPDATED: [2026-12-23 Wed 15:12]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -20,8 +20,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -30,6 +30,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -125,7 +126,10 @@ internal class SceneControls(val spec: WidgetSpec.Shader, val values: SnapshotSt
 /** The controls of the shader's card around this, on a plugin's page. Null on the widgets page, where a scene is one still frame. */
 internal val LocalSceneControls = compositionLocalOf<SceneControls?> { null }
 
-/** The controls of [spec]'s card on a page, kept while it is the same card, also when it scrolls away. */
+/**
+ * The controls of [spec]'s card on a page, kept while it shows the same, also when it scrolls away. Another scene from
+ * the same shader starts with its own sliders, and with the shader's header, so they stand right from the first frame.
+ */
 @Composable
 internal fun rememberSceneControls(spec: WidgetSpec.Shader): SceneControls {
     val saver = remember(spec) {
@@ -138,7 +142,15 @@ internal fun rememberSceneControls(spec: WidgetSpec.Shader): SceneControls {
             },
         )
     }
-    return rememberSaveable(spec, saver = saver) { SceneControls(spec, mutableStateMapOf(), spec.moves) }
+    val last = remember { arrayOfNulls<SceneControls>(1) }
+    return rememberSaveable(spec, saver = saver) {
+        SceneControls(spec, mutableStateMapOf(), spec.moves).also { new ->
+            last[0]?.takeIf { it.spec.shader == spec.shader }?.let {
+                new.meta = it.meta
+                new.gone = it.gone
+            }
+        }
+    }.also { last[0] = it }
 }
 
 /**
@@ -161,10 +173,11 @@ internal fun ShaderCardBody(
     val texts = listOfNotNull(spec.value, spec.label, spec.caption, name).isNotEmpty()
     val large = box == WidgetSizes.Box.LARGE
     Box(Modifier.fillMaxSize()) {
-        val scene = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) rememberScene(spec, controls) else null
-        val clock = remember(scene) { SceneClock(scene?.let { ShaderStill.moment(it.meta, 0) } ?: 0f) }
-        if (scene != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            SceneSurface(scene, spec, controls, clock, colors.card)
+        val drawn = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) rememberScene(spec, controls) else null
+        val scene = drawn?.scene
+        val clock = remember(scene, drawn?.spec?.moves) { SceneClock(scene?.let { ShaderStill.moment(it.meta, 0) } ?: 0f) }
+        if (drawn != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            SceneSurface(drawn.scene, drawn.spec, drawn.controls, clock, colors.card)
             // The words read over any scene: its foot fades to the card's own color.
             if (texts) Box(
                 Modifier
@@ -178,7 +191,7 @@ internal fun ShaderCardBody(
         Column(
             Modifier
                 .align(Alignment.BottomStart)
-                .padding(start = side, end = if (button) 84.dp else side, bottom = if (large) 18.dp else 10.dp)
+                .padding(start = side, end = if (button) 60.dp else side, bottom = if (large) 18.dp else 10.dp)
         ) {
             SceneWords(spec, name, box, colors)
             if (moves) clock.rests?.let {
@@ -196,7 +209,8 @@ internal fun ShaderCardBody(
         spec.base.badge?.takeIf { box != WidgetSizes.Box.SMALL }?.let {
             CardBadge(it, roleColor(spec.base), Modifier.align(Alignment.TopEnd).padding(side))
         }
-        if (button && controls != null) PlayButton(controls, Modifier.align(Alignment.BottomEnd).padding(16.dp))
+        // In a box of its own: a tooltip's modifier goes to its content, so an align there does nothing.
+        if (button && controls != null) Box(Modifier.align(Alignment.BottomEnd).padding(8.dp)) { PlayButton(controls, colors.muted) }
     }
 }
 
@@ -270,18 +284,19 @@ private fun inMono(text: String): Boolean =
 /** The most letters of a value drawn as a symbol: Fe, H₂O. */
 private const val SYMBOL = 4
 
-/** Pause while the scene moves, and Play: the primary button, squarer while it plays. */
+/** Pause while the scene moves, and Play: the icon alone in the caption's [color], as a filled button draws the eye from the scene. */
 @Composable
-private fun PlayButton(controls: SceneControls, modifier: Modifier) {
+private fun PlayButton(controls: SceneControls, color: Color) {
     val word = if (controls.playing) "Pause" else "Play"
-    Labeled(word, modifier) {
-        FilledIconButton(
+    Labeled(word) {
+        IconButton(
             onClick = {
                 controls.touchedAt = SystemClock.uptimeMillis()
                 controls.playing = !controls.playing
             },
-            shapes = if (controls.playing) IconButtonDefaults.shapes(shape = IconButtonDefaults.mediumSquareShape) else IconButtonDefaults.shapes(),
-            modifier = Modifier.size(56.dp).testTag(SCENE_PLAY_TAG),
+            shapes = IconButtonDefaults.shapes(),
+            colors = IconButtonDefaults.iconButtonColors(contentColor = color),
+            modifier = Modifier.size(48.dp).testTag(SCENE_PLAY_TAG),
         ) {
             Icon(painterResource(if (controls.playing) R.drawable.ic_pause else R.drawable.ic_play), word, Modifier.size(24.dp))
         }
@@ -349,35 +364,51 @@ private class SceneClock(start: Float) {
     }
 }
 
+/** What a card draws: a [scene], for what [spec] gives it and [controls] set. */
+private class DrawnScene(val scene: Scene, val spec: WidgetSpec.Shader, val controls: SceneControls?)
+
+/** What was read last: the [scene] of the shader called [shader], null when it can't be drawn. */
+private class ReadScene(val shader: String, val scene: Scene?)
+
 /**
  * The scene of [spec] for the card of the plugin around it ([LocalPictureScript]), read and compiled off the main thread.
- * Null until then, and when it can't be drawn. It is marked in [ShaderSafety] before it compiles and while it is drawn, as
- * the shaders behind widgets pages are: one that Kolahal crashed with isn't drawn on a card again until its code changes
- * or a shader is turned on.
+ * Null until then, and when it can't be drawn. New values for the same shader go to the scene that is there, at once.
+ * With another shader the scene before stays, with its own values, until the new one can be drawn.
+ *
+ * A scene is marked in [ShaderSafety] before it compiles and while it is drawn, as the shaders behind widgets pages are:
+ * one that Kolahal crashed with isn't drawn on a card again until its code changes or a shader is turned on.
  */
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 @Composable
-private fun rememberScene(spec: WidgetSpec.Shader, controls: SceneControls?): Scene? {
+private fun rememberScene(spec: WidgetSpec.Shader, controls: SceneControls?): DrawnScene? {
     val context = LocalContext.current.applicationContext
     val plugin = LocalPictureScript.current.orEmpty()
     val safety = remember(context) { ShaderSafety.get(context) }
     // Read again when a shader's file changes, or one is turned off or on again.
     val files by Shaders.version.collectAsStateWithLifecycle()
     val trips by safety.version.collectAsStateWithLifecycle()
-    val made by produceState<Scene?>(null, plugin, spec, files, trips) {
+    // The file is read again for each [spec], as an update of the plugin may have changed it.
+    val read by produceState<ReadScene?>(null, plugin, spec, files, trips) {
+        val before = value?.scene
         var scene: Scene? = null
         try {
             // It finishes even when the card goes meanwhile, so its mark in the store is known.
-            withContext(NonCancellable + Dispatchers.IO) { scene = Scene.load(context, plugin, spec, safety) }
-            value = scene
-            controls?.meta = scene?.meta
-            controls?.gone = scene == null
+            withContext(NonCancellable + Dispatchers.IO) { scene = Scene.load(context, plugin, spec, safety, before) }
+            value = ReadScene(spec.shader, scene)
             awaitCancellation()
         } finally {
             scene?.let { safety.cancel(it.id, ShaderSafety.Mark.PAGE) }
         }
     }
-    return made
+    val drawn = remember { arrayOfNulls<DrawnScene>(1) }
+    read?.takeIf { it.shader == spec.shader }?.let { now ->
+        drawn[0] = now.scene?.let { DrawnScene(it, spec, controls) }
+        if (controls != null) SideEffect {
+            controls.meta = now.scene?.meta
+            controls.gone = now.scene == null
+        }
+    }
+    return drawn[0]
 }
 
 /** Draws [scene], and moves its [clock] on a page ([controls]). [card] is the color it draws on, the card's own. */
@@ -482,10 +513,12 @@ private class Scene @RequiresApi(Build.VERSION_CODES.TIRAMISU) constructor(val i
 
     /** No text is on the surface it reads, as in the live wallpaper, so it draws there what `shader.picture` draws. */
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-    fun uniforms(cellW: Float, cellH: Float, colors: Map<String, Int>, dark: Boolean, data: Map<String, List<Float>>) =
-        ShaderUniforms(meta, runtime, cellW, cellH, colors, dark, wallpaper = true, data = data)
+    fun uniforms(cellW: Float, cellH: Float, colors: Map<String, Int>, dark: Boolean, data: Map<String, List<Float>>): ShaderUniforms {
+        failed = false
+        return ShaderUniforms(meta, runtime, cellW, cellH, colors, dark, wallpaper = true, data = data)
+    }
 
-    /** Draws it, [page] being the color under it. Returns why Android refuses it, once: it isn't drawn again then. */
+    /** Draws it, [page] being the color under it. Returns why Android refuses it, once: it isn't drawn again then, until it gets other [uniforms]. */
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     fun draw(canvas: Canvas, width: Float, height: Float, seconds: Float, uniforms: ShaderUniforms, page: Int, params: List<Float>): String? {
         // A shader needs the GPU: a picture taken of the card without it has the words alone.
@@ -505,9 +538,12 @@ private class Scene @RequiresApi(Build.VERSION_CODES.TIRAMISU) constructor(val i
     }
 
     companion object {
-        /** The scene of [spec] on a card of [plugin]'s, or null when it can't be drawn. The log says what is wrong with it. Reads a file and compiles. */
+        /**
+         * The scene of [spec] on a card of [plugin]'s, or null when it can't be drawn. The log says what is wrong with
+         * it. Reads a file, and compiles it unless [before] is the scene of the same code.
+         */
         @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-        fun load(context: Context, plugin: String, spec: WidgetSpec.Shader, safety: ShaderSafety): Scene? {
+        fun load(context: Context, plugin: String, spec: WidgetSpec.Shader, safety: ShaderSafety, before: Scene?): Scene? {
             // One drawn when Kolahal last crashed or hung is turned off first.
             Shaders.recover(context)
             fun report(id: String, problem: String) {
@@ -521,6 +557,7 @@ private class Scene @RequiresApi(Build.VERSION_CODES.TIRAMISU) constructor(val i
             }
             val id = ShaderSafety.id(name, code)
             if (safety.keptFromPages(id)) return null
+            if (before?.id == id) return before
             ShaderMeta.problems(code).firstOrNull()?.let {
                 report(id, it)
                 return null

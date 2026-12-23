@@ -1,12 +1,14 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:51]
+// LAST_UPDATED: [2026-12-23 Wed 14:55]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -14,13 +16,19 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import kotlinx.coroutines.delay
 
 /*
  * How a part of a page comes, goes or changes in place, in the theme's motion, mostly its quick one: a
@@ -78,6 +86,51 @@ internal fun <S> fadeSwap(): AnimatedContentTransitionScope<S>.() -> ContentTran
                 .using(SizeTransform(clip = true) { _, _ -> motion.fastEffectsSpec() })
         }
     }
+}
+
+/**
+ * A surface whose content a run changes: a card of a plugin's page, its row of buttons.
+ * - While [kind] stays the same, [content] stays the same one and is given the new [value]: its surface stands still
+ *   and what is in it changes. Without [resizes] it takes a new height at once, else in the theme's motion.
+ * - Another kind fades in over the one before, which stays whole until it is covered. Two that cross-fade are both
+ *   see-through halfway, and what is under them shows. So [content] draws a ground of its own.
+ */
+@Composable
+internal fun <T> ChangesInPlace(
+    value: T, kind: Any, label: String, modifier: Modifier = Modifier, resizes: Boolean = true, content: @Composable (T) -> Unit,
+) {
+    val motion = MaterialTheme.motionScheme
+    AnimatedContent(
+        kind,
+        modifier,
+        transitionSpec = {
+            (fadeIn(motion.defaultEffectsSpec()) togetherWith ExitTransition.KeepUntilTransitionsFinished)
+                .using(SizeTransform(clip = true) { _, _ -> motion.defaultEffectsSpec() })
+        },
+        label = label,
+    ) { shown ->
+        // The one that goes keeps its last value.
+        val last = remember { arrayOf<Any?>(value) }
+        if (shown == kind) last[0] = value
+        Box(if (resizes) Modifier.animateContentSize(motion.defaultEffectsSpec()) else Modifier) {
+            @Suppress("UNCHECKED_CAST")
+            content(last[0] as T)
+        }
+    }
+}
+
+/** Whether [on] has been so for [ms]: a sign of work that is over sooner never shows. */
+@Composable
+internal fun rememberLasting(on: Boolean, ms: Long): Boolean {
+    var lasting by remember { mutableStateOf(false) }
+    LaunchedEffect(on) {
+        lasting = false
+        if (on) {
+            delay(ms)
+            lasting = true
+        }
+    }
+    return on && lasting
 }
 
 /**

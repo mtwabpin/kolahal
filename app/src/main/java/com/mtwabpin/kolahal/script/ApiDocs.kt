@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 13:59]
+// LAST_UPDATED: [2026-12-23 Wed 14:55]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -147,8 +147,9 @@ object ApiDocs {
         f("buttons.danger", "true: it removes something, so its form's button is red"),
         f("refresh", "{ args }: what the plugin runs with for Refresh in the title row, and for a drag down. args may be empty"),
         f("staleAfter", "How many seconds the page counts as current, ${WidgetParser.MIN_STALE} to ${WidgetParser.MAX_STALE}, an hour without it. An older page says its age, and runs its refresh once when it comes back"),
-        f("previous", "{ label, args }: the first button of the bottom row, and a swipe sideways. Both are needed"),
-        f("next", "{ label, args }: the last button of the bottom row, and a swipe the other way. Both are needed"),
+        f("previous", "{ label, args }: the page before this one, at the start of the bottom row, and a swipe sideways. Both are needed"),
+        f("next", "{ label, args }: the page after this one, at the end of the bottom row, and a swipe the other way. Both are needed"),
+        f("pager", "How previous and next show beside a button of the page's own. arrows, without it: an arrow at each end of the button's line. names: their labels in a line over the button. Needs Kolahal 1.15.0"),
         f("views", "${PageParser.MIN_VIEWS} to ${PageParser.MAX_VIEWS} choices under the title, such as Today and Weeks"),
         f("views.label", "Needed. Its text, up to ${PageParser.MAX_VIEW_LABEL} characters"),
         f("views.args", "Needed. What the plugin runs with to show it"),
