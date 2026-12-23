@@ -189,7 +189,8 @@ processes, is [[file:codebase-guide.org::*The big picture][codebase-guide.org â†
     =coroutine.resume= can't swallow either, and the guards keep their own copies of the functions
     they use, so a script replacing =error= or =string.find= can't switch them off.
   - A C function past the deadline, or memory growing faster than the hook checks (a string
-    doubling itself), is stopped by =RunWatchdog= (128 MB of new native memory).
+    doubling itself), is stopped by =RunWatchdog= (128 MB of new native memory). That memory is the
+    whole process's: with several runs open, its line names them all and blames none.
 - JS sandbox :: QuickJS with only the bindings above, a 64 MB memory limit and an evaluation timeout.
   =guard.js= (=JsEngine.GUARD=) runs first: every host function takes a plain copy of its arguments,
   at most 64 levels deep, no string over 4 MB, no array or object over 100,000 entries (quickjs-kt's

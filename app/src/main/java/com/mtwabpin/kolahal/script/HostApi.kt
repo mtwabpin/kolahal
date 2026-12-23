@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:33]
+// LAST_UPDATED: [2026-12-23 Wed 19:34]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -610,6 +610,11 @@ class HostApi(
     fun logStopped(text: String) {
         flush()
         logs.add(LogKind.ERROR, redact(text), scriptName, LogContext(baseCtx))
+    }
+
+    /** The watchdog's line about several runs, which is no single plugin's ([RunWatchdog]). */
+    internal fun logForAll(text: String) {
+        logs.add(LogKind.ERROR, redact(text))
     }
 
     /** The notifications this run has posted (or tried to post). */

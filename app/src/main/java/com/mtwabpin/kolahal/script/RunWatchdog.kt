@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:33]
+// LAST_UPDATED: [2026-12-23 Wed 19:34]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -6,6 +6,7 @@ import android.os.Debug
 import android.os.Process
 import com.mtwabpin.kolahal.data.Singleton
 import com.mtwabpin.kolahal.script.RunWatchdog.Companion.GRACE_MS
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.locks.LockSupport
 import kotlin.concurrent.thread
 
@@ -20,13 +21,20 @@ import kotlin.concurrent.thread
  * :script process. In other places (code typed at the prompt in tests, the main process) it only
  * logs, because it must never kill the launcher. Close it when the run ends.
  *
- * Other runs in the process die with it. Each logs a line saying so first, with what it had waiting
- * ([stopOthers]).
+ * Other runs in the process die with it, and their waiting lines are written first.
+ * - After a timeout it is clear which run is stuck, and each other run logs that it was stopped because of it
+ *   ([stopOthers]).
+ * - The native memory is the whole process's, so with several runs nobody can tell whose it is. One line
+ *   says what happened and which plugins ran ([stopTogether]).
+ *
+ * The time ([now], as on [RunClock]) and the reading of the native memory ([heap]) are a test's to choose.
  */
 internal class RunWatchdog(
     private val host: HostApi,
     timeoutMs: Long,
-    private val nativeLimitMb: Long?
+    private val nativeLimitMb: Long?,
+    private val now: () -> Long = RunClock::now,
+    private val heap: () -> Long = Debug::getNativeHeapAllocatedSize,
 ) : AutoCloseable {
     init {
         running += host
@@ -34,11 +42,11 @@ internal class RunWatchdog(
 
     /** The native memory the run started from; for a screen's call, what that call started from ([call]). */
     @Volatile
-    private var baseline = Debug.getNativeHeapAllocatedSize()
+    private var baseline = heap()
 
     /** When the run is past its time, on [RunClock], for the thread below. [call] and [rest] move it. */
     @Volatile
-    private var killAt = RunClock.now() + timeoutMs + GRACE_MS
+    private var killAt = now() + timeoutMs + GRACE_MS
 
     /** [killAt], or later if a request that asked to wait longer moved the run's end ([HostApi.stretchedTo]). */
     private fun endsAt() = maxOf(killAt, host.stretchedTo + GRACE_MS)
@@ -61,25 +69,30 @@ internal class RunWatchdog(
             // hundred wake-ups a second. A call of a screen's ends that sleep.
             val idle = nativeLimitMb == null || resting
             if (idle) every = WATCH_EVERY_MS
-            val wait = if (idle) maxOf(WATCH_EVERY_MS, endsAt() - RunClock.now()) else every
+            val wait = if (idle) maxOf(WATCH_EVERY_MS, endsAt() - now()) else every
             LockSupport.parkNanos(wait * 1_000_000L)
             if (closed) return@thread
-            val heap = Debug.getNativeHeapAllocatedSize()
-            every = if (heap - last > GROWING_BYTES) WATCH_EVERY_MS else minOf(
+            val used = heap()
+            every = if (used - last > GROWING_BYTES) WATCH_EVERY_MS else minOf(
                 IDLE_EVERY_MS,
                 every * 2
             )
-            last = heap
-            val reason = when {
-                nativeLimitMb != null && !resting && heap - baseline > nativeLimitMb * 1024L * 1024 -> "used over $nativeLimitMb MB"
-                RunClock.now() > endsAt() -> "still running after timeout"
-                else -> null
-            } ?: continue
-            runCatching { host.logStopped("${host.scriptName}: $reason, killed plugin process") }
-            if (Singleton.inScriptProcess) {
-                stopOthers(host)
+            last = used
+            val tooMuch = nativeLimitMb != null && !resting && used - baseline > nativeLimitMb * 1024L * 1024
+            if (!tooMuch && now() <= endsAt()) continue
+            // Several runs may see the same memory at once. The first says it; the others only make sure that the process ends.
+            if (Singleton.inScriptProcess && !stopping.compareAndSet(false, true)) {
+                Thread.sleep(STOPPING_MS)
                 Process.killProcess(Process.myPid())
             }
+            val open = running.toList()
+            if (tooMuch && open.size > 1) runCatching { stopTogether(open) }
+            else {
+                val reason = if (tooMuch) "used over $nativeLimitMb MB" else "still running after timeout"
+                runCatching { host.logStopped("${host.scriptName}: $reason, killed plugin process") }
+                if (Singleton.inScriptProcess) stopOthers(host)
+            }
+            if (Singleton.inScriptProcess) Process.killProcess(Process.myPid())
             return@thread
         }
     }
@@ -90,15 +103,15 @@ internal class RunWatchdog(
      * process's memory may grow with other runs, which is none of this one's.
      */
     fun call(ms: Long) {
-        if (nativeLimitMb != null) baseline = Debug.getNativeHeapAllocatedSize()
-        killAt = RunClock.now() + ms + GRACE_MS
+        if (nativeLimitMb != null) baseline = heap()
+        killAt = now() + ms + GRACE_MS
         resting = false
         LockSupport.unpark(thread)
     }
 
     /** The screen waits for home now, up to [ms]. The thread sleeps until then, or until the next [call]. */
     fun rest(ms: Long) {
-        killAt = RunClock.now() + ms + GRACE_MS
+        killAt = now() + ms + GRACE_MS
         resting = true
     }
 
@@ -127,6 +140,34 @@ internal class RunWatchdog(
             }
             logging.join(1_000)
         }
+
+        /** Set by the first watchdog that stops the process. */
+        private val stopping = AtomicBoolean(false)
+
+        /** How long a second watchdog leaves the first to write the lines: longer than [stopOthers] waits. */
+        private const val STOPPING_MS = 3_000L
+
+        /**
+         * Before the process is killed for its memory with several [runs] in it: each writes the lines it had
+         * waiting, a second in all, and then one line that belongs to no plugin says why ([stoppedTogether]).
+         */
+        private fun stopTogether(runs: List<HostApi>) {
+            thread(isDaemon = true, name = "script-watchdog-others") {
+                for (run in runs) runCatching { run.flush() }
+            }.join(1_000)
+            runs.first().logForAll(stoppedTogether(runs.map { it.scriptName }))
+        }
+
+        /** The line of [stopTogether] for the plugins [names]. */
+        internal fun stoppedTogether(names: List<String>): String {
+            val each = names.distinct().sorted()
+            val more = each.size - NAMED
+            return "Plugins stopped: they used too much memory\n" +
+                "Running: ${each.take(NAMED).joinToString()}${if (more > 0) " and $more more" else ""}"
+        }
+
+        /** How many plugins [stoppedTogether] names. */
+        private const val NAMED = 5
 
         private const val GRACE_MS = 5_000L
 
