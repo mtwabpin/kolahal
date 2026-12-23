@@ -334,7 +334,8 @@ internal fun PlayButton(controls: SceneControls, color: Color, modifier: Modifie
 
 /**
  * The sliders under a shader's card on a page, in one container: each with its label and its value, and its color. A
- * drag changes the scene at once, with no run of the plugin. Nothing while the scene can't be drawn.
+ * drag changes the scene at once, with no run of the plugin. Nothing while the scene can't be drawn. The container
+ * takes the corners of `widgets.corners`, as the card over it does.
  */
 @Composable
 internal fun SceneSliders(controls: SceneControls) {
@@ -342,7 +343,7 @@ internal fun SceneSliders(controls: SceneControls) {
     if (sliders.isEmpty() || controls.gone) return
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape((rememberCardCorners()?.dp ?: 20).dp),
         modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
     ) {
         Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp)) {

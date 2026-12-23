@@ -26,6 +26,8 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.mtwabpin.kolahal.data.Config
+import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.script.PluginPack
 import com.mtwabpin.kolahal.shader.ShaderClock
@@ -38,6 +40,7 @@ import com.mtwabpin.kolahal.widgets.WidgetBase
 import com.mtwabpin.kolahal.widgets.WidgetSpec
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
@@ -122,6 +125,31 @@ class ShaderSceneCardTest {
         compose.onNode(hasTestTag(SCENE_SLIDER_TAG + "birds")).performSemanticsAction(SemanticsActions.SetProgress) { it(5.2f) }
         compose.runOnIdle { assertEquals(5f, controls!!.values["birds"]) }
         assertTrue(compose.onAllNodes(hasText("5"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+    }
+
+    /** Widget corners is for the sliders' container too: Square fills its corner, which its own leave to the page. */
+    @Test
+    fun theSlidersTakeTheCornersSetting() {
+        needsShaders()
+        val config = Config.get(InstrumentationRegistry.getInstrumentation().targetContext)
+        try {
+            config.set(Keys.WIDGET_CORNERS, "own")
+            show(pond)
+            compose.waitFor("the scene never came", 10_000) { drawn() }
+            compose.waitForIdle()
+            val density = compose.density.density
+            val card = compose.onNode(hasTestTag("widget-card"), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+            // The container is 8 dp under the card, and its content 16 dp in from its side.
+            val left = card.left.toInt()
+            val top = (card.bottom + 8 * density).toInt()
+            fun corner() = compose.onRoot().captureToImage().toPixelMap().let { it[left + 2, top + 2] to it[left + (8 * density).toInt(), top + (40 * density).toInt()] }
+            corner().let { (corner, inside) -> assertNotEquals("its own corners are round", inside, corner) }
+            compose.runOnIdle { config.set(Keys.WIDGET_CORNERS, "square") }
+            compose.waitForIdle()
+            corner().let { (corner, inside) -> assertEquals("Square leaves them round", inside, corner) }
+        } finally {
+            config.reset(Keys.WIDGET_CORNERS)
+        }
     }
 
     /** The next page's card has the same shader: its sliders start at its own values, and the scene never goes. */
