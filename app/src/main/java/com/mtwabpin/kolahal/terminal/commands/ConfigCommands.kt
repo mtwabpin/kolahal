@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-20 Sun 18:08]
+// LAST_UPDATED: [2026-12-23 Wed 18:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -112,12 +112,7 @@ class ConfigCommands(context: Context, private val ui: TerminalUi) : CommandGrou
     private inline fun withKey(name: String?, action: (ConfigKey<*>) -> Unit) {
         val key = name?.let(Keys::byName)
         when {
-            key != null -> {
-                action(key)
-                // Names settings had in earlier versions still work. We tell the user the new name.
-                if (name.lowercase() != key.key) info("${name.lowercase()} is now called ${key.key}")
-            }
-
+            key != null -> action(key)
             name?.lowercase() in Keys.REMOVED -> name!!.lowercase()
                 .let { error("$it was removed\n${Keys.REMOVED.getValue(it).replaceFirstChar(Char::uppercase)}") }
 
@@ -126,7 +121,7 @@ class ConfigCommands(context: Context, private val ui: TerminalUi) : CommandGrou
     }
 
     private fun setKey(name: String?, parsed: String, raw: String): Unit = withKey(name) { key ->
-        // For text settings, take the value exactly as typed after the name (old names too), so quotes stay.
+        // For text settings, take the value exactly as typed after the name, so quotes stay.
         val at =
             if (key is ConfigKey.Text && name != null) raw.indexOf(name, ignoreCase = true) else -1
         var value = if (at >= 0) raw.substring(at + name!!.length).trim() else parsed

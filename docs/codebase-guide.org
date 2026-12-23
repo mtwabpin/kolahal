@@ -1118,8 +1118,7 @@ turns it into a short menu with the services in a row at its top.
   Every place on it (the log's, a widgets page's, the Assistant's, the neighbors' names) comes from
   one ordered list, [[src:data/HomeOrder.kt::class HomeOrder][HomeOrder]]: the default order while =home.pages= is empty, that
   setting's order when it isn't (Settings → Widgets → Page order, =ui/settings/HomePagesScreen.kt=).
-  A new kind of page is one more case of =HomeEntry=. The old =widgets.page= (left, right, off) is
-  carried over on load and on a backup's import by =Keys.migrate= (=carryPages=), so no home changes shape.
+  A new kind of page is one more case of =HomeEntry=.
 - A full-screen screen isn't a =Screen= either: it runs over the log page (=vm.ttyScreen=).
 
 ** Four processes

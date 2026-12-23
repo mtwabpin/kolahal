@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 01:45]
+// LAST_UPDATED: [2026-12-23 Wed 18:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -88,8 +88,7 @@ class LivePreviewTest {
             "  Theme   DRACULA ",
             "config set theme.name dracula",
             "set theme.name dracula",
-            "config theme.name dracula",
-            "config set theme dracula"
+            "config theme.name dracula"
         )) {
             assertEquals(line, LivePreview(theme = "dracula"), of(line))
         }

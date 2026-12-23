@@ -109,8 +109,7 @@ setting previews in TTY as well. The keys that exist besides it:
   (the default: the GUI's own composable) or `tty` (on the grid), in either home style; the part
   keeps its style's place. Config only. On the GUI home the key bar and the suggestions measure a
   grid of their own (`WithTtyFrame`), and the grid's selector stays under the shader with the log.
-- `screen.shader` (it was `tty.shader`; `Keys.RENAMED` reads the old name) and `screen.saver`,
-  `screen.saver-after`.
+- `screen.shader`, `screen.saver` and `screen.saver-after`.
 
 The prompt's cursor is always a block that blinks every 530 ms while the prompt has focus, the
 window has focus and home is started, and stands still when Android's animator scale is 0. `boot`

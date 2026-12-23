@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 16:56]
+// LAST_UPDATED: [2026-12-23 Wed 18:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -332,7 +332,6 @@ object Keys {
         "Always use the theme's dark version, even in light mode"
     )
     // Which of Android's own bars Kolahal hides. The name and the values say it: `screen.hide-bars both`.
-    // Until 0.5.17 it was `screen.bars` with show, hide and immersive ([RENAMED], [OLD_BARS]).
     val SCREEN_HIDE_BARS = ConfigKey.Choice(
         "screen.hide-bars",
         "none",
@@ -1266,196 +1265,33 @@ object Keys {
         SHADER_OVER_APPS,
     )
 
-    /** A setting by name. An old name ([RENAMED]) finds the setting under its new name. */
+    /** A setting by name. */
     fun byName(name: String): ConfigKey<*>? {
         val n = name.lowercase()
-        return ALL.firstOrNull { it.key == (RENAMED[n] ?: n) }
+        return ALL.firstOrNull { it.key == n }
     }
-
-    /**
-     * Names settings had in earlier versions, old to new. Saved values move over once ([Config]). `config`
-     * and backups still accept the old names.
-     */
-    val RENAMED: Map<String, String> = mapOf(
-        "theme" to "theme.name",
-        "font" to "font.family",
-        "statusbar" to "screen.hide-bars",
-        "screen.bars" to "screen.hide-bars",
-        "suggestions" to "suggestions.max",
-        "keybar" to "keybar.row1",
-        "keybar2" to "keybar.row2",
-        "launch.instant.min" to "launch.instant-letters",
-        "feeds.log.lines" to "feeds.log-lines",
-        "feeds.backlog.read" to "feeds.backlog-read",
-        "feeds.read.shown" to "feeds.read-shown",
-        "gesture.doubletap" to "gesture.double-tap",
-        "gesture.swipedown" to "gesture.swipe-down",
-        "gesture.swipeup" to "gesture.swipe-up",
-        "log.lineheight" to "log.line-height",
-        "log.keepdays" to "log.keep-days",
-        "keyboard.onhome" to "keyboard.on-home",
-        "tty.shader" to "screen.shader",
-    )
-
-    /** The old switch for swiping up on the prompt. When it is off, `gesture.swipe-up` becomes `none`. */
-    const val OLD_SWIPE_UP_ON = "gesture.swipeup.on"
 
     /**
      * Settings that were removed, with where their job went (what `config` says when given one).
      * Saved values are dropped ([migrate]). Backups that still have them import without them.
      */
     val REMOVED: Map<String, String> = mapOf(
-        OLD_SWIPE_UP_ON to "set gesture.swipe-up to an action to turn swiping up on, or none to turn it off",
-        "theme.settings-colors" to "Settings always use the theme's colors",
-        "gui.colors" to "Settings always use the theme's colors",
-        "widgets.home" to "widgets are on the widgets page (widgets.show)",
-        "widgets.height" to "widgets are on the widgets page (widgets.show)",
-        "theme.paper" to "the home screen's background is the theme's color; the phone's wallpaper can show behind it (log.wallpaper)",
-        "header.media-always" to "what's playing always shows in the pinned header, under the header",
-        // 0.5.32: a feed's own Notifications switch is the one choice.
-        "feeds.notify" to "each feed has its own choice: feed notify <id> on, or Notifications on the feed's sheet",
-        // 0.4.16: always on.
-        "header.media" to "what's playing always shows in the pinned header, with notification access",
-        // 0.4.14: the header is one line, next to the camera.
-        *HEADER_GONE.map { it to "the header is one line: choose its modules with header.left and header.right" }
-            .toTypedArray(),
-        // 0.4.16: two lists of parts instead of two items.
-        "header.item-1" to "choose the header modules on each side with header.left and header.right (Settings → Header → Arrange the header)",
-        "header.item-2" to "choose the header modules on each side with header.left and header.right (Settings → Header → Arrange the header)",
-        *COMPACT_GONE.map { it to "the header is one line, the same while typing" }.toTypedArray(),
-        "header.autohide" to "the header is one line and stays as it is",
-        "header.icons" to "the header shows icons",
-        "header.status" to "a plugin's status line shows at the top once you pin it (plugin pin <name>)",
-        "header.compact-carried" to "the header is one line",
-        "a2ui.page" to "the trial page is now the Assistant (assistant.page)",
-        "a2ui.model" to "the Assistant asks the model in assistant.model",
-        // 0.5.20: the side became the order of home's pages ([migrate] carries it over).
-        OLD_WIDGETS_PAGE to "widgets.show turns the widgets pages on or off, and home.pages (Settings → Widgets → Page order) sets where they are",
-        // 0.5.28: each feed has its own, chosen when you add it.
-        "feeds.interval" to "choose how often a feed refreshes when you add it (feed add <url> [interval]), and later in its settings or with feed every",
         // 0.5.38: every plugin's page opens unless its own Page switch is off.
         "lab.plugin-pages" to "plugin pages are always on: switch one plugin's page off with plugin page <name> off, or Page on its sheet",
     )
-
-    /** The widgets pages' side, left, right or off (to 0.5.19): now [WIDGETS_SHOW] and [HOME_PAGES]. */
-    const val OLD_WIDGETS_PAGE = "widgets.page"
-
-    // These are getters because [REMOVED], which is created first, reads them.
-    /** The full header's own items before it became one line (0.4.14), in the order it showed them. */
-    private val OLD_ITEMS
-        get() = listOf(
-            "unlocks",
-            "battery",
-            "network",
-            "alarm",
-            "todo",
-            "settings",
-            "profiles",
-            "device"
-        )
-    private val HEADER_GONE
-        get() = listOf(
-            "header.clock",
-            "header.date"
-        ) + OLD_ITEMS.map { "header.$it" }
-    private val COMPACT_GONE
-        get() = listOf(
-            "clock",
-            "date",
-            "device",
-            "unlocks",
-            "battery",
-            "network",
-            "alarm",
-            "media",
-            "todo",
-            "status",
-            "settings",
-            "profiles"
-        ).map { "header.compact.$it" }
-
-    /** Which old items were on by default, for items never changed. */
-    private val OLD_ON get() = setOf("unlocks", "battery", "alarm", "todo", "settings", "profiles")
-
-    /** `screen.bars`'s values until 0.5.17, as `screen.hide-bars` says them. */
-    private val OLD_BARS = mapOf("show" to "none", "hide" to "status", "immersive" to "both")
 
     /** `widgets.start` was a switch until 0.5.34: on opened home on page 1, off on the log. */
     private val OLD_START = mapOf("on" to "widgets", "true" to "widgets", "yes" to "widgets", "1" to "widgets", "off" to "off", "false" to "off", "no" to "off", "0" to "off")
 
     /**
-     * Saved settings ([saved]: name to raw value), moved to today's names.
-     * - A value already saved under the new name wins.
+     * Saved settings ([saved]: name to raw value) as today's version reads them.
      * - Settings that were removed ([REMOVED]) are left out.
-     * - The old swipe-up switch (off by default, with `apps` as its action) is merged into `gesture.swipe-up`.
      * - `widgets.start` on or off, from when it was a switch, is page 1 (`widgets`) or `off`.
      */
-    fun migrate(saved: Map<String, String>): Map<String, String> {
-        val out = LinkedHashMap<String, String>()
-        for ((name, value) in saved) {
-            if (name in REMOVED) continue
-            val new = RENAMED[name] ?: name
-            if (new != name && new in saved) continue
-            // The bars' setting changed its values with its name: what was hidden stays hidden. widgets.start
-            // was a switch: on is page 1 now.
-            out[new] = when (new) {
-                SCREEN_HIDE_BARS.key -> OLD_BARS[value] ?: value
-                WIDGETS_START.key -> OLD_START[value.lowercase()] ?: value
-                else -> value
-            }
+    fun migrate(saved: Map<String, String>): Map<String, String> =
+        saved.filterKeys { it !in REMOVED }.mapValues { (name, value) ->
+            if (name == WIDGETS_START.key) OLD_START[value.lowercase()] ?: value else value
         }
-        val swipeUp = GESTURE_SWIPE_UP.key
-        if (swipeUp !in saved) {
-            if (saved[OLD_SWIPE_UP_ON] == "on") out[swipeUp] =
-                saved["gesture.swipeup"] ?: "apps" else out.remove(swipeUp)
-        }
-        carryRight(saved)?.let { if (HEADER_RIGHT.key !in saved) out[HEADER_RIGHT.key] = it }
-        saved[OLD_WIDGETS_PAGE]?.let { side ->
-            if (side == "off" && WIDGETS_SHOW.key !in saved) out[WIDGETS_SHOW.key] = "off"
-            carryPages(side, saved["assistant.page"] == "on")?.let { if (HOME_PAGES.key !in saved) out[HOME_PAGES.key] = it }
-        }
-        return out
-    }
-
-    /**
-     * The order that keeps home as `widgets.page` [side] laid it out, or null when the default order
-     * already does (left). Right put the log first, the widgets pages after it; off, with the
-     * Assistant on, put the Assistant right of the log. [HomeOrder.of] adds the pages not named, each
-     * beyond its neighbor, so naming the log and page 1 keeps the rest in place.
-     */
-    internal fun carryPages(side: String, assistant: Boolean): String? = when {
-        side == "right" -> "log,widgets"
-        side == "off" && assistant -> "log,assistant"
-        else -> null
-    }
-
-    /**
-     * The right side, built from the two items you chose (0.4.14 to 0.4.15), or from the full
-     * header's items carried over as those two. It lists those items, then the battery, as the line
-     * showed them. Null if neither was changed: then the new default applies, unsaved.
-     */
-    private fun carryRight(saved: Map<String, String>): String? {
-        val items =
-            carryItems(saved) + saved.filterKeys { it == "header.item-1" || it == "header.item-2" }
-        if (items.isEmpty()) return null
-        val first = items["header.item-1"] ?: "alarm"
-        val second = items["header.item-2"] ?: "todo"
-        return (listOf(first, second).filter { it in HEADER_PARTS }
-            .distinct() + "battery").joinToString(",")
-    }
-
-    /**
-     * The full header's items, turned into the one-line header's two items (0.4.14): the first two
-     * that were on, in the order it showed them. The battery is left aside, because the line always
-     * shows it. Only used when a setting changed one of them. If none changed, the new defaults apply.
-     */
-    private fun carryItems(saved: Map<String, String>): Map<String, String> {
-        val items = OLD_ITEMS.filter { it != "battery" && it != "device" }
-        if (items.none { "header.$it" in saved }) return emptyMap()
-        val on = items.filter { saved["header.$it"]?.let(HEADER_SHOW::parse) ?: (it in OLD_ON) }
-        return listOf("header.item-1", "header.item-2").withIndex()
-            .associate { (i, key) -> key to (on.getOrNull(i) ?: "none") }
-    }
 }
 
 private const val HEADER_PARTS_HELP =

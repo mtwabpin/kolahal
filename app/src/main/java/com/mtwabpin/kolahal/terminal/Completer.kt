@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 10:43]
+// LAST_UPDATED: [2026-12-23 Wed 18:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -557,8 +557,7 @@ class Completer(private val context: Context, private val data: Data) {
                 val subs = if (keyIndex == 1) listOf("ls", "set", "get", "reset") else emptyList()
                 val lab = Lab.on(config)
                 FixedList(
-                    // A setting's old name still finds it, so it counts too.
-                    subs + (if (keyIndex == 1) listOf("list") else emptyList()) + Keys.ALL.map { it.key } + Keys.RENAMED.keys,
+                    subs + (if (keyIndex == 1) listOf("list") else emptyList()) + Keys.ALL.map { it.key },
                     offered = subs + Keys.ALL.filter { HomeStyles.applies(it, tty) && Lab.shows(it, lab) }.map { it.key },
                     isWhole = { Keys.byName(it) != null },
                 )

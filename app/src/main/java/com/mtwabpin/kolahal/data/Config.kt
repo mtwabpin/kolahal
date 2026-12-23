@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 16:59]
+// LAST_UPDATED: [2026-12-23 Wed 18:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -19,8 +19,8 @@ class Config private constructor(private val prefs: SharedPreferences) {
     }
 
     /**
-     * Moves settings saved under names settings had in earlier versions ([Keys.RENAMED]) to today's names. Drops settings that no
-     * longer exist ([Keys.REMOVED]), and values that aren't text (only an edited backup can hold one).
+     * Drops saved settings that no longer exist ([Keys.REMOVED]), and values that aren't text (only an edited backup can hold
+     * one). A value whose form changed is saved in today's ([Keys.migrate]).
      */
     fun migrate() {
         val all = prefs.all

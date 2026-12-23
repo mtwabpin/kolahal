@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 13:37]
+// LAST_UPDATED: [2026-12-23 Wed 18:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -276,7 +276,7 @@ class Backup(private val context: Context) {
         }
 
         var settings = 0
-        // Older backups use the names settings had in earlier versions, and the items of the full header.
+        // An older backup can hold a setting in an earlier form (Keys.migrate).
         val savedConfig = (root["config"] as? Map<*, *>)?.entries?.mapNotNull { (k, v) ->
             if (k != null && v != null) k.toString().lowercase() to v.toString() else null
         }?.toMap()

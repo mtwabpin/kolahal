@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 16:54]
+// LAST_UPDATED: [2026-12-23 Wed 18:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -55,7 +55,6 @@ class SettingsCatalogTest {
                 "header.pinned-bar-below"
             ), header.map { it.key })
         assertTrue(header.all { SettingTitles[it.key] != null })
-        assertTrue(Keys.REMOVED.keys.filter { it.startsWith("header.compact.") }.size == 12)
     }
 
     @Test

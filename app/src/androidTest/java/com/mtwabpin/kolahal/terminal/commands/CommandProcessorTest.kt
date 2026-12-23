@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 17:00]
+// LAST_UPDATED: [2026-12-23 Wed 18:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -205,36 +205,12 @@ class CommandProcessorTest {
         config.reset(Keys.WIDGETS_START)
     }
 
-    /** Names from before 0.3.0 still work in `config`, and say what the setting is called now. */
+    /** A setting that is gone says where its job went. */
     @Test
-    fun oldSettingNamesStillWork() {
-        assertEquals(
-            listOf("theme.name = amber", "theme is now called theme.name"),
-            run("config set theme amber")
-        )
-        assertEquals("amber", config[Keys.THEME])
-        run("config set keybar2 ESC,TAB,\",|")
-        assertEquals("ESC,TAB,\",|", config[Keys.KEYBAR2])
-        run("config reset theme")
-        assertTrue(config.isDefault(Keys.THEME))
-        // The swipe-up switch has no new name: it became gesture.swipe-up's none.
+    fun aRemovedSettingSaysWhereItWent() {
         assertTrue(
-            run("config set gesture.swipeup.on on").single()
-                .startsWith("gesture.swipeup.on was removed")
-        )
-        assertTrue(config.isDefault(Keys.GESTURE_SWIPE_UP))
-    }
-
-    /** Settings that are gone (0.3.1) say where their job went. */
-    @Test
-    fun removedSettingsSayWhereTheyWent() {
-        assertTrue(
-            run("config set widgets.home on").single()
-                .startsWith("widgets.home was removed\nWidgets are on the widgets page")
-        )
-        assertTrue(
-            run("config set theme.settings-colors system").single()
-                .startsWith("theme.settings-colors was removed\nSettings always use")
+            run("config set lab.plugin-pages on").single()
+                .startsWith("lab.plugin-pages was removed\nPlugin pages are always on")
         )
     }
 

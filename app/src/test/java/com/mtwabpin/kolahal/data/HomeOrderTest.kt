@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:46]
+// LAST_UPDATED: [2026-12-23 Wed 18:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -15,27 +15,7 @@ class HomeOrderTest {
     private val one = WidgetPages.ONE
     private val three = listOf(WidgetPage("panel"), WidgetPage("panel:2", "Travel"), WidgetPage("panel:4"))
 
-    /**
-     * Home's pager before `home.pages`, copied from MainActivity's HomePages as it was: the place of each
-     * pager page as "log", "assistant" or the widgets page's index. [side] is `widgets.page`.
-     */
-    private fun formulas(pages: List<WidgetPage>, side: String, assistant: Boolean): List<String> {
-        val shown = if (side == "off") emptyList() else pages
-        val left = side == "left"
-        val extra = if (assistant) 1 else 0
-        val count = shown.size + 1 + extra
-        val shift = if (left) extra else 0
-        val assistantPlace = if (!assistant) -1 else if (left) 0 else count - 1
-        val terminalPage = if (left) shown.size + shift else 0
-        fun pageAt(place: Int): String = when (place) {
-            terminalPage -> "log"
-            assistantPlace -> "assistant"
-            else -> "${if (left) shift + shown.size - 1 - place else place - 1}"
-        }
-        return (0 until count).map(::pageAt)
-    }
-
-    /** [order]'s pages in the same form as [formulas]. */
+    /** [order]'s pages, each as "log", "assistant", "apps" or the widgets page's index. */
     private fun HomeOrder.places() = entries.map {
         when (it) {
             HomeEntry.Log -> "log"
@@ -49,42 +29,10 @@ class HomeOrderTest {
     private fun of(order: String, pages: List<WidgetPage>, widgets: Boolean = true, assistant: Boolean = false) =
         HomeOrder.of(HomeOrder.listed(order), if (widgets) pages else emptyList(), assistant)
 
-    /** Home after an old `widgets.page` [side] is carried over ([Keys.migrate]), as the pager builds it. */
-    private fun migrated(side: String, pages: List<WidgetPage>, assistant: Boolean): HomeOrder {
-        val saved = mapOf("widgets.page" to side, "assistant.page" to if (assistant) "on" else "off")
-        val out = Keys.migrate(saved)
-        assertFalse(out.containsKey("widgets.page"))
-        val widgets = out[Keys.WIDGETS_SHOW.key] != "off"
-        return of(out[Keys.HOME_PAGES.key].orEmpty(), pages, widgets, assistant)
-    }
-
-    /** Every old side, with and without the Assistant, keeps home as it was: nobody's home flips. */
-    @Test
-    fun anOldSideCarriedOverKeepsThePagesWhereTheyWere() {
-        for (side in listOf("left", "right", "off")) for (assistant in listOf(false, true)) for (pages in listOf(one, three)) {
-            assertEquals("$side $assistant ${pages.size}", formulas(pages, side, assistant), migrated(side, pages, assistant).places())
-        }
-    }
-
-    @Test
-    fun anOldSideBecomesTheSwitchAndAnOrder() {
-        // left was the default: nothing to keep.
-        assertEquals(emptyMap<String, String>(), Keys.migrate(mapOf("widgets.page" to "left")))
-        assertEquals(mapOf("home.pages" to "log,widgets"), Keys.migrate(mapOf("widgets.page" to "right")))
-        assertEquals(mapOf("widgets.show" to "off"), Keys.migrate(mapOf("widgets.page" to "off")))
-        assertEquals(
-            mapOf("assistant.page" to "on", "widgets.show" to "off", "home.pages" to "log,assistant"),
-            Keys.migrate(mapOf("widgets.page" to "off", "assistant.page" to "on")),
-        )
-        // An order already set stays.
-        assertEquals(mapOf("home.pages" to "widgets,log"), Keys.migrate(mapOf("widgets.page" to "right", "home.pages" to "widgets,log")))
-        assertTrue(right(Keys.migrate(mapOf("widgets.page" to "right")).getValue("home.pages")))
-    }
-
     @Test
     fun theDefaultOrderPlacesTheLogAndTheAssistantAtTheEnds() {
         assertEquals(listOf("assistant", "widgets:4", "widgets:2", "widgets", "log"), of("", three, assistant = true).ids)
-        assertEquals(formulas(three, "left", true), of("", three, assistant = true).places())
+        assertEquals(listOf("assistant", "2", "1", "0", "log"), of("", three, assistant = true).places())
         assertEquals(listOf("assistant", "log"), of("", three, widgets = false, assistant = true).ids)
         assertEquals(listOf("log"), of("", three, widgets = false).ids)
     }

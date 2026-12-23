@@ -17,39 +17,6 @@ Types:
 - **choice**: one of the listed values
 - **text**: any text
 
-:::note[Renamed in 0.3.0]
-Some keys got clearer names in 0.3.0. Kolahal moved your settings to the new names automatically.
-The old names still work in `config`, which tells you the new name. Older backups import as before.
-
-| Old name | New name |
-| --- | --- |
-| `theme` | `theme.name` |
-| `gui.colors` | removed in 0.3.1: Settings always use the theme's colors |
-| `widgets.home`, `widgets.height` | removed: widgets are on the widgets page (`widgets.show`) |
-| `widgets.page` | `widgets.show` (on or off) and `home.pages` (the order). `off` carries over as `widgets.show off`; `right` as `home.pages log,widgets`, so home keeps its shape; `left` was the default order |
-| `font` | `font.family` |
-| `statusbar`, `screen.bars` | `screen.hide-bars`. Its values changed too: `show`, `hide` and `immersive` are `none`, `status` and `both`; a saved one carries over |
-| `suggestions` | `suggestions.max` |
-| `keybar`, `keybar2` | `keybar.row1`, `keybar.row2` |
-| `launch.instant.min` | `launch.instant-letters` |
-| `feeds.log.lines`, `feeds.backlog.read`, `feeds.read.shown` | `feeds.log-lines`, `feeds.backlog-read`, `feeds.read-shown` |
-| `gesture.doubletap`, `gesture.swipedown`, `gesture.swipeup` | `gesture.double-tap`, `gesture.swipe-down`, `gesture.swipe-up` |
-| `gesture.swipeup.on` | removed: to turn swiping up off, set `gesture.swipe-up` to `none` |
-| `log.lineheight`, `log.keepdays` | `log.line-height`, `log.keep-days` |
-| `keyboard.onhome` | `keyboard.on-home` |
-| `header.media-always` | removed in 0.4.14: what's playing always shows in the [pinned header](/getting-started/basics/#the-pinned-header) |
-| `header.media` | removed in 0.4.16: what's playing always shows in the [pinned header](/getting-started/basics/#the-pinned-header), if Kolahal has notification access |
-| `header.item-1`, `header.item-2` | removed in 0.4.16: the header's sides are now lists, `header.left` and `header.right`. Your two items moved to the right side, before the battery |
-| `header.clock`, `header.date`, `header.battery` | removed in 0.4.14: the [header](/getting-started/basics/#the-header) always shows the time, the date and the battery |
-| `header.unlocks`, `header.network`, `header.alarm`, `header.todo`, `header.settings`, `header.profiles` | removed in 0.4.14: choose the header modules with `header.left` and `header.right` (the first two that were on moved over) |
-| `header.device` | removed in 0.4.14: `fetch` shows `name@device` |
-| `header.status` | removed in 0.4.14: a plugin's status line shows at the top after you [pin the plugin](/getting-started/basics/#the-pinned-header) |
-| `header.autohide`, `header.icons`, `header.compact.*` | removed in 0.4.14: the header is one line with icons, and it looks the same all the time |
-| `feeds.notify` | removed in 0.5.32: each feed has its own choice, `feed notify <id> on` or its settings on the [Feeds tab](/guides/feeds/#feeds-tab) |
-
-The `theme` and `font` commands didn't change.
-:::
-
 ## Header
 
 | Key | Type | Default | Description |

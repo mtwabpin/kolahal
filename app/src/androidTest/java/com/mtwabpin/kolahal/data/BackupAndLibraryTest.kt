@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 23:45]
+// LAST_UPDATED: [2026-12-23 Wed 18:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -82,73 +82,19 @@ class BackupAndLibraryTest {
         assertTrue(config.version.value > mid)
     }
 
-    /** Settings saved before 0.3.0 move to today's names when Config starts. */
+    /** When Config starts, a setting that is gone is dropped, and `widgets.start` from when it was a switch becomes a page. */
     @Test
-    fun savedSettingsMoveToNewNames() {
+    fun savedSettingsMoveToTodaysForm() {
         val saved = context.getSharedPreferences("config", android.content.Context.MODE_PRIVATE)
-        val old = listOf("theme", "keyboard.onhome", Keys.OLD_SWIPE_UP_ON, "gesture.swipeup")
         try {
-            saved.edit().putString("theme", "dracula").putString("keyboard.onhome", "on")
-                .putString(Keys.OLD_SWIPE_UP_ON, "on").putString("gesture.swipeup", "quick")
-                .commit()
+            saved.edit().putString("lab.plugin-pages", "on").putString(Keys.WIDGETS_START.key, "on").commit()
             val before = config.version.value
             config.migrate()
-            assertEquals("dracula", config[Keys.THEME])
-            assertTrue(config[Keys.FOCUS_ON_HOME])
-            assertEquals("quick", config[Keys.GESTURE_SWIPE_UP])
+            assertEquals("widgets", config[Keys.WIDGETS_START])
+            assertFalse(saved.contains("lab.plugin-pages"))
             assertTrue("the screens redraw with the moved values", config.version.value > before)
-            assertTrue(saved.all.keys.toString(), old.none(saved::contains))
         } finally {
-            saved.edit().apply { old.forEach(::remove) }.commit()
-        }
-    }
-
-    /** On the phone: the full header's items become the right side once, and its other settings go. */
-    @Test
-    fun theOldHeaderItemsCarryOnce() {
-        val saved = context.getSharedPreferences("config", android.content.Context.MODE_PRIVATE)
-        try {
-            saved.edit().putString("header.unlocks", "off").putString("header.alarm", "off")
-                .putString("header.compact.date", "on").commit()
-            config.migrate()
-            assertEquals("todo,settings,battery", config[Keys.HEADER_RIGHT])
-            assertFalse(saved.contains("header.unlocks") || saved.contains("header.compact.date"))
-            // Changed since, it stays changed.
-            config.set(Keys.HEADER_RIGHT, "network,battery")
-            config.migrate()
-            assertEquals("network,battery", config[Keys.HEADER_RIGHT])
-        } finally {
-            config.reset(Keys.HEADER_RIGHT)
-        }
-    }
-
-    /** On the phone: the two items chosen in 0.4.14 or 0.4.15 become the right side, with the battery, and go. */
-    @Test
-    fun theTwoItemsBecomeTheRightSide() {
-        val saved = context.getSharedPreferences("config", android.content.Context.MODE_PRIVATE)
-        try {
-            saved.edit().putString("header.item-1", "network").putString("header.item-2", "none")
-                .commit()
-            config.migrate()
-            assertEquals("network,battery", config[Keys.HEADER_RIGHT])
-            assertEquals(Keys.HEADER_LEFT.default, config[Keys.HEADER_LEFT])
-            assertFalse(saved.contains("header.item-1") || saved.contains("header.item-2"))
-        } finally {
-            config.reset(Keys.HEADER_RIGHT)
-        }
-    }
-
-    /** A backup with the full header's settings lands on the right side, and leaves the rest out. */
-    @Test
-    fun aBackupWithTheOldHeaderCarriesItsItems() {
-        val file = File(context.cacheDir, "kolahal-backup-old-header.json")
-        try {
-            file.writeText("""{"kolahal":3,"config":{"header.unlocks":"off","header.network":"on","header.compact.battery":"off"}}""")
-            Backup(context).import(Uri.fromFile(file))
-            assertEquals("network,alarm,battery", config[Keys.HEADER_RIGHT])
-        } finally {
-            file.delete()
-            config.reset(Keys.HEADER_RIGHT)
+            saved.edit().remove("lab.plugin-pages").remove(Keys.WIDGETS_START.key).commit()
         }
     }
 
@@ -177,20 +123,6 @@ class BackupAndLibraryTest {
             config.reset(Keys.WIDGETS_START)
             config.reset(Keys.HOME_PAGES)
         }
-    }
-
-    /** A backup from before 0.3.0 has the old setting names; they land on today's settings. */
-    @Test
-    fun oldBackupNamesImport() {
-        val file = File(context.cacheDir, "kolahal-backup-old-names.json")
-        file.writeText("""{"kolahal":1,"config":{"theme":"amber","keybar2":"TAB","log.lineheight":"30","gesture.swipeup.on":"on"}}""")
-        val r = Backup(context).import(Uri.fromFile(file))
-        assertEquals("amber", config[Keys.THEME])
-        assertEquals("TAB", config[Keys.KEYBAR2])
-        assertEquals(30, config[Keys.LOG_LINE_HEIGHT])
-        assertEquals("apps", config[Keys.GESTURE_SWIPE_UP])
-        assertTrue(r.skipped.toString(), r.skipped.isEmpty())
-        file.delete()
     }
 
     /** Themes made in the theme builder travel in backups, ahead of settings: the one in use comes back in use. */
