@@ -356,6 +356,7 @@ Background sources (scripts, feeds, notifications, app events) write to the log 
 | Downloaded updates                                      | =cacheDir/updates/= (=terminal/commands/UpdateCommands.kt=)                                                                                                                                 |
 | Which install wrote the database                        | =noBackupFilesDir/install-id= (=data/ThisInstall.kt=)                                                                                                                                       |
 | A damaged =kolahal.db= or =feeds.db=                    | =databases/damaged/<name>-<time>= with its =-wal= and =-shm= (=data/DamagedDb.kt=); =.done= beside it once a backup was imported                                                            |
+| Space kept for a start on a full phone                  | =noBackupFilesDir/reserve=, 1 MB (=data/Reserve.kt=); given up when a database has no room to open, made again later                                                                        |
 
 =ReleasedDbUpgradeTest= updates the databases of released versions, kept as SQL in =app/src/androidTest/assets/databases/=.
 A release that raises the =VERSION= in =data/Db.kt= or =feeds/FeedDb.kt= adds its own file there: the =CREATE= statements

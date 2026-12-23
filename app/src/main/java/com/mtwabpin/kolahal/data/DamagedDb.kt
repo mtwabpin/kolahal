@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:48]
+// LAST_UPDATED: [2026-12-23 Wed 20:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -114,8 +114,11 @@ object DamagedDb {
         // Without its file there is no lock, and without the lock nothing is moved.
         val lock = lockFile(context, name)
         if (!make(lock)) {
-            makeRoom(context)
-            make(lock)
+            Reserve.giveUp(context)
+            if (!make(lock)) {
+                makeRoom(context)
+                make(lock)
+            }
         }
         alone(context, name) { alone ->
             if (alone) setAside(context, name)
@@ -192,11 +195,12 @@ object DamagedDb {
     }
 
     /**
-     * Frees what the phone can do without: the cache, whose pictures and files are fetched or made again. A move needs no
-     * room, but the new database does, and Android's way would have given it the damaged one's.
+     * Frees what the phone can do without: the cache, whose pictures and files are fetched or made again. Opening a database
+     * needs a little room. A move needs none, but the new database after it does, and Android's way would have given it the
+     * damaged one's.
      */
     internal fun makeRoom(context: Context) {
-        Log.w(TAG, "no room for a new database: the cache is emptied")
+        Log.w(TAG, "no room to open a database: the cache is emptied")
         context.cacheDir.listFiles()?.forEach { it.deleteRecursively() }
     }
 

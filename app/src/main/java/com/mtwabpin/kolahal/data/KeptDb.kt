@@ -1,11 +1,10 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:48]
+// LAST_UPDATED: [2026-12-23 Wed 20:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteDatabaseCorruptException
-import android.database.sqlite.SQLiteDatabaseLockedException
 import android.database.sqlite.SQLiteException
 import android.database.sqlite.SQLiteOpenHelper
 import android.os.SystemClock
@@ -68,25 +67,39 @@ abstract class KeptDb(context: Context, protected val name: String, version: Int
      * Opens the file at the path. When that fails, it tries again, once for each of these:
      * - Damage was met after the file opened, as its version was read or its tables were upgraded. It is set aside by then,
      *   and the next try makes a new one.
-     * - The new one can't be made: the phone may be full, as it often is when a database gets damaged. The cache goes first.
+     * - There is no room. SQLite needs some to open any database, and the new one after damage needs its own. The [Reserve]
+     *   is given up, and then the cache.
      */
     private fun openAnyway(writable: Boolean): SQLiteDatabase {
         val before = DamagedDb.moved(app, name).size
         var newFile = false
-        var room = false
+        var reserve = true
+        var cache = true
         while (true) try {
-            return if (writable) super.getWritableDatabase() else super.getReadableDatabase()
+            // Also when it is only to be read, as Android does: if it fails, Android's own second try would hide why.
+            return super.getWritableDatabase()
         } catch (e: SQLiteException) {
             // Android tells its handler of most damage, but not of what it meets as it prepares a statement.
             if (e is SQLiteDatabaseCorruptException && !newFile && DamagedDb.moved(app, name).size == before) DamagedDb.met(app, name)
             when {
                 !newFile && (e is SQLiteDatabaseCorruptException || DamagedDb.moved(app, name).size > before) -> newFile = true
-                !room && e !is SQLiteDatabaseCorruptException && e !is SQLiteDatabaseLockedException && DamagedDb.held(app, name) -> {
-                    room = true
+                reserve && Quietly.mayLackRoom(e) -> {
+                    reserve = false
+                    Reserve.giveUp(app)
+                }
+
+                cache && Quietly.mayLackRoom(e) -> {
+                    cache = false
                     DamagedDb.makeRoom(app)
                 }
 
-                else -> throw e
+                writable -> throw e
+                // One that can't be written may still be read.
+                else -> return try {
+                    super.getReadableDatabase()
+                } catch (_: SQLiteException) {
+                    throw e
+                }
             }
         }
     }

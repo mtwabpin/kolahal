@@ -172,7 +172,8 @@ can damage one of them. Then:
   `plugin export` removes no file, and the databases of your plugins stay on the phone.
 - Pick a backup from before the damage. One made since says that it lacks your older data, and importing it leaves all of
   this in place.
-- If the phone's storage is full, Kolahal empties its cache to make room for the new database.
+- If the phone's storage is full, Kolahal gives up 1 MB that it keeps for this, and then empties its cache, to make room for
+  the new database.
 - If you have no backup, run `backup start-over`. Older backups and unused plugin databases are then deleted as usual.
 
 ## Moving to a new phone

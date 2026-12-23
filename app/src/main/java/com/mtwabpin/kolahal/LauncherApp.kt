@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:36]
+// LAST_UPDATED: [2026-12-23 Wed 20:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -23,6 +23,7 @@ import com.mtwabpin.kolahal.data.KvStore
 import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.data.PluginBackup
 import com.mtwabpin.kolahal.data.Quietly
+import com.mtwabpin.kolahal.data.Reserve
 import com.mtwabpin.kolahal.data.SharedSettings
 import com.mtwabpin.kolahal.data.Singleton
 import com.mtwabpin.kolahal.data.Stores
@@ -199,6 +200,8 @@ class LauncherApp : Application(), Configuration.Provider {
             PlainStart.step(this, "Reading contacts") { ContactsRepository.get(this).refresh() }
             PlainStart.step(this, "Following installed apps") { PackageEvents.get(this).start() }
             PlainStart.step(this, "Following calls") { CallEvents.get(this).start() }
+            // Space for a start on a full phone, made again once there is room.
+            Thread({ runCatching { Reserve.keep(this) } }, "reserve").start()
             false
         }
     }

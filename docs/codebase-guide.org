@@ -388,7 +388,11 @@ the user's shaders, themes, font and the editor's drafts; memory only, the recen
 
 Both databases are a [[src:data/KeptDb.kt::abstract class KeptDb][KeptDb]]: one that is damaged is set aside in =databases/damaged/= instead of being
 deleted, as Android would. [[src:data/DamagedDb.kt::object DamagedDb][DamagedDb]] says how two processes that have it open do that without touching the
-new, sound file, and what may not be deleted until its owner imports a backup.
+new, sound file, and what may not be deleted until its owner imports a backup. A phone with no room left can't open
+an undamaged one either: =KeptDb= then gives up the [[src:data/Reserve.kt::internal object Reserve][Reserve]], 1 MB that Kolahal keeps for this, and after it the cache.
+
+Home goes on when the phone is at fault (its storage is full, the database is locked or damaged): reads and writes that
+nothing else catches go through =Quietly.storing=, and =Quietly.isPhones= tells these errors from faults in our SQL.
 
 Every preferences file and every =kv= scope is declared once in [[src:data/Stores.kt::object Stores][data/Stores.kt]], with where it
 travels (backups, the cloud, a new phone). Code opens a file only with =Stores.X.open(context)=
@@ -1201,7 +1205,8 @@ stays.
    what scripts gave them is read on another thread (it opens the database); whatever draws a
    shader waits for that read (=Shaders.settingsRead=).
 3. =startWhenIdle=: an idle handler, so after the first frame: the unlock counter, the =@on=
-   triggers, contacts, and package and call events. Each catches up as it starts.
+   triggers, contacts, and package and call events. Each catches up as it starts. The =Reserve= is made
+   again on a thread of its own, if it was given up.
 4. =repairAndScheduleInBackground=, on a thread of its own: unedited library scripts are updated,
    reminders, script times and feeds are scheduled again, the old log is trimmed, and rows from old
    versions are repaired once per version. Most steps go through =Quietly=: a failure doesn't

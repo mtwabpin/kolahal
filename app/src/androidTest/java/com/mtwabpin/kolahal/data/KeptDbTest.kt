@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:48]
+// LAST_UPDATED: [2026-12-23 Wed 20:01]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -20,6 +20,7 @@ import com.mtwabpin.kolahal.waitUntil
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Before
@@ -55,6 +56,8 @@ class KeptDbTest {
     fun tearDown() {
         opened.forEach { runCatching { it.close() } }
         clean()
+        // Some tests here give it up.
+        Reserve.keep(context)
     }
 
     private fun clean() {
@@ -246,33 +249,71 @@ class KeptDbTest {
         waitForTheLine()
     }
 
-    /** A database that finds no room for its tables until the cache is empty. */
-    private class Cramped(context: Context, name: String, private val taken: File) : KeptDb(context, name, 1) {
+    /** A database that finds no room for its tables while the phone [isFull]. */
+    private class Cramped(context: Context, name: String, private val isFull: () -> Boolean) : KeptDb(context, name, 1) {
         override fun onCreate(db: SQLiteDatabase) {
-            if (taken.exists()) throw SQLiteFullException("database or disk is full")
+            if (isFull()) throw SQLiteFullException("database or disk is full")
             db.execSQL("CREATE TABLE logs (text TEXT)")
         }
 
         override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
     }
 
-    /** Android's way freed the damaged file's room for the new one. This one keeps it, so the cache goes. */
-    @Test
-    fun onAFullPhoneTheCacheMakesRoomForTheNewOne() {
-        val taken = File(context.cacheDir, "kept-test/taken").apply { parentFile!!.mkdirs(); writeText("room") }
-        val cramped = Cramped(context, name, taken).also { opened += it }
-        try {
-            cramped.writableDatabase
-            fail("no database was damaged, so the cache stays")
-        } catch (_: SQLiteFullException) {
-        }
-        assertTrue(taken.exists())
+    private fun cramped(isFull: () -> Boolean) = Cramped(context, name, isFull).also { opened += it }
 
+    /** What a cache holds, for as long as nobody empties it. */
+    private fun cached() = File(context.cacheDir, "kept-test/taken").apply { parentFile!!.mkdirs(); writeText("room") }
+
+    /** With no room at all SQLite can't open an undamaged database either, and home stopped at each start. */
+    @Test
+    fun onAFullPhoneTheReserveIsGivenUpAndMadeAgain() {
+        val cached = cached()
+        val reserve = Reserve.file(context)
+        Reserve.keep(context)
+        assertEquals(Reserve.SIZE.toLong(), reserve.length())
+        assertEquals(0, lines(cramped { reserve.exists() }.writableDatabase))
+        assertFalse(reserve.exists())
+        assertTrue("that was enough, so the cache stays", cached.exists())
+
+        Reserve.keep(context)
+        assertEquals(Reserve.SIZE.toLong(), reserve.length())
+        assertTrue(reserve.setLastModified(1_000_000))
+        Reserve.keep(context)
+        assertEquals("one that is there stays", 1_000_000, reserve.lastModified())
+    }
+
+    /** Android's way frees a damaged file's room for the new one. Here that file stays. */
+    @Test
+    fun thenTheCacheMakesRoom() {
+        val cached = cached()
         val aside = File(DamagedDb.folder(context), "$name-20010203-040506-007").apply { parentFile!!.mkdirs(); writeText("") }
-        assertEquals(0, lines(cramped.writableDatabase))
-        assertFalse(taken.exists())
+        assertEquals(0, lines(cramped { cached.exists() }.writableDatabase))
         assertTrue("the damaged one stays", aside.exists())
         waitForTheLine()
+    }
+
+    /** Both are gone, and it is still full: it fails with the first reason, and opens once there is room. */
+    @Test
+    fun oneThatStaysFullSaysSoAndOpensLater() {
+        var isFull = true
+        var tries = 0
+        val db = cramped { tries++; isFull }
+        assertThrows(SQLiteFullException::class.java) { db.writableDatabase }
+        assertEquals("as it is, without the reserve, without the cache", 3, tries)
+        assertThrows(SQLiteFullException::class.java) { db.readableDatabase }
+        isFull = false
+        assertEquals(0, lines(db.readableDatabase))
+    }
+
+    /** A fault in our SQL is no lack of room: nothing is given up for it. */
+    @Test
+    fun aFaultGivesNothingUp() {
+        val cached = cached()
+        Reserve.keep(context)
+        assertThrows(SQLiteException::class.java) { cramped { throw SQLiteException("no such table: x") }.writableDatabase }
+        assertTrue(cached.exists())
+        assertTrue(Reserve.file(context).exists())
+        cached.delete()
     }
 
     /** A thread that waited for another of its process has what that one opened. It doesn't go on to wait for the other process. */
