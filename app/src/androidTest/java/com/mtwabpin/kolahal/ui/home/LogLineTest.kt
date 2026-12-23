@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:56]
+// LAST_UPDATED: [2026-12-23 Wed 23:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -22,6 +22,7 @@ import androidx.compose.ui.layout.AlignmentLine
 import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.layout.LastBaseline
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
@@ -439,6 +440,17 @@ class LogLineTest {
         line(e).performTouchInput { moveBy(Offset(width * 0.2f, 0f)); up() }
         compose.waitUntil(5_000) { deleted.isNotEmpty() }
         compose.waitUntil(5_000) { bounds(e).left >= 300.dp }
+    }
+
+    /** A screen reader offers what the two swipes do on the line, by name, and does it. */
+    @Test
+    fun aScreenReaderHasTheSwipes() {
+        val e = entry("swipe me")
+        show { Line(row(e)) }
+        val actions = line(e).fetchSemanticsNode().config[SemanticsActions.CustomActions]
+        assertEquals(LineSwipes.DEFAULT.both.map { it.spoken(e) }, actions.map { it.label })
+        compose.runOnIdle { actions.first().action() }
+        compose.runOnIdle { assertEquals(listOf(e to LineSwipes.DEFAULT.both.first()), swiped.toList()) }
     }
 
     /** A dimmed line swipes as a bright one does: the press it watches gives way to the swipe. */

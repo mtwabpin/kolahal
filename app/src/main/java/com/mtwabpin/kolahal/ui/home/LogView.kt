@@ -63,8 +63,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFontFamilyResolver
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextMeasurer
@@ -569,6 +571,12 @@ fun LogLine(
                         onLongPress(entry)
                     },
                 )
+                // What the swipes do on this line, by name, for a screen reader: a swipe is its own there.
+                .then(if (!swipes.any) Modifier else Modifier.semantics {
+                    customActions = swipes.both.filter { currentSwipeDoes(currentEntry, it) }.map { does ->
+                        CustomAccessibilityAction(does.spoken(currentEntry)) { currentOnSwipe(currentEntry, does); true }
+                    }
+                })
                 // A long-press on a link, a button, the fold link or a tall picture is the line's too. An app's chip
                 // has its own menu.
                 .then(if (body is LineModel.Body.AppGrid) Modifier else Modifier.holdOverTaps {
