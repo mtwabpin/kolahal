@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:45]
+// LAST_UPDATED: [2026-12-23 Wed 20:27]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -21,6 +21,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.unit.LayoutDirection
@@ -244,7 +245,7 @@ class AppsPageTest {
         // Matches have no letters, and no strip.
         assertTrue(count(tagged("apps-heading-letter ")) == 0)
         assertTrue(count(hasTestTag("apps-strip")) == 0)
-        compose.onNodeWithTag("apps-search").performTextInput("zzqxw")
+        compose.onNodeWithTag("apps-search").performTextReplacement("zzqxw")
         compose.waitForText("No app matches “zzqxw”", substring = true)
     }
 
