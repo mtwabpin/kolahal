@@ -366,6 +366,7 @@ internal fun TablePage(ref: Tables.Ref, onBack: () -> Unit) {
         verticalArrangement = Arrangement.Top,
         state = list,
         listModifier = Modifier.testTag("table-rows"),
+        wide = true,
         pinned = {
             if (sql != null) Box(
                 Modifier

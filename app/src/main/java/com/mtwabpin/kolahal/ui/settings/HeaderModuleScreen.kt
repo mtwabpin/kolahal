@@ -65,12 +65,12 @@ import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.ui.BackButton
 import com.mtwabpin.kolahal.ui.ConnectedChoices
 import com.mtwabpin.kolahal.ui.PageBack
-import com.mtwabpin.kolahal.ui.clearOfSides
 import com.mtwabpin.kolahal.ui.closeOut
 import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.ui.home.HeaderMonitor
 import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.openIn
+import com.mtwabpin.kolahal.ui.pageSides
 import com.mtwabpin.kolahal.ui.saysSwitch
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
 import com.mtwabpin.kolahal.ui.theme.Term
@@ -275,9 +275,9 @@ internal fun HeaderModuleScreen(vm: TerminalViewModel) {
                     .fillMaxSize()
                     .padding(top = padding.calculateTopPadding())
                     .navigationBarScrim()
-                    .clearOfSides()
             ) {
-                ModulePreview(module, inputs)
+                val sides = pageSides()
+                Box(Modifier.padding(sides.beyond)) { ModulePreview(module, inputs) }
                 // Each page opens at its top.
                 val scroll = remember { ScrollState(0) }
                 Column(
@@ -286,7 +286,7 @@ internal fun HeaderModuleScreen(vm: TerminalViewModel) {
                         .imePadding()
                         .testTag("module-settings-list")
                         .verticalScroll(scroll)
-                        .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = padding.calculateBottomPadding() + 16.dp)
+                        .padding(sides.padding(top = 8.dp, bottom = padding.calculateBottomPadding() + 16.dp))
                 ) {
                     // The TTY style's labels show only while home is in that style.
                     val shown = rows.filter { inputs.tty || !HeaderModuleWords.ttyOnly(it) }

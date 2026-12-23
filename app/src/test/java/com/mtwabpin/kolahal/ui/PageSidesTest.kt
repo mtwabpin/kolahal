@@ -2,6 +2,8 @@
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.mtwabpin.kolahal.sourceFile
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -45,6 +47,16 @@ class PageSidesTest {
         )
         val found = sources().filter { ".navigationBarsPadding()" in it.readText() }.map { it.name }.toSet()
         assertEquals("use windowInsetsPadding(BottomAppBarDefaults.windowInsets)", emptySet<String>(), found - others)
+    }
+
+    /** Rows are as wide as a large phone at most, in the middle of a wider window. */
+    @Test
+    fun aWideWindowHasRoomAtBothSides() {
+        assertEquals(0.dp, spareSide(411.dp, PAGE_WIDTH))
+        assertEquals(0.dp, spareSide(600.dp, PAGE_WIDTH))
+        assertEquals(125.dp, spareSide(850.dp, PAGE_WIDTH))
+        // A table of many columns takes it all.
+        assertEquals(0.dp, spareSide(1280.dp, Dp.Infinity))
     }
 
     /** A handle is found where it is drawn, also where the rows start further in. */

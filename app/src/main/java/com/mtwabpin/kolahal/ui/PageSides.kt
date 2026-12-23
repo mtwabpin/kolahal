@@ -16,8 +16,11 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 
 /*
@@ -26,10 +29,20 @@ import androidx.compose.ui.unit.dp
  * page's list doesn't: Scaffold hands it the room to leave, and a list that takes only the top and the
  * bottom of it runs under the camera. So a page's list takes its sides from [pageSides], and what isn't a
  * list, from [clearOfSides].
+ *
+ * On a window wider than [PAGE_WIDTH], a tablet or a phone held sideways, the rows are that wide, in the
+ * middle: stretched over it all, a row's words and its switch would be far apart. The room beside them still
+ * scrolls the list.
  */
 
 /** The margin at each side of a page's rows. */
 internal val PAGE_MARGIN = 16.dp
+
+/**
+ * The widest a page's rows get, their margins included, and a plugin page's cards and buttons: on a tablet, a
+ * foldable or a phone on its side the page stays as wide as on a large phone.
+ */
+internal val PAGE_WIDTH = 600.dp
 
 /** The room at the [start] and the [end] of a page's rows, each with the [margin] every page has. */
 internal data class PageSides(val start: Dp, val end: Dp, val margin: Dp = PAGE_MARGIN) {
@@ -41,17 +54,26 @@ internal data class PageSides(val start: Dp, val end: Dp, val margin: Dp = PAGE_
         PaddingValues(start = start, end = end, top = top, bottom = bottom)
 }
 
-/** The sides of a page's list: [margin], clear of the camera and of navigation buttons at a side. */
+/**
+ * The sides of a page's list: [margin], clear of the camera and of navigation buttons at a side, with the rows
+ * [most] wide at most in the middle of a wider window. A table of many columns takes the whole width
+ * (Dp.Infinity).
+ */
 @Composable
-internal fun pageSides(margin: Dp = PAGE_MARGIN): PageSides {
+internal fun pageSides(margin: Dp = PAGE_MARGIN, most: Dp = PAGE_WIDTH): PageSides {
     val direction = LocalLayoutDirection.current
+    val window = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
+    val spare = spareSide(window, most)
     val taken = WindowInsets.systemBars.union(WindowInsets.displayCutout).asPaddingValues()
     return PageSides(
-        start = taken.calculateStartPadding(direction) + margin,
-        end = taken.calculateEndPadding(direction) + margin,
+        start = maxOf(taken.calculateStartPadding(direction), spare) + margin,
+        end = maxOf(taken.calculateEndPadding(direction), spare) + margin,
         margin = margin,
     )
 }
+
+/** What is left at each side of rows [most] wide in the middle of a [window]: none in a narrower one. */
+internal fun spareSide(window: Dp, most: Dp): Dp = ((window - most) / 2).coerceAtLeast(0.dp)
 
 /** Keeps what isn't a list clear of the camera and of navigation buttons at a side. */
 @Composable

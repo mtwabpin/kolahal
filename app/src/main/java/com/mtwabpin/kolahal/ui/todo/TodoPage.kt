@@ -71,11 +71,11 @@ import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.MenuPopup
 import com.mtwabpin.kolahal.ui.PlainSwitchRow
 import com.mtwabpin.kolahal.ui.TimePickDialog
-import com.mtwabpin.kolahal.ui.clearOfSides
 import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.ui.home.rememberToday
 import com.mtwabpin.kolahal.ui.forms.FormDays
 import com.mtwabpin.kolahal.ui.noAutofill
+import com.mtwabpin.kolahal.ui.pageSides
 import com.mtwabpin.kolahal.ui.produceIo
 import com.mtwabpin.kolahal.ui.rememberKeyboardDown
 import com.mtwabpin.kolahal.ui.theme.GuiTheme
@@ -253,8 +253,7 @@ private fun TodoPageContent(todo: Todo, known: List<String>, vm: TodoViewModel, 
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding())
-                .clearOfSides()
-                .padding(horizontal = 16.dp, vertical = 8.dp)
+                .padding(pageSides().padding(top = 8.dp, bottom = 8.dp))
                 .testTag(TodoPageTags.PAGE),
         ) {
             val blank = text.text.isBlank()

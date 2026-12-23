@@ -389,6 +389,8 @@ fun BackButton(onClick: () -> Unit) {
  * - [onTabSwipe] (with [tabs]): a sideways swipe over the page that none of its parts takes goes to
  *   the tab beside it ([tabSwipes]): next true toward the start side. Not while the search is open,
  *   where the tabs are hidden.
+ * - The rows are [PAGE_WIDTH] wide at most, in the middle of a wider window ([pageSides]); with [wide], as
+ *   wide as the window: a table of many columns.
  */
 // [listModifier] goes to the list, not the page, so it isn't named `modifier`.
 @Suppress("ModifierParameter")
@@ -414,6 +416,7 @@ internal fun GuiListPage(
     listModifier: Modifier = Modifier,
     reach: Boolean = false,
     onTabSwipe: ((next: Boolean) -> Unit)? = null,
+    wide: Boolean = false,
     content: LazyListScope.() -> Unit,
 ) {
     // A tab page; a page with a search (the Shaders tab in a test, without the tabs) is laid out as one.
@@ -546,7 +549,7 @@ internal fun GuiListPage(
         // Clear of the bars at the bottom (or the navigation bar, on a page without one) and the floating buttons over them.
         val listBottom = padding.calculateBottomPadding() + fabRoom + bottom
         // Clear of the camera and of navigation buttons at a side, as the bars are.
-        val sides = pageSides()
+        val sides = pageSides(most = if (wide) Dp.Infinity else PAGE_WIDTH)
         val listPadding = if (comesDown != null) {
             remember(comesDown, frame, listBottom, sides) { comesDown.padding(sides.start, sides.end, bottom = listBottom, frame = frame) }
         } else sides.padding(top = frame + top, bottom = listBottom)

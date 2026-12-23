@@ -106,6 +106,7 @@ import com.mtwabpin.kolahal.ui.ChangesInPlace
 import com.mtwabpin.kolahal.ui.ConnectedChoices
 import com.mtwabpin.kolahal.ui.Labeled
 import com.mtwabpin.kolahal.ui.LabeledIconButton
+import com.mtwabpin.kolahal.ui.PAGE_WIDTH
 import com.mtwabpin.kolahal.ui.PageBack
 import com.mtwabpin.kolahal.ui.PageStack
 import com.mtwabpin.kolahal.ui.PopIn
@@ -1284,12 +1285,6 @@ internal object PluginOwner {
     /** Two names that read the same: with other spaces around them, or other capitals. */
     private fun same(a: String, b: String) = a.trim().equals(b.trim(), ignoreCase = true)
 }
-
-/**
- * The widest the column of cards and the row of buttons get, their sides' room in it: on a tablet,
- * a foldable or a phone on its side the page stays as wide as on a large phone.
- */
-private val PAGE_WIDTH = 600.dp
 
 /** A window lower than this is short (a phone on its side): a page's top bar starts folded there. */
 internal val SHORT_WINDOW = 480.dp
