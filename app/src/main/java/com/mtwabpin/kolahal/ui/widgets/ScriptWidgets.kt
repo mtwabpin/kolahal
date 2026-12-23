@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 10:48]
+// LAST_UPDATED: [2026-12-23 Wed 11:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -645,7 +645,8 @@ internal const val CARD_WIDE_EDGE_DP = 12
  *   age under it, in the room the card's edges had. The [script] footer takes that line too, also
  *   alone. There is no room for the script's note.
  * - Small: the content alone. A screen reader still hears the note, the footer and the age.
- * - A cropped picture, large or wide, covers the whole card ([BleedImageCard]), and a shader's scene at any size ([ShaderCardBody]).
+ * - A cropped picture, large or wide, covers the whole card ([BleedImageCard]), and so do a shader's scene, at any size ([ShaderCardBody]), and a
+ *   web card's page ([WebCardBody]).
  */
 @Composable
 private fun CardLayout(
@@ -670,6 +671,11 @@ private fun CardLayout(
     // So does a shader's scene, at every size.
     if (spec is WidgetSpec.Shader && note == null) {
         ShaderCardBody(title, spec, footer, box, script, colors)
+        return
+    }
+    // And a plugin's own page.
+    if (spec is WidgetSpec.Web && note == null && LocalWebArea.current != null) {
+        WebCardBody(colors)
         return
     }
     if (look.untitled()) {

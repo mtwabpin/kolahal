@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-21 Sat 14:05]
+// LAST_UPDATED: [2026-12-23 Wed 13:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -58,6 +58,14 @@ class ScriptImportTest {
     @Test
     fun codeThisImportPutThereStaysOff() {
         assertEquals(Place(Step.KEEP, off = true), plan(script(), changedEarlier = true))
+    }
+
+    /** The same code with other files (a web page, a shader) is reviewed as other code is. */
+    @Test
+    fun theSameCodeWithOtherFilesIsSwitchedOff() {
+        val s = script()
+        assertEquals(Place(Step.KEEP, off = false), ImportPlan.plan(s, s.lang, s.code, "9.0.0", changedEarlier = false))
+        assertEquals(Place(Step.KEEP, off = true), ImportPlan.plan(s, s.lang, s.code, "9.0.0", changedEarlier = false, otherFiles = true))
     }
 
     @Test

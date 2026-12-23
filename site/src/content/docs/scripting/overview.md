@@ -647,6 +647,7 @@ them, and the [library](/scripting/library/) plugins have them too.
 | `@notify` | Suggests notifications. Kolahal switches them on when you add the plugin. |
 | `@gives <name>[, …]` | The values it gives [shaders](/scripting/shaders/#values-to-follow) with `shader.give`. |
 | `@shaders <name>[, …]` | The [shaders the plugin brings](#shaders-a-plugin-brings) with it. |
+| `@web <file>[, …]` | The [web files the plugin brings](#web-files-a-plugin-brings) for its page. |
 | `@widget <kind> [<size>]` | The plugin has a [widget](#widgets) for the widgets page, of this kind. The size is the one it starts with. |
 | `@page [<args>]` | The plugin has a [page](/scripting/api/#pages): `gui <name>` runs it with these arguments to open it. |
 | `@share <kind>[, …]` | The plugin takes what you [share with it](#share-with-a-plugin): `text`, `link`, `image`. |
@@ -675,6 +676,24 @@ and its pictures:
   has the rules.
 - A plugin you write on the phone, or add from a file or a folder, can't bring shaders. Add the shader in the
   Shaders tab and use its name in the plugin.
+- Needs Kolahal 1.15.0.
+
+## Web files a plugin brings
+
+A plugin in Get more plugins can bring HTML, CSS, JavaScript and SVG files, for the
+[web cards](/scripting/api/#a-web-card-on-a-page) of its page:
+
+```lua
+-- @web lesson.html, lesson.css, quiz.js
+-- @requires 1.15.0
+```
+
+- Up to 12 files, 64 KB each and 256 KB together. A file's name has small letters, digits and `-`, and ends in
+  `.html`, `.css`, `.js` or `.svg`.
+- They go with the plugin as [its shaders](#shaders-a-plugin-brings) do: its sheet says how many it brings, **Show code** (**Show files** once
+  it is installed) shows them, and an update, a new name, a deletion and a backup include them.
+- In the repository they are in the plugin's `web` folder, such as `scripts/angles/web/lesson.html`.
+- A plugin you write on the phone can't bring files. Give the page in the card's `html`.
 - Needs Kolahal 1.15.0.
 
 <span id="the-sites-a-script-reaches"></span>

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 10:37]
+// LAST_UPDATED: [2026-12-23 Wed 11:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -84,7 +84,7 @@ class PluginUpdatesTest {
     fun aCopyWithAChangedShaderUpdates() {
         val mood = script("mood")
         fun brings(sha: String) = entry("mood", sha = old)
-            .copy(shaders = listOf(ScriptCatalog.PackShader("sky", "scripts/mood/shaders/sky.agsl", 9, sha)))
+            .copy(shaders = listOf(ScriptCatalog.PackFile("sky", "scripts/mood/shaders/sky.agsl", 9, sha)))
         val origin = origins(installedFrom(mood, sha = brings(old).stamp))
         assertEquals(emptyList<String>(), due(listOf(mood), origin, listOf(brings(old))))
         assertEquals(listOf("mood"), due(listOf(mood), origin, listOf(brings(new))))

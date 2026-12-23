@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 16:58]
+// LAST_UPDATED: [2026-12-23 Wed 13:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -16,11 +16,15 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mtwabpin.kolahal.commands.CommandParsing
 import com.mtwabpin.kolahal.data.ScriptLang
+import com.mtwabpin.kolahal.script.PluginPack
 import com.mtwabpin.kolahal.script.ScriptMeta
+import com.mtwabpin.kolahal.shader.ShaderCatalog
+import com.mtwabpin.kolahal.ui.editor.EditorLogic
 import com.mtwabpin.kolahal.ui.editor.Syntax
 import com.mtwabpin.kolahal.ui.editor.SyntaxHighlighter
 import com.mtwabpin.kolahal.ui.theme.Term
@@ -37,13 +41,13 @@ import kotlinx.coroutines.withContext
 internal fun ReadOnlyCode(code: String, lang: ScriptLang, modifier: Modifier = Modifier) =
     ReadOnlyCode(code, Syntax.of(lang), modifier)
 
-/** The same for code of any [syntax]: a shader's, too. */
+/** The same for code of any [syntax]: a shader's, too. Null: text in one color, such as an HTML file's. */
 @Composable
-internal fun ReadOnlyCode(code: String, syntax: Syntax, modifier: Modifier = Modifier) {
+internal fun ReadOnlyCode(code: String, syntax: Syntax?, modifier: Modifier = Modifier) {
     val palette = Term.palette
     val styled by produceState(AnnotatedString(code), code, syntax, palette) {
         if (value.text != code) value = AnnotatedString(code)
-        value = withContext(Dispatchers.Default) { SyntaxHighlighter(syntax).filter(AnnotatedString(code)).text }
+        if (syntax != null) value = withContext(Dispatchers.Default) { SyntaxHighlighter(syntax).filter(AnnotatedString(code)).text }
     }
     Surface(
         shape = MaterialTheme.shapes.medium,
@@ -62,6 +66,19 @@ internal fun ReadOnlyCode(code: String, syntax: Syntax, modifier: Modifier = Mod
             )
         }
     }
+}
+
+/** The text of each file a plugin brings ([files], by name as [PluginPack] has them), under its name. */
+@Composable
+internal fun PluginFilesCode(files: Map<String, String>) = files.forEach { (name, text) ->
+    val web = PluginPack.isWeb(name)
+    Text(
+        if (web) name else "$name.${ShaderCatalog.EXT}",
+        style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 16.dp, bottom = 8.dp),
+    )
+    ReadOnlyCode(text, if (web) EditorLogic.syntaxFor(name) else Syntax.AGSL)
 }
 
 /** How a script runs, read from its code: `command · every 1h · daily 06:00 · on unlock`. This is what installing it sets up. */

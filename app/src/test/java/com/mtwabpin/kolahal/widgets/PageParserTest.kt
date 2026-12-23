@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 10:58]
+// LAST_UPDATED: [2026-12-23 Wed 11:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -94,7 +94,7 @@ class PageParserTest {
     @Test
     fun aCardIsAWidgetsDescriptionWithItsKind() {
         assertEquals(
-            "page: card 1: kind is needed: stat, text, list, progress, chart, countdown, buttons, toggles, clock, agenda, image, versus, sky, tiles, columns, table, code, terminal, choice, counter, share, trip, deck, shader",
+            "page: card 1: kind is needed: stat, text, list, progress, chart, countdown, buttons, toggles, clock, agenda, image, versus, sky, tiles, columns, table, code, terminal, choice, counter, share, trip, deck, shader, web",
             refused(mapOf("title" to "a", "cards" to listOf(mapOf("value" to 1)))),
         )
         assertEquals(
@@ -107,6 +107,35 @@ class PageParserTest {
             refused(mapOf("title" to "a", "cards" to listOf(dots + ("zones" to listOf(mapOf("from" to 1, "color" to "#ff0000")))))),
         )
         assertTrue(refused(mapOf("title" to "a", "cards" to listOf(mapOf("kind" to "stat")))).orEmpty().startsWith("page: card 1: value is needed"))
+    }
+
+    /** A card of HTML: as tall as its content, so it takes no size, and a page has three at most. */
+    @Test
+    fun aWebCardIsAPagesAlone() {
+        val web = mapOf("kind" to "web", "html" to "<p>Why?</p>", "data" to mapOf("a" to listOf(1, "s3cret")), "alt" to "A question")
+        fun page(vararg cards: Map<String, Any?>) = mapOf("title" to "a", "cards" to cards.toList())
+        val page = parse(page(web))
+        val spec = page.cards.single().spec as WidgetSpec.Web
+        assertEquals("<p>Why?</p>", spec.html)
+        assertEquals("""{"a":[1,"\u2022\u2022\u2022"]}""", spec.data)
+        assertEquals(page, PageJson.decode(PageJson.encode(page)))
+        assertEquals("page: card 1: a web card takes no size: it is as tall as its content", refused(page(web + ("size" to "4x4"))))
+        assertEquals("page: cards has 4 web cards: give 3 at most", refused(page(web, web, web, web)))
+        for ((fields, said) in listOf(
+            web - "alt" to "alt is needed",
+            web - "html" to "give file",
+            web + ("file" to "lesson.html") to "give file",
+            web - "html" + ("file" to "../lesson.html") to "file must be the name of an HTML file",
+            web - "html" + ("file" to "quiz.js") to "file must be the name of an HTML file",
+            web + ("html" to "x".repeat(WidgetParser.MAX_HTML + 1)) to "html is over 32000 characters",
+            web + ("data" to "x".repeat(WidgetParser.MAX_WEB_DATA)) to "data is over 32000 characters",
+            web + ("title" to "A") to "title",
+            web + ("tap" to mapOf("args" to "a")) to "tap",
+        )) refused(page(fields)).let { assertTrue("$it", it != null && it.startsWith("page: card 1: ") && said in it) }
+        // On the widgets page there is none.
+        val e = assertThrows(IllegalArgumentException::class.java) { WidgetParser.parse(web, WidgetKind.STAT, { it }, { it }) }
+        assertEquals("widget: web is a card of a page: show it with page.show", e.message)
+        assertNull(WidgetJson.decode(WidgetJson.encode(spec)))
     }
 
     @Test

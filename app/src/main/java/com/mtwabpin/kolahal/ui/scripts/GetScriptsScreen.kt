@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 10:37]
+// LAST_UPDATED: [2026-12-23 Wed 13:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
@@ -55,12 +55,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.commands.CommandParsing
+import com.mtwabpin.kolahal.script.PluginPack
 import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptCatalog
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.script.ScriptSources
-import com.mtwabpin.kolahal.shader.ShaderCatalog
-import com.mtwabpin.kolahal.ui.editor.Syntax
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.ServiceAsks
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
@@ -335,9 +334,12 @@ internal fun SharedButtons(
     }
 }
 
-/** The code on the sheet of a shared script or shader, behind Show code: downloading, why it can't be downloaded, or the code itself ([show]). */
+/**
+ * The code on the sheet of a shared script or shader, behind Show code: downloading, why it can't be downloaded, or the
+ * code itself ([show]). [what] is the button's word for it.
+ */
 @Composable
-internal fun SharedCode(result: Result<String>?, show: @Composable (String) -> Unit) {
+internal fun <T> SharedCode(result: Result<T>?, what: String = "code", show: @Composable (T) -> Unit) {
     // Folded at first: few read it, and its long lines, which scroll sideways, would take the swipe to the next page.
     var open by remember { mutableStateOf(false) }
     // The button's own padding before its icon hangs out past the page's edge, so the icon lines up with the
@@ -349,7 +351,7 @@ internal fun SharedCode(result: Result<String>?, show: @Composable (String) -> U
         onClick = { open = !open },
         contentPadding = padding,
         modifier = Modifier.offset(x = -start).testTag("shared-code-toggle"),
-    ) { IconLabel(R.drawable.ic_code, if (open) "Hide code" else "Show code") }
+    ) { IconLabel(R.drawable.ic_code, if (open) "Hide $what" else "Show $what") }
     if (!open) return
     Spacer(Modifier.height(8.dp))
     when {
@@ -576,12 +578,18 @@ internal fun SharedPageFrame(
     }
 }
 
-/** What Get more scripts downloads of one script: its code, and the code of each shader it brings, by name. */
-private class SharedFiles(val code: String, val shaders: Map<String, String>)
+/** What Get more scripts downloads of one script: its code, and the text of each file it brings, by name. */
+private class SharedFiles(val code: String, val brings: Map<String, String>)
 
-/** What a plugin's sheets say of the [count] shaders it brings, after "Brings". */
-internal fun bringsShaders(count: Int): String =
-    "${ScriptSources.shaderCount(count)}, for its own page and pictures"
+/** What a plugin's sheets say of the files it brings ([names]), after "Brings". Null for none. */
+internal fun bringsWords(names: Collection<String>): String? {
+    val web = names.count(PluginPack::isWeb)
+    val shaders = names.size - web
+    return listOfNotNull(
+        if (shaders > 0) "${ScriptSources.shaderCount(shaders)}, for its own page and pictures" else null,
+        if (web > 0) "$web web ${if (web == 1) "file" else "files"}, for its own page" else null,
+    ).takeIf { it.isNotEmpty() }?.joinToString("; ")
+}
 
 /**
  * One shared script's page of the sheet: what it is, how it runs, what it uses, its code, and
@@ -600,9 +608,9 @@ private fun SharedPage(
     // The service lines read in About this service before the access dialog, to remember with the install.
     var installSeen by remember(e.key) { mutableStateOf<String?>(null) }
     // Download the file and check it against the list, so the user can read it before installing.
-    // So are the shaders it brings: it is ready to install when it has them all.
+    // So are the files it brings: it is ready to install when it has them all.
     val files by produceState<Result<SharedFiles>?>(null, e.stamp) {
-        value = runCatching { SharedFiles(vm.scriptActions.sharedScriptCode(e), vm.scriptActions.sharedScriptShaders(e)) }
+        value = runCatching { SharedFiles(vm.scriptActions.sharedScriptCode(e), vm.scriptActions.sharedScriptFiles(e)) }
     }
     val code = files?.map { it.code }
     // About this service comes first, when it is due: before a new install, and before an update or a
@@ -655,7 +663,7 @@ private fun SharedPage(
                 "Keys",
                 keys.joinToString(", ") { "${it.name} (you set it; sent only to ${it.hosts.joinToString()})" })
         }
-        if (e.shaders.isNotEmpty()) Fact("Brings", bringsShaders(e.shaders.size))
+        bringsWords(e.files.map { it.name })?.let { Fact("Brings", it) }
         if (e.tags.isNotEmpty()) Fact("Tags", e.tags.joinToString(", "))
         addedSource(e)?.let { Fact("From", "$it, a source you added") }
         // Installed, it gets the internet its code uses and what you allow of its @uses items.
@@ -671,15 +679,7 @@ private fun SharedPage(
         Spacer(Modifier.height(16.dp))
         SharedCode(code) {
             ReadOnlyCode(it, e.lang)
-            files?.getOrNull()?.shaders?.forEach { (name, shader) ->
-                Text(
-                    "$name.${ShaderCatalog.EXT}",
-                    style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 16.dp, bottom = 8.dp),
-                )
-                ReadOnlyCode(shader, Syntax.AGSL)
-            }
+            files?.getOrNull()?.let { PluginFilesCode(it.brings) }
         }
     }
 

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-22 Sun 23:10]
+// LAST_UPDATED: [2026-12-23 Wed 11:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reference
 
@@ -24,7 +24,8 @@ class ReferenceCardsTest {
     @Test
     fun eachExampleDrawsTheCardItsCodeMakes() {
         val zone = ZoneId.systemDefault()
-        for (ex in ReferenceExamples.widgets + ReferenceExamples.variants) for (lang in ScriptLang.entries) {
+        // A web card's example shows a page, not a widget.
+        for (ex in (ReferenceExamples.widgets + ReferenceExamples.variants).filter { !it.kind.pageOnly }) for (lang in ScriptLang.entries) {
             val before =
                 (if (lang == ScriptLang.LUA) DocsExamples.luaBefore else DocsExamples.jsBefore)[ex.name].orEmpty()
             val shown = DocsExamples.shown(

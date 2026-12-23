@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 10:37]
+// LAST_UPDATED: [2026-12-23 Wed 11:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -20,7 +20,7 @@ import com.mtwabpin.kolahal.script.PluginData
 import com.mtwabpin.kolahal.script.PluginDb
 import com.mtwabpin.kolahal.script.PluginFolders
 import com.mtwabpin.kolahal.script.PluginParts
-import com.mtwabpin.kolahal.script.PluginShaders
+import com.mtwabpin.kolahal.script.PluginPack
 import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptCatalog
 import com.mtwabpin.kolahal.script.ScriptFiles
@@ -383,7 +383,7 @@ class ScriptActions(
         val libraryOriginal: String?,
         val sharedOrigin: String?,
         val secrets: Map<String, String>,
-        val shaders: Map<String, String>,
+        val files: Map<String, String>,
     )
 
     private suspend fun restoreNow(list: List<Restore>) {
@@ -398,7 +398,7 @@ class ScriptActions(
                 library.recorded(now.name),
                 scriptCatalog.recorded(now.name),
                 secretStore.kept(now.name),
-                PluginShaders.all(context, now.name),
+                PluginPack.all(context, now.name),
             )
             runCatching {
                 when {
@@ -415,7 +415,7 @@ class ScriptActions(
                     r.shared != null -> {
                         val copy = scriptCatalog.copy(now, r.shared)
                         if (copy != null && copy.edited && !copy.newer) reset = "shared"
-                        scriptCatalog.install(r.shared, sharedScriptCode(r.shared), replace = true, shaders = sharedScriptShaders(r.shared))
+                        scriptCatalog.install(r.shared, sharedScriptCode(r.shared), replace = true, files = sharedScriptFiles(r.shared))
                     }
 
                     else -> throw IllegalStateException("it has nothing to update from")
@@ -440,11 +440,11 @@ class ScriptActions(
         notice(text, error = failed.isNotEmpty(), undo = { io { putBack(done) } })
     }
 
-    /** Undo of [restore]: each copy gets its code, shaders, access and recorded original back. */
+    /** Undo of [restore]: each copy gets its code, files, access and recorded original back. */
     private suspend fun putBack(done: List<Before>) {
         for (b in done) {
             scripts.byId(b.script.id) ?: continue
-            PluginShaders.put(context, b.script.name, b.shaders) { scripts.putBack(b.script) }
+            PluginPack.put(context, b.script.name, b.files) { scripts.putBack(b.script) }
             library.record(b.script.name, b.libraryOriginal)
             scriptCatalog.record(b.script.name, b.sharedOrigin)
             secretStore.putBack(b.script.name, b.secrets)
@@ -735,9 +735,9 @@ class ScriptActions(
     suspend fun sharedScriptCode(e: ScriptCatalog.Entry): String =
         withContext(Dispatchers.IO) { sharedCode.getOrPut(e.sha256) { scriptCatalog.download(e) } }
 
-    /** The code of each shader that [e] brings, by its name: downloaded once too. */
-    suspend fun sharedScriptShaders(e: ScriptCatalog.Entry): Map<String, String> = withContext(Dispatchers.IO) {
-        e.shaders.associate { s -> s.name to sharedCode.getOrPut(s.sha256) { scriptCatalog.download(e, s) } }
+    /** The text of each file that [e] brings, by its name: downloaded once too. */
+    suspend fun sharedScriptFiles(e: ScriptCatalog.Entry): Map<String, String> = withContext(Dispatchers.IO) {
+        e.files.associate { f -> f.name to sharedCode.getOrPut(f.sha256) { scriptCatalog.download(e, f) } }
     }
 
     /**
@@ -754,12 +754,12 @@ class ScriptActions(
     ) {
         fileOp("install") {
             val code = sharedScriptCode(e)
-            val shaders = sharedScriptShaders(e)
+            val files = sharedScriptFiles(e)
             val update = scripts.byName(e.name) != null
             // Files turned on in the dialog ask for a folder once it is installed, and stay off until one is picked.
             val asksFolder = !update && allow[PluginFolders.USES] == true
             val answers = if (asksFolder) allow + (PluginFolders.USES to false) else allow
-            val s = scriptCatalog.install(e, code, answers, replace, serviceSeen = serviceSeen, shaders = shaders)
+            val s = scriptCatalog.install(e, code, answers, replace, serviceSeen = serviceSeen, files = files)
             changes.noFilesWithoutFolder(s.id)
             if (asksFolder) pickPluginFolder(s)
             refreshScriptCaches()

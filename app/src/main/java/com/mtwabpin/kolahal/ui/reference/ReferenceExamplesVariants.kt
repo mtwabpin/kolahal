@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 10:48]
+// LAST_UPDATED: [2026-12-23 Wed 11:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reference
 
@@ -4354,6 +4354,34 @@ internal object ReferenceExamplesVariants {
                     WidgetSpec.ShaderSlider("omega", "ω, speed", 1f, 4f, value = 2f, unit = "rad/s", color = ColorRole.INFO),
                 ),
             )
+        },
+        Widget(
+            "web-file", WidgetKind.WEB, WidgetSize.S4X4, "Sine",
+            lua = """
+            page.show{
+              title = "Sine",
+              cards = { {
+                kind = "web",
+                file = "sine.html",
+                data = { steps = { 0, 30, 90, 180 } },
+                alt = "How a point on a circle draws a sine wave",
+              } },
+            }
+            """,
+            js = """
+            page.show({
+              title: "Sine",
+              cards: [{
+                kind: "web",
+                file: "sine.html",
+                data: { steps: [0, 30, 90, 180] },
+                alt: "How a point on a circle draws a sine wave",
+              }],
+            });
+            """,
+            of = "web", variant = "With a file",
+        ) { _, _ ->
+            WidgetSpec.Web(WidgetBase(), alt = "How a point on a circle draws a sine wave", file = "sine.html", data = """{"steps":[0,30,90,180]}""")
         },
         Widget(
             "deck-words", WidgetKind.DECK, WidgetSize.S4X1, "Deck",

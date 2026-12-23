@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 10:48]
+// LAST_UPDATED: [2026-12-23 Wed 11:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reference
 
@@ -166,6 +166,7 @@ internal object ReferenceSearch {
         WidgetKind.TRIP -> "A trip from one stop to another, and how far along it is"
         WidgetKind.DECK -> "Up to 10 cards in one: a tap turns to the next"
         WidgetKind.SHADER -> "A shader's scene with a few words over it, moving on a plugin's page"
+        WidgetKind.WEB -> "HTML, CSS and JavaScript of the plugin's own, on a plugin's page alone"
         WidgetKind.MEDIA -> "What is playing"
     }
 }

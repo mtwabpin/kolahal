@@ -1288,7 +1288,7 @@ class HostApi(
             opts ?: throw IllegalArgumentException("shader.picture expects a table or object\nSuch as { shader = \"pond\", value = \"Fe\" }"), ::redact,
         )
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return null to PluginPictures.NEEDS
-        val code = PluginShaders.source(context, scriptName, asked.shader)
+        val code = PluginPack.shader(context, scriptName, asked.shader)
             ?: throw IllegalArgumentException("shader.picture: there is no shader ${asked.shader}")
         runWidget.goesOn()
         flush() // show what was logged before the wait
@@ -1316,7 +1316,7 @@ class HostApi(
      */
     private fun checkShaders(call: String, specs: List<WidgetSpec>) {
         for (spec in specs.filterIsInstance<WidgetSpec.Shader>()) {
-            val code = PluginShaders.source(context, scriptName, spec.shader) ?: continue
+            val code = PluginPack.shader(context, scriptName, spec.shader) ?: continue
             ShaderCard.problem(spec.shader, ShaderMeta.parse(code), spec.params, spec.data, spec.sliders)
                 ?.let { throw IllegalArgumentException("$call: $it") }
         }
@@ -1584,6 +1584,11 @@ class HostApi(
         val raw = desc ?: throw IllegalArgumentException("$call expects a page\nA table or object such as { title, cards }")
         val page = PageParser.parse(raw, text = ::redact, link = ::widgetLink, picture = { it.also(::reachLink) })
         checkShaders("page", page.cards.map { it.spec })
+        for (web in page.cards.mapNotNull { it.spec as? WidgetSpec.Web }) {
+            if (web.file != null && PluginPack.web(context, scriptName, web.file) == null) throw IllegalArgumentException(
+                "page: $scriptName brings no web file ${web.file}\nFiles come with a shared plugin, on its @web line. In a plugin of your own, give the page in html"
+            )
+        }
         val json = PageJson.encode(page)
         require(json.toByteArray().size <= PageParser.MAX_BYTES) { "page: the page is over ${PageParser.MAX_BYTES / 1024} KB" }
         return page to json

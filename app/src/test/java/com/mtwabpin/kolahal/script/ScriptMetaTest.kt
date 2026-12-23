@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 10:48]
+// LAST_UPDATED: [2026-12-23 Wed 11:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -617,6 +617,7 @@ class ScriptMetaTest {
                 "trip",
                 "deck",
                 "shader",
+                "web",
                 "media"
             ), WidgetKind.entries.map { it.id })
         assertEquals(WidgetSize.S4X1, WidgetSize.named(" 4X1 "))
@@ -658,8 +659,13 @@ class ScriptMetaTest {
                 "share",
                 "trip",
                 "deck",
-                "shader"
+                "shader",
+                "web"
             ), WidgetKind.forScripts.map { it.id })
+        // A web card is for a page alone: no widget is of its kind.
+        assertEquals(WidgetKind.forScripts - WidgetKind.WEB, WidgetKind.forWidgets)
+        assertNull(ScriptMeta.widget("-- @widget web"))
+        assertTrue(ScriptCheck.widgetKindIssue("-- @widget web")!!.startsWith("@widget web isn't a kind: stat"))
         assertEquals(listOf(WidgetKind.MEDIA), WidgetKind.entries.filterNot { it.script })
         assertNull(WidgetKind.named("media"))
         assertNull(WidgetKind.named("MEDIA"))

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 10:48]
+// LAST_UPDATED: [2026-12-23 Wed 11:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -551,6 +551,8 @@ internal object WidgetWords {
                     add(spec.label)
                     add(spec.caption)
                 }
+
+                is WidgetSpec.Web -> add(spec.alt)
 
                 is WidgetSpec.Media -> {
                     add(spec.title)

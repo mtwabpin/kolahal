@@ -21,6 +21,10 @@ Kolahal is young, and its code is still being reviewed. Treat it as beta softwar
   [screen of its own](/scripting/api/#ttyscreenspec) stays after that, for as long as you leave it open, with
   one second for each thing it does. Even a plugin stuck in
   a loop that the engine can't interrupt is stopped.
+- **A plugin's web card is shut in.** The HTML and JavaScript a plugin shows on
+  [its page](/scripting/api/#a-web-card-on-a-page) run in another process, which has no internet and keeps nothing. They can't
+  reach your files, clipboard, camera or location, or another plugin's data. They can run the plugin that brought them
+  and open an `https` link, in both cases only right after your tap in the card.
 - **A plugin gets only what you allow.**
   - It can use your notifications, clipboard, apps, terminal commands, Do Not Disturb, Termux and work profile only if it has an
     `@uses` line and you approve it.

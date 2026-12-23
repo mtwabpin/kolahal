@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 10:48]
+// LAST_UPDATED: [2026-12-23 Wed 11:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -1056,7 +1056,7 @@ class WidgetGalleryTest {
 
     /** The kinds of Kolahal 1.12.0 from tiles on, and a countdown's `since`: the reference's own examples, at every size their kind has. */
     private fun everySize(): List<Shot> = (ReferenceExamples.widgets + ReferenceExamples.variants)
-        .filter { it.kind >= WidgetKind.TILES && it.kind != WidgetKind.MEDIA || it.name == "countdown-since" }
+        .filter { it.kind >= WidgetKind.TILES && it.kind != WidgetKind.MEDIA && !it.kind.pageOnly || it.name == "countdown-since" }
         .flatMap { ex -> ex.kind.sizes.map { size -> Shot("kind-${ex.name}", size, ex.title, ex.spec(now, zone)) } }
 
     /** A game of blitz: Black to move, its clock running. */
@@ -2054,7 +2054,7 @@ class WidgetGalleryTest {
             WidgetKind.SKY -> WidgetLook.SHAPE
             // The kinds with one drawing, which a look only colors.
             WidgetKind.TILES, WidgetKind.COLUMNS, WidgetKind.TABLE, WidgetKind.CODE, WidgetKind.TERMINAL, WidgetKind.CHOICE,
-            WidgetKind.COUNTER, WidgetKind.SHARE, WidgetKind.TRIP, WidgetKind.DECK, WidgetKind.SHADER -> WidgetLook.PLAIN
+            WidgetKind.COUNTER, WidgetKind.SHARE, WidgetKind.TRIP, WidgetKind.DECK, WidgetKind.SHADER, WidgetKind.WEB -> WidgetLook.PLAIN
         }
     }
 }

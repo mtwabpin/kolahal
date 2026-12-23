@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 10:48]
+// LAST_UPDATED: [2026-12-23 Wed 11:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -115,6 +115,7 @@ object PageText {
         is WidgetSpec.Share -> share(spec)
         is WidgetSpec.Trip -> trip(spec, now)
         is WidgetSpec.Shader -> listOfNotNull(spec.value, spec.label, spec.caption).ifEmpty { listOf(spec.alt) }
+        is WidgetSpec.Web -> listOf(spec.alt)
         is WidgetSpec.Deck -> spec.items.map { listOfNotNull(it.title, it.text, it.back).joinToString(" · ") }
         // Buttons are for a tap: the page's own buttons go under the line. A media card is Kolahal's only.
         is WidgetSpec.Buttons, is WidgetSpec.Media -> emptyList()

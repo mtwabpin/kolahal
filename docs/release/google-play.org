@@ -106,6 +106,12 @@ call log, SMS or contacts permissions, =QUERY_ALL_PACKAGES=, =USE_EXACT_ALARM=, 
 =MANAGE_EXTERNAL_STORAGE=, =ACCESS_BACKGROUND_LOCATION=, =ACCESS_LOCAL_NETWORK=, an accessibility service other than the screen lock's, a screen lock service marked =isAccessibilityTool= or able to retrieve window content, or the self-updater (its address in the code, its file provider or its receiver). It also fails if =SYSTEM_ALERT_WINDOW= and the window for shaders over other apps (its name in the code) don't come together: the Play build has both, and a build without the feature has neither. Both
 workflows run it, so a library that adds one is caught.
 
+Since 1.15.0 a plugin's page can show HTML, CSS and JavaScript of the plugin's own in a WebView (=web/WebCardService.kt=).
+For Play's rules on code from outside the store: it is interpreted code in a WebView, with no =addJavascriptInterface= and no
+Android API. It runs in a process of its own that has no internet (=<processes>= in the manifest), loads only files that came with the plugin, and
+can run its plugin or open an https link only after a tap. WebView's metrics and Safe Browsing are off, so it adds nothing to the
+Data safety form.
+
 Policy pages (opened 22 October 2026):
 [[https://support.google.com/googleplay/android-developer/answer/9047303][SMS and Call Log]],
 [[https://support.google.com/googleplay/android-developer/answer/10964491][AccessibilityService API]],

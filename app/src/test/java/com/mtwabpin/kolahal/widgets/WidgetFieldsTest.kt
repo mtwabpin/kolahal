@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 10:48]
+// LAST_UPDATED: [2026-12-23 Wed 11:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -16,7 +16,7 @@ import org.junit.Test
  * not on a phone as a card that lost it.
  */
 class WidgetFieldsTest {
-    private fun parse(kind: WidgetKind, raw: Map<String, Any?>) = WidgetParser.parse(raw, kind, { it }, { it })
+    private fun parse(kind: WidgetKind, raw: Map<String, Any?>) = WidgetParser.parse(raw, kind, { it }, { it }, page = kind.pageOnly)
 
     private val base = mapOf(
         "title" to "Tokyo",
@@ -257,6 +257,10 @@ class WidgetFieldsTest {
                 ),
             ),
         ),
+        WidgetKind.WEB to listOf(
+            mapOf("kind" to "web", "file" to "lesson.html", "data" to mapOf("right" to 3), "alt" to "A question"),
+            mapOf("html" to "<p>Why?</p>", "alt" to "A question"),
+        ),
         WidgetKind.DECK to listOf(
             base - "tap" + mapOf(
                 "items" to listOf(
@@ -319,7 +323,7 @@ class WidgetFieldsTest {
         for ((kind, list) in samples) for (raw in list) {
             val spec = parse(kind, raw)
             val text = WidgetJson.encode(spec)
-            assertEquals("${kind.id}: read back", spec, WidgetJson.decode(text))
+            assertEquals("${kind.id}: read back", spec, WidgetJson.decode(text, page = kind.pageOnly))
             val stored = Json.parse(text) as Map<*, *>
             val fields = WidgetFields.commonOf(kind) + WidgetFields.ownOf(kind)
             val kept = keys(stored, fields)

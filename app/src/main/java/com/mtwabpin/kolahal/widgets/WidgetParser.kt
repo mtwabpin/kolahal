@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 10:48]
+// LAST_UPDATED: [2026-12-23 Wed 11:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -196,6 +196,13 @@ object WidgetParser {
     const val MAX_SHADER_DATA = ShaderMeta.Data.MAX
     const val MAX_SHADER_NUMBERS = ShaderMeta.Data.MAX_LENGTH
 
+    /** A web card's `html`, and its `data` as JSON. Longer is an error: neither is ever cut. */
+    const val MAX_HTML = 32_000
+    const val MAX_WEB_DATA = 32_000
+
+    /** How deep the tables of its `data` may go. */
+    private const val MAX_DATA_DEPTH = 16
+
     /** Its `params`, as many as a shader can have, and its `sliders`. More is an error: nothing is cut. */
     const val MAX_SHADER_PARAMS = ShaderParam.MAX
     const val MAX_SLIDERS = 3
@@ -352,8 +359,9 @@ object WidgetParser {
     ): WidgetSpec {
         val kind = raw["kind"]?.let {
             WidgetKind.named(it as? String)
-                ?: throw IllegalArgumentException("widget: no kind ${shown(it)}; use ${WidgetKind.forScripts.joinToString { k -> k.id }}")
+                ?: throw IllegalArgumentException("widget: no kind ${shown(it)}; use ${(if (page) WidgetKind.forScripts else WidgetKind.forWidgets).joinToString { k -> k.id }}")
         } ?: default
+        if (kind.pageOnly && !page) throw IllegalArgumentException("widget: ${kind.id} is a card of a page: show it with page.show")
         if (raw["tap"] != null) when (kind) {
             WidgetKind.CODE ->
                 throw IllegalArgumentException("widget: a code takes no tap: a tap shows it full screen. Give this plugin's own actions in menu")
@@ -437,6 +445,7 @@ object WidgetParser {
             WidgetKind.TRIP -> trip(t, base)
             WidgetKind.DECK -> deck(t, base)
             WidgetKind.SHADER -> shader(t, base)
+            WidgetKind.WEB -> if (page) web(t, base) else t.fail("${kind.id} is a card of a page")
             WidgetKind.MEDIA -> notForScripts(kind)
         }
     }
@@ -664,6 +673,23 @@ object WidgetParser {
         sliders = sliders(t),
     )
 
+    /** The name of a web card's page: a plugin's web file, as its `@web` line has it. */
+    private val WEB_PAGE = Regex("[a-z0-9][a-z0-9-]{0,39}\\.html")
+
+    /** A web card. Whether the plugin brings its file is checked with the plugin ([com.mtwabpin.kolahal.script.HostApi]). */
+    private fun web(t: Table, base: WidgetBase): WidgetSpec.Web {
+        if (t.has("file") == t.has("html")) t.fail("give file, one of the plugin's web files, or html, one of the two")
+        return WidgetSpec.Web(
+            base,
+            alt = t.need("alt", MAX_ALT, WEB_IS).ifBlank { t.fail("alt is needed: $WEB_IS") },
+            file = t.text("file", MAX_TITLE)?.also {
+                if (!WEB_PAGE.matches(it)) t.fail("file must be the name of an HTML file on the plugin's @web line, such as lesson.html, not ${shown(it)}")
+            },
+            html = t.html(),
+            data = t.webData(),
+        )
+    }
+
     /**
      * What a plugin gives `shader.picture`, read as a shader card's fields are. [text] masks secrets. Every error starts
      * with "shader.picture: ".
@@ -686,6 +712,7 @@ object WidgetParser {
     }
 
     private const val SCENE_IS = "what the scene shows, in words, for a screen reader"
+    private const val WEB_IS = "what it shows, in words, for a screen reader and for a phone that can't show it"
 
     /** Up to [MAX_SLIDERS] sliders, one for a parameter each. */
     private fun sliders(t: Table): List<WidgetSpec.ShaderSlider> {
@@ -1658,6 +1685,33 @@ object WidgetParser {
             val v = values["shader"] ?: fail("shader is needed: a shader's name, such as pond")
             return (v as? String)?.trim()?.takeIf(SHADER_NAME::matches)
                 ?: fail("shader must be a shader's name, small letters, digits and -, not ${shown(v)}")
+        }
+
+        /** `html`: as it is written, with secrets masked. */
+        fun html(): String? {
+            val v = values["html"] ?: return null
+            val given = v as? String ?: fail("html must be text, not ${shown(v)}")
+            val html = if (stored) given else clean(StyledText.plain(given))
+            if (html.isBlank()) fail("html is empty")
+            if (html.length > MAX_HTML) fail("html is over $MAX_HTML characters: put it in a web file")
+            return html
+        }
+
+        /** `data`: any value, as JSON text, with the secrets in each of its texts and names masked. */
+        fun webData(): String? {
+            val v = values["data"] ?: return null
+            val json = if (stored) v as? String ?: fail("data must be text") else Json.stringify(masked(v, 0))
+            if (json.length > MAX_WEB_DATA) fail("data is over $MAX_WEB_DATA characters of JSON")
+            return json
+        }
+
+        private fun masked(v: Any?, depth: Int): Any? = when {
+            depth > MAX_DATA_DEPTH -> fail("data has over $MAX_DATA_DEPTH tables inside each other")
+            v is String -> clean(StyledText.plain(v))
+            v is Map<*, *> -> v.entries.associate { (k, x) -> clean(k.toString()) to masked(x, depth + 1) }
+            v is List<*> -> v.map { masked(it, depth + 1) }
+            v == null || v is Number || v is Boolean -> v
+            else -> fail("data takes texts, numbers, true and false, lists and tables, not ${shown(v)}")
         }
 
         /** The table [key], whose names are a shader's own: each a uniform's. Empty when it is left out; more than [max] is an error. */

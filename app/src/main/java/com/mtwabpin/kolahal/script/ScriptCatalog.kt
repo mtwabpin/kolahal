@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 10:37]
+// LAST_UPDATED: [2026-12-23 Wed 11:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -31,8 +31,8 @@ import java.util.concurrent.ConcurrentHashMap
  * - It asks each source for the list of this Kolahal's version first, and for the general list
  *   when the source has none ([ScriptSources.read]). The files of a list are read from the folder
  *   the list came from.
- * - It installs a script only when the downloaded file matches its list. The shaders a script brings
- *   ([PackShader]) are checked the same way, and go in and out with it ([PluginShaders]).
+ * - It installs a script only when the downloaded file matches its list. The files a script brings, shaders and web
+ *   files ([PackFile]), are checked the same way, and go in and out with it ([PluginPack]).
  * - A source's list may have shaders too ([SharedShader]). They are read with the scripts, from the
  *   same file; [com.mtwabpin.kolahal.shader.ShaderStore] installs them.
  */
@@ -58,19 +58,24 @@ class ScriptCatalog(private val context: Context) {
         override val source: String = SOURCE,
         override val folder: String? = null,
         /** The shaders it brings, as its `@shaders` line names them. */
-        val shaders: List<PackShader> = emptyList(),
+        val shaders: List<PackFile> = emptyList(),
+        /** The web files it brings, as its `@web` line names them. */
+        val web: List<PackFile> = emptyList(),
     ) : ScriptSources.Listed {
+        /** Every file it brings. */
+        val files: List<PackFile> get() = shaders + web
+
         /**
-         * Tells this version from another: the file's SHA-256, or with shaders, one hash of the file's and of
-         * each shader's. What was installed is recorded with it, so a changed shader alone is an update.
+         * Tells this version from another: the file's SHA-256, or with files it brings, one hash of the file's and of
+         * each of theirs. What was installed is recorded with it, so a changed shader alone is an update.
          */
-        val stamp: String = if (shaders.isEmpty()) sha256 else sha256Hex(
-            (listOf(sha256) + shaders.sortedBy { it.name }.map { "${it.name} ${it.sha256}" }).joinToString("\n").toByteArray()
+        val stamp: String = if (files.isEmpty()) sha256 else sha256Hex(
+            (listOf(sha256) + files.sortedBy { it.name }.map { "${it.name} ${it.sha256}" }).joinToString("\n").toByteArray()
         )
     }
 
-    /** One shader that a script in a list brings: its [name], and its file in the source. */
-    data class PackShader(val name: String, val path: String, val size: Long, val sha256: String)
+    /** One file that a script in a list brings: its [name] as [PluginPack] has it, and its file in the source. */
+    data class PackFile(val name: String, val path: String, val size: Long, val sha256: String)
 
     /** Where a shared script stands on this phone, or a shared shader ([SharedShaders.state]). */
     enum class State {
@@ -304,7 +309,8 @@ class ScriptCatalog(private val context: Context) {
                     ?: return@mapNotNull null
                 val sha =
                     m.str("sha256")?.lowercase()?.takeIf(SHA::matches) ?: return@mapNotNull null
-                val shaders = packShaders(name, m["shaders"]) ?: return@mapNotNull null
+                val shaders = packFiles(name, "shaders", m["shaders"]) ?: return@mapNotNull null
+                val web = packFiles(name, "web", m["web"]) ?: return@mapNotNull null
                 Entry(
                     name = name,
                     lang = lang,
@@ -325,6 +331,7 @@ class ScriptCatalog(private val context: Context) {
                     source = source.name,
                     folder = folder,
                     shaders = shaders,
+                    web = web,
                 )
             }.distinctBy { it.name })
         return Index(scripts, SharedShaders.parse(root["shaders"], source.name, folder), by)
@@ -333,8 +340,11 @@ class ScriptCatalog(private val context: Context) {
     /** Downloads [e]'s file from its source and checks it against the list. Throws when it doesn't match (the list changed, so refresh it). */
     fun download(e: Entry): String = download(e, e.path, e.sha256, MAX_SCRIPT, "script")
 
-    /** Downloads the shader [s] that [e] brings, as [download] does [e]'s own file. */
-    fun download(e: Entry, s: PackShader): String = download(e, s.path, s.sha256, s.size, "plugin")
+    /** Downloads the file [f] that [e] brings, as [download] does [e]'s own file. */
+    fun download(e: Entry, f: PackFile): String = download(e, f.path, f.sha256, f.size, "plugin")
+
+    /** Downloads every file that [e] brings: the text of each, by name. */
+    fun downloadFiles(e: Entry): Map<String, String> = e.files.associate { it.name to download(e, it) }
 
     /**
      * Downloads the file of [e] at [path] in its source, at most [max] bytes, and checks it against
@@ -390,8 +400,8 @@ class ScriptCatalog(private val context: Context) {
      *   starts off, with a line to allow it.
      * [replace] lets it overwrite a copy you edited.
      *
-     * [shaders]: the code of each shader it brings, by name, all from [download]. They change together with
-     * the code, or not at all ([PluginShaders.put]).
+     * [files]: the text of each file it brings, by name, all from [download]. They change together with
+     * the code, or not at all ([PluginPack.put]).
      */
     fun install(
         e: Entry,
@@ -401,13 +411,13 @@ class ScriptCatalog(private val context: Context) {
         switchOn: Boolean = true,
         /** The fingerprint of the service lines read in About this service, if they were ([ScriptRepository.setServiceSeen]). */
         serviceSeen: String? = null,
-        shaders: Map<String, String> = emptyMap(),
+        files: Map<String, String> = emptyMap(),
     ): Script {
         val repo = ScriptRepository.get(context)
         // What installing grants comes from the file, so the file must declare what the list (and the sheet) says.
         val uses = ScriptMeta.uses(code)
-        val brings = ScriptMeta.shaders(code).toSet()
-        if (uses != e.uses.toSet() || brings != e.shaders.map { it.name }.toSet() || brings != shaders.keys)
+        val brings = (ScriptMeta.shaders(code) + ScriptMeta.web(code)).toSet()
+        if (uses != e.uses.toSet() || brings != e.files.map { it.name }.toSet() || brings != files.keys)
             throw IllegalStateException("${e.name} doesn't match the plugin list; refresh it and try again")
         if (ScriptMeta.needsNewer(
                 code,
@@ -417,7 +427,7 @@ class ScriptCatalog(private val context: Context) {
         val existing = repo.byName(e.name)
         val script = if (existing == null) {
             ScriptNames.clash(context, e.name)?.let { throw IllegalStateException(it) }
-            PluginShaders.put(context, e.name, shaders) {
+            PluginPack.put(context, e.name, files) {
                 repo.create(e.name, e.lang, code, enabled = false, serviceSeen = serviceSeen).also { s ->
                     repo.applySuggested(s.id, code)
                     if (switchOn) {
@@ -437,7 +447,7 @@ class ScriptCatalog(private val context: Context) {
             if (existing.code != origin.code && !replace) throw IllegalStateException("you edited ${e.name}; replace it to install this version")
             // Read before the code changes, so the update doesn't switch it off to ask again.
             serviceSeen?.let { repo.setServiceSeen(existing.id, it) }
-            PluginShaders.put(context, e.name, shaders) { repo.saveCode(existing.id, code) }
+            PluginPack.put(context, e.name, files) { repo.saveCode(existing.id, code) }
             existing
         }
         prefs.edit {
@@ -550,22 +560,25 @@ class ScriptCatalog(private val context: Context) {
         private val SHA = Regex("^[0-9a-f]{64}$")
 
         /**
-         * The shaders of the script [plugin]'s entry in a list, from its `shaders` ([list]): none without one. Null when
-         * Kolahal can't install them as they are written, and then the script isn't listed: a name that isn't a shader's
-         * or is there twice, a file outside `scripts/<plugin>/shaders/`, no SHA-256, or too many or too large.
+         * The files of the script [plugin]'s entry in a list, from its [kind], `shaders` or `web` ([list]): none without
+         * one. Null when Kolahal can't install them as they are written, and then the script isn't listed: a name that
+         * can't be of its kind or is there twice, a file outside `scripts/<plugin>/<kind>/`, no SHA-256, or too many or
+         * too large.
          */
-        internal fun packShaders(plugin: String, list: Any?): List<PackShader>? {
+        internal fun packFiles(plugin: String, kind: String, list: Any?): List<PackFile>? {
             if (list == null) return emptyList()
-            val shaders = (list as? List<*> ?: return null).map { item ->
+            val web = kind == "web"
+            val files = (list as? List<*> ?: return null).map { item ->
                 val m = item as? Map<*, *> ?: return null
-                val name = m["name"]?.toString()?.takeIf(PluginShaders::valid) ?: return null
-                val path = "scripts/$plugin/shaders/$name.${ShaderCatalog.EXT}"
+                val name = m["name"]?.toString()?.takeIf(if (web) PluginPack::isWeb else PluginPack::isShader) ?: return null
+                val path = "scripts/$plugin/$kind/" + if (web) name else "$name.${ShaderCatalog.EXT}"
                 val size = (m["size"] as? Number)?.toLong() ?: return null
                 val sha = m["sha256"]?.toString()?.lowercase()?.takeIf(SHA::matches) ?: return null
                 if (m["path"] != path) return null
-                PackShader(name, path, size, sha)
+                PackFile(name, path, size, sha)
             }
-            return shaders.takeIf { PluginShaders.fits(it.map(PackShader::name), it.map(PackShader::size)) }
+            val sizes = files.associate { it.name to it.size }
+            return files.takeIf { sizes.size == it.size && PluginPack.fits(sizes) }
         }
 
         /**

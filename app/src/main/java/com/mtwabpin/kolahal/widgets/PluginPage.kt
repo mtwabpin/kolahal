@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 17:58]
+// LAST_UPDATED: [2026-12-23 Wed 11:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -62,7 +62,8 @@ data class PageCard(val spec: WidgetSpec, val size: WidgetSize)
  * - `title` is needed: the page's name in its top bar. `subtitle` is a line under it.
  * - `cards`: 1 to [MAX_CARDS], top to bottom. Each is a widget's description with its `kind`
  *   ([WidgetParser.parse]), and a `size`: one of [SIZES], 4 columns wide. Without it, the kind's
- *   own 4-wide size ([sizeOf]). A `table` takes no size here, as it is as tall as its rows.
+ *   own 4-wide size ([sizeOf]). A `table` takes no size here, as it is as tall as its rows, and nor does a
+ *   `web` card, as tall as its content. At most [MAX_WEB] are web cards.
  * - `buttons`: up to [MAX_BUTTONS] `{ label, icon, args, url, page, form, danger }`, in one row at
  *   the bottom. Each runs the plugin again with its `args`, or opens its `url`, a link checked as a
  *   card's tap's is ([WidgetParser.pageButton]). With `page = "plugin"` its run's page opens over
@@ -88,6 +89,9 @@ object PageParser {
 
     /** The sizes of a page's cards: every one is as wide as the page. */
     val SIZES: List<WidgetSize> = listOf(WidgetSize.S4X1, WidgetSize.S4X2, WidgetSize.S4X4)
+
+    /** How many of a page's cards may be web cards: each has a page of its own open. */
+    const val MAX_WEB = 3
 
     /** How many buttons a page with a previous or a next may have: the row holds those two as well. */
     const val MAX_BUTTONS_WITH_TURNS = 1
@@ -131,6 +135,8 @@ object PageParser {
             ?: fail("cards is needed: 1 to $MAX_CARDS cards, each a widget's description with its kind")
         if (cards.isEmpty()) fail("cards is empty: give 1 to $MAX_CARDS cards")
         if (cards.size > MAX_CARDS) fail("cards has ${cards.size} cards: give $MAX_CARDS at most")
+        val web = cards.count { WidgetKind.named((it as? Map<*, *>)?.get("kind") as? String) == WidgetKind.WEB }
+        if (web > MAX_WEB) fail("cards has $web web cards: give $MAX_WEB at most")
         val buttons = list(raw, "buttons", "a list of up to $MAX_BUTTONS { ${BUTTON_FIELDS.joinToString()} }").orEmpty()
         if (buttons.size > MAX_BUTTONS) fail("buttons has ${buttons.size} buttons: give $MAX_BUTTONS at most")
         val refresh = raw["refresh"]?.let { v ->
@@ -207,8 +213,9 @@ object PageParser {
         val kindName = map["kind"] ?: fail("${at}kind is needed: ${WidgetKind.forScripts.joinToString { it.id }}")
         val kind = WidgetKind.named(kindName as? String)
             ?: fail("${at}no kind ${shown(kindName)}; use ${WidgetKind.forScripts.joinToString { it.id }}")
-        // A table is as tall as its rows: a size would say nothing.
+        // A table is as tall as its rows, and a web card as its content: a size would say nothing.
         if (kind == WidgetKind.TABLE && map["size"] != null) fail("${at}a table takes no size: it is as tall as its rows")
+        if (kind == WidgetKind.WEB && map["size"] != null) fail("${at}a web card takes no size: it is as tall as its content")
         val size = map["size"]?.let { s ->
             SIZES.firstOrNull { it.id == (s as? String)?.trim()?.lowercase() }
                 ?: fail("${at}size must be ${SIZES.dropLast(1).joinToString { it.id }} or ${SIZES.last().id}, not ${shown(s)}")

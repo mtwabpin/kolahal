@@ -1,4 +1,4 @@
-// Copied from mtwabpin/kolahal-scripts (1.15.0, bf069bb4d2d1), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
+// Copied from mtwabpin/kolahal-scripts (1.15.0, f6e6c7b0b1c9), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
 // The rules a Kolahal script (Lua or JavaScript) or shader (AGSL) is checked by, as plain functions of its
 // text: no file system, no compiler, no dependencies. It runs in Node and in a browser.
 //
@@ -27,7 +27,7 @@ export const USES = ['notifications', 'clipboard', 'apps', 'commands', 'dnd', 'w
 // As Kolahal's ScriptMeta.EVENTS: what `@on` may name.
 export const EVENTS = ['unlock', 'charger', 'unplug', 'wifi', 'offline', 'notification', 'boot', 'headset'];
 // As Kolahal's ScriptCheck.DIRECTIVES: every `@` line a script's header may have, in its order.
-export const DIRECTIVES = ['command', 'desc', 'usage', 'on', 'uses', 'secret', 'option', 'title', 'author', 'version', 'tags', 'every', 'at', 'notify', 'requires', 'widget', 'page', 'shaders', 'share', 'gives', 'icon', 'connects', 'service', 'terms', 'content'];
+export const DIRECTIVES = ['command', 'desc', 'usage', 'on', 'uses', 'secret', 'option', 'title', 'author', 'version', 'tags', 'every', 'at', 'notify', 'requires', 'widget', 'page', 'shaders', 'web', 'share', 'gives', 'icon', 'connects', 'service', 'terms', 'content'];
 // As Kolahal's ScriptCheck.SCREEN_REFUSES: a script with a screen of its own runs only when you start it.
 export const SCREEN_REFUSES = ['every', 'at', 'on', 'widget', 'share'];
 // As Kolahal's ScriptMeta.SHARES: what an @share line may take from another app's share menu.
@@ -65,7 +65,7 @@ export const ACCESS_LABELS = {
   tty: 'Full screen', effects: 'Effects', termux: 'Run commands in Termux', backup: 'Your full backup',
   schedule: 'Choose when it runs', files: 'A folder for its files', wallpaper: 'Change your wallpaper', add: 'Add todos, notes and reminders',
 };
-// As Kolahal's WidgetKind.forScripts, in its order, and WidgetSize.
+// As Kolahal's WidgetKind.forWidgets, in its order, and WidgetSize. A page has the kind web too, which no widget has.
 export const WIDGET_KINDS = ['stat', 'text', 'list', 'progress', 'chart', 'countdown', 'buttons', 'toggles', 'clock', 'agenda', 'image', 'versus', 'sky',
   'tiles', 'columns', 'table', 'code', 'terminal', 'choice', 'counter', 'share', 'trip', 'deck', 'shader'];
 export const WIDGET_SIZES = ['1x1', '2x1', '2x2', '4x1', '4x2', '4x4'];
@@ -107,10 +107,12 @@ export const WIDGET_SIZES_OF = {
 // As Kolahal's ShaderValues: a value's name on a `@gives` line, and how many a script may give.
 const GIVES_NAME = /^[a-z][a-z0-9_-]{0,19}$/;
 const GIVES_MAX = 8;
-// As Kolahal's PluginShaders: the shaders a plugin brings, in its folder's shaders/ and named on its `@shaders` line. At
-// most so many, and so many bytes together; one alone has MAX_BYTES.
+// As Kolahal's PluginPack: the shaders a plugin brings, in its folder's shaders/ and named on its `@shaders` line, and its
+// web files, in web/ and on its `@web` line. At most so many, and so many bytes together; a file alone has MAX_BYTES.
 const PACK_NAME = /^[a-z0-9][a-z0-9-]{0,39}$/;
+const WEB_NAME = /^[a-z0-9][a-z0-9-]{0,39}\.(html|css|js|svg)$/;
 export const PACK_MAX = 8;
+export const WEB_MAX = 12;
 export const PACK_BYTES = 256 * 1024;
 // As Kolahal's WidgetIcons.isName, in shape only: an icon's name is lower-case letters, digits and _, perhaps with
 // .fill, at most 48 characters with it (MaterialSymbols.MAX_NAME). Whether the font has the name isn't checked:
@@ -210,7 +212,7 @@ const SINCE = {
   zip: '1.13.0', // backup.zip, backup.files, files.zip
   base64: '1.13.0', // http.base64
   requestFiles: '1.13.0', // http.request's save and file: an older Kolahal leaves them out
-  pack: '1.15.0', // @shaders, shader.redraw, shader.picture, and a card of kind shader
+  pack: '1.15.0', // @shaders, @web, shader.redraw, shader.picture, and a card of kind shader or web
   requestAuth: '1.12.0', // http.request's auth: an older Kolahal sends the request without it
   widgetKinds: '1.12.0', // the widget kinds of KINDS_NEW, and a countdown's since
 };
@@ -699,6 +701,12 @@ function editorIssues(code, lang, api) {
       const bad = names.find((n) => !PACK_NAME.test(n));
       if (bad !== undefined) add(i + 1, `@shaders ${bad} isn't a name: small letters, digits and -, at most 40`);
     }
+    if (name === 'web') {
+      const names = usesNames(rest);
+      if (!names.length) add(i + 1, '@web needs the names of the web files it brings, such as lesson.html, lesson.css');
+      const bad = names.find((n) => !WEB_NAME.test(n));
+      if (bad !== undefined) add(i + 1, `@web ${bad} isn't a web file's name: small letters, digits and -, at most 40, then .html, .css, .js or .svg`);
+    }
     if (name === 'gives') {
       const bad = usesNames(rest).find((g) => !GIVES_NAME.test(g));
       if (bad) add(i + 1, `@gives ${bad} isn't a name: small letters, digits, - and _, at most 20`);
@@ -1071,12 +1079,16 @@ function libraryIssues(name, code, lang) {
   if (uses.includes('files')) needs(lineOf(code, 'uses'), 'It uses files', SINCE.files);
   if (uses.includes('wallpaper')) needs(lineOf(code, 'uses'), 'It uses wallpaper', SINCE.wallpaper);
   if (uses.includes('add')) needs(lineOf(code, 'uses'), 'It uses add', SINCE.add);
-  // The shaders it brings. Whether the files are there is [packIssues]' to say: a plugin alone has none to look at.
-  if (has(code, 'shaders')) needs(lineOf(code, 'shaders'), 'It has an @shaders line', SINCE.pack);
-  const brings = every(code, 'shaders').flatMap(({ rest }) => usesNames(rest));
-  if (new Set(brings).size > PACK_MAX) add(lineOf(code, 'shaders'), `@shaders names ${new Set(brings).size} shaders\nAt most ${PACK_MAX}`);
-  const twice = brings.find((n, i) => brings.indexOf(n) !== i);
-  if (twice) add(lineOf(code, 'shaders'), `@shaders names ${twice} twice`);
+  // The files it brings. Whether they are there is [packIssues]' to say: a plugin alone has none to look at.
+  for (const [line, what, max] of [['shaders', 'shaders', PACK_MAX], ['web', 'files', WEB_MAX]]) {
+    if (has(code, line)) needs(lineOf(code, line), `It has an @${line} line`, SINCE.pack);
+    const brings = every(code, line).flatMap(({ rest }) => usesNames(rest));
+    if (new Set(brings).size > max) add(lineOf(code, line), `@${line} names ${new Set(brings).size} ${what}\nAt most ${max}`);
+    const twice = brings.find((n, i) => brings.indexOf(n) !== i);
+    if (twice) add(lineOf(code, line), `@${line} names ${twice} twice`);
+  }
+  const webCard = firstHit(new RegExp(`${NOT_DECLARED}kind["']?\\s*[:=]\\s*["'\`]\\s*web\\s*["'\`]`, 'i'));
+  if (webCard) needs(webCard, 'It has a web card', SINCE.pack);
   const shaderCard = firstHit(new RegExp(`${NOT_DECLARED}kind["']?\\s*[:=]\\s*["'\`]\\s*shader\\s*["'\`]`, 'i'));
   const shaderLine = /^shader(\s|$)/i.test(every(code, 'widget')[0]?.rest.trim() ?? '') ? lineOf(code, 'widget') : null;
   if (shaderCard ?? shaderLine) needs(shaderCard ?? shaderLine, 'It has a shader card', SINCE.pack);
@@ -1288,6 +1300,7 @@ export function scriptHeader(code) {
         return { name: n, default: choices[0] ?? raw.replace(/^"(.*)"$/, '$1'), choices, desc };
       }),
     shaders: [...new Set(every(code, 'shaders').flatMap(({ rest }) => usesNames(rest)).filter((n) => PACK_NAME.test(n)))],
+    web: [...new Set(every(code, 'web').flatMap(({ rest }) => usesNames(rest)).filter((n) => WEB_NAME.test(n)))],
     gives: [...new Set(every(code, 'gives').flatMap(({ rest }) => usesNames(rest)).filter((g) => GIVES_NAME.test(g)))].slice(0, GIVES_MAX),
   };
 }
@@ -1309,19 +1322,22 @@ export function checkScript({ name, code, lang, fileName, api } = {}) {
 }
 
 /**
- * What is wrong between a plugin's `@shaders` line and [files], the shaders in its folder's shaders/ as { name, bytes }:
- * each one named has its file, each file is named, and together they aren't too large. Each shader itself is
- * [checkShader]'s, with `pack`.
+ * What is wrong between a plugin's `@shaders` line and [files], the shaders in its folder's shaders/ as { name, bytes }, and
+ * between its `@web` line and [web], the files in web/, whose names have their endings: each one named has its file, each
+ * file is named, and together they aren't too large. Each shader itself is [checkShader]'s, with `pack`.
  */
-export function packIssues(code, files) {
+export function packIssues(code, files, web = []) {
   const out = [];
-  const line = lineOf(code, 'shaders');
-  const add = (text) => out.push(issue(line, text, 'library'));
-  const named = scriptHeader(code).shaders;
-  for (const n of named) if (!files.some((f) => f.name === n)) add(`@shaders names ${n}, and there is no shaders/${n}.agsl`);
-  for (const f of files) if (!named.includes(f.name)) add(`shaders/${f.name}.agsl isn't on the plugin's @shaders line`);
-  const bytes = files.reduce((n, f) => n + f.bytes, 0);
-  if (bytes > PACK_BYTES) add(`The shaders are ${bytes} bytes together\nThe library takes at most ${PACK_BYTES}`);
+  const header = scriptHeader(code);
+  for (const [line, list, ending, what] of [['shaders', files, '.agsl', 'shaders'], ['web', web, '', 'web files']]) {
+    const add = (text) => out.push(issue(lineOf(code, line), text, 'library'));
+    const named = header[line];
+    for (const n of named) if (!list.some((f) => f.name === n)) add(`@${line} names ${n}, and there is no ${line}/${n}${ending}`);
+    for (const f of list) if (!named.includes(f.name)) add(`${line}/${f.name}${ending} isn't on the plugin's @${line} line`);
+    const bytes = list.reduce((n, f) => n + f.bytes, 0);
+    if (bytes > PACK_BYTES) add(`The ${what} are ${bytes} bytes together\nThe library takes at most ${PACK_BYTES}`);
+  }
+  for (const f of web) if (!f.bytes || f.bytes > MAX_BYTES) out.push(issue(lineOf(code, 'web'), `web/${f.name} is ${f.bytes} bytes\nA file has 1 to ${MAX_BYTES}`, 'library'));
   return out;
 }
 

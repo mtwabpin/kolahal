@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 10:48]
+// LAST_UPDATED: [2026-12-23 Wed 11:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -60,6 +60,7 @@ enum class WidgetLook(val id: String, val label: String) {
         private val ofTheirOwn = listOf(
             WidgetKind.TILES, WidgetKind.COLUMNS, WidgetKind.TABLE, WidgetKind.CODE, WidgetKind.TERMINAL,
             WidgetKind.CHOICE, WidgetKind.COUNTER, WidgetKind.SHARE, WidgetKind.TRIP, WidgetKind.DECK, WidgetKind.SHADER,
+            WidgetKind.WEB,
         )
 
         /**
@@ -70,7 +71,7 @@ enum class WidgetLook(val id: String, val label: String) {
          * - Buttons, switches and media controls have no main value to make large: no Bold.
          * - A versus card draws each side's mark on a Material shape in every look: no Shape.
          * - The kinds that are drawn as one thing of their own (tiles, columns, a table, a code, a
-         *   terminal, a choice, a counter, a share, a trip, a deck, a shader): Plain and Tonal, the card's color alone.
+         *   terminal, a choice, a counter, a share, a trip, a deck, a shader, a web card): Plain and Tonal, the card's color alone.
          * - Only a stat, a countdown and a clock have Poster ([withPoster]).
          * - Next and Stack are only for one of Kolahal's own widgets, by its id [builtin] ([ownLooks]).
          * - Only an agenda has Now.

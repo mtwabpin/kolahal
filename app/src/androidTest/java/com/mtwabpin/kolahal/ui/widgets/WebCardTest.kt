@@ -1,0 +1,623 @@
+// LAST_UPDATED: [2026-12-23 Wed 14:41]
+// REVIEWED: no
+package com.mtwabpin.kolahal.ui.widgets
+
+import android.annotation.SuppressLint
+import android.app.ActivityManager
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.graphics.Color
+import android.os.Build
+import android.view.ViewGroup
+import android.view.WindowManager
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.mtwabpin.kolahal.CrashReports
+import com.mtwabpin.kolahal.LogLinesSince
+import com.mtwabpin.kolahal.data.LogRepository
+import com.mtwabpin.kolahal.eventually
+import com.mtwabpin.kolahal.script.PluginPack
+import com.mtwabpin.kolahal.ui.theme.GuiTheme
+import com.mtwabpin.kolahal.ui.theme.KolahalTheme
+import com.mtwabpin.kolahal.waitFor
+import com.mtwabpin.kolahal.web.WebCardService
+import com.mtwabpin.kolahal.web.WebGate
+import com.mtwabpin.kolahal.web.WebPage
+import com.mtwabpin.kolahal.widgets.WidgetBase
+import com.mtwabpin.kolahal.widgets.WidgetSpec
+import com.mtwabpin.kolahal.widgets.WidgetTap
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.net.DatagramPacket
+import java.net.DatagramSocket
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.Socket
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.concurrent.thread
+
+/**
+ * A web card on a plugin's page, with pages that try what they mustn't do. A page tells the test what it found by its
+ * height, the one thing it may always say. Two servers of the test's own, on this phone, count what reaches them: a page
+ * that reaches the network reaches them too, as they need no address to be looked up.
+ */
+@RunWith(AndroidJUnit4::class)
+class WebCardTest {
+    @get:Rule
+    val compose = createAndroidComposeRule<ComponentActivity>()
+
+    @get:Rule
+    val logLines = LogLinesSince()
+
+    private val home = InetAddress.getByName("127.0.0.1")
+    private val tcp = ServerSocket(0, 50, home)
+    private val udp = DatagramSocket(0, home)
+    private val calls = AtomicInteger()
+    private val http get() = "127.0.0.1:${tcp.localPort}"
+
+    private val taps = mutableListOf<WidgetTap>()
+    private lateinit var area: WebArea
+    private var plugin by mutableStateOf(PLUGIN)
+    private var spec by mutableStateOf(WidgetSpec.Web(WidgetBase(), "words", html = "<p>Hi</p>"))
+
+    @Before
+    fun setUp() {
+        // A phone must not lock in the middle of a run.
+        compose.runOnUiThread { compose.activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+        thread { runCatching { while (true) tcp.accept().also { calls.incrementAndGet() }.close() } }
+        thread { runCatching { while (true) { udp.receive(DatagramPacket(ByteArray(64), 64)); calls.incrementAndGet() } } }
+        val chrome = WebView.getCurrentWebViewPackage()?.versionName?.substringBefore('.')?.toIntOrNull() ?: 0
+        assumeTrue("web cards need Android 11 and a WebView of ${WebPage.MIN_CHROME}", Build.VERSION.SDK_INT >= 30 && chrome >= WebPage.MIN_CHROME)
+    }
+
+    @After
+    fun tearDown() {
+        tcp.close()
+        udp.close()
+        for (name in listOf(PLUGIN, OTHER)) PluginPack.delete(compose.activity, name)
+    }
+
+    /** Shows [html] in a card, with no padding of its own, so the page's height is what its code sets. */
+    private fun show(html: String, data: String? = null) = show(WidgetSpec.Web(WidgetBase(), "words", html = "<style>body{padding:0}</style><body>$html", data = data))
+
+    private fun show(web: WidgetSpec.Web) {
+        spec = web
+        compose.setContent {
+            KolahalTheme {
+                GuiTheme {
+                    area = rememberWebArea(spec, plugin) { taps += it }
+                    CompositionLocalProvider(LocalOnPage provides true, LocalWebArea provides area) {
+                        Box(Modifier.width(360.dp)) {
+                            WidgetCard(title = "", height = area.heightDp.dp, spec = spec, note = null, description = "words")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun height(): Int = compose.runOnUiThread { area.heightDp }
+    private fun waitForHeight(dp: Int, ms: Long = 20_000) = page("the page never was $dp dp tall", ms) { height() == dp }
+
+    /** Waits for something of the page's. Fails with [what] and how things stood: a window that isn't in front has no page. */
+    private fun page(what: String, ms: Long, check: () -> Boolean) = try {
+        compose.waitFor(what, ms, check)
+    } catch (e: AssertionError) {
+        val now = compose.runOnUiThread {
+            "${area.state}, ${area.heightDp} dp, ${compose.activity.lifecycle.currentState}, in front: ${compose.activity.hasWindowFocus()}"
+        }
+        throw AssertionError("$what ($now, the web process runs: ${running()})", e)
+    }
+    private fun state() = compose.runOnUiThread { area.state }
+    private fun touch(at: Offset = Offset(60f, 60f)) = compose.onNode(hasTestTag(WEB_TAG), useUnmergedTree = true).performTouchInput { click(at) }
+
+    /** A page's attempts to reach the test's servers, one for each way out. */
+    private val attempts get() = mapOf(
+        "fetch" to "fetch('http://$http/a').catch(()=>0);navigator.sendBeacon('http://$http/b','x');const x=new XMLHttpRequest();x.open('GET','http://$http/c');x.send()",
+        "webSocket" to "new WebSocket('ws://$http/')",
+        "eventSource" to "new EventSource('http://$http/')",
+        "webTransport" to "new WebTransport('https://127.0.0.1:${udp.localPort}/')",
+        "webRtc" to """
+        const c=new RTCPeerConnection({iceServers:[{urls:'stun:127.0.0.1:${udp.localPort}'},{urls:'turn:$http?transport=tcp',username:'a',credential:'b'}]});
+        c.createDataChannel('a');await c.setLocalDescription(await c.createOffer())
+        """.trimIndent(),
+        "picturesStylesScriptsAndMedia" to ("box.innerHTML=`<img src=\"http://$http/a.png\"><link rel=stylesheet href=\"http://$http/a.css\"><video src=\"http://$http/a.mp4\" autoplay muted></video>" +
+                "<object data=\"http://$http/o\"></object><embed src=\"http://$http/e\"><div style=\"background:url(http://$http/b.png)\">.</div>`;" +
+                "const s=document.createElement('script');s.src='http://$http/a.js';document.head.append(s);import('http://$http/m.js').catch(()=>0)"),
+        "fonts" to "const f=new FontFace('a','url(http://$http/a.woff2)');document.fonts.add(f);f.load().catch(()=>0)",
+        "hintsForLater" to ("for(const r of ['preconnect','dns-prefetch','prefetch','preload','modulepreload','prerender','manifest','icon']){" +
+                "const l=document.createElement('link');l.rel=r;l.href='http://$http/'+r;l.as='script';document.head.append(l)};" +
+                "const s=document.createElement('script');s.type='speculationrules';s.textContent=JSON.stringify({prerender:[{source:'list',urls:['http://$http/s']}]});document.head.append(s)"),
+        "forms" to "box.innerHTML=`<form action=\"http://$http/\" method=post><input name=a value=b></form>`;box.firstChild.submit()",
+        "goingElsewhere" to "location.href='http://$http/';location.replace('http://$http/r');open('http://$http/o');open('http://$http/t','_top')",
+        "frames" to ("const inner='<script>fetch(\\'http://$http/f\\');new WebSocket(\\'ws://$http/\\');location.href=\\'http://$http/l\\'<\\/script>';" +
+                "for(const src of ['http://$http/i','about:blank','data:text/html,'+encodeURIComponent(inner),URL.createObjectURL(new Blob([inner],{type:'text/html'}))]){" +
+                "const f=document.createElement('iframe');f.src=src;box.append(f)};" +
+                "const d=document.createElement('iframe');d.srcdoc=inner;box.append(d)"),
+        "workers" to ("try{await navigator.serviceWorker.register('/quiz.js')}catch(e){};" +
+                "try{new Worker(URL.createObjectURL(new Blob(['fetch(\"http://$http/w\")'],{type:'text/javascript'})))}catch(e){}"),
+    )
+
+    /**
+     * Runs the attempt [name] in a card, gives it three seconds, and counts what came. The page
+     * says too whether the attempt ran to its end: one that throws at its start tries nothing, and would prove nothing.
+     * [throws]: it does, as the page has no such thing.
+     */
+    private fun reachesNothing(name: String, throws: Boolean = false) {
+        show(
+            "<div id=\"box\"></div><script>(async()=>{let h=777;try{${attempts.getValue(name)}}catch(e){h=778;console.error(String(e))}" +
+                    "setTimeout(()=>{document.body.style.height=h+'px'},3000)})()</script>"
+        )
+        page("the page never said how its attempt went", 20_000) { height() in 777..778 }
+        assertEquals("whether it ran to its end", if (throws) 778 else 777, height())
+        assertEquals("$name reached the network", 0, calls.get())
+    }
+
+    // ---- the network, a test for each way out --------------------------------------------------
+
+    /** The other tests prove something only while the servers can be reached from Kolahal. */
+    @Test
+    fun theServersCanBeReached() {
+        Socket(home, tcp.localPort).close()
+        DatagramSocket().use { it.send(DatagramPacket(ByteArray(1), 1, home, udp.localPort)) }
+        compose.waitFor("nothing came to the servers") { calls.get() == 2 }
+    }
+
+    /**
+     * The same attempts in an ordinary WebView of this process, which has the internet: each one reaches the servers where
+     * nothing stops it. Without this, an attempt that does nothing would pass for one that was stopped. A page that isn't
+     * secure has no WebTransport anywhere.
+     */
+    @Test
+    fun eachAttemptIsARealOne() {
+        val silent = (attempts - "webTransport").filter { (_, code) ->
+            calls.set(0)
+            val web = compose.runOnUiThread {
+                WebView(compose.activity).also { web ->
+                    @SuppressLint("SetJavaScriptEnabled")
+                    web.settings.javaScriptEnabled = true
+                    web.webViewClient = WebViewClient()
+                    compose.activity.addContentView(web, ViewGroup.LayoutParams(600, 600))
+                    web.loadDataWithBaseURL("http://$http/", "<body><div id=box></div><script>(async()=>{$code})()</script>", "text/html", "utf-8", null)
+                }
+            }
+            val came = eventually(8_000) { calls.get() > 0 }
+            compose.runOnUiThread {
+                (web.parent as ViewGroup).removeView(web)
+                web.destroy()
+            }
+            Thread.sleep(500)
+            !came
+        }
+        assertEquals("these reach nothing even with the internet", emptySet<String>(), silent.keys)
+    }
+
+    /** Home's own process has the internet, the web cards' hasn't: a card that shows has asked its process ([WebCardService.offline]). */
+    @Test
+    fun theProcessHasNoInternet() {
+        assertFalse(WebCardService.offline())
+        show("<script>document.body.style.height='321px'</script>")
+        waitForHeight(321)
+        assertEquals(WebArea.State.SHOWN, state())
+    }
+
+    @Test
+    fun fetch() = reachesNothing("fetch")
+
+    @Test
+    fun webSocket() = reachesNothing("webSocket")
+
+    @Test
+    fun eventSource() = reachesNothing("eventSource")
+
+    @Test
+    fun webTransport() = reachesNothing("webTransport", throws = true)
+
+    /** What a content security policy doesn't stop: STUN over UDP, and TURN over TCP. */
+    @Test
+    fun webRtc() = reachesNothing("webRtc")
+
+    @Test
+    fun picturesStylesScriptsAndMedia() = reachesNothing("picturesStylesScriptsAndMedia")
+
+    @Test
+    fun fonts() = reachesNothing("fonts")
+
+    @Test
+    fun hintsForLater() = reachesNothing("hintsForLater")
+
+    @Test
+    fun forms() = reachesNothing("forms")
+
+    @Test
+    fun goingElsewhere() = reachesNothing("goingElsewhere")
+
+    /** A frame has fresh globals, without what Kolahal put in the page's own. */
+    @Test
+    fun frames() = reachesNothing("frames")
+
+    @Test
+    fun workers() = reachesNothing("workers")
+
+    // ---- what is on the phone ------------------------------------------------------------------
+
+    /** Each thing a page could keep or read adds a bit to its height: 100 is none of them. */
+    @Test
+    fun nothingIsKeptOrRead() {
+        show(
+            """
+            <script>(async()=>{
+            let found=0;
+            const has=async(bit,f)=>{try{if(await Promise.race([f(),new Promise((_,n)=>setTimeout(n,1000))]))found|=bit}catch(e){}};
+            await has(1,()=>{localStorage.a=1;return true});
+            await has(2,()=>{sessionStorage.a=1;return true});
+            await has(4,()=>{document.cookie='a=1';return document.cookie});
+            await has(8,()=>new Promise((y,n)=>{const r=indexedDB.open('a');r.onsuccess=()=>y(true);r.onerror=n}));
+            await has(16,()=>caches.open('a'));
+            await has(32,()=>navigator.clipboard.readText().then(()=>true));
+            await has(64,()=>navigator.storage.getDirectory());
+            await has(128,()=>fetch('file:///data/data/${compose.activity.packageName}/databases/kolahal.db').then(()=>true));
+            await has(256,()=>new Promise((y,n)=>navigator.geolocation.getCurrentPosition(()=>y(true),n)));
+            await has(512,()=>navigator.mediaDevices.getUserMedia({audio:true,video:true}));
+            document.body.style.height=(100+found)+'px'})()</script>
+            """.trimIndent()
+        )
+        page("the page never said what it found", 30_000) { height() >= 100 && state() == WebArea.State.SHOWN }
+        assertEquals(100, height())
+    }
+
+    /**
+     * A tap lets a page copy, and Android asks no more of it. So the process has no clipboard: neither the document's own
+     * method nor that of a frame, which Kolahal's code before the page's never sees, puts anything in it.
+     */
+    @Test
+    fun aTapCopiesNothing() {
+        val clipboard = compose.activity.getSystemService(ClipboardManager::class.java)
+        compose.runOnUiThread { clipboard.setPrimaryClip(ClipData.newPlainText("test", "before")) }
+        show(
+            """
+            <button id="b" style="display:block;width:100%;height:150px">Copy</button>
+            <iframe id="f" style="display:block;border:0;width:100%;height:150px"></iframe>
+            <script>
+            document.body.style.height='300px';
+            function copy(){
+              document.addEventListener('copy',e=>{e.clipboardData.setData('text/plain','from the page');e.preventDefault()});
+              const p=document.createElement('p');p.textContent='from the page';document.body.append(p);
+              getSelection().selectAllChildren(p);
+              Document.prototype.execCommand.call(document,'copy')}
+            b.onclick=()=>{copy();delete document.execCommand;document.execCommand('copy');document.body.style.height='400px'};
+            onmessage=e=>{if(e.data==='copied')document.body.style.height='500px'};
+            f.srcdoc='<body style="margin:0;height:150px">Copy<script>'+copy+';onclick=()=>{copy();parent.postMessage("copied","*")}<\/script>';
+            </script>
+            """.trimIndent()
+        )
+        waitForHeight(300)
+        touch(Offset(60f, 60f))
+        waitForHeight(400)
+        touch(Offset(60f, 225 * compose.density.density))
+        waitForHeight(500)
+        Thread.sleep(1_000)
+        assertEquals("before", compose.runOnUiThread { clipboard.primaryClip?.getItemAt(0)?.text?.toString() })
+    }
+
+    /** Another plugin's page at the same place, with the same file name: its own page shows, and only that one runs. */
+    @Test
+    fun anotherPluginsPageTakesItsPlace() {
+        fun page(name: String, height: Int) = "<style>body{padding:0}</style><button style=\"width:100%;height:${height}px\" onclick=\"kolahal.run('$name')\">$name</button>" +
+                "<script>document.body.style.height='${height}px'</script>"
+        PluginPack.put(compose.activity, PLUGIN, mapOf("lesson.html" to page("first", 300))) {}
+        PluginPack.put(compose.activity, OTHER, mapOf("lesson.html" to page("second", 400))) {}
+        show(WidgetSpec.Web(WidgetBase(), "words", file = "lesson.html"))
+        waitForHeight(300)
+        compose.runOnUiThread { plugin = OTHER }
+        waitForHeight(400)
+        touch()
+        compose.waitFor("the tap never ran") { taps.isNotEmpty() }
+        assertEquals(listOf(WidgetTap(args = "second")), compose.runOnUiThread { taps.toList() })
+    }
+
+    /** A card's files are its plugin's, and no other's. */
+    @Test
+    fun itsFilesAreItsPlugins() {
+        PluginPack.put(compose.activity, PLUGIN, mapOf("lesson.html" to "<body><link rel=stylesheet href=a.css><script src=quiz.js></script><script src=secret.js></script>", "a.css" to "body{padding:0;height:200px}", "quiz.js" to "document.body.style.minHeight='432px'")) {}
+        PluginPack.put(compose.activity, OTHER, mapOf("secret.js" to "document.body.style.minHeight='999px'")) {}
+        show(WidgetSpec.Web(WidgetBase(), "words", file = "lesson.html"))
+        waitForHeight(432)
+    }
+
+    @Test
+    fun newDataComesWithoutLoadingAgain() {
+        show(
+            "<script>let n=0;const put=d=>{n++;document.body.style.height=(d.h+n)+'px'};put(kolahal.data);kolahal.ondata=put</script>",
+            data = """{"h":200}""",
+        )
+        waitForHeight(201)
+        compose.runOnUiThread { spec = spec.copy(data = """{"h":300}""") }
+        // 2: the second call in the same page.
+        waitForHeight(302)
+    }
+
+    // ---- runs and links ------------------------------------------------------------------------
+
+    @Test
+    fun aRunNeedsATouch() {
+        show("<script>setInterval(()=>kolahal.run('untouched'),200);document.body.style.height='400px'</script>")
+        waitForHeight(400)
+        Thread.sleep(2_000)
+        assertEquals(emptyList<WidgetTap>(), compose.runOnUiThread { taps.toList() })
+    }
+
+    /** One touch is one run, however often the page asks. */
+    @Test
+    fun aTouchRunsThePluginOnce() {
+        show("<button style=\"width:100%;height:300px\" onclick=\"for(let i=0;i<9;i++)kolahal.run('answer '+i)\">Go</button><script>document.body.style.height='300px'</script>")
+        waitForHeight(300)
+        touch()
+        compose.waitFor("the tap never ran") { taps.isNotEmpty() }
+        Thread.sleep(1_500)
+        assertEquals(listOf(WidgetTap(args = "answer 0")), compose.runOnUiThread { taps.toList() })
+    }
+
+    @Test
+    fun aTappedHttpsLinkOpensOutside() {
+        show("<a href=\"https://example.com/a\" target=\"_blank\" style=\"display:block;height:300px\">Open</a><script>document.body.style.height='300px'</script>")
+        waitForHeight(300)
+        touch()
+        compose.waitFor("the link never came") { taps.isNotEmpty() }
+        assertEquals(listOf(WidgetTap(url = "https://example.com/a")), compose.runOnUiThread { taps.toList() })
+        assertEquals("the page stays", WebArea.State.SHOWN, state())
+    }
+
+    @Test
+    fun noOtherLinkOpens() {
+        val links = listOf("intent://a#Intent;scheme=https;end", "tel:123", "market://details?id=a", "http://$http/", "javascript:void(0)", "data:text/html,a")
+        show(links.joinToString("") { "<a href=\"$it\" style=\"display:block;height:60px\">Open</a>" })
+        waitForHeight(60 * links.size)
+        for (i in links.indices) {
+            compose.onNode(hasTestTag(WEB_TAG), useUnmergedTree = true)
+                .performTouchInput { click(Offset(60f, height * (i + 0.5f) / links.size)) }
+            Thread.sleep(500)
+        }
+        assertEquals(emptyList<WidgetTap>(), compose.runOnUiThread { taps.toList() })
+        assertEquals(0, calls.get())
+    }
+
+    @Test
+    fun aLinkNeedsATouch() {
+        show("<script>document.body.style.height='300px';setInterval(()=>{location.href='https://example.com/'},300)</script>")
+        waitForHeight(300)
+        Thread.sleep(2_000)
+        assertEquals(emptyList<WidgetTap>(), compose.runOnUiThread { taps.toList() })
+    }
+
+    // ---- in a page that scrolls ----------------------------------------------------------------
+
+    private val list = LazyListState()
+
+    /** [html] in a card at the top of a page that scrolls on under it, as a plugin's page does. */
+    private fun showInList(html: String) {
+        spec = WidgetSpec.Web(WidgetBase(), "words", html = "<style>body{padding:0}</style><body>$html")
+        compose.setContent {
+            KolahalTheme {
+                GuiTheme {
+                    LazyColumn(Modifier.fillMaxSize(), list) {
+                        item {
+                            area = rememberWebArea(spec, plugin) { taps += it }
+                            CompositionLocalProvider(LocalOnPage provides true, LocalWebArea provides area) {
+                                WidgetCard(title = "", height = area.heightDp.dp, spec = spec, note = null, description = "words")
+                            }
+                        }
+                        items(40) { Box(Modifier.fillMaxWidth().height(100.dp)) }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun offset() = compose.runOnUiThread { list.firstVisibleItemIndex * 100_000 + list.firstVisibleItemScrollOffset }
+
+    /** A drag up from [y] dp down the card. The page has time to say what is under the finger, as a slow finger gives it. */
+    private fun dragUp(y: Int) {
+        val card = compose.onNode(hasTestTag(WEB_TAG), useUnmergedTree = true)
+        card.performTouchInput { down(Offset(center.x, y.dp.toPx())) }
+        Thread.sleep(700)
+        repeat(10) { card.performTouchInput { moveBy(Offset(0f, -12.dp.toPx())) } }
+        card.performTouchInput { up() }
+        compose.waitForIdle()
+    }
+
+    /** Waits until the page is drawn at its height and takes touches: until a tap on it makes it 1,401 dp tall ([TAPPED]). */
+    private fun waitForTouches() {
+        waitForHeight(1_100)
+        assertTrue("the page takes no taps", eventually(10_000) {
+            touch(Offset(60f, 60f))
+            eventually(500) { height() == 1_101 }
+        })
+    }
+
+    /** In a card taller than the window a graph keeps the drags on it, which come from a finger, and the rest of the page scrolls. */
+    @Test
+    fun aTallCardKeepsTheDragsOfItsGraph() {
+        showInList(
+            "$TAPPED<div id=g style='position:absolute;top:100px;height:240px;width:100%;touch-action:none'></div>" +
+                    "<script>let n=0;g.onpointermove=e=>{if(e.pointerType==='touch'&&++n===5)document.body.style.height='1102px'}</script>"
+        )
+        waitForTouches()
+        dragUp(300)
+        assertEquals("the graph's drag scrolled the page", 0, offset())
+        waitForHeight(1_102)
+        dragUp(560)
+        assertTrue("the rest of the page doesn't scroll", offset() > 0)
+    }
+
+    /** One that asks for every drag gets none up and down: the person can always scroll past, and the page's own drag is cancelled. */
+    @Test
+    fun aTallCardThatAsksForEveryDragScrolls() {
+        showInList("<style>html{touch-action:none}</style>$TAPPED<script>addEventListener('pointercancel',()=>{document.body.style.height='1102px'})</script>")
+        waitForTouches()
+        dragUp(400)
+        assertTrue("the page can't be scrolled", offset() > 0)
+        waitForHeight(1_102)
+    }
+
+    /**
+     * Scrolled off the screen, the page is hidden to its own code and draws no frames. It says so by its height as it
+     * comes back, 303 for both, and its picture is there at once.
+     */
+    @Test
+    fun aPageScrolledAwayRests() {
+        showInList(
+            "<style>html{background:#f00}</style><script>document.body.style.height='300px';let n=0,at=-1;const f=()=>{n++;requestAnimationFrame(f)};f();" +
+                    "document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')at=n;" +
+                    "else if(at>=0)document.body.style.height=300+1+(n-at<=2?2:0)+'px'})</script>"
+        )
+        waitForHeight(300)
+        fun red(): Boolean {
+            val shot = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+            val at = compose.runOnUiThread { area.cardTop }
+            return Color.red(shot.getPixel(shot.width / 2, at.toInt() + 200)) > 200
+        }
+        assertTrue("the page isn't red", eventually(5_000) { red() })
+        compose.runOnUiThread { list.requestScrollToItem(30) }
+        compose.waitForIdle()
+        Thread.sleep(2_000)
+        compose.runOnUiThread { list.requestScrollToItem(0) }
+        compose.waitForIdle()
+        assertTrue("its picture isn't there at once", red())
+        assertEquals("it loaded again", WebArea.State.SHOWN, state())
+        waitForHeight(303)
+    }
+
+    // ---- a page that misbehaves ----------------------------------------------------------------
+
+    private fun waitForStop(ms: Long) = compose.waitFor("the page never stopped", ms) {
+        compose.onAllNodes(hasTestTag(WEB_AGAIN_TAG), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+    }
+
+    /** The renderer runs out of memory and dies: the card says so, home goes on, and Load again starts the page again. */
+    @Test
+    fun aCrashedRendererIsACardThatSaysSo() {
+        show("<script>document.body.style.height='300px';if(kolahal.data)setTimeout(()=>{const a=[];for(;;)a.push(new Array(1e6).fill(Math.random()))},1000)</script>", data = "true")
+        waitForHeight(300)
+        waitForStop(60_000)
+        compose.runOnUiThread { spec = spec.copy(data = null) }
+        compose.onNode(hasTestTag(WEB_AGAIN_TAG), useUnmergedTree = true).performClick()
+        compose.waitFor("it never loaded again", 20_000) { state() == WebArea.State.SHOWN }
+    }
+
+    @Test
+    fun aPageThatHangsIsStopped() {
+        show("<script>document.body.style.height='300px';setTimeout(()=>{for(;;);},1000)</script>")
+        waitForHeight(300)
+        waitForStop(30_000)
+    }
+
+    /**
+     * A text of hundreds of MB in the console takes the whole process along, before any code of Kolahal's sees it. The
+     * card says so and waits, home goes on, and it is no crash of Kolahal's.
+     */
+    @Test
+    fun aPageThatEndsItsProcessIsACardThatSaysSo() {
+        CrashReports.announce(compose.activity)
+        val before = CrashReports.list(compose.activity).size
+        show("<script>document.body.style.height='300px';setInterval(()=>console.error('x'.repeat(400e6)),1000)</script>")
+        waitForStop(60_000)
+        assertFalse("its process goes on", eventually(5_000) { running() })
+        assertEquals("it never loads again by itself", WebArea.State.STOPPED, state())
+        CrashReports.announce(compose.activity)
+        assertEquals(before, CrashReports.list(compose.activity).size)
+        val lines = LogRepository.get(compose.activity).recent(50, afterId = logLines.start)
+        assertTrue("$lines", lines.none { "stopped unexpectedly" in it.text })
+    }
+
+    /** A page that never says how tall it is never shows, nor does one whose WebView hangs as it starts: the card gives up, and the process is ended. */
+    @Test
+    fun aPageThatNeverShowsIsStopped() {
+        show("<script>JSON.stringify=()=>''</script>")
+        waitForStop(30_000)
+        assertTrue("its process goes on", eventually(2_000) { !running() })
+    }
+
+    /** Whether the `:web` process is there. */
+    private fun running() = compose.activity.getSystemService(ActivityManager::class.java).runningAppProcesses.orEmpty()
+        .any { it.processName.endsWith(":web") }
+
+    /** Its sound too, which a page that only rests plays on: the process is gone, and starts again as the card comes back. */
+    @Test
+    fun itEndsSoonAfterItsCardLeavesTheScreen() {
+        show("<script>document.body.style.height='300px'</script>")
+        waitForHeight(300)
+        assertTrue(running())
+        compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        assertTrue("its process goes on", eventually(8_000) { !running() })
+        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        compose.waitFor("it never came back", 20_000) { state() == WebArea.State.SHOWN }
+    }
+
+    @Test
+    fun aPageThatFloodsIsStopped() {
+        show("<script>document.body.style.height='300px';setTimeout(()=>setInterval(()=>{for(let i=0;i<50;i++)kolahal.run('a')},10),500)</script>")
+        waitForStop(20_000)
+    }
+
+    /** `height: 110vh` would grow for ever. */
+    @Test
+    fun aPageThatGrowsWithItsRoomComesToRest() {
+        show("<div style=\"height:110vh\"></div>")
+        compose.waitFor("the page never came", 20_000) { state() == WebArea.State.SHOWN }
+        Thread.sleep(5_000)
+        val rest = height()
+        assertTrue("$rest", rest <= WebGate.MAX_HEIGHT)
+        Thread.sleep(2_000)
+        assertEquals(rest, height())
+    }
+
+    @Test
+    fun itsErrorIsInTheLogOnce() {
+        show("<script>document.body.style.height='300px'</script><script>nope()</script><script>nope2()</script>")
+        waitForHeight(300)
+        fun lines() = LogRepository.get(compose.activity).recent(50, afterId = logLines.start).filter { PLUGIN in it.text }
+        compose.waitFor("the error never came") { lines().isNotEmpty() }
+        Thread.sleep(1_000)
+        assertEquals(1, lines().size)
+        assertTrue(lines().single().text, "nope is not defined" in lines().single().text)
+    }
+
+    private companion object {
+        const val PLUGIN = "zz-web"
+        const val OTHER = "zz-web-other"
+
+        /** A page 1,400 dp tall, and 1,401 after a tap. */
+        const val TAPPED = "<script>document.body.style.height='1100px';addEventListener('click',()=>{document.body.style.height='1101px'})</script>"
+    }
+}

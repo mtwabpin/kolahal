@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 12:40]
+// LAST_UPDATED: [2026-12-23 Wed 13:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -269,6 +269,12 @@ private fun PluginPageBody(vm: TerminalViewModel, state: PluginPageState?, snack
         asked = t.args != null && !t.toPage
         if (state != null) vm.pluginPageTap(state, t)
     }
+    // What a web card's page asks for after a tap in it.
+    val onWebTap: (WidgetTap) -> Unit = { t ->
+        pressed = null
+        asked = t.args != null
+        if (state != null) vm.pluginPageWebTap(state, t)
+    }
     val onButton: (WidgetTap) -> Unit = { t ->
         pressed = PageButtonRow.pressed(t)
         asked = t.args != null && !t.toPage
@@ -401,7 +407,7 @@ private fun PluginPageBody(vm: TerminalViewModel, state: PluginPageState?, snack
                                 transitionSpec = crossFade(resize = false),
                                 label = "view",
                             ) { s ->
-                                s.page?.let { p -> PageCards(s, p.cards, padding, onTap, menus) }
+                                s.page?.let { p -> PageCards(s, p.cards, padding, onTap, onWebTap, menus) }
                             }
                         }
                     }
@@ -451,7 +457,8 @@ private fun PluginPageBody(vm: TerminalViewModel, state: PluginPageState?, snack
  * The page's [cards], top to bottom, between the bars' [padding]. A list is as tall as its rows,
  * whatever its size ([pageListDp]); a text is as tall as its lines ([pageTextDp]); a stat and an agenda
  * show every value and event, at least as tall as their size ([pageStatDp], [pageAgendaDp]); a chart
- * grows with a larger font ([pageChartDp]); any other card is as tall as its size. A card's own `title` is its name, and a card without one has none: no line,
+ * grows with a larger font ([pageChartDp]); a web card is as tall as its page says ([WebArea.heightDp]); any other card is
+ * as tall as its size. A card's own `title` is its name, and a card without one has none: no line,
  * and nothing a screen reader says, repeats the page's title. For a screen reader a list's card says
  * its heading and how many rows it has ([pageListWords]), and each row is an item of its own. A long-press on one with a menu, or on a
  * row or an event with one, opens it ([menus]).
@@ -462,6 +469,7 @@ private fun PageCards(
     cards: List<PageCard>,
     padding: PaddingValues,
     onTap: (WidgetTap) -> Unit,
+    onWebTap: (WidgetTap) -> Unit,
     menus: CardMenus,
 ) {
     val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
@@ -494,11 +502,18 @@ private fun PageCards(
                 // whose content changed, and takes its new height over the same time.
                 animatedItemsIndexed(cards, key = { i, _ -> i }) { i, shownCard ->
                     AnimatedContent(
-                        shownCard,
+                        state.script to shownCard,
+                        // A web card with the same page of the same plugin keeps it: new data goes to it, and nothing loads again.
+                        contentKey = { (plugin, c) -> (c.spec as? WidgetSpec.Web)?.let { plugin to (it.file ?: it.html) } ?: c },
                         transitionSpec = { fadeIn(fade) togetherWith fadeOut(fade) },
                         label = "card",
-                    ) { card ->
-                        val spec = card.spec
+                    ) { (plugin, card) ->
+                        // One that fades out as another plugin's page comes asks for nothing any more.
+                        val web = (card.spec as? WidgetSpec.Web)?.let { rememberWebArea(it, plugin) { t -> if (plugin == state.script) onWebTap(t) } }
+                        // A phone that can't show a web card has its words, as a text.
+                        val spec = card.spec.let { s ->
+                            if (s is WidgetSpec.Web && web?.state == WebArea.State.ABSENT) WidgetSpec.Text(s.base, s.alt) else s
+                        }
                         // The card draws its own title alone ([LocalOnPage]). One without a title has the
                         // page's in its menu, whose sheet needs a name. A screen reader hears only the card's
                         // own: the top bar says the page's once, and no card repeats it.
@@ -524,11 +539,12 @@ private fun PageCards(
                             is WidgetSpec.Stat -> pageStatDp(spec, pageDp, sizeDp)
                             is WidgetSpec.Agenda -> pageAgendaDp(spec, pageDp, sizeDp)
                             is WidgetSpec.Chart -> pageChartDp(spec, sizeDp)
+                            is WidgetSpec.Web -> web?.heightDp ?: sizeDp
                             else -> pictures.heightDp(spec, sizeDp)
                         }
                         // A shader's sliders are under its card, and change its scene with no run ([SceneControls]).
                         val controls = if (spec is WidgetSpec.Shader) rememberSceneControls(spec) else null
-                        CompositionLocalProvider(LocalSceneControls provides controls) {
+                        CompositionLocalProvider(LocalSceneControls provides controls, LocalWebArea provides web) {
                             Column {
                                 WidgetCard(
                                     title = title,

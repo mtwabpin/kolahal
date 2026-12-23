@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 10:37]
+// LAST_UPDATED: [2026-12-23 Wed 11:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -70,7 +70,7 @@ object PluginUpdates {
     /**
      * The [installed] plugins that update, each with its entry in the official [list]: copies
      * installed from kolahal-scripts ([originOf]: what was recorded at install), not edited since,
-     * whose entry has other code or shaders ([ScriptCatalog.Entry.stamp]) in the same language, and doesn't need a Kolahal newer
+     * whose entry has other code or files ([ScriptCatalog.Entry.stamp]) in the same language, and doesn't need a Kolahal newer
      * than [kolahal]. A plugin the list no longer has, or one from a source the user added, stays.
      */
     internal fun toUpdate(
@@ -175,8 +175,7 @@ object PluginUpdates {
         val updated = due.mapNotNull { (_, e) ->
             try {
                 val code = catalog.download(e)
-                val shaders = e.shaders.associate { it.name to catalog.download(e, it) }
-                catalog.install(e, code, switchOn = false, shaders = shaders)
+                catalog.install(e, code, switchOn = false, files = catalog.downloadFiles(e))
                 label(ScriptMeta.title(code) ?: e.title, ScriptMeta.version(code) ?: e.version, e.name)
             } catch (_: IOException) {
                 failed = true

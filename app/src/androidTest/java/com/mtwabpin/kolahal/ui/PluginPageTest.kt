@@ -1,8 +1,10 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:42]
+// LAST_UPDATED: [2026-12-23 Wed 13:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
 import android.app.Activity
+import android.os.Build
+import android.webkit.WebView
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -11,6 +13,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
@@ -39,6 +42,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.work.workDataOf
+import com.mtwabpin.kolahal.eventually
 import com.mtwabpin.kolahal.ConfigReset
 import com.mtwabpin.kolahal.LogLinesSince
 import com.mtwabpin.kolahal.MainActivity
@@ -53,6 +57,7 @@ import com.mtwabpin.kolahal.notFirstStart
 import com.mtwabpin.kolahal.resumed
 import com.mtwabpin.kolahal.script.PluginParts
 import com.mtwabpin.kolahal.script.ScriptRun
+import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptScheduler
 import com.mtwabpin.kolahal.script.ScriptWorker
 import com.mtwabpin.kolahal.sheetAction
@@ -67,6 +72,7 @@ import com.mtwabpin.kolahal.ui.widgets.PAGE_LOADING_TAG
 import com.mtwabpin.kolahal.ui.widgets.PAGE_SAID_TAG
 import com.mtwabpin.kolahal.ui.widgets.PageSaid
 import com.mtwabpin.kolahal.ui.widgets.PAGE_VIEW_TAG
+import com.mtwabpin.kolahal.ui.widgets.WEB_TAG
 import com.mtwabpin.kolahal.ui.widgets.WidgetMenus
 import com.mtwabpin.kolahal.ui.widgets.pageButtonTag
 import com.mtwabpin.kolahal.ui.widgets.pageCardTag
@@ -88,6 +94,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -194,6 +201,100 @@ class PluginPageTest {
             instrumentation.runOnMainSync { pages.onBackPressedDispatcher.onBackPressed() }
             waitUntil("Back closes the window") { pages.isDestroyed }
             assertNull(vm.page.value)
+        }
+    }
+
+    /** A tap in a web card runs the plugin as any tap on the page does, and what the run gives goes to the page that is open. */
+    @Test
+    fun aTapInAWebCardRunsThePlugin() {
+        val chrome = WebView.getCurrentWebViewPackage()?.versionName?.substringBefore('.')?.toIntOrNull() ?: 0
+        assumeTrue("web cards need Android 11 and a WebView of 109", Build.VERSION.SDK_INT >= 30 && chrome >= 109)
+        script(
+            "ppweb",
+            """
+            -- @command
+            -- @page
+            local n = tonumber(args[1]) or 0
+            page.show{ title = "Web", subtitle = "Count " .. n, cards = { {
+              kind = "web",
+              html = [[<button style="width:100%;height:300px" onclick="kolahal.run(String(kolahal.data + 1))">Next</button>]],
+              data = n,
+              alt = "A button",
+            } } }
+            """.trimIndent(),
+        )
+        home { vm ->
+            vm.runCommand("gui ppweb")
+            resumed(PagesActivity::class.java)
+            waitUntil("the run fills the page", 30_000) { subtitle(vm) == "Count 0" }
+            val card = compose.onNodeWithTag(WEB_TAG, useUnmergedTree = true)
+            // The page is loading for a moment, and takes no tap until its button is there.
+            for (n in 1..2) waitUntil("tap $n changes the page", 60_000) {
+                if (subtitle(vm) != "Count $n") {
+                    runCatching { card.performTouchInput { click() } }
+                    eventually(3_000) { subtitle(vm) == "Count $n" }
+                } else true
+            }
+        }
+    }
+
+    /** Two plugins with the same page at the same place: the second one's card shows its own, and a tap there runs it. */
+    @Test
+    fun anotherPluginsWebCardIsItsOwn() {
+        val chrome = WebView.getCurrentWebViewPackage()?.versionName?.substringBefore('.')?.toIntOrNull() ?: 0
+        assumeTrue("web cards need Android 11 and a WebView of 109", Build.VERSION.SDK_INT >= 30 && chrome >= 109)
+        for (name in listOf("ppweba", "ppwebb")) script(
+            name,
+            """
+            -- @command
+            -- @page
+            page.show{ title = "Web", subtitle = "$name " .. (args[1] or "opened"), cards = { {
+              kind = "web",
+              html = [[<button style="width:100%;height:300px" onclick="kolahal.run(kolahal.data)">Go</button>]],
+              data = "to-$name",
+              alt = "A button",
+            } } }
+            """.trimIndent(),
+        )
+        home { vm ->
+            for (name in listOf("ppweba", "ppwebb")) {
+                vm.runCommand("gui $name")
+                resumed(PagesActivity::class.java)
+                waitUntil("$name fills the page", 30_000) { subtitle(vm) == "$name opened" }
+                waitUntil("a tap runs $name", 60_000) {
+                    runCatching { compose.onNodeWithTag(WEB_TAG, useUnmergedTree = true).performTouchInput { click() } }
+                    eventually(3_000) { subtitle(vm) == "$name to-$name" }
+                }
+            }
+        }
+    }
+
+    /** A plugin whose code hides that it shows a web card has no internet access to see, so no link of its page opens. */
+    @Test
+    fun aLinkNeedsInternetAccess() {
+        val chrome = WebView.getCurrentWebViewPackage()?.versionName?.substringBefore('.')?.toIntOrNull() ?: 0
+        assumeTrue("web cards need Android 11 and a WebView of 109", Build.VERSION.SDK_INT >= 30 && chrome >= 109)
+        val s = script(
+            "pphidden",
+            """
+            -- @command
+            -- @page
+            page.show{ title = "Link", subtitle = "Hidden", cards = { {
+              kind = "we" .. "b",
+              ["ht" .. "ml"] = "<a style='display:block;height:300px' href='ht" .. "tps://example.com/'>Open</a>",
+              alt = "A link",
+            } } }
+            """.trimIndent(),
+        )
+        assertFalse(ScriptAccess.grants(s.code, s.access).allows(ScriptAccess.INTERNET))
+        home { vm ->
+            vm.runCommand("gui pphidden")
+            resumed(PagesActivity::class.java)
+            waitUntil("the run fills the page", 30_000) { subtitle(vm) == "Hidden" }
+            waitUntil("the tap says why nothing opens", 60_000) {
+                runCatching { compose.onNodeWithTag(WEB_TAG, useUnmergedTree = true).performTouchInput { click() } }
+                eventually(3_000) { compose.onAllNodesWithText("no internet access", substring = true).fetchSemanticsNodes().isNotEmpty() }
+            }
         }
     }
 

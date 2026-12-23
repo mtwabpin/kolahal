@@ -84,6 +84,27 @@
         android:theme="@style/Theme.Kolahal"
         tools:targetApi="31">
 
+        <!-- Every process Kolahal runs in, as Android asks for all of them once one is named: a component in another one
+             would make the app impossible to install. :web shows the pages plugins bring, whose code is a stranger's.
+             It has no internet: Android refuses it every socket and DNS lookup, on Android 11 and newer
+             (WebCardService checks that it does, and shows nothing where it doesn't). -->
+        <processes>
+            <process android:process="${applicationId}" />
+            <process android:process=":script" />
+            <process android:process=":wallpaper" />
+            <process android:process=":web">
+                <deny-permission android:name="android.permission.INTERNET" />
+            </process>
+        </processes>
+
+        <!-- WebView sends nothing to its maker: no usage statistics, no addresses to Safe Browsing. -->
+        <meta-data
+            android:name="android.webkit.WebView.MetricsOptOut"
+            android:value="true" />
+        <meta-data
+            android:name="android.webkit.WebView.EnableSafeBrowsing"
+            android:value="false" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -413,6 +434,13 @@
             android:name=".script.ScriptScreenService"
             android:exported="false"
             android:process=":script" />
+
+        <!-- The web cards of plugins' pages (HTML, CSS and JavaScript), in a process without internet. Home binds it
+             while such a card shows. Only this app can bind it. -->
+        <service
+            android:name=".web.WebCardService"
+            android:exported="false"
+            android:process=":web" />
 
         <!-- WorkManager is initialised manually via Configuration.Provider (multi-process setup). -->
         <provider

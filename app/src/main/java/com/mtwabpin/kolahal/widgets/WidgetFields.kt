@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 10:58]
+// LAST_UPDATED: [2026-12-23 Wed 11:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -707,13 +707,24 @@ object WidgetFields {
         )
     }
 
+    val WEB: List<WidgetField> = of<WidgetSpec.Web> {
+        listOf(
+            f("file", "The name of an HTML file the plugin brings, named on its @web line, such as lesson.html") { it.file },
+            f("html", "In place of file: the HTML itself, up to ${WidgetParser.MAX_HTML} characters") { it.html },
+            f("data", "What its code reads as kolahal.data: any table or value, up to ${WidgetParser.MAX_WEB_DATA} characters of JSON") { it.data },
+            f("alt", "Needed. What it shows, in words, up to ${WidgetParser.MAX_ALT} characters. A phone that can't show it has them in its place") { it.alt },
+        )
+    }
+
     /**
      * The fields every [kind] widget takes: [COMMON], but a badge on buttons and switches, whose every
      * cell is a tap, and a tap on a code, which a tap shows full screen, and on a deck, which it turns.
+     * A web card is all its own page's: it takes none of them but `kind`.
      */
     fun commonOf(kind: WidgetKind): List<WidgetField> = when (kind) {
         WidgetKind.BUTTONS, WidgetKind.TOGGLES -> COMMON.filter { it.name != "badge" }
         WidgetKind.CODE, WidgetKind.DECK -> COMMON.filter { it.name != "tap" }
+        WidgetKind.WEB -> COMMON.filter { it.name == "kind" }
         else -> COMMON
     }
 
@@ -743,6 +754,7 @@ object WidgetFields {
         WidgetKind.TRIP -> TRIP
         WidgetKind.DECK -> DECK
         WidgetKind.SHADER -> SHADER
+        WidgetKind.WEB -> WEB
         WidgetKind.MEDIA -> throw IllegalArgumentException("widget: a plugin can't fill a ${kind.id} widget")
     }
 

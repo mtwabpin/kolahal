@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 10:48]
+// LAST_UPDATED: [2026-12-23 Wed 11:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal.commands
 
@@ -40,11 +40,11 @@ class SkillTextTest {
     private val labOnlyUniforms = setOf(ShaderMeta.SEED)
 
     /**
-     * Plugin pages: `page.show`, `page.log` and the header's `@page`. The API and header tables leave them out, for room; the
+     * Plugin pages: `page.show`, `page.log`, the header's `@page` and `@web`, and web cards. The API and header tables leave them out, for room; the
      * widgets guide describes them in a section of their own.
      */
     private val pagesApi = setOf("page.show", "page.log")
-    private val pagesDirectives = setOf("page")
+    private val pagesDirectives = setOf("page", "web")
 
     /** Each guide's text, as the command copies it. */
     private val guides: Map<Guide, String> =
@@ -150,9 +150,9 @@ class SkillTextTest {
         for (guide in having("### Widgets")) {
             val section = section(guide, "### Widgets")
             val widgets = spans(section).toSet()
-            for (kind in WidgetKind.forScripts) assertTrue("${guide.command}: kind ${kind.id}", kind.id in widgets)
+            for (kind in WidgetKind.forWidgets) assertTrue("${guide.command}: kind ${kind.id}", kind.id in widgets)
             for (id in WidgetShape.ids) assertTrue("${guide.command}: shape $id", id in widgets)
-            for (kind in WidgetKind.forScripts) {
+            for (kind in WidgetKind.forWidgets) {
                 val row = section.lines().single { it.startsWith("| `${kind.id}` |") }
                 assertTrue(row, row.endsWith("| `${kind.size.id}` |"))
             }
@@ -164,7 +164,7 @@ class SkillTextTest {
     fun eachKindsLineNamesItsFields() {
         for (guide in having("### Widgets")) {
             val section = section(guide, "### Widgets")
-            for (kind in WidgetKind.forScripts) {
+            for (kind in WidgetKind.forWidgets) {
                 val line = section.lines().single { it.startsWith("- `${kind.id}`: ") }
                 // An event's `id` is taken and dropped, for the rows of calendar.events().
                 val missing = WidgetParser.fieldsOf(kind).filter { it != "id" && !Regex("\\b$it\\b").containsMatchIn(line) }
@@ -343,14 +343,14 @@ class SkillTextTest {
             }
             checked++
         }
-        assertTrue(checked.toString(), checked >= WidgetKind.forScripts.size)
+        assertTrue(checked.toString(), checked >= WidgetKind.forWidgets.size)
     }
 
     /** The widgets guide has a whole script for each kind a script can fill, at a size the kind is made for. */
     @Test
     fun theWidgetsGuideHasAnExampleOfEachKind() {
         val widgets = scripts(Guide.WIDGETS).mapNotNull { (code, _) -> ScriptMeta.widget(code) }
-        assertEquals(emptyList<String>(), WidgetKind.forScripts.filter { k -> widgets.none { it.kind == k } }.map { it.id })
+        assertEquals(emptyList<String>(), WidgetKind.forWidgets.filter { k -> widgets.none { it.kind == k } }.map { it.id })
         for (w in widgets) assertTrue("${w.kind.id} ${w.size.id}", w.size in w.kind.sizes)
     }
 
@@ -359,8 +359,8 @@ class SkillTextTest {
     fun theSizesAndLooksAreTheCodes() {
         for (guide in having("### Sizes and looks")) {
             val rows = section(guide, "### Sizes and looks").lines().filter { it.startsWith("| `") }
-            assertEquals(WidgetKind.forScripts.map { it.id }, rows.map { spans(firstCells(it).single()).single() })
-            for (kind in WidgetKind.forScripts) {
+            assertEquals(WidgetKind.forWidgets.map { it.id }, rows.map { spans(firstCells(it).single()).single() })
+            for (kind in WidgetKind.forWidgets) {
                 val cells = rows.single { it.startsWith("| `${kind.id}` |") }.split(" | ")
                 assertEquals(kind.id, kind.sizes.joinToString(", ") { it.id }, cells[1])
                 assertEquals(kind.id, WidgetLook.offeredFor(kind).joinToString(", ") { it.label }, cells[2].removeSuffix(" |"))

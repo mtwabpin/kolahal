@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 10:48]
+// LAST_UPDATED: [2026-12-23 Wed 13:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -54,7 +54,7 @@ class ShaderSceneCardTest {
 
     private var controls: SceneControls? = null
 
-    private fun show(spec: WidgetSpec.Shader, page: Boolean = true) = compose.setContent {
+    private fun show(spec: WidgetSpec.Shader, page: Boolean = true, seen: Boolean = false) = compose.setContent {
         KolahalTheme {
             GuiTheme {
                 val made = if (page) rememberSceneControls(spec) else null
@@ -62,6 +62,8 @@ class ShaderSceneCardTest {
                 CompositionLocalProvider(
                     LocalSceneControls provides made,
                     LocalOnPage provides page,
+                    // A scene that isn't seen neither moves nor asks the phone. One that moves never lets a test come to rest.
+                    LocalWidgetsShown provides seen,
                     LocalShaderSources provides ShaderSources(phone = { phone }),
                 ) {
                     Column(Modifier.width(368.dp)) {
@@ -95,7 +97,7 @@ class ShaderSceneCardTest {
     fun aPausedPhoneIsSaidInTheButtonsPlace() {
         needsShaders()
         phone = ShaderClock.Phone(true, false, false, false, 100)
-        show(pond)
+        show(pond, seen = true)
         compose.waitFor("the reason never came", 10_000) {
             compose.onAllNodes(hasText("Paused in battery saver"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
         }

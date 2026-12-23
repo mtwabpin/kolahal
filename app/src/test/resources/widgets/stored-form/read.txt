@@ -496,3 +496,10 @@ shader/no-alt	{"v":1,"kind":"shader","shader":"pond"}	null
 shader/name-odd	{"v":1,"kind":"shader","shader":"../pond","alt":"A pond"}	null
 shader/data-odd	{"v":1,"kind":"shader","shader":"pond","alt":"A pond","data":{"a b":[1]}}	null
 shader/slider-backwards	{"v":1,"kind":"shader","shader":"pond","alt":"A pond","sliders":[{"param":"a","label":"A","min":2,"max":1}]}	null
+written/web/full	{"v":1,"kind":"web","file":"lesson.html","data":"[1,2]","alt":"A question"}	Web(base=WidgetBase(title=null, icon=null, color=null, shape=null, tap=null, staleAfter=null, refresh=null, note=null, badge=null, footer=null), alt=A question, file=lesson.html, html=null, data=[1,2])
+web/file	{"v":1,"kind":"web","file":"lesson.html","alt":"A question"}	Web(base=WidgetBase(title=null, icon=null, color=null, shape=null, tap=null, staleAfter=null, refresh=null, note=null, badge=null, footer=null), alt=A question, file=lesson.html, html=null, data=null)
+web/html	{"v":1,"kind":"web","html":"Why?","data":"[1]","alt":"A question"}	Web(base=WidgetBase(title=null, icon=null, color=null, shape=null, tap=null, staleAfter=null, refresh=null, note=null, badge=null, footer=null), alt=A question, file=null, html=Why?, data=[1])
+web/both	{"v":1,"kind":"web","file":"lesson.html","html":"Why?","alt":"A question"}	null
+web/no-alt	{"v":1,"kind":"web","file":"lesson.html"}	null
+web/file-odd	{"v":1,"kind":"web","file":"../lesson.html","alt":"A question"}	null
+web/data-odd	{"v":1,"kind":"web","file":"lesson.html","data":[1],"alt":"A question"}	null

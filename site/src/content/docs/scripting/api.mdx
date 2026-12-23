@@ -1475,7 +1475,8 @@ widget.show({
 
 Kolahal has one more kind, `media`, for its own
 [Now playing widget](/guides/widgets/#kolahals-own-widgets). A plugin can't use it: it is an error
-on the `@widget` line and in `kind`.
+on the `@widget` line and in `kind`. And `web`, HTML of the plugin's own, is a card of a
+[page](#a-web-card-on-a-page) alone.
 
 ### widget.show(desc)
 
@@ -8027,7 +8028,7 @@ Then write to the log instead. A plugin has a page only when its code has an `@p
 | --- | --- | --- |
 | `title` | text, up to 40 | Needed. The page's name, in its top bar. |
 | `subtitle` | text, up to 80 | Which part the page shows, such as a month: the line under the title, after the plugin's title ([the page's frame](#the-pages-frame)). |
-| `cards` | a list of 1 to 8 cards | Needed. Top to bottom, each as wide as the page: what [`widget.show`](#widgetshowdesc) takes, with its `kind` (needed here), and a `size`: `4x1`, `4x2` or `4x4`. Without a size, the kind's own size where it is 4 wide, else its first 4-wide size, else `4x2`. A `table` takes no size ([the cards on a page](#the-cards-on-a-page)). |
+| `cards` | a list of 1 to 8 cards | Needed. Top to bottom, each as wide as the page: what [`widget.show`](#widgetshowdesc) takes, with its `kind` (needed here), and a `size`: `4x1`, `4x2` or `4x4`. Without a size, the kind's own size where it is 4 wide, else its first 4-wide size, else `4x2`. A `table` and a [`web` card](#a-web-card-on-a-page) take no size ([the cards on a page](#the-cards-on-a-page)). |
 | `buttons` | a list of up to 3 `{ label, icon, args, url, page, form, danger }` | The page's own acts, in one row at the bottom. `label` is needed, up to 24 characters, and one of `args`, which runs the plugin again, and `url`, a link it opens. `page` can only be `"plugin"`, with `args`. With `previous` or `next`, one button at most. |
 | `refresh` | `{ args }` | The run that shows the page again: **Refresh** in the title row, and a drag down at the top. `args` is needed, and may be empty. A number is an error: a page has no timer. |
 | `staleAfter` | seconds, 60 to 604800 | How long the page counts as current, as a card's `staleAfter`: held between them, and an hour without it. |
@@ -8228,6 +8229,105 @@ if (!shown) {
 </TabItem>
 </Tabs>
 
+### A web card on a page
+
+A page's card can show HTML, CSS and JavaScript of the plugin's own, for a lesson, a diagram or a quiz: `kind = "web"`.
+It is a card of a page alone: never a widget, on home or in the wallpaper. Needs Kolahal 1.15.0.
+
+| Field | Value | What it is |
+| --- | --- | --- |
+| `file` | a file name | One of the plugin's [web files](/scripting/overview/#web-files-a-plugin-brings), such as `"lesson.html"`. |
+| `html` | text, up to 32000 | In place of `file`: the HTML itself. |
+| `data` | a table or a value, up to 32000 characters of JSON | What the page's code reads as `kolahal.data`. |
+| `alt` | text, up to 200 | Needed. What the card shows, in words. A phone that can't show it has them in its place, and the log too. |
+
+It takes no `size`, `title`, `tap` or other field: it is as tall as its content, up to 1200 dp, and what is under that isn't
+shown. A page has up to 3 web cards.
+
+The code in it has:
+
+| In the page | What it does |
+| --- | --- |
+| `kolahal.data` | The card's `data`, or `null`. |
+| `kolahal.ondata = fn` | Called with the new `data` after a run that shows the page again with the same `file` or `html`. The page isn't loaded again, so it keeps its state. |
+| `kolahal.run("args")` | Runs the plugin with these args (up to 200 characters), as a [tap on a page](#taps-on-a-page) does. It works within a second after a touch in the card, once for each touch. |
+
+- **Colors and font.** The page starts with the theme's: `var(--card)`, `--text`, `--muted`, `--accent`, `--on-accent`,
+  `--tile`, `--line`, `--good`, `--warn`, `--bad`, `--info`, `--link`, and `--font`, `--mono` and `--text-size`. Headings, links,
+  buttons, tables and sliders have a small style from them, which your own CSS replaces. The text follows the phone's font size.
+- **Math** is MathML: `<math><mfrac><mn>1</mn><mn>2</mn></mfrac></math>`.
+- **Its files.** An HTML file loads the plugin's other ones by name: `<script src="quiz.js">`, `<link rel="stylesheet"
+  href="lesson.css">`, `<img src="circle.svg">`. An image can also be a `data:` address.
+- **No internet.** Nothing in it loads from or sends to a site: no `fetch`, no web fonts, no pictures from the web. The plugin
+  itself can fetch and hand the answer over in `data`.
+- **No access.** It has no storage, cookies, files, clipboard, camera, microphone or location, and no part of the plugin API but the three
+  above. Keep what must last in [`store`](#storegetkey--storesetkey-value), by a run.
+- **Links.** A tap on an `https` link opens it outside, as a tap's `url` does, when the plugin has internet access. No other link opens.
+- **Touches.** A tap, a button, a checkbox and a slider work, with one finger. A drag scrolls the page, or turns to the previous or next one,
+  unless it starts on something that scrolls sideways, on a slider, or on an element whose CSS says `touch-action: none` (every drag is
+  its own then), `pan-y` (the sideways ones) or `pan-x` (the others). In a card taller than three quarters of the window, an element
+  keeps the drags up and down only when it is at most half the window tall, so there is always a place to scroll by.
+- **Not in it:** typing, `<select>`, dialogs, forms, windows, downloads, full screen, sound and selecting text.
+- It runs while the page is in front, and closes 3 seconds after you leave: it then starts again from its `data`. Scrolled off the
+  screen it rests: `document.visibilityState` is `hidden`, `requestAnimationFrame` stops, and it goes on as it comes back. A page that hangs or uses too much memory is
+  stopped, and its card says so with **Load again**. Its first error goes to the log.
+- It needs Android 11 and a WebView of version 109 or newer. Any other phone shows the `alt`.
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+page.show{
+  title = "Angles",
+  cards = { {
+    kind = "web",
+    html = [[
+<p>Two angles of a triangle are 40° and 60°.
+How large is the third?</p>
+<button onclick="kolahal.run('answer 80')">80°</button>
+<button onclick="kolahal.run('answer 100')">100°</button>
+<p id="right"></p>
+<script>
+  const show = d => {
+    right.textContent = d.right + " right so far";
+  };
+  show(kolahal.data);
+  kolahal.ondata = show;
+</script>
+]],
+    data = { right = 3 },
+    alt = "A question about a triangle's angles",
+  } },
+}
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+page.show({
+  title: "Angles",
+  cards: [{
+    kind: "web",
+    html: `
+<p>Two angles of a triangle are 40° and 60°.
+How large is the third?</p>
+<button onclick="kolahal.run('answer 80')">80°</button>
+<button onclick="kolahal.run('answer 100')">100°</button>
+<p id="right"></p>
+<script>
+  const show = d => {
+    right.textContent = d.right + " right so far";
+  };
+  show(kolahal.data);
+  kolahal.ondata = show;
+</script>
+`,
+    data: { right: 3 },
+    alt: "A question about a triangle's angles",
+  }],
+});
+```
+</TabItem>
+</Tabs>
+
 ### The page's frame
 
 What is around the cards is Kolahal's, the same on every page.
@@ -8373,6 +8473,7 @@ a timer's too. It returns nothing. Needs Kolahal 0.5.38.
 | `trip` | the two stops with their times, the status and what is left, a bar, and the facts |
 | `deck` | every card: its title, text and back |
 | `shader` | its value, label and caption, or its `alt` without them |
+| `web` | its `alt` |
 | `buttons` | nothing: a line's text has nothing to tap |
 
 <Tabs syncKey="lang">

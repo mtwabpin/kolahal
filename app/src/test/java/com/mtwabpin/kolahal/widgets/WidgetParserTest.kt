@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 10:58]
+// LAST_UPDATED: [2026-12-23 Wed 11:30]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -2347,6 +2347,10 @@ class WidgetParserTest {
             refused(mapOf("items" to listOf(mapOf("nope" to 1))), WidgetKind.DECK),
             refused(mapOf("nope" to 1), WidgetKind.SHADER),
             refused(mapOf("shader" to "pond", "alt" to "A pond", "sliders" to listOf(mapOf("nope" to 1))), WidgetKind.SHADER),
+            // A web card is a page's alone.
+            assertThrows(IllegalArgumentException::class.java) {
+                PageParser.parse(mapOf("title" to "a", "cards" to listOf(mapOf("kind" to "web", "nope" to 1))), { it }, { it })
+            }.message,
             // A menu's action, the card's button, a form, a form's field, a choice.
             refused(mapOf("value" to 1, "menu" to listOf(mapOf("nope" to 1)))),
             refused(mapOf("text" to "a", "button" to mapOf("nope" to 1)), WidgetKind.TEXT),

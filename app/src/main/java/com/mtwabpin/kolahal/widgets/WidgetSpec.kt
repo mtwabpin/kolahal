@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 10:58]
+// LAST_UPDATED: [2026-12-23 Wed 11:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -39,8 +39,9 @@ enum class WidgetSize(val id: String, val cells: Int, val rows: Int) {
  * The kinds of card Kolahal draws. [size] is the size a kind gets when its `@widget` line names none.
  * - A kind with [script] can be a script's widget: its `@widget` line names it and `widget.show` fills it.
  * - A kind without it is filled by Kolahal only. A script can't name it, and it is never stored.
+ * - A kind with [pageOnly] is a card of a plugin's page (`page.show`) alone, never a widget.
  */
-enum class WidgetKind(val id: String, val size: WidgetSize, val script: Boolean = true) {
+enum class WidgetKind(val id: String, val size: WidgetSize, val script: Boolean = true, val pageOnly: Boolean = false) {
     STAT("stat", WidgetSize.S2X1),
     TEXT("text", WidgetSize.S2X2),
     LIST("list", WidgetSize.S4X2),
@@ -94,6 +95,9 @@ enum class WidgetKind(val id: String, val size: WidgetSize, val script: Boolean 
     /** A shader's scene with a few words over it: an element's shells, a wave. It moves on a plugin's page, and is one still frame as a widget. */
     SHADER("shader", WidgetSize.S4X4),
 
+    /** HTML, CSS and JavaScript the plugin brings: a lesson, a diagram, a quiz. It is as tall as its content. */
+    WEB("web", WidgetSize.S4X4, pageOnly = true),
+
     /** What is playing. A script can't see that and may not send media commands, so only Kolahal fills it. */
     MEDIA("media", WidgetSize.S4X1, script = false);
 
@@ -121,6 +125,8 @@ enum class WidgetKind(val id: String, val size: WidgetSize, val script: Boolean 
             TILES, COLUMNS, TERMINAL, SHARE -> listOf(WidgetSize.S2X2, WidgetSize.S4X1, WidgetSize.S4X2, WidgetSize.S4X4)
             CODE, TRIP, DECK -> listOf(WidgetSize.S2X2, WidgetSize.S4X1, WidgetSize.S4X2)
             SHADER -> listOf(WidgetSize.S2X2, WidgetSize.S4X2, WidgetSize.S4X4)
+            // On a page it has the page's width, and is as tall as its content.
+            WEB -> listOf(WidgetSize.S4X4)
             CHOICE, COUNTER -> listOf(WidgetSize.S2X1, WidgetSize.S2X2, WidgetSize.S4X1)
             MEDIA -> listOf(WidgetSize.S2X1, WidgetSize.S4X1, WidgetSize.S4X2)
         }
@@ -128,6 +134,9 @@ enum class WidgetKind(val id: String, val size: WidgetSize, val script: Boolean 
     companion object {
         /** The kinds a script's widget, or a card of its page, can have, in the order the docs list them. */
         val forScripts: List<WidgetKind> = entries.filter { it.script }
+
+        /** The kinds a script's widget can have: [forScripts] but those of a page alone. */
+        val forWidgets: List<WidgetKind> = forScripts.filter { !it.pageOnly }
 
         /** The kind a script can use with this name, in any case: one of [forScripts]. Null for anything else, and for a kind only Kolahal fills. */
         fun named(id: String?): WidgetKind? {
@@ -768,6 +777,21 @@ sealed interface WidgetSpec {
     ) : WidgetSpec
 
     /**
+     * Kind `web`, only on a plugin's page: the plugin's own HTML, with its CSS and JavaScript, in a process that has
+     * no internet ([com.mtwabpin.kolahal.web]).
+     * - [file] is one of the web files it brings (`@web`), or [html] is the page itself. Exactly one is there.
+     * - [data] is what its code reads as `kolahal.data`, as JSON text.
+     * - [alt] stands in its place on a phone that can't show it, and is what a screen reader says first.
+     */
+    data class Web(
+        override val base: WidgetBase,
+        val alt: String,
+        val file: String? = null,
+        val html: String? = null,
+        val data: String? = null,
+    ) : WidgetSpec
+
+    /**
      * Kind `media`: what is playing, with its controls. Made by Kolahal only; never parsed, never stored.
      * Times are in milliseconds. [position] was right at the moment [positionAt] (on the phone's clock,
      * `System.currentTimeMillis`), and moves at [speed] while [playing]. A [duration] of 0 or less
@@ -904,6 +928,7 @@ object WidgetJson {
         is WidgetSpec.Trip -> WidgetKind.TRIP
         is WidgetSpec.Deck -> WidgetKind.DECK
         is WidgetSpec.Shader -> WidgetKind.SHADER
+        is WidgetSpec.Web -> WidgetKind.WEB
         is WidgetSpec.Media -> WidgetKind.MEDIA
     }
 

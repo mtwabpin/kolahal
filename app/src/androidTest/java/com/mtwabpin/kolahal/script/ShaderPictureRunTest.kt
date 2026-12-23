@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 13:22]
+// LAST_UPDATED: [2026-12-23 Wed 13:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -61,11 +61,12 @@ class ShaderPictureRunTest {
     fun aPictureIsAsLargeAsTheScreenAndHasItsWords() {
         assumeTrue("shaders need Android 13", shaders)
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
-        val code = PluginShaders.source(context, "picturer", "pond")!!
+        // A scene that reads no clock: Pond changes with the time of day, from one picture to the next.
+        val code = PluginPack.shader(context, "picturer", "meadow")!!
         fun draw(asked: ShaderPicture) =
             (PluginPicture.draw(context, "picturer", asked, code) { false } as PluginPictures.Result.Drawn).bitmap
-        val plain = draw(ShaderPicture("pond", dark = true))
-        val words = draw(ShaderPicture("pond", dark = true, value = "Fe", label = "Iron", lines = listOf("Number 26")))
+        val plain = draw(ShaderPicture("meadow", dark = true))
+        val words = draw(ShaderPicture("meadow", dark = true, value = "Fe", label = "Iron", lines = listOf("Number 26")))
         assertTrue(plain.height > plain.width)
         assertEquals(plain.width to plain.height, words.width to words.height)
         // The top half is the scene alone; the words are in the lower one.

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 02:31]
+// LAST_UPDATED: [2026-12-23 Wed 13:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -12,6 +12,7 @@ import com.mtwabpin.kolahal.script.FormRequest
 import com.mtwabpin.kolahal.script.FormRuns
 import com.mtwabpin.kolahal.script.PluginPages
 import com.mtwabpin.kolahal.script.PluginTaps
+import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.script.ScriptScheduler
 import com.mtwabpin.kolahal.script.ScriptWorker
@@ -245,6 +246,19 @@ class PluginPageRuns(
             ready -= state.script
             started(state.script, shows = here)
             run(state.script, args, PluginPages.event(tap.label, state.widget))
+        }
+    }
+
+    /**
+     * What a web card's page on the page of [state] asked for after a tap in it: a run, or a link to open. The page's
+     * own code wrote the link, so no run checked it: one opens only for a plugin that has the internet, as any other link
+     * of a plugin's. One that is gone by now has none.
+     */
+    fun webTap(state: PluginPageState, tap: WidgetTap) {
+        if (tap.url == null) return tap(state, tap)
+        host.io {
+            val online = scripts.byName(state.script)?.let { ScriptAccess.grants(it.code, it.access).allows(ScriptAccess.INTERNET) } == true
+            host.onMain { if (online) tap(state, tap) else host.say("${state.script} has no internet access, so its links don't open") }
         }
     }
 

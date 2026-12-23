@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 10:37]
+// LAST_UPDATED: [2026-12-23 Wed 11:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -24,7 +24,7 @@ object ScriptCheck {
     /** Every `@` line the header may have ([ScriptMeta]). */
     internal val DIRECTIVES = setOf(
         "command", "desc", "usage", "on", "uses", "secret", "option",
-        "title", "author", "version", "tags", "every", "at", "notify", "requires", "widget", "page", "shaders", "share", "gives", "icon",
+        "title", "author", "version", "tags", "every", "at", "notify", "requires", "widget", "page", "shaders", "web", "share", "gives", "icon",
         "connects", "service", "terms", "content",
     )
 
@@ -40,9 +40,9 @@ object ScriptCheck {
         val kind = words[0]
         val size = words.getOrNull(1)
         return when {
-            kind.isEmpty() -> "@widget needs a kind: ${WidgetKind.forScripts.joinToString(", ") { it.id }}"
-            WidgetKind.named(kind) == null -> "@widget $kind isn't a kind: ${
-                WidgetKind.forScripts.joinToString(
+            kind.isEmpty() -> "@widget needs a kind: ${WidgetKind.forWidgets.joinToString(", ") { it.id }}"
+            !isWidget(kind) -> "@widget $kind isn't a kind: ${
+                WidgetKind.forWidgets.joinToString(
                     ", "
                 ) { it.id }
             }"
@@ -66,8 +66,11 @@ object ScriptCheck {
         val rest = code.lineSequence().mapNotNull { directive.find(it) }
             .firstOrNull { it.groupValues[2] == "widget" }?.groupValues?.get(3) ?: return null
         val kind = rest.trim().split(Regex("\\s+"))[0]
-        return if (WidgetKind.named(kind) == null) widgetIssue(rest) else null
+        return if (!isWidget(kind)) widgetIssue(rest) else null
     }
+
+    /** Whether a widget can be of the kind called [kind]. A web card can't: it goes on a page alone. */
+    private fun isWidget(kind: String) = WidgetKind.named(kind)?.pageOnly == false
 
     /** What each `@uses` name allows a script to call. Every name of [ScriptMeta.USES] has its calls here (ScriptUsesTest). */
     internal val NEEDS = linkedMapOf(
@@ -232,8 +235,15 @@ object ScriptCheck {
                 "shaders" -> {
                     val names = ScriptMeta.usesNames(rest)
                     if (names.isEmpty()) out += Issue(i + 1, "@shaders needs the names of the shaders it brings, such as rings, waves")
-                    names.firstOrNull { !PluginShaders.valid(it) }
+                    names.firstOrNull { !PluginPack.isShader(it) }
                         ?.let { out += Issue(i + 1, "@shaders $it isn't a name: small letters, digits and -, at most 40") }
+                }
+
+                "web" -> {
+                    val names = ScriptMeta.usesNames(rest)
+                    if (names.isEmpty()) out += Issue(i + 1, "@web needs the names of the web files it brings, such as lesson.html, lesson.css")
+                    names.firstOrNull { !PluginPack.isWeb(it) }
+                        ?.let { out += Issue(i + 1, "@web $it isn't a web file's name: small letters, digits and -, at most 40, then .html, .css, .js or .svg") }
                 }
 
                 "gives" -> ScriptMeta.usesNames(rest).firstOrNull { !ShaderValues.NAME.matches(it) }

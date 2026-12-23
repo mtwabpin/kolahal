@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 10:48]
+// LAST_UPDATED: [2026-12-23 Wed 11:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -24,7 +24,7 @@ import java.io.File
  * be added. A line in the files is never rewritten: a change to one is a change of the stored form.
  */
 class WidgetStoredFormGoldenTest {
-    private fun parse(kind: WidgetKind, raw: Map<String, Any?>) = WidgetParser.parse(raw, kind, { it }, { it })
+    private fun parse(kind: WidgetKind, raw: Map<String, Any?>) = WidgetParser.parse(raw, kind, { it }, { it }, page = kind.pageOnly)
 
     private fun bold(s: String) = StyledText.wrap(StyledText.Style.BOLD, s)
     private fun good(s: String) = StyledText.color(StyledText.ColorRole.GOOD, s)
@@ -432,6 +432,7 @@ class WidgetStoredFormGoldenTest {
                 ),
             )
         )
+        p("web/full", WidgetKind.WEB, mapOf("file" to "lesson.html", "data" to listOf(1, 2), "alt" to "A question"))
 
         // Media is never stored.
         h(
@@ -875,6 +876,12 @@ class WidgetStoredFormGoldenTest {
         r("deck/no-title", s("deck", "'items':[{'text':'a'}]"))
         r("deck/button-no-tap", s("deck", "'items':[{'title':'a','button':{'icon':'add'}}]"))
         r("deck/link", s("deck", "'items':[{'title':'a','button':{'icon':'add','tap':{'url':'https://e.example','label':'Open'}}}]"))
+        r("web/file", s("web", "'file':'lesson.html','alt':'A question'"))
+        r("web/html", s("web", "'html':'Why?','data':'[1]','alt':'A question'"))
+        r("web/both", s("web", "'file':'lesson.html','html':'Why?','alt':'A question'"))
+        r("web/no-alt", s("web", "'file':'lesson.html'"))
+        r("web/file-odd", s("web", "'file':'../lesson.html','alt':'A question'"))
+        r("web/data-odd", s("web", "'file':'lesson.html','data':[1],'alt':'A question'"))
         r("shader/least", s("shader", "'shader':'pond','alt':'A pond'"))
         r("shader/no-alt", s("shader", "'shader':'pond'"))
         r("shader/name-odd", s("shader", "'shader':'../pond','alt':'A pond'"))
@@ -901,7 +908,7 @@ class WidgetStoredFormGoldenTest {
      * button, the menus, a chart's and a series' `texts`, a chart's `empty`, a row's app and its mark tap, a countdown's `up`, a table's marks) are left out where they hold nothing, as 0.5.30 had none: the recorded lines stay as they were.
      */
     private fun read(text: String): String = escaped(
-        (WidgetJson.decode(text)?.toString() ?: "null")
+        (WidgetJson.decode(text, page = "\"kind\":\"web\"" in text)?.toString() ?: "null")
             // A row's mark tap (Kolahal's own cards only, never stored) comes after its app, and its app after
             // its menu: the menu is left out next.
             .replace(", markTap=null)", ")")

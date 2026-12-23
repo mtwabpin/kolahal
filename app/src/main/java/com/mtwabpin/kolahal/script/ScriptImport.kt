@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 19:11]
+// LAST_UPDATED: [2026-12-23 Wed 13:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -70,6 +70,8 @@ internal class ScriptImport(private val context: Context) {
      *   then gets the timers its code suggests.
      * - [accessOff]: also switch off what [settings] lists as off under `access` (a backup). What a
      *   script may use is only allowed on this phone, so nothing is ever switched on from there.
+     * - [otherFiles]: the files that come with it ([PluginPack]) aren't those the plugin has here. They are reviewed as other
+     *   code is, and it no longer counts as the copy installed from Get more plugins.
      * - [resync]: set its timers again even when the import changed nothing. A picked file passes
      *   false: it brings no settings, so only replaced code can move a timer.
      */
@@ -79,6 +81,7 @@ internal class ScriptImport(private val context: Context) {
         code: String,
         settings: Map<*, *>? = null,
         accessOff: Boolean = false,
+        otherFiles: Boolean = false,
         resync: Boolean = true,
     ): Outcome {
         val existing = scripts.byName(name)
@@ -87,7 +90,8 @@ internal class ScriptImport(private val context: Context) {
             lang,
             code,
             BuildConfig.VERSION_NAME,
-            changedEarlier = name in changedHere
+            changedEarlier = name in changedHere,
+            otherFiles = otherFiles,
         )) {
             is ImportPlan.Skip -> return Outcome.Skipped(p.why)
             is ImportPlan.Place -> p
@@ -100,6 +104,7 @@ internal class ScriptImport(private val context: Context) {
             ImportPlan.Step.KEEP -> existing!!
         }
         if (plan.step != ImportPlan.Step.KEEP) changedHere += name
+        else if (otherFiles) ScriptCatalog(context).forget(name)
         settings?.let { m ->
             (m["every"] as? Number)?.toLong()
                 ?.let { scripts.setInterval(script.id, ImportPlan.minutes(it)) }
@@ -169,16 +174,18 @@ internal object ImportPlan {
      * What to do with [code] in [lang] for a name that [existing] has now (null: no script yet).
      * - [current] is this Kolahal's version name.
      * - [changedEarlier]: the same import already created this script or replaced its code.
+     * - [otherFiles]: files come with it that aren't those it has now.
      *
      * New or changed code arrives switched off: a new script, replaced code, and code that is only
-     * the same because this import put it there a moment ago.
+     * the same because this import put it there a moment ago. So does the same code with other files.
      */
     fun plan(
         existing: Script?,
         lang: ScriptLang,
         code: String,
         current: String,
-        changedEarlier: Boolean
+        changedEarlier: Boolean,
+        otherFiles: Boolean = false,
     ): Plan {
         ScriptMeta.requires(code)?.takeIf { ScriptMeta.isNewer(it, current) }
             ?.let { return Skip(ScriptImport.Why.NeedsNewer(it)) }
@@ -186,7 +193,7 @@ internal object ImportPlan {
             existing == null -> Place(Step.CREATE, off = true)
             existing.lang != lang -> Skip(ScriptImport.Why.OtherLanguage(existing.lang))
             existing.code != code -> Place(Step.REPLACE, off = true)
-            else -> Place(Step.KEEP, off = changedEarlier)
+            else -> Place(Step.KEEP, off = changedEarlier || otherFiles)
         }
     }
 

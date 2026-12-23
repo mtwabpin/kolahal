@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 10:37]
+// LAST_UPDATED: [2026-12-23 Wed 13:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -16,6 +16,7 @@ import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -25,7 +26,7 @@ import org.junit.runner.RunWith
 import java.io.File
 import java.io.IOException
 
-/** A shared plugin that brings shaders: they come, change and go with it ([PluginShaders]). */
+/** A shared plugin that brings shaders and a web file: they come, change and go with it ([PluginPack]). */
 @RunWith(AndroidJUnit4::class)
 class PluginPackTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -37,7 +38,7 @@ class PluginPackTest {
     private val hadFetched = prefs.getLong("fetched", -1)
     private val served = HashMap<String, String>()
 
-    private val code = "-- @shaders pk-shells, pk-lattice\nlog('v1')"
+    private val code = "-- @shaders pk-shells, pk-lattice\n-- @web lesson.html\nlog('v1')"
 
     @Before
     fun setUp() {
@@ -59,22 +60,25 @@ class PluginPackTest {
             .put("sha256", sha256Hex(text.toByteArray())).also { served[base + path] = text }
         val item = file("scripts/pk-atoms/pk-atoms.lua", code).put("name", "pk-atoms").put("lang", "lua").put("version", "1.0")
             .put("shaders", JSONArray(shaders.map { (n, text) -> file("scripts/pk-atoms/shaders/$n.agsl", text).put("name", n) }))
+            .put("web", JSONArray(listOf(file("scripts/pk-atoms/web/lesson.html", LESSON).put("name", "lesson.html"))))
         catalog.keep(ScriptSources.DEFAULT, JSONObject().put("format", 1).put("scripts", JSONArray(listOf(item))).toString())
         return catalog.cached(ScriptSources.DEFAULT)!!.single()
     }
 
     private fun install(e: ScriptCatalog.Entry) =
-        catalog.install(e, catalog.download(e), shaders = e.shaders.associate { it.name to catalog.download(e, it) })
+        catalog.install(e, catalog.download(e), files = catalog.downloadFiles(e))
 
-    private fun own(plugin: String = "pk-atoms") = PluginShaders.all(context, plugin)
+    private fun own(plugin: String = "pk-atoms") = PluginPack.all(context, plugin)
 
     @Test
     fun theyComeChangeAndGoWithIt() {
         val first = listed(code, "pk-shells" to "one", "pk-lattice" to "two")
         val s = install(first)
-        assertEquals(mapOf("pk-lattice" to "two", "pk-shells" to "one"), own())
-        assertEquals("one", PluginShaders.source(context, "pk-atoms", "pk-shells"))
-        assertNull(PluginShaders.source(context, "pk-other", "pk-shells"))
+        assertEquals(mapOf("lesson.html" to LESSON, "pk-lattice" to "two", "pk-shells" to "one"), own())
+        assertEquals("one", PluginPack.shader(context, "pk-atoms", "pk-shells"))
+        assertNull(PluginPack.shader(context, "pk-other", "pk-shells"))
+        assertEquals(LESSON, PluginPack.web(context, "pk-atoms", "lesson.html"))
+        assertNull(PluginPack.web(context, "pk-other", "lesson.html"))
         assertFalse("the Shaders tab doesn't list it", Shaders.exists("pk-shells"))
         assertEquals(ScriptCatalog.State.INSTALLED, catalog.state(first, repo.all()))
 
@@ -90,7 +94,7 @@ class PluginPackTest {
         assertEquals(emptyMap<String, String>(), own())
         assertEquals("three", own("pk-moved")["pk-shells"])
         repo.delete(s.id)
-        assertFalse(PluginShaders.dir(context, "pk-moved").exists())
+        assertFalse(PluginPack.dir(context, "pk-moved").exists())
     }
 
     /** A file that isn't the list's, or a shader that is missing, changes nothing. */
@@ -102,10 +106,10 @@ class PluginPackTest {
         served.keys.filter { it.endsWith("pk-lattice.agsl") }.forEach { served[it] = "fiv5" }
         assertThrows(IOException::class.java) { install(second) }
         assertThrows(IllegalStateException::class.java) {
-            catalog.install(second, catalog.download(second), shaders = mapOf("pk-shells" to "three"))
+            catalog.install(second, catalog.download(second), files = mapOf("pk-shells" to "three"))
         }
         assertEquals(code, repo.byName("pk-atoms")!!.code)
-        assertEquals(mapOf("pk-lattice" to "two", "pk-shells" to "one"), own())
+        assertEquals(mapOf("lesson.html" to LESSON, "pk-lattice" to "two", "pk-shells" to "one"), own())
     }
 
     @Test
@@ -119,9 +123,36 @@ class PluginPackTest {
             val result = Backup(context).import(Uri.fromFile(file))
             assertEquals(emptyList<String>(), result.skipped.filter { "pk-atoms" in it })
             assertEquals(code, repo.byName("pk-atoms")!!.code)
-            assertEquals(mapOf("pk-lattice" to "two", "pk-shells" to "one"), own())
+            assertEquals(mapOf("lesson.html" to LESSON, "pk-lattice" to "two", "pk-shells" to "one"), own())
         } finally {
             file.delete()
         }
+    }
+
+    /** The same code with other files is reviewed as other code is: off, and no longer the shared copy. The same files change nothing. */
+    @Test
+    fun aBackupWithOtherFilesSwitchesItOff() {
+        val s = install(listed(code, "pk-shells" to "one", "pk-lattice" to "two"))
+        repo.setEnabled(s.id, true)
+        val file = File(context.cacheDir, "kolahal-backup-pack.zip")
+        try {
+            Backup(context).export(Uri.fromFile(file))
+            Backup(context).import(Uri.fromFile(file))
+            assertTrue("the same files", repo.byName("pk-atoms")!!.enabled)
+            assertNotNull(catalog.installedFrom("pk-atoms"))
+
+            PluginPack.put(context, "pk-atoms", own() + ("lesson.html" to "<p>Mine</p>")) {}
+            val result = Backup(context).import(Uri.fromFile(file))
+            assertFalse("other files", repo.byName("pk-atoms")!!.enabled)
+            assertTrue("${result.disabled}", result.disabled >= 1)
+            assertNull(catalog.installedFrom("pk-atoms"))
+            assertEquals(LESSON, own()["lesson.html"])
+        } finally {
+            file.delete()
+        }
+    }
+
+    private companion object {
+        const val LESSON = "<p>Atoms</p>"
     }
 }

@@ -100,7 +100,7 @@ object ApiDocs {
 
     /** The fields every kind takes, with every kind's name at `kind`. */
     private val WIDGET_FIELDS: List<ApiDoc.Field> = listed(WidgetFields.COMMON).map { field ->
-        if (field.name == "kind") f("kind", wordsOf(WidgetKind.forScripts.map { it.id }) + ". " + field.doc) else field
+        if (field.name == "kind") f("kind", wordsOf(WidgetKind.forWidgets.map { it.id }) + ". " + field.doc) else field
     }
 
     private const val TTY_SCREEN =
@@ -134,8 +134,9 @@ object ApiDocs {
         f("title", "Needed. The page's name, up to ${WidgetParser.MAX_TITLE} characters"),
         f("subtitle", "A line under the title, after the plugin's title, up to ${PageParser.MAX_SUBTITLE} characters"),
         f("cards", "Needed. 1 to ${PageParser.MAX_CARDS} cards, top to bottom, each with a kind and its fields, as widget.show takes them. A list keeps ${WidgetParser.MAX_PAGE_ITEMS} rows here, a text ${WidgetParser.MAX_PAGE_TEXT} characters"),
+        f("cards.kind", "Any kind of the Widgets tab. web, a card with HTML of the plugin's own, is for a page alone"),
         f("cards.title", "The card's name, shown over it. Without one, the card has none"),
-        f("cards.size", "${wordsOf(PageParser.SIZES.map { it.id })}. A list, a text, a stat and an agenda grow to show all they hold, with the size as their least height. Not on a table, which is as tall as its rows"),
+        f("cards.size", "${wordsOf(PageParser.SIZES.map { it.id })}. A list, a text, a stat and an agenda grow to show all they hold, with the size as their least height. Not on a table or a web card, which are as tall as what they hold"),
         f("buttons", "Up to ${PageParser.MAX_BUTTONS} in a row at the bottom, or ${PageParser.MAX_BUTTONS_WITH_TURNS} with previous or next. More is an error, as with cards"),
         f("buttons.label", "Needed. The button's text, up to ${WidgetParser.MAX_TAP_LABEL} characters"),
         f("buttons.icon", "An icon's name, or an emoji or a letter"),
@@ -1288,7 +1289,7 @@ object ApiDocs {
             "It has a widget for the widgets page, filled with widget.show",
             example = "@widget list 4x2",
             fields = listOf(
-                f("<kind>", wordsOf(WidgetKind.forScripts.map { it.id })),
+                f("<kind>", wordsOf(WidgetKind.forWidgets.map { it.id })),
                 f("<size>", wordsOf(WidgetSize.entries.map { it.id }) + ". Without it, the kind's own size"),
             ),
         ),
@@ -1354,6 +1355,11 @@ object ApiDocs {
         ),
         Directive("gives", "<name>, …", "The values it gives with shader.give, for shaders' parameters to follow", example = "@gives battery, steps"),
         Directive("shaders", "<name>, …", "The shaders it brings, for its own page and pictures. Only a plugin from Get more plugins can bring some", example = "@shaders rings, waves"),
+        Directive(
+            "web", "<file>, …",
+            "The web files it brings for the web cards of its page: HTML, CSS, JavaScript and SVG. Only a plugin from Get more plugins can bring some. Needs Kolahal 1.15.0",
+            example = "@web lesson.html, lesson.css, quiz.js",
+        ),
         Directive("every", "<15m|1h|1d>", "The timer it suggests, set when it is added: 15m at the shortest, a week at most, or off", example = "@every 30m"),
         Directive("at", "<HH:mm>, …", "The daily times it suggests", example = "@at 07:30, 21:00"),
         Directive("notify", "", "Suggests allowing notifications", example = "@notify"),

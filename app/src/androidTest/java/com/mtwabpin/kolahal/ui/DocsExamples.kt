@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 21:53]
+// LAST_UPDATED: [2026-12-23 Wed 11:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -118,8 +118,8 @@ object DocsExamples {
     /** The options an example's code reads. */
     val optionsOf = mapOf("water" to mapOf("goal" to "8"))
 
-    /** The widget examples: the editor reference's ([ReferenceExamples]), with their Lua code. */
-    val widgets: List<Widget> = ReferenceExamples.widgets.map { ex ->
+    /** The widget examples: the editor reference's ([ReferenceExamples]), with their Lua code, but a page's own card. */
+    val widgets: List<Widget> = ReferenceExamples.widgets.filter { !it.kind.pageOnly }.map { ex ->
         Widget(
             ex.name,
             ex.kind,

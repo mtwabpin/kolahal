@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 17:58]
+// LAST_UPDATED: [2026-12-23 Wed 11:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -111,14 +111,14 @@ class SiteScriptCheckTest {
 
     @Test
     fun theRulesHaveTheWidgets() {
-        assertEquals("WIDGET_KINDS", WidgetKind.forScripts.map { it.id }, list("WIDGET_KINDS"))
+        assertEquals("WIDGET_KINDS", WidgetKind.forWidgets.map { it.id }, list("WIDGET_KINDS"))
         assertEquals("WIDGET_SIZES", WidgetSize.entries.map { it.id }, list("WIDGET_SIZES"))
         val sizeOf = Regex("""(\w+): '(\w+)'""").findAll(block("WIDGET_SIZE_OF")).associate { it.groupValues[1] to it.groupValues[2] }
-        assertEquals("WIDGET_SIZE_OF", WidgetKind.forScripts.associate { it.id to it.size.id }, sizeOf)
+        assertEquals("WIDGET_SIZE_OF", WidgetKind.forWidgets.associate { it.id to it.size.id }, sizeOf)
         val sizesOf = Regex("""(\w+): \[([^\]]*)]""").findAll(block("WIDGET_SIZES_OF")).associate { m ->
             m.groupValues[1] to Regex("""'([^']*)'""").findAll(m.groupValues[2]).map { it.groupValues[1] }.toList()
         }
-        assertEquals("WIDGET_SIZES_OF", WidgetKind.forScripts.associate { k -> k.id to k.sizes.map { it.id } }, sizesOf)
+        assertEquals("WIDGET_SIZES_OF", WidgetKind.forWidgets.associate { k -> k.id to k.sizes.map { it.id } }, sizesOf)
     }
 
     @Test

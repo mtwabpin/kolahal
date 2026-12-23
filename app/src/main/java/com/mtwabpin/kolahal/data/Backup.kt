@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 10:37]
+// LAST_UPDATED: [2026-12-23 Wed 13:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -14,7 +14,7 @@ import com.mtwabpin.kolahal.data.Backup.Companion.REVIEW
 import com.mtwabpin.kolahal.script.Files
 import com.mtwabpin.kolahal.script.Json
 import com.mtwabpin.kolahal.script.PluginDb
-import com.mtwabpin.kolahal.script.PluginShaders
+import com.mtwabpin.kolahal.script.PluginPack
 import com.mtwabpin.kolahal.script.ScriptCatalog
 import com.mtwabpin.kolahal.script.ScriptImport
 import com.mtwabpin.kolahal.script.ScriptScheduler
@@ -110,7 +110,7 @@ class Backup(private val context: Context) {
                     "page" to it.pageOn,
                     // Only what you switched off. What a script may use must be allowed on each phone.
                     "access" to it.access.filterValues { allowed -> !allowed } - com.mtwabpin.kolahal.script.PluginParts.KEYS,
-                ) + PluginShaders.all(context, it.name).let { own -> if (own.isEmpty()) emptyMap() else mapOf("shaders" to own) }
+                ) + PluginPack.saved(context, it.name)
             },
             // Everything else: todos, notes, reminders, feeds, script stores, log and history.
             "data" to FullBackup.export(context),
@@ -332,7 +332,11 @@ class Backup(private val context: Context) {
             }
             // The entry holds the script's timers and switch. Access that was switched off travels with a
             // backup too; what a script may use is only allowed on this phone.
-            when (val outcome = importer.add(name, lang, code, settings = m, accessOff = true)) {
+            // The files it brings. Without any in the backup, those here stay.
+            val own = listOfNotNull(m["shaders"] as? Map<*, *>, m["web"] as? Map<*, *>)
+            val files = PluginPack.read(own)
+            val otherFiles = !files.isNullOrEmpty() && files != PluginPack.all(context, name)
+            when (val outcome = importer.add(name, lang, code, settings = m, accessOff = true, otherFiles = otherFiles)) {
                 is ScriptImport.Outcome.Skipped -> {
                     skipped += when (val why = outcome.why) {
                         is ScriptImport.Why.NeedsNewer -> "plugin $name (needs Kolahal ${why.version})"
@@ -345,10 +349,7 @@ class Backup(private val context: Context) {
                     // New or changed scripts from a backup arrive switched off. Review them before they run.
                     if (outcome.off) disabled++
                     if (outcome.timersFailed) skipped += "timers of plugin $name"
-                    // The shaders it brought. Without any in the file, those here stay.
-                    (m["shaders"] as? Map<*, *>)?.let { own ->
-                        if (!PluginShaders.restore(context, name, own)) skipped += "shaders of plugin $name"
-                    }
+                    if (own.isNotEmpty() && (files == null || !PluginPack.restore(context, name, files))) skipped += "files of plugin $name"
                     count++
                 }
             }

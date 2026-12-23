@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-10 Thu 19:04]
+// LAST_UPDATED: [2026-12-23 Wed 13:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -11,6 +11,7 @@ import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
+import com.mtwabpin.kolahal.data.Singleton
 import com.mtwabpin.kolahal.data.Stores
 import com.mtwabpin.kolahal.data.shortTime
 import java.io.File
@@ -63,8 +64,9 @@ object CrashReports {
                 .any { it.startsWith("What:") && it.contains(":script") }
     }
 
-    /** Call this first in [LauncherApp.onCreate], in both processes. */
+    /** Call this first in [LauncherApp.onCreate], in every process. */
     fun install(context: Context) {
+        if (Singleton.inWebProcess) return endQuietly()
         val app = context.applicationContext
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, e ->
@@ -84,6 +86,15 @@ object CrashReports {
                 e
             ) else android.os.Process.killProcess(android.os.Process.myPid())
         }
+    }
+
+    /**
+     * The `:web` process ends without a report and without Android's "stopped" dialog: the code of a plugin's page can
+     * bring it down at will, and the page's card says that it stopped.
+     */
+    private fun endQuietly() = Thread.setDefaultUncaughtExceptionHandler { _, e ->
+        runCatching { android.util.Log.e("Kolahal", "a web card's process ended", e) }
+        android.os.Process.killProcess(android.os.Process.myPid())
     }
 
     private fun processName(): String =
@@ -176,6 +187,8 @@ object CrashReports {
         }
         val seen = prefs.getLong("exits_seen", 0L)
         for (info in exits.filter { it.timestamp > seen }) {
+            // The processes of plugins' web cards, which a page can bring down: its card says that it stopped ([endQuietly]).
+            if (info.processName.orEmpty().let { it.endsWith(":web") || ":sandboxed_process" in it }) continue
             val kind = when (info.reason) {
                 ApplicationExitInfo.REASON_ANR -> Kind.FREEZE
                 ApplicationExitInfo.REASON_CRASH_NATIVE -> Kind.NATIVE

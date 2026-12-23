@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 10:37]
+// LAST_UPDATED: [2026-12-23 Wed 11:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -40,7 +40,8 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
  *                            set when it is added from a file or the library
  *   -- @requires <x.y.z>   — the oldest Kolahal it works with; older versions don't import it
  *   -- @gives <name>[, ...] — the values it gives shaders ([gives])
- *   -- @shaders <name>[, ...] — the shaders it brings ([shaders], [PluginShaders])
+ *   -- @shaders <name>[, ...] — the shaders it brings ([shaders], [PluginPack])
+ *   -- @web <file>[, ...]  — the web files it brings, for its page's web cards ([web], [PluginPack])
  *   -- @widget <kind> [<size>] — it has a widget for the widgets page ([Widget]): `@widget stat 2x1`
  *   -- @page [<args>]      — it has a page (`page.show`): `gui <name>` runs it with these arguments ([page])
  *   -- @share <kind>[, ...] — it takes what you share from another app: text, link, image ([shares], [PluginShare])
@@ -67,6 +68,7 @@ object ScriptMeta {
         val widget by lazy { widget(code) }
         val gives by lazy { gives(code) }
         val shaders by lazy { shaders(code) }
+        val web by lazy { web(code) }
         val goesOnline by lazy { goesOnline(code) }
         val usesInternet by lazy { usesInternet(code) }
         val connects by lazy { connects(code) }
@@ -526,7 +528,7 @@ object ScriptMeta {
 
     /**
      * The script's `@widget <kind> [<size>]` line. The first such line counts.
-     * - Null when there is no line, or when its kind is not one Kolahal draws ([WidgetKind]).
+     * - Null when there is no line, or when its kind is not one Kolahal draws as a widget ([WidgetKind.forWidgets]).
      * - Without a size, or with a word that is not a size ([WidgetSize]), the kind's own size is used.
      *   So a wrong size does not hide the widget.
      */
@@ -535,7 +537,7 @@ object ScriptMeta {
         val words =
             widgetLine.find(code)?.groupValues?.get(2)?.split(' ', '\t')?.filter { it.isNotBlank() }
                 ?: return null
-        val kind = WidgetKind.named(words.firstOrNull()) ?: return null
+        val kind = WidgetKind.named(words.firstOrNull())?.takeUnless { it.pageOnly } ?: return null
         return Widget(kind, WidgetSize.named(words.getOrNull(1)) ?: kind.size)
     }
 
@@ -561,9 +563,15 @@ object ScriptMeta {
 
     private val shadersLine = Regex("""^\s*(--|//)\s*@shaders\b(.*)$""", RegexOption.MULTILINE)
 
-    /** The names of the shaders it brings with it, from its `@shaders` lines ([PluginShaders]). A word that can't be a shader's name is left out. */
+    /** The names of the shaders it brings with it, from its `@shaders` lines ([PluginPack]). A word that can't be a shader's name is left out. */
     fun shaders(code: String): List<String> =
-        shadersLine.findAll(code).flatMap { usesNames(it.groupValues[2]) }.filter(PluginShaders::valid).distinct().toList()
+        shadersLine.findAll(code).flatMap { usesNames(it.groupValues[2]) }.filter(PluginPack::isShader).distinct().toList()
+
+    private val webLine = Regex("""^\s*(--|//)\s*@web\b(.*)$""", RegexOption.MULTILINE)
+
+    /** The names of the web files it brings with it, from its `@web` lines, as [shaders]: `lesson.html`. */
+    fun web(code: String): List<String> =
+        webLine.findAll(code).flatMap { usesNames(it.groupValues[2]) }.filter(PluginPack::isWeb).distinct().toList()
 
     fun title(code: String): String? = value(code, "title")
 

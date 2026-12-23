@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 02:31]
+// LAST_UPDATED: [2026-12-23 Wed 13:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -127,7 +127,7 @@ class LauncherApp : Application(), Configuration.Provider {
     override fun onCreate() {
         super.onCreate()
         startInEveryProcess()
-        // The :script process only needs the database and notifications, and the :wallpaper one less.
+        // The :script process only needs the database and notifications, and :wallpaper and :web less.
         if (!Singleton.inMainProcess) return
         // Before any window shows: password managers are never offered anything in Kolahal.
         AutofillOff.install(this)
@@ -138,6 +138,13 @@ class LauncherApp : Application(), Configuration.Provider {
         val logs = listenToOtherProcesses()
         followSettings(logs)
     }
+
+    /**
+     * The `:web` process has no clipboard: a page there can ask its WebView to copy after any tap, and Android lets a
+     * process write the clipboard without focus. The WebView asks for it here, and does without one.
+     */
+    override fun getSystemService(name: String): Any? =
+        if (name == CLIPBOARD_SERVICE && Singleton.inWebProcess) null else super.getSystemService(name)
 
     /** What every process needs: crash reports first, then the notification channels. */
     private fun startInEveryProcess() {

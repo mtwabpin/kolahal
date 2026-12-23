@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 10:37]
+// LAST_UPDATED: [2026-12-23 Wed 13:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -13,8 +13,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
-/** The shaders a plugin brings: which a list may name, and how their files change ([PluginShaders], [ScriptCatalog.packShaders]). */
-class PluginShadersTest {
+/** The files a plugin brings, shaders and web files: which a list may name, and how they change ([PluginPack], [ScriptCatalog.packFiles]). */
+class PluginFilesBroughtTest {
     @get:Rule
     val folder = TemporaryFolder()
 
@@ -23,13 +23,13 @@ class PluginShadersTest {
     private fun listed(name: Any? = "shells", path: String = "scripts/atoms/shaders/$name.agsl", size: Any? = 100, sha: String = this.sha) =
         mapOf("name" to name, "path" to path, "size" to size, "sha256" to sha)
 
-    private fun read(vararg items: Map<String, Any?>) = ScriptCatalog.packShaders("atoms", items.toList())
+    private fun read(vararg items: Map<String, Any?>) = ScriptCatalog.packFiles("atoms", "shaders", items.toList())
 
     @Test
     fun aListNamesThem() {
-        assertEquals(emptyList<ScriptCatalog.PackShader>(), ScriptCatalog.packShaders("atoms", null))
+        assertEquals(emptyList<ScriptCatalog.PackFile>(), ScriptCatalog.packFiles("atoms", "shaders", null))
         assertEquals(
-            listOf(ScriptCatalog.PackShader("shells", "scripts/atoms/shaders/shells.agsl", 100, sha)),
+            listOf(ScriptCatalog.PackFile("shells", "scripts/atoms/shaders/shells.agsl", 100, sha)),
             read(listed()),
         )
     }
@@ -44,7 +44,7 @@ class PluginShadersTest {
         assertNull(read(listed(size = null)))
         assertNull(read(listed(size = 64 * 1024 + 1)))
         assertNull(read(listed(), listed()))
-        assertNull(ScriptCatalog.packShaders("atoms", "shells"))
+        assertNull(ScriptCatalog.packFiles("atoms", "shaders", "shells"))
         val names = (1..9).map { "s$it" }
         assertNull(read(*names.map { listed(it) }.toTypedArray()))
         assertEquals(8, read(*names.take(8).map { listed(it) }.toTypedArray())?.size)
@@ -54,11 +54,31 @@ class PluginShadersTest {
         assertNull(read(*(large + listed("s5", size = 1)).toTypedArray()))
     }
 
+    private fun web(vararg items: Pair<String, Int>) = ScriptCatalog.packFiles(
+        "atoms", "web", items.map { (n, size) -> listed(n, "scripts/atoms/web/$n", size) },
+    )
+
+    /** Web files are named with their endings, have a folder and limits of their own, and are only text. */
+    @Test
+    fun aListNamesItsWebFiles() {
+        assertEquals(listOf(ScriptCatalog.PackFile("quiz.js", "scripts/atoms/web/quiz.js", 9, sha)), web("quiz.js" to 9))
+        for (name in listOf("quiz", "quiz.png", "../quiz.js", "Quiz.js", "a/quiz.js", ".js", "quiz.js.exe", "a_b.css")) assertNull(name, web(name to 9))
+        assertNull(ScriptCatalog.packFiles("atoms", "web", listOf(listed("quiz.js", "scripts/atoms/shaders/quiz.js"))))
+        assertNull(web("quiz.js" to 0))
+        assertNull(web("quiz.js" to 64 * 1024 + 1))
+        val names = (1..13).map { "f$it.html" to 1 }.toTypedArray()
+        assertNull(web(*names))
+        assertEquals(12, web(*names.copyOf(12).requireNoNulls())?.size)
+        val large = (1..4).map { "f$it.svg" to 64 * 1024 }.toTypedArray()
+        assertEquals(4, web(*large)?.size)
+        assertNull(web(*large, "g.svg" to 1))
+    }
+
     private fun entry(vararg shaders: Pair<String, String>) = ScriptCatalog.Entry(
         "atoms", ScriptLang.LUA, "scripts/atoms/atoms.lua", title = "Atoms", desc = "", author = "", version = "1.0",
         tags = emptyList(), uses = emptyList(), on = emptyList(), command = false, every = null, at = emptyList(),
         requires = null, sha256 = sha,
-        shaders = shaders.map { (name, hash) -> ScriptCatalog.PackShader(name, "scripts/atoms/shaders/$name.agsl", 1, hash) },
+        shaders = shaders.map { (name, hash) -> ScriptCatalog.PackFile(name, "scripts/atoms/shaders/$name.agsl", 1, hash) },
     )
 
     /** Without shaders the stamp is the file's hash, as every plugin installed before is recorded. */
@@ -71,6 +91,10 @@ class PluginShadersTest {
         assertNotEquals(one.stamp, entry("shells" to b, "lattice" to b).stamp)
         assertNotEquals(one.stamp, entry("shells" to sha).stamp)
         assertNotEquals(sha, one.stamp)
+        // A web file counts as a shader does.
+        val lesson = one.copy(web = listOf(ScriptCatalog.PackFile("lesson.html", "scripts/atoms/web/lesson.html", 1, sha)))
+        assertNotEquals(one.stamp, lesson.stamp)
+        assertEquals(listOf("shells", "lattice", "lesson.html"), lesson.files.map { it.name })
     }
 
     @Test
@@ -87,21 +111,49 @@ class PluginShadersTest {
         )
     }
 
-    private fun all() = PluginShaders.all(folder.root, "atoms")
+    @Test
+    fun theHeaderNamesItsWebFiles() {
+        assertEquals(listOf("lesson.html", "quiz.js"), ScriptMeta.web("-- @web lesson.html, quiz.js, x.png\n-- @web quiz.js\n"))
+        val said = ScriptCheck.check("-- @web lesson\n-- @web\n", ScriptLang.LUA).map { it.line to it.text }
+        assertEquals(
+            listOf(
+                1 to "@web lesson isn't a web file's name: small letters, digits and -, at most 40, then .html, .css, .js or .svg",
+                2 to "@web needs the names of the web files it brings, such as lesson.html, lesson.css",
+            ),
+            said,
+        )
+    }
+
+    private fun all() = PluginPack.all(folder.root, "atoms")
     private fun put(vararg shaders: Pair<String, String>, change: () -> Unit = {}) =
-        PluginShaders.put(folder.root, "atoms", mapOf(*shaders), change)
+        PluginPack.put(folder.root, "atoms", mapOf(*shaders), change)
 
     /** The new ones take the place of all the old ones, and nothing is left beside them. */
     @Test
     fun theyAreSwappedTogether() {
         put("shells" to "one", "lattice" to "two")
         assertEquals(mapOf("lattice" to "two", "shells" to "one"), all())
+        // A shader and a web file of one name are two files.
+        put("shells" to "one", "shells.html" to "page")
+        assertEquals(setOf("shells.agsl", "shells.html"), folder.root.resolve("atoms").list()?.toSet())
+        assertEquals(mapOf("shells" to "one", "shells.html" to "page"), all())
         put("shells" to "three") { assertEquals("in place when the plugin changes", mapOf("shells" to "three"), all()) }
         assertEquals(mapOf("shells" to "three"), all())
         assertEquals(listOf("atoms"), folder.root.list()?.toList())
         put()
         assertEquals(emptyMap<String, String>(), all())
         assertEquals(emptyList<String>(), folder.root.list()?.toList())
+    }
+
+    /** Kolahal was closed between the two renames: the old ones are read where they are, and the next change starts from them. */
+    @Test
+    fun anInterruptedChangeLeavesTheOldOnes() {
+        put("shells" to "one")
+        assertTrue(folder.root.resolve("atoms").renameTo(folder.root.resolve("atoms.old")))
+        assertEquals(mapOf("shells" to "one"), all())
+        assertThrows(IllegalStateException::class.java) { put("lattice" to "two") { throw IllegalStateException("no") } }
+        assertEquals(mapOf("shells" to "one"), all())
+        assertEquals(listOf("atoms"), folder.root.list()?.toList())
     }
 
     /** When the plugin can't be changed, the old ones are as they were. */
@@ -116,6 +168,6 @@ class PluginShadersTest {
         assertThrows(IllegalArgumentException::class.java) { put("../x" to "two") }
         assertEquals(mapOf("shells" to "one"), all())
         assertEquals(listOf("atoms"), folder.root.list()?.toList())
-        assertTrue(PluginShaders.valid("shells-2"))
+        assertTrue(PluginPack.isShader("shells-2"))
     }
 }

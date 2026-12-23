@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 11:04]
+// LAST_UPDATED: [2026-12-23 Wed 11:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -1791,6 +1791,9 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
 
     /** A tap on the plugin page of [state]: a button, a card, a row or a menu's entry ([PluginPageRuns.tap]). */
     fun pluginPageTap(state: PluginPageState, tap: com.mtwabpin.kolahal.widgets.WidgetTap) = pluginPages.tap(state, tap)
+
+    /** What a web card's page asked for after a tap in it ([PluginPageRuns.webTap]). */
+    fun pluginPageWebTap(state: PluginPageState, tap: com.mtwabpin.kolahal.widgets.WidgetTap) = pluginPages.webTap(state, tap)
 
     /** Try again on the plugin page of [state], whose run ended without a page ([PluginPageRuns.again]). */
     fun pluginPageAgain(state: PluginPageState) = pluginPages.again(state)

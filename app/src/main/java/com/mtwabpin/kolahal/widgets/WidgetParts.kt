@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 10:48]
+// LAST_UPDATED: [2026-12-23 Wed 11:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -127,6 +127,7 @@ object WidgetSpecs {
         is WidgetSpec.Trip -> spec.copy(base = base)
         is WidgetSpec.Deck -> spec.copy(base = base)
         is WidgetSpec.Shader -> spec.copy(base = base)
+        is WidgetSpec.Web -> spec.copy(base = base)
         is WidgetSpec.Media -> spec.copy(base = base)
     }
 }

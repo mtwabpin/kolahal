@@ -110,3 +110,4 @@ shader/full	{"v":1,"kind":"shader","shader":"shells","alt":"Iron's shells","para
 media/never	
 chart/zones-and-last	{"v":1,"kind":"chart","points":[0,1,3,5,4],"style":"dots","zones":[{"from":1,"color":"bad"},{"from":3,"color":"muted"},{"from":5,"color":"good"}],"last":"2026-11-30"}
 chart/zones-bars	{"v":1,"kind":"chart","points":[2,9],"style":"bars","zones":[{"from":8,"color":"warn"}]}
+web/full	{"v":1,"kind":"web","file":"lesson.html","data":"[1,2]","alt":"A question"}

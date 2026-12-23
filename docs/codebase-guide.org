@@ -13,7 +13,7 @@ top to bottom once; after that, use it as a map.
 - Part 1 says what the app is and what it's built with.
 - Part 2 teaches MVVM using Kolahal's own code as the examples.
 - Part 3 lays out Kolahal's architecture layer by layer, then the parts built on top of it: home's
-  two styles, full-screen screens, shaders, widgets, the three processes and start-up.
+  two styles, full-screen screens, shaders, widgets, the processes and start-up.
 - Part 4 follows five real actions through the code, step by step. *This is the part to read
   with the code open beside you.*
 - Parts 5 to 8 are reference: where the package map is, where Kolahal bends the textbook, the
@@ -352,7 +352,7 @@ class LogRepository private constructor(private val context: Context) {
 the /application/ context (never an Activity, so nothing leaks), and returns the same one after
 that. Any class anywhere can call it. This is Kolahal's replacement for a dependency-injection
 framework. Two things to know:
-- The instance is per /process/ (see [[*Three processes][Three processes]]).
+- The instance is per /process/ (see [[*Four processes][Four processes]]).
 - =Singleton(…, mainOnly = true)= marks a class that caches a preferences file only the main
   process writes (=Config=, =AppPrefs=, =NotifPrefs=, =ShaderSafety=, the editor's drafts and
   recent files). In a debug build, asking for one in another process throws.
@@ -921,7 +921,7 @@ The screens: the Shaders tab (=ShadersScreen=, =ShaderPage=, =ShaderSheet=, whos
 are pinned at its foot with =GuiSheet='s =foot=, as Run, Edit and Export are on a script's
 =ScriptSheet=), which draws home under itself while its eye is held, so the shader is seen as you change it, and Get more shaders; =ShaderActions= is their helper and
 =ShaderCommands= the =shader= command. The live wallpaper is [[src:ui/wallpaper/ShaderWallpaper.kt::class ShaderWallpaper][ShaderWallpaper]], in a process of its
-own (see [[*Three processes][Three processes]]); =WallpaperChoice= is the shader it draws.
+own (see [[*Four processes][Four processes]]); =WallpaperChoice= is the shader it draws.
 
 ** Widgets
 
@@ -1117,24 +1117,30 @@ turns it into a short menu with the services in a row at its top.
   carried over on load and on a backup's import by =Keys.migrate= (=carryPages=), so no home changes shape.
 - A full-screen screen isn't a =Screen= either: it runs over the log page (=vm.ttyScreen=).
 
-** Three processes
+** Four processes
 
-Kolahal runs in up to three Linux processes:
+Kolahal runs in up to four Linux processes:
 
 | Process                          | Runs                                                                                                                  | Why                                                              |
 |----------------------------------+-----------------------------------------------------------------------------------------------------------------------+------------------------------------------------------------------|
 | =com.mtwabpin.kolahal= (main)    | the UI, all repositories, feeds, notifications, =@on= triggers, the widgets                                           | the normal app process                                           |
 | =com.mtwabpin.kolahal:script=    | user scripts: =ScriptWorker=, =ScriptRunService= at a daily time, =ScriptScreenService= while a script's screen shows | a crash in native script engines can't take down the home screen |
 | =com.mtwabpin.kolahal:wallpaper= | the live wallpaper, [[src:ui/wallpaper/ShaderWallpaper.kt::class ShaderWallpaper][ShaderWallpaper]]                                                                                   | a shader that crashes the wallpaper doesn't take home along      |
+| =com.mtwabpin.kolahal:web=       | the web cards of plugins' pages, a WebView                                                                            | a stranger's page has no internet there, and a crash or its memory stays out of home |
 
 How they cooperate:
 
+- =:web= is a bound service ([[src:web/WebCardService.kt::class WebCardService][WebCardService]]), there only while a plugin's page with a web card is open. Its pages
+  are a stranger's code, so the manifest denies the process the internet (=<processes>=). It draws into a surface that home places in the
+  card ([[src:ui/widgets/WidgetWeb.kt::class WebArea][WebArea]]), and home sends it the touches.
+  The process has no clipboard ([[src:LauncherApp.kt::class LauncherApp][LauncherApp.getSystemService]]) and ends without a crash report, as a page can end it at will. Every process Kolahal has must be in that =<processes>= list:
+  a component in one that isn't makes the app impossible to install.
 - The manifest runs WorkManager's =RemoteWorkerService= in =:script=; [[src:script/ScriptWorker.kt::class ScriptWorker][ScriptWorker]] extends
   =RemoteCoroutineWorker=, so its =doRemoteWork()= runs there. Scheduling happens in the main
   process (=LauncherApp.workManagerConfiguration=).
 - [[src:LauncherApp.kt::class LauncherApp][LauncherApp.onCreate]] runs in every process. After crash reports and notification channels
   it returns unless =Singleton.inMainProcess=: =:script= needs only the database and
-  notifications, and =:wallpaper= less.
+  notifications, and =:wallpaper= and =:web= less.
 - A singleton is per /process/: =:script= has its own =LogRepository= instance. Classes marked
   =mainOnly= (=Config= among them) must not be used outside the main process.
 - How state crosses:
@@ -1571,7 +1577,7 @@ functions is the quickest way to learn what they promise.
 | quiet                   | a paused work profile or a locked private space                                                           |
 | script command          | a user script marked =@command=, runnable from the prompt by name                                         |
 | =@on=, =@uses=          | script directives: run on a device event; declare access to private data (=@uses tty=: a screen)       |
-| =:script=, =:wallpaper= | the processes where scripts and the live wallpaper run                                                    |
+| =:script=, =:wallpaper=, =:web= | the processes where scripts, the live wallpaper and web cards run                                                    |
 | fresh screen            | =log.fresh=: home hides old output after a while away (hidden, not deleted); Fresh from here: from a line |
 | instant run             | =launch.instant=: run without Enter once the input can only mean one thing                                |
 | Play build              | the build for Google Play, without the call log, reading contacts, =update= and the Assistant |

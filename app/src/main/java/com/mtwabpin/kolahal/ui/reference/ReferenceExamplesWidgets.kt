@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 10:48]
+// LAST_UPDATED: [2026-12-23 Wed 11:23]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reference
 
@@ -1575,6 +1575,60 @@ internal object ReferenceExamplesWidgets {
                 label = "Open todos",
                 caption = "A bird for each",
             )
+        },
+        // A card of a page alone, so its code is a page's. The reference draws its words, which a phone without WebView has too.
+        Widget(
+            "web", WidgetKind.WEB, WidgetSize.S4X4, "Angles",
+            lua = """
+            page.show{
+              title = "Angles",
+              cards = { {
+                kind = "web",
+                html = [[
+            <p>Two angles of a triangle are 40° and 60°.
+            How large is the third?</p>
+            <button onclick="kolahal.run('answer 80')">80°</button>
+            <button onclick="kolahal.run('answer 100')">100°</button>
+            <p id="right"></p>
+            <script>
+              const show = d => {
+                right.textContent = d.right + " right so far";
+              };
+              show(kolahal.data);
+              kolahal.ondata = show;
+            </script>
+            ]],
+                data = { right = 3 },
+                alt = "A question about a triangle's angles",
+              } },
+            }
+            """,
+            js = """
+            page.show({
+              title: "Angles",
+              cards: [{
+                kind: "web",
+                html: `
+            <p>Two angles of a triangle are 40° and 60°.
+            How large is the third?</p>
+            <button onclick="kolahal.run('answer 80')">80°</button>
+            <button onclick="kolahal.run('answer 100')">100°</button>
+            <p id="right"></p>
+            <script>
+              const show = d => {
+                right.textContent = d.right + " right so far";
+              };
+              show(kolahal.data);
+              kolahal.ondata = show;
+            </script>
+            `,
+                data: { right: 3 },
+                alt: "A question about a triangle's angles",
+              }],
+            });
+            """,
+        ) { _, _ ->
+            WidgetSpec.Web(WidgetBase(), alt = "A question about a triangle's angles", html = "<p>How large is the third?</p>", data = """{"right":3}""")
         },
         Widget(
             "styles", WidgetKind.LIST, WidgetSize.S4X1, "Styles",

@@ -20,7 +20,7 @@ the system file picker. The zip contains:
 - the font you imported with `font import`
 - aliases
 - hidden apps, custom labels and pinned favorites
-- every plugin with its code, the shaders it brought, timers, notification flag and on/off state
+- every plugin with its code, the shaders and web files it brought, timers, notification flag and on/off state
 - your own [shaders](/scripting/shaders/), and where the installed ones came from
 - the photos you chose for shaders ([A photo](/scripting/shaders/#a-photo))
 - the widgets you placed, with their pages, sizes, looks, colors and shapes, and the Todos card's tag ([Backups](/guides/widgets/#backups))

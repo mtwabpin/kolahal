@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-01 Tue 03:18]
+// LAST_UPDATED: [2026-12-23 Wed 13:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -32,11 +32,18 @@ open class Singleton<T : Any>(
     }
 
     companion object {
-        /** True in the process of home; false in `:script`, where scripts run, and `:wallpaper`, the live wallpaper's. */
+        /** True in the process of home; false in `:script`, where scripts run, `:wallpaper`, the live wallpaper's, and `:web`, the web cards'. */
         val inMainProcess: Boolean by lazy {
             runCatching {
                 android.app.Application.getProcessName()?.contains(':') != true
             }.getOrDefault(true)
+        }
+
+        /** True in the `:web` process, where the code of plugins' web cards runs ([com.mtwabpin.kolahal.web.WebCardService]). */
+        val inWebProcess: Boolean by lazy {
+            runCatching {
+                android.app.Application.getProcessName()?.endsWith(":web") == true
+            }.getOrDefault(false)
         }
 
         /** True in the :script process, where scripts run; false in the main one. */

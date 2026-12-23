@@ -1,0 +1,92 @@
+// LAST_UPDATED: [2026-12-23 Wed 13:37]
+// REVIEWED: no
+package com.mtwabpin.kolahal.web
+
+import android.os.Bundle
+import android.os.Message
+import android.os.Messenger
+import android.os.RemoteException
+
+/**
+ * The messages between home's window and [WebCardService], each with its fields in a Bundle. A web card is one
+ * [Messenger] of home's: what it sends comes with it as `replyTo`, and the service answers to it.
+ */
+internal object WebProtocol {
+    // From home.
+
+    /** Show the page: its [PLUGIN], [FILE] or [HTML], [DATA], [CSS] and [DARK], in a surface of [WIDTH] by [HEIGHT] pixels ([TOKEN], [DISPLAY]). A page that is open already comes back as it was. */
+    const val OPEN = 1
+    const val SIZE = 2
+
+    /** A touch, as [EVENT]. */
+    const val TOUCH = 3
+
+    /** New [DATA] for the open page. */
+    const val GIVE = 4
+
+    /** The theme's [CSS] changed. */
+    const val THEME = 5
+
+    /** The surface is gone: the page rests. */
+    const val HIDE = 6
+    const val CLOSE = 7
+
+    /** The card was scrolled off the screen: the page rests, and its surface keeps the picture. [WAKE] as it comes back. */
+    const val REST = 8
+    const val WAKE = 9
+
+    // From the service.
+
+    /** The [SURFACE] to show. */
+    const val SHOWN = 11
+
+    /** The card's height ([HEIGHT], in dp). */
+    const val TALL = 12
+
+    /** Which way a drag that began is the page's ([SIDEWAYS], [UP_DOWN]), and from where to where what takes it is ([TOP], [BOTTOM]). */
+    const val HOLD = 13
+
+    /** The page asks for a run with [ARGS], after a touch in it. */
+    const val RUN = 14
+
+    /** A link was tapped ([URL]). */
+    const val LINK = 15
+
+    /** The page's first error ([TEXT]), for the log. */
+    const val ERROR = 16
+
+    /** The page was stopped: its renderer crashed, hung or was closed. */
+    const val STOPPED = 17
+
+    /** This phone can't show web cards: never, or not now, as while its WebView is being updated ([LASTS]). */
+    const val ABSENT = 18
+
+    const val PLUGIN = "plugin"
+    const val FILE = "file"
+    const val HTML = "html"
+    const val DATA = "data"
+    const val CSS = "css"
+    const val DARK = "dark"
+    const val WIDTH = "width"
+    const val HEIGHT = "height"
+    const val TOKEN = "token"
+    const val DISPLAY = "display"
+    const val EVENT = "event"
+    const val SURFACE = "surface"
+    const val SIDEWAYS = "sideways"
+    const val UP_DOWN = "updown"
+    const val TOP = "top"
+    const val BOTTOM = "bottom"
+    const val ARGS = "args"
+    const val URL = "url"
+    const val TEXT = "text"
+    const val LASTS = "lasts"
+
+    /** Sends [what] to [to], with what [fill] puts in. False when the other side is gone. */
+    fun send(to: Messenger, what: Int, from: Messenger? = null, fill: Bundle.() -> Unit = {}): Boolean = try {
+        to.send(Message.obtain(null, what).apply { replyTo = from; data = Bundle().apply(fill) })
+        true
+    } catch (_: RemoteException) {
+        false
+    }
+}
