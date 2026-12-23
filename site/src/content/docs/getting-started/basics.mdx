@@ -55,11 +55,13 @@ Type a command, or any part of an app name, and press Enter. Kolahal reads what 
   - `launch.instant-letters` (default 2) sets how many letters you must type first. `launch.instant off` turns instant launch off.
   - If the same app is in several profiles, it counts as one match, and the copy you use most opens. But if two of those
     profiles are on, nothing opens. For example, with the work profile running, `gm` suggests both Gmails (Gmail and Gmail [W]), and you pick one.
-- **A line that is no command and no app can be saved.** The suggestions then offer **Remind me**, **Add a todo**,
+- **An app's shortcut is found by its name**, when no app matches: `new t` finds *Browser › New tab*, and `camera se` finds
+  *Camera › Selfie*. Enter starts the highlighted one. See [App shortcuts](/guides/apps/#app-shortcuts).
+- **A line that is no command, no app and no shortcut can be saved.** The suggestions then offer **Remind me**, **Add a todo**,
   **Save as a note** and **Search the web**. Tap one to do it at once; nothing is saved without a tap or Enter.
   - **Remind me** shows when the line has a time that [`remind`](/guides/productivity/#reminders) can read, and says how it was read:
     `dentist mon 10:30` shows *dentist, Mon 28 Dec 10:30*. It is highlighted, so Enter sets the reminder.
-  - Without a time, no row is highlighted, and Enter says that the line isn't a command.
+  - Without a time, no row is highlighted, and Enter only says that the line isn't a command.
   - The log shows the command that ran, such as `remind dentist mon 10:30`, and what it did.
 - If you mistype a command, Kolahal shows a **"did you mean"** line. Tap it to put the corrected command in the prompt.
 - `= <expression>` is a [calculator and unit converter](/guides/web-and-calculator/).
@@ -76,9 +78,9 @@ The suggestions above the prompt change as you type:
   This is off by default. Turn it on with `config set suggestions.idle on`.
 - **First word**: up to three matching commands, aliases or plugin commands, and matching apps.
   When Enter would open an app, that app is the first, highlighted suggestion. So Enter, Tab and the highlight always pick the same app.
-  After the apps come commands and settings related to what you typed. For example, `flash` suggests `torch`, `silent` suggests
+  From the second letter, up to three app shortcuts follow the apps. After them come commands and settings related to what you typed. For example, `flash` suggests `torch`, `silent` suggests
   `ring`, `music` suggests `media`, and `24` suggests the 24-hour clock setting (as `config set clock.24h`).
-- **Several words**: the apps they name (`google ma`). When nothing matches what you typed, the rows that save it:
+- **Several words**: the apps they name (`google ma`), then up to three app shortcuts (`camera se`). When nothing matches what you typed, the rows that save it:
   a reminder, a todo, a note or a web search. A command you turned off in **Settings → Commands** has no row.
 - **Arguments**: almost every command suggests what comes next.
   - App names after `open`, `info`, `hide`, `rename`, `pin`, `shortcuts`, `notifs mute` and

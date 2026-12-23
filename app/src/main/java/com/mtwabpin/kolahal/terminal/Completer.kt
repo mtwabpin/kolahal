@@ -7,10 +7,14 @@ import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.apps.AppEntry
 import com.mtwabpin.kolahal.apps.AppPrefs
 import com.mtwabpin.kolahal.apps.AppRepository
+import com.mtwabpin.kolahal.apps.Fuzzy
+import com.mtwabpin.kolahal.apps.NamedShortcut
 import com.mtwabpin.kolahal.apps.ProfileKind
+import com.mtwabpin.kolahal.apps.ShortcutSearch
 import com.mtwabpin.kolahal.commands.Calc
 import com.mtwabpin.kolahal.commands.Chains
 import com.mtwabpin.kolahal.commands.CommandCatalog
+import com.mtwabpin.kolahal.commands.CommandParsing
 import com.mtwabpin.kolahal.commands.CommandsOff
 import com.mtwabpin.kolahal.commands.InstantRun
 import com.mtwabpin.kolahal.commands.LogFilter
@@ -28,6 +32,7 @@ import com.mtwabpin.kolahal.commands.LabCommands
 import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.SettingTitles
+import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.notifications.NotifPrefs
 import com.mtwabpin.kolahal.script.PluginTemplates
 import com.mtwabpin.kolahal.script.ScriptAccess
@@ -58,7 +63,7 @@ import kotlinx.coroutines.launch
 
 /**
  * Builds the suggestion strip for the typed text:
- * - for the first word: commands, aliases and apps;
+ * - for the first word: commands, aliases, apps and the apps' shortcuts;
  * - after it: each command's arguments, the options its usage line lists, and earlier commands
  *   that continue the line.
  *
@@ -235,19 +240,93 @@ class Completer(private val context: Context, private val data: Data) {
     }
 
     /**
-     * The rows of a line of several words that is no command's ([isFree]): the apps it names (`google ma`),
-     * or else what it can be saved as, and then earlier lines.
+     * The rows of a line of several words that is no command's ([isFree]): the apps it names (`google ma`)
+     * and the apps' shortcuts (`camera se`), or else what it can be saved as, and then earlier lines.
      */
     private fun freeRows(text: String): List<Suggestion> {
         val typed = text.trim()
         val ranked = appsRepo.searchRanked(typed).take(cap)
         val apps = openRows(ranked.map { it.first })
+        val shortcuts = shortcutRows(typed, enter = apps.isEmpty())
         val shown: List<Suggestion> = when {
-            apps.isEmpty() -> saveRows(typed)
-            enterOpens(typed, ranked) -> listOf(apps.first().copy(enter = true)) + apps.drop(1)
-            else -> apps
+            apps.isEmpty() -> shortcuts.ifEmpty { saveRows(typed) }
+            enterOpens(typed, ranked) -> listOf(apps.first().copy(enter = true)) + apps.drop(1) + shortcuts
+            else -> apps + shortcuts
         }
         return (shown + historySuggestions(text).filter { it.replacement.trim() != typed }).distinctBy { it.key }
+    }
+
+    /**
+     * Every app's shortcuts as last read, for the list of [apps] and at the [changes] of theirs they were read at
+     * ([AppRepository.shortcutChanges]). [allowed]: Kolahal was the home app then.
+     */
+    private class ShortcutsRead(
+        val apps: List<AppEntry>,
+        val changes: Int,
+        val allowed: Boolean,
+        val at: Long,
+        val list: List<NamedShortcut<AppEntry>>,
+    )
+
+    @Volatile
+    private var shortcutsRead: ShortcutsRead? = null
+
+    /**
+     * Every app's shortcuts, from memory. They are read off the main thread at the first letter typed, and again
+     * at the next one after Android said they changed or the apps did. Whether Kolahal may still read them is
+     * asked at most every 30 seconds while you type: Android doesn't say when the home app changes.
+     */
+    private fun namedShortcuts(): List<NamedShortcut<AppEntry>> {
+        val apps = appsRepo.apps.value
+        val known = shortcutsRead
+        if (known == null || known.apps !== apps || known.changes != appsRepo.shortcutChanges ||
+            System.currentTimeMillis() - known.at >= 30_000
+        ) loadSoon("named-shortcuts", ::readShortcuts)
+        // Read for another list of apps, they may hold those of a private space that locked since.
+        return known?.takeIf { it.apps === apps }?.list.orEmpty()
+    }
+
+    private fun readShortcuts() {
+        val apps = appsRepo.apps.value
+        val changes = appsRepo.shortcutChanges
+        val allowed = appsRepo.mayReadShortcuts()
+        val last = shortcutsRead?.takeIf { it.apps === apps && it.changes == changes && it.allowed == allowed }
+        shortcutsRead = ShortcutsRead(
+            apps, changes, allowed, System.currentTimeMillis(), last?.list ?: appsRepo.readShortcuts(apps),
+        )
+    }
+
+    /**
+     * The app shortcuts that [typed] names, at most [SHORTCUT_ROWS] ([ShortcutSearch]); a tap starts one. With
+     * [enter], nothing else matches, and Enter starts the first as it opens an app: the only match, or with
+     * launch.top the best one. None with `open` turned off, the command that starts them.
+     */
+    private fun shortcutRows(typed: String, enter: Boolean): List<Suggestion.Completion> {
+        // Asked at the first letter too, so they are there at the second.
+        val all = namedShortcuts()
+        if (all.isEmpty() || typed.length < ShortcutSearch.SHORTEST || CommandsOff.isOff("open", CommandsOff.off(config))) return emptyList()
+        val now = System.currentTimeMillis()
+        val rows = ShortcutSearch.find(all, Fuzzy.fold(typed)) { appPrefs.frecency(it.key, now) }.asSequence()
+            .mapNotNull { s ->
+                val line = shortcutLine(s.app, s.label) ?: return@mapNotNull null
+                Suggestion.Completion("${s.app.label} › ${s.label}${tagOf(s.app)}", line, app = s.app, runs = true)
+            }
+            .take(SHORTCUT_ROWS).toList()
+        val takes = enter && (config[Keys.LAUNCH_TOP] || (rows.size == 1 && config[Keys.AUTO_LAUNCH]))
+        return if (takes) rows.mapIndexed { i, row -> if (i == 0) row.copy(enter = true) else row } else rows
+    }
+
+    /**
+     * The line that starts [app]'s shortcut [label]: `open Browser:New tab`. An app that shares its name with
+     * another is named by its package. Null for a label that a line can't hold as it is (`&&`, a word like `-w`).
+     */
+    private fun shortcutLine(app: AppEntry, label: String): String? {
+        val shared = appsRepo.apps.value.any { it.lower == app.lower && it.pkg != app.pkg }
+        val name = if (shared || ':' in app.label) app.pkg else AppCommands.nameOf(app.label, app.pkg)
+        val words = "$name:$label"
+        val reads = CommandParsing.readsBack("open", words) && CommandParsing.withoutFlags(words.split(' ')) == words &&
+                StyledText.strip(label) == label
+        return if (reads) "open $words" + flagFor(app) else null
     }
 
     /**
@@ -294,11 +373,13 @@ class Completer(private val context: Context, private val data: Data) {
         }
 
     /**
-     * What Enter runs for a line that is no command's ([isFree]): the reminder it reads as, when no app
-     * matches. Null with no suggestions shown (`suggestions.max 0`): nothing would say what Enter does.
+     * What Enter runs for a line that is no command's ([isFree]) when no app matches: the shortcut it names,
+     * or the reminder it reads as. Null with no suggestions shown (`suggestions.max 0`): nothing would say what Enter does.
      */
     private fun freeLine(typed: String): String? {
         if (config[Keys.SUGGESTIONS] == 0 || appsRepo.searchRanked(typed).isNotEmpty()) return null
+        val shortcuts = shortcutRows(typed, enter = true)
+        if (shortcuts.isNotEmpty()) return shortcuts.first().takeIf { it.enter }?.replacement
         return savedByEnter(typed, saveOffers(typed))?.line
     }
 
@@ -377,9 +458,12 @@ class Completer(private val context: Context, private val data: Data) {
             val about = if (cmd !in names) described(
                 head,
                 shown = cmds.take(3).mapTo(HashSet()) { it.label } + off) else emptyList()
+            // Below the apps, their shortcuts. Enter starts one only when no app and no command matches.
+            val shortcuts = shortcutRows(head, enter = apps.isEmpty() && cmds.isEmpty() && isFree(head, cmd, tty))
             val rows: List<Suggestion> = (if (enterLaunches) listOf(
                 apps.first().copy(enter = true)
-            ) + cmds.take(3) + apps.drop(1) + about else whole + options + cmds.take(3) + apps + about).distinctBy { it.key }
+            ) + cmds.take(3) + apps.drop(1) + shortcuts + about
+            else whole + options + cmds.take(3) + apps + shortcuts + about).distinctBy { it.key }
             // Nothing matches: what the word can be saved as.
             return rows.ifEmpty { if (isFree(head, cmd, tty)) saveRows(text.trim()) else rows }
         }
@@ -440,7 +524,8 @@ class Completer(private val context: Context, private val data: Data) {
      * and TAB puts it in the prompt.
      *
      * A line that is no command and no app, but has a time in it, runs as a reminder: `dentist mon 10:30`
-     * gives `remind dentist mon 10:30`, its highlighted row too ([SaveLine]).
+     * gives `remind dentist mon 10:30`, its highlighted row too ([SaveLine]). One that names an app's shortcut
+     * starts it: `new t` gives `open Browser:New tab` ([ShortcutSearch]).
      *
      * It is worked out from [text] alone, not from the rows on screen, so an Enter faster than the
      * suggestions gives the same line. Only the prompt's Enter asks ([PromptActions.submit]), at the moment
@@ -458,9 +543,10 @@ class Completer(private val context: Context, private val data: Data) {
         }
         if (text.isBlank() || text.trimStart().startsWith("=")) return null
         val parts = text.trimStart().split(' ')
-        if (parts.size < 2) return null
         val head = parts.first().lowercase()
         val cmd = InstantRun.canonical(head)
+        // One word that starts a command's name runs as typed: that command is the first row.
+        if (parts.size < 2) return if (isFree(head, cmd, tty()) && firstWords().names.none { it.startsWith(head) }) freeLine(head) else null
         if (isFree(head, cmd, tty())) return freeLine(text.trim())
         if (cmd != SkillText.NAME) {
             val tty = tty()
@@ -1561,7 +1647,11 @@ class Completer(private val context: Context, private val data: Data) {
 
     /** [app]'s name, with its profile's tag when it isn't personal: `Gmail [W]`. */
     private fun tagged(app: AppEntry): String =
-        app.label + if (app.profile.kind == ProfileKind.PERSONAL) "" else " [${app.profile.kind.tag}]"
+        app.label + tagOf(app)
+
+    /** The tag of [app]'s profile after a name, ` [W]`; empty for a personal app. */
+    private fun tagOf(app: AppEntry): String =
+        if (app.profile.kind == ProfileKind.PERSONAL) "" else " [${app.profile.kind.tag}]"
 
     /** The activities of the last app, so typing after `activity settings ` doesn't ask the system on every key. */
     @Volatile
@@ -1832,6 +1922,9 @@ class Completer(private val context: Context, private val data: Data) {
     }
 
     companion object {
+        /** The most app shortcuts among the suggestions: the apps matter more. */
+        private const val SHORTCUT_ROWS = 3
+
         /** The separator that splits a description into words. */
         private val NOT_WORD = Regex("[^\\p{L}\\p{N}]+")
 

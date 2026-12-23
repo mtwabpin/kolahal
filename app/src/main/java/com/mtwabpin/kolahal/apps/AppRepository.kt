@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:53]
+// LAST_UPDATED: [2026-12-24 Thu 00:06]
 // REVIEWED: no
 package com.mtwabpin.kolahal.apps
 
@@ -170,6 +170,16 @@ class AppRepository private constructor(private val context: Context) {
                 replacing: Boolean
             ) = refreshSoon(names.asList())
 
+            // Only the home app is told. An app with chats sends it at each message: the shortcuts are read
+            // again at the next typed letter, not here.
+            override fun onShortcutsChanged(
+                packageName: String,
+                shortcuts: List<android.content.pm.ShortcutInfo>,
+                user: UserHandle
+            ) {
+                shortcutChangeCount.incrementAndGet()
+            }
+
             // Android 16+: "Hide private space when it's locked" was turned on or off.
             override fun onUserConfigChanged(info: android.content.pm.LauncherUserInfo) = refresh()
         })
@@ -255,6 +265,17 @@ class AppRepository private constructor(private val context: Context) {
         }
         standIn = true
         synchronized(loadLock) { show(sorted(apps), profiles) }
+    }
+
+    /** Shortcuts that a test shows in place of the phone's ([standInShortcutsForTests]). */
+    @Volatile
+    private var shortcutsStandIn: List<NamedShortcut<AppEntry>>? = null
+
+    /** For device tests, where Kolahal isn't the home app: [readShortcuts] gives [list], until called with null. */
+    @androidx.annotation.VisibleForTesting
+    fun standInShortcutsForTests(list: List<NamedShortcut<AppEntry>>?) {
+        shortcutsStandIn = list
+        shortcutChangeCount.incrementAndGet()
     }
 
     /** Shows [all] and its [profiles]: what lists show leaves a locked private space's apps out. */
@@ -549,17 +570,50 @@ class AppRepository private constructor(private val context: Context) {
      */
     fun shortcuts(app: AppEntry): List<android.content.pm.ShortcutInfo> = runCatching {
         if (!launcherApps.hasShortcutHostPermission()) return emptyList()
-        val query = LauncherApps.ShortcutQuery()
-            .setPackage(app.pkg)
-            .setQueryFlags(
-                LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC or
-                        LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST or
-                        LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED
-            )
-        launcherApps.getShortcuts(query, app.profile.user).orEmpty()
+        launcherApps.getShortcuts(shortcutQuery().setPackage(app.pkg), app.profile.user).orEmpty()
             .filter { it.isEnabled }
             .sortedBy { it.rank }
     }.getOrDefault(emptyList())
+
+    /** Every shortcut an app publishes, and those pinned from Kolahal. */
+    private fun shortcutQuery() = LauncherApps.ShortcutQuery().setQueryFlags(
+        LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC or
+                LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST or
+                LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED
+    )
+
+    private val shortcutChangeCount = java.util.concurrent.atomic.AtomicInteger()
+
+    /** Goes up when an app's shortcuts changed, so what [readShortcuts] gave is old. */
+    val shortcutChanges: Int get() = shortcutChangeCount.get()
+
+    /** Whether Kolahal may read shortcuts: only while it is the default launcher. */
+    fun mayReadShortcuts(): Boolean = shortcutsStandIn != null ||
+            runCatching { launcherApps.hasShortcutHostPermission() }.getOrDefault(false)
+
+    /**
+     * The shortcuts of [apps] (the list as it shows, [AppRepository.apps]) for the search while you type, in one
+     * query per profile. None of a hidden app, nor of a profile that is paused or locked, and none when
+     * Kolahal may not read them. It blocks for tens of milliseconds: call it off the main thread.
+     */
+    fun readShortcuts(apps: List<AppEntry>): List<NamedShortcut<AppEntry>> {
+        shortcutsStandIn?.let { return it }
+        if (!mayReadShortcuts()) return emptyList()
+        val byPackage = apps.filter { !it.profile.quiet }.groupBy { it.pkg to it.profile.serial }
+        return apps.map { it.profile }.distinct().filter { !it.quiet }.flatMap { profile ->
+            runCatching { launcherApps.getShortcuts(shortcutQuery(), profile.user).orEmpty() }.getOrDefault(emptyList())
+                .filter { it.isEnabled }
+                .mapNotNull { s ->
+                    // The app's icon the shortcut belongs to: a package can have several, some of them hidden.
+                    val icons = byPackage[s.`package` to profile.serial] ?: return@mapNotNull null
+                    val app = (icons.firstOrNull { it.component == s.activity } ?: icons.firstOrNull { !it.hidden })
+                        ?.takeIf { !it.hidden } ?: return@mapNotNull null
+                    val short = s.shortLabel?.toString().orEmpty()
+                    val long = s.longLabel?.toString().orEmpty()
+                    NamedShortcut(app, app.words, short.ifBlank { long }.trim(), long, s.rank).takeIf { it.label.isNotEmpty() }
+                }
+        }
+    }
 
     /**
      * The apps with at least one launcher shortcut, as (package, profile serial), in one query per
@@ -567,11 +621,7 @@ class AppRepository private constructor(private val context: Context) {
      */
     fun appsWithShortcuts(): Set<Pair<String, Long>>? {
         if (!runCatching { launcherApps.hasShortcutHostPermission() }.getOrDefault(false)) return null
-        val query = LauncherApps.ShortcutQuery().setQueryFlags(
-            LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC or
-                    LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST or
-                    LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED
-        )
+        val query = shortcutQuery()
         return _profiles.value.filter { !it.quiet }.flatMap { profile ->
             runCatching { launcherApps.getShortcuts(query, profile.user).orEmpty() }.getOrDefault(
                 emptyList()

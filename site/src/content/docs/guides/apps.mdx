@@ -114,7 +114,14 @@ shortcuts maps               # list them; tap one to start it
 open maps:home               # start the shortcut whose label best matches "home"
 ```
 
-Shortcuts also appear in the action sheet of every app.
+Shortcuts also appear in the action sheet of every app, and among the suggestions as you type, below the apps:
+
+- Type two letters or more of the shortcut's name (`compose`, `new t`), with or without the app's name (`camera se`).
+  Up to three show, such as *Mail › Compose*. Tap one to start it.
+- When no app and no command matches, the best one is highlighted, and Enter starts it. With `launch.top` off, that is only
+  when it is the only one. Shortcuts always wait for Enter or a tap, whatever `launch.instant` says.
+- After a word that is a command, what follows is the command's: `maps home` searches Maps for "home". Use `open maps:home`.
+- Hidden apps, a paused work profile and a locked private space show none.
 
 ## Any screen of an app
 

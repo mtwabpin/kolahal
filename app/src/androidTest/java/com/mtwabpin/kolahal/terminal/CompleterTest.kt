@@ -1003,6 +1003,68 @@ class CompleterReviewTest {
         assertEquals("echo a && remind $timed", completer.enterLine("echo a && $timed"))
     }
 
+    /**
+     * App shortcuts are found by their names: below the apps, at most three, a tap starts one, and Enter starts
+     * the first when no app and no command matches. None for one letter, nor with `open` turned off.
+     */
+    @Test
+    fun appShortcutsAreFoundByTheirNames() {
+        // One word that no command takes, alone in its name: the line that starts a shortcut names the app by it.
+        val app = apps.apps.value.first { a ->
+            !a.hidden && a.profile.kind == ProfileKind.PERSONAL && a.label.all(Char::isLetter) &&
+                    a.label.lowercase() !in CommandCatalog.RESERVED_NAMES &&
+                    apps.apps.value.count { it.label.equals(a.label, ignoreCase = true) } == 1
+        }
+        fun shortcut(label: String, rank: Int) = com.mtwabpin.kolahal.apps.NamedShortcut(app, listOf(app.label.lowercase()), label, rank = rank)
+        val config = Config.get(context)
+        try {
+            apps.standInShortcutsForTests(
+                listOf("Zqnew tab", "Zqnew window", "Zqnew note", "Zqnew chat", "Zq && zq").mapIndexed { i, label -> shortcut(label, i) },
+            )
+            // They are read off the main thread: a moment after the first letter.
+            assertTrue(eventually(5_000) { completer.suggestions("zqnew").any { it is Suggestion.Completion && it.app != null } })
+            val rows = completer.suggestions("zqnew").filterIsInstance<Suggestion.Completion>()
+            assertEquals(listOf("tab", "window", "note").map { "${app.label} › Zqnew $it" }, rows.map { it.label })
+            assertTrue(rows.toString(), rows.all { it.runs && it.app?.key == app.key })
+            entersAs("zqnew", "open ${app.label}:Zqnew tab")
+            entersAs("zqnew w", "open ${app.label}:Zqnew window")
+            // With the app's name first.
+            entersAs("${app.label.lowercase()} zqnew ch", "open ${app.label}:Zqnew chat")
+            // A name a line can't hold as it is, and one letter: none. The line can be saved instead.
+            assertTrue(completer.suggestions("zq &").none { it is Suggestion.Completion && it.app != null })
+            assertTrue(completer.suggestions("z").none { it is Suggestion.Completion && it.app != null })
+            // Enter picks the best of several only with launch.top, as for apps.
+            config.set(Keys.LAUNCH_TOP, "off")
+            entersAs("zqnew", null)
+            config.set(Keys.LAUNCH_TOP, "on")
+            config.set(Keys.COMMANDS_OFF, "open")
+            entersAs("zqnew", null)
+            assertTrue(completer.suggestions("zqnew").none { it is Suggestion.Completion && it.app != null })
+        } finally {
+            apps.standInShortcutsForTests(null)
+        }
+    }
+
+    /** An app comes before every shortcut, and Enter opens the app. */
+    @Test
+    fun appsComeBeforeShortcuts() {
+        val app = apps.apps.value.first { a ->
+            !a.hidden && a.profile.kind == ProfileKind.PERSONAL && a.label.length >= 4 && a.label.all(Char::isLetter) &&
+                    a.label.lowercase() !in CommandCatalog.RESERVED_NAMES
+        }
+        try {
+            apps.standInShortcutsForTests(listOf(com.mtwabpin.kolahal.apps.NamedShortcut(app, listOf(app.label.lowercase()), app.label + " zqmore")))
+            val typed = app.label.lowercase()
+            assertTrue(eventually(5_000) { completer.suggestions(typed).any { it is Suggestion.Completion && it.runs } })
+            val rows = completer.suggestions(typed)
+            assertTrue(rows.toString(), rows.first().let { it is Suggestion.App && it.enter })
+            assertTrue(rows.toString(), rows.indexOfLast { it is Suggestion.App } < rows.indexOfFirst { it is Suggestion.Completion && it.runs })
+            assertNull(completer.enterLine(typed))
+        } finally {
+            apps.standInShortcutsForTests(null)
+        }
+    }
+
     /** Commands, their slips, an app's name and a command turned off keep what Enter does with them. */
     @Test
     fun aLineThatMatchesIsNotSaved() {
