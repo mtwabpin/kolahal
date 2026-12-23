@@ -37,7 +37,7 @@ A shape the user picks wins over `shape`. It is left out for `countdown`, `sky`,
 
 A card draws for the space it gets: **small** (1x1), **wide** (one row: 2x1, 4x1) or **large** (two rows or more). There is no title line; a large text or list shows `title` over its content, and a stat without `label` uses `title`. Small and wide cards have no last line. A `badge` sits at the top; 1x1, Poster, one-shape cards and cropped pictures leave it out.
 
-- `stat`: small shows `value`, `unit` and `label` only. Wide puts `delta` by the value and `more` between it and the label, as many as fit. `points` draw only on wide and large; large has `more` and the `progress` bar at the bottom, and a long `label` wraps over the room between, smaller to fit (in Plain, Tonal, Bold and Shape). `target` follows the value, or the label at 2x1.
+- `stat`: small shows `value`, `unit` and `label` only. Wide puts `delta` by the value and `more` between it and the label, as many as fit. `points` draw only on wide and large; large has `more` and the `progress` bar at the bottom, and a long `label` wraps over the room between, smaller to fit (Split: two lines). `target` follows the value, or the label at 2x1.
 - `text`: small has no `caption`; large shows the text bold. A text too long for the card gets smaller, then is cut with "…".
 - `list`: as many rows as fit, then "+3 more". Under 200 dp wide (a 2x2 on most phones) `detail` is left out. Small and wide show only the `lead`, when there is one; large shows it over the rows.
 - `progress`: without `style` the space picks a ring or a bar. A wide ring has the title and `label` beside it; a large one has `label` under it. Stage `details` show at 4x2 and up.

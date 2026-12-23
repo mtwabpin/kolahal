@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-23 Wed 23:17]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -1277,6 +1277,8 @@ class WidgetGalleryTest {
         return listOf(
             Shot("weather", WidgetSize.S2X1, "Tokyo", weather),
             Shot("weather", WidgetSize.S1X1, "Tokyo", weather),
+            // A long word at the end of a wide card, whole.
+            Shot("weather-long", WidgetSize.S2X1, "Reykjavik", weather.copy(label = "Thunderstorm")),
             Shot("aqi", WidgetSize.S2X2, "Tokyo", aqi),
             Shot("aqi", WidgetSize.S1X1, "Tokyo", aqi),
             Shot("forecast", WidgetSize.S2X2, "Tokyo", forecast),
