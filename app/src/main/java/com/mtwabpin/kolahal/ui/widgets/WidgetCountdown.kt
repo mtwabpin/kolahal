@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 21:48]
+// LAST_UPDATED: [2026-12-23 Wed 23:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -24,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -53,6 +54,7 @@ import java.time.ZoneId
  *   work. A wave that moves is drawn again on every frame, for days; a still one costs nothing.
  * - The bar moves in steps ([WidgetWords.barStep]), so a clock that ticks does not draw it again
  *   every second.
+ * - A large card with no bar has the number a step larger, where its height has room for it.
  * - A badge ([cardBadge]) is at the end of the number's line; where a wide card's label shares that
  *   line, right after the number. It goes when the line can't hold it ([BadgedLine]). A small card
  *   leaves it out.
@@ -140,10 +142,30 @@ private fun PlainCountdown(
         CountUpBody(spec, box, count)
         return
     }
+    val type = MaterialTheme.typography
+    if (box != WidgetSizes.Box.LARGE || bar != null || LocalOnPage.current) return PlainCountdownLines(spec, box, count, bar, ends, type.displayMedium)
+    // Nothing is under the label: a step larger, so the lower half isn't empty, where the name and the label still fit.
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val fits = maxHeight >= (linesDp(type.labelMedium, type.displayLarge, type.bodyMedium) + 4).dp
+        PlainCountdownLines(spec, box, count, null, ends, if (fits) type.displayLarge.lineHeightInEm() else type.displayMedium)
+    }
+}
+
+/** The lines of [PlainCountdown], a large card's number in [largest]. */
+@Composable
+private fun PlainCountdownLines(
+    spec: WidgetSpec.Countdown,
+    box: WidgetSizes.Box,
+    count: State<WidgetWords.Count>,
+    bar: Float?,
+    ends: Pair<String, String>?,
+    largest: TextStyle
+) {
     val small = box == WidgetSizes.Box.SMALL
     val large = box == WidgetSizes.Box.LARGE
     val type = MaterialTheme.typography
     val muted = lookColors().muted
+    val style = if (large) largest else valueStyle(box)
     Column(
         Modifier.fillMaxSize(),
         verticalArrangement = if (large) Arrangement.Top else Arrangement.Center,
@@ -159,7 +181,7 @@ private fun PlainCountdown(
             // A wide card's bar takes the line under the number: the label goes at the end of the number's line, and the badge right after the number.
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) {
-                    BadgedLine(badge, roleColor(spec.base), end = false) { CountdownValue(count, large = false, box) }
+                    BadgedLine(badge, roleColor(spec.base), end = false) { CountdownValue(count, large = false, style) }
                 }
                 Text(
                     label,
@@ -173,7 +195,7 @@ private fun PlainCountdown(
                 )
             }
         } else {
-            BadgedLine(badge, roleColor(spec.base), Modifier.fillMaxWidth()) { CountdownValue(count, large, box) }
+            BadgedLine(badge, roleColor(spec.base), Modifier.fillMaxWidth()) { CountdownValue(count, large, style) }
         }
         if (bar == null || large) label?.let {
             // A small box has room for two short lines: "to 20 / December".
@@ -218,15 +240,15 @@ private fun PlainCountdown(
     }
 }
 
-/** A countdown's number big and its unit small: "36 days". It alone is drawn again at each tick. */
+/** A countdown's number big, in [style], and its unit small: "36 days". It alone is drawn again at each tick. */
 @Composable
-private fun CountdownValue(count: State<WidgetWords.Count>, large: Boolean, box: WidgetSizes.Box) {
+private fun CountdownValue(count: State<WidgetWords.Count>, large: Boolean, style: TextStyle) {
     val type = MaterialTheme.typography
     val now = count.value
     Row {
         BigText(
             StyledText.capitalized(now.value),
-            if (large) type.displayMedium else valueStyle(box),
+            style,
             Modifier
                 .weight(1f, fill = false)
                 .alignByBaseline()

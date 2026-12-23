@@ -37,12 +37,14 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -65,7 +67,8 @@ import com.mtwabpin.kolahal.widgets.cardBadge
  *   given the large layout's height ([pageStatDp]).
  * - Large: the value and its label at the top. The smaller values and the bar are at the bottom.
  *   Without `points`, a long label takes the lines of the room between them, smaller to fit
- *   ([FittedLines]).
+ *   ([FittedLines]). With nothing at the bottom, the value is larger, as large as the card has
+ *   room for ([grownValueStyle]), so the card isn't half empty.
  * - With no label, the card's name ([LocalUntitled]) is its label: there is no title line. With a
  *   label of its own, a large card has its name small over the value ([NameOverLabel]).
  * - With `points`, a wide or large card has them as a soft line under the value, from edge to edge
@@ -122,11 +125,11 @@ internal fun StatBody(spec: WidgetSpec.Stat, box: WidgetSizes.Box) {
     val ink = MaterialTheme.colorScheme.onSurface
     val onPage = LocalOnPage.current
     // With [after], the target follows the value and its unit, in the unit's style.
-    val value: @Composable (Modifier, Boolean) -> Unit = { modifier, after ->
+    val value: @Composable (Modifier, Boolean, TextStyle) -> Unit = { modifier, after, style ->
         Row(modifier) {
             RollingBigText(
                 spec.value,
-                valueStyle(box),
+                style,
                 Modifier
                     .weight(1f, fill = false)
                     .alignByBaseline()
@@ -166,12 +169,12 @@ internal fun StatBody(spec: WidgetSpec.Stat, box: WidgetSizes.Box) {
         }
     }
     // With [after], the target is after the value; else at the start of the label's line.
-    // With [named], the card's name is over the value ([statNameFits]).
-    val largeBody: @Composable (Boolean, Boolean) -> Unit = { after, named ->
+    // With [named], the card's name is over the value ([statNameFits]), which is in [style].
+    val largeBody: @Composable (Boolean, Boolean, TextStyle) -> Unit = { after, named, style ->
         Column(Modifier.fillMaxSize()) {
             // With a label of its own, the card's name over the value, as a list has it ("Site visits").
             if (named) NameOverLabel(spec.label, Modifier.padding(bottom = 4.dp))
-            BadgedLine(badge, color, Modifier.fillMaxWidth()) { value(Modifier, after) }
+            BadgedLine(badge, color, Modifier.fillMaxWidth()) { value(Modifier, after, style) }
             val line = targetAndLabel(target.takeIf { !after }, label)
             // Without a line behind, the label's line takes the room down to the smaller values: a long
             // label wraps there, smaller where it must ([FittedLines]), as "Hydrogen · The most common
@@ -277,7 +280,10 @@ internal fun StatBody(spec: WidgetSpec.Stat, box: WidgetSizes.Box) {
             }
             // Only a card with a target measures its line, to know whether the target fits after the value.
             val after = if (target == null) false else targetFitsAfter(spec, target, valueStyle(box), maxWidth)
-            largeBody(after, namedOverLabel(spec.label) && statNameFits(spec, after, look, maxWidth, maxHeight))
+            val named = namedOverLabel(spec.label) && statNameFits(spec, after, look, maxWidth, maxHeight)
+            val bare = !onPage && !spark && spec.more.isEmpty() && spec.progress == null
+            val style = if (bare) grownValueStyle(spec, label, after, named, maxWidth, maxHeight) else valueStyle(box)
+            largeBody(after, named, style)
         }
         return
     }
@@ -314,7 +320,7 @@ internal fun StatBody(spec: WidgetSpec.Stat, box: WidgetSizes.Box) {
             ) {
                 Column(Modifier.weight(1f)) {
                     // Without the end column, the badge is at the end of the value's line.
-                    BadgedLine(badge.takeIf { !split.column }, color) { value(Modifier, after) }
+                    BadgedLine(badge.takeIf { !split.column }, color) { value(Modifier, after, valueStyle(box)) }
                     under?.let {
                         Text(
                             it,
@@ -811,15 +817,69 @@ private fun statNameFits(spec: WidgetSpec.Stat, after: Boolean, look: WidgetLook
     val change = spec.trend != null || spec.delta != null
     return remember(line, labelStyle, changeStyle, width, roomDp, change, spec.delta, measurer, density) {
         with(density) {
-            // The change after the label: its arrow as wide as its type is high, 2 dp, the delta, and 8 dp before it all.
-            val changeDp = if (!change) 0f else 8f + changeStyle.fontSize.toDp().value + 2f +
-                (spec.delta?.let { measurer.measure(it, changeStyle.copy(fontWeight = FontWeight.Bold), maxLines = 1, softWrap = false).size.width.toDp().value } ?: 0f)
+            val changeDp = if (change) changeDp(spec.delta, changeStyle, measurer) else 0f
             val room = (width.value - changeDp).coerceAtLeast(1f).dp.roundToPx()
             val laid = measurer.measure(line, labelStyle, constraints = Constraints(maxWidth = room))
             // A whole dp to spare: a label that only just fits keeps its name off.
             laid.size.height.toDp().value + 1f <= roomDp
         }
     }
+}
+
+/** What a stat's change takes after its label, in dp: its arrow as wide as its type is high, 2 dp, the [delta], and 8 dp before it all. */
+private fun Density.changeDp(delta: String?, style: TextStyle, measurer: TextMeasurer): Float =
+    8f + style.fontSize.toDp().value + 2f +
+        (delta?.let { measurer.measure(it, style.copy(fontWeight = FontWeight.Bold), maxLines = 1, softWrap = false).size.width.toDp().value } ?: 0f)
+
+/**
+ * The type of a large stat's value with nothing under its label ([StatBody]): as large as the card has room for
+ * ([ValueGrowth]), up to display large, so the lower half is not empty. The value keeps its line whole with its unit,
+ * the target [after] it and the badge, and leaves the name ([named]) and the [label] their full size in [height].
+ */
+@Composable
+private fun grownValueStyle(spec: WidgetSpec.Stat, label: String?, after: Boolean, named: Boolean, width: Dp, height: Dp): TextStyle {
+    val type = MaterialTheme.typography
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val base = valueStyle(WidgetSizes.Box.LARGE)
+    val most = type.displayLarge.fontSize
+    val small = type.titleMedium
+    val pill = type.labelMediumEmphasized
+    val changeStyle = type.titleSmall
+    val labelStyle = type.bodyMedium.lineHeightInEm()
+    val line = targetAndLabel(spec.target.takeIf { !after }, label)
+    val nameDp = if (named) 4 + linesDp(type.labelMedium) else 0
+    return remember(spec, line, after, nameDp, width, height, base, most, small, pill, changeStyle, labelStyle, measurer, density) {
+        with(density) {
+            fun wide(text: String, style: TextStyle): Float =
+                measurer.measure(text, style, maxLines = 1, softWrap = false).size.width.toDp().value
+            val target = spec.target.takeIf { after }
+            // What is on the value's line after it: 2 dp and the unit, the target, and the badge in its pill.
+            val beside = (spec.unit?.let { 2f + wide(it, small) } ?: 0f) +
+                (target?.let { StatTarget.GAP_DP + wide(StatTarget.words(it), small) } ?: 0f) +
+                (spec.cardBadge?.let { BADGE_GAP.value + 16f + wide(it, pill) } ?: 0f)
+            val change = if (spec.trend != null || spec.delta != null) changeDp(spec.delta, changeStyle, measurer) else 0f
+            val room = Constraints(maxWidth = (width.value - change).coerceAtLeast(1f).dp.roundToPx())
+            val labelDp = line?.let { measurer.measure(it, labelStyle, constraints = room).size.height.toDp().value } ?: 0f
+            val size = ValueGrowth.size(base.fontSize.value, most.value) { sp ->
+                val style = base.sized(sp)
+                // A whole dp to spare on both, as a text is laid out in whole pixels.
+                wide(spec.value, style.asValue()) + beside + 1f <= width.value &&
+                    nameDp + style.lineHeight.toDp().value + labelDp + 1f <= height.value
+            }
+            if (size > base.fontSize.value) base.sized(size) else base
+        }
+    }
+}
+
+/** How large a value gets in a card with room to spare ([grownValueStyle]). Pure, so it is unit tested. */
+internal object ValueGrowth {
+    /** The room between two sizes, in sp: a value that gets a little longer changes its size a little. */
+    const val STEP_SP = 3f
+
+    /** The largest size from [most] down to [base], in steps of [STEP_SP], that [fits]; [base] where none does. */
+    fun size(base: Float, most: Float, fits: (Float) -> Boolean): Float =
+        generateSequence(most) { it - STEP_SP }.takeWhile { it > base }.firstOrNull(fits) ?: base
 }
 
 /**
