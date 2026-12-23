@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:18]
+// LAST_UPDATED: [2026-12-23 Wed 21:31]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -29,7 +29,7 @@ class RunOrderTest {
     private var now = 0L
 
     private val order = RunOrder(object : RunOrder.Ahead {
-        override suspend fun coming(id: String) = id in coming
+        override suspend fun coming(id: String) = coming.containsKey(id)
         override suspend fun earlier(scriptId: Long, ticket: Long) = coming.filterValues { it < ticket }.keys.toList()
     }) { now }
 
