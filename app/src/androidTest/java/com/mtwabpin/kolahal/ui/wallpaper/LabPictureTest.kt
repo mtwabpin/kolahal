@@ -1,9 +1,10 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:03]
+// LAST_UPDATED: [2026-12-23 Wed 23:11]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
 import android.app.Application
 import android.graphics.Bitmap
+import android.graphics.Color
 import android.graphics.ColorSpace
 import android.provider.MediaStore
 import androidx.activity.ComponentActivity
@@ -13,8 +14,12 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollToKeyAction
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasTestTag
@@ -39,9 +44,13 @@ import com.mtwabpin.kolahal.TestViewModels
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.openSearch
+import com.mtwabpin.kolahal.productivity.TodoStore
 import com.mtwabpin.kolahal.shader.ShaderMeta
 import com.mtwabpin.kolahal.shader.ShaderSafety
+import com.mtwabpin.kolahal.shader.ShaderStill
+import com.mtwabpin.kolahal.shader.ShaderValues
 import com.mtwabpin.kolahal.shader.Shaders
+import com.mtwabpin.kolahal.shader.WallpaperChoice
 import com.mtwabpin.kolahal.terminal.PictureRequest
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
@@ -52,6 +61,7 @@ import com.mtwabpin.kolahal.ui.settings.LabTaps
 import com.mtwabpin.kolahal.ui.settings.SettingsOverHome
 import com.mtwabpin.kolahal.ui.shaders.ShadersScreen
 import com.mtwabpin.kolahal.ui.theme.KolahalTheme
+import com.mtwabpin.kolahal.ui.theme.Palettes
 import com.mtwabpin.kolahal.waitFor
 import com.mtwabpin.kolahal.waitForNode
 import com.mtwabpin.kolahal.waitForText
@@ -64,6 +74,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.time.LocalDate
 
 /**
  * Lab ([com.mtwabpin.kolahal.data.Lab]) and its first feature, a picture from a shader: 8 taps on the version turn
@@ -240,23 +251,190 @@ class LabPictureTest {
         assertEquals(0, pictureRows())
     }
 
-    /** The composer of Pond shows its controls; Save to gallery writes a picture, and Undo deletes it. */
-    @Test
-    fun savingWritesAPictureAndUndoRemovesIt() {
-        needsAndroid13()
+    /** The composer, open for the scene [name]. */
+    private fun composer(name: String) {
         config.set(Keys.LAB_ON, "on")
-        PictureRequest.ask("pond")
+        PictureRequest.ask(name)
         lateinit var vm: TerminalViewModel
         compose.runOnUiThread { vm = vms.terminal(app) }
         compose.setContent { KolahalTheme { PictureScreen(vm) } }
         compose.waitForNode(hasTestTag("picture-preview"), ms = 10_000)
+    }
+
+    /** The list is lazy: a row is there only once it is scrolled to, by its key. */
+    private fun scrollTo(key: String) {
+        compose.onNode(hasScrollToKeyAction()).performScrollToKey(key)
+    }
+
+    /** Makes the parameter [param] follow the value called [label], in its Follow menu. Not with touches: a row can be under a bar. */
+    private fun follow(param: String, label: String) {
+        scrollTo("params")
+        compose.onNodeWithTag("follow $param").performSemanticsAction(SemanticsActions.OnClick)
+        val row = hasText("$label ·", substring = true) and hasClickAction()
+        compose.waitForNode(row, ms = 10_000)
+        compose.onNode(row).performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitForIdle()
+    }
+
+    private fun preview(): Bitmap = compose.onNodeWithTag("picture-preview").captureToImage().asAndroidBitmap()
+
+    /** Waits for a parameter's row that has exactly [value]. */
+    private fun waitForValue(value: String) = compose.waitFor("no row has $value") {
+        compose.onAllNodesWithText(value, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+    }
+
+    /** A parameter that follows the time of day only here: Time of day comes, and moves its row's value and the picture. */
+    @Test
+    fun theTimeOfDayMovesTheRowAndThePicture() {
+        needsAndroid13()
+        composer("snowfall")
+        follow("amount", "Time of day")
+        fun hour(hour: Int) {
+            scrollTo("hour")
+            compose.onNodeWithTag("picture-hour").performSemanticsAction(SemanticsActions.SetProgress) { it(hour * 60f) }
+            scrollTo("params")
+        }
+        // The amount is 0 to 2: a quarter of the day is a quarter of that.
+        hour(6)
+        waitForValue("0.5")
+        val morning = preview()
+        hour(18)
+        waitForValue("1.5")
+        // Snowfall doesn't read the hour itself, so only the parameter can have changed it.
+        compose.waitFor("the picture is the same") { !preview().sameAs(morning) }
+    }
+
+    /** The open to-dos, followed by nothing in use: the picture reads them itself, and nothing else is told. */
+    @Test
+    fun aValueOnlyThePictureFollowsIsRead() {
+        needsAndroid13()
+        val todos = TodoStore.get(app)
+        val added = ArrayList<Long>()
+        val use = ShaderValues.use()
+        try {
+            while (todos.openCount() < 2) added += todos.add("Picture test")
+            ShaderValues.setUse(emptyMap())
+            composer("snowfall")
+            val before = preview()
+            follow("amount", "Open to-dos")
+            // The count itself, in the parameter's range of 0 to 2. It is 1 on its own.
+            waitForValue("2")
+            compose.waitFor("the picture is the same") { !preview().sameAs(before) }
+            assertFalse("home follows it too", ShaderValues.TODOS in ShaderValues.given.value)
+        } finally {
+            added.forEach { todos.remove(it) }
+            ShaderValues.setUse(use)
+        }
+    }
+
+    /** Reset is over the arrangement only while it isn't the scene's own, and brings that back. */
+    @Test
+    fun resetBringsBackTheScenesArrangement() {
+        needsAndroid13()
+        composer("pond")
+        val reset = hasText("Reset") and hasClickAction() and hasAnyAncestor(hasTestTag("picture-seed-heading"))
+        fun resets() = compose.onAllNodes(reset).fetchSemanticsNodes().size
+        scrollTo("h:seed")
+        compose.waitForText("The scene's own")
+        assertEquals(0, resets())
+        compose.onNodeWithTag("picture-shuffle").performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitForNode(reset)
+        compose.onNode(reset).performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitForText("The scene's own")
+        compose.waitFor("Reset stays") { resets() == 0 }
+    }
+
+    /** An hour, a look and maybe a photo to draw a scene with ([everySceneFollowsItsOptions]), [later] seconds after its first moment. */
+    private class State(val hour: Int, val dark: Boolean, val photo: Bitmap? = null, val minute: Int = 0, val later: Float = 0f)
+
+    /**
+     * Every shared scene that suits a wallpaper compiles as a picture and shows something at its first moment, and each
+     * option the page has for it changes the picture. A parameter may do nothing in one state, as stars do by day or a
+     * photo's fade without a photo: it has to in one of four. In the last a flock of birds is crossing Mountains and Pond,
+     * and the caravan of Dunes is on its way, which starts anew each hour. All that change nothing are named at once.
+     */
+    @Test
+    fun everySceneFollowsItsOptions() {
+        needsAndroid13()
+        val photo = Bitmap.createBitmap(90, 120, Bitmap.Config.ARGB_8888)
+        for (y in 0 until photo.height) for (x in 0 until photo.width) photo.setPixel(x, y, Color.rgb(x * 2, y * 2, if ((x / 15 + y / 15) % 2 == 0) 200 else 40))
+        val states = listOf(State(23, dark = true), State(11, dark = false), State(11, dark = true, photo), State(11, dark = false, minute = 20, later = 18f))
+        val colors = listOf(true, false).associateWith { WallpaperWriter.colors(Palettes.named("rose-pine", it)) }
+        val names = InstrumentationRegistry.getInstrumentation().context.assets.list("shaders").orEmpty()
+            .filter { it.endsWith(".agsl") }.map { it.removeSuffix(".agsl") }.sorted()
+        val faults = ArrayList<String>()
+        var scenes = 0
+        for (name in names) {
+            val code = InstalledShaders.shaderCode(name)
+            val meta = ShaderMeta.parse(code)
+            if (!WallpaperChoice.suits(meta)) continue
+            scenes++
+            val compiled = PictureShader.compile(code)
+            val shader = compiled.getOrNull()
+            if (shader == null) {
+                faults += "$name doesn't compile: ${compiled.exceptionOrNull()?.message}"
+                continue
+            }
+            val defaults = meta.params.map { it.default }
+            // A small picture of a usual screen.
+            fun look(state: State) = PictureLook(
+                colors.getValue(state.dark), state.dark, defaults, PictureMath.startTime(meta) + state.later,
+                PictureMath.date(LocalDate.of(2026, 12, 23), state.hour * 60 + state.minute),
+                0f, 1080, 25f, 52f, photo = state.photo, screenH = 2400,
+            )
+            fun drawn(look: PictureLook): Bitmap {
+                val result = PictureRender.draw(shader, look, 270, 600)
+                assertTrue("$name: ${(result as? PictureResult.Failed)?.why ?: result}", result is PictureResult.Drawn)
+                return (result as PictureResult.Drawn).bitmap
+            }
+            fun same(a: PictureLook, b: PictureLook): Boolean {
+                val first = drawn(a)
+                val second = drawn(b)
+                return first.sameAs(second).also {
+                    first.recycle()
+                    second.recycle()
+                }
+            }
+            // The option [what] does nothing in any of the states, from what [a] makes of the look to what [b] does.
+            fun check(what: String, a: (PictureLook) -> PictureLook, b: (PictureLook) -> PictureLook) {
+                if (states.all { state -> look(state).let { same(a(it), b(it)) } }) faults += "$name: $what changes nothing"
+            }
+            // One that only a touch moves, such as Ink drop, is the plain page until then.
+            if (!ShaderStill.needsTouch(meta)) {
+                val first = drawn(look(states[0]))
+                val pixels = IntArray(first.width * first.height)
+                first.getPixels(pixels, 0, first.width, 0, 0, first.width, first.height)
+                first.recycle()
+                if (pixels.all { it == pixels[0] }) faults += "$name: one flat color"
+            }
+            meta.params.forEachIndexed { i, p ->
+                fun with(value: Float): (PictureLook) -> PictureLook = { l -> l.copy(params = defaults.toMutableList().also { it[i] = value }) }
+                if (!p.isFade) check(p.name, with(p.min), with(p.max))
+            }
+            check("Look", { it.copy(dark = true, colors = colors.getValue(true)) }, { it.copy(dark = false, colors = colors.getValue(false)) })
+            if (PictureMath.hasFrame(meta)) check("Frame", { it }, { it.copy(time = it.time + ShaderStill.STEP) })
+            if (PictureMath.hasHour(meta, emptyList())) {
+                fun at(hour: Int) = PictureMath.date(LocalDate.of(2026, 12, 23), hour * 60)
+                check("Time of day", { it.copy(date = at(7)) }, { it.copy(date = at(20)) })
+            }
+            if (PictureMath.hasSeed(meta)) check("Arrangement", { it }, { it.copy(seed = 17f) })
+        }
+        assertTrue("only $scenes scenes", scenes > 30)
+        assertEquals("", faults.joinToString("\n"))
+    }
+
+    /** The composer of Pond shows its controls; Save to gallery writes a picture, and Undo deletes it. */
+    @Test
+    fun savingWritesAPictureAndUndoRemovesIt() {
+        needsAndroid13()
+        composer("pond")
         // Pond has parameters: one heading over them, the rows' own, with Reset beside it.
         compose.onNode(hasScrollToKeyAction()).performScrollToKey("params")
         assertEquals(1, compose.onAllNodesWithText("Parameters").fetchSemanticsNodes().size)
         // Pond moves, follows the hour and declares seed.
         // The list is lazy: a row is there only once it is scrolled to, by its key.
         for ((key, tag) in listOf("frame" to "picture-frame", "hour" to "picture-hour", "seed" to "picture-shuffle", "size" to "picture-size screen")) {
-            compose.onNode(hasScrollToKeyAction()).performScrollToKey(key)
+            scrollTo(key)
             compose.onNodeWithTag(tag).assertExists()
         }
         compose.onNodeWithTag("picture-save").performClick()

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 10:48]
+// LAST_UPDATED: [2026-12-23 Wed 22:56]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -138,6 +138,12 @@ internal object PictureRender {
     fun draw(code: String, look: PictureLook, width: Int, height: Int, cancelled: () -> Boolean = { false }): PictureResult {
         maxSide()?.let { if (maxOf(width, height) > it) return PictureResult.TooLarge }
         val shader = PictureShader.compile(code).getOrElse { return PictureResult.Failed(it.message.orEmpty()) }
+        return draw(shader, look, width, height, cancelled)
+    }
+
+    /** The same for a [shader] that is compiled already. */
+    fun draw(shader: PictureShader, look: PictureLook, width: Int, height: Int, cancelled: () -> Boolean = { false }): PictureResult {
+        maxSide()?.let { if (maxOf(width, height) > it) return PictureResult.TooLarge }
         val usage = HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE or HardwareBuffer.USAGE_GPU_COLOR_OUTPUT
         return try {
             ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 1, usage).use { reader ->
