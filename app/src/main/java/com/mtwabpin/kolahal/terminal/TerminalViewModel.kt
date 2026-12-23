@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 11:23]
+// LAST_UPDATED: [2026-12-23 Wed 18:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -1094,7 +1094,6 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
             aliases = appPrefs.aliases().keys,
             scripts = offeredScripts(),
             pinned = pinned.value.map { it.name }.toSet(),
-            tty = tty,
         )
     }
 

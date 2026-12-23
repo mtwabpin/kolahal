@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 16:58]
+// LAST_UPDATED: [2026-12-23 Wed 18:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.tty
 
@@ -114,18 +114,6 @@ internal class HomeWriter(cols: Int, rows: Int = 1) {
         }
         return HomeCells(grid, placed).also { if (!mirrored) it.source = this }
     }
-}
-
-/** The left eighths of a cell: none, ▏ (one eighth) to ▉ (seven), █. */
-private const val LEFT_EIGHTHS = " ▏▎▍▌▋▊▉█"
-
-/** [cells] cells filled to [fraction] (0 to 1) in eighths of a cell, from [col] on [row], in [fill]. */
-internal fun HomeWriter.eighths(col: Int, row: Int, cells: Int, fraction: Float, fill: CellStyle) {
-    if (cells <= 0) return
-    val total = (fraction.coerceIn(0f, 1f) * cells * 8).roundToInt()
-    val text = StringBuilder(cells)
-    for (c in 0 until cells) text.append(LEFT_EIGHTHS[(total - c * 8).coerceIn(0, 8)])
-    put(col, row, text.toString(), fill)
 }
 
 /**

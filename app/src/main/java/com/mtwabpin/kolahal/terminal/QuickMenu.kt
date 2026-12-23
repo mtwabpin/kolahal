@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:43]
+// LAST_UPDATED: [2026-12-23 Wed 18:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -44,9 +44,9 @@ object QuickMenu {
      * - Commands: [commands], from your [used] lines.
      * - Aliases: your [aliases], A–Z; an alias runs its name.
      * - Screens: the first [MAX_ITEMS] pages `gui` offers ([GuiScreens.offered]), each `gui <name>`.
-     * [off] is the commands turned off (commands.off), [tty] whether home is in the tty style.
+     * [off] is the commands turned off (commands.off).
      */
-    fun sections(off: Set<String>, used: List<String>, aliases: Collection<String>, scripts: List<String>, pinned: Set<String>, tty: Boolean): List<Section> =
+    fun sections(off: Set<String>, used: List<String>, aliases: Collection<String>, scripts: List<String>, pinned: Set<String>): List<Section> =
         listOf(
             Section(
                 "Plugins",

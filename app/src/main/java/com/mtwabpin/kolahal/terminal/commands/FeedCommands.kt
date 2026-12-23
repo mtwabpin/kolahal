@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:54]
+// LAST_UPDATED: [2026-12-23 Wed 18:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -12,14 +12,12 @@ import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.script.ScriptScheduler
-import com.mtwabpin.kolahal.terminal.TerminalUi
 
 /** The `feed` / `feeds`, `rss` and `notifs` commands. Like the other command groups, they live outside [CommandProcessor]. */
 class FeedCommands(
     context: Context,
     /** Finds the app that `notifs mute <app>` names. */
     private val appCommands: AppCommands,
-    private val ui: TerminalUi,
 ) : CommandGroup(context) {
     private val apps = AppRepository.get(context)
 
