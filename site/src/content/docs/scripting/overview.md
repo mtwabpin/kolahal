@@ -567,6 +567,11 @@ local b = device.battery()
 status((b.charging and "charging " or "on battery ") .. (b.level or "?") .. "%")
 ```
 
+The same event runs a plugin at most once in 30 seconds (a notification: once for each app). A loose
+cable can't start a run every second. A plugin with `@on` lines for both `charger` and `unplug`, or
+for both `wifi` and `offline`, still ends with the last state. If that came too soon, its run starts
+when the 30 seconds are over.
+
 ### A VPN
 
 `@on vpn` runs the plugin when a VPN goes on and when it goes off. `event.on` says which:

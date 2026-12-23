@@ -1,0 +1,120 @@
+// LAST_UPDATED: [2026-12-23 Wed 19:28]
+// REVIEWED: no
+package com.mtwabpin.kolahal.script
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * Which events run a plugin when they come close together ([EventLimit]), with a clock of the test's own: no storm
+ * of runs, and the last run says what is true.
+ */
+class EventLimitTest {
+    /** A phone: its events in seconds, and the timer the dispatcher sets for [EventLimit.next]. */
+    private class Phone(private val listens: Map<Long, List<String>>, private val timerLate: Long = 0) {
+        private val limit = EventLimit<String>(30_000)
+        val runs = mutableListOf<String>()
+        private fun ran(id: Long, event: String, ms: Long) {
+            runs += (if (listens.size > 1) "$id " else "") + "$event ${ms / 1000}"
+        }
+
+        /** The timers that go off up to [ms]. */
+        fun until(ms: Long) {
+            while (true) {
+                val at = (limit.next() ?: return) + timerLate * 1000
+                if (at > ms) return
+                limit.due(at).forEach { ran(it.id, it.event, at) }
+            }
+        }
+
+        fun happens(event: String, second: Int) {
+            val ms = second * 1000L
+            until(ms - 1)
+            if (event == "mobile") limit.changed(EventLimit.NETWORK)
+            else for ((id, events) in listens) if (event in events && limit.happened(id, event, event, ms)) ran(id, event, ms)
+        }
+    }
+
+    /** The runs of a plugin on [listens], for events such as "charger 0, unplug 1", up to ten minutes later. */
+    private fun runs(events: String, listens: String = "charger unplug wifi offline", timerLate: Long = 0): String {
+        val phone = Phone(mapOf(1L to listens.split(" ")), timerLate)
+        for (e in events.split(", ")) phone.happens(e.substringBefore(' '), e.substringAfter(' ').toInt())
+        phone.until(600_000)
+        return phone.runs.joinToString(", ")
+    }
+
+    @Test
+    fun thePluginEndsWithWhatIsTrue() {
+        val table = listOf(
+            // One after the other, each its first: both at once.
+            "charger 0, unplug 1" to "charger 0, unplug 1",
+            // Out and in again: the second charger would be lost without its wait.
+            "charger 0, unplug 1, charger 2" to "charger 0, unplug 1, charger 30",
+            "unplug 0, charger 5, unplug 10" to "unplug 0, charger 5, unplug 30",
+            // It ends as the plugin knows it, so nothing more runs.
+            "charger 0, unplug 1, charger 2, unplug 3" to "charger 0, unplug 1",
+            "charger 0, unplug 1, charger 2, unplug 3, charger 4" to "charger 0, unplug 1, charger 30",
+            // The same event again tells nothing.
+            "charger 0, charger 5" to "charger 0",
+            // Its time is over: at once.
+            "charger 0, unplug 1, charger 31" to "charger 0, unplug 1, charger 31",
+            "charger 0, unplug 40, charger 50" to "charger 0, unplug 40, charger 50",
+            // What waited ran, and the other side comes right after.
+            "charger 0, unplug 1, charger 2, unplug 32" to "charger 0, unplug 1, charger 30, unplug 32",
+            // The network, and a state of it that no event names.
+            "wifi 0, offline 1, wifi 2" to "wifi 0, offline 1, wifi 30",
+            "wifi 0, offline 1, wifi 2, mobile 3" to "wifi 0, offline 1",
+            "offline 0, wifi 1, offline 2, mobile 3, offline 4" to "offline 0, wifi 1, offline 30",
+            // The charger and the network don't touch each other.
+            "charger 0, unplug 1, charger 2, wifi 3, mobile 4" to "charger 0, unplug 1, wifi 3, charger 30",
+        )
+        for ((events, expected) in table) assertEquals(events, expected, runs(events))
+    }
+
+    /** The phone slept, so the timer is late. A charger that comes before it isn't told twice. */
+    @Test
+    fun aLateTimerRunsItOnce() {
+        assertEquals("charger 0, unplug 1, charger 100", runs("charger 0, unplug 1, charger 2", timerLate = 70))
+        assertEquals("charger 0, unplug 1, charger 40", runs("charger 0, unplug 1, charger 2, charger 40", timerLate = 70))
+        assertEquals("charger 0, unplug 1, unplug 40", runs("charger 0, unplug 1, charger 2, unplug 40", timerLate = 70))
+    }
+
+    /** A loose cable, a change each second for five minutes: two runs in 30 seconds at most, and the last one is true. */
+    @Test
+    fun aFlappingCableStartsNoStorm() {
+        for (last in listOf(290, 299, 300, 301)) {
+            val events = (0..last).map { (if (it % 2 == 0) "charger" else "unplug") + " $it" }
+            val runs = runs(events.joinToString(", ")).split(", ")
+            assertTrue("$runs", runs.size <= 2 * (last / 30 + 2))
+            for (side in listOf("charger", "unplug")) {
+                val times = runs.filter { it.startsWith(side) }.map { it.substringAfter(' ').toInt() }
+                assertTrue("$side $times", times.zipWithNext().all { (a, b) -> b - a >= 30 })
+            }
+            assertEquals(events.last().substringBefore(' '), runs.last().substringBefore(' '))
+        }
+    }
+
+    /** A plugin on one side has nothing to be wrong about: once in 30 seconds, and nothing late. */
+    @Test
+    fun oneSideAloneIsOnlyLimited() {
+        assertEquals("charger 0", runs("charger 0, unplug 1, charger 2", listens = "charger"))
+        assertEquals("charger 0, charger 31", runs("charger 0, charger 2, charger 31", listens = "charger"))
+        assertEquals("unlock 0, unlock 30", runs("unlock 0, unlock 29, unlock 30, unlock 31", listens = "unlock"))
+    }
+
+    @Test
+    fun eachPluginAndEachAppHasItsOwnLimit() {
+        val both = Phone(mapOf(1L to listOf("charger", "unplug"), 2L to listOf("unplug")))
+        both.happens("charger", 0)
+        both.happens("unplug", 1)
+        both.happens("charger", 2)
+        both.until(600_000)
+        assertEquals(listOf("1 charger 0", "1 unplug 1", "2 unplug 1", "1 charger 30"), both.runs)
+        val limit = EventLimit<String>(30_000)
+        assertTrue(limit.happened(1, "notification", "", 0, "com.example.chat"))
+        assertTrue(limit.happened(1, "notification", "", 1, "com.example.mail"))
+        assertTrue(!limit.happened(1, "notification", "", 2, "com.example.chat"))
+        assertEquals(null, limit.next())
+    }
+}

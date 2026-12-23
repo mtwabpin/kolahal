@@ -1,7 +1,8 @@
-// LAST_UPDATED: [2026-12-23 Wed 13:59]
+// LAST_UPDATED: [2026-12-23 Wed 19:28]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
+import android.app.AlarmManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -42,7 +43,8 @@ import kotlinx.coroutines.launch
  * Each matching, enabled script gets a one-time, non-interactive [ScriptWorker] run. Its `event`
  * global is the payload. A script whose `@on notification` names apps gets runs only for their
  * notifications: the others queue no run at all ([targets]). The same script + event fires at most once per [DEBOUNCE_MS] (for
- * notifications: once per app). So a flapping charger or a chatty app can't start a storm of runs.
+ * notifications: once per app). So a flapping charger or a chatty app can't start a storm of runs. A charger or a network
+ * that changes back within that time runs the script when it is over, so the script ends with what is true ([EventLimit]).
  * `vpn` has a settling time instead ([vpnChanges]).
  */
 class TriggerDispatcher private constructor(private val context: Context) {
@@ -52,7 +54,9 @@ class TriggerDispatcher private constructor(private val context: Context) {
     /** Enabled scripts with `@on`. Reloaded when [ScriptRepository.version] changes. */
     private var subscriptions: List<Subscription> = emptyList()
     private var loadedVersion = -1L
-    private val lastFired = HashMap<String, Long>()
+
+    /** Which events run a script now, and which wait. Used on [scope] only. */
+    private val limit = EventLimit<Map<String, Any?>>(DEBOUNCE_MS)
 
     private var started = false
 
@@ -82,19 +86,53 @@ class TriggerDispatcher private constructor(private val context: Context) {
                 if (targets.isEmpty()) return@runCatching
                 val data = mapOf("name" to event) + payload.filterValues { it != null }
                     .mapValues { (_, v) -> clip(v) }
-                val extra = if (event == "notification") ":" + payload["pkg"] else ""
+                val part = if (event == "notification") payload["pkg"].toString() else ""
                 for (id in targets) {
-                    val key = "$id:$event$extra"
-                    val last = lastFired[key]
                     // A VPN's off soon after its on must still run: without it the plugin would take the VPN to be on.
-                    if (event != "vpn" && last != null && now - last < DEBOUNCE_MS) continue
-                    lastFired[key] = now
+                    if (event != "vpn" && !limit.happened(id, event, data, now, part)) continue
                     // If one script's run can't be queued, the other scripts must still get the event.
                     runCatching { ScriptScheduler.runForEvent(context, id, data) }
                 }
-                if (lastFired.size > 500) lastFired.entries.removeAll { now - it.value > DEBOUNCE_MS }
+                limit.trim(now)
+            }
+            setTimer()
+        }
+    }
+
+    private val alarms by lazy { context.getSystemService(AlarmManager::class.java) }
+
+    /** The time of an event that waits is up. */
+    private val timer = AlarmManager.OnAlarmListener { scope.launch { runWaiting() } }
+
+    /** When [timer] is set for. */
+    private var timerAt: Long? = null
+
+    /**
+     * Sets the timer for the next event that waits. It is an alarm that wakes the phone, as the phone may sleep
+     * a moment after it was plugged in: a delay in this process would stand still until the next time you use it.
+     * An alarm for a listener in the process needs no permission to be exact.
+     */
+    private fun setTimer() {
+        val at = limit.next()
+        if (at == timerAt) return
+        timerAt = at
+        runCatching {
+            if (at == null) alarms.cancel(timer)
+            else alarms.setExact(AlarmManager.ELAPSED_REALTIME_WAKEUP, at, "kolahal:event", timer, main)
+        }
+    }
+
+    /** Runs the scripts whose event waited, if they still run on it. */
+    private fun runWaiting() {
+        timerAt = null
+        runCatching {
+            val due = limit.due(SystemClock.elapsedRealtime())
+            if (due.isNotEmpty()) refresh()
+            for (w in due) if (w.id in targets(subscriptions, w.event, null)) {
+                runCatching { ScriptScheduler.runForEvent(context, w.id, w.what) }
             }
         }
+        setTimer()
     }
 
     private fun clip(v: Any?): Any? =
@@ -212,6 +250,11 @@ class TriggerDispatcher private constructor(private val context: Context) {
         when (netEvent(previous, kind)) {
             "wifi" -> fire("wifi", mapOf("network" to "wifi"))
             "offline" -> fire("offline")
+            // On mobile data now, say. No event says so, but a Wi-Fi or an offline that waits isn't true any more.
+            else -> if (netState != previous) scope.launch {
+                limit.changed(EventLimit.NETWORK)
+                setTimer()
+            }
         }
     }
 
