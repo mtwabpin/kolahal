@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:31]
+// LAST_UPDATED: [2026-12-23 Wed 21:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -231,7 +231,7 @@ object ScriptMeta {
 
         init {
             val bare = bare(code)
-            status = statusRef.containsMatchIn(bare)
+            status = namesStatus(bare)
             notify = notifyRef.containsMatchIn(bare)
             online = onlineRef.containsMatchIn(bare)
             showsPage = pageShowRef.containsMatchIn(bare)
@@ -304,6 +304,10 @@ object ScriptMeta {
 
     // Not the name of a table's field: `status = "On time"` in Lua, `status: "On time"` after `{` or `,` in JavaScript.
     private val statusRef = Regex("""(?<![.:\w])(?:status\b(?!\s*(?::|=(?!=)))|(?<![{,]\s{0,60})status\s*:)""")
+    private val statusCall = Regex("""(?<![.:\w])(?<!function\s{1,9})status\s*\(""")
+
+    // A variable or a parameter of the script's own that has the name: `local code, status = …`, `(status) => …`.
+    private val ownStatus = Regex("""(?<![.:\w])(?:(?:local|const|let|var)\s+(?:[\w$]+\s*,\s*)*status\b|(?:const|let|var)\s*\{[^{}]*\bstatus\b[^{}]*\}|function\b[^()]*\((?:[^()]*,)?\s*status\s*[,)]|status\s*=>)|\((?:[^()]*,)?\s*status\s*(?:,[^()]*)?\)\s*=>""")
     private val notifyRef = Regex("""(?<![.:\w@])notify\b""")
 
     /**
@@ -311,9 +315,12 @@ object ScriptMeta {
      * switches and menu items are shown for the script, never what the script may do ([ScriptAccess]).
      * Any mention of the name in the code counts (`local show = status`). A comment doesn't, nor prose in a string
      * ([CodeText.names]). A field such as `res.status`, a table's own (`status = "On time"`, as a trip has), or the
-     * `@notify` line, doesn't count either.
+     * `@notify` line, doesn't count either. Nor does a variable of the script's own called status, unless it calls `status(…)`.
      */
-    fun setsStatus(code: String) = statusRef.containsMatchIn(bare(code))
+    fun setsStatus(code: String) = namesStatus(bare(code))
+
+    private fun namesStatus(bare: String) =
+        statusRef.containsMatchIn(bare) && (statusCall.containsMatchIn(bare) || !ownStatus.containsMatchIn(bare))
 
     fun postsNotifications(code: String) = notifyRef.containsMatchIn(bare(code))
 

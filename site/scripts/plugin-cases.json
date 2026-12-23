@@ -126,5 +126,12 @@
 	{"about":"commands alone brings the internet","lang":"js","code":"// @title T\n// @uses commands\nlog(\"ok\");","reads":[],"uses":["internet","commands"]},
 	{"about":"termux and a request, with one word","lang":"lua","code":"-- @title T\n-- @uses termux\nhttp.get(link)","reads":[],"uses":["internet","termux"],"warning":"This plugin can read your Termux files and use the internet. Only allow both for a plugin you trust."},
 	{"about":"A name taken from parts gives nothing","lang":"lua","code":"-- @title T\nlocal h = _G[\"ht\" .. \"tp\"]\nh.get(link)","reads":[]},
-	{"about":"A hidden name gives nothing","lang":"js","code":"// @title T\nglobalThis[\"http\"].get(link);","reads":[]}
+	{"about":"A hidden name gives nothing","lang":"js","code":"// @title T\nglobalThis[\"http\"].get(link);","reads":[]},
+	{"about":"A variable of its own called status","lang":"lua","code":"-- @title T\nlocal body, status = r.body, r.status\nif status == 404 then log(\"gone\") end","reads":[]},
+	{"about":"A parameter called status","lang":"lua","code":"-- @title T\nlocal function failed(what, status)\n  log(what .. \" \" .. status)\nend\nfailed(\"list\", 404)","reads":[]},
+	{"about":"A constant called status","lang":"js","code":"// @title T\nconst status = r.ok ? 200 : r.status;\nif (status === 401) log(\"no\");","reads":[]},
+	{"about":"An arrow function's parameter called status","lang":"js","code":"// @title T\nconst bad = (status) => status >= 400;\nlog(String(bad(404)));","reads":[]},
+	{"about":"status taken out of an answer","lang":"js","code":"// @title T\nconst { body, status } = r;\nlog(body + status);","reads":[]},
+	{"about":"A variable called status, and a status line too","lang":"js","code":"// @title T\nconst f = (status) => status + 1;\nstatus(\"3 left\");","reads":["status"]},
+	{"about":"Another name for status","lang":"lua","code":"-- @title T\nlocal show = status\nshow(\"3 left\")","reads":["status"]}
 ]

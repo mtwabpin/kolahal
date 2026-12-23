@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-23 Wed 21:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -881,9 +881,8 @@ class LibraryWidgetsTest {
     }
 
     /**
-     * A shared plugin that never calls `status(…)` doesn't say the word at all. Any mention in the code
-     * counts as setting a status line ([ScriptMeta.setsStatus]), so a variable of that name
-     * would let you pin Hacker News to the top of home, for a line it never sets.
+     * No shared plugin is offered for the top of home unless it calls `status(…)`: a variable of that name doesn't
+     * count ([ScriptMeta.setsStatus]).
      */
     @Test
     fun aScriptWithoutAStatusLineNeverNamesIt() {
