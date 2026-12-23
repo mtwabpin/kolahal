@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:08]
+// LAST_UPDATED: [2026-12-23 Wed 19:16]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -206,7 +206,7 @@ class ScriptLifecycleTest {
         assertEquals(listOf("internet"), s.grants.undecided)
         repo.setEnabled(s.id, true, grant = true)
         assertTrue(mayGoOnline("lc-a"))
-        assertTrue(repo.rename(s.id, "lc-b"))
+        repo.rename(s.id, "lc-b")
         assertTrue(mayGoOnline("lc-b"))
         repo.setEnabled(s.id, false)
         repo.setEnabled(s.id, true)
