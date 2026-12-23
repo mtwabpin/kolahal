@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-24 Tue 00:50]
+// LAST_UPDATED: [2026-12-23 Wed 23:16]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
@@ -49,6 +49,23 @@ internal class LineTokens(val syntax: Syntax) {
     /** The names Kolahal sets in a shader: its input and the uniforms it knows ([ShaderMeta.KNOWN]). Only AGSL has them. */
     private val host = if (syntax == Syntax.AGSL) ShaderMeta.KNOWN.keys + ShaderMeta.INPUT else emptySet()
 
+    /** The uniforms the shader's photo brings ([ShaderMeta.Image]): its name and its size's. They have the color of [host]. */
+    private var photo = emptySet<String>()
+
+    /**
+     * Reads the photo's names from the whole code, before its lines: they are in the header, not in the line that
+     * uses them. When they change, the lines are matched again. Only AGSL has them.
+     */
+    fun readNames(code: String) {
+        if (syntax != Syntax.AGSL) return
+        val image = if (code.contains("@" + ShaderMeta.IMAGE, ignoreCase = true)) ShaderMeta.imageOf(code) else null
+        val names = if (image == null) emptySet() else setOf(image.name, image.size)
+        if (names == photo) return
+        photo = names
+        lineTokens.clear()
+        longLines.clear()
+    }
+
     // Every token here is on one line. JS template strings (`…`) can span lines, so they are found separately.
     private val token = Regex(
         when (syntax) {
@@ -86,6 +103,11 @@ internal class LineTokens(val syntax: Syntax) {
         private val map = LinkedHashMap<String, IntArray>(512, 0.75f, true)
         var chars = 0L
             private set
+
+        fun clear() {
+            map.clear()
+            chars = 0
+        }
 
         // `e.key === line` is deliberate: it is the very line just added, which must not be evicted.
         @Suppress("StringReferentialEquality")
@@ -154,7 +176,7 @@ internal class LineTokens(val syntax: Syntax) {
                 t.startsWith("\"") || t.startsWith("'") -> STRING
                 t[0].isDigit() -> NUMBER
                 t in keywords -> KEYWORD
-                t in host -> HOST
+                t in host || t in photo -> HOST
                 else -> continue
             }
             out += m.range.first; out += m.range.last + 1; out += kind
@@ -191,7 +213,7 @@ internal class LineTokens(val syntax: Syntax) {
         const val NUMBER = 2
         const val KEYWORD = 3
 
-        /** A name Kolahal sets in a shader, such as `time` or `content`. */
+        /** A name Kolahal sets in a shader, such as `time` or `content`, or its photo's. */
         const val HOST = 4
     }
 }
@@ -235,6 +257,7 @@ internal class SyntaxHighlighter(
 
     private fun color(text: AnnotatedString): TransformedText {
         val src = text.text
+        tokens.readNames(src)
         // A big script is colored without italic comments and bold keywords. Their layout cost grows
         // with their number. On the emulator, per key: 8 KB took 48 ms with them and 13 ms without;
         // 20 KB took 162 ms and 32 ms.

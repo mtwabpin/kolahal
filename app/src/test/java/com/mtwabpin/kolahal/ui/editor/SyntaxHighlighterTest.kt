@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-24 Tue 00:50]
+// LAST_UPDATED: [2026-12-23 Wed 23:16]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.editor
 
@@ -87,6 +87,21 @@ class SyntaxHighlighterTest {
         val time = SyntaxHighlighter(Syntax.AGSL).filter(AnnotatedString(code)).text.spanStyles
             .single { code.substring(it.start, it.end) == "time" }.item
         assertEquals(Term.info, time.color)
+    }
+
+    /**
+     * The uniforms a shader's photo brings, its name and its size, have the color of the names Kolahal sets. They
+     * follow the `@image` line: another name there colors the lines already seen again.
+     */
+    @Test
+    fun aShadersPhotoIsColored() {
+        val tokens = LineTokens(Syntax.AGSL)
+        fun named(code: String) = SyntaxHighlighter(Syntax.AGSL, tokens).filter(AnnotatedString(code)).text.spanStyles
+            .filter { it.item.color == Term.info }.map { code.substring(it.start, it.end) }
+        val body = "\nuniform shader photo;\nuniform float2 photoSize;\nuniform shader other;"
+        assertEquals(listOf("photo", "photoSize"), named("// @image photo Photo$body"))
+        assertEquals(listOf("other"), named("// @image other$body"))
+        assertEquals(emptyList<String>(), named("// @name Glow$body"))
     }
 
     @Test

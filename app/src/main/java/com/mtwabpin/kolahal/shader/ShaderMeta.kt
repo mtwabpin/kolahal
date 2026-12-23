@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:45]
+// LAST_UPDATED: [2026-12-23 Wed 23:16]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -307,7 +307,7 @@ class ShaderMeta private constructor(
                 fps = tags[FPS]?.let(::fps),
                 settles = tags[SETTLES]?.let(::settles),
                 still = said("still")?.let(::still),
-                image = imageLines(source).firstOrNull()?.let(::image),
+                image = imageOf(source),
                 data = linesOf(source, Data.DIRECTIVE).mapNotNull(Data::read).distinctBy { it.name }.take(Data.MAX),
             )
         }
@@ -327,6 +327,9 @@ class ShaderMeta private constructor(
                 .ifEmpty { name.replaceFirstChar(Char::titlecase) }
             return Image(name, label, required)
         }
+
+        /** The photo [source] asks for: its first `@image` line's. Null when it has none, or that one can't be read. */
+        internal fun imageOf(source: String): Image? = imageLines(source).firstOrNull()?.let(::image)
 
         /** What follows each `@image` in the header, in order. */
         private fun imageLines(source: String): List<String> = linesOf(source, IMAGE)
