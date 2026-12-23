@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:43]
+// LAST_UPDATED: [2026-12-23 Wed 21:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -22,6 +22,17 @@ class BackupReviewTest {
     }
 
     /** A typed line with a call or a message stays on the phone, wherever in a chain that is. */
+    /** Kolahal 1.15.0 reads "shaders" and says that one without its code was skipped: every one there has it. */
+    @Test
+    fun shadersWithoutTheirCodeAreInASectionOfTheirOwn() {
+        assertEquals(
+            mapOf("shaders" to listOf(mapOf("name" to "glow", "code" to "// mine")), "sharedShaders" to listOf("pond", "rain")),
+            Backup.shaderSections(mapOf("glow" to "// mine", "pond" to null, "rain" to null)),
+        )
+        // Always there: a backup without it is from 1.15.0 or older.
+        assertEquals(mapOf("shaders" to emptyList<Any>(), "sharedShaders" to emptyList<Any>()), Backup.shaderSections(emptyMap()))
+    }
+
     /** A restore never empties the records of where the shaders here came from: it reads the file's and takes them one by one. */
     @Test
     fun whereShadersCameFromIsntReplaced() {

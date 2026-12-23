@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:43]
+// LAST_UPDATED: [2026-12-23 Wed 21:44]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -58,8 +58,8 @@ import com.mtwabpin.kolahal.widgets.Shortcuts
  *   "widgetIds": { "habit": 3 },                                       // the highest further widget id each script had
  *   "themes":  { "mine": { "background": "#0B0D0B", ... } },    // made in the theme builder
  *   "scriptSources": [ "https://owner.github.io/name/index.json" ],    // added to Get plugins
- *   "shaders": [ { "name": "glow", "code": "..." },                   // the user's own .agsl files, and those in use
- *                { "name": "pond", "source": "kolahal-scripts" } ],     // one that can be fetched again ([savedShaders])
+ *   "shaders": [ { "name": "glow", "code": "..." } ],                 // the user's own .agsl files, and those in use
+ *   "sharedShaders": [ "pond" ],                            // the others, fetched from kolahal-scripts again ([shaderSections])
  *   "shaderImages": [ { "shader": "photo-frame", "image": "photo", "base64": "..." } ],    // photos picked for shaders
  *   "damaged": true }                                       // only when made while a damaged database is set aside ([DAMAGED])
  * ```
@@ -159,11 +159,11 @@ class Backup(private val context: Context) {
             },
             // The sources added to Get plugins, by address. Their lists aren't kept: they are read again.
             "scriptSources" to ScriptCatalog(context).added(),
-            // Where the installed ones came from is in "data", as for scripts.
-            "shaders" to savedShaders(),
             "shaderImages" to photos,
+            // Where the installed shaders came from is in "data", as for scripts.
+        ) + shaderSections(savedShaders()) +
             // Asked last: whatever was read above from an empty database, this knows.
-        ) + (if (DamagedDb.held(context)) mapOf<String, Any?>(DAMAGED to true) else emptyMap<String, Any?>())
+            (if (DamagedDb.held(context)) mapOf<String, Any?>(DAMAGED to true) else emptyMap<String, Any?>())
         val text = Json.stringify(data)
         val size = utf8Size(text)
         val mb = size / (1024 * 1024)
@@ -175,19 +175,18 @@ class Backup(private val context: Context) {
     }
 
     /**
-     * The shaders, for "shaders": each with its code when that is nowhere else (the user's own, an edited one), when it is from
+     * The shaders, by name: each with its code when that is nowhere else (the user's own, an edited one), when it is from
      * a source the user added, or when it is in use, so it is there at once after a restore. The others can be fetched from
-     * kolahal-scripts again: they would be over 1 MB with all installed, so only their names are kept.
+     * kolahal-scripts again, and have null: they would be over 1 MB with all installed, so only their names are kept.
      */
-    private fun savedShaders(): List<Map<String, Any?>> {
+    private fun savedShaders(): Map<String, String?> {
         val store = ShaderStore(context)
         val used = ShaderUses.now(context).keys
         return Shaders.names.mapNotNull { name ->
             val code = Shaders.source(context, name) ?: return@mapNotNull null
-            val origin = store.origin(name)?.takeIf { it.source == ScriptCatalog.SOURCE && it.isCode(code) }
-            if (origin != null && name !in used) mapOf("name" to name, "source" to origin.source)
-            else mapOf("name" to name, "code" to code)
-        }
+            val again = name !in used && store.origin(name)?.let { it.source == ScriptCatalog.SOURCE && it.isCode(code) } == true
+            name to code.takeUnless { again }
+        }.toMap()
     }
 
     /** A backup bigger than an import accepts. A smaller log or fewer shader photos fix it; another folder doesn't. */
@@ -305,11 +304,11 @@ class Backup(private val context: Context) {
         // Those that came with their code, and those that are fetched from kolahal-scripts ([ShaderStore.wanted]).
         val withCode = HashSet<String>()
         val wanted = LinkedHashSet(data?.let(store::wantedIn).orEmpty())
+        (root[SHARED_SHADERS] as? List<*>)?.mapNotNull { it?.toString() }?.filterTo(wanted) { ShaderCatalog.valid(it) && !Shaders.exists(it) }
         (root["shaders"] as? List<*>)?.filterIsInstance<Map<*, *>>()?.forEach { m ->
             val name = m["name"]?.toString().orEmpty()
             val code = m["code"] as? String
             when {
-                code == null && m["source"] == ScriptCatalog.SOURCE && ShaderCatalog.valid(name) -> if (!Shaders.exists(name)) wanted += name
                 code != null && runCatching {
                     if (records == null) Shaders.save(context, name, code) else store.restore(name, code, records[name])
                 }.isSuccess -> {
@@ -550,6 +549,19 @@ class Backup(private val context: Context) {
     companion object {
         /** The key of a backup that is without what was in a damaged database ([DamagedDb.held]). A complete one doesn't have it. */
         internal const val DAMAGED = "damaged"
+
+        /** The key of the names of the shaders that are fetched again. A backup of 1.15.0 or older doesn't have it. */
+        internal const val SHARED_SHADERS = "sharedShaders"
+
+        /**
+         * The two sections of the backup for [shaders], each name with its code, or with null for one that is fetched from
+         * kolahal-scripts again. Those have a section of their own: Kolahal 1.15.0 lists a shader without its code as skipped,
+         * and reads nothing of a section it doesn't know.
+         */
+        internal fun shaderSections(shaders: Map<String, String?>): Map<String, Any?> = mapOf(
+            "shaders" to shaders.mapNotNull { (name, code) -> code?.let { mapOf("name" to name, "code" to it) } },
+            SHARED_SHADERS to shaders.filterValues { it == null }.keys.toList(),
+        )
 
         /** Held while an import replaces what is here, and while a backup is made of it. */
         private val lock = Any()
