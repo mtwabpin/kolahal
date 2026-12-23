@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:33]
+// LAST_UPDATED: [2026-12-23 Wed 19:35]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -25,6 +25,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executor
@@ -307,6 +308,8 @@ internal object ScriptRun {
                 // Only its code has the limit of a run. Its screen goes on for as long as it shows.
                 engine.run(code, name, host, ScriptWorker.TIMEOUT_MS, repl, args, given)
             }
+            // Stopped just as its code ended: its result and what it kept for its end belong to the run that comes again.
+            currentCoroutineContext().ensureActive()
             host.flush()
             if (result != null && !refresh) {
                 val shown = host.result(result)
