@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 23:12]
+// LAST_UPDATED: [2026-12-23 Wed 19:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -6,6 +6,8 @@ import android.app.ActivityManager
 import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -103,6 +105,18 @@ abstract class WindowActivity : ComponentActivity(), HidesBars {
         shownConfig = Configuration(newConfig)
     }
 
+    /** When the window last came to the front, on the clock that key events use. */
+    private var shownAt = 0L
+
+    override fun onResume() {
+        super.onResume()
+        shownAt = SystemClock.uptimeMillis()
+    }
+
+    /** Leaves out an Enter that was meant for home's prompt ([isLateEnter]). */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean =
+        isLateEnter(event.keyCode, event.downTime, shownAt) || super.dispatchKeyEvent(event)
+
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         // Dialogs and other apps can bring the bars back, so they are hidden again, as on home.
@@ -142,3 +156,14 @@ abstract class WindowActivity : ComponentActivity(), HidesBars {
 
     private fun lightPage(): Boolean = Term.bg.luminance() > 0.5f
 }
+
+/** How long after a window opened an Enter still belongs to what was typed on home. */
+internal const val LATE_ENTER_MS = 600L
+
+/**
+ * Whether an Enter that went down at [downAt] was meant for home's prompt, not for the window that came to the front at
+ * [shownAt]. Home opens a page as the last letter of its command is typed. With a real keyboard, the Enter that ends the
+ * line then goes to the page, whose Back arrow has the focus: it closed the page at once.
+ */
+internal fun isLateEnter(keyCode: Int, downAt: Long, shownAt: Long): Boolean =
+    (keyCode == KeyEvent.KEYCODE_ENTER || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER) && downAt < shownAt + LATE_ENTER_MS
