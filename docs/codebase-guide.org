@@ -510,6 +510,7 @@ which the ViewModel fills with an =object= when it builds the helper:
 | [[src:terminal/RequestActions.kt::class RequestActions][RequestActions]]       | permissions, pickers, notification access, the text editor's files               | =RequestActions.Host=: the queue, file operations, notices, events                  |
 | [[src:terminal/ScriptActions.kt::class ScriptActions][ScriptActions]]        | what the script screens do to scripts                                            | =ScriptActions.Host=: the queue, notices, opening the editor                        |
 | [[src:terminal/ShaderActions.kt::class ShaderActions][ShaderActions]]        | the Shaders screen and Get more's shaders                                        | the same =Host=, and =ScriptActions= for the shared lists                           |
+| [[src:terminal/SetActions.kt::class SetActions][SetActions]]           | Get more's starter sets: a shader and a few plugins, whole or not at all         | the same =Host=, =ScriptActions= and =ShaderActions= for each part                  |
 | [[src:terminal/BackupActions.kt::class BackupActions][BackupActions]]        | backup files (zips) and the folder automatic ones go to                          | the same =Host=, and =ScriptActions= for after an import                            |
 | [[src:terminal/ScriptScreenRequests.kt::internal class ScriptScreenRequests][ScriptScreenRequests]] | hears a script that opens a screen of its own                                    | one function: show a screen by name                                                 |
 | [[src:terminal/Completer.kt::class Completer][Completer]]            | suggestions for what's typed                                                     | =Completer.Data=: history, scripts, command names, todos, feeds, ...                |
@@ -939,6 +940,8 @@ The facts are in =shader/=, part of the Model and plain Kotlin where it can be:
   =ShaderUpdates= is the part for shaders of the daily check of =PluginUpdates=. A new version of a shader whose picture is kept
   still waits in a file beside it until that picture is drawn again. It also installs what a restored backup named without its
   code; one that the list lacks is given up after three days of this version's list (=absences=).
+- =StarterSets= reads the sets of a source's list, each a shader and a few plugins of that list, and =SetPlan= says what installing
+  one would bring to this phone. =SetActions= installs it through =ScriptCatalog= and =ShaderStore=, all of it or nothing.
 - =ShaderUses= (=widgets/=): what uses which shader (home, the live wallpaper, widgets pages, cards, words), for Uninstall all,
   and the ones in use that aren't installed. Uninstall all also leaves those that a plugin's code or a command names (=named=).
 
