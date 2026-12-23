@@ -120,6 +120,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.SpanStyle
@@ -961,6 +962,12 @@ internal fun Modifier.saysSwitch(): Modifier = semantics { role = Role.Switch }
  * are heard as checkboxes, as if several could be on.
  */
 internal fun Modifier.saysChoice(): Modifier = semantics { role = Role.RadioButton }
+
+/** On a card that is one choice of a few, whose border alone shows the one picked ([on]): heard as a radio button, selected or not. */
+internal fun Modifier.saysChoice(on: Boolean): Modifier = semantics {
+    role = Role.RadioButton
+    selected = on
+}
 
 /** On a slider: a screen reader hears its [name] and its [value] as the row shows it, not the raw number. */
 internal fun Modifier.saysValue(name: String, value: String): Modifier = semantics {

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:40]
+// LAST_UPDATED: [2026-12-23 Wed 23:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -469,7 +469,8 @@ internal fun ThemeSwatches(selected: String, dark: Boolean, onPick: (String) -> 
                 ) else BorderStroke(1.dp, p.surface),
                 modifier = Modifier
                     .width(112.dp)
-                    .fillMaxHeight(),
+                    .fillMaxHeight()
+                    .saysChoice(on),
             ) {
                 Column(Modifier.padding(12.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

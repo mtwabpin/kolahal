@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-04 Fri 19:02]
+// LAST_UPDATED: [2026-12-23 Wed 23:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -33,6 +33,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.data.FontFiles
+import com.mtwabpin.kolahal.ui.saysChoice
 import com.mtwabpin.kolahal.ui.theme.Term
 import com.mtwabpin.kolahal.ui.theme.TermFonts
 
@@ -81,7 +82,7 @@ fun FontChoices(selected: String, onPick: (String) -> Unit, onImport: () -> Unit
                     3.dp,
                     MaterialTheme.colorScheme.primary
                 ) else BorderStroke(1.dp, p.surface),
-                modifier = Modifier.width(148.dp),
+                modifier = Modifier.width(148.dp).saysChoice(on),
             ) {
                 Column(Modifier.padding(12.dp)) {
                     val sample = MaterialTheme.typography.bodyMedium.copy(fontFamily = family)
