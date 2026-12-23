@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 15:55]
+// LAST_UPDATED: [2026-12-23 Wed 19:07]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -208,7 +208,7 @@ object ScriptMeta {
      * [code] without its comments and the prose in its strings ([CodeText.names]). Where its language isn't known, its
      * `@share` lines go first: their word `image` isn't a picture that the script fetches.
      */
-    private fun bare(code: String) =
+    internal fun bare(code: String) =
         CodeText.names(if ("@share" in code && CodeText.langOf(code) == null) shareLine.replace(code, "") else code)
 
     /** The names in the code of a script, all read from one scan of it ([bare]). */

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 18:30]
+// LAST_UPDATED: [2026-12-23 Wed 19:07]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -54,7 +54,8 @@ class Db internal constructor(context: Context, name: String) :
                 at_times TEXT,
                 access TEXT,
                 changed_at INTEGER,
-                service_seen TEXT
+                service_seen TEXT,
+                keeps_internet INTEGER
             )
             """.trimIndent()
         )
@@ -232,6 +233,8 @@ class Db internal constructor(context: Context, name: String) :
         if (oldVersion < 15) createReminderHistory(db)
         // The runs scripts set for themselves (version 16). There are none before.
         if (oldVersion < 16) createPlannedRuns(db)
+        // Which scripts keep the internet without a `@uses internet` line (version 17): those that had it before the line was needed.
+        if (oldVersion < 17) com.mtwabpin.kolahal.script.KeptInternet.carryOver(db)
     }
 
     /** The `pinned` column of `notes` (version 12), 0 for every note. A database without notes (a test's) has nothing to change. */
@@ -285,7 +288,7 @@ class Db internal constructor(context: Context, name: String) :
 
     companion object : Singleton<Db>(::Db) {
         private const val NAME = "kolahal.db"
-        private const val VERSION = 16
+        private const val VERSION = 17
 
         /**
          * A todo's columns since version 13:
