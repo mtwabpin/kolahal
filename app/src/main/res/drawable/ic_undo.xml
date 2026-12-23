@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Material Symbols Rounded "undo" (Apache License 2.0). -->
+<!-- Material Symbols Rounded "undo" (Apache License 2.0), made by tools/app-icons.sh. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp" android:height="24dp" android:viewportWidth="960" android:viewportHeight="960">
-    <group android:translateY="960">
-        <path android:fillColor="#FFFFFFFF" android:pathData="M289-200q-13 0-21.5-8.5T259-230q0-13 8.5-21.5T289-260h280q70 0 120.5-46.5T740-422q0-69-50.5-115.5T569-584H274l93 93q9 9 9 21t-9 21q-9 9-21 9t-21-9L181-593q-5-5-7-10t-2-11q0-6 2-11t7-10l144-144q9-9 21-9t21 9q9 9 9 21t-9 21l-93 93h294q95 0 163.5 64T800-422q0 94-68.5 158T568-200H289Z" />
-    </group>
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FFFFFFFF" android:pathData="M8 19Q7.58 19 7.29 18.71Q7 18.43 7 18Q7 17.57 7.29 17.29Q7.58 17 8 17H14.1Q15.68 17 16.84 16Q18 15 18 13.5Q18 12 16.84 11Q15.68 10 14.1 10H7.8L9.7 11.9Q9.98 12.17 9.98 12.6Q9.98 13.02 9.7 13.3Q9.43 13.57 9 13.57Q8.58 13.57 8.3 13.3L4.7 9.7Q4.55 9.55 4.49 9.38Q4.42 9.2 4.42 9Q4.42 8.8 4.49 8.62Q4.55 8.45 4.7 8.3L8.3 4.7Q8.58 4.42 9 4.42Q9.43 4.42 9.7 4.7Q9.98 4.97 9.98 5.4Q9.98 5.82 9.7 6.1L7.8 8H14.1Q16.53 8 18.26 9.57Q20 11.15 20 13.5Q20 15.85 18.26 17.43Q16.53 19 14.1 19Z" />
 </vector>

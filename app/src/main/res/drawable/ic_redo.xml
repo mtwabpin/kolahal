@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Material Symbols Rounded "redo" (Apache License 2.0). -->
+<!-- Material Symbols Rounded "redo" (Apache License 2.0), made by tools/app-icons.sh. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp" android:height="24dp" android:viewportWidth="960" android:viewportHeight="960">
-    <group android:translateY="960">
-        <path android:fillColor="#FFFFFFFF" android:pathData="M686-584H391q-70 0-120.5 46.5T220-422q0 69 50.5 115.5T391-260h280q13 0 21.5 8.5T701-230q0 13-8.5 21.5T671-200H392q-95 0-163.5-64T160-422q0-94 68.5-158T392-644h294l-93-93q-9-9-9-21t9-21q9-9 21-9t21 9l144 144q5 5 7 10t2 11q0 6-2 11t-7 10L635-449q-9 9-21 9t-21-9q-9-9-9-21t9-21l93-93Z" />
-    </group>
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FFFFFFFF" android:pathData="M16.2 10H9.9Q8.33 10 7.16 11Q6 12 6 13.5Q6 15 7.16 16Q8.33 17 9.9 17H16Q16.43 17 16.71 17.29Q17 17.57 17 18Q17 18.43 16.71 18.71Q16.43 19 16 19H9.9Q7.48 19 5.74 17.43Q4 15.85 4 13.5Q4 11.15 5.74 9.57Q7.48 8 9.9 8H16.2L14.3 6.1Q14.03 5.82 14.03 5.4Q14.03 4.97 14.3 4.7Q14.58 4.42 15 4.42Q15.43 4.42 15.7 4.7L19.3 8.3Q19.45 8.45 19.51 8.62Q19.58 8.8 19.58 9Q19.58 9.2 19.51 9.38Q19.45 9.55 19.3 9.7L15.7 13.3Q15.43 13.57 15 13.57Q14.58 13.57 14.3 13.3Q14.03 13.02 14.03 12.6Q14.03 12.17 14.3 11.9Z" />
 </vector>

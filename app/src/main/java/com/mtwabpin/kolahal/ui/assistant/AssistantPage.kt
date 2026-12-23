@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:56]
+// LAST_UPDATED: [2026-12-23 Wed 21:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.assistant
 
@@ -707,7 +707,7 @@ private fun AskBar(busy: Boolean, keyed: Boolean, onStop: () -> Unit, onFocus: (
         )
         // Ask and Stop cross-fade in one place.
         AnimatedContent(targetState = busy, transitionSpec = fadeSwap(), label = "ask or stop") { waiting ->
-            if (waiting) ComposerAdd("Stop", onClick = onStop, tag = "assistant-stop", icon = R.drawable.ic_stop, tonal = true)
+            if (waiting) ComposerAdd("Stop", onClick = onStop, tag = "assistant-stop", icon = R.drawable.ic_stop_fill, tonal = true)
             else ComposerAdd("Ask", onClick = { ask() }, tag = "assistant-send", enabled = ready, icon = R.drawable.ic_send)
         }
     }

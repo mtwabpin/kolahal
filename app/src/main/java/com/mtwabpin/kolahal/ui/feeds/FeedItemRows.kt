@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:56]
+// LAST_UPDATED: [2026-12-23 Wed 21:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
@@ -215,7 +215,7 @@ internal fun ItemRow(
                     .testTag(SWIPE_STRIP_TAG),
             ) {
                 val icon = when {
-                    saving -> if (look.saved) R.drawable.ic_star_border else R.drawable.ic_star
+                    saving -> if (look.saved) R.drawable.ic_star else R.drawable.ic_star_fill
                     look.read -> R.drawable.ic_mail
                     else -> R.drawable.ic_done_all
                 }
@@ -430,7 +430,7 @@ internal fun ItemDetails(
             Row {
                 Spacer(Modifier.width(6.dp))
                 Icon(
-                    painterResource(R.drawable.ic_star),
+                    painterResource(R.drawable.ic_star_fill),
                     "Saved",
                     tint = MaterialTheme.colorScheme.tertiary,
                     modifier = Modifier

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 21:48]
+// LAST_UPDATED: [2026-12-23 Wed 21:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -465,12 +465,12 @@ private fun NarrowMedia(
     val button = { rank: Int -> Modifier.narrowPart(rank, CONTROL_MIN).fillMaxWidth().height(CONTROL_MIN) }
     if (shape != null) Box(Modifier.narrowPart(0, shape)) { PlayShape(spec.playing, shape, role, onTap, playTap(spec), spec.cover) }
     SongParts(spec, fraction, now, seek, role, onTap, name = if (shape != null) LocalUntitled.current else null)
-    if (!spec.lastPlayed) MediaButton(PREV, R.drawable.ic_skip_next, "Previous", onTap, role, mirrored = true, size = button(3))
+    if (!spec.lastPlayed) MediaButton(PREV, R.drawable.ic_skip_next_fill, "Previous", onTap, role, mirrored = true, size = button(3))
     if (shape == null) MediaButton(
         playTap(spec), playIcon(spec.playing), playWord(spec.playing), onTap, role,
         strong = true, size = button(0), art = spec.cover
     )
-    if (!spec.lastPlayed) MediaButton(NEXT, R.drawable.ic_skip_next, "Next", onTap, role, size = button(1))
+    if (!spec.lastPlayed) MediaButton(NEXT, R.drawable.ic_skip_next_fill, "Next", onTap, role, size = button(1))
 }
 
 /**
@@ -577,7 +577,7 @@ private fun MediaButtons(
     ) {
         if (count >= 3) MediaButton(
             PREV,
-            R.drawable.ic_skip_next,
+            R.drawable.ic_skip_next_fill,
             "Previous",
             onTap,
             role,
@@ -593,11 +593,11 @@ private fun MediaButtons(
             strong = true,
             art = spec.cover
         )
-        if (count >= 2) MediaButton(NEXT, R.drawable.ic_skip_next, "Next", onTap, role)
+        if (count >= 2) MediaButton(NEXT, R.drawable.ic_skip_next_fill, "Next", onTap, role)
     }
 }
 
-private fun playIcon(playing: Boolean) = if (playing) R.drawable.ic_pause else R.drawable.ic_play
+private fun playIcon(playing: Boolean) = if (playing) R.drawable.ic_pause_fill else R.drawable.ic_play_fill
 private fun playWord(playing: Boolean) = if (playing) "Pause" else "Play"
 
 /**
@@ -730,7 +730,7 @@ private fun PlayWithWord(onTap: ((WidgetTap) -> Unit)?, role: Color) {
         ),
         interactionSource = source,
     ) {
-        IconLabel(R.drawable.ic_play, "Play")
+        IconLabel(R.drawable.ic_play_fill, "Play")
     }
 }
 
@@ -1081,7 +1081,7 @@ private fun SplitMedia(
                 var at = 1
                 if (count >= 3) MediaButton(
                     PREV,
-                    R.drawable.ic_skip_next,
+                    R.drawable.ic_skip_next_fill,
                     "Previous",
                     onTap,
                     role,
@@ -1106,7 +1106,7 @@ private fun SplitMedia(
                 )
                 if (count >= 2) MediaButton(
                     NEXT,
-                    R.drawable.ic_skip_next,
+                    R.drawable.ic_skip_next_fill,
                     "Next",
                     onTap,
                     role,
@@ -1212,7 +1212,7 @@ private fun SplitMedia(
                 }
                 if (count >= 3) MediaButton(
                     PREV,
-                    R.drawable.ic_skip_next,
+                    R.drawable.ic_skip_next_fill,
                     "Previous",
                     onTap,
                     role,
@@ -1237,7 +1237,7 @@ private fun SplitMedia(
                 )
                 if (count >= 2) MediaButton(
                     NEXT,
-                    R.drawable.ic_skip_next,
+                    R.drawable.ic_skip_next_fill,
                     "Next",
                     onTap,
                     role,
@@ -1284,7 +1284,7 @@ private fun NarrowSplitMedia(
         ) { NarrowParts { SongParts(spec, fraction, now, seek, role, onTap, LocalUntitled.current) } }
         var at = 1
         if (count >= 3) MediaButton(
-            PREV, R.drawable.ic_skip_next, "Previous", onTap, role,
+            PREV, R.drawable.ic_skip_next_fill, "Previous", onTap, role,
             mirrored = true, size = button, tile = SplitCorners.inColumn(at++, tiles)
         )
         MediaButton(
@@ -1292,7 +1292,7 @@ private fun NarrowSplitMedia(
             strong = true, size = button, tile = SplitCorners.inColumn(at++, tiles), art = spec.cover
         )
         if (count >= 2) MediaButton(
-            NEXT, R.drawable.ic_skip_next, "Next", onTap, role,
+            NEXT, R.drawable.ic_skip_next_fill, "Next", onTap, role,
             size = button, tile = SplitCorners.inColumn(at, tiles)
         )
     }
@@ -1357,8 +1357,8 @@ private fun ShapeMedia(
         val bar: @Composable (Dp) -> Unit =
             { top -> if (fraction != null) MediaBar(spec, fraction, seek, role, onTap, top) }
         val prevNext: @Composable () -> Unit = {
-            MediaButton(PREV, R.drawable.ic_skip_next, "Previous", onTap, role, mirrored = true)
-            MediaButton(NEXT, R.drawable.ic_skip_next, "Next", onTap, role)
+            MediaButton(PREV, R.drawable.ic_skip_next_fill, "Previous", onTap, role, mirrored = true)
+            MediaButton(NEXT, R.drawable.ic_skip_next_fill, "Next", onTap, role)
         }
         // With nothing playing, "Last played" takes the card's title's place over the song.
         val untitled = if (spec.lastPlayed) WidgetWords.LAST_PLAYED else LocalUntitled.current

@@ -1,7 +1,8 @@
 Material Icons
 
 The icons in res/drawable (ic_*.xml, except ic_launcher_* and ic_stat_terminal, which are Kolahal's
-own) are Google's Material Icons, from https://github.com/google/material-design-icons.
+own, and wi_*.xml) are Google's Material Symbols Rounded, from
+https://github.com/google/material-design-icons. tools/app-icons.sh makes ic_*.xml.
 
 Copyright Google LLC.
 

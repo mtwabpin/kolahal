@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-23 Wed 21:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -325,7 +325,7 @@ internal fun PlayButton(controls: SceneControls, color: Color, modifier: Modifie
                 colors = IconButtonDefaults.iconButtonColors(contentColor = color),
                 modifier = Modifier.size(48.dp).testTag(SCENE_PLAY_TAG),
             ) {
-                Icon(painterResource(if (controls.playing) R.drawable.ic_pause else R.drawable.ic_play), word, Modifier.size(24.dp))
+                Icon(painterResource(if (controls.playing) R.drawable.ic_pause_fill else R.drawable.ic_play_fill), word, Modifier.size(24.dp))
             }
         }
     }

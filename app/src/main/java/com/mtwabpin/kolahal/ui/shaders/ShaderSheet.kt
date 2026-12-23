@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-23 Wed 21:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -229,7 +229,7 @@ private fun ShaderFoot(
                     contentPadding = ButtonDefaults.contentPaddingFor(size),
                     modifier = full,
                 ) {
-                    Icon(painterResource(R.drawable.ic_play), null, Modifier.size(ButtonDefaults.iconSizeFor(size)))
+                    Icon(painterResource(R.drawable.ic_play_fill), null, Modifier.size(ButtonDefaults.iconSizeFor(size)))
                     Spacer(Modifier.width(ButtonDefaults.iconSpacingFor(size)))
                     Text("Play", style = ButtonDefaults.textStyleFor(size))
                 }

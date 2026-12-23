@@ -1,4 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Material Symbols Rounded "vertical_align_top" (Apache License 2.0), made by tools/app-icons.sh. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
-    <path android:fillColor="#FFFFFFFF" android:pathData="M8,11h3v10h2V11h3l-4,-4 -4,4zM4,3v2h16V3H4z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M5 5Q4.58 5 4.29 4.71Q4 4.42 4 4Q4 3.57 4.29 3.29Q4.58 3 5 3H19Q19.43 3 19.71 3.29Q20 3.57 20 4Q20 4.42 19.71 4.71Q19.43 5 19 5ZM11 20V10.8L9.1 12.7Q8.83 12.97 8.4 12.97Q7.98 12.97 7.7 12.7Q7.43 12.42 7.43 12Q7.43 11.57 7.7 11.3L11.3 7.7Q11.45 7.55 11.62 7.49Q11.8 7.43 12 7.43Q12.2 7.43 12.38 7.49Q12.55 7.55 12.7 7.7L16.3 11.3Q16.57 11.57 16.57 12Q16.57 12.42 16.3 12.7Q16.03 12.97 15.6 12.97Q15.18 12.97 14.9 12.7L13 10.8V20Q13 20.43 12.71 20.71Q12.43 21 12 21Q11.58 21 11.29 20.71Q11 20.43 11 20Z" />
 </vector>

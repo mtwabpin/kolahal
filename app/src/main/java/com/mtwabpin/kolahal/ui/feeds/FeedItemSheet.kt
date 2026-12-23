@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:57]
+// LAST_UPDATED: [2026-12-23 Wed 21:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
@@ -100,8 +100,8 @@ internal fun FeedItemSheet(
                     SheetAction("Share", R.drawable.ic_share) { share(context, item) },
                     if (item.read) SheetAction("Mark unread", R.drawable.ic_mail) { onToggleRead(item) }
                     else SheetAction("Mark read", R.drawable.ic_done_all) { onToggleRead(item) },
-                    if (item.saved) SheetAction("Unsave", R.drawable.ic_star) { onToggleSaved(item) }
-                    else SheetAction("Save", R.drawable.ic_star_border) { onToggleSaved(item) },
+                    if (item.saved) SheetAction("Unsave", R.drawable.ic_star_fill) { onToggleSaved(item) }
+                    else SheetAction("Save", R.drawable.ic_star) { onToggleSaved(item) },
                 )
             )
         }

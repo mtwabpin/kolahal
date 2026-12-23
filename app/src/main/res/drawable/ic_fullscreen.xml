@@ -1,4 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Material Symbols Rounded "fullscreen" (Apache License 2.0), made by tools/app-icons.sh. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
-    <path android:fillColor="#FFFFFFFF" android:pathData="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M5 19H7Q7.43 19 7.71 19.29Q8 19.57 8 20Q8 20.43 7.71 20.71Q7.43 21 7 21H4Q3.58 21 3.29 20.71Q3 20.43 3 20V17Q3 16.57 3.29 16.29Q3.58 16 4 16Q4.42 16 4.71 16.29Q5 16.57 5 17ZM19 19V17Q19 16.57 19.29 16.29Q19.58 16 20 16Q20.43 16 20.71 16.29Q21 16.57 21 17V20Q21 20.43 20.71 20.71Q20.43 21 20 21H17Q16.57 21 16.29 20.71Q16 20.43 16 20Q16 19.57 16.29 19.29Q16.57 19 17 19ZM5 5V7Q5 7.43 4.71 7.71Q4.42 8 4 8Q3.58 8 3.29 7.71Q3 7.43 3 7V4Q3 3.57 3.29 3.29Q3.58 3 4 3H7Q7.43 3 7.71 3.29Q8 3.57 8 4Q8 4.42 7.71 4.71Q7.43 5 7 5ZM19 5H17Q16.57 5 16.29 4.71Q16 4.42 16 4Q16 3.57 16.29 3.29Q16.57 3 17 3H20Q20.43 3 20.71 3.29Q21 3.57 21 4V7Q21 7.43 20.71 7.71Q20.43 8 20 8Q19.58 8 19.29 7.71Q19 7.43 19 7Z" />
 </vector>

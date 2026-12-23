@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Material Icons Outlined "swap_vert" (Apache License 2.0). -->
+<!-- Material Symbols Rounded "swap_vert" (Apache License 2.0), made by tools/app-icons.sh. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
-    <path android:fillColor="#FFFFFFFF" android:pathData="M16,17.01V10h-2v7.01h-3L15,21l4,-3.99h-3zM9,3L5,6.99h3V14h2V6.99h3L9,3z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M8 12V5.82L6.12 7.7Q5.85 7.97 5.44 7.97Q5.03 7.97 4.73 7.7Q4.42 7.4 4.42 6.99Q4.42 6.57 4.73 6.27L8.3 2.7Q8.45 2.55 8.62 2.49Q8.8 2.42 9 2.42Q9.2 2.42 9.38 2.49Q9.55 2.55 9.7 2.7L13.3 6.3Q13.6 6.6 13.59 7Q13.58 7.4 13.28 7.7Q12.98 7.97 12.58 7.99Q12.18 8 11.88 7.7L10 5.82V12Q10 12.42 9.71 12.71Q9.43 13 9 13Q8.58 13 8.29 12.71Q8 12.42 8 12ZM14.3 21.3L10.7 17.7Q10.4 17.4 10.41 17Q10.43 16.6 10.73 16.3Q11.03 16.02 11.43 16.01Q11.83 16 12.12 16.3L14 18.18V12Q14 11.57 14.29 11.29Q14.58 11 15 11Q15.43 11 15.71 11.29Q16 11.57 16 12V18.18L17.88 16.3Q18.15 16.02 18.56 16.02Q18.98 16.02 19.28 16.3Q19.58 16.6 19.58 17.01Q19.58 17.43 19.28 17.73L15.7 21.3Q15.55 21.45 15.38 21.51Q15.2 21.57 15 21.57Q14.8 21.57 14.62 21.51Q14.45 21.45 14.3 21.3Z" />
 </vector>

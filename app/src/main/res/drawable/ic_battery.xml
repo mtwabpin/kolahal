@@ -1,4 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Material Symbols Rounded "battery_full" (Apache License 2.0), made by tools/app-icons.sh. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
-    <path android:fillColor="#FFFFFFFF" android:pathData="M15.67,4H14V2h-4v2H8.33C7.6,4 7,4.6 7,5.33v15.33C7,21.4 7.6,22 8.33,22h7.33c0.74,0 1.34,-0.6 1.34,-1.33V5.33C17,4.6 16.4,4 15.67,4z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M8 22Q7.58 22 7.29 21.71Q7 21.43 7 21V5Q7 4.57 7.29 4.29Q7.58 4 8 4H10V3Q10 2.57 10.29 2.29Q10.58 2 11 2H13Q13.43 2 13.71 2.29Q14 2.57 14 3V4H16Q16.43 4 16.71 4.29Q17 4.57 17 5V21Q17 21.43 16.71 21.71Q16.43 22 16 22Z" />
 </vector>

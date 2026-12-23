@@ -1,4 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Material Symbols Rounded "done_all" (Apache License 2.0), made by tools/app-icons.sh. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
-    <path android:fillColor="#FFFFFFFF" android:pathData="M18,7l-1.41,-1.41 -6.34,6.34 1.41,1.41L18,7zM22.24,5.59L11.66,16.17 7.48,12l-1.41,1.41L11.66,19l12,-12 -1.42,-1.41zM0.41,13.41L6,19l1.41,-1.41L1.83,12 0.41,13.41z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M1.75 13.05Q1.45 12.75 1.46 12.35Q1.48 11.95 1.78 11.65Q2.08 11.38 2.48 11.36Q2.88 11.35 3.18 11.65L6.73 15.2Q6.9 15.38 7.08 15.55Q7.25 15.72 7.43 15.9Q7.73 16.2 7.71 16.6Q7.7 17 7.4 17.3Q7.1 17.57 6.7 17.59Q6.3 17.6 6 17.3ZM12.35 15.17L20.85 6.68Q21.15 6.38 21.55 6.39Q21.95 6.4 22.25 6.7Q22.53 7 22.54 7.4Q22.55 7.8 22.25 8.1L13.05 17.3Q12.75 17.6 12.35 17.6Q11.95 17.6 11.65 17.3L7.4 13.05Q7.12 12.77 7.12 12.36Q7.12 11.95 7.4 11.65Q7.7 11.35 8.11 11.35Q8.53 11.35 8.83 11.65ZM16.57 8.12L13.05 11.65Q12.78 11.92 12.36 11.92Q11.95 11.92 11.65 11.65Q11.35 11.35 11.35 10.94Q11.35 10.52 11.65 10.22L15.18 6.7Q15.45 6.43 15.86 6.43Q16.28 6.43 16.57 6.7Q16.88 7 16.88 7.41Q16.88 7.82 16.57 8.12Z" />
 </vector>

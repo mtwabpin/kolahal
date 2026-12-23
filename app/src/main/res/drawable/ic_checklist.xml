@@ -1,4 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Material Symbols Rounded "checklist" (Apache License 2.0), made by tools/app-icons.sh. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
-    <path android:fillColor="#FFFFFFFF" android:pathData="M22,7h-9v2h9V7zM22,15h-9v2h9V15zM5.54,11L2,7.46l1.41,-1.41l2.12,2.12l4.24,-4.24l1.41,1.41L5.54,11zM5.54,19L2,15.46l1.41,-1.41l2.12,2.12l4.24,-4.24l1.41,1.41L5.54,19z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M5.53 16.18L9.08 12.62Q9.38 12.32 9.78 12.34Q10.18 12.35 10.48 12.65Q10.75 12.95 10.75 13.35Q10.75 13.75 10.48 14.05L6.25 18.3Q5.95 18.6 5.55 18.6Q5.15 18.6 4.85 18.3L2.7 16.15Q2.43 15.88 2.43 15.45Q2.43 15.03 2.7 14.75Q2.98 14.47 3.4 14.47Q3.83 14.47 4.1 14.75ZM5.53 8.17L9.08 4.62Q9.38 4.32 9.78 4.34Q10.18 4.35 10.48 4.65Q10.75 4.95 10.75 5.35Q10.75 5.75 10.48 6.05L6.25 10.3Q5.95 10.6 5.55 10.6Q5.15 10.6 4.85 10.3L2.7 8.15Q2.43 7.88 2.43 7.45Q2.43 7.02 2.7 6.75Q2.98 6.47 3.4 6.47Q3.83 6.47 4.1 6.75ZM14 17Q13.58 17 13.29 16.71Q13 16.43 13 16Q13 15.57 13.29 15.29Q13.58 15 14 15H21Q21.43 15 21.71 15.29Q22 15.57 22 16Q22 16.43 21.71 16.71Q21.43 17 21 17ZM14 9Q13.58 9 13.29 8.71Q13 8.42 13 8Q13 7.57 13.29 7.29Q13.58 7 14 7H21Q21.43 7 21.71 7.29Q22 7.57 22 8Q22 8.42 21.71 8.71Q21.43 9 21 9Z" />
 </vector>

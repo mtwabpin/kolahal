@@ -1,4 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Material Symbols Rounded "backspace" (Apache License 2.0), made by tools/app-icons.sh. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
-    <path android:fillColor="#FFFFFFFF" android:pathData="M22 3H7c-.69 0-1.23.35-1.59.88L0 12l5.41 8.11c.36.53.9.89 1.59.89h15c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-3 12.59L17.59 17 14 13.41 10.41 17 9 15.59 12.59 12 9 8.41 10.41 7 14 10.59 17.59 7 19 8.41 15.41 12 19 15.59z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M14 13.4L15.9 15.3Q16.18 15.57 16.6 15.57Q17.03 15.57 17.3 15.3Q17.57 15.03 17.57 14.6Q17.57 14.17 17.3 13.9L15.4 12L17.3 10.1Q17.57 9.82 17.57 9.4Q17.57 8.97 17.3 8.7Q17.03 8.42 16.6 8.42Q16.18 8.42 15.9 8.7L14 10.6L12.1 8.7Q11.83 8.42 11.4 8.42Q10.98 8.42 10.7 8.7Q10.43 8.97 10.43 9.4Q10.43 9.82 10.7 10.1L12.6 12L10.7 13.9Q10.43 14.17 10.43 14.6Q10.43 15.03 10.7 15.3Q10.98 15.57 11.4 15.57Q11.83 15.57 12.1 15.3ZM9 20Q8.53 20 8.1 19.79Q7.68 19.57 7.4 19.2L2.9 13.2Q2.5 12.67 2.5 12Q2.5 11.32 2.9 10.8L7.4 4.8Q7.68 4.42 8.1 4.21Q8.53 4 9 4H20Q20.83 4 21.41 4.59Q22 5.18 22 6V18Q22 18.82 21.41 19.41Q20.83 20 20 20ZM9 18H20V6H9L4.5 12L9 18Z" />
 </vector>

@@ -1,4 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Material Symbols Rounded "signal_cellular_4_bar" (Apache License 2.0), made by tools/app-icons.sh. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
-    <path android:fillColor="#FFFFFFFF" android:pathData="M2,22h20V2z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M4.42 22Q3.98 22 3.69 21.7Q3.4 21.4 3.4 21Q3.4 20.8 3.48 20.62Q3.55 20.45 3.7 20.3L20.3 3.7Q20.45 3.55 20.62 3.47Q20.8 3.4 21 3.4Q21.4 3.4 21.7 3.69Q22 3.97 22 4.42V20.5Q22 21.12 21.56 21.56Q21.12 22 20.5 22Z" />
 </vector>

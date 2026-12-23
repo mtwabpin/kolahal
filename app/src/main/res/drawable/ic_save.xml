@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Material Symbols Rounded "save" (Apache License 2.0). -->
+<!-- Material Symbols Rounded "save" (Apache License 2.0), made by tools/app-icons.sh. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp" android:height="24dp" android:viewportWidth="960" android:viewportHeight="960">
-    <group android:translateY="960">
-        <path android:fillColor="#FFFFFFFF" android:pathData="M180-120q-24 0-42-18t-18-42v-600q0-24 18-42t42-18h478q12.44 0 23.72 5T701-822l121 121q8 8 13 19.28 5 11.28 5 23.72v478q0 24-18 42t-42 18H180Zm600-536L656-780H180v600h600v-476ZM479.76-245q43.24 0 73.74-30.26 30.5-30.27 30.5-73.5 0-43.24-30.26-73.74-30.27-30.5-73.5-30.5-43.24 0-73.74 30.26-30.5 30.27-30.5 73.5 0 43.24 30.26 73.74 30.27 30.5 73.5 30.5ZM263-584h298q12.75 0 21.38-8.63Q591-601.25 591-614v-83q0-12.75-8.62-21.38Q573.75-727 561-727H263q-12.75 0-21.37 8.62Q233-709.75 233-697v83q0 12.75 8.63 21.37Q250.25-584 263-584Zm-83-72v476-600 124Z" />
-    </group>
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FFFFFFFF" android:pathData="M5 21Q4.17 21 3.59 20.41Q3 19.82 3 19V5Q3 4.17 3.59 3.59Q4.17 3 5 3H16.18Q16.57 3 16.94 3.15Q17.3 3.3 17.57 3.57L20.43 6.43Q20.7 6.7 20.85 7.06Q21 7.43 21 7.82V19Q21 19.82 20.41 20.41Q19.83 21 19 21ZM19 7.85L16.15 5H5V19H19ZM12 18Q13.25 18 14.12 17.12Q15 16.25 15 15Q15 13.75 14.12 12.88Q13.25 12 12 12Q10.75 12 9.88 12.88Q9 13.75 9 15Q9 16.25 9.88 17.12Q10.75 18 12 18ZM7 10H14Q14.43 10 14.71 9.71Q15 9.42 15 9V7Q15 6.57 14.71 6.29Q14.43 6 14 6H7Q6.58 6 6.29 6.29Q6 6.57 6 7V9Q6 9.42 6.29 9.71Q6.58 10 7 10Z" />
 </vector>

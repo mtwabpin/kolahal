@@ -1,4 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Material Symbols Rounded "power_settings_new" (Apache License 2.0), made by tools/app-icons.sh. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
-    <path android:fillColor="#FFFFFFFF" android:pathData="M13,3h-2v10h2L13,3zM17.83,5.17l-1.42,1.42C17.99,7.86 19,9.81 19,12c0,3.87 -3.13,7 -7,7s-7,-3.13 -7,-7c0,-2.19 1.01,-4.14 2.58,-5.42L6.17,5.17C4.23,6.82 3,9.26 3,12c0,4.97 4.03,9 9,9s9,-4.03 9,-9c0,-2.74 -1.23,-5.18 -3.17,-6.83z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M12 22Q9.93 22 8.1 21.21Q6.28 20.43 4.93 19.07Q3.58 17.73 2.79 15.9Q2 14.07 2 12Q2 10.17 2.61 8.54Q3.23 6.9 4.3 5.6Q4.58 5.25 4.96 5.27Q5.35 5.3 5.62 5.55Q5.9 5.8 5.99 6.2Q6.08 6.6 5.73 7.02Q4.93 8.05 4.46 9.31Q4 10.57 4 12Q4 15.35 6.33 17.68Q8.65 20 12 20Q15.35 20 17.68 17.68Q20 15.35 20 12Q20 10.57 19.54 9.31Q19.07 8.05 18.28 7.02Q17.93 6.6 18.01 6.2Q18.1 5.8 18.38 5.55Q18.65 5.3 19.04 5.27Q19.43 5.25 19.7 5.6Q20.78 6.9 21.39 8.54Q22 10.17 22 12Q22 14.07 21.21 15.9Q20.43 17.73 19.07 19.07Q17.73 20.43 15.9 21.21Q14.08 22 12 22ZM11 12V3Q11 2.57 11.29 2.29Q11.58 2 12 2Q12.43 2 12.71 2.29Q13 2.57 13 3V12Q13 12.42 12.71 12.71Q12.43 13 12 13Q11.58 13 11.29 12.71Q11 12.42 11 12Z" />
 </vector>

@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Material Icons Outlined "north" (Apache License 2.0), cut to its width: the header's upload arrow. -->
+<!-- Material Symbols Rounded "north", cut to its width (Apache License 2.0), made by tools/app-icons.sh. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="14dp" android:height="24dp" android:viewportWidth="14" android:viewportHeight="24">
     <group android:translateX="-5">
-        <path android:fillColor="#FFFFFFFF" android:pathData="M5,9l1.41,1.41L11,5.83V22H13V5.83l4.59,4.59L19,9l-7,-7L5,9z" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="M11 21V5.82L7.1 9.7Q6.83 9.97 6.41 9.99Q6 10 5.7 9.7Q5.43 9.42 5.43 9Q5.43 8.57 5.7 8.3L11.3 2.7Q11.45 2.55 11.62 2.49Q11.8 2.42 12 2.42Q12.2 2.42 12.38 2.49Q12.55 2.55 12.7 2.7L18.3 8.3Q18.57 8.57 18.57 8.99Q18.57 9.4 18.3 9.7Q18 10 17.59 10Q17.18 10 16.88 9.7L13 5.82V21Q13 21.43 12.71 21.71Q12.43 22 12 22Q11.58 22 11.29 21.71Q11 21.43 11 21Z" />
     </group>
 </vector>

@@ -1,5 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Material Symbols Rounded "chevron_right" (Apache License 2.0), made by tools/app-icons.sh. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24"
     android:autoMirrored="true">
-    <path android:fillColor="#FFFFFFFF" android:pathData="M10,6L8.59,7.41 13.17,12l-4.58,4.59L10,18l6,-6z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M12.6 12L8.7 8.1Q8.43 7.82 8.43 7.4Q8.43 6.97 8.7 6.7Q8.97 6.43 9.4 6.43Q9.83 6.43 10.1 6.7L14.7 11.3Q14.85 11.45 14.91 11.62Q14.98 11.8 14.98 12Q14.98 12.2 14.91 12.38Q14.85 12.55 14.7 12.7L10.1 17.3Q9.83 17.57 9.4 17.57Q8.97 17.57 8.7 17.3Q8.43 17.02 8.43 16.6Q8.43 16.18 8.7 15.9Z" />
 </vector>

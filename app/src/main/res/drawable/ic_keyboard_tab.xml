@@ -1,4 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Material Symbols Rounded "keyboard_tab" (Apache License 2.0), made by tools/app-icons.sh. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
-    <path android:fillColor="#FFFFFFFF" android:pathData="M11.59 7.41L15.17 11H1v2h14.17l-3.59 3.59L13 18l6-6-6-6-1.41 1.41zM20 6v12h2V6h-2z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M20 17V7Q20 6.57 20.29 6.29Q20.58 6 21 6Q21.43 6 21.71 6.29Q22 6.57 22 7V17Q22 17.43 21.71 17.71Q21.43 18 21 18Q20.58 18 20.29 17.71Q20 17.43 20 17ZM14.18 13H3Q2.58 13 2.29 12.71Q2 12.42 2 12Q2 11.57 2.29 11.29Q2.58 11 3 11H14.18L11.3 8.1Q11.03 7.82 11.01 7.41Q11 7 11.3 6.7Q11.58 6.43 12 6.43Q12.43 6.43 12.7 6.7L17.3 11.3Q17.45 11.45 17.51 11.62Q17.57 11.8 17.57 12Q17.57 12.2 17.51 12.38Q17.45 12.55 17.3 12.7L12.7 17.3Q12.43 17.57 12.01 17.57Q11.6 17.57 11.3 17.3Q11 17 11 16.59Q11 16.18 11.3 15.88Z" />
 </vector>

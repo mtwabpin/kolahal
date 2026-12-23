@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Material Icons Outlined "sd_storage" (Apache License 2.0). -->
+<!-- Material Symbols Rounded "sd_card" (Apache License 2.0), made by tools/app-icons.sh. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
-    <path android:fillColor="#FFFFFFFF" android:pathData="M18,4v16H6V8.83L10.83,4H18M18,2h-8L4,8v12c0,1.1 0.9,2 2,2h12c1.1,0 2,-0.9 2,-2V4c0,-1.1 -0.9,-2 -2,-2zM9,7h2v4H9zM12,7h2v4h-2zM15,7h2v4h-2z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M11 10V8Q11 7.57 10.71 7.29Q10.43 7 10 7Q9.58 7 9.29 7.29Q9 7.57 9 8V10Q9 10.42 9.29 10.71Q9.58 11 10 11Q10.43 11 10.71 10.71Q11 10.42 11 10ZM14 10V8Q14 7.57 13.71 7.29Q13.43 7 13 7Q12.58 7 12.29 7.29Q12 7.57 12 8V10Q12 10.42 12.29 10.71Q12.58 11 13 11Q13.43 11 13.71 10.71Q14 10.42 14 10ZM17 10V8Q17 7.57 16.71 7.29Q16.43 7 16 7Q15.58 7 15.29 7.29Q15 7.57 15 8V10Q15 10.42 15.29 10.71Q15.58 11 16 11Q16.43 11 16.71 10.71Q17 10.42 17 10ZM6 22Q5.18 22 4.59 21.41Q4 20.82 4 20V8.82Q4 8.42 4.15 8.06Q4.3 7.7 4.58 7.43L9.43 2.57Q9.7 2.3 10.06 2.15Q10.43 2 10.83 2H18Q18.82 2 19.41 2.59Q20 3.17 20 4V20Q20 20.82 19.41 21.41Q18.82 22 18 22ZM6 20H18V4H10.85L6 8.85V20Z" />
 </vector>

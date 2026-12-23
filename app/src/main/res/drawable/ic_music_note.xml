@@ -1,4 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Material Symbols Rounded "music_note" (Apache License 2.0), made by tools/app-icons.sh. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
-    <path android:fillColor="#FFFFFFFF" android:pathData="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M10 13Q10.58 13 11.06 13.14Q11.55 13.27 12 13.55V4Q12 3.57 12.29 3.29Q12.58 3 13 3H17Q17.43 3 17.71 3.29Q18 3.57 18 4V6Q18 6.43 17.71 6.71Q17.43 7 17 7H14V17Q14 18.65 12.83 19.82Q11.65 21 10 21Q8.35 21 7.18 19.82Q6 18.65 6 17Q6 15.35 7.18 14.17Q8.35 13 10 13Z" />
 </vector>

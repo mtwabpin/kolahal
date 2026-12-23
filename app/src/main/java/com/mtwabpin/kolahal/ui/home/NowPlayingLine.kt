@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 19:26]
+// LAST_UPDATED: [2026-12-23 Wed 21:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -146,7 +146,7 @@ internal fun NowPlayingLine(
                         )
                     } else {
                         TintedIcon(
-                            R.drawable.ic_pause,
+                            R.drawable.ic_pause_fill,
                             Term.dim,
                             iconSize,
                             "Paused"
@@ -175,7 +175,7 @@ internal fun NowPlayingLine(
                     .widthIn(min = 48.dp)
             ) {
                 TintedIcon(
-                    R.drawable.ic_skip_next,
+                    R.drawable.ic_skip_next_fill,
                     Term.dim,
                     (Term.fontSize + 4).dp,
                     "Next"

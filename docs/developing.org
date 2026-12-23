@@ -255,6 +255,7 @@ kolahal/
 ├── tools/coverage.pl           test coverage, in total and by package (README.org → Tests quotes the total)
 ├── tools/device-tests.sh       the device tests on one or two emulators, each running half
 ├── tools/copy-shared.mjs      copies the plugins and shaders of kolahal-scripts into app/src/shared and the box of shaders
+├── tools/app-icons.sh         makes the icons of the app's screens (res/drawable/ic_*.xml) from the Material Symbols fonts; a new icon is one line
 ├── tools/make-keys.sh          the release and upload keys, and the GitHub secrets for them
 ├── tools/check-play-build.sh   checks the Play build leaves out what Play's policy rules out
 ├── tools/play-graphics.sh      renders the Play store icon, feature graphic and screenshots (docs/release/graphics/)

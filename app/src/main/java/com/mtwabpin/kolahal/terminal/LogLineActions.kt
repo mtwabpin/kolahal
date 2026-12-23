@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:17]
+// LAST_UPDATED: [2026-12-23 Wed 21:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -410,7 +410,7 @@ class LogLineActions(
         actions += LogAction(
             if (entry.starred) "Unstar line" else "Star line",
             short = if (entry.starred) "Unstar" else "Star",
-            icon = icon(if (entry.starred) R.drawable.ic_star else R.drawable.ic_star_border),
+            icon = icon(if (entry.starred) R.drawable.ic_star_fill else R.drawable.ic_star),
             place = ActionPlace.STAR,
         ) {
             host.io {
@@ -494,7 +494,7 @@ class LogLineActions(
         add(LogAction(
             if (pinned) "Unpin from favorites" else "Pin to favorites",
             short = if (pinned) "Unfavorite" else "Favorite",
-            icon = icon(if (pinned) R.drawable.ic_favorite else R.drawable.ic_favorite_border),
+            icon = icon(if (pinned) R.drawable.ic_favorite_fill else R.drawable.ic_favorite),
             place = at(ActionPlace.FAVORITE),
         ) {
             appPrefs.setPinned(

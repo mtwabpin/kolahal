@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-23 Wed 21:57]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -525,7 +525,7 @@ private fun ShaderChoice(
         trailingContent = if (play == null) null else {
             {
                 LabeledIconButton(
-                    R.drawable.ic_play,
+                    R.drawable.ic_play_fill,
                     "Play ${row.title}",
                     onClick = onPlay,
                     enabled = play,
