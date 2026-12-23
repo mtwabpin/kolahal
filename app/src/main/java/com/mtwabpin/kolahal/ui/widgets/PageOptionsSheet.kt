@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-11 Fri 22:33]
+// LAST_UPDATED: [2026-12-23 Wed 18:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -7,7 +7,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -18,14 +17,12 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
@@ -60,6 +57,7 @@ import com.mtwabpin.kolahal.ui.ConfirmDialog
 import com.mtwabpin.kolahal.ui.ErrorTextButton
 import com.mtwabpin.kolahal.ui.GuiSheet
 import com.mtwabpin.kolahal.ui.IconLabel
+import com.mtwabpin.kolahal.ui.PlainSwitchRow
 import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.theme.Term
@@ -181,7 +179,17 @@ internal fun PageOptionsSheet(
                 .semantics { heading() },
         )
         BackgroundStrip(rememberPageBackground(pages.getOrNull(index)), onBackground)
-        StartSwitch(startsHere && canStart, canStart, onStartHere)
+        // Without the app selector it is off and says what it needs.
+        PlainSwitchRow(
+            "Home opens here",
+            startsHere && canStart,
+            Modifier
+                .padding(top = 12.dp)
+                .testTag(PAGE_START_TAG),
+            detail = if (canStart) "Home and Back return to this page" else "Needs the app selector: Settings → App selector",
+            enabled = canStart,
+            onChange = onStartHere,
+        )
         if (pages.size > 1) {
             Box(Modifier.padding(top = 8.dp)) {
                 ErrorTextButton(onClick = { sheet.slideDown { if (count > 0) confirm = true else onRemove() } }) {
@@ -189,35 +197,6 @@ internal fun PageOptionsSheet(
                 }
             }
         }
-    }
-}
-
-/**
- * The page options' "Home opens here" row: a switch, [on] or off, the whole row a 48 dp target. Without
- * the app selector ([enabled] false) it is off and says what it needs.
- */
-@Composable
-private fun StartSwitch(on: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .padding(top = 12.dp)
-            .fillMaxWidth()
-            .heightIn(min = 56.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .toggleable(value = on, enabled = enabled, role = Role.Switch, onValueChange = onChange)
-            .padding(horizontal = 4.dp)
-            .testTag(PAGE_START_TAG),
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text("Home opens here", style = MaterialTheme.typography.bodyLarge)
-            Text(
-                if (enabled) "Home and Back return to this page" else "Needs the app selector: Settings → App selector",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Switch(checked = on, onCheckedChange = null, enabled = enabled)
     }
 }
 

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 14:05]
+// LAST_UPDATED: [2026-12-23 Wed 18:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -33,6 +33,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.TextAutoSize
@@ -93,6 +94,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
@@ -109,6 +111,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -922,6 +925,41 @@ internal fun SwitchRow(
             .fillMaxWidth()
             .heightIn(min = 56.dp),
     ) { Text(title, style = MaterialTheme.typography.bodyLarge) }
+}
+
+/**
+ * On or off, without a box of its own: a row as wide as the page or sheet it is on, 56 dp or more, its
+ * [label] and a switch. [detail] is small text under the label. A tap anywhere on the row toggles it, and
+ * a screen reader hears it as a switch. It takes no tap while [enabled] is false. [modifier] goes on the row.
+ */
+@Composable
+internal fun PlainSwitchRow(
+    label: String,
+    on: Boolean,
+    modifier: Modifier = Modifier,
+    detail: String? = null,
+    enabled: Boolean = true,
+    onChange: (Boolean) -> Unit,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .clip(MaterialTheme.shapes.large)
+            .toggleable(value = on, enabled = enabled, role = Role.Switch, onValueChange = onChange)
+            .padding(horizontal = 4.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+            if (detail != null) Text(
+                detail,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Switch(checked = on, onCheckedChange = null, enabled = enabled)
+    }
 }
 
 /**
