@@ -795,6 +795,7 @@ internal val PILL_ICONS = mapOf(
     "unplug" to R.drawable.ic_battery,
     "wifi" to R.drawable.ic_wifi,
     "offline" to R.drawable.ic_cloud_off,
+    "vpn" to R.drawable.ic_key,
     "notification" to R.drawable.ic_notifications,
     "boot" to R.drawable.ic_restart,
     "todos" to R.drawable.ic_check,

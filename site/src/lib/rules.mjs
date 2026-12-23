@@ -1,4 +1,4 @@
-// Copied from mtwabpin/kolahal-scripts (1.15.0, 2577ca047509), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
+// Copied from mtwabpin/kolahal-scripts (1.15.0, ec9b6902ab38), tools/rules.mjs, by scripts/copy-rules.mjs: change it there.
 // The rules a Kolahal script (Lua or JavaScript) or shader (AGSL) is checked by, as plain functions of its
 // text: no file system, no compiler, no dependencies. It runs in Node and in a browser.
 //
@@ -27,7 +27,7 @@ const LINE_START = '^[^\\S\\n\\r\\u2028\\u2029]*';
 // As Kolahal's ScriptMeta.USES: what `@uses` may name.
 export const USES = ['notifications', 'clipboard', 'apps', 'commands', 'dnd', 'work', 'todos', 'notes', 'reminders', 'calendar', 'feeds', 'usage', 'tty', 'effects', 'termux', 'backup', 'schedule', 'files', 'wallpaper', 'add'];
 // As Kolahal's ScriptMeta.EVENTS: what `@on` may name.
-export const EVENTS = ['unlock', 'charger', 'unplug', 'wifi', 'offline', 'notification', 'boot', 'headset'];
+export const EVENTS = ['unlock', 'charger', 'unplug', 'wifi', 'offline', 'vpn', 'notification', 'boot', 'headset'];
 // As Kolahal's ScriptCheck.DIRECTIVES: every `@` line a script's header may have, in its order.
 export const DIRECTIVES = ['command', 'desc', 'usage', 'on', 'uses', 'secret', 'option', 'title', 'author', 'version', 'tags', 'every', 'at', 'notify', 'requires', 'widget', 'page', 'shaders', 'web', 'share', 'gives', 'icon', 'connects', 'service', 'terms', 'content'];
 // As Kolahal's ScriptCheck.SCREEN_REFUSES: a script with a screen of its own runs only when you start it.
@@ -229,7 +229,7 @@ const SINCE = {
   requestFiles: '1.13.0', // http.request's save and file: an older Kolahal leaves them out
   pack: '1.15.0', // @shaders, @web, shader.redraw, shader.picture, and a card of kind shader or web
   mono: '1.15.0', // fmt.mono
-  vpn: '1.15.0', // device.vpn
+  vpn: '1.15.0', // device.vpn, @on vpn
   pager: '1.15.0', // a page's pager
   requestAuth: '1.12.0', // http.request's auth: an older Kolahal sends the request without it
   widgetKinds: '1.12.0', // the widget kinds of KINDS_NEW, and a countdown's since
@@ -1274,6 +1274,8 @@ function libraryIssues(name, code, lang) {
   const onLines = every(code, 'on').map(({ line, rest }) => ({ line, ...readOn(rest) }));
   const appsLine = onLines.find((o) => o.events.some(([e, apps]) => e === 'notification' && apps.some((a) => PACKAGE.test(a))));
   if (appsLine) needs(appsLine.line, '@on notification names apps', SINCE.notifyApps);
+  const onVpn = onLines.find((o) => o.events.some(([e]) => e === 'vpn'));
+  if (onVpn) needs(onVpn.line, 'It runs @on vpn', SINCE.vpn);
   const onNotification = onLines.find((o) => o.events.some(([e]) => e === 'notification'));
   if (onNotification && !uses.includes('notifications')) add(onNotification.line, '@on notification needs a `@uses notifications` line');
 

@@ -125,6 +125,7 @@ object ScriptAccess {
         PluginFolders.USES -> "Saves, reads and deletes files in one folder you pick; when off, a run that needs it stops"
         PluginWallpaper.USES -> "Sets a picture as the wallpaper of the home screen, the lock screen or both, which Android can't undo; when off, a run that asks for it stops"
         PluginItems.USES -> "Adds todos, notes and reminders, and can't read, change or delete those you have; when off, a run that adds one stops"
+        "vpn" -> "Runs when a VPN goes on or off (@on vpn)"
         else -> "Runs when this happens (@on $item)"
     }
 
@@ -294,6 +295,7 @@ object ScriptAccess {
         "unplug" to "Starts a run when unplugged; the event carries the battery level",
         "wifi" to "Starts a run on Wi-Fi; the event carries no network name",
         "offline" to "Starts a run when the phone goes offline; the event carries nothing",
+        "vpn" to "Starts a run when a VPN goes on or off; the event carries which, and no name",
         "notification" to "Starts a run on a notification, and only with notifications allowed: that item is the private one",
         "boot" to "Starts a run after a restart; the event carries the uptime",
         "headset" to "Starts a run when a headset connects; the event carries its kind and name",

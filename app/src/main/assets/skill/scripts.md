@@ -23,7 +23,7 @@ Header lines are comments at the top: `-- @name value` in Lua, `// @name value` 
 | `@desc <text>` | One line, shown in `help`, suggestions and Plugins. |
 | `@usage [<args>]` | Its arguments: `[<city>]`; its words are suggested as you type. Empty: it takes none. |
 | `@uses <what>, …` | What it may use: see "What a plugin may use". A call without its item stops with an error. |
-| `@on <event>, …` | Events: `unlock`, `charger`, `unplug`, `wifi`, `offline`, `notification`, `boot`, `headset`. `notification <package> …` runs for those apps only. |
+| `@on <event>, …` | Events: `unlock`, `charger`, `unplug`, `wifi`, `offline`, `vpn`, `notification`, `boot`, `headset`. `notification <package> …` runs only for those apps. |
 | `@share <kind>, …` | Takes what the user shares with it from other apps: `text`, `link`, `image`. 1.14.0. |
 | `@every 1h` | Its timer: `15m` (the shortest), `2h`, `1d`, a number of minutes, or `off`; at most a week. Runs that go online wait for a network. |
 | `@at 07:30, 18:00` | Daily times, HH:mm. On the minute with `allow alarms`, else within the hour. |
@@ -38,17 +38,17 @@ Header lines are comments at the top: `-- @name value` in Lua, `// @name value` 
 | `@title <text>` | Its name in Plugins. |
 | `@icon <name>` | A widget icon name: the GUI log ends its lines with it, not its name. |
 | `@author <name>`, `@version <x.y>`, `@tags <word>, …` | Who wrote it; its version; search words. |
-| `@requires <x.y.z>` | The oldest Kolahal it works with. |
+| `@requires <x.y.z>` | The oldest Kolahal it runs on. |
 
 - `@option`: the name (a letter, then letters, digits, `_`; at most 32); the default is one word, `"several words"` or `""`; a default like `metric|imperial` offers a choice, and its first word is the default. Set in its sheet or with `plugin set <name> <option> <value>`.
 - `@secret OWM_KEY api.openweathermap.org Your OpenWeather key`: the name (as above), the site (subdomains included; several with commas; `*` is any site), a description. Set in its sheet or with `plugin secret <name> <NAME>`.
-- A plugin with `@uses tty` is a command only: `@every`, `@at`, `@on`, `@widget`, `@share` and `schedule.at` don't work in it.
+- With `@uses tty` it is a command only: no `@every`, `@at`, `@on`, `@widget`, `@share` or `schedule.at`.
 
 ### Runs
 
-Each run starts fresh: keep what must last in `store`, or many rows in `db`.
+Each run starts fresh: keep what lasts in `store`, many rows in `db`.
 
-`event` says what started the run; `nil` / `null` for a run typed at the prompt or by `plugin run`.
+`event` says what started the run; `nil` / `null` for one typed or run by `plugin run`.
 
 | `event.name` | Other fields |
 | --- | --- |
@@ -56,18 +56,18 @@ Each run starts fresh: keep what must last in `store`, or many rows in `db`.
 | `notification` | `app`, `pkg`, `title`, `text`, `time` (ms) |
 | `headset` | `type` (`wired`), `device`, `mic` |
 | `wifi` | `network` (`wifi`) |
+| `vpn` | `on`: true or false (1.15.0) |
 | `boot` | `uptime` (seconds) |
-| `unlock`, `offline` | none |
-| `at` | `time`, the daily time that started it (`"07:30"`) |
-| `every` | none: its timer |
-| `schedule` | `id`, `at` (seconds): a run set with `schedule.at` |
-| `action` | a tap on a button under a line or on its widget: `label`; `widget` true for a widget tap; the tap's words are in `args` |
-| `notification-action` | a tap on a button of its notification: `label`; the button's words are in `args` |
+| `unlock`, `offline`, `every` (its timer) | none |
+| `at` | `time`: the daily time (`"07:30"`) |
+| `schedule` | `id`, `at` (seconds): set with `schedule.at` |
+| `action` | a tap on a button under a line or on its widget: `label`; `widget` true for a widget tap; its words are in `args` |
+| `notification-action` | a tap on a button of its notification: the same, without `widget` |
 | `share` | `kind` (`text`, `link`, `image`), `text`, `title`, `url` (a link's), `file` (an image's, as `save = true` gives, for this run only) |
-| `widget` | the widgets page wants new content: on placing, when it shows content older than `staleAfter`, on `refresh`, on a tap on a card with no `tap` |
+| `widget` | its card wants content: when placed, when older than `staleAfter`, on `refresh`, on a tap on a card with no `tap` |
 | `refresh` | a pinned status line's `refresh` |
 
-For its second or later widget, `event.instance` is that widget's number as text (`"2"`).
+For a further widget, `event.instance` is its number as text (`"2"`).
 
 ### Plugin API
 

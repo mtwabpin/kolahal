@@ -555,8 +555,8 @@ A plugin can also run when something happens on the device. Add one or more `@on
 -- @on charger
 ```
 
-The supported events are `unlock`, `charger`, `unplug`, `wifi`, `offline`, `notification`,
-`boot` and `headset`. In an event run, the plugin gets an `event` object. `event.name` is the
+The supported events are `unlock`, `charger`, `unplug`, `wifi`, `offline`, `vpn`,
+`notification`, `boot` and `headset`. In an event run, the plugin gets an `event` object. `event.name` is the
 event. Some events add [more details](/scripting/api/#event).
 
 ```lua
@@ -565,6 +565,26 @@ event. Some events add [more details](/scripting/api/#event).
 local b = device.battery()
 status((b.charging and "charging " or "on battery ") .. (b.level or "?") .. "%")
 ```
+
+### A VPN
+
+`@on vpn` runs the plugin when a VPN goes on and when it goes off. `event.on` says which:
+
+```lua
+-- @requires 1.15.0
+-- @on vpn
+if event and event.name == "vpn" then
+  log(event.on and "The VPN is on" or "The VPN is off")
+end
+```
+
+- The run starts about 3 seconds after the change. A VPN that reconnects within that time doesn't start it,
+  and neither does a change between Wi-Fi and mobile data under the VPN.
+- What counts as a VPN is the same as for [`device.vpn()`](/scripting/api/#devicevpn). With two VPNs on, such as
+  one in the work profile, only the first to go on and the last to go off count.
+- On Android 9 to 11, Kolahal notices a VPN that leaves Kolahal out (split tunneling) only when you return to home.
+- A change while Kolahal isn't running starts nothing. To know the state at any time, ask `device.vpn()`.
+- Needs Kolahal 1.15.0.
 
 ### Notifications from some apps
 

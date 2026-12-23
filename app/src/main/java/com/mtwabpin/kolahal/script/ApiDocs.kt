@@ -219,6 +219,7 @@ object ApiDocs {
         f("url", "share, for a link: the first web address in the text"),
         f("file", "share, for an image: the picture, for wallpaper.set or http.request's file. It is there for this run only"),
         f("network", "wifi: \"wifi\""),
+        f("on", "vpn: true when it went on, false when it went off"),
         f("type", "headset: its kind, such as wired"),
         f("device", "headset: its name"),
         f("mic", "headset: whether it has a microphone"),
@@ -1284,6 +1285,7 @@ object ApiDocs {
         "unplug" -> "The charger is unplugged"
         "wifi" -> "The phone connects to Wi-Fi"
         "offline" -> "The phone loses its network"
+        "vpn" -> "A VPN goes on or off; event.on says which. Needs Kolahal 1.15.0"
         "notification" -> "A notification comes. Package names after it limit it to those apps: @on notification com.example.chat org.example.mail, unlock"
         "boot" -> "The phone has restarted"
         "headset" -> "A headset connects"

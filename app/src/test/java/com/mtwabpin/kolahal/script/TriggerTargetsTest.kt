@@ -2,6 +2,10 @@
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -60,6 +64,57 @@ class TriggerTargetsTest {
         assertEquals(listOf("wifi"), events("offline", "vpn", "wifi"))
         assertEquals(listOf("offline"), events("offline", "vpn", "offline"))
         assertEquals(listOf("offline", "wifi"), events("wifi", "vpn", "offline", "wifi"))
+    }
+
+    /**
+     * What [TriggerDispatcher.vpnChanges] gives when a VPN is [start] and then goes as [steps] say: each
+     * is the state and how long it stays, in ms.
+     */
+    private fun vpn(start: Boolean, vararg steps: Pair<Boolean, Long>): List<Boolean> = runBlocking {
+        var on = start
+        val seen = flow {
+            emit(false) // DeviceStatus before its first callback
+            emit(start)
+            delay(SETTLED)
+            for ((state, ms) in steps) {
+                on = state
+                emit(state)
+                delay(ms)
+            }
+        }
+        TriggerDispatcher.vpnChanges(seen, 100) { on }.toList()
+    }
+
+    /** One event for each time a VPN goes on or off, however soon after the last. */
+    @Test
+    fun aVpnGoesOnAndOff() {
+        assertEquals(listOf(true), vpn(false, true to SETTLED))
+        assertEquals(listOf(true, false, true), vpn(false, true to SETTLED, false to SETTLED, true to SETTLED))
+        assertEquals(listOf(false), vpn(true, false to SETTLED))
+    }
+
+    /** Nothing at the start, for a reconnect, or while it stays as it is (two VPNs, another connection under it). */
+    @Test
+    fun noVpnEventWithoutAChange() {
+        assertEquals(emptyList<Boolean>(), vpn(false))
+        assertEquals(emptyList<Boolean>(), vpn(true))
+        assertEquals(emptyList<Boolean>(), vpn(true, true to SETTLED, true to SETTLED))
+        assertEquals(emptyList<Boolean>(), vpn(true, false to 5, true to SETTLED))
+        assertEquals(emptyList<Boolean>(), vpn(false, true to 5, false to SETTLED))
+    }
+
+    @Test
+    fun aVpnRunsTheScriptsForIt() {
+        val s = sub(5, "-- @on wifi, vpn")
+        assertEquals(listOf("wifi", "vpn"), s.events)
+        assertEquals(listOf(5L), TriggerDispatcher.targets(subs + s, "vpn", null))
+        // Switched off in its sheet.
+        assertEquals(listOf("wifi"), sub(6, "-- @on wifi, vpn", mapOf("vpn" to false)).events)
+        assertEquals(mapOf("name" to "vpn", "on" to true), ScriptMeta.sampleEvent("vpn"))
+    }
+
+    private companion object {
+        const val SETTLED = 400L
     }
 
     /** The names concern notifications only: another event runs the script as before. */

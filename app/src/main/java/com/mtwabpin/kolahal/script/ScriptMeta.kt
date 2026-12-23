@@ -175,7 +175,7 @@ object ScriptMeta {
 
     /** Events a script can subscribe to with `@on`. */
     val EVENTS =
-        listOf("unlock", "charger", "unplug", "wifi", "offline", "notification", "boot", "headset")
+        listOf("unlock", "charger", "unplug", "wifi", "offline", "vpn", "notification", "boot", "headset")
 
     /** Whether it runs by its name: it says `@command`, or it has a screen of its own ([isScreen]). */
     fun isCommand(code: String) = command.containsMatchIn(code) || isScreen(code)
@@ -270,6 +270,7 @@ object ScriptMeta {
 
         "headset" -> mapOf("name" to name, "type" to "wired", "device" to "Headset", "mic" to true)
         "wifi" -> mapOf("name" to name, "network" to "wifi")
+        "vpn" -> mapOf("name" to name, "on" to true)
         "boot" -> mapOf("name" to name, "uptime" to 42)
         "at" -> (time ?: "09:00").let { t ->
             mapOf("name" to name, "time" to t, "times" to (times?.takeIf { t in it } ?: listOf(t)))

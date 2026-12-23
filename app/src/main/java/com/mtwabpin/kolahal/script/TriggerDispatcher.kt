@@ -21,10 +21,17 @@ import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.data.Singleton
 import com.mtwabpin.kolahal.data.Stores
 import com.mtwabpin.kolahal.data.takeWhole
+import com.mtwabpin.kolahal.status.DeviceStatus
 import com.mtwabpin.kolahal.status.NetworkKind
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /**
@@ -36,6 +43,7 @@ import kotlinx.coroutines.launch
  * global is the payload. A script whose `@on notification` names apps gets runs only for their
  * notifications: the others queue no run at all ([targets]). The same script + event fires at most once per [DEBOUNCE_MS] (for
  * notifications: once per app). So a flapping charger or a chatty app can't start a storm of runs.
+ * `vpn` has a settling time instead ([vpnChanges]).
  */
 class TriggerDispatcher private constructor(private val context: Context) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
@@ -58,6 +66,7 @@ class TriggerDispatcher private constructor(private val context: Context) {
         registerPower()
         registerHeadset()
         registerNetwork()
+        watchVpn()
         // This reads its prefs from disk, so it must not run on the main thread at start-up.
         Thread { runCatching { checkBoot() } }.start()
     }
@@ -77,7 +86,8 @@ class TriggerDispatcher private constructor(private val context: Context) {
                 for (id in targets) {
                     val key = "$id:$event$extra"
                     val last = lastFired[key]
-                    if (last != null && now - last < DEBOUNCE_MS) continue
+                    // A VPN's off soon after its on must still run: without it the plugin would take the VPN to be on.
+                    if (event != "vpn" && last != null && now - last < DEBOUNCE_MS) continue
                     lastFired[key] = now
                     // If one script's run can't be queued, the other scripts must still get the event.
                     runCatching { ScriptScheduler.runForEvent(context, id, data) }
@@ -183,6 +193,16 @@ class TriggerDispatcher private constructor(private val context: Context) {
         }
     }
 
+    /** [DeviceStatus] watches the VPNs for the header anyway, so nothing more is registered here. */
+    private fun watchVpn() {
+        val status = DeviceStatus.get(context).status
+        scope.launch {
+            vpnChanges(status.map { it.vpn }, VPN_SETTLE_MS) {
+                runCatching { NetworkKind.vpn(context) }.getOrDefault(status.value.vpn)
+            }.collect { on -> fire("vpn", mapOf("on" to on)) }
+        }
+    }
+
     private fun kindOf(caps: NetworkCapabilities?): String = netKind(NetworkKind.of(caps))
 
     @Synchronized
@@ -234,6 +254,7 @@ class TriggerDispatcher private constructor(private val context: Context) {
     companion object : Singleton<TriggerDispatcher>(::TriggerDispatcher) {
         const val DEBOUNCE_MS = 30_000L
         private const val OFFLINE_CONFIRM_MS = 3_000L
+        private const val VPN_SETTLE_MS = 3_000L
         private const val MAX_TEXT = 2_000
 
         /** The ids of the scripts that [event] runs. A notification from [pkg] runs only those for its app ([ScriptMeta.runsFor]). */
@@ -241,6 +262,23 @@ class TriggerDispatcher private constructor(private val context: Context) {
             subscriptions.filter {
                 event in it.events && (event != "notification" || ScriptMeta.runsFor(it.apps, pkg))
             }.map { it.id }
+
+        /**
+         * Each time a VPN went on (true) or off (false). [seen] says that something changed; once it has
+         * been still for [settleMs], [ask] says what is true, as `device.vpn()` does. So a VPN that
+         * reconnects within that time is no change, and neither is the state at the start.
+         */
+        @OptIn(FlowPreview::class)
+        internal fun vpnChanges(seen: Flow<Boolean>, settleMs: Long, ask: () -> Boolean): Flow<Boolean> = flow {
+            var was = ask()
+            seen.distinctUntilChanged().debounce(settleMs).collect {
+                val now = ask()
+                if (now != was) {
+                    was = now
+                    emit(now)
+                }
+            }
+        }
 
         /** What the network events tell apart of a [NetworkKind]: "wifi", "offline", "vpn" (a VPN over an unnamed connection) or "other". */
         internal fun netKind(kind: String): String = if (kind == "wifi" || kind == "offline" || kind == "vpn") kind else "other"

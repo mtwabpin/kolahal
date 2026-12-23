@@ -9889,6 +9889,7 @@ if (device.vpn()) {
 - A VPN counts also when it leaves Kolahal out (split tunneling), and when it is another profile's, such as
   the work profile's. Android doesn't say which apps a VPN carries, so `true` doesn't mean that this
   plugin's own requests go through it.
+- To run a plugin when a VPN goes on or off, use [`@on vpn`](/scripting/overview/#a-vpn).
 - An app that protects the phone without a VPN, such as a private DNS or a proxy, doesn't count. One that
   works as a local VPN, such as some ad blockers, does.
 
@@ -10946,7 +10947,7 @@ log(options.city, `${days} days`);
 
 In a run started by an [`@on` trigger](/scripting/overview/#event-triggers), `event` describes what
 happened. `event.name` is the event: `unlock`, `charger`, `unplug`, `wifi`, `offline`,
-`notification`, `boot` or `headset`. Some events add more fields:
+`vpn`, `notification`, `boot` or `headset`. Some events add more fields:
 
 | Event | Other fields |
 | --- | --- |
@@ -10954,6 +10955,7 @@ happened. `event.name` is the event: `unlock`, `charger`, `unplug`, `wifi`, `off
 | `notification` | `app`, `pkg`, `title`, `text`, `time`. `pkg` is one of the apps the `@on` line names, if it [names any](/scripting/overview/#notifications-from-some-apps) |
 | `headset` | `type` (`wired`), `device`, `mic` |
 | `wifi` | `network` (`wifi`) |
+| `vpn` | `on`: `true` when a VPN went on, `false` when it went off ([more](/scripting/overview/#a-vpn)). Needs Kolahal 1.15.0 |
 | `boot` | `uptime` (seconds) |
 
 `unlock` and `offline` have only `name`. Text over 2,000 characters is cut short.
