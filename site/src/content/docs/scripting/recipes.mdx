@@ -1,0 +1,834 @@
+---
+title: Recipes
+description: Short, complete plugins that answer one question each, from buttons on a card to a page with tabs, in Lua and JavaScript.
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+Each recipe is a whole plugin that does one thing. To try one, type `plugin new <name>` (with `.js` at the end of the
+name for JavaScript), put the code in the [editor](/scripting/editor/) in place of what is there, and tap **Run**. Then change it into your own.
+A command is typed by the plugin's name, so for the weight recipe that is `plugin new weight`.
+
+A recipe with an `@widget` line fills a card. Place the card once with `widget add`, in the **Kolahal** group.
+
+If this is your first plugin, start with [Your first plugin](/scripting/first-plugin/). The
+[API reference](/scripting/api/) has every function and all its limits.
+
+## On a card
+
+### Put buttons on a card, and start again each day
+
+Three buttons count today's drinks. A tap runs the plugin again with the words in `args`.
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- @title Drinks
+-- @widget buttons 4x2
+local drinks = { "Water", "Coffee", "Tea" }
+
+-- The first run of a new day starts again at 0.
+local today = os.date("%Y-%m-%d")
+if store.get("day") ~= today then
+  store.set("day", today)
+  store.set("count", "{}")
+end
+local count = json.decode(store.get("count"))
+
+if args[1] == "add" then
+  count[args[2]] = (count[args[2]] or 0) + 1
+  store.set("count", json.encode(count))
+end
+
+local items = {}
+for i, name in ipairs(drinks) do
+  items[i] = { label = name, value = tostring(count[name] or 0), tap = { args = "add " .. name } }
+end
+widget.show{ kind = "buttons", items = items }
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// @title Drinks
+// @widget buttons 4x2
+const drinks = ["Water", "Coffee", "Tea"];
+
+// The first run of a new day starts again at 0.
+const today = new Date().toDateString();
+if (store.get("day") !== today) {
+  store.set("day", today);
+  store.set("count", "{}");
+}
+const count = JSON.parse(store.get("count"));
+
+if (args[0] === "add") {
+  count[args[1]] = (count[args[1]] ?? 0) + 1;
+  store.set("count", JSON.stringify(count));
+}
+
+widget.show({
+  kind: "buttons",
+  items: drinks.map((name) => ({
+    label: name,
+    value: String(count[name] ?? 0),
+    tap: { args: `add ${name}` },
+  })),
+});
+```
+</TabItem>
+</Tabs>
+
+- `store` keeps texts, so the counts go in as JSON.
+- A plugin has no midnight of its own. It compares the day it stored with today, and clears the counts on the first run
+  of a new day.
+- See [`buttons`](/scripting/api/#kinds-and-their-fields) for icons and colors.
+
+### Show a list with ticks and an Add button
+
+Your open todos with the tag `shop`. A tap ticks one off, and the **+** adds one.
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- @title Shopping
+-- @widget list 4x2
+-- @uses todos, add
+-- @option tag shop Shows the todos with this tag
+-- @requires 1.14.0
+if args[1] == "done" then
+  todos.setDone(args[2], true)
+elseif args[1] == "add" and event and event.values then
+  todos.add(event.values.text, { tags = { options.tag } })
+end
+
+local items = {}
+for _, todo in ipairs(todos.list()) do
+  for _, tag in ipairs(todo.tags) do
+    if tag == options.tag and not todo.done then
+      items[#items + 1] = { title = todo.text, done = false, tap = { args = "done " .. todo.id } }
+    end
+  end
+end
+
+widget.show{
+  kind = "list",
+  title = "Shopping",
+  items = items,
+  empty = "Nothing to buy",
+  button = {
+    icon = "add",
+    tap = {
+      label = "Add an item",
+      args = "add",
+      form = { button = "Add", fields = { { name = "text", kind = "text", label = "Item" } } },
+    },
+  },
+}
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// @title Shopping
+// @widget list 4x2
+// @uses todos, add
+// @option tag shop Shows the todos with this tag
+// @requires 1.14.0
+if (args[0] === "done") {
+  todos.setDone(args[1], true);
+} else if (args[0] === "add" && event?.values) {
+  todos.add(event.values.text, { tags: [options.tag] });
+}
+
+widget.show({
+  kind: "list",
+  title: "Shopping",
+  items: todos.list()
+    .filter((todo) => !todo.done && todo.tags.includes(options.tag))
+    .map((todo) => ({ title: todo.text, done: false, tap: { args: `done ${todo.id}` } })),
+  empty: "Nothing to buy",
+  button: {
+    icon: "add",
+    tap: {
+      label: "Add an item",
+      args: "add",
+      form: { button: "Add", fields: [{ name: "text", kind: "text", label: "Item" }] },
+    },
+  },
+});
+```
+</TabItem>
+</Tabs>
+
+- `done = false` puts an empty checkbox on the row.
+- After a tap the plugin reads the list again, so the card always shows what the Todo list has.
+- To show another tag, change the option: `plugin set <name> tag home`.
+
+### Draw a chart from numbers you type
+
+`weight 71.4` keeps a number and redraws the chart. `weight` alone says the latest.
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- @title Weight
+-- @command
+-- @desc Keeps your weight: weight 71.4
+-- @usage [<kg>]
+-- @widget chart 4x2
+-- @requires 0.5.38
+local all = json.decode(store.get("all") or "[]")
+
+local kg = tonumber(args[1])
+if kg then
+  all[#all + 1] = kg
+  if #all > 60 then table.remove(all, 1) end
+  store.set("all", json.encode(all))
+end
+
+local latest = all[#all]
+widget.show{
+  kind = "chart",
+  title = "Weight",
+  points = all,
+  value = latest and latest .. " kg",
+  label = "Latest",
+  empty = "Type weight 71.4 to start",
+}
+if not event then return latest and "Latest: " .. latest .. " kg" or "Type weight 71.4 to start" end
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// @title Weight
+// @command
+// @desc Keeps your weight: weight 71.4
+// @usage [<kg>]
+// @widget chart 4x2
+// @requires 0.5.38
+let all = JSON.parse(store.get("all") ?? "[]");
+
+const kg = Number(args[0]);
+if (kg > 0) {
+  all = [...all, kg].slice(-60);
+  store.set("all", JSON.stringify(all));
+}
+
+const latest = all.at(-1);
+widget.show({
+  kind: "chart",
+  title: "Weight",
+  points: all,
+  value: latest ? `${latest} kg` : null,
+  label: "Latest",
+  empty: "Type weight 71.4 to start",
+});
+if (!event) return latest ? `Latest: ${latest} kg` : "Type weight 71.4 to start";
+```
+</TabItem>
+</Tabs>
+
+- A chart keeps 60 points, so the plugin keeps no more than that.
+- For many numbers with dates, use the plugin's [database](/scripting/api/#database).
+
+### Change settings on the card itself
+
+A tap adds money, and a long-press shows **Settings**, a form that starts with the values it has now.
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- @title Savings
+-- @widget progress 2x2
+-- @requires 0.5.33
+local goal = json.decode(store.get("goal") or '{"name":"Bicycle","amount":500}')
+local saved = tonumber(store.get("saved") or 0)
+
+local values = event and event.values
+if args[1] == "settings" and values then
+  goal = { name = values.name, amount = values.amount }
+  store.set("goal", json.encode(goal))
+elseif args[1] == "save" and values then
+  saved = saved + values.amount
+  store.set("saved", tostring(saved))
+end
+
+local settings = {
+  label = "Settings",
+  args = "settings",
+  form = { fields = {
+    { name = "name", kind = "text", label = "Saving for", value = goal.name, max = 30 },
+    { name = "amount", kind = "number", label = "Goal", value = goal.amount, min = 1 },
+  } },
+}
+local add = {
+  label = "Add money",
+  args = "save",
+  form = { button = "Add", fields = { { name = "amount", kind = "number", label = "Amount", min = 1 } } },
+}
+widget.show{
+  kind = "progress",
+  title = goal.name,
+  value = saved,
+  max = goal.amount,
+  label = saved .. " of " .. goal.amount,
+  tap = add,
+  menu = { settings },
+}
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// @title Savings
+// @widget progress 2x2
+// @requires 0.5.33
+let goal = JSON.parse(store.get("goal") ?? '{"name":"Bicycle","amount":500}');
+let saved = Number(store.get("saved") ?? 0);
+
+const values = event?.values;
+if (args[0] === "settings" && values) {
+  goal = { name: values.name, amount: values.amount };
+  store.set("goal", JSON.stringify(goal));
+} else if (args[0] === "save" && values) {
+  saved += values.amount;
+  store.set("saved", String(saved));
+}
+
+const settings = {
+  label: "Settings",
+  args: "settings",
+  form: { fields: [
+    { name: "name", kind: "text", label: "Saving for", value: goal.name, max: 30 },
+    { name: "amount", kind: "number", label: "Goal", value: goal.amount, min: 1 },
+  ] },
+};
+const add = {
+  label: "Add money",
+  args: "save",
+  form: { button: "Add", fields: [{ name: "amount", kind: "number", label: "Amount", min: 1 }] },
+};
+widget.show({
+  kind: "progress",
+  title: goal.name,
+  value: saved,
+  max: goal.amount,
+  label: `${saved} of ${goal.amount}`,
+  tap: add,
+  menu: [settings],
+});
+```
+</TabItem>
+</Tabs>
+
+- `value` is what a field starts with. Without it the field is empty.
+- For settings that are changed once and left, an [`@option` line](/scripting/overview/#options) is less code. Kolahal draws
+  the settings page.
+- The other field kinds are in [Forms](/scripting/forms/#the-field-kinds).
+
+## On a page
+
+### Make a page with tabs
+
+`gui pickups` opens a page with **Week** and **Month** under its title.
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- @title Pickups
+-- @command
+-- @desc How often you unlocked the phone. gui pickups opens the page
+-- @page week
+-- @requires 0.5.38
+local month = args[1] == "month"
+local counts = device.unlocks(month and 30 or 7)
+local total = 0
+for _, n in ipairs(counts) do total = total + n end
+
+local shown = {
+  title = "Pickups",
+  views = {
+    { label = "Week", args = "week", on = not month },
+    { label = "Month", args = "month", on = month },
+  },
+  cards = {
+    { kind = "chart", size = "4x4", style = "bars", points = counts },
+    { kind = "stat", value = total, label = month and "Unlocks in 30 days" or "Unlocks in 7 days" },
+  },
+}
+if not page.show(shown) then page.log(shown) end
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// @title Pickups
+// @command
+// @desc How often you unlocked the phone. gui pickups opens the page
+// @page week
+// @requires 0.5.38
+const month = args[0] === "month";
+const counts = device.unlocks(month ? 30 : 7);
+const total = counts.reduce((sum, n) => sum + n, 0);
+
+const shown = {
+  title: "Pickups",
+  views: [
+    { label: "Week", args: "week", on: !month },
+    { label: "Month", args: "month", on: month },
+  ],
+  cards: [
+    { kind: "chart", size: "4x4", style: "bars", points: counts },
+    { kind: "stat", value: total, label: month ? "Unlocks in 30 days" : "Unlocks in 7 days" },
+  ],
+};
+if (!page.show(shown)) page.log(shown);
+```
+</TabItem>
+</Tabs>
+
+- Each view is a run of the plugin with that view's `args`. Exactly one has `on`: the one that shows.
+- Typed without `gui`, no page can open. Then `page.show` returns `false`, and `page.log` writes the same page to the log.
+- See [Pages](/scripting/api/#pages) for buttons, refresh, and previous and next.
+
+## At the prompt
+
+### Take words after the command
+
+`split 84 3 10` splits a bill of 84 between 3 people with a 10% tip.
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- @title Split a bill
+-- @command
+-- @desc Splits a bill, with a tip if you like: split 84 3 10
+-- @usage <amount> <people> [<tip %>]
+local amount, people, tip = tonumber(args[1]), tonumber(args[2]), tonumber(args[3]) or 0
+if not amount or not people or people < 1 then
+  return "Usage: split <amount> <people> [<tip %>]"
+end
+
+local each = amount * (1 + tip / 100) / people
+log(string.format("%.2f each", each), "For " .. args[2] .. " people, tip " .. tip .. "%")
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// @title Split a bill
+// @command
+// @desc Splits a bill, with a tip if you like: split 84 3 10
+// @usage <amount> <people> [<tip %>]
+const [amount, people, tip = 0] = args.map(Number);
+if (!(amount > 0) || !(people >= 1)) {
+  return "Usage: split <amount> <people> [<tip %>]";
+}
+
+const each = amount * (1 + tip / 100) / people;
+log(`${each.toFixed(2)} each`, `For ${people} people, tip ${tip}%`);
+```
+</TabItem>
+</Tabs>
+
+- Words arrive as text. A word that isn't a number gives `nil` in Lua and `NaN` in JavaScript, so check before you
+  calculate.
+- `@usage` is what `help` shows and what home suggests as you type.
+
+### Ask before deleting
+
+`jot Buy stamps` keeps a line, and `jot` lists them with a **Delete all** button. The button asks first.
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- @title Jot
+-- @command
+-- @desc Keeps short lines: jot Buy stamps
+-- @usage [<text>]
+-- @requires 0.5.33
+local lines = json.decode(store.get("lines") or "[]")
+
+if event and event.name == "action" then
+  if args[1] == "clear" then
+    store.set("lines", nil)
+    return "Deleted"
+  end
+elseif #args > 0 then
+  lines[#lines + 1] = argline
+  store.set("lines", json.encode(lines))
+end
+
+if #lines == 0 then return "Nothing yet. Type jot and a few words" end
+log("Jot", fmt.list(lines), { actions = { {
+  label = "Delete all",
+  args = "clear",
+  danger = true,
+  form = { title = "Delete all " .. #lines .. "?", button = "Delete" },
+} } })
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// @title Jot
+// @command
+// @desc Keeps short lines: jot Buy stamps
+// @usage [<text>]
+// @requires 0.5.33
+const lines = JSON.parse(store.get("lines") ?? "[]");
+
+if (event?.name === "action") {
+  if (args[0] === "clear") {
+    store.set("lines", null);
+    return "Deleted";
+  }
+} else if (args.length > 0) {
+  lines.push(argline);
+  store.set("lines", JSON.stringify(lines));
+}
+
+if (lines.length === 0) return "Nothing yet. Type jot and a few words";
+log("Jot", fmt.list(lines), { actions: [{
+  label: "Delete all",
+  args: "clear",
+  danger: true,
+  form: { title: `Delete all ${lines.length}?`, button: "Delete" },
+}] });
+```
+</TabItem>
+</Tabs>
+
+- A form without fields is a question. `danger` puts its button in the red of errors.
+- The plugin deletes only in a run with `event.name` `"action"`. So `jot clear` keeps the word "clear", like any other.
+
+## At the right moment
+
+### Run on some mornings only
+
+`@at` runs every day. The plugin looks at the day of the week and says nothing on the others.
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- @title Weekday note
+-- @at 07:30
+-- @notify
+local days = {
+  [2] = "Bins go out today", -- Monday: Sunday is 1
+  [4] = "Swimming at 18:00", -- Wednesday
+}
+
+local text = days[os.date("*t").wday]
+if text then notify("Today", text) end
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// @title Weekday note
+// @at 07:30
+// @notify
+const days = {
+  1: "Bins go out today", // Monday: Sunday is 0
+  3: "Swimming at 18:00", // Wednesday
+};
+
+const text = days[new Date().getDay()];
+if (text) notify("Today", text);
+```
+</TabItem>
+</Tabs>
+
+Turn its notifications on once: `plugin notify <name> on`. For an exact time, give Kolahal
+[Alarms & reminders](/scripting/overview/#running-plugins) with `allow alarms`.
+
+### Do something when you plug in the charger
+
+Plugged in after 21:00, the phone says what comes first tomorrow.
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- @title Tomorrow
+-- @on charger
+-- @notify
+-- @uses calendar
+if os.date("*t").hour < 21 then return end
+
+for _, item in ipairs(calendar.events(2)) do
+  if fmt.day(item.starts) == "Tomorrow" and not item.allDay then
+    notify("Tomorrow at " .. fmt.clock(item.starts), item.title)
+    return
+  end
+end
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// @title Tomorrow
+// @on charger
+// @notify
+// @uses calendar
+if (new Date().getHours() < 21) return;
+
+const first = calendar.events(2)
+  .find((item) => fmt.day(item.starts) === "Tomorrow" && !item.allDay);
+if (first) notify(`Tomorrow at ${fmt.clock(first.starts)}`, first.title);
+```
+</TabItem>
+</Tabs>
+
+- `calendar.events` is empty until Kolahal may read the calendar. `allow calendar` asks Android for it.
+- The other moments are in [Event triggers](/scripting/overview/#event-triggers).
+
+### Undo it later
+
+`quiet 45` turns Do Not Disturb on, and off again after 45 minutes.
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- @title Quiet
+-- @command
+-- @desc Turns Do Not Disturb on for a while: quiet 45
+-- @usage [<minutes>]
+-- @uses dnd, schedule
+-- @requires 1.12.0
+if event and event.name == "schedule" then
+  device.setDnd("off")
+  return "Quiet is over"
+end
+
+local minutes = tonumber(args[1] or 60)
+if not minutes or minutes < 5 or minutes > 720 then return "Give 5 to 720 minutes" end
+if not device.setDnd("on") then return "Kolahal needs Do Not Disturb access. Type allow dnd" end
+
+local ends = os.time() + math.floor(minutes * 60)
+schedule.at(ends, { id = "end" })
+log("Quiet until " .. fmt.clock(ends))
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// @title Quiet
+// @command
+// @desc Turns Do Not Disturb on for a while: quiet 45
+// @usage [<minutes>]
+// @uses dnd, schedule
+// @requires 1.12.0
+if (event?.name === "schedule") {
+  device.setDnd("off");
+  return "Quiet is over";
+}
+
+const minutes = Number(args[0] ?? 60);
+if (!(minutes >= 5 && minutes <= 720)) return "Give 5 to 720 minutes";
+if (!device.setDnd("on")) return "Kolahal needs Do Not Disturb access. Type allow dnd";
+
+const ends = Math.floor(Date.now() / 1000 + minutes * 60);
+schedule.at(ends, { id: "end" });
+log(`Quiet until ${fmt.clock(ends)}`);
+```
+</TabItem>
+</Tabs>
+
+- `sleep` can't wait that long. [`schedule.at`](/scripting/api/#scheduleattime-opts) starts a second run, which finds
+  `event.name` `"schedule"`.
+- The same `id` replaces a run that still waits. So `quiet 60` after `quiet 45` ends once, at the later time.
+
+### Say something once, not on every run
+
+The timer runs every 15 minutes, but one low battery is one notification.
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- @title Low battery
+-- @every 15m
+-- @notify
+-- @option below 25 Tells you once when the battery is under this
+local battery = device.battery()
+if not battery.level then return end
+
+local low = battery.level < (tonumber(options.below) or 25) and not battery.charging
+if low and not store.get("told") then
+  if notify("Battery at " .. battery.level .. "%", "Time to charge") then store.set("told", "yes") end
+elseif not low then
+  store.set("told", nil)
+end
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// @title Low battery
+// @every 15m
+// @notify
+// @option below 25 Tells you once when the battery is under this
+const battery = device.battery();
+if (battery.level === null) return;
+
+const low = battery.level < (Number(options.below) || 25) && !battery.charging;
+if (low && !store.get("told")) {
+  if (notify(`Battery at ${battery.level}%`, "Time to charge")) store.set("told", "yes");
+} else if (!low) {
+  store.set("told", null);
+}
+```
+</TabItem>
+</Tabs>
+
+The plugin remembers that it told you, and forgets it when the battery is fine again. The same pattern suits a price under a
+limit or a site that is down.
+
+## From other apps and the web
+
+### Save text shared from another app
+
+Select text in any app, tap **Share**, then **Kolahal plugin**. The text becomes a note.
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- @title Save a quote
+-- @share text
+-- @uses add
+-- @requires 1.14.0
+if not event or event.name ~= "share" then
+  return "Select text in another app, then Share, Kolahal plugin, Save a quote"
+end
+
+notes.add(event.text, { title = event.title or "Quote, " .. os.date("%Y-%m-%d") })
+log("Quote saved", "It is in Notes")
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// @title Save a quote
+// @share text
+// @uses add
+// @requires 1.14.0
+if (event?.name !== "share") {
+  return "Select text in another app, then Share, Kolahal plugin, Save a quote";
+}
+
+notes.add(event.text, { title: event.title || `Quote, ${new Date().toLocaleDateString()}` });
+log("Quote saved", "It is in Notes");
+```
+</TabItem>
+</Tabs>
+
+`@share` also takes links and pictures: [Something shared](/scripting/api/#something-shared).
+
+### Send a request with headers
+
+`push Lunch is ready` sends a message to your topic on [ntfy](https://ntfy.sh/), which shows it on every device that
+follows the topic.
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- @title Send to computer
+-- @command
+-- @desc Sends a message to your ntfy topic: push Lunch is ready
+-- @usage <text>
+-- @uses internet
+-- @connects ntfy.sh
+-- @option topic "" Your topic on ntfy.sh
+if options.topic == "" then return "Set the topic first, in the plugin's sheet" end
+if #args == 0 then return "Usage: push <text>" end
+
+local r = http.request{
+  url = "https://ntfy.sh/" .. options.topic,
+  method = "POST",
+  headers = { Title = "From my phone", Priority = "high" },
+  body = argline,
+}
+if not r.ok then error("ntfy.sh answered " .. r.status) end
+log("Sent", argline)
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// @title Send to computer
+// @command
+// @desc Sends a message to your ntfy topic: push Lunch is ready
+// @usage <text>
+// @uses internet
+// @connects ntfy.sh
+// @option topic "" Your topic on ntfy.sh
+if (!options.topic) return "Set the topic first, in the plugin's sheet";
+if (args.length === 0) return "Usage: push <text>";
+
+const r = await http.request({
+  url: `https://ntfy.sh/${options.topic}`,
+  method: "POST",
+  headers: { Title: "From my phone", Priority: "high" },
+  body: argline,
+});
+if (!r.ok) throw new Error(`ntfy.sh answered ${r.status}`);
+log("Sent", argline);
+```
+</TabItem>
+</Tabs>
+
+- `headers` works the same in `http.get(url, headers)`.
+- Never write a key or a password in the code. Give the plugin a
+  [`@secret` line](/scripting/api/#secretsgetname) and put `secrets.get` in the header.
+- Anyone who knows a topic's name can read it, so choose a long one.
+
+### Show the last answer when there is no connection
+
+`temp` asks for the temperature outside. Without an answer it gives the last one, and says how old it is.
+
+<Tabs syncKey="lang">
+<TabItem label="Lua">
+```lua
+-- @title Temperature
+-- @command
+-- @desc The temperature outside
+-- @uses internet
+-- @connects api.open-meteo.com
+-- @option latitude 51.5 From -90 to 90
+-- @option longitude -0.13 From -180 to 180
+local url = "https://api.open-meteo.com/v1/forecast?current=temperature_2m"
+  .. "&latitude=" .. options.latitude .. "&longitude=" .. options.longitude
+
+local ok, r = pcall(http.get, url)
+if ok and r.ok then
+  local degrees = json.decode(r.body).current.temperature_2m
+  store.set("last", json.encode({ degrees = degrees, time = os.time() }))
+  return degrees .. " °C"
+end
+
+local last = store.get("last")
+if not last then return "No answer, and no earlier answer" end
+last = json.decode(last)
+log(last.degrees .. " °C", "No answer now. This is from " .. fmt.ago(last.time) .. " ago")
+```
+</TabItem>
+<TabItem label="JavaScript">
+```js
+// @title Temperature
+// @command
+// @desc The temperature outside
+// @uses internet
+// @connects api.open-meteo.com
+// @option latitude 51.5 From -90 to 90
+// @option longitude -0.13 From -180 to 180
+const url = "https://api.open-meteo.com/v1/forecast?current=temperature_2m"
+  + `&latitude=${options.latitude}&longitude=${options.longitude}`;
+
+const r = await http.get(url).catch(() => null);
+if (r?.ok) {
+  const degrees = JSON.parse(r.body).current.temperature_2m;
+  store.set("last", JSON.stringify({ degrees, time: Math.floor(Date.now() / 1000) }));
+  return `${degrees} °C`;
+}
+
+const last = JSON.parse(store.get("last") ?? "null");
+if (!last) return "No answer, and no earlier answer";
+log(`${last.degrees} °C`, `No answer now. This is from ${fmt.ago(last.time)} ago`);
+```
+</TabItem>
+</Tabs>
+
+- A request without a connection is an error, which `pcall` or `catch` takes. An answer such as "not found" isn't an error, so
+  check `ok` too.
+- A card needs none of this. When a run fails, it keeps what it showed.
+- To make fewer requests, [`http.cached`](/scripting/api/#httpcachedurl-seconds) gives a recent answer again without
+  asking.
