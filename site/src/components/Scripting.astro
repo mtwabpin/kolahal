@@ -2,7 +2,7 @@
 /**
  * "Scripts and widgets" on the home page: what a script is and what it can do, a short real script
  * beside the widget it fills (the Water example of the API reference, scripting/api.mdx, and its
- * render), a row of the library's widgets (renders from WidgetGalleryTest), and what comes with it.
+ * render), a row of more plugins' widgets (renders from WidgetGalleryTest), and where to get plugins.
  * Each line says what the guide says (scripting/overview, api, library, editor; guides/widgets).
  *
  * The widget pictures are captures of the cards in the app's expressive looks, in the rose-pine
@@ -55,7 +55,7 @@ widget.show{
   },
 }`;
 
-/** Library scripts with a widget, and their cards. */
+/** Plugins with a widget, and their cards. */
 const MORE = [
 	{ src: habit, name: 'habit.lua', alt: 'habit, in the Shape look: the week as a flower, a leaf for each day done, 1 this week' },
 	{ src: forecast, name: 'forecast.js', alt: 'forecast for Lisbon, in the Split look: Tuesday, Wednesday and Thursday, each with its low and its high on a tile' },
@@ -65,12 +65,12 @@ const MORE = [
 
 const FACTS: { title: string; text: string }[] = [
 	{
-		title: `${PLUGINS} plugins come with it`,
-		text: `The <a href="${base}/scripting/library/">library</a> has weather, news, a habit streak, world clocks and more, and ${TEMPLATES} templates to start your own from. One tap installs one.`,
+		title: `${PLUGINS} plugins to choose from`,
+		text: `Get plugins, in Kolahal, has <a href="${base}/scripting/library/">weather, news, a habit streak, world clocks</a> and more. You see what a plugin does, what it uses and its code before you <a href="${base}/scripting/overview/#getting-plugins-from-others">install it</a>.`,
 	},
 	{
-		title: 'Get more plugins',
-		text: `Plugins that people share, each one reviewed before it is added. You see what a plugin does, what it uses and its code before you <a href="${base}/scripting/overview/#getting-plugins-from-others">install it</a>.`,
+		title: `${TEMPLATES} templates`,
+		text: 'Start a plugin of your own from a template: a command, a timer, a widget, a page and more, each in Lua and in JavaScript. They are in the app and work offline.',
 	},
 	{
 		title: 'An editor on the phone',
@@ -116,7 +116,7 @@ const FACTS: { title: string; text: string }[] = [
 	</div>
 
 	<div class="sc-sec sc-more" style={ground}>
-		<h3 class="sc-label">More widgets from the library</h3>
+		<h3 class="sc-label">More widgets to install</h3>
 		<ul class="sc-page sc-grid">
 			{
 				MORE.map((w) => (
@@ -128,7 +128,7 @@ const FACTS: { title: string; text: string }[] = [
 			}
 		</ul>
 		<p class="sc-links">
-			<a href={`${base}/scripting/library/#widgets`}>Every widget in the library</a>
+			<a href={`${base}/scripting/library/#widgets`}>More plugins with a widget</a>
 			<a href={`${base}/guides/widgets/`}>The widgets page</a>
 			<a href={`${base}/scripting/api/`}>The API</a>
 		</p>

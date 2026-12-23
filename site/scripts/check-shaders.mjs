@@ -1,6 +1,6 @@
-// Compiles every shader that comes with Kolahal (app/src/main/assets/shaders, the templates too) with the
-// CanvasKit that the Shader preview page uses (canvaskit-wasm in package.json), so the page can compile
-// what the app ships. It also checks each one as the app does before it compiles (ShaderMeta.problems)
+// Compiles every shader in Get shaders (the copies in app/src/shared/shaders) and the app's templates
+// (app/src/main/assets/shaders) with the CanvasKit that the Shader preview page uses (canvaskit-wasm in
+// package.json), so the page can compile them. It also checks each one as the app does before it compiles (ShaderMeta.problems)
 // and the header's lines (ShaderMeta.warnings). Part of `pnpm build`; `pnpm check-shaders` runs it alone.
 // Exits 1 on any shader that can't be used.
 //
@@ -8,12 +8,13 @@
 // an older phone in rare cases; the app's own tests compile them on Android.
 import { readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { problems, warnings, compileError, problemText, capital } from '../src/tools/shader-meta.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const dir = resolve(here, '..', '..', 'app', 'src', 'main', 'assets', 'shaders');
+const src = resolve(here, '..', '..', 'app', 'src');
+const shadersIn = (dir) => readdirSync(dir).filter((f) => f.endsWith('.agsl')).sort().map((f) => join(dir, f));
 const require = createRequire(import.meta.url);
 const CanvasKitInit = require('canvaskit-wasm');
 const { version } = require('canvaskit-wasm/package.json');
@@ -21,11 +22,14 @@ const wasm = dirname(require.resolve('canvaskit-wasm/bin/canvaskit.wasm'));
 
 const ck = await CanvasKitInit({ locateFile: (file) => join(wasm, file) });
 
-const files = readdirSync(dir).filter((f) => f.endsWith('.agsl')).sort();
+const shared = shadersIn(join(src, 'shared', 'shaders'));
+const templates = shadersIn(join(src, 'main', 'assets', 'shaders')).filter((f) => basename(f).startsWith('template-'));
+if (!shared.length || !templates.length) throw new Error('No shaders in app/src/shared/shaders, or no templates in app/src/main/assets/shaders');
+const files = [...shared, ...templates];
 let failed = 0;
 for (const file of files) {
-	const name = file.replace(/\.agsl$/, '');
-	const source = readFileSync(join(dir, file), 'utf8');
+	const name = basename(file, '.agsl');
+	const source = readFileSync(file, 'utf8');
 	let problem = problems(source)[0] ?? null;
 	if (problem === null) {
 		let message = '';

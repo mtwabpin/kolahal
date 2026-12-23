@@ -22,7 +22,7 @@ site/
 ├── CAPTURES.md             the captures of the app the site needs, and how to take each one
 ├── scripts/check-links.mjs post-build link, anchor and new-tab checker (part of pnpm build)
 ├── scripts/check-feed.mjs  post-build check of the blog's feed: its links and one item per post (part of pnpm build)
-├── scripts/check-shaders.mjs compiles every shader of the app with the Shader preview's CanvasKit (part of pnpm build)
+├── scripts/check-shaders.mjs compiles every shader in Get shaders, and the app's templates, with the Shader preview's CanvasKit (part of pnpm build)
 ├── scripts/check-rules.mjs what the Script check reads from a plugin, against scripts/plugin-cases.json, which the app's tests read too (part of pnpm build)
 ├── scripts/copy-rules.mjs  copies kolahal-scripts' tools/rules.mjs for the Script check, or checks the copy
 ├── public/favicon.svg
@@ -48,10 +48,10 @@ site/
 
 ## The look
 
-The home page opens on a scene from the app's own shaders, which fades to the next every few
+The home page opens on a scene from Kolahal's own shaders, which fades to the next every few
 seconds: `mountains`, `pond` and `dunes`, drawn in the site's light or dark theme, with a phone
 showing home over the same scene. The page under it is the color the scene fades into. The pictures in
-`src/assets/scenes/` are drawn from the shader files in `app/src/main/assets/shaders/`, so they are
+`src/assets/scenes/` are drawn from the shader files in `app/src/shared/shaders/`, so they are
 the app's scenes, not illustrations of them: `tools/site-scenes.sh` draws them all again. Headings
 are in Bricolage Grotesque, text in Instrument Sans, and JetBrains Mono is kept for code, commands and
 what a phone shows. A phone's screen and the theme cards keep the app's own colors, from

@@ -44,7 +44,7 @@ draws it off-screen as the app would, with the theme's colors as the shader's co
 - OpenGL 3.3 through EGL: a GPU's driver, or Mesa's software renderer where there is none, which is
   slower and draws the same.
 
-The renderer draws one shader at a time: =tools/scenes/run.sh app/src/main/assets/shaders/pond.agsl
+The renderer draws one shader at a time: =tools/scenes/run.sh app/src/shared/shaders/pond.agsl
 pond.png --size 1080x2340 --hour 18 --dark --wallpaper --theme nord= (its head lists the rest:
 ~--set name=value~ for a parameter, =--time=, =--text= for a page of text-colored bars, =--bench=).
 Where other work uses the GPU, ~GPU_LOCK=<file>~ makes the script hold that file with =flock= around

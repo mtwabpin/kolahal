@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Draws every still of the app's scenes that the project uses, from the shaders in
-# app/src/main/assets/shaders/, with the renderer in tools/scenes/ and the theme's colors from
+# Draws every still of Kolahal's scenes that the project uses, from the shaders in
+# app/src/shared/shaders/ (copies of kolahal-scripts, tools/copy-shared.mjs), with the renderer in tools/scenes/ and the theme's colors from
 # site/src/data/themes.json:
 #   site/src/assets/scenes/          the website's cover, cards and gallery
 #   docs/release/graphics/scenes/    the store's screenshot frames (the others take the website's)
@@ -33,7 +33,7 @@ fi
 command -v magick >/dev/null || { echo "Needs ImageMagick (magick) on the PATH." >&2; exit 1; }
 
 # One row for each picture:
-#   shader     the file in app/src/main/assets/shaders/, without .agsl
+#   shader     the file in app/src/shared/shaders/, without .agsl
 #   size       width x height in pixels
 #   hour       the hour of the day the scene shows (18 is dusk)
 #   mode       dark or light: the theme's version, and the shader's own
@@ -79,7 +79,7 @@ for row in "${SCENES[@]}"; do
   png=$tmp/scene.png
   lock=()
   [ -n "${GPU_LOCK:-}" ] && lock=(flock "$GPU_LOCK")
-  "${lock[@]}" tools/scenes/run.sh "app/src/main/assets/shaders/$shader.agsl" "$png" "${args[@]}" >"$tmp/log" 2>&1 ||
+  "${lock[@]}" tools/scenes/run.sh "app/src/shared/shaders/$shader.agsl" "$png" "${args[@]}" >"$tmp/log" 2>&1 ||
     { cat "$tmp/log" >&2; echo "Could not draw: $row" >&2; exit 1; }
   mkdir -p "$(dirname "$out/$path")"
   case $format in

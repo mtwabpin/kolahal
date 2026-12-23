@@ -3,12 +3,12 @@ name: Website
 on:
   push:
     branches: [master]
-    # The shader preview and the shader check read the app's shaders when the site is built, and the home
-    # page counts them and the library's plugins.
+    # The shader preview and the shader check read the shaders when the site is built: the copies in
+    # app/src/shared, and the app's templates. The home page counts the plugins and shaders there.
     paths:
       - 'site/**'
       - 'app/src/main/assets/shaders/**'
-      - 'app/src/main/assets/library/**'
+      - 'app/src/shared/**'
       - '.github/workflows/site.yml'
   workflow_dispatch:
 

@@ -3,8 +3,8 @@
  * The Shader preview (tools/shader-preview.mdx): an .agsl file compiled with Skia's own compiler (CanvasKit, in
  * WebAssembly, from the site itself: src/tools/canvaskit.mjs) and drawn over a drawing of home, as Kolahal draws it.
  *
- * - The code: Open file, Paste, a file dropped on the editor, an example (some of the app's shaders and its
- *   templates, read from app/src/main/assets/shaders when the site is built), Reset. It compiles as it is typed;
+ * - The code: Open file, Paste, a file dropped on the editor, an example (some of Kolahal's shaders, from the
+ *   copies in app/src/shared/shaders, and the app's templates, both read when the site is built), Reset. It compiles as it is typed;
  *   while the text doesn't, the last version that did stays on the screen.
  * - What it says: the lines of `shader check`, in the app's words (src/tools/shader-meta.js), or "Shader <name>
  *   can't be used" and the problem, with the compiler's line as a link that selects it.
@@ -23,10 +23,13 @@ import { CANVASKIT_VERSION, SKIA_MILESTONE } from '../tools/canvaskit.mjs';
 
 /** The examples, in the menu's order: shaders that show the inputs, then the templates. */
 const SHADERS = ['fireflies', 'snowfall', 'rain', 'night', 'pond', 'mountains', 'ink', 'crt', 'foil', 'hearts-fireworks'];
-const FILES = import.meta.glob<string>('../../../app/src/main/assets/shaders/*.agsl', { query: '?raw', import: 'default', eager: true });
+const FILES = {
+	...import.meta.glob<string>('../../../app/src/shared/shaders/*.agsl', { query: '?raw', import: 'default', eager: true }),
+	...import.meta.glob<string>('../../../app/src/main/assets/shaders/template-*.agsl', { query: '?raw', import: 'default', eager: true }),
+};
 const sources = Object.fromEntries(Object.entries(FILES).map(([path, code]) => [path.replace(/^.*\/|\.agsl$/g, ''), code]));
 const TEMPLATES = Object.keys(sources).filter((n) => n.startsWith('template-')).sort();
-for (const n of SHADERS) if (!(n in sources)) throw new Error(`ShaderPreview: no shader ${n} in app/src/main/assets/shaders`);
+for (const n of SHADERS) if (!(n in sources)) throw new Error(`ShaderPreview: no shader ${n} in app/src/shared/shaders`);
 
 /** A built-in theme's name as the app shows it (ChoiceLabels.theme). */
 const label = (name: string) =>

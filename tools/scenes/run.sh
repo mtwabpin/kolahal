@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs the scene renderer (agsl.py, beside this script) with its arguments:
-#   tools/scenes/run.sh app/src/main/assets/shaders/pond.agsl pond.png --size 1080x2340 --dark --wallpaper
+#   tools/scenes/run.sh app/src/shared/shaders/pond.agsl pond.png --size 1080x2340 --dark --wallpaper
 #
 # It needs Python 3 with moderngl, pillow and numpy, and OpenGL 3.3 through EGL: a GPU's driver, or
 # Mesa's software renderer (llvmpipe) where there is none, which is slower and draws the same.
