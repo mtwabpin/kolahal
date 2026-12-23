@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:32]
+// LAST_UPDATED: [2026-12-23 Wed 19:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -117,7 +117,7 @@ class LogMarks internal constructor(
         }
     }
 
-    /** Waits until every change made so far is in the database. Not on the main thread. */
+    /** Waits until every change made so far was written, or couldn't be: such a one goes with the next change. Not on the main thread. */
     fun flush() {
         writes?.submit {}?.get()
     }

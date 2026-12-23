@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:32]
+// LAST_UPDATED: [2026-12-23 Wed 19:48]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -28,9 +28,9 @@ object Quietly {
 
     /**
      * Runs [block], which reads or writes the database on a thread where nothing catches what it throws. A full phone, a
-     * locked database or a file that can't be read is logged as [run] does, and Kolahal goes on without that write. Any
-     * other failure is a fault in the code, and still stops Kolahal. With [strict], a storage failure does too: a build for
-     * developers hides neither.
+     * locked database or a file that can't be read is logged as [run] does, and Kolahal goes on without that write. So is
+     * any other error of SQLite's, a fault in our own SQL too. Every other failure still stops Kolahal. With [strict], these
+     * do too: a build for developers hides none.
      */
     inline fun storing(context: Context, what: String, strict: Boolean = BuildConfig.DEV_BUILD, block: () -> Unit) {
         try {

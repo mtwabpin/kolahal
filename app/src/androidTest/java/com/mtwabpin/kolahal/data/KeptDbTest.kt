@@ -81,8 +81,8 @@ class KeptDbTest {
         db.rawQuery("SELECT text FROM notes", null).use { if (it.moveToFirst()) it.getString(0) else null }
 
     /**
-     * Makes the database with a note and [LINES] log lines, or as many plugins and the number of an [older] version. [sound] false: with
-     * pages in its middle overwritten.
+     * Makes the database with a note and [LINES] log lines, or with as many plugins and the number of an [older] version.
+     * [sound] false: with pages in its middle overwritten.
      */
     private fun make(sound: Boolean = false, older: Int? = null) {
         val db = Db(context, name)
