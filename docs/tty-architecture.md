@@ -141,7 +141,7 @@ shader/         the shaders' Model: Shaders, ShaderCatalog, ShaderMeta, ShaderSc
                 ParamTarget, ShaderValues, UsageValues, UsageWatch, ShaderPlay, ShaderWords, ShaderSuits,
                 ShaderSafety, ShaderClock, ShaderStill, ShaderTilt, ShaderDate, ShaderPhone, ShaderStore, SharedShaders,
                 ShaderOverApps, WallpaperChoice
-ui/shaders/     the Shaders screen, a shader's details, Get more shaders, ShaderOverlay
+ui/shaders/     the Shaders screen, a shader's details, a shared one's sheet, ShaderOverlay
 ui/wallpaper/   ShaderWallpaper (the live wallpaper service), WallpaperState, WallpaperWriter, Picture*
 script/         Screen*.kt, ScriptScreenService: scripts' own screens (§6.3)
 ```
@@ -637,28 +637,21 @@ Screens, is the reference).
   out at a smaller density, so the shader runs at the box's own pixels). No preview is marked in
   `ShaderSafety`, logs a line or takes touches.
 - *Files*: the Model is the `shader/` package. `ShaderMeta` (the header and the uniforms, pure),
-  `ShaderCatalog` (names and the bundled list), `ShaderUniforms` (sets the uniforms) and
+  `ShaderCatalog` (names and the templates), `ShaderUniforms` (sets the uniforms) and
   `ShaderSafety` are there, and the Android side is `shader/Shaders.kt` (compiling, the user's
   files, turning one on and off, the log lines). The user's files are in `files/shaders/`, kept in
   step with the script folder by `script import` / `script export` and `shader reload` /
-  `shader save`, so a shader is found by name without the folder. Bundled: the 62 of
-  `ShaderCatalog.BUNDLED`, in `assets/shaders/`: `crt`, `lcd`, `eink`, `paper`, `riso`, `graph`,
-  `foil`, `lamp`, `dusk`, `frost`, `mountains`, `pond`, `dunes`, `blossom`, `rain`, `snowfall`,
-  `flurries`, `leaf-fall`, `cherry-fall`, `aurora`, `night`, `fireflies`, `meadow`, `woods`,
-  `trails`, `starry`, `plant-shadow`, `stained-glass`, `paper-boats`, `lighthouse`, `clockwork`,
-  `koi`, `rain-window`, `rain-valley`, `rain-eaves`, `mandala`, `contour`, `ink`, `aura`,
-  `day-ring`, `lanterns`, `kintsugi`, `record`, `candle`, `hourglass`, `windows`, `seismograph`,
-  `hearts`, `hearts-fountain`, `hearts-falling`, `hearts-stream`, `hearts-poppers`,
-  `hearts-fireworks`, `hearts-bounce`, `pulse`, `comet`, `breath`, `scan-line`, `spill`, `trace`,
-  `northern-lights` and `photo-frame` (`crt` has
-  scanlines and a color fringe). A file of the user's with a bundled name is used instead of the
-  bundled one.
+  `shader save`, so a shader is found by name without the folder. None comes with the
+  app: they are installed from kolahal-scripts (`ShaderStore`, which records where each came from), or
+  are the user's own. `assets/shaders/` has the templates only. `assets/shaders-1.15.zip` has the 62
+  that came with Kolahal until 1.15: `ShaderBox` moves them into the user's files after an update from
+  it, and a backup from then gets the ones it uses from there too.
 - *Commands* (`terminal/commands/ShaderCommands.kt`): `shader` or `shader ls`, `shader <name>`
   or `use <name>`, `on`, `off`, `set`, `reset`, `follow`, `values`, `play`, `words`,
   `get` (`get --update` updates every installed one), `check`, `reload`, `edit`, `save`, `rm` (or `delete`).
   The live wallpaper's shader is `wallpaper shader <name>` (`SystemCommands.wallpaper`). `screen.shader` is a `Choice` whose list
   grows by the user's files (`Choice.added`, as `theme.name`), so it completes. `save` of a
-  template's name (`ShaderCatalog.TEMPLATES`: `template-*.agsl` beside the bundled files, never
+  template's name (`ShaderCatalog.TEMPLATES`: `template-*.agsl` in `assets/shaders/`, never
   listed or used) saves a copy as the user's `my-<idea>` (`my-<idea>-2` when that is taken, also by a
   file in the script folder) and writes it into the script folder, as Add shader → Start from a
   template does (`ShaderCommands.fromTemplate`).
@@ -668,8 +661,8 @@ Screens, is the reference).
   window of its own (`ui/editor/ShaderEditorActivity.kt`), as the script editor is. Save goes through
   `Shaders.save`, so `Shaders.version` grows and home and the live wallpaper read it again, then runs
   `Shaders.check`: the message line has its problem, with the compiler's line (`Shaders.Check.line`) to go to. A
-  shader that fails is saved all the same. One that comes with Kolahal (`ShaderCatalog.Edit.COPY`) is saved as
-  the user's file of its name, used instead of it.
+  shader that fails is saved all the same. One installed from a list keeps the record of where it came from, and counts as
+  edited: it no longer updates by itself.
 - *Shaders tab*: `ui/shaders/ShadersScreen.kt` (a shader's sheet in `ui/shaders/ShaderSheet.kt`,
   what a row says in `ui/shaders/ShaderPage.kt`, a shared one's sheet in `ui/shaders/SharedShaderPage.kt`), by the maintainer's
   request of 22 November. The key itself is in `Keys.CONFIG_ONLY`, on no settings page.
@@ -735,7 +728,7 @@ One layer per surface (the top of §7), each with
   a different screen and is never affected, which makes it a way out.
 - Touch is not warped by a `RenderEffect`. The contract for shader authors, on the website's
   shader page: displacement inside the screen must stay under half a cell except near the corners;
-  the bundled `crt` obeys it.
+  the shared `crt` obeys it.
 
 ### 7.2 Uniforms
 
@@ -774,7 +767,7 @@ or a file over 64 KB is refused before compiling (`ShaderMeta.problems`).
 
 A shader's photo (since 1.4.0, `@requires 1.4.0`): one `@image` line per shader. It is optional unless
 the line's last word is `required` (`ShaderMeta.Image.required`): an optional one draws the shader's own
-look without it and stays a widget card scene; a required one (the bundled `photo-frame`) is no card scene
+look without it and stays a widget card scene; a required one (the shared `photo-frame`) is no card scene
 (`StatScenes.isScene`). The user picks it with Android's photo picker in the shader's settings sheet
 (`ShaderPhotoRow`); `ShaderImages` keeps one copy per shader and image in `files/shader-images/<shader>/<image>.png`,
 its long side at most the screen's or 2048 px, which home and the TTY home (`TtyShader`), the live wallpaper (a
@@ -789,8 +782,8 @@ types.
 ### 7.3 Files
 
 - The user's `*.agsl` files come from the scripts folder (top level or `shaders/`, with
-  `script import` and `shader reload`) and from a picked file; bundled ones ship in
-  `assets/shaders/` (the top of §7).
+  `script import` and `shader reload`), from a picked file, and from Get more
+  (the top of §7).
 - The header comments read by `ShaderMeta.parse`: `@name` (or `@title`), `@description` (or
   `@desc`), `@animated` (needs a frame loop; without it the shader costs nothing while the screen
   is still), `@param` (§7.6), `@once` (§7.7), `@suits` and `@text` (§7.8), `@fps` and `@settles`
@@ -873,7 +866,7 @@ refused.
   `ArmWhileShown`): one that was playing when Kolahal crashed or hung is turned off at the next start
   and isn't played until its code changes or a shader is turned on. It is not
   played in battery saver, with Remove animations on, when hot or low on battery, or with a screen
-  reader on. `hearts`, its six variations (`hearts-fountain` … `hearts-bounce`), `pulse` and the six made of light (`comet` … `northern-lights`) are the bundled ones.
+  reader on. `hearts`, its six variations (`hearts-fountain` … `hearts-bounce`), `pulse` and the six made of light (`comet` … `northern-lights`) are the ones in kolahal-scripts.
 - Words that play one: `shader/ShaderWords.kt` keeps, per shader, words with commas between (at most
   200 characters), set in its details or with `shader words <name> <words>|off`. Kolahal's own
   notification listener asks it for each notification (whole words, any case, in the title or
@@ -921,7 +914,7 @@ first time. Not a one-off and not an `@text` shader; Android 13 and newer.
 
 See *Tilt* at the top of §7: `shader/ShaderTilt.kt` (pure) and `ui/tty/LiveTilt.kt` (the one
 sensor listener). Shaders that declare `tilt`: `foil`, `mountains`, `night`, `snowfall`. "Uses
-tilt" shows on the Shaders screen and in Get more shaders (an optional `tilt` in the sources'
+tilt" shows on the Shaders screen and in Get more (an optional `tilt` in the sources'
 index).
 
 ## 8. Testing
@@ -957,7 +950,7 @@ Two renderers make every log feature cost twice; these keep the second copy hone
 The TTY style has suites of its own: `TtyLogTest` (the lines on the grid, a switch without a
 restart, fold, swipe copy), `TtyHomeTest` (prompt, suggestions, chips, sheets, quick actions,
 selector, header, key bar, and each `tty.*` part in both values), `TtyParityTest` (§8.2),
-`HomeDecodeTest`, `HomeScreensaverTest`, `ScriptScreenHomeTest`, and `TtyShaderTest` (bundled
+`HomeDecodeTest`, `HomeScreensaverTest`, `ScriptScreenHomeTest`, and `TtyShaderTest` (shared
 shaders compile; drawn over home in both styles and over a screen; off; one-off shaders, and none in
 battery saver; a broken shader logs and draws nothing; a wrong uniform is caught first; a tripped
 shader stays off; two fingers; Android older than 13; the motion sensor read only when needed; a
