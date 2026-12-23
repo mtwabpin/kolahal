@@ -38,13 +38,21 @@ function targetFile(urlPath) {
 	return abs;
 }
 
+// The href and src of the page's own elements. An example written as text (`<script src="quiz.js">`) is no link.
+const ELEMENT = /<[a-z][\w-]*(?:\s+[^\s=>"']+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+))?)*\s*\/?>/gi;
+function linksOf(html) {
+	return [...html.matchAll(ELEMENT)].flatMap(([tag]) =>
+		[...tag.matchAll(/\s([^\s=>"']+)\s*=\s*"([^"]*)"/g)].filter(([, name, url]) => url && (name === 'href' || name === 'src')).map(([, , url]) => url),
+	);
+}
+
 let broken = 0;
 for (const page of pages) {
 	const html = readFileSync(page, 'utf8');
 	const pageUrl = '/' + relative(root, page).replace(/index\.html$/, '').replace(/\\/g, '/');
 	const pageDir = new URL(base + pageUrl, 'http://x');
-	for (const m of html.matchAll(/\s(?:href|src)="([^"]+)"/g)) {
-		const raw = m[1].replace(/&amp;/g, '&');
+	for (const link of linksOf(html)) {
+		const raw = link.replace(/&amp;/g, '&');
 		if (/^(https?:|mailto:|tel:|data:|javascript:|\/\/)/.test(raw)) continue;
 		if (!raw.startsWith('/') && !raw.startsWith('#')) {
 			console.error(`relative link: ${pageUrl} -> ${raw} (write it as /path/ from the site root)`);
