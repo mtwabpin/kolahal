@@ -283,7 +283,7 @@ Shaders also stop on their own:
   [widgets page](/guides/widgets/#a-pages-background), or while a one-off plays, the shader is turned off
   at the next start.
 
-A shader that was turned off stays off until its file changes or you turn it on again; a one-off, until
+A shader that was turned off stays off until its code changes or you turn it on again; a one-off, until
 you turn a shader on. One that was playing [over another app](#over-other-apps) stays away from other apps until then,
 too, one that was behind a widgets page stays away from the pages, and one that a plugin drew as
 a [picture](/scripting/api/#shaderpictureopts) is not drawn as one. After three times in a row, `screen.shader` is set

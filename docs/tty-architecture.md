@@ -704,7 +704,7 @@ Screens, is the reference).
   a crash in the compiler counts. It goes when the shader has been in front for 10 s (`PROVEN_MS`:
   then it is proven, and the count of trips starts over), when the last surface stops drawing it, or
   with the process's end for a reason that isn't a crash or a hang (`ApplicationExitInfo`; an
-  unknown reason counts as one). A tripped shader is not drawn until its file changes or the user
+  unknown reason counts as one). A tripped shader is not drawn until its code changes or the user
   turns a shader on again; after three trips in a row (`MAX_TRIPS`) `screen.shader` is set to off.
   What is tripped is in the crash preferences, which stay on this phone. A compile error, or a
   uniform Android refuses, is one log line (once per shader and problem) whose tap runs
@@ -870,7 +870,7 @@ refused.
   / `rememberPlayedOnHome` (`ui/tty/TtyShader.kt`) on home, or on a full-screen screen when one is
   open. It is marked in `ShaderSafety` while it plays, as home's shader is (`LoadedShader.play`,
   `ArmWhileShown`): one that was playing when Kolahal crashed or hung is turned off at the next start
-  and isn't played until its file changes or a shader is turned on. It is not
+  and isn't played until its code changes or a shader is turned on. It is not
   played in battery saver, with Remove animations on, when hot or low on battery, or with a screen
   reader on. `hearts`, its six variations (`hearts-fountain` … `hearts-bounce`), `pulse` and the six made of light (`comet` … `northern-lights`) are the bundled ones.
 - Words that play one: `shader/ShaderWords.kt` keeps, per shader, words with commas between (at most

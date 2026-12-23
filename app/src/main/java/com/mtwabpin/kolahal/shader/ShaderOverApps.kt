@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-17 Thu 21:24]
+// LAST_UPDATED: [2026-12-23 Wed 21:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -263,14 +263,16 @@ object ShaderOverApps {
     /**
      * Once per process, before a shader is first played over an app: one that an earlier process was playing
      * there when it crashed or hung is turned off, as home's is ([Shaders.turnOff]), and kept from other apps
-     * until its file changes or the user turns a shader on ([ShaderSafety.overRecover]).
+     * until its code changes or the user turns a shader on ([ShaderSafety.overRecover]).
      */
     fun recover(context: Context) {
         if (recovered) return
         synchronized(this) {
             if (recovered) return
             recovered = true
-            val id = ShaderSafety.get(context).overRecover(ShaderSafety.lastExit(context)) ?: return
+            val safety = ShaderSafety.get(context)
+            Shaders.renewMarks(context, safety)
+            val id = safety.overRecover(ShaderSafety.lastExit(context)) ?: return
             Shaders.turnOff(context, id, "Kolahal stopped while it played over an app")
         }
     }

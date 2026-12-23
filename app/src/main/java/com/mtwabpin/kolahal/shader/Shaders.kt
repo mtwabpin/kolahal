@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-23 Wed 21:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -12,6 +12,7 @@ import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.data.Stores
+import com.mtwabpin.kolahal.script.PluginPack
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -184,6 +185,9 @@ object Shaders {
         // Its file may come from the box between the two, in the main process.
         read() ?: box(context).code(name) ?: read()
     }.getOrNull()
+
+    /** The code that shader [name] of 1.15 has in the box ([ShaderBox.original]), whatever file there is; null for any other. Not on the main thread. */
+    internal fun original(context: Context, name: String): String? = runCatching { box(context).original(name) }.getOrNull()
 
     /** The code of the template [name] ([ShaderCatalog.TEMPLATES]). */
     fun template(context: Context, name: String): String =
@@ -413,7 +417,7 @@ object Shaders {
         "Shader $name can't be used\n${problem.replaceFirstChar { it.uppercase() }}"
 
     /**
-     * Turns the shader of [id] off for [why] until its file changes or the user turns it on again
+     * Turns the shader of [id] off for [why] until its code changes or the user turns it on again
      * ([ShaderSafety.trip]); one line says so. After several in a row that [count][counts], `screen.shader` goes off.
      */
     fun turnOff(context: Context, id: String, why: String, counts: Boolean = true) {
@@ -459,6 +463,18 @@ object Shaders {
     private var recovered = false
 
     /**
+     * Before the marks in [safety] are first looked at: those that 1.15 left are named as they are now
+     * ([ShaderSafety.renew]). Reads files, the first time after the update. Any process.
+     */
+    internal fun renewMarks(context: Context, safety: ShaderSafety) = safety.renew { old ->
+        val marked = ShaderSafety.nameOf(old)
+        // On a plugin's card and in its picture, the plugin's name is before the shader's ([cardName]).
+        val name = marked.substringAfter('/')
+        val code = if (name == marked) sourceAnywhere(context, name) else PluginPack.shader(context, marked.substringBefore('/'), name)
+        ShaderSafety.renewed(old, code, original(context, name))
+    }
+
+    /**
      * Once per process, before a shader is first drawn on home or behind a widgets page: a shader that was on
      * screen when Kolahal last crashed or hung is turned off ([recoverFrom]). A second caller meanwhile waits until
      * that is done, so it doesn't draw a shader that is about to be turned off.
@@ -484,6 +500,7 @@ object Shaders {
      */
     internal fun recoverFrom(context: Context, exit: ShaderSafety.Exit) {
         val safety = ShaderSafety.get(context)
+        renewMarks(context, safety)
         safety.pageRecover(exit).forEach {
             // A plugin's card marks its shader with the plugin's name before it ([cardName]).
             val where = if ('/' in it) "on a plugin's card" else "behind a widgets page"

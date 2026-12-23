@@ -1,10 +1,11 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-23 Wed 21:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
+import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 
 /**
@@ -62,6 +63,15 @@ class ShaderBox(
         return read()[name]
     }
 
+    /** The code the box has for [name], also once all is done; null for a name it doesn't have. Reads the box: not on the main thread. */
+    fun original(name: String): String? {
+        if (name !in names) return null
+        codes?.let { return it[name] }
+        return ZipInputStream(open()).use { zip ->
+            generateSequence { zip.nextEntry }.firstOrNull { nameIn(it) == name }?.let { zip.readBytes().toString(Charsets.UTF_8) }
+        }
+    }
+
     /**
      * Writes each waiting shader's file, and then that it is done. [record] is given their codes first, and keeps where
      * they came from: a file is never there without it. Throws when something can't be written, such as on a full phone;
@@ -105,11 +115,13 @@ class ShaderBox(
 
     private fun file(name: String) = File(dir, "$name.${ShaderCatalog.EXT}")
 
+    private fun nameIn(entry: ZipEntry): String? = ShaderCatalog.nameOf(entry.name.substringAfterLast('/'))
+
     private fun read(): Map<String, String> = codes ?: buildMap {
         ZipInputStream(open()).use { zip ->
             while (true) {
                 val entry = zip.nextEntry ?: break
-                ShaderCatalog.nameOf(entry.name.substringAfterLast('/'))?.let { put(it, zip.readBytes().toString(Charsets.UTF_8)) }
+                nameIn(entry)?.let { put(it, zip.readBytes().toString(Charsets.UTF_8)) }
             }
         }
         if (!keys.containsAll(names)) throw IOException("the shaders of 1.15 can't be read")

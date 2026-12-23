@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-23 Wed 21:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -417,6 +417,7 @@ class ShaderMetaTest {
         val code = "// @title Rain\n// @animated\nuniform shader content;\nhalf4 main(float2 xy) { return content.eval(xy); }\n"
         assertTrue(ShaderMeta.sameDrawing(code, code))
         assertTrue(ShaderMeta.sameDrawing(code, "// @author Kolahal\n// @version 1.0\n// @license MIT\n// @requires 1.16.0\n// @tags sky\n$code"))
+        assertTrue("a comment, and other line breaks", ShaderMeta.sameDrawing(code, code.replace("{ return", "{\n    // The page.\n    return")))
         assertFalse(ShaderMeta.sameDrawing(code, "// @fps 12\n$code"))
         assertFalse(ShaderMeta.sameDrawing(code, code.replace("eval(xy)", "eval(xy + 1)")))
         assertFalse(ShaderMeta.sameDrawing(code, code.replace("// @animated\n", "")))

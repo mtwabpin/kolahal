@@ -1,7 +1,8 @@
-// LAST_UPDATED: [2026-12-23 Wed 16:35]
+// LAST_UPDATED: [2026-12-23 Wed 21:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
+import com.mtwabpin.kolahal.data.sha256Hex
 import com.mtwabpin.kolahal.shader.ShaderSafety.Exit
 import com.mtwabpin.kolahal.shader.ShaderSafety.Mark
 import org.junit.Assert.assertEquals
@@ -41,6 +42,42 @@ class ShaderSafetyTest {
         assertEquals(id, ShaderSafety.id("crt", "half4 main() {}"))
         assertNotEquals(id, other)
         assertNotEquals(id, ShaderSafety.id("lcd", "half4 main() {}"))
+    }
+
+    /** An update that only says something else of a shader, or breaks its lines elsewhere, doesn't let one that crashed try again. */
+    @Test
+    fun anIdIsWhatIsDrawn() {
+        val code = "// @fps 20\n// The rain.\nhalf4 main(float2 p) {\n    return half4(0.0, 1.0,\n        1.0, 1.0);\n}\n"
+        val said = "// @name Rain\n// @version 1.1\n// @fps 20\nhalf4 main(float2 p) {\n    return half4(0.0, 1.0, 1.0, 1.0); /* wet */\n}"
+        assertEquals(ShaderSafety.id("rain", code), ShaderSafety.id("rain", said))
+        assertNotEquals("the header changes the picture", ShaderSafety.id("rain", code), ShaderSafety.id("rain", code.replace("20", "30")))
+        assertNotEquals("the code does", ShaderSafety.id("rain", code), ShaderSafety.id("rain", code.replace("0.0", "0.5")))
+    }
+
+    /** What 1.15 turned off stays off after the update, though the box has other text for it: once, and home's as the pages'. */
+    @Test
+    fun theMarksOf115GoOnCounting() {
+        fun old(name: String, text: String) = name + "@" + sha256Hex(text.toByteArray()).take(12)
+        val was = "// @name Koi\nhalf4 main(float2 p) { return half4(0); }\n"
+        val box = "// @name Koi\n// @version 1.0\nhalf4 main(float2 p) { return half4(0); }\n"
+        val own = "// mine\nhalf4 main(float2 p) { return half4(1); }"
+        store.values["shader.tripped"] = old("koi", was)
+        store.values["shader.page-barred"] = listOf(old("fish/koi", was), old("mine", own), old("pond", was)).joinToString("\n")
+        // The person's own pond took the place of the one that crashed.
+        val codes = mapOf("koi" to box, "fish/koi" to box, "mine" to own, "pond" to own)
+        val now = { id: String ->
+            val name = ShaderSafety.nameOf(id)
+            ShaderSafety.renewed(id, codes[name], box.takeIf { name != "mine" })
+        }
+        safety.renew(now)
+        assertTrue(safety.isTripped(ShaderSafety.id("koi", box)))
+        assertTrue(safety.pageBarred(ShaderSafety.id("fish/koi", box)))
+        assertTrue("the user's own", safety.pageBarred(ShaderSafety.id("mine", own)))
+        assertFalse("another shader now", safety.pageBarred(ShaderSafety.id("pond", own)))
+        // Only the first time: a mark made since is as it should be.
+        val marked = HashMap(store.values)
+        safety.renew { error("asked again") }
+        assertEquals(marked, store.values)
     }
 
     /** The marks of plugins' pictures are elsewhere: turning a shader on frees them too, also when nothing of home's is off. */

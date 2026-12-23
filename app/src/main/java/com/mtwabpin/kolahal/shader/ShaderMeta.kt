@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-23 Wed 21:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -140,12 +140,22 @@ class ShaderMeta private constructor(
         /** The header's lines that say something about a shader and change nothing in what it draws. */
         private val SAYS = Regex("""^\s*//\s*@(name|title|description|desc|author|version|license|requires|tags|suits)\b.*$""")
 
-        /** Whether [a] and [b] draw the same: they differ in nothing but what their headers say. */
-        fun sameDrawing(a: String, b: String): Boolean {
-            if (a == b) return true
-            fun drawing(code: String) = code.lineSequence().filterNot(SAYS::matches).map(String::trimEnd).toList()
-            return drawing(a) == drawing(b)
+        private val SPACES = Regex("""\s+""")
+
+        /**
+         * What is drawn with [code]: its code, without comments and however its lines are broken, and the lines of its header
+         * that change something in that. Two shaders with the same are one to look at.
+         */
+        fun drawing(code: String): String {
+            val header = code.lineSequence().filter { DIRECTIVE.containsMatchIn(it) && !SAYS.matches(it) }.map(String::trim)
+            return (header + squeezed(COMMENTS.replace(code, " "))).joinToString("\n")
         }
+
+        /** Whether [a] and [b] draw the same ([drawing]): they differ in nothing but comments and what their headers say. */
+        fun sameDrawing(a: String, b: String): Boolean = a == b || drawing(a) == drawing(b)
+
+        /** [text] with one space for all that is between two words. */
+        private fun squeezed(text: String) = text.replace(SPACES, " ").trim()
 
         /** The shader's input: the surface it is drawn over. */
         const val INPUT = "content"

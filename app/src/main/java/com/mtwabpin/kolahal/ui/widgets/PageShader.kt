@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 10:29]
+// LAST_UPDATED: [2026-12-23 Wed 21:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -74,7 +74,7 @@ internal fun rememberPageBackground(page: WidgetPage?): String? {
  * - With [marked], it has home's crash guard, under the pages' own marks ([ShaderSafety.Mark.PAGE]): it is marked
  *   before it compiles and while it is drawn, until it has been in front for a while with its page [seen]. One that
  *   was drawn when Kolahal crashed or hung is turned off at the next start, with a line in the log, as home's is, and
- *   isn't drawn behind any page until its file changes or a shader is turned on. The Background choices in a page's
+ *   isn't drawn behind any page until its code changes or a shader is turned on. The Background choices in a page's
  *   options draw each shader unmarked, as the Shaders screen's previews do. Its errors have no line in the log.
  * - `screen.shader-still` keeps it still as it keeps home's; the Background choices don't follow it.
  * [moves]: whether a moving one may move; Arrange widgets draws the pages beside the one it arranges still.

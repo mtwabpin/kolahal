@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 16:35]
+// LAST_UPDATED: [2026-12-23 Wed 21:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.shader
 
@@ -21,11 +21,12 @@ import kotlinx.coroutines.flow.update
 /**
  * Keeps a shader that crashes or hangs home from doing it again (pure, over a [Store];
  * [get] gives it the phone's).
- * - A shader is named with its code ([id]): a changed file is a new shader, and starts over.
+ * - A shader is named with what it draws ([id]): one whose drawing changed is another shader, and starts over. One whose
+ *   header only says something else is the same.
  * - While a shader that isn't [proven] yet is on screen, it is [arm]ed in the store before its first
  *   frame. If Kolahal then ends by a crash or a hang, the mark is still there at the next start, and
  *   [recover] turns the shader off: a safe mode.
- * - A tripped shader isn't drawn until its file changes or the user turns a shader on again
+ * - A tripped shader isn't drawn until its code changes or the user turns a shader on again
  *   ([turnedOn]). After [MAX_TRIPS] trips in a row with none [proven] in between, `screen.shader` goes off.
  * - A one-off shader that plays over another app ([ShaderOverApps]) has a mark of its own ([overBegin]): home's
  *   mark is for what home draws, and stays as it is.
@@ -187,7 +188,7 @@ class ShaderSafety(private val store: Store, private val alsoOn: () -> Unit = {}
 
     /**
      * As [recover], for the shaders that an earlier process was drawing behind widgets pages ([Mark.PAGE]) when it
-     * ended. They are kept from the pages ([pageBarred]) until their file changes or the user turns a shader on
+     * ended. They are kept from the pages ([pageBarred]) until their code changes or the user turns a shader on
      * ([turnedOn]), also after another shader trips. The caller trips each; only the last one tripped is
      * kept from home too ([tripped] holds one id).
      */
@@ -223,7 +224,7 @@ class ShaderSafety(private val store: Store, private val alsoOn: () -> Unit = {}
 
     /**
      * As [recover], for the shader that an earlier process was playing over another app when it ended. It is
-     * kept from other apps ([overBarred]) until its file changes or the user turns a shader on ([turnedOn]).
+     * kept from other apps ([overBarred]) until its code changes or the user turns a shader on ([turnedOn]).
      * The caller trips it, which keeps it from home too.
      */
     @Synchronized
@@ -240,6 +241,26 @@ class ShaderSafety(private val store: Store, private val alsoOn: () -> Unit = {}
 
     private fun barred(): List<String> = store.get(OVER_BARRED)?.split('\n').orEmpty()
 
+    /**
+     * Once, before anything is recovered or drawn: each mark that Kolahal 1.15 or older left becomes what [now] makes of
+     * it ([renewed]), so a shader that was off stays off. It named a shader by its whole file. Stopped half way, the next
+     * start does it again.
+     */
+    @Synchronized
+    fun renew(now: (String) -> String) {
+        if (store.get(IDS) == IDS_NOW) return
+        var changed = false
+        for (key in Mark.entries.flatMap { listOf(it.armed, it.proven) } + listOf(TRIPPED, OVER, OVER_BARRED, PAGE_BARRED)) {
+            val ids = list(key)
+            val then = ids.map(now).distinct()
+            if (then == ids) continue
+            store.set(key, join(then))
+            changed = true
+        }
+        store.set(IDS, IDS_NOW, now = true)
+        if (changed) _version.update { it + 1 }
+    }
+
     companion object {
         /** After this many trips in a row, `screen.shader` goes off. */
         const val MAX_TRIPS = 3
@@ -255,8 +276,26 @@ class ShaderSafety(private val store: Store, private val alsoOn: () -> Unit = {}
         private const val OVER_BARRED = "shader.over-barred"
         private const val PAGE_BARRED = "shader.page-barred"
 
-        /** The shader [name] whose code is [source], as the store names it. */
-        fun id(name: String, source: String): String = name + "@" + sha256Hex(source.toByteArray()).take(12)
+        /** How the marks name shaders ([id]): none is stored by 1.15 and older. */
+        private const val IDS = "shader.ids"
+        private const val IDS_NOW = "2"
+
+        /** The shader [name] whose code is [source], as the store names it: by what it draws ([ShaderMeta.drawing]). */
+        fun id(name: String, source: String): String = hashed(name, ShaderMeta.drawing(source))
+
+        private fun hashed(name: String, text: String) = name + "@" + sha256Hex(text.toByteArray()).take(12)
+
+        /**
+         * The [id] now of the shader that Kolahal 1.15 or older called [old], whose code is [code] now (null: it is gone).
+         * [box]: the code of the one of its name that came with 1.15 ([ShaderBox]); its text isn't quite that of 1.15, so
+         * it is known by its name. Any other is known by its whole text. One that changed since keeps [old], which is no
+         * shader's any more.
+         */
+        internal fun renewed(old: String, code: String?, box: String?): String {
+            val name = nameOf(old)
+            val same = code != null && (old == hashed(name, code) || box != null && ShaderMeta.sameDrawing(code, box))
+            return if (same) id(name, code) else old
+        }
 
         fun nameOf(id: String): String = id.substringBefore('@')
 

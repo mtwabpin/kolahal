@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 16:35]
+// LAST_UPDATED: [2026-12-23 Wed 21:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -41,6 +41,7 @@ import com.mtwabpin.kolahal.script.PluginPictures.Result
 import com.mtwabpin.kolahal.shader.ShaderMeta
 import com.mtwabpin.kolahal.shader.ShaderSafety
 import com.mtwabpin.kolahal.shader.ShaderStill
+import com.mtwabpin.kolahal.shader.Shaders
 import com.mtwabpin.kolahal.ui.inkStart
 import com.mtwabpin.kolahal.ui.theme.MaterialYouPalettes
 import com.mtwabpin.kolahal.ui.theme.Palettes
@@ -225,7 +226,10 @@ internal object PluginPicture {
      * :script process was drawing when it crashed is barred as this is made, once in each process.
      */
     private val safety = Singleton({ context ->
-        ShaderSafety.pictures(context).also { it.pageRecover(ShaderSafety.lastExit(context, "${context.packageName}:script")) }
+        ShaderSafety.pictures(context).also {
+            Shaders.renewMarks(context, it)
+            it.pageRecover(ShaderSafety.lastExit(context, "${context.packageName}:script"))
+        }
     })
 }
 

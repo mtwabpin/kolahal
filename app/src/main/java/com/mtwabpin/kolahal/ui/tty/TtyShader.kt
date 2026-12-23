@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-23 Wed 21:39]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.tty
 
@@ -534,7 +534,7 @@ private fun stillLayer(name: String, grid: TtyGrid, minute: Long): Modifier? {
  * shader's code, compiled for the play before, draws the new one until its own is ready.
  *
  * It is marked in [ShaderSafety] while it plays, as the shader on home is: one that was playing when Kolahal
- * crashed or hung is turned off, and doesn't play again at the next word or request until its file changes
+ * crashed or hung is turned off, and doesn't play again at the next word or request until its code changes
  * or a shader is turned on ([ShaderSafety.turnedOn]).
  */
 @Composable
