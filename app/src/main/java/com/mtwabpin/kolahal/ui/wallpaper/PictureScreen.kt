@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:54]
+// LAST_UPDATED: [2026-12-23 Wed 22:55]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -182,9 +182,10 @@ private fun PictureComposer(name: String, config: Config, onBack: () -> Unit, on
         value = withContext(Dispatchers.Default) { PictureShader.compile(c) }
     }
     val maxSide by produceState<Int?>(null) { value = withContext(Dispatchers.Default) { PictureRender.maxSide() } }
-    // The whole screen, as the wallpaper fills it, in pixels.
-    val screen = remember { context.getSystemService(WindowManager::class.java).maximumWindowMetrics.bounds }
-    val cell = remember(version) { cellOf(context, config) }
+    // The whole screen, as the wallpaper fills it, in pixels. The page stays open over a rotation, a fold and another display size.
+    val configuration = LocalConfiguration.current
+    val screen = remember(configuration) { context.getSystemService(WindowManager::class.java).maximumWindowMetrics.bounds }
+    val cell = remember(version, configuration) { cellOf(context, config) }
     val systemDark = isSystemInDarkTheme()
 
     var dark by remember(name) { mutableStateOf(config[Keys.THEME_ALWAYS_DARK] || systemDark) }
@@ -209,13 +210,16 @@ private fun PictureComposer(name: String, config: Config, onBack: () -> Unit, on
         if (meta != null) lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { params.keepRead(meta.params) }
     }
     val theme = remember(version) { config[Keys.THEME] }
-    val colors = remember(theme, dark) { WallpaperWriter.colors(Palettes.named(theme, dark)) }
+    // Both looks at once: a Material You theme's colors are the wallpaper's, which the picture itself may change. Dark and Light
+    // are then still the colors it was set with.
+    val palettes = remember(theme) { listOf(true, false).associateWith { WallpaperWriter.colors(Palettes.named(theme, it)) } }
+    val colors = palettes.getValue(dark)
     // The scene's photo, when it takes one: read off the main thread, again when one is picked.
     val photos by ShaderImages.version.collectAsStateWithLifecycle()
     val photo by produceState<Bitmap?>(null, name, meta, photos) {
         value = meta?.let { m -> withContext(Dispatchers.IO) { ShaderImages.read(app, name, m) } }
     }
-    val look = remember(meta, set, follows, formulas, given, time, phone, day, dark, seed, colors, cell, photo) {
+    val look = remember(meta, set, follows, formulas, given, time, phone, day, dark, seed, colors, screen, cell, photo) {
         meta?.let { m ->
             PictureLook(
                 colors, dark, params.now(m.params), time, PictureMath.date(day, minute),
@@ -224,7 +228,7 @@ private fun PictureComposer(name: String, config: Config, onBack: () -> Unit, on
             )
         }
     }
-    val sizes = remember(maxSide) { PictureMath.sizes(screen.width(), screen.height(), maxSide) }
+    val sizes = remember(maxSide, screen) { PictureMath.sizes(screen.width(), screen.height(), maxSide) }
     val size = PictureMath.size(sizes, sizeId)
 
     var job by remember { mutableStateOf<Job?>(null) }
