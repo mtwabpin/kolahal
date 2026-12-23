@@ -214,7 +214,8 @@ processes, is [[file:codebase-guide.org::*The big picture][codebase-guide.org â†
     its switch went off doesn't run.
   - Two runs of one script never overlap, however each started (timer, daily time, event, the
     prompt, a pinned line's refresh): =ScriptRun= holds a lock per script in the =:script= process,
-    and the second waits for the first.
+    and the second waits for the first. Those you start run in the order you asked for them
+    (=RunOrder=): WorkManager may hand a later one to =:script= first, and it then waits for the one before.
 - UI work :: One serial IO dispatcher with an exception handler, so a failed action is logged
   instead of crashing home. Log rows are pre-built off the main thread and rendered as immutable
   rows with cached text.

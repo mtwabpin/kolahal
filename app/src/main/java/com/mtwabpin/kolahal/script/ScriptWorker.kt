@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:17]
+// LAST_UPDATED: [2026-12-23 Wed 21:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -47,8 +47,17 @@ class ScriptWorker(context: Context, params: WorkerParameters) :
     @OptIn(ExperimentalCoroutinesApi::class)
     override fun startRemoteWork(): ListenableFuture<Result> {
         val end = RunEnd()
-        val run = CoroutineScope(Dispatchers.Default + job).async { work() }
+        val place = inputData.getLong(KEY_TICKET, -1L).takeIf { it >= 0 }
+            ?.let { RunOrder.Place(inputData.getLong(KEY_SCRIPT_ID, -1L), it, inputData.getString(KEY_BEFORE)) }
+        val order = order(applicationContext)
+        // At once, not in the coroutine: a run asked for later may look for this one from now on.
+        val ended = if (place != null) order.arrived(id.toString()) else null
+        val run = CoroutineScope(Dispatchers.Default + job).async {
+            if (place != null) order.turn(place)
+            work()
+        }
         run.invokeOnCompletion { e ->
+            ended?.invoke()
             when (e) {
                 null -> end.complete(run.getCompleted())
                 is CancellationException -> end.cancel(false)
@@ -103,12 +112,22 @@ class ScriptWorker(context: Context, params: WorkerParameters) :
         /** Set for a run you started that needs the plugin to be on ([ScriptScheduler.runIfOn]). */
         const val KEY_IF_ON = "if_on"
 
+        /** The place of a run you started among those of its plugin ([RunOrder.Place]): its ticket, and the work of the run before it. */
+        const val KEY_TICKET = "ticket"
+        const val KEY_BEFORE = "before"
+
         /** Where what you shared with the plugin waits for this run ([PluginShare.open]). */
         const val KEY_SHARE = "share"
         const val TIMEOUT_MS = 60_000L
 
         /** The longest a run may go on when a request asked to wait longer (`timeout`, [HostApi.stretchedTo]). */
         const val MAX_TIMEOUT_MS = 2 * TIMEOUT_MS
+
+        private var order: RunOrder? = null
+
+        /** The order of this process's runs. */
+        @Synchronized
+        private fun order(context: Context): RunOrder = order ?: RunOrder(WorkAhead(context)).also { order = it }
     }
 }
 
@@ -129,6 +148,7 @@ internal object ScriptRun {
      * prompt, a pinned line's refresh). Two runs at once would share its store. The one that ended
      * later would overwrite rss.fresh's seen items from the other, so items would come back as new.
      * Every run is in the :script process, so a lock here covers them all. The next run waits its turn.
+     * Those you start come to it in the order you asked for them ([RunOrder]).
      */
     private val running =
         java.util.concurrent.ConcurrentHashMap<Long, kotlinx.coroutines.sync.Mutex>()

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:17]
+// LAST_UPDATED: [2026-12-23 Wed 21:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -238,9 +238,7 @@ object ScriptScheduler {
         page: Boolean = false,
         pageRun: String? = null,
     ): UUID {
-        val request = nowRequest(context, script, args, event, page = page, pageRun = pageRun)
-        enqueueWatched(context, request)
-        return request.id
+        return ask(context, script) { nowRequest(context, script, args, event, page = page, pageRun = pageRun) }
     }
 
     /**
@@ -264,9 +262,7 @@ object ScriptScheduler {
      * is the run's answer ([FormAnswer]).
      */
     internal fun runForm(context: Context, script: Script, args: List<String>, event: Map<String, Any?>, page: Boolean = false): UUID {
-        val request = nowRequest(context, script, args, event, form = true, page = page)
-        enqueueWatched(context, request)
-        return request.id
+        return ask(context, script) { nowRequest(context, script, args, event, form = true, page = page) }
     }
 
     /**
@@ -274,12 +270,31 @@ object ScriptScheduler {
      * notification, or a share with it, whose content is under [share] ([PluginShare.handOver]).
      */
     internal fun runIfOn(context: Context, script: Script, args: List<String>, event: Map<String, Any?>, share: String? = null): UUID {
-        val request = nowRequest(context, script, args, event, ifOn = true, share = share)
-        enqueueWatched(context, request)
-        return request.id
+        return ask(context, script) { nowRequest(context, script, args, event, ifOn = true, share = share) }
     }
 
-    /** The work of a run you started: [runNow]'s, with [form] a form's ([runForm]), or with [ifOn] a [runIfOn]'s. */
+    /** Held while a run you started gets its place and is queued, so that both happen in one order. */
+    private val askLock = Any()
+
+    /** The work of each script's newest run that you started, by the script's id, since this process started. */
+    private val lastAsked = HashMap<Long, String>()
+    private var lastTicket = 0L
+
+    /**
+     * Queues the run of [script] that [request] builds, in its place after the one asked for before it ([RunOrder]).
+     * Returns its work's id. They aren't one chain of WorkManager's: there, a run that failed, or whose process
+     * died, takes all that wait behind it along.
+     */
+    private fun ask(context: Context, script: Script, request: () -> OneTimeWorkRequest.Builder): UUID = synchronized(askLock) {
+        // It goes up also when the clock is set back.
+        lastTicket = maxOf(lastTicket + 1, System.currentTimeMillis())
+        val work = request().addTag(WorkAhead.tag(script.id)).addTag(WorkAhead.ticketTag(lastTicket)).build()
+        enqueueWatched(context, work)
+        lastAsked[script.id] = work.id.toString()
+        work.id
+    }
+
+    /** The work of a run you started, for [ask]: [runNow]'s, with [form] a form's ([runForm]), or with [ifOn] a [runIfOn]'s. */
     private fun nowRequest(
         context: Context,
         script: Script,
@@ -290,7 +305,7 @@ object ScriptScheduler {
         ifOn: Boolean = false,
         share: String? = null,
         pageRun: String? = null,
-    ): OneTimeWorkRequest =
+    ): OneTimeWorkRequest.Builder =
         OneTimeWorkRequestBuilder<ScriptWorker>()
             .setInputData(remoteData(context) {
                 putLong(ScriptWorker.KEY_SCRIPT_ID, script.id)
@@ -306,9 +321,10 @@ object ScriptScheduler {
                 pageRun?.let { putString(ScriptWorker.KEY_PAGE_RUN, it) }
                 if (ifOn) putBoolean(ScriptWorker.KEY_IF_ON, true)
                 share?.let { putString(ScriptWorker.KEY_SHARE, it) }
+                putLong(ScriptWorker.KEY_TICKET, lastTicket)
+                lastAsked[script.id]?.let { putString(ScriptWorker.KEY_BEFORE, it) }
                 fromCommand(context)
             })
-            .build()
 
     /** The `event` of a run that a pinned status line asks for with `refresh`. */
     const val REFRESH = "refresh"

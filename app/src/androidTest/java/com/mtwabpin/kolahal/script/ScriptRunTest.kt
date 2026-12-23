@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-11-21 Sat 14:05]
+// LAST_UPDATED: [2026-12-23 Wed 21:18]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -9,6 +9,7 @@ import com.mtwabpin.kolahal.data.KvStore
 import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
+import com.mtwabpin.kolahal.waitUntil
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -58,5 +59,18 @@ class ScriptRunTest {
             emptyList<String>(),
             logs.recent(100).filter { it.id > before && it.text == "srtest overlapped" }
                 .map { it.text })
+    }
+
+    /** Runs asked for in a burst go in that order, though WorkManager hands them to `:script` on several threads. */
+    @Test
+    fun runsGoInTheOrderTheyWereAskedFor() {
+        val code = "store.set('seen', (store.get('seen') or '') .. args[1] .. ' ')"
+        val s = scripts.create("srtest", ScriptLang.LUA, code)
+        val store = KvStore(context, ScriptRepository.scopeOf(s.id))
+        val asked = (1..12).map { "$it" }
+        for (n in asked) ScriptScheduler.runNow(context, s, listOf(n))
+        fun seen() = store.get("seen").orEmpty().trim().split(' ')
+        waitUntil("not all ran: ${seen()}", 60_000) { seen().size == asked.size }
+        assertEquals(asked, seen())
     }
 }
