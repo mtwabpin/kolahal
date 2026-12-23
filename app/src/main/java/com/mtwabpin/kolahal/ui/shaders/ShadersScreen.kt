@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:40]
+// LAST_UPDATED: [2026-12-23 Wed 23:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -278,7 +278,9 @@ fun ShadersScreen(
         val list = rememberLazyListState()
         val showMissing = all != null && missing.isNotEmpty() && !looking
         // Both come in over the chips: in view, when the list is at its top.
-        StayAtTop(list, (slowed != null) to showMissing)
+        // Read here, not in the list's content below: the list would show the line before StayAtTop knows of it.
+        val slowedLine = slowed
+        StayAtTop(list, (slowedLine != null) to showMissing)
 
         GuiListPage(
             title = { TabTitle("Shaders") },
@@ -315,7 +317,7 @@ fun ShadersScreen(
         ) {
             if (!Shaders.supported) item(key = "needs") { ShadersNeedAndroid() }
             // Without it, a shader that is paused looks broken.
-            slowed?.let { why ->
+            slowedLine?.let { why ->
                 item(key = "slowed") {
                     Text(
                         why,

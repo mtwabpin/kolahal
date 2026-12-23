@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:29]
+// LAST_UPDATED: [2026-12-23 Wed 23:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -58,6 +58,9 @@ internal inline fun <T> LazyListScope.animatedItemsIndexed(
  * A list at its top stays there when the rows over its others change ([rows]: which there are, compared by value).
  * A lazy list keeps its first row in place, so one that comes above it would be out of view, behind the top bar.
  * A list scrolled down stays where it is.
+ *
+ * The list's content must take what [rows] is made of as a plain value read in the composition. A state read in the
+ * content redraws the list first, and with the new row above it the list is no longer at its top here.
  */
 @Composable
 internal fun StayAtTop(list: LazyListState, rows: Any) {
