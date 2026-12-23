@@ -76,6 +76,7 @@ ic_memory                memory                 outline
 ic_more_vert             more_vert              outline
 ic_music_note            music_note             outline
 ic_nav_extension         extension              outline
+ic_nav_extension_fill    extension              filled
 ic_nav_gradient          gradient               outline
 ic_nav_gradient_fill     gradient               filled
 ic_nav_rss_feed          rss_feed               outline
