@@ -2,7 +2,7 @@
 # Runs the device tests (app/src/androidTest) on one or two emulators at once. With two, each runs
 # half the tests (AndroidJUnitRunner's sharding), so the whole suite takes about half as long.
 #
-#   tools/device-tests.sh                    # the whole suite, without the picture tools (@PictureTool)
+#   tools/device-tests.sh                    # the whole suite, without the picture tools (@PictureTool) and the night tests (@NightTest)
 #   tools/device-tests.sh --class com.mtwabpin.kolahal.ui.scripts.ScriptSheetTest,com.mtwabpin.kolahal.data.LogMarksTest
 #   tools/device-tests.sh --emulators 1      # one emulator, when memory is short
 #   tools/device-tests.sh --keep             # leave the emulators running: the next run starts sooner
@@ -32,6 +32,7 @@ APP_PACKAGE=com.mtwabpin.kolahal.debug
 TEST_PACKAGE=$APP_PACKAGE.test
 RUNNER=androidx.test.runner.AndroidJUnitRunner
 PICTURE_TOOL=com.mtwabpin.kolahal.PictureTool
+NIGHT_TEST=com.mtwabpin.kolahal.night.NightTest
 OUT=app/build/device-tests
 
 emulators=""
@@ -153,8 +154,8 @@ for i in "${!serials[@]}"; do
   s=${serials[$i]}
   # -r: each test's result code, so the skipped ones can be counted (the summary counts them as passed).
   args=(-w -r --no-window-animation -e numShards "$emulators" -e shardIndex "$i")
-  # The whole suite leaves out the picture tools (@PictureTool); --class runs whatever it names.
-  if [ -n "$classes" ]; then args+=(-e class "$classes"); else args+=(-e notAnnotation "$PICTURE_TOOL"); fi
+  # The whole suite leaves out the picture tools (@PictureTool) and the tests for a night (@NightTest); --class runs whatever it names.
+  if [ -n "$classes" ]; then args+=(-e class "$classes"); else args+=(-e notAnnotation "$PICTURE_TOOL,$NIGHT_TEST"); fi
   args+=("${extra[@]}")
   ( t0=$(date +%s)
     "$ADB" -s "$s" shell am instrument "${args[@]}" "$TEST_PACKAGE/$RUNNER" > "$OUT/shard-$i.txt" 2>&1 || true
