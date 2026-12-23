@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 22:02]
+// LAST_UPDATED: [2026-12-24 Thu 11:33]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -32,6 +32,7 @@ import com.mtwabpin.kolahal.script.ScriptOptions
 import com.mtwabpin.kolahal.script.ScriptScheduler
 import com.mtwabpin.kolahal.script.ScriptSources
 import com.mtwabpin.kolahal.script.SecretStore
+import com.mtwabpin.kolahal.script.StarterSet
 import com.mtwabpin.kolahal.shader.SharedShader
 import com.mtwabpin.kolahal.terminal.commands.reason
 import com.mtwabpin.kolahal.widgets.WidgetHost
@@ -644,6 +645,9 @@ class ScriptActions(
         /** The shared shaders of every source, in source order ([ShaderActions]). */
         val shaders: List<SharedShader> get() = sources.flatMap { it.shaders }
 
+        /** The starter sets of every source, in source order ([SetActions]). */
+        val sets: List<StarterSet> get() = sources.flatMap { it.sets }
+
         /** The sources that couldn't be read. */
         val failed: List<ScriptCatalog.Listing> get() = sources.filter { it.error != null }
     }
@@ -749,8 +753,11 @@ class ScriptActions(
     val getting: StateFlow<Set<String>> = _getting.asStateFlow()
 
     /** Runs [block] as an install of [e] that its row shows ([getting]). Offline, one message says so. */
-    internal fun installing(e: ScriptSources.Listed, block: suspend () -> Unit) {
-        _getting.update { it + e.key }
+    internal fun installing(e: ScriptSources.Listed, block: suspend () -> Unit) = installing(setOf(e.key), block)
+
+    /** The same for several at once, by their [keys] ([SetActions]). */
+    internal fun installing(keys: Set<String>, block: suspend () -> Unit) {
+        _getting.update { it + keys }
         fileOp("install") {
             try {
                 block()
@@ -758,7 +765,7 @@ class ScriptActions(
                 if (!ScriptCatalog.unreachable(x)) throw x
                 notice(ScriptCatalog.OFFLINE, error = true)
             } finally {
-                _getting.update { it - e.key }
+                _getting.update { it - keys }
             }
         }
     }
