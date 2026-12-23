@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:33]
+// LAST_UPDATED: [2026-12-24 Thu 11:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -91,7 +91,8 @@ class Db internal constructor(context: Context, name: String) : KeptDb(context, 
     /**
      * `todo`, `note` and `remind` (schema version 3), with a note's time of its last edit (version 10) and its
      * pin (version 12), a todo's due day, reminder, description, pin and place (version 13, [TODO_COLUMNS]),
-     * its tags (version 14, [TODO_TAGS]), and the reminders that went off (version 15, [createReminderHistory]).
+     * its tags (version 14, [TODO_TAGS]), the reminders that went off (version 15, [createReminderHistory]), and what
+     * a reminder opens (version 19, [addReminderOpens]).
      */
     private fun createProductivityTables(db: SQLiteDatabase) {
         db.execSQL(
@@ -126,7 +127,8 @@ class Db internal constructor(context: Context, name: String) : KeptDb(context, 
                 text TEXT NOT NULL,
                 created INTEGER NOT NULL,
                 repeat_rule TEXT,
-                repeat_time TEXT
+                repeat_time TEXT,
+                opens TEXT
             )
             """.trimIndent()
         )
@@ -137,7 +139,8 @@ class Db internal constructor(context: Context, name: String) : KeptDb(context, 
      * The reminders that went off (version 15, [com.mtwabpin.kolahal.productivity.ReminderStore.past]):
      * - `reminder`: the id the reminder had, which its notification's buttons carry;
      * - `text`: its words; `at`: when it went off, in milliseconds;
-     * - `handled`: 1 once Done or Snooze on its notification, or a new reminder set from it, was used.
+     * - `handled`: 1 once Done or Snooze on its notification, or a new reminder set from it, was used;
+     * - `opens`: what a tap on it opens (version 19, [addReminderOpens]).
      * A database from before has none: its reminders that went off were deleted.
      */
     private fun createReminderHistory(db: SQLiteDatabase) {
@@ -148,7 +151,8 @@ class Db internal constructor(context: Context, name: String) : KeptDb(context, 
                 reminder INTEGER NOT NULL,
                 text TEXT NOT NULL,
                 at INTEGER NOT NULL,
-                handled INTEGER NOT NULL DEFAULT 0
+                handled INTEGER NOT NULL DEFAULT 0,
+                opens TEXT
             )
             """.trimIndent()
         )
@@ -238,6 +242,19 @@ class Db internal constructor(context: Context, name: String) : KeptDb(context, 
         if (oldVersion < 17) com.mtwabpin.kolahal.script.KeptInternet.carryOver(db)
         // The log by time (version 18), for a search of one day. A database without a log (a test's) has nothing to change.
         if (oldVersion < 18 && hasTable(db, "logs")) db.execSQL(TIME_INDEX)
+        // What a tap on a reminder opens (version 19). Older reminders open nothing.
+        if (oldVersion < 19) addReminderOpens(db)
+    }
+
+    /**
+     * The `opens` column of the reminders and their history (version 19): the link or the app of the log line a
+     * reminder was made from ([com.mtwabpin.kolahal.productivity.ReminderTarget]), or null.
+     * A database without reminders (a test's) has nothing to change.
+     */
+    private fun addReminderOpens(db: SQLiteDatabase) {
+        for (table in listOf("reminders", com.mtwabpin.kolahal.productivity.ReminderStore.PAST)) {
+            if (hasTable(db, table) && !hasColumn(db, table, "opens")) db.execSQL("ALTER TABLE $table ADD COLUMN opens TEXT")
+        }
     }
 
     /** The `pinned` column of `notes` (version 12), 0 for every note. A database without notes (a test's) has nothing to change. */
@@ -290,7 +307,7 @@ class Db internal constructor(context: Context, name: String) : KeptDb(context, 
     }
 
     companion object : Singleton<Db>(::Db) {
-        private const val VERSION = 18
+        private const val VERSION = 19
 
         /**
          * A todo's columns since version 13:

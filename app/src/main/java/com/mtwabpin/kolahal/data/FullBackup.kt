@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:47]
+// LAST_UPDATED: [2026-12-24 Thu 11:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -142,7 +142,8 @@ object FullBackup {
                     if (t.name == "logs" && LogContext.RUN_HEADER in LogContext.fromJson(row["ctx"] as? String).values) continue
                     val clean = when (t.name) {
                         "logs" -> withSafeCtx(row)
-                        "reminders" -> withReadableRepeat(row)
+                        "reminders" -> withSafeOpens(withReadableRepeat(row))
+                        com.mtwabpin.kolahal.productivity.ReminderStore.PAST -> withSafeOpens(row)
                         "items" -> withWebLink(row)
                         "feeds" -> withPosition(withHttpsIcon(row), index)
                         "notes" -> com.mtwabpin.kolahal.productivity.NoteText.withUpdated(row)
@@ -381,6 +382,13 @@ object FullBackup {
                     AppPrefs.parsePinned(pinned).filterNot { isPrivateApp(it, isPrivate) })
             ) else tagged
         }
+
+    /** A restored reminder opens only a web page or an app, as one made here does ([com.mtwabpin.kolahal.productivity.ReminderTarget]). */
+    private fun withSafeOpens(row: Map<*, *>): Map<*, *> {
+        val opens = row["opens"] ?: return row
+        return row.toMutableMap()
+            .apply { put("opens", com.mtwabpin.kolahal.productivity.ReminderTarget.read(opens as? String)?.toJson()) }
+    }
 
     /** For a repeat rule this version can't read, the reminder still fires, but only once. */
     private fun withReadableRepeat(row: Map<*, *>): Map<*, *> {

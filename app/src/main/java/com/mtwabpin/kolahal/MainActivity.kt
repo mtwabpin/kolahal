@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:23]
+// LAST_UPDATED: [2026-12-24 Thu 11:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal
 
@@ -58,6 +58,7 @@ import com.mtwabpin.kolahal.ui.home.HomeScreenOverlay
 import com.mtwabpin.kolahal.ui.home.HomeWindow
 import com.mtwabpin.kolahal.ui.home.LocalHomeWindow
 import com.mtwabpin.kolahal.ui.home.LocalTerminalShown
+import com.mtwabpin.kolahal.ui.home.LaterPickSheet
 import com.mtwabpin.kolahal.ui.home.ResumeProfileDialog
 import com.mtwabpin.kolahal.ui.home.TerminalScreen
 import com.mtwabpin.kolahal.ui.home.WindowQuestions
@@ -288,6 +289,9 @@ class MainActivity : ComponentActivity(), HidesBars {
                         onResume = { vm.answerResume(true) },
                         onDismiss = { vm.answerResume(false) })
                 }
+                // Pick… in a log line's sheet.
+                val picking by vm.timePick.collectAsStateWithLifecycle()
+                picking?.let { picked -> LaterPickSheet(onDismiss = vm::closeTimePick, onDone = picked) }
             }
         }
     }

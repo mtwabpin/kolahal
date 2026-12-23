@@ -124,7 +124,8 @@ Some things always stay on the phone:
 - the copy of recent notifications kept for plugins
 - this phone's record of its calls and apps (a restore keeps the new phone's record, so it doesn't log every app as installed)
 
-The file can still contain private things, such as notes and the rest of the log. Keep it somewhere safe.
+The file can still contain private things, such as notes and the rest of the log. A reminder or a todo you made from a
+notification is in it too, with the notification's text. Keep it somewhere safe.
 
 ## Automatic backups
 

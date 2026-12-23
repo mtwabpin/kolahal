@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:54]
+// LAST_UPDATED: [2026-12-24 Thu 11:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -100,7 +100,7 @@ class ReminderActions(context: Context, private val scope: CoroutineScope, priva
             todos.release(r.id)
         } else {
             if (store.byId(r.id) == null) return@write gone(r)
-            ReminderScheduler.schedule(app, store.add(at, r.text))
+            ReminderScheduler.schedule(app, store.add(at, r.text, opens = r.opens))
             // The rule's next time after this one. An unreadable rule leaves the reminder as it was.
             val zone = ZoneId.systemDefault()
             val fired = Instant.ofEpochMilli(r.at).atZone(zone).toLocalDateTime()
@@ -154,7 +154,7 @@ class ReminderActions(context: Context, private val scope: CoroutineScope, priva
      */
     fun remindIn(p: PastReminder, minutes: Int) = write {
         val now = System.currentTimeMillis()
-        val r = store.add(now + minutes * 60_000L, p.text)
+        val r = store.add(now + minutes * 60_000L, p.text, opens = p.opens)
         ReminderScheduler.schedule(app, r)
         handled(p)
         val label = TimeFormats.whenLabel(r.at, now, ZoneId.systemDefault(), config[Keys.CLOCK_24H])
@@ -169,7 +169,7 @@ class ReminderActions(context: Context, private val scope: CoroutineScope, priva
         val t = text.trim()
         if (t.isEmpty()) return
         write {
-            ReminderScheduler.schedule(app, store.add(due.at, t, due.rule, due.time))
+            ReminderScheduler.schedule(app, store.add(due.at, t, due.rule, due.time, p.opens))
             handled(p)
             ReminderScheduler.offNotice(app)?.let { host.notice(it, undo = null) }
         }

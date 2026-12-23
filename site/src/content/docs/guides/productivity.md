@@ -245,6 +245,20 @@ How Kolahal reads dates and times:
 - `remind --yes tomorrow 5:30 flight` skips the question. This is useful in an alias.
 - A duration, such as `remind 2h pills`, needs no confirmation.
 
+### From a line in the log
+
+Long-press a notification, a feed's line, a link or a command's result to be reminded of it. Under **Later**, the sheet has:
+
+- **In 1 h**, **This evening 19:00** (until then) and **Tomorrow 09:00**
+- **Pick…** for another day and time, and to repeat it, as on the [Reminders screen](#reminders-screen)
+- **Add to todos**, which makes a [todo](#todos) of the line, with its link in the description
+
+The reminder has the line's text. When it goes off, a tap on its notification or on its line in the log opens the line's
+link, or its app. For an app in another profile, the notification opens Kolahal, and the reminder's line opens the app.
+The log says what was set, and **Undo** takes it back.
+
+Lines of a private space don't have **Later**, as their text would show in your reminders while the space is locked.
+
 ### Repeating reminders
 
 ```sh
@@ -271,7 +285,8 @@ More about reminders:
 - The notification has three buttons:
   - **Snooze 10 min** and **Snooze 1 hour** remind you one more time. A repeating reminder also keeps its schedule.
   - **Done** dismisses it.
-- Tap the log line to put a 10-minute snooze command in the prompt.
+- Tap the log line to put a 10-minute snooze command in the prompt. A reminder [made from a line](#from-a-line-in-the-log)
+  opens that line's link or app instead.
 - A reminder that goes off once is kept under **Past** until you delete it, so one you didn't act on
   isn't lost. [Past reminders](#past-reminders) has more.
 - Reminders stay set after restarts and reboots.

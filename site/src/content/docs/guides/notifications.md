@@ -23,7 +23,7 @@ What you can do with a line:
 
 - **Tap** it to open the notification. If the notification is gone, the app opens.
 - **Long-press** it to [reply](#replying-to-a-message), dismiss it, mute the app, or copy the text. The notification's
-  own buttons, such as **Mark as read**, are there too while it is showing.
+  own buttons, such as **Mark as read**, are there too while it is showing. **Later** [reminds you of it](/guides/productivity/#from-a-line-in-the-log).
 - **Delete** it, with the [swipe](/guides/gestures/) that deletes a line or **Delete** in the long-press
   sheet. The notification is dismissed too, so it also goes from the notification shade. See
   [Deleting a line dismisses its notification](#deleting-a-line-dismisses-its-notification).

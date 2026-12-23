@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 00:30]
+// LAST_UPDATED: [2026-12-24 Thu 11:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -12,6 +12,7 @@ import androidx.core.database.getLongOrNull
 import androidx.core.database.getStringOrNull
 import com.mtwabpin.kolahal.data.Db
 import com.mtwabpin.kolahal.data.KvStore
+import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.Quietly
 import com.mtwabpin.kolahal.data.Singleton
 import com.mtwabpin.kolahal.data.Stores
@@ -65,13 +66,15 @@ data class Note(
  * - [repeat]: a [Repeat] rule, or null for a reminder that fires once.
  * - [time]: the wall-clock time the user asked for a repeating reminder (`02:30`). It is null for a
  *   reminder set before 0.4.12, until that reminder next fires.
+ * - [opens]: what a tap on it opens once it goes off, for one made from a log line ([ReminderTarget]), or null.
  */
 data class Reminder(
     val id: Long,
     val at: Long,
     val text: String,
     val repeat: String? = null,
-    val time: String? = null
+    val time: String? = null,
+    val opens: LogContext? = null,
 )
 
 /**
@@ -82,6 +85,7 @@ data class Reminder(
  * - [text]: the reminder's words; [at]: when it went off, in milliseconds.
  * - [handled]: Done or Snooze on its notification, or a new reminder set from it, was used. One
  *   that was swiped away or never touched is not handled.
+ * - [opens]: as the reminder had it ([Reminder.opens]).
  */
 data class PastReminder(
     val id: Long,
@@ -89,6 +93,7 @@ data class PastReminder(
     val text: String,
     val at: Long,
     val handled: Boolean = false,
+    val opens: LogContext? = null,
 )
 
 /**
@@ -795,7 +800,7 @@ class ReminderStore private constructor(context: Context) {
     fun all(): List<Reminder> {
         val out = ArrayList<Reminder>()
         db.readableDatabase.rawQuery(
-            "SELECT id, at, text, repeat_rule, repeat_time FROM reminders ORDER BY at, id",
+            "SELECT id, at, text, repeat_rule, repeat_time, opens FROM reminders ORDER BY at, id",
             null
         ).use { c ->
             while (c.moveToNext()) out += Reminder(
@@ -803,7 +808,8 @@ class ReminderStore private constructor(context: Context) {
                 c.getLong(1),
                 c.getString(2),
                 c.getString(3),
-                c.getString(4)
+                c.getString(4),
+                ReminderTarget.read(c.getString(5)),
             )
         }
         return out
@@ -811,7 +817,7 @@ class ReminderStore private constructor(context: Context) {
 
     fun byId(id: Long): Reminder? = all().firstOrNull { it.id == id }
 
-    fun add(at: Long, text: String, repeat: String? = null, time: String? = null): Reminder {
+    fun add(at: Long, text: String, repeat: String? = null, time: String? = null, opens: LogContext? = null): Reminder {
         val id = written.after(
             db.writableDatabase.insertOrThrow(
                 "reminders",
@@ -822,9 +828,10 @@ class ReminderStore private constructor(context: Context) {
                     put("created", System.currentTimeMillis())
                     put("repeat_rule", repeat)
                     put("repeat_time", time)
+                    put("opens", opens?.toJson())
                 })
         )
-        return Reminder(id, at, text, repeat, time)
+        return Reminder(id, at, text, repeat, time, opens)
     }
 
     /** Sets a repeating reminder's next time. When [time] is given, also sets the time of day it repeats at. */
@@ -845,7 +852,7 @@ class ReminderStore private constructor(context: Context) {
 
     /**
      * Changes reminder [id]'s time, text and how it repeats, as the Reminders window's Edit does:
-     * [repeat] and [time] null make it fire once. Returns it as it is now, or null when it is gone.
+     * [repeat] and [time] null make it fire once. What it opens stays. Returns it as it is now, or null when it is gone.
      */
     fun edit(id: Long, at: Long, text: String, repeat: String?, time: String?): Reminder? {
         val n = written.after(
@@ -861,7 +868,7 @@ class ReminderStore private constructor(context: Context) {
                 arrayOf(id.toString())
             )
         )
-        return if (n > 0) Reminder(id, at, text, repeat, time) else null
+        return if (n > 0) byId(id) else null
     }
 
     fun remove(id: Long): Int =
@@ -880,6 +887,7 @@ class ReminderStore private constructor(context: Context) {
                     put("created", System.currentTimeMillis())
                     put("repeat_rule", r.repeat)
                     put("repeat_time", r.time)
+                    put("opens", r.opens?.toJson())
                 },
                 SQLiteDatabase.CONFLICT_REPLACE
             )
@@ -892,7 +900,7 @@ class ReminderStore private constructor(context: Context) {
     fun past(): List<PastReminder> {
         val out = ArrayList<PastReminder>()
         db.readableDatabase.rawQuery(
-            "SELECT id, reminder, text, at, handled FROM $PAST ORDER BY at DESC, id DESC",
+            "SELECT id, reminder, text, at, handled, opens FROM $PAST ORDER BY at DESC, id DESC",
             null
         ).use { c ->
             while (c.moveToNext()) out += PastReminder(
@@ -900,7 +908,8 @@ class ReminderStore private constructor(context: Context) {
                 c.getLong(1),
                 c.getString(2),
                 c.getLong(3),
-                c.getInt(4) != 0
+                c.getInt(4) != 0,
+                ReminderTarget.read(c.getString(5)),
             )
         }
         return out
@@ -920,13 +929,14 @@ class ReminderStore private constructor(context: Context) {
                 put("text", r.text)
                 put("at", at)
                 put("handled", 0)
+                put("opens", r.opens?.toJson())
             })
             w.setTransactionSuccessful()
             made
         } finally {
             w.endTransaction()
         }
-        return written.after(PastReminder(id, r.id, r.text, at))
+        return written.after(PastReminder(id, r.id, r.text, at, opens = r.opens))
     }
 
     /**
@@ -980,6 +990,7 @@ class ReminderStore private constructor(context: Context) {
                 put("text", p.text)
                 put("at", p.at)
                 put("handled", if (p.handled) 1 else 0)
+                put("opens", p.opens?.toJson())
             }, SQLiteDatabase.CONFLICT_REPLACE)
             w.setTransactionSuccessful()
         } finally {

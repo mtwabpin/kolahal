@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:47]
+// LAST_UPDATED: [2026-12-24 Thu 11:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -93,6 +93,19 @@ class LogLineActionsTest {
         var instant = false
         var prompt: String? = null
         var submits = 0
+
+        /** What Undo was offered for, with what it does. */
+        val undos = mutableListOf<Pair<String, () -> Unit>>()
+
+        /** The time the sheet of Pick… gives. */
+        var picks: java.time.LocalDateTime = java.time.LocalDateTime.now().plusDays(3).withSecond(0).withNano(0)
+
+        override fun offerUndo(text: String, undo: () -> Unit) {
+            undos += text to undo
+        }
+
+        override fun pickTime(then: (java.time.LocalDateTime, com.mtwabpin.kolahal.productivity.ReminderChoice.Repeats) -> Unit) =
+            then(picks, com.mtwabpin.kolahal.productivity.ReminderChoice.Repeats.Once)
         var filter: LogFilter? = null
         val events = mutableListOf<UiEvent>()
         val commands = mutableListOf<String>()
@@ -196,7 +209,10 @@ class LogLineActionsTest {
         return logs.recent(400, afterId = id - 1).single { it.id == id }
     }
 
-    private fun labels(e: LogEntry) = actions.actionsFor(e).map { it.label }
+    /** The line's actions but Later's, whose words hold the time of day: [aLineCanComeBackLater] has those. */
+    private fun labels(e: LogEntry) = actions.actionsFor(e).filterNot(::isLater).map { it.label }
+
+    private fun isLater(a: LogAction) = (a.place as? ActionPlace.Group)?.key == Later.GROUP
 
     private fun action(e: LogEntry, label: String) =
         actions.actionsFor(e).single { it.label == label }
@@ -683,6 +699,56 @@ class LogLineActionsTest {
         assertTrue(labels(message).none { it.startsWith("Reply") || it.startsWith("Mark as read") })
     }
 
+    /** Later: a reminder of the line at a time, which keeps its link or app, or a todo. The log says so, and Undo takes it back. */
+    @Test
+    fun aLineCanComeBackLater() {
+        val reminders = com.mtwabpin.kolahal.productivity.ReminderStore.get(context)
+        val todos = com.mtwabpin.kolahal.productivity.TodoStore.get(context)
+        val s = settingsApp()
+        fun set() = reminders.all().filter { it.text.startsWith("Llater") }
+        try {
+            val story = line(LogKind.SCRIPT, "Llater story", LogContext.URL to "${BASE}story", source = "Llat Feed")
+            val offered = actions.actionsFor(story).filter(::isLater)
+            assertEquals("Add to todos", offered.last().label)
+            assertEquals("Pick…", offered[offered.size - 2].short)
+            assertTrue(offered.first().label, offered.first().label.startsWith("Remind me in 1"))
+            val before = System.currentTimeMillis()
+            offered.first().run()
+            val r = set().single()
+            assertTrue(r.at - before in 3_590_000..3_660_000)
+            assertEquals("${BASE}story", r.opens?.url)
+            val said = logs.recent(50, afterId = story.id).first { it.text.startsWith("Reminder set: Llater story\n") }
+            assertEquals(r.id.toString(), said.ctx.values[LogContext.REMINDER])
+            home.undos.single().second()
+            assertTrue(set().isEmpty())
+            assertTrue(logs.recent(50, afterId = story.id).none { it.id == said.id })
+
+            // A notification's: its app, and the line stays out of backups.
+            val chat = line(
+                LogKind.SCRIPT, "Llater Sam: Friday?", *appCtx(s), KolahalNotificationListener.CTX_KEY to "0|llat|later", source = "Settings",
+            )
+            action(chat, "Remind me at another time…").run()
+            val picked = set().single()
+            assertEquals(home.picks.atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli(), picked.at)
+            assertEquals(SETTINGS, picked.opens?.pkg)
+            assertEquals(
+                "1", logs.recent(50, afterId = chat.id).first { it.text.startsWith("Reminder set: Llater Sam") }.ctx.values[LogContext.PERSONAL],
+            )
+
+            action(story, "Add to todos").run()
+            val todo = todos.all().single { it.text == "Llater story" }
+            assertEquals("${BASE}story", todo.description)
+            home.undos.last().second()
+            assertTrue(todos.all().none { it.text == "Llater story" })
+        } finally {
+            set().forEach {
+                com.mtwabpin.kolahal.productivity.ReminderScheduler.cancel(context, it.id)
+                reminders.remove(it.id)
+            }
+            todos.all().filter { it.text.startsWith("Llater") }.forEach { todos.remove(it.id) }
+        }
+    }
+
     /** A number's long-press calls it, texts it, opens the contact or copies the number. */
     @Test
     fun aNumbersLongPressCallsTextsOrCopies() {
@@ -1013,12 +1079,12 @@ class LogLineActionsTest {
         }
         assertEquals(emptyList<String>(), headings["plain"])
         assertEquals(listOf("Command"), headings["command"])
-        assertEquals(listOf("Command · echo llat sheet"), headings["output"])
+        assertEquals(listOf("Command · echo llat sheet", "Later"), headings["output"])
         assertEquals(listOf("Settings"), headings["app"])
-        assertEquals(listOf("Settings", "Notification"), headings["notification"])
+        assertEquals(listOf("Settings", "Notification", "Later"), headings["notification"])
         assertEquals(listOf("Alex"), headings["person"])
         assertEquals(
-            listOf("Settings", "Link · a.example/1", "Image", "Link · b.example/2", SCRIPT),
+            listOf("Settings", "Link · a.example/1", "Image", "Link · b.example/2", SCRIPT, "Later"),
             headings["link"],
         )
         assertEquals(listOf("Todo"), headings["todo"])

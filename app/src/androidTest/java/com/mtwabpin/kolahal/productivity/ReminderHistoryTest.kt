@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:39]
+// LAST_UPDATED: [2026-12-24 Thu 11:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -6,6 +6,7 @@ import android.database.sqlite.SQLiteDatabase
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.data.Db
+import com.mtwabpin.kolahal.data.LogContext
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -153,7 +154,57 @@ class ReminderHistoryTest {
         }
     }
 
+    /** What a reminder opens goes with it: through an edit, to the history, and back by Undo. */
+    @Test
+    fun whatItOpensStaysWithIt() {
+        val link = LogContext.of(LogContext.URL to "https://example.com/a")
+        val r = store.add(1, "$MARK opens", opens = link)
+        try {
+            assertEquals(link, store.byId(r.id)!!.opens)
+            assertEquals(link, store.edit(r.id, 2, "$MARK opens", null, null)!!.opens)
+            store.remove(r.id)
+            store.restore(r)
+            val p = store.moveToPast(store.byId(r.id)!!)
+            assertEquals(link, p.opens)
+            assertEquals(p, store.pastById(p.id))
+            store.putBack(listOf(store.removePast(p.id)!!))
+            assertEquals(link, store.pastById(p.id)!!.opens)
+        } finally {
+            store.remove(r.id)
+        }
+    }
+
+    /** The update that adds what a reminder opens keeps the reminders there are, which open nothing. Safe to run twice. */
+    @Test
+    fun theUpdateAddsWhatAReminderOpens() {
+        val db = SQLiteDatabase.create(null)
+        try {
+            db.execSQL(
+                "CREATE TABLE reminders (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, text TEXT NOT NULL, " +
+                        "created INTEGER NOT NULL, repeat_rule TEXT, repeat_time TEXT)",
+            )
+            db.execSQL(
+                "CREATE TABLE ${ReminderStore.PAST} (id INTEGER PRIMARY KEY AUTOINCREMENT, reminder INTEGER NOT NULL, " +
+                        "text TEXT NOT NULL, at INTEGER NOT NULL, handled INTEGER NOT NULL DEFAULT 0)",
+            )
+            db.execSQL("INSERT INTO reminders (at, text, created) VALUES (5000, 'kept', 1000)")
+            db.execSQL("INSERT INTO ${ReminderStore.PAST} (reminder, text, at) VALUES (3, 'kept', 1000)")
+            repeat(2) { Db.get(context).upgrade(db, BEFORE_OPENS) }
+            for (table in listOf("reminders", ReminderStore.PAST)) db.rawQuery("SELECT text, opens FROM $table", null).use { c ->
+                assertTrue(c.moveToFirst())
+                assertEquals("kept", c.getString(0))
+                assertTrue(table, c.isNull(1))
+                assertFalse(c.moveToNext())
+            }
+        } finally {
+            db.close()
+        }
+    }
+
     companion object {
         const val MARK = "pasttest"
+
+        /** The database's version just before a reminder could open something ([Db.upgrade]). */
+        const val BEFORE_OPENS = 18
     }
 }

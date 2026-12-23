@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:47]
+// LAST_UPDATED: [2026-12-24 Thu 11:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -27,6 +27,8 @@ import com.mtwabpin.kolahal.control.NowPlaying
 import com.mtwabpin.kolahal.data.StatusLine
 import com.mtwabpin.kolahal.terminal.ActionIcon
 import com.mtwabpin.kolahal.terminal.ActionPlace
+import com.mtwabpin.kolahal.terminal.Later
+import com.mtwabpin.kolahal.terminal.LogAction
 import com.mtwabpin.kolahal.terminal.QuickMenu
 import com.mtwabpin.kolahal.terminal.Scramble
 import com.mtwabpin.kolahal.terminal.Suggestion
@@ -79,8 +81,9 @@ internal fun scrambledMenu(menu: ActionMenu, s: Scramble): ActionMenu {
             val place = (a.place as? ActionPlace.Group)?.takeIf { it.own }
                 ?.let { it.copy(heading = s.text(it.heading, MENU + 1_000 + keys.indexOf(it.key))) } ?: a.place
             a.copy(
-                label = if (a.label in PLAIN_LABELS) a.label else s.text(a.label, MENU + 10 + i),
-                short = if (a.short in PLAIN_SHORTS) a.short else s.text(a.short, MENU + 500 + i),
+                // Later's words hold a time, but nothing of the user's.
+                label = if (a.label in PLAIN_LABELS || isLater(a)) a.label else s.text(a.label, MENU + 10 + i),
+                short = if (a.short in PLAIN_SHORTS || isLater(a)) a.short else s.text(a.short, MENU + 500 + i),
                 place = place,
                 // A shortcut's own picture can be a person's photo: the plain icon shows, and nothing loads.
                 icon = if (a.icon is ActionIcon.Shortcut) ActionIcon.Drawable(ActionIcon.Shortcut.NEUTRAL) else a.icon,
@@ -88,6 +91,8 @@ internal fun scrambledMenu(menu: ActionMenu, s: Scramble): ActionMenu {
         },
     )
 }
+
+private fun isLater(a: LogAction) = (a.place as? ActionPlace.Group)?.key == Later.GROUP
 
 /** The sheets' labels that hold nothing of the user's: the same words on every line. */
 private val PLAIN_LABELS = setOf(

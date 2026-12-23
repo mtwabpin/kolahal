@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:54]
+// LAST_UPDATED: [2026-12-24 Thu 11:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -6,6 +6,7 @@ import android.content.Intent
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.LogLinesSince
+import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.stays
@@ -106,6 +107,26 @@ class ReminderFiringTest {
         val p = store.past().single { it.reminder == r.id }
         assertEquals("firing-once", p.text)
         assertFalse(p.handled)
+    }
+
+    /** One made from a line of the log: its own line opens what that line opened, and so does the one a snooze sets. */
+    @Test
+    fun itsLineOpensWhatItWasMadeFrom() {
+        val link = LogContext.of(LogContext.URL to "https://example.com/firing")
+        val r = store.add(System.currentTimeMillis() - 1_000, "firing-link", opens = link)
+        fire(r.id)
+        fun line() = logs.recent(50).firstOrNull { it.id > logLines.start && it.text == "Reminder: firing-link" }
+        waitUntil("it reminded") { line() != null }
+        assertEquals("https://example.com/firing", line()!!.ctx.url)
+        assertNull("a tap doesn't fill the prompt", line()!!.ctx.command)
+        assertEquals(link, store.past().single { it.reminder == r.id }.opens)
+        context.sendBroadcast(
+            Intent(context, ReminderActionReceiver::class.java).setAction(ReminderActionReceiver.ACTION_SNOOZE)
+                .putExtra(ReminderScheduler.EXTRA_ID, r.id).putExtra(ReminderActionReceiver.EXTRA_TEXT, r.text)
+                .putExtra(ReminderActionReceiver.EXTRA_OPENS, link.toJson()).setPackage(context.packageName),
+        )
+        waitUntil("snoozed") { store.all().any { it.text == "firing-link" } }
+        assertEquals(link, store.all().single { it.text == "firing-link" }.opens)
     }
 
     /** One that repeats stays set for its next time and isn't kept in the history. */

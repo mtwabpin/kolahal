@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:47]
+// LAST_UPDATED: [2026-12-24 Thu 11:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -48,6 +48,7 @@ import com.mtwabpin.kolahal.data.Stores
 import com.mtwabpin.kolahal.productivity.NoteStore
 import com.mtwabpin.kolahal.script.FormRequest
 import com.mtwabpin.kolahal.script.FormRuns
+import com.mtwabpin.kolahal.productivity.ReminderChoice
 import com.mtwabpin.kolahal.script.HostApi
 import com.mtwabpin.kolahal.script.PluginPages
 import com.mtwabpin.kolahal.script.PluginTaps
@@ -61,6 +62,7 @@ import com.mtwabpin.kolahal.terminal.commands.CommandProcessor
 import com.mtwabpin.kolahal.terminal.commands.reason
 import com.mtwabpin.kolahal.timeToAct
 import com.mtwabpin.kolahal.unlock.UnlockCounter
+import java.time.LocalDateTime
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -1237,6 +1239,10 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
         override fun startActivity(intent: Intent) = this@TerminalViewModel.startActivity(intent)
         override fun filterLog(filter: LogFilter?) = this@TerminalViewModel.filterLog(filter)
         override fun openNote(id: Long) = this@TerminalViewModel.openNote(id)
+        override fun offerUndo(text: String, undo: () -> Unit) = this@TerminalViewModel.offerUndo(text, undo)
+        override fun pickTime(then: (LocalDateTime, ReminderChoice.Repeats) -> Unit) {
+            _timePick.value = then
+        }
     })
 
     /** Single tap: runs the most likely action for this line. */
@@ -2091,6 +2097,16 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
 
     // ---- TerminalUi -----------------------------------------------------------------------
 
+    private val _timePick = MutableStateFlow<((LocalDateTime, ReminderChoice.Repeats) -> Unit)?>(null)
+
+    /** What takes the time picked for a log line's reminder, while home shows the sheet for it ([LineLater]), or null. */
+    val timePick: StateFlow<((LocalDateTime, ReminderChoice.Repeats) -> Unit)?> = _timePick.asStateFlow()
+
+    /** The sheet closed, by Done, Cancel or Back. */
+    fun closeTimePick() {
+        _timePick.value = null
+    }
+
     private val _resumeAsk = MutableStateFlow<AppEntry?>(null)
 
     /** The app whose paused or locked profile a tap asks to resume ([askResume]), or null. Home shows the question. */
@@ -2287,7 +2303,7 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
      */
     val homeWindowOpen: Boolean
         get() = sheetsOpen.get() > 0 || notificationAccessAsk.value || overlayAccessAsk.value ||
-                lockAccessAsk.value || resumeAsk.value != null || scriptActions.secretPrompt.value != null
+                lockAccessAsk.value || resumeAsk.value != null || timePick.value != null || scriptActions.secretPrompt.value != null
 
     /** Closes home's questions as their Not now or Cancel would. A Home press does it ([onHomePressed]). */
     private fun closeQuestions() {
@@ -2295,6 +2311,7 @@ class TerminalViewModel(app: Application, private val state: SavedStateHandle) :
         if (overlayAccessAsk.value) answerOverlayAccess(false)
         if (lockAccessAsk.value) answerLockAccess(false)
         answerResume(false)
+        closeTimePick()
         scriptActions.closeSecretPrompt()
     }
 

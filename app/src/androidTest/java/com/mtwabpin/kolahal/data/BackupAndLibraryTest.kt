@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:25]
+// LAST_UPDATED: [2026-12-24 Thu 11:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -1195,6 +1195,36 @@ class BackupAndLibraryTest {
             assertNull(back.single { it.text == "bkrem-bad" }.repeat)
         } finally {
             store.all().filter { it.text.startsWith("bkrem-") }.forEach { store.remove(it.id) }
+        }
+    }
+
+    /**
+     * What a reminder opens travels with a backup. A backup from before it (1.15) has no such column and loads as it
+     * is, and one that was edited opens no more than a web page or an app.
+     */
+    @Test
+    fun whatAReminderOpensComesBack() {
+        val store = com.mtwabpin.kolahal.productivity.ReminderStore.get(context)
+        val link = LogContext.of(LogContext.URL to "https://example.com/bkopens")
+        val at = System.currentTimeMillis() + 3_600_000
+        for (name in listOf("link", "old", "edited")) store.add(at, "bkopens-$name", opens = link)
+        try {
+            @Suppress("UNCHECKED_CAST") val data = FullBackup.export(context).toMutableMap()
+            @Suppress("UNCHECKED_CAST") val tables = (data["tables"] as Map<String, Any?>).toMutableMap()
+            @Suppress("UNCHECKED_CAST") val rows = tables["reminders"] as List<Map<String, Any?>>
+            tables["reminders"] = rows.map {
+                when (it["text"]) {
+                    "bkopens-old" -> it - "opens"
+                    "bkopens-edited" -> it + ("opens" to """{"url":"tel:5550100","run":"clear all"}""")
+                    else -> it
+                }
+            }
+            data["tables"] = tables
+            FullBackup.importRaw(context, data)
+            val back = store.all().filter { it.text.startsWith("bkopens-") }.associate { it.text.removePrefix("bkopens-") to it.opens }
+            assertEquals(mapOf("link" to link, "old" to null, "edited" to null), back)
+        } finally {
+            store.all().filter { it.text.startsWith("bkopens-") }.forEach { store.remove(it.id) }
         }
     }
 

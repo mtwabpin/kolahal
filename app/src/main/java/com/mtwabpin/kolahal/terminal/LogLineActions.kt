@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-24 Thu 11:47]
+// LAST_UPDATED: [2026-12-24 Thu 11:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -66,6 +66,12 @@ class LogLineActions(
         fun openEditorAt(script: Script, line: Int?)
         fun startActivity(intent: Intent)
 
+        /** Offers Undo for what Later did ([LineLater]): [text] says what, [undo] takes it back. */
+        fun offerUndo(text: String, undo: () -> Unit) {}
+
+        /** Shows the Reminders page's Pick a time sheet, and hands [then] what was picked. */
+        fun pickTime(then: (java.time.LocalDateTime, com.mtwabpin.kolahal.productivity.ReminderChoice.Repeats) -> Unit) {}
+
         /** Runs `log only …` from a line's long-press menu. */
         fun filterLog(filter: LogFilter?)
 
@@ -74,6 +80,7 @@ class LogLineActions(
     }
 
     private val logs = LogRepository.get(context)
+    private val later = LineLater(context, host)
     private val appsRepo = AppRepository.get(context)
     private val appPrefs = AppPrefs.get(context)
     private val scripts = ScriptRepository.get(context)
@@ -405,6 +412,8 @@ class LogLineActions(
             }
         }
         productivityActions(ctx, actions, danger)
+        // The last group: next to the row of icons, where the thumb is.
+        actions += later.actions(entry)
         if (entry.id < 0) return actions + danger // synthetic entry (e.g. an app chip): nothing to copy or delete
         val block = if (entry.kind == LogKind.COMMAND) blockOf(entry) else emptyList()
         if (block.size > 1) {

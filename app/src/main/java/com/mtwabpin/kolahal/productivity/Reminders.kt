@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:54]
+// LAST_UPDATED: [2026-12-24 Thu 11:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.productivity
 
@@ -252,7 +252,7 @@ class ReminderReceiver : BroadcastReceiver() {
                             .toInstant().toEpochMilli()
                     }.getOrNull()
                 }
-                Notifier.postReminder(context, id, r.text)
+                Notifier.postReminder(context, id, r.text, r.opens)
                 runCatching {
                     if (next == null) {
                         store.moveToPast(r)
@@ -275,11 +275,9 @@ class ReminderReceiver : BroadcastReceiver() {
                 }
                 LogRepository.get(context).add(
                     LogKind.SCRIPT, "Reminder: ${r.text}", "remind",
-                    // A tap puts a 10-minute snooze command in the prompt.
-                    LogContext.of(
-                        LogContext.COMMAND to "remind 10m ${r.text}",
-                        LogContext.COPY to r.text
-                    ),
+                    // A tap opens what the reminder was made from ([ReminderTarget]), else puts a 10-minute snooze command in the prompt.
+                    LogContext.of(LogContext.COPY to r.text) +
+                            (r.opens?.values ?: mapOf(LogContext.COMMAND to "remind 10m ${r.text}")),
                 )
             } finally {
                 result.finish()
@@ -317,7 +315,7 @@ class ReminderActionReceiver : BroadcastReceiver() {
                     if (id >= 0) store.markHandled(id)
                     return@Thread
                 }
-                val r = store.add(System.currentTimeMillis() + minutes * 60_000L, text)
+                val r = store.add(System.currentTimeMillis() + minutes * 60_000L, text, opens = ReminderTarget.read(intent.getStringExtra(EXTRA_OPENS)))
                 ReminderScheduler.schedule(context, r)
                 Notifier.cancelReminder(context, id)
                 if (id >= 0) runCatching { store.markHandled(id) }
@@ -341,6 +339,9 @@ class ReminderActionReceiver : BroadcastReceiver() {
         const val ACTION_DONE = "com.mtwabpin.kolahal.REMINDER_DONE"
         const val EXTRA_TEXT = "text"
         const val EXTRA_MINUTES = "minutes"
+
+        /** What the reminder opens ([Reminder.opens]), as JSON: a snoozed one opens it too. */
+        const val EXTRA_OPENS = "opens"
     }
 }
 

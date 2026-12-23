@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 02:31]
+// LAST_UPDATED: [2026-12-24 Thu 11:49]
 // REVIEWED: no
 package com.mtwabpin.kolahal.notify
 
@@ -16,6 +16,8 @@ import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import com.mtwabpin.kolahal.MainActivity
 import com.mtwabpin.kolahal.R
+import com.mtwabpin.kolahal.data.LogContext
+import com.mtwabpin.kolahal.productivity.ReminderTarget
 
 object Notifier {
     const val CHANNEL_SCRIPTS = "scripts"
@@ -62,14 +64,15 @@ object Notifier {
 
     /**
      * Posts a `remind` notification. There is one notification per reminder id.
-     * - A tap opens the launcher.
+     * - A tap opens what the reminder was made from ([opens], [ReminderTarget.intent]), or the launcher.
      * - Its buttons snooze it for 10 minutes or 1 hour, or mark it done.
      */
-    fun postReminder(context: Context, id: Long, text: String): Boolean {
+    fun postReminder(context: Context, id: Long, text: String, opens: LogContext? = null): Boolean {
         if (!canPost(context, CHANNEL_REMINDERS)) return false
         val pi = PendingIntent.getActivity(
             context, ("reminder$id").hashCode(),
-            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            (runCatching { ReminderTarget.intent(context, opens) }.getOrNull() ?: Intent(context, MainActivity::class.java))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
 
@@ -79,6 +82,7 @@ object Notifier {
                 .setAction(action)
                 .putExtra(com.mtwabpin.kolahal.productivity.ReminderScheduler.EXTRA_ID, id)
                 .putExtra(com.mtwabpin.kolahal.productivity.ReminderActionReceiver.EXTRA_TEXT, text)
+                .putExtra(com.mtwabpin.kolahal.productivity.ReminderActionReceiver.EXTRA_OPENS, opens?.toJson())
                 .putExtra(
                     com.mtwabpin.kolahal.productivity.ReminderActionReceiver.EXTRA_MINUTES,
                     minutes
