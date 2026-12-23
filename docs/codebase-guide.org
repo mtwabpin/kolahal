@@ -386,6 +386,10 @@ the user's shaders, themes, font and the editor's drafts; memory only, the recen
 [[file:developing.org::*Where data lives][developing.org → Where data lives]].
 
 
+Both databases are a [[src:data/KeptDb.kt::abstract class KeptDb][KeptDb]]: one that is damaged is set aside in =databases/damaged/= instead of being
+deleted, as Android would. [[src:data/DamagedDb.kt::object DamagedDb][DamagedDb]] says how two processes that have it open do that without touching the
+new, sound file, and what may not be deleted until its owner imports a backup.
+
 Every preferences file and every =kv= scope is declared once in [[src:data/Stores.kt::object Stores][data/Stores.kt]], with where it
 travels (backups, the cloud, a new phone). Code opens a file only with =Stores.X.open(context)=
 and names a scope only by a constant there; =StoresTest= checks both.

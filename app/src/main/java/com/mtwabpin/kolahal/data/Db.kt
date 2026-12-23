@@ -1,27 +1,20 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:07]
+// LAST_UPDATED: [2026-12-23 Wed 19:36]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
-import android.database.sqlite.SQLiteOpenHelper
 import com.mtwabpin.kolahal.data.Db.Companion.VERSION
+import com.mtwabpin.kolahal.script.PluginDb
 
 /**
  * A single SQLite database shared by the UI process and the `:script` process.
- * WAL mode and SQLite's file locking make concurrent access from both processes safe.
+ * WAL mode and SQLite's file locking make concurrent access from both processes safe. A damaged one is kept ([KeptDb]).
  */
-class Db internal constructor(context: Context, name: String) :
-    SQLiteOpenHelper(context.applicationContext, name, null, VERSION) {
+class Db internal constructor(context: Context, name: String) : KeptDb(context, name, VERSION) {
 
     /** The app's database. Tests open one of their own by name. */
-    private constructor(context: Context) : this(context, NAME)
-
-    // WAL from the moment it opens. Turned on only after opening (onConfigure), Android first tried
-    // to set its default mode, and logged "database is locked" when the other process had it open.
-    init {
-        setWriteAheadLoggingEnabled(true)
-    }
+    private constructor(context: Context) : this(context, DamagedDb.MAIN)
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
@@ -71,6 +64,12 @@ class Db internal constructor(context: Context, name: String) :
         )
         createProductivityTables(db)
         createPlannedRuns(db)
+        startIdsAboveDamaged(
+            db,
+            fast = "logs",
+            slow = listOf("scripts", "todos", "notes", "reminders", com.mtwabpin.kolahal.productivity.ReminderStore.PAST),
+            above = mapOf("scripts" to PluginDb.highestId(app)),
+        )
     }
 
     /** The runs scripts set for themselves (version 16, [com.mtwabpin.kolahal.script.PlannedRuns]). In no backup. */
@@ -287,7 +286,6 @@ class Db internal constructor(context: Context, name: String) :
     }
 
     companion object : Singleton<Db>(::Db) {
-        private const val NAME = "kolahal.db"
         private const val VERSION = 17
 
         /**

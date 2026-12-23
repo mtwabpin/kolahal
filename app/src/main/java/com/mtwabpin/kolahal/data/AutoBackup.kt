@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 23:45]
+// LAST_UPDATED: [2026-12-23 Wed 19:36]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -102,15 +102,25 @@ object AutoBackup {
         )
     }
 
-    /** A backup in the folder: its file's name, and the plugins whose database couldn't be copied into it. */
-    class Saved(val name: String, val leftOut: List<String>)
+    /**
+     * A backup in the folder: its file's name, and the plugins whose database couldn't be copied into it. [held]: a damaged
+     * database of Kolahal's is set aside ([DamagedDb.held]), so what was in it isn't in this backup.
+     */
+    class Saved(val name: String, val leftOut: List<String>, val held: Boolean) {
+        /** Why the file is called incomplete, for the log, or null when it is complete. */
+        val missing: String?
+            get() = listOfNotNull(BackupZip.without(leftOut), DAMAGED.takeIf { held }).joinToString("\n").ifEmpty { null }
+    }
+
+    private const val DAMAGED =
+        "Without what was in the damaged database\nOlder backups are kept until you import one, or run '${DamagedDb.START_OVER}'"
 
     /**
      * Writes today's backup to the folder and deletes the oldest ones past `backup.keep`. One at a time: a second one
      * (`backup` typed while the automatic one is written) would take the first one's unfinished file away.
      *
      * A backup without some database has a name of its own, so it takes the place of no complete one: that may be the last
-     * with the database in it.
+     * with the database in it. So does one made while a damaged database is set aside, and it deletes no older one.
      */
     @Synchronized
     fun backUp(context: Context): Saved {
@@ -120,14 +130,17 @@ object AutoBackup {
         if (dir == null || !dir.canWrite()) throw IllegalStateException("the backup folder can't be written: run 'backup dir'")
         // The zip is made whole before any file exists, so a backup too big to save leaves nothing behind.
         return BackupZip.make(context) { file, made ->
+            // Asked once the backup is made: whatever it read from an empty database, this knows.
+            val held = DamagedDb.held(context)
             val saved = saveTo(
                 dir,
-                "kolahal-backup-${LocalDate.now()}${if (made.leftOut.isEmpty()) "" else INCOMPLETE}.zip",
+                "kolahal-backup-${LocalDate.now()}${if (made.leftOut.isEmpty() && !held) "" else INCOMPLETE}.zip",
                 Config.get(context)[Keys.BACKUP_KEEP],
+                deletesOld = !held,
                 whole = { uri -> Files.sizeOf(context, uri).let { it == null || it == file.length() } },
             ) { uri -> Files.writeFile(context, uri, file) }
             prefs(context).edit { putLong(KEY_LAST, System.currentTimeMillis()) }
-            Saved(saved, made.leftOut)
+            Saved(saved, made.leftOut, held)
         }
     }
 
@@ -135,9 +148,16 @@ object AutoBackup {
      * Writes [name], a zip, in [dir] with [write], then deletes the oldest backups past [keep] and an older version's
      * `.json` of the same day. It writes to a separate file first, so a failure leaves nothing new and loses nothing.
      * Writing directly over the day's earlier backup would empty it before the first byte. [whole] says whether a file
-     * just written holds all of it, as far as its provider tells.
+     * just written holds all of it, as far as its provider tells. With [deletesOld] false, no backup of an earlier day goes.
      */
-    internal fun saveTo(dir: DocumentFile, name: String, keep: Int, whole: (Uri) -> Boolean = { true }, write: (Uri) -> Unit): String {
+    internal fun saveTo(
+        dir: DocumentFile,
+        name: String,
+        keep: Int,
+        deletesOld: Boolean = true,
+        whole: (Uri) -> Boolean = { true },
+        write: (Uri) -> Unit
+    ): String {
         fun writeWhole(uri: Uri) {
             write(uri)
             if (!whole(uri)) throw IllegalStateException("$name wasn't saved whole")
@@ -170,7 +190,7 @@ object AutoBackup {
         // The new backup is in place: only now may another go.
         val files = dir.listFiles()
         val backups = files.filter { NAME.matches(it.name.orEmpty()) }.associateBy { it.name.orEmpty() }
-        expired(
+        if (deletesOld) expired(
             backups.mapValues { it.value.length() },
             name,
             keep
@@ -216,12 +236,12 @@ object AutoBackup {
     }
 }
 
-/** Writes an automatic backup. A failure becomes a line in the log that says how to fix it, and so does a database left out. */
+/** Writes an automatic backup. A failure becomes a line in the log that says how to fix it, and so does what a backup is without. */
 class AutoBackupWorker(context: Context, params: WorkerParameters) :
     CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         runCatching { AutoBackup.backUp(applicationContext) }.onSuccess { saved ->
-            BackupZip.without(saved.leftOut)?.let {
+            saved.missing?.let {
                 LogRepository.get(applicationContext).add(LogKind.ERROR, "Automatic backup is incomplete\n$it")
             }
         }.onFailure {

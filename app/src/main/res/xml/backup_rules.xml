@@ -17,6 +17,8 @@
     <exclude domain="database" path="androidx.work.workdb-shm" />
     <!-- The plugins' own databases (db.exec), a folder of them: what they hold is theirs, as their stores are. -->
     <exclude domain="database" path="plugins" />
+    <!-- Kolahal's own databases that were damaged (DamagedDb): they go where kolahal.db goes. -->
+    <exclude domain="database" path="damaged" />
     <exclude domain="sharedpref" path="app_usage.xml" />
     <exclude domain="sharedpref" path="shader_words.xml" />
     <exclude domain="sharedpref" path="media.xml" />

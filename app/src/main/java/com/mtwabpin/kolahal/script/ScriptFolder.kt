@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 22:38]
+// LAST_UPDATED: [2026-12-23 Wed 19:36]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -7,6 +7,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.core.content.edit
 import androidx.documentfile.provider.DocumentFile
+import com.mtwabpin.kolahal.data.DamagedDb
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.data.Stores
@@ -60,9 +61,10 @@ class ScriptFolder(private val context: Context) {
         val files = dir.listFiles().associateBy { it.name }
         // Remove the files of scripts deleted on this phone since its last export. Remove only those:
         // the folder can hold scripts that another phone exported and this one doesn't have.
+        // While kolahal.db is set aside as damaged, a missing plugin wasn't deleted: its file may be the last copy of it.
         val current = all.map { "${it.name}.${it.lang.ext}" }.toSet()
         val deleted = prefs.getStringSet(KEY_EXPORTED, emptySet()).orEmpty()
-            .filterTo(HashSet()) { it !in current }
+            .filterTo(HashSet()) { it !in current && !DamagedDb.held(context, DamagedDb.MAIN) }
         deleted.forEach { files[it]?.delete() }
         // Keep the manifest entries of other phones' scripts too. Otherwise a phone that imports them
         // later would give them the timers their code suggests, not the ones set for them.

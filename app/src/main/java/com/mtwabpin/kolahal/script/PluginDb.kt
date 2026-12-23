@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 23:45]
+// LAST_UPDATED: [2026-12-23 Wed 19:36]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
@@ -8,6 +8,7 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteException
 import android.os.CancellationSignal
 import android.os.OperationCanceledException
+import com.mtwabpin.kolahal.data.DamagedDb
 import com.mtwabpin.kolahal.data.ScriptRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -84,6 +85,12 @@ object PluginDb {
     /** The ids of the plugins that have a database. */
     fun ids(context: Context): List<Long> = folder(context).list().orEmpty()
         .mapNotNull { FILE.matchEntire(it)?.groupValues?.get(1)?.toLongOrNull() }.filter { it != PROMPT && !gone(context, it) }.sorted()
+
+    /** The highest id that has a file here, of a deleted plugin too, or 0. */
+    internal fun highestId(context: Context): Long = idsWithFiles(context).maxOrNull() ?: 0L
+
+    private fun idsWithFiles(context: Context): Set<Long> =
+        folder(context).list().orEmpty().mapNotNull { name -> ANY.matchEntire(name)?.groupValues?.get(1)?.toLongOrNull() }.toSet()
 
     /** What the database takes on the phone, in bytes: 0 without one. */
     fun bytes(context: Context, scriptId: Long): Long =
@@ -260,12 +267,16 @@ object PluginDb {
     /**
      * Deletes what nobody uses any more: the databases of plugins that are gone, and those moved aside by an earlier
      * process. Home calls this when it starts, before anything can be cleared.
+     *
+     * With kolahal.db set aside as damaged ([DamagedDb.held]), the empty one in its place knows no plugin, and none of these
+     * databases may go. That is asked after each plugin is looked up: `:script` may set it aside in the middle of this.
      */
     internal fun sweep(context: Context) {
         val scripts = ScriptRepository.get(context)
-        val all = folder(context).list().orEmpty().mapNotNull { name -> ANY.matchEntire(name)?.groupValues?.get(1)?.toLongOrNull() }.toSet()
-        for (id in all) {
-            if (gone(context, id) || id != PROMPT && scripts.accessOf(id) == null) delete(context, id)
+        for (id in idsWithFiles(context)) {
+            val unused = gone(context, id) || id != PROMPT && scripts.accessOf(id) == null
+            if (DamagedDb.held(context, DamagedDb.MAIN)) return
+            if (unused) delete(context, id)
             else files(context, id).filter(::isLeft).forEach { it.delete() }
         }
     }

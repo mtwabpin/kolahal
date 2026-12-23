@@ -1,10 +1,11 @@
-// LAST_UPDATED: [2026-12-19 Sat 18:57]
+// LAST_UPDATED: [2026-12-23 Wed 19:36]
 // REVIEWED: no
 package com.mtwabpin.kolahal.feeds
 
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
-import android.database.sqlite.SQLiteOpenHelper
+import com.mtwabpin.kolahal.data.DamagedDb
+import com.mtwabpin.kolahal.data.KeptDb
 import com.mtwabpin.kolahal.data.Singleton
 import com.mtwabpin.kolahal.data.hasColumn
 import com.mtwabpin.kolahal.data.number
@@ -28,17 +29,12 @@ import com.mtwabpin.kolahal.data.number
  *   ([com.mtwabpin.kolahal.script.HostData.feedsUnread]). Every write stays in the main process.
  *   [FeedRepository.add] must never run in `:script`: it reads settings that only the main
  *   process can see.
+ * - A damaged one is kept, as kolahal.db is ([KeptDb]).
  */
-class FeedDb internal constructor(context: Context, name: String) :
-    SQLiteOpenHelper(context.applicationContext, name, null, VERSION) {
+class FeedDb internal constructor(context: Context, name: String) : KeptDb(context, name, VERSION) {
 
     // A test opens a database of its own by name, as [com.mtwabpin.kolahal.data.Db]'s do.
-    private constructor(context: Context) : this(context, NAME)
-
-    // WAL from the moment it opens, as [com.mtwabpin.kolahal.data.Db] does: both processes open it.
-    init {
-        setWriteAheadLoggingEnabled(true)
-    }
+    private constructor(context: Context) : this(context, DamagedDb.FEEDS)
 
     override fun onConfigure(db: SQLiteDatabase) {
         db.setForeignKeyConstraintsEnabled(true)
@@ -107,7 +103,6 @@ class FeedDb internal constructor(context: Context, name: String) :
     override fun onDowngrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
 
     companion object : Singleton<FeedDb>(::FeedDb) {
-        private const val NAME = "feeds.db"
         private const val VERSION = 6
 
         /**

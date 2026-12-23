@@ -161,6 +161,17 @@ Such a plugin asks for **Your full backup** ([`@uses backup`](/scripting/api/#ba
 same as Export everything saves, other plugins' databases included, and can send it to the internet, so its sheet warns
 you. Only allow it for a plugin you trust, and send the file only to a server you trust.
 
+### If Kolahal's database is damaged
+
+Kolahal keeps the log, plugins, todos, notes and reminders in one database, and feeds in another. A fault in the phone's storage
+can damage one of them. Then:
+
+- Kolahal sets the damaged file aside on the phone, starts with an empty database, and says so in a line in the log.
+- To get your data back, tap that line and choose **Backup → Import a backup**.
+- Until you do, nothing older is deleted: automatic backups have `-incomplete` in their name and remove no earlier backup,
+  `plugin export` removes no file, and the databases of your plugins stay on the phone.
+- If you have no backup, run `backup start-over`. Older backups and unused plugin databases are then deleted as usual.
+
 ## Moving to a new phone
 
 On Android 12 and newer, Android can transfer your data from your old phone to the new one, over a cable or Wi-Fi.

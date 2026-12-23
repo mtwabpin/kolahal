@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:08]
+// LAST_UPDATED: [2026-12-23 Wed 19:36]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -203,13 +203,20 @@ class Backup(private val context: Context) {
      *
      * No backup is made while it runs ([settled]). [restarts]: the caller starts Kolahal again after a full restore, and no
      * backup is made until then either.
+     *
+     * A full restore also ends what a damaged database holds back ([DamagedDb.startOver]).
      */
     fun import(uri: Uri, restarts: Boolean = false): Result = BackupZip.work(context) { folder ->
         val stream = context.contentResolver.openInputStream(uri) ?: throw IllegalStateException("can't open the file")
         val file = stream.use { BackupZip.read(it, folder, check = PluginDb::check) }
         synchronized(lock) {
             try {
-                restoreFrom(file).also { if (it.full) awaitsRestart = restarts }
+                restoreFrom(file).also {
+                    if (!it.full) return@also
+                    awaitsRestart = restarts
+                    // Left as it was when the mark can't be written: then nothing old is deleted, and the restore is still done.
+                    runCatching { DamagedDb.startOver(context) }
+                }
             } catch (e: StoppedPartway) {
                 awaitsRestart = restarts
                 throw e

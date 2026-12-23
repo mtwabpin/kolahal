@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 10:37]
+// LAST_UPDATED: [2026-12-23 Wed 19:36]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -60,6 +60,16 @@ class StoresTest {
     @Test
     fun thePluginsDatabasesStayOutOfTheCloud() {
         val rule = """<exclude domain="database" path="plugins" />"""
+        val rules = sourceFile("src/main/res/xml/data_extraction_rules.xml").readText()
+        assertTrue(rule in rules.substringBefore("</cloud-backup>"))
+        assertFalse(rule in rules.substringAfter("<device-transfer>"))
+        assertTrue(rule in sourceFile("src/main/res/xml/backup_rules.xml").readText())
+    }
+
+    /** A damaged kolahal.db is set aside in a folder beside it, and goes where it goes. */
+    @Test
+    fun aDamagedDatabaseStaysOutOfTheCloud() {
+        val rule = """<exclude domain="database" path="damaged" />"""
         val rules = sourceFile("src/main/res/xml/data_extraction_rules.xml").readText()
         assertTrue(rule in rules.substringBefore("</cloud-backup>"))
         assertFalse(rule in rules.substringAfter("<device-transfer>"))

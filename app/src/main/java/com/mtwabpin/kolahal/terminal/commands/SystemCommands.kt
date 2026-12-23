@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 19:23]
+// LAST_UPDATED: [2026-12-23 Wed 19:36]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal.commands
 
@@ -388,6 +388,8 @@ class SystemCommands(
      * - `backup` writes today's backup file to the backup folder. If no folder is set, it asks for one first.
      * - `backup every daily|weekly|off` sets automatic backups.
      * - `backup dir` picks the folder.
+     * - `backup start-over` goes on without a database that was damaged. Only the line that says so names it
+     *   ([com.mtwabpin.kolahal.data.DamagedDb.line]): there is nothing for it to do otherwise.
      */
     fun backup(args: List<String>) {
         val auto = com.mtwabpin.kolahal.data.AutoBackup
@@ -400,7 +402,7 @@ class SystemCommands(
                 val saved = listOfNotNull(
                     "Backed up: ${backup.name}",
                     "Folder: ${auto.folderName(context) ?: "the backup folder"}",
-                    com.mtwabpin.kolahal.data.BackupZip.without(backup.leftOut),
+                    backup.missing,
                 ).joinToString("\n")
                 when (val every = conf[Keys.BACKUP_AUTO].takeIf { it != "off" }) {
                     null -> info(
@@ -424,6 +426,11 @@ class SystemCommands(
             }
 
             "dir", "folder" -> ui.askBackupFolder(thenBackUp = false)
+            "start-over" ->
+                if (com.mtwabpin.kolahal.data.DamagedDb.startOver(context)) {
+                    info("Going on without the damaged database\nOld backups are deleted as usual again")
+                } else info("No damaged database is set aside")
+
             else -> usage("backup")
         }
     }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 23:45]
+// LAST_UPDATED: [2026-12-23 Wed 19:36]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -77,6 +77,15 @@ class AutoBackupFilesTest {
         val today = backup(20)
         AutoBackup.saveTo(dir, today.name, keep = 3, write = writes("today"))
         assertEquals(listOf(backup(4).name, backup(5).name, today.name), names())
+    }
+
+    /** While a damaged database is set aside, an older backup may be the last with its rows. The others deleted the oldest two. */
+    @Test
+    fun noOldBackupGoesWhenNoneMay() {
+        val old = (1..5).map { backup(it) }
+        val name = "kolahal-backup-2026-10-20-incomplete.zip"
+        AutoBackup.saveTo(dir, name, keep = 3, deletesOld = false, write = writes("today"))
+        assertEquals(old.map { it.name } + name, names())
     }
 
     /** Written aside, then in place of the day's earlier one, with nothing else left in the folder. */

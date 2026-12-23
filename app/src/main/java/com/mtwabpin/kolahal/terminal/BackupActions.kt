@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 23:45]
+// LAST_UPDATED: [2026-12-23 Wed 19:36]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -140,7 +140,7 @@ class BackupActions(
             listOfNotNull(
                 "Backed up: ${saved.name}",
                 "Folder: ${com.mtwabpin.kolahal.data.AutoBackup.folderName(context) ?: "the backup folder"}",
-                BackupZip.without(saved.leftOut),
+                saved.missing,
             ).joinToString("\n")
         )
     }

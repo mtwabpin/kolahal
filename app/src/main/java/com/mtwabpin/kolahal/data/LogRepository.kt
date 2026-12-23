@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 16:35]
+// LAST_UPDATED: [2026-12-23 Wed 19:36]
 // REVIEWED: no
 package com.mtwabpin.kolahal.data
 
@@ -894,6 +894,26 @@ class LogRepository private constructor(private val context: Context) {
 
     /** Moves each time a status line is set or cleared ([onStatusChanged]), here or in the other process. */
     val statusVersion: Long get() = statusChanges.get()
+
+    /**
+     * Says in one line that the database [name] was damaged, while it is held ([DamagedDb.held]). Each opening asks for it, in
+     * either process: the line is written when the log doesn't have it, so it comes back after a clear.
+     */
+    internal fun tellDamaged(name: String) {
+        if (!DamagedDb.held(context, name)) return
+        val text = DamagedDb.line(name)
+        val ctx = LogContext.of(LogContext.RUN to "settings", LogContext.COPY to DamagedDb.START_OVER)
+        val added = db.writableDatabase.compileStatement(
+            "INSERT INTO logs (ts, kind, text, ctx) SELECT ?1, ?2, ?3, ?4 WHERE NOT EXISTS (SELECT 1 FROM logs WHERE kind = ?2 AND text = ?3)"
+        ).use { line ->
+            line.bindLong(1, System.currentTimeMillis())
+            line.bindString(2, LogKind.ERROR.key)
+            line.bindString(3, text)
+            line.bindString(4, ctx.toJson().orEmpty())
+            line.executeUpdateDelete()
+        }
+        if (added > 0) changed()
+    }
 
     /** Makes home look again without a new line, because a script run's result was recorded after its last line. */
     fun touch() = changed()
