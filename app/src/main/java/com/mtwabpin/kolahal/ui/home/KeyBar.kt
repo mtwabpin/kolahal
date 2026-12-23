@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:46]
+// LAST_UPDATED: [2026-12-23 Wed 18:47]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.home
 
@@ -58,11 +58,12 @@ import com.mtwabpin.kolahal.ui.theme.Term
  * Drawn icons for the symbol keys. ESC and TAB stay as words.
  * As text, ⇤ ⏎ ⌫ and similar symbols come from fallback fonts and look uneven.
  * ⇤ is drawn as ⇥ mirrored.
+ * The cursor goes left in every language, so its arrow is not Back's (ic_arrow_back), which turns round right to left.
  */
 private fun KeyBarKey.icon(): Int? = when (this) {
     KeyBarKey.UP -> R.drawable.ic_arrow_up
     KeyBarKey.DOWN -> R.drawable.ic_arrow_down
-    KeyBarKey.LEFT -> R.drawable.ic_arrow_back
+    KeyBarKey.LEFT -> R.drawable.ic_cursor_left
     KeyBarKey.RIGHT -> R.drawable.ic_arrow_forward
     KeyBarKey.HOME, KeyBarKey.END -> R.drawable.ic_keyboard_tab
     KeyBarKey.ENTER -> R.drawable.ic_keyboard_return
