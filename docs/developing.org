@@ -474,6 +474,8 @@ this phone.
   file of its own called from =KindBody= (=ui/widgets/WidgetKinds.kt=; =ui/widgets/WidgetStat.kt= and
   =ui/widgets/WidgetStatLooks.kt= show the pattern), its words for a screen reader (=ui/widgets/WidgetWords.kt=) and
   its fields in =ApiDocs=. The =when=s over kinds have no =else=, so the compiler finds the rest.
+  One of them is =OddCards= in the device tests: give the kind its longest content and its limits there, and
+  =OddCardsTest= draws it in every look and fails when a card throws or never settles.
   =WidgetParserTest=, =WidgetFieldsTest= and =WidgetSpecJsonTest= cover the parsing; an example
   in =ReferenceExamples= must be in =api.mdx= word for word (=ReferenceExamplesTest=). The design:
   [[file:widgets-design.org][widgets-design.org]].

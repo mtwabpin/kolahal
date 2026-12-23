@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:48]
+// LAST_UPDATED: [2026-12-23 Wed 19:22]
 // REVIEWED: no
 import java.util.Properties
 
@@ -158,6 +158,8 @@ android {
         baselineProfiles.directories.add("src/release/generated/baselineProfiles")
         res.directories.add("src/debug/res")
     }
+    // The stored cards of the unit tests, drawn on a device too (OddCardsTest).
+    sourceSets.getByName("androidTest").assets.directories.add("src/test/resources/widgets")
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
