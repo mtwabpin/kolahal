@@ -64,6 +64,14 @@ class WidgetScriptsTest {
         assertEquals(false, reader.read(listOf(weather))["weather"]!!.hasOptions)
     }
 
+    /** Only a card asks whether a script goes online, so one without a widget is not searched for it. */
+    @Test
+    fun onlyAScriptWithAWidgetIsOnline() {
+        val get = "\nhttp.get('https://example.com')"
+        val read = WidgetScriptReader().read(listOf(weather, weather.copy(name = "web", code = weather.code + get), plain.copy(code = plain.code + get)))
+        assertEquals(mapOf("weather" to false, "web" to true, "plain" to false), read.mapValues { it.value.online })
+    }
+
     /** The script list changes at every run. What the widget screens see does not, so nothing is drawn again. */
     @Test
     fun aRunChangesNothing() {

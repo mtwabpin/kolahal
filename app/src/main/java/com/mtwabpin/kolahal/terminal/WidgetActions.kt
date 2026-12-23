@@ -28,8 +28,9 @@ import kotlinx.coroutines.flow.StateFlow
  * - [enabled]: the script is on.
  * - [widget]: its `@widget` line, or null when it has none.
  * - [hasOptions]: its code has an `@option` line. Then each of its widgets has options to set.
- * - [online]: its code goes online ([ScriptMeta.goesOnline]), so its runs wait for a network. A card
- *   whose first run is late says so while the phone is offline.
+ * - [online]: it has a [widget] and its code goes online ([ScriptMeta.goesOnline]), so its runs wait for a
+ *   network. A card whose first run is late says so while the phone is offline. False without a widget: no
+ *   card asks then, and the first cards don't wait for the search of its code.
  * - [widgetOn], [pageOn]: its widget and its page are on ([com.mtwabpin.kolahal.script.PluginParts]).
  */
 data class WidgetScript(
@@ -57,7 +58,7 @@ internal class WidgetScriptReader {
         val fresh =
             WidgetScript(
                 s.name, p.title, s.enabled, p.widget, hasOptions = p.options.isNotEmpty(),
-                online = ScriptMeta.parse(s.code).goesOnline,
+                online = p.widget != null && p.goesOnline,
                 widgetOn = s.widgetOn,
                 pageOn = s.pageOn,
             )
