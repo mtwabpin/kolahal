@@ -36,6 +36,7 @@ import com.mtwabpin.kolahal.data.FontFiles
 import com.mtwabpin.kolahal.ui.saysChoice
 import com.mtwabpin.kolahal.ui.theme.Term
 import com.mtwabpin.kolahal.ui.theme.TermFonts
+import com.mtwabpin.kolahal.ui.withText
 
 private const val SAMPLE_PROMPT = "$ ls ~"
 private const val SAMPLE_GLYPHS = "0Oo1lI {}=>"
@@ -57,7 +58,8 @@ fun FontChoices(selected: String, onPick: (String) -> Unit, onImport: () -> Unit
     // A plain scrolling row, not a lazy one. A lazy row inside a Settings row crashed Compose when
     // Settings measured that row early while scrolling ("LayoutNode … not found in RectList").
     val scroll = rememberScrollState()
-    val step = with(LocalDensity.current) { (148 + 10).dp.roundToPx() }
+    val width = 148.dp.withText()
+    val step = with(LocalDensity.current) { (width + 10.dp).roundToPx() }
     // Open at the font in use, not at the start of the row, as the theme row does. Half of the card before it shows.
     LaunchedEffect(Unit) {
         val at = names.indexOf(selected)
@@ -82,7 +84,7 @@ fun FontChoices(selected: String, onPick: (String) -> Unit, onImport: () -> Unit
                     3.dp,
                     MaterialTheme.colorScheme.primary
                 ) else BorderStroke(1.dp, p.surface),
-                modifier = Modifier.width(148.dp).saysChoice(on),
+                modifier = Modifier.width(width).saysChoice(on),
             ) {
                 Column(Modifier.padding(12.dp)) {
                     val sample = MaterialTheme.typography.bodyMedium.copy(fontFamily = family)
@@ -118,7 +120,7 @@ fun FontChoices(selected: String, onPick: (String) -> Unit, onImport: () -> Unit
                 shape = MaterialTheme.shapes.large,
                 colors = CardDefaults.cardColors(containerColor = p.surface),
                 border = BorderStroke(1.dp, p.surface),
-                modifier = Modifier.width(148.dp),
+                modifier = Modifier.width(width),
             ) {
                 Column(Modifier.padding(12.dp)) {
                     Icon(

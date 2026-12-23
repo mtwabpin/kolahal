@@ -325,6 +325,10 @@ internal fun SheetTitle(title: String, modifier: Modifier = Modifier, maxLines: 
 @Composable
 internal fun largeText(): Boolean = LocalDensity.current.fontScale > 1.3f
 
+/** This width for a card of a set width with a name in it: up to half wider as the text grows, so the name still fits. */
+@Composable
+internal fun Dp.withText(): Dp = this * LocalDensity.current.fontScale.coerceIn(1f, 1.5f)
+
 /** The title over a group of rows on a sheet, a heading for a screen reader. A page uses [GroupHeader]. */
 @Composable
 internal fun SectionTitle(title: String) {

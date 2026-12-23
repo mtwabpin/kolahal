@@ -171,7 +171,8 @@ fun ActionSheet(menu: ActionMenu, onDismiss: () -> Unit) {
                 Text(
                     detail,
                     style = Term.text.copy(color = Term.dim, fontSize = (Term.fontSize - 2).sp),
-                    maxLines = 1,
+                    // The time is at its end.
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
                         .padding(start = 16.dp, end = 16.dp, bottom = 8.dp)

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-22 Tue 13:54]
+// LAST_UPDATED: [2026-12-23 Wed 23:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reminders
 
@@ -71,6 +71,7 @@ import com.mtwabpin.kolahal.ui.composerTextPadding
 import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.ui.home.rememberNow
 import com.mtwabpin.kolahal.ui.inComposer
+import com.mtwabpin.kolahal.ui.largeText
 import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.theme.navigationBarScrim
 import java.time.Instant
@@ -200,7 +201,7 @@ internal fun rememberTimeHighlight(at: Moment): OutputTransformation {
 
 /**
  * What will be set, in the accent color ("In 20 min (16:52) · once"), else why nothing will. One
- * line. With [error], that instead, in the error color, read out by a screen reader as it comes.
+ * line, or up to three with large text. With [error], that instead, in the error color, read out by a screen reader as it comes.
  */
 @Composable
 internal fun SummaryLine(
@@ -222,7 +223,7 @@ internal fun SummaryLine(
         text,
         style = MaterialTheme.typography.labelLarge,
         color = color,
-        maxLines = 1,
+        maxLines = if (largeText()) 3 else 1,
         overflow = TextOverflow.Ellipsis,
         modifier = modifier
             .then(if (error != null) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier)
@@ -457,7 +458,7 @@ internal fun ReminderComposer(
                 error ?: if (look.line.isEmpty()) EXAMPLES else "",
                 style = MaterialTheme.typography.bodySmall,
                 color = if (error != null) colors.error else colors.onSurfaceVariant,
-                maxLines = 1,
+                maxLines = if (largeText()) 3 else 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .padding(horizontal = 32.dp)

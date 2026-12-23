@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:40]
+// LAST_UPDATED: [2026-12-23 Wed 23:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -61,6 +61,7 @@ import com.mtwabpin.kolahal.ui.GuiListPage
 import com.mtwabpin.kolahal.ui.PageBack
 import com.mtwabpin.kolahal.ui.PageHint
 import com.mtwabpin.kolahal.ui.home.HeaderMonitor
+import com.mtwabpin.kolahal.ui.largeText
 import com.mtwabpin.kolahal.ui.onHandle
 import com.mtwabpin.kolahal.ui.pageSides
 import com.mtwabpin.kolahal.ui.rememberMissing
@@ -407,7 +408,7 @@ internal fun HeaderPartsScreen(vm: TerminalViewModel) {
                             Row(Modifier.fillMaxWidth()) {
                                 Text(
                                     title,
-                                    maxLines = 1,
+                                    maxLines = if (largeText()) 3 else 1,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier
                                         .weight(1f)

@@ -81,6 +81,7 @@ import com.mtwabpin.kolahal.ui.TypedNumber
 import com.mtwabpin.kolahal.ui.fieldColors
 import com.mtwabpin.kolahal.ui.home.rememberWidgetPages
 import com.mtwabpin.kolahal.ui.saysChoice
+import com.mtwabpin.kolahal.ui.withText
 import com.mtwabpin.kolahal.widgets.WidgetPages
 import com.mtwabpin.kolahal.ui.rememberHoldToType
 import com.mtwabpin.kolahal.ui.saysSwitch
@@ -443,7 +444,8 @@ internal fun ThemeSwatches(selected: String, dark: Boolean, onPick: (String) -> 
     // The built-in themes first, then the ones made in the theme builder (these can be added and removed).
     val own = CustomThemes.themes.collectAsStateWithLifecycle().value.keys.sorted()
     val scroll = rememberScrollState()
-    val step = with(LocalDensity.current) { (112 + 10).dp.roundToPx() }
+    val width = 112.dp.withText()
+    val step = with(LocalDensity.current) { (width + 10.dp).roundToPx() }
     // Open at the theme in use, not at the start of the row. Half of the card before it shows.
     LaunchedEffect(Unit) {
         val at = (Keys.BUILT_IN_THEMES + own).indexOf(selected)
@@ -468,7 +470,7 @@ internal fun ThemeSwatches(selected: String, dark: Boolean, onPick: (String) -> 
                     MaterialTheme.colorScheme.primary
                 ) else BorderStroke(1.dp, p.surface),
                 modifier = Modifier
-                    .width(112.dp)
+                    .width(width)
                     .fillMaxHeight()
                     .saysChoice(on),
             ) {

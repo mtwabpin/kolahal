@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:40]
+// LAST_UPDATED: [2026-12-23 Wed 23:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.reminders
 
@@ -47,6 +47,7 @@ import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.SectionTitle
 import com.mtwabpin.kolahal.ui.SheetTitle
 import com.mtwabpin.kolahal.ui.forms.FormDays
+import com.mtwabpin.kolahal.ui.largeText
 import com.mtwabpin.kolahal.ui.rememberSheetCloser
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -185,9 +186,11 @@ internal fun PickSheet(
                 colors = DatePickerDefaults.colors(containerColor = Color.Transparent),
                 modifier = Modifier.testTag("$tag-pick-calendar"),
             )
-            Row(
+            // With large text the minutes go under the hours: beside them their + had no room.
+            FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                verticalAlignment = Alignment.CenterVertically,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Stepper(
@@ -214,7 +217,7 @@ internal fun PickSheet(
                 due?.let { ReminderChoice.summary(Time.At(picked), it, at.ms, at.zone, clock24) } ?: PASSED,
                 style = MaterialTheme.typography.labelLarge,
                 color = if (due != null) colors.primary else colors.error,
-                maxLines = 1,
+                maxLines = if (largeText()) 3 else 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.testTag("$tag-pick-summary"),
             )

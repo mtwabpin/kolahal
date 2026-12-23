@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:57]
+// LAST_UPDATED: [2026-12-23 Wed 23:41]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.feeds
 
@@ -10,6 +10,8 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.absoluteOffset
@@ -62,6 +64,7 @@ import com.mtwabpin.kolahal.terminal.SHORT_SWIPE_DP
 import com.mtwabpin.kolahal.ui.growIn
 import com.mtwabpin.kolahal.ui.home.detectLineSwipe
 import com.mtwabpin.kolahal.ui.home.markMatches
+import com.mtwabpin.kolahal.ui.largeText
 import com.mtwabpin.kolahal.ui.shrinkAway
 import com.mtwabpin.kolahal.ui.theme.segColors
 import com.mtwabpin.kolahal.ui.theme.segShapes
@@ -379,7 +382,8 @@ internal fun ageOf(item: FeedItem, now: Long): String =
  * An item's grey line:`Jane Doe · 2 h · 214 comments`. With [feed], the feed's name leads it:
  * `The Verge · Jane Doe · 2 h`. A long name or author is cut, never the time; the comment count
  * is in color while the item is unread. Its texts share one style, so the line has one baseline:
- * a list item with two would keep the row three lines tall.
+ * a list item with two would keep the row three lines tall. With large text the name has a line of its own, and the
+ * rest wraps under it.
  */
 @Composable
 internal fun ItemDetails(
@@ -394,17 +398,10 @@ internal fun ItemDetails(
     val style = MaterialTheme.typography.bodySmall
     val grey = MaterialTheme.colorScheme.outline
     val who = listOfNotNull(feed?.displayTitle(), author).joinToString(" · ").ifEmpty { null }
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = modifier) {
-        if (who != null) Text(
-            who,
-            style = style,
-            color = grey,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f, fill = false),
-        )
+    val large = largeText()
+    val rest = @Composable {
         Text(
-            if (who != null) " · $time" else time,
+            if (who != null && !large) " · $time" else time,
             style = style,
             color = grey,
             maxLines = 1,
@@ -439,5 +436,22 @@ internal fun ItemDetails(
                 )
             }
         }
+    }
+    val name = @Composable { place: Modifier ->
+        if (who != null) Text(
+            who,
+            style = style,
+            color = grey,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = place,
+        )
+    }
+    if (large) Column(modifier) {
+        name(Modifier)
+        FlowRow(itemVerticalAlignment = Alignment.CenterVertically) { rest() }
+    } else Row(verticalAlignment = Alignment.CenterVertically, modifier = modifier) {
+        name(Modifier.weight(1f, fill = false))
+        rest()
     }
 }
