@@ -1,7 +1,7 @@
 {
 	"repo": "mtwabpin/kolahal-scripts",
 	"branch": "1.16.0",
-	"commit": "906aedb0f39d4ca040e36fe4e3094f6986f3745c",
+	"commit": "81fa202975e7f364c1054fe8fdef189d534fe22d",
 	"files": {
 		"scripts/app-time.lua": "8d0e38e72daecbc526e333efa3958956d73968335ce502b8d22eb510d9544da5",
 		"scripts/aqi.js": "054d924e00709a0dd1f202f1a722c05798e8b750dd5f1e81455dd0fbdf2101a7",
@@ -41,7 +41,7 @@
 		"scripts/night-work.lua": "fcc51271f30333e8f61d8aa6aa7520d00c8d4487a368a99a70c04800958b2887",
 		"scripts/notifiers.lua": "3745c55ab3a5a40fe5dc4fd825710621a70eeb5afdf08b88987ce900fe39d5ca",
 		"scripts/ollama.js": "07184a88d236ee0b080e4d24b38cbead22f6149c893639a8fea9c46b0db240f3",
-		"scripts/openrouter.js": "1143368eddf73e747077c8267953f31a450a9b9881399f2ad41053384166ead5",
+		"scripts/openrouter.js": "3ce65edd8f91c53ef8f63e3ca1b611f05922108e2738c4392966f4d165257d1a",
 		"scripts/quick-toggles.lua": "bd5036328a42e058d9d18fa4302e114fbf2b733784d93795202246eabb40e3a6",
 		"scripts/quote.js": "58e2fa48433576362f1eb9e5658536963fe47ea659143a77e18f14f893d91ba7",
 		"scripts/reddit-broken.js": "51b3f6ea0a950e2261f6ec75ede8ca258a4f27b7a4b2127aeef14051c8d7465d",

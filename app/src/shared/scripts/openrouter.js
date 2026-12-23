@@ -1,7 +1,7 @@
 // @title OpenRouter
 // @desc Ask any of OpenRouter's models a question with your own OpenRouter API key: openrouter <question>
 // @author Kolahal
-// @version 1.3
+// @version 1.4
 // @command
 // @usage <question>
 // @secret OPENROUTER_API_KEY openrouter.ai An OpenRouter API key: openrouter.ai → Keys
@@ -80,21 +80,21 @@ try { json = JSON.parse(r.body); } catch (e) { /* an error page: the status says
 // OpenRouter can also answer 200 with an error in place of the answer.
 const error = (json && (json.error || (json.choices && json.choices[0] && json.choices[0].error))) || null;
 if (!r.ok || error) {
-  const status = r.ok ? Number(error.code) || 0 : r.status;
+  const httpStatus = r.ok ? Number(error.code) || 0 : r.status;
   const message = String((error && error.message) || "");
-  if (status === 401) {
+  if (httpStatus === 401) {
     const set = "plugin secret openrouter OPENROUTER_API_KEY";
     return fail("OpenRouter didn't accept the API key", [`Set it again: ${set}`], set);
   }
-  if (status === 402) return fail("The OpenRouter account has no credit left", ["Add some at openrouter.ai, then try again"]);
+  if (httpStatus === 402) return fail("The OpenRouter account has no credit left", ["Add some at openrouter.ai, then try again"]);
   // A moderation or guardrail block.
-  if (status === 403) return fail(`${model} declined to answer this`, message ? [message.slice(0, 300)] : []);
-  if (status === 429) return fail(`Too many questions to ${model} for now`, ["Try again in a moment, or choose another model"]);
-  if (status === 404 || /not a valid model|no endpoints found/i.test(message)) {
+  if (httpStatus === 403) return fail(`${model} declined to answer this`, message ? [message.slice(0, 300)] : []);
+  if (httpStatus === 429) return fail(`Too many questions to ${model} for now`, ["Try again in a moment, or choose another model"]);
+  if (httpStatus === 404 || /not a valid model|no endpoints found/i.test(message)) {
     return fail(`${NAME} has no model called ${model}`, ["Choose another: plugin set openrouter model <model>"], "plugin set openrouter model ");
   }
-  if (status >= 500) return fail(`${model} is busy`, ["Try again in a moment, or choose another model"]);
-  return fail(`${NAME} answered with an error (HTTP ${status})`, message ? [message.slice(0, 300)] : []);
+  if (httpStatus >= 500) return fail(`${model} is busy`, ["Try again in a moment, or choose another model"]);
+  return fail(`${NAME} answered with an error (HTTP ${httpStatus})`, message ? [message.slice(0, 300)] : []);
 }
 if (!json) return fail(`${NAME} sent something unexpected`, ["Try again"]);
 

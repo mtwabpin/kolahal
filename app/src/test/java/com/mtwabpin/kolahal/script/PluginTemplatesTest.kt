@@ -1,9 +1,11 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:13]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.script
 
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.sourceFile
+import com.mtwabpin.kolahal.widgets.MaterialSymbols
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -12,6 +14,9 @@ import org.junit.Test
 /** The templates a new plugin can start from ([PluginTemplates]): their files, and the plugin made from one. */
 class PluginTemplatesTest {
     private val files = sourceFile("src/main/assets/${PluginTemplates.DIR}").listFiles().orEmpty().associateBy { it.name }
+
+    @After
+    fun noFont() = MaterialSymbols.install { null }
 
     private fun file(kind: String, lang: ScriptLang) = "${PluginTemplates.fileName(kind, lang)}.${lang.ext}"
 
@@ -41,6 +46,8 @@ class PluginTemplatesTest {
     /** A plugin made from any of them is the person's own: its name, version 1.0, no author, and nothing to point out. */
     @Test
     fun aPluginFromEachIsYourOwn() {
+        // Their icons may be the font's.
+        MaterialSymbols.install { sourceFile("src/main/assets/${MaterialSymbols.NAMES_FILE}").readText() }
         for (kind in PluginTemplates.KINDS.keys) for (lang in ScriptLang.entries) {
             val template = PluginTemplates.fileName(kind, lang)
             val code = PluginTemplates.named(files.getValue(file(kind, lang)).readText(), template, "mood-log")

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 18:44]
+// LAST_UPDATED: [2026-12-23 Wed 21:24]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.settings
 
@@ -156,7 +156,7 @@ class SettingsCatalogTest {
         assertEquals("plugins.auto-update", Keys.PLUGINS_AUTO_UPDATE.key)
         assertEquals(listOf(Keys.PLUGINS_AUTO_UPDATE), allCategories().single { it.id == PLUGINS_CATEGORY }.keys)
         assertTrue(shownCategories(labOn = true).none { it.id == PLUGINS_CATEGORY })
-        assertEquals("Update plugins automatically", SettingTitles[Keys.PLUGINS_AUTO_UPDATE.key])
+        assertEquals("Update plugins and shaders automatically", SettingTitles[Keys.PLUGINS_AUTO_UPDATE.key])
         assertTrue(matches(Keys.PLUGINS_AUTO_UPDATE, "update plugins"))
         assertTrue(matches(Keys.PLUGINS_AUTO_UPDATE, "automatic"))
     }
