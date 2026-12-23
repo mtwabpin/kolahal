@@ -989,7 +989,7 @@ class WidgetGalleryTest {
                 ),
             ),
         ),
-        // One switch on a wide card: it sits in the middle, no wider than a switch gets.
+        // One switch on a wide card: it fills the row, as Split's tile does.
         Shot(
             "kind-toggle-one", WidgetSize.S4X1, "Home",
             WidgetSpec.Toggles(

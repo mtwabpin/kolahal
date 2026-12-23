@@ -98,8 +98,9 @@ import kotlin.math.roundToInt
 /** A button or a switch grows with its cell up to this height. A taller cell leaves room around it. */
 private val MAX_CONTROL = 64.dp
 
-/** The widest a button or a switch gets: one switch on a 4×1 card sits in the middle instead of stretching across it. */
+/** The widest a button or a switch gets beside others, and one alone: it fills a 4×1 card on a phone, but not a tablet's. */
 private val MAX_CONTROL_WIDTH = 200.dp
+private val MAX_LONE_WIDTH = 400.dp
 
 /** From this width, a button has its icon and its label side by side. */
 private val SIDE_BY_SIDE = 104.dp
@@ -171,8 +172,8 @@ private fun Modifier.tapLabel(label: String?): Modifier =
 /**
  * Lays [count] buttons or switches out as a grid ([WidgetWords.grid]): fewer of them in a small
  * box, never smaller ones, and as many rows as a tall box holds. [cell] draws item `index` to fill a cell `width` by `height`.
- * - The grid sits in the middle of the box. A cell is at most [MAX_CONTROL_WIDTH] wide, so a single item
- *   on a wide card doesn't stretch across it.
+ * - The grid sits in the middle of the box. A cell is at most [MAX_CONTROL_WIDTH] wide; one item alone fills
+ *   its row, as in Split, up to [MAX_LONE_WIDTH].
  * - A box lower than one row (a large font makes the card's title line taller) does not press the
  *   row under 48 dp. The row keeps its height and reaches down into the card's padding.
  * - With nothing to lay out it says "Nothing to show": a built-in card can have no buttons yet.
@@ -194,7 +195,7 @@ private fun ControlGrid(
             WidgetWords.grid(count, maxWidth.value.toInt(), maxHeight.value.toInt(), maxColumns)
         val gap = WidgetWords.CONTROL_GAP_DP.dp
         val width =
-            ((maxWidth - gap * (grid.columns - 1)) / grid.columns).coerceAtMost(MAX_CONTROL_WIDTH)
+            ((maxWidth - gap * (grid.columns - 1)) / grid.columns).coerceAtMost(if (count == 1) MAX_LONE_WIDTH else MAX_CONTROL_WIDTH)
         val rowWidth = width * grid.columns + gap * (grid.columns - 1)
         val height = ((maxHeight - gap * (grid.rows - 1)) / grid.rows).coerceIn(
             WidgetWords.CONTROL_DP.dp,
