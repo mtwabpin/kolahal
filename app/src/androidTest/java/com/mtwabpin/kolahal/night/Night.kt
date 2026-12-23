@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 23:28]
+// LAST_UPDATED: [2026-12-23 Wed 23:53]
 // REVIEWED: no
 package com.mtwabpin.kolahal.night
 
@@ -120,7 +120,7 @@ private val BAD = listOf(
  * Holds what would end the process: throws on any thread, the main one too, are kept in [take] and the test goes on. Also
  * finds other processes of the app that died or stopped answering meanwhile. Its order puts it around the other rules.
  */
-internal class CrashNet : ExternalResource() {
+class CrashNet : ExternalResource() {
     private class Release : RuntimeException()
 
     private val thrown = ConcurrentLinkedQueue<Pair<String, Throwable>>()
@@ -185,7 +185,7 @@ internal class CrashNet : ExternalResource() {
  * shell may set from Android 14 on. Get more's list isn't read either ([ScriptCatalog.reader]). The test doesn't run where
  * a connection still gets out.
  */
-internal class Offline : ExternalResource() {
+class Offline : ExternalResource() {
     private val pkg = target.packageName
 
     override fun before() {
@@ -208,7 +208,7 @@ internal class Offline : ExternalResource() {
 }
 
 /** No other app opens from Kolahal's own intents: they are kept in [asked]. With [own] false, none of Kolahal's windows either. */
-internal class NoOtherApps(private val own: Boolean = true) : ExternalResource() {
+class NoOtherApps(private val own: Boolean = true) : ExternalResource() {
     val asked = CopyOnWriteArrayList<Intent>()
     private val pkg = target.packageName
     private val monitor = object : Instrumentation.ActivityMonitor() {
@@ -225,7 +225,7 @@ internal class NoOtherApps(private val own: Boolean = true) : ExternalResource()
 }
 
 /** The phone's settings that commands, plugins and the random walk may change, put back after the test. */
-internal class PhoneKept : ExternalResource() {
+class PhoneKept : ExternalResource() {
     private val audio get() = target.getSystemService(AudioManager::class.java)
     private val streams = listOf(AudioManager.STREAM_MUSIC, AudioManager.STREAM_RING, AudioManager.STREAM_NOTIFICATION, AudioManager.STREAM_ALARM)
     private val settings = listOf(
@@ -253,7 +253,7 @@ internal class PhoneKept : ExternalResource() {
 }
 
 /** Todos, notes, reminders and aliases as they were before the test; the plugins, feeds and widgets added since are gone. */
-internal class DataKept : ExternalResource() {
+class DataKept : ExternalResource() {
     private val tables = listOf("todos", "notes", "reminders", ReminderStore.PAST)
     private var rows = emptyList<Pair<String, TableRows>>()
     private var aliases = emptyMap<String, String>()
