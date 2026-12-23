@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 14:55]
+// LAST_UPDATED: [2026-12-23 Wed 16:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -28,5 +28,17 @@ class PageTogglesTest {
         assertEquals("", pageTogglesWords(null, WidgetSpec.Toggles(WidgetBase(), listOf(toggle(null)))))
         assertEquals("Home", pageTogglesWords("Home", WidgetSpec.Toggles(WidgetBase(), listOf(toggle(null)))))
         assertEquals("Home: Hub", pageTogglesWords("Home", WidgetSpec.Toggles(WidgetBase(footer = "Hub"), listOf(toggle(null)))))
+    }
+
+    /** The cards hear of a run that couldn't start too: it begins and ends between two frames, so no frame saw it on. */
+    @Test
+    fun theStampMovesAfterARunNoFrameSaw() {
+        val stamp = RunStamp()
+        val before = stamp.at(busy = false, shownAt = 5, answered = 0)
+        assertEquals(before, stamp.at(busy = false, shownAt = 5, answered = 0))
+        assertEquals(before + 1, stamp.at(busy = false, shownAt = 5, answered = 1))
+        // One of two ended: the other is waited for.
+        assertEquals(before + 1, stamp.at(busy = true, shownAt = 6, answered = 2))
+        assertEquals(before + 2, stamp.at(busy = false, shownAt = 7, answered = 3))
     }
 }

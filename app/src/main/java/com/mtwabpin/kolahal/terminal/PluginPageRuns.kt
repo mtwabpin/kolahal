@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 13:37]
+// LAST_UPDATED: [2026-12-23 Wed 16:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -34,7 +34,9 @@ import com.mtwabpin.kolahal.widgets.WidgetTap
  * a restart ([PageAge]); 0 when it isn't known. [under]: the plugin's pages under this one, the first
  * page first, each with its cards and with nothing under it of its own: a tap with `page = "plugin"`
  * on the last opened this one over them, and Back returns to it ([PluginPageStack]). Empty for a
- * first page.
+ * first page. [turn]: how many times previous, next or a view has shown another page in this one's
+ * place; any other run changes the page that shows, whatever its args. [answered]: how many of the
+ * runs it waited for have ended, also those that showed nothing.
  */
 data class PluginPageState(
     val script: String,
@@ -45,6 +47,8 @@ data class PluginPageState(
     val failure: List<String>? = null,
     val shownAt: Long = 0,
     val under: List<PluginPageState> = emptyList(),
+    val turn: Int = 0,
+    val answered: Int = 0,
 )
 
 /**
@@ -61,7 +65,8 @@ data class PluginPageState(
  *   page's Refresh is such a tap ([PluginPage.refreshTap]); an old page runs it by itself ([PageAge.due]).
  *   A tap with `page = "plugin"` opens the run's page over this one, loading ([PluginPageStack]); with
  *   a form, once the form is saved ([formSaved]). A quick second tap waits and then runs, as a
- *   card's does ([TapGate.runOrWait]).
+ *   card's does ([TapGate.runOrWait]); one on previous, next or a view is dropped ([PageWaits.turning]).
+ *   What a run started on a page that has been turned since shows is dropped too ([PageWaits.Run.gone]).
  * - [again]: Try again on a page whose run ended without one runs that again.
  * - [left]: Back on the page: the page under it shows again as it was, or the page closes. The runs
  *   it waits for go on, and their page doesn't open. A page still loading when the longest a run
@@ -165,14 +170,15 @@ class PluginPageRuns(
      * the plugin's page shows it.
      */
     fun ended(script: String, args: String, json: String?, widget: String, said: List<String> = emptyList()) {
-        val left = !waits.ended(script)
+        val run = waits.ended(script)
         val page = PageJson.decode(json)?.takeIf { host.pageOn(script) }
         val now = System.currentTimeMillis()
         // The plugin's page is the pages' window's open page, with that window in front or behind home.
         val own = navigation.pluginPage.value?.takeIf { it.script == script && navigation.onPluginPage() }
         val action = PageEnds.decide(
             page = page != null,
-            left = left,
+            left = run.left,
+            gone = own?.page != null && run.gone(own.turn),
             own = own != null,
             loading = own?.page == null,
             waiting = waits.count(script) > 0,
@@ -180,26 +186,29 @@ class PluginPageRuns(
             onScreen = host.inFront(),
             said = said.isNotEmpty(),
         )
+        // In its place among the plugin's pages: the pages under it stay.
+        fun shown(page: PluginPage) = PluginPageState(
+            script, args, page, widget = widget, shownAt = now, under = own?.under.orEmpty(),
+            turn = (own?.turn ?: 0) + if (run.turns) 1 else 0, answered = own?.answered ?: 0,
+        )
         when (action) {
             PageEnds.Action.NOTHING -> Unit
             // A page still loading shows what the run wrote in place of the loading mark, and stays.
             PageEnds.Action.FAIL -> if (own != null) navigation.pluginPage.value = own.copy(failure = said)
             PageEnds.Action.SAY -> host.say(said.first().substringBefore('\n'))
-            // In its place among the plugin's pages: the pages under it stay.
             PageEnds.Action.CHANGE -> if (page != null) {
                 ready -= script
-                navigation.pluginPage.value =
-                    PluginPageState(script, args, page, widget = widget, shownAt = now, under = own?.under.orEmpty())
+                navigation.pluginPage.value = shown(page)
             }
 
             PageEnds.Action.OPEN -> if (page != null) {
                 ready -= script
                 // Over home, with the plugin's pages that were under it.
-                navigation.openPluginPage(PluginPageState(script, args, page, widget = widget, shownAt = now, under = own?.under.orEmpty()))
+                navigation.openPluginPage(shown(page))
             }
 
             PageEnds.Action.LINE -> if (page != null) {
-                val state = PluginPageState(script, args, page, widget = widget, shownAt = now, under = own?.under.orEmpty())
+                val state = shown(page)
                 // Kept, so that the line's tap shows this page and runs nothing again. A page of the
                 // plugin's behind home takes it as well, so that it isn't left loading.
                 ready[script] = state
@@ -214,7 +223,9 @@ class PluginPageRuns(
                 }
             }
         }
-        mark(script)
+        navigation.pluginPage.value?.takeIf { it.script == script }?.let {
+            navigation.pluginPage.value = it.copy(busy = waits.count(script) > 0, answered = it.answered + 1)
+        }
     }
 
     /**
@@ -237,16 +248,23 @@ class PluginPageRuns(
             return
         }
         if (tap.toPage) return opened(state, args, tap.label)
+        val start = { to: String? ->
+            val here = navigation.onPluginPage() && PluginPageStack.onTop(navigation.pluginPage.value, state)
+            ready -= state.script
+            started(state.script, shows = here, turn = state.turn, to = to)
+            run(state.script, args, PluginPages.event(tap.label, state.widget))
+        }
+        // Previous, next and views say where to go: a second tap while the first one's run is on asks for
+        // the same page. Run later, it would bring that page back over the one you went on to.
+        if (state.page?.turnsWith(tap) == true) {
+            if (!waits.turning(state.script, args)) start(args)
+            return
+        }
         // Quick taps count, as a card's do: a second one within the gate's 2 seconds waits and runs when
         // they are over (two quick taps on a counter's Add one add two), and a third is dropped. A tap
         // that waited still runs if its page went meanwhile (Back, a page opened over it): it does what
         // it does, but its page doesn't show where you are now.
-        taps.runOrWait("page:${state.script}:$args") {
-            val here = navigation.onPluginPage() && PluginPageStack.onTop(navigation.pluginPage.value, state)
-            ready -= state.script
-            started(state.script, shows = here)
-            run(state.script, args, PluginPages.event(tap.label, state.widget))
-        }
+        taps.runOrWait("page:${state.script}:$args") { start(null) }
     }
 
     /**
@@ -331,9 +349,12 @@ class PluginPageRuns(
      * A run of [script] that may show its page starts: its page waits for it. After the longest a run
      * may take, a run whose end never came (its process died, say) is waited for no more ([expired]).
      * Without [shows], its page was left before it started: it is counted, but its page doesn't open.
+     * [turn] is that of the page it started on, the one that shows without it; [to]: the args of a tap
+     * on previous, next or a view.
      */
-    private fun started(script: String, shows: Boolean = true) {
-        waits.started(script, left = !shows)
+    private fun started(script: String, shows: Boolean = true, turn: Int? = null, to: String? = null) {
+        val on = turn ?: navigation.pluginPage.value?.takeIf { it.script == script }?.turn ?: 0
+        waits.started(script, left = !shows, turn = on, to = to)
         mark(script)
         host.later(RUN_LIMIT_MS) { expired(script) }
     }
@@ -535,6 +556,8 @@ internal object PageEnds {
     /**
      * - [page]: the run showed a page, and the plugin and its page are still on.
      * - [left]: the plugin's page was left (Back) while the run was on: its page doesn't open.
+     * - [gone]: the page the run started on was turned since ([PageWaits.Run.gone]): what it shows would
+     *   bring that page back. One that showed none still says what it wrote.
      * - [own]: the pages' window's open page is the plugin's, in front or behind home; [loading]: it
      *   still waits for its first page.
      * - [waiting]: the plugin's page still waits for another run.
@@ -557,8 +580,9 @@ internal object PageEnds {
         pagesInFront: Boolean,
         onScreen: Boolean,
         said: Boolean = false,
+        gone: Boolean = false,
     ): Action = when {
-        left -> Action.NOTHING
+        left || (gone && page) -> Action.NOTHING
         !page -> when {
             own && loading -> if (waiting) Action.NOTHING else Action.FAIL
             own && pagesInFront && said -> Action.SAY
@@ -602,9 +626,17 @@ internal object PageAge {
  * milliseconds. One thread uses it.
  */
 internal class PageWaits(private val limitMs: Long, private val now: () -> Long) {
-    /** A run that is on: when it started, and whether its page was left since. */
-    private class Run(val at: Long) {
-        var left = false
+    /**
+     * A run: when it started ([at]), and whether its page was [left] since. [turn]: the
+     * [PluginPageState.turn] of the page it started on, null when that isn't known. [to]: the args of
+     * the previous, next or view it was a tap on. [repeat]: another run to there was on already.
+     */
+    class Run(val at: Long, val turn: Int?, val to: String?, val repeat: Boolean, var left: Boolean) {
+        /** Whether the page it shows is another one than the page it started on. */
+        val turns: Boolean get() = to != null && !repeat
+
+        /** Whether the page it started on was turned since: the page that shows has [turn] now. */
+        fun gone(turn: Int): Boolean = !turns && this.turn != null && this.turn != turn
     }
 
     private val runs = HashMap<String, ArrayDeque<Run>>()
@@ -618,10 +650,22 @@ internal class PageWaits(private val limitMs: Long, private val now: () -> Long)
     /**
      * A run of [script] that may show its page started. With [left], its page was left before it
      * started (a quick tap that waited): it counts as the others do, but its page doesn't open.
+     * [turn] and [to] as in [Run].
      */
-    fun started(script: String, left: Boolean = false) {
-        of(script).addLast(Run(now()).also { it.left = left })
+    fun started(script: String, left: Boolean = false, turn: Int = 0, to: String? = null) {
+        val repeat = to != null && lastTurn(script)?.to == to
+        of(script).addLast(Run(now(), turn, to, repeat, left))
     }
+
+    /** [script]'s newest run to a previous, a next or a view that is on. */
+    private fun lastTurn(script: String): Run? = of(script).lastOrNull { it.to != null && !it.left }
+
+    /**
+     * Whether [script]'s page is on its way to [to] already, so that another tap there does nothing. A run
+     * that hasn't answered in [TURN_MS] may have died: then a tap runs again.
+     */
+    fun turning(script: String, to: String): Boolean =
+        lastTurn(script)?.let { it.to == to && now() - it.at < TURN_MS } == true
 
     /** How many of [script]'s runs are on. */
     fun count(script: String): Int = of(script).size
@@ -632,9 +676,14 @@ internal class PageWaits(private val limitMs: Long, private val now: () -> Long)
     }
 
     /**
-     * A run of [script] ended. False when its page was left while it ran, so that its page doesn't
-     * open. The runs end in the order they started (one plugin's runs go one after another); one that
-     * wasn't counted (a widget's tap without `page = "plugin"`) takes the place of the oldest.
+     * A run of [script] ended: which one. The runs end in the order they started (one plugin's runs go
+     * one after another); one that wasn't counted (a widget's tap without `page = "plugin"`) takes the
+     * place of the oldest, and is a run of its own when none is on.
      */
-    fun ended(script: String): Boolean = of(script).removeFirstOrNull()?.left != true
+    fun ended(script: String): Run = of(script).removeFirstOrNull() ?: Run(now(), turn = null, to = null, repeat = false, left = false)
+
+    companion object {
+        /** How long a previous, a next or a view waits for its page before a second tap runs it again, in milliseconds. */
+        const val TURN_MS = 10_000L
+    }
 }

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 15:49]
+// LAST_UPDATED: [2026-12-23 Wed 16:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -51,13 +51,14 @@ class PageTogglesCardTest {
 
     private var spec by mutableStateOf(WidgetSpec.Toggles(WidgetBase(), listOf(daily(false))))
     private var stamp by mutableStateOf(0L)
+    private var page by mutableStateOf(PageKey(0, "Argon"))
     private val taps = mutableListOf<String?>()
 
     @Before
     fun setUp() {
         compose.setContent {
             GuiTheme {
-                CompositionLocalProvider(LocalOnPage provides true) {
+                CompositionLocalProvider(LocalOnPage provides true, LocalPageKey provides page) {
                     Box(Modifier.width(328.dp)) {
                         WidgetCard(
                             title = "Argon",
@@ -170,5 +171,58 @@ class PageTogglesCardTest {
         assertEquals(first.bottom.value, second.top.value, 1f)
         row(1).assert(hasText("21°")).assertIsOff()
         assertEquals(true, compose.onNodeWithText("Home", useUnmergedTree = true).getUnclippedBoundsInRoot().bottom <= first.top + 1.dp)
+    }
+
+    private fun two(first: Boolean, second: Boolean) =
+        WidgetSpec.Toggles(WidgetBase(), listOf(daily(first), WidgetSpec.Toggle("Heating", second, WidgetTap(args = "heat"))))
+
+    /** Two switches tapped one after the other stay where they went until no run is on, and each goes back 10 seconds after its own tap. */
+    @Test
+    fun twoSwitchesMoveWithTheirTaps() {
+        spec = two(first = false, second = false)
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+        row(0).performClick()
+        compose.mainClock.advanceTimeBy(3_000)
+        row(1).performClick()
+        repeat(10) {
+            compose.mainClock.advanceTimeByFrame()
+            row(0).assertIsOn()
+            row(1).assertIsOn()
+        }
+        // The first one's run ended, the second one's is on.
+        compose.runOnUiThread { spec = two(first = true, second = false) }
+        compose.mainClock.advanceTimeByFrame()
+        row(0).assertIsOn()
+        row(1).assertIsOn()
+        assertEquals(listOf<String?>("daily", "heat"), taps)
+
+        compose.runOnUiThread { spec = two(first = false, second = false) }
+        compose.mainClock.advanceTimeBy(WidgetWords.WORKING_MS - 3_000)
+        row(0).assertIsOff()
+        row(1).assertIsOn()
+        compose.mainClock.advanceTimeBy(3_000)
+        row(1).assertIsOff()
+    }
+
+    /**
+     * Next's page comes while a switch's run is on: its switch in the same place, with the same label and args,
+     * shows what its page says, and takes a tap. The same page changed by another run keeps the switch where it went.
+     */
+    @Test
+    fun aTappedSwitchIsNotTheNextPages() {
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+        row(0).performClick()
+        compose.runOnUiThread { spec = WidgetSpec.Toggles(WidgetBase(footer = "Updated"), listOf(daily(false).copy(tap = WidgetTap(args = "daily on")))) }
+        frames(5, on = true)
+        compose.runOnUiThread {
+            spec = WidgetSpec.Toggles(WidgetBase(), listOf(daily(false)))
+            page = PageKey(1, "Argon")
+        }
+        frames(5, on = false)
+        row(0).performClick()
+        frames(5, on = true)
+        assertEquals(listOf<String?>("daily", "daily"), taps)
     }
 }

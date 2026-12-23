@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-21 Mon 13:44]
+// LAST_UPDATED: [2026-12-23 Wed 16:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.terminal
 
@@ -8,6 +8,8 @@ import com.mtwabpin.kolahal.script.FormRequest
 import com.mtwabpin.kolahal.widgets.FormField
 import com.mtwabpin.kolahal.widgets.PageCard
 import com.mtwabpin.kolahal.widgets.PageParser
+import com.mtwabpin.kolahal.widgets.PageTurn
+import com.mtwabpin.kolahal.widgets.PageView
 import com.mtwabpin.kolahal.widgets.PluginPage
 import com.mtwabpin.kolahal.widgets.WidgetBase
 import com.mtwabpin.kolahal.widgets.WidgetForm
@@ -32,9 +34,10 @@ class PluginPageRunsTest {
         pagesInFront: Boolean = false,
         onScreen: Boolean = true,
         said: Boolean = false,
+        gone: Boolean = false,
     ) = PageEnds.decide(
         page = page, left = left, own = own, loading = loading, waiting = waiting,
-        pagesInFront = pagesInFront, onScreen = onScreen, said = said,
+        pagesInFront = pagesInFront, onScreen = onScreen, said = said, gone = gone,
     )
 
     /** A clock for [PageWaits], in milliseconds, that a test moves. */
@@ -114,12 +117,12 @@ class PluginPageRunsTest {
         assertEquals(2, waits.count("mood"))
         waits.left("mood")
         waits.started("mood")
-        assertFalse(waits.ended("mood"))
-        assertFalse(waits.ended("mood"))
-        assertTrue(waits.ended("mood"))
+        assertTrue(waits.ended("mood").left)
+        assertTrue(waits.ended("mood").left)
+        assertFalse(waits.ended("mood").left)
         assertEquals(0, waits.count("mood"))
-        assertTrue("another plugin's run is not dropped", waits.ended("weather"))
-        assertTrue("a run nobody counted (a widget menu's) may open its page", waits.ended("mood"))
+        assertFalse("another plugin's run is not dropped", waits.ended("weather").left)
+        assertFalse("a run nobody counted (a widget menu's) may open its page", waits.ended("mood").left)
     }
 
     /**
@@ -132,9 +135,9 @@ class PluginPageRunsTest {
         waits.started("counter", left = true)
         waits.started("counter")
         assertEquals(3, waits.count("counter"))
-        assertTrue(waits.ended("counter"))
-        assertFalse(waits.ended("counter"))
-        assertTrue(waits.ended("counter"))
+        assertFalse(waits.ended("counter").left)
+        assertTrue(waits.ended("counter").left)
+        assertFalse(waits.ended("counter").left)
     }
 
     /** A run whose end never comes is waited for until the longest a run may take, and no longer. */
@@ -148,7 +151,7 @@ class PluginPageRunsTest {
         assertEquals(1, waits.count("weather"))
         now = 1_998
         waits.left("weather")
-        assertFalse(waits.ended("weather"))
+        assertTrue(waits.ended("weather").left)
         assertEquals(0, waits.count("weather"))
     }
 
@@ -358,5 +361,63 @@ class PluginPageRunsTest {
         val underSmall = PluginPageStack.saved(stack("Top"))
         assertEquals("two of the three pages under", 6, underSmall.size)
         assertEquals(listOf("page 2", "page 3"), listOf(underSmall[0], underSmall[3]))
+    }
+
+    /**
+     * A counter's + and then next: the counter's run may end after the next page shows, and what it shows
+     * would bring the page before back. It is dropped; an error it wrote is still said.
+     */
+    @Test
+    fun aRunFromAPageTurnedSinceShowsNothing() {
+        waits.started("days", turn = 0, to = "2")
+        waits.started("days", turn = 0)
+        val next = waits.ended("days")
+        assertTrue(next.turns)
+        assertFalse(next.gone(0))
+        val plus = waits.ended("days")
+        assertFalse(plus.turns)
+        assertTrue(plus.gone(1))
+        assertFalse("on the page it started on", plus.gone(0))
+        assertFalse("a run nobody counted", waits.ended("days").gone(1))
+        assertEquals(PageEnds.Action.NOTHING, decide(own = true, pagesInFront = true, gone = true))
+        assertEquals(PageEnds.Action.SAY, decide(page = false, own = true, pagesInFront = true, said = true, gone = true))
+    }
+
+    /** A second tap on next does nothing while the first one's run is on; another way, the page shown and ten seconds without an answer end that. */
+    @Test
+    fun aSecondTapOnNextIsDropped() {
+        var at = 0L
+        val waits = PageWaits(limitMs = 100_000) { at }
+        assertFalse(waits.turning("days", "2"))
+        waits.started("days", to = "2")
+        assertTrue(waits.turning("days", "2"))
+        waits.started("days")
+        assertTrue("a switch tapped meanwhile is no way", waits.turning("days", "2"))
+        assertFalse(waits.turning("days", "0"))
+        waits.started("days", to = "0")
+        assertFalse("back and on again", waits.turning("days", "2"))
+        repeat(3) { waits.ended("days") }
+        assertFalse(waits.turning("days", "0"))
+
+        waits.started("days", to = "2")
+        at += PageWaits.TURN_MS
+        assertFalse(waits.turning("days", "2"))
+        waits.started("days", to = "2")
+        assertTrue(waits.turning("days", "2"))
+        assertTrue(waits.ended("days").turns)
+        val again = waits.ended("days")
+        assertFalse("the page it asks for shows already", again.turns)
+        assertTrue(again.gone(1))
+    }
+
+    /** Previous, next and views are the taps that turn a page; a button or Refresh with the same args isn't one. */
+    @Test
+    fun whichTapsTurnThePage() {
+        val page = PluginPage(
+            "Days", cards = emptyList(), refresh = "today", previous = PageTurn("Mon", "mon"), next = PageTurn("Wed", "wed"),
+            views = listOf(PageView("Day", "today", true), PageView("Week", "week", false)),
+        )
+        for (tap in listOf(page.previous!!.tap, page.next!!.tap, page.views[1].tap)) assertTrue("$tap", page.turnsWith(tap))
+        for (tap in listOf(page.refreshTap!!, WidgetTap(args = "wed"), WidgetTap(url = "https://example.com"))) assertFalse("$tap", page.turnsWith(tap))
     }
 }

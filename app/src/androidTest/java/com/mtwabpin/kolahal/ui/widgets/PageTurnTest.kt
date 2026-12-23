@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 14:55]
+// LAST_UPDATED: [2026-12-23 Wed 16:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -10,10 +10,16 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mtwabpin.kolahal.TestViewModels
@@ -30,6 +36,8 @@ import com.mtwabpin.kolahal.widgets.WidgetSize
 import com.mtwabpin.kolahal.widgets.WidgetSpec
 import com.mtwabpin.kolahal.widgets.WidgetTap
 import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -163,6 +171,58 @@ class PageTurnTest {
     /** Another view with a shader of its own: the scene before stays until the new one can be drawn. */
     @Test
     fun anotherViewsSceneTakesThePlaceOfTheOneBefore() = turns("other")
+
+    private fun cards(n: Int, title: String = "Lists", footer: String? = null) = PluginPage(
+        title = title,
+        cards = listOf(
+            PageCard(WidgetSpec.Table(WidgetBase(footer = footer), List(4) { r -> List(12) { c -> "$n row $r cell $c" } }), WidgetSize.S4X4),
+            PageCard(WidgetSpec.Clock(WidgetBase(footer = footer), listOf(WidgetSpec.Zone("Europe/Berlin"), WidgetSpec.Zone("Asia/Tokyo"))), WidgetSize.S4X2),
+        ),
+        next = PageTurn("Page ${n + 1}", "${n + 1}"),
+    )
+
+    private fun scrolled(): Float = compose.onNode(hasTestTag(PAGE_TABLE_TAG), useUnmergedTree = true).fetchSemanticsNode()
+        .config[SemanticsProperties.HorizontalScrollAxisRange].value()
+
+    /** Whether a clock's hour is picked: the button that brings back now is there. */
+    private fun hourPicked() = compose.onAllNodes(hasText("Now")).fetchSemanticsNodes().isNotEmpty()
+
+    /** How far a table is scrolled and a clock's picked hour stay when a run changes the page, and go with another page. */
+    @Test
+    fun whatYouSetOnACardGoesWithItsPage() {
+        vm = viewModels.terminal(context.applicationContext as Application)
+        fun state(args: String, page: PluginPage, turn: Int) = compose.runOnUiThread {
+            vm.pluginPage.value = PluginPageState(PLUGIN, args, page, shownAt = System.currentTimeMillis(), turn = turn)
+        }
+        fun set() {
+            compose.onNode(hasTestTag(PAGE_TABLE_TAG), useUnmergedTree = true).performSemanticsAction(SemanticsActions.ScrollBy) { it(300f, 0f) }
+            compose.onNode(hasTestTag("clock-strips"), useUnmergedTree = true).performTouchInput {
+                // Six hours from now: a tap on now itself picks none.
+                val now = java.time.LocalTime.now().hour
+                click(Offset(width * (if (now < 12) now + 6 else now - 6) / 24f, height / 2f))
+            }
+            compose.waitForIdle()
+            assertTrue("the table scrolls", scrolled() > 0f)
+            assertTrue("the clock takes an hour", hourPicked())
+        }
+        state("1", cards(1), turn = 0)
+        compose.setContent { KolahalTheme { PluginPageScreen(vm) } }
+        compose.waitForIdle()
+        set()
+        state("refresh", cards(1, footer = "Again"), turn = 0)
+        compose.waitForIdle()
+        assertTrue("the table stays", scrolled() > 0f)
+        assertTrue("the hour stays", hourPicked())
+        state("2", cards(2), turn = 1)
+        compose.waitForIdle()
+        assertEquals("next", 0f, scrolled())
+        assertFalse("next", hourPicked())
+        set()
+        state("item", cards(2, title = "One of them"), turn = 1)
+        compose.waitForIdle()
+        assertEquals("another title", 0f, scrolled())
+        assertFalse("another title", hourPicked())
+    }
 
     private companion object {
         const val PLUGIN = "turntest"

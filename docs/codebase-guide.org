@@ -994,7 +994,10 @@ in the pages' window. The plugin runs in =:script= and never draws; its page tra
    as a card's tap's is), a form opens its sheet with the event of a page's tap, a tap with
    =page = "plugin"= opens a page over this one (step 9), and any other runs the plugin again with
    the tap's =args= and =event.name= ="page"= (=PluginPages.event=): step 1 again. A quick second
-   tap waits and runs, as a card's does (=TapGate.runOrWait=). The button tapped shows its run in
+   tap waits and runs, as a card's does (=TapGate.runOrWait=); on previous, next or a view it does
+   nothing while the first one's run is on (=PageWaits.turning=). Those three turn the page
+   (=PluginPageState.turn=), and what a run started before the turn shows is dropped
+   (=PageWaits.Run.gone=): a counter's + and then next. The button tapped shows its run in
    its icon's place ([[src:ui/widgets/PluginPageScreen.kt::fun answering(][PageButtonRow.answering]]); other taps' runs show as the wavy line.
 7. *Refresh and age.* A page's =refresh= is a tap like the others ([[src:widgets/PluginPage.kt::val refreshTap][PluginPage.refreshTap]]): the
    title row's Refresh and a drag down at the top. =PluginPageRuns= keeps when each page was shown

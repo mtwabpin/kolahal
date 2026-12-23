@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 15:21]
+// LAST_UPDATED: [2026-12-23 Wed 16:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -201,7 +201,7 @@ internal object PageSaid {
  * - While the first run loads, a loading indicator in the middle. While a run the page started is
  *   on, the button that started it shows it in its icon's place, where the thumb is ([PageButtonRow.answering]);
  *   a run any other tap started shows as a wavy line under the top bar, once it has lasted a moment. Quick taps count, as on a
- *   card: a second waits and runs ([TerminalViewModel.pluginPageTap]).
+ *   card: a second waits and runs, but one on previous, next or a view does nothing ([TerminalViewModel.pluginPageTap]).
  * - A run that ends without a page: on a page still loading, what it wrote to the log takes the
  *   loading indicator's place, and Try again the buttons' ([TerminalViewModel.pluginPageAgain]); on a
  *   page with its cards, a snackbar says its first line (the pages' window's notices).
@@ -487,7 +487,7 @@ private fun PageCards(
     val zone = remember(rememberZoneChanges()) { ZoneId.systemDefault() }
     // A picture that shows whole makes its card as tall as its shape ([PagePictures]).
     val pictures = remember { PagePictures() }
-    val stamp = remember { RunStamp() }.at(state.busy, state.shownAt)
+    val stamp = remember { RunStamp() }.at(state.busy, state.shownAt, state.answered)
     val list = rememberLazyListState()
     val view = state.script to state.page?.views?.firstOrNull { it.on }?.label
     val lastView = remember { arrayOf(view) }
@@ -505,6 +505,7 @@ private fun PageCards(
             LocalPictureScript provides state.script,
             LocalOnPage provides true,
             LocalPagePictures provides pictures,
+            LocalPageKey provides PageKey(state.turn, state.page?.title),
         ) {
             LazyColumn(
                 Modifier.fillMaxSize(),
@@ -597,19 +598,21 @@ private fun PageCards(
 
 /**
  * What a page's cards watch to know that the runs they wait for are over ([WidgetCard]'s stamp). It moves once no run
- * is on, in the frame that has what the last one showed, and also after one that showed nothing. Until then a page
- * that another run brings moves nothing.
+ * is on, in the frame that has what the last one showed, and also after one that showed nothing or couldn't start
+ * (it may begin and end between two frames). Until then a page that another run brings moves nothing.
  */
 internal class RunStamp {
     private var stamp = 0L
     private var ran = false
     private var shown = 0L
+    private var ended = 0
 
-    /** The stamp of a page shown at [shownAt], [busy] while a run it waits for is on. */
-    fun at(busy: Boolean, shownAt: Long): Long {
-        if (!busy && (ran || shownAt != shown)) {
+    /** The stamp of a page shown at [shownAt], [busy] while a run it waits for is on; [answered] of its runs have ended. */
+    fun at(busy: Boolean, shownAt: Long, answered: Int): Long {
+        if (!busy && (ran || shownAt != shown || answered != ended)) {
             stamp++
             shown = shownAt
+            ended = answered
         }
         ran = busy
         return stamp
@@ -869,7 +872,8 @@ internal fun PageButtons(
 ) {
     val slots = PageButtonRow.slots(buttons, previous, next)
     val layout = PageButtonRow.layout(slots, pager)
-    ChangesInPlace(slots, kind = PageButtonRow.shape(slots, layout), label = "buttons") { shown ->
+    // The row that goes keeps its layout too.
+    ChangesInPlace(slots to layout, kind = PageButtonRow.shape(slots, layout), label = "buttons") { (shown, layout) ->
         Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
             val answer = PageButtonRow.answering(shown, running)
             BoxWithConstraints(

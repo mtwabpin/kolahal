@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 14:55]
+// LAST_UPDATED: [2026-12-23 Wed 16:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -47,10 +47,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
@@ -913,8 +912,8 @@ private fun ShapeButton(
 
 // ---- toggles --------------------------------------------------------------------------------
 
-/** The switch that waits for its script: which one, the card's stamp when it was tapped, and the state it goes [to]. */
-private data class Waiting(val index: Int, val stamp: Long, val to: Boolean)
+/** A switch that waits for its script: its [label], the card's stamp when it was tapped, and the state it goes [to]. */
+private data class Waiting(val label: String, val stamp: Long, val to: Boolean)
 
 /**
  * `toggles`: switches, each with a label, an icon and a state. As a widget, Kolahal never guesses the new
@@ -938,38 +937,44 @@ private data class Waiting(val index: Int, val stamp: Long, val to: Boolean)
  *   a run takes long. A widget may be looked at long after a run that failed, so it shows only what is so. When no run
  *   of the page is on any more, the switch shows what the script reports, so after a run that failed it goes back. A
  *   tap that starts no run for this page (a link, a form, a page over this one) moves nothing ([PageButtonRow.pressed]).
+ * - As a widget one switch waits at a time, the last one tapped. On a page each waits by itself, with 10 seconds of
+ *   its own. It is the one that was tapped while the page isn't turned ([PageKey.turn]) and its place has the same
+ *   label: a switch's args may be another page's too, or change with its state.
  */
 @Composable
 internal fun TogglesBody(spec: WidgetSpec.Toggles, box: WidgetSizes.Box, onTap: ((WidgetTap) -> Unit)?, stamp: Long) {
     val small = box == WidgetSizes.Box.SMALL
-    var waiting by remember { mutableStateOf<Waiting?>(null) }
-    val lastTaps = remember { HashMap<String, Long>() }
-    // The run ended: nothing waits any more.
-    LaunchedEffect(stamp) { waiting = null }
-    LaunchedEffect(waiting) {
-        if (waiting != null) {
+    val onPage = LocalOnPage.current
+    val turn = LocalPageKey.current.turn
+    // The switches that wait, by place.
+    val waiting = remember(turn) { mutableStateMapOf<Int, Waiting>() }
+    val lastTaps = remember(turn) { HashMap<String, Long>() }
+    // The run ended: what waited for it waits no more.
+    LaunchedEffect(waiting, stamp) { waiting.values.removeAll { it.stamp != stamp } }
+    for ((index, one) in waiting.toMap()) key(index) {
+        LaunchedEffect(waiting, one) {
             delay(WidgetWords.WORKING_MS)
-            waiting = null
+            waiting.remove(index)
         }
     }
-    val going = waiting?.takeIf { it.stamp == stamp }
-    val working = going?.index
-    val onPage = LocalOnPage.current
+    fun going(index: Int): Waiting? =
+        waiting[index]?.takeIf { it.stamp == stamp && (!onPage || it.label == spec.items.getOrNull(index)?.label) }
     fun clickOf(index: Int): (() -> Unit)? = onTap?.let { tap ->
         {
             val toggle = spec.items[index]
             val args = toggle.tap.args.orEmpty()
             val at = SystemClock.elapsedRealtime()
-            if (working != index && !WidgetWords.tooSoon(lastTaps[args], at)) {
+            if (going(index) == null && !WidgetWords.tooSoon(lastTaps[args], at)) {
                 lastTaps[args] = at
-                if (!onPage || PageButtonRow.pressed(toggle.tap) != null) waiting = Waiting(index, stamp, to = !toggle.on)
+                if (!onPage) waiting.clear()
+                if (!onPage || PageButtonRow.pressed(toggle.tap) != null) waiting[index] = Waiting(toggle.label, stamp, to = !toggle.on)
                 tap(toggle.tap)
             }
         }
     }
 
     if (onPage) {
-        PageToggles(spec.items.mapIndexed { i, t -> if (i == working) t.copy(on = going.to) else t }, ::clickOf)
+        PageToggles(spec.items.mapIndexed { i, t -> going(i)?.let { t.copy(on = it.to) } ?: t }, ::clickOf)
         return
     }
     val role = roleColor(spec.base)
@@ -981,7 +986,7 @@ internal fun TogglesBody(spec: WidgetSpec.Toggles, box: WidgetSizes.Box, onTap: 
         ) { index, tile, width, height ->
             CardToggle(
                 spec.items[index],
-                working == index,
+                going(index) != null,
                 width,
                 height,
                 clickOf(index),
@@ -991,11 +996,11 @@ internal fun TogglesBody(spec: WidgetSpec.Toggles, box: WidgetSizes.Box, onTap: 
         }
 
         WidgetLook.SHAPE -> ShapeGrid(spec.items.size, maxColumns = 6, small = small) { index, width, height ->
-            ShapeToggle(spec.items[index], working == index, width, height, clickOf(index), role)
+            ShapeToggle(spec.items[index], going(index) != null, width, height, clickOf(index), role)
         }
 
         else -> ControlGrid(spec.items.size, maxColumns = 6, small = small) { index, width, height ->
-            CardToggle(spec.items[index], working == index, width, height, clickOf(index), role)
+            CardToggle(spec.items[index], going(index) != null, width, height, clickOf(index), role)
         }
     }
 }

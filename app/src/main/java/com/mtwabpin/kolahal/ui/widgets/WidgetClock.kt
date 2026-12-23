@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 01:17]
+// LAST_UPDATED: [2026-12-23 Wed 16:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -283,19 +283,22 @@ private fun ClockCard(
                 }
             }
 
-            width >= STRIPS_FROM_DP -> ClockStrips(
-                places,
-                here,
-                format,
-                now,
-                clock24,
-                chars,
-                roleColor(spec.base),
-                tappable = onTap != null,
-                width,
-                height,
-                badge
-            )
+            // Another page's clock starts at now; a run that changes this page leaves the hour picked.
+            width >= STRIPS_FROM_DP -> key(LocalPageKey.current) {
+                ClockStrips(
+                    places,
+                    here,
+                    format,
+                    now,
+                    clock24,
+                    chars,
+                    roleColor(spec.base),
+                    tappable = onTap != null,
+                    width,
+                    height,
+                    badge
+                )
+            }
 
             NarrowCard.isNarrow(maxWidth, maxHeight) -> NarrowParts(gap = 8.dp) {
                 NarrowBadge(badge, roleColor(spec.base), rank = 9)

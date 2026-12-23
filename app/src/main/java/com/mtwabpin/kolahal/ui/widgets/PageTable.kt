@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 13:47]
+// LAST_UPDATED: [2026-12-23 Wed 16:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -14,6 +14,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -277,7 +278,8 @@ private fun TableColumns(spec: WidgetSpec.Table) {
     val sidePx = with(density) { tableSideDp(spec).dp.roundToPx() }
     val rulePx = with(density) { RULE_DP.dp.roundToPx() }
     val roomPx = with(density) { ROW_ROOM_DP.dp.roundToPx() }
-    val scroll = rememberScrollState()
+    // Another page's table starts at its first column; a run that changes this one leaves it where it is.
+    val scroll = key(LocalPageKey.current) { rememberScrollState() }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val room = constraints.maxWidth - 2 * sidePx
         Box(

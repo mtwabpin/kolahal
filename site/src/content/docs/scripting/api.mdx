@@ -8409,7 +8409,9 @@ A tap on the page runs the plugin again with the tapped thing's `args`, `event.n
   opens over this one after Save, as without a form.
 - Quick taps count, as on a card: a second tap on the same button, card or row within 2 seconds
   waits and runs when they are over, so two taps on a counter's **Add one** add two; a third is
-  ignored.
+  ignored. A second tap on previous, next or a view while its page is on the way does nothing.
+- Once previous, next or a view shows its page, a run started on the page before no longer changes what
+  you see: it does its work, and the page it shows is dropped.
 - A button with an icon shows the run it started in its icon's place until the run ends. Any other
   run shows as a wavy line under the top bar.
 - A long-press on a card, a row or an event with a `menu` opens it, as on the widgets page but

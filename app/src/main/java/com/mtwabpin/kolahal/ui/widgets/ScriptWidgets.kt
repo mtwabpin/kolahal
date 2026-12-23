@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 14:55]
+// LAST_UPDATED: [2026-12-23 Wed 16:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -165,6 +165,18 @@ internal val LocalCardLongPress = compositionLocalOf<(() -> Unit)?> { null }
  * is as tall as its rows ([pageTableDp]).
  */
 internal val LocalOnPage = compositionLocalOf { false }
+
+/**
+ * Which of a plugin's pages a card is on. A card of the same kind in the same place stays the same one as the page
+ * turns, so what you set on it alone (how far a table is scrolled) starts afresh with another key. The args of the
+ * run that showed the page don't tell: a switch's run changes the page and shows it with the switch's args.
+ * - [turn]: moves with previous, next and views ([com.mtwabpin.kolahal.terminal.PluginPageState.turn]).
+ * - [title]: another one is another page too, as after a tap on a row that shows its page in this one's place.
+ */
+internal data class PageKey(val turn: Int, val title: String?)
+
+/** The [PageKey] of the page a card is on; the same one everywhere else. */
+internal val LocalPageKey = compositionLocalOf { PageKey(0, null) }
 
 /**
  * Whether a card of [spec] on a plugin's page is as tall as its content: a list, a table, a text, an agenda or switches.

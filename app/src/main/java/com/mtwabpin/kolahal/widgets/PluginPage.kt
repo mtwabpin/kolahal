@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 14:55]
+// LAST_UPDATED: [2026-12-23 Wed 16:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.widgets
 
@@ -39,6 +39,9 @@ data class PluginPage(
 
     /** What Refresh runs: [refresh], with the label "Refresh" (`event.label`). Null without one. */
     val refreshTap: WidgetTap? get() = refresh?.let { WidgetTap(args = it, label = REFRESH) }
+
+    /** Whether [tap] is the one of [previous], [next] or one of [views]: its run shows another page in this one's place. */
+    fun turnsWith(tap: WidgetTap): Boolean = tap == previous?.tap || tap == next?.tap || views.any { it.tap == tap }
 
     companion object {
         /** The words of a page's Refresh, and the `event.label` of the run it starts. */

@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 14:55]
+// LAST_UPDATED: [2026-12-23 Wed 16:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.widgets
 
@@ -21,6 +21,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.TextLayoutResult
@@ -113,10 +114,12 @@ class PageButtonsTest {
     private var widthDp by mutableStateOf(360)
     private var fontScale by mutableStateOf(1f)
 
+    private var turnedPager by mutableStateOf<PluginPage.Pager?>(null)
+
     private fun element(pager: PluginPage.Pager, onTap: (WidgetTap) -> Unit = {}) = compose.setContent {
         CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
             GuiTheme {
-                Box(Modifier.requiredWidth(widthDp.dp)) { PageButtons(listOf(action(label)), previous, potassium, pager, onTap = onTap) }
+                Box(Modifier.requiredWidth(widthDp.dp)) { PageButtons(listOf(action(label)), previous, potassium, turnedPager ?: pager, onTap = onTap) }
             }
         }
     }
@@ -199,5 +202,21 @@ class PageButtonsTest {
                 assertTrue("$at: a word is broken", text[layout.getLineEnd(line) - 1] == ' ')
             }
         }
+    }
+
+    /** A turn to a page with the other layout: the row that goes stays as it was under the one that fades in. */
+    @Test
+    fun theRowThatGoesKeepsItsLayout() {
+        element(PluginPage.Pager.ARROWS)
+        compose.waitForIdle()
+        fun widths() = compose.onAllNodesWithTag(pageButtonTag(1)).fetchSemanticsNodes().map { it.size.width / compose.density.density }
+        assertEquals(200f, widths().single(), 1f)
+        compose.mainClock.autoAdvance = false
+        compose.runOnUiThread { turnedPager = PluginPage.Pager.NAMES }
+        repeat(3) { compose.mainClock.advanceTimeByFrame() }
+        val both = widths().sorted()
+        assertEquals("$both", 2, both.size)
+        assertEquals(200f, both[0], 1f)
+        assertEquals(328f, both[1], 1f)
     }
 }

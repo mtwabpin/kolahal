@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 15:49]
+// LAST_UPDATED: [2026-12-23 Wed 16:37]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui
 
@@ -23,6 +23,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -44,6 +45,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.work.workDataOf
 import com.mtwabpin.kolahal.eventually
+import com.mtwabpin.kolahal.holdsFor
 import com.mtwabpin.kolahal.ConfigReset
 import com.mtwabpin.kolahal.LogLinesSince
 import com.mtwabpin.kolahal.MainActivity
@@ -74,6 +76,7 @@ import com.mtwabpin.kolahal.ui.widgets.PAGE_SAID_TAG
 import com.mtwabpin.kolahal.ui.widgets.PAGE_TOGGLE_TAG
 import com.mtwabpin.kolahal.ui.widgets.PageSaid
 import com.mtwabpin.kolahal.ui.widgets.PAGE_VIEW_TAG
+import com.mtwabpin.kolahal.ui.widgets.SETTLE_MS
 import com.mtwabpin.kolahal.ui.widgets.WEB_TAG
 import com.mtwabpin.kolahal.ui.widgets.WidgetMenus
 import com.mtwabpin.kolahal.ui.widgets.pageButtonTag
@@ -593,6 +596,106 @@ class PluginPageTest {
             waitUntil("the switch goes back") { runCatching { switch.assertIsOn() }.isSuccess }
         }
     }
+
+    /** A switch whose run can't start, as its plugin was switched off meanwhile, goes back at once. */
+    @Test
+    fun aSwitchOfAPluginSwitchedOffGoesBackAtOnce() {
+        val s = script(
+            "ppoff",
+            """
+            -- @command
+            -- @page
+            page.show{ title = "Off", cards = { { kind = "toggles", items = { { label = "Daily", on = false, tap = { args = "on" } } } } } }
+            """.trimIndent(),
+        )
+        home { vm ->
+            vm.runCommand("gui ppoff")
+            resumed(PagesActivity::class.java)
+            val switch = compose.onNodeWithTag(PAGE_TOGGLE_TAG + 0)
+            waitUntil("the switch shows", 30_000) { runCatching { switch.assertIsOff() }.isSuccess }
+            scripts.setEnabled(s.id, false)
+            switch.performClick()
+            val at = System.currentTimeMillis()
+            waitUntil("the run is refused", 5_000) { vm.pluginPage.value?.let { it.answered >= 2 && !it.busy } == true }
+            waitUntil("the switch goes back", 3_000) { runCatching { switch.assertIsOff() }.isSuccess }
+            assertTrue("not after its ten seconds", System.currentTimeMillis() - at < 8_000)
+        }
+    }
+
+    /** A plugin of three days, whose run takes [seconds] and keeps what a counter on a day was set to. */
+    private fun days(name: String, seconds: Int) = script(
+        name,
+        """
+        -- @command
+        -- @page 1
+        local t = os.clock()
+        while os.clock() < t + $seconds do end
+        local n = tonumber(args[1]) or 1
+        if args[1] == "set" then
+          n = tonumber(args[2])
+          store.set("day" .. n, args[3])
+          log("$name: day " .. n .. " is " .. args[3])
+        end
+        page.show{
+          title = "Days",
+          subtitle = "Day " .. n,
+          cards = { { kind = "counter", value = tonumber(store.get("day" .. n) or "0"), tap = { args = "set " .. n } } },
+          previous = n > 1 and { label = "Day " .. (n - 1), args = tostring(n - 1) } or nil,
+          next = n < 3 and { label = "Day " .. (n + 1), args = tostring(n + 1) } or nil,
+        }
+        """.trimIndent(),
+    )
+
+    /** Next tapped twice, then next on the page it shows: the second tap doesn't bring that page back over the third. */
+    @Test
+    fun aSecondTapOnNextBringsNoPageBack() {
+        days("ppdays", seconds = 1)
+        home { vm ->
+            vm.runCommand("gui ppdays")
+            resumed(PagesActivity::class.java)
+            waitUntil("the run fills the page", 30_000) { subtitle(vm) == "Day 1" }
+            val next = compose.onNodeWithTag(pageButtonTag(1))
+            next.performClick()
+            next.performClick()
+            waitUntil("next shows its page", 30_000) { subtitle(vm) == "Day 2" }
+            waitUntil("its next leads on") { runCatching { next.assert(hasText("Day 3")) }.isSuccess }
+            next.performClick()
+            waitUntil("and the one after", 30_000) { subtitle(vm) == "Day 3" }
+            holdsFor(4_000) { assertEquals("Day 3", subtitle(vm)) }
+        }
+    }
+
+    /** + and then next at once: the number is kept, and the run that keeps it doesn't bring its page back. */
+    private fun plusThenNext(name: String, seconds: Int) {
+        days(name, seconds)
+        home { vm ->
+            vm.runCommand("gui $name")
+            resumed(PagesActivity::class.java)
+            waitUntil("the run fills the page", 30_000) { subtitle(vm) == "Day 1" }
+            waitUntil("the counter shows") { compose.onAllNodesWithContentDescription("More").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithContentDescription("More").performClick()
+            compose.onNodeWithTag(pageButtonTag(1)).performClick()
+            if (seconds > 0) {
+                compose.mainClock.advanceTimeBy(SETTLE_MS + 100)
+                assertEquals("the counter ran before the next page came", "Day 1", subtitle(vm))
+            }
+            waitUntil("next shows its page", 30_000) { subtitle(vm) == "Day 2" }
+            // The test's clock moves only here: the card with the number goes, or has sent it already.
+            compose.waitForIdle()
+            waitUntil("the number is kept", 30_000) { logged("$name: day 1 is 1") }
+            waitUntil("no run is on", 30_000) { vm.pluginPage.value?.busy == false }
+            compose.waitForIdle()
+            holdsFor(1_000) { assertEquals("Day 2", subtitle(vm)) }
+        }
+    }
+
+    /** The next page is there before the counter runs by itself: its number is sent as its card goes. */
+    @Test
+    fun plusAndThenAQuickNextStaysOnTheNextPage() = plusThenNext("ppplusa", seconds = 0)
+
+    /** The counter runs while the next page is on its way. */
+    @Test
+    fun plusAndThenASlowNextStaysOnTheNextPage() = plusThenNext("ppplusb", seconds = 2)
 
     /**
      * A page's button that opens a link shows the mark for a link out, in its icon's place; a button
