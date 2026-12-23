@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-23 Wed 22:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.wallpaper
 
@@ -133,8 +133,8 @@ class LabPictureTest {
     private fun shaders(): TerminalViewModel {
         val vm = vms.terminal(app)
         compose.setContent { ShadersScreen(vm.shaderActions, vm.notice, vm::openScreen, vm::closeScreen) }
-        // Sort by: there once the shaders are read.
-        compose.waitForNode(hasTestTag("shader-sort"))
+        // The filters: there once the shaders are read.
+        compose.waitForNode(hasTestTag("shader-filter DARK"))
         return vm
     }
 

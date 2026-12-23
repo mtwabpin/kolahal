@@ -1,4 +1,4 @@
-// LAST_UPDATED: [2026-12-23 Wed 21:24]
+// LAST_UPDATED: [2026-12-23 Wed 22:03]
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.shaders
 
@@ -190,10 +190,12 @@ class ShadersScreenTest {
 
     /**
      * A button of the sheet, by its word: where four don't fit with their words, each is an icon that says it. The
-     * foot's (Use, Turn off, Play, Edit) are pinned in view; the rest are scrolled to.
+     * foot's (Use, Turn off, Play, Edit) are pinned in view; the rest are scrolled to. The row under the sheet may say
+     * the same.
      */
     private fun tapOnSheet(label: String) {
-        val button = (hasText(label) or hasContentDescription(label)) and hasClickAction()
+        val row = SemanticsMatcher("a shader's row") { it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("shader ") == true }
+        val button = (hasText(label) or hasContentDescription(label)) and hasClickAction() and row.not()
         if (!inFoot(button)) compose.onNode(button).performScrollTo()
         compose.onNode(button).performClick()
     }
